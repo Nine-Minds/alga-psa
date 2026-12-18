@@ -29,6 +29,14 @@ function buildTicketAssociationQuery(scopedDb: TenantDb, clientId: string, docum
     .andWhere('da.entity_type', 'ticket').andWhere('t.client_id', clientId);
   scopedDb.tenantWhereColumn(query, 'da.tenant', `${documentAlias}.tenant`);
   scopedDb.tenantJoin(query, 'tickets as t', 't.ticket_id', 'da.entity_id');
+  // A moved ticket must not carry the previous client's Zoom call media along.
+  const foreignCall = scopedDb.table('telephony_call_artifacts as media').select('media.artifact_id')
+    .whereRaw('?? = ??', ['media.document_id', `${documentAlias}.document_id`])
+    .where('origin.provider', 'zoom-phone')
+    .whereRaw('origin.matched_client_id IS DISTINCT FROM ?', [clientId]);
+  scopedDb.tenantWhereColumn(foreignCall, 'media.tenant', `${documentAlias}.tenant`);
+  scopedDb.tenantJoin(foreignCall, 'telephony_call_records as origin', 'origin.call_record_id', 'media.call_record_id');
+  query.whereNotExists(foreignCall);
   return query;
 }
 

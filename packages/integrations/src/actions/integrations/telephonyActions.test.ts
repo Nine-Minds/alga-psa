@@ -1,4 +1,9 @@
+import { resolveNarrowedReadScope, applyReadScope } from '@alga-psa/authorization/readScope';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@alga-psa/authorization/readScope', () => ({
+  resolveNarrowedReadScope: vi.fn(async () => null), applyReadScope: vi.fn(),
+}));
 
 const hoisted = vi.hoisted(() => {
   type CallRecord = {
@@ -9,7 +14,7 @@ const hoisted = vi.hoisted(() => {
     ticket_id: string | null;
   };
 
-  type Interaction = { tenant: string; interaction_id: string; ticket_id: string | null };
+  type Interaction = { contact_name_id?: string | null; client_id?: string | null; tenant: string; interaction_id: string; ticket_id: string | null };
   type Ticket = {
     tenant: string;
     ticket_id: string;
@@ -124,6 +129,7 @@ const hoisted = vi.hoisted(() => {
         columnFilters.push((row) => row[key] === null || row[key] === undefined);
         return query;
       },
+      forUpdate() { return query; },
       orderBy() { return query; },
       limit() { return query; },
       async first(..._columns: unknown[]) {
@@ -209,7 +215,7 @@ const hoisted = vi.hoisted(() => {
     }),
     renderTemplateMock: vi.fn(() => '<Crm Name="AlgaPSA" />'),
     stampTemplateMock: vi.fn(async () => undefined),
-    resolveCallMatchMock: vi.fn(async () => ({ status: 'resolved', interactionId: 'interaction-new' }) as any),
+    resolveCallMatchMock: vi.fn(async (_input: import('@alga-psa/telephony').ResolveCallMatchInput) => ({ status: 'resolved', interactionId: 'interaction-new' }) as any),
   };
 });
 
@@ -275,6 +281,10 @@ vi.mock('@alga-psa/db', () => ({
   buildTenantPortalSlug: (tenantId: string) => tenantId.replace(/-/g, '').slice(0, 12),
 }));
 
+const matchCallParty = vi.hoisted(() => vi.fn(async () => ({ clientId: 'client-1' })));
+const authorizeCreate = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: authorizeCreate }));
+
 vi.mock('@alga-psa/shared/models/ticketModel', () => ({
   TicketModel: { createTicketWithRetry: hoisted.createTicketMock },
 }));
@@ -289,6 +299,14 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib', () => ({
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({ default: hoisted.logMocks }));
+
+vi.mock('@alga-psa/ee-zoom-phone', () => ({
+  activateZoomPhoneProvider: vi.fn(),
+  deactivateZoomPhoneProvider: vi.fn(),
+  setZoomPhoneAutoCreateTickets: vi.fn(),
+  setZoomPhoneAutoTicketDirections: vi.fn(),
+  getZoomPhoneProviderSummary: async () => ({ provider: 'zoom-phone', status: 'not_configured', prerequisiteMet: true }),
+}));
 
 vi.mock('@alga-psa/ee-threecx/lib', () => ({
   syncThreecxExtensions: hoisted.syncThreecxMock,
@@ -332,6 +350,7 @@ vi.mock('../../lib/telephonyAvailability', () => ({
 // only the DB-touching resolve is stubbed.
 vi.mock('@alga-psa/telephony', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  matchCallParty,
   resolveCallMatch: hoisted.resolveCallMatchMock,
   resolveTenantPhoneCountryCode: async () => 'US',
 }));
@@ -354,6 +373,8 @@ import {
 
 describe('telephony link-to-ticket', () => {
   beforeEach(() => {
+    vi.mocked(resolveNarrowedReadScope).mockResolvedValue(null);
+    vi.mocked(applyReadScope).mockReset();
     calls.length = 0;
     interactions.length = 0;
     tickets.length = 0;
@@ -490,6 +511,22 @@ describe('telephony link-to-ticket', () => {
       });
     });
 
+    it('requires an active Zoom provider and binds the intent to the MSP user', async () => {
+      const input = { provider: 'zoom-phone' as const, ticketId: 'ticket-1', phoneNumber: '+12025550100' };
+      expect((await createTelephonyCallIntent(input)).success).toBe(false);
+      telephonyProviders.push({ tenant: 'tenant-1', provider: 'zoom-phone', status: 'active' });
+      expect((await createTelephonyCallIntent(input)).success).toBe(true);
+      expect(callIntents).toMatchObject([{ provider: 'zoom-phone', ticket_id: 'ticket-1', provider_user_id: 'user-1' }]);
+    });
+
+    it('refuses a Zoom dial intent for another client’s phone number', async () => {
+      telephonyProviders.push({ tenant: 'tenant-1', provider: 'zoom-phone', status: 'active' });
+      matchCallParty.mockResolvedValueOnce({ clientId: 'client-2' });
+      const result = await createTelephonyCallIntent({ provider: 'zoom-phone', ticketId: 'ticket-1', phoneNumber: '+12025550100' });
+      expect(result.success).toBe(false);
+      expect(callIntents).toHaveLength(0);
+    });
+
     it('does not create an intent when Teams itself is inactive', async () => {
       telephonyProviders.push({ tenant: 'tenant-1', provider: 'teams-phone', status: 'active' });
 
@@ -569,7 +606,7 @@ describe('telephony link-to-ticket', () => {
     };
     calls.push(record);
     if (record.interaction_id) {
-      interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, ticket_id: null });
+      interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, client_id: record.matched_client_id, ticket_id: null });
     }
     return record;
   }
@@ -661,10 +698,75 @@ describe('telephony link-to-ticket', () => {
       } as any;
       calls.push(record);
       if (record.interaction_id) {
-        interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, ticket_id: null });
+        interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, client_id: record.matched_client_id,
+          contact_name_id: record.matched_contact_id, ticket_id: null });
       }
       return record;
     }
+
+    it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('files a %s call under a contact added to its interaction', async provider => {
+      addCallForTicket({ provider, matched_contact_id: null });
+      contacts.push({ tenant: 'tenant-1', client_id: 'client-1', contact_name_id: 'contact-2', is_inactive: false, full_name: 'Added' });
+      interactions[0].contact_name_id = 'contact-2';
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: true });
+      expect(createTicketMock.mock.calls[0][0]).toMatchObject({ client_id: 'client-1', contact_id: 'contact-2' });
+      expect(calls[0]).toMatchObject({ matched_contact_id: 'contact-2', ticket_id: 'ticket-created-1' });
+    });
+
+    it.each(['teams-phone', '3cx', 'yeastar'])('files and links a %s call under its corrected client', async provider => {
+      addCallForTicket({ provider });
+      Object.assign(interactions[0], { client_id: 'client-2', contact_name_id: null });
+      expect((await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).tickets.map(ticket => ticket.ticketId)).toEqual(['ticket-3']);
+      expect(await linkTelephonyCallToTicket({ callRecordId: 'call-1', ticketId: 'ticket-1' })).toMatchObject({ success: false });
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: true });
+      expect(authorizeCreate).toHaveBeenLastCalledWith(hoisted.knexMock, 'tenant-1', hoisted.state.mockUser,
+        expect.objectContaining({ client_id: 'client-2', contact_name_id: null }));
+      expect(createTicketMock.mock.calls[0][0]).toMatchObject({ client_id: 'client-2', contact_id: undefined });
+      expect(calls[0]).toMatchObject({ matched_client_id: 'client-2', matched_contact_id: null });
+    });
+
+    it('explains why a Zoom call moved to another client cannot be filed', async () => {
+      addCallForTicket({ provider: 'zoom-phone' });
+      interactions[0].client_id = 'client-2';
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toEqual({ success: false, error: 'partyMismatch' });
+      expect(await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).toMatchObject({ success: false, tickets: [] });
+      expect(await linkTelephonyCallToTicket({ callRecordId: 'call-1', ticketId: 'ticket-3' })).toMatchObject({ success: false });
+      expect(createTicketMock).not.toHaveBeenCalled();
+      expect(calls[0].ticket_id).toBeNull();
+    });
+
+    it('explains that the interaction already has a ticket', async () => {
+      addCallForTicket();
+      interactions[0].ticket_id = 'ticket-1';
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toEqual({ success: false, error: 'alreadyLinked' });
+      expect(createTicketMock).not.toHaveBeenCalled();
+    });
+
+    it('checks proposed placement and refuses out-of-scope creation', async () => {
+      addCallForTicket();
+      authorizeCreate.mockRejectedValueOnce(new Error('Permission denied: Cannot create ticket'));
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: false });
+      expect(authorizeCreate).toHaveBeenCalledWith(hoisted.knexMock, 'tenant-1', hoisted.state.mockUser,
+        expect.objectContaining({ client_id: 'client-1', board_id: 'board-1', contact_name_id: 'contact-1' }));
+      expect(createTicketMock).not.toHaveBeenCalled();
+    });
+
+    it('hides a moved Zoom ticket link without reopening the call for filing', async () => {
+      const call = addCallForTicket({ provider: 'zoom-phone', ticket_id: 'linked', ticket_client_id: 'client-1' });
+      expect((await getTelephonyOverview()).recentCalls[0].ticketId).toBe('linked');
+      call.ticket_client_id = 'client-2';
+      expect((await getTelephonyOverview()).recentCalls[0]).toMatchObject({ ticketId: null, hasTicket: true });
+    });
+
+    it('keeps hidden or newly linked tickets intact', async () => {
+      addCallForTicket();
+      calls[0].ticket_id = 'hidden';
+      hasPermissionMock.mockImplementation(async (_user, resource, action) => resource !== 'ticket' || action !== 'read');
+      expect((await getTelephonyOverview()).recentCalls[0]).toMatchObject({ ticketId: null, hasTicket: true });
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: false });
+      expect(calls[0].ticket_id).toBe('hidden');
+      expect(createTicketMock).not.toHaveBeenCalled();
+    });
 
     it('T042: creates the ticket with the call attribution and the board defaults', async () => {
       addCallForTicket();
@@ -702,7 +804,7 @@ describe('telephony link-to-ticket', () => {
       const result = await createTicketFromTelephonyCall({ callRecordId: 'call-1' });
 
       expect(result.success).toBe(false);
-      expect(result.error).toMatch(/Cannot create ticket/);
+      expect(result.error).toBe('permission');
       expect(createTicketMock).not.toHaveBeenCalled();
       expect(calls[0].ticket_id).toBeNull();
     });
@@ -713,7 +815,7 @@ describe('telephony link-to-ticket', () => {
       const result = await createTicketFromTelephonyCall({ callRecordId: 'call-1' });
 
       expect(result.success).toBe(false);
-      expect(result.error).toMatch(/Resolve this call/);
+      expect(result.error).toBe('assign');
       expect(createTicketMock).not.toHaveBeenCalled();
     });
 
@@ -724,7 +826,7 @@ describe('telephony link-to-ticket', () => {
       const result = await createTicketFromTelephonyCall({ callRecordId: 'call-1' });
 
       expect(result.success).toBe(false);
-      expect(result.error).toMatch(/default board/);
+      expect(result.error).toBe('board');
       expect(createTicketMock).not.toHaveBeenCalled();
     });
 
@@ -735,12 +837,32 @@ describe('telephony link-to-ticket', () => {
       const result = await createTicketFromTelephonyCall({ callRecordId: 'call-1' });
 
       expect(result.success).toBe(false);
-      expect(result.error).toMatch(/default priority/);
+      expect(result.error).toBe('priority');
       expect(createTicketMock).not.toHaveBeenCalled();
     });
   });
 
   describe('overview authorization', () => {
+    it('filters the log and direct picker by interaction scope and hides the unattributed queue', async () => {
+      addCall();
+      vi.mocked(resolveNarrowedReadScope).mockImplementation(async (_, { resourceType }) =>
+        resourceType === 'interaction' ? { bundleRules: [] } as any : null);
+      vi.mocked(applyReadScope).mockImplementation(query => { query.where('interaction_id', 'other'); });
+      expect(await getTelephonyOverview()).toMatchObject({ recentCalls: [], unresolvedCalls: [], canReadQueue: false, canResolve: false, canResolveChats: true });
+      expect(await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).toMatchObject({ tickets: [] });
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: false });
+      expect(createTicketMock).not.toHaveBeenCalled();
+    });
+
+    it('scopes both the picker and a direct ticket link', async () => {
+      addCall();
+      vi.mocked(resolveNarrowedReadScope).mockImplementation(async (_, { resourceType }) =>
+        resourceType === 'ticket' ? { bundleRules: [] } as any : null);
+      vi.mocked(applyReadScope).mockImplementation(query => { query.where('ticket_id', 'ticket-3'); });
+      expect(await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).toMatchObject({ tickets: [] });
+      expect(await linkTelephonyCallToTicket({ callRecordId: 'call-1', ticketId: 'ticket-1' })).toMatchObject({ success: false });
+    });
+
     it('T044: the call log is refused to a client-portal user', async () => {
       addCall();
       hoisted.state.mockUser = { user_id: 'portal-1', user_type: 'client' };
@@ -773,20 +895,29 @@ describe('telephony link-to-ticket', () => {
 
       const result = await getTelephonyOverview();
 
-      expect(result).toMatchObject({ success: true, available: true, canManage: false, canResolve: true });
+      expect(result).toMatchObject({ success: true, available: true, canManage: false, canResolve: false });
       expect(result.recentCalls).toHaveLength(1);
+      expect(result.recentCalls[0]).toMatchObject({ matchedClientId: null, candidates: [], ticketId: null });
+    });
+
+    it('keeps client summaries read-only without contact access', async () => {
+      addCall();
+      hasPermissionMock.mockImplementation(async (_user, resource) => resource !== 'contact');
+      const overview = await getTelephonyOverview();
+      expect(overview.recentCalls[0].matchedClientId).toBe('client-1');
+      expect(overview).toMatchObject({ canCreateCallTicket: false, canLinkCallTicket: false });
     });
 
     it('T044: interaction read without create sees the queue but may not resolve', async () => {
       addCall();
       hasPermissionMock.mockImplementation(
         async (_user: unknown, resource: string, ...rest: unknown[]) =>
-          resource === 'interaction' && rest[0] === 'read',
+          ['interaction', 'contact', 'client'].includes(resource) && rest[0] === 'read',
       );
 
       const result = await getTelephonyOverview();
 
-      expect(result).toMatchObject({ success: true, canManage: false, canResolve: false });
+      expect(result).toMatchObject({ success: true, canManage: false, canReadQueue: true, canResolve: false });
     });
 
     it('T016: returns one card per registry entry, each with providerAvailability', async () => {
@@ -795,7 +926,7 @@ describe('telephony link-to-ticket', () => {
       const result = await getTelephonyOverview();
 
       expect(result.available).toBe(true);
-      expect(result.providers.map((card) => card.provider)).toEqual(['teams-phone', '3cx', 'yeastar']);
+      expect(result.providers.map((card) => card.provider)).toEqual(['teams-phone', '3cx', 'yeastar', 'zoom-phone']);
       for (const card of result.providers) {
         expect(card.providerAvailability).toMatchObject({ enabled: true, reason: 'enabled' });
       }
@@ -850,7 +981,7 @@ describe('telephony link-to-ticket', () => {
       expect(resolveCallMatchMock).not.toHaveBeenCalled();
     });
 
-    it('T010: interaction create alone lets a dispatcher resolve a call', async () => {
+    it('T010: interaction create alone cannot reveal a hidden interaction', async () => {
       hasPermissionMock.mockImplementation(
         async (_user: unknown, resource: string, ...rest: unknown[]) =>
           resource === 'interaction' && rest[0] === 'create',
@@ -858,8 +989,8 @@ describe('telephony link-to-ticket', () => {
 
       const result = await resolveTelephonyCall({ callRecordId: 'call-1', contactId: 'contact-1' });
 
-      expect(result).toEqual({ success: true, interactionId: 'interaction-new' });
-      expect(resolveCallMatchMock).toHaveBeenCalled();
+      expect(result.success).toBe(false);
+      expect(resolveCallMatchMock).not.toHaveBeenCalled();
     });
 
     it('T044: resolving is refused when the release feature is disabled', async () => {
@@ -876,7 +1007,20 @@ describe('telephony link-to-ticket', () => {
       expect(resolveCallMatchMock).not.toHaveBeenCalled();
     });
 
+    it('supplies voicemail defaults only for entitled Zoom calls', async () => {
+      addCall({ interaction_id: null });
+      await resolveTelephonyCall({ callRecordId: 'call-1', clientId: 'client-1' });
+      const [{ getVoicemailTicketDefaults }] = resolveCallMatchMock.mock.calls[0];
+      providerAvailabilityMock.mockResolvedValueOnce({ enabled: false });
+      expect(await getVoicemailTicketDefaults!('zoom-phone')).toBeNull();
+      expect(ticketDefaultsMock).not.toHaveBeenCalled();
+      expect(await getVoicemailTicketDefaults!('zoom-phone')).toEqual({
+        boardId: 'board-1', statusId: 'status-open', priorityId: 'priority-normal',
+      });
+    });
+
     it('T010: an authorized resolve stamps the acting user onto the match', async () => {
+      addCall({ interaction_id: null });
       const result = await resolveTelephonyCall({ callRecordId: 'call-1', contactId: 'contact-1' });
 
       expect(result).toEqual({ success: true, interactionId: 'interaction-new' });
@@ -884,7 +1028,7 @@ describe('telephony link-to-ticket', () => {
         tenantId: 'tenant-1',
         callRecordId: 'call-1',
         contactId: 'contact-1',
-        actingUserId: 'user-1',
+        user: hoisted.state.mockUser,
       }));
     });
   });

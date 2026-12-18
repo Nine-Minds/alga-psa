@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   templateImages: [] as any[],
   portalScope: 'client',
   deniedPermission: '',
+  rows: {} as Record<string, unknown[]>,
   failingTable: null as string | null,
 }));
 
@@ -18,6 +19,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (_trx: unknown, tenant: string) => ({
     tenantJoin: (query: unknown) => query,
     table: (table: string) => {
+      let entityTypes: string[] | undefined;
       let excludedCreator: string | undefined;
       let states: string[] = [];
       const rows = () => (table === state.failingTable
@@ -26,11 +28,11 @@ vi.mock('@alga-psa/db', () => ({
           ? state.descriptionSessions.filter(row => row.tenant === tenant && row.created_by !== excludedCreator && (!states.length || states.includes(row.state)))
           : table === 'project_tasks as pt' ? state.projectTasks
           : table === 'tickets' ? state.tickets
-          : table === 'project_template_task_images' ? state.templateImages : []));
+          : table === 'project_template_task_images' ? state.templateImages : (state.rows[table] ?? []).filter((row: any) => !entityTypes || entityTypes.includes(row.entity_type))));
       const query: any = {
-        where: () => query,
+        where: (filter: any) => { if (filter?.entity_type) entityTypes = [filter.entity_type]; return query; },
         whereNot: (condition: { created_by?: string }) => { excludedCreator = condition.created_by; return query; },
-        whereIn: (column: string, values: string[]) => { if (column === 'state') states = values; return query; },
+        whereIn: (column: string, values: string[]) => { if (column === 'state') states = values; if (column === 'entity_type') entityTypes = values; return query; },
         orderBy: () => query,
         modify: () => query,
         select: () => query,
@@ -79,6 +81,7 @@ beforeEach(() => {
   state.templateImages = [];
   state.portalScope = 'client';
   state.deniedPermission = '';
+  state.rows = {};
   state.failingTable = null;
   errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -275,4 +278,23 @@ describe('client access to committed task-description images', () => {
       await expect(authorizeAndRedactDocuments(trx, 't1', user, [image], undefined, associations)).resolves.toEqual([]);
     },
   );
+});
+
+it('keeps a Zoom transcript in its original scope when a linked contact moves', async () => {
+  state.rows = {
+    contacts: [{ contact_name_id: 'contact', client_id: 'new' }],
+    'telephony_call_artifacts as a': [{ document_id: 'd1', matched_client_id: 'original' }],
+    document_associations: documents.flatMap(({ document_id }) => [
+      { document_id, entity_type: 'client', entity_id: 'original' },
+      { document_id, entity_type: 'contact', entity_id: 'contact' },
+    ]),
+  };
+  const read = (client: string) => {
+    state.resolveBundleRules = async () => [
+      { id: 'scope', resource: 'document', action: 'read', templateKey: 'selected_clients', selectedClientIds: [client] },
+    ];
+    return authorizeAndRedactDocuments(trx, 't1', user, documents);
+  };
+  expect(await read('new')).toEqual([documents[1]]);
+  expect(await read('original')).toEqual(documents);
 });

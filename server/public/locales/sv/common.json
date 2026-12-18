@@ -1955,6 +1955,7 @@
   },
   "callLink": {
     "teamsCall": "Ring i Microsoft Teams",
+    "zoomPhoneCall": "Ring via Zoom Phone",
     "threecxCall": "Ring via 3CX",
     "threecxDialing": "Ringer från din 3CX-anknytning",
     "threecxFailed": "Det gick inte att ringa samtalet via telefonväxeln",

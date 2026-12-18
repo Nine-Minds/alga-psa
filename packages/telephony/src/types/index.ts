@@ -15,7 +15,7 @@ export type CallModality = (typeof CALL_MODALITIES)[number];
 export const CALL_MATCH_STATUSES = ['matched', 'ambiguous', 'unmatched', 'resolved'] as const;
 export type CallMatchStatus = (typeof CALL_MATCH_STATUSES)[number];
 
-export const TELEPHONY_PROVIDERS = ['teams-phone', '3cx', 'yeastar'] as const;
+export const TELEPHONY_PROVIDERS = ['teams-phone', '3cx', 'yeastar', 'zoom-phone'] as const;
 export type TelephonyProviderKind = (typeof TELEPHONY_PROVIDERS)[number];
 
 export const canonicalPhoneNumberSchema = z.object({
@@ -108,6 +108,8 @@ export interface TelephonyCallRecordRow {
   auto_ticket_state: 'deferred' | 'done' | 'skipped' | null;
   raw: Record<string, unknown>;
   artifact_status: CallArtifactStatus;
+  ticket_unlinked?: boolean;
+  voicemail_ticket_due_at?: string | Date | null;
   artifact_fetch_attempts: number;
   last_artifact_fetch_at: string | Date | null;
   created_at: string | Date;
@@ -139,7 +141,7 @@ export interface TelephonyChatRecordRow {
   updated_at: string | Date;
 }
 
-export const CALL_ARTIFACT_TYPES = ['recording', 'transcript'] as const;
+export const CALL_ARTIFACT_TYPES = ['recording', 'transcript', 'voicemail'] as const;
 export type CallArtifactType = (typeof CALL_ARTIFACT_TYPES)[number];
 
 /**
@@ -166,6 +168,7 @@ export interface TelephonyCallArtifactRow {
   artifact_id: string;
   call_record_id: string;
   artifact_type: CallArtifactType;
+  filed_ticket_ids?: string[];
   provider_artifact_id: string;
   content_url: string | null;
   document_id: string | null;
@@ -190,6 +193,7 @@ export interface TelephonyProviderRow {
    * every matched call, which is what the toggle alone always meant.
    */
   auto_ticket_directions: string[] | null;
+  voicemail_create_tickets: boolean;
   subscription_id: string | null;
   subscription_expires_at: string | Date | null;
   webhook_secret: string | null;

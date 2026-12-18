@@ -1955,6 +1955,7 @@
   },
   "callLink": {
     "teamsCall": "Appeler dans Microsoft Teams",
+    "zoomPhoneCall": "Appeler via Zoom Phone",
     "threecxCall": "Appeler via 3CX",
     "threecxDialing": "Numérotation depuis votre extension 3CX",
     "threecxFailed": "Le PBX n'a pas pu passer l'appel",

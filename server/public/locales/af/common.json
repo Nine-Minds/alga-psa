@@ -1961,7 +1961,8 @@
     "yeastarCall": "Bel via Yeastar",
     "yeastarDialing": "Nommer word vanaf u Yeastar-bynommer geskakel",
     "yeastarFailed": "Die PBX kon nie die oproep maak nie.",
-    "callMenu": "Bel hierdie nommer"
+    "callMenu": "Bel hierdie nommer",
+    "zoomPhoneCall": "Bel via Zoom Phone"
   },
   "unsavedChangesGuard": {
     "title": "Wil u die wysigings wat nog nie gestoor is nie, verwerp?",

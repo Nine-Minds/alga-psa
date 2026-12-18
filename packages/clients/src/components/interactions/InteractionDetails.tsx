@@ -30,7 +30,7 @@ import {
 import { findUserByIdAsync, getCurrentUserAsync } from '../../lib/usersHelpers';
 import { buildInteractionTimeEntryContext } from '../../lib/timeEntryContext';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface InteractionDetailsProps {
   interaction: IInteraction;
@@ -96,6 +96,7 @@ export const onlineMeetingArtifactsEnabled = (edition = process.env.NEXT_PUBLIC_
 const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: initialInteraction, onInteractionDeleted, onInteractionUpdated, isInDrawer = false }) => {
   const [interaction, setInteraction] = useState<IInteraction>(initialInteraction);
   const { t } = useTranslation('msp/clients');
+  const { locale } = useFormatters();
   const { openDrawer, goBack, closeDrawer } = useDrawer();
   const clientDrawer = useClientDrawer();
   const { launchTimeEntry, renderAgentSchedule } = useSchedulingCallbacks();
@@ -190,7 +191,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   console.log('Current interaction state:', interaction);
 
   const formatDate = (date: Date) => {
-    return new Date(date).toLocaleString('en-US', {
+    return new Date(date).toLocaleString(locale, {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -467,7 +468,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                 <div className="space-y-2">
                   {onlineMeeting.artifacts.map((artifact) => {
                     const createdAt = artifact.created_date_time
-                      ? new Date(artifact.created_date_time).toLocaleString()
+                      ? new Date(artifact.created_date_time).toLocaleString(locale)
                       : null;
                     const artifactLabel = artifact.artifact_type === 'transcript'
                       ? t('interactions.onlineMeeting.viewTranscript', { defaultValue: 'View transcript' })
@@ -527,12 +528,13 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
             className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-4"
           >
             <span className="text-sm font-bold">
-              {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call recording and transcript' })}
+              {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call audio and transcripts' })}
             </span>
             {callArtifacts.map((artifact) => {
               const createdAt = artifact.createdDateTime
-                ? new Date(artifact.createdDateTime).toLocaleString()
+                ? new Date(artifact.createdDateTime).toLocaleString(locale)
                 : null;
+              const isVoicemail = artifact.artifactType === 'voicemail';
               const isTranscript = artifact.artifactType === 'transcript';
               const transcriptDocumentId = isTranscript ? artifact.documentId : null;
               const recordingUrl = !isTranscript && artifact.fileId
@@ -554,7 +556,9 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                     <span className="font-medium">
                       {isTranscript
                         ? t('interactions.onlineMeeting.transcriptArtifact', { defaultValue: 'Transcript' })
-                        : t('interactions.onlineMeeting.recordingArtifact', { defaultValue: 'Recording' })}
+                        : isVoicemail
+                          ? t('interactions.callArtifacts.voicemail', { defaultValue: 'Voicemail' })
+                          : t('interactions.onlineMeeting.recordingArtifact', { defaultValue: 'Recording' })}
                     </span>
                     {createdAt && <span className="text-[rgb(var(--color-text-500))]">{createdAt}</span>}
                   </div>
@@ -575,7 +579,9 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                       size="sm"
                     >
                       <a href={recordingUrl!} target="_blank" rel="noopener noreferrer">
-                        {t('interactions.callArtifacts.downloadRecording', { defaultValue: 'Download recording' })}
+                        {isVoicemail
+                          ? t('interactions.callArtifacts.downloadVoicemail', { defaultValue: 'Download voicemail' })
+                          : t('interactions.callArtifacts.downloadRecording', { defaultValue: 'Download recording' })}
                       </a>
                     </Button>
                   )}

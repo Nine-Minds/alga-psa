@@ -78,13 +78,17 @@ export function Input({
     [forwardedRef]
   );
 
+  // Reflection metadata can be forwarded to automation clients.
+  const reflectedValue = props.type?.toLowerCase() !== 'password' && typeof value === 'string'
+    ? value : undefined;
+
   // Use provided data-automation-id or register normally
   const { automationIdProps: textProps, updateMetadata } = useAutomationIdAndRegister<FormFieldComponent>({
     id,
     type: 'formField',
     fieldType: 'textField',
     label,
-    value: typeof value === 'string' ? value : undefined,
+    value: reflectedValue,
     disabled,
     required
   }, () => [
@@ -105,13 +109,13 @@ export function Input({
   useEffect(() => {
     if (updateMetadata) {
       updateMetadata({
-        value: typeof value === 'string' ? value : undefined,
+        value: reflectedValue,
         label,
         disabled,
         required
       });
     }
-  }, [value, updateMetadata, label, disabled, required]);
+  }, [reflectedValue, updateMetadata, label, disabled, required]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!isComposing.current && preserveCursor) {

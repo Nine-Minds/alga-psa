@@ -1078,6 +1078,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'telemetry_consent_log', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'telemetry_consent_log_tenant_foreign' },
   { child: 'telemetry_consent_log', parent: 'users', column: 'user_id', deleteRule: 'CASCADE', name: 'telemetry_consent_log_tenant_user_id_foreign' },
   { child: 'telephony_call_artifacts', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'telephony_call_artifacts_tenant_foreign' },
+  { child: 'zoom_phone_pending_media', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'zoom_phone_pending_media_tenant_foreign' },
   { child: 'telephony_call_intents', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'telephony_call_intents_tenant_foreign' },
   { child: 'telephony_call_records', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'telephony_call_records_tenant_foreign' },
   { child: 'telephony_call_ticket_claims', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'telephony_call_ticket_claims_tenant_foreign' },

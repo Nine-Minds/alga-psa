@@ -1704,13 +1704,25 @@
       "title": "Letzte Interaktionen",
       "statusesLoadFailed": "Interaktionsstatus konnten nicht geladen werden. Versuchen Sie es erneut."
     },
+    "callJournal": {
+      "unknownNumber": "Unbekannte Nummer",
+      "inbound": "Eingehender Anruf von {{number}}",
+      "outbound": "Ausgehender Anruf an {{number}}",
+      "missed": "Verpasster Anruf von {{number}}",
+      "voicemailTitle": "Sprachnachricht von {{number}}",
+      "from": "Von",
+      "to": "An",
+      "duration": "Dauer"
+    },
     "callArtifacts": {
-      "sectionTitle": "Anrufaufzeichnung und Transkript",
+      "sectionTitle": "Anrufaudio und Transkripte",
       "viewTranscript": "Transkript anzeigen",
       "downloadRecording": "Aufzeichnung herunterladen",
       "transcriptTitle": "Anruftranskript",
       "loading": "Transkript wird geladen …",
-      "loadFailed": "Das Transkript konnte nicht geladen werden."
+      "loadFailed": "Das Transkript konnte nicht geladen werden.",
+      "voicemail": "Sprachnachricht",
+      "downloadVoicemail": "Sprachnachricht herunterladen"
     },
     "details": {
       "title": "Interaktionsdetails",
@@ -2171,6 +2183,7 @@
     "pinGrantsHelp": "Ein Portalbenutzer ohne Einschränkung auf Abrechnungssegmente sieht derzeit alle Profile seines Kunden. Nach der Zusammenführung wären das alle Profile des Zielkunden. Bleibt diese Option aktiv, werden die heute gültigen Segmente festgeschrieben.",
     "pinGrantsCount": "{{count}} Portalbenutzer betroffen",
     "groupRenames": "Sichtbarkeitsgruppen zur Vermeidung von Namenskonflikten umbenannt",
+    "callRecords": "Anrufprotokolle",
     "previewHeading": "Was übernommen wird",
     "profilesHeading": "Abrechnungsprofile nach der Zusammenführung",
     "confirmLabel": "Geben Sie zur Bestätigung „{{name}}“ ein",

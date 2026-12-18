@@ -1,7 +1,8 @@
+import { queueVoicemailTicket } from './voicemail';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { TelephonyCallArtifactRow, TelephonyCallRecordRow } from '../types';
-import { buildCallInteractionTitle } from '../lib/callInteractions';
+import { resolveCallJournal, buildCallInteractionTitle } from '../lib/callInteractions';
 import {
   appendCallSummaryToInteraction,
   createCallTranscriptDocument,
@@ -15,6 +16,8 @@ export interface AttachProvidedTranscriptInput {
   summary?: string | null;
   /** Defaults to 'report-call': the transcript arrived with the call itself. */
   providerArtifactId?: string;
+  /** Voicemail transcripts may arrive while audio is still being fetched. */
+  preservePendingDownloads?: boolean;
   createdDateTime?: string | Date | null;
   actorUserId?: string | null;
   isClientVisible?: boolean;
@@ -58,7 +61,7 @@ export async function attachProvidedTranscript(
 
     const call: TelephonyCallRecordRow | undefined = await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
-      .first();
+      .forUpdate().first();
     if (!call) {
       return { status: 'skipped' as const, reason: 'not_found' as const };
     }
@@ -80,11 +83,14 @@ export async function attachProvidedTranscript(
         return { status: 'skipped' as const, reason: 'no_owner' as const };
       }
 
+      const journal = await resolveCallJournal(trx, input.tenantId, call.provider);
       documentId = await createCallTranscriptDocument({
+        transcriptLabel: journal?.('callArtifacts.transcriptTitle', 'Call transcript'),
         tenantId: input.tenantId,
         knex: trx,
         callRecordId: call.call_record_id,
         title: buildCallInteractionTitle({
+          journal,
           direction: call.direction,
           callerNumberE164: call.caller_number_e164,
           callerNumberRaw: call.caller_number_raw,
@@ -99,8 +105,9 @@ export async function attachProvidedTranscript(
           transcriptContent: transcription,
         },
         actorUserId: owner,
-        clientId: call.matched_client_id,
-        contactNameId: call.matched_contact_id,
+        clientId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_client_id,
+        provider: call.provider,
+        contactNameId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_contact_id,
         interactionId: call.interaction_id,
         isClientVisible: input.isClientVisible ?? false,
       });
@@ -129,6 +136,12 @@ export async function attachProvidedTranscript(
       artifactId = (inserted as any).artifact_id as string;
     }
 
+    if (!existing?.document_id && input.preservePendingDownloads && await db.table('telephony_call_artifacts')
+      .where({ call_record_id: call.call_record_id, artifact_type: 'voicemail', provider_artifact_id: providerArtifactId })
+      .whereNotNull('document_id').first('artifact_id')) {
+      await queueVoicemailTicket(db, call);
+    }
+
     const summaryAppended = await appendCallSummaryToInteraction({
       db,
       interactionId: call.interaction_id,
@@ -136,13 +149,18 @@ export async function attachProvidedTranscript(
       now: timestamp,
     });
 
-    await db.table('telephony_call_records')
+    const pendingDownload = input.preservePendingDownloads && await db.table('telephony_call_artifacts')
       .where({ call_record_id: call.call_record_id })
-      .update({
-        artifact_status: 'ready',
-        last_artifact_fetch_at: timestamp,
-        updated_at: timestamp,
-      });
+      .whereNotNull('content_url').whereNull('file_id').whereNull('document_id').first('artifact_id');
+    if (!pendingDownload) {
+      await db.table('telephony_call_records')
+        .where({ call_record_id: call.call_record_id })
+        .update({
+          artifact_status: 'ready',
+          last_artifact_fetch_at: timestamp,
+          updated_at: timestamp,
+        });
+    }
 
     return {
       status: 'attached' as const,

@@ -226,6 +226,11 @@ class FakeQueryBuilder {
     return this;
   }
 
+  // Not evaluated here: the Zoom Phone database suite covers the call media restriction.
+  whereNotExists(): this {
+    return this;
+  }
+
   then<TResult1 = TableRow[], TResult2 = never>(
     onfulfilled?: ((value: TableRow[]) => TResult1 | PromiseLike<TResult1>) | null,
     onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null

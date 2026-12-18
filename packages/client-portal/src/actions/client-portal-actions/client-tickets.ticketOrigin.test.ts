@@ -106,7 +106,7 @@ function makeChainable(result: any = []) {
   const builder: any = {};
   for (const method of [
     'select', 'distinct', 'where', 'whereRaw', 'whereNotNull', 'whereIn',
-    'orWhereIn', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
+    'orWhereIn', 'whereNotExists', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
   ]) {
     builder[method] = vi.fn(() => builder);
   }

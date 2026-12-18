@@ -64,6 +64,8 @@ export interface QuickCallSaveResult {
   completed?: QuickCallStep[];
   /** The step that failed, when one did. */
   failedStep?: QuickCallStep;
+  /** The ticket is saved, but the call belongs to another client and stays there. */
+  callNotLinked?: boolean;
 }
 
 export interface QuickCallSaveInput {
@@ -396,6 +398,7 @@ export const saveQuickCallTicket = withAuth(async (
     ticketNumber = (created as { ticket_number?: string }).ticket_number;
   }
   completed.push('ticket');
+  let callNotLinked = false;
 
   // Step 2 — the call. Settling the claim is what makes this ticket the call's
   // ticket, and what the auto-ticket tail reads to stand down.
@@ -418,7 +421,9 @@ export const saveQuickCallTicket = withAuth(async (
         ticketId,
         knex,
       });
-      if (!attached.wonRace) {
+      if (attached.refused) {
+        callNotLinked = true;
+      } else if (!attached.wonRace) {
         // Another ticket already owns this call (an abandoned claim whose
         // deferral was re-checked, or a second technician linking it). The
         // notes and time follow the call rather than stand alone.
@@ -432,6 +437,15 @@ export const saveQuickCallTicket = withAuth(async (
         }
         ticketId = attached.ticketId;
       }
+    } else {
+      // Counts too while the hangup is still to come.
+      callNotLinked = await telephony.claimClientConflictsWithNumber({
+        knex,
+        tenantId: tenant,
+        provider: claim.provider,
+        phoneNumberE164: claim.phone_number_e164,
+        clientId: party.clientId,
+      });
     }
     completed.push('call');
   }
@@ -565,7 +579,7 @@ export const saveQuickCallTicket = withAuth(async (
     completed.push('close');
   }
 
-  return { success: true, ticketId, ticketNumber, completed };
+  return { success: true, ticketId, ticketNumber, completed, ...(callNotLinked ? { callNotLinked } : {}) };
 });
 
 /** A period row's date column as a calendar date, whether pg gave a Date or a string. */

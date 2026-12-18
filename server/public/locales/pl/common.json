@@ -1973,6 +1973,7 @@
   },
   "callLink": {
     "teamsCall": "Zadzwoń w Microsoft Teams",
+    "zoomPhoneCall": "Zadzwoń przez Zoom Phone",
     "threecxCall": "Zadzwoń przez 3CX",
     "threecxDialing": "Wybieranie numeru z Twojego numeru wewnętrznego 3CX",
     "threecxFailed": "Centrala nie mogła nawiązać połączenia",

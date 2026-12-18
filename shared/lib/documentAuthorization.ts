@@ -124,9 +124,12 @@ async function resolveDocumentAuthorizationRecords(
   tenant: string,
   user: IUser,
   documents: DocumentAuthorizationInput[],
-  associationOverrides?: Map<string, DocumentAssociationRow[]>,
+  associationOverrides: Map<string, DocumentAssociationRow[]> | undefined,
   /** The clients this subject stands for; empty for a subject with none (MSP staff). */
-  readerClientIds: string[] = []
+  readerClientIds: string[],
+  deniedDocuments: Set<string>,
+  readableTicketIds: Set<string>,
+  callInteractionClientId?: string,
 ): Promise<Map<string, AuthorizationRecord>> {
   const documentIds = documents.map((doc) => doc.document_id);
   const records = new Map<string, AuthorizationRecord>();
@@ -252,6 +255,17 @@ async function resolveDocumentAuthorizationRecords(
       : Promise.resolve([]),
   ]);
 
+  // A contact or ticket can move after a call was filed. Neither the
+  // existing contact nor the ticket may expand the call's client scope.
+  const callClients = new Map<string, string | null>();
+  if (!associationOverrides && (contactIds.size || ticketIds.size)) {
+    const media = scopedDb.table('telephony_call_artifacts as a').whereIn('a.document_id', documentIds);
+    scopedDb.tenantJoin(media, 'telephony_call_records as c', 'a.call_record_id', 'c.call_record_id');
+    for (const row of await media.where('c.provider', 'zoom-phone').select('a.document_id', 'c.matched_client_id')) {
+      callClients.set(row.document_id, row.matched_client_id);
+    }
+  }
+
   const contactClientById = new Map<string, string | null>();
   for (const row of contactClientRows) {
     contactClientById.set(row.contact_name_id, row.client_id ?? null);
@@ -294,8 +308,18 @@ async function resolveDocumentAuthorizationRecords(
     const directClientAssociations = documentAssociations.filter((association) => association.entity_type === 'client');
     const userAssociations = documentAssociations.filter((association) => association.entity_type === 'user');
     const teamAssociations = documentAssociations.filter((association) => association.entity_type === 'team');
-    const contactAssociations = documentAssociations.filter((association) => association.entity_type === 'contact');
+    const callClient = callClients.get(document.document_id);
+    const contactAssociations = documentAssociations.filter((association) => association.entity_type === 'contact'
+      && (callClient === undefined || (callClient && contactClientById.get(association.entity_id) === callClient)));
     const ticketAssociations = documentAssociations.filter((association) => association.entity_type === 'ticket');
+    // Even an unrestricted document grant must not turn access to a
+    // transferred ticket into access to the previous client's voicemail.
+    // The call's own interaction does not depend on where the ticket went.
+    if (!callInteractionClientId && callClient !== undefined && ticketAssociations.length
+      && !ticketAssociations.some(link => callClient && ticketClientById.get(link.entity_id) === callClient
+        && readableTicketIds.has(link.entity_id))) {
+      deniedDocuments.add(document.document_id);
+    }
     const projectTaskAssociations = documentAssociations.filter((association) => association.entity_type === 'project_task');
     const contractAssociations = documentAssociations.filter((association) => association.entity_type === 'contract');
     const quoteAssociations = documentAssociations.filter((association) => association.entity_type === 'quote');
@@ -349,6 +373,14 @@ async function resolveDocumentAuthorizationRecords(
       if (clientId) candidateClientIds.add(clientId);
     }
 
+    if (callClient !== undefined) {
+      for (const id of candidateClientIds) if (id !== callClient) candidateClientIds.delete(id);
+    }
+    if (callInteractionClientId) {
+      candidateClientIds.clear();
+      candidateClientIds.add(callInteractionClientId);
+    }
+
     const clientId = user.clientId && candidateClientIds.has(user.clientId)
       ? user.clientId
       : (candidateClientIds.values().next().value ?? null);
@@ -368,9 +400,14 @@ async function resolveDocumentAuthorizationRecords(
       ),
       // The tickets the document is attached to, for the seat resolver's record guards. A ticket that no longer
       // exists is not listed, as the SQL facet (`applyAttachedTickets`) joins to tickets.
-      attachedTickets: ticketAssociations.flatMap((association) => ticketClientById.has(association.entity_id)
-        ? [{ clientId: ticketClientById.get(association.entity_id) ?? null, boardId: ticketBoardById.get(association.entity_id) ?? null }]
-        : []),
+      attachedTickets: ticketAssociations.flatMap(({ entity_id }) => {
+        const ticketClient = ticketClientById.get(entity_id);
+        if (ticketClient === undefined) return [];
+        return [{
+          clientId: callClient === undefined || ticketClient === callClient ? ticketClient : null,
+          boardId: ticketBoardById.get(entity_id) ?? null,
+        }];
+      }),
     });
   }
 
@@ -399,6 +436,10 @@ export async function authorizeAndRedactDocuments<T extends IDocument>(
  * read checks (asset links, client visibility, comment attachments). `update` and `delete` are then
  * decided by the kernel's mutation path, which itself refuses a record the subject's read rules do not
  * allow before it evaluates the write rules. Coarse document RBAC stays with the caller.
+ *
+ * `callInteractionClientId` is for Zoom call media reached through the call's own interaction. The caller
+ * must have checked that the user can read that interaction and that it is still on the call's client. It
+ * replaces ticket access for a read only; every other document rule applies, against that client.
  */
 export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   trx: Knex.Transaction,
@@ -407,7 +448,8 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   documents: T[],
   action: DocumentAuthorizationAction,
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
-  associationOverrides?: Map<string, DocumentAssociationRow[]>
+  associationOverrides?: Map<string, DocumentAssociationRow[]>,
+  callInteractionClientId?: string
 ): Promise<T[]> {
   if (documents.length === 0) {
     return [];
@@ -431,8 +473,11 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
     for (const asset of await filterReadableAssets(trx, tenant, context, assets)) readableAssetIds.add(asset.asset_id);
   }
   const deniedDocuments = new Set(assetLinks.filter(link => !readableAssetIds.has(link.entity_id)).map(link => link.document_id));
+  const readableTicketIds = new Set<string>();
+  const interactionClientId = action === 'read' ? callInteractionClientId : undefined;
+  const ticketAccessSubstitute = interactionClientId ? async () => true : verifiedRecipientLifecycleAccess;
   for (const id of await deniedTaskDocuments(trx, tenant, user, documents, associationOverrides,
-    action === 'read' ? verifiedRecipientLifecycleAccess : undefined)) deniedDocuments.add(id);
+    action === 'read' ? ticketAccessSubstitute : undefined, readableTicketIds)) deniedDocuments.add(id);
   // Uncommitted task-description images belong to their editor's uploader.
   // This narrows the normal document policy; it never grants document access.
   for (const id of await deniedTaskDescriptionDrafts(trx, tenant, user.user_id, documents.map(doc => doc.document_id), action)) {
@@ -470,7 +515,10 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
       is_client_visible: document.is_client_visible,
     })),
     associationOverrides,
-    readerClientIds
+    readerClientIds,
+    deniedDocuments,
+    readableTicketIds,
+    interactionClientId,
   );
 
   // The article's OWN document carries the body, so a direct document or file URL must be refused too —
@@ -661,6 +709,21 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
         .whereIn(`${alias}.entity_id`, entityIds);
       pinTenant(this, alias);
     });
+  // SQL counterpart of the call-client check above, including lists and
+  // counts computed before per-document authorization.
+  const excludeForeignCalls = (builder: Knex.QueryBuilder, clientIds: string[] | Knex.QueryBuilder) =>
+    builder.whereNotExists(function foreignCall(this: Knex.QueryBuilder) {
+      this.select(this.client.raw('1')).from('telephony_call_artifacts as scope_media')
+        .join('telephony_call_records as scope_call', function callJoin(this: Knex.JoinClause) {
+          this.on('scope_call.tenant', 'scope_media.tenant').andOn('scope_call.call_record_id', 'scope_media.call_record_id');
+        })
+        .whereRaw('?? = ??', ['scope_media.tenant', `${d}.tenant`])
+        .whereRaw('?? = ??', ['scope_media.document_id', `${d}.document_id`])
+        .where('scope_call.provider', 'zoom-phone')
+        .where(q => q.whereNull('scope_call.matched_client_id').orWhereNotIn('scope_call.matched_client_id', clientIds));
+      pinTenant(this, 'scope_media', 'scope_call');
+    });
+
   const denyUnless = (builder: Knex.QueryBuilder, ids: string[], apply: (nonEmpty: string[]) => void) => {
     const nonEmpty = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.length > 0)));
     if (nonEmpty.length === 0) builder.whereRaw('1 = 0');
@@ -686,6 +749,7 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
             .where('scope_dt.entity_type', 'ticket')
             .whereRaw(negate ? `not ${inScope}` : inScope, params);
           pinTenant(this, 'scope_dt', 't');
+          if (!negate) excludeForeignCalls(this, scope.clientIds);
         };
         if (negate) this_.whereNotExists(attached);
         else this_.whereExists(attached);
@@ -713,10 +777,13 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
         pinTenant(this, 'scope_parent', 'scope_kb');
       });
     },
-    applyClients: parentVisibleViaChildClients(
-      { table: 'document_associations', parentKeyColumn: 'document_id', alias: 'scope_da' },
-      { tenantRef: `${d}.tenant`, keyRef: `${d}.document_id`, tenant }
-    ),
+    applyClients(builder, clientIds) {
+      parentVisibleViaChildClients(
+        { table: 'document_associations', parentKeyColumn: 'document_id', alias: 'scope_da' },
+        { tenantRef: `${d}.tenant`, keyRef: `${d}.document_id`, tenant }
+      )(builder, clientIds);
+      excludeForeignCalls(builder, clientIds);
+    },
     applyAssignedUsers(builder, userIds) {
       denyUnless(builder, userIds, (ids) => associationOfType(builder, 'user', ids, 'scope_assigned'));
     },
@@ -747,6 +814,11 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
                     .where('scope_contact.entity_type', 'contact')
                     .where('scope_contact.entity_id', options.contactId as string);
                   pinTenant(this, 'scope_contact');
+                  const client = this.client.queryBuilder().from('contacts as owner_contact').select('client_id')
+                    .whereRaw('owner_contact.tenant = scope_contact.tenant')
+                    .whereRaw('owner_contact.contact_name_id = scope_contact.entity_id').whereNotNull('client_id');
+                  pinTenant(client, 'owner_contact');
+                  excludeForeignCalls(this, client);
                 }).orWhereIn(`${d}.created_by`, ids);
               } else {
                 this.whereIn(`${d}.created_by`, ids);

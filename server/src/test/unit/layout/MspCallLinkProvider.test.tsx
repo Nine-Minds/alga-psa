@@ -5,7 +5,7 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCallLinkContext } from '@alga-psa/ui/components/CallLink';
+import { TELEPHONY_CONNECTION_CHANGED, useCallLinkContext } from '@alga-psa/ui/components/CallLink';
 import { MspCallLinkProvider } from '@/components/layout/MspCallLinkProvider';
 
 const hoisted = vi.hoisted(() => ({
@@ -29,6 +29,7 @@ function StateProbe() {
   const state = useCallLinkContext();
   return (
     <div>
+      <span>{state.zoomPhoneConnected ? 'zoom-connected' : 'zoom-disconnected'}</span>
       <span>{state.teamsCallEnabled ? 'teams-active' : 'teams-inactive'}</span>
       <span>{state.teamsPhoneConnected ? 'phone-connected' : 'phone-disconnected'}</span>
     </div>
@@ -58,6 +59,16 @@ describe('MspCallLinkProvider', () => {
     await waitFor(() => expect(screen.getByText('teams-active')).toBeTruthy());
     expect(screen.getByText('phone-disconnected')).toBeTruthy();
     expect(hoisted.getState).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes Zoom links on connect and disconnect without remounting', async () => {
+    hoisted.getState.mockResolvedValue({ success: true, zoomPhoneConnected: false });
+    render(<MspCallLinkProvider><StateProbe /></MspCallLinkProvider>);
+    for (const connected of [true, false]) {
+      hoisted.getState.mockResolvedValue({ success: true, zoomPhoneConnected: connected });
+      window.dispatchEvent(new Event(TELEPHONY_CONNECTION_CHANGED));
+      expect(await screen.findByText(connected ? 'zoom-connected' : 'zoom-disconnected')).toBeTruthy();
+    }
   });
 
   it('does not read integration state on CE', async () => {

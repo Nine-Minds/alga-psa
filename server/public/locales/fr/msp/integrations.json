@@ -4883,6 +4883,29 @@
           "prerequisite": "Configurez d'abord l'intégration Microsoft Teams : Teams Phone réutilise son profil Microsoft.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Journalise les appels Zoom Phone, identifie les appelants et crée des tickets à partir des messages vocaux.",
+          "accountId": "ID de compte",
+          "clientId": "ID client",
+          "clientSecret": "Secret client",
+          "webhookSecret": "Jeton secret du webhook",
+          "eventUrl": "URL de notification des événements",
+          "copy": "Copier",
+          "copied": "URL copiée",
+          "scopes": "Étendues requises",
+          "test": "Tester",
+          "connect": "Connecter",
+          "save": "Enregistrer",
+          "disconnect": "Déconnecter",
+          "passed": "Connexion à Zoom Phone réussie.",
+          "voicemail": "Créer des tickets pour les messages vocaux rapprochés",
+          "badCredentials": "Vérifiez l'ID de compte, l'ID client et les secrets.",
+          "missingScopes": "Accordez les étendues Zoom Phone requises.",
+          "requestFailed": "Échec de la requête. Réessayez.",
+          "permission": "Vous avez besoin de l'autorisation de gérer les paramètres système.",
+          "heading": "Zoom Phone · OAuth de serveur à serveur"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Journalise les appels 3CX en interactions et reconnaît les appelants dans le client 3CX via le modèle CRM.",
@@ -5029,11 +5052,25 @@
         "resolved": "Résolu"
       },
       "callsPanel": {
-        "title": "Appels"
+        "title": "Appels",
+        "errors": {
+          "chooseClient": "Ce contact n’est lié à aucun client. Sélectionnez plutôt un client.",
+          "assignToLink": "Attribuez l’appel à un client avant de lier un ticket.",
+          "ticketClient": "Choisissez un ticket du même client que celui de l’appel.",
+          "actionDenied": "Vous n’avez pas l’autorisation d’effectuer cette action.",
+          "changed": "Cet enregistrement n’est plus disponible. Actualisez la liste et réessayez.",
+          "partyMismatch": "Le client ou le contact de l’interaction ne correspond pas à l’appel. Corrigez l’interaction, puis réessayez.",
+          "alreadyLinked": "L’interaction de cet appel est déjà liée à un ticket.",
+          "failed": "La demande a échoué. Réessayez.",
+          "permission": "Vous n’avez pas l’autorisation de créer des tickets.",
+          "assign": "Attribuez l’appel à un client avant de créer un ticket.",
+          "board": "Définissez un tableau par défaut et un statut ouvert pour les tickets.",
+          "priority": "Définissez une priorité par défaut pour le tableau par défaut."
+        }
       },
       "recentCalls": {
         "title": "Appels récents",
-        "description": "Capturés après la fin de chaque appel : Microsoft Graph publie les enregistrements après coup, il s'agit donc d'un historique et non d'un flux en direct.",
+        "description": "Les appels apparaissent ici une fois terminés.",
         "empty": "Aucun appel capturé pour l'instant.",
         "createTicket": "Créer un ticket",
         "openTicket": "Ouvrir le ticket",
@@ -5045,6 +5082,7 @@
         "title": "Appels à attribuer",
         "description": "Numéros que nous n'avons pas pu rapprocher et numéros partagés par plusieurs contacts. Résoudre un appel le classe sur la bonne chronologie.",
         "empty": "Tous les appels capturés sont attribués.",
+        "restricted": "Vous n'avez pas l'autorisation de consulter les appels à attribuer.",
         "assignTo": "Attribuer à",
         "searchPlaceholder": "Rechercher des contacts et des clients…",
         "noTargets": "Aucun contact ni client correspondant.",

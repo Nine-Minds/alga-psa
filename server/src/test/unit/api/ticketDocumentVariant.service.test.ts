@@ -59,6 +59,7 @@ function setup(doc: Record<string, unknown> | undefined) {
   const docBuilder = {
     join: vi.fn(() => docBuilder),
     where: vi.fn(() => docBuilder),
+    whereNotExists: vi.fn(() => docBuilder),
     select: vi.fn(() => docBuilder),
     first: vi.fn().mockResolvedValue(doc),
   };

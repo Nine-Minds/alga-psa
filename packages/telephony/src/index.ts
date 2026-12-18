@@ -8,6 +8,7 @@ export {
 } from './lib/phoneNumbers';
 export { auditContactPhoneNormalization, matchCallParty } from './lib/callMatching';
 export {
+  resolveCallJournal,
   buildCallInteractionNotes,
   buildCallInteractionTitle,
   CALL_INTERACTION_TYPE_NAME,
@@ -53,6 +54,7 @@ export {
   attachClaimTicketToCall,
   cancelCallTicketClaim,
   claimAlreadyFiled,
+  claimClientConflictsWithNumber,
   claimMatchesCall,
   expireCallTicketClaims,
   findCallRecordForClaim,

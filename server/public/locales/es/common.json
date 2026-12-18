@@ -1955,6 +1955,7 @@
   },
   "callLink": {
     "teamsCall": "Llamar en Microsoft Teams",
+    "zoomPhoneCall": "Llamar mediante Zoom Phone",
     "threecxCall": "Llamar mediante 3CX",
     "threecxDialing": "Marcando desde su extensión de 3CX",
     "threecxFailed": "La centralita no pudo realizar la llamada",

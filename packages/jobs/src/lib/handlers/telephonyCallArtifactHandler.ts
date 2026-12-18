@@ -1,3 +1,4 @@
+import { fetchZoomArtifacts, downloadZoomAudio, applyZoomVoicemailPolicy, retryZoomVoicemailTickets } from './zoomPhoneArtifacts';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import type {
@@ -146,7 +147,7 @@ async function loadEeYeastarModule(): Promise<EeYeastarRecordingModule | null> {
  * reachable through the PBX's authenticated API, so they are always stored.
  */
 async function loadCaptureSettings(tenantId: string, provider: string): Promise<CallArtifactCaptureSettings> {
-  if (provider === THREECX_PROVIDER || provider === YEASTAR_PROVIDER) {
+  if (provider === THREECX_PROVIDER || provider === YEASTAR_PROVIDER || provider === 'zoom-phone') {
     return { downloadRecordings: true, exposeRecordingsInPortal: false };
   }
   try {
@@ -224,11 +225,16 @@ export async function buildTelephonyCallArtifactDeps(): Promise<CaptureCallArtif
 
   return {
     fetchArtifacts: (input) => eeModule.fetchTeamsCallArtifacts(input),
-    providerFetchers: Object.keys(providerFetchers).length > 0 ? providerFetchers : undefined,
+    providerUploadTransactions: {
+      'zoom-phone': async (knex, tenant, run) =>
+        (await import('@alga-psa/storage/fileUploadTransaction')).withFileUploadTransaction(knex, tenant, run),
+    },
+    providerFetchers: { ...providerFetchers, 'zoom-phone': fetchZoomArtifacts },
     downloadRecording: async ({ tenantId, call, artifact, actorUserId }) => {
       if (!artifact.contentUrl) {
         return null;
       }
+      if (call.provider === 'zoom-phone') return downloadZoomAudio({ tenantId, call, artifact, actorUserId });
       // Imported here rather than at module scope: this module is pulled in by
       // the call notification handler, which must stay loadable without the
       // storage stack.
@@ -358,6 +364,7 @@ export async function telephonyCallArtifactSweepHandler(
     const { captureCallArtifacts, isCallArtifactFetchDue, listCallsAwaitingArtifacts } =
       await import('@alga-psa/telephony');
 
+    await retryZoomVoicemailTickets(data.tenantId);
     const now = new Date();
     const pending = await listCallsAwaitingArtifacts({ tenantId: data.tenantId });
     const due = pending.filter((call) => isCallArtifactFetchDue(call, now));
@@ -367,10 +374,15 @@ export async function telephonyCallArtifactSweepHandler(
 
     for (const call of due) {
       try {
-        await captureCallArtifacts(
-          { tenantId: data.tenantId, callRecordId: call.call_record_id },
-          deps,
-        );
+        try {
+          await captureCallArtifacts(
+            { tenantId: data.tenantId, callRecordId: call.call_record_id },
+            deps,
+          );
+        } finally {
+          // Another item may have committed even when a download failed.
+          if (call.provider === 'zoom-phone') await applyZoomVoicemailPolicy(data.tenantId, call.call_record_id);
+        }
       } catch (error) {
         logger.warn('[Telephony] Call artifact capture failed', {
           tenantId: data.tenantId,

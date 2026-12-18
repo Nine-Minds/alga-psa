@@ -1,13 +1,14 @@
+import { createVoicemailDocument, queueVoicemailTicket } from './voicemail';
 import logger from '@alga-psa/core/logger';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type {
   CallArtifactPayload,
   CallArtifactStatus,
   TelephonyCallArtifactRow,
   TelephonyCallRecordRow,
 } from '../types';
-import { buildCallInteractionTitle } from '../lib/callInteractions';
-import { hasCallArtifactWindowElapsed, isCallArtifactFetchDue } from '../lib/callArtifactBackoff';
+import { resolveCallJournal, buildCallInteractionTitle } from '../lib/callInteractions';
+import { callArtifactFetchIntervalMs, hasCallArtifactWindowElapsed, isCallArtifactFetchDue } from '../lib/callArtifactBackoff';
 import {
   appendCallSummaryToInteraction,
   createCallTranscriptDocument,
@@ -46,6 +47,7 @@ export type CallArtifactProviderFetchResult =
 export type CallArtifactProviderFetcher = (input: {
   tenantId: string;
   call: TelephonyCallRecordRow;
+  pointer?: TelephonyCallArtifactRow;
 }) => Promise<CallArtifactProviderFetchResult>;
 
 export interface CaptureCallArtifactsDependencies {
@@ -61,6 +63,8 @@ export interface CaptureCallArtifactsDependencies {
    * here bypasses `fetchArtifacts` (and its Entra-organizer requirement).
    */
   providerFetchers?: Record<string, CallArtifactProviderFetcher>;
+  /** Push providers race with the sweep and need atomic file ownership. */
+  providerUploadTransactions?: Record<string, typeof import('@alga-psa/storage/fileUploadTransaction').withFileUploadTransaction>;
   /** Download and store a recording blob; returns the stored file id. */
   downloadRecording?: (input: {
     tenantId: string;
@@ -113,11 +117,6 @@ export async function captureCallArtifacts(
   input: CaptureCallArtifactsInput,
   dependencies: CaptureCallArtifactsDependencies = {},
 ): Promise<CaptureCallArtifactsOutcome> {
-  const fetchArtifacts = dependencies.fetchArtifacts ?? noopFetchArtifacts;
-  const persistTranscript = dependencies.createTranscriptDocument ?? createCallTranscriptDocument;
-  const loadSettings = dependencies.loadSettings ?? defaultSettings;
-  const now = dependencies.now ?? (() => new Date());
-
   const knex = input.knex ?? (await createTenantKnex(input.tenantId)).knex;
   const db = tenantDb(knex, input.tenantId);
 
@@ -128,6 +127,86 @@ export async function captureCallArtifacts(
   if (!call) {
     return { status: 'skipped', reason: 'not_found' };
   }
+
+  const uploadTransaction = dependencies.providerUploadTransactions?.[call.provider];
+  if (uploadTransaction) {
+    // Push providers have already persisted the URLs. Commit one upload at
+    // a time so a broken recording cannot roll back its siblings.
+    const pointers = async (connection: any) => {
+      const rows: TelephonyCallArtifactRow[] = await tenantDb(connection, input.tenantId)
+        .table('telephony_call_artifacts').where({ call_record_id: input.callRecordId }).select('*');
+      return rows.filter(row => row.content_url && !row.document_id && !row.file_id);
+    };
+    const pending = await pointers(knex);
+    let outcome: CaptureCallArtifactsOutcome = { status: 'skipped', reason: 'settled' };
+    let failure: unknown;
+    for (const item of pending.length ? pending : [undefined]) {
+      try {
+        outcome = await uploadTransaction<CaptureCallArtifactsOutcome>(knex, input.tenantId, async trx => {
+          const scoped = tenantDb(trx, input.tenantId);
+          const locked = await scoped.table('telephony_call_records')
+            .where({ call_record_id: input.callRecordId }).forUpdate().first();
+          const fileIds: string[] = [];
+          if (!locked) return { value: { status: 'skipped', reason: 'not_found' }, fileIds };
+          // A concurrent webhook can replace a URL while we wait for the lock.
+          const remaining = await pointers(trx);
+          const pointer = remaining.find(row => row.artifact_id === item?.artifact_id);
+          if (!pointer && (item || remaining.length)) {
+            return { value: { status: 'skipped', reason: 'settled' }, fileIds };
+          }
+          // A deferred upload can finish after a technician moved the
+          // interaction. Keep the file on the ledger without linking it there.
+          if (pointer && locked.interaction_id) {
+            const interaction = await scoped.table('interactions')
+              .where({ interaction_id: locked.interaction_id }).forUpdate().first('client_id');
+            if (interaction?.client_id !== locked.matched_client_id) locked.interaction_id = null;
+          }
+          const value = await capturePendingArtifacts(input, dependencies, trx, locked, fileIds, pointer);
+          return { value, fileIds };
+        });
+      } catch (error) {
+        failure ??= error;
+      }
+    }
+    if (failure) {
+      // The upload rolled back. Recheck under the lock so a new URL or
+      // successful concurrent upload never inherits this failure.
+      await withTransaction(knex, async trx => {
+        const scoped = tenantDb(trx, input.tenantId);
+        const locked = await scoped.table('telephony_call_records')
+          .where({ call_record_id: call.call_record_id, artifact_status: 'pending' }).forUpdate().first();
+        if (!locked || locked.artifact_fetch_attempts !== call.artifact_fetch_attempts) return;
+        const media = await scoped.table('telephony_call_artifacts')
+          .where({ call_record_id: call.call_record_id }).select('*');
+        const remaining = media.filter(row => row.content_url && !row.document_id && !row.file_id);
+        if (remaining.some(row => !pending.some(item =>
+          item.artifact_id === row.artifact_id && item.content_url === row.content_url))) return;
+        const now = dependencies.now?.() ?? new Date();
+        const stored = media.some(row => row.document_id || row.file_id);
+        await settle(scoped, call.call_record_id, hasCallArtifactWindowElapsed(locked, now)
+          ? (stored ? 'ready' : 'none') : 'pending', locked, now);
+      });
+      throw failure;
+    }
+    return outcome;
+  }
+
+  return capturePendingArtifacts(input, dependencies, knex, call);
+}
+
+async function capturePendingArtifacts(
+  input: CaptureCallArtifactsInput,
+  dependencies: CaptureCallArtifactsDependencies,
+  knex: any,
+  call: TelephonyCallRecordRow,
+  fileIds?: string[],
+  pointer?: TelephonyCallArtifactRow,
+): Promise<CaptureCallArtifactsOutcome> {
+  const db = tenantDb(knex, input.tenantId);
+  const fetchArtifacts = dependencies.fetchArtifacts ?? noopFetchArtifacts;
+  const persistTranscript = dependencies.createTranscriptDocument ?? createCallTranscriptDocument;
+  const loadSettings = dependencies.loadSettings ?? defaultSettings;
+  const now = dependencies.now ?? (() => new Date());
 
   // `ready` and `none` are settled: nothing more to fetch, or nothing to find.
   if (call.artifact_status === 'ready' || call.artifact_status === 'none') {
@@ -141,6 +220,7 @@ export async function captureCallArtifacts(
   // Record the attempt before rethrowing so a persistently failing tenant
   // backs off instead of being retried on every sweep.
   const recordFailedAttempt = async () => {
+    if (fileIds) return; // Upload transactions record failure after rollback.
     await db.table('telephony_call_records')
       .where({ call_record_id: call.call_record_id })
       .update({
@@ -157,7 +237,7 @@ export async function captureCallArtifacts(
   if (providerFetcher) {
     let result: CallArtifactProviderFetchResult;
     try {
-      result = await providerFetcher({ tenantId: input.tenantId, call });
+      result = await providerFetcher({ tenantId: input.tenantId, call, ...(pointer && { pointer }) });
     } catch (error) {
       await recordFailedAttempt();
       throw error;
@@ -196,7 +276,10 @@ export async function captureCallArtifacts(
 
   const settings = await loadSettings(input.tenantId, call.provider);
   const actorUserId = input.actorUserId ?? null;
+  const journal = fetched.some(artifact => artifact.artifactType === 'transcript')
+    ? await resolveCallJournal(knex, input.tenantId, call.provider) : undefined;
   const title = buildCallInteractionTitle({
+    journal,
     direction: call.direction,
     callerNumberE164: call.caller_number_e164,
     callerNumberRaw: call.caller_number_raw,
@@ -218,14 +301,16 @@ export async function captureCallArtifacts(
       const owner = actorUserId ?? await resolveCallDocumentOwner(db);
       if (owner) {
         documentId = await persistTranscript({
+          transcriptLabel: journal?.('callArtifacts.transcriptTitle', 'Call transcript'),
           tenantId: input.tenantId,
           knex,
           callRecordId: call.call_record_id,
           title,
           artifact,
           actorUserId: owner,
-          clientId: call.matched_client_id,
-          contactNameId: call.matched_contact_id,
+          clientId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_client_id,
+          provider: call.provider,
+          contactNameId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_contact_id,
           interactionId: call.interaction_id,
           isClientVisible: settings.exposeRecordingsInPortal,
         });
@@ -236,30 +321,6 @@ export async function captureCallArtifacts(
           summary: artifact.summary,
           now: now(),
         });
-
-        // First capture of this transcript (the !documentId guard is the
-        // once-per-artifact dedupe): summarize onto the linked ticket.
-        // Best-effort — capture never fails because annotation did.
-        if (dependencies.annotateTicketFromTranscript) {
-          try {
-            await dependencies.annotateTicketFromTranscript({
-              tenantId: input.tenantId,
-              source: 'call',
-              callRecordId: call.call_record_id,
-              ticketId: call.ticket_id,
-              interactionId: call.interaction_id,
-              subject: title,
-              transcriptVtt: artifact.transcriptContent,
-              providerArtifactId: artifact.providerArtifactId,
-            });
-          } catch (error) {
-            logger.warn('[Telephony] Call transcript ticket annotation failed', {
-              tenantId: input.tenantId,
-              callRecordId: call.call_record_id,
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
-        }
       } else {
         logger.warn('[Telephony] No internal user to own the call transcript document', {
           tenantId: input.tenantId,
@@ -269,7 +330,7 @@ export async function captureCallArtifacts(
     }
 
     if (
-      artifact.artifactType === 'recording'
+      (artifact.artifactType === 'recording' || artifact.artifactType === 'voicemail')
       && settings.downloadRecordings
       && artifact.contentUrl
       && !fileId
@@ -288,7 +349,7 @@ export async function captureCallArtifacts(
         // Count the attempt so the 2m→1h backoff applies instead of retrying on
         // every sweep, and once the window has closed settle the call without
         // the recording rather than chasing it forever.
-        if (!hasCallArtifactWindowElapsed(call, now())) {
+        if (fileIds || !hasCallArtifactWindowElapsed(call, now())) {
           await recordFailedAttempt();
           throw error;
         }
@@ -300,6 +361,14 @@ export async function captureCallArtifacts(
         });
         continue;
       }
+      if (fileId) fileIds?.push(fileId);
+    }
+
+    if (artifact.artifactType === 'voicemail' && fileId && !documentId) {
+      const owner = actorUserId ?? await resolveCallDocumentOwner(db);
+      if (!owner) throw new Error('No internal user to own voicemail');
+      documentId = await createVoicemailDocument(db, call, fileId, owner);
+      await queueVoicemailTicket(db, call);
     }
 
     if (previous) {
@@ -327,6 +396,38 @@ export async function captureCallArtifacts(
       } as any);
       captured += 1;
     }
+
+    // Preserve the existing Teams and 3CX annotation workflow. New
+    // providers must opt in before sending transcripts for summarization.
+    if ((call.provider === 'teams-phone' || call.provider === '3cx') && artifact.artifactType === 'transcript'
+      && documentId && !previous?.document_id && artifact.transcriptContent && dependencies.annotateTicketFromTranscript) {
+      try {
+        await dependencies.annotateTicketFromTranscript({
+          tenantId: input.tenantId,
+          source: 'call',
+          callRecordId: call.call_record_id,
+          ticketId: call.ticket_id,
+          interactionId: call.interaction_id,
+          subject: title,
+          transcriptVtt: artifact.transcriptContent,
+          providerArtifactId: artifact.providerArtifactId,
+        });
+      } catch (error) {
+        logger.warn('[Telephony] Call transcript ticket annotation failed', {
+          tenantId: input.tenantId,
+          callRecordId: call.call_record_id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    if (pointer && !documentId && !fileId) throw new Error('Call artifact was not stored');
+  }
+
+  // Do not settle or back off between independent uploads. The last
+  // successful receipt settles the call, even when workers interleave.
+  if (pointer && existing.some(row => row.artifact_id !== pointer.artifact_id
+    && row.content_url && !row.document_id && !row.file_id)) {
+    return { status: 'captured', artifactStatus: 'pending', captured };
   }
 
   const total = existing.length + captured;
@@ -367,16 +468,25 @@ async function settle(
 }
 
 /**
- * Calls still waiting on artifacts, oldest first — the sweep's work list.
+ * Apply the same exponential delay as isCallArtifactFetchDue before the
+ * batch limit. Poll never-attempted and least-recently tried calls first.
  */
 export async function listCallsAwaitingArtifacts(params: {
   tenantId: string;
   knex?: any;
   limit?: number;
+  now?: Date;
 }): Promise<TelephonyCallRecordRow[]> {
   const knex = params.knex ?? (await createTenantKnex(params.tenantId)).knex;
+  const now = params.now ?? new Date();
   return await tenantDb(knex, params.tenantId).table('telephony_call_records')
     .where({ artifact_status: 'pending' })
+    .whereRaw(`(ended_at IS NULL OR ended_at <= ?)
+      AND (last_artifact_fetch_at IS NULL OR last_artifact_fetch_at +
+        interval '1 millisecond' * least(?::float8, ?::float8 * power(2::float8,
+          greatest(0, least(artifact_fetch_attempts, 20)))) <= ?)`,
+      [now, callArtifactFetchIntervalMs(20), callArtifactFetchIntervalMs(0), now])
+    .orderBy('last_artifact_fetch_at', 'asc', 'first')
     .orderBy('ended_at', 'asc')
     .limit(params.limit ?? 50)
     .select('*');
