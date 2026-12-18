@@ -32,6 +32,8 @@ export const MARKETPLACE_TABLES = {
   ingestionRuns: 'marketplace_ingestion_runs',
   stagedPages: 'marketplace_ingestion_staged_pages',
   rowRejections: 'marketplace_ingestion_row_rejections',
+  scopeCoverage: 'marketplace_scope_coverage',
+  snapshotCycleSeen: 'marketplace_snapshot_cycle_seen',
 } as const;
 
 export const MARKETPLACE_INGESTION_RUN_STATUSES = [
@@ -226,6 +228,59 @@ export interface MarketplaceRowRejectionRow {
   created_at: Date | string;
 }
 
+export interface MarketplaceScopeCoverageRow {
+  tenant: string;
+  connection_id: string;
+  source_id: string;
+  account_scope: string;
+  provider_namespace: string;
+  stream_key: string;
+  feed_mode: MarketplaceFeedMode;
+  removal_semantics: MarketplaceRemovalSemantics;
+  latest_run_id: string | null;
+  latest_run_status: MarketplaceIngestionRunStatus | null;
+  latest_committed_at: Date | string | null;
+  latest_feed_mode: MarketplaceFeedMode | null;
+  latest_completeness: MarketplaceCompleteness | null;
+  latest_authoritative: boolean;
+  latest_window_start: Date | string | null;
+  latest_window_end: Date | string | null;
+  latest_coverage_scope: Record<string, unknown>;
+  latest_failure_code: string | null;
+  latest_failure_at: Date | string | null;
+  last_complete_run_id: string | null;
+  last_complete_at: Date | string | null;
+  last_complete_feed_mode: MarketplaceFeedMode | null;
+  last_complete_window_start: Date | string | null;
+  last_complete_window_end: Date | string | null;
+  last_complete_coverage_scope: Record<string, unknown>;
+  active_snapshot_cycle_id: string | null;
+  active_snapshot_started_at: Date | string | null;
+  active_snapshot_authoritative: boolean;
+  active_snapshot_has_unknown_completeness: boolean;
+  active_snapshot_has_row_rejections: boolean;
+  active_snapshot_pages_committed: number;
+  last_inferred_removal_count: number;
+  last_inferred_removal_at: Date | string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+export interface MarketplaceSnapshotCycleSeenRow {
+  tenant: string;
+  connection_id: string;
+  source_id: string;
+  snapshot_cycle_id: string;
+  identity_id: string;
+  measure: string;
+  entity_family: MarketplaceEntityFamily;
+  last_value_status: MarketplaceValueStatus;
+  observed_at: Date | string;
+  seen_in_run_id: string;
+  seen_page_sequence: number;
+  created_at: Date | string;
+}
+
 export interface MarketplaceTableAccessors {
   connections: () => Knex.QueryBuilder<MarketplaceConnectionRow, MarketplaceConnectionRow[]>;
   sources: () => Knex.QueryBuilder<MarketplaceSourceRow, MarketplaceSourceRow[]>;
@@ -250,6 +305,14 @@ export interface MarketplaceTableAccessors {
     MarketplaceRowRejectionRow,
     MarketplaceRowRejectionRow[]
   >;
+  scopeCoverage: () => Knex.QueryBuilder<
+    MarketplaceScopeCoverageRow,
+    MarketplaceScopeCoverageRow[]
+  >;
+  snapshotCycleSeen: () => Knex.QueryBuilder<
+    MarketplaceSnapshotCycleSeenRow,
+    MarketplaceSnapshotCycleSeenRow[]
+  >;
 }
 
 export function marketplaceTables(
@@ -273,6 +336,10 @@ export function marketplaceTables(
       scoped.table<MarketplaceStagedPageRow>(MARKETPLACE_TABLES.stagedPages),
     rowRejections: () =>
       scoped.table<MarketplaceRowRejectionRow>(MARKETPLACE_TABLES.rowRejections),
+    scopeCoverage: () =>
+      scoped.table<MarketplaceScopeCoverageRow>(MARKETPLACE_TABLES.scopeCoverage),
+    snapshotCycleSeen: () =>
+      scoped.table<MarketplaceSnapshotCycleSeenRow>(MARKETPLACE_TABLES.snapshotCycleSeen),
   };
 }
 
@@ -414,11 +481,18 @@ export async function insertMarketplaceExternalIdentity(
   return row;
 }
 
+function toEpochMs(value: Date | string): number {
+  return value instanceof Date ? value.getTime() : Date.parse(value);
+}
+
 /**
- * Citus-safe idempotent upsert for a scoped external identity. Preserves the
- * original `first_observed_at` while updating `last_observed_at`, display
- * metadata, and `updated_at` from EXCLUDED plain values (no non-IMMUTABLE SQL
- * functions in DO UPDATE SET).
+ * Citus-safe idempotent upsert for a scoped external identity.
+ *
+ * Preserves monotonic observation bounds across out-of-order observations:
+ * `first_observed_at` retains the earliest timestamp and `last_observed_at`
+ * retains the latest timestamp (computed in JS before plain parameterized
+ * UPDATE so no SQL functions/casts appear in UPDATE / DO UPDATE SET).
+ * Also merges `status` when explicitly provided.
  */
 export async function upsertMarketplaceExternalIdentity(
   conn: Knex | Knex.Transaction,
@@ -427,15 +501,54 @@ export async function upsertMarketplaceExternalIdentity(
 ): Promise<MarketplaceExternalIdentityRow> {
   const now = input.now ?? new Date();
   const observedAt = input.lastObservedAt ?? input.firstObservedAt ?? now;
-  const mergeColumns: (keyof MarketplaceExternalIdentityRow)[] = [
-    'last_observed_at',
-    'updated_at',
-  ];
-  if (input.displayName !== undefined) mergeColumns.push('display_name');
-  if (input.externalParentId !== undefined) mergeColumns.push('external_parent_id');
-  if (input.termMetadata !== undefined) mergeColumns.push('term_metadata');
+  const incomingFirst = input.firstObservedAt ?? observedAt;
 
-  const [row] = await marketplaceTables(conn, tenant)
+  const updateExisting = async (
+    existing: MarketplaceExternalIdentityRow
+  ): Promise<MarketplaceExternalIdentityRow> => {
+    const existingFirstMs = toEpochMs(existing.first_observed_at);
+    const existingLastMs = toEpochMs(existing.last_observed_at);
+    const incomingFirstMs = toEpochMs(incomingFirst);
+    const incomingLastMs = toEpochMs(observedAt);
+
+    const nextFirst = new Date(Math.min(existingFirstMs, incomingFirstMs));
+    const nextLast = new Date(Math.max(existingLastMs, incomingLastMs));
+
+    const patch: Record<string, unknown> = {
+      first_observed_at: nextFirst,
+      last_observed_at: nextLast,
+      updated_at: now,
+    };
+    if (input.displayName !== undefined) patch.display_name = input.displayName;
+    if (input.externalParentId !== undefined) patch.external_parent_id = input.externalParentId;
+    if (input.status !== undefined) patch.status = input.status;
+    if (input.termMetadata !== undefined) {
+      patch.term_metadata = JSON.stringify(input.termMetadata);
+    }
+
+    const [updated] = await marketplaceTables(conn, tenant)
+      .externalIdentities()
+      .where({
+        connection_id: input.connectionId,
+        identity_id: existing.identity_id,
+      })
+      .update(patch)
+      .returning('*');
+    return updated ?? existing;
+  };
+
+  const existing = await findMarketplaceExternalIdentity(conn, tenant, {
+    connectionId: input.connectionId,
+    accountScope: input.accountScope,
+    providerNamespace: input.providerNamespace,
+    entityFamily: input.entityFamily,
+    externalId: input.externalId,
+  });
+  if (existing) {
+    return updateExisting(existing);
+  }
+
+  const insertedRows = await marketplaceTables(conn, tenant)
     .externalIdentities()
     .insert({
       tenant,
@@ -449,7 +562,7 @@ export async function upsertMarketplaceExternalIdentity(
       external_parent_id: input.externalParentId ?? null,
       status: input.status ?? 'active',
       term_metadata: JSON.stringify(input.termMetadata ?? {}) as unknown as Record<string, unknown>,
-      first_observed_at: input.firstObservedAt ?? observedAt,
+      first_observed_at: incomingFirst,
       last_observed_at: observedAt,
       created_at: now,
       updated_at: now,
@@ -462,9 +575,26 @@ export async function upsertMarketplaceExternalIdentity(
       'entity_family',
       'external_id',
     ])
-    .merge(mergeColumns)
+    .ignore()
     .returning('*');
-  return row;
+
+  if (insertedRows && insertedRows.length > 0) {
+    return insertedRows[0];
+  }
+
+  const raced = await findMarketplaceExternalIdentity(conn, tenant, {
+    connectionId: input.connectionId,
+    accountScope: input.accountScope,
+    providerNamespace: input.providerNamespace,
+    entityFamily: input.entityFamily,
+    externalId: input.externalId,
+  });
+  if (!raced) {
+    throw new Error(
+      `Failed to upsert marketplace external identity "${input.externalId}" (${input.entityFamily}).`
+    );
+  }
+  return updateExisting(raced);
 }
 
 export interface LookupMarketplaceExternalIdentityInput {
