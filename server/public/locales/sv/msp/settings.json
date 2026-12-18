@@ -4161,6 +4161,7 @@
       "specialActions": "Särskilda åtgärder"
     },
     "actions": {
+      "editOthersEntries": "Redigera andras tidposter",
       "cancel": "Avbryt",
       "saveChanges": "Spara ändringar",
       "saving": "Sparar…"

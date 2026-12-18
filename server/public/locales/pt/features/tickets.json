@@ -2095,6 +2095,7 @@
   },
   "invalidTicketData": "Dados de ticket inválidos",
   "timeEntries": {
+    "correct": "Corrigir registo de tempo",
     "title": "Tempo registrado",
     "titleShort": "Registrado",
     "loading": "Carregando entradas de tempo…",

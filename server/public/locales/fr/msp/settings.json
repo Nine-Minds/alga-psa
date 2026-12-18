@@ -4161,6 +4161,7 @@
       "specialActions": "Actions spéciales"
     },
     "actions": {
+      "editOthersEntries": "Modifier les saisies de temps d’autres utilisateurs",
       "cancel": "Annuler",
       "saveChanges": "Enregistrer les modifications",
       "saving": "Enregistrement..."

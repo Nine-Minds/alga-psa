@@ -607,7 +607,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       <TimeEntryChangeRequestPanel changeRequests={entry?.change_requests} />
 
       {/* Only show delete button and status for existing entries that have been saved */}
-      {(entry?.entry_id && !isNewEntry && isEditable) && (
+      {(entry?.entry_id && !isNewEntry && (isEditable || onDelete)) && (
         <div className="flex items-center justify-between">
           <div className="flex items-center">
             {entry?.isDirty && (
@@ -616,16 +616,15 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
               </span>
             )}
           </div>
-          <div className="flex space-x-2">
+          {onDelete && <div className="flex space-x-2">
             <Button
               id={`${id}-delete-entry-${index}-btn`}
               onClick={() => onDelete(index)}
               variant="destructive"
-              disabled={!isEditable}
             >
               {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete Time Entry' })}
             </Button>
-          </div>
+          </div>}
         </div>
       )}
 

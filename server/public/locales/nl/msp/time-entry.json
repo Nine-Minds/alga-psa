@@ -540,6 +540,16 @@
       "total": "Totaal: {{duration}}"
     }
   },
+  "correction": {
+    "edit": "Tijdregistratie corrigeren",
+    "title": "Tijdregistratie corrigeren voor {{name}}",
+    "reason": "Reden voor de correctie (verplicht)",
+    "missingReason": "Vul een reden voor de correctie in.",
+    "reasonRequired": "Vul een reden voor de correctie in (maximaal 2000 tekens).",
+    "invalidSpan": "De eindtijd moet na de begintijd liggen.",
+    "locked": "Alleen open of ingediende tijdregistraties kunnen worden gecorrigeerd.",
+    "openFailed": "Deze tijdregistratie kon niet worden geopend voor correctie."
+  },
   "launch": {
     "noUser": "Kan de huidige gebruiker voor tijdregistratie niet laden.",
     "entryNotFound": "Tijdregistratie niet gevonden.",

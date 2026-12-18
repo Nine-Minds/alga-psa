@@ -4181,6 +4181,7 @@
       "specialActions": "Akcje specjalne"
     },
     "actions": {
+      "editOthersEntries": "Edytuj wpisy czasu innych użytkowników",
       "cancel": "Anuluj",
       "saveChanges": "Zapisz zmiany",
       "saving": "Zapisywanie..."

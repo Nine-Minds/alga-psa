@@ -370,6 +370,7 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'ticket_template', action: 'update', msp: true, client: false, description: 'Modify ticket templates', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
 
   { resource: 'time_entry', action: 'approve', msp: true, client: false, description: 'Not used. Timesheet approval is controlled by Time Sheet > Approve.', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
+  { resource: 'time_entry', action: 'edit_others', msp: true, client: false, description: 'Correct another user’s time entry on a ticket or in Time Entry Approval. Requires Time Entry > Update and existing read and delegation access. A reason is required and audited.', products: ['psa'], explicitGrantOnly: true, defaultGrants: {} },
   { resource: 'time_entry', action: 'create', msp: true, client: false, description: 'Log time and add work items to a timesheet. Logging time on a ticket or project task also needs Client > Read.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'] } },
   { resource: 'time_entry', action: 'delete', msp: true, client: false, description: 'Delete time entries and remove work item rows, including your own', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
   { resource: 'time_entry', action: 'read', msp: true, client: false, description: 'View time entries. Required to open a timesheet and the time entry form.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'] } },
@@ -565,6 +566,7 @@ function catalogVersion() {
     entry.description,
     entry.products.join(','),
     (entry.capabilities || []).join(','),
+    entry.explicitGrantOnly ? 'explicit-grant-only' : '',
     PRODUCTS.map((product) => `${product}=${((entry.defaultGrants || {})[product] || []).join('+')}`).join(';'),
   ].join('\u0000')).join('\n');
   cachedVersion = `v1-${crypto.createHash('sha256').update(canonical).digest('hex').slice(0, 16)}`;

@@ -540,6 +540,16 @@
       "total": "Totalt: {{duration}}"
     }
   },
+  "correction": {
+    "edit": "Korrigera tidrapportering",
+    "title": "Korrigera tidrapportering för {{name}}",
+    "reason": "Orsak till korrigeringen (obligatorisk)",
+    "missingReason": "Ange en orsak till korrigeringen.",
+    "reasonRequired": "Ange en orsak till korrigeringen (högst 2000 tecken).",
+    "invalidSpan": "Sluttiden måste vara efter starttiden.",
+    "locked": "Bara öppna eller inskickade tidposter kan korrigeras.",
+    "openFailed": "Det gick inte att öppna den här tidposten för korrigering."
+  },
   "launch": {
     "noUser": "Det gick inte att läsa in den inloggade användaren för tidregistrering.",
     "entryNotFound": "Tidposten hittades inte.",

@@ -129,7 +129,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
   const handleViewTimeSheet = async (timeSheet: ITimeSheetApprovalView) => {
     try {
       const [timeEntries, comments] = await Promise.all([
-        fetchTimeEntriesForTimeSheet(timeSheet.id),
+        fetchTimeEntriesForTimeSheet(timeSheet.id, true),
         fetchTimeSheetComments(timeSheet.id)
       ]);
       if (showReturnedActionError(timeEntries) || showReturnedActionError(comments)) {

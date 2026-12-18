@@ -1,0 +1,26 @@
+[
+  {
+    "id": "T001",
+    "featureIds": ["F001", "F002"],
+    "description": "Grant and revoke the special action and verify that Update, Approve, or wide read permission alone cannot authorize either correction flow.",
+    "implemented": true
+  },
+  {
+    "id": "T002",
+    "featureIds": ["F002", "F003"],
+    "description": "Correct eligible entries from tickets and approval details; verify that the reason is required and the audit identifies the actor, owner, entry, and actual changes.",
+    "implemented": true
+  },
+  {
+    "id": "T003",
+    "featureIds": ["F002", "F003"],
+    "description": "Reject missing reasons, cross-tenant or otherwise out-of-scope targets, and approved or invoiced entries. An audit failure rolls back the edit.",
+    "implemented": true
+  },
+  {
+    "id": "T004",
+    "featureIds": ["F002"],
+    "description": "Preserve self-editing, ownership, approval transitions, and existing time-entry billing behavior.",
+    "implemented": true
+  }
+]

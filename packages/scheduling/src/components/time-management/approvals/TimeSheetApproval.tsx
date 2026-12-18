@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ITimeEntry, 
   ITimeSheetApprovalView,
   ITimeEntryWithWorkItem, 
   TimeSheetStatus 
 } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { addCommentToTimeSheet, fetchTimeSheetComments } from '../../../actions/timeSheetActions';
-import { Check, Clock, Undo, ChevronDown, ChevronUp, Send } from 'lucide-react';
+import type { ApprovalTimeEntry } from '../../../actions/timeEntryCrudActions';
+import { Check, Clock, Undo, ChevronDown, ChevronUp, Pencil, Send } from 'lucide-react';
 import { IWorkItem } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -15,6 +15,9 @@ import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/component
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { IUser } from '@alga-psa/types';
 import { fetchWorkItemsForTimeSheet, updateTimeEntryApprovalStatus } from '../../../actions/timeEntryActions';
+import { loadTimeEntryCorrection } from '../../../actions/timeEntryCorrectionActions';
+import { isCorrectableTimeEntryStatus } from '../../../lib/timeEntryCorrection';
+import TimeEntryCorrectionDialog from '../time-entry/time-sheet/TimeEntryCorrectionDialog';
 import { parseISO } from 'date-fns';
 import { getTimeEntryWorkDate } from '../time-entry/time-sheet/utils';
 import {
@@ -38,7 +41,7 @@ const showReturnedActionError = (result: unknown): boolean => {
 
 interface TimeSheetApprovalProps {
   timeSheet: ITimeSheetApprovalView;
-  timeEntries: ITimeEntry[];
+  timeEntries: Omit<ApprovalTimeEntry, 'workItem'>[];
   currentUser: IUser;
   onApprove: () => void;
   onRequestChanges: () => void;
@@ -235,10 +238,33 @@ export function TimeSheetApproval({
   const { formatDate } = useFormatters();
   const [timeSheet, setTimeSheet] = useState<ITimeSheetApprovalView>(initialTimeSheet);
   const [newComment, setNewComment] = useState('');
-  const [entriesWithWorkItems, setEntriesWithWorkItems] = useState<ITimeEntryWithWorkItem[]>([]);
+  const [entriesWithWorkItems, setEntriesWithWorkItems] = useState<ApprovalTimeEntry[]>([]);
   const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
   const [isAddingComment, setIsAddingComment] = useState(false);
+  const [loadingCorrection, setLoadingCorrection] = useState(false);
+  const [correction, setCorrection] = useState<{
+    data: Exclude<Awaited<ReturnType<typeof loadTimeEntryCorrection>>, { actionError: string } | { permissionError: string }>;
+    row: ITimeEntryWithWorkItem;
+    entryId: string;
+  } | null>(null);
 
+  const openCorrection = async (row: ITimeEntryWithWorkItem) => {
+    if (!row.entry_id || loadingCorrection) return;
+    setLoadingCorrection(true);
+    try {
+      const data = await loadTimeEntryCorrection({ kind: 'approval', sheetId: timeSheet.id }, row.entry_id);
+      if (isActionMessageError(data) || isActionPermissionError(data)) {
+        toast.error(getErrorMessage(data));
+      } else {
+        setCorrection({ data, row, entryId: row.entry_id });
+      }
+    } catch (error) {
+      console.error('Failed to open time entry correction', error);
+      toast.error(t('correction.openFailed', { defaultValue: 'Could not open this time entry for correction.' }));
+    } finally {
+      setLoadingCorrection(false);
+    }
+  };
 
   const toggleEntryDetails = (entryId: string) => {
     setExpandedEntryId(expandedEntryId === entryId ? null : entryId);
@@ -337,22 +363,23 @@ export function TimeSheetApproval({
   }, [timeSheet, timeEntries]);
 
   // Calculate summary statistics
-  const totalHours = timeEntries.reduce((sum, entry) => {
+  const summaryEntries = entriesWithWorkItems.length ? entriesWithWorkItems : timeEntries;
+  const totalHours = summaryEntries.reduce((sum, entry) => {
     const totalDuration = (new Date(entry.end_time).getTime() - new Date(entry.start_time).getTime()) / (1000 * 60 * 60);
     return sum + totalDuration;
   }, 0);
-  const totalBillableHours = timeEntries.reduce((sum, entry) => sum + entry.billable_duration / 60, 0);
+  const totalBillableHours = summaryEntries.reduce((sum, entry) => sum + entry.billable_duration / 60, 0);
   const totalNonBillableHours = totalHours - totalBillableHours;
 
   // Group entries by work item type
-  const entriesByType = timeEntries.reduce((acc, entry) => {
+  const entriesByType = summaryEntries.reduce((acc, entry) => {
     const totalDuration = (new Date(entry.end_time).getTime() - new Date(entry.start_time).getTime()) / (1000 * 60 * 60);
     acc[entry.work_item_type] = (acc[entry.work_item_type] || 0) + totalDuration;
     return acc;
   }, {} as Record<string, number>);
 
   // Group entries by date
-  const entriesByDate = timeEntries.reduce((acc, entry) => {
+  const entriesByDate = summaryEntries.reduce((acc, entry) => {
     const date = getTimeEntryWorkDate(entry);
     const totalDuration = (new Date(entry.end_time).getTime() - new Date(entry.start_time).getTime()) / (1000 * 60 * 60);
     acc[date] = (acc[date] || 0) + totalDuration;
@@ -406,6 +433,24 @@ export function TimeSheetApproval({
 
   return (
     <div className="space-y-6">
+      {correction && (
+        <TimeEntryCorrectionDialog
+          {...correction.data}
+          surface={{ kind: 'approval', sheetId: timeSheet.id }}
+          entryId={correction.entryId}
+          workItem={correction.row.workItem ?? {
+            work_item_id: correction.row.work_item_id,
+            type: correction.row.work_item_type,
+            name: formatWorkItemType(correction.row.work_item_type),
+            description: '',
+            is_billable: correction.row.billable_duration > 0,
+          }}
+          onClose={() => setCorrection(null)}
+          onSaved={(changes) => setEntriesWithWorkItems((entries) => entries.map((entry) =>
+            entry.entry_id === correction.entryId ? { ...entry, ...changes } : entry
+          ))}
+        />
+      )}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -539,6 +584,22 @@ export function TimeSheetApproval({
                       </div>
                     </td>
                     <td>
+                      {entry.can_correct && isCorrectableTimeEntryStatus(timeSheet.approval_status)
+                        && isCorrectableTimeEntryStatus(entry.approval_status) && (
+                          <Button
+                            id={`correct-time-entry-${entry.entry_id}`}
+                            variant="ghost"
+                            disabled={loadingCorrection}
+                            aria-label={t('correction.edit', { defaultValue: 'Correct time entry' })}
+                            title={t('correction.edit', { defaultValue: 'Correct time entry' })}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void openCorrection(entry);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        )}
                       <Button
                         id={`toggle-details-${entry.entry_id}`}
                         variant="ghost"

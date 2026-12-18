@@ -2854,7 +2854,7 @@ const handleClose = () => {
     const handleScheduleWork = () => openScheduleEntryEditor();
     const handleOpenScheduleEntry = (entryId: string) => openScheduleEntryEditor(entryId);
 
-    const handleEditTimeEntry = async (entry: { entry_id: string }) => {
+    const handleEditTimeEntry = async (entry: { entry_id: string; can_correct?: boolean }) => {
         try {
             if (!ticket.ticket_id) {
                 toast.error(t('messages.ticketIdMissing'));
@@ -2872,6 +2872,7 @@ const handleClose = () => {
                     masterTicketNumber: bundle?.masterTicket?.ticket_number ?? null,
                 }),
                 existingEntryId: entry.entry_id,
+                ...(entry.can_correct ? { correctionTicketId: ticket.ticket_id } : {}),
                 onComplete: () => {
                     setTimeEntriesRefreshKey((value) => value + 1);
                 },

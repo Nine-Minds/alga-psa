@@ -134,6 +134,7 @@ type RoleGrant = readonly string[] | string;
 
 interface PsaRoleGrants {
   allMsp: string;
+  explicitGrantKeys: ReadonlySet<string>;
   msp: Record<string, RoleGrant>;
   client: Record<string, RoleGrant>;
 }
@@ -160,6 +161,7 @@ async function loadPsaRoleGrants(): Promise<PsaRoleGrants> {
   const imported = await import(pathToFileURL(grantModulePath).href);
   const grantModule = (imported.default ?? imported) as {
     ALL_MSP: string;
+    PSA_EXPLICIT_GRANT_KEYS: string[];
     psa: {
       msp: Record<string, RoleGrant>;
       client: Record<string, RoleGrant>;
@@ -168,6 +170,7 @@ async function loadPsaRoleGrants(): Promise<PsaRoleGrants> {
 
   return {
     allMsp: grantModule.ALL_MSP,
+    explicitGrantKeys: new Set(grantModule.PSA_EXPLICIT_GRANT_KEYS),
     msp: grantModule.psa.msp,
     client: grantModule.psa.client,
   };
@@ -185,13 +188,13 @@ function permissionKey(permission: PermissionRow): string {
 
 function resolveGrantPermissionIds(
   grant: RoleGrant,
-  allMspSentinel: string,
+  grants: PsaRoleGrants,
   permissions: PermissionRow[],
 ): { permissionIds: string[]; skippedUnknownKeys: number } {
-  if (grant === allMspSentinel) {
+  if (grant === grants.allMsp) {
     return {
       permissionIds: permissions
-        .filter(permission => permission.msp === true)
+        .filter(permission => permission.msp === true && !grants.explicitGrantKeys.has(permissionKey(permission)))
         .map(permission => permission.permission_id),
       skippedUnknownKeys: 0,
     };
@@ -338,7 +341,7 @@ export async function applyRbacDelta(
         for (const role of matchingRoles) {
           const { permissionIds, skippedUnknownKeys } = resolveGrantPermissionIds(
             grant,
-            grants.allMsp,
+            grants,
             permissions,
           );
           const beforeRows = await db.table('role_permissions')
@@ -699,7 +702,7 @@ async function getRbacDryRunPlan(
         role.role_name === roleName && isRoleInScope(role, scope));
       const { permissionIds, skippedUnknownKeys } = resolveGrantPermissionIds(
         grant,
-        grants.allMsp,
+        grants,
         permissions,
       );
       const rowsWouldInsert = matchingRoles.reduce((count, role) =>
@@ -860,7 +863,7 @@ export async function verifyProductUpgrade(
   if (technicianRole && technicianGrant) {
     const { permissionIds, skippedUnknownKeys } = resolveGrantPermissionIds(
       technicianGrant,
-      grants.allMsp,
+      grants,
       permissions,
     );
     const technicianRolePermissions = await db.table('role_permissions')

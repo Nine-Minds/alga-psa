@@ -133,6 +133,44 @@ describe('assertTimeEntryDeletableInTrx operational vs commercial approval lifec
     h.sheet = undefined;
   });
 
+  describe('persistTimeEntry audited corrections', () => {
+    const entry = { ...base, entry_id: 'entry-1', time_sheet_id: 'sheet-1', service_id: 'service-1' };
+
+    beforeEach(() => {
+      h.updates.length = 0;
+      h.existing = {
+        ...entry, user_id: 'owner', billing_mode: 'commercial', invoiced: false, approval_status: 'SUBMITTED',
+      };
+      h.sheet = {
+        user_id: 'owner', approval_status: 'SUBMITTED', start_date: '2026-09-01', end_date: '2026-09-08',
+      };
+      h.reconcile.mockClear();
+    });
+
+    it('lets an audited correction reuse billing for a submitted sheet, without moving or approving the entry', async () => {
+      await expect(persistTimeEntry({} as any, { tenant: 't', actor, entry }))
+        .rejects.toThrow('Time sheet is not editable');
+      expect(h.updates).toHaveLength(0);
+
+      await persistTimeEntry({} as any, { tenant: 't', actor, entry, auditedCorrection: true });
+      const saved = h.updates.find((update) => update.table === 'time_entries')!.row;
+      expect(saved).toMatchObject({ notes: 'n', updated_by: actor.user_id });
+      expect(saved.work_item_id).toBeUndefined();
+      expect(saved.time_sheet_id).toBeUndefined();
+      expect(saved).not.toHaveProperty('approval_status');
+      expect(saved).not.toHaveProperty('user_id');
+      expect(h.reconcile).toHaveBeenCalledTimes(1);
+    });
+
+    it('prevents ordinary manual updates from claiming ownership of another user’s draft entry', async () => {
+      h.sheet.approval_status = 'DRAFT';
+      await expect(persistTimeEntry({} as any, {
+        tenant: 't', actor, entry: { ...entry, user_id: actor.user_id }, requireOwnEntry: true,
+      })).rejects.toThrow('Use an audited correction');
+      expect(h.updates).toHaveLength(0);
+    });
+  });
+
   it('allows deleting an operational entry on a DRAFT sheet or standalone even when approval_status is APPROVED', async () => {
     h.sheet = { approval_status: 'DRAFT' };
     h.existing = { entry_id: 'op-1', time_sheet_id: 'sheet-1', billing_mode: 'operational', approval_status: 'APPROVED', invoiced: false };
