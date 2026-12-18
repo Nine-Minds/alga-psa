@@ -7,7 +7,7 @@
  * to line-based inference on resume.
  *
  * The CHECK constraint is added NOT VALID here and validated in
- * 20261218120100_validate_contracts_billing_timing_check.cjs.
+ * 20261218010100_validate_contracts_billing_timing_check.cjs.
  *
  * @param { import('knex').Knex } knex
  */
