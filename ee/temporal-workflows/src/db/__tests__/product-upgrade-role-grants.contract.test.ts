@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 interface RoleGrantModule {
   ALL_MSP: string;
+  PSA_EXPLICIT_GRANT_KEYS: string[];
   psa: {
     msp: Record<string, readonly string[] | string>;
     client: Record<string, readonly string[] | string>;
@@ -47,6 +48,7 @@ describe("PSA role grant extraction contract", () => {
     expect(roleGrants.ALL_MSP).toBe("ALL_MSP");
     expect(roleGrants.psa.msp.Admin).toBe(roleGrants.ALL_MSP);
     expect(roleGrants.algadesk.msp.Admin).toBe(roleGrants.ALL_MSP);
+    expect(roleGrants.PSA_EXPLICIT_GRANT_KEYS).toContain("time_entry:edit_others:msp");
 
     expect(roleGrants.psa).toEqual(catalogRoleGrants.compileLegacyRoleGrants("psa"));
     expect(roleGrants.algadesk).toEqual(catalogRoleGrants.compileLegacyRoleGrants("algadesk"));

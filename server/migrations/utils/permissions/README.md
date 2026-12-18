@@ -36,8 +36,10 @@ directly, and callers always pass a Knex instance plus an explicit tenant id.
   receives no grants; the permission rows and the remaining roles' grants are
   still applied, so one missing `Technician` or client `User` role never stalls
   a rollout for the whole tenant.
-- **MSP Admin** receives every MSP-scoped catalog permission for its product.
-  Other default roles receive only the keys declared on each catalog entry.
+- **MSP Admin** receives every MSP-scoped catalog permission for its product
+  except entries marked `explicitGrantOnly`. Those entries are provisioned
+  without grants, including for Admin. Other default roles receive only the
+  keys declared on each catalog entry.
 - **Dual scope.** A permission with `msp` *and* `client` is addressable from both
   scopes. Grants resolve by identity, so a dual-scope entry never collides with a
   single-scope one of the same `resource:action`.

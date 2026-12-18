@@ -540,6 +540,16 @@
       "total": "Total : {{duration}}"
     }
   },
+  "correction": {
+    "edit": "Corriger la saisie de temps",
+    "title": "Corriger la saisie de temps pour {{name}}",
+    "reason": "Motif de la correction (obligatoire)",
+    "missingReason": "Saisissez un motif pour la correction.",
+    "reasonRequired": "Saisissez un motif pour la correction (jusqu’à 2000 caractères).",
+    "invalidSpan": "L’heure de fin doit être postérieure à l’heure de début.",
+    "locked": "Seules les saisies de temps ouvertes ou soumises peuvent être corrigées.",
+    "openFailed": "Impossible d’ouvrir cette saisie de temps pour la corriger."
+  },
   "launch": {
     "noUser": "Impossible de charger l'utilisateur actuel pour la saisie du temps.",
     "entryNotFound": "Entrée de temps introuvable.",

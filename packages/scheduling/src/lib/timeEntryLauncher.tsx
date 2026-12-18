@@ -35,6 +35,7 @@ interface LaunchTimeEntryParams {
   context: TimeEntryWorkItemContext;
   onComplete?: () => void;
   existingEntryId?: string;
+  correctionTicketId?: string;
 }
 
 // Precondition failures happen before any dialog opens, so this toast is the only
@@ -184,11 +185,39 @@ async function launchExistingEntry(params: {
   );
 }
 
-export async function launchTimeEntryForWorkItem({ openDrawer, closeDrawer, context, onComplete, existingEntryId }: LaunchTimeEntryParams): Promise<void> {
+export async function launchTimeEntryForWorkItem({
+  openDrawer, closeDrawer, context, onComplete, existingEntryId, correctionTicketId,
+}: LaunchTimeEntryParams): Promise<void> {
   try {
     const user = await getCurrentUser();
     if (!user?.user_id) {
       launchBlockedToast(launchMessage('noUser', 'Unable to load current user for time entry.'));
+      return;
+    }
+
+    if (existingEntryId && correctionTicketId) {
+      const { loadTimeEntryCorrection } = await import('../actions/timeEntryCorrectionActions');
+      const surface = { kind: 'ticket', ticketId: correctionTicketId } as const;
+      const correction = await loadTimeEntryCorrection(surface, existingEntryId);
+      if (isActionMessageError(correction) || isActionPermissionError(correction)) {
+        launchBlockedToast(getErrorMessage(correction));
+        return;
+      }
+      const { default: TimeEntryCorrectionDialog } = await import(
+        '../components/time-management/time-entry/time-sheet/TimeEntryCorrectionDialog'
+      );
+      openDrawer(
+        <TimeEntryCorrectionDialog
+          {...correction}
+          surface={surface}
+          entryId={existingEntryId}
+          workItem={buildWorkItem(context)}
+          onClose={closeDrawer}
+          onSaved={onComplete}
+          inDrawer
+        />,
+        undefined, undefined, '900px',
+      );
       return;
     }
 

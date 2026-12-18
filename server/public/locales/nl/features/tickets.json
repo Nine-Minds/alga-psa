@@ -2095,6 +2095,7 @@
   },
   "invalidTicketData": "Ongeldige ticketgegevens",
   "timeEntries": {
+    "correct": "Tijdregistratie corrigeren",
     "title": "Geregistreerde tijd",
     "titleShort": "Geregistreerd",
     "loading": "Tijdregistraties laden…",

@@ -540,6 +540,16 @@
       "total": "Gesamt: {{duration}}"
     }
   },
+  "correction": {
+    "edit": "Zeiteintrag korrigieren",
+    "title": "Zeiteintrag für {{name}} korrigieren",
+    "reason": "Grund für die Korrektur (erforderlich)",
+    "missingReason": "Geben Sie einen Grund für die Korrektur ein.",
+    "reasonRequired": "Geben Sie einen Grund für die Korrektur ein (bis zu 2000 Zeichen).",
+    "invalidSpan": "Die Endzeit muss nach der Startzeit liegen.",
+    "locked": "Nur offene oder eingereichte Zeiteinträge können korrigiert werden.",
+    "openFailed": "Dieser Zeiteintrag konnte nicht zur Korrektur geöffnet werden."
+  },
   "launch": {
     "noUser": "Der aktuelle Benutzer für den Zeiteintrag konnte nicht geladen werden.",
     "entryNotFound": "Zeiteintrag nicht gefunden.",

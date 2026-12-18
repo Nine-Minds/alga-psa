@@ -100,4 +100,20 @@ describe('TicketTimeEntries worked duration and billability', () => {
     // The billed value must not leak into any displayed duration.
     expect(screen.queryByText(/45/)).not.toBeInTheDocument();
   });
+
+  it('offers only the server-marked other-user correction, not deletion', async () => {
+    const correctable = { ...summary.entries[1], approval_status: 'SUBMITTED' as const, can_correct: true };
+    fetchTimeEntriesForTicket.mockResolvedValue({
+      ...summary, entries: [summary.entries[0], correctable],
+    });
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    render(<TicketTimeEntries id="ticket-time-entries" ticketId="ticket-1" currentUserId="user-me"
+      onEditEntry={onEdit} onDeleteEntry={onDelete} />);
+    fireEvent.click(await screen.findByTestId('ticket-time-entries-time-entries-others-toggle'));
+    fireEvent.click(screen.getByRole('button', { name: 'Correct time entry' }));
+    expect(onEdit).toHaveBeenCalledWith(correctable);
+    expect(screen.getAllByRole('button', { name: 'Delete time entry' })).toHaveLength(1);
+    expect(onDelete).not.toHaveBeenCalled();
+  });
 });

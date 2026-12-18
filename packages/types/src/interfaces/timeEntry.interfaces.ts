@@ -167,6 +167,7 @@ export interface ITimeSheetApprovalView extends Omit<ITimeSheetApproval, 'time_p
 }
 
 export interface TicketTimeEntrySummaryEntry {
+  can_correct?: boolean;
   entry_id: string;
   user_id: string;
   user_name: string | null;

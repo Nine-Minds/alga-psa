@@ -540,6 +540,16 @@
       "total": "Total: {{duration}}"
     }
   },
+  "correction": {
+    "edit": "Corrigir registro de tempo",
+    "title": "Corrigir registro de tempo de {{name}}",
+    "reason": "Motivo da correção (obrigatório)",
+    "missingReason": "Insira o motivo da correção.",
+    "reasonRequired": "Insira o motivo da correção (até 2000 caracteres).",
+    "invalidSpan": "O horário de término deve ser posterior ao horário de início.",
+    "locked": "Só é possível corrigir registros de tempo abertos ou enviados.",
+    "openFailed": "Não foi possível abrir este registro de tempo para correção."
+  },
   "launch": {
     "noUser": "Não foi possível carregar o usuário atual para o registro de tempo.",
     "entryNotFound": "Entrada de tempo não encontrada.",

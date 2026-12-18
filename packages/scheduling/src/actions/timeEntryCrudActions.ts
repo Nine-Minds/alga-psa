@@ -2,6 +2,8 @@
 
 import { delegateToTimeSource } from '../lib/timeSource';
 import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
+import { canEditOtherTimeEntries } from '../lib/timeEntryCorrectionAccess';
+import { isCorrectableTimeEntryStatus } from '../lib/timeEntryCorrection';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 // Bucket usage MUST go through the shared canonical service. This package used
 // to carry a local fork (src/services/bucketUsageService.ts) that kept querying
@@ -125,11 +127,14 @@ function normalizeFetchedWorkItemId(entry: Pick<ITimeEntry, 'work_item_id' | 'wo
   return entry.work_item_id;
 }
 
+export type ApprovalTimeEntry = ITimeEntryWithWorkItem & { can_correct?: boolean };
+
 export const fetchTimeEntriesForTimeSheet = withAuth(async (
   user,
   { tenant },
-  timeSheetId: string
-): Promise<ITimeEntryWithWorkItem[] | TimeSheetActionError> => {
+  timeSheetId: string,
+  includeCorrectionEligibility = false,
+): Promise<ApprovalTimeEntry[] | TimeSheetActionError> => {
   // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
   const delegated = await delegateToTimeSource({ tenant, userId: user.user_id }, (source, ctx) => source.entries.list(ctx, timeSheetId));
   if (delegated.handled) return delegated.value;
@@ -148,7 +153,7 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
 
   const timeSheet = await tenantScopedDb.table('time_sheets')
     .where({ id: validatedParams.timeSheetId })
-    .select('user_id')
+    .select('user_id', 'approval_status')
     .first();
 
   if (!timeSheet) {
@@ -156,6 +161,9 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
   }
 
   await assertCanActOnBehalf(user, tenant, timeSheet.user_id, db);
+  const includeCorrection = includeCorrectionEligibility && timeSheet.user_id !== user.user_id
+    && isCorrectableTimeEntryStatus(timeSheet.approval_status)
+    && await canEditOtherTimeEntries(db, tenant, user, 'approval');
 
   const timeEntriesQuery = tenantScopedDb.table('time_entries');
   readScope.apply(timeEntriesQuery);
@@ -310,7 +318,7 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
 
   const workItemMap = new Map(workItemDetails.map((item): [string, IWorkItem] => [item.work_item_id, item]));
 
-  const entriesWithWorkItems = timeEntries.map((entry: any): ITimeEntryWithWorkItem => {
+  const entriesWithWorkItems = timeEntries.map((entry: any): ApprovalTimeEntry => {
     const normalizedWorkItemId = normalizeFetchedWorkItemId(entry);
 
     return {
@@ -326,6 +334,8 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
         ? entry.work_date.toISOString().slice(0, 10)
         : (typeof entry.work_date === 'string' ? entry.work_date.slice(0, 10) : undefined),
       workItem: workItemMap.get(normalizedWorkItemId),
+      ...(includeCorrection && entry.user_id === timeSheet.user_id && !entry.invoiced
+        && isCorrectableTimeEntryStatus(entry.approval_status) ? { can_correct: true } : {}),
     };
   });
 
@@ -621,7 +631,7 @@ export const saveTimeEntry = withAuth(async (
       if (target) assertSeatOwnOperationalEntry(target, user.user_id);
     }
     const persisted = await db.transaction(async (trx) =>
-      persistTimeEntry(trx, { tenant, actor: user, entry: validatedTimeEntry, requestCache, ...(mode === 'operational' ? { mode } : {}) }),
+      persistTimeEntry(trx, { tenant, actor: user, entry: validatedTimeEntry, requestCache, requireOwnEntry: true, ...(mode === 'operational' ? { mode } : {}) }),
     );
 
     // Post-commit: publish only after the transaction above has committed.

@@ -88,7 +88,7 @@ describe('permission catalog synchronization integration', () => {
     expect(result.insertedPermissions).toHaveLength(expected.length);
     expect(result.catalogVersion).toBe(catalog.catalogVersion());
 
-    const rows = await table(tenantId, 'permissions').select('resource', 'action', 'msp', 'client', 'description');
+    const rows = await table(tenantId, 'permissions').select('permission_id', 'resource', 'action', 'msp', 'client', 'description');
     expect(rows.map((row: any) => catalog.permissionIdentity(row)).sort())
       .toEqual(expected.map(catalog.permissionIdentity).sort());
     for (const row of rows as any[]) {
@@ -98,7 +98,10 @@ describe('permission catalog synchronization integration', () => {
 
     const adminId = await roleId(tenantId, 'Admin', true);
     const adminGrants = await table(tenantId, 'role_permissions').where({ role_id: adminId }).select('permission_id');
-    expect(adminGrants).toHaveLength(expected.filter((entry: any) => entry.msp).length);
+    expect(adminGrants).toHaveLength(expected.filter((entry: any) => entry.msp && !entry.explicitGrantOnly).length);
+    const correctionPermission = rows.find((row) => row.resource === 'time_entry' && row.action === 'edit_others');
+    expect(correctionPermission).toBeDefined();
+    expect(adminGrants).not.toContainEqual({ permission_id: correctionPermission?.permission_id });
 
     const financeId = await roleId(tenantId, 'Finance', true);
     const financeGrants = await table(tenantId, 'role_permissions').where({ role_id: financeId }).select('permission_id');

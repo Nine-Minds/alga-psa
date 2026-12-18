@@ -1957,6 +1957,7 @@
   },
   "invalidTicketData": "Ungültige Ticketdaten",
   "timeEntries": {
+    "correct": "Zeiteintrag korrigieren",
     "title": "Erfasste Zeit",
     "titleShort": "Erfasst",
     "loading": "Zeiteinträge werden geladen…",

@@ -181,6 +181,36 @@ describe('TimeEntryDialog save lifecycle (real dialog)', () => {
     mocks.getClientIdForWorkItem.mockResolvedValue(null);
   }
 
+  it('requires a nonblank correction reason and sends it trimmed', async () => {
+    primeProvider();
+    const onSave = vi.fn();
+    const { onClose } = renderDialog({
+      auditedCorrection: true,
+      onSave,
+      existingEntries: [{
+        tenant: 'tenant-1', entry_id: 'entry-1', user_id: 'original-owner', time_sheet_id: 'sheet-1',
+        approval_status: 'SUBMITTED', work_item_id: projectTask.work_item_id, work_item_type: 'project_task', workItem: projectTask,
+        start_time: defaultStartTime.toISOString(), end_time: defaultEndTime.toISOString(),
+        created_at: date.toISOString(), updated_at: date.toISOString(),
+        notes: 'Original', service_id: 'service-1', billable_duration: 60,
+      }],
+    });
+    await waitForForm();
+    const reason = screen.getByLabelText('Reason for correction (required)');
+    fireEvent.change(reason, { target: { value: '  \t ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter a reason for the correction.')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.change(reason, { target: { value: '  Corrected after review  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ entry_id: 'entry-1', user_id: 'original-owner' }),
+      'Corrected after review',
+    ));
+  });
+
   it.each([
     {
       name: 'saves a subject-day entry that crosses browser midnight',

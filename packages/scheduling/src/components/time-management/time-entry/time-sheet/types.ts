@@ -44,7 +44,7 @@ export interface TimeEntryFormProps {
   timeInputs: TimeInputs;
   totalDuration: number;
   onSave?: (index: number) => Promise<void>;
-  onDelete: (index: number) => Promise<void>;
+  onDelete?: (index: number) => Promise<void>;
   onUpdateEntry: (index: number, entry: ITimeEntryWithNew) => void;
   onUpdateTimeInputs: (inputs: TimeInputs) => void;
   lastNoteInputRef?: React.RefObject<HTMLTextAreaElement | null>;

@@ -51,6 +51,7 @@ export interface SchedulingCallbacks {
     context: TimeEntryWorkItemContext;
     onComplete?: () => void;
     existingEntryId?: string;
+    correctionTicketId?: string;
   }) => Promise<void>;
   /**
    * Opens the schedule-entry editor in the global drawer, pre-scoped to the

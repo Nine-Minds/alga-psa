@@ -186,12 +186,12 @@ describe('permission catalog structure', () => {
     expect(identities).toEqual(['settings|read|msp|-', 'settings|read|msp|client', 'settings|read|-|client']);
   });
 
-  it('compiles the MSP Admin all-permissions invariant per product', () => {
+  it('compiles the MSP Admin all-default-permissions invariant per product', () => {
     for (const product of catalog.PRODUCTS) {
       const compiled = roleGrants.compileRoleGrants(product);
       const admin = compiled.get('msp:Admin');
       const expected = catalog.getProductPermissions(product)
-        .filter((entry: any) => entry.msp === true)
+        .filter((entry: any) => entry.msp === true && !entry.explicitGrantOnly)
         .map(catalog.permissionIdentity);
 
       expect(admin.allMsp).toBe(true);
@@ -345,7 +345,7 @@ describe('permission catalog synchronization', () => {
     expect(statements.filter((statement) => statement.startsWith('delete'))).toEqual([]);
   });
 
-  it('gives MSP Admin every MSP catalog permission and resolves dual-scope client grants', async () => {
+  it('gives MSP Admin the MSP default permissions and resolves dual-scope client grants', async () => {
     const { knex, tables } = makeKnex(tenantFixture('psa'));
     await syncPermissionCatalog(knex, TENANT, 'psa');
 
@@ -358,7 +358,7 @@ describe('permission catalog synchronization', () => {
     };
 
     const adminGrants = grantsFor('Admin', true);
-    expect(adminGrants).toHaveLength(catalog.getProductPermissions('psa').filter((entry: any) => entry.msp).length);
+    expect(adminGrants).toHaveLength(catalog.getProductPermissions('psa').filter((entry: any) => entry.msp && !entry.explicitGrantOnly).length);
     expect(adminGrants.every((permission) => permission.msp === true)).toBe(true);
 
     // settings:read is msp AND client; the client Admin role must still reach it.
@@ -368,6 +368,15 @@ describe('permission catalog synchronization', () => {
     expect(settingsRead).toBeDefined();
     expect(settingsRead!.msp).toBe(true);
     expect(settingsRead!.client).toBe(true);
+  });
+
+  it('provisions Edit Others Entries without granting it to any role, including MSP Admin', async () => {
+    const { knex, tables } = makeKnex(tenantFixture('psa'));
+    await syncPermissionCatalog(knex, TENANT, 'psa');
+
+    const permission = tables.permissions.find((row) => row.resource === 'time_entry' && row.action === 'edit_others');
+    expect(permission).toMatchObject({ msp: true, client: false });
+    expect(tables.role_permissions.some((grant) => grant.permission_id === permission?.permission_id)).toBe(false);
   });
 
   it('preserves unknown permissions, custom roles and extra grants', async () => {

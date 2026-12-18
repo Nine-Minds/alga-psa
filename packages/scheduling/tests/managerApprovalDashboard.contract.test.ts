@@ -12,6 +12,6 @@ describe('ManagerApprovalDashboard approval drawer data contract', () => {
 
     expect(source).toContain("import { fetchTimeEntriesForTimeSheet } from '../../../actions/timeEntryActions';");
     expect(source).not.toContain("fetchTimeEntriesForTimeSheet,\n  approveTimeSheet,");
-    expect(source).toContain('fetchTimeEntriesForTimeSheet(timeSheet.id),');
+    expect(source).toContain('fetchTimeEntriesForTimeSheet(timeSheet.id, true),');
   });
 });

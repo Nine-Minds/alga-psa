@@ -15,7 +15,7 @@ const {
   permissionIdentity,
 } = require('./catalog.cjs');
 
-/** Sentinel: the role receives every MSP-scoped catalog permission. */
+/** Sentinel: the role receives every MSP-scoped permission except opt-in-only grants. */
 const ALL_MSP = 'ALL_MSP';
 
 /**
@@ -176,6 +176,7 @@ function compileRoleGrants(product, entries = ACTIVE_PERMISSIONS) {
 
   for (const entry of entries) {
     if (!entry.products.includes(product) || !isEntryAvailable(entry, product)) continue;
+    if (entry.explicitGrantOnly) continue;
     const identity = permissionIdentity(entry);
 
     for (const [key, target] of compiled) {
@@ -196,7 +197,7 @@ function compileRoleGrants(product, entries = ACTIVE_PERMISSIONS) {
       allMsp: false,
       identities: entries
         .filter((entry) => entry.products.includes(product) && isEntryAvailable(entry, product, role.capabilities)
-          && entryScopeAllows(entry, role) && entry.msp === role.msp && entry.client === role.client
+          && !entry.explicitGrantOnly && entryScopeAllows(entry, role) && entry.msp === role.msp && entry.client === role.client
           && wanted.has(`${entry.resource}:${entry.action}`))
         .map(permissionIdentity),
     });
@@ -225,6 +226,7 @@ function compileLegacyRoleGrants(product, entries = ACTIVE_PERMISSIONS) {
     const keys = [];
     for (const entry of entries) {
       if (!entry.products.includes(product) || !isEntryAvailable(entry, product)) continue;
+      if (entry.explicitGrantOnly) continue;
       if (!entryScopeAllows(entry, role)) continue;
       if (!((entry.defaultGrants || {})[product] || []).includes(role.key)) continue;
       keys.push(`${entry.resource}:${entry.action}:${scope}`);
