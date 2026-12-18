@@ -1,5 +1,7 @@
 'use client';
 
+import { MigrationRecordTypePicker } from './MigrationRecordTypePicker';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -14,6 +16,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { connectWiseRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import {
   UploadSessionClientError,
   uploadFileInSession,
@@ -275,6 +278,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const [entityType, setEntityType] = useState<AmpEntityType>('assets');
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState<FileProgress[]>([]);
+  const [excludeRecordTypes, setExcludeRecordTypes] = useState<string[]>([]);
   const [uploadError, setUploadError] = useState<MigrationDisplayError | null>(null);
   const [maxFileSize, setMaxFileSize] = useState<number | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -299,8 +303,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     return () => { active = false; };
   }, [isOpen]);
 
-  // The descriptors come from the server as data, so the dialog has no
-  // per-source code and the browser never loads the puller package.
+  // Uploads can use the connectors' data-only rosters even while pull
+  // discovery is pending or unavailable.
+  const uploadRoster = source === 'connectwise-psa-csv' ? connectWiseRecordTypes
+    : source === 'mspmanager-odata' ? mspManagerRecordTypes : undefined;
+
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
@@ -341,6 +348,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
 
   const resetUploadState = useCallback(() => {
     setSelected([]);
+    setExcludeRecordTypes([]);
     setProgress([]);
     setUploadError(null);
     setSnipeItApiToken('');
@@ -450,6 +458,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           fileIds: uploaded.map((file) => file.file_id),
+          ...(excludeRecordTypes.length ? { excludeRecordTypes } : {}),
           sourceType,
           ...(sourceType === 'generic' ? { entityType }
             : sourceType === 'amp' ? {} : { sourceAccountKey: sourceAccount }),
@@ -485,7 +494,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       abort.current = null;
       setIsUploading(false);
     }
-  }, [entityType, limitMegabytes, maxFileSize, onCreated, resetUploadState, selected, source, sourceAccount]);
+  }, [entityType, excludeRecordTypes, limitMegabytes, maxFileSize, onCreated, resetUploadState, selected, source, sourceAccount]);
 
   /**
    * Save the connection (or name one already saved) and let the job do the
@@ -503,6 +512,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         body: JSON.stringify({
           sourceType: pullSource.sourceType,
           sourceAccountKey: sourceAccount,
+          ...(excludeRecordTypes.length ? { excludeRecordTypes } : {}),
           ...(connectionId
             ? { connectionId }
             : { connectionName, connection: connectionValues }),
@@ -516,13 +526,14 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       // The secret leaves browser state the moment the job exists.
       setConnectionValues(connectionDefaults(pullSource));
       setConnectionName('');
+      setExcludeRecordTypes([]);
       onCreated(result.migrationJobId);
     } catch {
       setUploadError(migrationUploadErrorCopy('AMP_UPLOAD_FAILED'));
     } finally {
       setIsConnecting(false);
     }
-  }, [connectionId, connectionName, connectionValues, onCreated, pullSource, sourceAccount]);
+  }, [connectionId, connectionName, connectionValues, excludeRecordTypes, onCreated, pullSource, sourceAccount]);
 
   const canConnect = Boolean(pullSource) && (
     connectionId !== ''
@@ -534,7 +545,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const spreadsheetSelected = source === 'generic' && selected.length === 1 && /\.(csv|xlsx)$/i.test(selected[0].name);
 
   /**
-   * The upload half, unchanged: it is the fallback, and the only way in for a
+   * The upload form is the fallback and the only way in for a
    * source with no puller (FR, goal 10), and Snipe-IT's own files mode.
    * Declared here so both the tabbed and the untabbed dialog render exactly
    * the same thing.
@@ -542,9 +553,16 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const uploadBody = (
     <>
       {source !== 'generic' && source !== 'snipeit' && <>
-        <p className="text-sm">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.instructions' : 'importExport.migration.mspManager.instructions')}</p>
+        <p className="text-sm">{excludeRecordTypes.length > 0
+          ? t('importExport.migration.selection.upload')
+          : t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.instructions' : 'importExport.migration.mspManager.instructions')}</p>
         {source === 'mspmanager-odata' && <p className="text-sm">{t('importExport.migration.mspManager.workbook')}</p>}
-        <p className="text-xs text-muted-foreground">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.omissions' : 'importExport.migration.mspManager.omissions')}</p>
+        <p className="text-xs text-muted-foreground">
+          {!excludeRecordTypes.includes('contracts') && t('importExport.migration.selection.contractDrafts')}{' '}
+          {!excludeRecordTypes.includes('time_entries') && t('importExport.migration.selection.technicians')}{' '}
+          {!excludeRecordTypes.includes('attachments') && t('importExport.migration.selection.attachmentMetadata')}{' '}
+          {t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.omissions' : 'importExport.migration.mspManager.omissions')}
+        </p>
       </>}
           <div className="space-y-2">
             <Label htmlFor="amp-package-file-input">{t('importExport.migration.upload.fileLabel', { defaultValue: 'Package or spreadsheet' })}</Label>
@@ -711,6 +729,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             </>
           )}
 
+          <MigrationRecordTypePicker roster={pullSource?.recordTypes ?? uploadRoster} excluded={excludeRecordTypes}
+            pullSourceType={tab === 'connect' ? pullSource?.sourceType : undefined}
+            onChange={setExcludeRecordTypes} disabled={isUploading || isConnecting} />
           {pullSource && (
             <Tabs value={tab} onValueChange={(next) => setTab(next as 'connect' | 'upload')}>
               <TabsList>

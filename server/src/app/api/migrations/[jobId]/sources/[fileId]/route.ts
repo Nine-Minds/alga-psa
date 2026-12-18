@@ -1,3 +1,4 @@
+import { canReadPrices, sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
 import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
@@ -17,7 +18,7 @@ export const runtime = 'nodejs';
  * is a document, so the documents route cannot serve them. The authorisation is
  * the job's: `import_export:read` in the caller's tenant, and the file id must
  * be one this job names — an id from another job, or from anywhere else, reads
- * as not found.
+ * as not found. Rate-bearing files also require `billing:read`.
  *
  * An AMP upload of a whole Alga tenant is a different kind of evidence: the
  * handoff archive a `transfer_handoff` failure retains holds that tenant's
@@ -39,7 +40,7 @@ export async function GET(
       const job = await tenantDb(knex, user.tenant!)
         .table('migration_jobs')
         .where({ migration_job_id: jobId })
-        .first('source_file_ids', 'source_file_id', 'source_type', 'failure_code', 'created_target');
+        .first('source_file_ids', 'source_file_id', 'source_type', 'source_system', 'price_book_id', 'failure_code', 'created_target');
       if (!job) return NextResponse.json({ error: 'AMP_SOURCE_FILES_UNKNOWN' }, { status: 404 });
       // The archive of a whole tenant, whether it was handed off or admitted.
       const wholeTenant = job.source_type === 'amp' && (job.failure_code === 'transfer_handoff' || job.created_target);
@@ -54,6 +55,10 @@ export async function GET(
       if (!ids.has(fileId)) {
         return NextResponse.json({ error: 'AMP_SOURCE_FILES_UNKNOWN' }, { status: 404 });
       }
+      const metadata = await StorageService.getFileMetadata(fileId);
+      if (sourceContainsPrices(job, metadata.original_name) && !(await canReadPrices(user))) {
+        return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
+      }
       if (wholeTenant) {
         await tenantDb(knex, user.tenant!).table('audit_logs').insert({
           tenant: user.tenant!, audit_id: randomUUID(), user_id: user.user_id,
@@ -64,7 +69,6 @@ export async function GET(
       // An instance method, not a static one: the provider is resolved per
       // service instance.
       const stream = await new StorageService().getFileReadStream(fileId);
-      const metadata = await StorageService.getFileMetadata(fileId);
       return new Response(Readable.toWeb(stream) as ReadableStream, {
         headers: {
           'content-type': metadata.mime_type || 'application/octet-stream',

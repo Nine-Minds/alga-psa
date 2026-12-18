@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react';
-import { CURRENCY_OPTIONS } from '@alga-psa/core';
+import { CURRENCY_OPTIONS } from '@alga-psa/core/constants/currency';
 import { cn } from '../lib/utils';
 import { SearchableSelect, SelectOption } from './SearchableSelect';
 

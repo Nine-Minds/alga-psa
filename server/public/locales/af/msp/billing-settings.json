@@ -1439,6 +1439,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Stel minstens een aktiewe belastingtarief op voordat u verstekbelastinginstellings skep.",
+      "componentInUse": "Verwyder hierdie komponent uit saamgestelde belastingkoerse voordat jy dit skrap.",
       "componentNotFound": "Die belastingkomponent is nie gevind nie. Dit is moontlik bygewerk of geskrap. Verfris en probeer weer.",
       "bracketNotFound": "Die belastingkerf is nie gevind nie. Dit is moontlik bygewerk of geskrap. Verfris en probeer weer.",
       "holidayNotFound": "Die tydelike belastingvrystelling is nie gevind nie. Dit is moontlik bygewerk of geskrap. Verfris en probeer weer.",

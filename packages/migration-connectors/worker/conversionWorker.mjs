@@ -68,6 +68,7 @@ async function runConnector(task) {
   if (!connector) throw new Error(`No connector named ${String(task.connector)}`);
   const produced = await connector.produce({
     inputDir: task.inputDir,
+    excludeRecordTypes: task.excludeRecordTypes,
     outputPath: task.outputPath,
     namespace: task.namespace,
     ...(task.defaultCurrency ? { defaultCurrency: task.defaultCurrency } : {}),

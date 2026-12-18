@@ -14,7 +14,7 @@ import {
   migrationEntityLabel, migrationErrorMessage, migrationFieldKindLabel,
   migrationFieldOwnershipLabel, migrationFieldResolutionLabel, migrationMatchKeyLabel,
   migrationOutcomeBadge, migrationOutcomeLabel, migrationProgressStateBadge, migrationProgressStateLabel,
-  migrationStateBadge, migrationStepLabel, migrationTargetEntityLabel,
+  migrationStateBadge, migrationStepLabel, migrationTargetEntityLabel, migrationUploadErrorCopy,
 } from '../../../components/settings/migrations/migrationUi';
 
 const locale = vi.hoisted(() => ({ language: 'fr' }));
@@ -109,6 +109,33 @@ beforeEach(() => {
   actions.setImporterWins.mockResolvedValue({ migrationStagedRecordId: 'rec-1', importerWinsFields: [], fieldDifferences: [] });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
+
+it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and exclusions in %s', language => {
+  const pack = copy(language);
+  expect(Object.keys(pack.selection).sort()).toEqual(Object.keys(copy('en').selection).sort());
+  expect(Object.keys(pack.selection.omit).sort()).toEqual(Object.keys(copy('en').selection.omit).sort());
+  for (const value of [pack.errors.recordTypeInvalid, pack.errors.recordTypeRequired, pack.pull.feedState.excluded,
+    pack.conversion.excludedReference, pack.selection.connectWisePullComments, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
+  expect(pack.pull.limit.unknownPackage).toContain('{{selected}}');
+  expect(pack.pull.limit.unknownPackage).toContain('{{limit}}');
+  expect(pack.selection.excludedCount).toContain('{{atSource}}');
+  if (language !== 'xx' && language !== 'yy') {
+    expect(pack.errors.cwFilesInvalid).toContain('ConnectWise');
+    expect(pack.errors.mspFilesInvalid).toContain('XLSX');
+  }
+});
+
+it('explains the selected file set and workbook option in English and French', () => {
+  for (const [code, key, en, fr] of [
+    ['AMP_CW_FILES_INVALID', 'cwFilesInvalid', 'selected record types', 'types d’enregistrements choisis'],
+    ['AMP_MSP_FILES_INVALID', 'mspFilesInvalid', 'one XLSX workbook', 'un seul classeur XLSX'],
+  ]) {
+    const upload = migrationUploadErrorCopy(code);
+    expect(upload.defaultValue).toBe(copy('en').errors[key]);
+    expect(upload.defaultValue).toContain(en);
+    expect(translator()(upload.key)).toContain(fr);
+  }
+});
 
 describe.each(locales)('AMP in %s with English fallback disabled', language => {
   beforeEach(() => { locale.language = language; });
@@ -361,6 +388,19 @@ it('renders a rejected job\'s persisted findings with translated captions and pr
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.recordCaption', { recordId: 'ROW-42' }));
 });
 
+it('translates operator exclusions on a rejected job', async () => {
+  actions.details.mockResolvedValue({
+    ...details, state: 'rejected', failureCode: 'package_rejected', failureDiagnostics: [],
+    conversionNotes: [
+      { code: 'RECORD_TYPE_EXCLUDED', message: 'English fallback', params: { type: 'assets' } },
+    ],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  const panel = await screen.findByTestId('amp-job-conversion-notes');
+  expect(panel).toHaveTextContent(translator()('importExport.migration.selection.excluded', { name: copy().entities.assets }));
+  expect(panel).not.toHaveTextContent('English fallback');
+});
+
 it('shows the conversion\'s own notes on a prepared job, translated, with the count behind the bound', async () => {
   // A valid package can still have carried surprises: a skipped row, a column
   // that became a custom field. The dialog used to show these after staging; it
@@ -369,6 +409,8 @@ it('shows the conversion\'s own notes on a prepared job, translated, with the co
     ...details,
     state: 'needs_configuration',
     conversionNotes: [
+      { code: 'RECORD_TYPE_EXCLUDED', message: 'English fallback', params: { type: 'assets', atSource: 27 } },
+      { code: 'EXCLUDED_REFERENCE_CLEARED', message: 'English fallback', params: { column: 'Config_RecID', count: 640 } },
       { code: 'CSV_UNRESOLVED_REFERENCE', message: 'English fallback', sourceRow: 12, params: { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' } },
     ],
     conversionNoteCount: 240,
@@ -378,8 +420,10 @@ it('shows the conversion\'s own notes on a prepared job, translated, with the co
   expect(panel).toHaveTextContent(copy().detail.conversionNotes);
   // Translated through the conversion map, not the connector's English prose.
   expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.unresolved', { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.selection.excludedCount', { name: copy().entities.assets, atSource: 27 }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.excludedReference', { column: 'Config_RecID', count: 640 }));
   expect(panel).not.toHaveTextContent('English fallback');
-  expect(panel).toHaveTextContent(translator()('importExport.migration.detail.conversionNotesMore', { notes: 239 }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.detail.conversionNotesMore', { notes: 237 }));
 });
 
 it('shows no conversion-notes panel for a job that carried none', async () => {

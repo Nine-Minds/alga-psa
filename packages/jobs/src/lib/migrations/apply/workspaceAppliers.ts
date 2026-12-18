@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
 import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
@@ -147,7 +148,13 @@ class WorkspaceApplier implements EntityApplier {
     // Hold recurring assignment generation until the operator activates the reviewed tenant.
     if (this.entityType === 'client_contracts') native.is_active = false;
     if (this.entityType === 'meeting_artifacts') native.provider_artifact_id = `amp-history:${id}`;
-    if (this.entityType === 'interactions') native.user_id ??= context.actorUserId;
+    if (this.entityType === 'interactions') {
+      // A ledger mapping can outlive an unused type between apply attempts.
+      if (typeof native.type_id !== 'string' || !await isValidInteractionType(trx, context.tenant, native.type_id)) {
+        throw new Error('INTERACTION_TYPE_MISSING');
+      }
+      native.user_id ??= context.actorUserId;
+    }
     if (this.entityType === 'appointments') native.status = 'cancelled';
     if (this.entityType === 'meetings') { native.status = 'ended'; native.provider_meeting_id = null; }
     if (this.entityType === 'workflow_definitions') { native.is_paused = true; native.payload_schema_ref ??= 'payload.Empty.v1'; native.draft_definition ??= {}; }

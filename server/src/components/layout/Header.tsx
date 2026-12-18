@@ -294,20 +294,28 @@ const CO_MANAGED_QUICK_CREATE_TYPES: ReadonlySet<QuickCreateType> = new Set([
   'asset',
 ]);
 
-const QuickCreateMenu: React.FC<{ t: HeaderTranslator }> = ({ t }) => {
+const QuickCreateMenu: React.FC<{
+  t: HeaderTranslator;
+  initialPermissions?: DirectoryShellSeed['permissions'];
+}> = ({ t, initialPermissions }) => {
   const [activeQuickCreate, setActiveQuickCreate] = useState<QuickCreateType>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { isAlgaDesk, productCode, surfaceKind } = useProduct();
   const [permissions, setPermissions] = useState<readonly string[]>([]);
   useEffect(() => {
     let mounted = true;
-    resolveCurrentUserGrants(Object.values(QUICK_CREATE_REQUIRED_PERMISSIONS).flat())
+    const requiredKeys = Object.values(QUICK_CREATE_REQUIRED_PERMISSIONS).flat();
+    const seedCoversKeys = initialPermissions && requiredKeys.every((key) => initialPermissions.keys.includes(key));
+    const request = seedCoversKeys
+      ? Promise.resolve(initialPermissions.granted)
+      : resolveCurrentUserGrants(requiredKeys);
+    request
       .then((granted) => mounted && setPermissions(granted))
       .catch(() => mounted && setPermissions([]));
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [initialPermissions]);
   const allowedTypes = surfaceKind === CO_MANAGED_SEAT_SURFACE
     ? CO_MANAGED_SEAT_QUICK_CREATE_TYPES
     : productCode === 'co_managed'
@@ -739,7 +747,7 @@ export default function Header({
             <span className="hidden lg:inline">{t('header.quickAsk.title', { defaultValue: 'Ask AI' })}</span>
           </button>
         ) : null}
-        <QuickCreateMenu t={t} />
+        <QuickCreateMenu t={t} initialPermissions={directoryShell?.permissions} />
         <ResourcesMenu t={t} userEmail={userData?.email} />
         <ThemeToggle
           initialPreference={directoryShell?.themePreference}

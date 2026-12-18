@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Plus, MoreVertical, Calendar, AlertCircle, Wand2 } from 'lucide-react';
 import {
@@ -441,8 +441,8 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
   ];
 
   return (
-    <Card size="2">
-      <Box p="4">
+    <Card>
+      <div className="p-4">
         <h3 className="text-lg font-medium mb-4">{t('clientContractAssignment.title', { defaultValue: 'Contracts' })}</h3>
 
         {error && (
@@ -458,7 +458,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
           <>
             <div className="mb-4">
               {clientContracts.length === 0 ? (
-                <div className="text-center py-4 text-gray-500">
+                <div className="text-center py-4 text-[rgb(var(--color-text-500))]">
                   {t('clientContractAssignment.empty', { defaultValue: 'No contracts have been assigned to this client yet.' })}
                 </div>
               ) : (
@@ -500,7 +500,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
             </div>
           </>
         )}
-      </Box>
+      </div>
 
       {renderContractWizard?.({
         open: isWizardOpen,

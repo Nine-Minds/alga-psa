@@ -1,5 +1,7 @@
 'use client';
 
+import { MigrationExclusions } from './MigrationRecordTypePicker';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -211,6 +213,8 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
           )}
         </Button>
       </div>
+
+      <MigrationExclusions entries={report?.excludedRecordTypes ?? details.excludedRecordTypes} />
 
       {actionError && (
         <Alert variant="destructive">

@@ -9,7 +9,7 @@ import {
   type AmpValidationResult,
 } from '@alga-psa/migration-sdk';
 import { isExternalPsaSource } from './sourceTypes';
-import { EXCLUSION_REPORT_PREFIX, migrationPhaseFor, migrationTargetPolicies } from './types';
+import { EXCLUSION_REPORT_PREFIX, parsePullOptionsRecord, migrationPhaseFor, migrationTargetPolicies } from './types';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
 
 const STAGING_BATCH_SIZE = 500;
@@ -102,6 +102,13 @@ export class MigrationStager {
 
         assertWorkspacePackageBinding(job, this.tenant, digest, manifest);
 
+        const excluded = new Set(parsePullOptionsRecord(job.pull_options)?.excludeRecordTypes);
+        // A price is a second projection of a ConnectWise product or an
+        // expanded MSP Manager service rate. Neither has a separate switch.
+        if ((manifest.source_system === 'connectwise-psa' && excluded.has('products'))
+          || (manifest.source_system === 'nable-msp-manager' && excluded.has('contracts'))) {
+          excluded.add('catalog_prices');
+        }
         const workspace = AMP_WORKSPACE_TABLES.some(entity => entity !== 'services' && !AMP_BILLING_TABLES.includes(entity) && (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
         if (workspace && !migrationTargetPolicies(job)) {
           throw new Error('Full workspace AMP import requires a fresh installation target with all safety policies');
@@ -139,6 +146,7 @@ export class MigrationStager {
         }
         const presentTables = reader.tableNames();
         for (const entityType of AMP_ENTITY_TABLES) {
+          if (excluded.has(entityType)) continue;
           // A package whose documents all hang off tickets, comments or projects
           // carries no native file row at all; its files phase exists for the
           // synthetic rows alone.
@@ -211,6 +219,7 @@ export class MigrationStager {
           const grouped = new Map<string, { entityType: string; packageRecordId: string; fields: Record<string, unknown> }>();
           for (const row of reader.readRows('custom_field_values', STAGING_BATCH_SIZE)) {
             const entityType = String(row.entity_type);
+            if (excluded.has(entityType)) continue;
             const packageRecordId = String(row.entity_package_record_id);
             const key = `${entityType}\0${packageRecordId}`;
             let item = grouped.get(key);
@@ -245,7 +254,10 @@ export class MigrationStager {
         if (presentTables.includes('exclusions')) {
           const paged = isExternalPsaSource(manifest.source_system) && reader.rowCount('exclusions') > STAGING_BATCH_SIZE;
           for (const row of reader.readRows('exclusions')) {
-            if (row.reason === 'attachment_unreadable') attachmentExclusionCount++;
+            if (row.reason === 'attachment_unreadable') {
+              if (excluded.has('attachments')) continue;
+              attachmentExclusionCount++;
+            }
             exclusions.push(row);
             if (paged && exclusions.length === STAGING_BATCH_SIZE) await flushPage();
           }

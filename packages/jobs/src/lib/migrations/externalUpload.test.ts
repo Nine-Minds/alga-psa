@@ -9,6 +9,9 @@ it.each([
     extras: ['ServiceItems.csv', 'ServiceItemRates.xlsx', 'TicketTimeEntriesView.json', 'TicketsAttachments.json'], missing: 'AMP_MSP_FEED_MISSING' },
 ])('accepts optional $source exports without relaxing required files', ({ validate, required, extras, missing }) => {
   const files = (names: string[]) => names.map(name => ({ name, size: 100 }));
+  const core = files(required.filter(name => !/configurations|assetsview|ticket/i.test(name)));
+  expect(validate(core, { excludeRecordTypes: ['assets', 'tickets', 'ticket_comments', 'attachments', 'time_entries'] })).toEqual(core);
+  expect(() => validate(core, { excludeRecordTypes: ['assets'] })).toThrow(missing);
   expect(validate(files(required))).toEqual(files(required));
   expect(validate(files([...required, ...extras]))).toEqual(files([...required, ...extras]));
   expect(() => validate(files([...required.slice(0, -1), ...extras]))).toThrow(missing);

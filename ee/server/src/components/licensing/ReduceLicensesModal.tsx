@@ -11,6 +11,8 @@ import { AlertTriangle, Info } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getLicensePricingAction, reduceLicenseCountAction } from 'ee/server/src/lib/actions/license-actions';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { isBillingCustomerUnverified } from '../../lib/billingErrorCodes';
+import { toastBillingCustomerUnverified } from './BillingCustomerUnverifiedNotice';
 
 interface ReduceLicensesModalProps {
   isOpen: boolean;
@@ -140,6 +142,8 @@ export default function ReduceLicensesModal({
           );
           setNeedsDeactivation(true);
           setShowConfirmation(false);
+        } else if (isBillingCustomerUnverified(result)) {
+          toastBillingCustomerUnverified(t);
         } else {
           toast.error(
             result.error
