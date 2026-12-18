@@ -6,7 +6,7 @@
  * every line that already has one.
  *
  * - `entity_type` has no CHECK: each importer registers its own name in code.
- * - `job_id` points at `jobs` without a foreign key, because `jobs` is not distributed on Citus.
+ * - `job_id` points at `jobs` without a foreign key: pruning old jobs must not touch an import.
  * - `requested_by` is a soft reference: deleting a user must not be blocked by an old import.
  * - `lease_token` / `lease_expires_at` say which worker holds the run. An expired lease is up for grabs.
  *

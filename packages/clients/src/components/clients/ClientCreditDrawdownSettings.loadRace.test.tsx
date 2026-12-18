@@ -57,9 +57,6 @@ vi.mock('react-hot-toast', () => ({
   default: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 vi.mock('@alga-psa/ui/components/Switch', () => ({
   Switch: ({ id, checked, onCheckedChange, disabled }: any) => (

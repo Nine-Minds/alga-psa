@@ -169,8 +169,8 @@ export const saveContractLineEdit = withAuth(async (
         return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
       }
 
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       const lineRow = await db.table('contract_lines')
         .where({ contract_line_id: contractLineId }).forUpdate().first();
       if (!lineRow) throw new Error(`Contract Line with ID ${contractLineId} not found.`);
@@ -202,11 +202,22 @@ export const saveContractLineEdit = withAuth(async (
         .where({ contract_line_id: contractLineId })
         .select<ExistingConfigRow[]>('config_id', 'service_id', 'configuration_type');
       const configById = new Map(existingConfigs.map((c) => [c.config_id, c]));
-      const fixedRows = await db.table('contract_line_service_fixed_config')
-        .whereIn('config_id', existingConfigs.filter((c) => c.configuration_type === 'Fixed').map((c) => c.config_id))
-        .select('config_id', 'pricing_basis', 'base_rate_basis');
+      const fixedConfigs = existingConfigs.filter((c) => c.configuration_type === 'Fixed');
+      const fixedRows = fixedConfigs.length > 0
+        ? await db.table('contract_line_service_fixed_config')
+            .whereIn('config_id', fixedConfigs.map((c) => c.config_id))
+            .select('config_id', 'pricing_basis', 'base_rate_basis')
+        : [];
       const fixedByConfig = new Map<string, { pricing_basis: string | null; base_rate_basis: 'per_unit' | 'share' | null }>(
         fixedRows.map((r: any) => [r.config_id, r]),
+      );
+      const serviceCatalogRows = fixedConfigs.length > 0
+        ? await db.table('service_catalog')
+            .whereIn('service_id', Array.from(new Set(fixedConfigs.map((c) => c.service_id))))
+            .select('service_id', 'item_kind')
+        : [];
+      const itemKindByService = new Map<string, string | null>(
+        serviceCatalogRows.map((r: any) => [r.service_id, r.item_kind ?? null]),
       );
 
       for (const configId of draft.removed_config_ids) {
@@ -271,8 +282,9 @@ export const saveContractLineEdit = withAuth(async (
         // Usage members, stored otherwise. An untouched member produces no write
         // and no revision, so a revision already scheduled for it is never replaced.
         const stored = fixedByConfig.get(config.config_id);
-        const showsEffective = config.configuration_type === 'Usage'
-          || (config.configuration_type === 'Fixed' && stored?.pricing_basis === 'unit');
+        const isRecurringUnitFixed = config.configuration_type === 'Fixed'
+          && (stored?.pricing_basis === 'unit' || itemKindByService.get(config.service_id) === 'product');
+        const showsEffective = config.configuration_type === 'Usage' || isRecurringUnitFixed;
         const current = await configService.getConfigurationWithDetails(
           config.config_id,
           showsEffective ? boundary : undefined,
@@ -293,7 +305,7 @@ export const saveContractLineEdit = withAuth(async (
           const revisionBoundary = boundary
             ?? await resolveNextUnbilledSeatBoundary({ trx, tenant, contractLineId });
           if (revisionBoundary) {
-            if (stored?.pricing_basis === 'unit') write.type.effective_period_start = revisionBoundary;
+            if (isRecurringUnitFixed) write.type.effective_period_start = revisionBoundary;
             const existingRevision = await db.table('contract_line_unit_pricing_revisions')
               .where({ config_id: config.config_id, effective_period_start: revisionBoundary })
               .first('version');
@@ -332,7 +344,7 @@ export const saveContractLineEdit = withAuth(async (
       let updatedLine: IContractLine = lineRow as IContractLine;
       let updatedFields: string[] = [];
       if (Object.keys(linePatch).length > 0) {
-        const res = await updateContractLineInTransaction(trx, tenant, contractLineId, linePatch);
+        const res = await updateContractLineInTransaction(trx, tenant, contractLineId, linePatch, 'live');
         updatedLine = res.line;
         updatedFields = res.updatedFields;
       }
@@ -363,7 +375,7 @@ export const saveContractLineEdit = withAuth(async (
         await applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, contractLineId, {
           additions,
           removals: removedIds,
-        });
+        }, 'live');
       }
 
       // 5. Bucket overlays (after memberships so an added service has its configuration).

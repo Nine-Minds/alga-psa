@@ -98,10 +98,6 @@ vi.mock('@alga-psa/ui/context', () => ({
   }),
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: any) => React.createElement('div', null, children),
-  Box: ({ children }: any) => React.createElement('div', null, children),
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, id, onClick, disabled }: any) =>

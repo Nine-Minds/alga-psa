@@ -77,6 +77,19 @@ describe('deleteTaxRate error handling', () => {
     expect(result.message).not.toContain('select * from');
   });
 
+  it('keeps the localization key when a concurrent mapping prevents deletion', async () => {
+    const { TaxComponentInUseError } = await import('../src/lib/taxComponentDeletion');
+    const error = new TaxComponentInUseError();
+    deleteEntityWithValidation.mockRejectedValue(error);
+    const deleteTaxRate = await loadDeleteTaxRate();
+    await expect(deleteTaxRate('rate-a')).resolves.toMatchObject({
+      success: false,
+      canDelete: false,
+      actionError: error.message,
+      messageKey: 'msp/billing-settings:errors.tax.componentInUse',
+    });
+  });
+
   it('T036: the in-transaction not-found guard stays user-visible', async () => {
     deleteEntityWithValidation.mockRejectedValue(new Error('Tax rate not found or already deleted.'));
 
