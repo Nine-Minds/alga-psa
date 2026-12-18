@@ -7,6 +7,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import puppeteer from 'puppeteer';
+import { ISOLATED_RENDERER_BROWSER_ARGS } from '@alga-psa/core/rendering/isolatedRendering';
 import { createWorkspaceTestDbConnection } from '../../../../packages/db/test-utils/workspaceConnection';
 import { seedDeferredRevenueFixtures } from '../../../../packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReportFixtures';
 import { buildDeferredRevenueReport } from '../../../../packages/reporting/src/actions/report-actions/deferred-revenue/compose';
@@ -54,7 +55,7 @@ it('emails seeded ledger amounts as CSV and a real PDF and persists its run outc
   state.tenant = randomUUID(); state.owner = randomUUID(); state.db = trx; state.report = buildDeferredRevenueReport;
   try {
     await seedDeferredRevenueFixtures(trx, state.tenant);
-    state.browser = await puppeteer.launch({ userDataDir: profile });
+    state.browser = await puppeteer.launch({ userDataDir: profile, args: ISOLATED_RENDERER_BROWSER_ARGS });
     const scheduleId = await insertScheduleRow(trx, state.tenant, {
       reportId: 'deferred-revenue', name: 'Seeded delivery mc13', parameters: { rangeToken: 'previousMonth', filters: {} },
       recurrence: { frequency: 'monthly', day: 1 }, sendTime: '08:00', formats: { pdf: true, csv: true },
