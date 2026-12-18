@@ -166,7 +166,8 @@ export function MaterialsSection({
       setRateInput(formatRateInput(firstPrice.rate));
     } else {
       setSelectedCurrency("USD");
-      setRateInput(formatRateInput(product.default_rate));
+      // No catalog price: leave the rate empty, so the technician has to enter one.
+      setRateInput(product.default_rate == null ? "" : formatRateInput(product.default_rate));
     }
 
     setMaterialModalOpen(true);

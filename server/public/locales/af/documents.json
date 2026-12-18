@@ -69,7 +69,8 @@
       "methods": {
         "emailLink": "Skakel in ’n e-posboodskap",
         "portal": "Kliënteportaal",
-        "msp": "Deur MSP aangeteken"
+        "msp": "Deur MSP aangeteken",
+        "external": "Eksterne bestelling"
       }
     },
     "quoteNumber": "Kwotasienommer",

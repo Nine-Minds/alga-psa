@@ -13,7 +13,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Extend SelectOption to include rate
 export interface ServiceOption extends SearchableSelectOption {
-  rate?: number; // default_rate in cents
+  rate?: number; // catalog rate in cents; undefined when the service has no price for this currency
   tax_rate_id?: string | null; // Add tax_rate_id
 }
 
@@ -22,6 +22,8 @@ export interface EditableItem { // Add export
   quantity: number;
   description: string;
   rate: number; // unit_price in cents
+  /** Set when the picked service has no catalog price; cleared once a rate is entered. */
+  needs_price?: boolean;
   // tax_rate_id?: string | null; // Removed from item state
   // is_taxable removed; derived directly from selectedService.tax_rate_id
   item_id?: string;
@@ -290,7 +292,8 @@ export const LineItem: React.FC<LineItemProps> = ({
           newState.service_id = value as string;
           const service = serviceOptions.find(s => s.value === value) as ServiceOption;
           if (service) {
-            newState.rate = service.rate ?? 0; // Use service rate, default 0
+            newState.rate = service.rate ?? 0;
+            newState.needs_price = service.rate === undefined;
             newState.description = service.label.toString();
             // Seed the tax treatment from the service default; the operator can
             // still override it below. Under tax delegation a service without a
@@ -300,6 +303,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             newState.tax_rate_id = service.tax_rate_id ?? (delegatesTax ? undefined : null);
           } else {
             newState.tax_rate_id = null;
+            newState.needs_price = false;
           }
         }
           break;
@@ -309,6 +313,7 @@ export const LineItem: React.FC<LineItemProps> = ({
         case 'rate': {
           const numericValue = value as number;
           newState.rate = newState.is_discount ? -Math.abs(numericValue) : numericValue;
+          newState.needs_price = false;
           break;
         }
         case 'discount_percentage':
@@ -463,7 +468,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             id='collapse-line-item-button'
             type="button"
             onClick={handleCollapse}
-            disabled={!editState.isRemoved && !editState.is_discount && editState.rate >= 0 && !editState.service_id}
+            disabled={!editState.isRemoved && !editState.is_discount && ((editState.rate >= 0 && !editState.service_id) || Boolean(editState.needs_price))}
             variant="secondary"
             size="sm"
           >
@@ -703,11 +708,12 @@ export const LineItem: React.FC<LineItemProps> = ({
                 id='rate-input'
                 type="number"
                 step={amountStep}
-                value={rateInMajorUnits}
+                value={editState.needs_price ? '' : rateInMajorUnits}
                 onChange={(e) => handleLocalChange('rate', toMinor(parseFloat(e.target.value) || 0))}
                  className="w-full"
                  disabled={editState.isRemoved}
                />
+               {editState.needs_price && !editState.isRemoved && <p className="text-sm text-destructive">{t('lineItem.errors.priceRequired', { defaultValue: 'This item has no catalog price. Enter a rate before saving.' })}</p>}
              </div>
 
              {taxRateOptions && taxRateOptions.length > 0 && (

@@ -69,7 +69,8 @@
       "methods": {
         "emailLink": "Link per e-mail",
         "portal": "Klantenportaal",
-        "msp": "Vastgelegd door MSP"
+        "msp": "Vastgelegd door MSP",
+        "external": "Externe bestelling"
       }
     },
     "quoteNumber": "Offertenr.",

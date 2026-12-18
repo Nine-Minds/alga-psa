@@ -69,7 +69,8 @@
       "methods": {
         "emailLink": "Länk via e-post",
         "portal": "Kundportal",
-        "msp": "Registrerad av MSP"
+        "msp": "Registrerad av MSP",
+        "external": "Extern beställning"
       }
     },
     "quoteNumber": "Offertnummer",

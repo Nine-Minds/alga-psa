@@ -69,7 +69,8 @@
       "methods": {
         "emailLink": "Lien par e-mail",
         "portal": "Portail client",
-        "msp": "Enregistré par le MSP"
+        "msp": "Enregistré par le MSP",
+        "external": "Commande externe"
       }
     },
     "quoteNumber": "Devis n°",

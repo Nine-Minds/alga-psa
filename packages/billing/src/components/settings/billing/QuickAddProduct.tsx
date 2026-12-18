@@ -191,12 +191,15 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
   useEffect(() => {
     if (isOpen && product) {
       setFormProduct({ ...product });
-      const prices = product.prices && product.prices.length > 0
-        ? product.prices.map((p) => ({ currency_code: p.currency_code, rate: p.rate }))
-        : [{ currency_code: 'USD', rate: product.default_rate ?? 0 }];
+      const hasPrices = Boolean(product.prices && product.prices.length > 0);
+      // An unpriced product (e.g. created by a quote import) opens with an empty
+      // price, never a prefilled 0 that Save would persist.
+      const unpriced = !hasPrices && product.default_rate == null;
+      const prices = hasPrices
+        ? product.prices!.map((p) => ({ currency_code: p.currency_code, rate: p.rate }))
+        : [{ currency_code: unpriced ? defaultCurrency : 'USD', rate: product.default_rate ?? 0 }];
       setFormPrices(prices);
-      const primaryRate = prices.length > 0 ? prices[0].rate : product.default_rate ?? 0;
-      setPriceInput(minorUnitsToRateText(primaryRate, prices[0]?.currency_code ?? defaultCurrency));
+      setPriceInput(unpriced ? '' : minorUnitsToRateText(prices[0].rate, prices[0].currency_code));
       setCostInput(product.cost != null
         ? minorUnitsToRateText(product.cost, product.cost_currency ?? defaultCurrency)
         : '');

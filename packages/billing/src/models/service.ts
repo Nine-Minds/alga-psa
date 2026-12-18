@@ -78,7 +78,8 @@ const baseServiceSchema = z.object({
   service_name: z.string(),
   custom_service_type_id: z.string().guid(),   // Now required, not nullable
   billing_method: z.enum(['fixed', 'hourly', 'usage']),
-  default_rate: z.union([z.string(), z.number()]).transform(val =>
+  // NULL is a product with no catalog price yet (createProductCore `unpriced`), never a price of 0.
+  default_rate: z.union([z.string(), z.number(), z.null()]).transform(val =>
     typeof val === 'string' ? parseFloat(val) || 0 : val
   ),
   unit_of_measure: z.string(),
@@ -608,7 +609,10 @@ const Service = {
       // No need to handle type ID changes anymore
       const finalUpdateData: Partial<IService> = { ...updateData };
 
-      if (finalUpdateData.default_rate !== undefined) {
+      if (finalUpdateData.default_rate === null) {
+        // A form hands the whole row back: an item without a price stays without one.
+        delete finalUpdateData.default_rate;
+      } else if (finalUpdateData.default_rate !== undefined) {
         const numericRate =
           typeof finalUpdateData.default_rate === 'string'
             ? parseFloat(finalUpdateData.default_rate)

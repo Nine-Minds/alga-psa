@@ -69,7 +69,8 @@
       "methods": {
         "emailLink": "Link por e-mail",
         "portal": "Portal do cliente",
-        "msp": "Registrado pelo MSP"
+        "msp": "Registrado pelo MSP",
+        "external": "Pedido externo"
       }
     },
     "quoteNumber": "Cotação nº",

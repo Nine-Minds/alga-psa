@@ -245,6 +245,36 @@ function trackableLinks(html: string, clickBase: string, sign: (url: string) => 
 export type SequenceSendSummary = MarketingSequenceSendSummary;
 
 /**
+ * Due-enrollment predicate, shared by the send loop and the cross-tenant
+ * discovery query so the two cannot drift. Expects a builder rooted at
+ * `marketing_sequence_enrollments as e`.
+ */
+function whereEnrollmentDue(query: Knex.QueryBuilder, now: Date): Knex.QueryBuilder {
+  return query
+    .join('marketing_sequences as s', function joinSequence() {
+      this.on('s.tenant', '=', 'e.tenant').andOn('s.sequence_id', '=', 'e.sequence_id');
+    })
+    .where({ 'e.state': 'active', 's.status': 'active' })
+    .where('e.next_send_at', '<=', now.toISOString());
+}
+
+/** Unsuspended tenants for which sendDueSequenceStepsInternal has work. */
+export async function listTenantsWithDueSequenceSteps(knex: Knex, now: Date = new Date()): Promise<string[]> {
+  const enrollments = tenantDb(knex, '__marketing_fanout_tenant_discovery__')
+    .unscoped('marketing_sequence_enrollments as e', 'marketing fan-out discovers tenants with due sequence steps');
+  const rows = await whereEnrollmentDue(enrollments, now)
+    .join('tenants as tn', 'tn.tenant', 'e.tenant')
+    .whereNull('tn.suspended_at')
+    .distinct('e.tenant')
+    .orderBy('e.tenant', 'asc') as Array<{ tenant: string }>;
+  return rows.map(({ tenant }) => String(tenant));
+}
+
+function resolveSendOption(option: string | (() => string)): string {
+  return typeof option === 'function' ? option() : option;
+}
+
+/**
  * Sends every due sequence step for the tenant. Each (enrollment, step) pair
  * is claimed by inserting into the idempotent send log
  * (`marketing_sequence_sends`, unique per tenant/enrollment/step) inside the
@@ -255,29 +285,40 @@ export type SequenceSendSummary = MarketingSequenceSendSummary;
  * 'failed'), rewinds the enrollment, and backs off 30 minutes; a crash after
  * the claim commits but before SMTP accepts drops that one email
  * (at-most-once by design).
+ *
+ * `baseUrl` and `signingSecret` may be resolvers: they run once, before any
+ * claim, and only when a step is due. A resolver that throws fails the run.
  */
 export async function sendDueSequenceStepsInternal(
   knex: Knex,
   tenant: string,
-  options: { baseUrl: string; signingSecret: string; now?: Date; limit?: number },
+  options: {
+    baseUrl: string | (() => string);
+    signingSecret: string | (() => string);
+    now?: Date;
+    limit?: number;
+  },
 ): Promise<SequenceSendSummary> {
   const now = options.now ?? new Date();
   const limit = options.limit ?? 50;
   const summary: SequenceSendSummary = { sent: 0, completed: 0, stopped: 0, failed: 0, skipped: 0 };
 
-  const due = await tenantDb(knex, tenant).table('marketing_sequence_enrollments as e')
-    .join('marketing_sequences as s', function joinSequence() {
-      this.on('s.tenant', '=', 'e.tenant').andOn('s.sequence_id', '=', 'e.sequence_id');
-    })
-    .where({ 'e.tenant': tenant, 'e.state': 'active', 's.status': 'active' })
-    .where('e.next_send_at', '<=', now.toISOString())
+  const due = await whereEnrollmentDue(
+    tenantDb(knex, tenant).table('marketing_sequence_enrollments as e'),
+    now,
+  )
+    .where('e.tenant', tenant)
     .orderBy('e.next_send_at', 'asc')
     .limit(limit)
     .select('e.enrollment_id') as Array<{ enrollment_id: string }>;
+  if (due.length === 0) return summary;
+
+  const signingSecret = resolveSendOption(options.signingSecret);
+  const baseUrl = resolveSendOption(options.baseUrl);
 
   for (const row of due) {
     try {
-      const outcome = await sendOneEnrollmentStep(knex, tenant, row.enrollment_id, options.baseUrl, options.signingSecret, now);
+      const outcome = await sendOneEnrollmentStep(knex, tenant, row.enrollment_id, baseUrl, signingSecret, now);
       summary[outcome] += 1;
     } catch (error) {
       summary.failed += 1;

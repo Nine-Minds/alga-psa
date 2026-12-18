@@ -40,7 +40,8 @@ export function registerProductRoutes(
       service_name: zOpenApi.string(),
       custom_service_type_id: zOpenApi.string().guid(),
       billing_method: zOpenApi.enum(['usage']),
-      default_rate: zOpenApi.number(),
+      default_rate: zOpenApi.number().nullable()
+        .describe('Primary price in integer minor units. Null when the product has no catalog price yet (created by an ordered-quote import).'),
       unit_of_measure: zOpenApi.string(),
       unit_code: zOpenApi.string().nullable().optional(),
       category_id: zOpenApi.string().guid().nullable().optional(),

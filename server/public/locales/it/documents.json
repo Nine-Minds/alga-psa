@@ -69,7 +69,8 @@
       "methods": {
         "emailLink": "Link via e-mail",
         "portal": "Portale clienti",
-        "msp": "Registrato dall'MSP"
+        "msp": "Registrato dall'MSP",
+        "external": "Ordine esterno"
       }
     },
     "quoteNumber": "Preventivo n.",

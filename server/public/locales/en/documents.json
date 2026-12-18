@@ -69,7 +69,8 @@
       "methods": {
         "emailLink": "Emailed link",
         "portal": "Client portal",
-        "msp": "Recorded by MSP"
+        "msp": "Recorded by MSP",
+        "external": "External order"
       }
     },
     "quoteNumber": "Quote #",
