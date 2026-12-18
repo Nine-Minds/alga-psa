@@ -25,7 +25,7 @@ import {
   type MarketplaceEntityFamily,
 } from '@ee/lib/integrations/marketplace';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
-import { isDbReachable } from '../../../test-utils/requireDb';
+import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
 
@@ -41,15 +41,7 @@ if (!process.env.CI && !process.env.TEST_DB_PORT) {
   process.env.TEST_DB_PORT = '5432';
 }
 wireLocalTestDbEnv();
-const dbHost = process.env.DB_HOST || '127.0.0.1';
-const dbPort = Number(process.env.DB_PORT || 5432);
-const reachable = await isDbReachable(dbHost, dbPort);
-if (!reachable && process.env.REQUIRE_DB === '1') {
-  throw new Error(
-    `REQUIRE_DB=1 but the test database at ${dbHost}:${dbPort} is unreachable.`
-  );
-}
-const describeDb = reachable ? describe : describe.skip;
+const describeDb = await describeWithDb();
 
 const MIGRATION_FILENAME = '20261218020000_create_marketplace_evidence_core.cjs';
 const FK_VIOLATION = '23503';
