@@ -39,6 +39,7 @@ export default defineConfig({
       'src/lib/prepaidBalanceAlerts.test.ts',
       'src/lib/hourBlockExpiration.test.ts',
       'src/lib/contractRecurringShape.test.ts',
+      'src/lib/contractWizardBillingTiming.test.ts',
       'src/lib/taxRateApplicability.test.ts',
       'src/lib/currency/rateInput.test.ts',
       'src/lib/billing/compute/**/*.test.ts',
