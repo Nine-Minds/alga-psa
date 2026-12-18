@@ -25,7 +25,7 @@ import {
 import { formatISO } from 'date-fns';
 import { IWorkItem } from "@alga-psa/types";
 import { TimeSheetStatus, ITimePeriodWithStatusView } from "@alga-psa/types";
-import { NotificationDetailView } from "@alga-psa/notifications/components";
+import { NotificationDetailView } from "@alga-psa/notifications/components/NotificationDetailView";
 import { NotificationActivity } from "@alga-psa/types";
 import { getNotificationByIdAction } from "@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions";
 import { RichTextViewer, TextEditor } from "@alga-psa/ui/editor";

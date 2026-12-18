@@ -33,7 +33,9 @@ import {
   selectOwnedCustomer,
   stripeMetadataClaimsOtherTenant,
   stripeMetadataTenant,
+  stripeMetadataTenants,
 } from './stripeCustomerOwnership';
+import { repairStripeCustomerTenantMetadata, type StripeCustomerMetadataRepairResult } from './stripeCustomerMetadataRepair';
 import { dispatchPaymentEvent } from './paymentEventRegistry';
 import { createCoManagedPaymentHandlers } from './coManagedPaymentEvents';
 import { bindPortalPurchase, deliverPendingFulfillments, handlePortalPurchaseEvent, PortalFulfillmentRetryableError, portalPurchaseIdOfEvent, reconcilePortalPurchase } from './coManagedFulfillment';
@@ -538,11 +540,14 @@ export class StripeService {
 
       const remoteCustomer = response as Stripe.Customer;
       if (remoteCustomer.id !== stripeCustomerId || stripeMetadataTenant(remoteCustomer) !== tenantId) {
+        const unstamped = remoteCustomer.id === stripeCustomerId && stripeMetadataTenants(remoteCustomer).length === 0;
         const err = new StripeOwnershipError(
-          'not_owned', tenantId, [stripeCustomerId],
+          unstamped ? 'unstamped' : 'not_owned', tenantId, [stripeCustomerId],
           remoteCustomer.id !== stripeCustomerId
             ? 'Stripe returned a different customer id for the existing mapping.'
-            : 'Stripe customer metadata does not name this tenant.',
+            : unstamped
+              ? 'Stripe customer metadata names no tenant.'
+              : 'Stripe customer metadata does not name this tenant.',
         );
         logger.warn(`[StripeService] Refusing existing Stripe customer mapping: ${err.detail}`);
         throw err;
@@ -747,6 +752,24 @@ export class StripeService {
       });
       return customer;
     });
+  }
+
+  /**
+   * Operator-only repair for an EXISTING mapping whose Stripe customer carries
+   * no tenant metadata. Stamps tenant_id only when the proof in
+   * stripeCustomerMetadataRepair holds; otherwise returns a refusal and writes
+   * nothing.
+   *
+   * AUTHORIZATION IS THE CALLER'S JOB: this method trusts `actor`; only call it
+   * from an authenticated operator surface.
+   */
+  async repairStripeCustomerMetadata(
+    tenantId: string,
+    options: { actor: string; reason: string; dryRun?: boolean },
+  ): Promise<StripeCustomerMetadataRepairResult> {
+    await this.ensureInitialized();
+    const knex = await getConnection(tenantId);
+    return repairStripeCustomerTenantMetadata(knex, this.stripe, tenantId, options);
   }
 
   /**

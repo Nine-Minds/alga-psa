@@ -20,7 +20,7 @@ vi.mock('@ee/lib/actions/license-actions', () => ({
   getPaymentMethodInfoAction: vi.fn(async () => ({ success: false })),
   createCustomerPortalSessionAction: vi.fn(),
 }));
-vi.mock('@stripe/stripe-js', () => ({ loadStripe: vi.fn() }));
+vi.mock('@stripe/stripe-js/pure', () => ({ loadStripe: vi.fn() }));
 vi.mock('@stripe/react-stripe-js', () => ({ EmbeddedCheckoutProvider: () => null, EmbeddedCheckout: () => null }));
 vi.mock('server/src/context/TierContext', () => ({ useTier: () => ({ isSolo: false, isLoading: false }) }));
 vi.mock('server/src/components/layout/VendorSupportDialog', () => ({

@@ -112,7 +112,6 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 vi.mock('@alga-psa/ui/hooks', () => ({ useFeatureFlag: () => ({ enabled: false }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock('@radix-ui/themes', () => ({ Heading: ({ children }: any) => <h2>{children}</h2> }));
 vi.mock('react-hot-toast', () => ({ default: { error: toastErrorMock, success: vi.fn() } }));
 
 import { ClientQuickView } from './ClientQuickView';
