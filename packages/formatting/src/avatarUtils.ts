@@ -5,7 +5,7 @@ import type { Knex } from 'knex';
 /**
  * Entity types that can have associated images
  */
-export type EntityType = 'user' | 'contact' | 'client' | 'tenant' | 'team';
+export type EntityType = 'user' | 'contact' | 'contact_group' | 'client' | 'tenant' | 'team';
 
 /**
  * Logo variant. 'default' is the light-surface logo every existing row carries;

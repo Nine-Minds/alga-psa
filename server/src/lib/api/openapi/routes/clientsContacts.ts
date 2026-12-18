@@ -101,6 +101,9 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     payment_terms: zOpenApi.string().nullable().optional().describe(
       'Choose a built-in key or active tenant payment term UUID. Null or empty inherits the tenant default. Existing legacy text or archived terms may be returned unchanged.',
     ),
+    billing_contact_group_id: zOpenApi.string().guid().nullable().optional().describe(
+      'Contact group of this client whose active members all receive billing mail (first in To, the rest Cc). Mutually exclusive with billing_contact_id and billing_email: set those to null when setting a group.',
+    ),
     deactivate_contacts: zOpenApi.boolean().optional().describe(
       'With is_inactive=true: also deactivate the client\'s contacts and their portal users (default true). Requires contact:update when true.',
     ),

@@ -693,6 +693,7 @@ export const CLIENT_KEYED_TABLES_HANDLED_EXPLICITLY: ReadonlyArray<{
   { table: 'client_contracts' },
   { table: 'client_portal_visibility_groups' },
   { table: 'checkouts' },
+  { table: 'contact_groups' },
   // Demotes the source's system-managed default contract when the target already
   // owns one (one per owner), then re-points `owner_client_id`; see the "owned
   // contract" step in clientMergeEngine.

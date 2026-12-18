@@ -20,7 +20,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { Eye, ExternalLink, MoreVertical, Pen } from 'lucide-react';
+import { Eye, ExternalLink, MoreVertical, Pen, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -31,6 +31,7 @@ import { isPlainLeftClick } from '@alga-psa/ui/lib/plainLeftClick';
 import { useContactQuickViewDrawer } from './bento/useContactQuickViewDrawer';
 import { useContactEditDrawer } from './bento/useContactEditDrawer';
 import QuickAddContact from './QuickAddContact';
+import { useContactDeleteFlow } from './useContactDeleteFlow';
 import BulkPortalInvitationDialog, { type BulkPortalInvitationTarget } from './BulkPortalInvitationDialog';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -81,6 +82,11 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
   const [canInvite, setCanInvite] = useState(false);
   const openContactQuickView = useContactQuickViewDrawer();
   const openContactEdit = useContactEditDrawer();
+  const { requestDelete, dialogs: deleteContactDialogs } = useContactDeleteFlow({
+    idPrefix: 'client-contacts',
+    onDeleted: () => refreshContacts(),
+    onDeactivated: () => refreshContacts(),
+  });
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -516,21 +522,29 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
           </DropdownMenu.Trigger>
           <DropdownMenu.Content
             align="end"
-            className="bg-white rounded-md shadow-lg p-1 border border-gray-200 min-w-[120px] z-50"
+            className="bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] rounded-md shadow-lg p-1 border border-[rgb(var(--color-border-200))] min-w-[120px] z-50"
           >
             <DropdownMenu.Item
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
+              className="px-2 py-1 text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] focus:bg-[rgb(var(--color-border-100))] flex items-center rounded"
               onSelect={() => handleQuickView(record)}
             >
               <ExternalLink size={14} className="mr-2" />
               {t('clientContactsList.actions.quickView', { defaultValue: 'Quick View' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
+              className="px-2 py-1 text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] focus:bg-[rgb(var(--color-border-100))] flex items-center rounded"
               onSelect={() => handleEditContact(record)}
             >
               <Pen size={14} className="mr-2" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
+              id="delete-client-contact-menu-item"
+              className="px-2 py-1 text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] focus:bg-[rgb(var(--color-border-100))] flex items-center rounded text-[rgb(var(--badge-error-text))] focus:text-[rgb(var(--badge-error-text))]"
+              onSelect={() => requestDelete(record)}
+            >
+              <Trash2 size={14} className="mr-2" />
+              {t('common.actions.delete', { defaultValue: 'Delete' })}
             </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Root>
@@ -757,6 +771,8 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
           }}
         />
       )}
+
+      {deleteContactDialogs}
     </div>
   );
 };

@@ -28,6 +28,9 @@ export interface TicketDuplicateSource {
   client: { id: string; name: string; type: string | null };
   contact: { id: string; name: string } | null;
   location_id: string | null;
+  contact_group_id: string | null;
+  /** Display name of `contact_group_id`, resolved the same way as the other names below. */
+  contact_group_name: string | null;
   board_id: string | null;
   category_id: string | null;
   subcategory_id: string | null;

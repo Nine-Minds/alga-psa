@@ -129,7 +129,8 @@ export async function handlePaymentRecordedEvent(event: unknown): Promise<void> 
       return;
     }
 
-    // Same resolution the invoice email path uses (profile → billing contact → billing email → locations).
+    // Same resolution the invoice email path uses (profile → billing contact group → billing contact →
+    // billing email → locations). A group is one message: first member in `to`, the rest cc'd.
     const recipient = await resolveInvoiceBillingRecipient({
       knexOrTrx: knex,
       tenantId,
@@ -170,6 +171,7 @@ export async function handlePaymentRecordedEvent(event: unknown): Promise<void> 
         mailClass: 'billing',
         tenantId,
         to: recipient.recipientEmail,
+        ...(recipient.recipients.length > 1 ? { cc: recipient.recipients.slice(1) } : {}),
         subject: 'Payment received',
         template: PAYMENT_RECEIVED_TEMPLATE,
         locale,

@@ -332,7 +332,9 @@
     },
     "audits": "Oudits",
     "submitServiceRequest": "Dien diensversoek in",
-    "editDetails": "Wysig besonderhede"
+    "editDetails": "Wysig besonderhede",
+    "individuals": "Individue",
+    "groups": "Groepe"
   },
   "clientCommandCenter": {
     "cards": {
@@ -1965,7 +1967,8 @@
     "cardExpiry": ", verval {{month}}/{{year}}",
     "legacyPaymentTerms": "“{{value}}” is nie ’n erkende betalingsvoorwaarde nie en is nooit toegepas nie. Die waarde word uitgevee wanneer u stoor.",
     "cardOnFile": "{{type}} wat op {{last4}} eindig{{expiry}}",
-    "tenantDefaultValue": "Huurderverstek: {{value}}"
+    "tenantDefaultValue": "Huurderverstek: {{value}}",
+    "billingContact": "Faktureringskontak"
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Waarskuwings oor vooruitbetaalde saldo’s",
@@ -2122,7 +2125,9 @@
       "selectionNotThisClient": "Een van die gekose faktureringsprofiele behoort nie aan hierdie kliënt nie.",
       "ignoredPaymentTerm": "Onbekende betalingsvoorwaarde “{{value}}” is geïgnoreer.",
       "invalidPaymentTerms": "Kies een van die gelyste betalingsvoorwaardes.",
-      "invalidPaymentMethod": "Kies een van die gelyste betaalmetodes."
+      "invalidPaymentMethod": "Kies een van die gelyste betaalmetodes.",
+      "contactGroupNotThisClient": "Daardie kontakgroep behoort nie aan hierdie kliënt nie.",
+      "contactGroupExclusive": "'n Faktureringskontakgroep kan nie saam met 'n faktureringskontak of faktureringse-pos gebruik word nie."
     },
     "clientMerge": {
       "blocked": "Hierdie samevoeging kan nie voltooi word nie.",

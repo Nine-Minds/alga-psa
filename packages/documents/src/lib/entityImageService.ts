@@ -25,6 +25,8 @@ function getImageFolderPath(entityType: EntityType): string {
       return '/Users/Avatars';
     case 'contact':
       return '/Contacts/Avatars';
+    case 'contact_group':
+      return '/Contacts/Groups/Avatars';
     default:
       return '/Avatars';
   }
@@ -41,6 +43,7 @@ function getImageFolderName(entityType: EntityType): string {
       return 'Logos';
     case 'user':
     case 'contact':
+    case 'contact_group':
       return 'Avatars';
     default:
       return 'Avatars';

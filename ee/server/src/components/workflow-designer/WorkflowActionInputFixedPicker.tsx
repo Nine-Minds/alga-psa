@@ -11,7 +11,7 @@ import UserPicker from '@alga-psa/ui/components/UserPicker';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
-import { getAllContacts, getContactsByClient } from '@alga-psa/clients/actions';
+import { getAllContactGroups, getAllContacts, getContactGroupsByClient, getContactsByClient } from '@alga-psa/clients/actions';
 import { getAvailableStatuses, getTicketFieldOptions } from '@alga-psa/integrations/actions';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { getTeamAvatarUrlsBatchAction, getTeamsBasic, isTeamActionError } from '@alga-psa/teams/actions';
@@ -128,6 +128,14 @@ type WorkflowPickerData = {
   roles: Array<{ role_id: string; role_name: string; msp?: boolean | null }>;
   contracts: WorkflowContractPickerContract[];
   assets: WorkflowAssetPickerAsset[];
+  contactGroups: WorkflowContactGroupPickerGroup[];
+};
+
+type WorkflowContactGroupPickerGroup = {
+  group_id: string;
+  name: string;
+  client_id: string;
+  client_name?: string | null;
 };
 
 export type WorkflowAssetPickerAsset = {
@@ -164,6 +172,7 @@ const EMPTY_PICKER_DATA: WorkflowPickerData = {
   roles: [],
   contracts: [],
   assets: [],
+  contactGroups: [],
 };
 
 const EMPTY_TICKET_FIELD_OPTIONS: TicketFieldOptions = {
@@ -180,6 +189,9 @@ type DependencyHintDefaults = Partial<Record<string, Record<string, string>>>;
 const TICKET_PICKER_DEPENDENCY_HINT_DEFAULTS: DependencyHintDefaults = {
   contact: {
     client_id: 'Choose a fixed Client first to load contact options.',
+  },
+  'contact-group': {
+    client_id: 'Choose a fixed Client first to load contact group options.',
   },
   'client-location': {
     client_id: 'Choose a fixed Client first to load location options.',
@@ -229,6 +241,7 @@ export const WORKFLOW_FIXED_PICKER_SUPPORTED_RESOURCES = new Set([
   'project-task',
   'project-task-status',
   'contact',
+  'contact-group',
   'user',
   'user-or-team',
   'ticket',
@@ -548,6 +561,13 @@ export const mapWorkflowPickerOptions = (
         label: contact.email ? `${contact.full_name} (${contact.email})` : contact.full_name,
         clientId: contact.client_id ?? null,
       }));
+    case 'contact-group':
+      return data.contactGroups.map((group) => ({
+        value: group.group_id,
+        label: [group.name, group.client_name].filter(Boolean).join(' · '),
+        clientId: group.client_id,
+        clientName: group.client_name ?? null,
+      }));
     case 'user':
       return data.users.map((user) => ({
         value: user.user_id,
@@ -654,7 +674,8 @@ const filterWorkflowPickerOptions = (
   );
 
   switch (kind) {
-    case 'contact': {
+    case 'contact':
+    case 'contact-group': {
       const clientId = dependencyValues.get('client_id');
       return clientId
         ? options.filter((option) => option.clientId === clientId)
@@ -854,6 +875,24 @@ const loadWorkflowPickerData = async (
       return {
         ...EMPTY_PICKER_DATA,
         contacts,
+      };
+    }
+    case 'contact-group': {
+      // Active groups only: a ticket cannot be addressed to an inactive group.
+      const fixedClient = dependencies.find((dependency) => dependency.path === 'client_id');
+      const groups = fixedClient?.status === 'fixed' && fixedClient.value
+        ? await getContactGroupsByClient(fixedClient.value)
+        : await getAllContactGroups();
+      return {
+        ...EMPTY_PICKER_DATA,
+        contactGroups: Array.isArray(groups)
+          ? groups.map((group) => ({
+              group_id: group.group_id,
+              name: group.name,
+              client_id: group.client_id,
+              client_name: group.client_name ?? null,
+            }))
+          : [],
       };
     }
     case 'client':

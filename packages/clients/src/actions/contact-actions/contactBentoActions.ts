@@ -7,6 +7,7 @@ import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { createTicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
 import { invitationRefusedAtUseTime } from '@alga-psa/portal-shared/lib/portalInvitationStateQuery';
+import { queryContactRelatedWork } from './contactRelatedWorkQuery';
 
 export interface ContactTicketSummaryRow {
   ticket_id: string;
@@ -314,38 +315,5 @@ export const getContactRelatedWork = withAuth(async (
   await assertMspPermission(user, 'contact', 'read', 'Permission denied: Cannot read contacts');
   const { knex } = await createTenantKnex();
 
-  return withTransaction(knex, async (trx) => {
-    const [projects, quotes] = await Promise.all([
-      scopedTable(trx, tenant, 'projects as p')
-        .leftJoin('statuses as s', function joinStatus() {
-          this.on('s.status_id', '=', 'p.status').andOn('s.tenant', '=', 'p.tenant');
-        })
-        .where('p.contact_name_id', contactId)
-        .select('p.project_id', 'p.project_name', 'p.project_number', 's.name as status_name')
-        .orderBy('p.updated_at', 'desc')
-        .limit(3),
-      scopedTable(trx, tenant, 'quotes')
-        .where({ contact_id: contactId })
-        .select('quote_id', 'quote_number', 'title', 'total_amount', 'status', 'currency_code')
-        .orderBy('updated_at', 'desc')
-        .limit(3),
-    ]);
-
-    return {
-      projects: projects.map((project: any) => ({
-        project_id: project.project_id,
-        project_name: project.project_name ?? null,
-        project_number: project.project_number ?? null,
-        status_name: project.status_name ?? null,
-      })),
-      quotes: quotes.map((quote: any) => ({
-        quote_id: quote.quote_id,
-        quote_number: quote.quote_number ?? null,
-        title: quote.title ?? null,
-        total_amount: quote.total_amount ?? null,
-        status: quote.status ?? null,
-        currency_code: quote.currency_code ?? null,
-      })),
-    };
-  });
+  return withTransaction(knex, (trx) => queryContactRelatedWork(trx, tenant, user, [contactId]));
 });

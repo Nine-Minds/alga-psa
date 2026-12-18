@@ -1106,6 +1106,7 @@ export async function processInboundEmailInApp(
     findInboundEmailDomainMapping,
     createContactForInboundSender,
     findValidClientPrimaryContactId,
+    findValidClientPrimaryContactGroupId,
     findEmailProviderMailboxAddress,
     upsertTicketWatchListRecipients,
     createTicketFromEmail,
@@ -2321,6 +2322,7 @@ export async function processInboundEmailInApp(
   let domainMatchedClientId: string | null = null;
   let domainAutoCreateContacts = false;
   let domainMatchedContactId: string | null = null;
+  let domainMatchedContactGroupId: string | null = null;
   if (!ruleAssignedClientId && !matchedSenderContact && senderEmail) {
     const senderDomain = extractEmailDomain(senderEmail);
     if (senderDomain) {
@@ -2329,6 +2331,10 @@ export async function processInboundEmailInApp(
       domainAutoCreateContacts = mapping?.autoCreateContacts ?? false;
       if (domainMatchedClientId) {
         domainMatchedContactId = await findValidClientPrimaryContactId(domainMatchedClientId, tenantId);
+        // A client whose default contact is a group: the ticket goes to the group, no requester.
+        if (!domainMatchedContactId) {
+          domainMatchedContactGroupId = await findValidClientPrimaryContactGroupId(domainMatchedClientId, tenantId);
+        }
       }
     }
   }
@@ -2353,6 +2359,10 @@ export async function processInboundEmailInApp(
     ruleAssignedContactId = ruleAssignedContactIdFromMatch ?? (senderContactInRuleClient
       ? matchedSenderContactId ?? null
       : await findValidClientPrimaryContactId(ruleAssignedClientId, tenantId));
+  }
+  let ruleAssignedContactGroupId: string | null = null;
+  if (ruleAssignedClientId && !ruleAssignedContactId) {
+    ruleAssignedContactGroupId = await findValidClientPrimaryContactGroupId(ruleAssignedClientId, tenantId);
   }
 
   // Rule destination defaults (set_destination / non-match fallback) sit above
@@ -2418,11 +2428,13 @@ export async function processInboundEmailInApp(
   let targetContactId = ruleAssignedClientId
     ? ruleAssignedContactId ?? undefined
     : routingContactId;
+  let targetContactGroupId: string | null = ruleAssignedClientId ? ruleAssignedContactGroupId : null;
 
   // Domain fallback: if no exact contact match, use explicitly configured inbound-domain client mapping.
   if (!ruleAssignedClientId && !matchedSenderContact && domainMatchedClientId) {
     targetClientId = domainMatchedClientId;
     targetContactId = domainMatchedContactId ?? undefined;
+    targetContactGroupId = domainMatchedContactGroupId;
   }
 
   // Only treat the email as authored by a contact when we have an exact sender
@@ -2508,7 +2520,9 @@ export async function processInboundEmailInApp(
     }
   } else if (domainMatchedClientId && !domainAutoCreateContacts) autoCreateSkipReason = 'auto_create_disabled';
   if (autoCreatedContactId) {
+    // The sender's own contact is more specific than the client's default group.
     targetContactId = autoCreatedContactId;
+    targetContactGroupId = null;
     commentAuthorContactId = autoCreatedContactId;
     commentAuthorType = 'contact';
   }
@@ -2563,6 +2577,7 @@ export async function processInboundEmailInApp(
       description: serializedBlocks,
       client_id: targetClientId,
       contact_id: targetContactId,
+      ...(targetContactGroupId && !targetContactId ? { contact_group_id: targetContactGroupId } : {}),
       source: 'email',
       board_id: defaults.board_id,
       status_id: defaults.status_id,

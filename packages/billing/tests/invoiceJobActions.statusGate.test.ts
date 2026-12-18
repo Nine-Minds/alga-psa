@@ -56,6 +56,7 @@ vi.mock('../src/lib/adapters/tenantPartyAdapter', () => ({ fetchTenantParty: vi.
 vi.mock('../src/services/invoiceBillingRecipientService', () => ({
   resolveInvoiceBillingRecipient: vi.fn(async () => ({
     recipientEmail: 'billing@example.test', recipientName: 'Billing Contact', recipientSource: 'billing_email',
+    recipients: [{ email: 'billing@example.test', name: 'Billing Contact' }],
   })),
 }));
 vi.mock('../src/services/pdfGenerationService', () => ({

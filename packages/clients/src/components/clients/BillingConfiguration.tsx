@@ -67,6 +67,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         invoice_delivery_method: client.invoice_delivery_method || '',
         invoice_template_id: client.invoice_template_id || '',
         billing_contact_id: client.billing_contact_id || '',
+        billing_contact_group_id: client.billing_contact_group_id || '',
         billing_email: client.billing_email || '',
         region_code: client.region_code || null,
         default_currency_code: client.default_currency_code || 'USD',
@@ -170,6 +171,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 auto_invoice,
                 invoice_delivery_method,
                 billing_contact_id,
+                billing_contact_group_id,
                 billing_email,
                 invoice_template_id,
                 region_code,
@@ -182,6 +184,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 auto_invoice,
                 invoice_delivery_method,
                 billing_contact_id,
+                billing_contact_group_id,
                 billing_email,
                 region_code,
                 default_currency_code

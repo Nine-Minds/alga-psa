@@ -229,6 +229,7 @@ const ASSOCIATION_TARGETS: Partial<Record<NonNullable<CreateBlockDocumentInput['
   ticket: { table: 'tickets', idColumn: 'ticket_id', permission: 'ticket' },
   client: { table: 'clients', idColumn: 'client_id', permission: 'client' },
   contact: { table: 'contacts', idColumn: 'contact_name_id', permission: 'contact' },
+  contact_group: { table: 'contact_groups', idColumn: 'group_id', permission: 'contact' },
   asset: { table: 'assets', idColumn: 'asset_id', permission: 'asset' },
   project_task: { table: 'project_tasks', idColumn: 'task_id', permission: 'project_task' },
   contract: { table: 'client_contracts', idColumn: 'contract_id', permission: 'billing' },

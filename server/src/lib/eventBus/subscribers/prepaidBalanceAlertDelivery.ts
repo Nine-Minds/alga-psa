@@ -273,14 +273,22 @@ async function planDeliveriesForAlert(
       tenantId,
       clientId: alert.client_id,
     });
-    if (recipient.recipientEmail && isValidEmail(recipient.recipientEmail)) {
-      planned.push({
-        channel: DELIVERY_CHANNEL_EMAIL,
-        recipientKey: normalizeRecipientKey(recipient.recipientEmail),
-        roles: [RECIPIENT_ROLE_CLIENT_BILLING],
-        recipientUserId: null,
-        recipientEmail: recipient.recipientEmail,
-      });
+    // A billing contact group resolves to every active member: one delivery
+    // row per member, so each address is delivered, retried, and deduped on
+    // its own recipient_key.
+    const billingEmails = recipient.recipients
+      .map((r) => r.email)
+      .filter((email) => isValidEmail(email));
+    if (billingEmails.length > 0) {
+      for (const email of billingEmails) {
+        planned.push({
+          channel: DELIVERY_CHANNEL_EMAIL,
+          recipientKey: normalizeRecipientKey(email),
+          roles: [RECIPIENT_ROLE_CLIENT_BILLING],
+          recipientUserId: null,
+          recipientEmail: email,
+        });
+      }
     } else {
       summary.unroutable += 1;
       summary.warnings.push({
@@ -625,11 +633,11 @@ async function authorizedRolesForClaim(
         tenantId,
         clientId: delivery.alert.client_id,
       });
-      if (
-        recipient.recipientEmail &&
-        isValidEmail(recipient.recipientEmail) &&
-        normalizeRecipientKey(recipient.recipientEmail) === delivery.recipient_key
-      ) {
+      // Any current member of a billing contact group is still authorized.
+      const stillRecipient = recipient.recipients.some((r) =>
+        isValidEmail(r.email) && normalizeRecipientKey(r.email) === delivery.recipient_key
+      );
+      if (stillRecipient) {
         authorized.push(RECIPIENT_ROLE_CLIENT_BILLING);
       }
     }

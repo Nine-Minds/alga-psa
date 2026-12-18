@@ -8,7 +8,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { IContact } from '@alga-psa/types';
+import type { IContact, IContactGroup } from '@alga-psa/types';
 import { ContactPicker } from '../ContactPicker';
 
 vi.mock('../../lib/i18n/client', () => ({
@@ -81,5 +81,40 @@ describe('ContactPicker locations', () => {
       <ContactPicker id="requester-picker" contacts={contacts} value="oz" onValueChange={vi.fn()} clientId="acme" />,
     );
     await waitFor(() => expect(document.querySelector('[data-contact-location-selected]')).toBeNull());
+  });
+
+  it('lets a selected contact group be toggled off from the picker', async () => {
+    const groups: IContactGroup[] = [{
+      group_id: 'group-1',
+      client_id: 'acme',
+      name: 'Dispatch team',
+      description: null,
+      created_by: null,
+      is_inactive: false,
+      created_at: '',
+      updated_at: '',
+      member_count: 2,
+    }];
+    const onContactGroupChange = vi.fn();
+
+    render(
+      <ContactPicker
+        id="group-picker"
+        contacts={[]}
+        value=""
+        onValueChange={vi.fn()}
+        clientId="acme"
+        placeholder="Select requester"
+        groups={groups}
+        contactGroupId="group-1"
+        onContactGroupChange={onContactGroupChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Dispatch team/i }));
+    await waitFor(() => expect(screen.getByRole('listbox')).toBeTruthy());
+    fireEvent.click(screen.getByRole('option', { name: /Dispatch team/i }));
+
+    expect(onContactGroupChange).toHaveBeenCalledWith(null);
   });
 });

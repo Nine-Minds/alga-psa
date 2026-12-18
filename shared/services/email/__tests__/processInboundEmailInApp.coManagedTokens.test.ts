@@ -38,7 +38,7 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   findTicketByEmailThread: (...a: unknown[]) => findTicketByEmailThreadMock(...a),
   resolveInboundTicketDefaults: async () => null, resolveEffectiveInboundTicketDefaults: async () => null,
   findContactByEmail: (...a: unknown[]) => findContactByEmailMock(...a), findInboundEmailDomainMapping: async () => null, createContactForInboundSender: async () => null,
-  findValidClientPrimaryContactId: async () => null, findEmailProviderMailboxAddress: async () => 'support@example.com',
+  findValidClientPrimaryContactId: async () => null, findValidClientPrimaryContactGroupId: async () => null, findEmailProviderMailboxAddress: async () => 'support@example.com',
   upsertTicketWatchListRecipients: (...a: unknown[]) => upsertTicketWatchListRecipientsMock(...a), createTicketFromEmail: async () => ({ ticket_id: 'new', ticket_number: 'T' }),
   createCommentFromEmail: (...a: unknown[]) => createCommentFromEmailMock(...a), processEmailAttachment: async () => ({ success: true }),
 }));

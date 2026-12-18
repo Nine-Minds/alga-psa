@@ -69,10 +69,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 688 unique ordered names, including marketplace catalog mapping and evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+  it('has 690 unique ordered names, including client contact groups, marketplace catalog mapping and evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(688);
-    expect(new Set(order).size).toBe(688);
+    expect(order).toHaveLength(690);
+    expect(new Set(order).size).toBe(690);
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
     expect(order).toContain('tenant_payment_terms');
@@ -81,6 +81,20 @@ describe('tenant table manifest golden order', () => {
     expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+  });
+
+  it('deletes contact-group dependents before groups and their client or contact parents', () => {
+    const order = parseActivityLiteral();
+    for (const [child, parent] of [
+      ['tickets', 'contact_groups'],
+      ['contact_group_members', 'contact_groups'],
+      ['contact_group_members', 'contacts'],
+      ['contact_groups', 'clients'],
+    ]) {
+      expect(order).toContain(child);
+      expect(order).toContain(parent);
+      expect(order.indexOf(child), `${child} before ${parent}`).toBeLessThan(order.indexOf(parent));
+    }
   });
 
   it('deletes every AlgaPay child before the connection, delegation, transaction and invoice rows it references', () => {
