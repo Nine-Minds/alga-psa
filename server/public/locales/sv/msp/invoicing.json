@@ -283,7 +283,8 @@
       "separate": "Separata",
       "notYetDue": "Ännu inte dags att fakturera",
       "approval": "Godkännande",
-      "blocked": "Blockerad"
+      "blocked": "Blockerad",
+      "noBillableActivity": "Ingen fakturerbar aktivitet"
     },
     "chargeTags": {
       "fixed": "Fast",
@@ -303,7 +304,8 @@
     },
     "amount": {
       "atGeneration": "Beräknas när fakturan skapas",
-      "plusAtGeneration": "+ {{count}} när fakturan skapas"
+      "plusAtGeneration": "+ {{count}} när fakturan skapas",
+      "nothingToBill": "Inget att fakturera"
     },
     "window": {
       "open": "Öppet",
@@ -344,6 +346,25 @@
     "billingProfile": {
       "label": "Faktureringsprofil — {{client}}, faktura {{index}}",
       "automatic": "Använd profilen som tilldelats det valda arbetet"
+    },
+    "noBillableActivity": {
+      "detail": "Ingen godkänd tid eller förbrukning är daterad i denna period."
+    },
+    "skip": {
+      "action": "Hoppa över period",
+      "confirming": "Hoppar över…",
+      "dialogTitle": "Hoppa över tjänsteperiod",
+      "dialogDescription": "Ingen faktura skapas för denna period. Godkänd tid som registreras i denna period senare faktureras på nästa faktura.",
+      "labels": {
+        "client": "Kund",
+        "contractLine": "Avtalsrad",
+        "period": "Tjänsteperiod"
+      },
+      "confirmAction": "Hoppa över period",
+      "errors": {
+        "failed": "Kunde inte hoppa över denna tjänsteperiod. Försök igen.",
+        "hasBillableActivity": "Denna tjänsteperiod har nu godkänd fakturerbar aktivitet och kan inte hoppas över. Uppdatera och granska perioden före fakturering."
+      }
     }
   },
   "manualInvoices": {
@@ -432,7 +453,7 @@
       "USAGE_CALCULATION_ERROR": "Förbrukning för {{services}} under tjänsteperioden {{periodStart}} till {{periodEnd}} är registrerad men kunde inte prissättas. Rätta tjänstens prissättning (katalogpris i avtalsvalutan, en anpassad taxa eller prisnivåer) och försök igen. Registrera inte ersättande förbrukning.",
       "RECURRING_PERIODS_NOT_MATERIALIZED": "Tjänsteperioder har ännu inte skapats för den här faktureringsperioden. Använd Åtgärda alla på sidan Automatiska fakturor eller skapa om dem under Fakturering > Tjänsteperioder och förhandsgranska sedan igen.",
       "NO_ACTIVE_CONTRACT_LINES": "Ingen avtalsrad är aktiv för den här faktureringsperioden. Kontrollera avtalets start- och slutdatum och att avtalet är aktivt.",
-      "NOTHING_TO_BILL": "Det finns inget att fakturera för den här perioden. Rader som faktureras i efterskott kan bara faktureras efter att deras tjänsteperiod har avslutats, så kontrollera faktureringstidpunkten och datumen.",
+      "NOTHING_TO_BILL": "Det finns inget redo att fakturera för den här perioden. Inga fakturerbara avgifter gäller för denna period.",
       "FIXED_LINE_RATE_UNRESOLVED": "Avtalsraden med fast avgift {{lines}} saknar avgift. Ange en avgift på avtalsraden (eller ett pris för dess tjänster i avtalsvalutan) och försök igen.",
       "FIXED_LINE_NO_SERVICES": "Avtalsraden med fast avgift {{lines}} har en avgift men ingen tjänst att debitera den på. Lägg till en tjänst på avtalsraden och försök igen.",
       "SOURCE_ALREADY_BILLED": "Vissa valda poster kan inte längre faktureras (redan fakturerade, inte godkända eller borttagna). Ladda om sidan och försök igen.",
@@ -443,7 +464,8 @@
       "BILLING_PROFILE_NOT_FOUND": "Den valda faktureringsprofilen är inte tillgänglig för kunden. Ladda om sidan och försök igen.",
       "sessionExpired": "Din session har gått ut. Dina ändringar finns kvar här men har inte sparats. Logga in igen på en ny flik och försök sedan spara igen.",
       "saveRefreshFailed": "Dina ändringar sparades, men fakturasidan kunde inte uppdateras helt. Läs in sidan igen för att visa den sparade fakturan.",
-      "BILLING_PROFILE_MISMATCH": "Den valda faktureringsprofilen skulle utelämna debiteringar. Antal: {{count}}. Välj faktureringsprofilen som tilldelats detta arbete eller välj raderna för varje profil separat."
+      "BILLING_PROFILE_MISMATCH": "Den valda faktureringsprofilen skulle utelämna debiteringar. Antal: {{count}}. Välj faktureringsprofilen som tilldelats detta arbete eller välj raderna för varje profil separat.",
+      "NO_BILLABLE_ACTIVITY": "Ingen godkänd fakturerbar tid eller förbrukning faller inom tjänsteperioden {{periodStart}} till {{periodEnd}}. Du kan hoppa över denna period utan att skapa en faktura; tid som godkänns senare faktureras på nästa faktura."
     },
     "warnings": {
       "noBillingEmail": "Den här kunden saknar faktura-e-post. Fakturan kan skapas, men den kan inte skickas via e-post eller betalas online förrän du anger en fakturakontakt, en faktura-e-postadress för kunden eller en e-postadress på fakturerings- eller standardplatsen."
@@ -671,14 +693,20 @@
       "repairMissing": "Reparera saknade tjänsteperioder",
       "repairing": "Reparerar…",
       "previewRegeneration": "Förhandsgranska återskapande",
-      "previewing": "Förhandsgranskar…"
+      "previewing": "Förhandsgranskar…",
+      "skip": "Hoppa över",
+      "skipping": "Hoppar över…",
+      "restore": "Återställ",
+      "restoring": "Återställer…"
     },
     "errors": {
       "enterScheduleKey": "Ange en schemanyckel för att granska återkommande tjänsteperioder.",
       "loadFailed": "Det gick inte att läsa in återkommande tjänsteperioder.",
       "candidateRecordsArray": "Kandidatposterna i JSON måste vara en array.",
       "previewFailed": "Det gick inte att förhandsgranska återskapandet av återkommande tjänsteperioder.",
-      "repairFailed": "Det gick inte att reparera materialiseringen av återkommande tjänsteperioder."
+      "repairFailed": "Det gick inte att reparera materialiseringen av återkommande tjänsteperioder.",
+      "skipFailed": "Kunde inte hoppa över denna tjänsteperiod.",
+      "restoreFailed": "Kunde inte återställa denna tjänsteperiod."
     },
     "labels": {
       "recurringObligation": "Återkommande åtagande",
@@ -748,7 +776,8 @@
       "invoice_linkage_repair": "Reparerad efter rättelse av fakturakoppling",
       "admin_correction": "Rättad administrativt",
       "initial_materialization": "Skapad utifrån källans intervall",
-      "backfill_materialization": "Skapad vid efterhandskomplettering"
+      "backfill_materialization": "Skapad vid efterhandskomplettering",
+      "restore": "Återställd som förfallen av faktureringspersonal"
     },
     "governanceActions": {
       "view": "visa",

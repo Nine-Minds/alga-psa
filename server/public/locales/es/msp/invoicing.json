@@ -320,7 +320,8 @@
       "separate": "Separar",
       "notYetDue": "Aún no vence",
       "approval": "Aprobación",
-      "blocked": "Bloqueado"
+      "blocked": "Bloqueado",
+      "noBillableActivity": "Sin actividad facturable"
     },
     "chargeTags": {
       "fixed": "FIX",
@@ -340,7 +341,8 @@
     },
     "amount": {
       "atGeneration": "Calculado al generar",
-      "plusAtGeneration": "+ {{count}} al generar"
+      "plusAtGeneration": "+ {{count}} al generar",
+      "nothingToBill": "Nada que facturar"
     },
     "window": {
       "open": "Abierta",
@@ -381,6 +383,25 @@
     "billingProfile": {
       "label": "Perfil de facturación — {{client}}, factura {{index}}",
       "automatic": "Usar el perfil asignado al trabajo seleccionado"
+    },
+    "noBillableActivity": {
+      "detail": "No hay tiempo ni uso aprobado con fecha en este período."
+    },
+    "skip": {
+      "action": "Omitir período",
+      "confirming": "Omitiendo…",
+      "dialogTitle": "Omitir período de servicio",
+      "dialogDescription": "No se creará ninguna factura para este período. Cualquier tiempo aprobado que se registre en este período más adelante se facturará en la siguiente factura.",
+      "labels": {
+        "client": "Cliente",
+        "contractLine": "Línea de contrato",
+        "period": "Período de servicio"
+      },
+      "confirmAction": "Omitir período",
+      "errors": {
+        "failed": "No se pudo omitir este período de servicio. Inténtelo de nuevo.",
+        "hasBillableActivity": "Este período de servicio ahora tiene actividad facturable aprobada y no se puede omitir. Actualice y revise el período antes de facturar."
+      }
     }
   },
   "manualInvoices": {
@@ -469,7 +490,7 @@
       "USAGE_CALCULATION_ERROR": "El uso de {{services}} en el período de servicio del {{periodStart}} al {{periodEnd}} está registrado pero no se pudo tarificar. Corrija los precios del servicio (precio de catálogo en la moneda del contrato, una tarifa personalizada o tramos de tarifas) e inténtelo de nuevo. No registre uso de reemplazo.",
       "RECURRING_PERIODS_NOT_MATERIALIZED": "Aún no se han generado los períodos de servicio de esta ventana de facturación. Use Corregir todo en la página de facturas automáticas o regenérelos en Facturación > Períodos de servicio y vuelva a previsualizar.",
       "NO_ACTIVE_CONTRACT_LINES": "Ninguna línea de contrato está activa en este período de facturación. Revise las fechas de inicio y fin del contrato y que el contrato esté activo.",
-      "NOTHING_TO_BILL": "No hay nada listo para facturar en esta ventana. Las líneas facturadas a período vencido solo se pueden facturar cuando termina su período de servicio, así que revise el momento de facturación y las fechas.",
+      "NOTHING_TO_BILL": "No hay nada listo para facturar en esta ventana. No se aplican cargos facturables a este período.",
       "FIXED_LINE_RATE_UNRESOLVED": "La línea de tarifa fija {{lines}} no tiene tarifa. Defina una tarifa en la línea del contrato (o un precio para sus servicios en la moneda del contrato) e inténtelo de nuevo.",
       "FIXED_LINE_NO_SERVICES": "La línea de tarifa fija {{lines}} tiene una tarifa pero ningún servicio en el que facturarla. Agregue un servicio a la línea del contrato e inténtelo de nuevo.",
       "SOURCE_ALREADY_BILLED": "Algunos elementos seleccionados ya no son facturables (ya facturados, no aprobados o eliminados). Actualiza e inténtalo de nuevo.",
@@ -480,7 +501,8 @@
       "BILLING_PROFILE_NOT_FOUND": "El perfil de facturación seleccionado no está disponible para este cliente. Actualice la página e inténtelo de nuevo.",
       "sessionExpired": "Su sesión ha caducado. Sus cambios siguen aquí, pero no se guardaron. Inicie sesión de nuevo en otra pestaña y luego vuelva a intentar guardar.",
       "saveRefreshFailed": "Sus cambios se guardaron, pero la página de la factura no pudo actualizarse por completo. Recargue la página para ver la factura guardada.",
-      "BILLING_PROFILE_MISMATCH": "El perfil de facturación seleccionado excluiría cargos. Cantidad: {{count}}. Seleccione el perfil de facturación asignado a este trabajo o seleccione las líneas de cada perfil por separado."
+      "BILLING_PROFILE_MISMATCH": "El perfil de facturación seleccionado excluiría cargos. Cantidad: {{count}}. Seleccione el perfil de facturación asignado a este trabajo o seleccione las líneas de cada perfil por separado.",
+      "NO_BILLABLE_ACTIVITY": "No hay tiempo ni uso facturable aprobado en el período de servicio del {{periodStart}} al {{periodEnd}}. Puede omitir este período sin crear una factura; cualquier tiempo aprobado más adelante se facturará en la siguiente factura."
     },
     "warnings": {
       "noBillingEmail": "Este cliente no tiene correo electrónico de facturación. La factura se puede generar, pero no se podrá enviar por correo electrónico ni pagar en línea hasta que configure un contacto de facturación, un correo electrónico de facturación del cliente o un correo electrónico en la ubicación de facturación o predeterminada."
@@ -708,14 +730,20 @@
       "repairMissing": "Reparar los períodos de servicio faltantes",
       "repairing": "Reparando…",
       "previewRegeneration": "Vista previa de regeneración",
-      "previewing": "Vista previa…"
+      "previewing": "Vista previa…",
+      "skip": "Omitir",
+      "skipping": "Omitiendo…",
+      "restore": "Restaurar",
+      "restoring": "Restaurando…"
     },
     "errors": {
       "enterScheduleKey": "Ingrese una clave de programación para inspeccionar los períodos de servicio recurrentes.",
       "loadFailed": "No se pudieron cargar los períodos de servicio recurrentes.",
       "candidateRecordsArray": "Los registros candidatos JSON deben ser una matriz.",
       "previewFailed": "No se pudo obtener una vista previa de la regeneración del período de servicio recurrente.",
-      "repairFailed": "No se pudo reparar la materialización del período de servicio recurrente."
+      "repairFailed": "No se pudo reparar la materialización del período de servicio recurrente.",
+      "skipFailed": "No se pudo omitir este período de servicio.",
+      "restoreFailed": "No se pudo restaurar este período de servicio."
     },
     "labels": {
       "recurringObligation": "Obligación recurrente",
@@ -785,7 +813,8 @@
       "invoice_linkage_repair": "Reparado después de la corrección de vinculación de factura",
       "admin_correction": "Corregido administrativamente",
       "initial_materialization": "Generado a partir de la cadencia fuente",
-      "backfill_materialization": "Generado durante el relleno"
+      "backfill_materialization": "Generado durante el relleno",
+      "restore": "Restaurado como pendiente por el equipo de facturación"
     },
     "governanceActions": {
       "view": "vista",

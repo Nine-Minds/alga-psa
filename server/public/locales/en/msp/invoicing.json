@@ -283,7 +283,8 @@
       "separate": "Separate",
       "notYetDue": "Not yet due",
       "approval": "Approval",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "noBillableActivity": "No billable activity"
     },
     "chargeTags": {
       "fixed": "FIX",
@@ -303,7 +304,8 @@
     },
     "amount": {
       "atGeneration": "Calculated at generation",
-      "plusAtGeneration": "+ {{count}} at generation"
+      "plusAtGeneration": "+ {{count}} at generation",
+      "nothingToBill": "Nothing to bill"
     },
     "window": {
       "open": "Open",
@@ -344,6 +346,25 @@
     "billingProfile": {
       "label": "Billing profile — {{client}}, invoice {{index}}",
       "automatic": "Use the profile assigned to the selected work"
+    },
+    "noBillableActivity": {
+      "detail": "No approved time or usage is dated in this period."
+    },
+    "skip": {
+      "action": "Skip period",
+      "confirming": "Skipping…",
+      "dialogTitle": "Skip service period",
+      "dialogDescription": "No invoice will be created for this period. Any approved time logged into this period later will bill on the next invoice.",
+      "labels": {
+        "client": "Client",
+        "contractLine": "Contract line",
+        "period": "Service period"
+      },
+      "confirmAction": "Skip period",
+      "errors": {
+        "failed": "Could not skip this service period. Please try again.",
+        "hasBillableActivity": "This service period now has approved billable activity and cannot be skipped. Refresh and review the period before invoicing."
+      }
     }
   },
   "manualInvoices": {
@@ -432,7 +453,7 @@
       "USAGE_CALCULATION_ERROR": "Usage for {{services}} in the service period {{periodStart}} to {{periodEnd}} is recorded but could not be priced. Fix the service pricing (catalog price in the contract currency, a custom rate, or rate tiers), then try again. Do not record replacement usage.",
       "RECURRING_PERIODS_NOT_MATERIALIZED": "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic Invoices page, or regenerate them under Billing > Service Periods, then preview again.",
       "NO_ACTIVE_CONTRACT_LINES": "No contract line is active for this billing period. Check the contract's start and end dates and make sure the contract is active.",
-      "NOTHING_TO_BILL": "Nothing is ready to invoice for this window. Arrears lines can only be invoiced after their service period ends, so check the billing timing and the dates.",
+      "NOTHING_TO_BILL": "Nothing is ready to invoice for this window. No billable charges apply to this period.",
       "FIXED_LINE_RATE_UNRESOLVED": "Fixed fee line {{lines}} has no rate. Set a rate on the contract line (or a price for its services in the contract currency), then try again.",
       "FIXED_LINE_NO_SERVICES": "Fixed fee line {{lines}} has a rate but no service to bill it on. Add a service to the contract line, then try again.",
       "SOURCE_ALREADY_BILLED": "Some selected items are no longer billable (already invoiced, not approved, or removed). Refresh and try again.",
@@ -443,7 +464,8 @@
       "BILLING_PROFILE_MISMATCH": "The selected billing profile would exclude {{count}} charge(s). Choose the billing profile assigned to this work, or select each profile’s lines separately.",
       "BILLING_PROFILE_NOT_FOUND": "The selected billing profile is not available for this client. Refresh and try again.",
       "sessionExpired": "Your session expired before this save completed. Your edits remain in this editor and were not saved. Sign in again in a new tab, then retry the save here.",
-      "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice."
+      "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice.",
+      "NO_BILLABLE_ACTIVITY": "No approved billable time or usage falls in the service period {{periodStart}} to {{periodEnd}}. You can skip this period without creating an invoice; any time approved for it later will bill on the next invoice."
     },
     "warnings": {
       "noBillingEmail": "This client has no billing email. The invoice can be generated, but it cannot be emailed or paid online until you set a billing contact, a client billing email, or an email on the billing or default location."
@@ -671,14 +693,20 @@
       "repairMissing": "Repair Missing Service Periods",
       "repairing": "Repairing…",
       "previewRegeneration": "Preview Regeneration",
-      "previewing": "Previewing…"
+      "previewing": "Previewing…",
+      "skip": "Skip",
+      "skipping": "Skipping…",
+      "restore": "Restore",
+      "restoring": "Restoring…"
     },
     "errors": {
       "enterScheduleKey": "Enter a schedule key to inspect recurring service periods.",
       "loadFailed": "Failed to load recurring service periods.",
       "candidateRecordsArray": "Candidate records JSON must be an array.",
       "previewFailed": "Failed to preview recurring service-period regeneration.",
-      "repairFailed": "Failed to repair recurring service-period materialization."
+      "repairFailed": "Failed to repair recurring service-period materialization.",
+      "skipFailed": "Failed to skip this service period.",
+      "restoreFailed": "Failed to restore this service period."
     },
     "labels": {
       "recurringObligation": "Recurring Obligation",
@@ -748,7 +776,8 @@
       "invoice_linkage_repair": "Repaired after invoice-linkage correction",
       "admin_correction": "Corrected administratively",
       "initial_materialization": "Generated from source cadence",
-      "backfill_materialization": "Generated during backfill"
+      "backfill_materialization": "Generated during backfill",
+      "restore": "Restored to due by billing staff"
     },
     "governanceActions": {
       "view": "view",

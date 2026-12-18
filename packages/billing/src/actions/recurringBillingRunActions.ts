@@ -234,6 +234,7 @@ export async function generateInvoicesAsRecurringBillingRun(params: {
 
   const failures: RecurringBillingRunInvoiceFailure[] = [];
   let invoicesCreated = 0;
+  let nothingToBillCount = 0;
 
   try {
     for (const target of targets) {
@@ -262,12 +263,16 @@ export async function generateInvoicesAsRecurringBillingRun(params: {
           if (isDuplicateRecurringInvoiceActionError(invoice)) {
             continue;
           }
+          const handled = handledRecurringFailureFromActionError(invoice);
+          if (handled.code === 'NO_BILLABLE_ACTIVITY') {
+            nothingToBillCount += 1;
+          }
           failures.push({
             billingCycleId: target.billingCycleId ?? null,
             executionIdentityKey: executionWindow.identityKey,
             executionWindowKind: executionWindow.kind,
             errorMessage: getRecurringBillingRunActionErrorMessage(invoice),
-            ...handledRecurringFailureFromActionError(invoice),
+            ...handled,
           });
           continue;
         }
@@ -279,13 +284,17 @@ export async function generateInvoicesAsRecurringBillingRun(params: {
           continue;
         }
 
-        failures.push(recurringRunFailureFromThrown(err, {
+        const failure = recurringRunFailureFromThrown(err, {
           runId,
           tenantId,
           billingCycleId: target.billingCycleId ?? null,
           executionIdentityKey: executionWindow.identityKey,
           executionWindowKind: executionWindow.kind,
-        }));
+        });
+        if (failure.code === 'NO_BILLABLE_ACTIVITY') {
+          nothingToBillCount += 1;
+        }
+        failures.push(failure);
       }
     }
 
@@ -317,6 +326,7 @@ export async function generateInvoicesAsRecurringBillingRun(params: {
       selectionKey: selectionIdentity.selectionKey,
       retryKey: selectionIdentity.retryKey,
       invoicesCreated,
+      nothingToBillCount,
       failedCount: failures.length,
       failures,
     };
@@ -692,6 +702,7 @@ export async function generateGroupedInvoicesAsRecurringBillingRun(params: {
 
   const failures: RecurringBillingRunInvoiceFailure[] = [];
   let invoicesCreated = 0;
+  let nothingToBillCount = 0;
 
   try {
     for (const group of groupedTargets) {
@@ -724,12 +735,16 @@ export async function generateGroupedInvoicesAsRecurringBillingRun(params: {
           if (isDuplicateRecurringInvoiceActionError(invoice)) {
             continue;
           }
+          const handled = handledRecurringFailureFromActionError(invoice);
+          if (handled.code === 'NO_BILLABLE_ACTIVITY') {
+            nothingToBillCount += 1;
+          }
           failures.push({
             billingCycleId: group.billingCycleId ?? null,
             executionIdentityKey: executionWindow.identityKey,
             executionWindowKind: executionWindow.kind,
             errorMessage: getRecurringBillingRunActionErrorMessage(invoice),
-            ...handledRecurringFailureFromActionError(invoice),
+            ...handled,
           });
           continue;
         }
@@ -741,13 +756,17 @@ export async function generateGroupedInvoicesAsRecurringBillingRun(params: {
           continue;
         }
 
-        failures.push(recurringRunFailureFromThrown(err, {
+        const failure = recurringRunFailureFromThrown(err, {
           runId,
           tenantId,
           billingCycleId: group.billingCycleId ?? null,
           executionIdentityKey: executionWindow.identityKey,
           executionWindowKind: executionWindow.kind,
-        }));
+        });
+        if (failure.code === 'NO_BILLABLE_ACTIVITY') {
+          nothingToBillCount += 1;
+        }
+        failures.push(failure);
       }
     }
 
@@ -779,6 +798,7 @@ export async function generateGroupedInvoicesAsRecurringBillingRun(params: {
       selectionKey: selectionIdentity.selectionKey,
       retryKey: selectionIdentity.retryKey,
       invoicesCreated,
+      nothingToBillCount,
       failedCount: failures.length,
       failures,
     };

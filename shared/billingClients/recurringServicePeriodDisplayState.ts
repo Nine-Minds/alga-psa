@@ -13,6 +13,8 @@ function humanizeReasonCode(reasonCode: string) {
       return 'Activity window adjusted';
     case 'skip':
       return 'Skipped by billing staff';
+    case 'restore':
+      return 'Restored to due by billing staff';
     case 'defer':
       return 'Deferred to a later invoice window';
     case 'source_rule_changed':

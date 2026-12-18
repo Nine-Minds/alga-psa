@@ -36,7 +36,10 @@ import {
   generateInvoicesAsRecurringBillingRun,
   type RecurringBillingRunInvoiceFailure,
 } from '@alga-psa/billing/actions/recurringBillingRunActions';
-import { repairAllRecurringServicePeriodsForTenant } from '@alga-psa/billing/actions/recurringServicePeriodActions';
+import {
+  repairAllRecurringServicePeriodsForTenant,
+  skipRecurringServicePeriod,
+} from '@alga-psa/billing/actions/recurringServicePeriodActions';
 import { upsertUsagePeriodTotal } from '@alga-psa/billing/actions/usagePeriodTotalActions';
 import { WasmInvoiceViewModel, type PreviewInvoiceResponse, type IUsageServicePeriodStatus, type RecurringInvoiceFailureCode } from '@alga-psa/types';
 import {
@@ -186,6 +189,7 @@ interface RecurringInvoiceParentGroup {
     combinabilitySummaryKey: AutomaticInvoiceGroupLabelKey;
     incompatibilityReasons: AutomaticInvoiceIncompatibilityReasonKey[];
     canGenerate: boolean;
+    noBillableActivity: boolean;
     blockedReason: string | null;
     notYetDue: boolean;
     availableOnDate: string | null;
@@ -292,6 +296,7 @@ const buildRecurringInvoiceParentGroups = (candidates: ReadyPeriod[]): Recurring
     const incompatibilityReasons = resolveIncompatibilityReasons(candidate);
     const isCombinable = candidate.canGenerate && incompatibilityReasons.length === 0;
     const notYetDue = candidate.notYetDue === true;
+    const noBillableActivity = candidate.noBillableActivity === true;
     const parentGroupSummary = getParentGroupSummary({
       isCombinable,
       canGenerate: candidate.canGenerate,
@@ -314,6 +319,7 @@ const buildRecurringInvoiceParentGroups = (candidates: ReadyPeriod[]): Recurring
       combinabilitySummaryKey: parentGroupSummary.labelKey,
       incompatibilityReasons,
       canGenerate: candidate.canGenerate,
+      noBillableActivity,
       blockedReason: candidate.blockedReason ?? null,
       notYetDue,
       availableOnDate: candidate.availableOnDate ?? null,
@@ -607,8 +613,8 @@ const isRecurringChargeTypeKey = (value: unknown): value is RecurringChargeTypeK
   value === 'Fixed' || value === 'Hourly' || value === 'Usage' || value === 'Bucket' || value === 'PrepaidBlock';
 
 // Status of a parent group, derived from its combinability summary plus the
-// not-yet-due / blocked flags. Drives the colored pill in the Status column.
-type AutomaticInvoiceStatusKey = 'ready' | 'combine' | 'separate' | 'notYetDue' | 'approval' | 'blocked';
+// not-yet-due / no-billable-activity / blocked flags. Drives the pill in the Status column.
+type AutomaticInvoiceStatusKey = 'ready' | 'combine' | 'separate' | 'notYetDue' | 'noBillableActivity' | 'approval' | 'blocked';
 
 const STATUS_PILL_META: Record<AutomaticInvoiceStatusKey, {
   labelKey: string;
@@ -635,6 +641,11 @@ const STATUS_PILL_META: Record<AutomaticInvoiceStatusKey, {
     default: 'Not yet due',
     className: 'border-border bg-muted text-muted-foreground',
   },
+  noBillableActivity: {
+    labelKey: 'automaticInvoices.status.noBillableActivity',
+    default: 'No billable activity',
+    className: 'border-border bg-muted text-muted-foreground',
+  },
   approval: {
     labelKey: 'automaticInvoices.status.approval',
     default: 'Approval',
@@ -651,6 +662,7 @@ const resolveStatusKey = (summary: {
   isCombinable: boolean;
   canGenerate: boolean;
   notYetDue: boolean;
+  noBillableActivity: boolean;
   combinabilitySummaryKey: AutomaticInvoiceGroupLabelKey;
   approvalBlockedEntryCount: number;
 }): AutomaticInvoiceStatusKey => {
@@ -659,6 +671,9 @@ const resolveStatusKey = (summary: {
   }
   if (summary.notYetDue) {
     return 'notYetDue';
+  }
+  if (summary.noBillableActivity) {
+    return 'noBillableActivity';
   }
   switch (summary.combinabilitySummaryKey) {
     case 'ready':
@@ -688,14 +703,14 @@ const matchesAutomaticInvoiceView = (
     case 'all':
       return true;
     case 'ready':
-      return summary.isCombinable && summary.canGenerate;
+      return summary.isCombinable && summary.canGenerate && !summary.noBillableActivity;
     case 'combinable':
-      return summary.isCombinable && summary.childCount > 1;
+      return summary.isCombinable && !summary.noBillableActivity && summary.childCount > 1;
     case 'attention':
-      // "Needs attention" = a problem that needs action (not combinable / can't
-      // generate), excluding the benign not-yet-due state. Approval-blocked work
+      // "Needs attention" = a problem or empty window that needs action,
+      // excluding the benign not-yet-due state. Approval-blocked work
       // is surfaced in its own panel and is filtered out of readyParentGroups.
-      return !summary.notYetDue && (!summary.canGenerate || summary.incompatibilityReasons.length > 0);
+      return !summary.notYetDue && (!summary.canGenerate || summary.incompatibilityReasons.length > 0 || summary.noBillableActivity);
     case 'notYetDue':
       return summary.notYetDue;
     default:
@@ -930,6 +945,22 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   const [monthEndCloseGroup, setMonthEndCloseGroup] = useState<RecurringInvoiceParentGroup | null>(null);
   const [isMonthEndClosing, setIsMonthEndClosing] = useState(false);
 
+  // Skip confirmation dialog for empty recurring windows (from a row or from a
+  // NO_BILLABLE_ACTIVITY preview/generate error).
+  type SkipPeriodDialogTarget = {
+    recordIds: string[];
+    clientName: string;
+    contractLineLabel: string;
+    periodLabel: string;
+    errorKeyToClear?: string;
+  };
+  const [skipPeriodTarget, setSkipPeriodTarget] = useState<SkipPeriodDialogTarget | null>(null);
+  const [isSkippingPeriod, setIsSkippingPeriod] = useState(false);
+  const [skipPeriodError, setSkipPeriodError] = useState<string | null>(null);
+  const [previewFailureSkipTarget, setPreviewFailureSkipTarget] = useState<SkipPeriodDialogTarget | null>(null);
+  const [generateFailureSkipTargets, setGenerateFailureSkipTargets] = useState<Record<string, SkipPeriodDialogTarget>>({});
+  const [localRefreshTick, setLocalRefreshTick] = useState(0);
+
   // Server-side pagination state for "Ready to Invoice"
   const [periods, setPeriods] = useState<ReadyPeriod[]>([]);
   const [materializationGaps, setMaterializationGaps] = useState<IRecurringDueWorkMaterializationGap[]>([]);
@@ -1066,7 +1097,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     return () => {
       isMounted = false;
     };
-  }, [currentReadyPage, pageSize, appliedDateRange, debouncedClientFilter, refreshTrigger]);
+  }, [currentReadyPage, pageSize, appliedDateRange, debouncedClientFilter, refreshTrigger, localRefreshTick]);
 
   // Late-time notices are tenant-wide and independent of paging and filters: load on mount and
   // after a generation refreshes the list (refreshTrigger), so the panel clears once the time has billed.
@@ -1180,43 +1211,67 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
 
     return Array.from(billingCycleIds)[0] ?? null;
   };
-  const selectedSelectionGroups: RecurringSelectionGroup[] = [
-    ...selectedParentGroups.map((group) => ({
-      groupKey: group.parentSummary.parentSelectionKey,
-      selectorInputs: group.childExecutionRows.map((member) => member.selectorInput),
-      billingCycleId: resolveSelectionGroupBillingCycleId(group.childExecutionRows),
-    })),
-    ...selectedChildRows
-      .filter((member) => {
-        const parentGroup = readyParentGroups.find((group) =>
-          group.childExecutionRows.some((groupMember) => groupMember.executionIdentityKey === member.executionIdentityKey),
-        );
-        return !parentGroup || !selectedParentSelectionKeys.has(parentGroup.parentSummary.parentSelectionKey);
-      })
-      .map((member) => ({
-        groupKey: childSelectionKeyForMember(member),
-        selectorInputs: [member.selectorInput],
-        billingCycleId:
-          member.selectorInput.executionWindow.kind === 'client_cadence_window'
-            ? member.billingCycleId ?? null
-            : null,
-      })),
-  ].filter((group) => group.selectorInputs.length > 0)
-    .map((group) => ({ ...group, billingProfileId: selectedBillingProfiles[group.groupKey] }));
+  const buildSelectionGroups = (
+    memberFilter: (member: RecurringInvoiceParentGroup['childExecutionRows'][number]) => boolean,
+  ): RecurringSelectionGroup[] =>
+    [
+      ...selectedParentGroups.map((group) => {
+        const members = group.childExecutionRows.filter(memberFilter);
+        return {
+          groupKey: group.parentSummary.parentSelectionKey,
+          selectorInputs: members.map((member) => member.selectorInput),
+          billingCycleId: resolveSelectionGroupBillingCycleId(members),
+        };
+      }),
+      ...selectedChildRows
+        .filter((member) => {
+          if (!memberFilter(member)) {
+            return false;
+          }
+          const parentGroup = readyParentGroups.find((group) =>
+            group.childExecutionRows.some((groupMember) => groupMember.executionIdentityKey === member.executionIdentityKey),
+          );
+          return !parentGroup || !selectedParentSelectionKeys.has(parentGroup.parentSummary.parentSelectionKey);
+        })
+        .map((member) => ({
+          groupKey: childSelectionKeyForMember(member),
+          selectorInputs: [member.selectorInput],
+          billingCycleId:
+            member.selectorInput.executionWindow.kind === 'client_cadence_window'
+              ? member.billingCycleId ?? null
+              : null,
+        })),
+    ]
+      .filter((group) => group.selectorInputs.length > 0)
+      .map((group) => ({ ...group, billingProfileId: selectedBillingProfiles[group.groupKey] }));
+
+  const selectedSelectionGroups: RecurringSelectionGroup[] = buildSelectionGroups(() => true);
+  const generatableSelectionGroups: RecurringSelectionGroup[] = buildSelectionGroups(
+    (member) => member.canGenerate && !member.noBillableActivity,
+  );
 
   const isGroupFullySelected = (group: RecurringInvoiceParentGroup): boolean => {
     if (selectedTargets.has(group.parentSummary.parentSelectionKey)) {
       return true;
     }
 
-    const selectableChildren = group.childExecutionRows.filter((member) => member.canGenerate);
+    const selectableChildren = group.childExecutionRows.filter(
+      (member) => member.canGenerate && !member.noBillableActivity,
+    );
     if (selectableChildren.length === 0) {
       return false;
     }
 
     return selectableChildren.every((member) => selectedTargets.has(childSelectionKeyForMember(member)));
   };
-  const allGroupsFullySelected = readyParentGroups.length > 0 && readyParentGroups.every((group) => isGroupFullySelected(group));
+  const selectAllEligibleGroups = readyParentGroups.filter(
+    (group) =>
+      !group.parentSummary.noBillableActivity &&
+      group.childExecutionRows.some((member) => member.canGenerate && !member.noBillableActivity),
+  );
+  const allGroupsFullySelected =
+    selectAllEligibleGroups.length > 0 &&
+    selectAllEligibleGroups.every((group) => isGroupFullySelected(group));
   const hasAnyGroupSelection = readyParentGroups.some((group) => {
     if (selectedTargets.has(group.parentSummary.parentSelectionKey)) {
       return true;
@@ -1397,6 +1452,9 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     selectedExecutionRows.map((member) => member.currencyCode?.trim()).filter((code): code is string => Boolean(code)),
   );
   const selectionCurrencyCode = selectionCurrencies.size === 1 ? [...selectionCurrencies][0] : undefined;
+  const generatableSelectedExecutionRows = selectedExecutionRows.filter(
+    (member) => member.canGenerate && !member.noBillableActivity,
+  );
   const selectionInvoiceCount = selectedSelectionGroups.length;
   const selectionCombineCount = selectedSelectionGroups.filter((group) => group.selectorInputs.length > 1).length;
   const selectionSeparateCount = selectedSelectionGroups.filter((group) => group.selectorInputs.length === 1).length;
@@ -1500,6 +1558,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
       isCombinable: summary.isCombinable,
       canGenerate: summary.canGenerate,
       notYetDue: summary.notYetDue,
+      noBillableActivity: summary.noBillableActivity,
       combinabilitySummaryKey: summary.combinabilitySummaryKey,
       approvalBlockedEntryCount: 0,
     });
@@ -1516,6 +1575,13 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   };
 
   const renderGroupAmountCell = (group: RecurringInvoiceParentGroup) => {
+    if (group.parentSummary.noBillableActivity) {
+      return (
+        <div className="text-right text-2xs font-medium text-muted-foreground">
+          {t('automaticInvoices.amount.nothingToBill', { defaultValue: 'Nothing to bill' })}
+        </div>
+      );
+    }
     const summary = summarizeGroupAmount(group.childExecutionRows);
     const groupCurrency = group.candidate.currencyCode?.trim() || undefined;
     if (summary.allKnown) {
@@ -1612,16 +1678,26 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   }, [invoicedCurrentPage, invoicedPageSize, debouncedInvoicedSearchTerm, refreshTrigger]);
 
   // Select All chooses parent rows when a group is combinable and falls back to individual child rows when a group is not combinable.
+  // Flagged no-billable-activity rows stay unchecked by Select All.
   const handleSelectAll = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.checked) {
       const nextSelections = new Set<string>();
       for (const group of readyParentGroups) {
-        const selectableChildren = group.childExecutionRows.filter((member) => member.canGenerate);
+        if (group.parentSummary.noBillableActivity) {
+          continue;
+        }
+        const selectableChildren = group.childExecutionRows.filter(
+          (member) => member.canGenerate && !member.noBillableActivity,
+        );
         if (selectableChildren.length === 0) {
           continue;
         }
 
-        if (group.parentSummary.canGenerate && group.parentSummary.isCombinable) {
+        if (
+          group.parentSummary.canGenerate &&
+          group.parentSummary.isCombinable &&
+          selectableChildren.length === group.childExecutionRows.length
+        ) {
           nextSelections.add(group.parentSummary.parentSelectionKey);
           continue;
         }
@@ -1686,6 +1762,159 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
       || (failure.billingCycleId && period.billingCycleId === failure.billingCycleId),
     );
 
+  const resolveFailureMembers = (
+    failure: {
+      billingCycleId?: string | null;
+      executionIdentityKey?: string;
+    },
+    submittedGroupedTargets: Array<{
+      groupKey: string;
+      selectorInputs: IRecurringDueSelectionInput[];
+      billingCycleId?: string | null;
+    }>,
+  ): RecurringInvoiceParentGroup['childExecutionRows'] => {
+    const matchedGroup = submittedGroupedTargets.find((target) =>
+      (failure.executionIdentityKey
+        && target.selectorInputs.some(
+          (selectorInput) => selectorInput.executionWindow.identityKey === failure.executionIdentityKey,
+        ))
+      || (failure.billingCycleId && target.billingCycleId === failure.billingCycleId),
+    );
+    if (matchedGroup) {
+      const groupIdentityKeys = new Set(
+        matchedGroup.selectorInputs.map((selectorInput) => selectorInput.executionWindow.identityKey),
+      );
+      const groupMembers = readyRows.filter(
+        (member) =>
+          groupIdentityKeys.has(member.executionIdentityKey)
+          || groupIdentityKeys.has(member.selectorInput.executionWindow.identityKey),
+      );
+      if (groupMembers.length > 0) {
+        return groupMembers;
+      }
+    }
+
+    const matchedPeriod = resolveFailurePeriod(failure);
+    if (!matchedPeriod) {
+      return [];
+    }
+    const parentGroup = readyParentGroups.find((group) =>
+      group.childExecutionRows.some(
+        (member) => member.executionIdentityKey === matchedPeriod.executionIdentityKey,
+      ),
+    );
+    if (parentGroup && selectedParentSelectionKeys.has(parentGroup.parentSummary.parentSelectionKey)) {
+      return parentGroup.childExecutionRows;
+    }
+    return [matchedPeriod];
+  };
+
+  const buildSkipTargetFromMembers = (
+    members: RecurringInvoiceParentGroup['childExecutionRows'],
+    errorKeyToClear?: string,
+  ): SkipPeriodDialogTarget | null => {
+    const skippable = members.filter(
+      (member) =>
+        Boolean(member.recordId?.trim()) &&
+        member.attribution?.source !== 'unresolved' &&
+        member.chargeType !== 'PrepaidBlock',
+    );
+    const recordIds = Array.from(
+      new Set(
+        skippable
+          .map((member) => member.recordId?.trim())
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    if (recordIds.length === 0) {
+      return null;
+    }
+
+    const first = skippable[0]!;
+    const lineNames = Array.from(
+      new Set(
+        skippable
+          .map((member) => member.contractLineName?.trim() || member.contractName?.trim())
+          .filter((name): name is string => Boolean(name)),
+      ),
+    );
+    const periodStart = skippable.map((m) => m.servicePeriodStart).sort()[0];
+    const periodEnd = skippable.map((m) => m.servicePeriodEnd).sort().slice(-1)[0];
+    return {
+      recordIds,
+      clientName:
+        first.clientName?.trim() ||
+        t('common.labels.unknownClient', { defaultValue: 'Unknown client' }),
+      contractLineLabel:
+        lineNames.join(', ') ||
+        t('automaticInvoices.executionRows.assignmentContext.assignedContractLine', {
+          defaultValue: 'Assigned contract line',
+        }),
+      periodLabel: formatPeriodLabel(periodStart, periodEnd) || first.servicePeriodLabel,
+      ...(errorKeyToClear ? { errorKeyToClear } : {}),
+    };
+  };
+
+  const openSkipPeriodDialog = (target: SkipPeriodDialogTarget | null) => {
+    if (!target) return;
+    setSkipPeriodError(null);
+    setSkipPeriodTarget(target);
+  };
+
+  const handleConfirmSkipPeriod = async () => {
+    if (!skipPeriodTarget || skipPeriodTarget.recordIds.length === 0) {
+      return;
+    }
+
+    setIsSkippingPeriod(true);
+    setSkipPeriodError(null);
+    try {
+      for (const recordId of skipPeriodTarget.recordIds) {
+        const result = await skipRecurringServicePeriod(recordId);
+        if (isReturnedActionError(result)) {
+          setSkipPeriodError(getErrorMessage(result));
+          return;
+        }
+      }
+
+      const keyToClear = skipPeriodTarget.errorKeyToClear;
+      setSkipPeriodTarget(null);
+      setSkipPeriodError(null);
+      setShowPreviewDialog(false);
+      setPreviewFailureCode(null);
+      setPreviewFailureSkipTarget(null);
+      setSelectedTargets(new Set());
+      if (keyToClear) {
+        setErrors((current) => {
+          const next = { ...current };
+          delete next[keyToClear];
+          return next;
+        });
+        setGenerateFailureSkipTargets((current) => {
+          const next = { ...current };
+          delete next[keyToClear];
+          return next;
+        });
+      }
+      if (onRefreshNeeded) {
+        onRefreshNeeded();
+      } else {
+        setLocalRefreshTick((value) => value + 1);
+      }
+    } catch (err) {
+      console.error('Error skipping recurring service period:', err);
+      setSkipPeriodError(
+        err instanceof Error
+          ? err.message
+          : t('automaticInvoices.skip.errors.failed', {
+              defaultValue: 'Could not skip this service period. Please try again.',
+            }),
+      );
+    } finally {
+      setIsSkippingPeriod(false);
+    }
+  };
+
   const resolveRecurringFailureLabel = (failure: {
     billingCycleId?: string | null;
     executionIdentityKey?: string;
@@ -1713,6 +1942,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     setErrorOperation('finalize');
     setErrors({}); // Clear previous errors
     setPreviewFailureCode(null);
+    setPreviewFailureSkipTarget(null);
     setPreviewFailureUsageRoute({ clientId: null, serviceId: null, periodStart: null, periodEnd: null });
     setPreviewFailureUsageStatuses([]);
     const response = await previewGroupedInvoicesForSelectionInputs(
@@ -1754,6 +1984,19 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         expectedRecurringPricingSources: null,
       }); // Clear preview state on error
       setPreviewFailureCode(response.code ?? null);
+      if (response.code === 'NO_BILLABLE_ACTIVITY') {
+        const previewIdentityKeys = new Set(
+          groups.flatMap((group) =>
+            group.selectorInputs.map((selectorInput) => selectorInput.executionWindow.identityKey),
+          ),
+        );
+        const matchedMembers = readyRows.filter((member) =>
+          previewIdentityKeys.has(member.executionIdentityKey),
+        );
+        setPreviewFailureSkipTarget(buildSkipTargetFromMembers(matchedMembers, 'preview'));
+      } else {
+        setPreviewFailureSkipTarget(null);
+      }
       // Prefill the remediation route from what was previewed: the selection's
       // unanimous client, and the failing service when the params name exactly
       // one (multi-service failures fall back to the client-only filter).
@@ -1802,7 +2045,9 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   };
 
   const handleGenerateInvoices = async () => {
-    const selectedExecutionPeriods = selectedExecutionRows.filter((period) => period.canGenerate);
+    const selectedExecutionPeriods = selectedExecutionRows.filter(
+      (period) => period.canGenerate && !period.noBillableActivity,
+    );
     if (selectedExecutionPeriods.length === 0) {
       return;
     }
@@ -1810,6 +2055,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     setIsGenerating(true);
     setErrorOperation('finalize');
     setErrors({});
+    setGenerateFailureSkipTargets({});
 
     try {
       const overageResults = await Promise.all(
@@ -1864,12 +2110,15 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         return;
       }
 
-      const groupedTargets = selectedSelectionGroups.map((group) => ({
+      const groupedTargets = generatableSelectionGroups.map((group) => ({
         groupKey: group.groupKey,
         selectorInputs: group.selectorInputs,
         billingProfileId: group.billingProfileId,
         billingCycleId: group.billingCycleId,
       }));
+      if (groupedTargets.length === 0) {
+        return;
+      }
       const runResult = await generateGroupedInvoicesAsRecurringBillingRun({
         groupedTargets,
       });
@@ -1879,16 +2128,27 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
       }
       const ackFailures = runResult.failures.filter(isUnreportedUsageAckRequiredFailure);
       const newErrors: { [key: string]: string } = {};
+      const nextSkipTargets: Record<string, SkipPeriodDialogTarget> = {};
       for (const failure of runResult.failures) {
         if (isUnreportedUsageAckRequiredFailure(failure)) {
           continue;
         }
         const label = resolveRecurringFailureLabel(failure);
         newErrors[label] = localizeRecurringFailure(t, failure);
+        if (failure.code === 'NO_BILLABLE_ACTIVITY') {
+          const matchedMembers = resolveFailureMembers(failure, groupedTargets);
+          const skipTarget = matchedMembers.length > 0
+            ? buildSkipTargetFromMembers(matchedMembers, label)
+            : null;
+          if (skipTarget) {
+            nextSkipTargets[label] = skipTarget;
+          }
+        }
       }
 
       if (Object.keys(newErrors).length > 0) {
         setErrors(newErrors);
+        setGenerateFailureSkipTargets(nextSkipTargets);
       }
       if (ackFailures.length > 0) {
         setUnreportedUsageAckState({
@@ -1963,8 +2223,11 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     try {
       const newErrors: { [key: string]: string } = {};
       const overageIds = new Set(Object.keys(overageByExecutionIdentityKey));
-      const selectedExecutionPeriods = readyRows.filter((period) =>
-        executionIdentityKeys.includes(period.executionIdentityKey),
+      const selectedExecutionPeriods = readyRows.filter(
+        (period) =>
+          executionIdentityKeys.includes(period.executionIdentityKey) &&
+          period.canGenerate &&
+          !period.noBillableActivity,
       );
       const toGenerate =
         decision === 'skip'
@@ -2001,16 +2264,27 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         return;
       }
       const ackFailures = runResult.failures.filter(isUnreportedUsageAckRequiredFailure);
+      const nextSkipTargets: Record<string, SkipPeriodDialogTarget> = {};
       for (const failure of runResult.failures) {
         if (isUnreportedUsageAckRequiredFailure(failure)) {
           continue;
         }
         const label = resolveRecurringFailureLabel(failure);
         newErrors[label] = localizeRecurringFailure(t, failure);
+        if (failure.code === 'NO_BILLABLE_ACTIVITY') {
+          const matchedMembers = resolveFailureMembers(failure, groupedTargets);
+          const skipTarget = matchedMembers.length > 0
+            ? buildSkipTargetFromMembers(matchedMembers, label)
+            : null;
+          if (skipTarget) {
+            nextSkipTargets[label] = skipTarget;
+          }
+        }
       }
 
       if (Object.keys(newErrors).length > 0) {
         setErrors(newErrors);
+        setGenerateFailureSkipTargets(nextSkipTargets);
       }
       if (ackFailures.length > 0) {
         setUnreportedUsageAckState({
@@ -2167,8 +2441,25 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           });
           return;
         }
+        const firstFailure = runResult.failures[0];
+        if (firstFailure.code === 'NO_BILLABLE_ACTIVITY') {
+          setPreviewFailureCode('NO_BILLABLE_ACTIVITY');
+          const matchedFromTargets = targets.length === 0
+            ? resolveFailureMembers(firstFailure, groupedTargets)
+            : [];
+          const matchedMembers = matchedFromTargets.length > 0
+            ? matchedFromTargets
+            : readyRows.filter((member) =>
+                previewState.previews.some((preview) =>
+                  preview.selectorInputs.some(
+                    (selectorInput) => selectorInput.executionWindow.identityKey === member.executionIdentityKey,
+                  ),
+                ),
+              );
+          setPreviewFailureSkipTarget(buildSkipTargetFromMembers(matchedMembers, 'preview'));
+        }
         setErrors({
-          preview: localizeRecurringFailure(t, runResult.failures[0])
+          preview: localizeRecurringFailure(t, firstFailure)
             || t('automaticInvoices.dialogs.preview.generateError', {
               defaultValue: 'Failed to generate invoice from preview',
             }),
@@ -2674,12 +2965,26 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           : 'Errors occurred while finalizing invoices:',
                   })}
                 </h4>
-                <ul className="list-disc pl-5">
-                  {Object.entries(errors).map(([client, errorMessage]): React.JSX.Element => (
-                    <li key={client}>
-                      <span className="font-medium">{client}:</span> {errorMessage}
-                    </li>
-                  ))}
+                <ul className="list-disc pl-5 space-y-1">
+                  {Object.entries(errors).map(([client, errorMessage], index): React.JSX.Element => {
+                    const skipTarget = generateFailureSkipTargets[client];
+                    return (
+                      <li key={client}>
+                        <span className="font-medium">{client}:</span> {errorMessage}
+                        {skipTarget ? (
+                          <Button
+                            id={`error-skip-period-button-${index}`}
+                            variant="outline"
+                            size="sm"
+                            className="ml-2 h-7 text-xs"
+                            onClick={() => openSkipPeriodDialog(skipTarget)}
+                          >
+                            {t('automaticInvoices.skip.action', { defaultValue: 'Skip period' })}
+                          </Button>
+                        ) : null}
+                      </li>
+                    );
+                  })}
                 </ul>
               </AlertDescription>
             </Alert>
@@ -2873,14 +3178,14 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     variant="outline"
                     className="border-card bg-card text-primary-700 hover:bg-muted"
                     onClick={handleGenerateInvoices}
-                    disabled={selectedExecutionRows.length === 0 || isGenerating}
+                    disabled={generatableSelectedExecutionRows.length === 0 || isGenerating}
                   >
                     <FileText className="mr-2 h-4 w-4" />
                     {isGenerating
                       ? t('manualInvoices.actions.processing', { defaultValue: 'Processing...' })
                       : t('automaticInvoices.actions.generateSelected', {
-                          count: selectedExecutionRows.length,
-                          defaultValue: `Generate Invoices (${selectedExecutionRows.length})`,
+                          count: generatableSelectedExecutionRows.length,
+                          defaultValue: `Generate Invoices (${generatableSelectedExecutionRows.length})`,
                         })}
                   </Button>
                 </div>
@@ -3167,9 +3472,38 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   }
                   const summary = record.group.parentSummary;
                   const monthEndCloseEligible = record.group.candidate.monthEndCloseEligible === true;
+                  const rowSkipTarget = summary.noBillableActivity
+                    ? buildSkipTargetFromMembers(record.group.childExecutionRows)
+                    : null;
                   return (
                     <div className="space-y-0.5">
                       {renderStatusPill(summary, countSeparateInvoices(record.group.childExecutionRows))}
+                      {summary.noBillableActivity ? (
+                        <div
+                          className="text-xs text-muted-foreground"
+                          data-testid={`no-billable-activity-detail-${record.group.parentSummary.candidateKey}`}
+                        >
+                          {t('automaticInvoices.noBillableActivity.detail', {
+                            defaultValue: 'No approved time or usage is dated in this period.',
+                          })}
+                        </div>
+                      ) : null}
+                      {summary.noBillableActivity && rowSkipTarget ? (
+                        <Button
+                          id={`skip-period-${record.group.parentSummary.parentGroupKey}`}
+                          variant="outline"
+                          size="sm"
+                          className="mt-1 h-7 text-xs font-medium"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openSkipPeriodDialog(rowSkipTarget);
+                          }}
+                        >
+                          {t('automaticInvoices.skip.action', {
+                            defaultValue: 'Skip period',
+                          })}
+                        </Button>
+                      ) : null}
                       {summary.notYetDue && summary.availableOnDate ? (
                         <div className="text-xs text-muted-foreground">
                           {t('automaticInvoices.window.opensOn', {
@@ -3227,6 +3561,13 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 render: (_: unknown, rowRecord: unknown) => {
                   const record = rowRecord as AutomaticInvoiceDisplayRow;
                   if (record.kind === 'member') {
+                    if (record.member.noBillableActivity) {
+                      return (
+                        <span className="text-2xs text-muted-foreground">
+                          {t('automaticInvoices.amount.nothingToBill', { defaultValue: 'Nothing to bill' })}
+                        </span>
+                      );
+                    }
                     const amount = amountCentsOf(record.member as { amountCents?: number | null });
                     if (amount === null) {
                       return (
@@ -3538,6 +3879,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           });
           setErrors({}); // Clear preview-specific errors on close
           setPreviewFailureCode(null);
+          setPreviewFailureSkipTarget(null);
           setPreviewFailureUsageRoute({ clientId: null, serviceId: null, periodStart: null, periodEnd: null });
           setPreviewFailureUsageStatuses([]);
         }}
@@ -3561,6 +3903,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 }); // Reset state on close
                 setErrors({}); // Clear errors on close
                 setPreviewFailureCode(null);
+                setPreviewFailureSkipTarget(null);
                 setPreviewFailureUsageRoute({ clientId: null, serviceId: null, periodStart: null, periodEnd: null });
                 setPreviewFailureUsageStatuses([]);
               }}
@@ -3597,6 +3940,20 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             <div className="text-center py-8 space-y-4" data-testid="preview-failure-state">
               {/* Display error message if present */}
               <p className="text-destructive">{errors.preview}</p>
+              {previewFailureCode === 'NO_BILLABLE_ACTIVITY' && previewFailureSkipTarget ? (
+                <div className="flex justify-center">
+                  <Button
+                    id="preview-skip-period-button"
+                    variant="outline"
+                    onClick={() => {
+                      setShowPreviewDialog(false);
+                      openSkipPeriodDialog(previewFailureSkipTarget);
+                    }}
+                  >
+                    {t('automaticInvoices.skip.action', { defaultValue: 'Skip period' })}
+                  </Button>
+                </div>
+              ) : null}
               {previewFailureCode === 'USAGE_CALCULATION_ERROR' && (
                 <ul data-testid="preview-calculation-diagnostics">
                   {previewFailureUsageStatuses.map(status => <li key={`${status.client_contract_line_id}:${status.service_id}:${status.service_period_start}`}>
@@ -4157,6 +4514,81 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isMonthEndClosing}
       />
+
+      <Dialog
+        isOpen={skipPeriodTarget !== null}
+        onClose={() => {
+          if (!isSkippingPeriod) {
+            setSkipPeriodTarget(null);
+            setSkipPeriodError(null);
+          }
+        }}
+        title={t('automaticInvoices.skip.dialogTitle', {
+          defaultValue: 'Skip service period',
+        })}
+        className="max-w-md"
+        footer={(
+          <div className="flex justify-end space-x-2">
+            <Button
+              id="cancel-skip-period-button"
+              variant="outline"
+              onClick={() => {
+                setSkipPeriodTarget(null);
+                setSkipPeriodError(null);
+              }}
+              disabled={isSkippingPeriod}
+            >
+              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+            </Button>
+            <Button
+              id="confirm-skip-period-button"
+              onClick={handleConfirmSkipPeriod}
+              disabled={isSkippingPeriod}
+            >
+              {isSkippingPeriod
+                ? t('automaticInvoices.skip.confirming', { defaultValue: 'Skipping…' })
+                : t('automaticInvoices.skip.confirmAction', { defaultValue: 'Skip period' })}
+            </Button>
+          </div>
+        )}
+      >
+        <DialogContent>
+          <div className="space-y-3 text-sm" data-testid="skip-period-dialog-content">
+            <p className="text-muted-foreground">
+              {t('automaticInvoices.skip.dialogDescription', {
+                defaultValue: 'No invoice will be created for this period. Any approved time logged into this period later will bill on the next invoice.',
+              })}
+            </p>
+            {skipPeriodTarget ? (
+              <dl className="space-y-1.5 rounded-md border border-border bg-[rgb(var(--color-card))] p-3">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">
+                    {t('automaticInvoices.skip.labels.client', { defaultValue: 'Client' })}
+                  </dt>
+                  <dd className="font-medium text-right">{skipPeriodTarget.clientName}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">
+                    {t('automaticInvoices.skip.labels.contractLine', { defaultValue: 'Contract line' })}
+                  </dt>
+                  <dd className="font-medium text-right">{skipPeriodTarget.contractLineLabel}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">
+                    {t('automaticInvoices.skip.labels.period', { defaultValue: 'Service period' })}
+                  </dt>
+                  <dd className="font-medium text-right">{skipPeriodTarget.periodLabel}</dd>
+                </div>
+              </dl>
+            ) : null}
+            {skipPeriodError ? (
+              <Alert variant="destructive" data-testid="skip-period-error">
+                <AlertDescription>{skipPeriodError}</AlertDescription>
+              </Alert>
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
       </>
   // Removed TooltipProvider closing tag
   );

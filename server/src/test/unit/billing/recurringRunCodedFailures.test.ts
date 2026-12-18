@@ -8,7 +8,7 @@ import {
 } from '../../../../../packages/billing/src/actions/recurringBillingRunFailure';
 import {
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
-  NOTHING_TO_BILL_MESSAGE_KEY,
+  NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
   SOURCE_CHANGED_MESSAGE_KEY,
 } from '../../../../../packages/billing/src/actions/invoiceGeneration.constants';
@@ -28,7 +28,6 @@ const ENGINE_SENTENCES = [
     key: NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
     code: 'NO_ACTIVE_CONTRACT_LINES',
   },
-  { sentence: 'Nothing to bill', key: NOTHING_TO_BILL_MESSAGE_KEY, code: 'NOTHING_TO_BILL' },
 ] as const;
 
 describe('invoiceGenerationActionErrorFrom: explained engine refusals', () => {
@@ -47,6 +46,22 @@ describe('invoiceGenerationActionErrorFrom: explained engine refusals', () => {
     expect(invoiceGenerationActionErrorFrom(new Error('boom'))).toBeNull();
   });
 
+  it('does not match the removed bare "Nothing to bill" sentence', () => {
+    expect(invoiceGenerationActionErrorFrom(new Error('Nothing to bill'))).toBeNull();
+  });
+
+  it('maps typed NO_BILLABLE_ACTIVITY ManualInvoiceError to a keyed action error with window dates', () => {
+    expect(invoiceGenerationActionErrorFrom(new ManualInvoiceError(
+      'NO_BILLABLE_ACTIVITY',
+      'No approved billable time or usage falls in the service period 2025-01-01 to 2025-01-31.',
+      { periodStart: '2025-01-01', periodEnd: '2025-01-31' },
+    ))).toMatchObject({
+      actionError: 'No approved billable time or usage falls in the service period 2025-01-01 to 2025-01-31.',
+      messageKey: NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
+      messageParams: { periodStart: '2025-01-01', periodEnd: '2025-01-31' },
+    });
+  });
+
   it('maps a changed invoice source to an actionable translation key', () => {
     expect(invoiceGenerationActionErrorFrom(new ManualInvoiceError(
       'SOURCE_CHANGED',
@@ -61,6 +76,20 @@ describe('invoiceGenerationActionErrorFrom: explained engine refusals', () => {
 describe('handledRecurringFailureFromActionError', () => {
   it.each(ENGINE_SENTENCES)('maps $key to $code', ({ key, code }) => {
     expect(handledRecurringFailureFromActionError(actionError('x', key) as any)).toEqual({ code });
+  });
+
+  it('maps NO_BILLABLE_ACTIVITY_MESSAGE_KEY to NO_BILLABLE_ACTIVITY with params', () => {
+    expect(
+      handledRecurringFailureFromActionError(
+        actionError('x', NO_BILLABLE_ACTIVITY_MESSAGE_KEY, {
+          periodStart: '2025-01-01',
+          periodEnd: '2025-01-31',
+        }) as any,
+      ),
+    ).toEqual({
+      code: 'NO_BILLABLE_ACTIVITY',
+      params: { periodStart: '2025-01-01', periodEnd: '2025-01-31' },
+    });
   });
 });
 
@@ -97,6 +126,24 @@ describe('recurringRunFailureFromThrown', () => {
 
     expect(failure.code).toBe('RECURRING_PERIODS_NOT_MATERIALIZED');
     expect(failure.params).toBeUndefined();
+  });
+
+  it('preserves NO_BILLABLE_ACTIVITY code and dates for localized recurring-run failures', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const failure = recurringRunFailureFromThrown(
+      new ManualInvoiceError(
+        'NO_BILLABLE_ACTIVITY',
+        'No approved billable time or usage falls in the service period 2025-01-01 to 2025-01-31.',
+        { periodStart: '2025-01-01', periodEnd: '2025-01-31' },
+      ),
+      ctx,
+    );
+
+    expect(failure).toMatchObject({
+      code: 'NO_BILLABLE_ACTIVITY',
+      params: { periodStart: '2025-01-01', periodEnd: '2025-01-31' },
+    });
   });
 
   it('preserves the changed-source code for localized recurring-run failures', () => {

@@ -283,7 +283,8 @@
       "separate": "Separato",
       "notYetDue": "Non ancora dovuto",
       "approval": "Approvazione",
-      "blocked": "Bloccato"
+      "blocked": "Bloccato",
+      "noBillableActivity": "Nessuna attività fatturabile"
     },
     "chargeTags": {
       "fixed": "FIX",
@@ -303,7 +304,8 @@
     },
     "amount": {
       "atGeneration": "Calcolato alla generazione",
-      "plusAtGeneration": "+ {{count}} alla generazione"
+      "plusAtGeneration": "+ {{count}} alla generazione",
+      "nothingToBill": "Nulla da fatturare"
     },
     "window": {
       "open": "Aperta",
@@ -344,6 +346,25 @@
     "billingProfile": {
       "label": "Profilo di fatturazione — {{client}}, fattura {{index}}",
       "automatic": "Usa il profilo assegnato al lavoro selezionato"
+    },
+    "noBillableActivity": {
+      "detail": "Nessun tempo o consumo approvato è datato in questo periodo."
+    },
+    "skip": {
+      "action": "Salta periodo",
+      "confirming": "Salto in corso…",
+      "dialogTitle": "Salta periodo di servizio",
+      "dialogDescription": "Non verrà creata alcuna fattura per questo periodo. Qualsiasi tempo approvato registrato in seguito in questo periodo verrà addebitato nella prossima fattura.",
+      "labels": {
+        "client": "Cliente",
+        "contractLine": "Riga contratto",
+        "period": "Periodo di servizio"
+      },
+      "confirmAction": "Salta periodo",
+      "errors": {
+        "failed": "Impossibile saltare questo periodo di servizio. Riprova.",
+        "hasBillableActivity": "Questo periodo di servizio ora contiene attività fatturabili approvate e non può essere saltato. Aggiorna e verifica il periodo prima di fatturare."
+      }
     }
   },
   "manualInvoices": {
@@ -432,7 +453,7 @@
       "USAGE_CALCULATION_ERROR": "L'utilizzo di {{services}} nel periodo di servizio dal {{periodStart}} al {{periodEnd}} è registrato ma non è stato possibile prezzarlo. Correggi i prezzi del servizio (prezzo di listino nella valuta del contratto, una tariffa personalizzata o scaglioni tariffari) e riprova. Non registrare utilizzo sostitutivo.",
       "RECURRING_PERIODS_NOT_MATERIALIZED": "I periodi di servizio per questa finestra di fatturazione non sono ancora stati generati. Usa Correggi tutto nella pagina delle fatture automatiche oppure rigenerali in Fatturazione > Periodi di servizio, poi ripeti l'anteprima.",
       "NO_ACTIVE_CONTRACT_LINES": "Nessuna riga del contratto è attiva in questo periodo di fatturazione. Controlla le date di inizio e fine del contratto e che il contratto sia attivo.",
-      "NOTHING_TO_BILL": "Per questa finestra non c'è nulla pronto da fatturare. Le righe fatturate a posticipo possono essere fatturate solo dopo la fine del periodo di servizio: controlla la tempistica di fatturazione e le date.",
+      "NOTHING_TO_BILL": "Non c'è nulla pronto da fatturare per questa finestra. Nessun addebito fatturabile si applica a questo periodo.",
       "FIXED_LINE_RATE_UNRESOLVED": "La linea a tariffa fissa {{lines}} non ha una tariffa. Imposta una tariffa sulla linea di contratto (o un prezzo per i suoi servizi nella valuta del contratto) e riprova.",
       "FIXED_LINE_NO_SERVICES": "La riga a tariffa fissa {{lines}} ha una tariffa ma nessun servizio su cui fatturarla. Aggiungi un servizio alla riga del contratto e riprova.",
       "SOURCE_ALREADY_BILLED": "Alcuni elementi selezionati non sono più fatturabili (già fatturati, non approvati o rimossi). Aggiorna e riprova.",
@@ -443,7 +464,8 @@
       "BILLING_PROFILE_NOT_FOUND": "Il profilo di fatturazione selezionato non è disponibile per questo cliente. Aggiorna la pagina e riprova.",
       "sessionExpired": "La sessione è scaduta. Le modifiche sono ancora qui, ma non sono state salvate. Accedi di nuovo in una nuova scheda, poi riprova a salvare.",
       "saveRefreshFailed": "Le modifiche sono state salvate, ma la pagina della fattura non è stata aggiornata completamente. Ricarica la pagina per vedere la fattura salvata.",
-      "BILLING_PROFILE_MISMATCH": "Il profilo di fatturazione selezionato escluderebbe degli addebiti. Numero di addebiti: {{count}}. Scegli il profilo di fatturazione assegnato a questo lavoro oppure seleziona separatamente le righe di ciascun profilo."
+      "BILLING_PROFILE_MISMATCH": "Il profilo di fatturazione selezionato escluderebbe degli addebiti. Numero di addebiti: {{count}}. Scegli il profilo di fatturazione assegnato a questo lavoro oppure seleziona separatamente le righe di ciascun profilo.",
+      "NO_BILLABLE_ACTIVITY": "Nessun tempo o consumo fatturabile approvato rientra nel periodo di servizio dal {{periodStart}} al {{periodEnd}}. Puoi saltare questo periodo senza creare una fattura; qualsiasi tempo approvato in seguito verrà fatturato nella prossima fattura."
     },
     "warnings": {
       "noBillingEmail": "Questo cliente non ha un'email di fatturazione. La fattura può essere generata, ma non potrà essere inviata via email né pagata online finché non imposti un contatto di fatturazione, un'email di fatturazione del cliente o un'email sulla sede di fatturazione o predefinita."
@@ -671,14 +693,20 @@
       "repairMissing": "Riparare i periodi di servizio mancanti",
       "repairing": "Riparazione…",
       "previewRegeneration": "Anteprima della rigenerazione",
-      "previewing": "Anteprima…"
+      "previewing": "Anteprima…",
+      "skip": "Salta",
+      "skipping": "Salto…",
+      "restore": "Ripristina",
+      "restoring": "Ripristino…"
     },
     "errors": {
       "enterScheduleKey": "Inserisci una chiave di pianificazione per controllare i periodi di servizio ricorrenti.",
       "loadFailed": "Impossibile caricare i periodi di servizio ricorrenti.",
       "candidateRecordsArray": "I record candidati JSON devono essere un array.",
       "previewFailed": "Impossibile visualizzare l'anteprima della rigenerazione del periodo di servizio ricorrente.",
-      "repairFailed": "Impossibile riparare la materializzazione del periodo di servizio ricorrente."
+      "repairFailed": "Impossibile riparare la materializzazione del periodo di servizio ricorrente.",
+      "skipFailed": "Impossibile saltare questo periodo di servizio.",
+      "restoreFailed": "Impossibile ripristinare questo periodo di servizio."
     },
     "labels": {
       "recurringObligation": "Obbligazione ricorrente",
@@ -748,7 +776,8 @@
       "invoice_linkage_repair": "Riparato dopo la correzione del collegamento della fattura",
       "admin_correction": "Corretto amministrativamente",
       "initial_materialization": "Generato dalla cadenza della sorgente",
-      "backfill_materialization": "Generato durante il riempimento"
+      "backfill_materialization": "Generato durante il riempimento",
+      "restore": "Ripristinato come dovuto dal team di fatturazione"
     },
     "governanceActions": {
       "view": "visualizzazione",
