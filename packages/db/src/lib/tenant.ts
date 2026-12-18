@@ -81,14 +81,23 @@ async function initializeTenantPool(): Promise<KnexType> {
     pool: baseConfig.pool,
   });
 
+  const basePool = baseConfig.pool as PoolConfig | undefined;
+  const parsedEnvMax = Number.parseInt(process.env.DB_POOL_MAX ?? '', 10);
+  const configuredBaseMax = typeof basePool?.max === 'number' && basePool.max > 0 ? basePool.max : 12;
+  // Cap default pool size so concurrent SSR bursts stay within direct Postgres/Citus max_connections (100).
+  const poolMax = Number.isFinite(parsedEnvMax) && parsedEnvMax > 0 ? parsedEnvMax : Math.min(configuredBaseMax, 12);
+  const parsedAcquireTimeout = Number.parseInt(process.env.DB_POOL_ACQUIRE_TIMEOUT ?? '', 10);
+  const acquireTimeoutMillis =
+    Number.isFinite(parsedAcquireTimeout) && parsedAcquireTimeout > 0 ? parsedAcquireTimeout : 10000;
+
   const poolConfig: PoolConfig = {
-    ...(baseConfig.pool as PoolConfig),
+    ...basePool,
     min: 0,
-    max: 50,
+    max: poolMax,
     idleTimeoutMillis: 30000,
     reapIntervalMillis: 1000,
     createTimeoutMillis: 3000, // REDUCED from 30s to 3s - fail fast instead of hanging
-    acquireTimeoutMillis: 5000, // Max 5s to acquire connection from pool
+    acquireTimeoutMillis,
     destroyTimeoutMillis: 5000,
     afterCreate: (conn, done) => {
       conn.on('error', (err: Error) => {

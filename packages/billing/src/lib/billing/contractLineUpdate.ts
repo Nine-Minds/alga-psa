@@ -14,8 +14,11 @@ import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { lockTenantBilling } from './billingMutationLock';
+import { FixedMemberRatePairError } from '@shared/billingClients/fixedMemberRate';
 import ContractLine from '../../models/contractLine';
 import { updateContractTemplateLineInTransaction } from '../../repositories/contractTemplateLineRepository';
+import { isRecurringUnitRevisionError } from './recurringUnitRevisionError';
 import { validateContractLineWindow, normalizeContractLineDate } from './contractLineWindow';
 import { clientCadenceFrequencyActionError } from './clientCadenceFrequencyActionError';
 
@@ -193,11 +196,12 @@ export async function updateContractLineInTransaction(
     tenant: string,
     planId: string,
     updateData: Partial<IContractLine>,
+    mode: 'auto' | 'live' = 'auto',
 ): Promise<ContractLineUpdateOutcome> {
     // Template lines live in contract_template_lines, not contract_lines. Without this
     // branch the live lookup below reports the template line as not found and any
     // line-level edit (timing, cadence, rounding) is lost.
-    const existingTemplateLine = await tenantDb(trx, tenant).table('contract_template_lines')
+    const existingTemplateLine = mode === 'auto' && await tenantDb(trx, tenant).table('contract_template_lines')
         .where({ template_line_id: planId })
         .first('template_id', 'template_line_id');
     if (existingTemplateLine) {
@@ -247,7 +251,8 @@ export async function updateContractLineInTransaction(
         return { line: templateLine, updatedFields: result.updatedFields, isTemplate: true, presentationOnly: false };
     }
 
-    // Fetch the existing plan to check its type
+    // Match membership writes before taking a tuple lock or firing the PostgreSQL trigger.
+    await lockTenantBilling(trx, tenant);
     await tenantDb(trx, tenant).table('contract_lines')
         .where('contract_line_id', planId).forUpdate().first('contract_line_id');
     const existingPlan = await ContractLine.findById(trx, planId);
@@ -384,6 +389,10 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
         return permissionError(error.message, getActionErrorMessageKey(error));
     }
 
+    if (isRecurringUnitRevisionError(error)) {
+        return actionError(error.message);
+    }
+
     if (error instanceof Error) {
         if (error.message.includes('not found')) {
             return actionError('The selected contract line is no longer available. Please refresh and try again.', 'msp/contract-lines:errors.line.unavailable');
@@ -435,7 +444,11 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
     if (dbError?.code === '23505') {
         return actionError('This contract line change conflicts with an existing record. Please refresh and try again.', 'msp/contract-lines:errors.line.conflict');
     }
-    if (dbError?.code === '23514') {
+    if (
+        dbError?.code === '23514' ||
+        error instanceof FixedMemberRatePairError ||
+        (error as { name?: string } | null)?.name === 'FixedMemberRatePairError'
+    ) {
         return actionError('One of the contract line values is not allowed. Please review the form and try again.', 'msp/contract-lines:errors.line.notAllowed');
     }
 

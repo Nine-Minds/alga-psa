@@ -221,8 +221,14 @@ export default function LicensePurchaseSuccessPage() {
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <Link href="/msp/settings/users" className="flex-1">
+              <Button id="go-to-users-btn" variant="default" className="w-full gap-2">
+                {t('purchaseSuccess.backToUsers', { defaultValue: 'Back to Users' })}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
             <Link href="/msp/account" className="flex-1">
-              <Button id="go-to-account-btn" variant="default" className="w-full gap-2">
+              <Button id="go-to-account-btn" variant="outline" className="w-full gap-2">
                 {t('purchaseSuccess.goToAccountManagement', { defaultValue: 'Go to Account Management' })}
                 <ArrowRight className="h-4 w-4" />
               </Button>

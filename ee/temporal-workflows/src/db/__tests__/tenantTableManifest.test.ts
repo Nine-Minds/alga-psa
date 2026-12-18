@@ -13,12 +13,39 @@ describe('Enterprise tenant lifecycle manifest', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toContain('project_task_description_upload_sessions');
     expect(parseActivityLiteral()).toContain('project_task_description_upload_sessions');
   });
-  it('deletes service identities before users while preserving the shared order', () => {
+  it('deletes enterprise-only tables before shared tables while preserving the shared order', () => {
     const sharedOrder = tenantDeletionOrder(SHARED_TENANT_TABLE_MANIFEST);
     const enterpriseOrder = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(sharedOrder).not.toContain('service_principals');
-    expect(enterpriseOrder).toEqual(['service_principals', ...sharedOrder]);
+    const enterprisePrefix = [
+      'service_principals',
+      'marketplace_mapping_reviews',
+      'marketplace_subject_mappings',
+      'marketplace_account_mappings',
+      'marketplace_offer_costs',
+      'marketplace_supplier_offers',
+      'marketplace_observations',
+      'marketplace_external_identities',
+      'marketplace_sources',
+      'marketplace_connections',
+    ];
+    for (const table of enterprisePrefix) {
+      expect(sharedOrder).not.toContain(table);
+    }
+    expect(enterpriseOrder).toEqual([...enterprisePrefix, ...sharedOrder]);
     expect(enterpriseOrder.indexOf('service_principals')).toBeLessThan(enterpriseOrder.indexOf('users'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_account_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_subject_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_subject_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_account_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_offer_costs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_offer_costs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_observations'));
+    expect(enterpriseOrder.indexOf('marketplace_supplier_offers')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_observations')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_observations')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_external_identities')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_sources')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
     expect(computeTenantDeletionOrder(TENANT_TABLE_MANIFEST).violations).toEqual([]);
     expect(TENANT_TABLE_MANIFEST[0].scope).toEqual({ scope: 'tenant' });
   });
@@ -42,10 +69,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 680 unique ordered names, including catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+  it('has 689 unique ordered names, including marketplace catalog mapping and evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(680);
-    expect(new Set(order).size).toBe(680);
+    expect(order).toHaveLength(689);
+    expect(new Set(order).size).toBe(689);
     expect(order).toContain('zoom_phone_pending_media');
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
