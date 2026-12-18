@@ -52,6 +52,12 @@ import {
   type MarketplaceSourceRow,
 } from './evidenceRepository';
 import {
+  classifyObservationTemporalIngestion,
+  commitMarketplacePageCoverageAndRemovals,
+  recordMarketplaceScopeRunStatus,
+  type MarketplaceObservedPageEntry,
+} from './coverageTemporal';
+import {
   normalizeExactDecimal,
   scrubMarketplaceRecord,
   scrubMarketplaceSecrets,
@@ -135,6 +141,7 @@ export interface MarketplacePageCommitContext {
   readonly response: MarketplaceReaderResponse;
   readonly validRecords: readonly MarketplaceNormalizedRecord[];
   readonly committedObservations: readonly MarketplaceObservationRow[];
+  readonly inferredRemovals?: readonly MarketplaceObservationRow[];
   readonly now: Date;
 }
 
@@ -215,6 +222,7 @@ export interface MarketplaceReaderRunResult {
   readonly recordsAccepted: number;
   readonly recordsDeduplicated: number;
   readonly recordsRejected: number;
+  readonly inferredRemovals: number;
   readonly attemptCount: number;
   readonly truncatedByMaxPages: boolean;
   readonly supersededRunIds: readonly string[];
@@ -477,8 +485,19 @@ function validateRecordPayload(
   }
 
   // Currency validation per measure descriptor.
+  // Non-value statuses (`missing`, `unsupported`, `stale`, `removed`) may omit
+  // currencyCode even on monetary measures, unless `stale` carries a monetary amount.
   const currency = record.currencyCode ?? null;
-  if (measureDescriptor.currencyRequirement === 'required') {
+  const hasMonetaryValue =
+    (record.unitAmount !== undefined && record.unitAmount !== null) ||
+    (record.totalAmount !== undefined && record.totalAmount !== null);
+  const requiresCurrency =
+    measureDescriptor.currencyRequirement === 'required' &&
+    (record.valueStatus === 'present' ||
+      record.valueStatus === 'explicit_zero' ||
+      (record.valueStatus === 'stale' && hasMonetaryValue));
+
+  if (requiresCurrency) {
     if (typeof currency !== 'string' || !ISO_CURRENCY_PATTERN.test(currency)) {
       return {
         valid: false,
@@ -571,6 +590,21 @@ function validateRecordPayload(
         ),
       };
     }
+    // Preserve explicit_zero as an authoritative zero (`0.000000`), never coerced to null/missing.
+    if (
+      (measureDescriptor.valueType === 'integer_seat' ||
+        measureDescriptor.valueType === 'fractional_usage') &&
+      normalizedQuantity === null
+    ) {
+      normalizedQuantity = '0.000000';
+    }
+    if (
+      measureDescriptor.valueType === 'monetary_amount' &&
+      normalizedUnitAmount === null &&
+      normalizedTotalAmount === null
+    ) {
+      normalizedUnitAmount = '0.000000';
+    }
   }
 
   if (record.valueStatus === 'present') {
@@ -662,6 +696,64 @@ function validateRecordPayload(
     }
   }
 
+  // Enforce effectiveDateBasis semantics (PRD §2, F008):
+  //   - `source_effective` requires at least effectiveAt or effectiveStart.
+  //   - `first_observed` must never backdate before observedAt; when neither
+  //     effectiveAt nor effectiveStart is supplied, anchor effectiveAt to observedAt.
+  const observedMs = Date.parse(record.observedAt);
+  const hasEffectiveAt =
+    record.effective.effectiveAt !== undefined && record.effective.effectiveAt !== null;
+  const hasEffectiveStart =
+    record.effective.effectiveStart !== undefined && record.effective.effectiveStart !== null;
+
+  let normalizedEffectiveAt: string | null = hasEffectiveAt
+    ? record.effective.effectiveAt!
+    : null;
+  const normalizedEffectiveStart: string | null = hasEffectiveStart
+    ? record.effective.effectiveStart!
+    : null;
+  const normalizedEffectiveEnd: string | null =
+    record.effective.effectiveEnd !== undefined && record.effective.effectiveEnd !== null
+      ? record.effective.effectiveEnd
+      : null;
+
+  if (record.effective.effectiveDateBasis === 'source_effective') {
+    if (!hasEffectiveAt && !hasEffectiveStart) {
+      return {
+        valid: false,
+        rejection: makeRowRejection(
+          record,
+          'effectiveDateBasis "source_effective" requires effectiveAt or effectiveStart.',
+          'effective.effectiveAt'
+        ),
+      };
+    }
+  } else if (record.effective.effectiveDateBasis === 'first_observed') {
+    if (hasEffectiveAt && Date.parse(record.effective.effectiveAt!) < observedMs) {
+      return {
+        valid: false,
+        rejection: makeRowRejection(
+          record,
+          'effectiveDateBasis "first_observed" must not backdate effectiveAt before observedAt.',
+          'effective.effectiveAt'
+        ),
+      };
+    }
+    if (hasEffectiveStart && Date.parse(record.effective.effectiveStart!) < observedMs) {
+      return {
+        valid: false,
+        rejection: makeRowRejection(
+          record,
+          'effectiveDateBasis "first_observed" must not backdate effectiveStart before observedAt.',
+          'effective.effectiveStart'
+        ),
+      };
+    }
+    if (!hasEffectiveAt && !hasEffectiveStart) {
+      normalizedEffectiveAt = new Date(observedMs).toISOString();
+    }
+  }
+
   const trimmedRevision =
     typeof record.sourceRevision === 'string' && record.sourceRevision.trim().length > 0
       ? record.sourceRevision.trim()
@@ -674,6 +766,12 @@ function validateRecordPayload(
       subject: {
         ...record.subject,
         externalId: record.subject.externalId.trim(),
+      },
+      effective: {
+        ...record.effective,
+        effectiveAt: normalizedEffectiveAt,
+        effectiveStart: normalizedEffectiveStart,
+        effectiveEnd: normalizedEffectiveEnd,
       },
       quantityValue: normalizedQuantity,
       unitAmount: normalizedUnitAmount,
@@ -980,6 +1078,12 @@ export async function runMarketplaceReader(
       startedAt: now,
       completedAt: now,
     });
+    await recordMarketplaceScopeRunStatus(conn, tenant, source, {
+      runId: failedRun.run_id,
+      runStatus: 'failed_auth',
+      failureCode: 'invalid_credentials',
+      now,
+    });
     return {
       runId: failedRun.run_id,
       tenant,
@@ -997,6 +1101,7 @@ export async function runMarketplaceReader(
       recordsAccepted: 0,
       recordsDeduplicated: 0,
       recordsRejected: 0,
+      inferredRemovals: 0,
       attemptCount: 1,
       truncatedByMaxPages: false,
       supersededRunIds: [],
@@ -1147,6 +1252,7 @@ export async function runMarketplaceReader(
       recordsAccepted: 0,
       recordsDeduplicated: 0,
       recordsRejected: 0,
+      inferredRemovals: 0,
       attemptCount: 1,
       truncatedByMaxPages: false,
       supersededRunIds: [],
@@ -1164,6 +1270,7 @@ export async function runMarketplaceReader(
   let recordsAccepted = 0;
   let recordsDeduplicated = 0;
   let recordsRejected = 0;
+  let inferredRemovals = 0;
   let totalAttempts = 0;
   let truncatedByMaxPages = false;
   let leaseHeld = true;
@@ -1194,6 +1301,14 @@ export async function runMarketplaceReader(
       completedAt: finishedAt,
       updatedAt: finishedAt,
     });
+    if (params.status !== 'failed_conflict') {
+      await recordMarketplaceScopeRunStatus(conn, tenant, source, {
+        runId,
+        runStatus: params.status,
+        failureCode: params.failureCode,
+        now: finishedAt,
+      });
+    }
     if (params.releaseLease && leaseHeld) {
       await releaseMarketplaceStreamLease(conn, tenant, connectionId, sourceId, runId, finishedAt);
       leaseHeld = false;
@@ -1212,6 +1327,7 @@ export async function runMarketplaceReader(
       recordsAccepted,
       recordsDeduplicated,
       recordsRejected,
+      inferredRemovals,
       attemptCount: Math.max(1, totalAttempts),
       truncatedByMaxPages: false,
       supersededRunIds: acquisition.supersededRunIds,
@@ -1409,7 +1525,10 @@ export async function runMarketplaceReader(
       const renewedLeaseExpiry = new Date(commitNow.getTime() + leaseTtlMs);
       let pageAccepted = 0;
       let pageDeduplicated = 0;
+      let pageInferredRemovals = 0;
       const pageRejected = validated.rowRejections.length;
+      const willTruncateByMaxPages =
+        pageSequence === maxPages && response.nextCheckpoint !== null;
 
       try {
         await withTransaction(conn, async (trx) => {
@@ -1435,6 +1554,8 @@ export async function runMarketplaceReader(
           }
 
           const committedObservations: MarketplaceObservationRow[] = [];
+          const observedEntries: MarketplaceObservedPageEntry[] = [];
+          const existingObsByIdentityMeasure = new Map<string, MarketplaceObservationRow[]>();
 
           for (const record of validated.validRecords) {
             const identityRow = await upsertMarketplaceExternalIdentity(trx, tenant, {
@@ -1452,6 +1573,49 @@ export async function runMarketplaceReader(
               lastObservedAt: record.observedAt,
               now: commitNow,
             });
+
+            const identityMeasureKey = `${identityRow.identity_id}::${record.measure}`;
+            let existingForMeasure = existingObsByIdentityMeasure.get(identityMeasureKey);
+            if (!existingForMeasure) {
+              existingForMeasure = await marketplaceTables(trx, tenant)
+                .observations()
+                .where({
+                  connection_id: connectionId,
+                  identity_id: identityRow.identity_id,
+                  measure: record.measure,
+                })
+                .orderBy('observed_at', 'asc');
+              existingObsByIdentityMeasure.set(identityMeasureKey, existingForMeasure);
+            }
+
+            const temporalClassification = classifyObservationTemporalIngestion(
+              {
+                effective_at: record.effective.effectiveAt ?? null,
+                effective_start: record.effective.effectiveStart ?? null,
+                effective_end: record.effective.effectiveEnd ?? null,
+                effective_date_basis: record.effective.effectiveDateBasis,
+                observed_at: record.observedAt,
+                value_status: record.valueStatus,
+              },
+              existingForMeasure
+            );
+
+            const scrubbedUserMetadata = (scrubMarketplaceRecord(
+              record.metadata ?? {},
+              resolvedSecretsForScrubbing
+            ) ?? {}) as Record<string, unknown>;
+            const payloadMetadata: Record<string, unknown> = {
+              ...scrubbedUserMetadata,
+              _marketplace: {
+                provenance: temporalClassification.provenance,
+                removalReason: temporalClassification.removalReason,
+                runId,
+                isLateArrival: temporalClassification.isLateArrival,
+                isOutOfOrderObservedAt: temporalClassification.isOutOfOrderObservedAt,
+                isEffectiveRevision: temporalClassification.isEffectiveRevision,
+                supersededObservationIds: temporalClassification.supersededObservationIds,
+              },
+            };
 
             const inserted = await insertMarketplaceObservationDeduplicated(trx, tenant, {
               connectionId,
@@ -1479,18 +1643,26 @@ export async function runMarketplaceReader(
               valueStatus: record.valueStatus,
               completeness: response!.completeness,
               coverageScope: response!.coverage as unknown as Record<string, unknown>,
-              payloadMetadata: (scrubMarketplaceRecord(
-                record.metadata ?? {},
-                resolvedSecretsForScrubbing
-              ) ?? {}) as Record<string, unknown>,
+              payloadMetadata,
             });
 
             if (inserted.inserted && inserted.row) {
               pageAccepted += 1;
               committedObservations.push(inserted.row);
+              existingForMeasure.push(inserted.row);
             } else {
               pageDeduplicated += 1;
             }
+
+            observedEntries.push({
+              identity: identityRow,
+              entityFamily: record.entityFamily,
+              measure: record.measure,
+              valueStatus: record.valueStatus,
+              observedAt: record.observedAt,
+              inserted: inserted.inserted,
+              observation: inserted.row,
+            });
           }
 
           if (validated.rowRejections.length > 0) {
@@ -1519,6 +1691,23 @@ export async function runMarketplaceReader(
             );
           }
 
+          // S3 default coverage, multi-page snapshot sweep tracking, absence-based removal
+          // inference, and identity status reconciliation inside the atomic page-commit tx.
+          const coverageCommit = await commitMarketplacePageCoverageAndRemovals(trx, tenant, {
+            connection,
+            source,
+            stream,
+            runId,
+            pageSequence,
+            requestedCheckpoint,
+            response: response!,
+            observedEntries,
+            rowRejectionCount: validated.rowRejections.length,
+            willTruncateByMaxPages,
+            now: commitNow,
+          });
+          pageInferredRemovals = coverageCommit.inferredRemovals.length;
+
           await hooks?.onPageCommitExtension?.(trx, {
             tenant,
             connection,
@@ -1529,6 +1718,7 @@ export async function runMarketplaceReader(
             response: response!,
             validRecords: validated.validRecords,
             committedObservations,
+            inferredRemovals: coverageCommit.inferredRemovals,
             now: commitNow,
           });
 
@@ -1602,6 +1792,7 @@ export async function runMarketplaceReader(
       recordsAccepted += pageAccepted;
       recordsDeduplicated += pageDeduplicated;
       recordsRejected += pageRejected;
+      inferredRemovals += pageInferredRemovals;
 
       await hooks?.afterPageCommitted?.({
         runId,
@@ -1642,11 +1833,17 @@ export async function runMarketplaceReader(
         pageSize,
         maxPages,
         truncatedByMaxPages,
+        inferredRemovals,
         ...(acquisition.supersededRunIds.length > 0
           ? { supersededRunIds: acquisition.supersededRunIds }
           : {}),
       },
       updatedAt: completedAt,
+    });
+    await recordMarketplaceScopeRunStatus(conn, tenant, source, {
+      runId,
+      runStatus: 'completed',
+      now: completedAt,
     });
     if (leaseHeld) {
       await releaseMarketplaceStreamLease(conn, tenant, connectionId, sourceId, runId, completedAt);
@@ -1667,6 +1864,7 @@ export async function runMarketplaceReader(
       recordsAccepted,
       recordsDeduplicated,
       recordsRejected,
+      inferredRemovals,
       attemptCount: Math.max(1, totalAttempts),
       truncatedByMaxPages,
       supersededRunIds: acquisition.supersededRunIds,
