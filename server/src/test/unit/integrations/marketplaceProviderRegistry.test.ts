@@ -511,6 +511,7 @@ describe('Community Edition marketplace stub counterpart', () => {
       'catalogMappingRepository.ts',
       'conformance.ts',
       'contracts.ts',
+      'coverageTemporal.ts',
       'evidenceRepository.ts',
       'fingerprint.ts',
       'fixtures.ts',

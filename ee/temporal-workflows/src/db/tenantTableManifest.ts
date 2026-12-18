@@ -4,13 +4,16 @@ import {
 } from '@alga-psa/db/tenantTableManifest';
 
 // Enterprise lifecycle consumers compose their additional tables with the shared
-// manifest. Children precede their parents (pool shares/funding links; row rejections ->
-// staged pages -> runs / checkpoints; reviews -> subject/account mappings/costs -> offers ->
-// observations -> identities/sources -> connections).
+// manifest. Children precede their parents (pool shares/funding links; snapshot
+// cycle seen / scope coverage / row rejections -> staged pages -> runs / checkpoints;
+// reviews -> subject/account mappings/costs -> offers -> observations ->
+// identities/sources -> connections).
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'service_principals', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_pool_allocation_shares', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_pool_funding_links', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_snapshot_cycle_seen', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_scope_coverage', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_ingestion_row_rejections', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_ingestion_staged_pages', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_ingestion_runs', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },

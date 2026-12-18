@@ -40,6 +40,8 @@ export const MARKETPLACE_TABLES = {
   ingestionRuns: 'marketplace_ingestion_runs',
   stagedPages: 'marketplace_ingestion_staged_pages',
   rowRejections: 'marketplace_ingestion_row_rejections',
+  scopeCoverage: 'marketplace_scope_coverage',
+  snapshotCycleSeen: 'marketplace_snapshot_cycle_seen',
 } as const;
 
 export const MARKETPLACE_INGESTION_RUN_STATUSES = [
@@ -234,6 +236,59 @@ export interface MarketplaceRowRejectionRow {
   created_at: Date | string;
 }
 
+export interface MarketplaceScopeCoverageRow {
+  tenant: string;
+  connection_id: string;
+  source_id: string;
+  account_scope: string;
+  provider_namespace: string;
+  stream_key: string;
+  feed_mode: MarketplaceFeedMode;
+  removal_semantics: MarketplaceRemovalSemantics;
+  latest_run_id: string | null;
+  latest_run_status: MarketplaceIngestionRunStatus | null;
+  latest_committed_at: Date | string | null;
+  latest_feed_mode: MarketplaceFeedMode | null;
+  latest_completeness: MarketplaceCompleteness | null;
+  latest_authoritative: boolean;
+  latest_window_start: Date | string | null;
+  latest_window_end: Date | string | null;
+  latest_coverage_scope: Record<string, unknown>;
+  latest_failure_code: string | null;
+  latest_failure_at: Date | string | null;
+  last_complete_run_id: string | null;
+  last_complete_at: Date | string | null;
+  last_complete_feed_mode: MarketplaceFeedMode | null;
+  last_complete_window_start: Date | string | null;
+  last_complete_window_end: Date | string | null;
+  last_complete_coverage_scope: Record<string, unknown>;
+  active_snapshot_cycle_id: string | null;
+  active_snapshot_started_at: Date | string | null;
+  active_snapshot_authoritative: boolean;
+  active_snapshot_has_unknown_completeness: boolean;
+  active_snapshot_has_row_rejections: boolean;
+  active_snapshot_pages_committed: number;
+  last_inferred_removal_count: number;
+  last_inferred_removal_at: Date | string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+export interface MarketplaceSnapshotCycleSeenRow {
+  tenant: string;
+  connection_id: string;
+  source_id: string;
+  snapshot_cycle_id: string;
+  identity_id: string;
+  measure: string;
+  entity_family: MarketplaceEntityFamily;
+  last_value_status: MarketplaceValueStatus;
+  observed_at: Date | string;
+  seen_in_run_id: string;
+  seen_page_sequence: number;
+  created_at: Date | string;
+}
+
 export interface MarketplaceTableAccessors {
   connections: () => Knex.QueryBuilder<MarketplaceConnectionRow, MarketplaceConnectionRow[]>;
   sources: () => Knex.QueryBuilder<MarketplaceSourceRow, MarketplaceSourceRow[]>;
@@ -257,6 +312,14 @@ export interface MarketplaceTableAccessors {
   rowRejections: () => Knex.QueryBuilder<
     MarketplaceRowRejectionRow,
     MarketplaceRowRejectionRow[]
+  >;
+  scopeCoverage: () => Knex.QueryBuilder<
+    MarketplaceScopeCoverageRow,
+    MarketplaceScopeCoverageRow[]
+  >;
+  snapshotCycleSeen: () => Knex.QueryBuilder<
+    MarketplaceSnapshotCycleSeenRow,
+    MarketplaceSnapshotCycleSeenRow[]
   >;
 }
 
