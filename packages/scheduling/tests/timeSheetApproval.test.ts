@@ -69,6 +69,16 @@ vi.mock('../src/actions/timeEntryActions', () => ({
   updateTimeEntryApprovalStatus,
 }));
 
+const loadTimeEntryCorrection = vi.fn();
+vi.mock('../src/actions/timeEntryCorrectionActions', () => ({
+  loadTimeEntryCorrection,
+}));
+
+vi.mock('../src/components/time-management/time-entry/time-sheet/TimeEntryCorrectionDialog', () => ({
+  default: ({ entryId }: { entryId: string }) =>
+    React.createElement('div', { role: 'dialog', 'aria-label': 'Time entry correction' }, entryId),
+}));
+
 const workItems = [
   {
     work_item_id: 'ticket-1',
@@ -77,6 +87,23 @@ const workItems = [
     description: 'Ticket description',
   },
 ];
+
+const timeEntry = {
+  entry_id: 'entry-1',
+  work_item_id: 'ticket-1',
+  work_item_type: 'ticket',
+  start_time: '2026-03-02T09:00:00.000Z',
+  end_time: '2026-03-02T10:00:00.000Z',
+  created_at: '2026-03-02T10:00:00.000Z',
+  updated_at: '2026-03-02T10:00:00.000Z',
+  work_date: '2026-03-02',
+  billable_duration: 60,
+  notes: 'Needs follow-up',
+  user_id: 'user-1',
+  time_sheet_id: 'sheet-1',
+  approval_status: 'SUBMITTED',
+  tenant: 'tenant-1',
+} as const;
 
 const { TimeSheetApproval } = await import('../src/components/time-management/approvals/TimeSheetApproval');
 
@@ -90,6 +117,7 @@ describe('TimeSheetApproval', () => {
     fetchWorkItemsForTimeSheet.mockReset();
     updateTimeEntryApprovalStatus.mockReset();
     requestChangesForTimeSheet.mockReset();
+    loadTimeEntryCorrection.mockReset();
 
     fetchTimeSheetComments.mockResolvedValue([]);
     fetchWorkItemsForTimeSheet.mockResolvedValue(workItems);
@@ -117,24 +145,7 @@ describe('TimeSheetApproval', () => {
           tenant: 'tenant-1',
         },
       },
-      timeEntries: (timeEntriesOverride as any) ?? [
-        {
-          entry_id: 'entry-1',
-          work_item_id: 'ticket-1',
-          work_item_type: 'ticket',
-          start_time: '2026-03-02T09:00:00.000Z',
-          end_time: '2026-03-02T10:00:00.000Z',
-          created_at: '2026-03-02T10:00:00.000Z',
-          updated_at: '2026-03-02T10:00:00.000Z',
-          work_date: '2026-03-02',
-          billable_duration: 60,
-          notes: 'Needs follow-up',
-          user_id: 'user-1',
-          time_sheet_id: 'sheet-1',
-          approval_status: 'SUBMITTED',
-          tenant: 'tenant-1',
-        },
-      ],
+      timeEntries: (timeEntriesOverride as any) ?? [timeEntry],
       currentUser: {
         user_id: 'manager-1',
         first_name: 'Grace',
@@ -157,6 +168,8 @@ describe('TimeSheetApproval', () => {
   it('T001: renders a dedicated entry-level change suggestion input', async () => {
     await renderApprovalDrawer();
 
+    expect(view.queryByTitle('Correct time entry')).not.toBeInTheDocument();
+
     const toggleButton = await waitFor(() => {
       const button = container.querySelector('button[title="Show Details"]');
       expect(button).not.toBeNull();
@@ -166,6 +179,20 @@ describe('TimeSheetApproval', () => {
 
     expect(container.textContent).toContain('Entry Change Suggestion');
     expect(container.querySelector('textarea')?.getAttribute('placeholder')).toContain('Tell the employee exactly what to fix');
+  });
+
+  it('loads the permitted correction from the approval sheet without expanding the row', async () => {
+    loadTimeEntryCorrection.mockResolvedValueOnce({
+      entry: timeEntry,
+      timePeriod: { period_id: 'period-1', start_date: '2026-03-01', end_date: '2026-03-07', tenant: 'tenant-1' },
+    });
+    await renderApprovalDrawer([{ ...timeEntry, can_correct: true }]);
+
+    fireEvent.click(view.getByTitle('Correct time entry'));
+
+    expect(loadTimeEntryCorrection).toHaveBeenCalledWith({ kind: 'approval', sheetId: 'sheet-1' }, 'entry-1');
+    expect(await view.findByRole('dialog', { name: 'Time entry correction' })).toHaveTextContent('entry-1');
+    expect(view.getByTitle('Show Details')).toBeInTheDocument();
   });
 
   it('updates entry approval status without requiring service_id in the approval drawer flow', async () => {
