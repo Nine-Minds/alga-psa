@@ -471,8 +471,8 @@ For a full transfer the worker restores billing rows and resolves time, tax
 and contract references before reconciliation.
 
 `contract_line_service_configs.extension_json.pricing` contains arrays of
-fixed, hourly, bucket, usage and rate-tier details for one configuration.
-The allowlist in `workspacePricing.ts` defines the exact six child projections.
+fixed, hourly, per-user-type, bucket, usage and rate-tier details for one configuration.
+The allowlist in `workspacePricing.ts` defines the exact seven child projections.
 Missing arrays or unexpected fields block admission.
 
 `financial_transactions.extension_json` carries only credit provenance.
@@ -501,6 +501,78 @@ Project deposits retain `project_billing_credit_kind` and a remapped
 rebuilds schedule keys from target identities and retains the source period
 key. Only assignment boundary and anchor date timing metadata are supported.
 Execution keys and provider credentials are excluded.
+
+### Prepaid hours, project billing and document detail
+
+These entities are restored by a full transfer like the other billing entities.
+
+| Entity | Native table | AMP fields |
+| --- | --- | --- |
+| `payment_terms` | `tenant_payment_terms` | `code`, `name`, `active`, `kind`, `days` |
+| `units_of_measure` | `tenant_units_of_measure` | `code`, `label`, `kind`, `system` |
+| `service_mode_prices` | `service_catalog_mode_defaults` | `service_package_record_id`, `billing_mode`, `currency_code`, `rate_minor` |
+| `labor_cost_rates` | `user_cost_rates` | `person_package_record_id`, `rate_minor`, `effective_from`, `effective_to` |
+| `contract_price_schedules` | `contract_pricing_schedules` | `contract_package_record_id`, `contract_line_package_record_id`, `effective_date`, `ends_on`, `duration_value`, `duration_unit`, `custom_rate_minor`, `notes` |
+| `invoice_charge_fixed_details` | `invoice_charge_fixed_details` | `detail_package_record_id`, `base_rate`, `prorated`, `fair_value_minor`, `proportion`, `allocated_minor`, `tax_minor`, `tax_rate`, `taxable`, `tax_region` |
+| `invoice_notes` | `invoice_annotations` | `invoice_package_record_id`, `author_package_record_id`, `body`, `internal` |
+| `quote_activities` | `quote_activities` | `quote_package_record_id`, `kind`, `description`, `actor_package_record_id`, `details` |
+| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at` |
+| `hour_blocks` | `hour_blocks` | `organization_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `client_contract_package_record_id`, `invoice_package_record_id`, `charge_package_record_id`, `period_package_record_id`, `source_kind`, `state`, `total_minutes`, `remaining_minutes`, `hourly_rate_minor`, `purchase_amount_minor`, `currency_code`, `purchased_at`, `valid_from`, `expires_on`, `first_allocated_at`, `voided_at`, `voided_by_package_record_id`, `void_reason`, `notes` |
+| `hour_block_allocations` | `hour_block_time_allocations` | `block_package_record_id`, `time_package_record_id`, `minutes` |
+| `hour_block_services` | `hour_block_service_scopes` | `block_package_record_id`, `service_package_record_id` |
+| `hour_block_history` | `hour_block_audit` | `block_package_record_id`, `kind`, `minutes_delta`, `reason`, `details` |
+| `project_billing_configs` | `project_billing_configs` | `project_package_record_id`, `contract_package_record_id`, `billing_model`, `invoice_mode`, `currency_code`, `total_price_minor`, `cap_amount_minor`, `cap_behavior`, `cap_thresholds`, `deposit_treatment`, `taxable`, `tax_region` |
+| `project_billing_entries` | `project_billing_schedule_entries` | `config_package_record_id`, `phase_package_record_id`, `invoice_package_record_id`, `charge_package_record_id`, `kind`, `description`, `amount_minor`, `percentage`, `frozen_amount_minor`, `trigger`, `trigger_date`, `state`, `ready_at`, `approved_by_package_record_id`, `approved_at`, `hold_reason`, `held_by_package_record_id`, `held_at`, `payment_before_work`, `position` |
+| `project_billing_caps` | `project_billing_cap_usage` | `config_package_record_id`, `billed_minor`, `written_down_minor`, `notified_thresholds` |
+| `project_phase_rates` | `project_phase_rate_overrides` | `phase_package_record_id`, `service_package_record_id`, `override_service_package_record_id`, `rate_minor` |
+| `ticket_fixed_fees` | `ticket_fixed_fee_services` | `ticket_package_record_id`, `organization_package_record_id`, `service_package_record_id`, `invoice_package_record_id`, `quantity`, `rate_minor`, `currency_code`, `description`, `billed`, `billed_at` |
+
+Further fields on entities described above:
+
+| Entity | AMP fields |
+| --- | --- |
+| `billing_contracts` | `billing_timing`, `origin` |
+| `client_contracts` | `use_tenant_renewal_defaults`, `renewal_due_action`, `decision_due_on`, `renewal_cycle_start`, `renewal_cycle_end`, `renewal_cycle_key`, `snoozed_until`, `assignee_package_record_id`, `last_action`, `last_action_by_package_record_id`, `last_action_at`, `last_action_note`, `automation_error`, `renewal_ticket_package_record_id`, `renewal_contract_package_record_id`, `renewal_board_package_record_id`, `renewal_status_package_record_id`, `renewal_priority_package_record_id`, `renewal_assignee_package_record_id`, `prepaid_replenishment_tier`, `prepaid_credit_replenishment_amount_minor`, `prepaid_bucket_replenishment_minutes`, `prepaid_replenishment_horizon_days` |
+| `contract_lines` | `invoice_line_description`, `invoice_line_subtitle`, `rate_provenance` |
+| `tax_rates` | `conditions` |
+| `tax_rate_components` | `conditions` |
+| `price_books` | `applied_at` |
+| `invoices` | `credit_expires_at`, `prepayment_description`, `draft_revision`, `payment_term_code`, `payment_term_name`, `payment_term_rule`, `payment_term_source`, `due_date_overridden` |
+| `invoice_charges` | `manual_credit`, `external_tax_minor`, `external_tax_code`, `external_tax_rate`, `unit_code`, `unit_label`, `profile_source`, `adjustment_kind`, `adjustment_revision`, `adjustment_scope`, `adjustment_base_minor`, `adjustment_reason`, `adjustment_period_start`, `adjustment_period_end`, `manual_details`, `bundle` |
+| `quotes` | `internal_notes`, `terms_blocks`, `recurring_section_title`, `one_time_section_title`, `viewed_at`, `cancelled_at`, `archived_at`, `accepted_by_package_record_id`, `rejection_reason` |
+| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `unit_code` |
+| `invoice_time_links` | `snapshot` |
+| `services` | `sku`, `unit_code`, `cost_minor`, `cost_currency_code` |
+| `time_records` | `unresolved_reason`, `acknowledged_at`, `acknowledged_by_package_record_id` |
+| `projects` | `billing_profile_package_record_id`, `service_package_record_id` |
+| `project_phases` | `service_package_record_id` |
+| `work_items` | `service_package_record_id` |
+| `project_ticket_links` | `bill_under_project` |
+
+`payment_terms.code` is the value clients, billing profiles, tenant defaults and
+invoices store as their term, so it keeps its value at the destination.
+
+A charge, a billed time link, a contract, a quote decision, a quote activity, a
+tax rule, prepaid hour history and a client's credit eligibility each hold a JSON
+document that can name other records. Those identities travel as package
+references and are resolved once every record exists
+(`workspaceJsonReferences.ts`). A link to a record the source had already deleted
+is empty after the restore. An identity of a kind the format does not know is
+cleared and declared, which blocks a full transfer.
+
+`cost_minor` and the two internal rate columns `labor_cost_rates.rate_minor` and
+`project_phase_rates.rate_minor` are plain integers in minor units: the product
+keeps no currency the CSV writer could convert them with, or one that differs
+from the document's.
+
+`organizations.extension_json.billing` also carries `billing_type`,
+`credit_limit`, `tax_id_number` and `tax_exemption_certificate`. The extensions of
+`locations`, `tickets` and `assets` carry `billing_profile_package_record_id`, the
+profile their work bills through. `workspaces.extension_json` carries the tenant's
+billing defaults: `defaults` (credit expiry and application, zero-dollar handling,
+renewal, quote validity and payment terms), `defaultReferences` (renewal ticket
+board, status, priority and assignee, and the default time entry service),
+`creditServiceTypes` and `defaultTaxRate`.
 
 ### Price book, cadence and work item fields
 

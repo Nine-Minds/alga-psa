@@ -140,6 +140,9 @@ The remaining 2.7 additions are contract and pricing details, invoice and quote
 links, time billing state, restricted credit provenance, client tax settings
 and rates, usage and invoice links, recurring periods, principal classification
 and project deposit scope. See the [dictionary](data-dictionary.md#contract-pricing-and-link-fields).
+Prepaid hour blocks, contract price schedules, project billing, fixed-fee ticket
+services and invoice details, payment terms, units of measure, quote decisions and
+activity are [entities of their own](data-dictionary.md#prepaid-hours-project-billing-and-document-detail).
 AMP 2.7 also carries price-book ownership of catalog rates and
 item availability (`price_books`), the client billing cadence invoices are
 linked to (`client_billing_cycles`) with the per-client billing policy and cycle

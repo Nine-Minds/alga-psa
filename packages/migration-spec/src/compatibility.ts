@@ -28,11 +28,15 @@ export const AMP_FORMAT_SERIES = `${currentMinor}.x` as const;
 export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   people: ['principal_type', 'contact_package_record_id', 'inactive'],
   workflow_history: ['author_package_record_id'],
+  projects: ['billing_profile_package_record_id', 'service_package_record_id'],
+  project_phases: ['service_package_record_id'],
+  work_items: ['service_package_record_id'],
+  project_ticket_links: ['bill_under_project'],
   tickets: ['source_ticket_number'],
   assets: ['asset_tag'],
   checkouts: ['stock_location_package_record_id'],
-  services: ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id', 'sku', 'service_type_name', 'category_name', 'unit_of_measure', 'is_active', 'available_from_package_record_id', 'available_from', 'available_requested_active'],
-  time_records: ['billing_mode', 'invoiced', 'contract_line_source', 'billable_minutes', 'service_package_record_id', 'contract_line_package_record_id', 'tax_region', 'tax_rate_package_record_id', 'work_item_kind', 'calendar_entry_package_record_id', 'interaction_package_record_id'],
+  services: ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id', 'sku', 'service_type_name', 'category_name', 'unit_of_measure', 'is_active', 'available_from_package_record_id', 'available_from', 'available_requested_active', 'unit_code', 'cost_minor', 'cost_currency_code'],
+  time_records: ['billing_mode', 'invoiced', 'contract_line_source', 'billable_minutes', 'service_package_record_id', 'contract_line_package_record_id', 'tax_region', 'tax_rate_package_record_id', 'work_item_kind', 'calendar_entry_package_record_id', 'interaction_package_record_id', 'unresolved_reason', 'acknowledged_at', 'acknowledged_by_package_record_id'],
 };
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;

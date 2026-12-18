@@ -1,5 +1,6 @@
 import { nativeCreditProvenance } from '../workspaceCredit';
-import { clientBillingContact, restoredReversalReference } from '../workspaceBillingSupport';
+import { billingProfileReference, clientBillingContact, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
+import { jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
 import { reconcileTransfer } from './reconcileTransfer';
 import { TECHNICIAN_WARNING, UnmappedTechnicianError } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
@@ -46,6 +47,13 @@ const APPLY_BATCH_SIZE = 25;
 const TRANSFER_ONLY_DEFERRED: Readonly<Record<string, readonly string[]>> = {
   time_records: ['calendar_entry_package_record_id', 'interaction_package_record_id'],
 };
+
+const CORE_BILLING_REFERENCES = {
+  organizations: { table: 'clients', key: 'client_id', column: 'billing_contact_id', field: 'billing_contact_package_record_id', target: 'contacts', read: clientBillingContact },
+  locations: { table: 'client_locations', key: 'location_id', column: 'default_billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
+  tickets: { table: 'tickets', key: 'ticket_id', column: 'billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
+  assets: { table: 'assets', key: 'asset_id', column: 'billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
+} as const;
 
 export function deferredReferencesToApply(entity: AmpEntityType, transfer = false): Array<[string, WorkspaceField]> {
   return Object.entries(workspaceFields(entity)).filter(
@@ -183,7 +191,10 @@ export class MigrationDomainApplier {
     }
     if (!totals.failed && !totals.cancelled) {
       await this.finalizeDeferredReferences(context);
-      if (targetPolicies?.transfer) await this.finalizeClientBillingContacts(context);
+      if (targetPolicies?.transfer) {
+        await this.finalizeCoreBillingReferences(context);
+        await this.finalizeTenantBillingDefaults(context);
+      }
       await this.bindAttachmentOwners(migrationJobId, context);
       await finalizeAmpContent(this.knex, context, this.signal);
       if (targetPolicies?.transfer) await withTransaction(this.knex, trx => reconcileTransfer(trx, context));
@@ -446,7 +457,8 @@ export class MigrationDomainApplier {
     for (const entity of AMP_WORKSPACE_TABLES) {
       if (!context.targetPolicies?.transfer && (entity === 'people' || AMP_BILLING_TABLES.includes(entity))) continue;
       const deferred = deferredReferencesToApply(entity, Boolean(context.targetPolicies?.transfer));
-      if (!deferred.length) continue;
+      const documents = context.targetPolicies?.transfer ? jsonReferenceDocuments(entity) : [];
+      if (!deferred.length && !documents.length) continue;
       const records = tenantDb(this.knex, this.tenant).table('migration_staged_records').where({ migration_job_id: context.migrationJobId, entity_type: entity });
       for await (const batch of stagedRecordBatches(records, APPLY_BATCH_SIZE)) {
         assertMigrationActivityActive(this.signal);
@@ -472,6 +484,10 @@ export class MigrationDomainApplier {
             }
             update[(mapping.columns as Record<string, string>)[column]] = target;
           }
+          for (const column of documents) {
+            if (payload[column] == null) continue;
+            update[(mapping.columns as Record<string, string>)[column]] = JSON.stringify(await nativeJsonDocument(trx, context, column, payload[column]));
+          }
           if (entity === 'financial_transactions' && context.targetPolicies?.transfer) {
             update.metadata = await nativeCreditProvenance(trx, context, payload.extension_json);
           }
@@ -482,28 +498,60 @@ export class MigrationDomainApplier {
   }
 
   /**
-   * A client's nominated billing contact is one of its own contacts, which are
-   * written after the clients themselves, so the edge is resolved here. Invoice
-   * delivery reads it ahead of the client's billing email: dropping it sends the
-   * invoice somewhere else.
+   * Billing edges of core records, whose targets are written after them: a
+   * client's nominated contact, which invoice delivery reads ahead of the
+   * client's billing email, and the profile a location, a ticket or an asset
+   * bills through.
    */
-  private async finalizeClientBillingContacts(context: ApplierContext): Promise<void> {
-    const records = tenantDb(this.knex, this.tenant).table('migration_staged_records')
-      .where({ migration_job_id: context.migrationJobId, entity_type: 'organizations' });
-    for await (const batch of stagedRecordBatches(records, APPLY_BATCH_SIZE)) {
-      assertMigrationActivityActive(this.signal);
-      for (const staged of batch) {
-        const payload = typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload;
-        const contact = clientBillingContact(payload.extension_json);
-        if (!contact) continue;
-        await withTransaction(this.knex, async trx => {
-          const clientId = await context.resolveReference(trx, 'organizations', staged.package_record_id);
-          if (!clientId) throw new Error('Billing-contact owner has not been applied');
-          await tenantDb(trx, this.tenant).table('clients').where({ client_id: clientId })
-            .update({ billing_contact_id: await context.resolveReference(trx, 'contacts', contact) });
-        });
+  private async finalizeCoreBillingReferences(context: ApplierContext): Promise<void> {
+    for (const [entity, edge] of Object.entries(CORE_BILLING_REFERENCES)) {
+      const records = tenantDb(this.knex, this.tenant).table('migration_staged_records')
+        .where({ migration_job_id: context.migrationJobId, entity_type: entity })
+        .whereRaw("payload->>'extension_json' like ?", [`%"${edge.field}":"%`]);
+      for await (const batch of stagedRecordBatches(records, APPLY_BATCH_SIZE)) {
+        assertMigrationActivityActive(this.signal);
+        for (const staged of batch) {
+          const payload = typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload;
+          const reference = edge.read(payload.extension_json);
+          if (!reference) continue;
+          await withTransaction(this.knex, async trx => {
+            const id = await context.resolveReference(trx, entity as AmpEntityType, staged.package_record_id);
+            const target = await context.resolveReference(trx, edge.target, reference);
+            if (!id || !target) throw new Error(`Unapplied billing reference on ${entity}`);
+            await tenantDb(trx, this.tenant).table(edge.table).where({ [edge.key]: id }).update({ [edge.column]: target });
+          });
+        }
       }
     }
+  }
+
+  /** Tenant billing defaults that name a board, a user, a service or a tax rate. */
+  private async finalizeTenantBillingDefaults(context: ApplierContext): Promise<void> {
+    const staged = await tenantDb(this.knex, this.tenant).table('migration_staged_records')
+      .where({ migration_job_id: context.migrationJobId, entity_type: 'workspaces' }).first('payload');
+    if (!staged) return;
+    const payload = typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload;
+    const policy = workspaceBillingPolicy(payload.extension_json);
+    await withTransaction(this.knex, async trx => {
+      const own = tenantDb(trx, this.tenant);
+      const resolve = async (target: AmpEntityType, reference: string) => {
+        const id = await context.resolveReference(trx, target, reference);
+        if (!id) throw new Error(`Unapplied tenant billing default: ${target}`);
+        return id;
+      };
+      const update: Record<string, unknown> = {};
+      for (const [column, target] of Object.entries(tenantBillingDefaultReferences)) {
+        const reference = policy.defaultReferences[column as keyof typeof tenantBillingDefaultReferences];
+        if (reference) update[column] = await resolve(target, reference);
+      }
+      if (policy.creditServiceTypes) {
+        const types: string[] = [];
+        for (const reference of policy.creditServiceTypes) types.push(await resolve('service_types', reference));
+        update.credit_eligible_service_type_ids = JSON.stringify(types);
+      }
+      if (Object.keys(update).length) await own.table('default_billing_settings').update(update);
+      if (policy.defaultTaxRate) await own.table('tenant_settings').update({ default_tax_rate_id: await resolve('tax_rates', policy.defaultTaxRate) });
+    });
   }
 
   private async bindAttachmentOwners(jobId: string, context: ApplierContext): Promise<void> {

@@ -35,7 +35,15 @@ export function assertWorkspaceBillingSupported(counts: Readonly<Record<string, 
 export const clientBillingFields = [
   'default_currency_code', 'is_tax_exempt', 'is_inactive', 'region_code', 'billing_cycle', 'payment_terms',
   'billing_email', 'invoice_delivery_method', 'preferred_payment_method',
+  'billing_type', 'credit_limit', 'tax_id_number', 'tax_exemption_certificate',
 ] as const;
+
+/** The billing profile a ticket, an asset or a location bills through, as a package identity. */
+export function billingProfileReference(extension: unknown): string | null {
+  const profile = JSON.parse(String(extension ?? 'null'))?.billing_profile_package_record_id ?? null;
+  if (profile !== null && typeof profile !== 'string') throw new Error('Invalid billing profile reference');
+  return profile;
+}
 
 /** The client's nominated billing contact, as a package identity the ledger can
  * resolve. A native UUID would be another tenant's row. */
@@ -49,11 +57,12 @@ export function clientBillingDefaults(extension: unknown) {
   const billing = JSON.parse(String(extension))?.billing;
   if (!billing || typeof billing.default_currency_code !== 'string' || !/^[A-Z]{3}$/.test(billing.default_currency_code)
     || typeof billing.is_tax_exempt !== 'boolean' || typeof billing.billing_cycle !== 'string'
-    || clientBillingFields.some(key => billing[key] !== null &&
+    || (billing.credit_limit != null && !Number.isSafeInteger(billing.credit_limit))
+    || clientBillingFields.some(key => key !== 'credit_limit' && billing[key] !== null &&
       typeof billing[key] !== (['is_tax_exempt', 'is_inactive'].includes(key) ? 'boolean' : 'string'))) {
     throw new Error('Missing or invalid client billing defaults');
   }
-  return Object.fromEntries(clientBillingFields.map(key => [key, billing[key]]));
+  return Object.fromEntries(clientBillingFields.map(key => [key, billing[key] ?? null]));
 }
 
 export function locationTaxRegion(extension: unknown) {
@@ -81,6 +90,21 @@ export function locationBillingDetails(extension: unknown) {
   return Object.fromEntries(locationBillingFields.map(key => [key, billing[key]]));
 }
 
+/** Tenant defaults every client without an override is billed by. Preferences of a payment provider are not among them. */
+export const tenantBillingDefaultFields = [
+  'zero_dollar_invoice_handling', 'suppress_zero_dollar_invoices', 'enable_credit_expiration', 'credit_expiration_days',
+  'credit_expiration_notification_days', 'credit_auto_apply_enabled', 'credit_application_order', 'credit_service_type_restriction_mode',
+  'default_renewal_mode', 'default_notice_period_days', 'renewal_due_date_action_policy', 'default_quote_validity_days', 'default_payment_terms',
+] as const;
+/** The same defaults that name another record. They travel as package identities. */
+export const tenantBillingDefaultReferences = {
+  renewal_ticket_board_id: 'work_boards',
+  renewal_ticket_status_id: 'work_statuses',
+  renewal_ticket_priority: 'work_priorities',
+  renewal_ticket_assignee_id: 'people',
+  default_time_entry_service_id: 'services',
+} as const;
+
 /** Tenant-wide declarative billing policy: the currency amounts are quoted in,
  * the tax source a client with no override inherits, and the number sequences a
  * restored invoice or quote must not collide with. No provider credentials. */
@@ -88,6 +112,12 @@ export interface WorkspaceBillingPolicy {
   currency: string | null;
   taxSource: string | null;
   allowExternalTaxOverride: boolean | null;
+  /** `null` when the source never saved billing settings. */
+  defaults: Record<string, unknown> | null;
+  defaultReferences: Partial<Record<keyof typeof tenantBillingDefaultReferences, string | null>>;
+  /** Service types prepaid credit may pay for, as package identities. */
+  creditServiceTypes: string[] | null;
+  defaultTaxRate: string | null;
   numbering: Array<{ entity_kind: string; prefix: string | null; prefix_date_format: string | null; padding_length: number | null; initial_value: number; last_number: number }>;
 }
 
@@ -99,7 +129,15 @@ export function workspaceBillingPolicy(extension: unknown): WorkspaceBillingPoli
       throw new Error('Invalid numbering sequence');
     }
   }
+  if (parsed.defaults === undefined || (parsed.defaults !== null
+    && tenantBillingDefaultFields.some(field => !Object.hasOwn(parsed.defaults, field)))) {
+    throw new Error('Missing tenant billing defaults');
+  }
   return {
+    defaults: parsed.defaults,
+    defaultReferences: parsed.defaultReferences ?? {},
+    creditServiceTypes: parsed.creditServiceTypes ?? null,
+    defaultTaxRate: parsed.defaultTaxRate ?? null,
     currency: parsed.currency ?? null,
     taxSource: parsed.taxSource ?? null,
     allowExternalTaxOverride: parsed.allowExternalTaxOverride ?? null,

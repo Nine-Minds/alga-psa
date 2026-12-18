@@ -9,6 +9,7 @@ export const pricingTables = {
   contract_line_service_hourly_configs: ['hourly_rate', 'minimum_billable_time', 'round_up_to_nearest'],
   contract_line_service_bucket_config: ['total_minutes', 'overage_rate', 'allow_rollover', 'billing_period'],
   contract_line_service_usage_config: ['unit_of_measure', 'enable_tiered_pricing', 'minimum_usage', 'base_rate', 'measurement_mode', 'unit_code'],
+  user_type_rates: ['user_type', 'rate'],
   contract_line_service_rate_tiers: ['min_quantity', 'max_quantity', 'rate'],
 };
 
@@ -17,6 +18,7 @@ export async function readPricing(db: Knex, tenant: string, configId: string) {
   for (const [table, fields] of Object.entries(pricingTables)) {
     const query = tenantDb(db, tenant).table(table).where({ config_id: configId }).select(fields);
     if (table.endsWith('_tiers')) query.orderBy('min_quantity');
+    if (table === 'user_type_rates') query.orderBy('user_type');
     pricing[table] = await query;
   }
   return JSON.stringify({ pricing });

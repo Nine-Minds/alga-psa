@@ -6,6 +6,7 @@ import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/intera
 import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
+import { jsonReferenceDocuments } from '../workspaceJsonReferences';
 import { recurringSchedule, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
@@ -28,6 +29,8 @@ class WorkspaceApplier implements EntityApplier {
       const field = workspaceFields(this.entityType)[column];
       const value = payload[column];
       if (field.deferred) continue;
+      // Names records that may not exist yet; written with the deferred references.
+      if (value != null && jsonReferenceDocuments(this.entityType).includes(column)) continue;
       // A historical null must not become today's default on a transfer.
       if (value == null) {
         if (transfer && AMP_BILLING_TABLES.includes(this.entityType)) native[nativeColumn] = null;
@@ -50,7 +53,7 @@ class WorkspaceApplier implements EntityApplier {
     const own = tenantDb(trx, context.tenant);
     if (this.entityType === 'workspaces') {
       const policy = transfer ? workspaceBillingPolicy(payload.extension_json) : null;
-      if (policy?.currency) await own.table('default_billing_settings').insert({ tenant: context.tenant, default_currency_code: policy.currency });
+      if (policy?.currency) await own.table('default_billing_settings').insert({ tenant: context.tenant, default_currency_code: policy.currency, ...policy.defaults });
       if (policy?.taxSource) {
         // Inherited tax policy, not a provider binding: a source that priced
         // externally by default must not quietly become internal-tax billing.

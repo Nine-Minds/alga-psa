@@ -1,5 +1,7 @@
 import logger from '@alga-psa/core/logger';
-import { recurringSchedule, supportedPeriod } from './workspaceBillingSupport';
+import { recurringSchedule, supportedPeriod, tenantBillingDefaultFields, tenantBillingDefaultReferences } from './workspaceBillingSupport';
+import { declareUncarriedBilling } from './workspaceTableCoverage';
+import { jsonReferenceDocuments, mapJsonReferences } from './workspaceJsonReferences';
 import { creditProvenance } from './workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { readPricing } from './workspacePricing';
@@ -229,6 +231,23 @@ export interface WorkspaceExportSignals {
   onExclusion?: (note: WorkspaceExclusionNote) => void;
 }
 
+/**
+ * Fields only a tenant's own export carries. The co-managed boundary keeps its
+ * content as it was: billing attributes of operational records stay behind.
+ */
+const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  people: ['principal_type', 'contact_package_record_id', 'inactive'],
+  services: ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id',
+    'available_from_package_record_id', 'available_from', 'available_requested_active', 'sku', 'unit_code', 'cost_minor', 'cost_currency_code'],
+  // The work-item kinds a transfer needs stay behind too.
+  time_records: ['billing_mode', 'invoiced', 'contract_line_source', 'work_item_kind', 'calendar_entry_package_record_id',
+    'interaction_package_record_id', 'unresolved_reason', 'acknowledged_at', 'acknowledged_by_package_record_id'],
+  projects: ['billing_profile_package_record_id', 'service_package_record_id'],
+  project_phases: ['service_package_record_id'],
+  work_items: ['service_package_record_id'],
+  project_ticket_links: ['bill_under_project'],
+};
+
 export class WorkspaceExportCancelledError extends Error {
   constructor() {
     super('The export was cancelled before it finished.');
@@ -312,17 +331,7 @@ export async function exportWorkspaceRecords(
   const countRows = () => Object.values(output).reduce((total, records) => total + (records?.length ?? 0), 0);
   if (profile.includeBilling) {
     // Do not certify a zero balance when the source uses a domain AMP cannot represent.
-    for (const table of ['contract_line_buckets', 'contract_line_prepaid_blocks', 'contract_line_discounts',
-      'contract_line_unit_pricing_revisions', 'contract_line_block_issuances', 'contract_line_service_defaults']) {
-      if (await trx.schema.hasTable(table) && await own.table(table).first('tenant')) {
-        exclude('deferred', `${table} contains unsupported pricing records.`, { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: table });
-      }
-    }
-    for (const table of ['usage_period_totals', 'usage_measurement_revisions', 'bucket_usage']) {
-      if (await trx.schema.hasTable(table) && await own.table(table).first('tenant')) {
-        exclude('deferred', `${table} contains unsupported billing history.`, { code: 'USAGE_HISTORY_UNSUPPORTED', entity: table });
-      }
-    }
+    await declareUncarriedBilling(trx, tenant, exclude);
     if (!await own.table('service_catalog').where({ item_kind: 'product' }).first('service_id')) {
       rows.exclusions = rows.exclusions?.filter(row => row.package_record_id !== 'commercial-catalog-excluded');
     }
@@ -391,6 +400,8 @@ export async function exportWorkspaceRecords(
     }
     const contentColumns = ampContentFields(entity);
     let oversizedContent = 0;
+    const documents = jsonReferenceDocuments(entity);
+    let unplacedReferences = 0;
     output[entity] = native.map(source => {
       const sourceIdentity = identity.map(column => String(source[column])).join(':');
       const row: Record<string, unknown> = {
@@ -420,14 +431,7 @@ export async function exportWorkspaceRecords(
         if (entity === 'invoice_payments' && column === 'reversed_payment_package_record_id') continue;
         const field = fields[column];
         let value = source[nativeColumn];
-        if (!profile.includeBilling && entity === 'people' && ['principal_type', 'contact_package_record_id', 'inactive'].includes(column)) value = null;
-        if (!profile.includeBilling && (entity === 'services' && ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id',
-          'available_from_package_record_id', 'available_from', 'available_requested_active'].includes(column)
-          // The co-managed boundary carries the same operational time records it
-          // always has: the work-item kinds a transfer needs stay behind too, so
-          // that package's content is unchanged.
-          || entity === 'time_records' && ['billing_mode', 'invoiced', 'contract_line_source',
-            'work_item_kind', 'calendar_entry_package_record_id', 'interaction_package_record_id'].includes(column))) value = null;
+        if (!profile.includeBilling && TENANT_OWNER_FIELDS[entity]?.includes(column)) value = null;
         if (entity === 'conversation_threads' && nativeColumn === 'root_comment_id' && (field.target === 'ticket_comments' && source.project_task_id || field.target === 'work_messages' && !source.project_task_id)) value = null;
         if ((entity === 'time_records' || entity === 'calendar_entries') && nativeColumn === 'work_item_id') {
           // One native polymorphic edge becomes several typed, mutually exclusive AMP edges.
@@ -441,7 +445,9 @@ export async function exportWorkspaceRecords(
         }
         if (value == null) row[column] = null;
         else if (field.kind === 'reference') row[column] = workspaceId(field.target!, value);
-        else if (field.kind === 'json') row[column] = typeof value === 'string' ? value : JSON.stringify(value);
+        else if (documents.includes(column)) {
+          row[column] = JSON.stringify(mapJsonReferences(column, typeof value === 'string' ? JSON.parse(value) : value, workspaceId, () => { unplacedReferences += 1; }));
+        } else if (field.kind === 'json') row[column] = typeof value === 'string' ? value : JSON.stringify(value);
         else if (field.kind === 'flag') row[column] = value ? 1 : 0;
         else if (field.kind === 'number' || field.kind === 'integer') row[column] = Number(value);
         else if (field.kind === 'money') row[column] = exactMinorUnits(value, entity, column);
@@ -467,6 +473,10 @@ export async function exportWorkspaceRecords(
       exclude('deferred', `${oversizedContent} ${entity} content field(s) exceeded the AMP content limit and were left out; the records themselves travel.`,
         { code: 'CONTENT_TOO_LARGE', entity, count: oversizedContent });
     }
+    if (unplacedReferences > 0) {
+      exclude('deferred', `${unplacedReferences} identities inside ${entity} documents are of a kind this format does not know; they were cleared.`,
+        { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity, count: unplacedReferences });
+    }
     if (entity === 'workflow_history') {
       // People precede workflow history in the catalog. The name stays readable
       // to a consumer that does not import the author as a user.
@@ -478,17 +488,23 @@ export async function exportWorkspaceRecords(
       for (const row of output[entity]) row.extension_json = await readPricing(trx, tenant, String(row.source_record_id));
     }
     if (profile.includeBilling && entity === 'workspaces') {
-      const settings = await own.table('default_billing_settings').first('default_currency_code');
+      const settings = await own.table('default_billing_settings').first('default_currency_code', 'credit_eligible_service_type_ids',
+        ...tenantBillingDefaultFields, ...Object.keys(tenantBillingDefaultReferences));
       // Declarative tenant policy only. The tax source a client without an
       // override inherits decides whether its invoices are priced internally or
       // by an external provider, and the number sequences decide whether the
       // first invoice issued after activation collides with restored history.
-      const tax = await own.table('tenant_settings').first('default_tax_source', 'allow_external_tax_override');
+      const tax = await own.table('tenant_settings').first('default_tax_source', 'allow_external_tax_override', 'default_tax_rate_id');
       const numbering = await own.table('next_number')
         .select('entity_type', 'prefix', 'prefix_date_format', 'padding_length', 'initial_value', 'last_number')
         .orderBy('entity_type');
       for (const row of output[entity]) row.extension_json = JSON.stringify({
         profile: 'tenant_owner', files: profile.includeFiles, currency: settings?.default_currency_code ?? null,
+        defaults: settings ? Object.fromEntries(tenantBillingDefaultFields.map(field => [field, settings[field] ?? null])) : null,
+        defaultReferences: Object.fromEntries(Object.entries(tenantBillingDefaultReferences)
+          .map(([column, target]) => [column, settings?.[column] ? workspaceId(target, settings[column]) : null])),
+        creditServiceTypes: settings?.credit_eligible_service_type_ids?.map((id: string) => workspaceId('service_types', id)) ?? null,
+        defaultTaxRate: tax?.default_tax_rate_id ? workspaceId('tax_rates', tax.default_tax_rate_id) : null,
         taxSource: tax?.default_tax_source ?? null, allowExternalTaxOverride: tax?.allow_external_tax_override ?? null,
         numbering: numbering.map(sequence => ({
           entity_kind: String(sequence.entity_type), prefix: sequence.prefix ?? null,

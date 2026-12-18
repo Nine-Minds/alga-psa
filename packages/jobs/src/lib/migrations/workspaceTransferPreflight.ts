@@ -1,4 +1,4 @@
-import { supportsFullTransfer, supportedPeriod, contactInactive, locationTaxRegion, clientBillingDefaults, clientBillingFields } from './workspaceBillingSupport';
+import { supportsFullTransfer, supportedPeriod, contactInactive, locationTaxRegion, clientBillingDefaults, clientBillingFields, workspaceBillingPolicy } from './workspaceBillingSupport';
 import { creditProvenance } from './workspaceCredit';
 import { migrationTargetPolicies } from './types';
 import { stat } from 'node:fs/promises';
@@ -124,6 +124,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       }
       try {
         if (profile.currency !== null && !/^[A-Z]{3}$/.test(String(profile.currency))) throw new Error('Invalid currency');
+        workspaceBillingPolicy(workspace.extension_json);
         for (const row of reader.readRows('organizations')) clientBillingDefaults(row.extension_json);
         for (const row of reader.readRows('locations')) locationTaxRegion(row.extension_json);
         for (const row of reader.readRows('contacts')) contactInactive(row.extension_json);

@@ -133,7 +133,7 @@ applied; this is not a complete tenant transfer. Use the authorized transfer pro
 import.
 
 **Profile.** The export uses the **tenant-owner** profile of `WorkspaceExportProfile`
-(`server/src/lib/migrations/workspaceExport.ts`). It reads the same ~100-entity workspace catalog as
+(`packages/jobs/src/lib/migrations/workspaceExport.ts`). It reads the same ~100-entity workspace catalog as
 the co-managed customer-admin export, but without the co-managed admission boundary: private, draft
 and unclassified documents and their bytes travel, unclassified folder rules travel (their kind
 namespaced as `native:<entity_type>`, which the importer restores), and no
@@ -451,10 +451,24 @@ A role that only shares the reserved name is refused as `TRANSFER_ROLE_RESERVED`
 rename it at the source. Deleted files are omitted.
 Missing bytes for a live reference block transfer. Sessions, secrets, payment provider tokens and accounting
 bindings must be re-established independently. Business data exclusions block
-transfer. Examples include product catalogs, unsupported commercial documents,
-contract line buckets, prepaid blocks, discounts, pricing revisions, block
-issuances, service defaults, bucket usage, aggregate usage totals, measurement
-revisions and nonstandard recurring schedules or timing metadata. Use a release that supports the missing data.
+transfer. Besides the product catalog, commercial documents and nonstandard
+recurring schedules, the writer declares each of these that holds rows:
+
+- contract line buckets, prepaid block configuration and issuances, unit pricing revisions and their
+  adjustments, service defaults, service rate tiers and staged price book rates
+- discounts and their assignments
+- contract templates and contract line presets
+- ticket and project materials, and sales orders
+- custom invoice and quote layouts and their assignments
+- portal access granted per billing profile, and external tax import records
+- bucket usage, usage totals and measurement revisions
+- tax holidays, tax thresholds and composite tax rates
+
+The same holds for a column of a restored billing record that AMP has no field
+for: the worker log of the export names it. `workspaceTableCoverage.ts` is the
+list, and `workspaceTableCoverage.test.ts` fails when a table is added to the
+product without a decision about it. Remove the data at the source, or use a
+release that supports it.
 For missing references or file bytes, repair the source and export again.
 For a limit failure, use a compatible installation with sufficient capacity.
 

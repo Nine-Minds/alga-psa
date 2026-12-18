@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { recurringSchedule, contactInactive, locationTaxRegion, locationBillingDetails, clientBillingDefaults,
-  clientBillingContact, restoredReversalReference, workspaceBillingPolicy } from '../workspaceBillingSupport';
+  clientBillingContact, billingProfileReference, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
+import { jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
 import { nativeCreditProvenance } from '../workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { createHash } from 'node:crypto';
@@ -130,16 +131,35 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         if (entity === 'organizations') {
           const defaults = clientBillingDefaults(payload.extension_json);
           const contact = clientBillingContact(payload.extension_json);
-          if (native.auto_invoice || Object.entries(defaults).some(([key, value]) => native[key] !== value) ||
+          if (native.auto_invoice || Object.entries(defaults).some(([key, value]) => (key === 'credit_limit' && native[key] != null ? Number(native[key]) : native[key]) !== value) ||
             (native.billing_contact_id ?? null) !== (contact ? await context.resolveReference(trx, 'contacts', contact) : null)) {
             throw new Error('Client billing settings mismatch');
           }
         }
+        if (entity === 'locations' || entity === 'tickets' || entity === 'assets') {
+          const profile = billingProfileReference(payload.extension_json);
+          const restored = native[entity === 'locations' ? 'default_billing_profile_id' : 'billing_profile_id'] ?? null;
+          if (restored !== (profile ? await context.resolveReference(trx, 'billing_profiles', profile) : null)) throw new Error(`Billing profile mismatch for ${entity}`);
+        }
         if (entity === 'workspaces') {
           const policy = workspaceBillingPolicy(payload.extension_json);
-          const settings = await own.table('default_billing_settings').first('default_currency_code');
+          const settings = await own.table('default_billing_settings').first();
           if ((settings?.default_currency_code ?? null) !== policy.currency) throw new Error('Tenant currency mismatch');
-          const tax = await own.table('tenant_settings').first('default_tax_source');
+          for (const [field, value] of Object.entries(policy.defaults ?? {})) {
+            if (!isDeepStrictEqual(settings?.[field] ?? null, value)) throw new Error(`Tenant billing default mismatch for ${field}`);
+          }
+          for (const [column, target] of Object.entries(tenantBillingDefaultReferences)) {
+            const reference = policy.defaultReferences[column as keyof typeof tenantBillingDefaultReferences];
+            if ((settings?.[column] ?? null) !== (reference ? await context.resolveReference(trx, target, reference) : null)) {
+              throw new Error(`Tenant billing default mismatch for ${column}`);
+            }
+          }
+          const creditTypes = policy.creditServiceTypes && await Promise.all(policy.creditServiceTypes.map(type => context.resolveReference(trx, 'service_types', type)));
+          if (!isDeepStrictEqual(settings?.credit_eligible_service_type_ids ?? null, creditTypes)) throw new Error('Credit eligibility mismatch');
+          const tax = await own.table('tenant_settings').first('default_tax_source', 'default_tax_rate_id');
+          if ((tax?.default_tax_rate_id ?? null) !== (policy.defaultTaxRate ? await context.resolveReference(trx, 'tax_rates', policy.defaultTaxRate) : null)) {
+            throw new Error('Default tax rate mismatch');
+          }
           if (policy.taxSource && (tax?.default_tax_source ?? null) !== policy.taxSource) {
             throw new Error('Inherited tax policy mismatch');
           }
@@ -204,7 +224,9 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           if (entity === 'invoice_payments' && column === 'reference_number' && payload.reversed_payment_package_record_id) continue;
           const expectedValue = entity === 'client_contracts' && column === 'active' ? 0 : payload[column];
           if (kind === 'json') {
-            if (!isDeepStrictEqual(JSON.parse(String(expectedValue)), native[target])) throw new Error(`Transfer JSON mismatch for ${entity}.${column}`);
+            const expectedDocument = jsonReferenceDocuments(entity).includes(column)
+              ? await nativeJsonDocument(trx, context, column, expectedValue) : JSON.parse(String(expectedValue));
+            if (!isDeepStrictEqual(expectedDocument, native[target])) throw new Error(`Transfer JSON mismatch for ${entity}.${column}`);
             continue;
           }
           if (comparable(expectedValue, kind) !== comparable(native[target], kind)) {
