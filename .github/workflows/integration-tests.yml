@@ -28,6 +28,8 @@ jobs:
     outputs:
       should_run: ${{ steps.filter.outputs.should_run }}
       full: ${{ steps.filter.outputs.full }}
+      tier1_shards: ${{ steps.size.outcome == 'success' && steps.size.outputs.shards || '[1]' }}
+      tier1_total: ${{ steps.size.outcome == 'success' && steps.size.outputs.total || '1' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +49,24 @@ jobs:
         # The same conservative policy drives selection inside the Tier-1 job.
         run: node scripts/select-integration-tests.mjs
 
+      # This estimate can add workers but never selects tests. On timeout
+      # or missing tooling the original single worker runs the same set.
+      - name: Estimate Tier-1 integration work
+        id: size
+        if: steps.filter.outputs.should_run == 'true' && steps.filter.outputs.full == 'false' && github.event.inputs.suite != 'full'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          TIER1_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          TIER1_HEAD_SHA: ${{ github.sha }}
+        run: |
+          git sparse-checkout disable
+          compiler="$(node -p "require('./package-lock.json').packages['node_modules/typescript'].version")"
+          npm install --prefix "$RUNNER_TEMP/tier1" --ignore-scripts --no-audit --no-fund --fetch-retries=1 "typescript@$compiler"
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/tier1/node_modules/typescript" node_modules/typescript
+          node scripts/size-tier1-integration.mjs
+
   integration-tests:
     name: Integration shard ${{ matrix.shard }}
     needs: [check-changes, images]
@@ -62,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '[1,2,3,4]' || '[1]') }}
+        shard: ${{ fromJSON((github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '[1,2,3,4]' || needs.check-changes.outputs.tier1_shards || '[1]') }}
 
     services:
       postgres:
@@ -101,7 +121,8 @@ jobs:
 
     env:
       INTEGRATION_SHARD_INDEX: ${{ matrix.shard }}
-      INTEGRATION_SHARD_TOTAL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '4' || '1' }}
+      INTEGRATION_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') }}
+      INTEGRATION_SHARD_TOTAL: ${{ strategy.job-total }}
       COMMENT_SMTP_ISOLATED: 'true'
       RUN_SLA_GREENMAIL_SMOKE: '1'
       DB_HOST: localhost
@@ -135,7 +156,7 @@ jobs:
         with:
           # Full runs execute the entire directory. Keep history for
           # Tier 1 because Vitest uses a three-dot diff against the base.
-          fetch-depth: ${{ env.INTEGRATION_SHARD_TOTAL > 1 && 2 || 0 }}
+          fetch-depth: ${{ env.INTEGRATION_FULL == 'true' && 2 || 0 }}
 
       - name: Configure isolated SMTP ports
         env:
@@ -305,7 +326,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      INTEGRATION_SHARD_TOTAL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '4' || '1' }}
+      INTEGRATION_SHARD_TOTAL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '4' || needs.check-changes.outputs.tier1_total || '1' }}
       INTEGRATION_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') }}
       INTEGRATION_JOB_RESULT: ${{ needs.integration-tests.result }}
       INTEGRATION_SELECTION_RESULT: ${{ needs.check-changes.result }}
