@@ -59,6 +59,7 @@ import type {
   IUserWithRoles,
   TicketResponseState,
   IDisplayTag,
+  TicketCommentTimeEntryInput,
 } from '@alga-psa/types';
 import { loadDisplayTagsForEntities, displayTagKey } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayTagsForEntityQuery } from '@alga-psa/tags/lib/displayTagsQuery';
@@ -117,6 +118,9 @@ import {
 } from '@alga-psa/shared/lib/ticketActivity';
 import { applyMatchingChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { enforceTicketCloseRules, type CloseRuleBypassSource } from '../lib/validateTicketClosure';
+import { getCommentTimeEntryWriter } from '../lib/commentTimeEntryHooks';
+import { attachCommentTimeEntries } from '../lib/commentTimeEntryLinks';
+import { commentTimeEntryNotes } from '../lib/commentTimeEntryNotes';
 import { maybeReopenBundleMasterFromChildReply, mirrorCommentToChild } from './ticketBundleUtils';
 import { BUNDLE_CHILD_LOCKED_FIELDS, isChildWorkflowLocked } from '../lib/bundleWorkflowLock';
 import {
@@ -1051,12 +1055,12 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     // bound by that: client-portal repliers and deactivated agents also write
     // comments, so fetch the missing authors separately for display purposes only.
     // "<human> via <principal>" needs the principal's display name (EE only; a no-op elsewhere).
-    const comments = await attachViaPrincipalNames(
+    const comments = await attachCommentTimeEntries(trx, tenant, user, ticketId, await attachViaPrincipalNames(
       trx,
       tenant,
       seatTicket?.arrangement ? await attachThreadAudiences(trx, tenant, rawComments as any[]) : (rawComments as any[]),
       'created_via_principal_id',
-    );
+    ));
 
     const pickerUserIds = new Set((users as Array<{ user_id: string }>).map((agent) => agent.user_id));
     const extraAuthorIds = Array.from(
@@ -3904,6 +3908,8 @@ export interface AddTicketCommentInput {
   /** The author's organization when the caller admits seat principals (see `NativeCommentAuthor`). */
   audienceAuthor?: ContentAudienceReader | null;
   statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null;
+  /** Time the author logs for this comment; written on the same transaction or not at all. */
+  timeEntry?: TicketCommentTimeEntryInput | null;
 }
 
 /**
@@ -3931,6 +3937,7 @@ export async function addTicketCommentInTransaction(
     emailRecipients,
     audienceId,
     statusAfterPosting,
+    timeEntry,
   } = input;
 
   // A scheduled comment's status change would land long before the comment is
@@ -3950,6 +3957,18 @@ export async function addTicketCommentInTransaction(
   // so nothing - comment included - is left behind.
   if (statusAfterPosting && !isMspPrincipalUserType(user.user_type)) {
     throw new Error('Permission denied: operation not available in client portal');
+  }
+
+  // Time rides with the comment under the same two limits, for the same reasons.
+  if (timeEntry && schedule) {
+    throw new Error('Time cannot be logged together with a scheduled comment');
+  }
+  if (timeEntry && !isMspPrincipalUserType(user.user_type)) {
+    throw new Error('Permission denied: operation not available in client portal');
+  }
+  const commentTimeEntryWriter = timeEntry ? getCommentTimeEntryWriter() : null;
+  if (timeEntry && !commentTimeEntryWriter) {
+    throw new Error('No comment time entry writer is registered');
   }
 
   // comments.author_type is internal|client|unknown: a service user is MSP-side so it is stored
@@ -4194,6 +4213,24 @@ export async function addTicketCommentInTransaction(
     });
   }
 
+  // Before the status write: a board that requires a time entry to close must find this one.
+  if (timeEntry && commentTimeEntryWriter) {
+    const logged = await commentTimeEntryWriter(trx, {
+      tenant,
+      actor: user,
+      ticketId,
+      commentId: newCommentId,
+      input: timeEntry,
+      notes: commentTimeEntryNotes({
+        isInternal: effectiveIsInternal,
+        audience: threadAudience.collaboration_audience,
+        content,
+        workDescription: timeEntry.workDescription,
+      }),
+    });
+    registerAfterCommit(trx, logged.publishEvents, `comment time entry events ticket=${ticketId}`);
+  }
+
   // Status-after-posting: write the status change on this SAME transaction so
   // the TICKET_UPDATED/TICKET_STATUS_CHANGED after-commit hooks and the
   // TICKET_COMMENT_ADDED publication below commit together — the comment
@@ -4402,6 +4439,7 @@ export const addTicketCommentWithCache = withAuth(async (
   emailRecipients?: CommentEmailRecipientsInput | null,
   audienceId?: NativeCommentAudience | null,
   statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
+  timeEntry?: TicketCommentTimeEntryInput | null,
 ): Promise<IComment | TicketActionError> => {
   // The catch sits outside the transaction on purpose: an expected error must
   // roll back anything already written instead of committing a half-written comment.
@@ -4424,6 +4462,7 @@ export const addTicketCommentWithCache = withAuth(async (
         emailRecipients,
         audienceId,
         statusAfterPosting,
+        timeEntry,
       });
     });
   } catch (error) {
@@ -4455,6 +4494,7 @@ export async function addTicketCommentWithCacheForCurrentUser(
   emailRecipients?: CommentEmailRecipientsInput | null,
   audienceId?: NativeCommentAudience | null,
   statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
+  timeEntry?: TicketCommentTimeEntryInput | null,
 ): Promise<IComment | TicketActionError> {
   return addTicketCommentWithCache(
     ticketId,
@@ -4467,6 +4507,7 @@ export async function addTicketCommentWithCacheForCurrentUser(
     emailRecipients,
     audienceId,
     statusAfterPosting,
+    timeEntry,
   );
 }
 
