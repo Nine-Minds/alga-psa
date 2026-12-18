@@ -236,16 +236,18 @@ describe('ProductsStep draft resume pricing', () => {
     ).not.toBeNull();
   });
 
-  it('suppresses the cannot-be-billed alert when resumed products carry explicit overrides (positive and 0) despite null catalog rates', async () => {
+  it('suppresses both missing-price messages when resumed products carry explicit overrides (positive and 0) despite null catalog rates', async () => {
     actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({
       'prod-override-pos': null,
       'prod-override-zero': null,
+      'prod-catalog': 14900,
     });
     actionMocks.getServiceCatalogCostInfo.mockResolvedValue({
       canViewCost: false,
       items: {
         'prod-override-pos': { default_rate: null, cost: null, cost_currency: null },
         'prod-override-zero': { default_rate: null, cost: null, cost_currency: null },
+        'prod-catalog': { default_rate: null, cost: null, cost_currency: null },
       },
     });
 
@@ -265,19 +267,23 @@ describe('ProductsStep draft resume pricing', () => {
             quantity: 3,
             custom_rate: 0,
           },
+          {
+            service_id: 'prod-catalog',
+            service_name: 'Catalog Router',
+            quantity: 1,
+            custom_rate: undefined,
+          },
         ]}
       />,
     );
 
-    // Wait until the null catalog rates have actually resolved for both rows.
-    await waitFor(() => {
-      expect(
-        screen.getAllByText('No EUR price in the catalog. Enter a unit price.'),
-      ).toHaveLength(2);
-    });
-
+    // A priced row in the same lookup proves the catalog response has rendered.
+    expect((await screen.findByTestId('product-catalog-price-2')).textContent).toBe(
+      'Catalog price in EUR: EUR 149.00',
+    );
+    expect(screen.queryAllByText(/No EUR price in the catalog/i)).toHaveLength(0);
     expect(actionMocks.getServiceCatalogRatesForCurrency).toHaveBeenCalledWith(
-      ['prod-override-pos', 'prod-override-zero'],
+      ['prod-catalog', 'prod-override-pos', 'prod-override-zero'],
       'EUR',
     );
     expect(screen.queryByText(CANNOT_BE_BILLED)).toBeNull();
