@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { IDocument } from '@alga-psa/types';
 import Documents from './Documents.tsx';
 import { getDocumentsByEntity } from '../actions/documentActions';
+import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { getProductImage, setProductImage } from '../actions/productImageActions';
 
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }));
@@ -81,6 +82,21 @@ describe('Documents on a product', () => {
     fireEvent.click(useButton('second')!);
     await waitFor(() => expect(useButton('second')).toBeNull());
     expect(setProductImage).toHaveBeenCalledWith('e-1', 'second');
+  });
+
+  it('says before a delete that quotes keep the picture, for images only', async () => {
+    vi.mocked(preCheckDeletion).mockResolvedValue({ canDelete: true, dependencies: [], alternatives: [] } as never);
+    renderFor('product');
+    await waitFor(() => expect(useButton('second')).not.toBeNull());
+    const openDelete = (id: string) => fireEvent.click(document.getElementById(`delete-document-${id}-button`)!);
+
+    openDelete('datasheet');
+    await screen.findByText(/Are you sure you want to delete/);
+    expect(screen.queryByText(/keep showing it/)).toBeNull();
+    fireEvent.click(document.querySelector('[id$="-cancel"]')!);
+
+    openDelete('second');
+    await screen.findByText(/Quotes that already use this picture keep showing it/);
   });
 
   it('is read-only for a user who may not change the product', async () => {

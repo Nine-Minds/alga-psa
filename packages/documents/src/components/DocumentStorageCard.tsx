@@ -965,6 +965,10 @@ function DocumentStorageCardComponent({
             onClose={resetDeleteState}
             onConfirmDelete={confirmDelete}
             entityName={documentName}
+            confirmationMessage={productImage && t('documents.productImage.deleteMessage', {
+                defaultValue: 'Are you sure you want to delete "{{name}}"? This action cannot be undone. Quotes that already use this picture keep showing it.',
+                name: documentName
+            })}
             validationResult={deleteValidation}
             isValidating={isDeleteValidating}
             isDeleting={isDeleteProcessing}

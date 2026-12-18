@@ -1001,6 +1001,7 @@
     },
     "productImage": {
       "current": "Imagen del producto",
+      "deleteMessage": "¿Seguro que desea eliminar \"{{name}}\"? Esta acción no se puede deshacer. Las cotizaciones que ya usan esta imagen la seguirán mostrando.",
       "use": "Usar como imagen del producto",
       "setFailed": "No se pudo establecer la imagen del producto"
     }

@@ -1059,6 +1059,7 @@
     },
     "productImage": {
       "current": "Product image",
+      "deleteMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone. Quotes that already use this picture keep showing it.",
       "use": "Use as product image",
       "setFailed": "Failed to set the product image"
     }

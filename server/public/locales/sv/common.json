@@ -1059,6 +1059,7 @@
     },
     "productImage": {
       "current": "Produktbild",
+      "deleteMessage": "Vill du ta bort ”{{name}}”? Åtgärden går inte att ångra. Offerter som redan använder bilden fortsätter att visa den.",
       "use": "Använd som produktbild",
       "setFailed": "Det gick inte att ange produktbilden"
     }
