@@ -1965,6 +1965,7 @@
   },
   "invalidTicketData": "Ogiltiga ärendedata",
   "timeEntries": {
+    "correct": "Korrigera tidrapportering",
     "title": "Registrerad tid",
     "titleShort": "Registrerat",
     "loading": "Läser in tidposter…",

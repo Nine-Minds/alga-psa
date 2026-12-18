@@ -4292,6 +4292,7 @@
       "specialActions": "Ações especiais"
     },
     "actions": {
+      "editOthersEntries": "Editar registos de tempo de outros utilizadores",
       "cancel": "Cancelar",
       "saveChanges": "Salvar alterações",
       "saving": "Salvando..."

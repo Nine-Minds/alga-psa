@@ -17,6 +17,8 @@ import { tableHasColumn, resolveViaPrincipalNames } from '@alga-psa/shared/lib/v
 import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/productAccessGuard';
 import { delegateToTimeSource } from '../lib/timeSource';
 import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
+import { canEditOtherTimeEntries } from '../lib/timeEntryCorrectionAccess';
+import { isCorrectableTimeEntryStatus } from '../lib/timeEntryCorrection';
 import { createTimeEntryReadAuthorizer } from '../lib/timeEntryReadAuthorizer';
 import {
   timeSheetActionErrorFrom,
@@ -36,6 +38,9 @@ interface RawRow {
   approval_status: TimeSheetStatus;
   service_id: string | null;
   service_name: string | null;
+  invoiced?: boolean | null;
+  sheet_status?: TimeSheetStatus | null;
+  sheet_user_id?: string | null;
   source_comment_id: string | null;
 }
 
@@ -68,6 +73,7 @@ export async function fetchTimeEntriesForTicketCore(
   tenant: string,
   db: Knex,
   ticketId: string,
+  options?: { includeCorrectionEligibility?: boolean; correctionTargetId?: string },
 ): Promise<TicketTimeEntriesSummary> {
   if (!ticketId) {
     throw new Error('Ticket ID is required');
@@ -82,10 +88,16 @@ export async function fetchTimeEntriesForTicketCore(
   const readScope = await resolveTimeEntryReadScope(db, tenant, user);
   const query = scopedDb.table('time_entries');
   readScope.apply(query);
+  if (options?.correctionTargetId) query.where('time_entries.entry_id', options.correctionTargetId);
   // A seat technician sees operational time only: the MSP's commercial entries are not read, so no entry, total or count can carry them.
   if (await resolveSeatViewerOperationalOnly(db, tenant, user, ticketId)) operationalTimeEntriesOnly(query);
   scopedDb.tenantJoin(query, 'users', 'time_entries.user_id', 'users.user_id', { type: 'left' });
   scopedDb.tenantJoin(query, 'service_catalog', 'time_entries.service_id', 'service_catalog.service_id', { type: 'left' });
+  const includeCorrection = options?.includeCorrectionEligibility && await canEditOtherTimeEntries(db, tenant, user, 'ticket');
+  if (includeCorrection) {
+    scopedDb.tenantJoin(query, 'time_sheets', 'time_entries.time_sheet_id', 'time_sheets.id', { type: 'left' });
+    query.select('time_entries.invoiced', 'time_sheets.approval_status as sheet_status', 'time_sheets.user_id as sheet_user_id');
+  }
 
   scopedDb.tenantJoin(query, 'comment_time_entries', 'time_entries.entry_id', 'comment_time_entries.entry_id', { type: 'left' });
 
@@ -152,7 +164,7 @@ export async function fetchTimeEntriesForTicketCore(
 
     const decision = await authorizeEntry(row);
 
-    if (!decision.allowed) {
+    if (!decision.allowed || (options?.correctionTargetId && decision.redactedFields.length > 0)) {
       continue;
     }
 
@@ -169,6 +181,11 @@ export async function fetchTimeEntriesForTicketCore(
       service_id: row.service_id,
       service_name: row.service_name,
       is_own: isOwn,
+      ...(includeCorrection && !isOwn && !decision.redactedFields.length
+        && row.billing_mode !== 'operational' && !row.invoiced
+        && row.sheet_user_id === row.user_id
+        && isCorrectableTimeEntryStatus(row.sheet_status) && isCorrectableTimeEntryStatus(row.approval_status)
+        ? { can_correct: true } : {}),
       source_comment_id: row.source_comment_id ?? null,
       ...(viaNames.has(row.entry_id) ? { via_principal_name: viaNames.get(row.entry_id) } : {}),
     };
@@ -217,7 +234,7 @@ export const fetchTimeEntriesForTicket = withAuth(async (
       if (!(served.handled && served.value === true)) throw denied;
     }
     const { knex: db } = await createTenantKnex();
-    return fetchTimeEntriesForTicketCore(user, tenant, db, ticketId);
+    return fetchTimeEntriesForTicketCore(user, tenant, db, ticketId, { includeCorrectionEligibility: true });
   } catch (error) {
     const expected = timeSheetActionErrorFrom(error);
     if (expected) return expected;

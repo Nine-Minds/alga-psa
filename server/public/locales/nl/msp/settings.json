@@ -4292,6 +4292,7 @@
       "specialActions": "Speciale acties"
     },
     "actions": {
+      "editOthersEntries": "Tijdregistraties van anderen bewerken",
       "cancel": "Annuleren",
       "saveChanges": "Wijzigingen opslaan",
       "saving": "Opslaan..."

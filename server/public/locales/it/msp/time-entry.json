@@ -542,6 +542,16 @@
       "total": "Totale: {{duration}}"
     }
   },
+  "correction": {
+    "edit": "Correggi registrazione del tempo",
+    "title": "Correggi registrazione del tempo per {{name}}",
+    "reason": "Motivo della correzione (obbligatorio)",
+    "missingReason": "Inserisci il motivo della correzione.",
+    "reasonRequired": "Inserisci il motivo della correzione (fino a 2000 caratteri).",
+    "invalidSpan": "L’ora di fine deve essere successiva all’ora di inizio.",
+    "locked": "Si possono correggere solo le registrazioni del tempo aperte o inviate.",
+    "openFailed": "Impossibile aprire questa registrazione del tempo per correggerla."
+  },
   "launch": {
     "noUser": "Impossibile caricare l'utente corrente per l'inserimento ore.",
     "entryNotFound": "Inserimento ore non trovato.",

@@ -4293,6 +4293,7 @@
     },
     "actions": {
       "cancel": "Cancel",
+      "editOthersEntries": "Edit Others Entries",
       "saveChanges": "Save changes",
       "saving": "Saving..."
     },

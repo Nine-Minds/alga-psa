@@ -4292,6 +4292,7 @@
       "specialActions": "Spesiale aksies"
     },
     "actions": {
+      "editOthersEntries": "Wysig ander gebruikers se tydinskrywings",
       "cancel": "Kanselleer",
       "saveChanges": "Stoor wysigings",
       "saving": "Stoor tans…"

@@ -4292,6 +4292,7 @@
       "specialActions": "Spezielle Aktionen"
     },
     "actions": {
+      "editOthersEntries": "Zeiteinträge anderer bearbeiten",
       "cancel": "Abbrechen",
       "saveChanges": "Änderungen speichern",
       "saving": "Wird gespeichert..."

@@ -542,6 +542,16 @@
       "total": "Total: {{duration}}"
     }
   },
+  "correction": {
+    "edit": "Correct time entry",
+    "title": "Correct time entry for {{name}}",
+    "reason": "Reason for correction (required)",
+    "missingReason": "Enter a reason for the correction.",
+    "reasonRequired": "Enter a reason for the correction (up to 2000 characters).",
+    "invalidSpan": "End time must be after start time.",
+    "locked": "Only open or submitted time entries can be corrected.",
+    "openFailed": "Could not open this time entry for correction."
+  },
   "launch": {
     "noUser": "Unable to load current user for time entry.",
     "entryNotFound": "Time entry not found.",

@@ -2103,6 +2103,7 @@
   },
   "invalidTicketData": "Dati del ticket non validi",
   "timeEntries": {
+    "correct": "Correggi registrazione del tempo",
     "title": "Tempo registrato",
     "titleShort": "Registrato",
     "loading": "Caricamento degli inserimenti ore…",

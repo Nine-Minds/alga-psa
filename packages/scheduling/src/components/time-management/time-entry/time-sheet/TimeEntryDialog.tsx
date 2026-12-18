@@ -17,6 +17,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { deleteTimeEntry, fetchTimeEntriesForTimeSheet, isServiceOptionalForWorkItem } from '../../../../actions/timeEntryActions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { 
   ITimeEntry, 
   ITimeEntryWithWorkItem,
@@ -32,6 +33,7 @@ import { contractLineFieldsForWrite, getTimeEntryValidationErrors, type TimeEntr
 import { useTimeEntryMode } from '../../../../context/TimeEntryModeContext';
 import { useSchedulingCrossFeatureOptional } from '../../../../context/SchedulingCrossFeatureContext';
 import { TimeEntrySaveRejectedError } from '../../../../lib/timeEntrySaveAdapter';
+import { MAX_TIME_ENTRY_CORRECTION_REASON_LENGTH } from '../../../../lib/timeEntryCorrection';
 import {
   dateOnlyToLocalDate,
   isEditableSheetStatus,
@@ -51,7 +53,8 @@ interface TimeEntryDialogProps {
   id?: string;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (timeEntry: Omit<ITimeEntry, 'tenant'>) => Promise<void>;
+  onSave: (timeEntry: Omit<ITimeEntry, 'tenant'>, correctionReason?: string) => Promise<void>;
+  auditedCorrection?: boolean;
   /**
    * Saves every entry of a multi-day stopwatch plan in one atomic call. Required whenever
    * `defaultEntries` holds more than one item.
@@ -70,6 +73,7 @@ interface TimeEntryDialogProps {
    */
   periodCatalog?: readonly CatalogPeriod[];
   isEditable: boolean;
+  canDeleteEntry?: boolean;
   defaultStartTime?: Date;
   defaultEndTime?: Date;
   /**
@@ -101,6 +105,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
     isOpen,
     onClose,
     onSave,
+    auditedCorrection = false,
     onSaveAll,
     workItem,
     date,
@@ -108,6 +113,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
     timePeriod,
     periodCatalog,
     isEditable,
+    canDeleteEntry = isEditable && !auditedCorrection,
     defaultStartTime,
     defaultEndTime,
     defaultEntries,
@@ -152,6 +158,8 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   const [isSaving, setIsSaving] = useState(false);
   // Set by the first Save attempt; from then on every form shows its field errors live.
   const [validationAttempted, setValidationAttempted] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState('');
+  const [showReasonError, setShowReasonError] = useState(false);
   const [hasProjectPaymentWarning, setHasProjectPaymentWarning] = useState(false);
   // Asked of the registered time source; the drawer never inspects tenant identity. Until answered, a service is required.
   const [serviceOptional, setServiceOptional] = useState(false);
@@ -337,10 +345,13 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
 
     console.log('Entry to save:', entry);
 
-    if (rejectInvalidEntries([index])) return;
+    const errors = rejectInvalidEntries([index]);
+    const reason = correctionReason.trim();
+    if (auditedCorrection) setShowReasonError(!reason);
+    if (errors || (auditedCorrection && !reason)) return;
 
-    await runSave(() => onSave(buildSavePayload(entry)));
-  }, [buildSavePayload, entries, isEditable, isSaving, onSave, rejectInvalidEntries, runSave]);
+    await runSave(() => auditedCorrection ? onSave(buildSavePayload(entry), reason) : onSave(buildSavePayload(entry)));
+  }, [auditedCorrection, buildSavePayload, correctionReason, entries, isEditable, isSaving, onSave, rejectInvalidEntries, runSave]);
 
   /** Multi-day: validate every day first; nothing is sent unless all of them are valid. */
   const handleSaveAll = useCallback(async () => {
@@ -383,7 +394,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   };
 
   const handleDeleteEntry = async (index: number) => {
-    if (!isEditable) {
+    if (!canDeleteEntry) {
       return;
     }
 
@@ -404,13 +415,13 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       return;
     }
 
-    if (entry.isDirty && entry.entry_id) {
+    if ((entry.isDirty || correctionReason.trim()) && entry.entry_id) {
       setCloseConfirmation(true);
       return;
     }
 
     onClose();
-  }, [entries, onClose]);
+  }, [correctionReason, entries, onClose]);
 
   const handleSave = useCallback(async () => {
     if (!isEditable) {
@@ -428,16 +439,18 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       return;
     }
 
-    if (entry.isDirty || entry.isNew) {
+    if (auditedCorrection || entry.isDirty || entry.isNew) {
       await handleSaveEntry(0);
       return;
     }
 
     onClose();
-  }, [entries, handleSaveAll, handleSaveEntry, isEditable, isMultiDay, onClose]);
+  }, [auditedCorrection, entries, handleSaveAll, handleSaveEntry, isEditable, isMultiDay, onClose]);
 
   const hasExistingEntry = Boolean(existingEntries && existingEntries.length > 0);
-  const title = hasExistingEntry
+  const title = auditedCorrection
+    ? t('correction.title', { defaultValue: 'Correct time entry for {{name}}', name: workItem.name })
+    : hasExistingEntry
     ? `${isEditable ? 'Edit' : 'View'} Time Entry for ${workItem.name}`
     : `Add New Time Entry for ${workItem.name}`;
   // LEVERAGE: pattern payment-warning-banner — this duplicates the project-billing warning presentation because scheduling cannot import billing UI; extract through the cross-feature composition layer if another consumer appears.
@@ -599,7 +612,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
             totalDuration={totalDurations[0] || 0}
             isEditable={isEditable}
             lastNoteInputRef={lastNoteInputRef}
-            onDelete={handleDeleteEntry}
+            onDelete={canDeleteEntry ? handleDeleteEntry : undefined}
             onUpdateEntry={updateEntry}
             onUpdateTimeInputs={updateTimeInputs}
             timePeriod={timePeriod}
@@ -613,6 +626,31 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
           />
         </div>
       ) : null}
+      {auditedCorrection && !isLoading && entries[0] && (
+        <div className="mt-4 space-y-1">
+          <label htmlFor={`${id}-correction-reason`} className="text-sm font-medium">
+            {t('correction.reason', { defaultValue: 'Reason for correction (required)' })}
+          </label>
+          <TextArea
+            id={`${id}-correction-reason`}
+            value={correctionReason}
+            onChange={(event) => {
+              setCorrectionReason(event.target.value);
+              if (event.target.value.trim()) setShowReasonError(false);
+            }}
+            maxLength={MAX_TIME_ENTRY_CORRECTION_REASON_LENGTH}
+            required
+            disabled={isSaving}
+            aria-invalid={showReasonError}
+            aria-describedby={showReasonError ? `${id}-correction-reason-error` : undefined}
+          />
+          {showReasonError && (
+            <p id={`${id}-correction-reason-error`} role="alert" className="text-sm text-[rgb(var(--badge-error-text))]">
+              {t('correction.missingReason', { defaultValue: 'Enter a reason for the correction.' })}
+            </p>
+          )}
+        </div>
+      )}
 
       {inDrawer && <DrawerFooter>{footerActions}</DrawerFooter>}
     </div>

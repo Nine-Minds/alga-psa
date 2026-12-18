@@ -2103,6 +2103,7 @@
   },
   "invalidTicketData": "Ongeldige data vir ondersteuningskaartjie",
   "timeEntries": {
+    "correct": "Korrigeer tydinskrywing",
     "title": "Aangetekende tyd",
     "titleShort": "Aangeteken",
     "loading": "Laai tans tydinskrywings…",

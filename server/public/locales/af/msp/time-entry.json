@@ -542,6 +542,16 @@
       "total": "Totaal: {{duration}}"
     }
   },
+  "correction": {
+    "edit": "Korrigeer tydinskrywing",
+    "title": "Korrigeer tydinskrywing vir {{name}}",
+    "reason": "Rede vir regstelling (vereis)",
+    "missingReason": "Voer ’n rede vir die regstelling in.",
+    "reasonRequired": "Voer ’n rede vir die regstelling in (tot 2000 karakters).",
+    "invalidSpan": "Die eindtyd moet ná die begintyd wees.",
+    "locked": "Slegs oop of ingediende tydinskrywings kan reggestel word.",
+    "openFailed": "Kon nie hierdie tydinskrywing vir regstelling oopmaak nie."
+  },
   "launch": {
     "noUser": "Die huidige gebruiker kon nie vir tydinskrywing gelaai word nie.",
     "entryNotFound": "Die tydinskrywing is nie gevind nie.",

@@ -542,6 +542,16 @@
       "total": "Łącznie: {{duration}}"
     }
   },
+  "correction": {
+    "edit": "Popraw wpis czasu",
+    "title": "Popraw wpis czasu dla {{name}}",
+    "reason": "Powód korekty (wymagany)",
+    "missingReason": "Podaj powód korekty.",
+    "reasonRequired": "Podaj powód korekty (maksymalnie 2000 znaków).",
+    "invalidSpan": "Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia.",
+    "locked": "Można poprawiać tylko otwarte lub przesłane wpisy czasu.",
+    "openFailed": "Nie udało się otworzyć tego wpisu czasu do korekty."
+  },
   "launch": {
     "noUser": "Nie można załadować bieżącego użytkownika do wpisu czasu.",
     "entryNotFound": "Nie znaleziono wpisu czasu.",

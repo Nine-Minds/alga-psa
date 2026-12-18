@@ -2120,6 +2120,7 @@
     "statusChangesRequested": "Changes Requested",
     "statusUnknown": "Unknown",
     "edit": "Edit time entry",
+    "correct": "Correct time entry",
     "delete": "Delete time entry",
     "deleteConfirmTitle": "Delete time entry?",
     "deleteConfirmMessage": "This will permanently delete the time entry. This action cannot be undone.",

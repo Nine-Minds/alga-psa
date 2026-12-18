@@ -1,0 +1,17 @@
+[
+  {
+    "id": "F001",
+    "description": "Expose Edit Others Entries as a separate, opt-in Time Entry special action in role settings.",
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "description": "Allow in-scope cross-user corrections from tickets and Time Entry Approval without bypassing existing entry locks.",
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "description": "Require a trimmed reason in both UI and server and commit the audit record atomically with the time-entry correction.",
+    "implemented": true
+  }
+]

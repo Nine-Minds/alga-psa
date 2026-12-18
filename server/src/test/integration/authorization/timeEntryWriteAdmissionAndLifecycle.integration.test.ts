@@ -61,6 +61,8 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
     ...real,
     withAuth: (action: any) => (...args: any[]) => inTenant(ref.tenant, () => action(ref.currentUser, { tenant: ref.tenant }, ...args)),
     hasPermission: vi.fn(async (user: any, resource: string, action: string) => checkPerm(user, resource, action)),
+    checkMultiplePermissions: vi.fn(async (user, permissions: Array<{ resource: string; action: string }>) =>
+      permissions.map(({ resource, action }) => ({ resource, action, granted: checkPerm(user, resource, action) }))),
     getApiKeyUserOverride: () => null,
     getSession: async () => null,
   };
@@ -98,6 +100,7 @@ import {
   deleteTimeEntry,
   updateTimeEntryApprovalStatus,
 } from '../../../../../packages/scheduling/src/actions/timeEntryCrudActions';
+import { correctTimeEntry } from '../../../../../packages/scheduling/src/actions/timeEntryCorrectionActions';
 import { persistTimeEntry } from '../../../../../packages/scheduling/src/lib/timeEntryWriteCore';
 import { startSession, logSession } from '../../../../../packages/scheduling/src/lib/stopwatch/stopwatchCore';
 import { getTicketBillableItems } from '../../../../../packages/billing/src/actions/ticketInvoiceActions';
@@ -881,6 +884,41 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
       }),
     );
     expect((await db('time_entries').where({ tenant, entry_id: coManagedSaved.entry.entry_id }).first()).approval_status).toBe('CHANGES_REQUESTED');
+  });
+
+  it('corrects another user’s submitted time and persists the reason without changing ownership or status', async () => {
+    const sheetId = uuidv4();
+    const entryId = uuidv4();
+    await db('time_sheets').insert({
+      tenant, id: sheetId, user_id: ids.financeUser, period_id: ids.period, approval_status: 'SUBMITTED',
+    });
+    await db('time_entries').insert({
+      tenant, entry_id: entryId, time_sheet_id: sheetId, user_id: ids.financeUser,
+      work_item_type: 'ticket', work_item_id: ids.ticketA, service_id: ids.service,
+      start_time: '2026-01-06T09:00:00Z', end_time: '2026-01-06T10:00:00Z',
+      work_date: '2026-01-06', work_timezone: 'UTC', billable_duration: 60,
+      notes: 'Original notes', approval_status: 'SUBMITTED', invoiced: false,
+    });
+
+    ref.currentUser = userObj(ids.admin);
+    const result = await correctTimeEntry({ kind: 'approval', sheetId }, entryId, {
+      start_time: '2026-01-06T09:00:00Z', end_time: '2026-01-06T09:45:00Z',
+      notes: 'Corrected notes', billable_duration: 45, service_id: ids.service,
+    }, '  Aligned with the incident log  ');
+
+    expect(result).toMatchObject({ billable_duration: 45, notes: 'Corrected notes' });
+    expect(await db('time_entries').where({ tenant, entry_id: entryId }).first()).toMatchObject({
+      billable_duration: 45, user_id: ids.financeUser, time_sheet_id: sheetId, approval_status: 'SUBMITTED',
+    });
+    expect(await db('time_sheets').where({ tenant, id: sheetId }).first('approval_status'))
+      .toEqual({ approval_status: 'SUBMITTED' });
+    expect(await db('audit_logs').where({ tenant, table_name: 'time_entries', record_id: entryId }).select())
+      .toMatchObject([{
+        user_id: ids.admin,
+        operation: 'UPDATE',
+        details: { owner_user_id: ids.financeUser, reason: 'Aligned with the incident log', surface: 'approval' },
+        changed_data: { notes: { before: 'Original notes', after: 'Corrected notes' } },
+      }]);
   });
 
   it('T010: deleteTimeEntryCore (UI, REST single, REST bulk) locks parent sheet and rejects SUBMITTED/APPROVED sheets and invoiced entries (including Finance role) while permitting DRAFT/CHANGES_REQUESTED', async () => {

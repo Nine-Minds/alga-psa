@@ -646,7 +646,9 @@ export default function PermissionsMatrix() {
                   >
                     {renderPermissionCheckbox(permission)}
                     <span className="capitalize">
-                      {permission.action.replace(/_/g, ' ')}
+                      {permission.resource === 'time_entry' && permission.action === 'edit_others'
+                        ? t('permissions.actions.editOthersEntries', { defaultValue: 'Edit Others Entries' })
+                        : permission.action.replace(/_/g, ' ')}
                     </span>
                   </label>
                 ))}
@@ -739,7 +741,9 @@ export default function PermissionsMatrix() {
                   >
                     {renderPermissionCheckboxForRole(permission, record.role_id, record.rolePermissions)}
                     <span className="capitalize">
-                      {permission.action.replace(/_/g, ' ')}
+                      {permission.resource === 'time_entry' && permission.action === 'edit_others'
+                        ? t('permissions.actions.editOthersEntries', { defaultValue: 'Edit Others Entries' })
+                        : permission.action.replace(/_/g, ' ')}
                     </span>
                   </label>
                 ))}
