@@ -33,6 +33,7 @@ function buildSelectBuilder(rows: Array<Record<string, any>>) {
   builder.orWhereNull = vi.fn(passthrough);
   builder.whereRaw = vi.fn(passthrough);
   builder.whereNotNull = vi.fn(passthrough);
+  builder.whereNotExists = vi.fn(passthrough);
   builder.whereIn = vi.fn(passthrough);
   builder.orderBy = vi.fn(passthrough);
   builder.select = vi.fn(() => {
@@ -87,6 +88,7 @@ describe('BillingEngine unresolved reconciliation', () => {
       if (table === 'clients') return clientsBuilder;
       if (table === 'time_entries') return timeSelectBuilder;
       if (table === 'usage_tracking') return usageSelectBuilder;
+      if (table === 'hour_block_time_allocations as marked_draw') return buildSelectBuilder([]);
       throw new Error(`Unexpected table ${table}`);
     });
     (billingEngine as any).knex.fn = { now: vi.fn(() => 'NOW') };
@@ -129,6 +131,7 @@ describe('BillingEngine unresolved reconciliation', () => {
       if (table === 'clients') return clientsBuilder;
       if (table === 'time_entries') return timeSelectBuilder;
       if (table === 'usage_tracking') return usageSelectBuilder;
+      if (table === 'hour_block_time_allocations as marked_draw') return buildSelectBuilder([]);
       throw new Error(`Unexpected table ${table}`);
     });
     (billingEngine as any).knex.fn = { now: vi.fn(() => 'NOW') };
@@ -201,6 +204,7 @@ describe('BillingEngine unresolved reconciliation', () => {
       if (table === 'clients') return clientsBuilder;
       if (table === 'time_entries') return timeSelectBuilder;
       if (table === 'usage_tracking') return usageSelectBuilder;
+      if (table === 'hour_block_time_allocations as marked_draw') return buildSelectBuilder([]);
       throw new Error(`Unexpected table ${table}`);
     });
     (billingEngine as any).knex.fn = { now: vi.fn(() => 'NOW') };
@@ -254,6 +258,7 @@ describe('BillingEngine unresolved reconciliation', () => {
       if (table === 'clients') return clientsBuilder;
       if (table === 'time_entries') return timeSelectBuilder;
       if (table === 'usage_tracking') return usageSelectBuilder;
+      if (table === 'hour_block_time_allocations as marked_draw') return buildSelectBuilder([]);
       throw new Error(`Unexpected table ${table}`);
     });
     (billingEngine as any).knex.fn = { now: vi.fn(() => 'NOW') };
