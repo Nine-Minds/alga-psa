@@ -7,3 +7,5 @@ export * from './fixtures';
 export * from './conformance';
 export * from './catalogMappingContracts';
 export * from './catalogMappingRepository';
+export * from './poolAllocationContracts';
+export * from './poolAllocationRepository';

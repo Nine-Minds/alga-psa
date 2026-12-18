@@ -59,6 +59,8 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'marketplace_pool_allocation_shares',
+  'marketplace_pool_funding_links',
   'marketplace_ingestion_row_rejections',
   'marketplace_ingestion_staged_pages',
   'marketplace_ingestion_runs',
