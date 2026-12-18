@@ -22,6 +22,8 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => async (...args: any[]) => action(conn.user, { tenant: conn.user.tenant }, ...args),
   getCurrentUser: vi.fn(async () => conn.user),
   hasPermission: vi.fn(async () => true),
+  checkMultiplePermissions: vi.fn(async (_user, permissions: Array<{ resource: string; action: string }>) =>
+    permissions.map(({ resource, action }) => ({ resource, action, granted: resource !== 'time_entry' || action !== 'edit_others' }))),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 

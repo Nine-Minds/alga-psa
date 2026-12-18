@@ -39,6 +39,8 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
   hasPermission: vi.fn(async () => true),
+  checkMultiplePermissions: vi.fn(async (_user, permissions: Array<{ resource: string; action: string }>) =>
+    permissions.map(({ resource, action }) => ({ resource, action, granted: resource !== 'time_entry' || action !== 'edit_others' }))),
   getApiKeyUserOverride: () => null,
   getSession: async () => null,
 }));
@@ -294,6 +296,7 @@ describe('T012: client-restricted users see only their interactions and time ent
       // In-scope ticket: unchanged. The reader's own entry is listed; the colleague's stays behind the existing
       // own-or-managed rule and is counted as hidden, exactly as before this slice.
       expect(summaryA.entries.map((e) => e.entry_id)).toEqual([entry.ticketA]);
+      expect(summaryA.entries[0]).not.toHaveProperty('can_correct');
       expect(summaryA).toMatchObject({ totalMinutes: 120, ownEntryCount: 1, othersEntryCount: 1, othersHiddenCount: 1 });
 
       // Ticket C: two entries exist (own and colleague's); none are readable, so nothing is listed or counted.

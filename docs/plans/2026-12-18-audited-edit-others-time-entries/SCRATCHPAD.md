@@ -7,4 +7,5 @@
 - Native saves of existing entries now require ownership. The delegated weekly editor opens existing entries read-only for corrections, without changing ordinary delegated creation or deletion.
 - Verified the approval correction against PostgreSQL: editing a submitted entry retained its original owner and approval state and wrote the trimmed reason and before/after notes into the audit log. All seven correction-action unit cases, the dialog and write-core suites, the scheduling type-check, migration lint, and translation validation also passed. Manual light/dark verification was not run.
 - The seeded PostgreSQL fixture contained the new permission and zero grants for it. The permission-sync test now asserts that even the default MSP Admin role does not receive it.
+- The permission migration leaves its additive rows and any custom grants in place on rollback. This lets older migrations roll back without deleting tenant policy; the older application does not check the new action.
 - The wider admission suite's REST cases T005 and T006 returned the same ticket-read denial with unchanged admission code. Those failures were not addressed by this feature.
