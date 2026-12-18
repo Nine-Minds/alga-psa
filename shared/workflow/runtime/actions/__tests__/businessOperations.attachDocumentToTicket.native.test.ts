@@ -90,17 +90,30 @@ const state: {
   documents: Row[];
   associations: Row[];
   externalFiles: Row[];
+  uploadSessions: Row[];
+  migrationJobs: Row[];
 } = {
   ticket: null,
   file: null,
   documents: [],
   associations: [],
   externalFiles: [],
+  uploadSessions: [],
+  migrationJobs: [],
 };
 
 function makeBuilder(table: string) {
   return {
     where: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
+    whereNotNull: vi.fn().mockReturnThis(),
+    // Listing reads come from the export-artifact check.
+    select: vi.fn(async () => {
+      if (table === 'external_files') return state.file?.metadata ? [state.file] : [];
+      if (table === 'document_upload_sessions') return state.uploadSessions;
+      if (table === 'migration_jobs') return state.migrationJobs;
+      return [];
+    }),
     first: vi.fn(async () => {
       if (table === 'tickets') return state.ticket;
       if (table === 'external_files') return state.file;
@@ -119,6 +132,7 @@ function makeBuilder(table: string) {
 
 const failInsertFor: { table: string | null } = { table: null };
 const fakeKnex: any = {
+  schema: { hasColumn: async () => true },
   table: (name: string) => {
     const builder = makeBuilder(name);
     if (failInsertFor.table === name) builder.insert = vi.fn(async () => { throw new Error(`insert into ${name} failed`); });
@@ -145,6 +159,8 @@ describe('attachDocumentToTicket — real shared upload policy (unmocked storage
     state.documents = [];
     state.associations = [];
     state.externalFiles = [];
+    state.uploadSessions = [];
+    state.migrationJobs = [];
   });
 
   afterEach(() => {
@@ -192,6 +208,27 @@ describe('attachDocumentToTicket — real shared upload policy (unmocked storage
     ).rejects.toMatchObject({ category: 'ValidationError', code: 'VALIDATION_ERROR' });
 
     expect(state.documents).toHaveLength(0);
+  });
+
+  it.each([
+    ['a stored tenant export', () => { state.file = { ...fileRow, metadata: { alga_artifact: 'tenant-export' } }; }],
+    ['an unmarked migration upload', () => { state.uploadSessions = [{ file_id: fileRow.file_id }]; }],
+    ['an unmarked migration job source', () => {
+      state.migrationJobs = [{ source_file_id: null, source_file_ids: [fileRow.file_id] }];
+    }],
+  ])('refuses %s as if it did not exist (file_id branch)', async (_label, arrange) => {
+    vi.stubEnv('STORAGE_LOCAL_ALLOWED_MIME_TYPES', '*/*');
+    await resetStoragePolicy();
+    arrange();
+
+    const { attachDocumentToTicket } = await import('../businessOperations/shared');
+
+    await expect(
+      attachDocumentToTicket(ctx, tx, ticketId, { source: { file_id: fileRow.file_id } })
+    ).rejects.toMatchObject({ category: 'ActionError', code: 'NOT_FOUND', message: 'File not found' });
+
+    expect(state.documents).toHaveLength(0);
+    expect(state.associations).toHaveLength(0);
   });
 
   it('ingests an audio URL through the real policy and provider path (url branch)', async () => {

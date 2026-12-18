@@ -1471,3 +1471,11 @@ in this proof (the database suites cover it).
 
 **Still unverified:** a transfer between two separately deployed installations, and delivery through
 a live pg-boss runner.
+
+## Round: workflow attachment tests (2026-12-18)
+
+The export-artifact check in `attachDocumentToTicket` reads the schema and three tables; the stub
+transactions in its two unit suites had neither, so six upload-policy tests failed before reaching
+the policy. The stubs now answer those reads and the action is unchanged. Three new cases cover the
+refusal of a marked export, an unmarked migration upload and an unmarked migration job source; all
+three fail when the check is removed. The refusal is not exercised against a real database here.
