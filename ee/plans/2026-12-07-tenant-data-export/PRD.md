@@ -313,9 +313,10 @@ None blocking. Settled on 2026-12-07:
   `server/migrations/20251102090500_add_import_permissions.cjs`, so only admins can export
   unless a tenant has changed its roles.
 
-To verify during implementation: the workspace extractor imports
-`@alga-psa/co-managed/timeEntryBillingMode` and `@alga-psa/co-managed/attachmentExport`;
-confirm both resolve in a CE build.
+The export and preflight code in `packages/jobs` does not import `@alga-psa/co-managed`.
+Conversation files are read through a source that package registers at server boot and in the
+Temporal worker (`shared/lib/conversationFileExport.ts`). If a workspace has such files and no
+source is registered, the export fails rather than leaving them out.
 
 ## Acceptance Criteria (Definition of Done)
 

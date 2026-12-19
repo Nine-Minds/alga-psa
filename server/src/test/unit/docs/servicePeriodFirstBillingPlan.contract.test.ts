@@ -161,6 +161,10 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   'packages/billing/src/repositories/contractTemplateLineRepository.ts',
   'server/src/lib/api/openapi/routes/quotesContractsV1.ts',
   'server/src/test/integration/api/contractTemplateLines.integration.test.ts',
+  // Tenant export and transfer (ee/plans/2026-12-07-tenant-data-export) carries the
+  // contract-line alignment setting in the AMP schema and its native mapping.
+  'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
+  'packages/migration-spec/src/workspace.ts',
 ]);
 
 // Files whose billing_cycle_alignment references were removed after the pass-0
@@ -478,6 +482,13 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/components/settings/billing/PriceBookImportDialog.tsx',
   'server/src/components/settings/billing/PriceBooksTab.tsx',
   'server/src/lib/migrations/priceBookImportActions.ts',
+  // Tenant export and transfer (ee/plans/2026-12-07-tenant-data-export) carries persisted
+  // service periods in the AMP schema, its native mapping, and their fixtures.
+  'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
+  'packages/migration-sdk/tests/fixtures/workspace.json',
+  'packages/migration-spec/src/workspace.ts',
+  'server/src/lib/migrations/ampWorkspace.db.test.ts',
+  'server/src/test/unit/migrations/csvBundle.test.ts',
   'server/src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts',
   'server/src/test/integration/ampMigrationPipeline.integration.test.ts',
   'server/src/test/integration/billing/priceBookLifecycle.integration.test.ts',

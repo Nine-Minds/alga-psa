@@ -1513,3 +1513,22 @@ a Community + Enterprise schema. Unit migrations and settings translations: 1,16
 
 **Not run:** Citus, a browser transfer, and the two gaps already listed above (two separately
 deployed installations, a live pg-boss runner).
+
+## Round: repository guards (2026-12-18)
+
+- `packages/jobs` no longer depends on `@alga-psa/co-managed`. Conversation files come from a
+  registered source (`shared/lib/conversationFileExport.ts`), loaded in `instrumentation.ts` and by
+  the worker's `co-managed-export-files.ts`. The source is not gated on participation: a workspace
+  that left co-management still owns its files. Commercial time is read from the `billing_mode` each
+  row already carries. Reserved role names come from the managed-role registry in `@alga-psa/db`,
+  which `AmpWorkspaceImportService` fills by loading the seat role.
+- `workspaceTableCoverage.test.ts` reads the Enterprise manifest as text, because importing it made
+  `server` depend on the Temporal worker. Its fixture is exempt from the service-principals guard
+  for the same reason as the Citus shape manifest.
+- The service-period inventory lists the AMP schema, mapping and fixtures.
+
+**Evidence** (private Postgres 16 `amp-fix-pg-mc4`, removed afterwards): the four failing checks
+pass; transfer suites 3 files, 25 tests; export handler 11; `jobs` 397, `co-managed` 731. The worker
+build passes, including loading the conversation-file reader under plain Node.
+
+**Not run:** a browser transfer, Citus, two separately deployed installations, a live pg-boss runner.
