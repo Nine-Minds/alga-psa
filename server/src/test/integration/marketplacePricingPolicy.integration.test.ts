@@ -13,9 +13,11 @@ import {
   createPricingPolicyVersion,
   evaluateMarketplacePricing,
   findPricingDecisionByFingerprint,
+  findPricingPolicyByKey,
   getEffectivePolicyVersion,
   getPricingDecision,
   listPricingDecisions,
+  listPricingPolicyAssignments,
   listPricingPolicyVersions,
   marketplacePricingTables,
   recordMarketplacePricingDecision,
@@ -871,5 +873,325 @@ describeDb('Marketplace pricing policies & evaluation S6 (T006, real PostgreSQL)
     });
     expect(tenantBResolved.precedenceSource).toBe('catalog_default');
     expect(await listPricingDecisions(db, tenantB)).toEqual([]);
+  });
+
+  it('rejects unmapped and ambiguous offers on assignment and evaluation (invalid_offer)', async () => {
+    const tenant = await createTenant(db, `UnmappedOffer MSP ${randomUUID().slice(0, 6)}`);
+    const fixture = await seedPricingFixture(db, tenant, randomUUID().slice(0, 6));
+
+    const unmappedOffer = await upsertSupplierOffer(db, tenant, {
+      offerKey: `unmapped:${fixture.vendorId}:M365`,
+      vendorId: fixture.vendorId,
+      serviceId: null,
+      mappingStatus: 'unmapped',
+      offerName: 'Unmapped M365 Offer',
+      unitOfMeasure: 'seat_month',
+      currencyCode: 'USD',
+    });
+    const ambiguousOffer = await upsertSupplierOffer(db, tenant, {
+      offerKey: `ambiguous:${fixture.vendorId}:M365`,
+      vendorId: fixture.vendorId,
+      serviceId: null,
+      mappingStatus: 'ambiguous',
+      offerName: 'Ambiguous M365 Offer',
+      unitOfMeasure: 'seat_month',
+      currencyCode: 'USD',
+    });
+
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: unmappedOffer.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      unit: 'seat_month',
+      currencyCode: 'USD',
+      unitCost: '80.000000',
+      effectiveStart: '2026-11-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-11-01T01:00:00.000Z',
+      sourceEvidenceRef: 'api:unmapped',
+      contentFingerprint: 'fp-unmapped-80',
+    });
+
+    const policy = await createPricingPolicy(db, tenant, {
+      policyKey: 'unmapped-check-policy',
+      policyName: '20% Markup',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.20',
+        currencyCode: 'USD',
+        unitOfMeasure: 'seat_month',
+        effectiveStart: '2026-10-01T00:00:00.000Z',
+      },
+    });
+
+    // Reject unmapped and ambiguous offers on product & contract-item assignment.
+    await expect(
+      assignProductPricingPolicy(db, tenant, {
+        serviceId: fixture.productId,
+        policyId: policy.policy.policy_id,
+        supplierOfferId: unmappedOffer.supplier_offer_id,
+        effectiveStart: '2026-10-01T00:00:00.000Z',
+      })
+    ).rejects.toMatchObject({ name: 'MarketplacePricingError', code: 'invalid_offer' });
+
+    await expect(
+      assignProductPricingPolicy(db, tenant, {
+        serviceId: fixture.productId,
+        policyId: policy.policy.policy_id,
+        supplierOfferId: ambiguousOffer.supplier_offer_id,
+        effectiveStart: '2026-10-01T00:00:00.000Z',
+      })
+    ).rejects.toMatchObject({ name: 'MarketplacePricingError', code: 'invalid_offer' });
+
+    await expect(
+      assignContractItemPricingPolicy(db, tenant, {
+        clientContractId: fixture.clientContractAId,
+        contractLineId: fixture.sharedContractLineId,
+        serviceId: fixture.productId,
+        configId: fixture.sharedConfigId,
+        pricingOverrideMode: 'policy',
+        policyId: policy.policy.policy_id,
+        supplierOfferId: unmappedOffer.supplier_offer_id,
+        effectiveStart: '2026-10-01T00:00:00.000Z',
+      })
+    ).rejects.toMatchObject({ name: 'MarketplacePricingError', code: 'invalid_offer' });
+
+    // Assign without pinned offer, then reject unmapped/ambiguous offers passed to evaluation.
+    await assignProductPricingPolicy(db, tenant, {
+      serviceId: fixture.productId,
+      policyId: policy.policy.policy_id,
+      effectiveStart: '2026-10-01T00:00:00.000Z',
+    });
+
+    await expect(
+      evaluateMarketplacePricing(db, tenant, {
+        scopeKind: 'product',
+        serviceId: fixture.productId,
+        supplierOfferId: unmappedOffer.supplier_offer_id,
+        asOf: '2026-11-15T00:00:00.000Z',
+        schedule: { billingCycle: 'monthly', billingAnchor: { dayOfMonth: 1 } },
+      })
+    ).rejects.toMatchObject({ name: 'MarketplacePricingError', code: 'invalid_offer' });
+
+    await expect(
+      evaluateMarketplacePricing(db, tenant, {
+        scopeKind: 'product',
+        serviceId: fixture.productId,
+        supplierOfferId: ambiguousOffer.supplier_offer_id,
+        asOf: '2026-11-15T00:00:00.000Z',
+        schedule: { billingCycle: 'monthly', billingAnchor: { dayOfMonth: 1 } },
+      })
+    ).rejects.toMatchObject({ name: 'MarketplacePricingError', code: 'invalid_offer' });
+  });
+
+  it('filters S4 cost resolution by constrained unit on multi-unit offers and surfaces unit_mismatch when only incompatible units exist', async () => {
+    const tenant = await createTenant(db, `MultiUnit MSP ${randomUUID().slice(0, 6)}`);
+    const fixture = await seedPricingFixture(db, tenant, randomUUID().slice(0, 6));
+
+    const multiUnitOffer = await upsertSupplierOffer(db, tenant, {
+      offerKey: `multi-unit:${fixture.vendorId}:M365`,
+      vendorId: fixture.vendorId,
+      serviceId: fixture.productId,
+      offerName: 'Multi-Unit M365 Offer',
+      currencyCode: 'USD',
+      costAuthorityPolicy: 'provider_api',
+    });
+
+    // Record seat_month first, then a newer seat_year entry on the same offer so naive
+    // unit-blind resolution would select seat_year and spuriously fail with unit_mismatch.
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: multiUnitOffer.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      unit: 'seat_month',
+      currencyCode: 'USD',
+      unitCost: '80.000000',
+      effectiveStart: '2026-11-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-11-01T01:00:00.000Z',
+      sourceEvidenceRef: 'api:multi-unit:month',
+      contentFingerprint: 'fp-multi-unit-month-80',
+    });
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: multiUnitOffer.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      unit: 'seat_year',
+      currencyCode: 'USD',
+      unitCost: '900.000000',
+      effectiveStart: '2026-11-05T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-11-05T01:00:00.000Z',
+      sourceEvidenceRef: 'api:multi-unit:year',
+      contentFingerprint: 'fp-multi-unit-year-900',
+    });
+
+    // Second offer with ONLY an incompatible unit (`seat_year`) active at asOf.
+    const yearOnlyOffer = await upsertSupplierOffer(db, tenant, {
+      offerKey: `year-only:${fixture.vendorId}:M365`,
+      vendorId: fixture.vendorId,
+      serviceId: fixture.productId,
+      offerName: 'Year-Only M365 Offer',
+      currencyCode: 'USD',
+      costAuthorityPolicy: 'provider_api',
+    });
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: yearOnlyOffer.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      unit: 'seat_year',
+      currencyCode: 'USD',
+      unitCost: '900.000000',
+      effectiveStart: '2026-11-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-11-01T01:00:00.000Z',
+      sourceEvidenceRef: 'api:year-only:year',
+      contentFingerprint: 'fp-year-only-900',
+    });
+
+    const monthlyPolicy = await createPricingPolicy(db, tenant, {
+      policyKey: 'seat-month-20pct-markup',
+      policyName: '20% Markup (seat_month)',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.20',
+        currencyCode: 'USD',
+        unitOfMeasure: 'seat_month',
+        effectiveStart: '2026-10-01T00:00:00.000Z',
+      },
+    });
+    await assignProductPricingPolicy(db, tenant, {
+      serviceId: fixture.productId,
+      policyId: monthlyPolicy.policy.policy_id,
+      effectiveStart: '2026-10-01T00:00:00.000Z',
+    });
+
+    // 1. Multi-unit offer resolves the matching seat_month cost ($80 -> $96.00 / 9600).
+    const matched = await evaluateMarketplacePricing(db, tenant, {
+      scopeKind: 'product',
+      serviceId: fixture.productId,
+      supplierOfferId: multiUnitOffer.supplier_offer_id,
+      asOf: '2026-11-15T00:00:00.000Z',
+      schedule: { billingCycle: 'monthly', billingAnchor: { dayOfMonth: 1 } },
+    });
+    expect(matched.computation?.unitOfMeasure).toBe('seat_month');
+    expect(matched.computation?.unitCost).toBe('80.000000');
+    expect(matched.computation?.sellUnitRateMinorUnits).toBe(9600);
+
+    // 2. Conflicting expectedUnitOfMeasure vs policy unit_of_measure fails fast with unit_mismatch.
+    await expect(
+      evaluateMarketplacePricing(db, tenant, {
+        scopeKind: 'product',
+        serviceId: fixture.productId,
+        supplierOfferId: multiUnitOffer.supplier_offer_id,
+        expectedUnitOfMeasure: 'seat_year',
+        asOf: '2026-11-15T00:00:00.000Z',
+        schedule: { billingCycle: 'monthly', billingAnchor: { dayOfMonth: 1 } },
+      })
+    ).rejects.toMatchObject({ name: 'MarketplacePricingError', code: 'unit_mismatch' });
+
+    // 3. Offer with ONLY an incompatible unit surfaces unit_mismatch (not missing_cost).
+    await expect(
+      evaluateMarketplacePricing(db, tenant, {
+        scopeKind: 'product',
+        serviceId: fixture.productId,
+        supplierOfferId: yearOnlyOffer.supplier_offer_id,
+        asOf: '2026-11-15T00:00:00.000Z',
+        schedule: { billingCycle: 'monthly', billingAnchor: { dayOfMonth: 1 } },
+      })
+    ).rejects.toMatchObject({ name: 'MarketplacePricingError', code: 'unit_mismatch' });
+  });
+
+  it('rolls back multi-statement writes atomically in createPricingPolicy, assignProductPricingPolicy, and assignContractItemPricingPolicy', async () => {
+    const tenant = await createTenant(db, `TxAtomic MSP ${randomUUID().slice(0, 6)}`);
+    const fixture = await seedPricingFixture(db, tenant, randomUUID().slice(0, 6));
+
+    const policy1 = await createPricingPolicy(db, tenant, {
+      policyKey: 'atomic-policy-1',
+      policyName: 'Atomic Policy 1',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.20',
+        currencyCode: 'USD',
+        effectiveStart: '2026-10-01T00:00:00.000Z',
+      },
+    });
+
+    // 1. Failing initialVersion insert (colliding policyVersionId) rolls back the parent policy insert.
+    await expect(
+      createPricingPolicy(db, tenant, {
+        policyKey: 'atomic-policy-should-rollback',
+        policyName: 'Should Rollback',
+        initialVersion: {
+          policyVersionId: policy1.initialVersion!.policy_version_id,
+          pricingMode: 'markup',
+          rateDecimal: '0.15',
+          currencyCode: 'USD',
+          effectiveStart: '2026-10-01T00:00:00.000Z',
+        },
+      })
+    ).rejects.toThrow();
+    expect(await findPricingPolicyByKey(db, tenant, 'atomic-policy-should-rollback')).toBeNull();
+
+    // 2. Failing assignProductPricingPolicy insert (duplicate assignmentId) rolls back closing of prior open-ended assignment.
+    const priorProductAssignment = await assignProductPricingPolicy(db, tenant, {
+      serviceId: fixture.productId,
+      policyId: policy1.policy.policy_id,
+      effectiveStart: '2026-10-01T00:00:00.000Z',
+    });
+    expect(priorProductAssignment.effective_end).toBeNull();
+
+    await expect(
+      assignProductPricingPolicy(db, tenant, {
+        assignmentId: priorProductAssignment.assignment_id,
+        serviceId: fixture.productId,
+        policyId: policy1.policy.policy_id,
+        effectiveStart: '2026-11-01T00:00:00.000Z',
+      })
+    ).rejects.toThrow();
+
+    const productAssignmentsAfter = await listPricingPolicyAssignments(db, tenant, {
+      scopeKind: 'product',
+      serviceId: fixture.productId,
+    });
+    expect(productAssignmentsAfter).toHaveLength(1);
+    expect(productAssignmentsAfter[0].assignment_id).toBe(priorProductAssignment.assignment_id);
+    expect(productAssignmentsAfter[0].effective_end).toBeNull();
+
+    // 3. Failing assignContractItemPricingPolicy insert (duplicate assignmentId) rolls back closing of prior open-ended assignment.
+    const priorContractAssignment = await assignContractItemPricingPolicy(db, tenant, {
+      clientContractId: fixture.clientContractAId,
+      contractLineId: fixture.sharedContractLineId,
+      serviceId: fixture.productId,
+      configId: fixture.sharedConfigId,
+      pricingOverrideMode: 'policy',
+      policyId: policy1.policy.policy_id,
+      effectiveStart: '2026-10-01T00:00:00.000Z',
+    });
+    expect(priorContractAssignment.effective_end).toBeNull();
+
+    await expect(
+      assignContractItemPricingPolicy(db, tenant, {
+        assignmentId: priorContractAssignment.assignment_id,
+        clientContractId: fixture.clientContractAId,
+        contractLineId: fixture.sharedContractLineId,
+        serviceId: fixture.productId,
+        configId: fixture.sharedConfigId,
+        pricingOverrideMode: 'fixed_rate',
+        fixedUnitPrice: '90.00',
+        fixedCurrencyCode: 'USD',
+        effectiveStart: '2026-11-01T00:00:00.000Z',
+      })
+    ).rejects.toThrow();
+
+    const contractAssignmentsAfter = await listPricingPolicyAssignments(db, tenant, {
+      scopeKind: 'contract_item',
+      clientContractId: fixture.clientContractAId,
+      contractLineId: fixture.sharedContractLineId,
+      serviceId: fixture.productId,
+    });
+    expect(contractAssignmentsAfter).toHaveLength(1);
+    expect(contractAssignmentsAfter[0].assignment_id).toBe(priorContractAssignment.assignment_id);
+    expect(contractAssignmentsAfter[0].effective_end).toBeNull();
   });
 });

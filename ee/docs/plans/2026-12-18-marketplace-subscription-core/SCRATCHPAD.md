@@ -108,10 +108,10 @@ The release gate is a draft and final invoice replay plus a real workflow run us
 - **Verification results:**
   - `npx vitest run --root server src/test/unit/integrations/marketplaceProviderRegistry.test.ts src/test/unit/integrations/marketplaceCatalogMapping.test.ts src/test/unit/integrations/marketplacePricingPolicy.test.ts ../packages/db/src/lib/tenantTableManifest.golden.test.ts ../packages/db/src/lib/tenantTableManifest.scope.test.ts --coverage.enabled=false` — **5 files / 39 tests passed**
   - `TEMPORAL_TEST_SKIP_ENV_BOOTSTRAP=1 npx vitest run --root ee/temporal-workflows src/db/__tests__/tenantTableManifest.test.ts --coverage.enabled=false` — **1 file / 13 tests passed**
-  - `REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplaceEvidenceCore.integration.test.ts src/test/integration/marketplaceCatalogMapping.integration.test.ts src/test/integration/marketplacePricingPolicy.integration.test.ts --coverage.enabled=false` — **3 files / 15 tests passed** (S1: 5 tests, S4/T004: 6 tests, S6/T006: 4 tests)
+  - `REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplaceEvidenceCore.integration.test.ts src/test/integration/marketplaceCatalogMapping.integration.test.ts src/test/integration/marketplacePricingPolicy.integration.test.ts --coverage.enabled=false` — **3 files / 18 tests passed** (S1: 5 tests, S4/T004: 6 tests, S6/T006: 7 tests including unmapped/ambiguous offer rejection, multi-unit cost filtering & `unit_mismatch` diagnostics, and transactional atomicity rollback checks)
   - `npm run lint:migrations` / `node scripts/ci/migration-lint.mjs --files ee/server/migrations/20261218040000_create_marketplace_pricing_policies.cjs` — **0 violations, 0 undecided (1 file scanned)**
   - `npm run guard:citus-sql` — **passed**
-  - `npm run guard:ee-import-counterparts` — **passed** (10,183 files checked)
+  - `npm run guard:ee-import-counterparts` — **passed** (11,854 files checked)
   - `npx tsx scripts/validate-tenant-management.ts` against freshly migrated CE+EE DB — **passed** (692 deletion-order tables, 1,307 FKs verified)
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**

@@ -307,19 +307,23 @@ async function assertOfferMatchesProduct(
       `Supplier offer "${supplierOfferId}" was not found in tenant.`
     );
   }
-  if (offer.mapping_status === 'archived') {
+  if (offer.mapping_status !== 'mapped' || offer.service_id !== serviceId) {
     throw new MarketplacePricingError(
       'invalid_offer',
-      `Supplier offer "${supplierOfferId}" is archived and cannot be used as an active cost basis.`
-    );
-  }
-  if (offer.service_id !== null && offer.service_id !== serviceId) {
-    throw new MarketplacePricingError(
-      'invalid_offer',
-      `Supplier offer "${supplierOfferId}" is mapped to product "${offer.service_id}", not "${serviceId}".`
+      `Supplier offer "${supplierOfferId}" must be mapped to product "${serviceId}" (got mapping_status="${offer.mapping_status}", service_id="${offer.service_id ?? 'null'}").`
     );
   }
   return offer;
+}
+
+async function runInTransaction<T>(
+  conn: Knex | Knex.Transaction,
+  work: (trx: Knex.Transaction) => Promise<T>
+): Promise<T> {
+  if ((conn as { isTransaction?: boolean }).isTransaction) {
+    return work(conn as Knex.Transaction);
+  }
+  return conn.transaction(work);
 }
 
 function intervalsOverlap(
@@ -459,75 +463,77 @@ export async function createPricingPolicy(
     ? validatePolicyVersionParams(input.initialVersion)
     : null;
 
-  const tables = marketplacePricingTables(conn, tenant);
-  const nowIso = new Date().toISOString();
+  return runInTransaction(conn, async (trx) => {
+    const tables = marketplacePricingTables(trx, tenant);
+    const nowIso = new Date().toISOString();
 
-  let policy: MarketplacePricingPolicyRow;
-  try {
-    const [inserted] = await tables
-      .policies()
-      .insert({
-        tenant,
-        ...(input.policyId ? { policy_id: input.policyId } : {}),
-        policy_key: policyKey,
-        policy_name: policyName,
-        description: input.description?.trim() || null,
-        status,
-        created_by: input.createdBy?.trim() || null,
-        metadata: JSON.stringify(input.metadata ?? {}) as unknown as Record<string, unknown>,
-        created_at: nowIso,
-        updated_at: nowIso,
-      })
-      .returning('*');
-    policy = inserted;
-  } catch (error) {
-    const dbErr = error as { code?: string; constraint?: string };
-    if (
-      dbErr?.code === '23505' &&
-      stripCitusShardSuffix(dbErr.constraint) === 'marketplace_pricing_policies_key_ux'
-    ) {
-      throw new MarketplacePricingError(
-        'duplicate_conflict',
-        `A pricing policy with policyKey "${policyKey}" already exists in tenant.`
-      );
+    let policy: MarketplacePricingPolicyRow;
+    try {
+      const [inserted] = await tables
+        .policies()
+        .insert({
+          tenant,
+          ...(input.policyId ? { policy_id: input.policyId } : {}),
+          policy_key: policyKey,
+          policy_name: policyName,
+          description: input.description?.trim() || null,
+          status,
+          created_by: input.createdBy?.trim() || null,
+          metadata: JSON.stringify(input.metadata ?? {}) as unknown as Record<string, unknown>,
+          created_at: nowIso,
+          updated_at: nowIso,
+        })
+        .returning('*');
+      policy = inserted;
+    } catch (error) {
+      const dbErr = error as { code?: string; constraint?: string };
+      if (
+        dbErr?.code === '23505' &&
+        stripCitusShardSuffix(dbErr.constraint) === 'marketplace_pricing_policies_key_ux'
+      ) {
+        throw new MarketplacePricingError(
+          'duplicate_conflict',
+          `A pricing policy with policyKey "${policyKey}" already exists in tenant.`
+        );
+      }
+      throw error;
     }
-    throw error;
-  }
 
-  let initialVersion: MarketplacePricingPolicyVersionRow | null = null;
-  if (validatedInitial && input.initialVersion) {
-    const [insertedVersion] = await tables
-      .policyVersions()
-      .insert({
-        tenant,
-        ...(input.initialVersion.policyVersionId
-          ? { policy_version_id: input.initialVersion.policyVersionId }
-          : {}),
-        policy_id: policy.policy_id,
-        version_number: 1,
-        pricing_mode: validatedInitial.pricingMode,
-        rate_decimal: validatedInitial.rateDecimal,
-        fixed_unit_price: validatedInitial.fixedUnitPrice,
-        fixed_unit_rate_minor_units: validatedInitial.fixedUnitRateMinorUnits,
-        currency_code: validatedInitial.currencyCode,
-        unit_of_measure: validatedInitial.unitOfMeasure,
-        cost_authority_policy: validatedInitial.costAuthorityPolicy,
-        repricing_timing: validatedInitial.repricingTiming,
-        auto_apply: validatedInitial.autoApply,
-        effective_start: validatedInitial.effectiveStartIso,
-        effective_end: validatedInitial.effectiveEndIso,
-        created_by: input.initialVersion.createdBy?.trim() || input.createdBy?.trim() || null,
-        created_at: nowIso,
-        metadata: JSON.stringify(input.initialVersion.metadata ?? {}) as unknown as Record<
-          string,
-          unknown
-        >,
-      })
-      .returning('*');
-    initialVersion = insertedVersion;
-  }
+    let initialVersion: MarketplacePricingPolicyVersionRow | null = null;
+    if (validatedInitial && input.initialVersion) {
+      const [insertedVersion] = await tables
+        .policyVersions()
+        .insert({
+          tenant,
+          ...(input.initialVersion.policyVersionId
+            ? { policy_version_id: input.initialVersion.policyVersionId }
+            : {}),
+          policy_id: policy.policy_id,
+          version_number: 1,
+          pricing_mode: validatedInitial.pricingMode,
+          rate_decimal: validatedInitial.rateDecimal,
+          fixed_unit_price: validatedInitial.fixedUnitPrice,
+          fixed_unit_rate_minor_units: validatedInitial.fixedUnitRateMinorUnits,
+          currency_code: validatedInitial.currencyCode,
+          unit_of_measure: validatedInitial.unitOfMeasure,
+          cost_authority_policy: validatedInitial.costAuthorityPolicy,
+          repricing_timing: validatedInitial.repricingTiming,
+          auto_apply: validatedInitial.autoApply,
+          effective_start: validatedInitial.effectiveStartIso,
+          effective_end: validatedInitial.effectiveEndIso,
+          created_by: input.initialVersion.createdBy?.trim() || input.createdBy?.trim() || null,
+          created_at: nowIso,
+          metadata: JSON.stringify(input.initialVersion.metadata ?? {}) as unknown as Record<
+            string,
+            unknown
+          >,
+        })
+        .returning('*');
+      initialVersion = insertedVersion;
+    }
 
-  return { policy, initialVersion };
+    return { policy, initialVersion };
+  });
 }
 
 export interface CreatePricingPolicyVersionInput extends CreatePricingPolicyVersionParams {
@@ -700,24 +706,6 @@ export async function assignProductPricingPolicy(
   tenant: string,
   input: AssignProductPricingPolicyInput
 ): Promise<MarketplacePricingPolicyAssignmentRow> {
-  await assertCanonicalProduct(conn, tenant, input.serviceId);
-  const policy = await getPricingPolicy(conn, tenant, input.policyId);
-  if (!policy) {
-    throw new MarketplacePricingError(
-      'policy_not_found',
-      `Pricing policy "${input.policyId}" was not found in tenant.`
-    );
-  }
-  if (policy.status !== 'active') {
-    throw new MarketplacePricingError(
-      'policy_archived',
-      `Pricing policy "${input.policyId}" is archived and cannot be assigned.`
-    );
-  }
-  if (input.supplierOfferId) {
-    await assertOfferMatchesProduct(conn, tenant, input.supplierOfferId, input.serviceId);
-  }
-
   const costAuthorityPolicy =
     input.costAuthorityPolicy != null
       ? assertPricingCostAuthority(input.costAuthorityPolicy)
@@ -734,94 +722,114 @@ export async function assignProductPricingPolicy(
     'effectiveEnd'
   );
 
-  const tables = marketplacePricingTables(conn, tenant);
-  const nowIso = new Date().toISOString();
-  const toClose: MarketplacePricingPolicyAssignmentRow[] = [];
-
-  if (status === 'active') {
-    const existingActive = await tables
-      .assignments()
-      .where({
-        scope_kind: 'product',
-        service_id: input.serviceId,
-        status: 'active',
-      });
-    for (const row of existingActive) {
-      const existingStartMs = new Date(row.effective_start).getTime();
-      const existingEndMs =
-        row.effective_end != null ? new Date(row.effective_end).getTime() : null;
-      if (
-        (input.closePriorOpenEnded ?? true) &&
-        existingStartMs < interval.startMs &&
-        existingEndMs === null
-      ) {
-        toClose.push(row);
-        continue;
-      }
-      if (intervalsOverlap(existingStartMs, existingEndMs, interval.startMs, interval.endMs)) {
-        throw new MarketplacePricingError(
-          'overlapping_assignment',
-          `Product "${input.serviceId}" already has an overlapping active pricing policy assignment (${row.assignment_id}).`
-        );
-      }
-    }
-  }
-
-  for (const row of toClose) {
-    await tables
-      .assignments()
-      .where({ assignment_id: row.assignment_id })
-      .update({
-        effective_end: interval.startIso,
-        updated_at: nowIso,
-      });
-  }
-
-  try {
-    const [created] = await tables
-      .assignments()
-      .insert({
-        tenant,
-        ...(input.assignmentId ? { assignment_id: input.assignmentId } : {}),
-        scope_kind: 'product',
-        service_id: input.serviceId,
-        client_contract_id: null,
-        contract_line_id: null,
-        config_id: null,
-        pricing_override_mode: 'policy',
-        policy_id: input.policyId,
-        fixed_unit_price: null,
-        fixed_unit_rate_minor_units: null,
-        fixed_currency_code: null,
-        fixed_unit_of_measure: null,
-        supplier_offer_id: input.supplierOfferId ?? null,
-        cost_authority_policy: costAuthorityPolicy,
-        repricing_timing_override: repricingTimingOverride,
-        effective_start: interval.startIso,
-        effective_end: interval.endIso,
-        status,
-        assigned_by: input.assignedBy?.trim() || null,
-        assignment_note: input.assignmentNote?.trim() || null,
-        metadata: JSON.stringify(input.metadata ?? {}) as unknown as Record<string, unknown>,
-        created_at: nowIso,
-        updated_at: nowIso,
-      })
-      .returning('*');
-    return created;
-  } catch (error) {
-    const dbErr = error as { code?: string; constraint?: string };
-    if (
-      dbErr?.code === '23505' &&
-      stripCitusShardSuffix(dbErr.constraint) ===
-        'marketplace_pricing_assignments_product_active_ux'
-    ) {
+  return runInTransaction(conn, async (trx) => {
+    await assertCanonicalProduct(trx, tenant, input.serviceId);
+    const policy = await getPricingPolicy(trx, tenant, input.policyId);
+    if (!policy) {
       throw new MarketplacePricingError(
-        'overlapping_assignment',
-        `Product "${input.serviceId}" already has an active pricing policy assignment starting at ${interval.startIso}.`
+        'policy_not_found',
+        `Pricing policy "${input.policyId}" was not found in tenant.`
       );
     }
-    throw error;
-  }
+    if (policy.status !== 'active') {
+      throw new MarketplacePricingError(
+        'policy_archived',
+        `Pricing policy "${input.policyId}" is archived and cannot be assigned.`
+      );
+    }
+    if (input.supplierOfferId) {
+      await assertOfferMatchesProduct(trx, tenant, input.supplierOfferId, input.serviceId);
+    }
+
+    const tables = marketplacePricingTables(trx, tenant);
+    const nowIso = new Date().toISOString();
+    const toClose: MarketplacePricingPolicyAssignmentRow[] = [];
+
+    if (status === 'active') {
+      const existingActive = await tables
+        .assignments()
+        .where({
+          scope_kind: 'product',
+          service_id: input.serviceId,
+          status: 'active',
+        });
+      for (const row of existingActive) {
+        const existingStartMs = new Date(row.effective_start).getTime();
+        const existingEndMs =
+          row.effective_end != null ? new Date(row.effective_end).getTime() : null;
+        if (
+          (input.closePriorOpenEnded ?? true) &&
+          existingStartMs < interval.startMs &&
+          existingEndMs === null
+        ) {
+          toClose.push(row);
+          continue;
+        }
+        if (intervalsOverlap(existingStartMs, existingEndMs, interval.startMs, interval.endMs)) {
+          throw new MarketplacePricingError(
+            'overlapping_assignment',
+            `Product "${input.serviceId}" already has an overlapping active pricing policy assignment (${row.assignment_id}).`
+          );
+        }
+      }
+    }
+
+    for (const row of toClose) {
+      await tables
+        .assignments()
+        .where({ assignment_id: row.assignment_id })
+        .update({
+          effective_end: interval.startIso,
+          updated_at: nowIso,
+        });
+    }
+
+    try {
+      const [created] = await tables
+        .assignments()
+        .insert({
+          tenant,
+          ...(input.assignmentId ? { assignment_id: input.assignmentId } : {}),
+          scope_kind: 'product',
+          service_id: input.serviceId,
+          client_contract_id: null,
+          contract_line_id: null,
+          config_id: null,
+          pricing_override_mode: 'policy',
+          policy_id: input.policyId,
+          fixed_unit_price: null,
+          fixed_unit_rate_minor_units: null,
+          fixed_currency_code: null,
+          fixed_unit_of_measure: null,
+          supplier_offer_id: input.supplierOfferId ?? null,
+          cost_authority_policy: costAuthorityPolicy,
+          repricing_timing_override: repricingTimingOverride,
+          effective_start: interval.startIso,
+          effective_end: interval.endIso,
+          status,
+          assigned_by: input.assignedBy?.trim() || null,
+          assignment_note: input.assignmentNote?.trim() || null,
+          metadata: JSON.stringify(input.metadata ?? {}) as unknown as Record<string, unknown>,
+          created_at: nowIso,
+          updated_at: nowIso,
+        })
+        .returning('*');
+      return created;
+    } catch (error) {
+      const dbErr = error as { code?: string; constraint?: string };
+      if (
+        dbErr?.code === '23505' &&
+        stripCitusShardSuffix(dbErr.constraint) ===
+          'marketplace_pricing_assignments_product_active_ux'
+      ) {
+        throw new MarketplacePricingError(
+          'overlapping_assignment',
+          `Product "${input.serviceId}" already has an active pricing policy assignment starting at ${interval.startIso}.`
+        );
+      }
+      throw error;
+    }
+  });
 }
 
 export interface AssignContractItemPricingPolicyInput {
@@ -852,14 +860,6 @@ export async function assignContractItemPricingPolicy(
   tenant: string,
   input: AssignContractItemPricingPolicyInput
 ): Promise<MarketplacePricingPolicyAssignmentRow> {
-  await assertCanonicalProduct(conn, tenant, input.serviceId);
-  await assertContractItemScope(conn, tenant, {
-    clientContractId: input.clientContractId,
-    contractLineId: input.contractLineId,
-    serviceId: input.serviceId,
-    configId: input.configId ?? null,
-  });
-
   const overrideMode = assertPricingOverrideMode(
     input.pricingOverrideMode ?? (input.fixedUnitPrice != null ? 'fixed_rate' : 'policy')
   );
@@ -884,19 +884,6 @@ export async function assignContractItemPricingPolicy(
       throw new MarketplacePricingError(
         'invalid_fixed_price',
         'fixedUnitPrice and fixedCurrencyCode must be omitted when pricingOverrideMode is "policy".'
-      );
-    }
-    const policy = await getPricingPolicy(conn, tenant, input.policyId);
-    if (!policy) {
-      throw new MarketplacePricingError(
-        'policy_not_found',
-        `Pricing policy "${input.policyId}" was not found in tenant.`
-      );
-    }
-    if (policy.status !== 'active') {
-      throw new MarketplacePricingError(
-        'policy_archived',
-        `Pricing policy "${input.policyId}" is archived and cannot be assigned.`
       );
     }
     policyId = input.policyId;
@@ -928,10 +915,6 @@ export async function assignContractItemPricingPolicy(
     fixedCurrencyCode = validatedFixed.currencyCode;
   }
 
-  if (input.supplierOfferId) {
-    await assertOfferMatchesProduct(conn, tenant, input.supplierOfferId, input.serviceId);
-  }
-
   const costAuthorityPolicy =
     input.costAuthorityPolicy != null
       ? assertPricingCostAuthority(input.costAuthorityPolicy)
@@ -948,101 +931,131 @@ export async function assignContractItemPricingPolicy(
     'effectiveEnd'
   );
 
-  const tables = marketplacePricingTables(conn, tenant);
-  const nowIso = new Date().toISOString();
-  const toClose: MarketplacePricingPolicyAssignmentRow[] = [];
-
-  if (status === 'active') {
-    const query = tables.assignments().where({
-      scope_kind: 'contract_item',
-      client_contract_id: input.clientContractId,
-      contract_line_id: input.contractLineId,
-      service_id: input.serviceId,
-      status: 'active',
+  return runInTransaction(conn, async (trx) => {
+    await assertCanonicalProduct(trx, tenant, input.serviceId);
+    await assertContractItemScope(trx, tenant, {
+      clientContractId: input.clientContractId,
+      contractLineId: input.contractLineId,
+      serviceId: input.serviceId,
+      configId: input.configId ?? null,
     });
-    if (input.configId) {
-      query.andWhere({ config_id: input.configId });
-    } else {
-      query.whereNull('config_id');
-    }
-    const existingActive = await query;
-    for (const row of existingActive) {
-      const existingStartMs = new Date(row.effective_start).getTime();
-      const existingEndMs =
-        row.effective_end != null ? new Date(row.effective_end).getTime() : null;
-      if (
-        (input.closePriorOpenEnded ?? true) &&
-        existingStartMs < interval.startMs &&
-        existingEndMs === null
-      ) {
-        toClose.push(row);
-        continue;
-      }
-      if (intervalsOverlap(existingStartMs, existingEndMs, interval.startMs, interval.endMs)) {
+
+    if (policyId !== null) {
+      const policy = await getPricingPolicy(trx, tenant, policyId);
+      if (!policy) {
         throw new MarketplacePricingError(
-          'overlapping_assignment',
-          `Contract item (clientContract=${input.clientContractId}, line=${input.contractLineId}, service=${input.serviceId}) already has an overlapping active pricing assignment (${row.assignment_id}).`
+          'policy_not_found',
+          `Pricing policy "${policyId}" was not found in tenant.`
+        );
+      }
+      if (policy.status !== 'active') {
+        throw new MarketplacePricingError(
+          'policy_archived',
+          `Pricing policy "${policyId}" is archived and cannot be assigned.`
         );
       }
     }
-  }
 
-  for (const row of toClose) {
-    await tables
-      .assignments()
-      .where({ assignment_id: row.assignment_id })
-      .update({
-        effective_end: interval.startIso,
-        updated_at: nowIso,
-      });
-  }
+    if (input.supplierOfferId) {
+      await assertOfferMatchesProduct(trx, tenant, input.supplierOfferId, input.serviceId);
+    }
 
-  try {
-    const [created] = await tables
-      .assignments()
-      .insert({
-        tenant,
-        ...(input.assignmentId ? { assignment_id: input.assignmentId } : {}),
+    const tables = marketplacePricingTables(trx, tenant);
+    const nowIso = new Date().toISOString();
+    const toClose: MarketplacePricingPolicyAssignmentRow[] = [];
+
+    if (status === 'active') {
+      const query = tables.assignments().where({
         scope_kind: 'contract_item',
-        service_id: input.serviceId,
         client_contract_id: input.clientContractId,
         contract_line_id: input.contractLineId,
-        config_id: input.configId ?? null,
-        pricing_override_mode: overrideMode,
-        policy_id: policyId,
-        fixed_unit_price: fixedUnitPrice,
-        fixed_unit_rate_minor_units: fixedUnitRateMinorUnits,
-        fixed_currency_code: fixedCurrencyCode,
-        fixed_unit_of_measure: fixedUnitOfMeasure,
-        supplier_offer_id: input.supplierOfferId ?? null,
-        cost_authority_policy: costAuthorityPolicy,
-        repricing_timing_override: repricingTimingOverride,
-        effective_start: interval.startIso,
-        effective_end: interval.endIso,
-        status,
-        assigned_by: input.assignedBy?.trim() || null,
-        assignment_note: input.assignmentNote?.trim() || null,
-        metadata: JSON.stringify(input.metadata ?? {}) as unknown as Record<string, unknown>,
-        created_at: nowIso,
-        updated_at: nowIso,
-      })
-      .returning('*');
-    return created;
-  } catch (error) {
-    const dbErr = error as { code?: string; constraint?: string };
-    const constraint = stripCitusShardSuffix(dbErr?.constraint);
-    if (
-      dbErr?.code === '23505' &&
-      (constraint === 'marketplace_pricing_assignments_contract_item_no_cfg_ux' ||
-        constraint === 'marketplace_pricing_assignments_contract_item_cfg_ux')
-    ) {
-      throw new MarketplacePricingError(
-        'overlapping_assignment',
-        `Contract item already has an active pricing assignment starting at ${interval.startIso}.`
-      );
+        service_id: input.serviceId,
+        status: 'active',
+      });
+      if (input.configId) {
+        query.andWhere({ config_id: input.configId });
+      } else {
+        query.whereNull('config_id');
+      }
+      const existingActive = await query;
+      for (const row of existingActive) {
+        const existingStartMs = new Date(row.effective_start).getTime();
+        const existingEndMs =
+          row.effective_end != null ? new Date(row.effective_end).getTime() : null;
+        if (
+          (input.closePriorOpenEnded ?? true) &&
+          existingStartMs < interval.startMs &&
+          existingEndMs === null
+        ) {
+          toClose.push(row);
+          continue;
+        }
+        if (intervalsOverlap(existingStartMs, existingEndMs, interval.startMs, interval.endMs)) {
+          throw new MarketplacePricingError(
+            'overlapping_assignment',
+            `Contract item (clientContract=${input.clientContractId}, line=${input.contractLineId}, service=${input.serviceId}) already has an overlapping active pricing assignment (${row.assignment_id}).`
+          );
+        }
+      }
     }
-    throw error;
-  }
+
+    for (const row of toClose) {
+      await tables
+        .assignments()
+        .where({ assignment_id: row.assignment_id })
+        .update({
+          effective_end: interval.startIso,
+          updated_at: nowIso,
+        });
+    }
+
+    try {
+      const [created] = await tables
+        .assignments()
+        .insert({
+          tenant,
+          ...(input.assignmentId ? { assignment_id: input.assignmentId } : {}),
+          scope_kind: 'contract_item',
+          service_id: input.serviceId,
+          client_contract_id: input.clientContractId,
+          contract_line_id: input.contractLineId,
+          config_id: input.configId ?? null,
+          pricing_override_mode: overrideMode,
+          policy_id: policyId,
+          fixed_unit_price: fixedUnitPrice,
+          fixed_unit_rate_minor_units: fixedUnitRateMinorUnits,
+          fixed_currency_code: fixedCurrencyCode,
+          fixed_unit_of_measure: fixedUnitOfMeasure,
+          supplier_offer_id: input.supplierOfferId ?? null,
+          cost_authority_policy: costAuthorityPolicy,
+          repricing_timing_override: repricingTimingOverride,
+          effective_start: interval.startIso,
+          effective_end: interval.endIso,
+          status,
+          assigned_by: input.assignedBy?.trim() || null,
+          assignment_note: input.assignmentNote?.trim() || null,
+          metadata: JSON.stringify(input.metadata ?? {}) as unknown as Record<string, unknown>,
+          created_at: nowIso,
+          updated_at: nowIso,
+        })
+        .returning('*');
+      return created;
+    } catch (error) {
+      const dbErr = error as { code?: string; constraint?: string };
+      const constraint = stripCitusShardSuffix(dbErr?.constraint);
+      if (
+        dbErr?.code === '23505' &&
+        (constraint === 'marketplace_pricing_assignments_contract_item_no_cfg_ux' ||
+          constraint === 'marketplace_pricing_assignments_contract_item_cfg_ux')
+      ) {
+        throw new MarketplacePricingError(
+          'overlapping_assignment',
+          `Contract item already has an active pricing assignment starting at ${interval.startIso}.`
+        );
+      }
+      throw error;
+    }
+  });
 }
 
 export async function listPricingPolicyAssignments(
@@ -1900,6 +1913,22 @@ export async function evaluateMarketplacePricing(
       ? assertPricingCurrencyCode(input.targetCurrencyCode, 'targetCurrencyCode')
       : policyVersion!.currency_code ?? undefined;
 
+  const expectedUnit =
+    input.expectedUnitOfMeasure != null
+      ? assertPricingNonEmptyString(input.expectedUnitOfMeasure, 'expectedUnitOfMeasure')
+      : null;
+  if (
+    expectedUnit !== null &&
+    policyVersion!.unit_of_measure !== null &&
+    expectedUnit !== policyVersion!.unit_of_measure
+  ) {
+    throw new MarketplacePricingError(
+      'unit_mismatch',
+      `Requested expectedUnitOfMeasure "${expectedUnit}" conflicts with policy unit "${policyVersion!.unit_of_measure}".`
+    );
+  }
+  const constrainedUnit = expectedUnit ?? policyVersion!.unit_of_measure ?? undefined;
+
   const effectiveCostAuthority =
     input.costAuthorityOverride !== undefined
       ? input.costAuthorityOverride
@@ -1916,6 +1945,7 @@ export async function evaluateMarketplacePricing(
     supplierOfferId: selectedOffer.supplier_offer_id,
     asOf: asOfIso,
     currencyCode: constrainedCurrency,
+    unit: constrainedUnit,
     entryKind: costEntryKind,
     sourceAuthorityOverride: effectiveCostAuthority,
     preferFinalOverEstimated,
@@ -1935,30 +1965,93 @@ export async function evaluateMarketplacePricing(
         `Multiple cost sources (${costResolution.competingSources.join(', ')}) compete on offer "${selectedOffer.supplier_offer_id}" without an explicit cost authority policy.`
     );
   }
-  if (costResolution.status === 'missing' && constrainedCurrency !== undefined) {
-    // Distinguish currency mismatch (cost exists in another currency) from truly missing cost.
-    const unconstrained = await resolveEffectiveOfferCost(conn, tenant, {
-      supplierOfferId: selectedOffer.supplier_offer_id,
-      asOf: asOfIso,
-      entryKind: costEntryKind,
-      sourceAuthorityOverride: effectiveCostAuthority,
-      preferFinalOverEstimated,
-    });
-    if (
-      unconstrained.status === 'resolved' &&
-      unconstrained.effectiveCost &&
-      unconstrained.effectiveCost.currency_code !== constrainedCurrency
-    ) {
-      throw new MarketplacePricingError(
-        'currency_mismatch',
-        `Required currency "${constrainedCurrency}" does not match effective offer cost currency "${unconstrained.effectiveCost.currency_code}" (FX is never inferred).`
-      );
+  if (costResolution.status === 'missing') {
+    if (constrainedUnit !== undefined) {
+      // Distinguish unit mismatch (an active cost in the required currency exists in another unit)
+      // from truly missing cost.
+      const unitProbe = await resolveEffectiveOfferCost(conn, tenant, {
+        supplierOfferId: selectedOffer.supplier_offer_id,
+        asOf: asOfIso,
+        currencyCode: constrainedCurrency,
+        entryKind: costEntryKind,
+        sourceAuthorityOverride: effectiveCostAuthority,
+        preferFinalOverEstimated,
+      });
+      if (
+        unitProbe.status === 'resolved' &&
+        unitProbe.effectiveCost &&
+        unitProbe.effectiveCost.unit !== constrainedUnit
+      ) {
+        throw new MarketplacePricingError(
+          'unit_mismatch',
+          `Required unit "${constrainedUnit}" does not match effective offer cost unit "${unitProbe.effectiveCost.unit}".`
+        );
+      }
+      if (
+        unitProbe.candidates.length > 0 &&
+        unitProbe.candidates.every((c) => c.unit !== constrainedUnit)
+      ) {
+        const availableUnits = Array.from(
+          new Set(unitProbe.candidates.map((c) => c.unit))
+        ).sort();
+        throw new MarketplacePricingError(
+          'unit_mismatch',
+          `Required unit "${constrainedUnit}" was not found; available active units are ${availableUnits.join(', ')}.`
+        );
+      }
     }
-    if (unconstrained.status === 'currency_conflict') {
-      throw new MarketplacePricingError(
-        'currency_mismatch',
-        `Required currency "${constrainedCurrency}" was not found; available currencies are ${unconstrained.competingCurrencies.join(', ')}.`
-      );
+
+    if (constrainedCurrency !== undefined) {
+      // Distinguish currency mismatch (cost exists in another currency) from truly missing cost.
+      const currencyProbe = await resolveEffectiveOfferCost(conn, tenant, {
+        supplierOfferId: selectedOffer.supplier_offer_id,
+        asOf: asOfIso,
+        unit: constrainedUnit,
+        entryKind: costEntryKind,
+        sourceAuthorityOverride: effectiveCostAuthority,
+        preferFinalOverEstimated,
+      });
+      if (
+        currencyProbe.status === 'resolved' &&
+        currencyProbe.effectiveCost &&
+        currencyProbe.effectiveCost.currency_code !== constrainedCurrency
+      ) {
+        throw new MarketplacePricingError(
+          'currency_mismatch',
+          `Required currency "${constrainedCurrency}" does not match effective offer cost currency "${currencyProbe.effectiveCost.currency_code}" (FX is never inferred).`
+        );
+      }
+      if (currencyProbe.status === 'currency_conflict') {
+        throw new MarketplacePricingError(
+          'currency_mismatch',
+          `Required currency "${constrainedCurrency}" was not found; available currencies are ${currencyProbe.competingCurrencies.join(', ')}.`
+        );
+      }
+      if (constrainedUnit !== undefined && currencyProbe.status === 'missing') {
+        const fullProbe = await resolveEffectiveOfferCost(conn, tenant, {
+          supplierOfferId: selectedOffer.supplier_offer_id,
+          asOf: asOfIso,
+          entryKind: costEntryKind,
+          sourceAuthorityOverride: effectiveCostAuthority,
+          preferFinalOverEstimated,
+        });
+        if (
+          fullProbe.status === 'resolved' &&
+          fullProbe.effectiveCost &&
+          fullProbe.effectiveCost.currency_code !== constrainedCurrency
+        ) {
+          throw new MarketplacePricingError(
+            'currency_mismatch',
+            `Required currency "${constrainedCurrency}" does not match effective offer cost currency "${fullProbe.effectiveCost.currency_code}" (FX is never inferred).`
+          );
+        }
+        if (fullProbe.status === 'currency_conflict') {
+          throw new MarketplacePricingError(
+            'currency_mismatch',
+            `Required currency "${constrainedCurrency}" was not found; available currencies are ${fullProbe.competingCurrencies.join(', ')}.`
+          );
+        }
+      }
     }
   }
 
