@@ -643,3 +643,5 @@ rates. Purchase orders, vendor bills and stock are refused too. The full list is
   are set up again at the destination.
 - FR59. Scheduled reports, with their run history, are declared the same way. Nothing starts emailing
   reports from the destination until someone there schedules it.
+- FR60. The link between a ticket comment and the time logged with it is declared the same way. The
+  comment and the time entry are both restored, with their amounts, so no balance depends on the link.

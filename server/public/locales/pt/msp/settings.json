@@ -2768,6 +2768,7 @@
         "ticket_templates": "Modelos de ticket",
         "recurring_tickets": "Tickets recorrentes",
         "ticket_followers": "Observadores, vínculos e agrupamentos de tickets",
+        "comment_time": "Vínculos entre comentários de tickets e lançamentos de horas",
         "board_rules": "Regras de encerramento, notificação e escalonamento de tickets",
         "canned_responses": "Respostas prontas",
         "surveys": "Pesquisas e respostas",

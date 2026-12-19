@@ -1321,5 +1321,14 @@
       "F113"
     ],
     "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T140",
+    "description": "DB: a tenant with time logged from a ticket comment declares the link, exports the comment and the time entry, and the transfer preflight reports no blocking exclusion.",
+    "implemented": true,
+    "featureIds": [
+      "F114"
+    ],
+    "commitGroup": "transfer-billing-spec"
   }
 ]

@@ -502,9 +502,20 @@ describe('billing details of a full transfer', () => {
     const renewalRules = await db.schema.hasTable('marketplace_renewal_window_rules');
     if (renewalRules) await add('marketplace_renewal_window_rules', { scope_kind: 'tenant', lead_days: 30 });
     await add('report_schedules', { report_id: 'billing', name: 'Weekly', recurrence: { frequency: 'weekly', weekday: 1 }, owner_user_id: id.user, created_by: id.user });
+    // The comment and the time both travel; only which was logged with which does not.
+    const comment = randomUUID(), thread = randomUUID();
+    await add('comment_threads', { thread_id: thread, ticket_id: id.ticket, root_comment_id: comment, is_internal: true });
+    await add('comments', { comment_id: comment, thread_id: thread, ticket_id: id.ticket, user_id: id.user, author_type: 'internal', note: 'Reset the router', is_internal: true, is_resolution: false });
+    await add('comment_time_entries', { comment_id: comment, entry_id: id.time });
     const { path, notes } = await exportPackage(source, 'supported-again');
     expect(blocking(notes)).toEqual([]);
     expect(notes).toContainEqual(expect.objectContaining({ code: 'RECORDS_NOT_CARRIED', entity: 'report_schedules' }));
+    expect(notes).toContainEqual(expect.objectContaining({ code: 'RECORDS_NOT_CARRIED', entity: 'comment_time' }));
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.allRows('ticket_comments').map(row => row.source_record_id)).toEqual([comment]);
+      expect(reader.allRows('time_records').map(row => row.source_record_id)).toContain(id.time);
+    } finally { reader.close(); }
     expect(notes.some(note => note.code === 'RECORDS_NOT_CARRIED' && note.entity === 'marketplace_renewals')).toBe(renewalRules);
     expect((await preflightWorkspaceTransfer(db, path, randomUUID())).issues.map(issue => issue.code)).not.toContain('TRANSFER_EXCLUSIONS');
   }, 180_000);

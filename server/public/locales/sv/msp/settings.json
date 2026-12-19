@@ -2768,6 +2768,7 @@
         "ticket_templates": "Ärendemallar",
         "recurring_tickets": "Återkommande ärenden",
         "ticket_followers": "Bevakare, länkar och buntar för ärenden",
+        "comment_time": "Länkar mellan ärendekommentarer och tidposter",
         "board_rules": "Regler för stängning, avisering och eskalering av ärenden",
         "canned_responses": "Standardsvar",
         "surveys": "Enkäter och svar",

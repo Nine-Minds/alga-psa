@@ -1723,3 +1723,23 @@ materials, custom layouts, bucket usage, purchasing or stock. Many MSP tenants h
   and renewal rules showed the three English sentences without a column name. The row was temporary.
 
 **Not run:** Citus, a live pg-boss runner, two separately deployed installations.
+
+## Round: time logged with a ticket comment (2026-12-19)
+
+`origin/main` at `ba8c59acc1` is merged (`eda1c1612a`). It added `comment_time_entries`, the link between
+a ticket comment and the time logged with it, which had no export decision.
+
+It is its own acceptable area, "Links between ticket comments and time entries" (FR60). The comment and
+the time entry both travel, so no balance depends on the link. Carrying it would need a new AMP entity
+and format version. In a transferred tenant the comment no longer shows its logged time and the time
+entry no longer says "From comment".
+
+**Evidence**, two private Postgres 16 servers:
+
+- transfer suites: 31 passed on Community and 31 on Community + Enterprise; export handler 11; the six
+  `*.db.test.ts` files of the unit migrations folder, 21 on Community + Enterprise
+- unit migrations and settings: 1,342 passed; `jobs` 399; `test:i18n` exit 0; `jobs` and `server` typecheck
+- browser, refreshed slot app and Temporal worker: export `e93c5891-0e08-4747-8e82-7e627d33b086`, of a
+  tenant with one linked comment, completed and showed the new line in German, the login's language
+
+**Not run:** Citus, a live pg-boss runner, two separately deployed installations.

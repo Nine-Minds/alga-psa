@@ -1021,5 +1021,14 @@
       "FR58",
       "FR59"
     ]
+  },
+  {
+    "id": "F114",
+    "description": "Declare the links between ticket comments and the time entries logged with them as an area a transfer may go ahead without",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR60"
+    ]
   }
 ]
