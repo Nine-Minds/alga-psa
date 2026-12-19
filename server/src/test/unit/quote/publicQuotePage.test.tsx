@@ -1,10 +1,12 @@
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   resolve: vi.fn(),
   record: vi.fn(async () => true),
   load: vi.fn(),
+  branding: vi.fn(),
   generatePDF: vi.fn(async () => Buffer.from('%PDF-1.4')),
   recipientLocale: vi.fn(async () => 'en'),
 }));
@@ -21,8 +23,13 @@ vi.mock('@alga-psa/billing/services', () => ({
   createPDFGenerationService: () => ({ generatePDF: m.generatePDF }),
 }));
 vi.mock('@alga-psa/client-portal/components', () => ({ PublicQuoteReview: () => null }));
+// Keep the real generator without loading the tenancy actions barrel.
+vi.mock('@alga-psa/tenancy', async () => {
+  const actual = await vi.importActual<any>('@alga-psa/tenancy/lib/generateBrandingStyles');
+  return { generateBrandingStyles: actual.generateBrandingStyles };
+});
 vi.mock('@alga-psa/tenancy/actions/tenant-actions/getTenantBrandingByDomain', () => ({
-  getTenantBrandingByTenantId: async () => ({ clientName: 'Acme MSP', logoUrl: null }),
+  getTenantBrandingByTenantId: (...a: unknown[]) => m.branding(...a),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   resolveRequestLocale: async () => 'en',
@@ -51,7 +58,14 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.load.mockResolvedValue(view);
   m.recipientLocale.mockResolvedValue('en');
+  m.branding.mockResolvedValue({ clientName: 'Acme MSP', logoUrl: null });
 });
+
+const childElements = (el: React.ReactElement<any>) =>
+  React.Children.toArray(el.props.children) as React.ReactElement<any>[];
+
+const findReview = (el: React.ReactElement<any>) =>
+  childElements(el).find((child) => child && child.props && 'locale' in child.props);
 
 describe('public quote page reader', () => {
   const render = async () =>
@@ -61,7 +75,7 @@ describe('public quote page reader', () => {
     m.resolve.mockResolvedValue(okResult);
     m.recipientLocale.mockResolvedValue('de');
     const el = await render();
-    expect(el.props.locale).toBe('de');
+    expect(findReview(el)!.props.locale).toBe('de');
     expect(m.recipientLocale).toHaveBeenCalledWith({}, 't1', okResult.recipient);
     expect(m.resolve).toHaveBeenCalledTimes(1);
   });
@@ -70,7 +84,7 @@ describe('public quote page reader', () => {
     m.resolve.mockResolvedValue(okResult);
     m.recipientLocale.mockResolvedValue('kl');
     const el = await render();
-    expect(el.props.locale).toBe('en');
+    expect(findReview(el)!.props.locale).toBe('en');
   });
 
   it('never resolves a reader for a failed token', async () => {
@@ -107,6 +121,78 @@ describe('public quote page telemetry', () => {
     await expect(PublicQuotePage({ params: Promise.resolve({ token: TOKEN }) })).resolves.toBeTruthy();
     expect(JSON.stringify(spy.mock.calls)).not.toContain(TOKEN);
     spy.mockRestore();
+  });
+});
+
+describe('public quote page branding', () => {
+  const render = async () =>
+    (await PublicQuotePage({ params: Promise.resolve({ token: TOKEN }) })) as React.ReactElement<any>;
+
+  const colors = {
+    clientName: 'Acme',
+    logoUrl: null,
+    primaryColor: '#00AA00',
+    secondaryColor: '#0000AA',
+  };
+
+  it('T001 emits the tenant primary and secondary CSS variables when colors are set', async () => {
+    m.resolve.mockResolvedValue(okResult);
+    m.branding.mockResolvedValue(colors);
+
+    const html = renderToStaticMarkup(await render());
+
+    expect(html).toContain('id="server-tenant-branding-styles"');
+    expect(html).toContain('--color-primary-500: 0 170 0');
+    expect(html).toContain('--color-secondary-500: 0 0 170');
+  });
+
+  it('T002 emits no branding style when the tenant has no colors', async () => {
+    m.resolve.mockResolvedValue(okResult);
+    m.branding.mockResolvedValue({ clientName: 'Acme', logoUrl: null });
+
+    const html = renderToStaticMarkup(await render());
+
+    expect(html).not.toContain('server-tenant-branding-styles');
+    expect(html).not.toContain('--color-primary');
+  });
+
+  it('T002 emits no branding style when the portal follows the organization theme', async () => {
+    m.resolve.mockResolvedValue(okResult);
+    m.branding.mockResolvedValue({ primaryColor: '#00AA00', portalFollowsTheme: true });
+
+    const html = renderToStaticMarkup(await render());
+
+    expect(html).not.toContain('server-tenant-branding-styles');
+    expect(html).not.toContain('--color-primary');
+  });
+
+  it('T004 keeps the branding style on the decided (read-only) view', async () => {
+    m.resolve.mockResolvedValue({
+      ...okResult,
+      readOnly: true,
+      quote: { ...okResult.quote, status: 'accepted' },
+    });
+    m.load.mockResolvedValue({ quote: { quote_id: 'q1', status: 'accepted' }, items: [], locations: [] });
+    m.branding.mockResolvedValue(colors);
+
+    const html = renderToStaticMarkup(await render());
+
+    expect(html).toContain('id="server-tenant-branding-styles"');
+    expect(html).toContain('--color-primary-500: 0 170 0');
+  });
+
+  it('T004 brands the resolved-tenant unknown outcome page', async () => {
+    m.resolve.mockResolvedValue(okResult);
+    m.load.mockResolvedValue(null);
+    m.branding.mockResolvedValue(colors);
+
+    const el = await render();
+    const children = childElements(el);
+    const style = children.find((child) => child.props?.id === 'server-tenant-branding-styles');
+
+    expect(style).toBeTruthy();
+    expect(style!.props.dangerouslySetInnerHTML.__html).toContain('--color-primary-500: 0 170 0');
+    expect(children.some((child) => child.props?.outcome === 'unknown')).toBe(true);
   });
 });
 
