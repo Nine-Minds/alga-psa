@@ -754,6 +754,7 @@ export const QuoteItem = {
     delete (resolvedItem as { catalog_description?: string | null }).catalog_description;
     delete resolvedItem.image_document_id;
     delete resolvedItem.image_file_id;
+    delete resolvedItem.image_hidden;
     let imageSource: QuoteLineImageSource | null = options.imageSnapshot ? { copyOf: options.imageSnapshot } : null;
 
     const snapshotFromOptions =

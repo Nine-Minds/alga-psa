@@ -22,7 +22,7 @@ import { decideQuote, listQuoteDecisions } from '../services/quoteDecisionServic
 import { renderResolvedQuoteEmail, resolveQuoteEmail, type QuoteTemplateName } from '../lib/quoteEmailRendering';
 import { loadQuoteAcceptance } from '../lib/quoteAcceptance';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
-import { quoteLineImageOf, type QuoteLineImageChoice } from '@alga-psa/shared/lib/quotes/quoteLineImages';
+import { quoteLineImageOf, templateLineImageOf, type QuoteLineImageChoice } from '@alga-psa/shared/lib/quotes/quoteLineImages';
 import { attachQuoteLineImages, generatePendingQuoteImagePreviews, loadQuoteLineThumbnails } from '../services/quoteLineImageService';
 import { mapLoadedQuoteToViewModel, resolveQuoteAcceptedByName } from '../lib/adapters/quoteAdapters';
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
@@ -84,6 +84,7 @@ export type CreateQuoteFromTemplateItemInput = Partial<
     | 'catalog_description'
     | 'image_document_id'
     | 'image_file_id'
+    | 'image_hidden'
     | 'created_at'
     | 'updated_at'
   >
@@ -1308,7 +1309,12 @@ export async function copyQuoteItemsToQuote(
   tenant: string,
   targetQuoteId: string,
   sourceItems: IQuoteItem[],
-  options: { forceSelected?: boolean; createdBy?: string | null } = {}
+  options: {
+    forceSelected?: boolean;
+    createdBy?: string | null;
+    /** A line without a picture takes its product's current one, unless "No image" was chosen. */
+    fromTemplate?: boolean;
+  } = {}
 ): Promise<void> {
   const baseItems = sourceItems.filter((item) => !item.is_discount);
   const discountItems = sourceItems.filter((item) => item.is_discount);
@@ -1346,7 +1352,7 @@ export async function copyQuoteItemsToQuote(
       created_by: options.createdBy,
     }, {
       catalogDescriptionSnapshot: sourceItem.catalog_description ?? null,
-      imageSnapshot: quoteLineImageOf(sourceItem),
+      imageSnapshot: options.fromTemplate ? templateLineImageOf(sourceItem) : quoteLineImageOf(sourceItem),
     });
   };
 
@@ -1575,7 +1581,7 @@ export const createQuoteFromTemplate = withAuth(async (
           ...item,
           location_id: resolveLocationId(item.location_id),
         })),
-        { createdBy: actorUserId },
+        { createdBy: actorUserId, fromTemplate: true },
       );
     }
 

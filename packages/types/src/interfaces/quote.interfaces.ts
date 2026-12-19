@@ -71,6 +71,8 @@ export interface IQuoteItem extends TenantEntity {
   image_document_id?: string | null;
   /** The stored preview the quote shows; null while that preview is still being made. Server-written. */
   image_file_id?: string | null;
+  /** "No image" was chosen on this line. */
+  image_hidden?: boolean | null;
   created_by?: string | null;
   updated_by?: string | null;
   created_at?: ISO8601String;

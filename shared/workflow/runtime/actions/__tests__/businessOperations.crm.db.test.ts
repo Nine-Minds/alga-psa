@@ -1384,6 +1384,44 @@ describe('crm workflow runtime DB-backed action handlers', () => {
     );
   });
 
+  it('crm.create_quote_from_template keeps "No image" and gives a line without a picture the current one', async () => {
+    const tenant = runtimeState.tenantId;
+    const table = (name: string) => tenantTable(db, tenant, name);
+    const clientId = await createClient(db, tenant, 'Template Picture Client');
+    const [serviceTypeId, productId, documentId] = [uuidv4(), uuidv4(), uuidv4()];
+    await table('service_types').insert({ id: serviceTypeId, tenant, name: 'Template Picture Type', is_active: true, order_number: 1 });
+    await table('service_catalog').insert({
+      service_id: productId, tenant, service_name: 'Switch', billing_method: 'usage', custom_service_type_id: serviceTypeId,
+      item_kind: 'product', default_rate: 5000, unit_of_measure: 'each',
+    });
+    const templateId = await createQuote(db, {
+      tenantId: tenant, actorUserId: runtimeState.actorUserId, clientId, title: 'Pictures', status: null as any, isTemplate: true,
+    });
+    for (const [displayOrder, description] of ['Plain', 'Core switch'].entries()) {
+      const itemId = await createQuoteItemRecord(db, {
+        tenantId: tenant, actorUserId: runtimeState.actorUserId, quoteId: templateId, description, serviceId: productId, displayOrder,
+      });
+      if (description === 'Plain') await table('quote_items').where({ quote_item_id: itemId }).update({ image_hidden: true });
+    }
+    await table('documents').insert({
+      tenant, document_id: documentId, document_name: 'photo.png', mime_type: 'image/png',
+      user_id: runtimeState.actorUserId, created_by: runtimeState.actorUserId,
+    });
+    await table('document_associations').insert({
+      tenant, association_id: uuidv4(), document_id: documentId, entity_type: 'product', entity_id: productId,
+    });
+
+    const created = await invokeAction('crm.create_quote_from_template', {
+      template_id: templateId, client_id: clientId, title: 'From template',
+      quote_date: new Date('2026-05-01').toISOString(), valid_until: new Date('2026-05-31').toISOString(),
+    });
+    expect(await table('quote_items').where({ quote_id: created.quote.quote_id }).orderBy('display_order')
+      .select('description', 'image_hidden', 'image_document_id')).toEqual([
+      { description: 'Plain', image_hidden: true, image_document_id: null },
+      { description: 'Core switch', image_hidden: false, image_document_id: documentId },
+    ]);
+  });
+
   it('T008/T009: crm.convert_quote converts accepted quotes and rejects ineligible/template/cross-tenant/permission cases', async () => {
     const clientId = await createClient(db, runtimeState.tenantId, 'Convert Client');
     // Recurring contract items need a catalog service so the converted line can be billed.

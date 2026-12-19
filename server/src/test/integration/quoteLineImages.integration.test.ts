@@ -413,6 +413,42 @@ describe('every copy carries the picture', () => {
     expect(await picturesOf(created.quote_id)).toEqual([await previewOf(newer), null]);
   });
 
+  it('"No image" on a template line stays, and a line that never had a picture takes the current one', async () => {
+    const hidden = await makeProduct();
+    await attach(hidden, '#aa0000');
+    const later = await makeProduct();
+    const quoteId = await makeQuote();
+    const line = await addLine(quoteId, hidden);
+    await addLine(quoteId, later, { description: 'Later' });
+    await quotes.updateQuoteItem(line.quote_item_id, { image_choice: 'none' });
+    const { quote_id: templateId }: any = await quotes.saveQuoteAsTemplate(quoteId);
+    const current = await previewOf(await attach(later, '#00aa00'));
+
+    const template: any = await quotes.getQuote(templateId);
+    expect(template.quote_items.map((item: any) => Boolean(item.image_hidden))).toEqual([true, false]);
+    const input = { client_id: clientId, quote_date: '2026-12-01', valid_until: '2099-01-01' };
+    const direct: any = await quotes.createQuoteFromTemplate(templateId, input as any);
+    // What the form sends; QuoteForm.test.tsx covers the form itself.
+    const onScreen: any = await quotes.createQuoteFromTemplate(templateId, {
+      ...input,
+      items: template.quote_items.map((item: any) => ({
+        local_id: item.quote_item_id, service_id: item.service_id, description: item.description, quantity: 1, unit_price: 1,
+        image_choice: item.image_hidden ? 'none' : undefined,
+      })),
+    } as any);
+    for (const copy of [direct, onScreen]) {
+      expect(await picturesOf(copy.quote_id)).toEqual([null, current]);
+      const [plain] = copy.quote_items;
+      expect(plain.image_hidden).toBe(true);
+      expect(await quotes.updateQuoteItem(plain.quote_item_id, { image_choice: 'product' }))
+        .toMatchObject({ image_hidden: false, image_file_id: expect.any(String) });
+    }
+    // A duplicate is an exact copy: a line without a picture stays without one.
+    const duplicate: any = await quotes.duplicateQuote(quoteId);
+    expect(await picturesOf(duplicate.quote_id)).toEqual([null, null]);
+    expect(duplicate.quote_items[0].image_hidden).toBe(true);
+  });
+
   it('the workflow copy of the quote model does the same', async () => {
     const { productId, fileId, quoteId } = await quoteWithPicture();
     const target = await makeQuote();

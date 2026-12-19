@@ -754,6 +754,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ...createDraftQuoteItemFromQuoteItem(item),
           local_id: localIdByTemplateItemId.get(item.quote_item_id) ?? buildDraftLocalId(),
           quote_item_id: undefined,
+          // A new line follows its product, so only the choice to show no picture is passed on.
+          image_choice: item.image_hidden ? 'none' as const : undefined,
           // An unmatched target keeps its original id so the discount stays
           // item-scoped (resolving to zero) rather than widening to the quote.
           applies_to_item_id: item.applies_to_item_id

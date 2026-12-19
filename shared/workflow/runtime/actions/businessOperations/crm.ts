@@ -1,4 +1,4 @@
-import { generatePendingQuotePreviews, quoteLineImageOf } from '../../../../lib/quotes/quoteLineImages';
+import { generatePendingQuotePreviews, templateLineImageOf } from '../../../../lib/quotes/quoteLineImages';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
@@ -1747,7 +1747,7 @@ export function registerCrmActions(): void {
             // live catalog text (silently rewriting historical output) or, for a
             // deleted catalog row, store null and lose the snapshot. The snapshot
             // is never sourced from caller input.
-          } as any, { catalogDescriptionSnapshot: item.catalog_description ?? null, imageSnapshot: quoteLineImageOf(item) });
+          } as any, { catalogDescriptionSnapshot: item.catalog_description ?? null, imageSnapshot: templateLineImageOf(item) });
         }
 
         const createdQuoteWithItems = await Quote.getById(tx.trx, tx.tenantId, createdQuote.quote_id);

@@ -20,6 +20,8 @@ import { findProductImageDocumentId } from '../productDocuments';
 export interface QuoteLineImage {
   image_document_id: string | null;
   image_file_id: string | null;
+  /** The user chose "No image"; a line whose product simply has no picture is not hidden. */
+  image_hidden?: boolean | null;
 }
 
 /** Where a new or changed line takes its picture from. */
@@ -27,19 +29,29 @@ export type QuoteLineImageSource =
   | { productId: string }
   /** Another line, when a quote is copied. */
   | { copyOf: QuoteLineImage }
-  | 'none';
+  | 'none'
+  /** No picture because the user asked for none. */
+  | 'hidden';
 
 /** What a caller may ask for; the ids themselves are never accepted from a caller. */
 export type QuoteLineImageChoice = 'none' | 'product';
 
 export const QUOTE_IMAGES_LEFT_OUT_ACTIVITY = 'images_left_out';
 
-const NO_IMAGE: QuoteLineImage = { image_document_id: null, image_file_id: null };
+const NO_IMAGE: QuoteLineImage = { image_document_id: null, image_file_id: null, image_hidden: false };
 
 export const quoteLineImageOf = (line: Partial<QuoteLineImage>): QuoteLineImage => ({
   image_document_id: line.image_document_id ?? null,
   image_file_id: line.image_file_id ?? null,
+  image_hidden: line.image_hidden ?? false,
 });
+
+/**
+ * What a quote copies from a template line: its picture, or the choice to show none. A line with
+ * neither copies nothing, so the new line takes the product's current picture.
+ */
+export const templateLineImageOf = (line: Partial<QuoteLineImage>): QuoteLineImage | undefined =>
+  line.image_hidden || line.image_document_id || line.image_file_id ? quoteLineImageOf(line) : undefined;
 
 /** Marks the file as kept, in the transaction that writes the line. Null when it is no longer stored. */
 async function keepStoredFile(
@@ -67,13 +79,14 @@ export async function resolveQuoteLineImage(
   source: QuoteLineImageSource,
 ): Promise<QuoteLineImage> {
   if (source === 'none') return NO_IMAGE;
+  if (source === 'hidden') return { ...NO_IMAGE, image_hidden: true };
   if ('copyOf' in source) {
     const { image_file_id: fileId } = source.copyOf;
     return !fileId || await keepStoredFile(trx, tenant, fileId) ? source.copyOf : NO_IMAGE;
   }
   const documentId = await findProductImageDocumentId(trx, tenant, source.productId);
   return documentId
-    ? { image_document_id: documentId, image_file_id: await keepCurrentPreview(trx, tenant, documentId) }
+    ? { ...NO_IMAGE, image_document_id: documentId, image_file_id: await keepCurrentPreview(trx, tenant, documentId) }
     : NO_IMAGE;
 }
 

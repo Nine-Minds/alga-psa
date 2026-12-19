@@ -121,7 +121,8 @@ export type QuoteItemCreateOptions = {
 /** Drops what only the server may write, whatever slipped past schema validation. */
 function withoutServerFields<T extends Partial<IQuoteItem>>(item: T & { image_choice?: unknown }): T {
   const {
-    catalog_description: _snapshot, image_document_id: _document, image_file_id: _file, image_choice: _choice, ...rest
+    catalog_description: _snapshot, image_document_id: _document, image_file_id: _file, image_hidden: _hidden,
+    image_choice: _choice, ...rest
   } = item;
   return rest as unknown as T;
 }
@@ -139,6 +140,7 @@ type CreateQuoteItemPayload = Omit<
   | 'catalog_description'
   | 'image_document_id'
   | 'image_file_id'
+  | 'image_hidden'
   | 'created_at'
   | 'updated_at'
 > & Partial<Pick<IQuoteItem, 'display_order'>> & { image_choice?: QuoteLineImageChoice };
@@ -251,8 +253,8 @@ const QuoteItem = {
       }
 
       const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';
-      if (!imageSource && service.item_kind === 'product' && item.image_choice !== 'none') {
-        imageSource = { productId: item.service_id };
+      if (!imageSource && service.item_kind === 'product') {
+        imageSource = item.image_choice === 'none' ? 'hidden' : { productId: item.service_id };
       }
 
       // Catalog-description snapshot policy: a trusted server-internal copy
@@ -352,7 +354,7 @@ const QuoteItem = {
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     quoteItemId: string,
-    updateData: Omit<Partial<IQuoteItem>, 'catalog_description' | 'image_document_id' | 'image_file_id'>
+    updateData: Omit<Partial<IQuoteItem>, 'catalog_description' | 'image_document_id' | 'image_file_id' | 'image_hidden'>
       & { image_choice?: QuoteLineImageChoice }
   ): Promise<IQuoteItem> {
     if (!tenant) {
@@ -437,7 +439,7 @@ const QuoteItem = {
 
     const productId = updateData.service_id === undefined ? existingItem.service_id : updateData.service_id;
     if (updateData.image_choice === 'none') {
-      imageSource = 'none';
+      imageSource = 'hidden';
     } else if (updateData.image_choice === 'product' && productId) {
       imageSource = { productId };
     }

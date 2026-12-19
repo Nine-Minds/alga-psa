@@ -4,8 +4,8 @@ import path from 'node:path';
 import knexFactory, { type Knex } from 'knex';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../test-utils/dbConfig';
 
-// quote_items.image_document_id / image_file_id, the partial index and the product pages layout
-// (20261218160000..160200): run again, and run after stopping halfway.
+// quote_items.image_document_id / image_file_id / image_hidden, the partial index and the product
+// pages layout (20261218160000..160300): run again, and run after stopping halfway.
 
 const require = createRequire(import.meta.url);
 type Migration = { up: (knex: Knex) => Promise<void>; down: (knex: Knex) => Promise<void> };
@@ -13,6 +13,7 @@ const load = (file: string): Migration => require(path.resolve(__dirname, '..', 
 const columns = load('20261218160000_add_image_to_quote_items.cjs');
 const index = load('20261218160100_index_quote_items_image_file.cjs');
 const layout = load('20261218160200_add_product_pages_standard_quote_template.cjs');
+const hidden = load('20261218160300_add_image_hidden_to_quote_items.cjs');
 
 const INDEX = 'quote_items_tenant_image_file_idx';
 const LAYOUT = { standard_quote_document_template_code: 'standard-quote-product-pages' };
@@ -21,13 +22,13 @@ let db: Knex;
 const indexIsValid = async (): Promise<boolean | undefined> =>
   (await db.raw('SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(?)', [INDEX])).rows[0]?.indisvalid;
 const hasColumns = () => Promise.all(
-  ['image_document_id', 'image_file_id'].map((column) => db.schema.hasColumn('quote_items', column)));
+  ['image_document_id', 'image_file_id', 'image_hidden'].map((column) => db.schema.hasColumn('quote_items', column)));
 
 async function up(): Promise<void> {
-  for (const migration of [columns, index, layout]) await migration.up(db);
+  for (const migration of [columns, index, layout, hidden]) await migration.up(db);
 }
 async function expectApplied(): Promise<void> {
-  expect(await hasColumns()).toEqual([true, true]);
+  expect(await hasColumns()).toEqual([true, true, true]);
   expect(await indexIsValid()).toBe(true);
   expect(await db('standard_quote_document_templates').where(LAYOUT)).toHaveLength(1);
 }
@@ -65,15 +66,15 @@ describe('quote line image migrations', () => {
     } finally {
       await admin.destroy();
     }
-    expect(await hasColumns()).toEqual([false, true]);
+    expect(await hasColumns()).toEqual([false, true, true]);
     expect(await indexIsValid()).toBe(false);
     await up();
     await expectApplied();
   });
 
   it('roll back and apply again', async () => {
-    for (const migration of [layout, index, columns]) await migration.down(db);
-    expect(await hasColumns()).toEqual([false, false]);
+    for (const migration of [hidden, layout, index, columns]) await migration.down(db);
+    expect(await hasColumns()).toEqual([false, false, false]);
     expect(await indexIsValid()).toBeUndefined();
     await up();
     await expectApplied();

@@ -609,7 +609,7 @@ describe('quoteActions', () => {
         is_recurring: true,
         billing_frequency: 'monthly',
       }),
-      { catalogDescriptionSnapshot: null, imageSnapshot: { image_document_id: null, image_file_id: null } }
+      { catalogDescriptionSnapshot: null, imageSnapshot: undefined }
     );
     expect(QuoteItem.create).toHaveBeenNthCalledWith(
       2,
@@ -621,7 +621,7 @@ describe('quoteActions', () => {
         is_optional: false,
         is_recurring: false,
       }),
-      { catalogDescriptionSnapshot: null, imageSnapshot: { image_document_id: null, image_file_id: null } }
+      { catalogDescriptionSnapshot: null, imageSnapshot: undefined }
     );
     expect(result).toMatchObject({ quote_id: QUOTE_ID, quote_items: templateQuote.quote_items });
   });
