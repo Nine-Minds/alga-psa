@@ -69,7 +69,7 @@ function buildTrx(grantedQuery?: any) {
       if (table === 'contacts') {
         return contactQuery;
       }
-      if ((table === 'client_contracts as cc' || table === 'bucket_usage as bu') && grantedQuery) {
+      if ((table === 'client_contracts' || table === 'bucket_usage as bu') && grantedQuery) {
         return grantedQuery;
       }
       throw new Error(`Unexpected table: ${table}`);
