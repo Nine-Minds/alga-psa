@@ -1,4 +1,5 @@
 import { tenantDb, type TenantDb } from '@alga-psa/db';
+import { loadMergedClients } from '@alga-psa/shared/lib/callClients';
 import type { CallMatchCandidate, CallMatchResult, TelephonyCallRecordRow } from '../types';
 import { normalizeToE164, phoneMatchCandidates } from './phoneNumbers';
 
@@ -120,12 +121,12 @@ export async function matchCallParty(input: MatchCallPartyInput): Promise<CallMa
   return UNMATCHED;
 }
 
-/** Every known owner of this number is the given client. Several of its
- * contacts may share a switchboard. */
-export function numberBelongsToClient(match: CallMatchResult, clientId: string | null): boolean {
-  if (!clientId) return false;
-  if (match.status !== 'ambiguous') return match.clientId === clientId;
-  return match.candidates.length > 0 && match.candidates.every(candidate => candidate.clientId === clientId);
+/** Every owner of this number is known, and none is the given client. A number
+ * nobody owns, or one the client shares, does not contradict a ticket click. */
+export function numberBelongsToAnotherClient(match: CallMatchResult, clientId: string): boolean {
+  if (match.status === 'unmatched') return false;
+  const owners = match.status === 'matched' ? [match.clientId] : match.candidates.map(candidate => candidate.clientId);
+  return owners.length > 0 && owners.every(owner => owner && owner !== clientId);
 }
 
 // A contact can change clients without changing its ID. Hold the row
@@ -150,10 +151,14 @@ export async function currentCallParty(
   const interaction = record.interaction_id ? await db.table('interactions')
     .where({ interaction_id: record.interaction_id })
     .forUpdate().first('client_id', 'contact_name_id', 'ticket_id') : null;
-  if (record.interaction_id && interaction?.client_id !== record.matched_client_id) return null;
+  if (record.interaction_id && interaction?.client_id !== record.matched_client_id) {
+    // A client merge moves the interaction. Any other difference is a correction.
+    const survivor = record.matched_client_id && (await loadMergedClients(db)).get(record.matched_client_id);
+    if (!survivor || survivor !== interaction?.client_id) return null;
+  }
 
   const party = interaction ? {
-    clientId: record.matched_client_id,
+    clientId: interaction.client_id,
     contactId: interaction.contact_name_id ?? null,
     interactionTicketId: interaction.ticket_id ?? null,
   } : ledger;

@@ -5,7 +5,7 @@ import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefault
 import type { CanonicalCallRecord, CallMatchResult, TelephonyCallRecordRow } from '../types';
 import { canonicalCallRecordSchema } from '../types';
 import { syncCallDocuments } from '../lib/callArtifactDocuments';
-import { isActiveCallClient, isCurrentCallContact, matchCallParty, numberBelongsToClient } from '../lib/callMatching';
+import { isActiveCallClient, isCurrentCallContact, matchCallParty, numberBelongsToAnotherClient } from '../lib/callMatching';
 import { matchCallTicketClaim } from './callTicketClaims';
 import { normalizeCountryCode, normalizeToE164 } from '../lib/phoneNumbers';
 import {
@@ -373,13 +373,17 @@ export async function ingestCanonicalCall(
       const ticket = await db.table('tickets').where({ ticket_id: callIntent.ticket_id })
         .forUpdate().first('client_id', 'contact_name_id');
       if (!callIntent.client_id || ticket?.client_id !== callIntent.client_id
-        || (numberMatch.status !== 'unmatched' && !numberBelongsToClient(numberMatch, callIntent.client_id))
+        || numberBelongsToAnotherClient(numberMatch, callIntent.client_id)
         || (hasMedia && existing?.matched_client_id && existing.matched_client_id !== callIntent.client_id)
         || (ticket.contact_name_id ?? null) !== callIntent.contact_id
-        || !await isActiveCallClient(trx, input.tenantId, callIntent.client_id)
-        || (callIntent.contact_id && !await isCurrentCallContact(db, callIntent.contact_id, callIntent.client_id))) {
+        || !await isActiveCallClient(trx, input.tenantId, callIntent.client_id)) {
         callIntent = null;
       } else {
+        // An inactive contact on the ticket does not stop the call from being
+        // filed there, only from being filed under that contact.
+        if (callIntent.contact_id && !await isCurrentCallContact(db, callIntent.contact_id, callIntent.client_id)) {
+          callIntent.contact_id = null;
+        }
         const claimed = await db.table('telephony_call_intents')
           .where({ intent_id: callIntent.intent_id, status: 'pending' })
           .update({ status: 'matched', matched_at: trx.fn.now(), updated_at: trx.fn.now() });

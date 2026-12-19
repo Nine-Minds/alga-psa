@@ -1,6 +1,7 @@
 'use server';
 
 import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
+import { callClient, loadMergedClients, type MergedClients } from '@alga-psa/shared/lib/callClients';
 import { contactSuppressedTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { authorizeTicketRecordAccess, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
@@ -116,7 +117,7 @@ export interface CreateTelephonyCallIntentResult {
   success: boolean;
   error?: string;
   /** The call may still be placed, but will not be filed on the ticket. */
-  numberNotVerified?: boolean;
+  otherClient?: boolean;
   intentId?: string;
 }
 
@@ -305,7 +306,7 @@ export const createTelephonyCallIntent = withAuth(async (
     return { success: false, error: 'Set a client on the ticket before calling.' };
   }
 
-  const { matchCallParty, normalizeToE164, numberBelongsToClient, resolveTenantPhoneCountryCode } = await import('@alga-psa/telephony');
+  const { matchCallParty, normalizeToE164, numberBelongsToAnotherClient, resolveTenantPhoneCountryCode } = await import('@alga-psa/telephony');
   const defaultCountryCode = await resolveTenantPhoneCountryCode(knex, tenant);
   const normalizedPhone = normalizeToE164(input.phoneNumber, { defaultCountryCode });
   if (!normalizedPhone) {
@@ -313,8 +314,8 @@ export const createTelephonyCallIntent = withAuth(async (
   }
 
   const party = await matchCallParty({ knex, tenantId: tenant, phoneNumber: normalizedPhone, defaultCountryCode });
-  if (!numberBelongsToClient(party, ticket.client_id)) {
-    return { success: false, numberNotVerified: true, error: 'Cannot verify this number for the ticket client.' };
+  if (numberBelongsToAnotherClient(party, ticket.client_id)) {
+    return { success: false, otherClient: true, error: 'This number belongs to another client.' };
   }
 
   if (provider === 'teams-phone') {
@@ -406,9 +407,10 @@ function counterpartyOf(row: any): { number: string | null } {
 
 type CallAccess = Awaited<ReturnType<typeof callAccess>>;
 
-function toSummary(row: any, access: CallAccess): TelephonyCallSummary {
+function toSummary(row: any, access: CallAccess, merged: MergedClients): TelephonyCallSummary {
   // Preserve the filing receipt while hiding links to moved or deleted tickets.
-  const sameClient = row.matched_client_id && row.ticket_client_id === row.matched_client_id;
+  const sameClient = row.ticket_client_id && (row.ticket_client_id === row.matched_client_id
+    || row.ticket_client_id === callClient(row, merged));
   const candidates = Array.isArray(row.match_candidates)
     ? row.match_candidates
     : typeof row.match_candidates === 'string'
@@ -441,6 +443,7 @@ async function listCalls(db: ReturnType<typeof tenantDb>, access: CallAccess, op
   db.tenantJoin(query, 'contacts as c', 'tcr.matched_contact_id', 'c.contact_name_id', { type: 'left' });
   db.tenantJoin(query, 'clients as cl', 'tcr.matched_client_id', 'cl.client_id', { type: 'left' });
   db.tenantJoin(query, 'tickets as call_ticket', 'tcr.ticket_id', 'call_ticket.ticket_id', { type: 'left' });
+  db.tenantJoin(query, 'interactions as call_interaction', 'tcr.interaction_id', 'call_interaction.interaction_id', { type: 'left' });
 
   if (options.unresolvedOnly) {
     // "Needs a human" is the absence of an interaction, not just an unmatched
@@ -469,6 +472,8 @@ async function listCalls(db: ReturnType<typeof tenantDb>, access: CallAccess, op
       'tcr.interaction_id',
       'tcr.ticket_id',
       'call_ticket.client_id as ticket_client_id',
+      'call_interaction.client_id as interaction_client_id',
+      'c.client_id as contact_client_id',
       'c.full_name as contact_full_name',
       'cl.client_name as client_name',
     )
@@ -555,7 +560,8 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
   // A redacted summary can be visible even when access.call() would
   // refuse the underlying call. Both ticket actions need that record.
   const { canReadCall } = access;
-  const [recent, unresolved, canCreateCallTicket, canLinkCallTicket] = await Promise.all([
+  const [merged, recent, unresolved, canCreateCallTicket, canLinkCallTicket] = await Promise.all([
+    loadMergedClients(db),
     listCalls(db, access, { limit: 10 }),
     listCalls(db, access, { unresolvedOnly: true, limit: 25 }),
     canReadCall && hasPermission(user, 'ticket', 'create', knex),
@@ -572,8 +578,8 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
     canCreateCallTicket,
     canLinkCallTicket,
     providers,
-    recentCalls: recent.map(row => toSummary(row, access)),
-    unresolvedCalls: unresolved.map(row => toSummary(row, access)),
+    recentCalls: recent.map(row => toSummary(row, access, merged)),
+    unresolvedCalls: unresolved.map(row => toSummary(row, access, merged)),
   };
 });
 
@@ -990,7 +996,7 @@ export const placeThreecxCall = withAuth(async (
   user,
   { tenant },
   input: { phoneNumber: string; ticketId?: string | null; contactId?: string | null; clientId?: string | null },
-): Promise<{ success: boolean; message?: string }> => {
+): Promise<{ success: boolean; message?: string; notFiled?: boolean }> => {
   if (isClientPortalUser(user)) {
     return { success: false, message: 'Forbidden' };
   }
@@ -1013,18 +1019,20 @@ export const placeThreecxCall = withAuth(async (
     return { success: false, message: 'Enter a valid phone number before calling.' };
   }
 
+  let notFiled = false;
   if (input.ticketId) {
     const intent = await createTelephonyCallIntent({ provider: '3cx', ticketId: input.ticketId, phoneNumber: input.phoneNumber });
-    if (!intent.success && !intent.numberNotVerified) {
+    if (!intent.success && !intent.otherClient) {
       return { success: false, message: intent.error };
     }
+    notFiled = !intent.success;
   }
 
   try {
     const ee = await import('@alga-psa/ee-threecx/lib');
     const client = await ee.createThreecxPbxClient(tenant);
     await client.xapiPost('/Users/Pbx.MakeCall', { dn: threecx.extension, destination: destination.replace(/^\+/, '') });
-    return { success: true };
+    return { success: true, ...(notFiled && { notFiled }) };
   } catch (error) {
     const message =
       error instanceof Error && 'body' in error && typeof (error as any).body === 'string' && (error as any).body
@@ -1267,7 +1275,7 @@ export const placeYeastarCall = withAuth(async (
   user,
   { tenant },
   input: { phoneNumber: string; ticketId?: string | null },
-): Promise<{ success: boolean; message?: string }> => {
+): Promise<{ success: boolean; message?: string; notFiled?: boolean }> => {
   if (isClientPortalUser(user)) {
     return { success: false, message: 'Forbidden' };
   }
@@ -1290,15 +1298,17 @@ export const placeYeastarCall = withAuth(async (
     return { success: false, message: 'Enter a valid phone number before calling.' };
   }
 
+  let notFiled = false;
   if (input.ticketId) {
     const intent = await createTelephonyCallIntent({
       provider: 'yeastar',
       ticketId: input.ticketId,
       phoneNumber: input.phoneNumber,
     });
-    if (!intent.success && !intent.numberNotVerified) {
+    if (!intent.success && !intent.otherClient) {
       return { success: false, message: intent.error };
     }
+    notFiled = !intent.success;
   }
 
   try {
@@ -1313,7 +1323,7 @@ export const placeYeastarCall = withAuth(async (
     // bare digits, like the 3CX path above: a leading `+` is not something a
     // dial plan matches by default.
     await ee.dialYeastarCall(tenant, { caller: yeastar.extension, callee: destination.replace(/^\+/, '') });
-    return { success: true };
+    return { success: true, ...(notFiled && { notFiled }) };
   } catch (error) {
     const message =
       error instanceof Error && 'body' in error && typeof (error as any).body === 'string' && (error as any).body

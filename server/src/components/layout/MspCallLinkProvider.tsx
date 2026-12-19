@@ -82,6 +82,15 @@ export function MspCallLinkProvider({
     return () => { cancelled = true; };
   }, [initialState, connectionVersion]);
 
+  const warnNotFiled = React.useCallback((otherClient?: boolean) => {
+    toast({
+      title: t('callLink.notFiled', { defaultValue: 'This call will not be added to the ticket' }),
+      description: otherClient
+        ? t('callLink.notFiledOtherClient', { defaultValue: 'The number belongs to another client.' })
+        : undefined,
+    });
+  }, [t, toast]);
+
   const placeThreecxCall = React.useCallback(async (input: { phoneNumber: string; ticketId?: string | null }) => {
     try {
       const result = await placeThreecxCallAction(input);
@@ -90,6 +99,7 @@ export function MspCallLinkProvider({
           title: t('callLink.threecxDialing', { defaultValue: 'Dialing from your 3CX extension' }),
           description: input.phoneNumber,
         });
+        if (result.notFiled) warnNotFiled(true);
       } else {
         toast({
           variant: 'destructive',
@@ -104,7 +114,7 @@ export function MspCallLinkProvider({
         description: error instanceof Error ? error.message : String(error),
       });
     }
-  }, [t, toast]);
+  }, [t, toast, warnNotFiled]);
 
   const placeYeastarCall = React.useCallback(async (input: { phoneNumber: string; ticketId?: string | null }) => {
     try {
@@ -114,6 +124,7 @@ export function MspCallLinkProvider({
           title: t('callLink.yeastarDialing', { defaultValue: 'Dialing from your Yeastar extension' }),
           description: input.phoneNumber,
         });
+        if (result.notFiled) warnNotFiled(true);
       } else {
         toast({
           variant: 'destructive',
@@ -128,18 +139,22 @@ export function MspCallLinkProvider({
         description: error instanceof Error ? error.message : String(error),
       });
     }
-  }, [t, toast]);
+  }, [t, toast, warnNotFiled]);
 
   const recordCallIntent = React.useCallback(async (input: { ticketId: string; phoneNumber: string; provider?: 'zoom-phone' }) => {
     // A failed intent must never prevent the dialer from opening. The
     // server action re-checks provider state, permissions, and ticket scope.
+    // Teams links also work without Teams Phone, which never files calls.
+    const filesCalls = input.provider === 'zoom-phone' || state.teamsPhoneConnected;
     try {
-      await createTelephonyCallIntent(input);
+      const result = await createTelephonyCallIntent(input);
+      if (!result.success && filesCalls) warnNotFiled(result.otherClient);
     } catch {
       // The dialer already opened. Ingestion will use
       // the normal phone-number matcher if no intent was persisted.
+      if (filesCalls) warnNotFiled();
     }
-  }, []);
+  }, [state.teamsPhoneConnected, warnNotFiled]);
 
   return (
     <CallLinkProvider

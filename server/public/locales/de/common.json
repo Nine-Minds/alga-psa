@@ -1960,7 +1960,9 @@
     "yeastarCall": "Über Yeastar anrufen",
     "yeastarDialing": "Wählvorgang von Ihrer Yeastar-Nebenstelle",
     "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen",
-    "callMenu": "Diese Nummer anrufen"
+    "callMenu": "Diese Nummer anrufen",
+    "notFiled": "Dieser Anruf wird dem Ticket nicht hinzugefügt",
+    "notFiledOtherClient": "Die Nummer gehört zu einem anderen Kunden."
   },
   "unsavedChangesGuard": {
     "title": "Nicht gespeicherte Änderungen verwerfen?",

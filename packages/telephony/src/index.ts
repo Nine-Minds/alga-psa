@@ -6,7 +6,7 @@ export {
   stripExtension,
   toDigits,
 } from './lib/phoneNumbers';
-export { auditContactPhoneNormalization, matchCallParty, numberBelongsToClient } from './lib/callMatching';
+export { auditContactPhoneNormalization, matchCallParty, numberBelongsToAnotherClient } from './lib/callMatching';
 export {
   resolveCallJournal,
   buildCallInteractionNotes,

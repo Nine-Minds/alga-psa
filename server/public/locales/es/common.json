@@ -1962,7 +1962,9 @@
     "yeastarCall": "Llamar mediante Yeastar",
     "yeastarDialing": "Marcando desde su extensión de Yeastar",
     "yeastarFailed": "La centralita no pudo realizar la llamada",
-    "callMenu": "Llamar a este número"
+    "callMenu": "Llamar a este número",
+    "notFiled": "Esta llamada no se añadirá al ticket",
+    "notFiledOtherClient": "El número pertenece a otro cliente."
   },
   "unsavedChangesGuard": {
     "title": "¿Descartar los cambios sin guardar?",

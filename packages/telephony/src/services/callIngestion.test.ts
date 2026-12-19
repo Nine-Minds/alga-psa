@@ -760,8 +760,11 @@ describe('ingestCanonicalCall', () => {
     expect(table('telephony_call_intents')[0].status).toBe('pending');
   });
 
-  it.each([['client-oz', 'ticket'], ['client-other', null]])('files a call to a shared number only when every owner is the ticket client (second owner %s)', async (secondOwner, filed) => {
+  it.each([
+    ['client-oz', 'client-oz', 'ticket'], ['client-oz', 'client-other', 'ticket'], ['client-emerald', 'client-other', null],
+  ])('files a clicked call to a shared number unless every owner is another client (%s, %s)', async (firstOwner, secondOwner, filed) => {
     knownContact();
+    table('contact_phone_numbers')[0].client_id = firstOwner;
     table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-toto', client_id: secondOwner });
     table('contact_phone_numbers').push({
       tenant: TENANT, contact_name_id: 'contact-toto', client_id: secondOwner, is_inactive: false,
@@ -778,6 +781,22 @@ describe('ingestCanonicalCall', () => {
       ...inboundCall, organizerUserId: 'entra-agent', direction: 'outbound', calleeNumber: inboundCall.callerNumber,
     } });
     expect(table('telephony_call_records')[0].ticket_id).toBe(filed);
+  });
+
+  it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('files a clicked %s call to an inactive contact under the ticket client', async provider => {
+    knownContact();
+    table('contacts')[0].is_inactive = table('contact_phone_numbers')[0].is_inactive = true;
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket', client_id: 'client-oz', contact_name_id: 'contact-dorothy' });
+    table('telephony_call_intents').push({
+      tenant: TENANT, provider, user_id: 'agent', provider_user_id: 'agent',
+      ticket_id: 'ticket', client_id: 'client-oz', contact_id: 'contact-dorothy',
+      phone_number_e164: '+15551234567', status: 'pending', intent_id: 'bound',
+      created_at: '2026-08-22T14:59:30Z', expires_at: '2026-08-22T17:00:00Z',
+    });
+    await ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...inboundCall, provider, organizerUserId: 'agent', direction: 'outbound', calleeNumber: inboundCall.callerNumber,
+    } });
+    expect(table('telephony_call_records')[0]).toMatchObject({ ticket_id: 'ticket', matched_client_id: 'client-oz', matched_contact_id: null });
   });
 
   it('does not consume another Teams user\'s outbound intent', async () => {

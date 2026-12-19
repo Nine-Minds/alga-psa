@@ -129,6 +129,14 @@ const hoisted = vi.hoisted(() => {
         columnFilters.push((row) => row[key] === null || row[key] === undefined);
         return query;
       },
+      whereNotNull(column: string) {
+        columnFilters.push((row) => row[column.split('.').pop() as string] != null);
+        return query;
+      },
+      whereIn(column: string, values: unknown[]) {
+        columnFilters.push((row) => values.includes(row[column.split('.').pop() as string]));
+        return query;
+      },
       forUpdate() { return query; },
       orderBy() { return query; },
       limit() { return query; },
@@ -281,7 +289,7 @@ vi.mock('@alga-psa/db', () => ({
   buildTenantPortalSlug: (tenantId: string) => tenantId.replace(/-/g, '').slice(0, 12),
 }));
 
-const matchCallParty = vi.hoisted(() => vi.fn(async () => ({ status: 'matched', clientId: 'client-1' })));
+const matchCallParty = vi.hoisted(() => vi.fn(async (): Promise<any> => ({ status: 'matched', clientId: 'client-1', candidates: [] })));
 const authorizeCreate = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: authorizeCreate }));
 
@@ -519,12 +527,25 @@ describe('telephony link-to-ticket', () => {
       expect(callIntents).toMatchObject([{ provider: 'zoom-phone', ticket_id: 'ticket-1', provider_user_id: 'user-1' }]);
     });
 
-    it('refuses a Zoom dial intent for another client’s phone number', async () => {
-      telephonyProviders.push({ tenant: 'tenant-1', provider: 'zoom-phone', status: 'active' });
-      matchCallParty.mockResolvedValueOnce({ status: 'matched', clientId: 'client-2' });
-      const result = await createTelephonyCallIntent({ provider: 'zoom-phone', ticketId: 'ticket-1', phoneNumber: '+12025550100' });
-      expect(result.success).toBe(false);
-      expect(callIntents).toHaveLength(0);
+    // The click decides, unless every owner of the number is another client.
+    const owners = (...clientIds: Array<string | null>) =>
+      ({ status: 'ambiguous', clientId: null, candidates: clientIds.map(clientId => ({ clientId })) });
+    it.each([
+      ['an unknown number', { status: 'unmatched', clientId: null, candidates: [] }, true],
+      ['a contact without a client', { status: 'matched', clientId: null, candidates: [] }, true],
+      ['a number the ticket client shares', owners('client-1', 'client-2'), true],
+      ['a number shared with a contact without a client', owners('client-2', null), true],
+      ['another client’s number', { status: 'matched', clientId: 'client-2', candidates: [] }, false],
+      ['a number two other clients share', owners('client-2', 'client-3'), false],
+    ])('decides whether to file a call to %s', async (_name, match, filed) => {
+      teamsIntegrations.push({ tenant: 'tenant-1', install_status: 'active', selected_profile_id: 'profile-1' });
+      for (const provider of ['teams-phone', 'zoom-phone'] as const) {
+        telephonyProviders.push({ tenant: 'tenant-1', provider, status: 'active' });
+        matchCallParty.mockResolvedValueOnce(match);
+        const result = await createTelephonyCallIntent({ provider, ticketId: 'ticket-1', phoneNumber: '+12025550100' });
+        expect(result).toMatchObject(filed ? { success: true } : { success: false, otherClient: true });
+      }
+      expect(callIntents).toHaveLength(filed ? 2 : 0);
     });
 
     it('does not create an intent when Teams itself is inactive', async () => {
@@ -722,6 +743,18 @@ describe('telephony link-to-ticket', () => {
       expect(await linkTelephonyCallToTicket({ callRecordId: 'call-1', ticketId: 'ticket-3' })).toMatchObject({ success: false });
       expect(createTicketMock).not.toHaveBeenCalled();
       expect(calls[0].ticket_id).toBeNull();
+    });
+
+    it('files a call made before its client was merged under the surviving client', async () => {
+      addCallForTicket({ matched_client_id: 'merged', ticket_id: 'ticket-1', ticket_client_id: 'client-1' });
+      clients.push({ tenant: 'tenant-1', client_id: 'merged', is_inactive: true, merged_into_client_id: 'client-1' } as any,
+        { tenant: 'tenant-1', client_id: 'client-1', is_inactive: false } as any);
+      interactions[0].client_id = 'client-1';
+      expect((await getTelephonyOverview()).recentCalls[0].ticketId).toBe('ticket-1');
+      calls[0].ticket_id = null;
+      expect((await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).tickets.map(row => row.ticketId)).toEqual(['ticket-1']);
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: true });
+      expect(createTicketMock.mock.calls[0][0]).toMatchObject({ client_id: 'client-1' });
     });
 
     it('explains that the interaction already has a ticket', async () => {
@@ -1208,7 +1241,7 @@ describe('telephony link-to-ticket', () => {
     it('still dials a number of another client, without filing the call on the ticket', async () => {
       connectedPbx('1000');
       matchCallParty.mockResolvedValueOnce({ status: 'matched', clientId: 'client-2' });
-      await expect(placeYeastarCall({ phoneNumber: '+15551234567', ticketId: 'ticket-1' })).resolves.toEqual({ success: true });
+      await expect(placeYeastarCall({ phoneNumber: '+15551234567', ticketId: 'ticket-1' })).resolves.toEqual({ success: true, notFiled: true });
       expect(dialYeastarMock).toHaveBeenCalledTimes(1);
       expect(callIntents).toHaveLength(0);
     });

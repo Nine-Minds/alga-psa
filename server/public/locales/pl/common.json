@@ -1980,7 +1980,9 @@
     "yeastarCall": "Zadzwoń przez Yeastar",
     "yeastarDialing": "Wybieranie numeru z Twojego numeru wewnętrznego Yeastar",
     "yeastarFailed": "Centrala nie mogła nawiązać połączenia",
-    "callMenu": "Zadzwoń na ten numer"
+    "callMenu": "Zadzwoń na ten numer",
+    "notFiled": "To połączenie nie zostanie dodane do zgłoszenia",
+    "notFiledOtherClient": "Numer należy do innego klienta."
   },
   "unsavedChangesGuard": {
     "title": "Odrzucić niezapisane zmiany?",

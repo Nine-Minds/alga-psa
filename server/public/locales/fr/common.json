@@ -1962,7 +1962,9 @@
     "yeastarCall": "Appeler via Yeastar",
     "yeastarDialing": "Numérotation depuis votre extension Yeastar",
     "yeastarFailed": "Le PBX n'a pas pu passer l'appel",
-    "callMenu": "Appeler ce numéro"
+    "callMenu": "Appeler ce numéro",
+    "notFiled": "Cet appel ne sera pas ajouté au ticket",
+    "notFiledOtherClient": "Le numéro appartient à un autre client."
   },
   "unsavedChangesGuard": {
     "title": "Abandonner les modifications non enregistrées ?",
