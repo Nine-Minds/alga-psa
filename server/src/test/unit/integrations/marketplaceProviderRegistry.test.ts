@@ -528,6 +528,7 @@ describe('Community Edition marketplace stub counterpart', () => {
       'registry.ts',
       'runner.ts',
       'spreadsheetImportService.ts',
+      'spreadsheetImportWorkerRegistration.ts',
     ]);
     for (const file of files) {
       const content = fs.readFileSync(path.join(stubDir, file), 'utf8');

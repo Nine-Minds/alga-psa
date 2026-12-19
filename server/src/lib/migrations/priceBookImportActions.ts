@@ -15,6 +15,7 @@ import {
   type MarketplaceSpreadsheetPreviewResult,
   type MarketplaceSpreadsheetPreviewRow,
 } from '@enterprise/lib/integrations/marketplace/spreadsheetImportService';
+import '@enterprise/lib/integrations/marketplace/spreadsheetImportWorkerRegistration';
 import type { MarketplaceCostSourceKind } from '@enterprise/lib/integrations/marketplace/catalogMappingContracts';
 import { executeMigrationJob, preflightMigrationJob } from './migrationActions';
 import { MigrationReportService } from './MigrationReportService';
