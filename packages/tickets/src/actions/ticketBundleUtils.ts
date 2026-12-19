@@ -41,6 +41,14 @@ import {
 } from '../lib/validateTicketClosure';
 import type { CloseRuleFailure } from '../lib/closeRuleConstants';
 import {
+  findDefaultOpenTicketStatusId as findDefaultOpenTicketStatusIdShared,
+  maybeReopenBundleMasterFromChildReply as maybeReopenBundleMasterFromChildReplyShared,
+  reopenBundleMasterOnly as reopenBundleMasterOnlyShared,
+  type ReopenBundleMasterOptions,
+  type ReopenBundleMasterResult,
+} from '@alga-psa/shared/lib/tickets/bundleReopen';
+import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
+import {
   buildTicketStatusChangedPayload,
   buildTicketTransitionEvents,
   captureTicketTransitionSnapshot,
@@ -77,16 +85,7 @@ export async function findDefaultOpenTicketStatusId(
   trx: Knex.Transaction,
   tenant: string
 ): Promise<string | null> {
-  const row = await tenantScopedTable(trx, 'statuses', tenant)
-    .select('status_id')
-    .where({ is_closed: false })
-    .andWhere(function () {
-      this.where('item_type', 'ticket').orWhere('status_type', 'ticket');
-    })
-    .orderBy('is_default', 'desc')
-    .orderBy('order_number', 'asc')
-    .first();
-  return row?.status_id ?? null;
+  return findDefaultOpenTicketStatusIdShared(trx, tenant);
 }
 
 export type BundleResolutionComment = {
@@ -177,90 +176,15 @@ export async function getBundleMasterClosedContext(
   };
 }
 
-export type ReopenBundleMasterOptions = {
-  actor: TicketActivityActorInfo;
-  source: TicketActivitySource | string;
-  trigger: string;
-  /** Overrides the activity event type. Defaults to TICKET_BUNDLE_REOPENED. */
-  eventType?: string;
-  openStatusId?: string | null;
-  details?: Record<string, unknown>;
-};
+export type { ReopenBundleMasterOptions, ReopenBundleMasterResult };
 
-export type ReopenBundleMasterResult = {
-  reopened: boolean;
-  previousStatusId: string | null;
-  newStatusId: string | null;
-  reopenedAt: string | null;
-};
-
-/**
- * Reopens exactly the master row. Deliberately bypasses updateTicketWithCache:
- * its sync_updates block propagates status/closed_at/closed_by to every child,
- * which would silently reopen already-closed siblings. The row update and
- * activity write are lifted verbatim from the original child-reply reopen so
- * that path keeps its behaviour.
- */
 export async function reopenBundleMasterOnly(
   trx: Knex.Transaction,
   tenant: string,
   masterTicketId: string,
   options: ReopenBundleMasterOptions
 ): Promise<ReopenBundleMasterResult> {
-  const openStatusId =
-    options.openStatusId ?? (await findDefaultOpenTicketStatusId(trx, tenant));
-  if (!openStatusId) {
-    return { reopened: false, previousStatusId: null, newStatusId: null, reopenedAt: null };
-  }
-
-  const master = await tenantScopedTable(trx, 'tickets', tenant)
-    .select('ticket_id', 'status_id')
-    .where({ ticket_id: masterTicketId })
-    .first();
-  if (!master) {
-    return { reopened: false, previousStatusId: null, newStatusId: null, reopenedAt: null };
-  }
-
-  const previousStatusId: string | null = master.status_id ?? null;
-  const reopenedAt = nowIso();
-  const actorUserId = options.actor.userId ?? null;
-
-  // Keep the denormalized `is_closed` column on tickets in sync with the
-  // open status we're moving to — mirrors how updateTicketWithCache flips
-  // is_closed when the status transitions across the closed boundary.
-  // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-  await tenantScopedTable(trx, 'tickets', tenant)
-    .where({ ticket_id: masterTicketId })
-    .update({
-      status_id: openStatusId,
-      ...ticketStatusClockPatch(trx, openStatusId),
-      is_closed: false,
-      closed_at: null,
-      closed_by: null,
-      updated_by: actorUserId,
-      updated_at: reopenedAt,
-    });
-
-  await writeTicketActivity(trx, {
-    tenant,
-    ticketId: masterTicketId,
-    eventType: options.eventType ?? TICKET_ACTIVITY_EVENT.BUNDLE_REOPENED,
-    entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-    entityId: masterTicketId,
-    actor: options.actor,
-    source: options.source,
-    occurredAt: reopenedAt,
-    changes: {
-      status_id: { old: previousStatusId, new: openStatusId },
-      closed_at: { old: null, new: null },
-    },
-    details: {
-      reopen_trigger: options.trigger,
-      ...(options.details ?? {}),
-    },
-  });
-
-  return { reopened: true, previousStatusId, newStatusId: openStatusId, reopenedAt };
+  return reopenBundleMasterOnlyShared(trx, tenant, masterTicketId, options);
 }
 
 export async function maybeReopenBundleMasterFromChildReply(
@@ -273,64 +197,13 @@ export async function maybeReopenBundleMasterFromChildReply(
     suppressInternalNotifications?: boolean;
   }
 ): Promise<{ reopened: boolean; masterTicketId: string | null }> {
-  const child = await tenantScopedTable(trx, 'tickets', tenant)
-    .select('ticket_id', 'master_ticket_id')
-    .where({ ticket_id: childTicketId })
-    .first();
-
-  const masterTicketId = child?.master_ticket_id ?? null;
-  if (!masterTicketId) {
-    return { reopened: false, masterTicketId: null };
-  }
-
-  const settings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
-    .select('reopen_on_child_reply')
-    .where({ master_ticket_id: masterTicketId })
-    .first();
-
-  if (!settings?.reopen_on_child_reply) {
-    return { reopened: false, masterTicketId };
-  }
-
-  const master = await tenantDb(trx, tenant)
-    .tenantJoin(
-      tenantScopedTable(trx, 'tickets as t', tenant),
-      'statuses as s',
-      't.status_id',
-      's.status_id',
-      { type: 'left' }
-    )
-    .select('t.ticket_id', 't.status_id', 's.is_closed')
-    .where({ 't.ticket_id': masterTicketId })
-    .first();
-
-  if (!master || !master.is_closed) {
-    return { reopened: false, masterTicketId };
-  }
-
-  const masterBefore = await captureTicketTransitionSnapshot(trx, tenant, masterTicketId);
-
-  const result = await reopenBundleMasterOnly(trx, tenant, masterTicketId, {
-    actor: {
-      actorType: TICKET_ACTIVITY_ACTOR.SYSTEM,
-      userId: updatedByUserId ?? null,
-    },
-    source: TICKET_ACTIVITY_SOURCE.SYSTEM,
-    trigger: 'child_reply',
-    eventType: TICKET_ACTIVITY_EVENT.BUNDLE_REOPENED,
-    details: { child_ticket_id: childTicketId },
-  });
-
-  if (result.reopened && masterBefore) {
-    await publishTicketTransitionsAfterCommit(trx, {
-      tenant,
-      before: masterBefore,
-      actorUserId: updatedByUserId ?? undefined,
-      statusChangedPayloadExtras: notificationSuppression,
-    });
-  }
-
-  return { reopened: result.reopened, masterTicketId };
+  return maybeReopenBundleMasterFromChildReplyShared(
+    trx,
+    tenant,
+    childTicketId,
+    updatedByUserId,
+    notificationSuppression
+  );
 }
 
 export type MirrorCommentSource = {
@@ -354,6 +227,58 @@ export type MirrorCommentSource = {
  * `metadata.email_recipients` and never mails those addresses again.
  */
 export async function mirrorCommentToChild(
+  trx: Knex.Transaction,
+  tenant: string,
+  params: {
+    sourceComment: MirrorCommentSource;
+    childTicketId: string;
+    isResolution: boolean;
+    closesTicket?: boolean;
+  }
+): Promise<string | null> {
+  const { sourceComment, childTicketId, isResolution, closesTicket = false } = params;
+
+  const mirroredCommentId = await insertMirroredCommentToChild(trx, tenant, {
+    sourceComment,
+    childTicketId,
+    isResolution,
+  });
+  if (!mirroredCommentId) {
+    return null;
+  }
+
+  // F006: Return-trip symmetry — when a public staff comment from a sync_updates
+  // master is mirrored to an open, non-closing child, transition the child back to
+  // awaiting_client. Never set awaiting_client on a closed or closing child.
+  if (sourceComment.author_type === 'internal' && !closesTicket) {
+    const child = await tenantDb(trx, tenant)
+      .tenantJoin(
+        tenantScopedTable(trx, 'tickets as t', tenant),
+        'statuses as s',
+        't.status_id',
+        's.status_id',
+        { type: 'left' }
+      )
+      .select('t.ticket_id', 't.is_closed', 's.is_closed as status_is_closed')
+      .where({ 't.ticket_id': childTicketId })
+      .first();
+
+    const childIsClosed = Boolean(child?.is_closed) || Boolean(child?.status_is_closed);
+    if (child && !childIsClosed) {
+      await applyCommentResponseState(trx, {
+        tenant,
+        ticketId: childTicketId,
+        authorType: 'internal',
+        isInternal: false,
+        userId: sourceComment.user_id ?? null,
+      });
+    }
+  }
+
+  return mirroredCommentId;
+}
+
+async function insertMirroredCommentToChild(
   trx: Knex.Transaction,
   tenant: string,
   params: {
@@ -541,9 +466,10 @@ export async function applyClosedMasterChoice(
       });
 
       // The child's copy of the master's resolution, written with this close: the child's close
-      // email is the only message that carries it, so the event names it.
+      // email is the only message that carries it, so the event names it. Uses the raw mirror
+      // inserter directly because the child was just closed with response_state = null above.
       const mirroredResolutionCommentId = master.resolutionComment
-        ? await mirrorCommentToChild(trx, tenant, {
+        ? await insertMirroredCommentToChild(trx, tenant, {
           sourceComment: master.resolutionComment,
           childTicketId,
           isResolution: true,
