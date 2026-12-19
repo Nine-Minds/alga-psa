@@ -588,4 +588,19 @@ Not restored, and therefore refused when a tenant has them: contract line bucket
 configuration and unit pricing revisions, discounts, contract templates and line presets, ticket
 and project materials, sales orders, custom invoice and quote layouts, portal access per billing
 profile, external tax import records, aggregate usage, and tax holidays, thresholds and composite
-rates. The full list is `packages/jobs/src/lib/migrations/workspaceTableCoverage.ts`.
+rates. Purchase orders, vendor bills and stock are refused too. The full list is
+`packages/jobs/src/lib/migrations/uncarriedRecords.ts`.
+
+## Review round: history that blocked, and data left behind unsaid (2026-12-18)
+
+- FR48. Every identity key a product writer stores inside a billing document is known to the
+  exporter, and a test reads those writers. An identifier another system issued (an email
+  provider's message id, an outside quote number) travels as text. Ordinary history, such as a
+  taxed manual line, an emailed or revised quote, or a released prepaid block, does not block.
+- FR49. Business data outside billing that AMP cannot carry is declared: one statement per area of
+  records, one per record type for its fields. Statements name the area or field in the admin's
+  language. Execution state, logs, connections and personal preferences are not declared one by
+  one, and the export dialog says so.
+- FR50. Data outside billing does not block a transfer, because tags or ticket due dates would
+  refuse almost every tenant. The operator must accept the list before a destination is created,
+  and the transfer report keeps it.

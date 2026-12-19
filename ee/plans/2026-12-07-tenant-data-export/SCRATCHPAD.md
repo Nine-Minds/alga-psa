@@ -1532,3 +1532,30 @@ pass; transfer suites 3 files, 25 tests; export handler 11; `jobs` 397, `co-mana
 build passes, including loading the conversation-file reader under plain Node.
 
 **Not run:** a browser transfer, Citus, two separately deployed installations, a live pg-boss runner.
+
+## Round: history that blocked, and data left behind unsaid (2026-12-18)
+
+1. **Ordinary billing history blocked a transfer: confirmed, and wider than reported.** Besides
+   `tax_rate_id`, `message_id`, `time_entry_ids` and `parent_id`, the writers store
+   `supersededByQuoteId` (every revised quote), `releasedInvoiceId`, `accepted_by`, `itemId`,
+   `salesOrderId` and `adjustmentId`. `workspaceJsonWriters.test.ts` parses the writers and fails on
+   a key the exporter does not know. `parent_id` reaches its document through a spread, which that
+   scan cannot see; a direct case covers it.
+2. **Other business data was dropped unsaid: confirmed.** `uncarriedRecords.ts` groups the tables
+   into 12 areas that block and 31 an operator may accept. `UNCARRIED_DETAILS` lists the fields of
+   carried records. Purchasing and stock block because they hold money.
+3. **Why tags and due dates do not block.** Nearly every tenant has them, so blocking would refuse
+   everyone. `--accept-not-carried` makes the loss a decision taken before a destination exists.
+4. The list of fields is explicit. A column added later to a table outside billing is not declared
+   until someone lists it; only tables and billing columns have a test that forces the decision.
+
+**Ledger.** F085 and F086 are no longer marked implemented, matching T086 and T087. T011, T035, T071
+and T074 are marked with the test that proves each. The other older entries stay open: no existing
+test was found that asserts all of what they describe.
+
+**Evidence** (private Postgres 16 `amp-cov-pg-mc4`): the three transfer suites on the Community
+schema, 28 tests; the billing detail suite on Community + Enterprise, 6; export handler, 11; `jobs`,
+397; `test:i18n`, 87. Unit migrations: 1,188 passed, and four `*.db.test.ts` files could not log in
+to Postgres in that lane. One browser load confirmed the export dialog text.
+
+**Not run:** a browser transfer, Citus, two separately deployed installations, a live pg-boss runner.

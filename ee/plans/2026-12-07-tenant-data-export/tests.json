@@ -70,7 +70,8 @@
     "commitGroup": "export-profile",
     "featureIds": [
       "F008"
-    ]
+    ],
+    "note": "Superseded by T071: the tenant-owner export now carries commercial time."
   },
   {
     "id": "T009",
@@ -93,11 +94,12 @@
   {
     "id": "T011",
     "description": "Unit: progress callback fires per entity with monotonically increasing counts",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-profile",
     "featureIds": [
       "F011"
-    ]
+    ],
+    "evidence": "ampExportCoreLimits.test.ts: reports cumulative core progress across entity boundaries"
   },
   {
     "id": "T012",
@@ -313,12 +315,13 @@
   {
     "id": "T035",
     "description": "Integration: exported package imports into an empty tenant and recreates clients, contacts, tickets with comments, assets, projects, documents and files",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-profile",
     "featureIds": [
       "F005",
       "F025"
-    ]
+    ],
+    "evidence": "ampWorkspaceDirection.db.test.ts: transfers a whole tenant, both directions"
   },
   {
     "id": "T036",
@@ -576,7 +579,8 @@
     "featureIds": [
       "F059",
       "F060"
-    ]
+    ],
+    "note": "The reference docs are in this repository; the public user guide (F060) belongs to nm-store."
   },
   {
     "id": "T064",
@@ -647,11 +651,12 @@
   {
     "id": "T071",
     "description": "DB: tenant-owner export includes commercial time with billing fields and has no commercial exclusion",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-export",
     "featureIds": [
       "F071"
-    ]
+    ],
+    "evidence": "ampWorkspaceBillingDetail.db.test.ts: restores prepaid hours, schedules, project billing and every carried column (seeds a commercial time entry)"
   },
   {
     "id": "T072",
@@ -674,13 +679,14 @@
   {
     "id": "T074",
     "description": "DB: billing extractors return nothing from a second tenant seeded with billing data",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-export",
     "featureIds": [
       "F068",
       "F069",
       "F070"
-    ]
+    ],
+    "evidence": "ampWorkspace.db.test.ts: restores financial history (asserts the other tenant's transaction is absent)"
   },
   {
     "id": "T075",
@@ -1202,5 +1208,41 @@
       "F102"
     ],
     "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T128",
+    "description": "Unit: every identity key found in the product writers of billing documents is known to the exporter.",
+    "implemented": true,
+    "featureIds": [
+      "F103"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T129",
+    "description": "DB: a revised and emailed quote, a taxed manual line and a released prepaid block, written by the product's own services, transfer and activate with their links re-pointed.",
+    "implemented": true,
+    "featureIds": [
+      "F103"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T130",
+    "description": "DB: tags, ticket due dates, client notes and account manager are declared only when set, and a declared column exists in the schema.",
+    "implemented": true,
+    "featureIds": [
+      "F104"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T131",
+    "description": "DB and unit: the transfer is refused until the omissions are accepted, the package cannot invent an acceptable one, and the report repeats the list.",
+    "implemented": true,
+    "featureIds": [
+      "F105"
+    ],
+    "commitGroup": "transfer-billing-apply"
   }
 ]
