@@ -19,9 +19,16 @@ import { publishBuiltWorkflowPayload } from '@alga-psa/event-bus/publishers';
 import type {
   MarketplaceIssueOpenedEventPayload,
   MarketplaceIssueRecordReference,
+  MarketplaceRenewalRecordReference,
+  MarketplaceRenewalWindowDueEventPayload,
 } from '@alga-psa/event-schemas';
 import { stripCitusShardSuffix } from './catalogMappingContracts';
 import type { MarketplaceIssueOpenedTransition } from './reconciliationIssueContracts';
+import {
+  MARKETPLACE_RENEWAL_WINDOW_DUE_EVENT_TYPE,
+  buildMarketplaceRenewalWindowDuePayloadFromSnapshot,
+  parseRenewalTimestamp,
+} from './renewalWindowContracts';
 import {
   MARKETPLACE_ISSUE_OPENED_EVENT_TYPE,
   MARKETPLACE_ISSUE_OPENED_SCHEMA_REF,
@@ -66,13 +73,22 @@ export interface MarketplaceWorkflowOccurrenceRow {
   service_id: string | null;
   subject_mapping_id: string | null;
   supplier_offer_id: string | null;
+  external_identity_id?: string | null;
+  renewal_window_rule_id?: string | null;
+  term_fingerprint?: string | null;
   scheduled_for: Date | string | null;
   invalidated_at: Date | string | null;
   invalidation_reason: string | null;
   occurred_at: Date | string;
   payload_schema_ref: string;
-  payload_snapshot: MarketplaceIssueOpenedEventPayload | Record<string, unknown>;
-  record_reference: MarketplaceIssueRecordReference | Record<string, unknown>;
+  payload_snapshot:
+    | MarketplaceIssueOpenedEventPayload
+    | MarketplaceRenewalWindowDueEventPayload
+    | Record<string, unknown>;
+  record_reference:
+    | MarketplaceIssueRecordReference
+    | MarketplaceRenewalRecordReference
+    | Record<string, unknown>;
   delivery_status: MarketplaceWorkflowDeliveryStatus;
   delivery_attempts: number;
   last_attempt_at: Date | string | null;
@@ -225,12 +241,37 @@ export interface DeliverMarketplaceWorkflowOccurrenceOptions {
    * its deterministic `event_id` (downstream consumers still deduplicate).
    */
   readonly forceRedeliver?: boolean;
+  /**
+   * Injectable evaluation clock for `renewal_window` due/expiry checks.
+   * Defaults to `new Date()`.
+   */
+  readonly now?: Date | string;
 }
 
 export interface DeliverMarketplaceWorkflowOccurrenceResult {
-  readonly status: 'delivered' | 'already_delivered' | 'invalidated';
+  readonly status: 'delivered' | 'already_delivered' | 'invalidated' | 'not_yet_due';
   readonly occurrence: MarketplaceWorkflowOccurrenceRow;
   readonly published: boolean;
+}
+
+async function invalidatePendingOccurrence(
+  tables: MarketplaceWorkflowOccurrenceTableAccessors,
+  occurrenceId: string,
+  reason: string,
+  nowIso: string
+): Promise<MarketplaceWorkflowOccurrenceRow | undefined> {
+  const [updated] = await tables
+    .occurrences()
+    .where({ occurrence_id: occurrenceId })
+    .whereIn('delivery_status', ['pending', 'failed'])
+    .update({
+      delivery_status: 'invalidated',
+      invalidated_at: nowIso,
+      invalidation_reason: reason,
+      updated_at: nowIso,
+    })
+    .returning('*');
+  return updated;
 }
 
 /**
@@ -271,31 +312,131 @@ export async function deliverMarketplaceWorkflowOccurrence(
     return { status: 'already_delivered', occurrence, published: false };
   }
 
-  if (occurrence.occurrence_kind !== 'issue_opened') {
+  if (
+    occurrence.occurrence_kind !== 'issue_opened' &&
+    occurrence.occurrence_kind !== 'renewal_window'
+  ) {
     throw new MarketplaceWorkflowOccurrenceError(
       'invalid_input',
-      `Unsupported marketplace workflow occurrence kind "${occurrence.occurrence_kind}" in S14 delivery.`
+      `Unsupported marketplace workflow occurrence kind "${occurrence.occurrence_kind}".`
     );
   }
 
-  const attemptAt = new Date().toISOString();
+  const nowParsed = parseRenewalTimestamp(options.now ?? new Date(), 'now');
+  const attemptAt = nowParsed.iso;
   const nextAttempts = Number(occurrence.delivery_attempts ?? 0) + 1;
 
-  try {
-    const builtPayload = buildMarketplaceIssueOpenedPayloadFromSnapshot(
+  if (occurrence.occurrence_kind === 'renewal_window' && !options.forceRedeliver) {
+    // Guard against delivering before the lead window opens.
+    if (occurrence.scheduled_for !== null && occurrence.scheduled_for !== undefined) {
+      const scheduledParsed = parseRenewalTimestamp(
+        occurrence.scheduled_for,
+        'scheduled_for'
+      );
+      if (nowParsed.ms < scheduledParsed.ms) {
+        return { status: 'not_yet_due', occurrence, published: false };
+      }
+    }
+
+    // Re-validate snapshot and enforce deadline expiry & live rule/identity status.
+    const previewPayload = buildMarketplaceRenewalWindowDuePayloadFromSnapshot(
       occurrence.payload_snapshot
     );
-    await publishBuiltWorkflowPayload(
-      {
-        eventType: MARKETPLACE_ISSUE_OPENED_EVENT_TYPE,
-        payload: builtPayload,
-      },
-      {
-        eventId: occurrence.event_id,
-        strict: true,
-        ...(options.forceRedeliver ? { force: true } : {}),
-      }
+    const deadlineParsed = parseRenewalTimestamp(
+      previewPayload.effectiveDeadlineAt,
+      'effectiveDeadlineAt'
     );
+    if (nowParsed.ms > deadlineParsed.ms) {
+      const updated = await invalidatePendingOccurrence(
+        tables,
+        normalizedOccurrenceId,
+        'window_expired',
+        attemptAt
+      );
+      return {
+        status: 'invalidated',
+        occurrence: updated ?? occurrence,
+        published: false,
+      };
+    }
+
+    const scoped = tenantDb(conn, normalizedTenant);
+    if (occurrence.renewal_window_rule_id) {
+      const rule = (await scoped
+        .table('marketplace_renewal_window_rules')
+        .where({ rule_id: occurrence.renewal_window_rule_id })
+        .first('status')) as { status?: string } | undefined;
+      if (!rule || rule.status !== 'active') {
+        const updated = await invalidatePendingOccurrence(
+          tables,
+          normalizedOccurrenceId,
+          'rule_disabled',
+          attemptAt
+        );
+        return {
+          status: 'invalidated',
+          occurrence: updated ?? occurrence,
+          published: false,
+        };
+      }
+    }
+
+    if (occurrence.external_identity_id && occurrence.connection_id) {
+      const identity = (await scoped
+        .table('marketplace_external_identities')
+        .where({
+          connection_id: occurrence.connection_id,
+          identity_id: occurrence.external_identity_id,
+        })
+        .first('status')) as { status?: string } | undefined;
+      if (!identity || identity.status !== 'active') {
+        const updated = await invalidatePendingOccurrence(
+          tables,
+          normalizedOccurrenceId,
+          'subscription_removed',
+          attemptAt
+        );
+        return {
+          status: 'invalidated',
+          occurrence: updated ?? occurrence,
+          published: false,
+        };
+      }
+    }
+  }
+
+  try {
+    if (occurrence.occurrence_kind === 'issue_opened') {
+      const builtPayload = buildMarketplaceIssueOpenedPayloadFromSnapshot(
+        occurrence.payload_snapshot
+      );
+      await publishBuiltWorkflowPayload(
+        {
+          eventType: MARKETPLACE_ISSUE_OPENED_EVENT_TYPE,
+          payload: builtPayload,
+        },
+        {
+          eventId: occurrence.event_id,
+          strict: true,
+          ...(options.forceRedeliver ? { force: true } : {}),
+        }
+      );
+    } else {
+      const builtPayload = buildMarketplaceRenewalWindowDuePayloadFromSnapshot(
+        occurrence.payload_snapshot
+      );
+      await publishBuiltWorkflowPayload(
+        {
+          eventType: MARKETPLACE_RENEWAL_WINDOW_DUE_EVENT_TYPE,
+          payload: builtPayload,
+        },
+        {
+          eventId: occurrence.event_id,
+          strict: true,
+          ...(options.forceRedeliver ? { force: true } : {}),
+        }
+      );
+    }
 
     const [updated] = await tables
       .occurrences()
@@ -345,11 +486,14 @@ export interface DeliverPendingMarketplaceWorkflowOccurrencesInput {
   readonly occurrenceKind?: MarketplaceWorkflowOccurrenceKind;
   readonly limit?: number;
   readonly forceRedeliver?: boolean;
+  readonly now?: Date | string;
 }
 
 export interface DeliverPendingMarketplaceWorkflowOccurrencesResult {
   readonly delivered: readonly MarketplaceWorkflowOccurrenceRow[];
   readonly alreadyDelivered: readonly MarketplaceWorkflowOccurrenceRow[];
+  readonly invalidated: readonly MarketplaceWorkflowOccurrenceRow[];
+  readonly notYetDue: readonly MarketplaceWorkflowOccurrenceRow[];
   readonly failed: readonly {
     readonly occurrenceId: string;
     readonly error: string;
@@ -370,6 +514,7 @@ export async function deliverPendingMarketplaceWorkflowOccurrences(
     input.limit !== undefined
       ? Math.max(1, Math.min(500, Math.floor(input.limit)))
       : 100;
+  const nowIso = parseRenewalTimestamp(input.now ?? new Date(), 'now').iso;
 
   const query = marketplaceWorkflowOccurrenceTables(conn, normalizedTenant)
     .occurrences()
@@ -393,10 +538,20 @@ export async function deliverPendingMarketplaceWorkflowOccurrences(
     query.andWhere('occurrence_kind', input.occurrenceKind);
   }
 
+  if (!input.forceRedeliver) {
+    query.andWhere((qb) => {
+      qb.where('occurrence_kind', '!=', 'renewal_window')
+        .orWhereNull('scheduled_for')
+        .orWhere('scheduled_for', '<=', nowIso);
+    });
+  }
+
   const rows = await query;
 
   const delivered: MarketplaceWorkflowOccurrenceRow[] = [];
   const alreadyDelivered: MarketplaceWorkflowOccurrenceRow[] = [];
+  const invalidated: MarketplaceWorkflowOccurrenceRow[] = [];
+  const notYetDue: MarketplaceWorkflowOccurrenceRow[] = [];
   const failed: Array<{ occurrenceId: string; error: string }> = [];
 
   for (const row of rows) {
@@ -405,12 +560,16 @@ export async function deliverPendingMarketplaceWorkflowOccurrences(
         conn,
         normalizedTenant,
         row.occurrence_id,
-        { forceRedeliver: input.forceRedeliver }
+        { forceRedeliver: input.forceRedeliver, now: nowIso }
       );
       if (outcome.status === 'delivered') {
         delivered.push(outcome.occurrence);
       } else if (outcome.status === 'already_delivered') {
         alreadyDelivered.push(outcome.occurrence);
+      } else if (outcome.status === 'invalidated') {
+        invalidated.push(outcome.occurrence);
+      } else if (outcome.status === 'not_yet_due') {
+        notYetDue.push(outcome.occurrence);
       }
     } catch (error) {
       failed.push({
@@ -420,7 +579,7 @@ export async function deliverPendingMarketplaceWorkflowOccurrences(
     }
   }
 
-  return { delivered, alreadyDelivered, failed };
+  return { delivered, alreadyDelivered, invalidated, notYetDue, failed };
 }
 
 // ── Tenant-Scoped Occurrence Queries & Authorized Record Resolution ──────────
@@ -445,6 +604,8 @@ export interface ListMarketplaceWorkflowOccurrencesFilter {
   readonly issueId?: string;
   readonly bindingId?: string;
   readonly clientId?: string;
+  readonly externalIdentityId?: string;
+  readonly renewalWindowRuleId?: string;
   readonly limit?: number;
 }
 
@@ -478,6 +639,18 @@ export async function listMarketplaceWorkflowOccurrences(
     query.andWhere(
       'client_id',
       assertOccurrenceUuid(filter.clientId, 'clientId')
+    );
+  }
+  if (filter.externalIdentityId) {
+    query.andWhere(
+      'external_identity_id',
+      assertOccurrenceUuid(filter.externalIdentityId, 'externalIdentityId')
+    );
+  }
+  if (filter.renewalWindowRuleId) {
+    query.andWhere(
+      'renewal_window_rule_id',
+      assertOccurrenceUuid(filter.renewalWindowRuleId, 'renewalWindowRuleId')
     );
   }
   if (filter.limit !== undefined) {

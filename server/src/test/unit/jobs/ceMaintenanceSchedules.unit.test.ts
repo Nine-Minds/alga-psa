@@ -137,6 +137,8 @@ describe('CE maintenance schedule catalog', () => {
     expect(cronOf('co-managed-sla-observation')).toBe('*/1 * * * *');
     expect(new Set(catalog.map((e) => e.jobName)).size).toBe(catalog.length);
     expect(catalog.map((e) => e.jobName)).not.toContain('renew-microsoft-calendar-webhooks');
+    expect(catalog.map((e) => e.jobName)).not.toContain('marketplace-renewal-window-scan');
+    expect(CE_SHARED_MAINTENANCE_JOBS).not.toContain('marketplace-renewal-window-scan');
   });
 
   it('resolves every entry to a registered fan-out definition', () => {

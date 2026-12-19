@@ -24,3 +24,5 @@ export * from './profitabilityContracts';
 export * from './profitabilityReadService';
 export * from './workflowOccurrenceContracts';
 export * from './workflowOccurrenceService';
+export * from './renewalWindowContracts';
+export * from './renewalWindowService';

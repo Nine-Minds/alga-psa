@@ -532,6 +532,8 @@ describe('Community Edition marketplace stub counterpart', () => {
       'reconciliationIssueContracts.ts',
       'reconciliationIssueService.ts',
       'registry.ts',
+      'renewalWindowContracts.ts',
+      'renewalWindowService.ts',
       'runner.ts',
       'workflowOccurrenceContracts.ts',
       'workflowOccurrenceService.ts',

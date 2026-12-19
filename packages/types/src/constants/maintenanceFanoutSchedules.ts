@@ -74,6 +74,7 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'generate-recurring-tickets', cron: '*/15 * * * *' },
   { jobName: 'board-unassigned-escalation-sweep', cron: '*/5 * * * *' },
   { jobName: 'algapay-sync', cron: '*/1 * * * *' },
+  { jobName: 'marketplace-renewal-window-scan', cron: '*/15 * * * *' },
 ];
 
 /**
