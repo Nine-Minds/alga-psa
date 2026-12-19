@@ -161,11 +161,12 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   'packages/billing/src/repositories/contractTemplateLineRepository.ts',
   'server/src/lib/api/openapi/routes/quotesContractsV1.ts',
   'server/src/test/integration/api/contractTemplateLines.integration.test.ts',
-  // Marketplace pricing policy, publication & contract-binding DB suites (plan pl-1c2265e9, S6/S7/S8)
+  // Marketplace pricing policy, publication, contract-binding & reconciliation-issue DB suites (plan pl-1c2265e9, S6/S7/S8/S9)
   // seed contract_lines fixtures carrying billing_cycle_alignment after the pass-0 snapshot.
   'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
   'server/src/test/integration/marketplacePricingPolicy.integration.test.ts',
   'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
+  'server/src/test/integration/marketplaceReconciliationIssues.integration.test.ts',
 ]);
 
 // Files whose billing_cycle_alignment references were removed after the pass-0

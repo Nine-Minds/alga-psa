@@ -30,6 +30,97 @@ export interface ClientMarketplaceBillingHoldsResult {
   readonly heldBindings: readonly IMarketplaceBillingHold[];
 }
 
+export type MarketplaceProfitabilityScopeBridge =
+  | { readonly kind: 'client'; readonly clientId: string }
+  | {
+      readonly kind: 'contract';
+      readonly clientContractId: string;
+      readonly contractLineId?: string;
+      readonly serviceId?: string;
+      readonly configId?: string | null;
+    }
+  | { readonly kind: 'pool'; readonly poolSubjectMappingId: string };
+
+export interface ReadMarketplaceProfitabilityCostsBridgeInput {
+  readonly scope: MarketplaceProfitabilityScopeBridge;
+  readonly asOf?: Date | string;
+  readonly periodStart?: Date | string;
+  readonly periodEnd?: Date | string;
+  readonly observedAsOf?: Date | string;
+  readonly currencyCode?: string;
+  readonly supplierOfferId?: string;
+  readonly fundingMeasures?: readonly string[];
+}
+
+export interface MarketplaceProfitabilityCurrencyTotalsBridge {
+  readonly currencyCode: string;
+  readonly attributedTotal: string;
+  readonly unattributedResidualTotal: string;
+  readonly unmatchedStatementTotal: string;
+  readonly effectiveTotal: string;
+  readonly finalTotal: string;
+  readonly estimatedTotal: string;
+  readonly replacedEstimatedTotal: string;
+}
+
+export interface MarketplaceProfitabilityReadBridgeResult {
+  readonly tenant: string;
+  readonly scope: MarketplaceProfitabilityScopeBridge;
+  readonly queryMode: 'as_of' | 'period';
+  readonly asOf: string | null;
+  readonly periodStart: string | null;
+  readonly periodEnd: string | null;
+  readonly observedAsOf: string | null;
+  readonly lines: readonly Record<string, unknown>[];
+  readonly attributedLines: readonly Record<string, unknown>[];
+  readonly unattributedResidualLines: readonly Record<string, unknown>[];
+  readonly unmatchedStatementLines: readonly Record<string, unknown>[];
+  readonly replacedEstimates: readonly Record<string, unknown>[];
+  readonly poolResiduals: readonly Record<string, unknown>[];
+  readonly currencies: readonly string[];
+  readonly totalsByCurrency: Readonly<
+    Record<string, MarketplaceProfitabilityCurrencyTotalsBridge>
+  >;
+  readonly reviewFlags: readonly Record<string, unknown>[];
+  readonly hasFinalStatements: boolean;
+  readonly hasEstimatedCosts: boolean;
+  readonly hasUnattributedResidual: boolean;
+  readonly hasReviewFlags: boolean;
+}
+
+function emptyProfitabilityBridgeResult(
+  tenant: string | null | undefined,
+  input: ReadMarketplaceProfitabilityCostsBridgeInput
+): MarketplaceProfitabilityReadBridgeResult {
+  const isAsOf = input.asOf !== undefined;
+  const toIso = (val: Date | string | undefined): string | null => {
+    if (val === undefined) return null;
+    return val instanceof Date ? val.toISOString() : String(val);
+  };
+  return Object.freeze({
+    tenant: tenant ?? '',
+    scope: input.scope,
+    queryMode: isAsOf ? 'as_of' : 'period',
+    asOf: isAsOf ? toIso(input.asOf) : null,
+    periodStart: isAsOf ? null : toIso(input.periodStart),
+    periodEnd: isAsOf ? null : toIso(input.periodEnd),
+    observedAsOf: toIso(input.observedAsOf),
+    lines: Object.freeze([]),
+    attributedLines: Object.freeze([]),
+    unattributedResidualLines: Object.freeze([]),
+    unmatchedStatementLines: Object.freeze([]),
+    replacedEstimates: Object.freeze([]),
+    poolResiduals: Object.freeze([]),
+    currencies: Object.freeze([]),
+    totalsByCurrency: Object.freeze({}),
+    reviewFlags: Object.freeze([]),
+    hasFinalStatements: false,
+    hasEstimatedCosts: false,
+    hasUnattributedResidual: false,
+    hasReviewFlags: false,
+  });
+}
+
 const EMPTY_HOLDS_RESULT: ClientMarketplaceBillingHoldsResult = Object.freeze({
   bindingCount: 0,
   heldCount: 0,
@@ -114,6 +205,52 @@ export async function evaluateClientMarketplaceBillingHolds(
     const pgCode = (error as { code?: string } | null)?.code;
     if (pgCode === '42P01' || pgCode === '42703') {
       return EMPTY_HOLDS_RESULT;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Dark CE-safe read bridge for marketplace profitability dated cost &
+ * allocation queries (`F028`, slice S13) by client, contract, or pool.
+ *
+ * Returns an inert empty result in CE builds, when the EE module is
+ * unavailable, or when EE marketplace tables have not been migrated
+ * (`42P01`/`42703`). Unexpected errors (including `TypeError`) propagate
+ * cleanly rather than failing silently.
+ */
+export async function readMarketplaceProfitabilityCostsBridge(
+  conn: Knex | Knex.Transaction | null | undefined,
+  tenant: string | null | undefined,
+  input: ReadMarketplaceProfitabilityCostsBridgeInput
+): Promise<MarketplaceProfitabilityReadBridgeResult> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return emptyProfitabilityBridgeResult(tenant, input);
+  }
+  if (!tenant || !conn || typeof conn !== 'function') {
+    return emptyProfitabilityBridgeResult(tenant, input);
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.readMarketplaceProfitabilityCosts !== 'function') {
+    return emptyProfitabilityBridgeResult(tenant, input);
+  }
+
+  try {
+    const fn = mod.readMarketplaceProfitabilityCosts as (
+      db: Knex | Knex.Transaction,
+      tenantId: string,
+      params: ReadMarketplaceProfitabilityCostsBridgeInput
+    ) => Promise<MarketplaceProfitabilityReadBridgeResult | null | undefined>;
+    const raw = await fn(conn, tenant, input);
+    if (!raw || !Array.isArray(raw.lines)) {
+      return emptyProfitabilityBridgeResult(tenant, input);
+    }
+    return raw;
+  } catch (error) {
+    const pgCode = (error as { code?: string } | null)?.code;
+    if (pgCode === '42P01' || pgCode === '42703') {
+      return emptyProfitabilityBridgeResult(tenant, input);
     }
     throw error;
   }
