@@ -1,0 +1,208 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * CE contract for the single EE marketplace billing-hold bridge:
+ * - loads and runs with no EE module (EDITION unset / community, or
+ *   `@enterprise/lib/integrations/marketplace` import rejecting),
+ * - never throws on CE, missing EE tables (42P01), or uninitialized connections,
+ * - passes through structured holds when EE is available,
+ * - and ensures no other file under `packages/billing/src` imports
+ *   `@enterprise/lib/integrations/marketplace`.
+ */
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.doUnmock('@enterprise/lib/integrations/marketplace');
+  vi.resetModules();
+});
+
+const SAMPLE_INPUT = {
+  clientId: 'client-1',
+  periodStart: '2026-01-01T00:00:00.000Z',
+  periodEnd: '2026-02-01T00:00:00.000Z',
+  targetCurrencyCode: 'USD',
+};
+
+describe('CE: EDITION unset or community', () => {
+  it('returns null module and zero holds without importing EE', async () => {
+    vi.stubEnv('EDITION', '');
+    vi.stubEnv('NEXT_PUBLIC_EDITION', '');
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    expect(bridge.isEnterpriseMarketplaceBuild()).toBe(false);
+    expect(await bridge.loadEnterpriseMarketplaceModule()).toBeNull();
+
+    const fakeConn = (() => undefined) as never;
+    const res = await bridge.evaluateClientMarketplaceBillingHolds(
+      fakeConn,
+      'tenant-1',
+      SAMPLE_INPUT
+    );
+    expect(res).toEqual({
+      bindingCount: 0,
+      heldCount: 0,
+      holds: [],
+      heldBindings: [],
+    });
+  });
+
+  it('stays inert when EDITION=community', async () => {
+    vi.stubEnv('EDITION', 'community');
+    vi.stubEnv('NEXT_PUBLIC_EDITION', 'community');
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    expect(bridge.isEnterpriseMarketplaceBuild()).toBe(false);
+    expect(await bridge.loadEnterpriseMarketplaceModule()).toBeNull();
+  });
+});
+
+describe('EE degradation & pass-through', () => {
+  it('degrades cleanly with zero holds when @enterprise module is missing', async () => {
+    vi.stubEnv('EDITION', 'ee');
+    vi.doMock('@enterprise/lib/integrations/marketplace', () => {
+      throw new Error('module missing');
+    });
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    expect(bridge.isEnterpriseMarketplaceBuild()).toBe(true);
+    expect(await bridge.loadEnterpriseMarketplaceModule()).toBeNull();
+
+    const fakeConn = (() => undefined) as never;
+    const res = await bridge.evaluateClientMarketplaceBillingHolds(
+      fakeConn,
+      'tenant-1',
+      SAMPLE_INPUT
+    );
+    expect(res).toEqual({
+      bindingCount: 0,
+      heldCount: 0,
+      holds: [],
+      heldBindings: [],
+    });
+  });
+
+  it('degrades cleanly on PostgreSQL 42P01 (pre-S8/CE schema) without throwing', async () => {
+    vi.stubEnv('EDITION', 'enterprise');
+    vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
+      evaluateClientBillingHoldsForPeriod: vi.fn(async () => {
+        const err = new Error('relation "marketplace_contract_item_bindings" does not exist');
+        (err as { code?: string }).code = '42P01';
+        throw err;
+      }),
+    }));
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    const fakeConn = (() => undefined) as never;
+    const res = await bridge.evaluateClientMarketplaceBillingHolds(
+      fakeConn,
+      'tenant-1',
+      SAMPLE_INPUT
+    );
+    expect(res).toEqual({
+      bindingCount: 0,
+      heldCount: 0,
+      holds: [],
+      heldBindings: [],
+    });
+  });
+
+  it('returns active holds when EE evaluator reports them', async () => {
+    vi.stubEnv('EDITION', 'ee');
+    const hold = {
+      bindingId: 'binding-1',
+      clientId: 'client-1',
+      clientContractId: 'cc-1',
+      contractLineId: 'line-1',
+      serviceId: 'svc-1',
+      configId: 'cfg-1',
+      quantityAuthority: 'assigned' as const,
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      periodStart: SAMPLE_INPUT.periodStart,
+      periodEnd: SAMPLE_INPUT.periodEnd,
+      isHeld: true,
+      quantityMutationHeld: true,
+      derivedChargeHeld: true,
+      eligibleForBilling: false,
+      holdReasons: [
+        {
+          code: 'conflicting_identity_claim',
+          message: 'Conflicting identity claim',
+          affectsQuantityMutation: true,
+          affectsDerivedCharge: true,
+          evidenceRefs: ['ev-1'],
+        },
+      ],
+      lastGoodEvidence: { quantity: null, price: null },
+    };
+    const spy = vi.fn(async () => ({
+      tenant: 'tenant-1',
+      clientId: 'client-1',
+      periodStart: SAMPLE_INPUT.periodStart,
+      periodEnd: SAMPLE_INPUT.periodEnd,
+      bindingCount: 1,
+      heldCount: 1,
+      holds: [hold],
+      heldBindings: [hold],
+    }));
+    vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
+      evaluateClientBillingHoldsForPeriod: spy,
+    }));
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    const fakeConn = (() => undefined) as never;
+    const res = await bridge.evaluateClientMarketplaceBillingHolds(
+      fakeConn,
+      'tenant-1',
+      SAMPLE_INPUT
+    );
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(res.bindingCount).toBe(1);
+    expect(res.heldCount).toBe(1);
+    expect(res.holds).toEqual([hold]);
+    expect(res.heldBindings).toEqual([hold]);
+  });
+});
+
+describe('static: single CE-safe marketplace bridge in packages/billing/src', () => {
+  const servicesDir = path.resolve(__dirname, '../src/services');
+
+  it('the bridge has exactly one guarded dynamic import and no static @enterprise import', () => {
+    const src = readFileSync(
+      path.join(servicesDir, 'enterpriseMarketplaceBridge.ts'),
+      'utf8'
+    );
+    expect(
+      src.match(/import\(\s*['"]@enterprise\/lib\/integrations\/marketplace['"]\s*\)/g)
+    ).toHaveLength(1);
+    expect(src).not.toMatch(/^import .* from ['"]@enterprise/m);
+  });
+
+  it('no other file in packages/billing/src imports @enterprise/lib/integrations/marketplace', () => {
+    const root = path.resolve(servicesDir, '..');
+    const walk = (d: string): string[] =>
+      readdirSync(d, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+          ? walk(path.join(d, entry.name))
+          : /\.(ts|tsx)$/.test(entry.name) && !/\.test\./.test(entry.name)
+            ? [path.join(d, entry.name)]
+            : []
+      );
+
+    const offenders = walk(root)
+      .filter((f) => !f.endsWith('enterpriseMarketplaceBridge.ts'))
+      .filter((f) =>
+        /import\(\s*['"]@enterprise\/lib\/integrations\/marketplace['"]|from\s+['"]@enterprise\/lib\/integrations\/marketplace['"]/.test(
+          readFileSync(f, 'utf8')
+        )
+      );
+    expect(offenders).toEqual([]);
+  });
+});

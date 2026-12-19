@@ -387,6 +387,7 @@ const TENANT_TABLE_METADATA = {
   marketplace_pricing_policy_versions: { scope: 'tenant' },
   marketplace_pricing_policy_assignments: { scope: 'tenant' },
   marketplace_pricing_decisions: { scope: 'tenant' },
+  marketplace_contract_item_bindings: { scope: 'tenant' },
   mcp_agent_audit: { scope: 'tenant' },
   msp_sso_domain_verification_challenges: { scope: 'tenant' },
   msp_sso_tenant_login_domains: { scope: 'tenant' },

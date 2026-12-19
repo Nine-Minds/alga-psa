@@ -1,0 +1,706 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MarketplaceContractBindingError,
+  assertBindingAuthoritySubjectCompatibility,
+  assertContractBindingInterval,
+  assertContractBindingStatus,
+  assertQuantityAuthority,
+  assertStaleAfterMs,
+  bindingIntervalsOverlap,
+  detectOverlappingActiveBindingsPure,
+  evaluateContractItemBillingHoldPure,
+  evaluateContractItemReconciliationPure,
+  resolveEffectiveContractItemBindingsPure,
+  type AssignmentEvidenceInput,
+  type ContractItemBindingCandidate,
+  type MarketplaceContractItemReconciliationInput,
+  type PricingEvidenceInput,
+  type ProcurementEvidenceInput,
+} from '@ee/lib/integrations/marketplace';
+import * as ceStubMarketplace from '@alga-psa/ee-stubs/lib/integrations/marketplace';
+
+const TENANT = '00000000-0000-4000-8000-000000000010';
+const CLIENT_A = '00000000-0000-4000-8000-000000000101';
+const CLIENT_B = '00000000-0000-4000-8000-000000000102';
+const CC_A = '00000000-0000-4000-8000-000000000201';
+const LINE_1 = '00000000-0000-4000-8000-000000000301';
+const SVC_1 = '00000000-0000-4000-8000-000000000401';
+const CFG_1 = '00000000-0000-4000-8000-000000000501';
+const POOL_1 = '00000000-0000-4000-8000-000000000601';
+const OFFER_1 = '00000000-0000-4000-8000-000000000701';
+
+const PERIOD_START = '2026-01-01T00:00:00.000Z';
+const PERIOD_END = '2026-02-01T00:00:00.000Z';
+
+function makeCandidate(
+  overrides: Partial<ContractItemBindingCandidate> = {}
+): ContractItemBindingCandidate {
+  return {
+    binding_id: 'binding-1',
+    client_contract_id: CC_A,
+    contract_line_id: LINE_1,
+    service_id: SVC_1,
+    config_id: CFG_1,
+    subject_mapping_id: POOL_1,
+    supplier_offer_id: OFFER_1,
+    cost_authority_policy: 'provider_api',
+    quantity_authority: 'assigned',
+    measure: 'assigned_seats',
+    unit_of_measure: 'seat',
+    stale_after_ms: null,
+    effective_start: '2026-01-01T00:00:00.000Z',
+    effective_end: null,
+    status: 'active',
+    ...overrides,
+  };
+}
+
+function makeProcurement(
+  overrides: Partial<ProcurementEvidenceInput> = {}
+): ProcurementEvidenceInput {
+  return {
+    status: 'available',
+    quantity: '40.000000',
+    unit: 'seat',
+    knownPartialQuantity: '40.000000',
+    observationIds: ['obs-proc-1'],
+    evidenceRefs: ['proc-page-1:row-1'],
+    stalenessReasons: [],
+    incompleteCoverageReasons: [],
+    lastGoodQuantity: {
+      observationId: 'obs-proc-1',
+      sourceEvidenceRef: 'proc-page-1:row-1',
+      quantity: '40.000000',
+      unit: 'seat',
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      effectiveStart: null,
+      effectiveEnd: null,
+      observedAt: '2026-01-01T01:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      valueStatus: 'present',
+    },
+    ...overrides,
+  };
+}
+
+function makeAssignment(
+  overrides: Partial<AssignmentEvidenceInput> = {}
+): AssignmentEvidenceInput {
+  return {
+    status: 'available',
+    clientAllocatedQuantity: '20.000000',
+    poolTotalAssignedQuantity: '36.000000',
+    poolResidualQuantity: '4.000000',
+    poolOverAllocatedQuantity: '0.000000',
+    poolUnallocatedQuantity: '0.000000',
+    poolConflictingQuantity: '0.000000',
+    clientHeldConflictQuantity: '0.000000',
+    clientHeldConflictSubjectKeys: [],
+    poolConflictingSubjectKeys: [],
+    conflictingCandidateClientIds: [],
+    isOverAllocated: false,
+    hasClientHeldConflicts: false,
+    hasPoolConflicts: false,
+    hasPoolUnallocated: false,
+    unit: 'seat',
+    shareIds: ['share-1'],
+    observationIds: ['obs-assign-1'],
+    evidenceRefs: ['assign-page-1:row-1'],
+    stalenessReasons: [],
+    incompleteCoverageReasons: [],
+    lastGoodQuantity: {
+      observationId: 'obs-assign-1',
+      sourceEvidenceRef: 'assign-page-1:row-1',
+      quantity: '20.000000',
+      unit: 'seat',
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      effectiveStart: null,
+      effectiveEnd: null,
+      observedAt: '2026-01-01T01:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      valueStatus: 'present',
+    },
+    ...overrides,
+  };
+}
+
+function makePricing(
+  overrides: Partial<PricingEvidenceInput> = {}
+): PricingEvidenceInput {
+  return {
+    isDerivedPricing: false,
+    pricingMode: 'fixed_rate',
+    precedenceSource: 'contract_item_fixed',
+    assignmentId: null,
+    policyId: null,
+    policyVersionId: null,
+    decisionId: null,
+    supplierOfferId: OFFER_1,
+    status: 'fixed_or_agreed',
+    reasonDetail: null,
+    unitCost: null,
+    computedUnitPrice: null,
+    sellUnitRateMinorUnits: null,
+    currencyCode: 'USD',
+    unit: 'seat',
+    stalenessReasons: [],
+    lastGoodPrice: null,
+    ...overrides,
+  };
+}
+
+function makeReconciliationInput(
+  overrides: Partial<MarketplaceContractItemReconciliationInput> = {}
+): MarketplaceContractItemReconciliationInput {
+  return {
+    tenant: TENANT,
+    clientId: CLIENT_A,
+    binding: {
+      bindingId: 'binding-1',
+      clientContractId: CC_A,
+      contractLineId: LINE_1,
+      serviceId: SVC_1,
+      configId: CFG_1,
+      subjectMappingId: POOL_1,
+      supplierOfferId: OFFER_1,
+      quantityAuthority: 'assigned',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+    },
+    periodStart: PERIOD_START,
+    periodEnd: PERIOD_END,
+    overlappingBindingIds: [],
+    procurement: makeProcurement(),
+    assignment: makeAssignment(),
+    contracted: {
+      quantity: '20.000000',
+      source: 'configuration',
+      revisionId: null,
+      configId: CFG_1,
+      effectivePeriodStart: null,
+    },
+    billed: {
+      quantity: '20.000000',
+      hasBilledRecords: true,
+      invoiceIds: ['inv-1'],
+      invoiceItemDetailIds: ['det-1'],
+    },
+    pricing: makePricing(),
+    ...overrides,
+  };
+}
+
+describe('Marketplace contract-item binding validators & overlap detection (F020)', () => {
+  it('validates all four quantity authorities, statuses, staleAfterMs, and half-open intervals', () => {
+    expect(assertQuantityAuthority('cost_only')).toBe('cost_only');
+    expect(assertQuantityAuthority('contracted')).toBe('contracted');
+    expect(assertQuantityAuthority('procured')).toBe('procured');
+    expect(assertQuantityAuthority('assigned')).toBe('assigned');
+    expect(() => assertQuantityAuthority('manual')).toThrowError(
+      MarketplaceContractBindingError
+    );
+
+    expect(assertContractBindingStatus('active')).toBe('active');
+    expect(assertContractBindingStatus('inactive')).toBe('inactive');
+    expect(assertContractBindingStatus('archived')).toBe('archived');
+    expect(() => assertContractBindingStatus('deleted')).toThrowError(
+      MarketplaceContractBindingError
+    );
+
+    expect(assertStaleAfterMs(null)).toBeNull();
+    expect(assertStaleAfterMs(3_600_000)).toBe(3_600_000);
+    expect(() => assertStaleAfterMs(0)).toThrowError(MarketplaceContractBindingError);
+    expect(() => assertStaleAfterMs(-100)).toThrowError(MarketplaceContractBindingError);
+
+    const interval = assertContractBindingInterval(PERIOD_START, PERIOD_END);
+    expect(interval.startIso).toBe(PERIOD_START);
+    expect(interval.endIso).toBe(PERIOD_END);
+    expect(() => assertContractBindingInterval(PERIOD_START, PERIOD_START)).toThrowError(
+      MarketplaceContractBindingError
+    );
+    expect(() => assertContractBindingInterval(PERIOD_END, PERIOD_START)).toThrowError(
+      MarketplaceContractBindingError
+    );
+  });
+
+  it('enforces subject-mapping family compatibility per quantity authority', () => {
+    expect(() =>
+      assertBindingAuthoritySubjectCompatibility('assigned', 'pool')
+    ).not.toThrow();
+    expect(() =>
+      assertBindingAuthoritySubjectCompatibility('assigned', 'subscription_term')
+    ).toThrowError(MarketplaceContractBindingError);
+    expect(() =>
+      assertBindingAuthoritySubjectCompatibility('assigned', null)
+    ).toThrowError(MarketplaceContractBindingError);
+
+    expect(() =>
+      assertBindingAuthoritySubjectCompatibility('procured', 'pool')
+    ).not.toThrow();
+    expect(() =>
+      assertBindingAuthoritySubjectCompatibility('procured', 'subscription_term')
+    ).not.toThrow();
+    expect(() =>
+      assertBindingAuthoritySubjectCompatibility('procured', null)
+    ).toThrowError(MarketplaceContractBindingError);
+
+    expect(() =>
+      assertBindingAuthoritySubjectCompatibility('cost_only', null)
+    ).not.toThrow();
+    expect(() =>
+      assertBindingAuthoritySubjectCompatibility('contracted', null)
+    ).not.toThrow();
+  });
+
+  it('allows contiguous half-open handoffs [t0, T) and [T, t2) while detecting overlaps', () => {
+    const t0 = Date.parse('2026-01-01T00:00:00.000Z');
+    const t1 = Date.parse('2026-01-15T00:00:00.000Z');
+    const t2 = Date.parse('2026-02-01T00:00:00.000Z');
+
+    expect(bindingIntervalsOverlap(t0, t1, t1, t2)).toBe(false);
+    expect(bindingIntervalsOverlap(t0, t1 + 1, t1, t2)).toBe(true);
+    expect(bindingIntervalsOverlap(t0, null, t1, t2)).toBe(true);
+
+    const handoff = [
+      makeCandidate({
+        binding_id: 'b-early',
+        effective_start: '2026-01-01T00:00:00.000Z',
+        effective_end: '2026-01-15T00:00:00.000Z',
+      }),
+      makeCandidate({
+        binding_id: 'b-late',
+        effective_start: '2026-01-15T00:00:00.000Z',
+        effective_end: null,
+      }),
+    ];
+    const handoffResolved = resolveEffectiveContractItemBindingsPure(handoff, {
+      periodStart: PERIOD_START,
+      periodEnd: PERIOD_END,
+    });
+    expect(handoffResolved.bindings.map((b) => b.binding_id)).toEqual([
+      'b-early',
+      'b-late',
+    ]);
+    expect(handoffResolved.hasOverlappingAuthority).toBe(false);
+    expect(handoffResolved.overlappingPairs).toEqual([]);
+
+    const overlapping = [
+      makeCandidate({
+        binding_id: 'b-1',
+        effective_start: '2026-01-01T00:00:00.000Z',
+        effective_end: '2026-01-20T00:00:00.000Z',
+      }),
+      makeCandidate({
+        binding_id: 'b-2',
+        effective_start: '2026-01-10T00:00:00.000Z',
+        effective_end: null,
+      }),
+    ];
+    const overlapCheck = detectOverlappingActiveBindingsPure(overlapping, {
+      periodStart: PERIOD_START,
+      periodEnd: PERIOD_END,
+    });
+    expect(overlapCheck.overlappingPairs).toHaveLength(1);
+    expect(overlapCheck.overlappingBindingIdsByBindingId.get('b-1')).toEqual(['b-2']);
+    expect(overlapCheck.overlappingBindingIdsByBindingId.get('b-2')).toEqual(['b-1']);
+  });
+});
+
+describe('Lossless BigInt period reconciliation & variance classification (F021)', () => {
+  it('classifies pool residual (40 procured, 36 assigned -> 4 residual) as expected_unused_capacity without actionable variance', () => {
+    const result = evaluateContractItemReconciliationPure(makeReconciliationInput());
+
+    expect(result.authoritativeQuantity).toBe('20.000000');
+    expect(result.procuredQuantity).toBe('40.000000');
+    expect(result.assignedQuantity).toBe('20.000000');
+    expect(result.poolTotalAssignedQuantity).toBe('36.000000');
+    expect(result.poolResidualQuantity).toBe('4.000000');
+    expect(result.quantityDeltaFromContracted).toBe('0.000000');
+    expect(result.quantityDeltaFromBilled).toBe('0.000000');
+    expect(result.outcomeCategory).toBe('expected_unused_capacity');
+    expect(result.actionableVariances).toEqual([]);
+    expect(result.expectedVariances.map((v) => v.code)).toEqual([
+      'expected_pool_residual',
+    ]);
+    expect(result.holdDecision.isHeld).toBe(false);
+    expect(result.holdDecision.eligibleForBilling).toBe(true);
+  });
+
+  it('classifies pool over-allocation and billed-vs-authoritative variance with exact signed BigInt deltas', () => {
+    const result = evaluateContractItemReconciliationPure(
+      makeReconciliationInput({
+        procurement: makeProcurement({ quantity: '30.000000' }),
+        assignment: makeAssignment({
+          clientAllocatedQuantity: '22.500000',
+          poolTotalAssignedQuantity: '34.500000',
+          poolResidualQuantity: '0.000000',
+          poolOverAllocatedQuantity: '4.500000',
+          isOverAllocated: true,
+        }),
+        contracted: {
+          quantity: '20.000000',
+          source: 'revision',
+          revisionId: 'rev-1',
+          configId: CFG_1,
+          effectivePeriodStart: '2026-01-01',
+        },
+        billed: {
+          quantity: '26.000000',
+          hasBilledRecords: true,
+          invoiceIds: ['inv-1'],
+          invoiceItemDetailIds: ['det-1'],
+        },
+      })
+    );
+
+    expect(result.outcomeCategory).toBe('actionable_variance');
+    expect(result.proposedQuantity).toBe('22.500000');
+    expect(result.quantityDeltaFromContracted).toBe('2.500000');
+    expect(result.quantityDeltaFromBilled).toBe('-3.500000');
+    expect(result.actionableVariances.map((v) => v.code)).toEqual(
+      expect.arrayContaining(['over_allocated', 'billed_quantity_variance'])
+    );
+    expect(result.provenance.contractedRevisionId).toBe('rev-1');
+  });
+
+  it('keeps explicit_zero distinct from missing/stale/unsupported and never coerces missing to 0', () => {
+    const explicitZero = evaluateContractItemReconciliationPure(
+      makeReconciliationInput({
+        binding: {
+          bindingId: 'b-zero',
+          clientContractId: CC_A,
+          contractLineId: LINE_1,
+          serviceId: SVC_1,
+          configId: CFG_1,
+          subjectMappingId: POOL_1,
+          supplierOfferId: null,
+          quantityAuthority: 'procured',
+          measure: 'purchased_seats',
+          unitOfMeasure: 'seat',
+        },
+        procurement: makeProcurement({
+          status: 'explicit_zero',
+          quantity: '0.000000',
+        }),
+        assignment: makeAssignment({
+          status: 'not_applicable',
+          clientAllocatedQuantity: null,
+          poolTotalAssignedQuantity: null,
+          poolResidualQuantity: null,
+        }),
+        contracted: {
+          quantity: '0.000000',
+          source: 'configuration',
+          revisionId: null,
+          configId: CFG_1,
+          effectivePeriodStart: null,
+        },
+        billed: {
+          quantity: '0.000000',
+          hasBilledRecords: true,
+          invoiceIds: ['inv-z'],
+          invoiceItemDetailIds: ['det-z'],
+        },
+      })
+    );
+    expect(explicitZero.authoritativeQuantity).toBe('0.000000');
+    expect(explicitZero.authoritativeQuantityStatus).toBe('explicit_zero');
+    expect(explicitZero.holdDecision.isHeld).toBe(false);
+    expect(explicitZero.outcomeCategory).toBe('in_sync');
+
+    const missing = evaluateContractItemReconciliationPure(
+      makeReconciliationInput({
+        binding: {
+          bindingId: 'b-miss',
+          clientContractId: CC_A,
+          contractLineId: LINE_1,
+          serviceId: SVC_1,
+          configId: CFG_1,
+          subjectMappingId: POOL_1,
+          supplierOfferId: null,
+          quantityAuthority: 'procured',
+          measure: 'purchased_seats',
+          unitOfMeasure: 'seat',
+        },
+        procurement: makeProcurement({
+          status: 'missing',
+          quantity: null,
+        }),
+        assignment: makeAssignment({
+          status: 'not_applicable',
+          clientAllocatedQuantity: null,
+          poolTotalAssignedQuantity: null,
+          poolResidualQuantity: null,
+        }),
+      })
+    );
+    expect(missing.authoritativeQuantity).toBeNull();
+    expect(missing.proposedQuantity).toBeNull();
+    expect(missing.holdDecision.isHeld).toBe(true);
+    expect(missing.holdDecision.quantityMutationHeld).toBe(true);
+    expect(missing.holdDecision.derivedChargeHeld).toBe(true);
+    expect(missing.holdDecision.holdReasons.map((r) => r.code)).toEqual([
+      'missing_evidence',
+    ]);
+    expect(missing.lastGoodEvidence.quantity?.quantity).toBe('40.000000');
+  });
+});
+
+describe('Dependent-only billing hold matrix across authorities & failure modes (F024)', () => {
+  it('cost_only binding NEVER holds billing even when cost is missing and pool conflicts exist', () => {
+    const result = evaluateContractItemReconciliationPure(
+      makeReconciliationInput({
+        binding: {
+          bindingId: 'b-cost-only',
+          clientContractId: CC_A,
+          contractLineId: LINE_1,
+          serviceId: SVC_1,
+          configId: CFG_1,
+          subjectMappingId: POOL_1,
+          supplierOfferId: OFFER_1,
+          quantityAuthority: 'cost_only',
+          measure: 'assigned_seats',
+          unitOfMeasure: 'seat',
+        },
+        assignment: makeAssignment({
+          hasClientHeldConflicts: true,
+          hasPoolConflicts: true,
+          clientHeldConflictSubjectKeys: ['user-dup@example.com'],
+          poolConflictingSubjectKeys: ['user-dup@example.com'],
+          conflictingCandidateClientIds: [CLIENT_A, CLIENT_B],
+        }),
+        pricing: makePricing({
+          isDerivedPricing: false,
+          status: 'missing_price_evidence',
+          reasonDetail: 'No wholesale unit cost recorded for offer.',
+        }),
+      })
+    );
+
+    expect(result.holdDecision.isHeld).toBe(false);
+    expect(result.holdDecision.quantityMutationHeld).toBe(false);
+    expect(result.holdDecision.derivedChargeHeld).toBe(false);
+    expect(result.holdDecision.eligibleForBilling).toBe(true);
+    expect(result.holdDecision.holdReasons).toEqual([]);
+    // Reconciliation still surfaces actionable findings for operator review
+    expect(result.actionableVariances.map((v) => v.code)).toEqual(
+      expect.arrayContaining(['conflicting_identity_claim', 'missing_price_evidence'])
+    );
+  });
+
+  it('contracted binding with fixed price does not hold on missing procurement/assignment evidence, but holds if derived pricing lacks cost', () => {
+    const fixedContracted = evaluateContractItemBillingHoldPure(
+      makeReconciliationInput({
+        binding: {
+          bindingId: 'b-contracted-fixed',
+          clientContractId: CC_A,
+          contractLineId: LINE_1,
+          serviceId: SVC_1,
+          configId: CFG_1,
+          subjectMappingId: POOL_1,
+          supplierOfferId: null,
+          quantityAuthority: 'contracted',
+          measure: 'assigned_seats',
+          unitOfMeasure: 'seat',
+        },
+        procurement: makeProcurement({ status: 'missing', quantity: null }),
+        assignment: makeAssignment({ status: 'stale', clientAllocatedQuantity: null }),
+        pricing: makePricing({ isDerivedPricing: false, status: 'fixed_or_agreed' }),
+      })
+    );
+    expect(fixedContracted.isHeld).toBe(false);
+    expect(fixedContracted.eligibleForBilling).toBe(true);
+
+    const derivedContracted = evaluateContractItemBillingHoldPure(
+      makeReconciliationInput({
+        binding: {
+          bindingId: 'b-contracted-derived',
+          clientContractId: CC_A,
+          contractLineId: LINE_1,
+          serviceId: SVC_1,
+          configId: CFG_1,
+          subjectMappingId: null,
+          supplierOfferId: OFFER_1,
+          quantityAuthority: 'contracted',
+          measure: 'assigned_seats',
+          unitOfMeasure: 'seat',
+        },
+        pricing: makePricing({
+          isDerivedPricing: true,
+          pricingMode: 'target_margin',
+          status: 'missing_price_evidence',
+          reasonDetail: 'No active unit cost covers period.',
+          lastGoodPrice: {
+            decisionId: 'dec-prev',
+            costEntryId: 'cost-prev',
+            supplierOfferId: OFFER_1,
+            unitCost: '80.000000',
+            computedUnitPrice: '100.000000',
+            sellUnitRateMinorUnits: 10000,
+            currencyCode: 'USD',
+            unit: 'seat',
+            effectiveStart: '2025-12-01T00:00:00.000Z',
+            observedAt: '2025-12-01T00:00:00.000Z',
+            evidenceRef: 'csv:row-1',
+            sourceKind: 'csv_import',
+            finality: 'final',
+          },
+        }),
+      })
+    );
+    expect(derivedContracted.isHeld).toBe(true);
+    expect(derivedContracted.quantityMutationHeld).toBe(false);
+    expect(derivedContracted.derivedChargeHeld).toBe(true);
+    expect(derivedContracted.eligibleForBilling).toBe(false);
+    expect(derivedContracted.holdReasons.map((r) => r.code)).toEqual([
+      'missing_price_evidence',
+    ]);
+    expect(derivedContracted.lastGoodEvidence.price?.unitCost).toBe('80.000000');
+  });
+
+  it('assigned binding holds on conflicting identity claims, stale evidence, incomplete coverage, overlapping authority, unit mismatch, and derived price failures while isolating unaffected clients', () => {
+    const affectedClientHold = evaluateContractItemBillingHoldPure(
+      makeReconciliationInput({
+        overlappingBindingIds: ['binding-other'],
+        assignment: makeAssignment({
+          status: 'stale',
+          stalenessReasons: ['stale_window_exceeded'],
+          hasClientHeldConflicts: true,
+          hasPoolConflicts: true,
+          clientHeldConflictSubjectKeys: ['dup-user@tenant.test'],
+          poolConflictingSubjectKeys: ['dup-user@tenant.test'],
+          conflictingCandidateClientIds: [CLIENT_A, CLIENT_B],
+        }),
+        pricing: makePricing({
+          isDerivedPricing: true,
+          pricingMode: 'markup',
+          status: 'currency_mismatch',
+          reasonDetail: 'Offer cost in EUR cannot price USD contract.',
+        }),
+      })
+    );
+
+    expect(affectedClientHold.isHeld).toBe(true);
+    expect(affectedClientHold.quantityMutationHeld).toBe(true);
+    expect(affectedClientHold.derivedChargeHeld).toBe(true);
+    expect(affectedClientHold.eligibleForBilling).toBe(false);
+    expect(affectedClientHold.holdReasons.map((r) => r.code)).toEqual(
+      expect.arrayContaining([
+        'overlapping_authority',
+        'conflicting_identity_claim',
+        'stale_evidence',
+        'currency_mismatch',
+      ])
+    );
+    expect(affectedClientHold.lastGoodEvidence.quantity?.quantity).toBe('20.000000');
+
+    // Unaffected client in the same pool (hasClientHeldConflicts = false, hasPoolConflicts = true)
+    const unaffectedClientHold = evaluateContractItemBillingHoldPure(
+      makeReconciliationInput({
+        clientId: '00000000-0000-4000-8000-000000000199',
+        assignment: makeAssignment({
+          hasClientHeldConflicts: false,
+          hasPoolConflicts: true,
+          poolConflictingSubjectKeys: ['dup-user@tenant.test'],
+          conflictingCandidateClientIds: [CLIENT_A, CLIENT_B],
+        }),
+      })
+    );
+    expect(unaffectedClientHold.isHeld).toBe(false);
+    expect(unaffectedClientHold.eligibleForBilling).toBe(true);
+
+    // Unit mismatch + incomplete coverage
+    const unitMismatchHold = evaluateContractItemBillingHoldPure(
+      makeReconciliationInput({
+        assignment: makeAssignment({
+          status: 'available',
+          unit: 'gb_month',
+        }),
+      })
+    );
+    expect(unitMismatchHold.isHeld).toBe(true);
+    expect(unitMismatchHold.holdReasons.map((r) => r.code)).toEqual(['unit_mismatch']);
+
+    const incompleteHold = evaluateContractItemBillingHoldPure(
+      makeReconciliationInput({
+        assignment: makeAssignment({
+          status: 'incomplete',
+          incompleteCoverageReasons: ['latest_completeness:partial'],
+        }),
+      })
+    );
+    expect(incompleteHold.isHeld).toBe(true);
+    expect(incompleteHold.holdReasons.map((r) => r.code)).toEqual([
+      'incomplete_coverage',
+    ]);
+  });
+});
+
+describe('Community Edition contract-binding stubs', () => {
+  it('refuses writes with edition_unavailable and returns inert empty/null reads', async () => {
+    expect(() =>
+      ceStubMarketplace.marketplaceContractBindingTables({} as never, TENANT)
+    ).toThrowError(ceStubMarketplace.MarketplaceContractBindingError);
+
+    await expect(
+      ceStubMarketplace.createContractItemBinding({} as never, TENANT, {
+        clientContractId: CC_A,
+        contractLineId: LINE_1,
+        serviceId: SVC_1,
+        quantityAuthority: 'cost_only',
+        measure: 'assigned_seats',
+        unitOfMeasure: 'seat',
+        effectiveStart: PERIOD_START,
+      })
+    ).rejects.toMatchObject({ code: 'edition_unavailable' });
+
+    await expect(
+      ceStubMarketplace.reconcileContractItemBindingForPeriod({} as never, TENANT, {
+        bindingId: 'b-1',
+        periodStart: PERIOD_START,
+        periodEnd: PERIOD_END,
+      })
+    ).rejects.toMatchObject({ code: 'edition_unavailable' });
+
+    expect(
+      await ceStubMarketplace.getContractItemBinding({} as never, TENANT, 'b-1')
+    ).toBeNull();
+    expect(
+      await ceStubMarketplace.listContractItemBindings({} as never, TENANT)
+    ).toEqual([]);
+    expect(
+      await ceStubMarketplace.resolveEffectiveContractItemBindings({} as never, TENANT, {
+        periodStart: PERIOD_START,
+        periodEnd: PERIOD_END,
+      })
+    ).toMatchObject({
+      bindings: [],
+      overlappingPairs: [],
+      hasOverlappingAuthority: false,
+    });
+    expect(
+      await ceStubMarketplace.reconcileClientBindingsForPeriod({} as never, TENANT, {
+        clientId: CLIENT_A,
+        periodStart: PERIOD_START,
+        periodEnd: PERIOD_END,
+      })
+    ).toMatchObject({
+      bindingCount: 0,
+      heldCount: 0,
+      results: [],
+      holds: [],
+    });
+    expect(
+      await ceStubMarketplace.evaluateClientBillingHoldsForPeriod({} as never, TENANT, {
+        clientId: CLIENT_A,
+        periodStart: PERIOD_START,
+        periodEnd: PERIOD_END,
+      })
+    ).toMatchObject({
+      bindingCount: 0,
+      heldCount: 0,
+      holds: [],
+      heldBindings: [],
+    });
+  });
+});

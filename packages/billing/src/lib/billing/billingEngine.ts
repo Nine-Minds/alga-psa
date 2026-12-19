@@ -48,6 +48,7 @@ import {
   IRecurringServicePeriod,
   IRecurringServicePeriodRecord,
   IUsageServicePeriodStatus,
+  IMarketplaceBillingHold,
   FixedLineBlockerCode,
   BillingCycleType,
   DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES,
@@ -190,6 +191,7 @@ import {
 } from "./reconcileContractChangeAdjustments";
 import { describeContractChange } from "./contractChangeDescription";
 import { reconcileAutomaticInvoiceAdjustments } from "./reconcileAutomaticInvoiceDiscounts";
+import { evaluateClientMarketplaceBillingHolds } from "../../services/enterpriseMarketplaceBridge";
 // Workflow imports removed as event emission is moved back to the calling action
 
 type ResolvedRecurringChargeTiming = {
@@ -2075,9 +2077,30 @@ export class BillingEngine {
       totalCharges = totalCharges.concat(contractChangeCharges);
     }
 
+    // Dependent-only marketplace billing holds (EE): withhold only explicitly
+    // bound items whose required quantity or derived-price evidence failed;
+    // `cost_only` bundles, unbound items, and unrelated lines pass through untouched.
+    const marketplaceHoldFilter =
+      !options.projectTarget && clientContractLines.length > 0
+        ? await this.filterHeldMarketplaceObligationsAndCharges(
+            clientId,
+            billingPeriod,
+            billingCurrency,
+            contractObligations,
+            totalCharges,
+          )
+        : {
+            obligations: contractObligations,
+            supplementalCharges: totalCharges,
+            activeDerivedHolds: [] as IMarketplaceBillingHold[],
+          };
+    const eligibleContractObligations = marketplaceHoldFilter.obligations;
+    const eligibleSupplementalCharges = marketplaceHoldFilter.supplementalCharges;
+    const activeMarketplaceDerivedHolds = marketplaceHoldFilter.activeDerivedHolds;
+
     // Resolve discount rows without pricing the obligations. Service-period
     // facts are enough for the existing effective-window query.
-    const obligationWindows: IBillingCharge[] = contractObligations.flatMap(
+    const obligationWindows: IBillingCharge[] = eligibleContractObligations.flatMap(
       (obligation) => {
         const timing = obligation.facts.timing;
         if (!timing) return [];
@@ -2101,7 +2124,7 @@ export class BillingEngine {
     const discountCandidates = await this.fetchDiscounts(
       clientId,
       billingPeriod,
-      [...totalCharges, ...obligationWindows],
+      [...eligibleSupplementalCharges, ...obligationWindows],
     );
 
     // Exactly one document calculation owns contract-family dispatch, pricing,
@@ -2123,9 +2146,9 @@ export class BillingEngine {
           endExclusive: billingPeriod.endDate,
         },
       },
-      obligations: contractObligations,
+      obligations: eligibleContractObligations,
       taxContexts: contractTaxContexts,
-      supplementalCharges: totalCharges,
+      supplementalCharges: eligibleSupplementalCharges,
       projectCaps: projectBillingContext
         ? { ...projectBillingContext, invoiceCurrency: billingCurrency }
         : undefined,
@@ -2178,6 +2201,9 @@ export class BillingEngine {
         ? { usageServicePeriodStatuses }
         : {}),
       ...(fixedLineBlockers.length > 0 ? { fixedLineBlockers } : {}),
+      ...(activeMarketplaceDerivedHolds.length > 0
+        ? { marketplaceBillingHolds: activeMarketplaceDerivedHolds }
+        : {}),
     };
 
     return projectBillingContext
@@ -2188,6 +2214,184 @@ export class BillingEngine {
           warnings: runWarnings,
         }
       : { ...canonicalFinalCharges, ...usageStatusField };
+  }
+
+  /**
+   * Dependent-only marketplace billing hold filter (EE). In CE or when a client
+   * has zero active derived holds, returns inputs untouched with zero overhead.
+   */
+  private async filterHeldMarketplaceObligationsAndCharges(
+    clientId: string,
+    billingPeriod: IBillingPeriod,
+    billingCurrency: string,
+    obligations: UnpricedContractBillingObligation[],
+    supplementalCharges: IBillingCharge[],
+  ): Promise<{
+    obligations: UnpricedContractBillingObligation[];
+    supplementalCharges: IBillingCharge[];
+    activeDerivedHolds: IMarketplaceBillingHold[];
+  }> {
+    const holdResult = await evaluateClientMarketplaceBillingHolds(
+      this.knex,
+      this.tenant,
+      {
+        clientId,
+        periodStart: `${billingPeriod.startDate}T00:00:00.000Z`,
+        periodEnd: `${billingPeriod.endDate}T00:00:00.000Z`,
+        targetCurrencyCode: billingCurrency,
+      },
+    );
+    const activeDerivedHolds = holdResult.holds.filter(
+      (hold) => hold.derivedChargeHeld,
+    );
+    if (activeDerivedHolds.length === 0) {
+      return {
+        obligations,
+        supplementalCharges,
+        activeDerivedHolds: [],
+      };
+    }
+
+    const isHeldItem = (
+      clientContractId: string | null | undefined,
+      contractLineId: string | null | undefined,
+      serviceId: string | null | undefined,
+      configId: string | null | undefined,
+    ): boolean => {
+      if (!contractLineId || !serviceId) return false;
+      return activeDerivedHolds.some(
+        (hold) =>
+          hold.contractLineId === contractLineId &&
+          hold.serviceId === serviceId &&
+          (!clientContractId || hold.clientContractId === clientContractId) &&
+          (hold.configId === null || !configId || hold.configId === configId),
+      );
+    };
+
+    const filteredObligations: UnpricedContractBillingObligation[] = [];
+    for (const obligation of obligations) {
+      const facts = obligation.facts;
+      const lineClientContractId = facts.line.clientContractId ?? null;
+      const lineId =
+        facts.line.contractLineId ??
+        facts.line.clientContractLineId ??
+        obligation.contractLineId ??
+        null;
+
+      if (facts.kind === "product" || facts.kind === "license") {
+        const remainingServices = facts.services.filter(
+          (svc) =>
+            !isHeldItem(
+              lineClientContractId,
+              lineId,
+              svc.serviceId,
+              svc.configurationId ?? null,
+            ),
+        );
+        if (remainingServices.length === 0) continue;
+        filteredObligations.push(
+          remainingServices.length === facts.services.length
+            ? obligation
+            : {
+                ...obligation,
+                facts: {
+                  ...facts,
+                  services: remainingServices,
+                },
+              },
+        );
+      } else if (facts.kind === "fixed") {
+        if (facts.services.length > 0) {
+          const remainingServices = facts.services.filter(
+            (svc) =>
+              !isHeldItem(
+                lineClientContractId,
+                lineId,
+                svc.serviceId,
+                svc.configurationId ?? null,
+              ),
+          );
+          if (remainingServices.length === 0) continue;
+          filteredObligations.push(
+            remainingServices.length === facts.services.length
+              ? obligation
+              : {
+                  ...obligation,
+                  facts: {
+                    ...facts,
+                    services: remainingServices,
+                  },
+                },
+          );
+        } else if (
+          facts.fallbackService &&
+          isHeldItem(
+            lineClientContractId,
+            lineId,
+            facts.fallbackService.serviceId,
+            facts.fallbackService.configurationId ?? null,
+          )
+        ) {
+          continue;
+        } else {
+          filteredObligations.push(obligation);
+        }
+      } else if (facts.kind === "usage") {
+        const remainingActivity = facts.activity.filter(
+          (act) => !isHeldItem(lineClientContractId, lineId, act.serviceId, null),
+        );
+        const remainingConfigs = facts.serviceConfigurations.filter(
+          (cfg) =>
+            !isHeldItem(
+              lineClientContractId,
+              lineId,
+              cfg.serviceId,
+              cfg.configurationId ?? null,
+            ),
+        );
+        if (
+          remainingActivity.length === 0 &&
+          facts.activity.length > 0
+        ) {
+          continue;
+        }
+        filteredObligations.push(
+          remainingActivity.length === facts.activity.length &&
+            remainingConfigs.length === facts.serviceConfigurations.length
+            ? obligation
+            : {
+                ...obligation,
+                facts: {
+                  ...facts,
+                  activity: remainingActivity,
+                  serviceConfigurations: remainingConfigs,
+                },
+              },
+        );
+      } else {
+        filteredObligations.push(obligation);
+      }
+    }
+
+    const filteredSupplementalCharges = supplementalCharges.filter((charge) => {
+      const chargeRecord = charge as IBillingCharge & {
+        serviceId?: string;
+        config_id?: string;
+        client_contract_id?: string;
+      };
+      return !isHeldItem(
+        chargeRecord.client_contract_id ?? null,
+        chargeRecord.client_contract_line_id ?? null,
+        chargeRecord.serviceId ?? null,
+        chargeRecord.config_id ?? null,
+      );
+    });
+
+    return {
+      obligations: filteredObligations,
+      supplementalCharges: filteredSupplementalCharges,
+      activeDerivedHolds,
+    };
   }
 
   /**
