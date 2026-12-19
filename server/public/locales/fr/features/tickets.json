@@ -633,6 +633,7 @@
       "logTime": "Enregistrer du temps",
       "remove": "Ne pas enregistrer de temps",
       "fromStopwatch": "Depuis le chronomètre. La publication l'arrête.",
+      "fromTicketView": "Temps passé sur ce ticket. Ajustez-le si nécessaire.",
       "chip": "Temps enregistré avec ce commentaire",
       "unavailableScheduled": "Impossible d'enregistrer du temps avec un commentaire planifié"
     }

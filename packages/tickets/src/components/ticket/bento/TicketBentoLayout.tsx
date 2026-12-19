@@ -168,6 +168,8 @@ export interface TicketBentoLayoutProps {
   statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
   /** The viewer may log time with a comment. */
   canLogTimeWithComment?: boolean;
+  /** Minutes this ticket has been on screen, suggested when the author logs time. */
+  getSuggestedMinutes?: () => number;
   /** Opens a time entry logged with one of the viewer's own comments. */
   onOpenTimeEntry?: (entryId: string) => void;
   /** Brings a comment into view; set by the time list's "From comment" link. */
@@ -1191,6 +1193,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             onAddNewComment={props.onAddNewComment}
             statusAfterPostingOptions={props.statusAfterPostingOptions}
             canLogTimeWithComment={props.canLogTimeWithComment}
+            getSuggestedMinutes={props.getSuggestedMinutes}
             onOpenTimeEntry={props.onOpenTimeEntry}
             focusComment={props.focusComment}
             onAddReplyComment={props.onAddReplyComment}

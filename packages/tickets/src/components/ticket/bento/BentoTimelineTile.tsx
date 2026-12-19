@@ -158,6 +158,8 @@ interface BentoTimelineTileProps {
   clientId?: string | null;
   /** The viewer may log time with a comment (`time_entry:create` on a screen that shows time). */
   canLogTimeWithComment?: boolean;
+  /** Minutes this ticket has been on screen, suggested when the author logs time. */
+  getSuggestedMinutes?: () => number;
   /** Opens a time entry logged with one of the viewer's own comments. */
   onOpenTimeEntry?: (entryId: string) => void;
   focusComment?: FocusCommentRequest | null;
@@ -448,6 +450,7 @@ export function BentoTimelineTile({
   allowEmailRecipients = false,
   clientId,
   canLogTimeWithComment = false,
+  getSuggestedMinutes,
   onOpenTimeEntry,
   focusComment,
   className,
@@ -1018,6 +1021,18 @@ export function BentoTimelineTile({
     ? resolveCommentAuthor(replyTargetComment, { userMap, contactMap }).displayName
     : null;
 
+  // Closed, it sits beside the status select; open, its fields take a row of their own.
+  const timeLogControl = showTimeLog ? (
+    <CommentTimeLogControl
+      idPrefix={`${id}-composer`}
+      ticketId={ticketId}
+      state={timeLog}
+      disabled={isSubmitting}
+      isScheduled={isScheduleToggle}
+      getSuggestedMinutes={getSuggestedMinutes}
+    />
+  ) : null;
+
   const composer = (
     <div id={`${id}-composer`} ref={composerRef} className="p-3">
       {isClientComposer ? (
@@ -1131,6 +1146,7 @@ export function BentoTimelineTile({
             </Label>
           </div>
         ) : null}
+        {!timeLog.isActive && !dataSource.capabilities.commentStatusChange && timeLogControl}
         <div className="flex-1" />
         <Button
           id={`${id}-composer-cancel`}
@@ -1190,7 +1206,7 @@ export function BentoTimelineTile({
         id={`${id}-composer-status-after-posting-options`}
         className="mt-3 flex flex-wrap items-start gap-3 border-t border-[rgb(var(--color-border-100))] pt-3"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-fit flex-[1_1_18rem] items-center gap-2">
           <Label htmlFor={`${id}-composer-status-after-posting-select`}>
             {t('bento.timeline.statusAfterPosting', 'Status after posting')}
           </Label>
@@ -1209,6 +1225,7 @@ export function BentoTimelineTile({
             disabled={statusAfterPostingOptions.length === 0 || isScheduleToggle}
           />
         </div>
+        {!timeLog.isActive && timeLogControl}
         {showStatusAfterPostingSuppression ? (
           <TicketNotificationSuppressionControl
             idPrefix={`${id}-composer-status-after-posting-suppression`}
@@ -1219,17 +1236,7 @@ export function BentoTimelineTile({
         ) : null}
       </div>
       ) : null}
-      {showTimeLog ? (
-        <div className="mt-3">
-          <CommentTimeLogControl
-            idPrefix={`${id}-composer`}
-            ticketId={ticketId}
-            state={timeLog}
-            disabled={isSubmitting}
-            isScheduled={isScheduleToggle}
-          />
-        </div>
-      ) : null}
+      {timeLog.isActive ? <div className="mt-3">{timeLogControl}</div> : null}
     </div>
   );
 

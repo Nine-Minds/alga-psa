@@ -633,6 +633,7 @@
       "logTime": "Teken tyd aan",
       "remove": "Moenie tyd aanteken nie",
       "fromStopwatch": "Vanaf die stophorlosie. Plasing stop dit.",
+      "fromTicketView": "Tyd op hierdie kaartjie. Pas dit aan indien nodig.",
       "chip": "Tyd saam met hierdie opmerking aangeteken",
       "unavailableScheduled": "Tyd kan nie saam met ’n geskeduleerde opmerking aangeteken word nie"
     }

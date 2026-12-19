@@ -591,6 +591,7 @@
       "logTime": "Registrera tid",
       "remove": "Registrera inte tid",
       "fromStopwatch": "Från stoppuret. Publicering stoppar det.",
+      "fromTicketView": "Tid på det här ärendet. Justera vid behov.",
       "chip": "Tid registrerad med den här kommentaren",
       "unavailableScheduled": "Tid kan inte registreras med en schemalagd kommentar"
     }

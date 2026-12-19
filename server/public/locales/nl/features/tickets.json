@@ -633,6 +633,7 @@
       "logTime": "Tijd registreren",
       "remove": "Geen tijd registreren",
       "fromStopwatch": "Van de stopwatch. Plaatsen stopt deze.",
+      "fromTicketView": "Tijd op dit ticket. Pas deze zo nodig aan.",
       "chip": "Tijd geregistreerd bij deze reactie",
       "unavailableScheduled": "Bij een geplande reactie kan geen tijd worden geregistreerd"
     }

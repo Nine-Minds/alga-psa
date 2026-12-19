@@ -16,6 +16,8 @@ export interface CommentTimeLogState {
   input: TicketCommentTimeEntryInput | undefined;
   /** Open but incomplete: posting now would silently drop the time the author asked for. */
   blocksSubmit: boolean;
+  /** The duration shown is the suggested one. */
+  isSuggested: boolean;
   open: () => void;
   reset: () => void;
   onDraftChange: (draft: CommentTimeLogDraft) => void;
@@ -36,6 +38,7 @@ export function useCommentTimeLog(available: boolean): CommentTimeLogState {
     isActive,
     input: isActive && isValid ? draft?.value : undefined,
     blocksSubmit: isActive && !isValid,
+    isSuggested: isActive && Boolean(draft?.isSuggested),
     open,
     reset,
     onDraftChange: setDraft,
@@ -49,13 +52,15 @@ interface CommentTimeLogControlProps {
   disabled?: boolean;
   /** The comment is being scheduled: its time would be logged before it is posted. */
   isScheduled?: boolean;
+  /** Minutes this ticket has been on screen, to prefill the duration. */
+  getSuggestedMinutes?: () => number;
 }
 
 /**
- * The composer's optional "log time": a quiet button until asked for, then scheduling's own time entry
+ * The composer's optional "log time": one button until asked for, then scheduling's own time entry
  * fields. Untouched, it never affects the comment or a running stopwatch.
  */
-export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isScheduled }: CommentTimeLogControlProps) {
+export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isScheduled, getSuggestedMinutes }: CommentTimeLogControlProps) {
   const { t } = useTranslation('features/tickets');
   const { renderCommentTimeLog } = useSchedulingCallbacks();
   const { session } = useStopwatch();
@@ -70,8 +75,9 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
       <Button
         id={`${idPrefix}-log-time-toggle`}
         type="button"
-        variant="ghost"
+        variant="soft"
         size="sm"
+        className="shrink-0 whitespace-nowrap"
         onClick={state.open}
         disabled={disabled || isScheduled}
         aria-expanded={false}
@@ -90,19 +96,25 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
       id={`${idPrefix}-log-time-panel`}
       role="group"
       aria-label={t('conversation.timeLog.logTime', 'Log time')}
-      className="flex flex-wrap items-start gap-2"
+      className="flex w-full items-start gap-2"
     >
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1">
         {renderCommentTimeLog?.({
           idPrefix: `${idPrefix}-log-time`,
           ticketId,
           onChange: state.onDraftChange,
           disabled,
           stopwatchSession,
+          getSuggestedMinutes,
         })}
         {stopwatchSession && (
           <p id={`${idPrefix}-log-time-stopwatch-hint`} className="text-xs text-[rgb(var(--color-text-500))]">
             {t('conversation.timeLog.fromStopwatch', 'From the stopwatch. Posting stops it.')}
+          </p>
+        )}
+        {!stopwatchSession && state.isSuggested && (
+          <p id={`${idPrefix}-log-time-suggested-hint`} className="text-xs text-[rgb(var(--color-text-500))]">
+            {t('conversation.timeLog.fromTicketView', 'Time on this ticket. Adjust if needed.')}
           </p>
         )}
       </div>
@@ -111,6 +123,7 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
         type="button"
         variant="ghost"
         size="sm"
+        className="shrink-0"
         onClick={state.reset}
         disabled={disabled}
         aria-label={t('conversation.timeLog.remove', 'Do not log time')}

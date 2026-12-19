@@ -10,6 +10,7 @@ vi.mock('../src/actions/timeEntryServices', () => ({ fetchServicesForTimeEntry: 
 vi.mock('../src/actions/timeEntryServiceDefaults', () => ({ resolveDefaultTicketTimeEntryService: (...args: unknown[]) => h.defaultService(...args) }));
 vi.mock('../src/actions/timePeriodsActions', () => ({ getTimeEntryUserTimeZone: async () => 'UTC' }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString() }),
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
 }));
 vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
@@ -18,6 +19,11 @@ vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
       <option value="" />
       {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
+  ),
+}));
+vi.mock('@alga-psa/ui/components/TimePicker', () => ({
+  TimePicker: ({ id, value, onChange, disabled }: any) => (
+    <input id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
   ),
 }));
 
@@ -47,10 +53,10 @@ describe('CommentTimeLogFields', () => {
     vi.useRealTimers();
   });
 
-  async function open(stopwatchSession: any = null) {
+  async function open(stopwatchSession: any = null, getSuggestedMinutes?: () => number) {
     const ui = (current: any) => (
       <StopwatchContextProvider value={{ serverOffsetMs: 0, state: 'paused', getElapsedMs: () => 0 } as any}>
-        <CommentTimeLogFields idPrefix="log" ticketId="ticket-1" onChange={onChange} stopwatchSession={current} />
+        <CommentTimeLogFields idPrefix="log" ticketId="ticket-1" onChange={onChange} stopwatchSession={current} getSuggestedMinutes={getSuggestedMinutes} />
       </StopwatchContextProvider>
     );
     let view!: ReturnType<typeof render>;
@@ -64,7 +70,10 @@ describe('CommentTimeLogFields', () => {
     expect(last()).toMatchObject({ isValid: false, value: { durationMinutes: 0, serviceId: 'service-1', isBillable: true } });
     fireEvent.change(field('duration-minutes'), { target: { value: '20' } });
     fireEvent.change(field('service'), { target: { value: 'service-2' } });
-    expect(last()).toEqual({ isValid: true, value: { durationMinutes: 20, serviceId: 'service-2', isBillable: true } });
+    expect(last()).toEqual({
+      isValid: true, isSuggested: false,
+      value: { durationMinutes: 20, startTime: '2026-12-10T11:40:00.000Z', serviceId: 'service-2', isBillable: true },
+    });
   });
 
   it('asks for a service when there is no default', async () => {
@@ -95,10 +104,65 @@ describe('CommentTimeLogFields', () => {
     expect(last().value).not.toHaveProperty('stopwatchSessionId');
   });
 
+  const change = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+  const shown = () => [field('start-time').value, field('end-time').value, last().value.durationMinutes];
+
+  it('suggests the time on this ticket, ending now', async () => {
+    await open(null, () => 25);
+    expect(shown()).toEqual(['11:35', '12:00', 25]);
+    expect(last()).toMatchObject({ isValid: true, isSuggested: true, value: { startTime: '2026-12-10T11:35:00.000Z' } });
+  });
+
+  it('logs hours worked away from the page when the start and end are moved', async () => {
+    await open(null, () => 3);
+    change('start-time', '08:30');
+    expect(shown()).toEqual(['08:30', '12:00', 210]);
+    expect(last().isSuggested).toBe(false);
+    change('end-time', '11:00');
+    expect(shown()).toEqual(['08:30', '11:00', 150]);
+    change('duration-hours', '1');
+    expect(shown()).toEqual(['08:30', '10:00', 90]);
+    change('end-time', '08:00');
+    expect(last().isValid).toBe(false);
+    expect(field('error').textContent).toContain('Start time must be earlier');
+  });
+
+  it('never replaces what the author typed with a newer suggestion', async () => {
+    let minutes = 10;
+    const { rerender } = await open(null, () => minutes);
+    change('duration-minutes', '45');
+    minutes = 90;
+    vi.setSystemTime(new Date('2026-12-10T12:05:00.000Z'));
+    await rerender(null);
+    expect(shown()).toEqual(['11:20', '12:05', 45]);
+  });
+
+  it('keeps the suggestion inside the current work day', async () => {
+    vi.setSystemTime(new Date('2026-12-10T00:10:00.000Z'));
+    await open(null, () => 60);
+    expect(shown()).toEqual(['00:00', '00:10', 10]);
+    expect(last().isValid).toBe(true);
+    change('end-time', '00:05');
+    expect(shown()).toEqual(['00:00', '00:05', 5]);
+    expect(last().isValid).toBe(true);
+  });
+
+  it('prefers the stopwatch over the suggestion, and suggests nothing once its session is gone', async () => {
+    const { rerender } = await open(session('2026-12-10T11:30:00.000Z'), () => 5);
+    expect(shown()).toEqual(['11:30', '12:01', 31]);
+    expect(last().isSuggested).toBe(false);
+    await rerender(null);
+    expect(last()).toMatchObject({ isValid: false, isSuggested: false, value: { durationMinutes: 0 } });
+  });
+
   it('locks the duration of a session that spans work days', async () => {
     await open(session('2026-12-09T23:00:00.000Z'));
     expect(field('duration-hours').disabled).toBe(true);
     expect(last().isValid).toBe(true);
     expect(last().value.durationMinutes).toBeGreaterThan(12 * 60);
+    // Each day is its own entry, so each is shown instead of one editable range.
+    expect(field('start-time')).toBeNull();
+    expect(field('days').children).toHaveLength(2);
+    expect(last().value).not.toHaveProperty('startTime');
   });
 });

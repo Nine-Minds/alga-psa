@@ -188,6 +188,8 @@ export interface TicketTimeEntrySummaryEntry {
 /** Time the comment composer logs together with the comment, in one submit. */
 export interface TicketCommentTimeEntryInput {
   durationMinutes: number;
+  /** When the work started (ISO instant). Omitted means the entry ends now. */
+  startTime?: string | null;
   serviceId?: string | null;
   /** Omitted means billable, as in the time entry form. */
   isBillable?: boolean;

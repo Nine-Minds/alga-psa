@@ -633,6 +633,7 @@
       "logTime": "Registrar tempo",
       "remove": "Não registrar tempo",
       "fromStopwatch": "Do cronômetro. A publicação o interrompe.",
+      "fromTicketView": "Tempo neste ticket. Ajuste se necessário.",
       "chip": "Tempo registrado com este comentário",
       "unavailableScheduled": "Não é possível registrar tempo com um comentário agendado"
     }

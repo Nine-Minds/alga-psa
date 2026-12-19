@@ -445,6 +445,29 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
       expect(refreshStopwatchMock).toHaveBeenCalled();
     });
 
+    it('suggests the time on screen, and starts over only once it was logged', async () => {
+      sessionStorage.clear();
+      vi.useFakeTimers({ now: new Date(2026, 11, 10, 12, 0), toFake: ['Date'] });
+      try {
+        getCurrentUserPermissionsMock.mockResolvedValue(['time_entry:create']);
+        await act(async () => { renderAsDrawerHost(); });
+        await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+        vi.setSystemTime(new Date(2026, 11, 10, 12, 20));
+        expect(conversationProps.getSuggestedMinutes()).toBe(20);
+
+        const post = (timeEntry?: typeof time) => act(async () => {
+          await conversationProps.onAddNewComment(false, false, null, undefined, null, undefined, undefined, timeEntry);
+        });
+        addTicketCommentForCurrentUserMock.mockRejectedValueOnce(new Error('No time period'));
+        await post(time);
+        expect(conversationProps.getSuggestedMinutes()).toBe(20);
+        await post(time);
+        expect(conversationProps.getSuggestedMinutes()).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('is not offered without time_entry:create', async () => {
       getCurrentUserPermissionsMock.mockResolvedValue(['ticket:update']);
       await act(async () => { renderAsDrawerHost(); });

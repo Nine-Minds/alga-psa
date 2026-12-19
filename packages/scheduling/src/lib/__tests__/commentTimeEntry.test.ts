@@ -81,6 +81,31 @@ describe('logTimeForTicketComment', () => {
     expect(h.publish).toHaveBeenCalledTimes(1);
   });
 
+  it('starts where the author says, and refuses a start it cannot read', async () => {
+    await log({ durationMinutes: 180, serviceId: SERVICE, startTime: '2026-12-10T08:00:20.000Z' });
+    expect(h.persist.mock.calls[0][0].entry).toMatchObject({
+      start_time: '2026-12-10T08:00:00.000Z', end_time: '2026-12-10T11:00:00.000Z', billable_duration: 180,
+    });
+    expect(await refusal({ durationMinutes: 5, serviceId: SERVICE, startTime: 'yesterday' })).toMatchObject({
+      messageKey: 'msp/time-entry:timeEntryForm.validation.invalidTimeRange',
+    });
+    expect(await refusal({ durationMinutes: 120, serviceId: SERVICE, startTime: '2026-12-10T23:00:00.000Z' })).toMatchObject({
+      messageKey: 'msp/time-entry:timeEntryForm.validation.durationSameDay',
+    });
+  });
+
+  it('closes a one-day stopwatch session with the times the author moved', async () => {
+    h.getSession.mockResolvedValue({
+      work_item_type: 'ticket', work_item_id: TICKET, server_now: '2026-12-10T12:00:45.000Z',
+      segments: [{ started_at: '2026-12-10T11:00:00.000Z', ended_at: null }],
+    });
+    h.logSession.mockResolvedValue({ persisted: [{ entry: { entry_id: 'entry-1' } }] });
+    await log({ durationMinutes: 30, serviceId: SERVICE, stopwatchSessionId: 'session-1', startTime: '2026-12-10T10:30:00.000Z' });
+    expect(h.logSession.mock.calls[0][4]).toMatchObject({
+      start_time: '2026-12-10T10:30:00.000Z', end_time: '2026-12-10T11:00:00.000Z',
+    });
+  });
+
   it('refuses a span that crosses midnight in the author\'s time zone, not in UTC', async () => {
     // 12:00 UTC is 01:00 the next day in Auckland (UTC+13 in December).
     h.timeZone = 'Pacific/Auckland';

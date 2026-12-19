@@ -623,7 +623,8 @@ function withScheduling(children: React.ReactNode, stopwatch: Record<string, unk
   return (
     <SchedulingCallbackProvider value={{
       renderCommentTimeLog: (props: CommentTimeLogFieldsProps) => (
-        <div data-testid="time-fields" data-session={props.stopwatchSession?.session_id ?? ''}>
+        <div data-testid="time-fields" data-session={props.stopwatchSession?.session_id ?? ''} data-suggested={props.getSuggestedMinutes?.()}>
+          <button type="button" data-testid="time-suggested" onClick={() => props.onChange({ value: TIME, isValid: true, isSuggested: true })} />
           <button type="button" data-testid="time-valid" onClick={() => props.onChange({ value: TIME, isValid: true })} />
           <button type="button" data-testid="time-invalid" onClick={() => props.onChange({ value: { durationMinutes: 0 }, isValid: false })} />
         </div>
@@ -657,6 +658,36 @@ describe('TicketConversation log time', () => {
     if (button) fireEvent.click(button);
     return view;
   }
+
+  it('sits beside the status select as a tinted button, and opens on its own row with its remove button', () => {
+    const { container, getByTestId } = open();
+    const toggle = container.querySelector(TOGGLE)!;
+    expect(toggle.getAttribute('variant')).toBe('soft');
+    expect(toggle.previousElementSibling!.contains(container.querySelector(SELECT_ID))).toBe(true);
+
+    fireEvent.click(toggle);
+    const panel = container.querySelector('#ticket-conversation-log-time-panel')!;
+    expect(panel.contains(container.querySelector(SELECT_ID))).toBe(false);
+    expect(panel.contains(getByTestId('time-fields'))).toBe(true);
+    expect(container.querySelector('#ticket-conversation-log-time-remove')!.parentElement).toBe(panel);
+    expect(panel.className).not.toContain('flex-wrap');
+  });
+
+  it('is still offered where no status can be picked', () => {
+    const { container } = open({}, { dataSource: statuslessCommentDataSource });
+    expect(container.querySelector(SELECT_ID)).toBeNull();
+    expect(container.querySelectorAll(TOGGLE)).toHaveLength(1);
+  });
+
+  it('hands the suggested minutes to the fields and says where they come from until they are changed', () => {
+    const { container, getByTestId } = open({ getSuggestedMinutes: () => 12 });
+    fireEvent.click(container.querySelector(TOGGLE)!);
+    expect(getByTestId('time-fields').dataset.suggested).toBe('12');
+    fireEvent.click(getByTestId('time-suggested'));
+    expect(container.querySelector('#ticket-conversation-log-time-suggested-hint')).not.toBeNull();
+    fireEvent.click(getByTestId('time-valid'));
+    expect(container.querySelector('#ticket-conversation-log-time-suggested-hint')).toBeNull();
+  });
 
   it('is collapsed by default and leaves a plain comment as it was', async () => {
     const onAddNewComment = vi.fn().mockResolvedValue(true);

@@ -55,14 +55,28 @@ function spanFrom(start: Date, durationMinutes: number, timeZone: string): { sta
   return { start: start.toISOString(), end: end.toISOString(), workDate };
 }
 
+/** The start the author chose, or null when the entry simply ends now. */
+function requestedStart({ startTime }: TicketCommentTimeEntryInput): Date | null {
+  if (!startTime) return null;
+  const start = new Date(startTime);
+  if (Number.isNaN(start.getTime())) {
+    throw new TimeSheetResolutionError(
+      'Comment time entry has an invalid start',
+      actionError('Enter a valid time range', 'msp/time-entry:timeEntryForm.validation.invalidTimeRange'),
+    );
+  }
+  return truncateToMinute(start);
+}
+
 async function persistManualEntry(
   trx: Knex.Transaction,
   { tenant, actor, ticketId, input, notes }: LogTimeForTicketCommentParams,
   timeZone: string,
 ): Promise<PersistedTimeEntry[]> {
   const now = new Date();
-  const end = truncateToMinute(now);
-  const span = spanFrom(new Date(end.getTime() - input.durationMinutes * MINUTE_MS), input.durationMinutes, timeZone);
+  const start = requestedStart(input)
+    ?? new Date(truncateToMinute(now).getTime() - input.durationMinutes * MINUTE_MS);
+  const span = spanFrom(start, input.durationMinutes, timeZone);
   const { mode, requestCache, validatedTimeEntry } = await prepareTimeEntryForSave(trx, tenant, actor, {
     work_item_id: ticketId,
     work_item_type: 'ticket',
@@ -98,10 +112,10 @@ async function persistStopwatchEntries(
   if (!session || session.work_item_type !== 'ticket' || session.work_item_id !== ticketId) {
     throw new StopwatchError('notFound');
   }
-  // A one-day session takes the minutes the author saw (and may have corrected) in the composer. Over several
+  // A one-day session takes the times the author saw (and may have corrected) in the composer. Over several
   // days one number cannot say which day it belongs to, so logSession derives each day from the segments.
   const plan = toEntryPlan(session.segments, session.server_now, zonedWorkDayCalendar(timeZone));
-  const span = plan.length === 1 ? spanFrom(plan[0].start, input.durationMinutes, timeZone) : null;
+  const span = plan.length === 1 ? spanFrom(requestedStart(input) ?? plan[0].start, input.durationMinutes, timeZone) : null;
   const { persisted } = await logSession(trx, tenant, actor, sessionId, {
     ...(span ? { start_time: span.start, end_time: span.end } : {}),
     service_id: input.serviceId ?? undefined,

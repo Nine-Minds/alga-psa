@@ -126,6 +126,7 @@ import { pickCloseRulePendingFields } from '../../lib/closeRuleConstants';
 import { hasAdminSettingsViewAccess } from './commentMetadataDebug';
 import { hasChecklistTemplateApplyAccess, hasTimeEntryCreateAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
 import type { FocusCommentRequest } from './useFocusComment';
+import { useTicketVisibleTime } from './useTicketVisibleTime';
 import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
 import { normalizeTicketLiveField, type TicketLiveConflictState } from './ticketLiveFields';
 import TicketResolutionDialog from './TicketResolutionDialog';
@@ -1637,11 +1638,22 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const [timeDescription, setTimeDescription] = useState('');
     const [timeEntriesRefreshKey, setTimeEntriesRefreshKey] = useState(0);
-    const { refresh: refreshStopwatch } = useStopwatch();
+    const { refresh: refreshStopwatch, session: stopwatchSession } = useStopwatch();
+    const timeWorkItem = resolveTicketTimeWorkItem(dataSource, ticket);
+    const { getMinutes: getSuggestedMinutes, restart: restartVisibleTime } = useTicketVisibleTime({
+        userId,
+        ticketId: ticket.ticket_id,
+        enabled: canLogTimeWithComment,
+        stopwatchSessionId: stopwatchSession?.work_item_type === timeWorkItem.workItemType
+            && stopwatchSession.work_item_id === timeWorkItem.workItemId ? stopwatchSession.session_id : null,
+    });
     // A refused submit refreshes the stopwatch too: its session may have been logged elsewhere.
     const refreshAfterCommentTime = (timeEntry: TicketCommentTimeEntryInput | undefined, saved: boolean) => {
         if (!timeEntry) return;
-        if (saved) setTimeEntriesRefreshKey((value) => value + 1);
+        if (saved) {
+            setTimeEntriesRefreshKey((value) => value + 1);
+            restartVisibleTime();
+        }
         if (timeEntry.stopwatchSessionId) void refreshStopwatch();
     };
     const [focusComment, setFocusComment] = useState<FocusCommentRequest | null>(null);
@@ -2855,6 +2867,7 @@ const handleClose = () => {
                 }),
                 onComplete: () => {
                     setTimeEntriesRefreshKey((value) => value + 1);
+                    restartVisibleTime();
                 },
             });
         } catch (error) {
@@ -4973,6 +4986,7 @@ const handleClose = () => {
                     onAddNewComment={handleAddNewComment}
                     statusAfterPostingOptions={statusAfterPostingOptions}
                     canLogTimeWithComment={canLogTimeWithComment}
+                    getSuggestedMinutes={getSuggestedMinutes}
                     onOpenTimeEntry={handleOpenTimeEntry}
                     focusComment={focusComment}
                     onOpenSourceComment={handleOpenSourceComment}
@@ -5144,6 +5158,7 @@ const handleClose = () => {
                                     activeTab={activeTab}
                                     statusAfterPostingOptions={statusAfterPostingOptions}
                                     canLogTimeWithComment={canLogTimeWithComment}
+                                    getSuggestedMinutes={getSuggestedMinutes}
                                     onOpenTimeEntry={handleOpenTimeEntry}
                                     focusComment={focusComment}
                                     isEditing={isEditing}

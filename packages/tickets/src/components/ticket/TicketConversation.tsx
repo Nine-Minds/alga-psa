@@ -156,6 +156,8 @@ interface TicketConversationProps {
   allowEmailRecipients?: boolean;
   /** The viewer may log time with a comment (`time_entry:create` on a screen that shows time). */
   canLogTimeWithComment?: boolean;
+  /** Minutes this ticket has been on screen, suggested when the author logs time. */
+  getSuggestedMinutes?: () => number;
   /** Opens a time entry logged with one of the viewer's own comments. */
   onOpenTimeEntry?: (entryId: string) => void;
   focusComment?: FocusCommentRequest | null;
@@ -205,6 +207,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   externalLinksByCommentId = {},
   allowEmailRecipients = false,
   canLogTimeWithComment = false,
+  getSuggestedMinutes,
   onOpenTimeEntry,
   focusComment,
 }) => {
@@ -961,6 +964,18 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   };
 
 
+  // Closed, it sits beside the status select; open, its fields take a row of their own.
+  const timeLogControl = showTimeLog && ticket.ticket_id ? (
+    <CommentTimeLogControl
+      idPrefix={compId}
+      ticketId={ticket.ticket_id}
+      state={timeLog}
+      disabled={isSubmitting}
+      isScheduled={isScheduleToggle}
+      getSuggestedMinutes={getSuggestedMinutes}
+    />
+  ) : null;
+
   // One composer, rendered into whichever sticky slot was asked for.
   const composerBlock = (
     <div className='flex items-start min-w-0 max-w-full'>
@@ -1026,7 +1041,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           {/* Absent where the comment writer cannot carry a status (co-managed shared conversation). */}
           {!hideInternalTab && !readOnly && dataSource.capabilities.commentStatusChange && (
             <div className="flex flex-wrap items-start gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex max-w-fit flex-[1_1_18rem] items-center gap-2">
                 <Label htmlFor={`${compId}-status-after-posting-select`}>
                   {t('tickets.conversation.statusAfterPosting', 'Status after posting')}
                 </Label>
@@ -1045,6 +1060,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
                   disabled={statusAfterPostingOptions.length === 0 || isScheduleToggle}
                 />
               </div>
+              {!timeLog.isActive && timeLogControl}
               {showStatusAfterPostingSuppression && (
                 <TicketNotificationSuppressionControl
                   idPrefix={`${compId}-status-after-posting-suppression`}
@@ -1055,15 +1071,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               )}
             </div>
           )}
-          {showTimeLog && ticket.ticket_id && (
-            <CommentTimeLogControl
-              idPrefix={compId}
-              ticketId={ticket.ticket_id}
-              state={timeLog}
-              disabled={isSubmitting}
-              isScheduled={isScheduleToggle}
-            />
-          )}
+          {(timeLog.isActive || !dataSource.capabilities.commentStatusChange) && timeLogControl}
         </div>
         {!hideInternalTab && !isInternalToggle && isScheduleToggle && (
           <div className="mb-3 ml-2 flex flex-wrap items-center gap-2">

@@ -76,13 +76,15 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
     id,
     onClick,
     disabled,
+    variant,
   }: {
     children: React.ReactNode;
     id: string;
     onClick: () => void;
     disabled?: boolean;
+    variant?: string;
   }) => (
-    <button id={id} type="button" onClick={onClick} disabled={disabled}>
+    <button id={id} type="button" onClick={onClick} disabled={disabled} data-variant={variant}>
       {children}
     </button>
   ),
@@ -545,7 +547,8 @@ function withScheduling(children: React.ReactNode, stopwatch: Record<string, unk
   return (
     <SchedulingCallbackProvider value={{
       renderCommentTimeLog: (props: CommentTimeLogFieldsProps) => (
-        <div data-testid="time-fields" data-session={props.stopwatchSession?.session_id ?? ''}>
+        <div data-testid="time-fields" data-session={props.stopwatchSession?.session_id ?? ''} data-suggested={props.getSuggestedMinutes?.()}>
+          <button type="button" data-testid="time-suggested" onClick={() => props.onChange({ value: TIME, isValid: true, isSuggested: true })} />
           <button type="button" data-testid="time-valid" onClick={() => props.onChange({ value: TIME, isValid: true })} />
           <button type="button" data-testid="time-invalid" onClick={() => props.onChange({ value: { durationMinutes: 0 }, isValid: false })} />
         </div>
@@ -575,6 +578,26 @@ describe('BentoTimelineTile log time', () => {
     if (add) fireEvent.click(add);
     return view;
   }
+
+  it('sits beside the status select as a tinted button, and opens on its own row with its remove button', () => {
+    open({ getSuggestedMinutes: () => 12 });
+    const toggle = byId('log-time-toggle')!;
+    expect(toggle.dataset.variant).toBe('soft');
+    expect(toggle.previousElementSibling!.contains(byId('status-after-posting-select'))).toBe(true);
+
+    fireEvent.click(toggle);
+    const panel = byId('log-time-panel')!;
+    expect(byId('status-after-posting-options')!.contains(panel)).toBe(false);
+    expect(byId('log-time-remove')!.parentElement).toBe(panel);
+    expect(panel.className).not.toContain('flex-wrap');
+    expect(screen.getByTestId('time-fields').dataset.suggested).toBe('12');
+  });
+
+  it('joins the reply options where no status can be picked', () => {
+    open({}, statuslessCommentDataSource);
+    expect(byId('status-after-posting-options')).toBeNull();
+    expect(byId('log-time-toggle')!.parentElement).toBe(byId('send')!.parentElement);
+  });
 
   it('sends the time with the comment, and nothing extra for a plain one', async () => {
     const onAddNewComment = vi.fn().mockResolvedValue(false);
