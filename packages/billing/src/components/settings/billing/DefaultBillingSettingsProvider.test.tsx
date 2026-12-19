@@ -27,6 +27,7 @@ const updateDefaultBillingSettings = vi.fn();
 
 vi.mock('../../../actions/billingSettingsActions', () => ({
   getBillingPaymentTerms: async () => builtInTerms,
+  getUnrecognizedPaymentTerms: async () => [],
   getDefaultBillingSettings: (...args: unknown[]) => getDefaultBillingSettings(...(args as [])),
   updateDefaultBillingSettings: (...args: unknown[]) => updateDefaultBillingSettings(...(args as [])),
 }));

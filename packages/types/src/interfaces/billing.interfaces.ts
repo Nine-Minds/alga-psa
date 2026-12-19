@@ -462,6 +462,47 @@ export interface IBillingResult extends TenantEntity {
    * listed.
    */
   fixedLineBlockers?: IFixedLineBlocker[];
+  /**
+   * Dependent-only marketplace billing holds (EE) for explicitly bound contract
+   * items whose required quantity or derived-price evidence was unavailable,
+   * stale, overlapping, or had conflicting identity claims. Absent when no
+   * active derived holds exist (and always absent in CE).
+   */
+  marketplaceBillingHolds?: IMarketplaceBillingHold[];
+}
+
+export interface IMarketplaceBillingHoldReason {
+  readonly code: string;
+  readonly message: string;
+  readonly affectsQuantityMutation: boolean;
+  readonly affectsDerivedCharge: boolean;
+  readonly evidenceRefs: readonly string[];
+  readonly conflictingSubjectKeys?: readonly string[];
+  readonly candidateClientIds?: readonly string[];
+  readonly overlappingBindingIds?: readonly string[];
+}
+
+export interface IMarketplaceBillingHold {
+  readonly bindingId: string;
+  readonly clientId: string;
+  readonly clientContractId: string;
+  readonly contractLineId: string;
+  readonly serviceId: string;
+  readonly configId: string | null;
+  readonly quantityAuthority: 'cost_only' | 'contracted' | 'procured' | 'assigned';
+  readonly measure: string;
+  readonly unitOfMeasure: string;
+  readonly periodStart: string;
+  readonly periodEnd: string;
+  readonly isHeld: boolean;
+  readonly quantityMutationHeld: boolean;
+  readonly derivedChargeHeld: boolean;
+  readonly eligibleForBilling: boolean;
+  readonly holdReasons: readonly IMarketplaceBillingHoldReason[];
+  readonly lastGoodEvidence: {
+    readonly quantity: Record<string, unknown> | null;
+    readonly price: Record<string, unknown> | null;
+  };
 }
 
 export type FixedLineBlockerCode =
