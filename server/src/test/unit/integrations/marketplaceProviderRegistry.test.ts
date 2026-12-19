@@ -524,6 +524,8 @@ describe('Community Edition marketplace stub counterpart', () => {
       'pricingPolicyRepository.ts',
       'pricingPublicationContracts.ts',
       'pricingPublicationService.ts',
+      'profitabilityContracts.ts',
+      'profitabilityReadService.ts',
       'quantityApplicationContracts.ts',
       'quantityApplicationService.ts',
       'reconciliationEngine.ts',
