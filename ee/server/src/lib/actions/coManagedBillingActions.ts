@@ -7,6 +7,7 @@ import { getStripeService } from '../stripe/StripeService';
 import { withBillingCatalogContext } from '../stripe/offerCatalog/surfaceProbe';
 import { coManagedPurchaseBlockedReason } from '../stripe/coManagedPurchaseErrors';
 import { CO_MANAGED_SEAT_OFFER_KEY, OfferTermsChangedError, OfferUnavailableError } from '../stripe/offerCatalog/types';
+import { StripeOwnershipError } from '../stripe/stripeCustomerOwnership';
 
 /** Actionable, browser-safe outcome: the terms changed (show a fresh review) or new sales are paused. */
 export type CoManagedOfferOutcome =
@@ -57,6 +58,7 @@ export const purchaseCoManagedSeatsAction = withAuth(async (user, { tenant }, in
     } catch (error) {
       const outcome = offerOutcome(error);
       if (outcome) return { ...outcome, publishableKey: null };
+      if (error instanceof StripeOwnershipError) return { kind: 'blocked', reason: 'customer_unverified', publishableKey: null } as const;
       throw error;
     }
   }, tenant);

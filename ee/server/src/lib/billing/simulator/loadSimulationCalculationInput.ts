@@ -78,6 +78,7 @@ import {
   type SimulatorInvoiceParties,
 } from "./invoicePreviewContext";
 import { enrichWithGroupedItems } from "@alga-psa/billing/lib/adapters/invoiceAdapters";
+import { roundInvoiceQuantity } from "@alga-psa/billing/lib/invoiceQuantity";
 import {
   type ContractBillingCalculationResult,
   type ResolvedContractLineFacts,
@@ -729,7 +730,7 @@ export function buildSimulatedPeriod(
       items: presentationLines.map((line, index) => ({
         id: `sim-${scenario.scenario_id}-${window.index}-${index}`,
         description: line.service_name,
-        quantity: line.quantity ?? 1,
+        quantity: roundInvoiceQuantity(Number(line.quantity ?? 1)),
         unitPrice: line.unit_price ?? line.net_amount,
         total: line.net_amount,
         taxAmount: line.tax_amount,

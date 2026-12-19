@@ -8,6 +8,7 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./recordTypeSelection": "./src/recordTypeSelection.ts",
     "./csv": {
       "types": "./src/csv/index.ts",
       "import": "./src/csv/index.ts"

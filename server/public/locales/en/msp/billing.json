@@ -287,7 +287,8 @@
       "fixedAmount": "Fixed Amount"
     },
     "errors": {
-      "serviceRequired": "Assign a service to this charge before saving."
+      "serviceRequired": "Assign a service to this charge before saving.",
+      "priceRequired": "This item has no catalog price. Enter a rate before saving."
     }
   },
   "contractLineServices": {

@@ -161,6 +161,13 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   'packages/billing/src/repositories/contractTemplateLineRepository.ts',
   'server/src/lib/api/openapi/routes/quotesContractsV1.ts',
   'server/src/test/integration/api/contractTemplateLines.integration.test.ts',
+  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue & quantity-application DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10)
+  // seed contract_lines fixtures carrying billing_cycle_alignment after the pass-0 snapshot.
+  'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplacePricingPolicy.integration.test.ts',
+  'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
+  'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
+  'server/src/test/integration/marketplaceReconciliationIssues.integration.test.ts',
 ]);
 
 // Files whose billing_cycle_alignment references were removed after the pass-0
@@ -487,6 +494,11 @@ const servicePeriodPostInventoryRefs = new Set([
   // Recurring invoice service-principal API integration test (PR #4651) seeds
   // persisted service-period boundaries to verify preview/generation end to end.
   'server/src/test/integration/api/recurringInvoiceApiKey.integration.test.ts',
+  // Marketplace pricing publication, contract-binding & quantity-application DB suites (plan pl-1c2265e9, S7/S8/S10)
+  // seed persisted service-period / billing-cycle fixtures to verify billed-period and hold behavior.
+  'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
+  'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the

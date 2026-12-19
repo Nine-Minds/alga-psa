@@ -1,5 +1,7 @@
 'use client';
 
+import { MigrationExclusions } from './MigrationRecordTypePicker';
+
 import { translateMigrationMessage } from './migrationMessages';
 
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -334,6 +336,8 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
           {t('importExport.migration.configure.description', { defaultValue: "Map the package's reference data to this tenant. Preflight verifies every mapping before anything can run." })}
         </p>
       </div>
+
+      <MigrationExclusions entries={details.excludedRecordTypes} />
 
       {hasTickets && (
         <section className="space-y-4 rounded-md border border-border p-4">
