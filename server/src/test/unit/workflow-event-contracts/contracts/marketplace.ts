@@ -3,7 +3,7 @@ import {
   buildMarketplaceIssueOpenedPayloadFromSnapshot,
   buildMarketplaceIssueOpenedPayloadFromTransition,
   type MarketplaceIssueOpenedTransition,
-} from '@ee/lib/integrations/marketplace/workflowOccurrenceContracts';
+} from '../../../../../../ee/server/src/lib/integrations/marketplace/workflowOccurrenceContracts';
 import type { EmitterContracts } from '../registryTypes';
 import { EARLIER, IDS, NOW } from '../fixtures';
 

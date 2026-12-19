@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import knex, { type Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -846,9 +847,19 @@ describeDb('Marketplace workflow occurrences & T014 real workflow trigger (real 
       descriptionExpr: 'payload.summary',
     });
 
-    const { WorkflowRuntimeV2EventStreamWorker } = await import(
-      '../../../../services/workflow-worker/src/v2/WorkflowRuntimeV2EventStreamWorker'
+    const workerModulePath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '..',
+      '..',
+      '..',
+      '..',
+      'services',
+      'workflow-worker',
+      'src',
+      'v2',
+      'WorkflowRuntimeV2EventStreamWorker.ts'
     );
+    const { WorkflowRuntimeV2EventStreamWorker } = await import(workerModulePath);
     const worker = new WorkflowRuntimeV2EventStreamWorker('s14-t014-worker', {
       recordLaunch: vi.fn(),
       recordLaunchSkip: vi.fn(),
