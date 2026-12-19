@@ -874,7 +874,8 @@ export function BentoTimelineTile({
       .catch(() => undefined);
   }, [order]);
 
-  useFocusComment(focusComment, `${id}-comment-`, () => setFilter((current) => (current === 'reply' ? current : 'everything')));
+  const streamRef = useRef<HTMLOListElement>(null);
+  useFocusComment(focusComment, streamRef, () => setFilter((current) => (current === 'reply' ? current : 'everything')));
 
   const handleSend = useCallback(async () => {
     const isResolution = isResolutionToggle;
@@ -1323,14 +1324,16 @@ export function BentoTimelineTile({
         // viewports of content regardless of how items mix (one-line events vs
         // tall comments). The visible top follows the chosen sort order.
         // Disabled while an inline reply composer is open — its position:
-        // sticky can't escape an overflow-hidden clamp.
+        // sticky can't escape an overflow-hidden clamp — and once a linked comment
+        // was asked for, which may sit below the fold.
         <ClampedContent
           id={`${id}-history-clamp`}
           maxHeight={historyClampHeight}
+          disabled={Boolean(focusComment)}
           showMoreLabel={t('bento.timeline.showAllActivity', 'Show all activity')}
           showLessLabel={t('bento.timeline.collapseActivity', 'Collapse older activity')}
         >
-        <ol id={`${id}-stream`} className="relative">
+        <ol id={`${id}-stream`} ref={streamRef} className="relative">
           {/* Continuous spine: a single line down the pin gutter (left-3 = the
               centre of the w-6 gutter), behind the coloured pins. */}
           <div

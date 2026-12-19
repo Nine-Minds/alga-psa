@@ -523,7 +523,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     enabled: !isSubmitting,
   });
 
-  useFocusComment(focusComment, 'comment-', () => onTabChange(ALL_COMMENTS_TAB_ID));
+  const conversationRef = useRef<HTMLDivElement>(null);
+  useFocusComment(focusComment, conversationRef, () => onTabChange(ALL_COMMENTS_TAB_ID));
 
   const toggleCommentOrder = () => {
     setReverseOrder((previousValue) => {
@@ -1155,7 +1156,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   );
 
   return (
-    <div {...withDataAutomationId({ id })} className={`${styles['card']}`}>
+    <div {...withDataAutomationId({ id })} ref={conversationRef} className={`${styles['card']}`}>
       <div className="p-6">
         <div ref={headerAnchorRef} className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold">{t('conversation.comments', 'Comments')}</h2>
