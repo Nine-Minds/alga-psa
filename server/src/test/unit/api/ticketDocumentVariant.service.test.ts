@@ -68,6 +68,10 @@ function setup(doc: Record<string, unknown> | undefined) {
     if (table === 'documents') {
       return { where: vi.fn(() => ({ update: vi.fn(async (patch: Record<string, unknown>) => { updates.push(patch); }) })) };
     }
+    if (table === 'clients') {
+      // No client has been merged into another.
+      return { whereNotNull: vi.fn(() => ({ select: vi.fn().mockResolvedValue([]) })) };
+    }
     throw new Error(`Unexpected table ${table}`);
   }) as any;
   vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
