@@ -4019,7 +4019,8 @@
     "categoryHeading": "{{label}} Integrations",
     "loading": {
       "payments": "Loading payment settings...",
-      "hudu": "Loading Hudu integration settings..."
+      "hudu": "Loading Hudu integration settings...",
+      "marketplace": "Loading marketplace sync health..."
     },
     "categories": {
       "accounting": {
@@ -4056,6 +4057,10 @@
       "payments": {
         "label": "Payments",
         "description": "Accept online payments for invoices"
+      },
+      "marketplace": {
+        "label": "Marketplace",
+        "description": "Connect distributor and consumption readers, monitor source sync health and coverage, and retry failed ingestion runs."
       }
     },
     "items": {
@@ -4110,6 +4115,10 @@
       "telephony": {
         "name": "Telephony",
         "description": "Journal calls as interactions, recognise callers, and turn a call into a ticket"
+      },
+      "marketplace": {
+        "name": "Marketplace Source Sync Health",
+        "description": "Configure marketplace connections, inspect staged page failures and stale scopes, and retry ingestion."
       }
     },
     "addOnRequired": {

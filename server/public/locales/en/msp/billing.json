@@ -53,7 +53,8 @@
       "serviceCategories": "Service Categories",
       "serviceCatalog": "Services",
       "products": "Products",
-      "payments": "Payments"
+      "payments": "Payments",
+      "marketplaceIssues": "Issue Queue"
     }
   },
   "overview": {

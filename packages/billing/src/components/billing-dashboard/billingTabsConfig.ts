@@ -10,7 +10,8 @@ import {
   Calendar,
   Gauge,
   BarChart3,
-  Package
+  Package,
+  AlertTriangle
 } from 'lucide-react';
 
 export interface BillingTabDefinition {
@@ -42,7 +43,8 @@ export type BillingTabValue =
   | 'service-catalog'
   | 'tax-rates'
   | 'usage-tracking'
-  | 'reports';
+  | 'reports'
+  | 'marketplace-issues';
 
 export const billingTabDefinitions: BillingTabDefinition[] = [
   {
@@ -185,5 +187,13 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     labelKey: 'dashboard.tabs.products',
     href: '/msp/billing?tab=products',
     icon: Package
+  },
+  {
+    value: 'marketplace-issues',
+    label: 'Issue Queue',
+    labelKey: 'dashboard.tabs.marketplaceIssues',
+    href: '/msp/billing?tab=marketplace-issues',
+    icon: AlertTriangle,
+    requiredAnyPermission: ['billing:read', 'invoice:read']
   }
 ];

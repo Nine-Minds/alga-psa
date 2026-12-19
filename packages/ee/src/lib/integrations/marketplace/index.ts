@@ -19,3 +19,4 @@ export * from './contractBindingRepository';
 export * from './reconciliationEngine';
 export * from './reconciliationIssueContracts';
 export * from './reconciliationIssueService';
+export * from './operationsService';
