@@ -70,11 +70,14 @@ test.describe('records import dialogs', () => {
 
   const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
 
+  /** While the page streams in, a hidden copy of the list is in the document too. */
+  const menu = (page: Page, screen: Screen) => page.locator(SCREENS[screen].menu).filter({ visible: true });
+
   async function openDialog(page: Page, screen: Screen) {
     const item = page.getByRole('menuitem', { name: 'Upload CSV' });
     // The button is in the server's HTML before it reacts to clicks.
     await expect(async () => {
-      if (!await item.isVisible()) await page.locator(SCREENS[screen].menu).click();
+      if (!await item.isVisible()) await menu(page, screen).click();
       await expect(item).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 120_000 });
     await item.click();
@@ -82,16 +85,25 @@ test.describe('records import dialogs', () => {
 
   async function open(page: Page, screen: Screen) {
     await page.goto(`${baseUrl}${SCREENS[screen].path}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-    await page.locator(SCREENS[screen].menu).waitFor({ timeout: 120_000 });
+    await menu(page, screen).waitFor({ timeout: 120_000 });
     await openDialog(page, screen);
   }
 
   /** Chooses a file, confirms the mapping and stops at the preview. */
   async function preview(page: Page, screen: Screen, csv: string) {
     const dialog = page.getByRole('dialog').first();
+    await expect(dialog.locator(SCREENS[screen].file)).toBeEnabled({ timeout: 60_000 });
     await dialog.locator(SCREENS[screen].file).setInputFiles({ name: `${screen}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await page.locator(SCREENS[screen].preview).click();
     await page.locator(SCREENS[screen].start).waitFor({ timeout: 120_000 });
+  }
+
+  /** Waits for the dismissal to be saved too: the next test opens the dialog on what the server says. */
+  async function importAnother(page: Page, screen: Screen) {
+    await page.locator(`#${screen}-import-another-btn`).click();
+    await expect(page.locator(SCREENS[screen].file)).toBeVisible();
+    await expect.poll(async () => Number((await table('migration_jobs').where({ entity_type: screen }).whereNotNull('records_import')
+      .whereNull('records_import_dismissed_at').count('* as n').first() as { n: string }).n)).toBe(0);
   }
 
   const counts = (page: Page, screen: Screen) => page.locator(`#${screen}-import-counts`);
@@ -115,14 +127,14 @@ test.describe('records import dialogs', () => {
       await shot(page, `${screen}-bad-row`);
 
       // The same names again, in other capitals: left alone, and then updated.
-      await page.locator(`#${screen}-import-another-btn`).click();
+      await importAnother(page, screen);
       await preview(page, screen, csv([['ALPHA ONE', 'changed']]));
       await page.getByRole('button', { name: 'Cancel' }).click();
       await page.locator(SCREENS[screen].start).click();
       await expect(summary(page, screen)).toBeVisible({ timeout: 180_000 });
       await expect(counts(page, screen)).toHaveText('0 created, 0 updated, 1 already existed, 0 failed');
 
-      await page.locator(`#${screen}-import-another-btn`).click();
+      await importAnother(page, screen);
       await preview(page, screen, csv([['ALPHA ONE', 'changed']]));
       await page.getByRole('button', { name: 'Update', exact: true }).click();
       await page.locator(SCREENS[screen].start).click();
@@ -131,7 +143,7 @@ test.describe('records import dialogs', () => {
       if (screen === 'clients') {
         expect(await table('clients').whereRaw('lower(client_name) = ?', ['alpha one']).pluck('notes')).toEqual(['changed']);
       }
-      await page.locator(`#${screen}-import-another-btn`).click();
+      await importAnother(page, screen);
     });
 
     test(`${screen}: closing and leaving do not stop an import, coming back shows it, and it can be stopped`, async ({ page }) => {
@@ -159,36 +171,44 @@ test.describe('records import dialogs', () => {
       const saved = screen === 'clients'
         ? table('clients').where('client_name', 'like', 'Long %') : table('contacts').where('full_name', 'like', 'Long %');
       expect(Number((await saved.count('* as n').first() as { n: string }).n)).toBe(progress.applied_count);
-      await page.locator(`#${screen}-import-another-btn`).click();
+      await importAnother(page, screen);
       await expect(page.locator(`#${screen}-import-previous-btn`)).toBeVisible();
     });
   }
 
-  test('a user without the right to update is refused, and sees nobody else\'s import', async ({ page }) => {
-    test.setTimeout(300_000);
+  test('a user without the right to update is refused in both dialogs, and sees nobody else\'s import', async ({ page }) => {
+    test.setTimeout(600_000);
     const userId = uuidv4();
     const email = `creator-${userId.slice(0, 8)}@example.com`;
     const roleId = uuidv4();
     await table('users').insert({
       tenant, user_id: userId, username: email, email, first_name: 'Cree', last_name: 'Ator', user_type: 'internal', hashed_password: 'unused',
     });
-    await table('roles').insert({ tenant, role_id: roleId, role_name: 'Import creator', msp: true, client: false });
+    await table('roles').insert({ tenant, role_id: roleId, role_name: `Import creator ${userId.slice(0, 8)}`, msp: true, client: false });
     await table('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
-    for (const action of ['create', 'read']) {
-      const { permission_id } = await table('permissions').where({ resource: 'client', action, msp: true }).first('permission_id');
-      await table('role_permissions').insert({ tenant, role_id: roleId, permission_id });
+    for (const resource of ['client', 'contact']) {
+      for (const action of ['create', 'read']) {
+        const { permission_id } = await table('permissions').where({ resource, action, msp: true }).first('permission_id');
+        await table('role_permissions').insert({ tenant, role_id: roleId, permission_id });
+      }
     }
     await signIn(page, { ...tenantData.adminUser, userId, email, firstName: 'Cree', lastName: 'Ator' });
 
-    await open(page, 'clients');
-    await expect(page.locator(SCREENS.clients.file)).toBeVisible();
-    await expect(page.locator('#clients-import-previous-btn')).toHaveCount(0);
-    await preview(page, 'clients', 'client_name,notes\nAlpha One,taken over\n');
-    await page.getByRole('button', { name: 'Update', exact: true }).click();
-    await page.locator(SCREENS.clients.start).click();
-    await expect(page.getByText('You do not have permission to import these records.')).toBeVisible({ timeout: 60_000 });
-    await shot(page, 'restricted-update');
-    expect(await table('clients').where({ notes: 'taken over' })).toEqual([]);
+    for (const [screen, csv] of [
+      ['clients', 'client_name,notes\nAlpha One,taken over\n'],
+      ['contacts', 'full_name,email,notes\nAlpha One,alpha.one@x.example,taken over\n'],
+    ] as const) {
+      await open(page, screen);
+      await expect(page.locator(SCREENS[screen].file)).toBeVisible();
+      await expect(page.locator(`#${screen}-import-previous-btn`)).toHaveCount(0);
+      await preview(page, screen, csv);
+      await page.getByRole('button', { name: 'Update', exact: true }).click();
+      await page.locator(SCREENS[screen].start).click();
+      await expect(page.getByText('You do not have permission to import these records.')).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator(SCREENS[screen].start)).toBeVisible();
+      await shot(page, `restricted-update-${screen}`);
+      expect(await table(screen).where({ notes: 'taken over' })).toEqual([]);
+    }
   });
 
   test('a large Clients file ends with the counts of the file', async ({ page }) => {
