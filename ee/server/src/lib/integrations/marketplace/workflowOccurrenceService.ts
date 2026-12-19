@@ -381,6 +381,49 @@ export async function deliverMarketplaceWorkflowOccurrence(
       }
     }
 
+    if (occurrence.connection_id) {
+      const connection = (await scoped
+        .table('marketplace_connections')
+        .where({ connection_id: occurrence.connection_id })
+        .first('status')) as { status?: string } | undefined;
+      if (!connection || connection.status !== 'active') {
+        const updated = await invalidatePendingOccurrence(
+          tables,
+          normalizedOccurrenceId,
+          'source_inactive',
+          attemptAt
+        );
+        return {
+          status: 'invalidated',
+          occurrence: updated ?? occurrence,
+          published: false,
+        };
+      }
+    }
+
+    if (occurrence.source_id && occurrence.connection_id) {
+      const source = (await scoped
+        .table('marketplace_sources')
+        .where({
+          connection_id: occurrence.connection_id,
+          source_id: occurrence.source_id,
+        })
+        .first('status')) as { status?: string } | undefined;
+      if (!source || source.status !== 'active') {
+        const updated = await invalidatePendingOccurrence(
+          tables,
+          normalizedOccurrenceId,
+          'source_inactive',
+          attemptAt
+        );
+        return {
+          status: 'invalidated',
+          occurrence: updated ?? occurrence,
+          published: false,
+        };
+      }
+    }
+
     if (occurrence.external_identity_id && occurrence.connection_id) {
       const identity = (await scoped
         .table('marketplace_external_identities')

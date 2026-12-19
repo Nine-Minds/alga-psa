@@ -293,6 +293,12 @@ export function resolveBusinessTimeZone(
   editionUnavailable();
 }
 
+export function hasExplicitCancellationFlag(
+  _metadata: Record<string, unknown> | null | undefined
+): boolean {
+  editionUnavailable();
+}
+
 export function resolveSubscriptionTermDeadline(
   _input: ResolveSubscriptionTermDeadlineInput
 ): ResolvedSubscriptionTermDeadline {

@@ -1256,6 +1256,228 @@ describeDb('Marketplace renewal-window scheduling & delivery integration (S15 / 
     expect(ruleOccs.length).toBeGreaterThanOrEqual(5);
   });
 
+  it('refreshes scheduled_for and attribution on staged pending occurrences across timezone changes, detects multi-measure lifecycleStatus=revoked cancellation, and invalidates direct delivery on inactive connection/source', async () => {
+    // (a) Timezone & attribution refresh on staged pending occurrences (both upcoming & direct-to-due)
+    const fxTz = await seedTenantMarketplaceFixture(db, 'tz-refresh', 'UTC');
+    // Remove initial account mapping so the subscription starts unattributed
+    await tenantDb(db, fxTz.tenant)
+      .table('marketplace_account_mappings')
+      .where({ connection_id: fxTz.connection.connection_id })
+      .del();
+
+    await createMarketplaceRenewalWindowRule(db, fxTz.tenant, {
+      scopeKind: 'tenant',
+      leadDays: 14,
+      localTriggerTime: '00:00',
+      name: '14-day TZ refresh rule',
+    });
+
+    // 2026-07-20T06:00:00Z is 2026-07-20 in BOTH UTC and Pacific/Auckland (+12 NZST),
+    // so effectiveDeadlineLocalDate & occurrence_key stay identical while scheduled_for
+    // shifts 12 hours earlier (2026-07-06T00:00:00Z -> 2026-07-05T12:00:00Z).
+    const subTzUpcoming = await seedSubscriptionWithTerm(db, fxTz, {
+      externalId: 'sub-tz-upcoming-001',
+      displayName: 'TZ Refresh Upcoming',
+      cancellationDeadlineAt: '2026-07-20T06:00:00.000Z',
+      renewalAt: '2026-07-27T06:00:00.000Z',
+      observedAt: '2026-07-01T00:00:00.000Z',
+    });
+    const subTzDirectDue = await seedSubscriptionWithTerm(db, fxTz, {
+      externalId: 'sub-tz-direct-due-002',
+      displayName: 'TZ Refresh Direct Due',
+      cancellationDeadlineAt: '2026-07-20T06:00:00.000Z',
+      renewalAt: '2026-07-27T06:00:00.000Z',
+      observedAt: '2026-07-01T00:00:00.000Z',
+    });
+
+    // Stage both under UTC at 2026-07-04T12:00:00Z
+    const stagedUtc = await evaluateAndDeliverRenewalWindowsForTenant(db, fxTz.tenant, {
+      now: '2026-07-04T12:00:00.000Z',
+    });
+    expect(stagedUtc.stagedPending).toHaveLength(2);
+    for (const row of stagedUtc.stagedPending) {
+      expect(new Date(row.scheduled_for!).toISOString()).toBe('2026-07-06T00:00:00.000Z');
+      expect(row.client_id).toBeNull();
+    }
+
+    // Switch tenant timezone to Pacific/Auckland AND add client account attribution
+    await setTenantTimezone(db, fxTz.tenant, 'Pacific/Auckland');
+    await upsertAccountMapping(db, fxTz.tenant, {
+      connectionId: fxTz.connection.connection_id,
+      accountScope: fxTz.accountScope,
+      providerNamespace: 'dist-sim',
+      scopeKind: 'client',
+      clientId: fxTz.clientId,
+    });
+
+    // First sub: sweep while STILL upcoming under Pacific/Auckland (2026-07-05T06:00:00Z < 12:00:00Z)
+    const refreshedUpcoming = await evaluateAndDeliverRenewalWindowsForTenant(
+      db,
+      fxTz.tenant,
+      {
+        now: '2026-07-05T06:00:00.000Z',
+        externalIdentityIds: [subTzUpcoming.identity.identity_id],
+      }
+    );
+    expect(refreshedUpcoming.stagedPending).toHaveLength(1);
+    expect(refreshedUpcoming.deliveredOccurrences).toHaveLength(0);
+    expect(
+      new Date(refreshedUpcoming.stagedPending[0]!.scheduled_for!).toISOString()
+    ).toBe('2026-07-05T12:00:00.000Z');
+    expect(refreshedUpcoming.stagedPending[0]!.client_id).toBe(fxTz.clientId);
+    const upcomingSnap = refreshedUpcoming.stagedPending[0]!
+      .payload_snapshot as MarketplaceRenewalWindowDueEventPayload;
+    expect(upcomingSnap.businessTimezone).toBe('Pacific/Auckland');
+    expect(upcomingSnap.attributionScope).toBe('client');
+    expect(upcomingSnap.clientId).toBe(fxTz.clientId);
+
+    // Advance to 2026-07-05T12:05:00Z (due under Pacific/Auckland, 12h BEFORE old UTC scheduled_for!)
+    // Both subTzUpcoming (refreshed while upcoming) AND subTzDirectDue (jumped directly from UTC staged -> NZST due) must deliver!
+    const deliveredNz = await evaluateAndDeliverRenewalWindowsForTenant(db, fxTz.tenant, {
+      now: '2026-07-05T12:05:00.000Z',
+    });
+    expect(deliveredNz.deliveredOccurrences).toHaveLength(2);
+    expect(deliveredNz.failedDeliveries).toHaveLength(0);
+    for (const occ of deliveredNz.deliveredOccurrences) {
+      expect(new Date(occ.scheduled_for!).toISOString()).toBe('2026-07-05T12:00:00.000Z');
+      expect(occ.client_id).toBe(fxTz.clientId);
+      const snap = occ.payload_snapshot as MarketplaceRenewalWindowDueEventPayload;
+      expect(snap.businessTimezone).toBe('Pacific/Auckland');
+      expect(snap.isCatchUp).toBe(false);
+      expect(snap.clientId).toBe(fxTz.clientId);
+    }
+
+    // (b) Multi-measure cancellation via lifecycleStatus: 'revoked' invalidates pending work
+    const subMultiMeasure = await seedSubscriptionWithTerm(db, fxTz, {
+      externalId: 'sub-revoked-lifecycle-003',
+      displayName: 'Multi-Measure Revoked Subscription',
+      cancellationDeadlineAt: '2026-09-20T06:00:00.000Z',
+      renewalAt: '2026-09-27T06:00:00.000Z',
+      observedAt: '2026-08-01T00:00:00.000Z',
+    });
+    const stagedRevoked = await evaluateAndDeliverRenewalWindowsForTenant(db, fxTz.tenant, {
+      now: '2026-08-10T00:00:00.000Z',
+      externalIdentityIds: [subMultiMeasure.identity.identity_id],
+    });
+    expect(stagedRevoked.stagedPending).toHaveLength(1);
+    const revokedOccId = stagedRevoked.stagedPending[0]!.occurrence_id;
+
+    // Emit a separate measure observation carrying lifecycleStatus: 'revoked'
+    await insertMarketplaceObservation(db, fxTz.tenant, {
+      connectionId: fxTz.connection.connection_id,
+      sourceId: fxTz.source.source_id,
+      identityId: subMultiMeasure.identity.identity_id,
+      entityFamily: 'subscription_term',
+      measure: 'subscription_lifecycle',
+      unit: 'state',
+      quantityValue: null,
+      cancellationDeadlineAt: null,
+      renewalAt: null,
+      effectiveAt: '2026-08-15T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-08-15T00:00:00.000Z',
+      sourceEvidenceRef: 'dist:sub-revoked-lifecycle-003:revoked',
+      contentFingerprint: `fp:revoked:${randomUUID()}`,
+      valueStatus: 'present',
+      completeness: 'complete',
+      payloadMetadata: { lifecycleStatus: 'revoked' },
+    });
+
+    const afterRevoked = await evaluateAndDeliverRenewalWindowsForTenant(db, fxTz.tenant, {
+      now: '2026-09-07T00:00:00.000Z',
+      externalIdentityIds: [subMultiMeasure.identity.identity_id],
+    });
+    expect(afterRevoked.deliveredOccurrences).toHaveLength(0);
+    expect(afterRevoked.invalidatedOccurrences).toHaveLength(1);
+    expect(afterRevoked.invalidatedOccurrences[0]!.occurrence_id).toBe(revokedOccId);
+    expect(afterRevoked.invalidatedOccurrences[0]!.delivery_status).toBe('invalidated');
+    expect(afterRevoked.invalidatedOccurrences[0]!.invalidation_reason).toBe('term_cancelled');
+
+    // (c) Direct delivery refuses and invalidates (`source_inactive`) when source or connection is disabled
+    // Case 1: disabled source
+    const fxSrc = await seedTenantMarketplaceFixture(db, 'inactive-src', 'UTC');
+    await createMarketplaceRenewalWindowRule(db, fxSrc.tenant, {
+      scopeKind: 'tenant',
+      leadDays: 14,
+      localTriggerTime: '00:00',
+    });
+    const subInactiveSrc = await seedSubscriptionWithTerm(db, fxSrc, {
+      externalId: 'sub-inactive-src-001',
+      displayName: 'Inactive Source Sub',
+      cancellationDeadlineAt: '2026-10-20T12:00:00.000Z',
+      renewalAt: '2026-10-27T12:00:00.000Z',
+      observedAt: '2026-09-01T00:00:00.000Z',
+    });
+    const stagedSrc = await evaluateAndDeliverRenewalWindowsForTenant(db, fxSrc.tenant, {
+      now: '2026-09-15T00:00:00.000Z',
+      externalIdentityIds: [subInactiveSrc.identity.identity_id],
+    });
+    expect(stagedSrc.stagedPending).toHaveLength(1);
+    const srcOccId = stagedSrc.stagedPending[0]!.occurrence_id;
+
+    // Disable source without running evaluator, then invoke direct delivery at due time
+    await tenantDb(db, fxSrc.tenant)
+      .table('marketplace_sources')
+      .where({
+        connection_id: fxSrc.connection.connection_id,
+        source_id: fxSrc.source.source_id,
+      })
+      .update({ status: 'disabled' });
+
+    testState.publishedStreamEvents = [];
+    const directSrcResult = await deliverMarketplaceWorkflowOccurrence(
+      db,
+      fxSrc.tenant,
+      srcOccId,
+      { now: '2026-10-06T01:00:00.000Z' }
+    );
+    expect(directSrcResult.status).toBe('invalidated');
+    expect(directSrcResult.published).toBe(false);
+    expect(directSrcResult.occurrence.delivery_status).toBe('invalidated');
+    expect(directSrcResult.occurrence.invalidation_reason).toBe('source_inactive');
+    expect(testState.publishedStreamEvents).toHaveLength(0);
+
+    // Case 2: disabled connection
+    const fxConn = await seedTenantMarketplaceFixture(db, 'inactive-conn', 'UTC');
+    await createMarketplaceRenewalWindowRule(db, fxConn.tenant, {
+      scopeKind: 'tenant',
+      leadDays: 14,
+      localTriggerTime: '00:00',
+    });
+    const subInactiveConn = await seedSubscriptionWithTerm(db, fxConn, {
+      externalId: 'sub-inactive-conn-001',
+      displayName: 'Inactive Connection Sub',
+      cancellationDeadlineAt: '2026-10-20T12:00:00.000Z',
+      renewalAt: '2026-10-27T12:00:00.000Z',
+      observedAt: '2026-09-01T00:00:00.000Z',
+    });
+    const stagedConn = await evaluateAndDeliverRenewalWindowsForTenant(db, fxConn.tenant, {
+      now: '2026-09-15T00:00:00.000Z',
+      externalIdentityIds: [subInactiveConn.identity.identity_id],
+    });
+    expect(stagedConn.stagedPending).toHaveLength(1);
+    const connOccId = stagedConn.stagedPending[0]!.occurrence_id;
+
+    // Disable connection without running evaluator, then invoke direct delivery at due time
+    await tenantDb(db, fxConn.tenant)
+      .table('marketplace_connections')
+      .where({ connection_id: fxConn.connection.connection_id })
+      .update({ status: 'disabled' });
+
+    testState.publishedStreamEvents = [];
+    const directConnResult = await deliverMarketplaceWorkflowOccurrence(
+      db,
+      fxConn.tenant,
+      connOccId,
+      { now: '2026-10-06T01:00:00.000Z' }
+    );
+    expect(directConnResult.status).toBe('invalidated');
+    expect(directConnResult.published).toBe(false);
+    expect(directConnResult.occurrence.delivery_status).toBe('invalidated');
+    expect(directConnResult.occurrence.invalidation_reason).toBe('source_inactive');
+    expect(testState.publishedStreamEvents).toHaveLength(0);
+  });
+
   it('hides MARKETPLACE_RENEWAL_WINDOW_DUE in real-DB event catalog actions when marketplace-core is OFF and exposes it when ON', async () => {
     const fx = await seedTenantMarketplaceFixture(db, 'catalog-flag');
     testState.authTenant = fx.tenant;

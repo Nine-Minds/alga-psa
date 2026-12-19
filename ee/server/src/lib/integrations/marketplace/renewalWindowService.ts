@@ -48,6 +48,7 @@ import {
   computeRenewalWindowOccurrenceKey,
   computeSubscriptionTermFingerprint,
   evaluateRenewalWindowSchedule,
+  hasExplicitCancellationFlag,
   parseRenewalTimestamp,
   resolveBusinessTimeZone,
   resolveSubscriptionTermDeadline,
@@ -531,29 +532,9 @@ async function loadSubscriptionTermSnapshot(
       chosenObs = latestCandidates[0]!;
     } else {
       // Check if any active measure explicitly flags cancellation in payload_metadata.
-      const cancelledCandidate = latestCandidates.find((o) => {
-        const meta = safeParseJsonObject(o.payload_metadata);
-        return (
-          meta.cancelled === true ||
-          meta.canceled === true ||
-          meta.isCancelled === true ||
-          meta.isCanceled === true ||
-          meta.is_cancelled === true ||
-          meta.is_canceled === true ||
-          ['cancelled', 'canceled', 'terminated', 'expired'].includes(
-            String(
-              meta.status ??
-                meta.termStatus ??
-                meta.term_status ??
-                meta.subscriptionStatus ??
-                meta.subscription_status ??
-                ''
-            )
-              .trim()
-              .toLowerCase()
-          )
-        );
-      });
+      const cancelledCandidate = latestCandidates.find((o) =>
+        hasExplicitCancellationFlag(safeParseJsonObject(o.payload_metadata))
+      );
       if (cancelledCandidate) {
         chosenObs = cancelledCandidate;
       } else {
@@ -1261,33 +1242,85 @@ export async function syncSubscriptionRenewalWindowsForTenant(
             .where({ occurrence_key: occurrenceKey })
             .first();
 
-          // If a previously staged upcoming occurrence has now become due (especially
-          // in catch-up mode after downtime) and is still undelivered, refresh its
-          // `occurred_at` and `payload_snapshot` so `isCatchUp` and attribution are truthful.
+          // If an existing staged/failed occurrence is still undelivered, keep its
+          // schedule (`scheduled_for`, `occurred_at`), attribution columns, payload
+          // snapshot (e.g. updated businessTimezone, isCatchUp, attributionScope),
+          // and record_reference in sync for both `upcoming` and `due` states.
           if (
             occurrenceRow &&
-            schedule.state === 'due' &&
             (occurrenceRow.delivery_status === 'pending' ||
               occurrenceRow.delivery_status === 'failed')
           ) {
-            const [refreshed] = await occTables
-              .occurrences()
-              .where({ occurrence_id: occurrenceRow.occurrence_id })
-              .whereIn('delivery_status', ['pending', 'failed'])
-              .update({
-                occurred_at: occurredAt,
-                payload_snapshot: JSON.stringify(payload) as unknown as Record<
-                  string,
-                  unknown
-                >,
-                record_reference: JSON.stringify(
-                  payload.recordReference
-                ) as unknown as Record<string, unknown>,
-                updated_at: nowParsed.iso,
-              })
-              .returning('*');
-            if (refreshed) {
-              occurrenceRow = refreshed;
+            const existingScheduledForIso =
+              occurrenceRow.scheduled_for !== null &&
+              occurrenceRow.scheduled_for !== undefined
+                ? new Date(occurrenceRow.scheduled_for).toISOString()
+                : null;
+            const existingOccurredAtIso = new Date(
+              occurrenceRow.occurred_at
+            ).toISOString();
+            const existingSnapshot = safeParseJsonObject(
+              occurrenceRow.payload_snapshot
+            );
+
+            const needsRefresh =
+              existingScheduledForIso !== schedule.scheduledFor ||
+              existingOccurredAtIso !== occurredAt ||
+              (occurrenceRow.source_id ?? null) !==
+                snapshot.latestObservation.sourceId ||
+              (occurrenceRow.client_id ?? null) !==
+                snapshot.attribution.clientId ||
+              (occurrenceRow.binding_id ?? null) !==
+                snapshot.attribution.bindingId ||
+              (occurrenceRow.client_contract_id ?? null) !==
+                snapshot.attribution.clientContractId ||
+              (occurrenceRow.contract_line_id ?? null) !==
+                snapshot.attribution.contractLineId ||
+              (occurrenceRow.service_id ?? null) !==
+                snapshot.attribution.serviceId ||
+              (occurrenceRow.subject_mapping_id ?? null) !==
+                snapshot.attribution.subjectMappingId ||
+              (occurrenceRow.supplier_offer_id ?? null) !==
+                snapshot.attribution.supplierOfferId ||
+              existingSnapshot.businessTimezone !== businessTimezone ||
+              existingSnapshot.windowDate !== schedule.windowDate ||
+              existingSnapshot.isCatchUp !== schedule.isCatchUp ||
+              existingSnapshot.attributionScope !==
+                snapshot.attribution.attributionScope ||
+              existingSnapshot.observationId !==
+                snapshot.latestObservation.observationId ||
+              (existingSnapshot.subscriptionDisplayName ?? null) !==
+                snapshot.displayName;
+
+            if (needsRefresh) {
+              const [refreshed] = await occTables
+                .occurrences()
+                .where({ occurrence_id: occurrenceRow.occurrence_id })
+                .whereIn('delivery_status', ['pending', 'failed'])
+                .update({
+                  source_id: snapshot.latestObservation.sourceId,
+                  client_id: snapshot.attribution.clientId,
+                  binding_id: snapshot.attribution.bindingId,
+                  client_contract_id: snapshot.attribution.clientContractId,
+                  contract_line_id: snapshot.attribution.contractLineId,
+                  service_id: snapshot.attribution.serviceId,
+                  subject_mapping_id: snapshot.attribution.subjectMappingId,
+                  supplier_offer_id: snapshot.attribution.supplierOfferId,
+                  scheduled_for: schedule.scheduledFor,
+                  occurred_at: occurredAt,
+                  payload_snapshot: JSON.stringify(payload) as unknown as Record<
+                    string,
+                    unknown
+                  >,
+                  record_reference: JSON.stringify(
+                    payload.recordReference
+                  ) as unknown as Record<string, unknown>,
+                  updated_at: nowParsed.iso,
+                })
+                .returning('*');
+              if (refreshed) {
+                occurrenceRow = refreshed;
+              }
             }
           }
         }

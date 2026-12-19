@@ -16,6 +16,7 @@ import {
   computeRenewalWindowOccurrenceKey,
   computeSubscriptionTermFingerprint,
   evaluateRenewalWindowSchedule,
+  hasExplicitCancellationFlag,
   parseMarketplaceRenewalRecordUri,
   resolveBusinessTimeZone,
   resolveSubscriptionTermDeadline,
@@ -152,6 +153,14 @@ describe('Marketplace renewal-window pure contracts (S15 / F030)', () => {
         actionable: false,
         invalidationReason: 'term_cancelled',
       });
+
+      // Shared explicit cancellation helper covers all lifecycle statuses & flags
+      expect(hasExplicitCancellationFlag({ lifecycleStatus: 'revoked' })).toBe(true);
+      expect(hasExplicitCancellationFlag({ lifecycle_status: 'deprovisioned' })).toBe(true);
+      expect(hasExplicitCancellationFlag({ status: 'deleted' })).toBe(true);
+      expect(hasExplicitCancellationFlag({ is_canceled: true })).toBe(true);
+      expect(hasExplicitCancellationFlag({ lifecycleStatus: 'active' })).toBe(false);
+      expect(hasExplicitCancellationFlag(null)).toBe(false);
     });
   });
 
@@ -474,6 +483,10 @@ describe('Marketplace renewal-window pure contracts (S15 / F030)', () => {
           cancellationDeadlineAt: '2026-07-25T00:00:00.000Z',
           renewalAt: null,
         })
+      ).toThrowError(ceStubMarketplace.MarketplaceRenewalWindowError);
+
+      expect(() =>
+        ceStubMarketplace.hasExplicitCancellationFlag({ lifecycleStatus: 'revoked' })
       ).toThrowError(ceStubMarketplace.MarketplaceRenewalWindowError);
 
       await expect(

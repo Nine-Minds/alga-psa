@@ -315,7 +315,7 @@ export type ResolvedSubscriptionTermDeadline =
       readonly reason: string;
     };
 
-function hasExplicitCancellationFlag(
+export function hasExplicitCancellationFlag(
   metadata: Record<string, unknown> | null | undefined
 ): boolean {
   if (!metadata || typeof metadata !== 'object') {
