@@ -9,7 +9,7 @@ import {
 const GATED_OFF: TicketCapabilityKey[] = [
   'billing', 'quickInvoice', 'materials', 'credentials', 'bundles', 'delete', 'duplicate',
   'emailLogs', 'survey', 'scheduling', 'createTemplate', 'createWorkflow', 'categoryCreate',
-  'createProjectTask', 'interactions', 'watchListAllContacts',
+  'createProjectTask', 'interactions', 'watchListAllContacts', 'commentTimeEntry',
 ];
 
 describe('SEAT_TECHNICIAN_TICKET_CAPABILITIES (F047)', () => {

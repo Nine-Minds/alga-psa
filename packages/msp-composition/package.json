@@ -38,6 +38,10 @@
       "import": "./src/tickets/registerSlaIntegration.ts",
       "types": "./src/tickets/registerSlaIntegration.ts"
     },
+    "./tickets/registerCommentTimeEntryIntegration": {
+      "import": "./src/tickets/registerCommentTimeEntryIntegration.ts",
+      "types": "./src/tickets/registerCommentTimeEntryIntegration.ts"
+    },
     "./projects": {
       "import": "./src/projects/index.ts",
       "types": "./src/projects/index.ts"
