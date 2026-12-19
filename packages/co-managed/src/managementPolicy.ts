@@ -45,6 +45,19 @@ async function withManagement<T>(db: Knex, inputActor: CoManagedSessionActor, ac
   });
 }
 
+/** The live read admission (same locks, RBAC and rule snapshot as management reads) for readers outside this file. */
+export interface CoManagedReadContext {
+  trx: Knex.Transaction; home: ReturnType<typeof tenantDb>;
+  hidden(names: string[]): boolean;
+  authorize(base: Knex.QueryBuilder): Knex.QueryBuilder;
+  /** Policy columns for a client with no board or owner (they fail closed under board-narrowed rules). */
+  policyColumns(client: string): Record<string, unknown>;
+}
+export function withCoManagedReadContext<T>(db: Knex, actor: CoManagedSessionActor, work: (context: CoManagedReadContext) => Promise<T>) {
+  return withManagement(db, actor, 'read', context => work({ trx: context.trx, home: context.home,
+    hidden: names => hidden(context, names), authorize: base => authorizeProjection(context, base), policyColumns: client => policyColumns(context, client, context.trx.raw('NULL::uuid')) }));
+}
+
 const hidden = (context: ManagementContext, names: string[]) => isCoManagedReadFieldHidden(context.redactions, names);
 function authorizeProjection(context: ManagementContext, base: Knex.QueryBuilder) {
   const query = context.trx.from(base.as('q'));
@@ -54,7 +67,7 @@ function authorizeProjection(context: ManagementContext, base: Knex.QueryBuilder
   if (hidden(context, ['client_id', 'clients.client_id', 'board_id', 'boards.board_id', 'tickets.board_id', 'operation_id', 'co_managed_provisioning_operations.operation_id'])) query.whereRaw('false');
   return query;
 }
-function policyColumns(context: ManagementContext, client: string, board: string) {
+function policyColumns(context: ManagementContext, client: string, board: string | Knex.Raw) {
   return { auth_client: client, auth_board: board, auth_owner: context.trx.raw('NULL::uuid'),
     auth_assigned: context.trx.raw('NULL::uuid'), auth_team: context.trx.raw('NULL::uuid') };
 }
@@ -68,7 +81,7 @@ function setupChoices(context: ManagementContext) {
     policyColumns(context, 'c.client_id', 'b.board_id')));
 }
 
-const workspaceNames = ['name', 'client_name', 'clients.client_name', 'workspaceName', 'workspace_name', 'request.workspaceName', 'co_managed_provisioning_operations.request.workspaceName'];
+export const workspaceNames = ['name', 'client_name', 'clients.client_name', 'workspaceName', 'workspace_name', 'request.workspaceName', 'co_managed_provisioning_operations.request.workspaceName'];
 const administratorEmails = ['email', 'administratorEmail', 'administrator', 'request.administrator', 'request.administrator.email', 'co_managed_provisioning_operations.request.administrator'];
 
 export async function getCoManagedManagementOptions(db: Knex, actor: CoManagedSessionActor, search = '', selectedClientId?: string) {
