@@ -160,10 +160,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 710 unique ordered names, including assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+  it('has 712 unique ordered names, including report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(710);
-    expect(new Set(order).size).toBe(710);
+    expect(order).toHaveLength(712);
+    expect(new Set(order).size).toBe(712);
     expect(order).toContain('contract_assignment_unit_pricing_revisions');
     expect(order).toContain('contract_recurring_unit_adjustment_segments');
     expect(order).toContain('marketplace_quantity_applications');
@@ -173,6 +173,9 @@ describe('tenant table manifest golden order', () => {
     expect(order).toContain('marketplace_reconciliation_issue_history');
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
+    expect(order).toContain('report_schedule_runs');
+    expect(order).toContain('report_schedules');
+    expect(order.indexOf('report_schedule_runs')).toBeLessThan(order.indexOf('report_schedules'));
     expect(order).toContain('tenant_payment_terms');
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('telephony_call_ticket_claims');

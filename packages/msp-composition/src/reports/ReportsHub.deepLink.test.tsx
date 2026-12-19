@@ -1,3 +1,18 @@
+const scheduleMocks = vi.hoisted(() => ({ capabilities: vi.fn(), listMounted: vi.fn() }));
+vi.mock('@alga-psa/reporting/actions/reportScheduleActions', () => ({
+  getReportScheduleCapabilities: scheduleMocks.capabilities,
+}));
+vi.mock('./ScheduledReportsList', () => ({ default: function ScheduledReportsList() {
+  React.useEffect(() => { scheduleMocks.listMounted(); }, []);
+  return <section aria-label="Scheduled reports" />;
+} }));
+vi.mock('./ScheduleReportDialog', () => ({ default: ({ reportId, onSaved, onClose }: any) => (
+  <div role="dialog" aria-label={`Schedule ${reportId}`}>
+    <button id="test-save-schedule" onClick={onSaved}>Save schedule</button>
+    <button id="test-close-schedule" onClick={onClose}>Cancel</button>
+  </div>
+) }));
+
 // @vitest-environment jsdom
 
 import React from 'react';
@@ -43,8 +58,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => ({
 // The detail pane's modules are lazy and fetch their own data; this test is about the shell, so stand
 // one in that simply reports the props the hub handed it.
 vi.mock('./reportModules', () => ({
-  reportModuleFor: () => (props: { range?: unknown; month?: unknown }) => (
-    <div data-testid="mounted-report">{JSON.stringify({ range: props.range ?? null, month: props.month ?? null })}</div>
+  reportModuleFor: () => (props: { range?: unknown; month?: unknown; context?: unknown }) => (
+    <div data-testid="mounted-report">{JSON.stringify({ range: props.range ?? null, month: props.month ?? null, context: props.context })}</div>
   ),
 }));
 
@@ -107,6 +122,8 @@ function renderHub(props: Partial<React.ComponentProps<typeof ReportsHub>> = {})
 }
 
 beforeEach(() => {
+  scheduleMocks.capabilities.mockReset().mockResolvedValue({ canRead: false, canCreate: false });
+  scheduleMocks.listMounted.mockClear();
   window.history.replaceState({}, '', '/msp/reports/ticket-workload');
 });
 
@@ -325,4 +342,66 @@ describe('ReportsHub deep links', () => {
       expect(screen.getByText('No reports match that search.')).toBeTruthy();
     });
   });
+});
+
+describe('ReportsHub scheduling', () => {
+  it('opens scheduling beside the export controls and refreshes the list after saving', async () => {
+    scheduleMocks.capabilities.mockResolvedValue({ canRead: true, canCreate: true });
+    renderHub();
+    const button = await screen.findByRole('button', { name: 'Schedule' });
+    expect(button.parentElement?.contains(document.getElementById('reports-print'))).toBe(true);
+    expect(screen.getByRole('region', { name: 'Scheduled reports' })).toBeTruthy();
+    await userEvent.click(button);
+    expect(screen.getByRole('dialog', { name: 'Schedule ticket-workload' })).toBeTruthy();
+    const mounts = scheduleMocks.listMounted.mock.calls.length;
+    await userEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(scheduleMocks.listMounted.mock.calls.length).toBe(mounts + 1));
+  });
+
+  it('closes the dialog and checks the new report when the selected URL changes', async () => {
+    scheduleMocks.capabilities.mockResolvedValue({ canRead: true, canCreate: true });
+    const hub = renderHub({ reports: [workload, deferredRevenue] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Schedule' }));
+    hub.rerender(<ReportsHub reports={[workload, deferredRevenue]} selectedReportId="deferred-revenue"
+      initialRangeDays={30} initialRange={null} initialMonth="2026-02" />);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(await screen.findByRole('button', { name: 'Schedule' }));
+    expect(screen.getByRole('dialog', { name: 'Schedule deferred-revenue' })).toBeTruthy();
+    expect(scheduleMocks.capabilities).toHaveBeenLastCalledWith('deferred-revenue');
+  });
+
+  it('does not offer scheduling without create access', async () => {
+    scheduleMocks.capabilities.mockResolvedValue({ canRead: true, canCreate: false });
+    renderHub();
+    await screen.findByRole('region', { name: 'Scheduled reports' });
+    expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+  });
+
+  it('offers scheduling for inventory reports from the expanded delivery catalog', async () => {
+    scheduleMocks.capabilities.mockResolvedValue({ canRead: true, canCreate: true });
+    renderHub({ selectedReportId: 'inventory-margin' });
+    await screen.findByRole('region', { name: 'Scheduled reports' });
+    expect(screen.getByRole('button', { name: 'Schedule' }).id).toBe('reports-schedule-inventory-margin');
+    expect(screen.getByTestId('mounted-report')).toBeTruthy();
+  });
+});
+
+it('passes validated client/filter context to the module and keeps it in the pop-out and address bar', async () => {
+  const context = { clientId: '11111111-1111-4111-8111-111111111111', filters: { compare: true } };
+  const spend = { ...workload, id: 'spend-by-billing-profile' as const };
+  renderHub({ reports: [spend, workload], selectedReportId: spend.id, initialContext: context });
+  await waitFor(() => expect(JSON.parse(screen.getByTestId('mounted-report').textContent!).context).toEqual(context));
+  expect(JSON.parse(new URL(window.location.href).searchParams.get('context')!)).toEqual(context);
+  const popout = screen.getByRole('link', { name: 'Open in a new window' });
+  expect(JSON.parse(new URL(popout.getAttribute('href')!, window.location.href).searchParams.get('context')!)).toEqual(context);
+  const workloadLink = document.querySelector('a[href="/msp/reports/ticket-workload"]');
+  expect(workloadLink).toBeTruthy();
+});
+
+it('passes the scheduled calendar to the report and keeps it in the shareable URL', async () => {
+  const initialRange = { from: '2026-03-01', to: '2026-03-31', timeZone: 'America/New_York' };
+  renderHub({ initialRange });
+  await waitFor(() => expect(JSON.parse(screen.getByTestId('mounted-report').textContent!).range).toEqual(initialRange));
+  expect(new URLSearchParams(window.location.search).get('timeZone')).toBe(initialRange.timeZone);
 });
