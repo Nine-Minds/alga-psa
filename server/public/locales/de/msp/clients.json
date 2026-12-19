@@ -1182,7 +1182,6 @@
     "exists": "Existiert",
     "email": "E-Mail",
     "clientName": "Kundenname",
-    "importCompleteMessage": "{{count}}-Clients wurden erfolgreich importiert",
     "updateExistingTitle": "Bestehende Clients aktualisieren",
     "updateExistingMessage": "{{count}} Clients sind bereits vorhanden. Möchten Sie sie mit den neuen Daten aktualisieren?",
     "invalidRowsBlocked": "Korrigieren Sie {{count}} ungültige Zeilen oder aktivieren Sie „Ungültige Datensätze überspringen“, bevor Sie importieren.",

@@ -165,6 +165,25 @@ describe('ClientsImportDialog with a background import', () => {
     expect(screen.getByText(/Rows not processed: 150/)).toBeInTheDocument();
   });
 
+  it('offers a file chooser, not the imported file, after "Import another file"', async () => {
+    client.status.mockResolvedValue(status({ state: 'completed', processed: 200, created: 200 }));
+    await importCsv('client_name\nAcme\n');
+    await poll();
+    await click('clients-import-another-btn');
+    expect(screen.getByTestId('csv-file')).toBeInTheDocument();
+    expect(document.getElementById('preview-import-btn')).not.toBeInTheDocument();
+    expect(document.getElementById('clients-import-previous-btn')).toBeInTheDocument();
+  });
+
+  it('takes no file before the last import was looked up', async () => {
+    let answer!: (value: null) => void;
+    client.latest.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    render(open());
+    expect(screen.getByTestId('csv-file')).toBeDisabled();
+    await act(async () => { answer(null); });
+    expect(screen.getByTestId('csv-file')).toBeEnabled();
+  });
+
   it('keeps asking when the progress cannot be loaded, and says so', async () => {
     client.latest.mockResolvedValue(status());
     client.status.mockRejectedValueOnce(new Error('offline'));

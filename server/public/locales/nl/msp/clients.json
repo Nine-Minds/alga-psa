@@ -1182,7 +1182,6 @@
     "exists": "Bestaat",
     "email": "E-mail",
     "clientName": "Klantnaam",
-    "importCompleteMessage": "{{count}}-clients zijn geïmporteerd",
     "updateExistingTitle": "Update bestaande klanten",
     "updateExistingMessage": "{{count}}-clients bestaan ​​al. Wilt u ze updaten met de nieuwe gegevens?",
     "invalidRowsBlocked": "Corrigeer {{count}} ongeldige rijen of schakel 'Ongeldige records overslaan' in voordat u importeert.",

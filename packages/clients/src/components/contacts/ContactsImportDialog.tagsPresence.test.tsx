@@ -198,6 +198,21 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
     await waitFor(() => expect(onImportComplete).toHaveBeenCalledTimes(1));
   });
 
+  it('offers a file chooser, not the imported file, after "Import another file"', async () => {
+    await importCsv('Name,Email\nAda Lovelace,ada@example.com\n');
+    await act(async () => { fireEvent.click(document.getElementById('contacts-import-another-btn')!); });
+    expect(screen.getByTestId('csv-file')).toBeInTheDocument();
+    expect(document.getElementById('import-contacts')).not.toBeInTheDocument();
+    expect(document.getElementById('contacts-import-previous-btn')).toBeInTheDocument();
+  });
+
+  it('stays on the preview when the start is refused', async () => {
+    hoisted.start.mockResolvedValue({ actionError: 'Another import of this kind is still running.' });
+    await importCsv('Name,Email\nAda Lovelace,ada@example.com\n');
+    expect(screen.getByText('Another import of this kind is still running.')).toBeInTheDocument();
+    expect(document.getElementById('import-contacts')).toBeInTheDocument();
+  });
+
   describe('failed-records download', () => {
     beforeEach(() => {
       hoisted.unparseCSV.mockClear();

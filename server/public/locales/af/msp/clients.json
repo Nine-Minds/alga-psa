@@ -1182,7 +1182,6 @@
     "exists": "Bestaan reeds",
     "email": "E-pos",
     "clientName": "Kliëntnaam",
-    "importCompleteMessage": "Kliënte suksesvol ingevoer: {{count}}",
     "updateExistingTitle": "Werk bestaande kliënte by",
     "updateExistingMessage": "Aantal kliënte wat reeds bestaan: {{count}}. Wil u die kliëntdata met die nuwe inligting bywerk?",
     "invalidRowsBlocked": "Stel die ongeldige rye ({{count}}) reg of aktiveer “Slaan ongeldige rekords oor” voordat u die data invoer.",

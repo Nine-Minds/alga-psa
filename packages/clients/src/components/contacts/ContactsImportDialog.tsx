@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -98,27 +98,29 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
     setCurrentPage(1);
   };
 
+  const resetSteps = useCallback(() => {
+    setStep('upload');
+    setPreviewData(null);
+    setFullCSVData(null);
+    setColumnMappings([]);
+    setValidationResults([]);
+    setErrors([]);
+    setImportOptions({
+      updateExisting: false,
+      skipInvalid: false,
+      dryRun: false
+    });
+    setIsProcessing(false);
+    setShowUpdateConfirmation(false);
+    setExistingContactsCount(0);
+    setCurrentPage(1);
+    setPageSize(10);
+  }, []);
+
   // Reset state when dialog opens
   useEffect(() => {
-    if (isOpen) {
-      setStep('upload');
-      setPreviewData(null);
-      setFullCSVData(null);
-      setColumnMappings([]);
-      setValidationResults([]);
-      setErrors([]);
-      setImportOptions({
-        updateExisting: false,
-        skipInvalid: false,
-        dryRun: false
-      });
-      setIsProcessing(false);
-      setShowUpdateConfirmation(false);
-      setExistingContactsCount(0);
-      setCurrentPage(1);
-      setPageSize(10);
-    }
-  }, [isOpen]);
+    if (isOpen) resetSteps();
+  }, [isOpen, resetSteps]);
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = event.target.files?.[0];
@@ -312,11 +314,13 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
       .filter((result) => result.isValid || importOptions.skipInvalid);
     const records = rows.map((row): ContactCsvRecord => row.data);
 
-    await run.start(
+    const started = await run.start(
       serializeRecordsImportFile(CONTACT_IMPORT_FIELDS, buildContactCsvImportRows(records, columnMappings), rows.map((row) => row.rowNumber)),
       fileName,
       importOptions.updateExisting ? 'update' : 'skip',
     );
+    // The import has its file now; "Import another file" must not offer this one again.
+    if (started) resetSteps();
   };
 
   const handleClose = () => {
@@ -514,6 +518,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                   type="file"
                   accept=".csv"
                   onChange={handleFileUpload}
+                  disabled={!run.ready}
                   className="mt-4"
                 />
               </div>

@@ -18,10 +18,15 @@ export interface RecordsImportRun {
   /** True while the dialog has an import to show instead of its own steps. */
   shown: boolean;
   error: string | null;
+  /** False until the last import was looked up. A file chosen earlier would be pushed aside by what that finds. */
+  ready: boolean;
   /** An ended import whose results the user has already closed once. */
   previous: RecordsImportStatus | null;
-  /** Uploads the file `serializeRecordsImportFile` wrote and starts the import. */
-  start(csvText: string, fileName: string, existing: RecordsImportExisting, options?: Record<string, unknown>): Promise<void>;
+  /**
+   * Uploads the file `serializeRecordsImportFile` wrote and starts the import. True once it has started: the dialog
+   * then goes back to its first step, which `dismiss` shows again. A refused start leaves the dialog where it is.
+   */
+  start(csvText: string, fileName: string, existing: RecordsImportExisting, options?: Record<string, unknown>): Promise<boolean>;
   cancel(): Promise<void>;
   /** The results have been seen: go back to choosing a file. */
   dismiss(): void;
@@ -43,6 +48,7 @@ export function useRecordsImport(
   const [previous, setPrevious] = useState<RecordsImportStatus | null>(null);
   const [upload, setUpload] = useState<RecordsImportRun['upload']>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   const uploading = useRef(false);
   /** The import whose end was already reported. */
   const reported = useRef<string | null>(null);
@@ -63,6 +69,7 @@ export function useRecordsImport(
     if (!isOpen || uploading.current) return;
     let stale = false;
     setError(null);
+    setReady(false);
     void client.latest(recordType).then((latest) => {
       if (stale || uploading.current) return;
       if (latest && (isRecordsImportActive(latest.state) || !latest.dismissed)) {
@@ -72,7 +79,8 @@ export function useRecordsImport(
         setStatus(null);
         setPrevious(latest);
       }
-    }).catch(() => undefined); // only a convenience: the dialog still works for a new file
+    }).catch(() => undefined) // only a convenience: the dialog still works for a new file
+      .finally(() => { if (!stale) setReady(true); });
     return () => { stale = true; };
   }, [accept, client, isOpen, recordType]);
 
@@ -106,7 +114,7 @@ export function useRecordsImport(
   }, [activeId, accept, client]);
 
   const start = useCallback<RecordsImportRun['start']>(async (csvText, fileName, existing, options) => {
-    if (uploading.current) return;
+    if (uploading.current) return false;
     uploading.current = true;
     setError(null);
     const file = new File([csvText], /\.csv$/i.test(fileName) ? fileName : `${fileName}.csv`, { type: 'text/csv' });
@@ -114,7 +122,10 @@ export function useRecordsImport(
     try {
       const { fileId } = await client.upload(file, recordType, (sent, total) => setUpload({ sent, total }));
       const started = await client.start({ recordType, fileId, fileName: file.name, existing, ...(options ? { options } : {}) });
-      if (isFailure(started)) return setError(getErrorMessage(started));
+      if (isFailure(started)) {
+        setError(getErrorMessage(started));
+        return false;
+      }
       const { migrationJobId } = started as { migrationJobId: string };
       setPrevious(null);
       // Shown at once; the first poll brings the server's own view of it.
@@ -123,9 +134,11 @@ export function useRecordsImport(
         skipped: 0, failed: 0, notProcessed: 0, cancelRequested: false, dismissed: false, resultsAvailable: false, failureCode: null,
         createdAt: new Date().toISOString(), finishedAt: null,
       });
+      return true;
     } catch (cause) {
       console.error('Error starting a records import:', cause);
       setError(startError(cause, translate.current));
+      return false;
     } finally {
       uploading.current = false;
       setUpload(null);
@@ -165,7 +178,7 @@ export function useRecordsImport(
     }
   }, [client, shownId]);
 
-  return { status, upload, shown: Boolean(upload || status), error, previous, start, cancel, dismiss, showPrevious, loadProblemRows };
+  return { status, upload, shown: Boolean(upload || status), error, ready, previous, start, cancel, dismiss, showPrevious, loadProblemRows };
 }
 
 /** The upload client names its reasons; only these have something to tell the user beyond "try again". */

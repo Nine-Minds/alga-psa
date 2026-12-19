@@ -80,7 +80,7 @@ describe('a records import of any type', () => {
       return new Promise((resolve) => { sent = resolve; });
     });
     render(tree());
-    let started!: Promise<void>;
+    let started!: Promise<boolean>;
     await act(async () => { started = run.start('"sku"\r\n"a"\r\n', 'widgets.xlsx', 'update', { board: 'b' }); });
     expect(screen.getByText('Uploading the file...')).toBeInTheDocument();
     expect(screen.getByText('25%')).toBeInTheDocument();

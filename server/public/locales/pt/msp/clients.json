@@ -1173,7 +1173,6 @@
     "exists": "Existe",
     "email": "E-mail",
     "clientName": "Nome do cliente",
-    "importCompleteMessage": "Clientes {{count}} importados com sucesso",
     "updateExistingTitle": "Atualizar clientes existentes",
     "updateExistingMessage": "Os clientes {{count}} já existem. Deseja atualizá-los com os novos dados?",
     "invalidRowsBlocked": "Corrija {{count}} linhas inválidas ou ative \"Ignorar registros inválidos\" antes de importar.",

@@ -128,28 +128,30 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
     setCurrentPage(1);
   };
 
+  const resetSteps = useCallback(() => {
+    setStep('upload');
+    setFile(null);
+    setPreviewData(null);
+    setFullCSVData(null);
+    setColumnMappings([]);
+    setValidationResults([]);
+    setErrors([]);
+    setImportOptions({
+      updateExisting: false,
+      skipInvalid: false
+    });
+    setShowUpdateConfirmation(false);
+    setExistingClientsCount(0);
+    setIsProcessing(false);
+    setShowOptionalFields(false);
+    setCurrentPage(1);
+    setPageSize(10);
+  }, []);
+
   // Reset state when dialog opens
   useEffect(() => {
-    if (isOpen) {
-      setStep('upload');
-      setFile(null);
-      setPreviewData(null);
-      setFullCSVData(null);
-      setColumnMappings([]);
-      setValidationResults([]);
-      setErrors([]);
-      setImportOptions({
-        updateExisting: false,
-        skipInvalid: false
-      });
-      setShowUpdateConfirmation(false);
-      setExistingClientsCount(0);
-      setIsProcessing(false);
-      setShowOptionalFields(false);
-      setCurrentPage(1);
-      setPageSize(10);
-    }
-  }, [isOpen]);
+    if (isOpen) resetSteps();
+  }, [isOpen, resetSteps]);
 
   const getFieldOptions = useCallback((currentMappingValue: string | null) => {
     // Get all currently mapped fields except the current one
@@ -384,38 +386,27 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
         return;
       }
 
-      await run.start(
+      const started = await run.start(
         serializeRecordsImportFile(CLIENT_IMPORT_FIELDS, importableRows.map((row) => row.data), importableRows.map((row) => row.rowNumber)),
         file?.name ?? 'clients.csv',
         importOptions.updateExisting ? 'update' : 'skip',
       );
+      // The import has its file now; "Import another file" must not offer this one again.
+      if (started) resetSteps();
     } catch (error) {
       console.error('Error importing clients:', error);
       setErrors(['Error importing clients']);
     } finally {
       setIsProcessing(false);
     }
-  }, [isProcessing, validationResults, importOptions, file, run, t]);
+  }, [isProcessing, validationResults, importOptions, file, run, t, resetSteps]);
 
   const handleClose = useCallback(() => {
     if (!isProcessing && !run.upload) {
-      setStep('upload');
-      setFile(null);
-      setPreviewData(null);
-      setFullCSVData(null);
-      setColumnMappings([]);
-      setValidationResults([]);
-      setErrors([]);
-      setImportOptions({
-        updateExisting: false,
-        skipInvalid: false
-      });
-      setShowUpdateConfirmation(false);
-      setExistingClientsCount(0);
-      setShowOptionalFields(false);
+      resetSteps();
       onClose();
     }
-  }, [isProcessing, onClose, run]);
+  }, [isProcessing, onClose, run, resetSteps]);
 
   const footer = (
     <>
@@ -509,7 +500,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                   type="file"
                   accept=".csv"
                   onChange={handleFileUpload}
-                  disabled={isProcessing}
+                  disabled={isProcessing || !run.ready}
                 />
                 <Button
                   id="download-template-btn"

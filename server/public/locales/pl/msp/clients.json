@@ -1231,7 +1231,6 @@
     "exists": "Istnieje",
     "email": "E-mail",
     "clientName": "Nazwa klienta",
-    "importCompleteMessage": "Pomyślnie zaimportowano klientów {{count}}",
     "updateExistingTitle": "Zaktualizuj istniejących klientów",
     "updateExistingMessage": "Klienci {{count}} już istnieją. Chcesz je zaktualizować o nowe dane?",
     "invalidRowsBlocked": "Przed importem popraw {{count}} nieprawidłowych wierszy lub włącz opcję „Pomiń nieprawidłowe rekordy”.",

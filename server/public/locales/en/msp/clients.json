@@ -1182,7 +1182,6 @@
     "exists": "Exists",
     "email": "Email",
     "clientName": "Client Name",
-    "importCompleteMessage": "Successfully imported {{count}} clients",
     "updateExistingTitle": "Update Existing Clients",
     "updateExistingMessage": "{{count}} clients already exist. Do you want to update them with the new data?",
     "invalidRowsBlocked": "Fix {{count}} invalid rows or enable \"Skip invalid records\" before importing.",

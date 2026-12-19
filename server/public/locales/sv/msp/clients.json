@@ -1173,7 +1173,6 @@
     "exists": "Finns redan",
     "email": "E-post",
     "clientName": "Kundnamn",
-    "importCompleteMessage": "Antal importerade kunder: {{count}}",
     "updateExistingTitle": "Uppdatera befintliga kunder",
     "updateExistingMessage": "Kunder som redan finns: {{count}}. Vill du uppdatera dem med nya data?",
     "invalidRowsBlocked": "Rätta {{count}} ogiltiga rader eller aktivera ”Hoppa över ogiltiga poster” innan du importerar.",
