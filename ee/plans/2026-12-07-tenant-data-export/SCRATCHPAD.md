@@ -1644,3 +1644,32 @@ reached through a Unix socket bridged by `docker exec`.
 
 **Not run:** Community + Enterprise schema, a browser transfer, Citus, two separately deployed
 installations, a live pg-boss runner.
+
+## Round: current main integrated (2026-12-19)
+
+`origin/main` at `9cf159d562` is merged (108 commits). All four conflicts were in tests.
+
+1. **Custom payment terms blocked a transfer: confirmed.** The new `tenant_payment_terms.sort_order`
+   travels as `payment_terms.position` (FR53). Minor 2.7 was never published, so the version does not
+   change; a 2.7 package written by an earlier build of this branch lacks the column and is refused.
+2. **Thirteen tables without a decision: confirmed.** Twelve block by name, one is bookkeeping (FR54).
+3. **Found by the merged suites.** A true-up charge now names its quantity revision (`revisionId`); it
+   is cleared like its adjustment. Merging left two `select` fakes in the workflow attachment suite, and
+   main's hid the export check; they are one now. `marketplaceWorkflowOccurrences` was missing from the
+   alignment inventory on main itself, so that test was already red there.
+4. The destination is always the AlgaPSA product; `workspace-import.md` says so.
+
+**Evidence**, on the merged tree, private Postgres 16:
+
+- transfer suites: 30 passed on Community + Enterprise, 30 on Community
+- six `*.db.test.ts` files of the unit migrations folder, including the four that could not log in
+  before: 21 passed
+- export handler, artifact exposure, migration re-run, tenant payment terms: 29 passed
+- `jobs` 397, `migration-sdk` 109, Temporal worker table manifest 13; `test:i18n` exit 0
+- `server`, `jobs`, `shared` and the Temporal worker typecheck
+- browser, on the rebuilt slot app and worker: export `f1290093-086f-4c80-ad5d-f8d9a074caa6` completed
+  in two seconds; its downloaded AMP (sha256 `5ad42a43…62916388`, equal to the one on screen), uploaded
+  on the Migrations screen, ends with "This package needs a fresh destination…"
+
+**Not run:** two separately deployed installations, a live pg-boss runner, Citus, and the operator's
+`--transfer` command after this merge.
