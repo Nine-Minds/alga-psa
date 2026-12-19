@@ -1285,5 +1285,23 @@
       "F109"
     ],
     "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T136",
+    "description": "DB: a tenant with a priced product exports no product row, price, name or SKU; records naming it are cleared or declared, the memory check ignores it, and the transfer is refused.",
+    "implemented": true,
+    "featureIds": [
+      "F110"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T137",
+    "description": "DB: a quote linked to an opportunity is declared, transfers once the omissions are accepted, and arrives without the link.",
+    "implemented": true,
+    "featureIds": [
+      "F111"
+    ],
+    "commitGroup": "transfer-billing-spec"
   }
 ]

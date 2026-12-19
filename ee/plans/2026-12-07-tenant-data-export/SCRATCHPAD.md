@@ -1673,3 +1673,27 @@ installations, a live pg-boss runner.
 
 **Not run:** two separately deployed installations, a live pg-boss runner, Citus, and the operator's
 `--transfer` command after this merge.
+
+## Round: products and quote opportunities (2026-12-19)
+
+`origin/main` at `2822d7d3f4` is merged (19 commits). The one conflict was the service-period
+inventory test; both lists are kept.
+
+1. **Products exported as services beside a statement that they are not: confirmed.** They now stay
+   out of the tenant-owner export with their prices (FR55). Carrying `item_kind` instead was not
+   chosen: the rest of a product (stock, vendors, licence terms) has no AMP field, and a tenant with
+   products is refused a full transfer either way. A cleared link to a service on a project, phase or
+   task is declared too; before, only billing records said so.
+2. **The co-managed export still carries product rows**, as on main: name, description, unit and
+   active state, next to the same statement. The plan keeps that package unchanged, so this needs an
+   operator decision.
+3. **A quote linked to an opportunity blocked a transfer: confirmed.** The link is now an acceptable
+   quote detail, "linked opportunity", in all locales (FR56).
+
+**Evidence**, private Postgres 16: the three transfer suites, 31 passed on Community and 31 on
+Community + Enterprise; export handler 11; unit migrations 1,089 without its `*.db.test.ts` files; `jobs` 397; `test:i18n` exit 0; `jobs` and `server` typecheck.
+
+**Not run:** a browser check of the new sentence, Citus, two separately deployed installations.
+
+A full transfer still refuses a tenant with products, contract templates or presets, discounts,
+materials, custom layouts, bucket usage, purchasing or stock. Many MSP tenants have at least one.

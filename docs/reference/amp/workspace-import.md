@@ -144,7 +144,9 @@ and provider state of *another* tenant, which stay out. The credential vault, pr
 and sessions are excluded by construction and declared as a `secret` exclusion. Stored invoice and
 quote PDFs, signed quote copies and contract files travel with their bytes and stay linked to their
 invoice, quote or contract; only the note of which template and language rendered a PDF stays
-behind. Documents linked to a product stay out, as the product catalog does, and are declared as a
+behind. Products and their prices stay out: `services` holds services only. An invoice charge or
+other record that names a product travels with that link cleared, and a record that cannot exist
+without one, such as a product on a contract line, is left out; both are declared. Documents linked to a product stay out, as the product catalog does, and are declared as a
 `commercial` exclusion. A document link whose record was deleted at the source is dropped without a
 statement. The co-managed profile still leaves every billing document out.
 
@@ -485,6 +487,7 @@ watchers, surveys, service requests, canned responses, custom field definitions,
 asset assignments and check-outs, software licenses, vendors and others. Some
 fields of restored records have none either, such as a ticket's due date, a
 client's notes, account manager and automatic invoicing, or a project's number.
+A quote linked to an opportunity travels without that link.
 Each area or field that holds data is listed on the finished export, in
 `exclusions.csv`, and in the report's `notCarried` list. These do not block. The
 transfer stops with `TRANSFER_NOT_CARRIED`, before a destination exists, until the

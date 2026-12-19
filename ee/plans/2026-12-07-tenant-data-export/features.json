@@ -984,5 +984,23 @@
     "prdRefs": [
       "FR54"
     ]
+  },
+  {
+    "id": "F110",
+    "description": "Leave products and their prices out of the tenant-owner export, its estimate and its memory check; clear or declare the records that name them",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR55"
+    ]
+  },
+  {
+    "id": "F111",
+    "description": "Declare a quote's opportunity link as an acceptable detail instead of a blocking billing column",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR56"
+    ]
   }
 ]

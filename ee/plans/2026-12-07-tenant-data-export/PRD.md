@@ -623,3 +623,12 @@ rates. Purchase orders, vendor bills and stock are refused too. The full list is
   quantities and billing holds. Quantity revisions per client assignment and their mid-period
   segments block with the other contract unit pricing. The marketplace workflow delivery ledger
   holds no business data and is not declared.
+
+## Review round: products and quote opportunities (2026-12-19)
+
+- FR55. A tenant-owner export leaves out products and their prices, as its catalog statement says.
+  A record that names one travels with the link cleared, or is left out when it requires one; both
+  are declared. The estimate and the memory check count the same rows. The co-managed export keeps
+  its catalog rows unchanged: name, description, unit and active state, without rates, SKU or cost.
+- FR56. A quote's link to an opportunity is an acceptable omission like the opportunity itself. It
+  is declared as a quote detail and does not block a transfer.
