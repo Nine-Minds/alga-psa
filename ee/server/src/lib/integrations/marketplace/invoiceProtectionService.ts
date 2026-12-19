@@ -1207,10 +1207,28 @@ export interface BoundInvoiceItemContext {
     decision_fingerprint: string;
     policy_id: string | null;
     policy_version_id: string | null;
+    policy_version_number: number | null;
     resolved_effective_date: string;
+    evaluation_as_of: string | null;
+    created_at: string | null;
     sell_unit_rate_minor_units: number;
     pricing_mode: string;
     precedence_source: string;
+  }[];
+  readonly appliedPricingPublications: readonly {
+    publication_id: string;
+    decision_id: string;
+    decision_fingerprint: string;
+    policy_id: string | null;
+    policy_version_id: string | null;
+    policy_version_number: number | null;
+    resolved_effective_date: string;
+    sell_unit_rate_minor_units: number;
+    price_policy: string | null;
+    revision_id: string | null;
+    revision_version: number | null;
+    published_at: string | null;
+    created_at: string | null;
   }[];
 }
 
@@ -1385,25 +1403,89 @@ async function loadBoundInvoiceVersionContext(
   const hasAssignmentRevs = await hasTableSafe(conn, ASSIGNMENT_REVISIONS_TABLE);
   const hasLegacyAdjs = await hasTableSafe(conn, LEGACY_ADJUSTMENTS_TABLE);
   const hasSegmentAdjs = await hasTableSafe(conn, SEGMENT_ADJUSTMENTS_TABLE);
+  const hasPricingPublications = await hasTableSafe(conn, 'marketplace_pricing_publications');
+
+  // Pre-load contract_line_id / config_id ownership for any contract_change charges
+  // on this invoice so sibling contract lines or configs sharing the same service_id
+  // and client_contract_id are never cross-matched to an unrelated binding.
+  const contractChangeSourceIds = Array.from(
+    new Set(
+      chargeRows
+        .filter(
+          (c) =>
+            c.adjustment_source_kind === 'contract_change' &&
+            typeof c.adjustment_source_id === 'string' &&
+            c.adjustment_source_id.length > 0
+        )
+        .map((c) => String(c.adjustment_source_id))
+    )
+  );
+  const contractChangeAdjMetaById = new Map<
+    string,
+    {
+      contract_line_id: string;
+      config_id: string | null;
+      service_id: string;
+      client_contract_id: string | null;
+    }
+  >();
+  if (contractChangeSourceIds.length > 0) {
+    const loadChargeAdjMeta = async (tableName: string) => {
+      const rows = (await db
+        .table(tableName)
+        .whereIn('adjustment_id', contractChangeSourceIds)
+        .select('adjustment_id', 'contract_line_id', 'config_id', 'service_id', 'client_contract_id')) as Array<{
+        adjustment_id: string;
+        contract_line_id: string;
+        config_id: string | null;
+        service_id: string;
+        client_contract_id: string | null;
+      }>;
+      for (const r of rows) {
+        contractChangeAdjMetaById.set(String(r.adjustment_id), {
+          contract_line_id: String(r.contract_line_id),
+          config_id: r.config_id ? String(r.config_id) : null,
+          service_id: String(r.service_id),
+          client_contract_id: r.client_contract_id ? String(r.client_contract_id) : null,
+        });
+      }
+    };
+    if (hasLegacyAdjs) await loadChargeAdjMeta(LEGACY_ADJUSTMENTS_TABLE);
+    if (hasSegmentAdjs) await loadChargeAdjMeta(SEGMENT_ADJUSTMENTS_TABLE);
+  }
 
   const boundItems: BoundInvoiceItemContext[] = [];
   const stampInputs: ComputeBoundItemVersionInput[] = [];
 
   for (const binding of activeBindings) {
-    // Match charges on this invoice to this binding
-    const matchingCharges = chargeRows.filter((c) => {
+    // Match charges on this invoice strictly to this binding's service, contract,
+    // contract_line_id, and config_id (when set).
+    const candidateCharges = chargeRows.filter((c) => {
       if (c.service_id !== binding.service_id) return false;
       const chargeContractId =
         c.client_contract_id ?? (invoice.client_contract_id ? String(invoice.client_contract_id) : null);
       return chargeContractId === binding.client_contract_id;
     });
 
-    const matchingChargeIds = new Set(matchingCharges.map((c) => String(c.item_id)));
+    const candidateChargeIds = new Set(candidateCharges.map((c) => String(c.item_id)));
     const matchingDetails = detailRows.filter((d) => {
-      if (!matchingChargeIds.has(String(d.item_id))) return false;
-      if (d.contract_line_id && d.contract_line_id !== binding.contract_line_id) return false;
-      if (binding.config_id && d.config_id && d.config_id !== binding.config_id) return false;
+      if (!candidateChargeIds.has(String(d.item_id))) return false;
+      if (!d.contract_line_id || d.contract_line_id !== binding.contract_line_id) return false;
+      if (binding.config_id && d.config_id !== binding.config_id) return false;
       return true;
+    });
+
+    const matchingDetailChargeIds = new Set(matchingDetails.map((d) => String(d.item_id)));
+    const matchingCharges = candidateCharges.filter((c) => {
+      if (c.adjustment_source_kind === 'contract_change') {
+        if (!c.adjustment_source_id) return false;
+        const adjMeta = contractChangeAdjMetaById.get(String(c.adjustment_source_id));
+        if (!adjMeta) return false;
+        if (adjMeta.contract_line_id !== binding.contract_line_id) return false;
+        if (binding.config_id && adjMeta.config_id !== binding.config_id) return false;
+        return true;
+      }
+      return matchingDetailChargeIds.has(String(c.item_id));
     });
 
     if (matchingDetails.length === 0 && matchingCharges.length === 0) {
@@ -1638,16 +1720,23 @@ async function loadBoundInvoiceVersionContext(
             )
         : [];
 
-    // 2. Policy inputs: assignments (product + contract_item), policies, versions, decisions
+    // 2. Policy inputs: assignments (product + contract_item), policies, versions, decisions, applied publications
     const policyTables = marketplacePricingTables(conn, tenant);
     const policyAssignments = await policyTables
       .assignments()
       .where({ service_id: binding.service_id })
       .where((qb) => {
-        qb.where({ scope_kind: 'product' }).orWhere({
-          scope_kind: 'contract_item',
-          client_contract_id: binding.client_contract_id,
-          contract_line_id: binding.contract_line_id,
+        qb.where({ scope_kind: 'product' }).orWhere((sub) => {
+          sub.where({
+            scope_kind: 'contract_item',
+            client_contract_id: binding.client_contract_id,
+            contract_line_id: binding.contract_line_id,
+          });
+          if (resolvedConfigId) {
+            sub.andWhere((cfgQb) => {
+              cfgQb.where({ config_id: resolvedConfigId }).orWhereNull('config_id');
+            });
+          }
         });
       })
       .orderBy('assignment_id', 'asc');
@@ -1678,13 +1767,74 @@ async function loadBoundInvoiceVersionContext(
       .decisions()
       .where({ service_id: binding.service_id })
       .where((qb) => {
-        qb.where({ scope_kind: 'product' }).orWhere({
-          scope_kind: 'contract_item',
-          client_contract_id: binding.client_contract_id,
-          contract_line_id: binding.contract_line_id,
+        qb.where({ scope_kind: 'product' }).orWhere((sub) => {
+          sub.where({
+            scope_kind: 'contract_item',
+            client_contract_id: binding.client_contract_id,
+            contract_line_id: binding.contract_line_id,
+          });
+          if (resolvedConfigId) {
+            sub.andWhere((cfgQb) => {
+              cfgQb.where({ config_id: resolvedConfigId }).orWhereNull('config_id');
+            });
+          }
         });
       })
+      .orderBy('evaluation_as_of', 'asc')
+      .orderBy('created_at', 'asc')
       .orderBy('decision_id', 'asc');
+
+    const rawAppliedPublications = hasPricingPublications
+      ? ((await db
+          .table('marketplace_pricing_publications')
+          .where({
+            scope_kind: 'contract_item',
+            service_id: binding.service_id,
+            client_contract_id: binding.client_contract_id,
+            contract_line_id: binding.contract_line_id,
+            status: 'applied',
+          })
+          .where((qb) => {
+            if (resolvedConfigId) {
+              qb.where({ config_id: resolvedConfigId }).orWhereNull('config_id');
+            }
+          })
+          .orderBy('published_at', 'desc')
+          .orderBy('created_at', 'desc')
+          .orderBy('publication_id', 'desc')
+          .select(
+            'publication_id',
+            'decision_id',
+            'decision_fingerprint',
+            'policy_id',
+            'policy_version_id',
+            'policy_version_number',
+            'resolved_effective_date',
+            'sell_unit_rate_minor_units',
+            'price_policy',
+            'revision_id',
+            'revision_version',
+            'published_at',
+            'created_at'
+          )) as Array<Record<string, unknown>>)
+      : [];
+
+    const appliedPricingPublications = rawAppliedPublications.map((pub) => ({
+      publication_id: String(pub.publication_id),
+      decision_id: String(pub.decision_id),
+      decision_fingerprint: String(pub.decision_fingerprint),
+      policy_id: pub.policy_id ? String(pub.policy_id) : null,
+      policy_version_id: pub.policy_version_id ? String(pub.policy_version_id) : null,
+      policy_version_number:
+        pub.policy_version_number != null ? Number(pub.policy_version_number) : null,
+      resolved_effective_date: dateOnly(pub.resolved_effective_date),
+      sell_unit_rate_minor_units: Number(pub.sell_unit_rate_minor_units),
+      price_policy: pub.price_policy ? String(pub.price_policy) : null,
+      revision_id: pub.revision_id ? String(pub.revision_id) : null,
+      revision_version: pub.revision_version != null ? Number(pub.revision_version) : null,
+      published_at: isoOrNull(pub.published_at),
+      created_at: isoOrNull(pub.created_at),
+    }));
 
     // 3. Contract revision & adjustment inputs
     const revWhere = {
@@ -1846,11 +1996,16 @@ async function loadBoundInvoiceVersionContext(
         decision_fingerprint: d.decision_fingerprint,
         policy_id: d.policy_id,
         policy_version_id: d.policy_version_id,
+        policy_version_number:
+          d.policy_version_number != null ? Number(d.policy_version_number) : null,
         resolved_effective_date: dateOnly(d.resolved_effective_date),
+        evaluation_as_of: isoOrNull(d.evaluation_as_of),
+        created_at: isoOrNull(d.created_at),
         sell_unit_rate_minor_units: Number(d.sell_unit_rate_minor_units),
         pricing_mode: d.pricing_mode,
         precedence_source: d.precedence_source,
       })),
+      appliedPricingPublications,
     });
 
     stampInputs.push({
@@ -1946,6 +2101,18 @@ async function loadBoundInvoiceVersionContext(
           resolved_effective_date: dateOnly(d.resolved_effective_date),
           sell_unit_rate_minor_units: Number(d.sell_unit_rate_minor_units),
         })),
+        appliedPublications: [...appliedPricingPublications]
+          .sort((a, b) => a.publication_id.localeCompare(b.publication_id))
+          .map((pub) => ({
+            publication_id: pub.publication_id,
+            decision_id: pub.decision_id,
+            policy_version_id: pub.policy_version_id,
+            resolved_effective_date: pub.resolved_effective_date,
+            sell_unit_rate_minor_units: pub.sell_unit_rate_minor_units,
+            revision_id: pub.revision_id,
+            revision_version: pub.revision_version,
+            published_at: pub.published_at,
+          })),
       },
       draftStateInputs: {
         charges: matchingCharges.map((c) => ({
@@ -2304,30 +2471,84 @@ export async function verifyInvoiceMarketplaceFinalization(
       }
     }
 
-    // 2d. Check published contract-item policy decision effective at periodStartDate
+    // 2d. Check latest effective applied pricing publication (or, when no
+    //     publication exists, only the single latest chronological applicable
+    //     contract-item decision) for periodStartDate — never match superseded
+    //     historical decisions or unpublished previews once superseded/applied.
     if (item.recurringDetailRate !== null) {
-      const matchingDecision = item.pricingDecisions.find(
-        (d) =>
-          d.resolved_effective_date === item.periodStartDate &&
-          d.precedence_source === 'contract_item_override' &&
-          d.pricing_mode !== 'fixed_rate' &&
-          d.sell_unit_rate_minor_units !== item.recurringDetailRate
-      );
-      if (matchingDecision) {
-        conflictCode ??= 'version_drift';
-        drifts.push({
-          dimension: 'policy',
-          expected: String(item.recurringDetailRate),
-          actual: String(matchingDecision.sell_unit_rate_minor_units),
-          bindingId: item.binding.binding_id,
-          message: `Draft unit rate (${item.recurringDetailRate}) disagrees with effective marketplace pricing decision ${matchingDecision.decision_id} (${matchingDecision.sell_unit_rate_minor_units}) for ${item.periodStartDate}.`,
-          details: {
-            decisionId: matchingDecision.decision_id,
-            policyVersionId: matchingDecision.policy_version_id,
-            draftRateMinorUnits: item.recurringDetailRate,
-            decisionRateMinorUnits: matchingDecision.sell_unit_rate_minor_units,
-          },
+      const effectiveAppliedPublications = item.appliedPricingPublications
+        .filter((pub) => pub.resolved_effective_date === item.periodStartDate)
+        .sort((a, b) => {
+          const pubCmp = (b.published_at ?? '').localeCompare(a.published_at ?? '');
+          if (pubCmp !== 0) return pubCmp;
+          const createdCmp = (b.created_at ?? '').localeCompare(a.created_at ?? '');
+          if (createdCmp !== 0) return createdCmp;
+          const revCmp = (b.revision_version ?? 0) - (a.revision_version ?? 0);
+          if (revCmp !== 0) return revCmp;
+          const pvCmp = (b.policy_version_number ?? 0) - (a.policy_version_number ?? 0);
+          if (pvCmp !== 0) return pvCmp;
+          return b.publication_id.localeCompare(a.publication_id);
         });
+      const latestAppliedPub = effectiveAppliedPublications[0] ?? null;
+
+      if (latestAppliedPub) {
+        if (
+          latestAppliedPub.price_policy !== 'catalog' &&
+          latestAppliedPub.sell_unit_rate_minor_units !== item.recurringDetailRate
+        ) {
+          conflictCode ??= 'version_drift';
+          drifts.push({
+            dimension: 'policy',
+            expected: String(item.recurringDetailRate),
+            actual: String(latestAppliedPub.sell_unit_rate_minor_units),
+            bindingId: item.binding.binding_id,
+            message: `Draft unit rate (${item.recurringDetailRate}) disagrees with latest applied marketplace pricing publication ${latestAppliedPub.publication_id} (${latestAppliedPub.sell_unit_rate_minor_units}) for ${item.periodStartDate}.`,
+            details: {
+              publicationId: latestAppliedPub.publication_id,
+              decisionId: latestAppliedPub.decision_id,
+              policyVersionId: latestAppliedPub.policy_version_id,
+              draftRateMinorUnits: item.recurringDetailRate,
+              publishedRateMinorUnits: latestAppliedPub.sell_unit_rate_minor_units,
+            },
+          });
+        }
+      } else {
+        const applicableDecisions = item.pricingDecisions
+          .filter(
+            (d) =>
+              d.resolved_effective_date === item.periodStartDate &&
+              d.precedence_source === 'contract_item_override'
+          )
+          .sort((a, b) => {
+            const asOfCmp = (b.evaluation_as_of ?? '').localeCompare(a.evaluation_as_of ?? '');
+            if (asOfCmp !== 0) return asOfCmp;
+            const createdCmp = (b.created_at ?? '').localeCompare(a.created_at ?? '');
+            if (createdCmp !== 0) return createdCmp;
+            const pvCmp = (b.policy_version_number ?? 0) - (a.policy_version_number ?? 0);
+            if (pvCmp !== 0) return pvCmp;
+            return b.decision_id.localeCompare(a.decision_id);
+          });
+        const latestDecision = applicableDecisions[0] ?? null;
+        if (
+          latestDecision &&
+          latestDecision.pricing_mode !== 'fixed_rate' &&
+          latestDecision.sell_unit_rate_minor_units !== item.recurringDetailRate
+        ) {
+          conflictCode ??= 'version_drift';
+          drifts.push({
+            dimension: 'policy',
+            expected: String(item.recurringDetailRate),
+            actual: String(latestDecision.sell_unit_rate_minor_units),
+            bindingId: item.binding.binding_id,
+            message: `Draft unit rate (${item.recurringDetailRate}) disagrees with latest effective marketplace pricing decision ${latestDecision.decision_id} (${latestDecision.sell_unit_rate_minor_units}) for ${item.periodStartDate}.`,
+            details: {
+              decisionId: latestDecision.decision_id,
+              policyVersionId: latestDecision.policy_version_id,
+              draftRateMinorUnits: item.recurringDetailRate,
+              decisionRateMinorUnits: latestDecision.sell_unit_rate_minor_units,
+            },
+          });
+        }
       }
     }
   }

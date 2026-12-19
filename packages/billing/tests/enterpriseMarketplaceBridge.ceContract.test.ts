@@ -385,6 +385,44 @@ describe('Finalization version recheck bridge (S11 F025) — CE & EE behavior', 
     }
   });
 
+  it('short-circuits via schema.hasTable before querying when marketplace_contract_item_bindings is absent (pre-S8 tx safety)', async () => {
+    vi.stubEnv('EDITION', 'enterprise');
+    const stampSpy = vi.fn(async () => {
+      throw new Error('should not be called when table is absent');
+    });
+    const verifySpy = vi.fn(async () => {
+      throw new Error('should not be called when table is absent');
+    });
+    vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
+      computeMarketplaceBoundInvoiceVersionStamp: stampSpy,
+      verifyInvoiceMarketplaceFinalization: verifySpy,
+    }));
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    const hasTable = vi.fn(async () => false);
+    const fakeConn = Object.assign(() => undefined, {
+      schema: { hasTable },
+    }) as never;
+
+    expect(
+      await bridge.computeInvoiceMarketplaceVersionStampBridge(fakeConn, 'tenant-1', {
+        invoiceId: 'inv-1',
+      })
+    ).toEqual({ hasBoundItems: false, stamp: null });
+    expect(
+      await bridge.verifyInvoiceMarketplaceFinalizationBridge(
+        fakeConn,
+        'tenant-1',
+        FINALIZE_INPUT
+      )
+    ).toMatchObject({ ok: true, blocked: false, hasBoundItems: false });
+    expect(hasTable).toHaveBeenCalledWith('marketplace_contract_item_bindings');
+    expect(hasTable).toHaveBeenCalledTimes(2);
+    expect(stampSpy).not.toHaveBeenCalled();
+    expect(verifySpy).not.toHaveBeenCalled();
+  });
+
   it('propagates unexpected TypeError instead of silently failing open', async () => {
     vi.stubEnv('EDITION', 'enterprise');
     vi.doMock('@enterprise/lib/integrations/marketplace', () => ({

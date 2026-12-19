@@ -32,6 +32,7 @@ import {
   createContractItemBinding,
   createPricingPolicy,
   createPricingPolicyVersion,
+  evaluateMarketplacePricing,
   getReconciliationIssueWithHistory,
   insertMarketplaceConnection,
   insertMarketplaceObservationDeduplicated,
@@ -46,6 +47,7 @@ import {
   upsertPoolMapping,
   upsertSubscriptionMapping,
   upsertSupplierOffer,
+  verifyInvoiceMarketplaceFinalization,
   type MarketplaceIdentityPartitionResolver,
   type MarketplaceIssueOpenedTransition,
   type MarketplaceProtectedPeriodCorrectionDetails,
@@ -1635,5 +1637,450 @@ describeDb('T011: Issued invoices stay protected from late evidence and concurre
     const tenantBIssues = await listProtectedPeriodCorrectionIssues(db, fxB.tenantId);
     expect(tenantAIssues).toHaveLength(1);
     expect(tenantBIssues).toHaveLength(0);
+  });
+
+  it('5. Superseded historical pricing decisions and unpublished previews never block finalization when draft reflects latest applied/effective rate (and stale draft is still blocked)', async () => {
+    // 5A. Applied publications: Decision 1 ($100) evaluated & superseded by applied Publication 2 ($105),
+    //     plus a blocked/unpublished Decision 3 ($120) persisted in marketplace_pricing_decisions.
+    const fxA = await seedBoundScenario(db, {
+      suffix: 'superseded-pub',
+      initialSeats: 10,
+      unitRateCents: 10000,
+    });
+
+    const policyA = await createPricingPolicy(db, fxA.tenantId, {
+      policyKey: 's11-superseded-pub-policy',
+      policyName: 'Superseded Pub Policy',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.250000', // $80 * 1.25 = $100 (10000 cents)
+        currencyCode: 'USD',
+        repricingTiming: 'next_service_period_boundary',
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      },
+    });
+    await assignContractItemPricingPolicy(db, fxA.tenantId, {
+      clientContractId: fxA.clientContractId,
+      contractLineId: fxA.contractLineId,
+      serviceId: fxA.serviceId,
+      configId: fxA.configId,
+      policyId: policyA.policy.policy_id,
+      supplierOfferId: fxA.offerId,
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    // Historical Decision 1 ($100 / 10000 cents) + earlier applied publication at 2026-01-01
+    const dec1A = await evaluateMarketplacePricing(db, fxA.tenantId, {
+      scopeKind: 'contract_item',
+      serviceId: fxA.serviceId,
+      clientContractId: fxA.clientContractId,
+      contractLineId: fxA.contractLineId,
+      configId: fxA.configId,
+      asOf: '2026-01-01T00:00:00.000Z',
+      supplierOfferId: fxA.offerId,
+      targetCurrencyCode: 'USD',
+      schedule: { servicePeriodBoundaries: ['2026-01-01'] },
+      persist: true,
+    });
+    expect(dec1A.computation?.sellUnitRateMinorUnits).toBe(10000);
+    await tenantDb(db, fxA.tenantId).table('marketplace_pricing_publications').insert({
+      tenant: fxA.tenantId,
+      publication_id: randomUUID(),
+      publication_fingerprint: `superseded-pub-${randomUUID()}`,
+      decision_id: dec1A.decision!.decision_id,
+      decision_fingerprint: dec1A.decisionFingerprint!,
+      scope_kind: 'contract_item',
+      target_kind: 'contract_item_revision',
+      service_id: fxA.serviceId,
+      client_contract_id: fxA.clientContractId,
+      contract_line_id: fxA.contractLineId,
+      config_id: fxA.configId,
+      assignment_id: dec1A.assignment!.assignment_id,
+      policy_id: policyA.policy.policy_id,
+      policy_version_id: policyA.initialVersion.policy_version_id,
+      policy_version_number: policyA.initialVersion.version_number,
+      authorization_mode: 'manual_authorized',
+      authorized_by: 'billing-admin',
+      resolved_effective_date: '2026-01-01',
+      currency_code: 'USD',
+      sell_unit_rate_minor_units: 10000,
+      preserved_quantity: 10,
+      price_policy: 'override',
+      status: 'applied',
+      published_at: '2026-01-01T00:00:00.000Z',
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    });
+
+    // Supersede with Policy v2: 31.25% markup -> $80 * 1.3125 = $105 (10500 cents) and apply
+    await createPricingPolicyVersion(db, fxA.tenantId, {
+      policyId: policyA.policy.policy_id,
+      pricingMode: 'markup',
+      rateDecimal: '0.312500',
+      currencyCode: 'USD',
+      repricingTiming: 'next_service_period_boundary',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+    const pub2 = await applyContractItemPricingPublication(db, fxA.tenantId, {
+      clientContractId: fxA.clientContractId,
+      contractLineId: fxA.contractLineId,
+      serviceId: fxA.serviceId,
+      configId: fxA.configId,
+      asOf: '2026-01-01T00:05:00.000Z',
+      schedule: { servicePeriodBoundaries: ['2026-01-01'] },
+      authorization: {
+        mode: 'manual_authorized',
+        authorized: true,
+        actorUserId: 'billing-admin',
+      },
+    });
+    expect(pub2.status).toBe('applied');
+    expect(pub2.sellUnitRateMinorUnits).toBe(10500);
+
+    // Also attempt a blocked v3 publication ($120 / 12000 cents) which persists an unpublished
+    // decision row in marketplace_pricing_decisions without replacing pub2
+    await createPricingPolicyVersion(db, fxA.tenantId, {
+      policyId: policyA.policy.policy_id,
+      pricingMode: 'markup',
+      rateDecimal: '0.500000', // $80 * 1.50 = $120 (12000 cents)
+      currencyCode: 'USD',
+      repricingTiming: 'next_service_period_boundary',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+    const blockedPub3 = await applyContractItemPricingPublication(db, fxA.tenantId, {
+      clientContractId: fxA.clientContractId,
+      contractLineId: fxA.contractLineId,
+      serviceId: fxA.serviceId,
+      configId: fxA.configId,
+      asOf: '2026-01-01T00:10:00.000Z',
+      schedule: { servicePeriodBoundaries: ['2026-01-01'] },
+      authorization: {
+        mode: 'manual_authorized',
+        authorized: true,
+        actorUserId: 'billing-admin',
+      },
+    });
+    expect(blockedPub3.status).toBe('blocked');
+    expect(blockedPub3.decision).not.toBeNull();
+    expect(Number(blockedPub3.decision!.sell_unit_rate_minor_units)).toBe(12000);
+
+    // Stale draft still at $100 (10000 cents) MUST be blocked against latest applied publication ($105)
+    const { invoiceId: staleDraftId, baseChargeId: staleChargeId } = await createDraftInvoiceForPeriod(
+      db,
+      fxA.tenantId,
+      {
+        clientId: fxA.clientId,
+        clientContractId: fxA.clientContractId,
+        serviceId: fxA.serviceId,
+        configId: fxA.configId,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-02-01',
+        periodEndInclusive: '2026-01-31',
+        baseQuantity: 10,
+        unitRateCents: 10000,
+      }
+    );
+    await expect(
+      finalizeInvoiceWithKnex(staleDraftId, db, fxA.tenantId, null, {
+        internalValidation: true,
+        skipAutoApply: true,
+      })
+    ).rejects.toMatchObject({
+      name: 'MarketplaceFinalizationVersionConflictError',
+      driftedDimensions: expect.arrayContaining(['policy']),
+    });
+
+    // Updating the draft to the latest applied rate ($105 / 10500 cents) allows finalization cleanly
+    // (neither superseded Decision 1 at $100 nor unpublished Decision 3 at $120 blocks it!)
+    await tenantDb(db, fxA.tenantId)
+      .table('invoice_charge_details')
+      .where({ item_id: staleChargeId })
+      .update({ rate: 10500 });
+    await tenantDb(db, fxA.tenantId)
+      .table('invoice_charges')
+      .where({ item_id: staleChargeId })
+      .update({ unit_price: 10500, total_price: 105000, net_amount: 105000 });
+    await tenantDb(db, fxA.tenantId)
+      .table('invoices')
+      .where({ invoice_id: staleDraftId })
+      .update({ subtotal: 105000, total_amount: 105000, updated_at: db.fn.now() });
+
+    await finalizeInvoiceWithKnex(staleDraftId, db, fxA.tenantId, null, {
+      internalValidation: true,
+      skipAutoApply: true,
+    });
+    const finalizedA = await tenantDb(db, fxA.tenantId)
+      .table('invoices')
+      .where({ invoice_id: staleDraftId })
+      .first('status', 'finalized_at');
+    expect(finalizedA.status).toBe('sent');
+    expect(finalizedA.finalized_at).not.toBeNull();
+
+    // 5B. No applied publication fallback: chronological superseded decisions (Decision 1 = $100 -> Decision 2 = $105)
+    const fxB = await seedBoundScenario(db, {
+      suffix: 'superseded-dec',
+      initialSeats: 10,
+      unitRateCents: 10000,
+    });
+    const policyB = await createPricingPolicy(db, fxB.tenantId, {
+      policyKey: 's11-superseded-dec-policy',
+      policyName: 'Superseded Decision Policy',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.250000', // $100
+        currencyCode: 'USD',
+        repricingTiming: 'next_service_period_boundary',
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      },
+    });
+    await assignContractItemPricingPolicy(db, fxB.tenantId, {
+      clientContractId: fxB.clientContractId,
+      contractLineId: fxB.contractLineId,
+      serviceId: fxB.serviceId,
+      configId: fxB.configId,
+      policyId: policyB.policy.policy_id,
+      supplierOfferId: fxB.offerId,
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+    const dec1 = await evaluateMarketplacePricing(db, fxB.tenantId, {
+      scopeKind: 'contract_item',
+      serviceId: fxB.serviceId,
+      clientContractId: fxB.clientContractId,
+      contractLineId: fxB.contractLineId,
+      configId: fxB.configId,
+      asOf: '2026-01-01T00:00:00.000Z',
+      supplierOfferId: fxB.offerId,
+      targetCurrencyCode: 'USD',
+      schedule: { servicePeriodBoundaries: ['2026-01-01'] },
+      persist: true,
+    });
+    expect(dec1.computation?.sellUnitRateMinorUnits).toBe(10000);
+
+    await createPricingPolicyVersion(db, fxB.tenantId, {
+      policyId: policyB.policy.policy_id,
+      pricingMode: 'markup',
+      rateDecimal: '0.312500', // $105
+      currencyCode: 'USD',
+      repricingTiming: 'next_service_period_boundary',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+    const dec2 = await evaluateMarketplacePricing(db, fxB.tenantId, {
+      scopeKind: 'contract_item',
+      serviceId: fxB.serviceId,
+      clientContractId: fxB.clientContractId,
+      contractLineId: fxB.contractLineId,
+      configId: fxB.configId,
+      asOf: '2026-01-01T01:00:00.000Z',
+      supplierOfferId: fxB.offerId,
+      targetCurrencyCode: 'USD',
+      schedule: { servicePeriodBoundaries: ['2026-01-01'] },
+      persist: true,
+    });
+    expect(dec2.computation?.sellUnitRateMinorUnits).toBe(10500);
+
+    const { invoiceId: draftBId, baseChargeId: chargeBId } = await createDraftInvoiceForPeriod(
+      db,
+      fxB.tenantId,
+      {
+        clientId: fxB.clientId,
+        clientContractId: fxB.clientContractId,
+        serviceId: fxB.serviceId,
+        configId: fxB.configId,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-02-01',
+        periodEndInclusive: '2026-01-31',
+        baseQuantity: 10,
+        unitRateCents: 10000,
+      }
+    );
+
+    // Stale $100 draft blocked against Decision 2 ($105)
+    await expect(
+      finalizeInvoiceWithKnex(draftBId, db, fxB.tenantId, null, {
+        internalValidation: true,
+        skipAutoApply: true,
+      })
+    ).rejects.toMatchObject({
+      name: 'MarketplaceFinalizationVersionConflictError',
+      driftedDimensions: expect.arrayContaining(['policy']),
+    });
+
+    // Updated $105 draft succeeds cleanly (superseded Decision 1 at $100 does not block!)
+    await tenantDb(db, fxB.tenantId)
+      .table('invoice_charge_details')
+      .where({ item_id: chargeBId })
+      .update({ rate: 10500 });
+    await tenantDb(db, fxB.tenantId)
+      .table('invoice_charges')
+      .where({ item_id: chargeBId })
+      .update({ unit_price: 10500, total_price: 105000, net_amount: 105000 });
+    await tenantDb(db, fxB.tenantId)
+      .table('invoices')
+      .where({ invoice_id: draftBId })
+      .update({ subtotal: 105000, total_amount: 105000, updated_at: db.fn.now() });
+
+    await finalizeInvoiceWithKnex(draftBId, db, fxB.tenantId, null, {
+      internalValidation: true,
+      skipAutoApply: true,
+    });
+    const finalizedB = await tenantDb(db, fxB.tenantId)
+      .table('invoices')
+      .where({ invoice_id: draftBId })
+      .first('status', 'finalized_at');
+    expect(finalizedB.status).toBe('sent');
+    expect(finalizedB.finalized_at).not.toBeNull();
+  });
+
+  it('6. Sibling contract_line_id and sibling config_id sharing the same service_id and client_contract_id are never false-positively matched to an unrelated binding', async () => {
+    const fx = await seedBoundScenario(db, {
+      suffix: 'sibling-iso',
+      initialSeats: 10,
+      unitRateCents: 10000,
+    });
+
+    // Introduce unapplied source drift on the bound line (fx.contractLineId / fx.configId)
+    // so any false-positive binding match against a sibling line/config would immediately block finalization.
+    await applyIdentityPartitionResolver(db, fx.tenantId, {
+      poolSubjectMappingId: fx.poolMappingId,
+      effectiveAt: '2026-01-10T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-10T00:00:00.000Z',
+      subjects: [
+        {
+          allocationSubjectKey: 'user-sibling-iso-extra-1',
+          quantity: '1.000000',
+          unit: 'seat',
+          sourceEvidenceRef: 'ev-sibling-iso-extra-1',
+        },
+        {
+          allocationSubjectKey: 'user-sibling-iso-extra-2',
+          quantity: '1.000000',
+          unit: 'seat',
+          sourceEvidenceRef: 'ev-sibling-iso-extra-2',
+        },
+      ],
+      resolver: makePartitionResolver({
+        'user-sibling-iso-extra-1': { status: 'unique', clientId: fx.clientId },
+        'user-sibling-iso-extra-2': { status: 'unique', clientId: fx.clientId },
+      }),
+    });
+
+    // Create a sibling contract_line_id on the SAME contract carrying the SAME service_id (unbound)
+    const siblingLineId = randomUUID();
+    const siblingLineConfigId = randomUUID();
+    await tenantDb(db, fx.tenantId).table('contract_lines').insert({
+      tenant: fx.tenantId,
+      contract_line_id: siblingLineId,
+      contract_id: fx.contractId,
+      contract_line_name: 'M365 Sibling Unbound Line',
+      contract_line_type: 'Fixed',
+      billing_frequency: 'monthly',
+      billing_timing: 'advance',
+      billing_cycle_alignment: 'start',
+      cadence_owner: 'client',
+      enable_proration: true,
+      is_active: true,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_services').insert({
+      tenant: fx.tenantId,
+      contract_line_id: siblingLineId,
+      service_id: fx.serviceId,
+      quantity: 5,
+      custom_rate: 10000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_configuration').insert({
+      tenant: fx.tenantId,
+      config_id: siblingLineConfigId,
+      contract_line_id: siblingLineId,
+      service_id: fx.serviceId,
+      configuration_type: 'Fixed',
+      quantity: 5,
+      custom_rate: 10000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_fixed_config').insert({
+      tenant: fx.tenantId,
+      config_id: siblingLineConfigId,
+      base_rate: 0,
+      pricing_basis: 'unit',
+      rate_provenance: 'custom',
+      base_rate_basis: 'per_unit',
+    });
+
+    // Also create a sibling config_id on the SAME contract_line_id and SAME service_id (unbound)
+    const siblingConfigId = randomUUID();
+    await tenantDb(db, fx.tenantId).table('contract_line_service_configuration').insert({
+      tenant: fx.tenantId,
+      config_id: siblingConfigId,
+      contract_line_id: fx.contractLineId,
+      service_id: fx.serviceId,
+      configuration_type: 'Fixed',
+      quantity: 4,
+      custom_rate: 10000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_fixed_config').insert({
+      tenant: fx.tenantId,
+      config_id: siblingConfigId,
+      base_rate: 0,
+      pricing_basis: 'unit',
+      rate_provenance: 'custom',
+      base_rate_basis: 'per_unit',
+    });
+
+    // Draft 1: sibling contract_line_id (same service_id + client_contract_id)
+    const { invoiceId: siblingLineInvoiceId } = await createDraftInvoiceForPeriod(
+      db,
+      fx.tenantId,
+      {
+        clientId: fx.clientId,
+        clientContractId: fx.clientContractId,
+        serviceId: fx.serviceId,
+        configId: siblingLineConfigId,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-02-01',
+        periodEndInclusive: '2026-01-31',
+        baseQuantity: 5,
+        unitRateCents: 10000,
+      }
+    );
+    const siblingLineStamp = await computeMarketplaceBoundInvoiceVersionStamp(db, fx.tenantId, {
+      invoiceId: siblingLineInvoiceId,
+    });
+    expect(siblingLineStamp.hasBoundItems).toBe(false);
+    expect(siblingLineStamp.stamp).toBeNull();
+    const siblingLineVerify = await verifyInvoiceMarketplaceFinalization(db, fx.tenantId, {
+      invoiceId: siblingLineInvoiceId,
+    });
+    expect(siblingLineVerify.ok).toBe(true);
+    expect(siblingLineVerify.hasBoundItems).toBe(false);
+    await finalizeInvoiceWithKnex(siblingLineInvoiceId, db, fx.tenantId, null, {
+      internalValidation: true,
+      skipAutoApply: true,
+    });
+
+    // Draft 2: sibling config_id on the same contract_line_id (same service_id + client_contract_id)
+    const { invoiceId: siblingConfigInvoiceId } = await createDraftInvoiceForPeriod(
+      db,
+      fx.tenantId,
+      {
+        clientId: fx.clientId,
+        clientContractId: fx.clientContractId,
+        serviceId: fx.serviceId,
+        configId: siblingConfigId,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-02-01',
+        periodEndInclusive: '2026-01-31',
+        baseQuantity: 4,
+        unitRateCents: 10000,
+      }
+    );
+    const siblingConfigStamp = await computeMarketplaceBoundInvoiceVersionStamp(db, fx.tenantId, {
+      invoiceId: siblingConfigInvoiceId,
+    });
+    expect(siblingConfigStamp.hasBoundItems).toBe(false);
+    expect(siblingConfigStamp.stamp).toBeNull();
+    await finalizeInvoiceWithKnex(siblingConfigInvoiceId, db, fx.tenantId, null, {
+      internalValidation: true,
+      skipAutoApply: true,
+    });
   });
 });

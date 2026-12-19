@@ -380,6 +380,16 @@ export async function computeInvoiceMarketplaceVersionStampBridge(
     return { hasBoundItems: false, stamp: null };
   }
 
+  // Avoid poisoning an active PostgreSQL transaction with 42P01 on pre-S8 schemas.
+  if (typeof (conn as Knex).schema?.hasTable === 'function') {
+    const hasBindingsTable = await (conn as Knex).schema.hasTable(
+      'marketplace_contract_item_bindings'
+    );
+    if (!hasBindingsTable) {
+      return { hasBoundItems: false, stamp: null };
+    }
+  }
+
   try {
     const fn = mod.computeMarketplaceBoundInvoiceVersionStamp as (
       db: Knex | Knex.Transaction,
