@@ -71,9 +71,10 @@ export async function loadEnterpriseMarketplaceModule(): Promise<Record<
  * Evaluate dependent-only marketplace billing holds for a client's active
  * contract-item bindings in `[periodStart, periodEnd)`.
  *
- * Returns an empty result (and never throws) in CE builds, when the EE module
- * is unavailable, when the EE migration table has not been applied (`42P01`),
- * or when the client has zero active marketplace bindings.
+ * Returns an empty result in CE builds, when the EE module is unavailable,
+ * when the EE migration table has not been applied (`42P01`/`42703`), or when
+ * the client has zero active marketplace bindings. Unexpected errors (including
+ * `TypeError`) propagate so the hold gate never silently fails open.
  */
 export async function evaluateClientMarketplaceBillingHolds(
   conn: Knex | Knex.Transaction | null | undefined,
@@ -112,10 +113,6 @@ export async function evaluateClientMarketplaceBillingHolds(
     // Additive EE migration: a CE or pre-S8 schema bills identically to before.
     const pgCode = (error as { code?: string } | null)?.code;
     if (pgCode === '42P01' || pgCode === '42703') {
-      return EMPTY_HOLDS_RESULT;
-    }
-    // Pure unit-test mocks that don't stub marketplace tables also degrade cleanly.
-    if (error instanceof TypeError) {
       return EMPTY_HOLDS_RESULT;
     }
     throw error;

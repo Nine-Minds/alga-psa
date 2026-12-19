@@ -112,6 +112,22 @@ describe('EE degradation & pass-through', () => {
     });
   });
 
+  it('propagates unexpected TypeError instead of silently failing open', async () => {
+    vi.stubEnv('EDITION', 'enterprise');
+    vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
+      evaluateClientBillingHoldsForPeriod: vi.fn(async () => {
+        throw new TypeError('unexpected evaluator bug');
+      }),
+    }));
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    const fakeConn = (() => undefined) as never;
+    await expect(
+      bridge.evaluateClientMarketplaceBillingHolds(fakeConn, 'tenant-1', SAMPLE_INPUT)
+    ).rejects.toThrow('unexpected evaluator bug');
+  });
+
   it('returns active holds when EE evaluator reports them', async () => {
     vi.stubEnv('EDITION', 'ee');
     const hold = {

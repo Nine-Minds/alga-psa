@@ -98,6 +98,10 @@ async function runInTransaction<T>(
  * so concurrent writes mixing line+service-wide (`config_id IS NULL`) and
  * config-specific (`config_id = <uuid>`) bindings serialize cleanly before
  * overlap checking and insertion.
+ *
+ * Lock-order invariant: every mutating entry point must acquire this scope
+ * advisory lock BEFORE taking any row-level `FOR UPDATE` lock on a binding row,
+ * preventing create-vs-close/status lock-order inversion deadlocks.
  */
 async function acquireContractBindingScopeLock(
   trx: Knex.Transaction,
@@ -555,6 +559,27 @@ export async function closeContractItemBinding(
   const endParsed = parseContractBindingTimestampMs(input.effectiveEnd, 'effectiveEnd');
 
   return runInTransaction(conn, async (trx) => {
+    const located = await marketplaceContractBindingTables(trx, tenant)
+      .bindings()
+      .where({ binding_id: bindingId })
+      .first();
+
+    if (!located) {
+      throw new MarketplaceContractBindingError(
+        'binding_not_found',
+        `Contract-item binding "${bindingId}" was not found in tenant.`
+      );
+    }
+
+    const scope = {
+      clientContractId: located.client_contract_id,
+      contractLineId: located.contract_line_id,
+      serviceId: located.service_id,
+      configId: located.config_id,
+      measure: located.measure,
+    };
+    await acquireContractBindingScopeLock(trx, tenant, scope);
+
     const existing = await marketplaceContractBindingTables(trx, tenant)
       .bindings()
       .where({ binding_id: bindingId })
@@ -567,15 +592,6 @@ export async function closeContractItemBinding(
         `Contract-item binding "${bindingId}" was not found in tenant.`
       );
     }
-
-    const scope = {
-      clientContractId: existing.client_contract_id,
-      contractLineId: existing.contract_line_id,
-      serviceId: existing.service_id,
-      configId: existing.config_id,
-      measure: existing.measure,
-    };
-    await acquireContractBindingScopeLock(trx, tenant, scope);
 
     const validated = assertContractBindingInterval(
       existing.effective_start,
@@ -624,6 +640,27 @@ export async function updateContractItemBindingStatus(
   const nextStatus = assertContractBindingStatus(input.status);
 
   return runInTransaction(conn, async (trx) => {
+    const located = await marketplaceContractBindingTables(trx, tenant)
+      .bindings()
+      .where({ binding_id: bindingId })
+      .first();
+
+    if (!located) {
+      throw new MarketplaceContractBindingError(
+        'binding_not_found',
+        `Contract-item binding "${bindingId}" was not found in tenant.`
+      );
+    }
+
+    const scope = {
+      clientContractId: located.client_contract_id,
+      contractLineId: located.contract_line_id,
+      serviceId: located.service_id,
+      configId: located.config_id,
+      measure: located.measure,
+    };
+    await acquireContractBindingScopeLock(trx, tenant, scope);
+
     const existing = await marketplaceContractBindingTables(trx, tenant)
       .bindings()
       .where({ binding_id: bindingId })
@@ -638,14 +675,6 @@ export async function updateContractItemBindingStatus(
     }
 
     if (nextStatus === 'active' && existing.status !== 'active') {
-      const scope = {
-        clientContractId: existing.client_contract_id,
-        contractLineId: existing.contract_line_id,
-        serviceId: existing.service_id,
-        configId: existing.config_id,
-        measure: existing.measure,
-      };
-      await acquireContractBindingScopeLock(trx, tenant, scope);
       const others = await lockActiveBindingsInScope(trx, tenant, scope, bindingId);
       const existingInterval = assertContractBindingInterval(
         existing.effective_start,

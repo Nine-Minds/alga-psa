@@ -2275,7 +2275,8 @@ export class BillingEngine {
           hold.contractLineId === contractLineId &&
           hold.serviceId === serviceId &&
           (!clientContractId || hold.clientContractId === clientContractId) &&
-          (hold.configId === null || !configId || hold.configId === configId),
+          (hold.configId === null ||
+            (Boolean(configId) && hold.configId === configId)),
       );
     };
 

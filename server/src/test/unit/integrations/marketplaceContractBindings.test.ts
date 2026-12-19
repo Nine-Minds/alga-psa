@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   MarketplaceContractBindingError,
@@ -865,5 +867,37 @@ describe('Community Edition contract-binding stubs', () => {
       holds: [],
       heldBindings: [],
     });
+  });
+});
+
+describe('Contract binding repository lock-order invariant', () => {
+  it('acquires the scope advisory lock before any FOR UPDATE in create, close, and status update', () => {
+    const source = readFileSync(
+      path.resolve(
+        __dirname,
+        '../../../../../ee/server/src/lib/integrations/marketplace/contractBindingRepository.ts'
+      ),
+      'utf8'
+    );
+
+    for (const fnName of [
+      'createContractItemBinding',
+      'closeContractItemBinding',
+      'updateContractItemBindingStatus',
+    ]) {
+      const start = source.indexOf(`export async function ${fnName}(`);
+      expect(start).toBeGreaterThan(-1);
+      const nextExport = source.indexOf('\nexport ', start + 1);
+      const body = source.slice(start, nextExport === -1 ? undefined : nextExport);
+      const advisoryIndex = body.indexOf('acquireContractBindingScopeLock(trx');
+      const directRowLockIndex = body.search(/\.forUpdate\(\)/);
+      const helperRowLockIndex = body.indexOf('lockActiveBindingsInScope(trx');
+      const rowLockIndexes = [directRowLockIndex, helperRowLockIndex].filter(
+        (index) => index >= 0
+      );
+      expect(advisoryIndex).toBeGreaterThan(-1);
+      expect(rowLockIndexes.length).toBeGreaterThan(0);
+      expect(advisoryIndex).toBeLessThan(Math.min(...rowLockIndexes));
+    }
   });
 });
