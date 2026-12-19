@@ -1997,7 +1997,12 @@ describeDb('Marketplace contract bindings, reconciliation & billing holds S8 (T0
     expect(poolCustomMeasureRecon.holdDecision.holdReasons.map((r) => r.code)).toContain(
       'incomplete_coverage'
     );
-    expect(poolCustomMeasureRecon.lastGoodEvidence.quantity?.quantity).toBe('25.000000');
+    // Aggregated pool last-good capacity across both funding subscriptions (25 + 15 = 40),
+    // independent of random UUID ordering.
+    expect(poolCustomMeasureRecon.lastGoodEvidence.quantity?.quantity).toBe('40.000000');
+    expect(poolCustomMeasureRecon.lastGoodEvidence.quantity?.sourceEvidenceRef).toBe(
+      'dist-custom:complete-1, dist-custom:complete-2'
+    );
 
     // 4. Pool assigned binding also holds when pool consumption scope had a prior complete sync
     //    followed by a failed sync (`failed_auth`), preserving lastGoodQuantity

@@ -48,10 +48,12 @@ import {
 } from './pricingPolicyRepository';
 import {
   MarketplaceContractBindingError,
+  aggregatePoolLastGoodQuantitiesPure,
   assertContractBindingInterval,
   assertContractBindingNonEmptyString,
   evaluateContractItemReconciliationPure,
   parseContractBindingTimestampMs,
+  pickPreferredLastGoodQuantityPure,
   type AssignmentEvidenceInput,
   type BilledQuantityEvidenceInput,
   type ContractedQuantityEvidenceInput,
@@ -732,6 +734,11 @@ async function readPoolProcurementAndAssignmentEvidence(
       return inactive;
     };
 
+    const lastGoodByFundingLinkId = new Map<
+      string,
+      MarketplaceLastGoodQuantityEvidence
+    >();
+
     for (const sub of closingPoolSnap.fundingSubscriptions) {
       if (sub.observationId) procObsIds.add(sub.observationId);
       if (sub.sourceEvidenceRef) procEvidenceRefs.add(sub.sourceEvidenceRef);
@@ -767,6 +774,8 @@ async function readPoolProcurementAndAssignmentEvidence(
         procStalenessReasons.add('connection_inactive');
       }
 
+      let bestSubLastGood: MarketplaceLastGoodQuantityEvidence | null = null;
+
       // Check S3 temporal health & last-good evidence across all candidate measures
       for (const measureToCheck of candidateMeasures) {
         const resolvedSub = await readAsOfMarketplaceEvidence(conn, tenant, {
@@ -786,9 +795,11 @@ async function readPoolProcurementAndAssignmentEvidence(
               : null),
           resolvedSub.scopeHealth?.accountScope ?? null
         );
-        if (subLastGood && !procLastGood) {
-          procLastGood = subLastGood;
-        }
+        bestSubLastGood = pickPreferredLastGoodQuantityPure(
+          bestSubLastGood,
+          subLastGood,
+          sub.observationId
+        );
 
         if (resolvedSub.observation) {
           procObsIds.add(resolvedSub.observation.observation_id);
@@ -814,7 +825,16 @@ async function readPoolProcurementAndAssignmentEvidence(
           for (const r of subIncompleteReasons) procIncompleteReasons.add(r);
         }
       }
+
+      if (bestSubLastGood) {
+        lastGoodByFundingLinkId.set(sub.fundingLinkId, bestSubLastGood);
+      }
     }
+
+    procLastGood = aggregatePoolLastGoodQuantitiesPure(
+      Array.from(lastGoodByFundingLinkId.values()),
+      binding.unit_of_measure
+    );
   }
 
   let procurementStatus: MarketplaceQuantityEvidenceStatus = 'missing';

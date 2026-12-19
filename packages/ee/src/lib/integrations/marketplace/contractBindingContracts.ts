@@ -513,6 +513,21 @@ export function resolveEffectiveContractItemBindingsPure<
   };
 }
 
+export function pickPreferredLastGoodQuantityPure(
+  _current: MarketplaceLastGoodQuantityEvidence | null,
+  _candidate: MarketplaceLastGoodQuantityEvidence | null,
+  _preferredObservationId?: string | null
+): MarketplaceLastGoodQuantityEvidence | null {
+  return null;
+}
+
+export function aggregatePoolLastGoodQuantitiesPure(
+  _entries: readonly MarketplaceLastGoodQuantityEvidence[],
+  _preferredUnit?: string | null
+): MarketplaceLastGoodQuantityEvidence | null {
+  return null;
+}
+
 export function evaluateContractItemBillingHoldPure(
   _input: MarketplaceContractItemReconciliationInput
 ): MarketplaceContractItemBillingHold {

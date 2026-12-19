@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MarketplaceContractBindingError,
+  aggregatePoolLastGoodQuantitiesPure,
   assertBindingAuthoritySubjectCompatibility,
   assertContractBindingInterval,
   assertContractBindingStatus,
@@ -12,6 +13,7 @@ import {
   evaluateContractItemBillingHoldPure,
   evaluateContractItemReconciliationPure,
   formatContractBindingItemScopeKey,
+  pickPreferredLastGoodQuantityPure,
   resolveEffectiveContractItemBindingsPure,
   type AssignmentEvidenceInput,
   type ContractItemBindingCandidate,
@@ -511,6 +513,83 @@ describe('Lossless BigInt period reconciliation & variance classification (F021)
     ]);
     expect(missing.lastGoodEvidence.quantity?.quantity).toBe('40.000000');
   });
+
+  it('deterministically aggregates multi-subscription pool lastGoodQuantity with exact BigInt math independent of subscription order and never blends incompatible units', () => {
+    const subA = {
+      observationId: 'obs-sub-a',
+      sourceEvidenceRef: 'dist-a:row-1',
+      quantity: '25.000000',
+      unit: 'seat',
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      effectiveStart: null,
+      effectiveEnd: null,
+      observedAt: '2026-01-01T01:00:00.000Z',
+      effectiveDateBasis: 'source_effective' as const,
+      valueStatus: 'present' as const,
+      sourceScope: 'acct-a',
+    };
+    const subB = {
+      observationId: 'obs-sub-b',
+      sourceEvidenceRef: 'dist-b:row-2',
+      quantity: '15.000000',
+      unit: 'seat',
+      effectiveAt: '2026-01-02T00:00:00.000Z',
+      effectiveStart: null,
+      effectiveEnd: null,
+      observedAt: '2026-01-02T03:00:00.000Z',
+      effectiveDateBasis: 'source_effective' as const,
+      valueStatus: 'present' as const,
+      sourceScope: 'acct-b',
+    };
+    const subC = {
+      observationId: 'obs-sub-c',
+      sourceEvidenceRef: 'dist-c:row-3',
+      quantity: '0.250000',
+      unit: 'seat',
+      effectiveAt: '2026-01-01T12:00:00.000Z',
+      effectiveStart: null,
+      effectiveEnd: null,
+      observedAt: '2026-01-01T12:00:00.000Z',
+      effectiveDateBasis: 'source_effective' as const,
+      valueStatus: 'present' as const,
+      sourceScope: 'acct-a',
+    };
+
+    const forward = aggregatePoolLastGoodQuantitiesPure([subA, subB], 'seat');
+    const reversed = aggregatePoolLastGoodQuantitiesPure([subB, subA], 'seat');
+    expect(forward).toEqual(reversed);
+    expect(forward?.quantity).toBe('40.000000');
+    expect(forward?.observedAt).toBe('2026-01-02T03:00:00.000Z');
+    expect(forward?.effectiveAt).toBe('2026-01-02T00:00:00.000Z');
+    expect(forward?.observationId).toBe('obs-sub-b');
+    expect(forward?.sourceEvidenceRef).toBe('dist-a:row-1, dist-b:row-2');
+    expect(forward?.sourceScope).toBe('acct-a, acct-b');
+
+    // Fractional BigInt addition and deduplication across permutations
+    const perm1 = aggregatePoolLastGoodQuantitiesPure([subA, subB, subC, subA], 'seat');
+    const perm2 = aggregatePoolLastGoodQuantitiesPure([subC, subA, subB], 'seat');
+    expect(perm1).toEqual(perm2);
+    expect(perm1?.quantity).toBe('40.250000');
+
+    // Incompatible units are never mixed; preferredUnit selects deterministically regardless of order
+    const subGb = {
+      ...subB,
+      observationId: 'obs-sub-gb',
+      sourceEvidenceRef: 'dist-gb:row-9',
+      quantity: '100.000000',
+      unit: 'gb_month',
+    };
+    const mixed1 = aggregatePoolLastGoodQuantitiesPure([subA, subGb], 'seat');
+    const mixed2 = aggregatePoolLastGoodQuantitiesPure([subGb, subA], 'seat');
+    expect(mixed1).toEqual(mixed2);
+    expect(mixed1?.unit).toBe('seat');
+    expect(mixed1?.quantity).toBe('25.000000');
+
+    // Per-subscription selector prefers exact matched observationId over newer unrelated measure
+    expect(pickPreferredLastGoodQuantityPure(subB, subA, 'obs-sub-a')).toEqual(subA);
+    expect(pickPreferredLastGoodQuantityPure(subA, subB, 'obs-sub-a')).toEqual(subA);
+    expect(pickPreferredLastGoodQuantityPure(subA, subB, null)).toEqual(subB);
+  });
 });
 
 describe('Dependent-only billing hold matrix across authorities & failure modes (F024)', () => {
@@ -740,6 +819,12 @@ describe('Community Edition contract-binding stubs', () => {
         measure: 'assigned_seats',
       })
     ).toBe('');
+    expect(
+      ceStubMarketplace.aggregatePoolLastGoodQuantitiesPure([], 'seat')
+    ).toBeNull();
+    expect(
+      ceStubMarketplace.pickPreferredLastGoodQuantityPure(null, null, null)
+    ).toBeNull();
     expect(
       await ceStubMarketplace.getContractItemBinding({} as never, TENANT, 'b-1')
     ).toBeNull();

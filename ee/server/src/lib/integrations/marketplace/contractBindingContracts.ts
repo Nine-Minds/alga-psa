@@ -831,6 +831,183 @@ function selectLastGoodQuantity(
   return procurement.lastGoodQuantity ?? assignment.lastGoodQuantity ?? null;
 }
 
+function parseOptionalEpochMs(iso: string | null | undefined): number {
+  if (!iso) return Number.NEGATIVE_INFINITY;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
+}
+
+function compareLastGoodRecencyDesc(
+  a: MarketplaceLastGoodQuantityEvidence,
+  b: MarketplaceLastGoodQuantityEvidence
+): number {
+  const obsDiff = parseOptionalEpochMs(b.observedAt) - parseOptionalEpochMs(a.observedAt);
+  if (obsDiff !== 0) return obsDiff;
+  const effA = Math.max(
+    parseOptionalEpochMs(a.effectiveAt),
+    parseOptionalEpochMs(a.effectiveStart)
+  );
+  const effB = Math.max(
+    parseOptionalEpochMs(b.effectiveAt),
+    parseOptionalEpochMs(b.effectiveStart)
+  );
+  if (effB !== effA) return effB - effA;
+  const idDiff = a.observationId.localeCompare(b.observationId);
+  if (idDiff !== 0) return idDiff;
+  return a.sourceEvidenceRef.localeCompare(b.sourceEvidenceRef);
+}
+
+/**
+ * Deterministically select the better `lastGoodQuantity` candidate for a single
+ * funding subscription across candidate measures: prefers the exact observation
+ * matched by S5 (`preferredObservationId`), otherwise prefers the newest
+ * `observedAt` (tie-broken by effective timestamp and `observationId ASC`).
+ */
+export function pickPreferredLastGoodQuantityPure(
+  current: MarketplaceLastGoodQuantityEvidence | null,
+  candidate: MarketplaceLastGoodQuantityEvidence | null,
+  preferredObservationId?: string | null
+): MarketplaceLastGoodQuantityEvidence | null {
+  if (!candidate) return current;
+  if (!current) return candidate;
+  if (preferredObservationId) {
+    const curMatches = current.observationId === preferredObservationId;
+    const candMatches = candidate.observationId === preferredObservationId;
+    if (candMatches && !curMatches) return candidate;
+    if (curMatches && !candMatches) return current;
+  }
+  return compareLastGoodRecencyDesc(candidate, current) < 0 ? candidate : current;
+}
+
+/**
+ * Deterministically aggregate per-subscription `lastGoodQuantity` records across
+ * a multi-subscription pool using exact BigInt micro-unit addition.
+ *
+ * - Order-independent across arbitrary subscription orderings.
+ * - Never blends incompatible units: if units differ across funding subscriptions,
+ *   deterministically selects the `preferredUnit` group (or the lexicographically
+ *   first unit group) rather than summing across units.
+ */
+export function aggregatePoolLastGoodQuantitiesPure(
+  entries: readonly MarketplaceLastGoodQuantityEvidence[],
+  preferredUnit?: string | null
+): MarketplaceLastGoodQuantityEvidence | null {
+  if (entries.length === 0) return null;
+
+  // Deduplicate by observationId while keeping a deterministic order
+  const sortedAll = [...entries].sort(compareLastGoodRecencyDesc);
+  const deduped: MarketplaceLastGoodQuantityEvidence[] = [];
+  const seenObsIds = new Set<string>();
+  for (const entry of sortedAll) {
+    if (seenObsIds.has(entry.observationId)) continue;
+    seenObsIds.add(entry.observationId);
+    deduped.push(entry);
+  }
+
+  if (deduped.length === 1) {
+    return deduped[0];
+  }
+
+  // Group by unit so incompatible units are never summed together
+  const units = uniqueSorted(deduped.map((e) => e.unit));
+  let selectedEntries = deduped;
+  if (units.length > 1) {
+    const targetUnit =
+      preferredUnit && units.includes(preferredUnit) ? preferredUnit : units[0];
+    selectedEntries = deduped.filter((e) => e.unit === targetUnit);
+  }
+
+  if (selectedEntries.length === 1) {
+    return selectedEntries[0];
+  }
+
+  let totalScaled = 0n;
+  let hasAnyQuantity = false;
+  let anyPresent = false;
+  let allExplicitZero = true;
+  let allSourceEffective = true;
+
+  let latestObservedEntry = selectedEntries[0];
+  let latestEffectiveAt: string | null = null;
+  let latestEffectiveAtMs = Number.NEGATIVE_INFINITY;
+  let latestEffectiveStart: string | null = null;
+  let latestEffectiveStartMs = Number.NEGATIVE_INFINITY;
+  let earliestEffectiveEnd: string | null = null;
+  let earliestEffectiveEndMs = Number.POSITIVE_INFINITY;
+  let allHaveEffectiveEnd = true;
+
+  for (const entry of selectedEntries) {
+    if (entry.quantity !== null) {
+      hasAnyQuantity = true;
+      totalScaled += decimal6ToScaledBigInt(entry.quantity);
+    } else if (entry.valueStatus === 'explicit_zero') {
+      hasAnyQuantity = true;
+    }
+
+    if (entry.valueStatus === 'present') {
+      anyPresent = true;
+      allExplicitZero = false;
+    } else if (entry.valueStatus !== 'explicit_zero') {
+      allExplicitZero = false;
+    }
+
+    if (entry.effectiveDateBasis !== 'source_effective') {
+      allSourceEffective = false;
+    }
+
+    if (compareLastGoodRecencyDesc(entry, latestObservedEntry) < 0) {
+      latestObservedEntry = entry;
+    }
+
+    const effAtMs = parseOptionalEpochMs(entry.effectiveAt);
+    if (entry.effectiveAt !== null && effAtMs > latestEffectiveAtMs) {
+      latestEffectiveAtMs = effAtMs;
+      latestEffectiveAt = entry.effectiveAt;
+    }
+    const effStartMs = parseOptionalEpochMs(entry.effectiveStart);
+    if (entry.effectiveStart !== null && effStartMs > latestEffectiveStartMs) {
+      latestEffectiveStartMs = effStartMs;
+      latestEffectiveStart = entry.effectiveStart;
+    }
+    if (entry.effectiveEnd !== null) {
+      const effEndMs = parseOptionalEpochMs(entry.effectiveEnd);
+      if (effEndMs < earliestEffectiveEndMs) {
+        earliestEffectiveEndMs = effEndMs;
+        earliestEffectiveEnd = entry.effectiveEnd;
+      }
+    } else {
+      allHaveEffectiveEnd = false;
+    }
+  }
+
+  const sortedEvidenceRefs = uniqueSorted(
+    selectedEntries.map((e) => e.sourceEvidenceRef)
+  );
+  const sortedScopes = uniqueSorted(
+    selectedEntries
+      .map((e) => e.sourceScope ?? '')
+      .filter((s) => s.length > 0)
+  );
+
+  return {
+    observationId: latestObservedEntry.observationId,
+    sourceEvidenceRef: sortedEvidenceRefs.join(', '),
+    quantity: hasAnyQuantity ? scaledBigIntToDecimal6(totalScaled) : null,
+    unit: selectedEntries[0].unit,
+    effectiveAt: latestEffectiveAt,
+    effectiveStart: latestEffectiveStart,
+    effectiveEnd: allHaveEffectiveEnd ? earliestEffectiveEnd : null,
+    observedAt: latestObservedEntry.observedAt,
+    effectiveDateBasis: allSourceEffective ? 'source_effective' : 'first_observed',
+    valueStatus: allExplicitZero
+      ? 'explicit_zero'
+      : anyPresent
+        ? 'present'
+        : latestObservedEntry.valueStatus,
+    sourceScope: sortedScopes.length > 0 ? sortedScopes.join(', ') : null,
+  };
+}
+
 function isQuantityEvidenceHealthy(status: MarketplaceQuantityEvidenceStatus): boolean {
   return status === 'available' || status === 'explicit_zero';
 }
