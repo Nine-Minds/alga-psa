@@ -2348,8 +2348,19 @@
           "sla": "SLA",
           "surveys": "Ankiety",
           "tickets": "Zgłoszenia",
-          "time": "Czas"
+          "time": "Czas",
+          "reports": "Raporty"
         }
+      },
+      "scheduledReport": {
+        "title": "Zaplanowany raport",
+        "recipientName": "Nazwa odbiorcy",
+        "scheduleName": "Nazwa harmonogramu",
+        "reportTitle": "Tytuł raportu",
+        "reportWindow": "Okres raportu",
+        "reportLink": "Link do bieżącego raportu dla odbiorców wewnętrznych",
+        "companyName": "Nazwa firmy",
+        "currentYear": "Bieżący rok"
       }
     }
   },

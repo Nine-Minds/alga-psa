@@ -118,7 +118,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
     );
   },
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({}) }));
+vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({ isLoading: false, views: [] }) }));
 vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: () => ({ value: 10, setValue: vi.fn() }),
@@ -163,12 +163,13 @@ const dorothy = {
 function seed(contacts: IContact[]): ContactsPageData {
   return {
     page: { contacts, tags: {}, totalCount: contacts.length, page: 1 },
-    query: { status: 'active', sortBy: 'full_name', sortDirection: 'asc', search: '', tags: [], page: 1, pageSize: 10 },
+    query: { status: 'active', sortBy: 'full_name', sortDirection: 'asc', search: '', tags: [], clientIds: [], page: 1, pageSize: 10 },
     pageSize: 10,
     userId: 'user-1',
     listViews: { collection: { views: [], defaultViewId: null, canShare: false }, view: null, invalidView: false },
     live: { filters: { status: 'active' }, sort: { by: 'full_name', direction: 'asc' }, pageSize: 10 },
     tagPermissions: Promise.resolve(undefined),
+    verifiedClientIds: [],
   };
 }
 

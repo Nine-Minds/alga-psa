@@ -43,7 +43,10 @@
       "openReport": "Abrir relatório",
       "popOut": "Abrir em uma nova janela",
       "refresh": "Atualizar",
-      "openOwningScreen": "Abrir na sua própria tela"
+      "openOwningScreen": "Abrir na sua própria tela",
+      "requiresTier": "Requer {{tier}}",
+      "comingSoon": "Em breve",
+      "scheduleReport": "Agendar"
     },
     "errors": {
       "loadReport": "Falha ao carregar o relatório."
@@ -87,6 +90,7 @@
       "openNow": "Abertos agora",
       "awaitingCustomer": "Aguardando cliente",
       "awaitingInternal": "Aguardando interno",
+      "noResponseState": "Sem status de resposta",
       "under2Days": "Menos de 2 dias",
       "days2To7": "2 a 7 dias",
       "days8To30": "8 a 30 dias",
@@ -329,7 +333,8 @@
       "success": "Sucesso",
       "failed": "Com falha",
       "partial": "Parcial",
-      "processing": "Processamento"
+      "processing": "Processamento",
+      "skipped": "Ignorado"
     },
     "search": {
       "placeholder": "Pesquisar relatórios",
@@ -346,6 +351,9 @@
       "client": "Cliente",
       "pickClient": "Escolha um cliente",
       "chooseClientHint": "Escolha um cliente para comparar a despesa entre os seus perfis de faturação. Apenas os clientes faturados através de mais de um perfil têm algo a comparar."
+    },
+    "badges": {
+      "planned": "Planejado"
     },
     "warrantyAging": {
       "asOf": "Garantia restante em {{date}}",
@@ -544,7 +552,10 @@
       "neverExpires": "Nunca",
       "adhocBlock": "Avulso",
       "remainingValue": "Valor restante",
-      "validFrom": "Válido a partir de"
+      "validFrom": "Válido a partir de",
+      "billingBasis": "Base de faturamento",
+      "fixedOnly": "Fixo",
+      "fixedPlusVariableUsage": "Fixo + utilização variável"
     },
     "statusValues": {
       "active": "Ativo",
@@ -630,10 +641,10 @@
         "uncostedMinutes": "{{hours}} horas sem custo definido",
         "unattributedMinutes": "{{hours}} horas não atribuídas",
         "unapprovedMinutes": "{{hours}} horas não aprovadas incluídas",
-        "zeroDuration": "{{count}} entradas com duração zero",
-        "uncostedMaterials": "{{count}} materiais sem custo definido",
-        "unconvertedRevenue": "{{count}} linhas de receita não convertidas",
-        "materialCurrencyMismatch": "{{count}} divergências de moeda em materiais"
+        "zeroDuration": "{{formattedCount}} entradas com duração zero",
+        "uncostedMaterials": "{{formattedCount}} materiais sem custo definido",
+        "unconvertedRevenue": "{{formattedCount}} linhas de receita não convertidas",
+        "materialCurrencyMismatch": "{{formattedCount}} divergências de moeda em materiais"
       },
       "summary": {
         "revenue": "Receita",
@@ -654,7 +665,12 @@
         "ticketsDescription": "Mão de obra, custo de material, receita atribuída e margem no nível de ticket."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket sem título"
+        "untitledTicket": "Ticket sem título",
+        "noClient": "Sem cliente",
+        "unknownClient": "Cliente desconhecido",
+        "adHocAgreement": "Ad hoc / manual",
+        "unattributedAgreement": "Não atribuído",
+        "unknownAgreement": "Contrato desconhecido"
       }
     },
     "columnsMenu": {
@@ -764,6 +780,203 @@
         "notPermitted": "Não tem permissão para ver este relatório."
       },
       "tierRequired": "Este relatório requer o plano {{tierLabel}} ou superior."
+    }
+  },
+  "scheduledReports": {
+    "title": "Relatórios agendados",
+    "description": "Relatórios enviados por e-mail em uma cadência. Cada um é executado com o acesso de quem o criou.",
+    "timezoneNote": "Os horários da cadência são do fuso horário do espaço de trabalho; os horários de execução aparecem no seu.",
+    "loading": "Carregando relatórios agendados…",
+    "empty": "Ainda não há nada agendado. Use «Agendar» em um relatório acima.",
+    "never": "—",
+    "nextRun": "Próxima execução",
+    "lastRun": "Última execução",
+    "lastError": "Último erro",
+    "owner": "Proprietário",
+    "recipientSkipped": "Um destinatário foi ignorado: {{reason}}",
+    "recipientFailed": "A entrega a {{email}} falhou: {{reason}}",
+    "sendNowQueued": "O relatório está sendo enviado agora.",
+    "deleteTitle": "Excluir este relatório agendado?",
+    "deleteMessage": "Ele deixará de ser enviado. O histórico de execuções é removido junto.",
+    "defaultName": "Resumo de {{report}}",
+    "status": {
+      "active": "Ativo",
+      "paused": "Em pausa"
+    },
+    "cadence": {
+      "weekly": "Semanal",
+      "monthly": "Mensal"
+    },
+    "cadenceSummary": {
+      "weekly": "Semanalmente na {{day}} às {{time}}",
+      "monthly": "Mensalmente no dia {{day}} às {{time}}"
+    },
+    "monthDay": {
+      "last": "Último dia do mês"
+    },
+    "weekday": {
+      "monday": "Segunda-feira",
+      "tuesday": "Terça-feira",
+      "wednesday": "Quarta-feira",
+      "thursday": "Quinta-feira",
+      "friday": "Sexta-feira",
+      "saturday": "Sábado",
+      "sunday": "Domingo"
+    },
+    "range": {
+      "last7Days": "Últimos 7 dias",
+      "last30Days": "Últimos 30 dias",
+      "last90Days": "Últimos 90 dias",
+      "previousWeek": "Semana anterior",
+      "previousMonth": "Mês anterior",
+      "monthToDate": "Mês até a data"
+    },
+    "window": {
+      "month": "Mês {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Evolução ({{currency}})",
+      "closingBalance": "Saldo final ({{currency}})",
+      "spanningPeriods": "Nos períodos de pacotes de horas que abrangem vários meses, o consumo é atribuído ao mês em que o período termina.",
+      "missingLinkage": "Os créditos com movimentos contabilísticos sem ligação a um crédito específico são apresentados com o saldo restante atual."
+    },
+    "dialog": {
+      "createTitle": "Agende este relatório",
+      "editTitle": "Edite o relatório agendado",
+      "description": "O relatório é enviado como anexo e gerado com o seu próprio acesso. Os horários são do fuso do espaço de trabalho."
+    },
+    "fields": {
+      "name": "Nome do agendamento",
+      "cadence": "Cadência",
+      "weekday": "Dia da semana",
+      "monthDay": "Dia do mês",
+      "sendTime": "Horário de envio",
+      "range": "Período abrangido",
+      "noRange": "Este relatório abrange todo o trabalho ativo e não aceita período.",
+      "client": "Cliente",
+      "internalRecipients": "Destinatários internos",
+      "internalRecipientsHint": "Só podem ser adicionados usuários autorizados a ver este relatório.",
+      "noEligibleUsers": "Nenhum usuário deste espaço de trabalho pode receber este relatório.",
+      "contactRecipients": "Contatos do cliente",
+      "noContacts": "Escolha um cliente para selecionar contatos.",
+      "contactsNotAllowed": "Este relatório não pode ser compartilhado com contatos do cliente.",
+      "formats": "Anexos",
+      "includeLink": "Inclua um link para o relatório ao vivo (apenas destinatários internos)",
+      "unavailableRecipient": "Destinatário indisponível ({{id}}) — desmarque para remover"
+    },
+    "actions": {
+      "cancel": "Cancelar",
+      "save": "Salve o agendamento",
+      "sendNow": "Envie agora",
+      "pause": "Pausar",
+      "resume": "Retome",
+      "edit": "Edite",
+      "delete": "Excluir"
+    },
+    "pausedReason": {
+      "manual": "Pausado manualmente",
+      "reportMissing": "Este relatório não pode mais ser enviado por e-mail.",
+      "ownerMissing": "O proprietário deste agendamento não existe mais.",
+      "ownerInactive": "O proprietário deste agendamento foi desativado.",
+      "ownerLostPermission": "O proprietário não tem mais permissão para ler este relatório.",
+      "ownerLostClientAccess": "O proprietário não tem mais acesso aos clientes abrangidos por este relatório.",
+      "tierNotIncluded": "Este relatório não está mais incluído no plano do espaço de trabalho.",
+      "productNotIncluded": "Este relatório não faz mais parte do produto do espaço de trabalho.",
+      "ownerRefusedMidRun": "O relatório não pôde ser executado para o proprietário, então nada foi enviado.",
+      "tooManyFailures": "A entrega falhou muitas vezes seguidas."
+    },
+    "errors": {
+      "loadFailed": "Não foi possível carregar os relatórios agendados.",
+      "saveFailed": "Não foi possível salvar o agendamento.",
+      "recipientRefused": "Um destinatário não pode receber este relatório: {{reason}}",
+      "notOwner": "Só o proprietário do agendamento ou um administrador pode alterá-lo.",
+      "cannotRead": "Você não tem permissão para ver relatórios.",
+      "cannotCreate": "Você não tem permissão para agendar relatórios.",
+      "cannotUpdate": "Você não tem permissão para alterar relatórios agendados.",
+      "cannotDelete": "Você não tem permissão para excluir relatórios agendados.",
+      "notFound": "Esse agendamento não existe mais.",
+      "notAvailable": "Esse agendamento não está disponível para você.",
+      "invalidPayload": "Este agendamento está incompleto: {{detail}}",
+      "unknownReport": "Esse relatório não pode ser agendado.",
+      "rangeNotOffered": "Este relatório não usa intervalo de datas.",
+      "rangeNotAccepted": "Este relatório não oferece esse período.",
+      "clientRequired": "Este relatório trata de um único cliente, então é preciso escolher um cliente.",
+      "clientNotAllowed": "Este relatório abrange todo o espaço de trabalho e não usa cliente.",
+      "invalidFields": "Verifique os campos do agendamento e tente novamente.",
+      "actionFailed": "A ação de agendamento falhou. Tente novamente."
+    },
+    "accessRefusal": {
+      "notInternal": "Relatórios agendados são apenas para usuários internos.",
+      "inactive": "Esse usuário está desativado.",
+      "missingPermission": "Esse usuário não pode ler este relatório.",
+      "productNotIncluded": "Este relatório não faz parte do produto do espaço de trabalho.",
+      "tierNotIncluded": "Este relatório não está incluído no plano do espaço de trabalho.",
+      "clientNotInScope": "Esse cliente está fora do escopo de clientes desse usuário.",
+      "clientNarrowedUser": "Este relatório abrange todo o espaço de trabalho, o que o escopo de clientes desse usuário não faz.",
+      "profilesRequired": "Este relatório requer dois perfis de faturamento ativos."
+    },
+    "recipientRefusal": {
+      "userMissing": "Esse usuário não existe mais.",
+      "userNoEmail": "Esse usuário não tem endereço de e-mail.",
+      "contactMissing": "Esse contato não existe mais.",
+      "contactInactive": "Esse contato está inativo.",
+      "contactEmailChanged": "O endereço de e-mail do contato mudou. Selecione o contato novamente.",
+      "contactNoEmail": "Esse contato não tem endereço de e-mail.",
+      "contactOtherClient": "Esse contato pertence a um cliente diferente do relatório.",
+      "notShareable": "Este relatório não pode ser compartilhado com contatos do cliente.",
+      "financialReport": "Um relatório financeiro nunca é enviado para contatos do cliente.",
+      "notificationDisabled": "Os e-mails de relatórios agendados estão desativados neste espaço de trabalho.",
+      "notificationOptedOut": "Esse destinatário desativou os e-mails de relatórios agendados no perfil.",
+      "sendFailed": "Não foi possível entregar a mensagem."
+    },
+    "runError": {
+      "unknownReport": "Este agendamento indica um relatório que não existe mais ({{reportId}}).",
+      "ownerMissing": "O proprietário deste agendamento não existe mais.",
+      "ownerAccess": "O proprietário do agendamento não pode mais executar este relatório: {{reason}}",
+      "noRunner": "Este relatório ainda não pode ser gerado para e-mail ({{reportId}}).",
+      "reportRefused": "O relatório não pôde ser executado para o proprietário: {{reason}}",
+      "noRecipients": "Nenhum destinatário deste agendamento ainda pode recebê-lo.",
+      "deliveryFailed": "A entrega falhou: {{reason}}",
+      "unknownCause": "nenhum motivo informado",
+      "executionFailed": "Não foi possível entregar o relatório agendado. Tente novamente ou contacte o administrador.",
+      "manualEnqueueFailed": "Não foi possível colocar o relatório na fila. Tente novamente.",
+      "enqueueFailed": "Não foi possível colocar o relatório na fila. A entrega será tentada novamente.",
+      "runMissing": "A execução agendada não foi concluída. É possível que alguns ou todos os destinatários não tenham recebido o relatório."
+    },
+    "rosterScope": {
+      "self": "Este relatório abrange apenas o trabalho do proprietário do agendamento.",
+      "managed": "Este relatório abrange o proprietário do agendamento e as pessoas que ele gerencia."
+    },
+    "filters": {
+      "technicianId": "Técnico",
+      "templateId": "Modelo de inquérito",
+      "compare": "Comparar com o período anterior",
+      "boardIds": "Quadros",
+      "categoryIds": "Categorias",
+      "unavailable": "Opção indisponível ({{id}})"
+    },
+    "amountUnits": "Os montantes são apresentados em unidades monetárias menores (por exemplo, cêntimos).",
+    "labels": {
+      "unknown": "Desconhecido",
+      "noPriority": "Sem prioridade",
+      "unassigned": "Não atribuído",
+      "noService": "Sem serviço",
+      "noWorkType": "Sem tipo de trabalho",
+      "unknownUser": "Usuário desconhecido"
+    },
+    "workTypes": {
+      "ticket": "Chamado",
+      "project_task": "Tarefa do projeto",
+      "non_billable_category": "Categoria não faturável",
+      "ad_hoc": "Avulso",
+      "interaction": "Interação",
+      "appointment_request": "Solicitação de agendamento",
+      "opportunity_step": "Etapa da oportunidade",
+      "co_managed": "Cogerenciamento"
     }
   },
   "arAging": {

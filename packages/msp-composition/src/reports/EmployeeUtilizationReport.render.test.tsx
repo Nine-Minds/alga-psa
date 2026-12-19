@@ -1,3 +1,9 @@
+vi.mock('@alga-psa/reporting/actions/reportScheduleActions', () => ({
+  getReportScheduleCapabilities: vi.fn(async () => ({ canRead: false, canCreate: false })),
+}));
+vi.mock('./ScheduledReportsList', () => ({ default: () => null }));
+vi.mock('./ScheduleReportDialog', () => ({ default: () => null }));
+
 // @vitest-environment jsdom
 
 import React from 'react';

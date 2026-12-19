@@ -4,7 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { SurveyClientPeriodSummary } from '@alga-psa/types';
 
 // Normalize each response before averaging so all survey scales have equal weight.
-export const AVERAGE_RATING_SQL = 'AVG(sr.rating * 5.0 / NULLIF(sr.rating_scale, 0))::numeric as average_rating';
+export const AVERAGE_RATING_SQL = 'AVG(sr.rating * 5.0 / NULLIF(sr.rating_scale, 0)) as average_rating';
 
 export async function queryClientSurveyPeriodSummary(
     knex: Knex,

@@ -2,6 +2,7 @@
 // These should remain frontend-friendly to avoid leaking database column naming conventions.
 
 export interface SurveyDashboardFilters {
+  timeZone?: string;
   startDate?: string;
   endDate?: string;
   clientId?: string;

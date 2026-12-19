@@ -33,6 +33,11 @@ import {
   insertRowsUsingExistingColumns,
   resolveQuoteContractStartDate,
 } from '../../../../billingClients/quoteToContractLines';
+import {
+  MATERIAL_CLAIM_REASON,
+  quoteItemIdsAddedAsMaterials,
+  selectedOneTimeItemsNotMaterials,
+} from '../../../../billingClients/quoteMaterialClaims';
 import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quoteDiscountAllocation';
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
@@ -784,7 +789,11 @@ export const QuoteItem = {
           .select('rate')
           .first();
 
-        resolvedUnitPrice = priceRow ? Number(priceRow.rate) : Number(service.default_rate ?? 0);
+        if (!priceRow && service.default_rate == null) {
+          // No catalog price at all (never a price of 0): same refusal as the billing QuoteItem model.
+          throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
+        }
+        resolvedUnitPrice = Number(priceRow ? priceRow.rate : service.default_rate);
       }
 
       const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';
@@ -1069,7 +1078,10 @@ export async function buildQuoteConversionPreview(
 ): Promise<QuoteConversionPreview> {
   const quoteItems = quote.quote_items ?? [];
   const recurringItems = getSelectedRecurringItems(quoteItems);
-  const oneTimeItems = getSelectedOneTimeItems(quoteItems);
+  const materialItemIds = knexOrTrx && (tenant ?? quote.tenant)
+    ? await quoteItemIdsAddedAsMaterials(knexOrTrx, (tenant ?? quote.tenant) as string, quoteItems.map((item) => item.quote_item_id))
+    : new Set<string>();
+  const oneTimeItems = selectedOneTimeItemsNotMaterials(quoteItems, materialItemIds);
   const recurringIds = new Set(recurringItems.map((item) => item.quote_item_id));
   const oneTimeIds = new Set(oneTimeItems.map((item) => item.quote_item_id));
   const shares = resolveQuoteDiscountConversionShares(quoteItems);
@@ -1125,7 +1137,9 @@ export async function buildQuoteConversionPreview(
     }
 
     let reason = 'Item is not eligible for conversion';
-    if (item.is_optional && item.is_selected !== true) {
+    if (materialItemIds.has(item.quote_item_id)) {
+      reason = MATERIAL_CLAIM_REASON;
+    } else if (item.is_optional && item.is_selected !== true) {
       reason = 'Optional item was not selected by the client';
     } else if (item.is_discount && item.is_recurring) {
       reason = 'Recurring discount rows are not converted as their own line; the discount is applied through the items it targets';
@@ -1384,7 +1398,11 @@ async function convertQuoteToDraftInvoiceRecords(
     throw new Error('Quotes must be linked to a client before they can be converted to an invoice');
   }
 
-  const oneTimeItems = getSelectedOneTimeItems(quote.quote_items ?? []);
+  // Lines added to a ticket or project as materials bill there, never here as well.
+  const materialItemIds = await quoteItemIdsAddedAsMaterials(
+    knexOrTrx, tenant, (quote.quote_items ?? []).map((item) => item.quote_item_id),
+  );
+  const oneTimeItems = selectedOneTimeItemsNotMaterials(quote.quote_items ?? [], materialItemIds);
   if (oneTimeItems.length === 0) {
     throw new Error('Quote does not contain any one-time items selected for invoice conversion');
   }

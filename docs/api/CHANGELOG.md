@@ -2,6 +2,21 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-18 — Import quotes already ordered in an outside quoting tool
+
+**Affected endpoints:** new `POST /api/v1/quotes/import-ordered`; `GET /api/v1/quotes/{id}/convert/preview`, `POST /api/v1/quotes/{id}/convert`
+
+A quote a client already ordered elsewhere previously had to be re-entered, sent and accepted again in Alga PSA. It can now be imported as already accepted, with its follow-on records.
+
+**Changes:**
+
+- **New import endpoint.** `POST /api/v1/quotes/import-ordered` creates a quote in the `accepted` status from an externally ordered quote. The body is strict (unknown keys return `400`) and takes `source` (`system`, `external_quote_id`, optional `external_number` and `url`), `client_id`, optional `contact_id` and `opportunity_id`, `currency_code`, `title`, optional `po_number`, `accepted_at` (ISO 8601 with offset, not in the future), `accepted_by` (`name` and/or `email`), 1–500 `lines`, and `options`. Each line has either a `service_id` or a `product` descriptor, a `description`, an integer `quantity`, `unit_price` (and optional `cost`) in minor units, an optional `discount` (`percentage` or `fixed`), and `is_recurring` with a `billing_frequency` on recurring lines only.
+- **Options.** `one_time_products` (`sales_order`, `ticket_materials` with `ticket_id`, `project_materials` with `project_id`, or `none`), `recurring_lines` (`draft_contract` or `none`), `create_missing_products` (requires `product_service_type_id`; created products have no catalog price), and `win_opportunity` (requires `opportunity_id`).
+- **Response.** `201` with `outcome: "imported"` on the first import. Repeating the same `source.system` + `source.external_quote_id` returns `200` with `outcome: "already_imported"` and writes nothing new; `content_differs` and `options_differ` report whether the repeat differs from the original. `complete: false` means a follow-on step failed unexpectedly, and sending the same quote again runs only what is missing. The response also returns the quote totals, `products_created`, `contract`, `sales_order`, `materials`, `opportunity`, a per-step `steps` outcome, `not_converted` lines and `warnings`. Fields hidden by the caller's quote read policy are hidden here too; if the caller cannot read the created quote, `quote` is `null` but the outcome is still reported so the caller does not retry.
+- **Permissions.** Requires `billing:create` and `billing:update`, plus `service:create` (and `inventory:create` for serialized products) when creating products, `ticket:update` or `project:update` with record-level access for materials, and `opportunities:update` when an opportunity is linked. Client-portal users get `403`.
+- **Decision record.** The acceptance is recorded with decision method `external`, the supplied `accepted_at`, and the `accepted_by` person as signer.
+- **Conversion skips lines delivered as materials.** Quote lines already added to a ticket or project as materials are no longer converted to an invoice, a sales order or a contract, and `GET /quotes/{id}/convert/preview` lists them under `excluded_items`. The preview's `available_actions` can now include `sales_order`.
+
 ## 2026-12-15 — Asset chain-of-custody timeline; `checkout.accepted`, `checkout.declined` and `checkout.overdue` webhook events
 
 **Affected:** new `GET /api/v1/assets/{id}/custody-history`; outbound webhooks (`event_types`, `payload_fields.checkout`); `GET /api/v1/webhooks/events`

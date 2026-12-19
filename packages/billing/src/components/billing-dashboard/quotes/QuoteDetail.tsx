@@ -19,7 +19,8 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DEFAULT_SENDER_SELECTION } from '@alga-psa/email/senderSelection';
 import { listSelectableSenders } from '@alga-psa/email/senderActions';
 import type { IQuoteDocumentTemplate } from '@alga-psa/types';
-import { QuoteDecisionLine, emailLinkDecisionForActivity } from './QuoteDecisionLine';
+import { QuoteDecisionLine, signedDecisionForActivity } from './QuoteDecisionLine';
+import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
 import { approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuoteRevision, deleteQuote, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, listQuoteVersions, markQuoteAccepted, renderQuotePreview, requestQuoteApprovalChanges, resendQuote, saveQuoteAsTemplate, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { PreviewSheetFrame } from '../../invoice-designer/preview/PreviewSheetFrame';
@@ -1073,6 +1074,8 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
           </Alert>
         ) : null}
 
+        {quote.external_source ? <QuoteExternalSourceLine source={quote.external_source} /> : null}
+
         {quote.converted_contract_id || quote.converted_invoice_id || convertedSo ? (
           <section className="flex flex-wrap gap-2 rounded-lg border border-border p-4">
             {quote.converted_contract_id ? (
@@ -1347,7 +1350,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
                   <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
                     <div className="font-medium text-foreground">
                       {(() => {
-                        const linked = emailLinkDecisionForActivity(quote.decisions, activity);
+                        const linked = signedDecisionForActivity(quote.decisions, activity);
                         if (linked) return <QuoteDecisionLine decision={linked} />;
                         if (activity.activity_type === 'viewed_via_email_link') {
                           const recipient = viewedViaEmailLinkRecipient(activity.metadata);

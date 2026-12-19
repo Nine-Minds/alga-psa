@@ -1,5 +1,8 @@
 'use client';
 
+import { buildWriteOffsCsv } from '../lib/WriteOffsReportCsv';
+export { buildWriteOffsCsv } from '../lib/WriteOffsReportCsv';
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -16,7 +19,6 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
-import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { writeOffReport, type WriteOffReportData, type WriteOffRow, type WriteOffByUser } from '../actions';
@@ -29,74 +31,15 @@ import InventoryReportNoAccess from './InventoryReportNoAccess';
  * person who HOLDS the approve button. Signs follow stock: negative = written down.
  */
 
-const dateInputValue = (iso: string): string => iso.slice(0, 10);
+/**
+ * The window as the tenant's own calendar dates. The instants in `from`/`to`
+ * are tenant-local boundaries expressed in UTC, so slicing their ISO text
+ * reports a New York November 30 as December 1; the payload carries the
+ * calendar dates for exactly that reason.
+ */
+const windowDates = (data: WriteOffReportData): { from: string; to: string } =>
+  ({ from: data.from_date ?? data.from.slice(0, 10), to: data.to_date ?? data.to.slice(0, 10) });
 
-type InventoryTranslator = ReturnType<typeof useTranslation>['t'];
-
-/** The period's write-offs as CSV: the three totals, the per-user split, then every event. */
-export function buildWriteOffsCsv(data: WriteOffReportData, t: InventoryTranslator): CsvDocument {
-  const movementLabel = (row: WriteOffRow): string =>
-    row.count_session_id
-      ? t('writeOffs.badges.countCorrection', 'Count correction')
-      : row.movement_type === 'retire'
-        ? t('writeOffs.badges.retired', 'Retired')
-        : t('writeOffs.badges.adjustment', 'Adjustment');
-
-  return {
-    filename: csvFilename(['write-offs', dateInputValue(data.from), dateInputValue(data.to)]),
-    sections: [
-      {
-        title: t('writeOffs.title', 'Write-offs & adjustments'),
-        headers: [
-          t('writeOffs.columns.writtenOff', 'Written off'),
-          t('writeOffs.columns.foundAdded', 'Found / added'),
-          t('writeOffs.columns.net', 'Net'),
-        ],
-        rows: [[data.total_losses_cents, data.total_gains_cents, data.net_cents]],
-      },
-      {
-        title: t('writeOffs.byUser', 'By user'),
-        headers: [
-          t('writeOffs.columns.user', 'User'),
-          t('writeOffs.columns.events', 'Events'),
-          t('writeOffs.columns.writtenOff', 'Written off'),
-          t('writeOffs.columns.foundAdded', 'Found / added'),
-          t('writeOffs.columns.net', 'Net'),
-        ],
-        rows: data.by_user.map((row) => [
-          row.name || row.user_id || t('common.unknown', 'Unknown'),
-          row.events,
-          Number(row.losses_cents),
-          Number(row.gains_cents),
-          Number(row.net_cents),
-        ]),
-      },
-      {
-        title: t('writeOffs.eventsTitle', 'Events'),
-        headers: [
-          t('writeOffs.columns.when', 'When'),
-          t('writeOffs.columns.product', 'Product'),
-          t('writeOffs.columns.location', 'Location'),
-          t('writeOffs.columns.type', 'Type'),
-          t('writeOffs.columns.qty', 'Qty'),
-          t('writeOffs.columns.value', 'Value'),
-          t('writeOffs.columns.reason', 'Reason'),
-          t('writeOffs.columns.by', 'By'),
-        ],
-        rows: data.rows.map((row) => [
-          row.created_at,
-          [row.service_name, row.serial_number].filter(Boolean).join(' · '),
-          row.location_name ?? '',
-          movementLabel(row),
-          Number(row.quantity_delta),
-          Number(row.value_cents),
-          row.reason ?? '',
-          row.performed_by_name || row.performed_by || '',
-        ]),
-      },
-    ],
-  };
-}
 
 export function WriteOffsReport({
   initialData,
@@ -116,8 +59,8 @@ export function WriteOffsReport({
   const { money } = useCurrencyFormat();
   const [data, setData] = useState<WriteOffReportData | null>(initialData);
   const [noAccess, setNoAccess] = useState<string | null>(initialNoAccess ?? null);
-  const [ownFrom, setOwnFrom] = useState(initialData ? dateInputValue(initialData.from) : '');
-  const [ownTo, setOwnTo] = useState(initialData ? dateInputValue(initialData.to) : '');
+  const [ownFrom, setOwnFrom] = useState(initialData ? windowDates(initialData).from : '');
+  const [ownTo, setOwnTo] = useState(initialData ? windowDates(initialData).to : '');
   const [loading, setLoading] = useState(false);
   // Hosted in the reports hub: the window, the heading and the export buttons are the hub's.
   const hosted = hostedRange !== undefined;
@@ -128,7 +71,7 @@ export function WriteOffsReport({
   const run = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await writeOffReport({ from: from || null, to: to || null });
+      const result = await writeOffReport({ from: from || null, to: to || null, timeZone: hostedRange?.timeZone });
       // A refusal from the report catalog stands in place of the report, with its own sentence, rather
       // than as a red toast over an empty screen. An ordinary failure — an unparseable window — stays a
       // toast, so the pickers that caused it are still on screen to correct.
@@ -155,7 +98,7 @@ export function WriteOffsReport({
   useEffect(() => {
     if (hosted) void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hostedRange?.from, hostedRange?.to]);
+  }, [hostedRange?.from, hostedRange?.to, hostedRange?.timeZone]);
 
   useRegisterReportCsv(
     useMemo(() => (data ? () => buildWriteOffsCsv(data, t) : null), [data, t]),
@@ -340,8 +283,8 @@ export function WriteOffsReport({
               title={t('writeOffs.title', 'Write-offs & adjustments')}
               subtitle={t('writeOffs.subtitle', 'Every stock write-down, retirement, and count correction — with the name that signed it. Ledger-backed; nothing here can be edited after the fact.')}
               fields={[
-                { label: t('common.from', 'From'), value: dateInputValue(data.from) },
-                { label: t('common.to', 'To'), value: dateInputValue(data.to) },
+                { label: t('common.from', 'From'), value: windowDates(data).from },
+                { label: t('common.to', 'To'), value: windowDates(data).to },
               ]}
             />
             <PrintableSummary

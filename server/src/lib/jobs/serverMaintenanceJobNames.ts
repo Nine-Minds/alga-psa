@@ -18,9 +18,13 @@ export const SERVER_MAINTENANCE_JOBS = {
   createClientContractLineCycles: 'create-client-contract-line-cycles',
   rmmPollingReconcile: 'rmm-polling-reconcile',
   generateRecurringTickets: 'generate-recurring-tickets',
+  // Claims the report schedules whose send time has passed and enqueues one send each.
+  reportScheduleDispatch: 'report-schedule-dispatch',
   boardUnassignedEscalationSweep: 'board-unassigned-escalation-sweep',
   // Outbound AlgaPay sync engine (shared CE + EE; dark no-op when unconfigured or unconnected).
   algapaySync: 'algapay-sync',
+  // Marketplace subscription renewal-window scan (EE-only; inert no-op in CE and for tenants with no rules).
+  marketplaceRenewalWindowScan: 'marketplace-renewal-window-scan',
   // Registered by registerCoManagedUploadCleanup (gated on the `co-managed` capability); inert when it is off.
   coManagedUploadCleanup: 'co-managed-upload-cleanup',
 } as const;

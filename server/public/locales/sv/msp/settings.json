@@ -2338,8 +2338,19 @@
           "sla": "SLA",
           "surveys": "Enkäter",
           "tickets": "Ärenden",
-          "time": "Tid"
+          "time": "Tid",
+          "reports": "Rapporter"
         }
+      },
+      "scheduledReport": {
+        "title": "Schemalagd rapport",
+        "recipientName": "Mottagarens namn",
+        "scheduleName": "Schemats namn",
+        "reportTitle": "Rapporttitel",
+        "reportWindow": "Rapportperiod",
+        "reportLink": "Länk till den aktuella rapporten för interna mottagare",
+        "companyName": "Företagsnamn",
+        "currentYear": "Innevarande år"
       }
     }
   },

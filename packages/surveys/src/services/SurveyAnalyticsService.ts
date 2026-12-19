@@ -1,4 +1,5 @@
 import { AVERAGE_RATING_SQL } from '@alga-psa/shared/lib/surveys/clientPeriodSummary';
+import { reportTimeZone, reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 
 import { surveyConn, surveyDb, type SurveyQuerySource } from './surveyScope';
@@ -53,15 +54,15 @@ const SurveyAnalyticsService = {
     tenantId: string,
     filters?: SurveyDashboardFilters
   ): Promise<SurveyDashboardMetrics> {
-    const invitationsQuery = surveyDb(knex, tenantId).table<any>(`${INVITATIONS_TABLE} as si`);
+    const invitationsQuery = surveySubjectQuery(knex, tenantId, 'si', filters);
     if (filters?.startDate) {
-      invitationsQuery.andWhere('si.sent_at', '>=', filters.startDate);
+      invitationsQuery.andWhere('si.sent_at', '>=', reportMidnight(tenantId, filters.startDate, filters?.timeZone));
     }
     if (filters?.endDate) {
       // The reports hub hands over the window's last calendar day, inclusive. `sent_at` is a timestamptz,
       // so comparing `<=` against a bare day reads it as that day's midnight and drops every invitation
       // sent on it — which, on a window that ends today, also moves the response-rate denominator.
-      invitationsQuery.andWhere('si.sent_at', '<', exclusiveEndBound(filters.endDate));
+      invitationsQuery.andWhere('si.sent_at', '<', reportMidnight(tenantId, exclusiveEndBound(filters.endDate), filters?.timeZone));
     }
 
     const outstandingInvitationsQuery = invitationsQuery.clone().where('si.responded', false);
@@ -116,9 +117,11 @@ const SurveyAnalyticsService = {
     tenantId: string,
     filters?: SurveyDashboardFilters
   ): Promise<SurveyTrendPoint[]> {
+    const zone = reportTimeZone(tenantId, filters?.timeZone);
     const rows = (await baseResponseQuery(knex, tenantId, filters)
       .select(
-        surveyConn(knex).raw("date_trunc('day', sr.submitted_at)::date as date"),
+        zone ? surveyConn(knex).raw('(sr.submitted_at AT TIME ZONE ?)::date::text as date', [zone])
+          : surveyConn(knex).raw("date_trunc('day', sr.submitted_at)::date as date"),
         surveyConn(knex).raw(AVERAGE_RATING_SQL),
         surveyConn(knex).raw('COUNT(sr.response_id) as response_count')
       )
@@ -566,35 +569,42 @@ function formatDateTime(value: unknown): string {
 }
 
 function baseResponseQuery(knex: SurveyQuerySource, tenantId: string, filters?: SurveyDashboardFilters) {
-  const query = surveyDb(knex, tenantId).table<any>(`${RESPONSES_TABLE} as sr`);
+  const query = surveySubjectQuery(knex, tenantId, 'sr', filters);
 
   if (filters?.startDate) {
-    query.andWhere('sr.submitted_at', '>=', filters.startDate);
+    query.andWhere('sr.submitted_at', '>=', reportMidnight(tenantId, filters.startDate, filters?.timeZone));
   }
   if (filters?.endDate) {
     // Same inclusive last day as the invitations above: without the step to the following midnight,
     // today's responses are missing from the ratings, the trend and "Recent responses".
-    query.andWhere('sr.submitted_at', '<', exclusiveEndBound(filters.endDate));
+    query.andWhere('sr.submitted_at', '<', reportMidnight(tenantId, exclusiveEndBound(filters.endDate), filters?.timeZone));
   }
+  return query;
+}
+
+// A response rate compares the same client, template and assignees on both sides.
+function surveySubjectQuery(knex: SurveyQuerySource, tenantId: string, alias: 'si' | 'sr', filters?: SurveyDashboardFilters) {
+  const table = alias === 'si' ? INVITATIONS_TABLE : RESPONSES_TABLE;
+  const query = surveyDb(knex, tenantId).table<any>(`${table} as ${alias}`);
   if (filters?.clientId) {
-    query.andWhere('sr.client_id', filters.clientId);
+    query.andWhere(`${alias}.client_id`, filters.clientId);
   }
   if (filters?.templateId) {
-    query.andWhere('sr.template_id', filters.templateId);
+    query.andWhere(`${alias}.template_id`, filters.templateId);
   }
   if (filters?.technicianId) {
     surveyDb(knex, tenantId).tenantJoin(
       query,
       `${TICKETS_TABLE} as t_filter`,
-      'sr.ticket_id',
+      `${alias}.ticket_id`,
       't_filter.ticket_id',
       {
         type: 'left',
-        rootTenantColumn: 'sr.tenant',
+        rootTenantColumn: `${alias}.tenant`,
       }
     );
-    surveyDb(knex, tenantId).tenantJoin(query, 'projects as p_filter', 'sr.project_id', 'p_filter.project_id', {
-      type: 'left', rootTenantColumn: 'sr.tenant',
+    surveyDb(knex, tenantId).tenantJoin(query, 'projects as p_filter', `${alias}.project_id`, 'p_filter.project_id', {
+      type: 'left', rootTenantColumn: `${alias}.tenant`,
     });
     query.andWhere(function () {
       this.where('t_filter.assigned_to', filters.technicianId!).orWhere('p_filter.assigned_to', filters.technicianId!);

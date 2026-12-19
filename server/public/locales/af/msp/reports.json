@@ -43,7 +43,10 @@
       "openReport": "Maak verslag oop",
       "popOut": "Maak in ’n nuwe venster oop",
       "refresh": "Verfris",
-      "openOwningScreen": "Gaan na die verslag se eie skerm"
+      "openOwningScreen": "Gaan na die verslag se eie skerm",
+      "requiresTier": "Vereis {{tier}}",
+      "comingSoon": "Binnekort beskikbaar",
+      "scheduleReport": "Skeduleer"
     },
     "errors": {
       "loadReport": "Die verslag kon nie gelaai word nie."
@@ -87,6 +90,7 @@
       "openNow": "Tans oop",
       "awaitingCustomer": "Wag op die kliënt se antwoord",
       "awaitingInternal": "Wag op ’n interne antwoord",
+      "noResponseState": "Geen antwoordstatus",
       "under2Days": "Minder as 2 dae",
       "days2To7": "2 tot 7 dae",
       "days8To30": "8 tot 30 dae",
@@ -329,7 +333,8 @@
       "success": "Sukses",
       "failed": "Misluk",
       "partial": "Gedeeltelik",
-      "processing": "Word verwerk"
+      "processing": "Word verwerk",
+      "skipped": "Oorgeslaan"
     },
     "search": {
       "placeholder": "Soek verslae",
@@ -346,6 +351,9 @@
       "client": "Kliënt",
       "pickClient": "Kies ’n kliënt",
       "chooseClientHint": "Kies ’n kliënt om die besteding per faktureringsprofiel te vergelyk. Die kliënt moet via meer as een profiel gefaktureer word."
+    },
+    "badges": {
+      "planned": "Beplan"
     },
     "warrantyAging": {
       "asOf": "Oorblywende waarborgdekking op {{date}}",
@@ -544,7 +552,10 @@
       "neverExpires": "Nooit",
       "adhocBlock": "Ad hoc",
       "remainingValue": "Oorblywende waarde",
-      "validFrom": "Geldig vanaf"
+      "validFrom": "Geldig vanaf",
+      "billingBasis": "Faktureringsbasis",
+      "fixedOnly": "Vas",
+      "fixedPlusVariableUsage": "Vas + wisselende verbruik"
     },
     "statusValues": {
       "active": "Aktief",
@@ -630,10 +641,10 @@
         "uncostedMinutes": "{{hours}} h sonder berekende koste",
         "unattributedMinutes": "{{hours}} h nie toegereken nie",
         "unapprovedMinutes": "{{hours}} h ingesluit wat nie goedgekeur is nie",
-        "zeroDuration": "Inskrywings met ’n tydsduur van nul ({{count}})",
-        "uncostedMaterials": "Materiaalitems sonder berekende koste ({{count}})",
-        "unconvertedRevenue": "Inkomsterye met bedrae wat nie omgeskakel is nie ({{count}})",
-        "materialCurrencyMismatch": "Materiaalitems met ’n ander geldeenheid as dié van die verslag ({{count}})"
+        "zeroDuration": "Tydinskrywings met ’n tydsduur van nul ({{formattedCount}})",
+        "uncostedMaterials": "Materiaalitems sonder berekende koste ({{formattedCount}})",
+        "unconvertedRevenue": "Inkomsterye met bedrae wat nie omgeskakel is nie ({{formattedCount}})",
+        "materialCurrencyMismatch": "Materiaalitems met ’n ander geldeenheid as dié van die verslag ({{formattedCount}})"
       },
       "summary": {
         "revenue": "Inkomste",
@@ -654,7 +665,12 @@
         "ticketsDescription": "Arbeidskoste, materiaalkoste, toegerekende inkomste en marge per ondersteuningskaartjie."
       },
       "fallbacks": {
-        "untitledTicket": "Ondersteuningskaartjie sonder titel"
+        "untitledTicket": "Ondersteuningskaartjie sonder titel",
+        "noClient": "Geen kliënt",
+        "unknownClient": "Onbekende kliënt",
+        "adHocAgreement": "Ad hoc / handmatig",
+        "unattributedAgreement": "Nie toegereken nie",
+        "unknownAgreement": "Onbekende ooreenkoms"
       }
     },
     "columnsMenu": {
@@ -764,6 +780,203 @@
         "notPermitted": "U het nie toestemming om hierdie verslag te bekyk nie."
       },
       "tierRequired": "Hierdie verslag vereis die {{tierLabel}}-plan of hoër."
+    }
+  },
+  "scheduledReports": {
+    "title": "Geskeduleerde verslae",
+    "description": "Verslae word gereeld per e-pos gestuur. Elke verslag word uitgevoer met die toegangsregte van die persoon wat dit geskeduleer het.",
+    "timezoneNote": "Geskeduleerde tye is in die werkruimte se tydsone. Uitvoeringstye word in u tydsone gewys.",
+    "loading": "Geskeduleerde verslae word gelaai…",
+    "empty": "Niks is nog geskeduleer nie. Gebruik “Skeduleer” by ’n verslag hierbo.",
+    "never": "—",
+    "nextRun": "Volgende uitvoering",
+    "lastRun": "Laaste uitvoering",
+    "lastError": "Laaste fout",
+    "owner": "Eienaar",
+    "recipientSkipped": "’n Ontvanger is oorgeslaan: {{reason}}",
+    "recipientFailed": "Aflewering aan {{email}} het misluk: {{reason}}",
+    "sendNowQueued": "Die verslag word nou gestuur.",
+    "deleteTitle": "Skrap hierdie geskeduleerde verslag?",
+    "deleteMessage": "Dit sal nie meer per e-pos gestuur word nie. Die uitvoeringsgeskiedenis word ook verwyder.",
+    "defaultName": "Opsomming van {{report}}",
+    "status": {
+      "active": "Aktief",
+      "paused": "Onderbreek"
+    },
+    "cadence": {
+      "weekly": "Weekliks",
+      "monthly": "Maandeliks"
+    },
+    "cadenceSummary": {
+      "weekly": "Weekliks op {{day}} om {{time}}",
+      "monthly": "Maandeliks op dag {{day}} om {{time}}"
+    },
+    "monthDay": {
+      "last": "Laaste dag van die maand"
+    },
+    "weekday": {
+      "monday": "Maandag",
+      "tuesday": "Dinsdag",
+      "wednesday": "Woensdag",
+      "thursday": "Donderdag",
+      "friday": "Vrydag",
+      "saturday": "Saterdag",
+      "sunday": "Sondag"
+    },
+    "range": {
+      "last7Days": "Afgelope 7 dae",
+      "last30Days": "Afgelope 30 dae",
+      "last90Days": "Afgelope 90 dae",
+      "previousWeek": "Vorige week",
+      "previousMonth": "Vorige maand",
+      "monthToDate": "Maand tot op hede"
+    },
+    "window": {
+      "month": "Maand {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Saldoverloop ({{currency}})",
+      "closingBalance": "Eindsaldo ({{currency}})",
+      "spanningPeriods": "As ’n urepoel se tydperk oor meer as een kalendermaand strek, word die verbruik toegereken aan die maand waarin die tydperk eindig.",
+      "missingLinkage": "As die koppeling met ’n spesifieke krediet ontbreek, kan die grootboekinskrywings nie aan daardie krediet toegeskryf word nie. Vir elke krediet wat hierdeur geraak word, toon die verslag die huidige oorblywende saldo."
+    },
+    "dialog": {
+      "createTitle": "Skeduleer hierdie verslag",
+      "editTitle": "Wysig geskeduleerde verslag",
+      "description": "Die verslag word met u toegangsregte saamgestel en as ’n aanhegsel per e-pos gestuur. Tye word in die werkruimte se tydsone aangedui."
+    },
+    "fields": {
+      "name": "Skedulenaam",
+      "cadence": "Frekwensie",
+      "weekday": "Dag van die week",
+      "monthDay": "Dag van die maand",
+      "sendTime": "Stuurtyd",
+      "range": "Verslagtydperk",
+      "noRange": "Hierdie verslag dek alle aktiewe werk en gebruik geen datumreeks nie.",
+      "client": "Kliënt",
+      "internalRecipients": "Interne ontvangers",
+      "internalRecipientsHint": "Slegs gebruikers wat self hierdie verslag mag sien, kan bygevoeg word.",
+      "noEligibleUsers": "Geen gebruiker in hierdie werkruimte mag hierdie verslag ontvang nie.",
+      "contactRecipients": "Kliëntkontakpersone",
+      "noContacts": "Kies eers ’n kliënt om kontakpersone te kies.",
+      "contactsNotAllowed": "Hierdie verslag mag nie met kliëntkontakpersone gedeel word nie.",
+      "formats": "Aanhegsels",
+      "includeLink": "Sluit ’n skakel in om die verslag aanlyn te bekyk (slegs vir interne ontvangers)",
+      "unavailableRecipient": "Onbeskikbare ontvanger ({{id}}) — ontmerk om te verwyder"
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "save": "Stoor skedule",
+      "sendNow": "Stuur nou",
+      "pause": "Onderbreek",
+      "resume": "Hervat",
+      "edit": "Wysig",
+      "delete": "Skrap"
+    },
+    "pausedReason": {
+      "manual": "Handmatig onderbreek",
+      "reportMissing": "Hierdie verslag kan nie meer per e-pos afgelewer word nie.",
+      "ownerMissing": "Die eienaar van hierdie skedule bestaan nie meer nie.",
+      "ownerInactive": "Die eienaar van hierdie skedule is gedeaktiveer.",
+      "ownerLostPermission": "Die eienaar het nie meer toestemming om hierdie verslag te lees nie.",
+      "ownerLostClientAccess": "Die eienaar het nie meer toegang tot die kliënte wat hierdie verslag dek nie.",
+      "tierNotIncluded": "Hierdie verslag is nie meer by die werkruimte se plan ingesluit nie.",
+      "productNotIncluded": "Hierdie verslag is nie meer deel van die werkruimte se produk nie.",
+      "ownerRefusedMidRun": "Die stelsel het geweier om die verslag namens die eienaar uit te voer. Niks is gestuur nie.",
+      "tooManyFailures": "Aflewering het te veel keer agtereenvolgens misluk."
+    },
+    "errors": {
+      "loadFailed": "Geskeduleerde verslae kon nie gelaai word nie.",
+      "saveFailed": "Die skedule kon nie gestoor word nie.",
+      "recipientRefused": "’n Ontvanger kan nie hierdie verslag ontvang nie: {{reason}}",
+      "notOwner": "Slegs die skedule se eienaar of ’n administrateur kan dit verander.",
+      "cannotRead": "U het nie toestemming om verslae te bekyk nie.",
+      "cannotCreate": "U het nie toestemming om verslae te skeduleer nie.",
+      "cannotUpdate": "U het nie toestemming om geskeduleerde verslae te verander nie.",
+      "cannotDelete": "U het nie toestemming om geskeduleerde verslae te skrap nie.",
+      "notFound": "Daardie skedule bestaan nie meer nie.",
+      "notAvailable": "Daardie skedule is nie vir u beskikbaar nie.",
+      "invalidPayload": "Hierdie skedule is onvolledig: {{detail}}",
+      "unknownReport": "Daardie verslag kan nie geskeduleer word nie.",
+      "rangeNotOffered": "Hierdie verslag gebruik geen datumreeks nie.",
+      "rangeNotAccepted": "Daardie tydperk is nie vir hierdie verslag beskikbaar nie.",
+      "clientRequired": "Hierdie verslag handel oor een kliënt, dus moet ’n kliënt gekies word.",
+      "clientNotAllowed": "Hierdie verslag dek die hele werkruimte. U kan nie ’n kliënt kies nie.",
+      "invalidFields": "Gaan die skedulevelde na en probeer weer.",
+      "actionFailed": "Die skeduleaksie het misluk. Probeer asseblief weer."
+    },
+    "accessRefusal": {
+      "notInternal": "Geskeduleerde verslae is slegs vir interne gebruikers.",
+      "inactive": "Daardie gebruiker is gedeaktiveer.",
+      "missingPermission": "Daardie gebruiker mag nie hierdie verslag lees nie.",
+      "productNotIncluded": "Hierdie verslag is nie deel van die werkruimte se produk nie.",
+      "tierNotIncluded": "Hierdie verslag is nie by die werkruimte se plan ingesluit nie.",
+      "clientNotInScope": "Die gebruiker het nie toegang tot daardie kliënt nie.",
+      "clientNarrowedUser": "Hierdie verslag dek die hele werkruimte, maar die gebruiker het nie toegang tot alle kliënte nie.",
+      "profilesRequired": "Hierdie verslag vereis twee aktiewe faktureringsprofiele."
+    },
+    "recipientRefusal": {
+      "userMissing": "Daardie gebruiker bestaan nie meer nie.",
+      "userNoEmail": "Daardie gebruiker het geen e-posadres nie.",
+      "contactMissing": "Daardie kontakpersoon bestaan nie meer nie.",
+      "contactInactive": "Daardie kontakpersoon is onaktief.",
+      "contactEmailChanged": "Die kontakpersoon se e-posadres het verander. Kies die kontakpersoon weer.",
+      "contactNoEmail": "Daardie kontakpersoon het geen e-posadres nie.",
+      "contactOtherClient": "Daardie kontakpersoon is aan ’n ander kliënt gekoppel as die een waaroor die verslag handel.",
+      "notShareable": "Hierdie verslag mag nie met kliëntkontakpersone gedeel word nie.",
+      "financialReport": "’n Finansiële verslag word nooit per e-pos aan kliëntkontakpersone gestuur nie.",
+      "notificationDisabled": "E-posboodskappe vir geskeduleerde verslae is in hierdie werkruimte afgeskakel.",
+      "notificationOptedOut": "Daardie ontvanger het e-posboodskappe vir geskeduleerde verslae in die profielinstellings afgeskakel.",
+      "sendFailed": "Die boodskap kon nie afgelewer word nie."
+    },
+    "runError": {
+      "unknownReport": "Hierdie skedule verwys na ’n verslag wat nie meer bestaan nie ({{reportId}}).",
+      "ownerMissing": "Die eienaar van hierdie skedule bestaan nie meer nie.",
+      "ownerAccess": "Die skedule se eienaar kan nie meer hierdie verslag uitvoer nie: {{reason}}",
+      "noRunner": "Hierdie verslag kan nog nie vir e-pos geskep word nie ({{reportId}}).",
+      "reportRefused": "Die stelsel het geweier om die verslag namens die eienaar uit te voer: {{reason}}",
+      "noRecipients": "Nie een van die ontvangers op hierdie skedule kwalifiseer meer om die verslag te ontvang nie.",
+      "deliveryFailed": "Aflewering het misluk: {{reason}}",
+      "unknownCause": "geen rede verskaf nie",
+      "executionFailed": "Die geskeduleerde verslag kon nie afgelewer word nie. Probeer weer of kontak u administrateur.",
+      "manualEnqueueFailed": "Die verslag kon nie in die wagtou geplaas word nie. Probeer weer.",
+      "enqueueFailed": "Die verslag kon nie in die wagtou geplaas word nie. Die stelsel sal weer probeer om dit af te lewer.",
+      "runMissing": "Die geskeduleerde lopie is nie voltooi nie. Sommige of alle ontvangers het moontlik nie die verslag ontvang nie."
+    },
+    "rosterScope": {
+      "self": "Hierdie verslag dek slegs die werk van die skedule se eienaar.",
+      "managed": "Hierdie verslag dek die skedule se eienaar en almal wat aan die eienaar rapporteer."
+    },
+    "filters": {
+      "technicianId": "Tegnikus",
+      "templateId": "Opnamesjabloon",
+      "compare": "Vergelyk met die vorige tydperk",
+      "boardIds": "Borde",
+      "categoryIds": "Kategorieë",
+      "unavailable": "Onbeskikbare opsie ({{id}})"
+    },
+    "amountUnits": "Bedrae word in die kleinste eenhede van die geldeenheid uitgedruk (byvoorbeeld sent).",
+    "labels": {
+      "unknown": "Onbekend",
+      "noPriority": "Geen prioriteit",
+      "unassigned": "Nie toegewys nie",
+      "noService": "Geen diens",
+      "noWorkType": "Geen werktipe",
+      "unknownUser": "Onbekende gebruiker"
+    },
+    "workTypes": {
+      "ticket": "Ondersteuningskaartjie",
+      "project_task": "Projektaak",
+      "non_billable_category": "Nie-faktureerbare kategorie",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interaksie",
+      "appointment_request": "Afspraakversoek",
+      "opportunity_step": "Stap in ’n verkoopsgeleentheid",
+      "co_managed": "Gesamentlik bestuur"
     }
   },
   "arAging": {

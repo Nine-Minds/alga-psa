@@ -43,7 +43,10 @@
       "openReport": "Rapport openen",
       "popOut": "In een nieuw venster openen",
       "refresh": "Vernieuwen",
-      "openOwningScreen": "Openen op eigen scherm"
+      "openOwningScreen": "Openen op eigen scherm",
+      "requiresTier": "Vereist {{tier}}",
+      "comingSoon": "Binnenkort",
+      "scheduleReport": "Plannen"
     },
     "errors": {
       "loadReport": "Rapport kon niet worden geladen."
@@ -87,6 +90,7 @@
       "openNow": "Nu open",
       "awaitingCustomer": "Wacht op klant",
       "awaitingInternal": "Wacht intern",
+      "noResponseState": "Geen antwoordstatus",
       "under2Days": "Minder dan 2 dagen",
       "days2To7": "2 tot 7 dagen",
       "days8To30": "8 tot 30 dagen",
@@ -329,7 +333,8 @@
       "success": "Geslaagd",
       "failed": "Mislukt",
       "partial": "Gedeeltelijk",
-      "processing": "Wordt verwerkt"
+      "processing": "Wordt verwerkt",
+      "skipped": "Overgeslagen"
     },
     "search": {
       "placeholder": "Rapporten zoeken",
@@ -346,6 +351,9 @@
       "client": "Klant",
       "pickClient": "Kies een klant",
       "chooseClientHint": "Kies een klant om de besteding over zijn facturatieprofielen te vergelijken. Alleen klanten die via meer dan één profiel worden gefactureerd hebben iets te vergelijken."
+    },
+    "badges": {
+      "planned": "Gepland"
     },
     "warrantyAging": {
       "asOf": "Resterende garantie op {{date}}",
@@ -544,7 +552,10 @@
       "neverExpires": "Nooit",
       "adhocBlock": "Ad-hoc",
       "remainingValue": "Resterende waarde",
-      "validFrom": "Geldig vanaf"
+      "validFrom": "Geldig vanaf",
+      "billingBasis": "Facturatiegrondslag",
+      "fixedOnly": "Vast",
+      "fixedPlusVariableUsage": "Vast + variabel verbruik"
     },
     "statusValues": {
       "active": "Actief",
@@ -630,10 +641,10 @@
         "uncostedMinutes": "{{hours}} uur zonder kostentarief",
         "unattributedMinutes": "{{hours}} niet-toegewezen uren",
         "unapprovedMinutes": "{{hours}} niet-goedgekeurde uren meegerekend",
-        "zeroDuration": "{{count}} registraties zonder duur",
-        "uncostedMaterials": "{{count}} materialen zonder kostprijs",
-        "unconvertedRevenue": "{{count}} niet-omgerekende omzetregels",
-        "materialCurrencyMismatch": "{{count}} valuta-afwijkingen bij materialen"
+        "zeroDuration": "{{formattedCount}} registraties zonder duur",
+        "uncostedMaterials": "{{formattedCount}} materialen zonder kostprijs",
+        "unconvertedRevenue": "{{formattedCount}} niet-omgerekende omzetregels",
+        "materialCurrencyMismatch": "{{formattedCount}} valuta-afwijkingen bij materialen"
       },
       "summary": {
         "revenue": "Omzet",
@@ -654,7 +665,12 @@
         "ticketsDescription": "Arbeid, materiaalkosten, toegerekende omzet en marge op ticketniveau."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket zonder titel"
+        "untitledTicket": "Ticket zonder titel",
+        "noClient": "Geen klant",
+        "unknownClient": "Onbekende klant",
+        "adHocAgreement": "Ad hoc / handmatig",
+        "unattributedAgreement": "Niet toegewezen",
+        "unknownAgreement": "Onbekende overeenkomst"
       }
     },
     "columnsMenu": {
@@ -764,6 +780,203 @@
         "notPermitted": "U hebt geen rechten om dit rapport te bekijken."
       },
       "tierRequired": "Dit rapport vereist het abonnement {{tierLabel}} of hoger."
+    }
+  },
+  "scheduledReports": {
+    "title": "Geplande rapporten",
+    "description": "Rapporten die volgens een ritme per e-mail worden verzonden. Elk rapport loopt met de rechten van wie het heeft ingesteld.",
+    "timezoneNote": "De tijden van de cadans staan in de tijdzone van de werkruimte; uitvoertijden staan in de uwe.",
+    "loading": "Geplande rapporten worden geladen…",
+    "empty": "Er is nog niets gepland. Gebruik „Plannen” bij een rapport hierboven.",
+    "never": "—",
+    "nextRun": "Volgende uitvoering",
+    "lastRun": "Laatste uitvoering",
+    "lastError": "Laatste fout",
+    "owner": "Eigenaar",
+    "recipientSkipped": "Een ontvanger is overgeslagen: {{reason}}",
+    "recipientFailed": "Bezorging aan {{email}} mislukt: {{reason}}",
+    "sendNowQueued": "Het rapport wordt nu verzonden.",
+    "deleteTitle": "Dit geplande rapport verwijderen?",
+    "deleteMessage": "Het wordt niet meer verzonden. De uitvoeringsgeschiedenis verdwijnt mee.",
+    "defaultName": "{{report}}-overzicht",
+    "status": {
+      "active": "Actief",
+      "paused": "Gepauzeerd"
+    },
+    "cadence": {
+      "weekly": "Wekelijks",
+      "monthly": "Maandelijks"
+    },
+    "cadenceSummary": {
+      "weekly": "Wekelijks op {{day}} om {{time}}",
+      "monthly": "Maandelijks op dag {{day}} om {{time}}"
+    },
+    "monthDay": {
+      "last": "Laatste dag van de maand"
+    },
+    "weekday": {
+      "monday": "Maandag",
+      "tuesday": "Dinsdag",
+      "wednesday": "Woensdag",
+      "thursday": "Donderdag",
+      "friday": "Vrijdag",
+      "saturday": "Zaterdag",
+      "sunday": "Zondag"
+    },
+    "range": {
+      "last7Days": "Afgelopen 7 dagen",
+      "last30Days": "Afgelopen 30 dagen",
+      "last90Days": "Afgelopen 90 dagen",
+      "previousWeek": "Vorige week",
+      "previousMonth": "Vorige maand",
+      "monthToDate": "Deze maand tot nu"
+    },
+    "window": {
+      "month": "Maand {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Verloop ({{currency}})",
+      "closingBalance": "Eindstand ({{currency}})",
+      "spanningPeriods": "Bij urenbundelperioden die meerdere kalendermaanden omvatten, wordt het verbruik toegerekend aan de maand waarin de periode eindigt.",
+      "missingLinkage": "Tegoeden met boekingen die niet aan een specifiek tegoed kunnen worden gekoppeld, worden weergegeven met hun huidige resterende saldo."
+    },
+    "dialog": {
+      "createTitle": "Plan dit rapport",
+      "editTitle": "Gepland rapport bewerken",
+      "description": "Het rapport wordt als bijlage verzonden en met uw eigen rechten gemaakt. Tijden gelden in de tijdzone van de werkruimte."
+    },
+    "fields": {
+      "name": "Naam van de planning",
+      "cadence": "Ritme",
+      "weekday": "Dag van de week",
+      "monthDay": "Dag van de maand",
+      "sendTime": "Verzendtijd",
+      "range": "Bestreken periode",
+      "noRange": "Dit rapport bestrijkt al het actieve werk en kent geen periode.",
+      "client": "Klant",
+      "internalRecipients": "Interne ontvangers",
+      "internalRecipientsHint": "Alleen gebruikers die dit rapport zelf mogen zien, kunnen worden toegevoegd.",
+      "noEligibleUsers": "Geen gebruiker in deze werkruimte mag dit rapport ontvangen.",
+      "contactRecipients": "Klantcontacten",
+      "noContacts": "Kies een klant om contacten te selecteren.",
+      "contactsNotAllowed": "Dit rapport kan niet met klantcontacten worden gedeeld.",
+      "formats": "Bijlagen",
+      "includeLink": "Voeg een link naar het live rapport toe (alleen interne ontvangers)",
+      "unavailableRecipient": "Niet-beschikbare ontvanger ({{id}}) — vink uit om te verwijderen"
+    },
+    "actions": {
+      "cancel": "Annuleren",
+      "save": "Planning opslaan",
+      "sendNow": "Nu verzenden",
+      "pause": "Pauzeren",
+      "resume": "Hervatten",
+      "edit": "Bewerken",
+      "delete": "Verwijderen"
+    },
+    "pausedReason": {
+      "manual": "Handmatig gepauzeerd",
+      "reportMissing": "Dit rapport kan niet meer per e-mail worden verzonden.",
+      "ownerMissing": "De eigenaar van deze planning bestaat niet meer.",
+      "ownerInactive": "De eigenaar van deze planning is gedeactiveerd.",
+      "ownerLostPermission": "De eigenaar mag dit rapport niet meer lezen.",
+      "ownerLostClientAccess": "De eigenaar heeft geen toegang meer tot de klanten in dit rapport.",
+      "tierNotIncluded": "Dit rapport zit niet meer in het abonnement van de werkruimte.",
+      "productNotIncluded": "Dit rapport hoort niet meer bij het product van de werkruimte.",
+      "ownerRefusedMidRun": "Het rapport kon niet voor de eigenaar lopen, dus er is niets verzonden.",
+      "tooManyFailures": "De bezorging is te vaak op rij mislukt."
+    },
+    "errors": {
+      "loadFailed": "Geplande rapporten konden niet worden geladen.",
+      "saveFailed": "De planning kon niet worden opgeslagen.",
+      "recipientRefused": "Een ontvanger kan dit rapport niet ontvangen: {{reason}}",
+      "notOwner": "Alleen de eigenaar van de planning of een beheerder kan deze wijzigen.",
+      "cannotRead": "U hebt geen rechten om rapporten te bekijken.",
+      "cannotCreate": "U hebt geen rechten om rapporten te plannen.",
+      "cannotUpdate": "U hebt geen rechten om geplande rapporten te wijzigen.",
+      "cannotDelete": "U hebt geen rechten om geplande rapporten te verwijderen.",
+      "notFound": "Deze planning bestaat niet meer.",
+      "notAvailable": "Deze planning is niet voor u beschikbaar.",
+      "invalidPayload": "Deze planning is onvolledig: {{detail}}",
+      "unknownReport": "Dit rapport kan niet worden gepland.",
+      "rangeNotOffered": "Dit rapport gebruikt geen datumbereik.",
+      "rangeNotAccepted": "Dit rapport biedt die periode niet.",
+      "clientRequired": "Dit rapport gaat over één klant, dus er moet een klant worden gekozen.",
+      "clientNotAllowed": "Dit rapport dekt de hele werkruimte en gebruikt geen klant.",
+      "invalidFields": "Controleer de planningsvelden en probeer het opnieuw.",
+      "actionFailed": "De actie voor de planning is mislukt. Probeer het opnieuw."
+    },
+    "accessRefusal": {
+      "notInternal": "Geplande rapporten zijn alleen voor interne gebruikers.",
+      "inactive": "Die gebruiker is gedeactiveerd.",
+      "missingPermission": "Die gebruiker mag dit rapport niet lezen.",
+      "productNotIncluded": "Dit rapport hoort niet bij het product van de werkruimte.",
+      "tierNotIncluded": "Dit rapport zit niet in het abonnement van de werkruimte.",
+      "clientNotInScope": "Die klant valt buiten het klantbereik van die gebruiker.",
+      "clientNarrowedUser": "Dit rapport dekt de hele werkruimte, het klantbereik van die gebruiker niet.",
+      "profilesRequired": "Dit rapport vereist twee actieve factureringsprofielen."
+    },
+    "recipientRefusal": {
+      "userMissing": "Die gebruiker bestaat niet meer.",
+      "userNoEmail": "Die gebruiker heeft geen e-mailadres.",
+      "contactMissing": "Dat contact bestaat niet meer.",
+      "contactInactive": "Dat contact is inactief.",
+      "contactEmailChanged": "Het e-mailadres van de contactpersoon is gewijzigd. Selecteer de contactpersoon opnieuw.",
+      "contactNoEmail": "Dat contact heeft geen e-mailadres.",
+      "contactOtherClient": "Dat contact hoort bij een andere klant dan het rapport.",
+      "notShareable": "Dit rapport kan niet met klantcontacten worden gedeeld.",
+      "financialReport": "Een financieel rapport wordt nooit naar klantcontacten gemaild.",
+      "notificationDisabled": "E-mails voor geplande rapporten zijn uitgeschakeld voor deze werkruimte.",
+      "notificationOptedOut": "Deze ontvanger heeft e-mails voor geplande rapporten in het profiel uitgeschakeld.",
+      "sendFailed": "Het bericht kon niet worden bezorgd."
+    },
+    "runError": {
+      "unknownReport": "Deze planning noemt een rapport dat niet meer bestaat ({{reportId}}).",
+      "ownerMissing": "De eigenaar van deze planning bestaat niet meer.",
+      "ownerAccess": "De eigenaar van de planning mag dit rapport niet meer uitvoeren: {{reason}}",
+      "noRunner": "Dit rapport kan nog niet voor e-mail worden opgemaakt ({{reportId}}).",
+      "reportRefused": "Het rapport kon niet voor de eigenaar lopen: {{reason}}",
+      "noRecipients": "Geen enkele ontvanger van deze planning mag die nog ontvangen.",
+      "deliveryFailed": "Bezorging mislukt: {{reason}}",
+      "unknownCause": "geen reden gegeven",
+      "executionFailed": "Het geplande rapport kon niet worden bezorgd. Probeer het opnieuw of neem contact op met uw beheerder.",
+      "manualEnqueueFailed": "Het rapport kon niet in de wachtrij worden geplaatst. Probeer het opnieuw.",
+      "enqueueFailed": "Het rapport kon niet in de wachtrij worden geplaatst. De bezorging wordt opnieuw geprobeerd.",
+      "runMissing": "De geplande uitvoering is niet voltooid. Mogelijk hebben sommige of alle ontvangers het rapport niet ontvangen."
+    },
+    "rosterScope": {
+      "self": "Dit rapport omvat alleen het werk van de eigenaar van de planning.",
+      "managed": "Dit rapport omvat de eigenaar van de planning en de mensen aan wie deze leidinggeeft."
+    },
+    "filters": {
+      "technicianId": "Technicus",
+      "templateId": "Enquêtesjabloon",
+      "compare": "Vergelijken met de vorige periode",
+      "boardIds": "Borden",
+      "categoryIds": "Categorieën",
+      "unavailable": "Niet-beschikbare optie ({{id}})"
+    },
+    "amountUnits": "Bedragen zijn uitgedrukt in kleine valuta-eenheden (bijvoorbeeld centen).",
+    "labels": {
+      "unknown": "Onbekend",
+      "noPriority": "Geen prioriteit",
+      "unassigned": "Niet toegewezen",
+      "noService": "Geen dienst",
+      "noWorkType": "Geen werktype",
+      "unknownUser": "Onbekende gebruiker"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Projecttaak",
+      "non_billable_category": "Niet-factureerbare categorie",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interactie",
+      "appointment_request": "Afspraakverzoek",
+      "opportunity_step": "Stap in verkoopkans",
+      "co_managed": "Gezamenlijk beheer"
     }
   },
   "arAging": {

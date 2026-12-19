@@ -369,7 +369,7 @@ const ProductsManager: React.FC = () => {
       sortable: false,
       render: (prices: IServicePrice[] | undefined, record) => {
         if (!prices || prices.length === 0) {
-          return formatMoneyCents(Number(record.default_rate ?? 0), 'USD');
+          return record.default_rate == null ? '—' : formatMoneyCents(Number(record.default_rate), 'USD');
         }
         const primary = prices[0];
         const primaryDisplay = formatMoneyCents(Number(primary.rate ?? 0), primary.currency_code);

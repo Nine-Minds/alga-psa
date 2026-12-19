@@ -15,6 +15,7 @@ import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { assertReportAccess } from '../catalog/assertReportAccess';
+import { reportTimeZone } from '../lib/reportExecutionClock';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { assertTenantTierAccess } from '@alga-psa/licensing';
@@ -97,7 +98,8 @@ export const getClientServiceSummaryReport = withAuth(
       if (outOfScope) return outOfScope;
 
       const timeZone = requestedWindow.range
-        ? await resolveEffectiveTimeZone(knex, tenant, user.user_id)
+        ? reportTimeZone(tenant, requestedWindow.range.timeZone)
+          ?? await resolveEffectiveTimeZone(knex, tenant, user.user_id)
         : 'UTC';
       const reportWindow = requestedWindow.range
         ? clampReportRangeToToday(requestedWindow, localDateForInstant(new Date(), timeZone).toString())

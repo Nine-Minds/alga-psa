@@ -134,6 +134,7 @@ export interface PricingScheduleRateRow {
 
 export interface UnitPricingRevisionRateRow {
   revision_id?: string | null;
+  client_contract_id?: string | null;
   service_id: string;
   config_id: string;
   effective_period_start: string | Date;
@@ -171,6 +172,8 @@ export interface ResolveFixedLineRateInput {
   currency: string;
   /** Tenant's default currency; gates the `catalog_legacy` fallback. */
   tenantDefaultCurrency?: string | null;
+  /** Optional assignment scope for shared-template unit revisions. */
+  clientContractId?: string | null;
 }
 
 export interface ResolveFixedLineRateResult {
@@ -253,25 +256,37 @@ function quantityOf(service: PlanServiceRateRow): number {
 }
 
 function effectiveUnitPricingRevision(
-  input: Pick<ResolveFixedLineRateInput, "period" | "revisions">,
+  input: Pick<ResolveFixedLineRateInput, "period" | "revisions" | "clientContractId">,
   service: PlanServiceRateRow,
 ): UnitPricingRevisionRateRow | null {
+  const scopeId = input.clientContractId ?? null;
   const applicable = input.revisions
-    .filter(
-      (revision) =>
+    .filter((revision) => {
+      const revScope = revision.client_contract_id ?? null;
+      if (revScope !== null && (scopeId === null || revScope !== scopeId)) {
+        return false;
+      }
+      return (
         revision.service_id === service.service_id &&
         revision.config_id === service.config_id &&
         compareCalendarDates(
           toCalendarDate(revision.effective_period_start),
           input.period.start,
-        ) <= 0,
-    )
+        ) <= 0
+      );
+    })
     .sort((a, b) => {
       const byDate = compareCalendarDates(
         toCalendarDate(b.effective_period_start),
         toCalendarDate(a.effective_period_start),
       );
       if (byDate !== 0) return byDate;
+      const byScope =
+        Number((b.client_contract_id ?? null) !== null) -
+        Number((a.client_contract_id ?? null) !== null);
+      if (byScope !== 0) return byScope;
+      const byVersion = Number(b.version ?? 1) - Number(a.version ?? 1);
+      if (byVersion !== 0) return byVersion;
       return compareCalendarDates(
         timestampCalendarDate(b.created_at ?? ""),
         timestampCalendarDate(a.created_at ?? ""),
@@ -285,7 +300,7 @@ function effectiveUnitPricingRevision(
  * revisions and the invoice legacy minimum for products without a revision.
  */
 export function resolveEffectiveMemberQuantity(
-  input: Pick<ResolveFixedLineRateInput, "period" | "revisions">,
+  input: Pick<ResolveFixedLineRateInput, "period" | "revisions" | "clientContractId">,
   service: PlanServiceRateRow,
 ): number {
   const revision = effectiveUnitPricingRevision(input, service);
@@ -332,7 +347,7 @@ function eligibleLegacyDefaultRate(
 export function resolveMemberRate(
   input: Pick<
     ResolveFixedLineRateInput,
-    "period" | "currency" | "revisions" | "catalogPrices" | "tenantDefaultCurrency"
+    "period" | "currency" | "revisions" | "catalogPrices" | "tenantDefaultCurrency" | "clientContractId"
   >,
   service: PlanServiceRateRow,
 ): ResolvedRate {

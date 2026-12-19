@@ -94,12 +94,20 @@ export type QuoteTermsBlockContent = Array<Record<string, unknown>>;
 export interface IQuoteDecisionSummary {
   decision_id: string;
   decision: 'accepted' | 'rejected';
-  method: 'portal' | 'email_link' | 'msp_marked';
+  method: 'portal' | 'email_link' | 'msp_marked' | 'external';
   signer_name?: string | null;
   signer_email?: string | null;
   signer_title?: string | null;
   comment?: string | null;
   decided_at: ISO8601String;
+}
+
+/** The outside quoting tool an imported, already ordered quote came from. MSP-side only. */
+export interface IQuoteExternalSource {
+  system: string;
+  external_quote_id: string;
+  external_number: string | null;
+  url: string | null;
 }
 
 export interface IQuote extends TenantEntity {
@@ -138,6 +146,8 @@ export interface IQuote extends TenantEntity {
   accepted_by_name?: string | null;
   /** Decision audit rows, newest first (from quote_decisions). Populated by getQuote. */
   decisions?: IQuoteDecisionSummary[];
+  /** Loaded by the MSP quote detail only; never part of the document, email or client portal. */
+  external_source?: IQuoteExternalSource | null;
   rejected_at?: ISO8601String | null;
   rejection_reason?: string | null;
   cancelled_at?: ISO8601String | null;
@@ -201,7 +211,7 @@ export interface QuoteConversionPreviewDiscount {
 
 export interface QuoteConversionPreview {
   quote_id: string;
-  available_actions: Array<'contract' | 'invoice' | 'both'>;
+  available_actions: Array<'contract' | 'invoice' | 'both' | 'sales_order'>;
   /** An existing sales order must be reconciled before creating the remaining invoice. */
   invoice_error?: string | null;
   /** Set when a recurring item cannot become a billable contract line; contract conversion is unavailable. */

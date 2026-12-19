@@ -225,3 +225,19 @@ describe('/msp/reports/[reportId] refusals', () => {
    resolveSubjectMock.mockResolvedValue(subject({ tier: 'solo' }));
    await expect(render('client-service-summary')).rejects.toBe(NOT_FOUND);
  });
+
+it('validates scheduled context before passing it into the live hub', async () => {
+  const context = { clientId: '11111111-1111-4111-8111-111111111111', filters: { compare: true } };
+  const page = (raw: string) => ReportPage({ params: Promise.resolve({ reportId: 'spend-by-billing-profile' }), searchParams: Promise.resolve({ context: raw }) });
+  expect((await page(JSON.stringify(context))).props.initialContext).toEqual(context);
+  expect((await page(JSON.stringify({ ...context, filters: { compare: 'invalid' } }))).props.initialContext).toBeUndefined();
+});
+
+it.each(['America/New_York', 'Invalid/Region'])('validates the scheduled link timezone %s', async timeZone => {
+  const range = { from: '2026-03-01', to: '2026-03-31' };
+  const element = await ReportPage({
+    params: Promise.resolve({ reportId: 'inventory-write-offs' }),
+    searchParams: Promise.resolve({ ...range, timeZone }),
+  });
+  expect(element.props.initialRange).toEqual(timeZone === 'Invalid/Region' ? range : { ...range, timeZone });
+});

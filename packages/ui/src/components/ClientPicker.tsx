@@ -43,7 +43,7 @@ interface ClientPickerProps {
    * in-memory picker, which is only intended for small, pre-filtered lists.
    * Ignored when `searchClients` is set.
    */
-  clients?: IClient[];
+  clients?: Array<Pick<IClient, 'client_id' | 'client_name' | 'client_type' | 'is_inactive'> & Partial<Pick<IClient, 'displayTags'>>>;
   /**
    * Async mode: server-side search override (e.g. `searchClientsForPicker`). Optional; the
    * MSP shells supply it through `ClientPickerSearchProvider`. The picker pages,

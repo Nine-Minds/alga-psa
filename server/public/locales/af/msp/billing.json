@@ -287,7 +287,8 @@
       "fixedAmount": "Vaste bedrag"
     },
     "errors": {
-      "serviceRequired": "Wys ’n diens aan hierdie heffing toe voordat u stoor."
+      "serviceRequired": "Wys ’n diens aan hierdie heffing toe voordat u stoor.",
+      "priceRequired": "Hierdie item het geen katalogusprys nie. Voer ’n tarief in voordat u stoor."
     }
   },
   "contractLineServices": {
