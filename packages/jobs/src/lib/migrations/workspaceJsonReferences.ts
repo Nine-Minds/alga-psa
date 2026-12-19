@@ -20,8 +20,14 @@ const DOCUMENTS: Readonly<Record<string, readonly string[]>> = {
   hour_block_history: ['details'],
 };
 
-/** `null`: an identity of something that deliberately stays behind; it is cleared. */
-const KEYS: Readonly<Record<string, AmpEntityType | null>> = {
+/**
+ * Every key a product writer stores an identity under; `workspaceJsonWriters.test.ts`
+ * reads the writers and fails on one that is missing here.
+ * `null`: an identity of something that deliberately stays behind; it is cleared.
+ * `'text'`: an identifier another system issued. It names no Alga record and
+ * travels as written, even when it happens to be a UUID.
+ */
+const KEYS: Readonly<Record<string, AmpEntityType | null | 'text'>> = {
   serviceId: 'services',
   service_id: 'services',
   contract_line_id: 'contract_lines',
@@ -31,7 +37,9 @@ const KEYS: Readonly<Record<string, AmpEntityType | null>> = {
   to_client_contract_id: 'client_contracts',
   client_contract_id: 'client_contracts',
   contract_id: 'billing_contracts',
+  tax_rate_id: 'tax_rates',
   item_id: 'invoice_charges',
+  itemId: 'invoice_charges',
   source_item_id: 'invoice_charges',
   source_invoice_charge_id: 'invoice_charges',
   confirmed_overlap_item_ids: 'invoice_charges',
@@ -39,22 +47,36 @@ const KEYS: Readonly<Record<string, AmpEntityType | null>> = {
   invoice_id: 'invoices',
   source_invoice_id: 'invoices',
   converted_invoice_id: 'invoices',
+  releasedInvoiceId: 'invoices',
   quote_id: 'quotes',
   source_quote_id: 'quotes',
   revised_quote_id: 'quotes',
+  supersededByQuoteId: 'quotes',
   selected_optional_quote_item_ids: 'quote_items',
   deselected_optional_quote_item_ids: 'quote_items',
   decision_id: 'quote_decisions',
   contact_id: 'contacts',
   project_id: 'projects',
   document_id: 'documents',
-  // Emailed links, delivery claims, materials and sales orders are not carried.
+  accepted_by: 'people',
+  time_entry_ids: 'time_records',
+  // Emailed links, delivery claims, materials, sales orders and mid-period adjustments are not carried.
   link_id: null,
   claim_id: null,
   material_ids: null,
   so_id: null,
+  salesOrderId: null,
+  adjustmentId: null,
+  // Issued by the email provider, and by the quoting tool an order came from.
+  message_id: 'text',
+  external_quote_id: 'text',
 };
-const WORK_ITEMS: Readonly<Record<string, AmpEntityType>> = { ticket: 'tickets', project_task: 'work_items', ad_hoc: 'calendar_entries' };
+/** Keys whose record type is named by a sibling key. */
+const TYPED_KEYS: Readonly<Record<string, { type: string; targets: Readonly<Record<string, AmpEntityType>> }>> = {
+  workItemId: { type: 'workItemType', targets: { ticket: 'tickets', project_task: 'work_items', ad_hoc: 'calendar_entries' } },
+  parent_id: { type: 'parent_type', targets: { ticket: 'tickets', project: 'projects' } },
+};
+export const jsonReferenceKeys: ReadonlySet<string> = new Set([...Object.keys(KEYS), ...Object.keys(TYPED_KEYS)]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const jsonReferenceDocuments = (entity: string): readonly string[] => DOCUMENTS[entity] ?? [];
@@ -73,11 +95,14 @@ export function mapJsonReferences(column: string, document: unknown, map: MapRef
     if (value !== null && typeof value === 'object') {
       const record = value as Record<string, unknown>;
       return Object.fromEntries(Object.entries(record).map(([key, item]) => {
-        if (key === 'workItemId') {
-          const target = WORK_ITEMS[String(record.workItemType)];
+        if (Object.hasOwn(TYPED_KEYS, key)) {
+          const { type, targets } = TYPED_KEYS[key];
+          const target = targets[String(record[type])];
           return [key, target ? reference(target, item) : item === null ? null : (unknown?.(), null)];
         }
-        return [key, Object.hasOwn(KEYS, key) ? reference(KEYS[key], item) : walk(item)];
+        if (!Object.hasOwn(KEYS, key)) return [key, walk(item)];
+        const target = KEYS[key];
+        return [key, target === 'text' ? item : reference(target, item)];
       }));
     }
     if (typeof value === 'string' && UUID.test(value)) { unknown?.(); return null; }
