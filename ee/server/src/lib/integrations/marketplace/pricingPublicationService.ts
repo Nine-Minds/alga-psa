@@ -328,6 +328,21 @@ export async function recordPricingReviewIssue(
     const tables = marketplacePricingPublicationTables(trx, tenant);
     const nowIso = new Date().toISOString();
 
+    const updatePayload = (currentCount: number, existingRow: MarketplacePricingReviewIssueRow) => ({
+      assignment_id: draft.assignmentId ?? existingRow.assignment_id,
+      policy_id: draft.policyId ?? existingRow.policy_id,
+      policy_version_id: draft.policyVersionId ?? existingRow.policy_version_id,
+      decision_id: draft.decisionId ?? existingRow.decision_id,
+      supplier_offer_id: draft.supplierOfferId ?? existingRow.supplier_offer_id,
+      cost_entry_id: draft.costEntryId ?? existingRow.cost_entry_id,
+      summary: draft.summary,
+      remediation_guidance: draft.remediationGuidance,
+      details: JSON.stringify(draft.details) as unknown as Record<string, unknown>,
+      occurrence_count: currentCount + 1,
+      last_detected_at: nowIso,
+      updated_at: nowIso,
+    });
+
     const existing = await tables
       .reviewIssues()
       .where({ issue_fingerprint: issueFingerprint, status: 'open' })
@@ -338,57 +353,50 @@ export async function recordPricingReviewIssue(
       const [updated] = await tables
         .reviewIssues()
         .where({ issue_id: existing.issue_id })
-        .update({
-          assignment_id: draft.assignmentId ?? existing.assignment_id,
-          policy_id: draft.policyId ?? existing.policy_id,
-          policy_version_id: draft.policyVersionId ?? existing.policy_version_id,
-          decision_id: draft.decisionId ?? existing.decision_id,
-          supplier_offer_id: draft.supplierOfferId ?? existing.supplier_offer_id,
-          cost_entry_id: draft.costEntryId ?? existing.cost_entry_id,
-          summary: draft.summary,
-          remediation_guidance: draft.remediationGuidance,
-          details: JSON.stringify(draft.details) as unknown as Record<string, unknown>,
-          occurrence_count: Number(existing.occurrence_count) + 1,
-          last_detected_at: nowIso,
-          updated_at: nowIso,
-        })
+        .update(updatePayload(Number(existing.occurrence_count), existing))
         .returning('*');
       return { issue: updated, created: false };
     }
 
+    // Wrap the insert in a nested savepoint so a concurrent 23505 rolls back
+    // only the savepoint and never leaves the outer PostgreSQL transaction in
+    // an aborted (25P02) state before the fallback SELECT/UPDATE.
     try {
-      const [inserted] = await tables
-        .reviewIssues()
-        .insert({
-          tenant,
-          issue_fingerprint: issueFingerprint,
-          issue_code: draft.issueCode,
-          status: 'open',
-          scope_kind: draft.scopeKind,
-          service_id: draft.serviceId,
-          client_contract_id: draft.clientContractId,
-          contract_line_id: draft.contractLineId,
-          config_id: draft.configId,
-          assignment_id: draft.assignmentId,
-          policy_id: draft.policyId,
-          policy_version_id: draft.policyVersionId,
-          decision_id: draft.decisionId,
-          supplier_offer_id: draft.supplierOfferId,
-          cost_entry_id: draft.costEntryId,
-          effective_date: draft.effectiveDate,
-          currency_code: draft.currencyCode,
-          conflicting_entity_type: draft.conflictingEntityType,
-          conflicting_entity_id: draft.conflictingEntityId,
-          summary: draft.summary,
-          remediation_guidance: draft.remediationGuidance,
-          details: JSON.stringify(draft.details) as unknown as Record<string, unknown>,
-          occurrence_count: 1,
-          first_detected_at: nowIso,
-          last_detected_at: nowIso,
-          created_at: nowIso,
-          updated_at: nowIso,
-        })
-        .returning('*');
+      const inserted = await trx.transaction(async (sp) => {
+        const [row] = await marketplacePricingPublicationTables(sp, tenant)
+          .reviewIssues()
+          .insert({
+            tenant,
+            issue_fingerprint: issueFingerprint,
+            issue_code: draft.issueCode,
+            status: 'open',
+            scope_kind: draft.scopeKind,
+            service_id: draft.serviceId,
+            client_contract_id: draft.clientContractId,
+            contract_line_id: draft.contractLineId,
+            config_id: draft.configId,
+            assignment_id: draft.assignmentId,
+            policy_id: draft.policyId,
+            policy_version_id: draft.policyVersionId,
+            decision_id: draft.decisionId,
+            supplier_offer_id: draft.supplierOfferId,
+            cost_entry_id: draft.costEntryId,
+            effective_date: draft.effectiveDate,
+            currency_code: draft.currencyCode,
+            conflicting_entity_type: draft.conflictingEntityType,
+            conflicting_entity_id: draft.conflictingEntityId,
+            summary: draft.summary,
+            remediation_guidance: draft.remediationGuidance,
+            details: JSON.stringify(draft.details) as unknown as Record<string, unknown>,
+            occurrence_count: 1,
+            first_detected_at: nowIso,
+            last_detected_at: nowIso,
+            created_at: nowIso,
+            updated_at: nowIso,
+          })
+          .returning('*');
+        return row;
+      });
       return { issue: inserted, created: true };
     } catch (error) {
       const dbErr = error as { code?: string; constraint?: string };
@@ -400,16 +408,13 @@ export async function recordPricingReviewIssue(
         const raced = await tables
           .reviewIssues()
           .where({ issue_fingerprint: issueFingerprint, status: 'open' })
+          .forUpdate()
           .first();
         if (raced) {
           const [updated] = await tables
             .reviewIssues()
             .where({ issue_id: raced.issue_id })
-            .update({
-              occurrence_count: Number(raced.occurrence_count) + 1,
-              last_detected_at: nowIso,
-              updated_at: nowIso,
-            })
+            .update(updatePayload(Number(raced.occurrence_count), raced))
             .returning('*');
           return { issue: updated, created: false };
         }
@@ -1601,48 +1606,59 @@ export async function applyCatalogPricingPublication(
 
     const nowIso = new Date().toISOString();
     const authMode = assertPublicationAuthMode(input.authorization.mode);
-    const [publication] = await marketplacePricingPublicationTables(trx, tenant)
-      .publications()
-      .insert({
-        tenant,
-        publication_fingerprint: core.publicationFingerprint!,
-        decision_id: decision.decision_id,
-        decision_fingerprint: decision.decision_fingerprint,
-        scope_kind: 'product',
-        target_kind: 'catalog_price',
-        service_id: input.serviceId,
-        client_contract_id: null,
-        contract_line_id: null,
-        config_id: null,
-        assignment_id: core.evaluation.assignment?.assignment_id ?? null,
-        policy_id: core.evaluation.policy?.policy_id ?? null,
-        policy_version_id: core.evaluation.policyVersion?.policy_version_id ?? null,
-        policy_version_number: core.evaluation.policyVersion?.version_number ?? null,
-        authorization_mode: authMode,
-        authorized_by: input.authorization.actorUserId?.trim() || null,
-        preview_token: input.expectedPreviewToken ?? core.previewToken,
-        resolved_effective_date: core.resolvedEffectiveDate!,
-        currency_code: core.currencyCode!,
-        sell_unit_rate_minor_units: core.sellUnitRateMinorUnits!,
-        preserved_quantity: null,
-        price_policy: null,
-        service_price_id: writtenPriceRow?.price_id ? String(writtenPriceRow.price_id) : null,
-        default_rate_updated: defaultRateUpdated,
-        revision_id: null,
-        revision_version: null,
-        status: 'applied',
-        impact_summary: JSON.stringify(
-          summarizeCatalogImpact(core.impact)
-        ) as unknown as Record<string, unknown>,
-        metadata: JSON.stringify({
-          authorizationReason: input.authorization.authorizationReason ?? null,
-          ...(input.metadata ?? {}),
-        }) as unknown as Record<string, unknown>,
-        published_at: nowIso,
-        created_at: nowIso,
-        updated_at: nowIso,
-      })
-      .returning('*');
+    const catalogPubFields = {
+      decision_id: decision.decision_id,
+      decision_fingerprint: decision.decision_fingerprint,
+      assignment_id: core.evaluation.assignment?.assignment_id ?? null,
+      policy_id: core.evaluation.policy?.policy_id ?? null,
+      policy_version_id: core.evaluation.policyVersion?.policy_version_id ?? null,
+      policy_version_number: core.evaluation.policyVersion?.version_number ?? null,
+      authorization_mode: authMode,
+      authorized_by: input.authorization.actorUserId?.trim() || null,
+      preview_token: input.expectedPreviewToken ?? core.previewToken,
+      service_price_id: writtenPriceRow?.price_id ? String(writtenPriceRow.price_id) : null,
+      default_rate_updated: defaultRateUpdated,
+      status: 'applied' as const,
+      impact_summary: JSON.stringify(
+        summarizeCatalogImpact(core.impact)
+      ) as unknown as Record<string, unknown>,
+      metadata: JSON.stringify({
+        authorizationReason: input.authorization.authorizationReason ?? null,
+        ...(input.metadata ?? {}),
+      }) as unknown as Record<string, unknown>,
+      published_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    const pubTables = marketplacePricingPublicationTables(trx, tenant);
+    const [publication] = core.existingPublication
+      ? await pubTables
+          .publications()
+          .where({ publication_id: core.existingPublication.publication_id })
+          .update(catalogPubFields)
+          .returning('*')
+      : await pubTables
+          .publications()
+          .insert({
+            tenant,
+            publication_fingerprint: core.publicationFingerprint!,
+            scope_kind: 'product',
+            target_kind: 'catalog_price',
+            service_id: input.serviceId,
+            client_contract_id: null,
+            contract_line_id: null,
+            config_id: null,
+            resolved_effective_date: core.resolvedEffectiveDate!,
+            currency_code: core.currencyCode!,
+            sell_unit_rate_minor_units: core.sellUnitRateMinorUnits!,
+            preserved_quantity: null,
+            price_policy: null,
+            revision_id: null,
+            revision_version: null,
+            created_at: nowIso,
+            ...catalogPubFields,
+          })
+          .returning('*');
 
     return {
       status: 'applied',
@@ -2840,10 +2856,68 @@ export async function applyContractItemPricingPublication(
       const decision = persistedEval.decision!;
 
       if (core.existingPublication) {
+        const tokenMatchesOriginalOrCurrent =
+          input.expectedPreviewToken == null ||
+          input.expectedPreviewToken === core.existingPublication.preview_token ||
+          input.expectedPreviewToken === core.previewToken;
+        const versionMatches =
+          input.expectedPolicyVersionId == null ||
+          input.expectedPolicyVersionId === core.existingPublication.policy_version_id;
+        const assignmentMatches =
+          input.expectedAssignmentId == null ||
+          input.expectedAssignmentId === core.existingPublication.assignment_id;
+        const decisionMatches =
+          input.expectedDecisionFingerprint == null ||
+          input.expectedDecisionFingerprint === core.existingPublication.decision_fingerprint;
+
+        if (
+          tokenMatchesOriginalOrCurrent &&
+          versionMatches &&
+          assignmentMatches &&
+          decisionMatches
+        ) {
+          return {
+            status: 'noop_fixed',
+            alreadyApplied: true,
+            reusedExisting: true,
+            clientContractId: input.clientContractId,
+            contractLineId: input.contractLineId,
+            serviceId: input.serviceId,
+            configId: core.configId,
+            resolvedEffectiveDate: core.resolvedEffectiveDate,
+            currencyCode: core.currencyCode,
+            sellUnitRateMinorUnits: core.sellUnitRateMinorUnits,
+            preservedQuantity: core.standingQuantity,
+            previewToken: core.previewToken,
+            decision,
+            publication: core.existingPublication,
+            revision: null,
+            issues: [],
+          };
+        }
+      }
+
+      const noopContext: ReviewIssueScopeContext = {
+        ...issueContext,
+        decisionId: decision.decision_id,
+      };
+      const noopConcurrencyIssue = detectConcurrentPolicyEditIssue({
+        expectedPreviewToken: input.expectedPreviewToken,
+        expectedPolicyVersionId: input.expectedPolicyVersionId,
+        expectedAssignmentId: input.expectedAssignmentId,
+        expectedDecisionFingerprint: input.expectedDecisionFingerprint,
+        actualPreviewToken: core.previewToken!,
+        actualPolicyVersionId: core.evaluation.policyVersion?.policy_version_id ?? null,
+        actualAssignmentId: core.evaluation.assignment?.assignment_id ?? null,
+        actualDecisionFingerprint: core.evaluation.decisionFingerprint!,
+        context: noopContext,
+      });
+      if (noopConcurrencyIssue) {
+        const persistedIssues = await persistIssueDrafts(trx, tenant, [noopConcurrencyIssue]);
         return {
-          status: 'noop_fixed',
-          alreadyApplied: true,
-          reusedExisting: true,
+          status: 'blocked',
+          alreadyApplied: false,
+          reusedExisting: false,
           clientContractId: input.clientContractId,
           contractLineId: input.contractLineId,
           serviceId: input.serviceId,
@@ -2854,54 +2928,64 @@ export async function applyContractItemPricingPublication(
           preservedQuantity: core.standingQuantity,
           previewToken: core.previewToken,
           decision,
-          publication: core.existingPublication,
+          publication: null,
           revision: null,
-          issues: [],
+          issues: persistedIssues,
         };
       }
 
       const nowIso = new Date().toISOString();
-      const [publication] = await marketplacePricingPublicationTables(trx, tenant)
-        .publications()
-        .insert({
-          tenant,
-          publication_fingerprint: core.publicationFingerprint!,
-          decision_id: decision.decision_id,
-          decision_fingerprint: decision.decision_fingerprint,
-          scope_kind: 'contract_item',
-          target_kind: 'contract_item_revision',
-          service_id: input.serviceId,
-          client_contract_id: input.clientContractId,
-          contract_line_id: input.contractLineId,
-          config_id: core.configId,
-          assignment_id: core.evaluation.assignment?.assignment_id ?? null,
-          policy_id: core.evaluation.policy?.policy_id ?? null,
-          policy_version_id: core.evaluation.policyVersion?.policy_version_id ?? null,
-          policy_version_number: core.evaluation.policyVersion?.version_number ?? null,
-          authorization_mode: assertPublicationAuthMode(input.authorization.mode),
-          authorized_by: input.authorization.actorUserId?.trim() || null,
-          preview_token: input.expectedPreviewToken ?? core.previewToken,
-          resolved_effective_date: core.resolvedEffectiveDate!,
-          currency_code: core.currencyCode!,
-          sell_unit_rate_minor_units: core.sellUnitRateMinorUnits!,
-          preserved_quantity: core.standingQuantity,
-          price_policy: core.targetPricePolicy,
-          service_price_id: null,
-          default_rate_updated: false,
-          revision_id: core.existingRevisionAtBoundary?.revision_id ?? null,
-          revision_version: core.existingRevisionAtBoundary?.version ?? null,
-          status: 'noop_fixed',
-          impact_summary: JSON.stringify({
-            standingQuantity: core.standingQuantity,
-            currentUnitRateMinorUnits: core.currentUnitRateMinorUnits,
-            preservedFixedAgreement: true,
-          }) as unknown as Record<string, unknown>,
-          metadata: JSON.stringify(input.metadata ?? {}) as unknown as Record<string, unknown>,
-          published_at: nowIso,
-          created_at: nowIso,
-          updated_at: nowIso,
-        })
-        .returning('*');
+      const noopPubFields = {
+        decision_id: decision.decision_id,
+        decision_fingerprint: decision.decision_fingerprint,
+        assignment_id: core.evaluation.assignment?.assignment_id ?? null,
+        policy_id: core.evaluation.policy?.policy_id ?? null,
+        policy_version_id: core.evaluation.policyVersion?.policy_version_id ?? null,
+        policy_version_number: core.evaluation.policyVersion?.version_number ?? null,
+        authorization_mode: assertPublicationAuthMode(input.authorization.mode),
+        authorized_by: input.authorization.actorUserId?.trim() || null,
+        preview_token: input.expectedPreviewToken ?? core.previewToken,
+        preserved_quantity: core.standingQuantity,
+        price_policy: core.targetPricePolicy,
+        revision_id: core.existingRevisionAtBoundary?.revision_id ?? null,
+        revision_version: core.existingRevisionAtBoundary?.version ?? null,
+        status: 'noop_fixed' as const,
+        impact_summary: JSON.stringify({
+          standingQuantity: core.standingQuantity,
+          currentUnitRateMinorUnits: core.currentUnitRateMinorUnits,
+          preservedFixedAgreement: true,
+        }) as unknown as Record<string, unknown>,
+        metadata: JSON.stringify(input.metadata ?? {}) as unknown as Record<string, unknown>,
+        published_at: nowIso,
+        updated_at: nowIso,
+      };
+      const noopTables = marketplacePricingPublicationTables(trx, tenant);
+      const [publication] = core.existingPublication
+        ? await noopTables
+            .publications()
+            .where({ publication_id: core.existingPublication.publication_id })
+            .update(noopPubFields)
+            .returning('*')
+        : await noopTables
+            .publications()
+            .insert({
+              tenant,
+              publication_fingerprint: core.publicationFingerprint!,
+              scope_kind: 'contract_item',
+              target_kind: 'contract_item_revision',
+              service_id: input.serviceId,
+              client_contract_id: input.clientContractId,
+              contract_line_id: input.contractLineId,
+              config_id: core.configId,
+              resolved_effective_date: core.resolvedEffectiveDate!,
+              currency_code: core.currencyCode!,
+              sell_unit_rate_minor_units: core.sellUnitRateMinorUnits!,
+              service_price_id: null,
+              default_rate_updated: false,
+              created_at: nowIso,
+              ...noopPubFields,
+            })
+            .returning('*');
 
       return {
         status: 'noop_fixed',
@@ -3084,21 +3168,27 @@ export async function applyContractItemPricingPublication(
         ? 'billed_period_protected'
         : lowerErr.includes('someone else') || lowerErr.includes('another change')
           ? 'pending_manual_revision'
-          : lowerErr.includes('boundary')
-            ? 'billed_period_protected'
-            : 'ineligible_target';
+          : lowerErr.includes('catalog price')
+            ? 'missing_cost'
+            : lowerErr.includes('boundary')
+              ? 'billed_period_protected'
+              : 'ineligible_target';
       const fallbackIssue = buildReviewIssueDraft(enrichedContext, {
         issueCode,
         summary: writerError,
         remediationGuidance:
           issueCode === 'pending_manual_revision'
             ? 'Review the conflicting manual revision at this boundary before retrying publication.'
-            : 'Verify the contract boundary and billing configuration before retrying publication.',
+            : issueCode === 'missing_cost'
+              ? 'Publish a catalog price in the contract currency covering this boundary or choose an explicit unit price override.'
+              : 'Verify the contract boundary and billing configuration before retrying publication.',
         conflictingEntityType:
           issueCode === 'pending_manual_revision'
             ? 'contract_line_unit_pricing_revision'
-            : 'service_period',
-        conflictingEntityId: core.resolvedEffectiveDate,
+            : issueCode === 'missing_cost'
+              ? null
+              : 'service_period',
+        conflictingEntityId: issueCode === 'missing_cost' ? null : core.resolvedEffectiveDate,
         details: { writerError },
       });
       const persistedIssues = await persistIssueDrafts(trx, tenant, [fallbackIssue]);
@@ -3124,53 +3214,63 @@ export async function applyContractItemPricingPublication(
 
     const revision = scheduleResult.revision;
     const nowIso = new Date().toISOString();
-    const [publication] = await marketplacePricingPublicationTables(trx, tenant)
-      .publications()
-      .insert({
-        tenant,
-        publication_fingerprint: core.publicationFingerprint!,
-        decision_id: decision.decision_id,
-        decision_fingerprint: decision.decision_fingerprint,
-        scope_kind: 'contract_item',
-        target_kind: 'contract_item_revision',
-        service_id: input.serviceId,
-        client_contract_id: input.clientContractId,
-        contract_line_id: input.contractLineId,
-        config_id: core.configId,
-        assignment_id: core.evaluation.assignment?.assignment_id ?? null,
-        policy_id: core.evaluation.policy?.policy_id ?? null,
-        policy_version_id: core.evaluation.policyVersion?.policy_version_id ?? null,
-        policy_version_number: core.evaluation.policyVersion?.version_number ?? null,
-        authorization_mode: assertPublicationAuthMode(input.authorization.mode),
-        authorized_by: input.authorization.actorUserId?.trim() || null,
-        preview_token: input.expectedPreviewToken ?? core.previewToken,
-        resolved_effective_date: core.resolvedEffectiveDate!,
-        currency_code: core.currencyCode!,
-        sell_unit_rate_minor_units: core.sellUnitRateMinorUnits!,
-        preserved_quantity: Number(revision.quantity),
-        price_policy: core.targetPricePolicy,
-        service_price_id: null,
-        default_rate_updated: false,
-        revision_id: String(revision.revision_id),
-        revision_version: Number(revision.version ?? 1),
-        status: 'applied',
-        impact_summary: JSON.stringify({
-          standingQuantity: core.standingQuantity,
-          previousUnitRateMinorUnits: core.currentUnitRateMinorUnits,
-          previousPricePolicy: core.currentPricePolicy,
-          newUnitRateMinorUnits:
-            core.targetPricePolicy === 'override' ? core.sellUnitRateMinorUnits : null,
-          newPricePolicy: core.targetPricePolicy,
-        }) as unknown as Record<string, unknown>,
-        metadata: JSON.stringify({
-          authorizationReason: input.authorization.authorizationReason ?? null,
-          ...(input.metadata ?? {}),
-        }) as unknown as Record<string, unknown>,
-        published_at: nowIso,
-        created_at: nowIso,
-        updated_at: nowIso,
-      })
-      .returning('*');
+    const contractPubFields = {
+      decision_id: decision.decision_id,
+      decision_fingerprint: decision.decision_fingerprint,
+      assignment_id: core.evaluation.assignment?.assignment_id ?? null,
+      policy_id: core.evaluation.policy?.policy_id ?? null,
+      policy_version_id: core.evaluation.policyVersion?.policy_version_id ?? null,
+      policy_version_number: core.evaluation.policyVersion?.version_number ?? null,
+      authorization_mode: assertPublicationAuthMode(input.authorization.mode),
+      authorized_by: input.authorization.actorUserId?.trim() || null,
+      preview_token: input.expectedPreviewToken ?? core.previewToken,
+      preserved_quantity: Number(revision.quantity),
+      price_policy: core.targetPricePolicy,
+      revision_id: String(revision.revision_id),
+      revision_version: Number(revision.version ?? 1),
+      status: 'applied' as const,
+      impact_summary: JSON.stringify({
+        standingQuantity: core.standingQuantity,
+        previousUnitRateMinorUnits: core.currentUnitRateMinorUnits,
+        previousPricePolicy: core.currentPricePolicy,
+        newUnitRateMinorUnits:
+          core.targetPricePolicy === 'override' ? core.sellUnitRateMinorUnits : null,
+        newPricePolicy: core.targetPricePolicy,
+      }) as unknown as Record<string, unknown>,
+      metadata: JSON.stringify({
+        authorizationReason: input.authorization.authorizationReason ?? null,
+        ...(input.metadata ?? {}),
+      }) as unknown as Record<string, unknown>,
+      published_at: nowIso,
+      updated_at: nowIso,
+    };
+    const contractPubTables = marketplacePricingPublicationTables(trx, tenant);
+    const [publication] = core.existingPublication
+      ? await contractPubTables
+          .publications()
+          .where({ publication_id: core.existingPublication.publication_id })
+          .update(contractPubFields)
+          .returning('*')
+      : await contractPubTables
+          .publications()
+          .insert({
+            tenant,
+            publication_fingerprint: core.publicationFingerprint!,
+            scope_kind: 'contract_item',
+            target_kind: 'contract_item_revision',
+            service_id: input.serviceId,
+            client_contract_id: input.clientContractId,
+            contract_line_id: input.contractLineId,
+            config_id: core.configId,
+            resolved_effective_date: core.resolvedEffectiveDate!,
+            currency_code: core.currencyCode!,
+            sell_unit_rate_minor_units: core.sellUnitRateMinorUnits!,
+            service_price_id: null,
+            default_rate_updated: false,
+            created_at: nowIso,
+            ...contractPubFields,
+          })
+          .returning('*');
 
     return {
       status: 'applied',

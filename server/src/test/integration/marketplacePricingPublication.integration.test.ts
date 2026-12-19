@@ -598,6 +598,52 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
     const pubsAfterReplay = await listPricingPublications(db, tenant, { serviceId: productId });
     expect(pubsAfterReplay).toHaveLength(1);
 
+    // 4b. Clear future unaffiliated scheduled price via writeServiceCatalogPricing({ scheduled: [] })
+    //     and re-apply the exact same decision: must cleanly re-create the service_prices row and
+    //     update the existing publication ledger row in place without a 23505 duplicate-key error.
+    await db.transaction(async (trx) => {
+      await writeServiceCatalogPricing(trx, tenant, productId, {
+        scheduled: [],
+        today: '2026-06-15',
+      });
+    });
+    expect(
+      await tenantDb(db, tenant)
+        .table('service_prices')
+        .where({ service_id: productId, effective_date: '2026-07-01' })
+        .first()
+    ).toBeUndefined();
+
+    const reappliedAfterClear = await applyCatalogPricingPublication(db, tenant, {
+      serviceId: productId,
+      asOf: '2026-06-15T00:00:00.000Z',
+      today: '2026-06-15',
+      schedule: { servicePeriodBoundaries: ['2026-07-01', '2026-08-01'] },
+      authorization: { mode: 'manual_authorized', authorized: true },
+    });
+    expect(reappliedAfterClear.status).toBe('applied');
+    expect(reappliedAfterClear.alreadyApplied).toBe(false);
+    expect(reappliedAfterClear.reusedExisting).toBe(false);
+    expect(reappliedAfterClear.publication?.publication_id).toBe(
+      applied.publication?.publication_id
+    );
+    expect(reappliedAfterClear.publication?.service_price_id).toBeTruthy();
+    expect(reappliedAfterClear.publication?.service_price_id).not.toBe(
+      applied.publication?.service_price_id
+    );
+    expect(await listPricingPublications(db, tenant, { serviceId: productId })).toHaveLength(1);
+
+    const replayedAfterReapply = await applyCatalogPricingPublication(db, tenant, {
+      serviceId: productId,
+      asOf: '2026-06-15T00:00:00.000Z',
+      today: '2026-06-15',
+      schedule: { servicePeriodBoundaries: ['2026-07-01', '2026-08-01'] },
+      authorization: { mode: 'manual_authorized', authorized: true },
+    });
+    expect(replayedAfterReapply.status).toBe('applied');
+    expect(replayedAfterReapply.alreadyApplied).toBe(true);
+    expect(replayedAfterReapply.reusedExisting).toBe(true);
+
     // 5. Effective-today auto_apply: append v2 with autoApply: true and new cost $84 -> $105 effective today (2026-07-15).
     await createPricingPolicyVersion(db, tenant, {
       policyId: policy.policy_id,
@@ -811,6 +857,31 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
       contentFingerprint: 'fp:ci:84',
     });
 
+    const fixedPreview = await previewContractItemPricingPublication(db, tenant, {
+      clientContractId: clientB.clientContractId,
+      contractLineId: clientB.contractLineId,
+      serviceId: productId,
+      configId: clientB.configId,
+      asOf: '2026-06-25T00:00:00.000Z',
+      schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+    });
+    expect(fixedPreview.status).toBe('noop_fixed');
+    expect(fixedPreview.previewToken).toMatch(/^sha256:/);
+
+    // Stale expectedPreviewToken on noop_fixed must block with concurrent_policy_edit.
+    const fixedStaleBlocked = await applyContractItemPricingPublication(db, tenant, {
+      clientContractId: clientB.clientContractId,
+      contractLineId: clientB.contractLineId,
+      serviceId: productId,
+      configId: clientB.configId,
+      asOf: '2026-06-25T00:00:00.000Z',
+      schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+      authorization: { mode: 'manual_authorized', authorized: true },
+      expectedPreviewToken: 'sha256:stale-noop-fixed-token',
+    });
+    expect(fixedStaleBlocked.status).toBe('blocked');
+    expect(fixedStaleBlocked.issues[0].issue_code).toBe('concurrent_policy_edit');
+
     const fixedApply = await applyContractItemPricingPublication(db, tenant, {
       clientContractId: clientB.clientContractId,
       contractLineId: clientB.contractLineId,
@@ -819,14 +890,45 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
       asOf: '2026-06-25T00:00:00.000Z',
       schedule: { servicePeriodBoundaries: ['2026-07-01'] },
       authorization: { mode: 'manual_authorized', authorized: true },
+      expectedPreviewToken: fixedPreview.previewToken,
     });
     expect(fixedApply.status).toBe('noop_fixed');
+    expect(fixedApply.alreadyApplied).toBe(false);
     expect(fixedApply.revision).toBeNull();
     expect(
       await tenantDb(db, tenant)
         .table('contract_line_unit_pricing_revisions')
         .where({ contract_line_id: clientB.contractLineId })
     ).toHaveLength(0);
+
+    // Replaying noop_fixed with original token reuses existing publication; stale token still blocks.
+    const fixedReplay = await applyContractItemPricingPublication(db, tenant, {
+      clientContractId: clientB.clientContractId,
+      contractLineId: clientB.contractLineId,
+      serviceId: productId,
+      configId: clientB.configId,
+      asOf: '2026-06-25T00:00:00.000Z',
+      schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+      authorization: { mode: 'manual_authorized', authorized: true },
+      expectedPreviewToken: fixedPreview.previewToken,
+    });
+    expect(fixedReplay.status).toBe('noop_fixed');
+    expect(fixedReplay.alreadyApplied).toBe(true);
+    expect(fixedReplay.reusedExisting).toBe(true);
+    expect(fixedReplay.publication?.publication_id).toBe(fixedApply.publication?.publication_id);
+
+    const fixedReplayStale = await applyContractItemPricingPublication(db, tenant, {
+      clientContractId: clientB.clientContractId,
+      contractLineId: clientB.contractLineId,
+      serviceId: productId,
+      configId: clientB.configId,
+      asOf: '2026-06-25T00:00:00.000Z',
+      schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+      authorization: { mode: 'manual_authorized', authorized: true },
+      expectedPreviewToken: 'sha256:stale-after-noop-apply',
+    });
+    expect(fixedReplayStale.status).toBe('blocked');
+    expect(fixedReplayStale.issues[0].issue_code).toBe('concurrent_policy_edit');
 
     // Shared-template client-assignment isolation guard: add a second active client_contract
     // to Client A's contract_id and verify contract-item apply blocks with `shared_template_conflict`.
