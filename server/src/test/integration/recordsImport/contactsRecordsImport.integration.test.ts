@@ -80,6 +80,27 @@ describe('contacts CSV import', () => {
     expect((await contact('dee@x.example')).work_arrangement).toBeNull();
   });
 
+  it('on update keeps the phones and addresses a short row lacks, and clears those of blank cells', async () => {
+    const stored = (name: string) => ({
+      full_name: name, email: `${name}@short.example`, phone_number: '+12125550107',
+      additional_email_addresses: [{ email_address: `${name}.home@short.example`, canonical_type: 'personal', display_order: 0 }],
+    });
+    await run([stored('short'), stored('blank')]);
+    const result = await run([
+      stored('long'),
+      { full_name: 'short', email: 'short@short.example', phone_number: undefined, additional_email_addresses: undefined },
+      { full_name: 'blank', email: 'blank@short.example', phone_number: '', additional_email_addresses: [] },
+    ], true);
+    expect(outcomes(result)).toEqual(['created', 'updated', 'updated']);
+    const kept = async (index: number) => {
+      const where = { tenant, contact_name_id: result.rows[index].recordId! };
+      return [await db('contact_phone_numbers').where(where).pluck('phone_number'),
+        await db('contact_additional_email_addresses').where(where).pluck('email_address')];
+    };
+    expect(await kept(1)).toEqual([['+12125550107'], ['short.home@short.example']]);
+    expect(await kept(2)).toEqual([[], []]);
+  });
+
   it('stores extra addresses, labels, phones, locations and tags, and replaces the tags on update', async () => {
     const locationId = (await db('client_locations').insert({
       tenant, location_id: db.raw('gen_random_uuid()'), client_id: clientId, location_name: 'Warehouse',

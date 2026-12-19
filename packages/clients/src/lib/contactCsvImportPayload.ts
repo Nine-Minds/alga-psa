@@ -46,7 +46,8 @@ export function buildContactCsvImportRows(
     const parsedPrimaryEmailType = record.primary_email_type
       ? parseContactCsvEmailType(record.primary_email_type)
       : {};
-    const parsedAdditionalEmailRows = Object.prototype.hasOwnProperty.call(record, 'additional_email_addresses')
+    // Undefined when the column is unmapped or the row ends before it; only a cell that is there states the list.
+    const parsedAdditionalEmailRows = record.additional_email_addresses !== undefined
       ? parseContactCsvAdditionalEmailAddresses(record.additional_email_addresses, record.email).rows
       : undefined;
 

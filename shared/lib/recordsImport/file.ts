@@ -2,8 +2,9 @@
  * The file a records import reads: a UTF-8 CSV with the record type's own field names as headers, written by
  * the screen after the user confirmed the mapping. The worker therefore guesses nothing.
  *
- * A field without a column was not mapped. A `text` cell is taken as it stands, so a blank one means "mapped but
- * empty". A `json` cell carries a list, flag or null; a blank one means the row says nothing about that field.
+ * A field without a column was not mapped. An empty cell without quotes means the row says nothing about that field,
+ * such as a row of the user's file that ends early; an update leaves the stored value alone. A quoted `text` cell is
+ * taken as it stands, so `""` means "mapped but empty". A `json` cell carries a list, flag or null.
  *
  * Free of server imports: the browser writes the file, the worker reads it.
  */
@@ -35,24 +36,28 @@ export function serializeRecordsImportFile(
   const cell = (row: Record<string, unknown>, field: string): string => {
     const value = row[field];
     if (value === undefined) return '';
-    if (fields[field] === 'json') return JSON.stringify(value);
-    return value === null ? '' : String(value);
+    if (fields[field] === 'json') return quoted(JSON.stringify(value));
+    return quoted(value === null ? '' : String(value));
   };
   const lines = [[...columns, RECORDS_IMPORT_ROW_COLUMN].map(quoted).join(',')];
   records.forEach((row, index) => {
-    lines.push([...columns.map((field) => cell(row, field)), String(rowNumbers?.[index] ?? index + 1)].map(quoted).join(','));
+    lines.push([...columns.map((field) => cell(row, field)), quoted(String(rowNumbers?.[index] ?? index + 1))].join(','));
   });
   return `${lines.join('\r\n')}\r\n`;
 }
 
-/** Splits CSV text into records, holding no more than one chunk and one record at a time. */
-async function* csvRecords(chunks: AsyncIterable<string>, maxRecordLength: number): AsyncGenerator<string[]> {
-  let record: string[] = [];
+/**
+ * Splits CSV text into records, holding no more than one chunk and one record at a time. An empty cell without quotes
+ * is undefined.
+ */
+async function* csvRecords(chunks: AsyncIterable<string>, maxRecordLength: number): AsyncGenerator<Array<string | undefined>> {
+  let record: Array<string | undefined> = [];
   let cell = '';
+  let wasQuoted = false;
   let inQuotes = false;
   let quoteSeen = false; // a quote inside a quoted cell: it closes the cell unless another one follows
   let length = 0;
-  const endCell = () => { record.push(cell); cell = ''; };
+  const endCell = () => { record.push(cell === '' && !wasQuoted ? undefined : cell); cell = ''; wasQuoted = false; };
   for await (const chunk of chunks) {
     for (const char of chunk) {
       if ((length += char.length) > maxRecordLength) throw new RecordsImportFileError('row_too_large', 'A row is too large to import.');
@@ -64,7 +69,7 @@ async function* csvRecords(chunks: AsyncIterable<string>, maxRecordLength: numbe
       if (inQuotes) {
         if (char === '"') quoteSeen = true;
         else cell += char;
-      } else if (char === '"' && cell === '') inQuotes = true;
+      } else if (char === '"' && cell === '') inQuotes = wasQuoted = true;
       else if (char === ',') endCell();
       else if (char === '\n') {
         endCell();
@@ -75,7 +80,7 @@ async function* csvRecords(chunks: AsyncIterable<string>, maxRecordLength: numbe
     }
   }
   if (inQuotes && !quoteSeen) throw new RecordsImportFileError('file_unreadable', 'The file ends inside a quoted cell.');
-  if (cell !== '' || record.length > 0) { endCell(); yield record; }
+  if (cell !== '' || wasQuoted || record.length > 0) { endCell(); yield record; }
 }
 
 export interface RecordsImportFileRow {
@@ -93,7 +98,7 @@ export async function* readRecordsImportFile(
   let count = 0;
   for await (const cells of csvRecords(chunks, limits.maxRowBytes * 2)) {
     if (!headers) {
-      headers = cells.map((header, index) => (index === 0 ? header.replace(/^\uFEFF/, '') : header));
+      headers = cells.map((header = '', index) => (index === 0 ? header.replace(/^\uFEFF/, '') : header));
       const unknown = headers.find((header) => header !== RECORDS_IMPORT_ROW_COLUMN && !Object.hasOwn(fields, header));
       if (unknown !== undefined || new Set(headers).size !== headers.length) {
         throw unreadable(`Unexpected column "${unknown ?? ''}" in the import file.`);
@@ -106,7 +111,8 @@ export async function* readRecordsImportFile(
     let rowNumber = count;
     headers.forEach((header, index) => {
       // PostgreSQL cannot store U+0000, and one such character must not refuse the whole file.
-      const text = cells[index].replaceAll('\u0000', '');
+      const text = cells[index]?.replaceAll('\u0000', '');
+      if (text === undefined) return;
       if (header === RECORDS_IMPORT_ROW_COLUMN) {
         if (/^\d{1,9}$/.test(text)) rowNumber = Number(text);
       } else if (fields[header] === 'text') values[header] = text;

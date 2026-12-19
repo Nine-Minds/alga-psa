@@ -160,6 +160,23 @@ describe('clients CSV import', () => {
     expect(await tags('Careful')).toEqual(['Extra', 'VIP']);
   });
 
+  it('on update leaves alone what a short row lacks, next to a row that fills the column', async () => {
+    const stored = { website: 'short.example', client_type: 'individual', client_since: '2010-01-02', notes: 'keep' };
+    await run([{ client_name: 'Short', ...stored }, { client_name: 'Blank', ...stored }]);
+    const before = await client('Short');
+    const result = await run([
+      { client_name: 'Long', ...stored },
+      { client_name: 'Short', website: undefined, client_type: undefined, client_since: undefined, notes: undefined },
+      { client_name: 'Blank', website: '', client_type: '', client_since: '', notes: '' },
+    ], true);
+    expect(outcomes(result)).toEqual(['created', 'updated', 'updated']);
+    const { url, client_type, client_since, notes } = before;
+    expect(notes).toBe('keep');
+    expect(client_type).toBe('individual');
+    expect(await client('Short')).toMatchObject({ url, client_type, client_since, notes });
+    expect(await client('Blank')).toMatchObject({ url: '', client_type: 'company', client_since: null, notes: '' });
+  });
+
   it('matches payment terms by key and name, and warns about an unknown one', async () => {
     const result = await run([
       { client_name: 'Term key', payment_terms: 'net_30' },

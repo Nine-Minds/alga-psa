@@ -127,6 +127,17 @@ describe('ClientsImportDialog with a background import', () => {
     expect(onImportComplete).toHaveBeenCalledTimes(1);
   });
 
+  it('tells a cell that a short row lacks from a blank one, so an update does not clear it', async () => {
+    await importCsv('client_name,website,client_since,client_type,is_inactive,notes\nAcme,acme.example,2015-03-01,company,true,n\nBeta\nGamma,,,,,\n');
+    expect(await uploaded()).toEqual([
+      '"client_name","website","client_type","client_since","is_inactive","notes","__row"',
+      '"Acme","acme.example","company","2015-03-01","true","n","2"',
+      '"Beta",,,,,,"3"',
+      '"Gamma","","","","false","","4"',
+      '',
+    ]);
+  });
+
   it('marks a name that differs only in case as existing, and asks about large files in parts', async () => {
     actions.checkExistingClients.mockImplementation(async (names: string[]) => (names.includes('ACME 0') ? ['Acme 0'] : []));
     render(open());

@@ -170,6 +170,21 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
     expect(Object.prototype.hasOwnProperty.call(rows[0], 'tags')).toBe(false);
   });
 
+  it('tells cells that a short row lacks from blank ones, so an update does not clear them', async () => {
+    const { rows } = await importCsv([
+      'full_name,email,phone_number,additional_email_addresses,notes',
+      'Ada Lovelace,ada@example.com,+12025550100,work:ada.work@example.com,n',
+      'Bob,bob@example.com',
+      'Cara,cara@example.com,,,',
+    ].join('\n'));
+
+    expect(rows[0]).toMatchObject({ phone_number: '+12025550100', notes: 'n', additional_email_addresses: [{ email_address: 'ada.work@example.com' }] });
+    for (const field of ['phone_number', 'additional_email_addresses', 'notes']) {
+      expect(Object.prototype.hasOwnProperty.call(rows[1], field), field).toBe(false);
+    }
+    expect(rows[2]).toMatchObject({ phone_number: '', notes: '', additional_email_addresses: [] });
+  });
+
   it('sends no tags key when the CSV has no Tags column', async () => {
     const { rows } = await importCsv('Name,Email\nAda Lovelace,ada@example.com\n');
 
