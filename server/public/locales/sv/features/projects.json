@@ -199,6 +199,7 @@
     "serviceHelp": "Används för tidposter i det här projektet när varken uppgiften eller dess fas anger någon tjänst."
   },
   "projectDetail": {
+    "permissionDenied": "Du har inte behörighet att visa det här projektet.",
     "allAgents": "Alla handläggare",
     "primaryAssigneeOnly": "Visa endast uppgifter där den valda handläggaren är huvudansvarig",
     "taskType": "Uppgiftstyp",

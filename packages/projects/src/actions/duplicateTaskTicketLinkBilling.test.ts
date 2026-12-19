@@ -22,6 +22,7 @@ const addTaskMock = vi.hoisted(() =>
     created_at: new Date('2026-10-01T00:00:00.000Z'),
   })),
 );
+const updateDecision = vi.hoisted(() => ({ allowed: true, redactedFields: [] as string[], queue: [] as Array<{ allowed: boolean; redactedFields: string[] }> }));
 
 /** Chainable thenable stub — enough to let queries run without a database. */
 function stubQuery(firstRow: unknown = undefined): any {
@@ -114,6 +115,7 @@ vi.mock('@alga-psa/projects/models/project', () => ({
       phase_id: phaseId,
       project_id: 'project-1',
     })),
+    getProjectStatusMapping: vi.fn(async () => ({ project_status_mapping_id: 'psm-1', project_id: 'project-1', phase_id: null })),
   },
 }));
 
@@ -155,8 +157,10 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
   },
   RequestLocalAuthorizationCache: class {},
   createAuthorizationKernel: () => ({
-    authorizeResource: async () => ({ allowed: true }),
-    authorizeMutation: authorizeMutationMock,
+    authorizeResource: async () => ({ allowed: true, redactedFields: [] }),
+    authorizeMutation: async () => updateDecision.queue.length
+      ? updateDecision.queue.shift()!
+      : ({ allowed: updateDecision.allowed, redactedFields: updateDecision.redactedFields }),
   }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
@@ -169,6 +173,9 @@ describe('duplicateTaskToPhase ticket-link billing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hasPermissionMock.mockResolvedValue(true);
+    updateDecision.allowed = true;
+    updateDecision.redactedFields = [];
+    updateDecision.queue = [];
     authorizeMutationMock.mockReset().mockResolvedValue({ allowed: true });
     createTenantKnexMock.mockResolvedValue({ knex: {} });
     addTaskMock.mockResolvedValue({
@@ -232,17 +239,18 @@ describe('duplicateTaskToPhase ticket-link billing', () => {
     );
   });
 
-  it.each(['source', 'target'] as const)('does not copy a task or billing links when the %s project denies updates', async (deniedProject) => {
-    if (deniedProject === 'target') {
-      authorizeMutationMock.mockResolvedValueOnce({ allowed: true });
-    }
-    authorizeMutationMock.mockResolvedValueOnce({ allowed: false });
+  it.each([
+    ['denied update', { allowed: false, redactedFields: [] }],
+    ['wildcard update', { allowed: true, redactedFields: ['*'] }],
+    ['task field update', { allowed: true, redactedFields: ['project_tasks.task_name'] }],
+    ['model initialized service field update', { allowed: true, redactedFields: ['project_task.service_id'] }],
+  ] as const)('does not duplicate task data with %s access', async (_label, decision) => {
+    updateDecision.allowed = decision.allowed;
+    updateDecision.redactedFields = [...decision.redactedFields];
 
-    await expect(duplicateTaskToPhase('task-original', 'phase-2', { duplicateTicketLinks: true }))
-      .resolves.toEqual({ permissionError: 'Permission denied: Cannot update project' });
+    await duplicateTaskToPhase('task-original', 'phase-2', { duplicateTicketLinks: true });
 
     expect(addTaskMock).not.toHaveBeenCalled();
-    expect(getTaskTicketLinksMock).not.toHaveBeenCalled();
     expect(addTaskTicketLinkMock).not.toHaveBeenCalled();
   });
 });

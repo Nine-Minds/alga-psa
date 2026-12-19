@@ -199,6 +199,7 @@
     "serviceHelp": "Used for time entries on this project when neither the task nor its phase sets a service."
   },
   "projectDetail": {
+    "permissionDenied": "You do not have permission to view this project.",
     "allAgents": "All Agents",
     "primaryAssigneeOnly": "Only show tasks where selected agent is the primary assignee",
     "taskType": "Task Type",
