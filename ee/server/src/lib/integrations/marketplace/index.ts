@@ -17,5 +17,7 @@ export * from './pricingPublicationService';
 export * from './contractBindingContracts';
 export * from './contractBindingRepository';
 export * from './reconciliationEngine';
+export * from './reconciliationIssueContracts';
+export * from './reconciliationIssueService';
 export * from './quantityApplicationContracts';
 export * from './quantityApplicationService';

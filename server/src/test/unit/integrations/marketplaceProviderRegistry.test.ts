@@ -527,6 +527,8 @@ describe('Community Edition marketplace stub counterpart', () => {
       'quantityApplicationContracts.ts',
       'quantityApplicationService.ts',
       'reconciliationEngine.ts',
+      'reconciliationIssueContracts.ts',
+      'reconciliationIssueService.ts',
       'registry.ts',
       'runner.ts',
     ]);

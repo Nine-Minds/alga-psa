@@ -414,6 +414,8 @@
     "marketplace_pricing_publications": "distributed",
     "marketplace_pricing_review_issues": "distributed",
     "marketplace_quantity_applications": "distributed",
+    "marketplace_reconciliation_issue_history": "distributed",
+    "marketplace_reconciliation_issues": "distributed",
     "marketplace_scope_coverage": "distributed",
     "marketplace_snapshot_cycle_seen": "distributed",
     "marketplace_sources": "distributed",
