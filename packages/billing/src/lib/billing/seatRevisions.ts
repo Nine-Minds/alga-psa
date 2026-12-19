@@ -1,6 +1,7 @@
 import { Knex } from 'knex';
 import { toPlainDate } from '@alga-psa/core';
 import { lockTenantBilling } from './billingMutationLock';
+import { inspectInvoiceEditable } from '../../services/invoiceAdjustmentEditability';
 import { tenantDb } from '@alga-psa/db';
 import { onlyPublishedPriceBookRows } from '../catalog/priceBooks';
 import { getClientBillingCycleAnchor } from '@alga-psa/shared/billingClients/billingSchedule';
@@ -571,22 +572,33 @@ async function resolveClientAssignmentServicePeriodForDate(params: {
 
   if (!period || period.start > midDate || midDate >= period.end) return null;
 
-  // Reject if a finalized/non-draft invoice already billed this period for this assignment.
-  const finalizedQuery = db.table('invoice_charge_details as detail');
-  db.tenantJoin(finalizedQuery, 'contract_line_service_configuration as config', 'detail.config_id', 'config.config_id');
-  db.tenantJoin(finalizedQuery, 'invoice_charges as charge', 'charge.item_id', 'detail.item_id');
-  db.tenantJoin(finalizedQuery, 'invoices as inv', 'inv.invoice_id', 'charge.invoice_id');
-  const finalized = await finalizedQuery
+  // Reject if a finalized, paid, exported, or exporting invoice already billed
+  // this period for this assignment.
+  const billedInvoicesQuery = db.table('invoice_charge_details as detail');
+  db.tenantJoin(billedInvoicesQuery, 'contract_line_service_configuration as config', 'detail.config_id', 'config.config_id');
+  db.tenantJoin(billedInvoicesQuery, 'invoice_charges as charge', 'charge.item_id', 'detail.item_id');
+  db.tenantJoin(billedInvoicesQuery, 'invoices as inv', 'inv.invoice_id', 'charge.invoice_id');
+  const billedInvoices = (await billedInvoicesQuery
     .where('config.contract_line_id', contractLineId)
     .where('charge.client_contract_id', clientContractId)
     .whereNotIn('inv.status', ['void', 'voided', 'cancelled', 'canceled'])
-    .where((qb) => {
-      qb.whereNotNull('inv.finalized_at').orWhereNot('inv.status', 'draft');
-    })
     .where('detail.service_period_start', '<', period.end)
     .where('detail.service_period_end', '>=', period.start)
-    .first('detail.item_detail_id');
-  if (finalized) return null;
+    .distinct('inv.invoice_id', 'inv.status', 'inv.finalized_at')
+    .select('inv.invoice_id', 'inv.status', 'inv.finalized_at')) as Array<{
+    invoice_id: string;
+    status: string | null;
+    finalized_at: string | Date | null;
+  }>;
+  for (const inv of billedInvoices) {
+    if (inv.finalized_at || (inv.status && inv.status !== 'draft')) {
+      return null;
+    }
+    const { capability } = await inspectInvoiceEditable(trx, tenant, inv.invoice_id);
+    if (!capability.editable) {
+      return null;
+    }
+  }
 
   return period;
 }
@@ -759,18 +771,13 @@ export async function resolveRecurringUnitMidPeriodContext(params: {
   };
 }
 
-async function isInvoiceFinalizedOrNonDraft(
+async function isInvoiceProtectedForAdjustment(
   trx: Knex.Transaction,
   tenant: string,
   invoiceId: string,
 ): Promise<boolean> {
-  const settledInvoice = await tenantScopedTable(trx, tenant, 'invoices')
-    .where({ tenant, invoice_id: invoiceId })
-    .first<{ status: string | null; finalized_at: string | Date | null } | undefined>(
-      'status',
-      'finalized_at',
-    );
-  return Boolean(settledInvoice && (settledInvoice.finalized_at || settledInvoice.status !== 'draft'));
+  const { invoice, capability } = await inspectInvoiceEditable(trx, tenant, invoiceId);
+  return Boolean(invoice && !capability.editable);
 }
 
 async function cancelSingleAdjustmentRow(
@@ -781,7 +788,7 @@ async function cancelSingleAdjustmentRow(
   userId: string | null,
 ): Promise<string | null> {
   if (row.status === 'settled' && row.settled_invoice_id) {
-    if (await isInvoiceFinalizedOrNonDraft(trx, tenant, row.settled_invoice_id)) {
+    if (await isInvoiceProtectedForAdjustment(trx, tenant, row.settled_invoice_id)) {
       // A finalized/paid/exported settlement is permanent; never reset it.
       return null;
     }
@@ -1034,7 +1041,7 @@ export async function upsertRecurringUnitAdjustment(params: {
   }
 
   if (existing.status === 'settled' && existing.settled_invoice_id) {
-    if (await isInvoiceFinalizedOrNonDraft(trx, tenant, existing.settled_invoice_id)) {
+    if (await isInvoiceProtectedForAdjustment(trx, tenant, existing.settled_invoice_id)) {
       // Never reset or replace a finalized/paid/exported settlement.
       return staleAffectedInvoiceId;
     }
@@ -1221,8 +1228,8 @@ export async function reconcileRecurringUnitSegmentAdjustments(params: {
     }
 
     if (existing.status === 'settled' && existing.settled_invoice_id) {
-      if (await isInvoiceFinalizedOrNonDraft(trx, tenant, existing.settled_invoice_id)) {
-        // Finalized invoice settlement is immutable.
+      if (await isInvoiceProtectedForAdjustment(trx, tenant, existing.settled_invoice_id)) {
+        // Finalized/paid/exported invoice settlement is immutable.
         adjustmentIds.push(existing.adjustment_id);
         totalAdjustmentCents += seg.amountCents;
         continue;

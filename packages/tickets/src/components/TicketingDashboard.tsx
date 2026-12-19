@@ -262,8 +262,12 @@ interface TicketingDashboardProps {
   /** True when this tab has a stored document of its own (Reset has work to do). */
   hasStoredDefaultView?: boolean;
   onSavedViewChanged?: (boardId: string | null, saved: TicketViewSettings | null) => void;
-  /** Named-view picker, rendered beside the View menu (the container owns its state). */
-  listViewPicker?: React.ReactNode;
+  /**
+   * Named-view picker, rendered beside the View menu (the container owns its state).
+   * It is given the search box's live text: the container's `searchQuery` lags it by
+   * the debounce and is empty during a smart search.
+   */
+  renderListViewPicker?: (searchText: string) => React.ReactNode;
   /** Controlled column widths for the ticket table (named views capture and apply them). */
   columnSizing?: Record<string, number>;
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
@@ -423,7 +427,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   savedViewSettings,
   hasStoredDefaultView = false,
   onSavedViewChanged,
-  listViewPicker,
+  renderListViewPicker,
   columnSizing,
   onColumnSizingChange,
   listCallout,
@@ -2913,7 +2917,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     />
                   </div>
                   <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
-                  {listViewPicker}
+                  {renderListViewPicker?.(searchQuery)}
                   {viewPresentation && onViewPresentationChange && (
                     <TicketViewMenu
                       id={`${id}-view-menu`}

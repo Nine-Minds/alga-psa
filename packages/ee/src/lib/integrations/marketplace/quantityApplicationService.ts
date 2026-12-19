@@ -21,6 +21,12 @@ import {
   type MarketplaceQuantityApplicationPlan,
   type MarketplaceQuantityProrationMode,
 } from './quantityApplicationContracts';
+import type {
+  MarketplaceIssueOpenedTransition,
+  MarketplaceIssueOpenedTransitionHook,
+} from './reconciliationIssueContracts';
+import type { MarketplaceReconciliationIssueRow } from './reconciliationIssueService';
+import type { MarketplaceProtectedInvoiceSnapshot } from './invoiceProtectionContracts';
 
 const EDITION_ERROR_MESSAGE =
   'Marketplace contract quantity application is only available in Alga PSA Enterprise Edition.';
@@ -92,8 +98,11 @@ export interface ApplyMarketplaceContractItemQuantityInput
   extends PreviewMarketplaceContractItemQuantityInput {
   readonly actorUserId?: string | null;
   readonly expectedRevisionVersion?: number | null;
+  readonly expectedApplicationFingerprint?: string | null;
   readonly maxRetries?: number;
   readonly recalculateSettledDrafts?: boolean;
+  readonly occurredAt?: Date | string;
+  readonly onIssueOpenedTransition?: MarketplaceIssueOpenedTransitionHook;
   readonly metadata?: Record<string, unknown>;
 }
 
@@ -149,6 +158,9 @@ export interface MarketplaceQuantityApplicationResult {
   readonly holdDecision: MarketplaceContractItemBillingHold | null;
   readonly holdReasons: readonly MarketplaceBillingHoldReason[];
   readonly reconciliation: MarketplaceContractItemReconciliationResult | null;
+  readonly protectedInvoices?: readonly MarketplaceProtectedInvoiceSnapshot[];
+  readonly correctionIssue?: MarketplaceReconciliationIssueRow | null;
+  readonly correctionIssueTransitions?: readonly MarketplaceIssueOpenedTransition[];
   readonly reason: string;
 }
 
@@ -166,6 +178,8 @@ export interface ApplyMarketplaceClientQuantitiesInput {
   readonly actorUserId?: string | null;
   readonly maxRetries?: number;
   readonly recalculateSettledDrafts?: boolean;
+  readonly occurredAt?: Date | string;
+  readonly onIssueOpenedTransition?: MarketplaceIssueOpenedTransitionHook;
   readonly metadata?: Record<string, unknown>;
 }
 
@@ -178,6 +192,7 @@ export interface ApplyMarketplaceClientQuantitiesResult {
   readonly appliedCount: number;
   readonly alreadyAppliedCount: number;
   readonly heldCount: number;
+  readonly protectedCount: number;
   readonly noopCount: number;
   readonly results: readonly MarketplaceQuantityApplicationResult[];
 }

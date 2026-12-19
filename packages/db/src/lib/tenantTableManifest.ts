@@ -711,6 +711,8 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'inbound_webhooks', deletion: 'ordered' },
   { table: 'external_entity_mappings', deletion: 'ordered' },
   { table: 'import_sources', deletion: 'ordered' },
+  { table: 'report_schedule_runs', deletion: 'ordered' },
+  { table: 'report_schedules', deletion: 'ordered' },
   { table: 'recurring_ticket_client_assets', deletion: 'ordered' },
   { table: 'recurring_ticket_occurrences', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'recurring_ticket_definition_clients', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },

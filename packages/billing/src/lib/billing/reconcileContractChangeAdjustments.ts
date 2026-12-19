@@ -4,6 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import { getClientDefaultTaxRegionCode } from '@alga-psa/shared/billingClients/clientTax';
 import { resolveContractLineChargeProfile } from './billingProfileLookup';
 import { inspectInvoiceEditable } from '../../services/invoiceAdjustmentEditability';
+import { lockTenantBilling } from './billingMutationLock';
 import { describeContractChange } from './contractChangeDescription';
 
 /**
@@ -533,12 +534,21 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
   trx: Knex.Transaction;
   tenant: string;
   invoiceId: string;
+  /**
+   * True when the caller already acquired `lockTenantBilling(trx, tenant)`
+   * before locking invoice/adjustment rows (avoids redundant lock statements
+   * on hot paths like `invoice.generate`).
+   */
+  billingLockHeld?: boolean;
 }): Promise<ReconcileContractAdjustmentsResult> {
   const { trx, tenant, invoiceId } = params;
   const hasLegacy = await hasTableSafe(trx, LEGACY_ADJUSTMENTS_TABLE);
   const hasSegments = await hasTableSafe(trx, SEGMENT_ADJUSTMENTS_TABLE);
   if (!hasLegacy && !hasSegments) {
     return { changed: false, settledInvoiceId: null, amountCents: 0 };
+  }
+  if (!params.billingLockHeld && typeof trx.raw === 'function') {
+    await lockTenantBilling(trx, tenant);
   }
   const invoice = await loadEditableInvoice(trx, tenant, invoiceId);
   if (!invoice) return { changed: false, settledInvoiceId: null, amountCents: 0 };

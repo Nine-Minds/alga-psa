@@ -39,6 +39,9 @@
     "addContact": "+ Voeg kontakpersoon by",
     "actions": "Aksies",
     "searchPlaceholder": "Soek in kontakpersone, notas en interaksies",
+    "clientFilter": {
+      "placeholder": "Alle kliënte"
+    },
     "resetFilters": "Stel terug",
     "loadFailed": "Die kontakpersone kon nie gelaai word nie.",
     "unknownClient": "Onbekende kliënt",

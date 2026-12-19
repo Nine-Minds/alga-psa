@@ -23,6 +23,10 @@
       "import": "./dist/capability/server.js",
       "types": "./src/capability/server.ts"
     },
+    "./jobEnqueue": {
+      "import": "./dist/lib/jobEnqueue.js",
+      "types": "./src/lib/jobEnqueue.ts"
+    },
     "./jobRunnerAccessor": {
       "import": "./dist/lib/jobRunnerAccessor.js",
       "types": "./src/lib/jobRunnerAccessor.ts"

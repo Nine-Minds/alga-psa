@@ -32,6 +32,7 @@ export const DEFAULT_WORKFLOW_EVENT_CORRELATION_PATHS: Record<string, string[]> 
   INVOICE_STATUS_CHANGED: ['invoiceId', 'clientId'],
   SERVICE_REQUEST_SUBMITTED: ['submissionId', 'definitionId', 'clientId', 'createdTicketId'],
   MARKETPLACE_ISSUE_OPENED: ['occurrenceId', 'issueId', 'bindingId', 'clientId', 'clientContractId'],
+  MARKETPLACE_RENEWAL_WINDOW_DUE: ['occurrenceId', 'externalIdentityId', 'ruleId', 'clientId', 'bindingId', 'clientContractId'],
 };
 
 export const WORKFLOW_EVENT_CORRELATION_PATHS_ENV = 'WORKFLOW_RUNTIME_V2_EVENT_CORRELATION_PATHS_JSON';
