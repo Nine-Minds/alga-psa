@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -81,7 +81,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
   onDelete,
 }) => {
   const { t } = useTranslation('msp/quotes');
-  const { formatCurrency, formatDate } = useFormatters();
+  const { formatCurrency, formatCalendarDate } = useFormatters();
   const [clientFilter, setClientFilter] = useState('all');
   const [tableKey, setTableKey] = useState(0);
 
@@ -129,7 +129,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
     {
       title: t('common.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'quote_date',
-      render: (value: string | null | undefined) => value ? formatDate(value) : '—',
+      render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
@@ -232,7 +232,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
         );
       },
     },
-  ], [formatCurrency, formatDate, onDelete, onDownloadPdf, onDuplicate, onEdit, onResend, onRevise, onSend, onSendReminder, t]);
+  ], [formatCurrency, formatCalendarDate, onDelete, onDownloadPdf, onDuplicate, onEdit, onResend, onRevise, onSend, onSendReminder, t]);
 
   if (filteredByStatus.length === 0) {
     return (
@@ -610,8 +610,8 @@ const QuotesTab: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <LoadingIndicator
             className="py-12 text-muted-foreground"
             layout="stacked"
@@ -619,7 +619,7 @@ const QuotesTab: React.FC = () => {
             text={t('quotesTab.loading', { defaultValue: 'Loading quotes...' })}
             textClassName="text-muted-foreground"
           />
-        </Box>
+        </div>
       </Card>
     );
   }

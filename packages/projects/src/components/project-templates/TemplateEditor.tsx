@@ -91,8 +91,8 @@ import {
 import TemplateTaskListView from './TemplateTaskListView';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import KanbanZoomControl, { calculateCardGap, calculateColumnWidth, calculateZoomScales } from '../KanbanZoomControl';
-import * as LucideIcons from 'lucide-react';
 import { LayoutGrid, List } from 'lucide-react';
+import { getProjectStatusIconComponent } from '../../lib/projectStatusIcons';
 import { useKanbanPan } from '../useKanbanPan';
 import styles from '../ProjectDetail.module.css';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -144,7 +144,7 @@ const taskTypeIcons: Record<string, React.ComponentType<{ className?: string; st
 
 const getTemplateStatusIcon = (statusMapping: IProjectTemplateStatusMapping): React.ReactNode => {
   if (statusMapping.icon) {
-    const IconComponent = (LucideIcons as any)[statusMapping.icon];
+    const IconComponent = getProjectStatusIconComponent(statusMapping.icon);
     if (IconComponent) {
       return <IconComponent className="w-4 h-4" />;
     }

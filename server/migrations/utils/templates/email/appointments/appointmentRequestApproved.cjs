@@ -255,6 +255,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Agendamento confirmado - {{serviceName}} em {{appointmentDate}}';
+SUBJECTS.af = 'Afspraak bevestig – {{serviceName}} op {{appointmentDate}}';
 SUBJECTS.sv = 'Bokning bekräftad – {{serviceName}} den {{appointmentDate}}';
 COPY.pt = {
   headerLabel: 'Agendamento confirmado',
@@ -287,6 +288,39 @@ COPY.pt = {
   textTechPhone: 'Telefone',
   textCalendar: 'Adicionar ao calendário',
   textCancelHeader: 'POLÍTICA DE CANCELAMENTO',
+};
+
+COPY.af = {
+  headerLabel: 'Afspraak bevestig',
+  headerSub: 'U afspraak is goedgekeur',
+  greeting: 'Goeiedag{{#if requesterName}} {{requesterName}}{{/if}},',
+  intro: 'Goeie nuus! Ons het u afspraakversoek goedgekeur en u afspraak bevestig. Ons sien daarna uit om u van diens te wees.',
+  appointmentTitle: 'U afspraak',
+  service: 'Diens',
+  date: 'Datum',
+  time: 'Tyd',
+  duration: 'Tydsduur',
+  durationUnit: 'minute',
+  technicianTitle: 'Toegewysde tegnikus',
+  technicianEmail: 'E-pos:',
+  technicianPhone: 'Telefoon:',
+  calendarButton: 'Voeg by kalender',
+  cancellationTitle: 'Kansellasiebeleid',
+  rescheduleMsg: 'As u hierdie afspraak wil verskuif of kanselleer, laat weet ons asseblief minstens {{minimumNoticeHours}} uur vooraf. Stuur ’n e-posboodskap aan {{contactEmail}}{{#if contactPhone}} of bel {{contactPhone}}{{/if}}.',
+  reminderMsg: 'Ons sal u voor u afspraak ’n herinnering stuur. Tot binnekort!',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Afspraak bevestig',
+  textAppointmentHeader: 'U AFSPRAAK',
+  textService: 'Diens',
+  textDate: 'Datum',
+  textTime: 'Tyd',
+  textDuration: 'Tydsduur',
+  textDurationUnit: 'minute',
+  textTechHeader: 'TOEGEWYSDE TEGNIKUS',
+  textTechEmail: 'E-pos',
+  textTechPhone: 'Telefoon',
+  textCalendar: 'Voeg by kalender',
+  textCancelHeader: 'KANSELLASIEBELEID',
 };
 
 COPY.sv = {
@@ -324,7 +358,11 @@ COPY.sv = {
 
 /* eslint-enable max-len */
 
-function buildBodyHtml(c) {
+function joinTeamsLabel(lang) {
+  return lang === 'af' ? 'Sluit by die Teams-vergadering aan' : 'Join Teams Meeting';
+}
+
+function buildBodyHtml(c, lang) {
   return `<p style="margin:0 0 16px 0;font-size:15px;color:#1f2933;line-height:1.5;">${c.greeting}</p>
                 <p style="margin:0 0 16px 0;font-size:15px;color:#1f2933;line-height:1.5;">${c.intro}</p>
                 <div style="margin:24px 0;padding:24px;border-radius:8px;background-color:${INFO_BOX_BG};background:linear-gradient(135deg,${INFO_BOX_BG} 0%,#ede9fe 100%);border:2px solid ${BRAND_PRIMARY};text-align:center;">
@@ -356,7 +394,7 @@ function buildBodyHtml(c) {
                 {{/if}}
                 {{#if onlineMeetingUrl}}
                 <div style="text-align:center;margin:24px 0 16px 0;">
-                  <a href="{{onlineMeetingUrl}}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:10px;font-weight:600;font-size:16px;">Join Teams Meeting</a>
+                  <a href="{{onlineMeetingUrl}}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:10px;font-weight:600;font-size:16px;">${joinTeamsLabel(lang)}</a>
                 </div>
                 {{/if}}
                 {{#if calendarLink}}
@@ -374,7 +412,7 @@ function buildBodyHtml(c) {
                 <p style="margin:0 0 16px 0;font-size:15px;color:#475569;line-height:1.5;">${c.reminderMsg}</p>`;
 }
 
-function buildText(c) {
+function buildText(c, lang) {
   return `${c.textHeader}
 
 ${c.greeting}
@@ -395,7 +433,7 @@ ${c.textTechHeader}:
 {{/if}}
 
 {{#if onlineMeetingUrl}}
-Join Teams Meeting: {{onlineMeetingUrl}}
+${joinTeamsLabel(lang)}: {{onlineMeetingUrl}}
 {{/if}}
 
 {{#if calendarLink}}
@@ -424,10 +462,10 @@ function getTemplate() {
         headerLabel: copy.headerLabel,
         headerTitle: '{{serviceName}}',
         headerMeta: copy.headerSub,
-        bodyHtml: buildBodyHtml(copy),
+        bodyHtml: buildBodyHtml(copy, lang),
         footerText: copy.footer,
       }),
-      textContent: buildText(copy),
+      textContent: buildText(copy, lang),
     })),
   };
 }

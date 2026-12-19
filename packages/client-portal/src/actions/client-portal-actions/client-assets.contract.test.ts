@@ -2,10 +2,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const source = fs.readFileSync(
+const actionSource = fs.readFileSync(
   path.resolve(__dirname, './client-assets.ts'),
   'utf8',
 );
+/**
+ * The portal's asset gate (visibility resolution, the client/contact filter and
+ * the column allow-list) now lives beside the actions in portalAssetScope.ts,
+ * so the portal reports apply the very same gate. The guarantees below are
+ * about that pair, so they are asserted against both files together — a column
+ * or a filter may not reappear in either one.
+ */
+const scopeSource = fs.readFileSync(
+  path.resolve(__dirname, './portalAssetScope.ts'),
+  'utf8',
+);
+const source = `${actionSource}\n${scopeSource}`;
 
 describe('client-assets server action contract', () => {
   it('exports a paginated/searchable listClientAssets action', () => {
@@ -57,7 +69,7 @@ describe('client-assets server action contract', () => {
   });
 
   it('still scopes queries by tenant + the resolved client_id', () => {
-    expect(source).toContain("import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db'");
+    expect(actionSource).toContain("import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db'");
     expect(source).toContain("tenantScopedTable(trx, 'assets', tenant)");
     expect(source).toContain("clientColumn: 'assets.client_id'");
     expect(source).not.toContain('{ tenant, client_id: clientId }');
@@ -80,11 +92,11 @@ describe('client-assets server action contract', () => {
     // `assets` holds a contact id and no group, so the portal's "Assigned to"
     // and "Shared workspace" rows need the join and the summaries.
     expect(source).toContain("'contacts.full_name as contact_name'");
-    expect(source).toContain('getAssetGroupSummariesForAssets');
-    expect(source).toContain('await getAssetGroupSummary(trx, tenant, assetId)');
+    expect(source).toContain('getAuthorizedAssetGroupSummariesForAssets');
+    expect(source).toContain('getAuthorizedAssetGroupSummary(\n          trx,\n          tenant,\n          assetGroupAuthUser(user),\n          assetId,\n          portalAssetReadCheck(tenant, visibility),');
     expect(source).toContain('withAssigneeName(trx, tenant, baseQuery())');
     expect(
-      source.match(/withAssigneeName\(trx, tenant, scopedAssets\(trx, tenant, visibility\)\)/g),
+      actionSource.match(/withAssigneeName\(trx, tenant, scopedAssets\(trx, tenant, visibility\)\)/g),
     ).toHaveLength(2);
   });
 

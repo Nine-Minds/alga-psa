@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { generateOccurrences, applyTimeToDate } from '@alga-psa/shared/utils/recurrenceUtils';
+import { generateOccurrences, applyTimeToDate, rescheduleScheduleSeries, scheduleRecurrenceAnchorWeekday } from '@alga-psa/shared/utils/recurrenceUtils';
 import type { IScheduleEntry, IRecurrencePattern } from '@alga-psa/types';
 
 /**
@@ -469,5 +469,263 @@ describe('calendar master occurrence', () => {
     expect(generateOccurrences(entry, new Date('2024-01-14T00:00:00'), new Date('2024-01-19T00:00:00'), {
       includeMaster: true, holidays: [{ holiday_date: '2024-01-16', is_recurring: false } as any],
     }).map(date => date.getDate())).toEqual([17]);
+  });
+});
+
+describe('nth-weekday series', () => {
+  // Anchored in UTC so the dates are independent of the host zone (see the
+  // zoned suite for the DST contract and the legacy cases below for the
+  // zone-less path, whose day boundaries follow the host clock).
+  it('expands "first Thursday of each month" instead of the dtstart day-of-month', () => {
+    const entry = makeEntry({
+      is_recurring: true,
+      scheduled_start: new Date('2026-06-04T14:15:00Z'),
+      scheduled_end: new Date('2026-06-04T15:15:00Z'),
+      recurrence_pattern: makePattern({
+        frequency: 'monthly',
+        interval: 1,
+        startDate: new Date('2026-06-04T14:15:00Z'),
+        daysOfWeek: [3],
+        weekOfMonth: 1,
+        timeZone: 'UTC',
+      }),
+    });
+
+    const result = generateOccurrences(entry, new Date('2026-06-01T00:00:00Z'), new Date('2026-09-30T00:00:00Z'), {
+      includeMaster: true,
+    });
+
+    expect(result.map((date) => date.toISOString().slice(0, 10))).toEqual([
+      '2026-06-04',
+      '2026-07-02',
+      '2026-08-06',
+      '2026-09-03',
+    ]);
+  });
+
+  // Anchored in UTC so the assertion is independent of the host zone.
+  it('expands "last Friday of each month"', () => {
+    const entry = makeEntry({
+      is_recurring: true,
+      scheduled_start: new Date('2026-01-30T12:00:00Z'),
+      scheduled_end: new Date('2026-01-30T13:00:00Z'),
+      recurrence_pattern: makePattern({
+        frequency: 'monthly',
+        startDate: new Date('2026-01-30T12:00:00Z'),
+        daysOfWeek: [4],
+        weekOfMonth: -1,
+        timeZone: 'UTC',
+      }),
+    });
+
+    const result = generateOccurrences(entry, new Date('2026-01-01T00:00:00Z'), new Date('2026-04-30T00:00:00Z'), {
+      includeMaster: true,
+    });
+
+    expect(result.map((date) => date.toISOString().slice(0, 10))).toEqual([
+      '2026-01-30',
+      '2026-02-27',
+      '2026-03-27',
+      '2026-04-24',
+    ]);
+  });
+
+  it('skips months without a fifth weekday instead of falling back to the fourth', () => {
+    const entry = makeEntry({
+      is_recurring: true,
+      scheduled_start: new Date('2026-01-28T12:00:00Z'),
+      scheduled_end: new Date('2026-01-28T13:00:00Z'),
+      recurrence_pattern: makePattern({
+        frequency: 'monthly',
+        startDate: new Date('2026-01-28T12:00:00Z'),
+        daysOfWeek: [2],
+        // A "5th Wednesday" rule is expressed as BYSETPOS=-1 only when it is the
+        // last one; an explicit 4th-week rule must never slide into week five.
+        weekOfMonth: 4,
+        timeZone: 'UTC',
+      }),
+    });
+
+    const result = generateOccurrences(entry, new Date('2026-01-01T00:00:00Z'), new Date('2026-03-31T00:00:00Z'), {
+      includeMaster: true,
+    });
+
+    expect(result.map((date) => date.toISOString().slice(0, 10))).toEqual([
+      '2026-01-28',
+      '2026-02-25',
+      '2026-03-25',
+    ]);
+  });
+
+  // The zone-less path is what every pre-existing JSONB pattern still takes, so
+  // weekOfMonth has to work there too. Asserted on local date parts at midday,
+  // because that path's day boundaries follow the host clock.
+  it('expands an nth-weekday rule on the legacy zone-less path', () => {
+    const localStart = new Date(2026, 5, 4, 12, 0, 0); // Thu 4 Jun 2026, host-local noon
+    const entry = makeEntry({
+      is_recurring: true,
+      scheduled_start: localStart,
+      scheduled_end: new Date(2026, 5, 4, 13, 0, 0),
+      recurrence_pattern: makePattern({
+        frequency: 'monthly',
+        interval: 1,
+        startDate: localStart,
+        daysOfWeek: [3],
+        weekOfMonth: 1,
+      }),
+    });
+
+    const result = generateOccurrences(entry, new Date(2026, 5, 1), new Date(2026, 8, 30), {
+      includeMaster: true,
+    });
+
+    expect(result.map((date) => [date.getMonth(), date.getDate()])).toEqual([
+      [5, 4], [6, 2], [7, 6], [8, 3],
+    ]);
+    expect(result.every((date) => date.getHours() === 12)).toBe(true);
+  });
+
+  it('expands a last-weekday rule on the legacy zone-less path', () => {
+    const localStart = new Date(2026, 0, 30, 12, 0, 0); // Fri 30 Jan 2026
+    const entry = makeEntry({
+      is_recurring: true,
+      scheduled_start: localStart,
+      scheduled_end: new Date(2026, 0, 30, 13, 0, 0),
+      recurrence_pattern: makePattern({
+        frequency: 'monthly',
+        startDate: localStart,
+        daysOfWeek: [4],
+        weekOfMonth: -1,
+      }),
+    });
+
+    const result = generateOccurrences(entry, new Date(2026, 0, 1), new Date(2026, 3, 30), {
+      includeMaster: true,
+    });
+
+    expect(result.map((date) => [date.getMonth(), date.getDate()])).toEqual([
+      [0, 30], [1, 27], [2, 27], [3, 24],
+    ]);
+  });
+});
+
+describe('time-zone anchored series', () => {
+  const nyEntry = () =>
+    makeEntry({
+      is_recurring: true,
+      // 10:15 America/New_York during EDT.
+      scheduled_start: new Date('2026-10-01T14:15:00Z'),
+      scheduled_end: new Date('2026-10-01T15:15:00Z'),
+      recurrence_pattern: makePattern({
+        frequency: 'monthly',
+        startDate: new Date('2026-10-01T14:15:00Z'),
+        daysOfWeek: [3],
+        weekOfMonth: 1,
+        timeZone: 'America/New_York',
+      }),
+    });
+
+  it('keeps 10:15 local across the DST boundary (14:15Z in EDT, 15:15Z in EST)', () => {
+    const result = generateOccurrences(nyEntry(), new Date('2026-10-01T00:00:00Z'), new Date('2027-01-31T00:00:00Z'), {
+      includeMaster: true,
+    });
+
+    expect(result.map((date) => date.toISOString())).toEqual([
+      '2026-10-01T14:15:00.000Z',
+      '2026-11-05T15:15:00.000Z',
+      '2026-12-03T15:15:00.000Z',
+      '2027-01-07T15:15:00.000Z',
+    ]);
+  });
+
+  it('keeps the stored first start exactly once in a repeated DST hour', () => {
+    const start = new Date('2026-11-01T06:30:00.123Z'); // 1:30 a.m. after the clocks fall back
+    const entry = makeEntry({
+      is_recurring: true,
+      scheduled_start: start,
+      recurrence_pattern: makePattern({ startDate: start, count: 2, timeZone: 'America/New_York' }),
+    });
+    expect(generateOccurrences(entry, start, new Date('2026-11-02T12:00:00Z'), { includeMaster: true }))
+      .toEqual([start, new Date('2026-11-02T06:30:00.123Z')]);
+  });
+
+  it('honours exceptions on a zoned series', () => {
+    const entry = nyEntry();
+    entry.recurrence_pattern!.exceptions = [new Date('2026-12-03T00:00:00Z')];
+
+    const result = generateOccurrences(entry, new Date('2026-10-01T00:00:00Z'), new Date('2027-01-31T00:00:00Z'), {
+      includeMaster: true,
+    });
+
+    expect(result.map((date) => date.toISOString().slice(0, 10))).toEqual([
+      '2026-10-01',
+      '2026-11-05',
+      '2027-01-07',
+    ]);
+  });
+
+  it('moves a legacy exclusion across UTC midnight without excluding the next slot', () => {
+    const first = new Date('2027-03-10T00:30:00Z');
+    const original = {
+      scheduled_start: first,
+      is_all_day: false,
+      recurrence_pattern: makePattern({
+        startDate: first, count: 3, timeZone: 'America/New_York',
+        exceptions: [new Date('2027-03-11T00:00:00Z')],
+      }),
+    };
+    const movedStart = new Date('2027-03-09T23:30:00Z');
+    const moved = rescheduleScheduleSeries(original, first, { ...original, scheduled_start: movedStart });
+    expect(generateOccurrences(
+      { ...original, ...moved }, movedStart, new Date('2027-03-12T00:00:00Z'), { includeMaster: true },
+    )).toEqual([movedStart, new Date('2027-03-11T23:30:00Z')]);
+  });
+
+  it('clamps an unbounded zoned series to the requested window', () => {
+    const result = generateOccurrences(nyEntry(), new Date('2026-11-01T00:00:00Z'), new Date('2026-11-30T00:00:00Z'), {
+      includeMaster: true,
+    });
+
+    expect(result.map((date) => date.toISOString())).toEqual(['2026-11-05T15:15:00.000Z']);
+  });
+
+  it('falls back to UTC expansion for an unknown zone instead of throwing', () => {
+    const entry = nyEntry();
+    entry.recurrence_pattern!.timeZone = 'Mars/Olympus_Mons';
+
+    const result = generateOccurrences(entry, new Date('2026-10-01T00:00:00Z'), new Date('2026-12-31T00:00:00Z'), {
+      includeMaster: true,
+    });
+
+    expect(result.length).toBeGreaterThan(0);
+  });
+
+  it('computes the anchor weekday in the series calendar across UTC midnight and all-day boundaries', () => {
+    // 2027-03-08T03:15:00Z is Monday in UTC, but Sunday 2027-03-07 22:15 in America/New_York.
+    const instant = new Date('2027-03-08T03:15:00Z');
+    expect(
+      scheduleRecurrenceAnchorWeekday({
+        scheduled_start: instant,
+        is_all_day: false,
+        recurrence_pattern: makePattern({ startDate: instant, frequency: 'weekly', interval: 2, timeZone: 'America/New_York' }),
+      })
+    ).toBe(6); // Sunday
+
+    expect(
+      scheduleRecurrenceAnchorWeekday({
+        scheduled_start: instant,
+        is_all_day: false,
+        recurrence_pattern: makePattern({ startDate: instant, frequency: 'weekly', interval: 2, timeZone: 'UTC' }),
+      })
+    ).toBe(0); // Monday
+
+    // All-day anchor uses UTC calendar date regardless of host TZ.
+    expect(
+      scheduleRecurrenceAnchorWeekday({
+        scheduled_start: new Date('2027-03-07T00:00:00Z'),
+        is_all_day: true,
+        recurrence_pattern: makePattern({ startDate: new Date('2027-03-07T00:00:00Z'), frequency: 'weekly', interval: 2 }),
+      })
+    ).toBe(6); // Sunday
   });
 });

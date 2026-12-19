@@ -6,6 +6,9 @@
     "devices": {
       "title": "Meus dispositivos"
     },
+    "equipment": {
+      "title": "Meus equipamentos"
+    },
     "documents": {
       "title": "Documentos"
     },
@@ -50,6 +53,9 @@
           "title": "Configuração do cartão"
         }
       }
+    },
+    "checkouts": {
+      "title": "Empréstimos"
     },
     "clientSettings": {
       "description": "Gerencie as configurações da sua empresa",
@@ -99,6 +105,17 @@
     "layout": {
       "titleTemplate": "%s | Portal do cliente",
       "defaultTitle": "Painel | Portal do cliente"
+    },
+    "reports": {
+      "title": "Relatórios",
+      "description": "Relatórios que seu provedor disponibilizou para você",
+      "warranty": {
+        "title": "Vencimento da garantia"
+      },
+      "audits": {
+        "title": "Auditorias no local",
+        "detailTitle": "Auditoria no local"
+      }
     }
   },
   "msp": {
@@ -194,6 +211,9 @@
       "title": "Inventário",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valor do estoque"
       }
     },
     "jobs": {
@@ -251,6 +271,12 @@
       "title": "Solicitações de serviço",
       "detail": {
         "fallbackTitle": "Solicitação de serviço"
+      },
+      "formBuilder": {
+        "title": "Editor de formulário"
+      },
+      "submit": {
+        "title": "Enviar solicitação de serviço"
       }
     },
     "surveys": {
@@ -269,7 +295,10 @@
       "settings": {
         "title": "Configurações de pesquisas"
       },
-      "title": "Pesquisas"
+      "title": "Pesquisas",
+      "formBuilder": {
+        "title": "Formulário de resposta do inquérito"
+      }
     },
     "technicianDispatch": {
       "title": "Alocação de Técnicos"
@@ -389,6 +418,17 @@
       "title": "Ativos",
       "custody": {
         "title": "Equipamento sob custódia"
+      },
+      "audits": {
+        "title": "Auditorias de locais",
+        "detailTitle": "Auditoria de local"
+      },
+      "licenses": {
+        "title": "Licenças",
+        "detailTitle": "Licença"
+      },
+      "checkouts": {
+        "title": "Entregas"
       }
     },
     "createContact": {
@@ -521,7 +561,10 @@
       "defaultTitle": "Painel | AlgaPSA"
     },
     "coManaged": {
-      "title": "TI cogerida"
+      "title": "TI cogerida",
+      "archive": {
+        "title": "Arquivo de TI co-gerenciada"
+      }
     },
     "coManagement": {
       "title": "Acesso cogerido",
@@ -541,6 +584,18 @@
         "title": "Tarefas compartilhadas",
         "taskTitle": "Tarefa compartilhada",
         "projectTitle": "Projeto compartilhado"
+      },
+      "departure": {
+        "title": "Encerrar TI co-gerenciada"
+      },
+      "sla": {
+        "title": "Prioridades de SLA cogerido"
+      },
+      "export": {
+        "title": "Exportar espaço de trabalho"
+      },
+      "upgrade": {
+        "title": "Mudar para AlgaPSA"
       }
     }
   },

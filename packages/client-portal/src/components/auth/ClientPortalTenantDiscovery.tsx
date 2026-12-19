@@ -14,7 +14,7 @@ interface ClientPortalTenantDiscoveryProps {
   requestLoginLinks: (
     email: string,
     callbackUrl?: string
-  ) => Promise<{ success: boolean; message?: string; error?: string }>;
+  ) => Promise<{ success: boolean; message?: string; error?: string; status?: 'rate_limited'; retryAfterMinutes?: number }>;
   callbackUrl?: string;
   /** Rendered above the card — used to explain a sign-in failure that redirected here. */
   notice?: React.ReactNode;
@@ -38,7 +38,15 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
     try {
       const result = await requestLoginLinks(email.trim().toLowerCase(), callbackUrl);
 
-      if (result.success) {
+      if (result.status === 'rate_limited' && typeof result.retryAfterMinutes === 'number') {
+        // Only a spent per-address budget is reported; it does not depend on whether an account exists.
+        // Stay on the form, no "sent" screen or toast.
+        toast.error(t('auth.tenantDiscovery.rateLimited', {
+          count: result.retryAfterMinutes,
+          defaultValue_one: 'Too many requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.',
+          defaultValue_other: 'Too many requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.',
+        }));
+      } else if (result.success) {
         setIsSubmitted(true);
         toast.success(result.message || t('auth.tenantDiscovery.linksSent', 'Check your email for login links'));
       } else {

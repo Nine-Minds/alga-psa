@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import SeatTrialReturn from '@/components/co-managed/SeatTrialReturn';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CheckCircle, ArrowRight, Loader2, Calendar, Users } from 'lucide-react';
 import Link from 'next/link';
-import { getLicenseUsageAction } from '@alga-psa/licensing/actions';
+import { getLicenseUsageAction } from '@/lib/actions/licensingActions';
 import { getSubscriptionInfoAction } from '@enterprise/lib/actions/license-actions';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -18,7 +19,7 @@ export default function LicensePurchaseSuccessPage() {
   const { t: tCommon } = useTranslation('common');
   const { formatDate } = useFormatters();
   const [loading, setLoading] = useState(true);
-  const [licenseCount, setLicenseCount] = useState<number | null>(null);
+  const [licenseCount, setLicenseCount] = useState<number | null | undefined>(undefined);
   const [scheduledDate, setScheduledDate] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export default function LicensePurchaseSuccessPage() {
 
   return (
     <div className="container mx-auto p-4 max-w-2xl">
+      <SeatTrialReturn afterPurchase />
       <Card className="mt-8">
         <CardContent className="pt-12 pb-8 space-y-8">
           {/* Success Icon and Title */}
@@ -107,15 +109,21 @@ export default function LicensePurchaseSuccessPage() {
                 </h2>
               </div>
               <div className="text-center space-y-2">
-                {licenseCount !== null && (
+                {licenseCount !== undefined && (
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">
                       {t('purchaseSuccess.youNowHave', { defaultValue: 'You now have' })}
                     </p>
-                    <p className="text-5xl font-bold text-primary-500">{licenseCount}</p>
-                    <p className="text-lg text-muted-foreground mt-1">
-                      {t('purchaseSuccess.totalLicenses', { defaultValue: 'total licenses' })}
+                    <p className="text-5xl font-bold text-primary-500">
+                      {licenseCount === null
+                        ? t('purchaseSuccess.unlimitedLicenses', { defaultValue: 'Unlimited' })
+                        : licenseCount}
                     </p>
+                    {licenseCount !== null && (
+                      <p className="text-lg text-muted-foreground mt-1">
+                        {t('purchaseSuccess.totalLicenses', { defaultValue: 'total licenses' })}
+                      </p>
+                    )}
                   </div>
                 )}
                 {isScheduled && scheduledDate && (
@@ -213,8 +221,14 @@ export default function LicensePurchaseSuccessPage() {
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <Link href="/msp/settings/users" className="flex-1">
+              <Button id="go-to-users-btn" variant="default" className="w-full gap-2">
+                {t('purchaseSuccess.backToUsers', { defaultValue: 'Back to Users' })}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
             <Link href="/msp/account" className="flex-1">
-              <Button id="go-to-account-btn" variant="default" className="w-full gap-2">
+              <Button id="go-to-account-btn" variant="outline" className="w-full gap-2">
                 {t('purchaseSuccess.goToAccountManagement', { defaultValue: 'Go to Account Management' })}
                 <ArrowRight className="h-4 w-4" />
               </Button>

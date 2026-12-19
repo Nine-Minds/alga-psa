@@ -52,7 +52,8 @@
       "serviceTypes": "Servicetypen",
       "serviceCategories": "Servicekategorien",
       "serviceCatalog": "Dienste",
-      "products": "Produkte"
+      "products": "Produkte",
+      "payments": "Zahlungen"
     }
   },
   "overview": {
@@ -253,6 +254,7 @@
       "creditUnit": "Gutschrift pro Einheit ({{currencySymbol}})",
       "taxTreatment": "Steuerliche Behandlung",
       "nonTaxable": "Nicht steuerpflichtig",
+      "accountingSystemTax": "Vom Buchhaltungssystem festgelegt",
       "location": "Standort",
       "clientDefaultLocation": "Standard des Kunden",
       "billingProfile": "Abrechnungsprofil",
@@ -285,7 +287,8 @@
       "fixedAmount": "Fester Betrag"
     },
     "errors": {
-      "serviceRequired": "Weisen Sie dieser Position vor dem Speichern einen Dienst zu."
+      "serviceRequired": "Weisen Sie dieser Position vor dem Speichern einen Dienst zu.",
+      "priceRequired": "Für diesen Artikel gibt es keinen Katalogpreis. Geben Sie vor dem Speichern einen Preis ein."
     }
   },
   "contractLineServices": {
@@ -526,7 +529,8 @@
   "templateRenderer": {
     "loading": "Vorlagenvorschau wird geladen...",
     "errorPrefix": "Fehler:",
-    "empty": "Bitte wählen Sie eine Rechnung und eine Vorlage zur Vorschau aus."
+    "empty": "Bitte wählen Sie eine Rechnung und eine Vorlage zur Vorschau aus.",
+    "frameTitle": "Rechnungsvorschau"
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -590,6 +594,9 @@
     "comparePrevious": "Mit Vorperiode vergleichen",
     "defaultBadge": "Standard",
     "empty": "Keine finalisierten Buchungen für diesen Kunden im gewählten Zeitraum.",
+    "singleProfile": "Alle Buchungen dieses Kunden werden über sein einziges Profil {{profile}} abgerechnet, es gibt also nichts zu vergleichen. Wählen Sie einen Kunden, der über mehr als ein Profil abgerechnet wird.",
+    "noProfiles": "Dieser Kunde hat noch kein Abrechnungsprofil, daher gibt es keine Ausgaben aufzuschlüsseln.",
+    "profilesFailed": "Die Abrechnungsprofile dieses Kunden konnten nicht geladen werden, daher gibt es noch nichts zu vergleichen.",
     "drillDownTitle": "Buchungen hinter dieser Zahl",
     "drillDownEmpty": "Keine Buchungen gefunden.",
     "priorPeriod": "zuvor {{amount}}",
@@ -685,7 +692,8 @@
       "duplicate": "Diese Vertragszuordnung des Kunden existiert bereits.",
       "missingField": "Erforderliches Feld des Kundenvertrags fehlt.",
       "missingFieldNamed": "Erforderliches Feld des Kundenvertrags fehlt: {{field}}.",
-      "alreadyActiveScheduled": "Dieser Vertrag ist bereits aktiv und beginnt am {{startDate}}; es gibt nichts zu aktivieren."
+      "alreadyActiveScheduled": "Dieser Vertrag ist bereits aktiv und beginnt am {{startDate}}; es gibt nichts zu aktivieren.",
+      "clientScopeDenied": "Zugriff verweigert: Vertragszuordnungen dieses Kunden können nicht geändert werden"
     },
     "cycle": {
       "cannotCreateNext": "Der nächste Abrechnungszeitraum kann derzeit nicht erstellt werden"
@@ -717,6 +725,7 @@
     "usage": {
       "notFoundRefresh": "Verbrauchsdatensatz nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "bucketUpdateFailed": "Der Verbrauch des Stundenkontingents kann für diesen Verbrauchsdatensatz nicht aktualisiert werden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "bucketPeriodConflict": "Der Zeitraum des Stundenkontingents überschneidet sich mit bereits erfasstem Verbrauch. Prüfen Sie die bisherigen Verbrauchszeiträume dieses Stundenkontingents, bevor Sie weiteren Verbrauch erfassen.",
       "invalidValue": "Der ausgewählte Verbrauchsdatensatz, Kunde, Dienst oder die Vertragslinie ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "referenceMissing": "Der ausgewählte Kunde, Dienst oder die Vertragslinie ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "duplicate": "Es existiert bereits ein widersprüchlicher Verbrauchsdatensatz. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -794,7 +803,9 @@
         "preview": "Berechtigung verweigert: Dokumentvorlagen können nicht in der Vorschau angezeigt werden",
         "readSalesOrders": "Zugriff verweigert: Kundenaufträge können nicht gelesen werden"
       },
-      "existingNotFound": "Dokument nicht gefunden."
+      "existingNotFound": "Dokument nicht gefunden.",
+      "labelQrContent": "Ein QR-Code auf einem Etikett darf nur den Datensatzlink enthalten; „{{node}}“ enthält etwas anderes.",
+      "labelQrContentProduct": "Ein QR-Code auf einem Produktetikett darf nur den Datensatzlink oder die SKU des Produkts enthalten; „{{node}}“ enthält etwas anderes."
     },
     "billingProfile": {
       "periodOrder": "Wählen Sie einen Zeitraum, dessen Beginn nicht nach dem Ende liegt.",
@@ -805,6 +816,422 @@
       "itemNotFound": "Dieser Posten existiert nicht mehr.",
       "alreadyInvoiced": "Dieser Posten wurde bereits in Rechnung gestellt.",
       "contractLineNotFound": "Diese Vertragslinie existiert nicht mehr."
+    }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} pro {{cycle}} Zeitraum; monatlicher Wert {{billedMonthly}} (erfasste Häufigkeit: {{authoredMonthly}}/Monat).",
+    "amountDormant": "Heute keine Abrechnung: die Vertragsposition, ihr Vertrag oder ihre Kundenzuordnung ist inaktiv oder ihr Zeitraum umfasst den heutigen Tag nicht. Sobald sie aktiv ist, wird der Tarif einmal pro Kundenabrechnungszeitraum berechnet.",
+    "amountUnavailable": "Betrag pro Zeitraum nicht verfügbar; öffnen Sie die Vertragsposition für Preisdetails.",
+    "loadError": "Weitere Vertragspositionen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "initialLoadError": "Die Prüfung der Abrechnungsfrequenz von Vertragspositionen konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "title": "Vertragspositionen, die mit einer anderen als der erfassten Frequenz abrechnen",
+    "description": "{{count}} Vertragsposition(en) werden nach dem Kundenabrechnungsplan fakturiert, nennen aber eine andere Abrechnungsfrequenz. Jede berechnet ihren vollen Tarif einmal pro Kundenabrechnungszeitraum, solange sie aktiv ist. Öffnen Sie die Vertragsposition und rechnen Sie sie entweder nach dem eigenen Vertragsplan ab oder bestätigen Sie den Tarif pro Kundenzeitraum.",
+    "row": "{{client}} – {{contract}} / {{line}}: erfasst als {{frequency}}, rechnet pro {{cycle}} Zeitraum ab",
+    "rowDormant": "{{client}} – {{contract}} / {{line}}: erfasst als {{frequency}}, würde pro {{cycle}} Zeitraum abrechnen",
+    "more": "und {{count}} weitere"
+  },
+  "payments": {
+    "header": {
+      "title": "AlgaPay-Zahlungen",
+      "description": "Überwachen Sie Einzüge, Auszahlungen, Synchronisierungsstatus und Prüfkonflikte und verwalten Sie Ihre AlgaPay-Händlerverbindung.",
+      "staffDescription": "Überwachen Sie AlgaPay-Einzüge, Auszahlungen, Synchronisierungsstatus und Abstimmungskonflikte."
+    },
+    "tabs": {
+      "collections": "Einzüge",
+      "payouts": "Auszahlungen",
+      "reviewQueue": "Prüfwarteschlange",
+      "connection": "Verbindung"
+    },
+    "states": {
+      "accessDeniedTitle": "Zugriff verweigert",
+      "accessDeniedDescription": "Sie haben keine Berechtigung für den Zugriff auf AlgaPay-Zahlungen."
+    },
+    "status": {
+      "ready": "Bereit",
+      "pendingAuthorization": "Autorisierung ausstehend",
+      "pendingRequirements": "Anforderungen ausstehend",
+      "restricted": "Eingeschränkt",
+      "offline": "Getrennt (Offline)",
+      "disconnected": "Getrennt"
+    },
+    "verificationState": {
+      "unverified": "Nicht verifiziert",
+      "pending": "Verifizierung ausstehend",
+      "verified": "Verifiziert",
+      "restricted": "Eingeschränkt",
+      "rejected": "Abgelehnt"
+    },
+    "badges": {
+      "stale": "Veraltet"
+    },
+    "meta": {
+      "lastSync": "Zuletzt synchronisiert: {{date}}",
+      "neverSynced": "Noch nicht synchronisiert",
+      "revokedAt": "Getrennt am {{date}}",
+      "supportedCurrencies": "Währungen: {{currencies}}"
+    },
+    "actions": {
+      "startOnboarding": "Gehostetes Onboarding starten",
+      "connectAlgaPay": "AlgaPay verbinden",
+      "starting": "Onboarding wird gestartet...",
+      "checkStatus": "Status prüfen",
+      "checkTransferStatus": "Übertragungsstatus prüfen",
+      "restartOnboarding": "Onboarding neu starten",
+      "startNewOnboardingLink": "Neuen Freigabelink erzeugen",
+      "refreshStatus": "Status aktualisieren",
+      "openMerchantConsole": "Händlerkonsole öffnen",
+      "disconnect": "Trennen",
+      "resumeVerification": "Verifizierung fortsetzen",
+      "resolveRequirements": "Erneut autorisieren und Anforderungen klären",
+      "reauthorize": "Verbindung erneut autorisieren",
+      "startWriterRotation": "Übertragung / Schreibinstanzwechsel starten",
+      "restartTransfer": "Übertragung neu starten",
+      "reconcileTransfer": "Übertragung abgleichen",
+      "reconciling": "Wird abgeglichen..."
+    },
+    "onboarding": {
+      "title": "AlgaPay verbinden",
+      "reconnectTitle": "AlgaPay verbinden",
+      "subtitle": "Prüfen Sie Umfang, Datenfreigabe und Zahlungsmethoden, bevor Sie das gehostete Onboarding bei AlgaPay starten.",
+      "terms": {
+        "title": "Bedingungen und Umfang",
+        "body": "AlgaPay übernimmt den Zahlungseinzug nach der Rechnungsstellung, während AlgaPSA alleiniger Rechnungsersteller bleibt. Es sind weder Zahlungsanbieter-Schlüssel noch eine öffentliche Appliance-URL erforderlich. Die Aktivierung erfolgt freiwillig ohne rückwirkende Rechnungsveröffentlichung."
+      },
+      "dataSharing": {
+        "title": "Datenfreigabe",
+        "body": "Standardmäßig wird nur die minimale Rechnungszusammenfassung geteilt. Kontaktdaten und Rechnungsbeschreibungen werden separat konfiguriert, die PDF-Übertragung erfordert eine ausdrückliche Zustimmung und strukturierte Positionen werden niemals übertragen."
+      },
+      "methods": {
+        "title": "Zahlungsmethoden und Gebühren",
+        "body": "Unterstützt Online-ACH-Lastschrift und Kartenzahlung. Händlerspezifische Gebührensätze und unterstützte Währungen werden nach Freigabe der Verbindung von AlgaPay geladen."
+      }
+    },
+    "approval": {
+      "onboardingTitle": "Gehostetes Onboarding in AlgaPay abschließen",
+      "reauthorizeTitle": "Autorisierung in AlgaPay abschließen",
+      "transferTitle": "Installationsübertragung in AlgaPay freigeben",
+      "description": "Öffnen Sie den einmalig gültigen AlgaPay-Freigabelink in einem neuen Tab, um diese Verbindung zu genehmigen. Diese Ansicht prüft automatisch auf Aktualisierungen.",
+      "expiresAt": "Link läuft ab am {{date}}",
+      "openLink": "AlgaPay-Freigabe öffnen"
+    },
+    "pendingAuthorization": {
+      "title": "AlgaPay-Onboarding",
+      "awaitingTitle": "Warten auf Händlerfreigabe",
+      "awaitingBody": "Schließen Sie die Freigabe der Verbindung in AlgaPay ab und wählen Sie anschließend Status prüfen, um die Einrichtung zu beenden.",
+      "expiredTitle": "Onboarding-Link abgelaufen",
+      "expiredBody": "Der vorherige AlgaPay-Freigabelink ist abgelaufen, bevor die Autorisierung abgeschlossen wurde. Starten Sie das Onboarding neu, um einen neuen Einmallink zu erstellen.",
+      "abandonedTitle": "Onboarding wurde abgebrochen",
+      "abandonedBody": "Die vorherige Onboarding-Sitzung wurde vor der Freigabe abgebrochen. Starten Sie das Onboarding neu, sobald Sie bereit zur Verbindung sind."
+    },
+    "pendingRequirements": {
+      "title": "Zusätzliche Verifizierung erforderlich",
+      "description": "Erfüllen Sie die verbleibenden Verifizierungsanforderungen in AlgaPay, bevor der produktive Zahlungseinzug beginnen kann."
+    },
+    "restricted": {
+      "title": "Händlerkonto eingeschränkt",
+      "description": "Neue Zahlungseinzugsversuche sind pausiert, solange diese Händlerverbindung eingeschränkt ist."
+    },
+    "offline": {
+      "title": "AlgaPay-Verbindung ist nicht erreichbar",
+      "description": "Diese Installation kann AlgaPay derzeit nicht erreichen oder die Zugangsdaten müssen erneut autorisiert werden. Angezeigte Funktionen und Gebühren sind veraltet.",
+      "writerFencedTitle": "Installation durch neuere Schreibinstanz abgelöst",
+      "writerFencedBody": "Diese Installation wurde gesperrt, da für diesen Händler eine neuere autorisierte Schreibinstanz aktiv ist. Starten Sie den Schreibinstanzwechsel und gleichen Sie bestehende Referenzen ab, bevor neue Anforderungen veröffentlicht werden."
+    },
+    "transfer": {
+      "awaitingApprovalTitle": "Installationsübertragung wartet auf Freigabe",
+      "awaitingApprovalBody": "Geben Sie die Installationsübertragung in AlgaPay frei und prüfen Sie anschließend den Übertragungsstatus, um mit dem Abgleich fortzufahren.",
+      "reconciliationPendingTitle": "Übertragungsabgleich erforderlich",
+      "reconciliationPendingBody": "Die Freigabe der Installationsübertragung ist abgeschlossen. Gleichen Sie bestehende Zahlungsanforderungen aus AlgaPay ab, bevor ausgehende Schreibvorgänge zugelassen werden."
+    },
+    "disconnected": {
+      "title": "AlgaPay-Verbindung",
+      "historyPreserved": "Neue AlgaPay-Einzugsversuche sind blockiert. Bestehende Finanzhistorie, Rechnungen und Zuordnungen bleiben erhalten."
+    },
+    "remoteRevoke": {
+      "pendingTitle": "Remote-Trennung wartet auf Bestätigung",
+      "pendingBody": "Der lokale Zugriff ist gesperrt, während auf die Widerrufsbestätigung von AlgaPay gewartet wird. Eine Neuverbindung ist bis zum Abschluss der Trennung gesperrt.",
+      "reconciliationTitle": "Remote-Trennung erfordert Abgleich",
+      "reconciliationBody": "Der lokale Zugriff ist gesperrt, aber der Remote-Widerruf bei AlgaPay ist unbestätigt. Eine Neuverbindung ist bis zum Abgleich der Trennung gesperrt.",
+      "reconciliationGuidance": "Prüfen Sie den Verbindungsstatus in der AlgaPay-Händlerkonsole als autorisierter Administrator und versuchen Sie anschließend die Verifizierung erneut.",
+      "cleanupTitle": "Trennung bestätigt — Bereinigung der Zugangsdaten ausstehend",
+      "cleanupBody": "AlgaPay hat den Widerruf dieser Verbindung bestätigt. Schließen Sie die Entfernung der lokalen Zugangsdaten ab, bevor Sie erneut verbinden.",
+      "retryDisconnect": "Trennung erneut versuchen",
+      "retryVerification": "Verifizierung erneut versuchen",
+      "finishCleanup": "Bereinigung abschließen"
+    },
+    "revokeDetails": {
+      "remote_not_found": "AlgaPay hat die Verbindungskennung während der Trennungsprüfung nicht erkannt.",
+      "remote_refused_connection_revoked": "AlgaPay hat den Zugriff verweigert, da die Verbindung widerrufen erscheint, lieferte jedoch keine signierte Bestätigung zurück.",
+      "credentials_missing": "Lokale Zugangsdaten fehlen, sodass diese Installation den Remote-Widerruf nicht automatisch prüfen kann.",
+      "refresh_failed": "Gespeicherte Zugangsdaten konnten nicht aktualisiert werden, um die Trennung mit AlgaPay zu bestätigen.",
+      "transport_failure": "AlgaPay konnte bei der Bestätigung der Trennung nicht erreicht werden.",
+      "malformed_response": "AlgaPay hat bei der Prüfung der Trennung eine unerwartete Antwort zurückgegeben.",
+      "identity_mismatch": "Die Remote-Trennungsantwort stimmte nicht mit dieser Installation und der Kontokennung überein.",
+      "not_revoked": "AlgaPay hat keinen widerrufenen Status mit gültigem Widerrufszeitstempel bestätigt.",
+      "remote_rejected": "AlgaPay hat die Bestätigungsanfrage zur Trennung abgelehnt.",
+      "unknown": "Die Remote-Trennung konnte nicht automatisch bestätigt werden. Gleichen Sie den Status direkt in der Händlerkonsole ab, bevor Sie es erneut versuchen."
+    },
+    "degradedReasons": {
+      "stale_writer_generation": "Diese Installation wurde durch eine neuere autorisierte Schreibinstanz abgelöst.",
+      "credentials_rejected": "AlgaPay hat die gespeicherten Zugangsdaten abgelehnt. Autorisieren Sie die Verbindung erneut.",
+      "connection_revoked": "Diese Verbindung wurde bei AlgaPay widerrufen.",
+      "verification_required": "Eine zusätzliche Händlerverifizierung ist erforderlich.",
+      "account_restricted": "Das Händlerkonto ist derzeit eingeschränkt.",
+      "compliance_hold": "Das Händlerkonto befindet sich in einer Compliance-Prüfung.",
+      "service_unavailable": "AlgaPay ist vorübergehend nicht verfügbar.",
+      "network_error": "AlgaPay konnte über das Netzwerk nicht erreicht werden."
+    },
+    "requirements": {
+      "bank_account": "Auszahlungs-Bankkonto verbinden",
+      "business_verification": "Unternehmensverifizierung abschließen",
+      "tax_id": "Steueridentifikationsdaten prüfen",
+      "beneficial_owners": "Wirtschaftlich Berechtigte bestätigen",
+      "identity_document": "Identitätsnachweis bereitstellen",
+      "terms_acceptance": "Aktualisierte Händlerbedingungen akzeptieren"
+    },
+    "capabilities": {
+      "title": "Aktivierte Funktionen und Bedingungen",
+      "achDebit": "Online-ACH-Lastschrift",
+      "card": "Kartenzahlungen",
+      "autopay": "Automatischer Einzug",
+      "delegatedDelivery": "Delegierte Rechnungszustellung",
+      "pdfTransfer": "Rechnungs-PDF-Übertragung",
+      "refunds": "Rückerstattungen",
+      "enabled": "Aktiviert",
+      "disabled": "Deaktiviert"
+    },
+    "terms": {
+      "version": "Bedingungen {{version}}",
+      "acceptedAt": "Akzeptiert am {{date}}"
+    },
+    "fees": {
+      "title": "Gebührenübersicht",
+      "unavailable": "Gebühren nicht verfügbar. Die Sätze erscheinen, sobald AlgaPay eine aktive Gebührenübersicht veröffentlicht.",
+      "staleNotice": "Es wird die zuletzt synchronisierte Gebührenübersicht angezeigt. Aktualisieren Sie die Ansicht, sobald die Verbindung wieder hergestellt ist.",
+      "cardLabel": "Kartenverarbeitung",
+      "cardRateFormat": "{{percentage}} + {{fixed}}",
+      "achDebitLabel": "ACH-Lastschrift",
+      "returnFeeLabel": "Rücklastschriftgebühr",
+      "disputeFeeLabel": "Streitfallgebühr",
+      "zeroFeeFormatted": "{{amount}} (gebührenfrei)",
+      "version": "Tarif {{version}}",
+      "effectiveAt": "Gültig ab {{date}}"
+    },
+    "merchants": {
+      "title": "Standardhändler",
+      "futureOnlyNote": "Ein Wechsel des Standardhändlers gilt nur für künftige Verpflichtungen. Bestehende delegierte Rechnungen bleiben an ihren ursprünglichen Händler und ihre ursprüngliche Verbindung gebunden.",
+      "unnamedMerchant": "Verbundener Händler",
+      "defaultBadge": "Standard",
+      "selectorAriaLabel": "Standard-AlgaPay-Händler auswählen",
+      "saveDefault": "Als Standardhändler festlegen",
+      "status": {
+        "active": "Aktiv",
+        "transferring": "Wird übertragen",
+        "retired": "Stillgelegt",
+        "unavailable": "Nicht verfügbar"
+      }
+    },
+    "console": {
+      "independentNote": "Die eigenständige Händlerkonsole verwendet eine eigene Anmeldung und eigene Zugriffsprüfungen."
+    },
+    "disconnectDialog": {
+      "title": "AlgaPay trennen?",
+      "description": "Das Trennen blockiert sofort alle neuen AlgaPay-Einzugsversuche von dieser Installation.",
+      "descriptionNamed": "Das Trennen von {{merchant}} blockiert sofort alle neuen AlgaPay-Einzugsversuche von dieser Installation.",
+      "historyPreserved": "Bestehende Finanzhistorie, Rechnungsdatensätze und Zuordnungen bleiben erhalten. Laufende Zahlungen stehen weiterhin zum Abgleich bereit.",
+      "cancel": "Abbrechen",
+      "confirm": "AlgaPay trennen",
+      "disconnecting": "Wird getrennt..."
+    },
+    "notices": {
+      "refreshed": "Verbindungsstatus aktualisiert.",
+      "staleSnapshot": "Die letzte Aktualisierung ist fehlgeschlagen. Zuletzt synchronisierte Funktionen und Gebührenübersicht werden als veraltet angezeigt.",
+      "transferReconciled": "Installationsübertragung abgeglichen. Ausgehende Einzüge sind wieder freigegeben.",
+      "disconnectCompleted": "Trennung bestätigt und lokale Zugangsdaten bereinigt.",
+      "defaultMerchantUpdated": "Standardhändler für künftige Verpflichtungen aktualisiert."
+    },
+    "errors": {
+      "title": "Aktion konnte nicht abgeschlossen werden",
+      "generic": "Die AlgaPay-Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
+    },
+    "alerts": {
+      "openReviewQueue": "Prüfwarteschlange öffnen",
+      "viewPayouts": "Auszahlungen anzeigen",
+      "viewConnection": "Verbindung prüfen",
+      "viewCollections": "Einzüge anzeigen"
+    },
+    "syncHealth": {
+      "title": "AlgaPay-Synchronisierungsstatus",
+      "repairRequired": "Reparatur erforderlich",
+      "stale": "Veraltete Synchronisierung",
+      "healthy": "Fehlerfrei",
+      "notConnected": "Nicht verbunden",
+      "refresh": "Aktualisieren",
+      "refreshing": "Wird aktualisiert...",
+      "lastSync": "Letzte Synchronisierung / Abfrage",
+      "never": "Nie",
+      "lastPoll": "Abgefragt:",
+      "outboxQueue": "Postausgangswarteschlange",
+      "queued": "eingereiht",
+      "parked": "zurückgestellt",
+      "oldestPending": "Ältester ausstehend:",
+      "authorityExpiry": "Einzugsberechtigung",
+      "expired": "abgelaufen",
+      "expiringSoon": "läuft bald ab",
+      "nearestExpiry": "Nächster Ablauf:",
+      "stuckConfirmations": "Feststeckende Bestätigungen",
+      "oldestStuck": "Höchstes Alter:",
+      "discrepancies": "Abweichungen",
+      "openReview": "in Prüfung offen",
+      "quarantinedEvents": "isolierte Ereignisse"
+    },
+    "feeLedger": {
+      "title": "Getrennte AlgaPay-Gebührensummen",
+      "description": "Bearbeitungs-, Rückbuchungs-, Streitfall- und Auszahlungsgebühren werden getrennt von Bruttorechnungsforderungen erfasst.",
+      "processing": "Bearbeitung:",
+      "return": "Rückbuchung:",
+      "dispute": "Streitfall:",
+      "payout": "Auszahlung:"
+    },
+    "collections": {
+      "title": "Einzüge & Zahlungsstatus",
+      "description": "Überwachen Sie anstehende Einzüge, ausstehende ACH-Abrechnungen, abgerechnete Zahlungen, Fehlschläge, Rückläufer, Streitfälle und Erstattungen.",
+      "empty": "Keine AlgaPay-Einzugsaktivität entspricht diesem Filter.",
+      "autopayScheduled": "Automatische Zahlung",
+      "recovered": "Wiederhergestellt",
+      "needsRecovery": "Wiederherstellung erforderlich",
+      "achSuppressed": "Ausstehendes ACH — Erinnerungen und Checkout unterdrückt",
+      "evidenceDue": "Nachweis fällig:",
+      "refundedPartial": "Erstattet:",
+      "withdrawError": "Rechnung konnte nicht von AlgaPay zurückgezogen werden.",
+      "withdrawSuccess": "Rückzugsanfrage für AlgaPay eingereiht.",
+      "withdrawDialogTitle": "Rechnung von AlgaPay zurückziehen",
+      "withdrawDialogBody": "Durch das Zurückziehen wird der Online-Einzug bei AlgaPay beendet und Ihr Grund im Audit-Protokoll gespeichert.",
+      "withdrawReasonLabel": "Grund (protokolliert)",
+      "withdrawReasonPlaceholder": "z. B. Kunde zahlt direkt per Banküberweisung",
+      "withdrawing": "Wird zurückgezogen...",
+      "confirmWithdraw": "Rückzug bestätigen",
+      "filters": {
+        "all": "Alle",
+        "upcoming": "Anstehend",
+        "processing": "In Bearbeitung",
+        "settled": "Abgerechnet",
+        "failed": "Fehlgeschlagen",
+        "returned": "Zurückgegeben",
+        "disputed": "Angefochten",
+        "refunded": "Erstattet"
+      },
+      "status": {
+        "upcoming": "Anstehend",
+        "processing": "In Bearbeitung",
+        "settled": "Abgerechnet",
+        "failed": "Fehlgeschlagen",
+        "returned": "Zurückgegeben",
+        "disputed": "Angefochten",
+        "refunded": "Erstattet"
+      },
+      "dispute": {
+        "opened": "Streitfall offen",
+        "won": "Streitfall gewonnen",
+        "lost": "Streitfall verloren"
+      },
+      "columns": {
+        "invoice": "Rechnung & Kunde",
+        "status": "Status",
+        "method": "Methode & Ref.",
+        "amount": "Betrag",
+        "fees": "Gebühren",
+        "updated": "Zeitstempel",
+        "actions": "Aktionen"
+      },
+      "actions": {
+        "refund": "Erstatten",
+        "withdraw": "Zurückziehen"
+      }
+    },
+    "payouts": {
+      "title": "Händlerauszahlungen",
+      "description": "Abrechnungsauszahlungen mit Brutto-, Gebühren- und Nettoaufschlüsselung verknüpft mit abgerechneten Rechnungen.",
+      "refresh": "Auszahlungen aktualisieren",
+      "refreshing": "Wird aktualisiert...",
+      "empty": "Es wurden noch keine Auszahlungen erfasst.",
+      "paidAt": "Ausgezahlt:",
+      "arrivalDate": "Eingangsdatum:",
+      "viewDetail": "Details anzeigen",
+      "drawerTitle": "Auszahlungsdetails",
+      "close": "Schließen",
+      "includedPayments": "Enthaltene Rechnungen & Zahlungen",
+      "noLinkedPayments": "Keine verknüpften Rechnungszahlungen für diese Auszahlung gefunden.",
+      "invoiceColumn": "Rechnung",
+      "clientColumn": "Kunde",
+      "paymentRefColumn": "Zahlungsref.",
+      "amountColumn": "Betrag",
+      "status": {
+        "pending": "Ausstehend",
+        "inTransit": "Unterwegs",
+        "paid": "Ausgezahlt",
+        "failed": "Fehlgeschlagen",
+        "canceled": "Storniert"
+      },
+      "columns": {
+        "reference": "Auszahlung",
+        "status": "Status",
+        "arrival": "Eingang / Ausgezahlt",
+        "gross": "Brutto",
+        "fees": "Gebühren",
+        "net": "Netto",
+        "payments": "Zahlungen",
+        "details": "Details"
+      }
+    },
+    "reviewQueue": {
+      "title": "Manuelle Prüfwarteschlange",
+      "description": "Isolierte Währungs-, Identitäts-, Salden-, Überzahlungs- und Abrechnungskonflikte mit unveränderlichem Lösungsverlauf.",
+      "empty": "Keine Abstimmungskonflikte entsprechen den ausgewählten Filtern.",
+      "resolve": "Lösen",
+      "expected": "Erwartet:",
+      "actual": "Tatsächlich:",
+      "historyTitle": "Lösungsverlauf",
+      "resolveError": "Abstimmungskonflikt konnte nicht gelöst werden.",
+      "resolveSuccess": "Konflikt gelöst und dem Audit-Verlauf hinzugefügt.",
+      "resolveDialogTitle": "Abstimmungskonflikt lösen",
+      "resolveDialogBody": "Dokumentieren Sie, wie dieser Konflikt geprüft und gelöst wurde. Frühere Verlaufs- und Finanzbuchungsdaten bleiben unveränderlich.",
+      "resolveNoteLabel": "Lösungsnotiz",
+      "resolveNotePlaceholder": "z. B. Erstattung der Zahlung in falscher Währung in der Händlerkonsole geprüft",
+      "resolving": "Wird gespeichert...",
+      "confirmResolve": "Als gelöst markieren",
+      "filters": {
+        "open": "Offen",
+        "resolved": "Gelöst",
+        "all": "Alle"
+      },
+      "status": {
+        "open": "Offen",
+        "resolved": "Gelöst"
+      },
+      "kinds": {
+        "all": "Alle Konfliktarten"
+      }
+    },
+    "refund": {
+      "title": "AlgaPay-Erstattung ausstellen",
+      "cancel": "Abbrechen",
+      "confirm": "Erstattung bestätigen",
+      "submitting": "Erstattung wird übermittelt...",
+      "remainingLabel": "Verbleibend erstattungsfähig:",
+      "originalGross": "Ursprüngliche Zahlung:",
+      "alreadyRefunded": "Bereits erstattet/storniert:",
+      "pendingRefund": "Ausstehende Erstattung:",
+      "paymentRef": "Referenz:",
+      "paymentSelectLabel": "Abgerechnete Zahlung",
+      "amountLabel": "Erstattungsbetrag ({{currency}})",
+      "fullAmount": "Voller Restbetrag",
+      "exceedsRemaining": "Der Betrag überschreitet das verbleibende erstattungsfähige Guthaben.",
+      "reasonLabel": "Grund (protokolliert)",
+      "reasonPlaceholder": "z. B. Teilweise SLA-Gutschrift für Kunden genehmigt",
+      "ledgerNotice": "Ursprüngliche Zahlungsdatensätze bleiben erhalten. Eine Gegenbuchung für die Erstattung erfolgt, sobald AlgaPay die Abrechnung bestätigt.",
+      "queued": "Erstattungsanfrage an AlgaPay übermittelt.",
+      "error": "Erstattungsanfrage konnte nicht übermittelt werden."
     }
   }
 }

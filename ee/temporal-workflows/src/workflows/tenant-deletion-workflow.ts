@@ -12,6 +12,8 @@ import {
   patched,
 } from '@temporalio/workflow';
 import type * as activities from '../activities/tenant-deletion-activities';
+import type * as coManagedDeletionActivities from '../activities/co-managed-tenant-deletion-activities';
+import type * as stripeActivities from '../activities/stripe-activities';
 import type {
   TenantDeletionInput,
   TenantDeletionResult,
@@ -63,6 +65,56 @@ const {
     nonRetryableErrorTypes: ['ValidationError'],
   },
 });
+
+const { endTenantCoManagedSponsorships } = proxyActivities<typeof coManagedDeletionActivities>({
+  startToCloseTimeout: '10 minutes',
+  retry: {
+    maximumAttempts: 3,
+    backoffCoefficient: 2.0,
+    initialInterval: '1 second',
+    maximumInterval: '30 seconds',
+    nonRetryableErrorTypes: ['ValidationError'],
+  },
+});
+
+const { stampStripeCustomerTenant } = proxyActivities<typeof stripeActivities>({
+  startToCloseTimeout: '1 minute',
+  retry: {
+    maximumAttempts: 8,
+    backoffCoefficient: 2.0,
+    initialInterval: '2 seconds',
+    maximumInterval: '1 minute',
+  },
+});
+
+const { recordStripeCustomerStampAlert } = proxyActivities<typeof stripeActivities>({
+  startToCloseTimeout: '2 minutes',
+  retry: { maximumAttempts: 3, backoffCoefficient: 2.0, initialInterval: '1 second', maximumInterval: '30 seconds' },
+});
+
+/** Stamp the reactivated tenant's Stripe customer; alerts instead of failing. */
+async function stampReactivationStripeCustomer(tenantId: string, stripeCustomerId: string): Promise<void> {
+  let reason: string;
+  let detail: string | undefined;
+  try {
+    const result = await stampStripeCustomerTenant({ tenantId, stripeCustomerId });
+    if (result.outcome !== 'refused') return;
+    reason = result.reason;
+  } catch (error) {
+    reason = 'stamp_retries_exhausted';
+    detail = error instanceof Error ? error.message : 'Unknown error';
+  }
+
+  log.error('Reactivated tenant Stripe customer was not stamped', { tenantId, reason, detail });
+  try {
+    await recordStripeCustomerStampAlert({ tenantId, stripeCustomerId, reason, detail, source: 'reactivation' });
+  } catch (alertError) {
+    log.error('Failed to record Stripe customer stamp alert', {
+      tenantId,
+      error: alertError instanceof Error ? alertError.message : 'Unknown error',
+    });
+  }
+}
 
 // Signals for workflow control
 export const confirmDeletionSignal = defineSignal<[ConfirmDeletionSignal]>('confirmDeletion');
@@ -456,6 +508,20 @@ export async function tenantDeletionWorkflow(
         });
       }
     }
+    if (patched('tenant-deletion-end-co-management-v1')) {
+      // Unlike the best-effort teardown above, this must succeed: deleting a
+      // sponsor with live co-managed customers would strand them.
+      try {
+        const coManaged = await endTenantCoManagedSponsorships(input.tenantId);
+        log.info('Co-managed sponsorships ended', { tenantId: input.tenantId, ...coManaged });
+      } catch (coManagedError) {
+        const error = `Could not end co-managed sponsorships: ${coManagedError instanceof Error ? coManagedError.message : 'Unknown error'}`;
+        state.status = 'failed';
+        state.error = error;
+        await updateDeletionStatus({ deletionId, status: 'failed', error });
+        throw new Error(error);
+      }
+    }
     const deleteResult = await deleteTenantData(input.tenantId, deletionId);
 
     if (!deleteResult.success) {
@@ -608,6 +674,10 @@ async function handleRollback(
         tenantId,
         stripeSubscriptionId: rollbackSignal.reactivation.stripeSubscriptionId,
       });
+
+      if (patched('tenant-reactivation-stamp-stripe-customer-v1')) {
+        await stampReactivationStripeCustomer(tenantId, rollbackSignal.reactivation.stripeCustomerId);
+      }
 
       if (rollbackSignal.reactivation.sendPasswordReset !== false) {
         try {

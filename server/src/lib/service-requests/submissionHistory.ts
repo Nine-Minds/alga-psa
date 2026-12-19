@@ -1,5 +1,11 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { resolveLookupLabels } from './lookupFields';
+import {
+  CLIENT_VISIBLE_SUBMISSION_AUDIT_OPERATIONS,
+  type ClientVisibleSubmissionAuditOperation,
+} from './submissionAudit';
+import { normalizeBasicFormSchema } from './formSchema';
 
 export interface ServiceRequestSubmissionHistoryDetail {
   tenant: string;
@@ -8,7 +14,7 @@ export interface ServiceRequestSubmissionHistoryDetail {
   definition_version_id: string;
   request_name: string;
   submitted_payload: Record<string, unknown>;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   execution_error_summary: string | null;
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
@@ -22,7 +28,7 @@ export interface ServiceRequestSubmissionHistoryDetail {
 export interface ServiceRequestClientSubmissionListRow {
   submission_id: string;
   request_name: string;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   submitted_at: Date;
   /** Ticket created by the execution provider, if any. */
   created_ticket_id: string | null;
@@ -30,22 +36,42 @@ export interface ServiceRequestClientSubmissionListRow {
   ticket_number: string | null;
 }
 
+/**
+ * Client portal projection of a submission. Internal fields (workflow
+ * execution id, raw error text, definition/version ids and numbers) are
+ * deliberately absent so a portal page cannot render them.
+ */
 export interface ServiceRequestClientSubmissionDetail {
   submission_id: string;
-  definition_id: string;
-  definition_version_id: string;
-  /** Immutable version number captured when the submission was created. */
-  definition_version_number: number;
   request_name: string;
   submitted_payload: Record<string, unknown>;
-  execution_status: 'pending' | 'succeeded' | 'failed';
-  execution_error_summary: string | null;
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   created_ticket_id: string | null;
-  workflow_execution_id: string | null;
+  /** Display number of the linked ticket (joined from tickets table). */
+  ticket_number: string | null;
   submitted_at: Date;
   form_schema_snapshot: Record<string, unknown>;
-  attachments: ServiceRequestSubmissionAttachmentDetail[];
-  audit_events: ServiceRequestSubmissionAuditEvent[];
+  /** Live display labels for lookup answers, keyed by field key; the payload itself holds ids. */
+  lookup_labels: Record<string, string>;
+  attachments: ServiceRequestClientSubmissionAttachment[];
+  audit_events: ServiceRequestClientSubmissionHistoryEvent[];
+}
+
+/** Client-visible history event: no user id and no audit details. */
+export interface ServiceRequestClientSubmissionHistoryEvent {
+  audit_id: string;
+  operation: ClientVisibleSubmissionAuditOperation;
+  /** Display name resolved from the acting user, when one is recorded. */
+  actor_name: string | null;
+  timestamp: Date;
+}
+
+/** Client-visible attachment: no file id, size or storage timestamps. */
+export interface ServiceRequestClientSubmissionAttachment {
+  submission_attachment_id: string;
+  field_key: string | null;
+  file_name: string | null;
+  mime_type: string | null;
 }
 
 export interface ServiceRequestSubmissionAuditEvent {
@@ -74,7 +100,7 @@ export interface ServiceRequestAdminDefinitionSubmissionRow {
   requester_user_id: string | null;
   client_id: string;
   contact_id: string | null;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
   submitted_at: Date;
@@ -92,6 +118,11 @@ export interface ServiceRequestAdminDefinitionSubmissionDetail
   client_name: string | null;
   contact_name: string | null;
   created_ticket_display: string | null;
+  /** The form as it was when submitted, so answers read under the labels the requester saw. */
+  form_schema_snapshot: Record<string, unknown> | null;
+  /** Live display labels for lookup answers, keyed by field key; the payload itself holds ids. */
+  lookup_labels: Record<string, string>;
+  attachments: ServiceRequestClientSubmissionAttachment[];
   audit_events: ServiceRequestSubmissionAuditEvent[];
 }
 
@@ -102,19 +133,25 @@ const UUID_PATTERN =
  * Loads the tenant-scoped audit trail for one submission, oldest first, with
  * actor names resolved from the users table. Callers must have already
  * authorized access to the submission (client- or definition-scoped detail
- * lookup) before fetching its events.
+ * lookup) before fetching its events. `options.operations` restricts the rows
+ * to those operations in SQL; omitted, every event is returned.
  */
 export async function listServiceRequestSubmissionAuditEvents(
   knex: Knex,
   tenant: string,
-  submissionId: string
+  submissionId: string,
+  options: { operations?: readonly string[] } = {}
 ): Promise<ServiceRequestSubmissionAuditEvent[]> {
   const db = tenantDb(knex, tenant);
-  const rows = await db.table('audit_logs')
+  const eventsQuery = db.table('audit_logs')
     .where({
       table_name: 'service_request_submissions',
       record_id: submissionId,
-    })
+    });
+  if (options.operations) {
+    eventsQuery.whereIn('operation', [...options.operations]);
+  }
+  const rows = await eventsQuery
     .orderBy('timestamp', 'asc')
     .select('audit_id', 'operation', 'user_id', 'timestamp', 'details');
 
@@ -182,6 +219,35 @@ export async function listServiceRequestSubmissionsForDefinition(
   return rows as unknown as ServiceRequestAdminDefinitionSubmissionRow[];
 }
 
+/** A submission's uploaded files, oldest first; the caller has already authorized the submission. */
+async function listSubmissionAttachments(
+  db: ReturnType<typeof tenantDb>,
+  submissionId: string
+): Promise<ServiceRequestClientSubmissionAttachment[]> {
+  return db.table('service_request_submission_attachments')
+    .where({ submission_id: submissionId })
+    .orderBy('created_at', 'asc')
+    .select('submission_attachment_id', 'field_key', 'file_name', 'mime_type');
+}
+
+/**
+ * Whether a submission id really belongs to the definition the caller named. Lifecycle
+ * mutations resolve the pair before acting, so a submission id borrowed from another
+ * definition (or another tenant) is simply "not found".
+ */
+export async function serviceRequestSubmissionBelongsToDefinition(
+  knex: Knex,
+  tenant: string,
+  definitionId: string,
+  submissionId: string
+): Promise<boolean> {
+  const row = await tenantDb(knex, tenant).table('service_request_submissions')
+    .where({ submission_id: submissionId, definition_id: definitionId })
+    .first('submission_id');
+
+  return Boolean(row);
+}
+
 export async function getServiceRequestSubmissionDetailForDefinition(
   knex: Knex,
   tenant: string,
@@ -229,6 +295,7 @@ export async function getServiceRequestSubmissionDetailForDefinition(
       'submission.created_ticket_id',
       'submission.workflow_execution_id',
       'submission.created_at as submitted_at',
+      'version.form_schema_snapshot',
       'client.client_name as client_name',
       'contact.full_name as contact_name',
       knex.raw(`
@@ -257,9 +324,22 @@ export async function getServiceRequestSubmissionDetailForDefinition(
   }
 
   const auditEvents = await listServiceRequestSubmissionAuditEvents(knex, tenant, submissionId);
+  const attachments = await listSubmissionAttachments(db, submissionId);
+  const detailRow = row as unknown as Omit<
+    ServiceRequestAdminDefinitionSubmissionDetail,
+    'audit_events' | 'lookup_labels' | 'attachments'
+  >;
+  const lookupLabels = detailRow.client_id
+    ? await resolveLookupLabels(knex, tenant, detailRow.form_schema_snapshot?.fields, detailRow.submitted_payload ?? {}, {
+        clientId: detailRow.client_id,
+        contactId: detailRow.contact_id ?? null,
+      })
+    : {};
 
   return {
-    ...(row as unknown as Omit<ServiceRequestAdminDefinitionSubmissionDetail, 'audit_events'>),
+    ...detailRow,
+    lookup_labels: lookupLabels,
+    attachments,
     audit_events: auditEvents,
   };
 }
@@ -327,6 +407,42 @@ export async function listClientServiceRequestSubmissions(
   return rows as unknown as ServiceRequestClientSubmissionListRow[];
 }
 
+/**
+ * The confirmation wording the form's author typed into the builder's form settings, read
+ * from the version the client actually submitted — so a published snapshot keeps saying what
+ * it said when it was published. Client-scoped: another client's submission resolves to null.
+ */
+export async function getClientServiceRequestSubmissionSuccessMessage(
+  knex: Knex,
+  tenant: string,
+  clientId: string,
+  submissionId: string
+): Promise<string | null> {
+  const db = tenantDb(knex, tenant);
+  const query = db.table('service_request_submissions as submission');
+  db.tenantJoin(
+    query,
+    'service_request_definition_versions as version',
+    'version.version_id',
+    'submission.definition_version_id',
+    { rootTenantColumn: 'submission.tenant' }
+  );
+  const row = (await query
+    .where({
+      'submission.client_id': clientId,
+      'submission.submission_id': submissionId,
+    })
+    .first('version.form_schema_snapshot')) as { form_schema_snapshot: unknown } | undefined;
+
+  if (!row) {
+    return null;
+  }
+
+  // One normalizer decides what the settings are, so the builder and the portal agree.
+  return normalizeBasicFormSchema(row.form_schema_snapshot).settings?.successMessage ?? null;
+}
+
+// LEVERAGE: friction portal-dto-by-spread — client portal queries build DTOs as `{ ...row }` over a select list shared in spirit with admin queries, so the portal relies on JSX discipline to hide internals; a per-entity portal projection layer is the candidate if tickets/projects show the same shape.
 export async function getClientServiceRequestSubmissionDetail(
   knex: Knex,
   tenant: string,
@@ -338,6 +454,10 @@ export async function getClientServiceRequestSubmissionDetail(
   db.tenantJoin(query, 'service_request_definition_versions as version', 'version.version_id', 'submission.definition_version_id', {
     rootTenantColumn: 'submission.tenant',
   });
+  db.tenantJoin(query, 'tickets as ticket', 'ticket.ticket_id', 'submission.created_ticket_id', {
+    type: 'left',
+    rootTenantColumn: 'submission.tenant',
+  });
   const row = await query
     .where({
       'submission.client_id': clientId,
@@ -345,15 +465,12 @@ export async function getClientServiceRequestSubmissionDetail(
     })
     .first(
       'submission.submission_id',
-      'submission.definition_id',
-      'submission.definition_version_id',
-      'version.version_number as definition_version_number',
       'submission.request_name',
       'submission.submitted_payload',
+      'submission.contact_id',
       'submission.execution_status',
-      'submission.execution_error_summary',
       'submission.created_ticket_id',
-      'submission.workflow_execution_id',
+      'ticket.ticket_number',
       'submission.created_at as submitted_at',
       'version.form_schema_snapshot'
     );
@@ -362,24 +479,36 @@ export async function getClientServiceRequestSubmissionDetail(
     return null;
   }
 
-  const attachments = await db.table('service_request_submission_attachments')
-    .where({ submission_id: submissionId })
-    .orderBy('created_at', 'asc')
-    .select(
-      'submission_attachment_id',
-      'field_key',
-      'file_id',
-      'file_name',
-      'mime_type',
-      'file_size',
-      'created_at'
-    );
+  const attachments = await listSubmissionAttachments(db, submissionId);
 
-  const auditEvents = await listServiceRequestSubmissionAuditEvents(knex, tenant, submissionId);
+  // Fail closed: only operations the catalog marks client-visible are loaded.
+  const auditRows = await listServiceRequestSubmissionAuditEvents(knex, tenant, submissionId, {
+    operations: CLIENT_VISIBLE_SUBMISSION_AUDIT_OPERATIONS,
+  });
+  const auditEvents: ServiceRequestClientSubmissionHistoryEvent[] = auditRows.map((event) => ({
+    audit_id: event.audit_id,
+    operation: event.operation as ClientVisibleSubmissionAuditOperation,
+    actor_name: event.actor_name,
+    timestamp: event.timestamp,
+  }));
+
+  // `contact_id` is selected only to scope label resolution; it is not part of the portal DTO.
+  const { contact_id: submissionContactId, ...clientRow } = row as unknown as Omit<
+    ServiceRequestClientSubmissionDetail,
+    'attachments' | 'audit_events' | 'lookup_labels'
+  > & { contact_id: string | null };
+  const lookupLabels = await resolveLookupLabels(
+    knex,
+    tenant,
+    clientRow.form_schema_snapshot?.fields,
+    clientRow.submitted_payload ?? {},
+    { clientId, contactId: submissionContactId }
+  );
 
   return {
-    ...(row as unknown as Omit<ServiceRequestClientSubmissionDetail, 'attachments' | 'audit_events'>),
-    attachments: attachments as ServiceRequestSubmissionAttachmentDetail[],
+    ...clientRow,
+    lookup_labels: lookupLabels,
+    attachments,
     audit_events: auditEvents,
   };
 }

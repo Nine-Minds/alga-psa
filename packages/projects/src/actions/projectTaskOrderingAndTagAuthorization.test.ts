@@ -64,6 +64,8 @@ vi.mock('@alga-psa/projects/models/project', () => ({ default: {
 vi.mock('../lib/projectReadAuthorization', () => ({
   createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async () =>
     action === 'read' ? { allowed: true, redactedFields: [] } : state.decision,
+  createProjectMutationAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, _action = 'update') => async () =>
+    state.decision.allowed,
 }));
 vi.mock('../services/projectOrderingService', () => ({
   repairTaskOrderKeys: async (...args: unknown[]) => { state.cleanupCalls.push(args); return true; },

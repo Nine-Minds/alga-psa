@@ -17,7 +17,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@alga-psa/ui/components/Card";
-import { Heading } from "@radix-ui/themes";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
@@ -53,6 +52,7 @@ import {
   getDetailedContractLines,
   updateContractLineRate,
 } from "@alga-psa/billing/actions/contractActions";
+import { updateContractLine } from "@alga-psa/billing/actions/contractLineAction";
 import {
   getContractLineServicesWithConfigurations,
   getTemplateLineServicesWithConfigurations,
@@ -64,7 +64,7 @@ import { useTemplateMoney } from "./useTemplateMoney";
 import { TemplatePricingSection } from "./TemplatePricingSection";
 import { updateContractTemplateCurrency } from "@alga-psa/billing/actions/contractTemplatePriceSetActions";
 import CurrencyPicker from "@alga-psa/ui/components/CurrencyPicker";
-import { listContractSimulationClients } from "@alga-psa/billing/actions/contractSimulationActions";
+import { ClientPicker } from "@alga-psa/ui/components/ClientPicker";
 import GenericPlanServicesList from "../contract-lines/GenericContractLineServicesList";
 import { ContractLineEditDialog } from "./ContractLineEditDialog";
 import { BillingTimingField } from "./BillingTimingField";
@@ -73,6 +73,10 @@ import { getContractLineBillingTimingLabel } from "./contractLineBillingTimingLa
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { unitFixedServiceAmountCents } from "../../../lib/fixedServiceBasis";
 import {
+  hourlyMinutesOrNull,
+  resolveHourlyMinutes,
+} from "../../../lib/billing/compute/hourlyTerms";
+import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
@@ -80,6 +84,22 @@ import {
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
+
+/**
+ * What a template line + service pair would bill under, by the engine's own
+ * rule (resolveHourlyMinutes: the line's value wins, an explicit 0 included;
+ * the per-service copy applies only when the line carries none). null = neither
+ * side states a term, so there is nothing honest to print and the row is
+ * dropped — never a hardcoded 15.
+ */
+const templateHourlyMinutes = (
+  lineValue: number | null | undefined,
+  serviceValue: number | null | undefined,
+): number | null =>
+  hourlyMinutesOrNull(lineValue) === null &&
+  hourlyMinutesOrNull(serviceValue) === null
+    ? null
+    : resolveHourlyMinutes(lineValue, serviceValue);
 
 import TemplatePrepaidBlockPanel from "./TemplatePrepaidBlockPanel";
 
@@ -142,6 +162,15 @@ type TemplateContractLine = {
   rate?: number | null;
   /** 'PrepaidBlock' for an Hourly template line carrying a block config; otherwise the line type. */
   display_kind?: string;
+  /** Bundle title on invoices; blank falls back to the line name. */
+  invoice_line_description?: string | null;
+  /** Muted second line under the bundle title (Fixed lines). */
+  invoice_line_subtitle?: string | null;
+  /** The line's own hourly terms; null = the per-service copy applies. */
+  minimum_billable_time?: number | null;
+  round_up_to_nearest?: number | null;
+  enable_proration?: boolean;
+  billing_cycle_alignment?: "start" | "end" | "prorated";
   services: TemplateLineService[];
 };
 
@@ -151,6 +180,10 @@ type DetailedContractLineRow = {
   contract_line_type: string;
   billing_frequency: string;
   billing_timing?: "arrears" | "advance";
+  invoice_line_description?: string | null;
+  invoice_line_subtitle?: string | null;
+  enable_proration?: boolean;
+  billing_cycle_alignment?: "start" | "end" | "prorated";
 };
 
 type RawContractSummary = Awaited<ReturnType<typeof getContractSummary>>;
@@ -272,6 +305,14 @@ const ContractTemplateDetail: React.FC = () => {
   const formatTemplateAmount = useTemplateMoney(templateCurrency);
   const formatTemplateRate = (minorUnits?: number | null) =>
     formatTemplateMinorUnits(formatTemplateAmount, t, minorUnits);
+  /** Resolved minutes as words: 0 is "none", never "0 min". */
+  const hourlyTermLabel = (minutes: number, noneLabel: string): string =>
+    minutes === 0
+      ? noneLabel
+      : t("templateDetail.composition.minutesValue", {
+          count: minutes,
+          defaultValue: "{{count}} min",
+        });
   const [summary, setSummary] = useState<TemplateSummary | null>(null);
   const [templateLines, setTemplateLines] = useState<TemplateContractLine[]>(
     [],
@@ -300,20 +341,13 @@ const ContractTemplateDetail: React.FC = () => {
 
   const [showServicesEditor, setShowServicesEditor] = useState(false);
   const [showSimulator, setShowSimulator] = useState(false);
-  const [simulatorClientId, setSimulatorClientId] = useState("profile");
-  const [simulationClients, setSimulationClients] = useState<
-    Array<{ client_id: string; client_name: string }>
-  >([]);
+  // The simulator runs against a hypothetical profile or one real client, picked by server search.
+  const [simulatorMode, setSimulatorMode] = useState<"profile" | "client">("profile");
+  const [simulatorClientId, setSimulatorClientId] = useState<string | null>(null);
+  const [simulatorClientFilter, setSimulatorClientFilter] = useState<"all" | "active" | "inactive">("active");
+  const [simulatorClientType, setSimulatorClientType] = useState<"all" | "company" | "individual">("all");
+  const simulatedClientId = simulatorMode === "client" ? simulatorClientId : null;
   const lastContractIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!showSimulator || simulationClients.length > 0) return;
-    void listContractSimulationClients().then((clients) => {
-      if (Array.isArray(clients)) {
-        setSimulationClients(clients);
-      }
-    });
-  }, [showSimulator, simulationClients.length]);
 
   const templateMetadata = useMemo<TemplateMetadata>(() => {
     if (!contract?.template_metadata) {
@@ -418,7 +452,7 @@ const ContractTemplateDetail: React.FC = () => {
       try {
         const servicesWithConfig = isTemplateContext
           ? await getTemplateLineServicesWithConfigurations(contractLineId)
-          : await getContractLineServicesWithConfigurations(contractLineId);
+          : await getContractLineServicesWithConfigurations(contractLineId, 'live');
         if (isReturnedActionError(servicesWithConfig)) {
           throw new Error(getErrorMessage(servicesWithConfig));
         }
@@ -578,6 +612,12 @@ const ContractTemplateDetail: React.FC = () => {
                 | "advance",
               rate: line.rate ?? null,
               display_kind: (line as { display_kind?: string }).display_kind,
+              invoice_line_description: (line as DetailedContractLineRow).invoice_line_description ?? null,
+              invoice_line_subtitle: (line as DetailedContractLineRow).invoice_line_subtitle ?? null,
+              minimum_billable_time: line.minimum_billable_time ?? null,
+              round_up_to_nearest: line.round_up_to_nearest ?? null,
+              enable_proration: Boolean((line as DetailedContractLineRow).enable_proration ?? false),
+              billing_cycle_alignment: (line as DetailedContractLineRow).billing_cycle_alignment,
               services,
             } as TemplateContractLine;
           }),
@@ -906,13 +946,9 @@ const ContractTemplateDetail: React.FC = () => {
             <Badge variant="outline">{templateCurrency}</Badge>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Heading
-              as="h2"
-              size="7"
-              className="text-[rgb(var(--color-text-900))]"
-            >
+            <h2 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">
               {contract.contract_name}
-            </Heading>
+            </h2>
             <Button
               id="toggle-basics-editor"
               size="sm"
@@ -972,8 +1008,8 @@ const ContractTemplateDetail: React.FC = () => {
                 </Label>
                 <CustomSelect
                   id="template-simulation-client"
-                  value={simulatorClientId}
-                  onValueChange={setSimulatorClientId}
+                  value={simulatorMode}
+                  onValueChange={(value) => setSimulatorMode(value === "client" ? "client" : "profile")}
                   options={[
                     {
                       value: "profile",
@@ -981,21 +1017,36 @@ const ContractTemplateDetail: React.FC = () => {
                         defaultValue: "Hypothetical client profile",
                       }),
                     },
-                    ...simulationClients.map((client) => ({
-                      value: client.client_id,
-                      label: client.client_name,
-                    })),
+                    {
+                      value: "client",
+                      label: t("templateDetail.simulation.specificClient", {
+                        defaultValue: "A specific client",
+                      }),
+                    },
                   ]}
                 />
+                {simulatorMode === "client" && (
+                  <ClientPicker
+                    id="template-simulation-client-picker"
+                    selectedClientId={simulatorClientId}
+                    onSelect={setSimulatorClientId}
+                    filterState={simulatorClientFilter}
+                    onFilterStateChange={setSimulatorClientFilter}
+                    clientTypeFilter={simulatorClientType}
+                    onClientTypeFilterChange={setSimulatorClientType}
+                    placeholder={t("templateDetail.simulation.pickClient", {
+                      defaultValue: "Select a client",
+                    })}
+                    className="w-full"
+                  />
+                )}
               </div>
               <ContractSimulator
-                key={`${contract.contract_id}:${simulatorClientId}`}
+                key={`${contract.contract_id}:${simulatedClientId ?? "profile"}`}
                 contractId={contract.contract_id}
                 clientContractId={null}
-                clientId={
-                  simulatorClientId === "profile" ? null : simulatorClientId
-                }
-                forceProfile={simulatorClientId === "profile"}
+                clientId={simulatedClientId}
+                forceProfile={simulatedClientId === null}
               />
             </CardContent>
           </Card>
@@ -1741,15 +1792,11 @@ const ContractTemplateDetail: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Layers3 className="h-4 w-4 text-blue-600" />
-            <Heading
-              as="h3"
-              size="5"
-              className="text-[rgb(var(--color-text-900))]"
-            >
+            <h3 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">
               {t("templateDetail.composition.title", {
                 defaultValue: "Template Composition",
               })}
-            </Heading>
+            </h3>
           </div>
           <Button
             id="toggle-services-editor"
@@ -1869,6 +1916,25 @@ const ContractTemplateDetail: React.FC = () => {
                                 line.billing_timing,
                               )}
                             </span>
+                            {line.contract_line_type === "Fixed" && (
+                              <>
+                                {" • "}
+                                <span
+                                  data-testid={`template-composition-line-proration-${line.contract_line_id}`}
+                                >
+                                  {t("templateReview.fixed.partialPeriodLabel", {
+                                    defaultValue: "Partial-period adjustment:",
+                                  })}{" "}
+                                  {line.enable_proration
+                                    ? t("templateReview.common.enabled", {
+                                        defaultValue: "Enabled",
+                                      })
+                                    : t("templateReview.common.disabled", {
+                                        defaultValue: "Disabled",
+                                      })}
+                                </span>
+                              </>
+                            )}
                           </p>
                         </div>
                         <Badge variant="outline" className="text-xs">
@@ -1990,7 +2056,10 @@ const ContractTemplateDetail: React.FC = () => {
                                     </span>
                                   </span>
                                 )}
-                                {service.minimum_billable_time != null && (
+                                {templateHourlyMinutes(
+                                  line.minimum_billable_time,
+                                  service.minimum_billable_time,
+                                ) !== null && (
                                   <span>
                                     {t(
                                       "templateDetail.composition.minimumTimeLabel",
@@ -1998,30 +2067,44 @@ const ContractTemplateDetail: React.FC = () => {
                                         defaultValue: "Minimum Time:",
                                       },
                                     )}{" "}
-                                    <span className="font-medium">
-                                      {t(
-                                        "templateDetail.composition.minutesValue",
-                                        {
-                                          count: service.minimum_billable_time,
-                                          defaultValue: "{{count}} min",
-                                        },
+                                    <span
+                                      className="font-medium"
+                                      data-testid={`template-composition-minimum-${service.service_id}`}
+                                    >
+                                      {/* The line's own value wins; a stored 0 is "none", not "0 min". */}
+                                      {hourlyTermLabel(
+                                        resolveHourlyMinutes(
+                                          line.minimum_billable_time,
+                                          service.minimum_billable_time,
+                                        ),
+                                        t("templateDetail.composition.noMinimum", {
+                                          defaultValue: "No minimum",
+                                        }),
                                       )}
                                     </span>
                                   </span>
                                 )}
-                                {service.round_up_to_nearest != null && (
+                                {templateHourlyMinutes(
+                                  line.round_up_to_nearest,
+                                  service.round_up_to_nearest,
+                                ) !== null && (
                                   <span>
                                     {t(
                                       "templateDetail.composition.roundUpLabel",
                                       { defaultValue: "Round Up:" },
                                     )}{" "}
-                                    <span className="font-medium">
-                                      {t(
-                                        "templateDetail.composition.minutesValue",
-                                        {
-                                          count: service.round_up_to_nearest,
-                                          defaultValue: "{{count}} min",
-                                        },
+                                    <span
+                                      className="font-medium"
+                                      data-testid={`template-composition-round-up-${service.service_id}`}
+                                    >
+                                      {hourlyTermLabel(
+                                        resolveHourlyMinutes(
+                                          line.round_up_to_nearest,
+                                          service.round_up_to_nearest,
+                                        ),
+                                        t("templateDetail.composition.noRounding", {
+                                          defaultValue: "No rounding",
+                                        }),
                                       )}
                                     </span>
                                   </span>
@@ -2112,6 +2195,8 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
     rateCents: number,
     billingTiming: "arrears" | "advance",
     invoiceLineDescription: string | null,
+    invoiceLineSubtitle?: string | null,
+    enableProration?: boolean,
   ) => {
     try {
       const result = await updateContractLineRate(
@@ -2123,6 +2208,21 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
       );
       if (isReturnedActionError(result)) {
         throw new Error(getErrorMessage(result));
+      }
+      if (invoiceLineSubtitle !== undefined || enableProration !== undefined) {
+        // Template-line branch of updateContractLine writes directly to
+        // contract_template_lines + contract_template_line_fixed_config.
+        const templatePatch: Record<string, unknown> = {};
+        if (invoiceLineSubtitle !== undefined) {
+          templatePatch.invoice_line_subtitle = invoiceLineSubtitle;
+        }
+        if (enableProration !== undefined) {
+          templatePatch.enable_proration = enableProration;
+        }
+        const templateLineResult = await updateContractLine(contractLineId, templatePatch);
+        if (isReturnedActionError(templateLineResult)) {
+          throw new Error(getErrorMessage(templateLineResult));
+        }
       }
       setEditingLine(null);
       onServicesChanged();
@@ -2170,6 +2270,23 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
                         line.billing_timing,
                       )}
                     </span>
+                    {line.contract_line_type === "Fixed" && (
+                      <>
+                        {" • "}
+                        <span data-testid={`template-line-proration-${line.contract_line_id}`}>
+                          {t("templateReview.fixed.partialPeriodLabel", {
+                            defaultValue: "Partial-period adjustment:",
+                          })}{" "}
+                          {line.enable_proration
+                            ? t("templateReview.common.enabled", {
+                                defaultValue: "Enabled",
+                              })
+                            : t("templateReview.common.disabled", {
+                                defaultValue: "Disabled",
+                              })}
+                        </span>
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -2256,6 +2373,8 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
             billing_timing: editingLine.billing_timing,
             contract_line_type: editingLine.contract_line_type,
             invoice_line_description: editingLine.invoice_line_description ?? null,
+            invoice_line_subtitle: editingLine.invoice_line_subtitle ?? null,
+            enable_proration: editingLine.enable_proration ?? false,
           }}
           currencyCode={currencyCode}
           exactMinorUnits

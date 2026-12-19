@@ -1,8 +1,67 @@
 import { describe, expect, it } from 'vitest';
 import {
   getFieldVisibilityRules,
+  getVisibilityOperatorsForType,
   replaceFieldVisibilityRules,
 } from '../../../app/msp/service-requests/fieldVisibilityModel';
+
+describe('operators offered per source type', () => {
+  it('offers is-true / is-false to checkboxes only', () => {
+    expect(getVisibilityOperatorsForType('checkbox')).toEqual([
+      'is-true',
+      'is-false',
+      'equals',
+      'not-equals',
+    ]);
+    for (const type of ['short-text', 'long-text', 'email', 'select', 'radio', 'number', 'date']) {
+      expect(getVisibilityOperatorsForType(type)).not.toContain('is-true');
+      expect(getVisibilityOperatorsForType(type)).not.toContain('is-false');
+    }
+  });
+
+  it('offers emptiness only where a value can be absent', () => {
+    expect(getVisibilityOperatorsForType('short-text')).toEqual([
+      'equals',
+      'not-equals',
+      'has-value',
+      'is-empty',
+    ]);
+    expect(getVisibilityOperatorsForType('multi-select')).toEqual(['has-value', 'is-empty']);
+  });
+
+  it('falls back to the whole dialect for a type the registry does not know', () => {
+    expect(getVisibilityOperatorsForType('something-new')).toEqual([
+      'equals',
+      'not-equals',
+      'is-true',
+      'is-false',
+      'has-value',
+      'is-empty',
+      'at-most',
+      'at-least',
+    ]);
+  });
+
+  it('offers the numeric comparisons only where the answer is a number', () => {
+    expect(getVisibilityOperatorsForType('number')).toContain('at-most');
+    expect(getVisibilityOperatorsForType('number')).toContain('at-least');
+    for (const type of ['short-text', 'select', 'date', 'checkbox', 'multi-select']) {
+      expect(getVisibilityOperatorsForType(type), type).not.toContain('at-most');
+      expect(getVisibilityOperatorsForType(type), type).not.toContain('at-least');
+    }
+  });
+
+  it('offers no ticking to a source with no type at all, such as context.*', () => {
+    for (const source of [undefined, null, '']) {
+      expect(getVisibilityOperatorsForType(source)).toEqual([
+        'equals',
+        'not-equals',
+        'has-value',
+        'is-empty',
+      ]);
+    }
+  });
+});
 
 describe('fieldVisibilityModel', () => {
   const config = {

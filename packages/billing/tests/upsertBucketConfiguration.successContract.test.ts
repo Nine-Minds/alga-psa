@@ -20,6 +20,7 @@ const mockWithTransaction = vi.fn(async (_knex: unknown, callback: (trx: any) =>
   })
 ));
 
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: unknown[]) => mockCreateTenantKnex(...args),
   withTransaction: (...args: unknown[]) => mockWithTransaction(...args),
@@ -77,6 +78,7 @@ describe('upsertPlanServiceBucketConfigurationAction success contract', () => {
     expect(mockUpsertBucketOverlayInTransaction).toHaveBeenCalledWith(
       expect.anything(),
       'tenant-1',
+      user,
       'line-1',
       'service-1',
       {

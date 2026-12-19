@@ -5,6 +5,7 @@ import {
   BaseDomainEventPayloadSchema,
   changesSchema,
   entityIdSchema,
+  ticketRecurrenceSchema,
   updatedFieldsSchema,
   uuidSchema,
 } from './commonEventPayloadSchemas';
@@ -55,6 +56,11 @@ export const ticketCreatedEventPayloadSchema = BaseDomainEventPayloadSchema.exte
   changes: changesSchema,
   externalLinks: z.array(z.record(z.string(), z.unknown())).optional()
     .describe('Ticket-level external links created with the ticket'),
+  dueDate: z.string().datetime({ offset: true }).nullable().optional()
+    .describe('Ticket due date (ISO 8601 instant); null when the ticket has none'),
+  ticketOrigin: z.enum(['internal', 'client_portal', 'inbound_email', 'api', 'recurring']).or(z.string()).optional()
+    .describe('Where the ticket came from (internal, client_portal, inbound_email, api, recurring)'),
+  recurrence: ticketRecurrenceSchema.optional(),
   ...notificationSuppressionPayloadFields,
 }).describe('Payload for TICKET_CREATED');
 
@@ -95,6 +101,9 @@ export const ticketClosedEventPayloadSchema = BaseDomainEventPayloadSchema.exten
   closedByUserId: userIdSchema.optional().describe('User who closed the ticket'),
   closedAt: z.string().optional().describe('Closed timestamp (ISO 8601)'),
   reason: z.string().optional().describe('Optional close reason'),
+  closingCommentIds: z.array(uuidSchema('Comment ID')).optional().describe(
+    'Comments written with this close (resolution, public and internal closing notes) whose own comment email is suppressed because this close email carries them. Their files, inline images and one-off Cc/Bcc belong to THIS close; a resolution posted earlier already had its own email, so it is not named here',
+  ),
   updatedFields: updatedFieldsSchema,
   changes: changesSchema,
   ...notificationSuppressionPayloadFields,
@@ -108,6 +117,12 @@ export const ticketUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.exte
   updatedFields: updatedFieldsSchema,
   changes: changesSchema,
   ...notificationSuppressionPayloadFields,
+  contactNotificationCarriedByComment: z
+    .boolean()
+    .optional()
+    .describe(
+      'Why contact notifications are suppressed: a customer-visible comment published in the same transaction carries the customer copy of this update. Consumers preserve the explicit suppression even if comment-email settings change',
+    ),
 }).describe('Payload for TICKET_UPDATED');
 
 export type TicketUpdatedEventPayload = z.infer<typeof ticketUpdatedEventPayloadSchema>;
@@ -123,6 +138,7 @@ export type TicketResponseStateChangedEventPayload = z.infer<
 >;
 
 export const ticketStatusChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  ...notificationSuppressionPayloadFields,
   ticketId: ticketIdSchema,
   previousStatusId: statusIdSchema('Previous status ID'),
   newStatusId: statusIdSchema('New status ID'),

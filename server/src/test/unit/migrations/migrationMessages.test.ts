@@ -1,0 +1,66 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { expect, it } from 'vitest';
+import i18next from 'i18next';
+import en from '../../../../public/locales/en/msp/settings.json';
+import de from '../../../../public/locales/de/msp/settings.json';
+import { translateConversionDiagnostic } from '@/components/settings/migrations/migrationConversionMessages';
+import { MIGRATION_MESSAGE_CODES, translateMigrationMessage } from '@/components/settings/migrations/migrationMessages';
+
+async function german() {
+  const i18n = i18next.createInstance();
+  await i18n.init({
+    lng: 'de', resources: { en: { translation: en }, de: { translation: de } },
+    interpolation: { escapeValue: false },
+  });
+  return i18n.t.bind(i18n);
+}
+
+it('renders a persisted structured location warning in the operator locale with its identifier', async () => {
+  const t = await german();
+  const persisted = JSON.stringify({ code: 'CONTACT_LOCATION_NOT_APPLIED', context: { locationId: 'location-42' } });
+  expect(translateMigrationMessage(persisted, t)).toBe(
+    'Der Kontaktstandort location-42 wurde nicht importiert. Der Kontakt wurde ohne diesen Standort importiert.');
+});
+
+it('renders a missing interaction type on resumed imports in the operator locale', async () => {
+  expect(translateMigrationMessage('INTERACTION_TYPE_MISSING', await german())).toBe(
+    'Der zugeordnete Interaktionstyp existiert in diesem Mandanten nicht mehr.');
+});
+
+/** A product skipped because its SKU already exists is a translated line too. */
+it('renders a SKU match in the operator locale, from a code or from an older outcome', async () => {
+  const t = await german();
+  const coded = JSON.stringify({ code: 'PRODUCT_SKU_MATCHED', context: { productName: 'Edge Firewall', sku: 'FW-100' } });
+  const translated = 'Das vorhandene Produkt „Edge Firewall“ wurde über die SKU FW-100 zugeordnet und nicht geändert.';
+  expect(translateMigrationMessage(coded, t)).toBe(translated);
+  // The English sentence older imports stored reads back into the same copy.
+  expect(translateMigrationMessage(
+    'sku_match: Matched existing product "Edge Firewall" by SKU FW-100; it was left unchanged.', t)).toBe(translated);
+});
+it('renders an unsupported contract frequency in the operator locale', async () => {
+  const t = await german();
+  const coded = JSON.stringify({ code: 'CONTRACT_BILLING_FREQUENCY_DEFAULTED', context: { frequency: 'Semi-Annual' } });
+  expect(translateMigrationMessage(coded, t)).toContain('Die Abrechnungshäufigkeit „Semi-Annual“ wird nicht unterstützt.');
+});
+it('names the unsupported source cadence in the conversion notice, and stays generic for older jobs', async () => {
+  const t = await german();
+  const note = { code: 'CSV_INVALID_BILLING_FREQUENCY', message: 'raw', sourceRow: 2 };
+  const params = { feed: 'agreements.csv', column: 'Billing_Frequency' };
+  expect(translateConversionDiagnostic({ ...note, params: { ...params, value: 'Semi-Annual' } }, t)).toBe(
+    'agreements.csv · Zeile 2: Die Abrechnungshäufigkeit „Semi-Annual“ wird nicht unterstützt. Der Vertragsentwurf wird auf monatlich gesetzt.');
+  expect(translateConversionDiagnostic({ ...note, params }, t)).toBe(
+    'agreements.csv · Zeile 2: Ungültiger Wert in Billing_Frequency; der Wert wurde ausgelassen.');
+});
+it.each(['legacy failure', '{invalid', '{"code":"UNKNOWN"}', '{"code":"CONTACT_LOCATION_NOT_APPLIED"}'])('preserves unknown legacy outcomes: %s', message => {
+  expect(translateMigrationMessage(message, () => 'translated')).toBe(message);
+});
+
+const localesDir = path.resolve(__dirname, '../../../../public/locales');
+it.each(readdirSync(localesDir))('carries every migration message code in %s', locale => {
+  const file = path.join(localesDir, locale, 'msp', 'settings.json');
+  const copy = JSON.parse(readFileSync(file, 'utf8')).importExport.migration.messages;
+  for (const code of MIGRATION_MESSAGE_CODES) {
+    expect(typeof copy[code], `${locale} is missing importExport.migration.messages.${code}`).toBe('string');
+  }
+});

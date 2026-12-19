@@ -142,7 +142,7 @@ describe("TimeEntriesSection", () => {
     );
   });
 
-  it("renders the total badge using totalMinutes", async () => {
+  it.each([90, 30, 0])("shows 90 minutes on the row and total with %i minutes billable", async (billable) => {
     getTicketTimeEntriesMock.mockResolvedValue({
       ok: true,
       data: {
@@ -158,7 +158,7 @@ describe("TimeEntriesSection", () => {
               start_time: "2026-05-05T09:00:00Z",
               end_time: "2026-05-05T10:30:00Z",
               work_date: "2026-05-05",
-              billable_duration: 90,
+              billable_duration: billable,
               notes: null,
               approval_status: "DRAFT",
               service_id: "svc-1",
@@ -173,6 +173,7 @@ describe("TimeEntriesSection", () => {
     const renderer = renderSection({ meUserId: "user-1" });
     await flushAsyncWork();
 
+    expect(getTextContent(renderer)).toContain("1 h 30 m");
     const badges = renderer.root.findAllByType(MockBadge);
     expect(badges.some((b) => b.props.label === "1 h 30 m")).toBe(true);
   });

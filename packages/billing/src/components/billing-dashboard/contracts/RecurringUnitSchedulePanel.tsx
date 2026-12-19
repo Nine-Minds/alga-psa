@@ -236,12 +236,19 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
   useEffect(() => {
     let cancelled = false;
     const bootstrap = async () => {
-      const nextBoundary = await getNextContractServiceBoundary(contractLineId);
-      if (cancelled) return;
-      const initial =
-        isReturnedActionError(nextBoundary) || !nextBoundary ? todayIso() : String(nextBoundary);
-      setBoundary(initial);
-      await load(initial);
+      try {
+        const nextBoundary = await getNextContractServiceBoundary(contractLineId);
+        if (cancelled) return;
+        if (isReturnedActionError(nextBoundary)) {
+          setLoadError(getErrorMessage(nextBoundary));
+          return;
+        }
+        const initial = nextBoundary ? String(nextBoundary) : todayIso();
+        setBoundary(initial);
+        await load(initial);
+      } catch (error) {
+        if (!cancelled) setLoadError(getErrorMessage(error));
+      }
     };
     void bootstrap();
     return () => {

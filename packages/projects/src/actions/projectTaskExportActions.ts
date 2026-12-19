@@ -204,7 +204,7 @@ function taskToRow(
 
   return {
     task_name: task.task_name || '',
-    description: extractTaskDescriptionText(task.description_rich_text ?? task.description) || '',
+    description: extractTaskDescriptionText(task.description_rich_text ?? task.description, true) || '',
     phase: phaseName,
     status: statusName,
     is_closed: isClosed,
@@ -368,7 +368,7 @@ export const exportProjectTasksToCSV = withAuth(async (
   taskIds?: string[],
 ): Promise<{ csv: string; count: number } | ProjectTaskExportActionError> => {
   try {
-    await assertPsaOnlyTenantAccess(tenant, 'project_actions');
+    await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: _user.user_id }, 'project_actions');
     const { knex: db } = await createTenantKnex();
 
     return await withTransaction(db, async (trx: Knex.Transaction) => {

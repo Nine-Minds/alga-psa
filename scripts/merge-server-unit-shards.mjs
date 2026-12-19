@@ -2,16 +2,18 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compareExecutionEvidence, reconcileExecution } from './lib/test-execution-evidence.mjs';
+import { normalizeTestFile, compareExecutionEvidence, reconcileExecution } from './lib/test-execution-evidence.mjs';
 import { reconcileTestShards } from './lib/test-sharding.mjs';
+import { readServerUnitDurations } from './lib/server-unit-durations.mjs';
+import { readServerUnitPlan, requiredFiles } from './lib/server-unit-plan.mjs';
 import { testRevision } from './lib/test-revision.mjs';
 
-// Reunites the server unit shards into the single full-selection bundle that
+// Reunites the server unit shards into the single selected bundle that
 // scripts/verify-server-unit-execution.mjs and the aggregate gate already
 // consume: every partition is re-verified against its raw report, the
-// partitions must tile the shared inventory exactly, and the merged collection
+// partitions must tile the required inventory exactly, and the merged collection
 // manifests plus blob coverage maps are laid out for `vitest --merge-reports`.
-export function mergeServerUnitShards({ root, input, total, jobResult, revision }) {
+export function mergeServerUnitShards({ root, input, total, jobResult, revision, selection }) {
   const suite = 'server-unit';
   const output = path.join(root, 'test-results/server-coverage');
   const blobs = path.join(root, 'test-results/server-unit-blobs');
@@ -31,6 +33,15 @@ export function mergeServerUnitShards({ root, input, total, jobResult, revision 
       const index = evidence?.selection?.shard?.index;
       const label = `Shard ${index ?? name}`;
       try {
+        if (selection) {
+          if (evidence.selection?.digest !== selection.digest) throw new Error('Shard used a different plan');
+          const inventory = read('collected-all.json').map(entry =>
+            normalizeTestFile(typeof entry === 'string' ? entry : entry.file, root)).sort();
+          requiredFiles(selection, inventory);
+          if (JSON.stringify(evidence.selection.allFiles) !== JSON.stringify(selection.selected)) {
+            throw new Error('Shard required set differs from plan');
+          }
+        }
         const collected = read('collected.json');
         const collectedTests = read('collected-tests.json');
         const report = read('results.json');
@@ -52,11 +63,13 @@ export function mergeServerUnitShards({ root, input, total, jobResult, revision 
       shards.push(evidence);
     }
   } catch (error) { failures.push(`Cannot read server unit shard reports: ${error.message}`); }
-  const aggregate = reconcileTestShards({ shards, suite, revision, mode: 'full', total, jobResult });
+  const aggregate = reconcileTestShards({ shards, suite, revision, mode: selection?.mode ?? 'full', total, jobResult,
+    weights: readServerUnitDurations(root)?.durationsMs ?? null });
   aggregate.failures.push(...failures);
   aggregate.status = aggregate.failures.length ? 'failed' : 'passed';
   // The same layout a single full run leaves behind, so the existing
   // verifier and aggregate read the merged bundle unchanged.
+  if (selection) writeFileSync(path.join(output, 'collected-all.json'), JSON.stringify(selection.inventory) + '\n');
   writeFileSync(path.join(output, 'collected.json'), JSON.stringify(merged.collected) + '\n');
   writeFileSync(path.join(output, 'collected-tests.json'), JSON.stringify(merged.collectedTests) + '\n');
   writeFileSync(path.join(output, 'source-before.json'), JSON.stringify(sourceBefore, null, 2) + '\n');
@@ -67,11 +80,12 @@ export function mergeServerUnitShards({ root, input, total, jobResult, revision 
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('../', import.meta.url));
-  const aggregate = mergeServerUnitShards({ root,
+  const revision = testRevision(root).revision;
+  const aggregate = mergeServerUnitShards({ root, selection: readServerUnitPlan(root, revision, process.env.SERVER_UNIT_PLAN_SHA),
     input: path.resolve(root, process.argv[2] || 'test-results/server-unit-shards'),
     total: Number(process.env.SERVER_UNIT_SHARD_TOTAL || '1'),
     jobResult: process.env.SERVER_UNIT_JOB_RESULT ?? 'missing',
-    revision: testRevision(root).revision });
+    revision });
   for (const failure of aggregate.failures) console.error(failure);
   console.log(`Server unit shards: ${aggregate.status}`);
   process.exitCode = aggregate.status === 'passed' ? 0 : 1;

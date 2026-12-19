@@ -1,4 +1,48 @@
 {
+  "namedTerms": {
+    "title": "Conditions de paiement personnalisées",
+    "help": "Les modifications concernent les prochaines factures. Les conditions archivées restent en vigueur là où elles sont attribuées. Vous pouvez réutiliser un nom archivé.",
+    "add": "Ajouter une condition",
+    "name": "Nom",
+    "rule": "Règle d’échéance",
+    "days": "Jours après la facture",
+    "month_day": "Jour du mois en cours ou du suivant si déjà passé",
+    "next_month_day": "Jour du mois suivant",
+    "month_end": "Fin du mois en cours",
+    "next_month_end": "Fin du mois suivant",
+    "after_month_end": "Jours après la fin du mois",
+    "day": "Jour du mois (1–31)",
+    "count": "Nombre de jours (0–3650)",
+    "issue": "Date de facture",
+    "calculated": "Échéance calculée",
+    "edit": "Modifier",
+    "archive": "Archiver",
+    "archived": "Archivée",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "invalid": "Choisissez un nom unique et une règle valide.",
+    "loadFailed": "Impossible de charger les conditions de paiement. Vérifiez le client et le profil de facturation, puis réessayez.",
+    "failed": "Impossible d’enregistrer la condition de paiement.",
+    "system": "Valeur système (30 jours nets)",
+    "inherit": "Hériter des conditions de paiement",
+    "restore": "Rétablir la date calculée",
+    "term": "Conditions de paiement",
+    "partialMatch": "La condition de paiement est exportée si les deux règles donnent la même date d’échéance. Sinon, seule la date d’échéance est exportée.",
+    "incompatible": "La règle associée est différente ou inconnue. Seule la date d’échéance sera exportée. Vérifiez que les règles correspondent, puis enregistrez de nouveau l’association.",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "reorderInvalid": "Choisissez une liste valide de conditions de paiement personnalisées à réorganiser.",
+    "legacyTitle": "Conditions de paiement héritées non reconnues",
+    "legacyHelp": "Ces valeurs utilisent actuellement vos conditions de paiement par défaut. Associez-les à une condition active ou effacez-les pour hériter de la valeur par défaut. Les factures émises ne sont pas modifiées.",
+    "legacyCounts": "{{clients}} clients, {{profiles}} profils de facturation",
+    "legacyTargetLabel": "Associer à",
+    "legacyTargetPlaceholder": "Choisir une condition de paiement...",
+    "legacyClearOption": "Effacer (hériter par défaut)",
+    "legacyMapButton": "Associer",
+    "legacyMapSuccess": "Condition de paiement héritée associée pour les futures factures.",
+    "legacyMapFailed": "Impossible d'associer la condition de paiement héritée.",
+    "legacyMapInvalid": "Choisissez une condition de paiement valide pour associer cette valeur héritée."
+  },
   "title": "Facturation",
   "overview": "Aperçu",
   "tabs": {
@@ -87,7 +131,7 @@
     "quarterly": "Trimestriel",
     "annual": "Annuel",
     "weekly": "Hebdomadaire",
-    "biweekly": "Bihebdomadaire"
+    "biweekly": "Toutes les deux semaines"
   },
   "contractLine": {
     "detailsTitle": "Détails du forfait",
@@ -153,7 +197,8 @@
     "backToBilling": "Retour à la facturation",
     "retryFailed": "Nous n'avons toujours pas pu démarrer le paiement. Veuillez réessayer dans un instant.",
     "loading": "Chargement...",
-    "offlinePaymentMethod": "Cette facture se règle par chèque ou virement bancaire : le paiement en ligne n’est pas disponible. Veuillez suivre les instructions de paiement figurant sur la facture."
+    "offlinePaymentMethod": "Cette facture se règle par chèque ou virement bancaire : le paiement en ligne n’est pas disponible. Veuillez suivre les instructions de paiement figurant sur la facture.",
+    "provisioningPending": "Votre lien de paiement est encore en cours de préparation. Veuillez réessayer dans un instant."
   },
   "quotes": {
     "pendingQuotes": "Devis en attente",
@@ -203,6 +248,7 @@
       "exclude": "Exclure",
       "excluded": "Exclu",
       "fallbackTitle": "Devis {{id}}",
+      "unnumberedTitle": "Devis",
       "include": "Inclure",
       "included": "Inclus",
       "lineItems": "Lignes du devis",
@@ -213,6 +259,7 @@
       "optionalLockedHint": "La sélection des éléments optionnels est verrouillée dès que le devis n'attend plus votre réponse.",
       "optionalToggleHint": "Activez ou désactivez les éléments optionnels pour prévisualiser le total souhaité avant de répondre.",
       "poNumber": "Bon de commande",
+      "previewUnavailable": "Aucun aperçu en direct n'est disponible pour ce devis ; les totaux affichés sont les totaux actuellement enregistrés. Votre sélection sera tout de même envoyée lors de l'acceptation.",
       "quoteDate": "Date du devis",
       "readyToRespond": "Prêt à répondre ?",
       "reject": "Refuser",
@@ -222,7 +269,6 @@
       "rejectQuote": "Refuser le devis",
       "rejectedBanner": "Devis refusé.",
       "rejectedBannerWithReason": "Devis refusé : {{reason}}",
-      "savingSelections": "Enregistrement de la sélection des éléments optionnels...",
       "scopeOfWork": "Périmètre des travaux",
       "submitting": "Envoi...",
       "subtotal": "Sous-total",
@@ -230,13 +276,88 @@
       "termsAndConditions": "Conditions générales",
       "total": "Total",
       "validUntil": "Valable jusqu'au"
+    },
+    "publicDecision": {
+      "accepted": {
+        "title": "Devis accepté",
+        "body": "Merci. Votre acceptation a été enregistrée et nous en avons été informés."
+      },
+      "rejected": {
+        "title": "Devis refusé",
+        "body": "Votre réponse a été enregistrée et nous en avons été informés."
+      },
+      "already": {
+        "title": "Il a déjà été répondu à ce devis",
+        "accepted": "Ce devis a été accepté le {{date}}.",
+        "rejected": "Ce devis a été refusé le {{date}}."
+      },
+      "changed": {
+        "title": "Ce devis a été modifié",
+        "body": "Ce devis a été modifié depuis que vous l'avez ouvert. Veuillez nous contacter."
+      },
+      "optionalItems": "Éléments facultatifs",
+      "optionalHint": "Choisissez les éléments facultatifs souhaités. Votre choix est envoyé lors de l'acceptation.",
+      "subtotal": "Sous-total",
+      "tax": "Taxe",
+      "total": "Total",
+      "fullName": "Nom complet",
+      "titleOptional": "Fonction (facultatif)",
+      "agreementVersion": "Version de l'accord {{version}}",
+      "accept": "Accepter le devis",
+      "reject": "Refuser le devis",
+      "submitting": "Envoi en cours...",
+      "rejectTitle": "Refuser le devis",
+      "rejectHint": "Dites-nous ce qui doit changer. Nous pourrons réviser et renvoyer le devis.",
+      "rejectConfirm": "Refuser",
+      "cancel": "Annuler",
+      "errors": {
+        "generic": "Une erreur s'est produite. Veuillez réessayer.",
+        "nameRequired": "Veuillez saisir votre nom complet.",
+        "agreementRequired": "Veuillez confirmer l'accord pour accepter ce devis.",
+        "agreementOutdated": "Le texte de l'accord a été mis à jour. Veuillez recharger la page et réessayer.",
+        "commentRequired": "Veuillez ajouter un bref commentaire avant de refuser ce devis.",
+        "tooLong": "Une de vos saisies est trop longue.",
+        "reload": "Veuillez recharger cette page et réessayer."
+      }
+    },
+    "public": {
+      "metaTitle": "Consultation du devis",
+      "notice": {
+        "accepted": "Ce devis a été accepté. Il est affiché ici pour information.",
+        "declined": "Ce devis a été refusé. Il est affiché ici pour information.",
+        "converted": "Ce devis a été accepté et est en cours de traitement. Il est affiché ici pour information.",
+        "readOnly": "Ceci est une vue en lecture seule de votre devis."
+      },
+      "outcome": {
+        "unavailable": {
+          "title": "Ce lien n'est pas disponible",
+          "body": "Le lien est peut-être mal saisi ou n'est plus actif."
+        },
+        "expired": {
+          "title": "Ce lien a expiré",
+          "body": "Pour des raisons de sécurité, les liens de devis cessent de fonctionner après un certain temps."
+        },
+        "superseded": {
+          "title": "Ce devis a été remplacé",
+          "body": "Une version plus récente a été envoyée. Veuillez utiliser le lien du dernier e-mail."
+        },
+        "decided": {
+          "title": "Ce devis a déjà fait l'objet d'une décision",
+          "body": "Une réponse a déjà été enregistrée ; il ne peut plus être ouvert depuis ce lien."
+        },
+        "help": "Besoin d'aide ? Répondez à l'e-mail dans lequel vous avez reçu ce lien.",
+        "signIn": "Se connecter au portail client",
+        "signInHint": "Vous avez déjà un compte sur le portail client ?"
+      }
     }
   },
   "enums": {
     "billingFrequency": {
       "weekly": "Hebdomadaire",
+      "bi-weekly": "Toutes les deux semaines",
       "monthly": "Mensuel",
       "quarterly": "Trimestriel",
+      "semi-annually": "Semestriel",
       "annually": "Annuel"
     },
     "contractLineType": {
@@ -293,6 +414,7 @@
     },
     "billingPeriod": {
       "weekly": "par semaine",
+      "bi-weekly": "toutes les deux semaines",
       "monthly": "par mois",
       "quarterly": "par trimestre",
       "semi-annually": "par semestre",

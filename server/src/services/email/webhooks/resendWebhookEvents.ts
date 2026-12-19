@@ -155,6 +155,89 @@ export function verifyResendWebhookSignature(params: {
   return { verified: false, reason: 'signature_mismatch' };
 }
 
+/** What the on-wire reconciliation needs from a (signature-verified) Resend webhook. */
+export type ResendOnWireMessageIdUpdate = {
+  tenantId: string;
+  /** Resend `email_id`, matched against email_sending_logs.provider_message_id. */
+  providerMessageId: string;
+  /** Resend `message_id`: the Message-ID header on the delivered message. */
+  onWireMessageId: string;
+};
+
+/**
+ * Every `email.*` event carries `message_id` (Resend changelog 2026-07-08), `email.sent` included.
+ * Tenant comes from the signed `alga_tenant_id` tag under the same trust rule as the workflow events:
+ * the payload is only trusted because the caller verified the signature first. An event without a
+ * tenant tag (or a `system` one — system mail writes no tenant log row), `email_id` or `message_id`
+ * yields null, which is a no-op for reconciliation.
+ *
+ * Only call this after verifyResendWebhookSignature has passed.
+ */
+export function extractResendOnWireMessageIdUpdate(webhook: ResendWebhookEvent): ResendOnWireMessageIdUpdate | null {
+  if (typeof webhook?.type !== 'string' || !webhook.type.startsWith('email.')) return null;
+  const data = webhook.data || {};
+  const tenantId = parseResendTags((data as any).tags).alga_tenant_id?.trim();
+  const providerMessageId = typeof (data as any).email_id === 'string' ? (data as any).email_id.trim() : '';
+  const onWireMessageId = typeof (data as any).message_id === 'string' ? (data as any).message_id.trim() : '';
+  if (!tenantId || tenantId === 'system' || !providerMessageId || !onWireMessageId) return null;
+  return { tenantId, providerMessageId, onWireMessageId };
+}
+
+/** Local delivery feedback extracted from a signature-verified Resend webhook for AlgaPay status sync (S8). */
+export type ResendDeliveryFeedback = {
+  tenantId: string;
+  providerMessageId: string;
+  status: 'delivered' | 'bounced' | 'delayed';
+  reason?: string;
+  occurredAt?: string;
+};
+
+/**
+ * Extracts `delivered`, `bounced`, or `delayed` (`email.delivery_delayed`) feedback
+ * from a signature-verified Resend webhook so local invoice delivery records can be
+ * updated and reported to AlgaPay.
+ *
+ * Only call this after `verifyResendWebhookSignature` has passed.
+ */
+export function extractResendDeliveryFeedback(webhook: ResendWebhookEvent): ResendDeliveryFeedback | null {
+  const type = typeof webhook?.type === 'string' ? webhook.type : '';
+  if (
+    type !== 'email.delivered' &&
+    type !== 'email.bounced' &&
+    type !== 'email.soft_bounced' &&
+    type !== 'email.delivery_delayed'
+  ) {
+    return null;
+  }
+
+  const data = webhook.data || {};
+  const tenantId = parseResendTags((data as any).tags).alga_tenant_id?.trim();
+  const providerMessageId = typeof (data as any).email_id === 'string' ? (data as any).email_id.trim() : '';
+  if (!tenantId || tenantId === 'system' || !providerMessageId) return null;
+
+  const occurredAt = typeof webhook.created_at === 'string' ? webhook.created_at : undefined;
+
+  if (type === 'email.delivered') {
+    return { tenantId, providerMessageId, status: 'delivered', occurredAt };
+  }
+
+  if (type === 'email.bounced' || type === 'email.soft_bounced') {
+    const bounceObj = (data as any).bounce && typeof (data as any).bounce === 'object' ? (data as any).bounce : null;
+    const reason =
+      (typeof bounceObj?.message === 'string' && bounceObj.message.trim()) ||
+      (typeof (data as any).smtp_message === 'string' && (data as any).smtp_message.trim()) ||
+      (typeof (data as any).smtp_code === 'string' && (data as any).smtp_code.trim()) ||
+      (type === 'email.soft_bounced' ? 'email.soft_bounced' : 'email.bounced');
+    return { tenantId, providerMessageId, status: 'bounced', reason, occurredAt };
+  }
+
+  const delayReason =
+    (typeof (data as any).delay_reason === 'string' && (data as any).delay_reason.trim()) ||
+    (typeof (data as any).smtp_message === 'string' && (data as any).smtp_message.trim()) ||
+    'email.delivery_delayed';
+  return { tenantId, providerMessageId, status: 'delayed', reason: delayReason, occurredAt };
+}
+
 export function mapResendWebhookToWorkflowEvents(params: {
   webhook: ResendWebhookEvent;
   svixId?: string | null;

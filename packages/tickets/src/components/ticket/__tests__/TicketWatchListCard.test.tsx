@@ -96,6 +96,8 @@ function renderWatchListCard(args?: {
   clientContacts?: IContact[];
   allContacts?: IContact[];
   onLoadAllContacts?: () => Promise<IContact[]>;
+  /** Render as a host that does not offer contacts outside the ticket's client (a seat technician's screen). */
+  withoutAllContactsScope?: boolean;
 }) {
   const onPersist =
     args?.onPersist ??
@@ -116,7 +118,7 @@ function renderWatchListCard(args?: {
         internalUsers={args?.internalUsers ?? []}
         clientContacts={args?.clientContacts ?? []}
         allContacts={allContacts}
-        onLoadAllContacts={async () => {
+        onLoadAllContacts={args?.withoutAllContactsScope ? undefined : async () => {
           if (!args?.onLoadAllContacts) {
             return;
           }
@@ -389,6 +391,19 @@ describe('TicketWatchListCard', () => {
     expect(screen.getByRole('button', { name: 'Add Contact' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Select user')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText('name@example.com')).not.toBeInTheDocument();
+  });
+
+  it('offers no "All contacts" scope when the host does not wire the all-contacts loader', () => {
+    renderWatchListCard({
+      withoutAllContactsScope: true,
+      clientContacts: [
+        { contact_name_id: 'contact-local', full_name: 'Local Client Contact', email: 'local.contact@example.com' } as IContact,
+      ],
+    });
+
+    expect(screen.getByLabelText('Select contact')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ticket client' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'All contacts' })).not.toBeInTheDocument();
   });
 
   it('T049: selecting an internal user and clicking add persists watcher with user metadata', async () => {

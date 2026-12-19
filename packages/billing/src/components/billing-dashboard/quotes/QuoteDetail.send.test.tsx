@@ -17,6 +17,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({
     formatCurrency: (value: number) => `$${value}`,
     formatDate: (value: string) => value,
+    formatCalendarDate: (value: string) => value,
   }),
 }));
 
@@ -25,7 +26,7 @@ vi.mock('@alga-psa/ui/editor', () => ({
 }));
 
 vi.mock('../../../actions/billingClientsActions', () => ({
-  getAllClientsForBilling: vi.fn(),
+  getClientByIdForBilling: vi.fn(),
 }));
 vi.mock('../../../actions/billingClientLocationActions', () => ({
   getActiveClientLocationsForBilling: vi.fn(),
@@ -93,7 +94,7 @@ vi.mock('./QuoteSendDialog', () => ({
 vi.mock('./QuoteStatusBadge', () => ({ default: () => null }));
 
 import QuoteDetail from './QuoteDetail';
-import { getAllClientsForBilling } from '../../../actions/billingClientsActions';
+import { getClientByIdForBilling } from '../../../actions/billingClientsActions';
 import { getActiveClientLocationsForBilling } from '../../../actions/billingClientLocationActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
@@ -125,7 +126,7 @@ describe('QuoteDetail send dialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sharedDialogProps.current = null;
-    vi.mocked(getAllClientsForBilling).mockResolvedValue([{ client_id: 'client-1', client_name: 'Acme' }] as never);
+    vi.mocked(getClientByIdForBilling).mockResolvedValue({ client_id: 'client-1', client_name: 'Acme' } as never);
     vi.mocked(getContactsForPicker).mockResolvedValue([{ contact_name_id: 'contact-1', full_name: 'Jane' }] as never);
     vi.mocked(getActiveClientLocationsForBilling).mockResolvedValue([] as never);
     vi.mocked(getSalesOrderForQuote).mockResolvedValue(null as never);
@@ -139,6 +140,22 @@ describe('QuoteDetail send dialog', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('shows where an imported quote was ordered, also once it is converted, and nothing for other quotes', async () => {
+    quoteActionMocks.getQuote.mockResolvedValue({
+      ...draftQuote,
+      status: 'converted',
+      external_source: { system: 'salesbuildr', external_quote_id: 'x1', external_number: 'SB-1001', url: 'https://example.test/q/1' },
+    });
+    render(<QuoteDetail quoteId="quote-1" onBack={vi.fn()} onEdit={vi.fn()} />);
+    expect(await screen.findByTestId('quote-external-source')).toBeTruthy();
+    cleanup();
+
+    quoteActionMocks.getQuote.mockResolvedValue(draftQuote);
+    render(<QuoteDetail quoteId="quote-1" onBack={vi.fn()} onEdit={vi.fn()} />);
+    await screen.findAllByText(new RegExp(draftQuote.quote_number));
+    expect(screen.queryByTestId('quote-external-source')).toBeNull();
   });
 
   it('opens the shared dialog with the loaded quote client and forwards its payload to sendQuote', async () => {

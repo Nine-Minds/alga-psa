@@ -4,18 +4,9 @@ import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import type { DeletionValidationResult, IProjectStatusMapping, IStatus } from '@alga-psa/types';
+import type { DeletionValidationResult, IProject, IProjectStatusMapping, IStatus } from '@alga-psa/types';
 import type { IUserWithRoles } from '@alga-psa/types';
 import ProjectModel, { statusMappingSemanticKey } from '@alga-psa/projects/models/project';
-import {
-  BuiltinAuthorizationKernelProvider,
-  BundleAuthorizationKernelProvider,
-  RequestLocalAuthorizationCache,
-  createAuthorizationKernel,
-  type AuthorizationRecord,
-  type AuthorizationSubject,
-} from '@alga-psa/authorization/kernel';
-import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
 import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted } from '../lib/projectReadProjection';
 import {
@@ -236,109 +227,23 @@ export async function buildTenantProjectStatusDeletionValidation(
   };
 }
 
-function extractRoleIdsFromUser(user: IUserWithRoles): string[] {
-  if (!Array.isArray(user.roles)) {
-    return [];
-  }
-
-  return user.roles
-    .map((role) => {
-      if (typeof role === 'string') {
-        return role;
-      }
-      return typeof role?.role_id === 'string' ? role.role_id : null;
-    })
-    .filter((value): value is string => Boolean(value));
-}
-
-async function resolveAuthorizationSubjectForUser(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles
-): Promise<AuthorizationSubject> {
-  let roleIds = extractRoleIdsFromUser(user);
-  if (roleIds.length === 0) {
-    try {
-      const roleRows = await tenantScopedTable(trx, 'user_roles', tenant)
-        .where({ user_id: user.user_id })
-        .select<{ role_id: string }[]>('role_id');
-      roleIds = roleRows.map((row) => row.role_id);
-    } catch {
-      roleIds = [];
-    }
-  }
-
-  const [teamRows, managedRows] = await Promise.all([
-    tenantScopedTable(trx, 'team_members', tenant).where({ user_id: user.user_id }).select<{ team_id: string }[]>('team_id').catch(() => []),
-    tenantScopedTable(trx, 'users', tenant).where({ reports_to: user.user_id }).select<{ user_id: string }[]>('user_id').catch(() => []),
-  ]);
-
-  return {
-    tenant,
-    userId: user.user_id,
-    userType: user.user_type,
-    roleIds,
-    teamIds: teamRows.map((row) => row.team_id),
-    managedUserIds: managedRows.map((row) => row.user_id),
-    clientId: user.clientId ?? null,
-    portfolioClientIds: user.clientId ? [user.clientId] : [],
-  };
-}
-
-function toProjectAuthorizationRecord(project: {
-  project_id?: string | null;
-  client_id?: string | null;
-  assigned_to?: string | null;
-}): AuthorizationRecord {
-  const assignedUserIds =
-    typeof project.assigned_to === 'string' && project.assigned_to.length > 0 ? [project.assigned_to] : [];
-
-  return {
-    id: project.project_id ?? null,
-    ownerUserId: project.assigned_to ?? null,
-    assignedUserIds,
-    clientId: project.client_id ?? null,
-  };
-}
-
 async function assertProjectReadAllowed(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   projectId: string
-): Promise<void> {
+): Promise<IProject> {
   const project = await ProjectModel.getById(trx, tenant, projectId);
   if (!project) {
     throw new Error('Project not found');
   }
 
-  const subject = await resolveAuthorizationSubjectForUser(trx, tenant, user);
-  const authorizationKernel = createAuthorizationKernel({
-    builtinProvider: new BuiltinAuthorizationKernelProvider(),
-    bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => {
-        try {
-          return await resolveBundleNarrowingRulesForEvaluation(trx, input);
-        } catch {
-          return [];
-        }
-      },
-    }),
-    rbacEvaluator: async () => true,
-  });
-  const requestCache = new RequestLocalAuthorizationCache();
-
-  const decision = await authorizationKernel.authorizeResource({
-    subject,
-    resource: { type: 'project', action: 'read', id: projectId },
-    record: toProjectAuthorizationRecord(project),
-    requestCache,
-    knex: trx,
-  });
-
-  if (!decision.allowed || decision.redactedFields.length > 0) {
+  const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user, 'read');
+  const decision = await authorizeProjectRead(project);
+  if (!decision.allowed) {
     throw new Error('Permission denied: Cannot read project');
   }
+  return project;
 }
 
 async function assertProjectMutationAllowed(
@@ -346,21 +251,27 @@ async function assertProjectMutationAllowed(
   tenant: string,
   user: IUserWithRoles,
   projectId: string,
-  writes: readonly { resource: string; fields: readonly string[] }[],
+  actionOrWrites: 'update' | 'delete' | readonly { resource: string; fields: readonly string[] }[] = 'update',
 ): Promise<void> {
-  await assertProjectReadAllowed(trx, tenant, user, projectId);
   const project = await ProjectModel.getById(trx, tenant, projectId);
   if (!project) throw new Error('Project not found');
-  const authorizeUpdate = await createProjectReadAuthorizer(trx, tenant, user, 'update');
+  const authorizeRead = await createProjectReadAuthorizer(trx, tenant, user, 'read');
+  const readDecision = await authorizeRead(project);
+  if (!readDecision.allowed || (readDecision.redactedFields ?? []).length > 0) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+  const action = typeof actionOrWrites === 'string' ? actionOrWrites : 'update';
+  const authorizeUpdate = await createProjectReadAuthorizer(trx, tenant, user, action);
   const decision = await authorizeUpdate(project);
   if (!decision.allowed || isWholeProjectRedacted(decision.redactedFields ?? [])) {
-    throw new Error('Permission denied: Cannot update project');
+    throw new Error(`Permission denied: Cannot ${action} project`);
   }
-  for (const write of writes) {
-    assertProjectChildFieldsWritable(decision.redactedFields ?? [], write.resource, write.fields);
+  if (Array.isArray(actionOrWrites)) {
+    for (const write of actionOrWrites) {
+      assertProjectChildFieldsWritable(decision.redactedFields ?? [], write.resource, write.fields);
+    }
   }
 }
-
 function resolveReplacementStatusMapping(
   sourceMapping: ProjectStatusMappingDetails,
   targetMappings: ProjectStatusMappingDetails[]
@@ -601,7 +512,7 @@ export const getProjectStatusRenameImpact = withAuth(async (
         let decision = decisions.get(row.project_id);
         if (!decision) {
           const project = await ProjectModel.getById(trx, tenant, row.project_id);
-          decision = project ? await authorizeProjectRead(project) : { allowed: false, redactedFields: [] };
+          decision = project ? await authorizeProjectRead(project) : { allowed: false, redactedFields: [], governed: false };
           decisions.set(row.project_id, decision);
         }
         if (!decision.allowed || isWholeProjectRedacted(decision.redactedFields ?? [])

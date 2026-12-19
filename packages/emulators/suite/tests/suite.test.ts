@@ -1,7 +1,8 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EmulatorHost, loadScenarioDir, loadScenarioFile, runScenario } from '@alga-psa/emulator-host';
 import { retargetScenario } from '@alga-psa/emulator-levelio';
-import { SUITE_EMULATORS } from '../src/index';
+import { DEFAULT_EMULATORS, SUITE_EMULATORS, selectEmulators } from '../src/index';
 
 let host: EmulatorHost;
 let control: string;
@@ -27,6 +28,9 @@ describe('emulator suite', () => {
   it('boots all emulators with distinct ports and a full catalog', async () => {
     const catalog = ((await (await fetch(`${control}/control/catalog`)).json()) as any).result;
     expect(catalog.emulators.map((emu: any) => emu.id).sort()).toEqual([
+      'action1',
+      'algapay',
+      'google-calendar',
       'huntress',
       'levelio',
       'msgraph',
@@ -36,6 +40,7 @@ describe('emulator suite', () => {
       'threecx',
       'webhook-sink',
       'xero',
+      'yeastar',
     ]);
     const ports = catalog.emulators.map((emu: any) => emu.port);
     expect(new Set(ports).size).toBe(ports.length);
@@ -44,15 +49,49 @@ describe('emulator suite', () => {
     }
   });
 
+  it('serves exactly the e2e workflow\'s pinned algasim catalog when no opt-in is set', () => {
+    const workflowUrl = new URL('../../../../.github/workflows/e2e-fresh-install-tests.yaml', import.meta.url);
+    expect(existsSync(workflowUrl)).toBe(true);
+    const match = readFileSync(workflowUrl, 'utf8').match(/\[\.result\.emulators\[\]\.id\] \| sort == (\[[^\]]+\])/);
+    expect(match).not.toBeNull();
+    const pinnedInCi = JSON.parse(match![1]) as string[];
+    const defaultIds = selectEmulators(undefined).map((emulator) => emulator.id).sort();
+    expect(defaultIds).toEqual(pinnedInCi);
+    expect(selectEmulators('').map((emulator) => emulator.id).sort()).toEqual(pinnedInCi);
+  });
+
+  it('adds algapay to the served catalog only when ALGASIM_OPT_IN names it', () => {
+    expect(DEFAULT_EMULATORS.some((emulator) => emulator.id === 'algapay')).toBe(false);
+    const ids = selectEmulators(' algapay , algapay').map((emulator) => emulator.id);
+    expect(ids.filter((id) => id === 'algapay')).toHaveLength(1);
+    expect(ids.sort()).toEqual(SUITE_EMULATORS.map((emulator) => emulator.id).sort());
+    expect(() => selectEmulators('algapay,nope')).toThrow(/unknown emulator "nope"/);
+  });
+
   it('threecx owns its listener through serve() so the PBX WebSocket shares the port', () => {
     const threecx = SUITE_EMULATORS.find((emulator) => emulator.id === 'threecx')!;
     expect(typeof threecx.serve).toBe('function');
     expect(threecx.wire).toBeUndefined();
   });
 
+  it('T010: yeastar is a plain HTTP surface, so it rides the shared transport faults', () => {
+    const yeastar = SUITE_EMULATORS.find((emulator) => emulator.id === 'yeastar')!;
+    expect(typeof yeastar.wire).toBe('function');
+    expect(yeastar.serve).toBeUndefined();
+    expect(yeastar.defaultPort).toBe(4120);
+  });
+
+  it('algapay is a plain HTTP surface on port 4130, so it rides the shared transport faults', () => {
+    const algapay = SUITE_EMULATORS.find((emulator) => emulator.id === 'algapay')!;
+    expect(typeof algapay.wire).toBe('function');
+    expect(algapay.serve).toBeUndefined();
+    expect(algapay.defaultPort).toBe(4130);
+  });
+
   it('runs the bundled scenarios end to end', async () => {
     const scenarios = ((await (await fetch(`${control}/control/scenarios`)).json()) as any).result;
     expect(scenarios.map((s: any) => s.name).sort()).toEqual([
+      'action1-endpoint-lifecycle',
       'demo-billing-cycle',
       'entra-diagnostics-customer-consent',
       'entra-diagnostics-customer-role',
@@ -64,7 +103,13 @@ describe('emulator suite', () => {
       'huntress-incident-lifecycle',
       'levelio-automation-alga-template',
       'levelio-native-webhook-signed',
+      'multi-tenant-common-ok',
+      'platform-app-authority',
+      'redirect-uri-missing',
+      'single-tenant-common-rejected',
+      'single-tenant-tenant-authority-ok',
       'token-trouble',
+      'yeastar-call-journey',
     ]);
 
     const run = await fetch(`${control}/control/scenarios/demo-billing-cycle/run`, { method: 'POST' });
@@ -74,6 +119,35 @@ describe('emulator suite', () => {
     expect(invoices).toHaveLength(1);
     const messages = ((await (await fetch(`${control}/control/msgraph/state/messages`)).json()) as any).result;
     expect(messages[0].subject).toBe('Server down at Acme');
+  });
+
+  it('drives the Action1 endpoint lifecycle scenario to its drifted state', async () => {
+    const run = await fetch(`${control}/control/scenarios/action1-endpoint-lifecycle/run`, { method: 'POST' });
+    expect(run.status).toBe(200);
+
+    const state = async (view: string) =>
+      ((await (await fetch(`${control}/control/action1/state/${view}`)).json()) as any).result;
+    const organizations = (await state('organizations')) as Array<{ id: string; name: string }>;
+    // A reset restores the emulator's default MSP dataset, so the scenario's
+    // own two organizations sit alongside it rather than replacing it.
+    expect(organizations.map((organization) => organization.name)).toEqual(
+      expect.arrayContaining(['Northwind Traders', 'Wonderland Tea Co.', 'Looking Glass Ltd.']),
+    );
+
+    const endpoints = (await state('endpoints')) as Array<Record<string, any>>;
+    const workstation = endpoints.find((endpoint) => endpoint.name === 'HATTER-WS01')!;
+    // The scenario ends on the recovery step, so the drifted conditions are
+    // all cleared again — which is what makes it a full open-and-resolve walk.
+    expect(workstation).toMatchObject({
+      status: 'Connected',
+      reboot_required: 'No',
+      missing_updates: { critical: 0, other: 1 },
+      vulnerabilities: { critical: 0, other: 1 },
+    });
+    expect(endpoints.find((endpoint) => endpoint.name === 'DORMOUSE-MBP')).toBeDefined();
+    const software = (await state('software')) as Array<{ endpointId: string; rows: Array<{ Name: string }> }>;
+    const macSoftware = software.find((entry) => entry.endpointId === 'a10002-0000-4000-8000-00000000e002')!;
+    expect(macSoftware.rows.map((row) => row.Name)).toEqual(['Google Chrome', '1Password']);
   });
 
   it('loads the Entra green and empty fixtures and arms every diagnostic fault', async () => {
@@ -96,6 +170,74 @@ describe('emulator suite', () => {
     await run('entra-diagnostics-empty');
     expect(await state('organizations')).toEqual([]);
     expect(await state('directory-users')).toEqual([]);
+  });
+
+  describe('Entra tenancy scenarios', () => {
+    const CUSTOMER = 'bbbbbbbb-1111-4111-8111-111111111111';
+    const NINEMINDS = '99999999-9999-4999-8999-999999999999';
+    const REDIRECT = 'http://localhost:3000/api/auth/callback/azure-ad';
+    const run = async (name: string) => {
+      expect((await fetch(`${control}/control/scenarios/${name}/run`, { method: 'POST' })).status).toBe(200);
+    };
+    const authorize = (authority: string, clientId: string, redirectUri = REDIRECT) =>
+      fetch(`http://127.0.0.1:${ports.msgraph}/${authority}/oauth2/v2.0/authorize?${new URLSearchParams({
+        client_id: clientId, redirect_uri: redirectUri, state: 's',
+      })}`, { redirect: 'manual' });
+    const tid = async (authority: string, clientId: string, clientSecret: string, location: string) => {
+      const response = await fetch(`http://127.0.0.1:${ports.msgraph}/${authority}/oauth2/v2.0/token`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code', client_id: clientId, client_secret: clientSecret,
+          code: new URL(location).searchParams.get('code')!, redirect_uri: REDIRECT,
+        }),
+      });
+      expect(response.status).toBe(200);
+      const token = ((await response.json()) as any).access_token as string;
+      return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).tid;
+    };
+
+    it('single-tenant-common-rejected: 50194 redirect', async () => {
+      await run('single-tenant-common-rejected');
+      const response = await authorize('common', 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa');
+      const location = new URL(response.headers.get('location')!);
+      expect(location.searchParams.get('error_description')).toContain('AADSTS50194');
+      expect(location.searchParams.get('state')).toBe('s');
+    });
+
+    it('single-tenant-tenant-authority-ok: home tenant authority issues a home-tenant token', async () => {
+      await run('single-tenant-tenant-authority-ok');
+      const response = await authorize(CUSTOMER, 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa');
+      expect(await tid(CUSTOMER, 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa', 'single-tenant-secret', response.headers.get('location')!)).toBe(CUSTOMER);
+    });
+
+    it('multi-tenant-common-ok: tid is the user directory', async () => {
+      await run('multi-tenant-common-ok');
+      const response = await authorize('common', 'aaaaaaaa-2222-4222-8222-aaaaaaaaaaaa');
+      expect(await tid('common', 'aaaaaaaa-2222-4222-8222-aaaaaaaaaaaa', 'multi-tenant-secret', response.headers.get('location')!)).toBe(CUSTOMER);
+    });
+
+    it('redirect-uri-missing: hosted 50011 page, no redirect', async () => {
+      await run('redirect-uri-missing');
+      const response = await authorize('common', 'aaaaaaaa-3333-4333-8333-aaaaaaaaaaaa', 'http://elsewhere.example/cb');
+      expect(response.status).toBe(400);
+      expect(response.headers.get('location')).toBeNull();
+      expect(await response.text()).toContain('AADSTS50011');
+    });
+
+    it('platform-app-authority: both issuer kinds side by side', async () => {
+      await run('platform-app-authority');
+      const platform = 'aaaaaaaa-2222-4222-8222-aaaaaaaaaaaa';
+      const customer = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
+      const ok = await authorize('common', platform);
+      expect(await tid('common', platform, 'platform-secret', ok.headers.get('location')!)).toBe(CUSTOMER);
+      const regression = await authorize(NINEMINDS, platform);
+      expect(regression.status).toBe(400);
+      expect(await regression.text()).toContain('AADSTS50020');
+      expect(new URL((await authorize('common', customer)).headers.get('location')!).searchParams.get('error_description')).toContain('AADSTS50194');
+      expect((await authorize(CUSTOMER, customer)).status).toBe(302);
+      expect(await (await authorize('cccccccc-2222-4222-8222-cccccccccccc', customer)).text()).toContain('AADSTS700016');
+    });
   });
 
   describe('Level alert-ingestion scenarios, aimed at webhook-sink', () => {

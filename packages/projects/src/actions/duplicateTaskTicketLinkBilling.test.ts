@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hasPermissionMock = vi.hoisted(() => vi.fn(async () => true));
+const authorizeMutationMock = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const getTaskTicketLinksMock = vi.hoisted(() => vi.fn());
 const addTaskTicketLinkMock = vi.hoisted(() => vi.fn(async () => ({ link_id: 'copy-link' })));
@@ -21,7 +22,7 @@ const addTaskMock = vi.hoisted(() =>
     created_at: new Date('2026-10-01T00:00:00.000Z'),
   })),
 );
-const updateDecision = vi.hoisted(() => ({ allowed: true, redactedFields: [] as string[] }));
+const updateDecision = vi.hoisted(() => ({ allowed: true, redactedFields: [] as string[], queue: [] as Array<{ allowed: boolean; redactedFields: string[] }> }));
 
 /** Chainable thenable stub — enough to let queries run without a database. */
 function stubQuery(firstRow: unknown = undefined): any {
@@ -156,9 +157,10 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
   },
   RequestLocalAuthorizationCache: class {},
   createAuthorizationKernel: () => ({
-    authorizeResource: async (input: { resource: { action: string } }) => input.resource.action === 'update'
-      ? updateDecision
-      : ({ allowed: true, redactedFields: [] }),
+    authorizeResource: async () => ({ allowed: true, redactedFields: [] }),
+    authorizeMutation: async () => updateDecision.queue.length
+      ? updateDecision.queue.shift()!
+      : ({ allowed: updateDecision.allowed, redactedFields: updateDecision.redactedFields }),
   }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
@@ -173,6 +175,8 @@ describe('duplicateTaskToPhase ticket-link billing', () => {
     hasPermissionMock.mockResolvedValue(true);
     updateDecision.allowed = true;
     updateDecision.redactedFields = [];
+    updateDecision.queue = [];
+    authorizeMutationMock.mockReset().mockResolvedValue({ allowed: true });
     createTenantKnexMock.mockResolvedValue({ knex: {} });
     addTaskMock.mockResolvedValue({
       task_id: 'task-copy',

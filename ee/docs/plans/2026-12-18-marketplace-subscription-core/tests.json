@@ -1,0 +1,206 @@
+[
+  {
+    "id": "T001",
+    "slice": "S1",
+    "description": "Migrate a populated DB, run existing catalogue/billing entry points, register two reader types, persist colliding external IDs under different tenants and verify isolated lookups plus rejection of a cross-tenant relation.",
+    "featureIds": [
+      "F001",
+      "F002",
+      "F003",
+      "F004"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T002",
+    "slice": "S2",
+    "description": "Crash between pages, retry and race two workers against migrated storage. Assert exact accepted observations/checkpoint, run history, bounded credentials and one committed stream advance.",
+    "featureIds": [
+      "F005",
+      "F006",
+      "F009"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T003",
+    "slice": "S2",
+    "description": "Replay complete, partial, zero, missing, late and out-of-order feeds across two account scopes. Only eligible complete coverage removes a subject. Read historical and latest states at the expected dates.",
+    "featureIds": [
+      "F007",
+      "F008",
+      "F009"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T004",
+    "slice": "S3",
+    "description": "Map monthly and annual offers from one vendor and a second vendor to one product, replay new rates and read historical cost. Verify legacy vendor reads and unmatched SKU review.",
+    "featureIds": [
+      "F010",
+      "F011",
+      "F012"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T005",
+    "slice": "S3",
+    "description": "Exercise one transfer and one ambiguous member across two clients and two suppliers funding one pool. Check client totals plus residual, and exactly one pool assignment count.",
+    "featureIds": [
+      "F013",
+      "F014"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T006",
+    "slice": "S4",
+    "description": "Price $80 then $84 at 20% markup and target margin, verify 96/100.80 and 100/105 respectively, and verify a fixed override plus renewal-only timing.",
+    "featureIds": [
+      "F015",
+      "F016",
+      "F018"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T007",
+    "slice": "S4",
+    "description": "Run preview/apply against DB price publication and contract scheduling with conflicting import and manual revisions. Assert scoped changes, no duplicate writes and actionable failures for absent cost, currency mismatch and 100% margin.",
+    "featureIds": [
+      "F017",
+      "F018",
+      "F019"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T008",
+    "slice": "S5",
+    "description": "Bind a fixed bundle for cost only and an assignment-priced client item. Omit required price evidence and introduce duplicate identity claims. Only dependent mutations/charges are held, and unrelated items bill.",
+    "featureIds": [
+      "F020",
+      "F021",
+      "F024"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T009",
+    "slice": "S5",
+    "description": "Fix a mapping, acknowledge another unresolved missing price and replay the run. Only the fixed issue resumes, both histories remain inspectable.",
+    "featureIds": [
+      "F022",
+      "F024"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T010",
+    "slice": "S5",
+    "description": "Apply two transfers on different dates in one period across client assignments sharing a template. Verify daily coverage, true-ups, next standing quantity, retry after a race and boundary-only behavior.",
+    "featureIds": [
+      "F023",
+      "F025"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T011",
+    "slice": "S5",
+    "description": "Finalize an invoice while another worker applies late evidence or a stale preview. Verify protected history, no duplicate settlement and an explicit correction issue.",
+    "featureIds": [
+      "F023",
+      "F025"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T012",
+    "slice": "S6",
+    "description": "Generate and finalize, apply later changes, and re-read as billing operator and two portal clients. Verify stable evidence, proper isolation and wholesale fields absent from customer payloads.",
+    "featureIds": [
+      "F026",
+      "F027"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T013",
+    "slice": "S6",
+    "description": "Reconcile estimated and finalized charges plus a residual pool quantity against the same obligation and period. Ensure actuals replace covered estimates without double counting, with currency totals kept distinct.",
+    "featureIds": [
+      "F028"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T014",
+    "slice": "S7",
+    "description": "Configure a real issue-triggered workflow to create a ticket, repeat sync and delivery, resolve then reopen. Verify one ticket for the first occurrence and one for recurrence.",
+    "featureIds": [
+      "F029",
+      "F031"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T015",
+    "slice": "S7",
+    "description": "Drive a test clock across the cancellation window, retry after downtime, change/cancel a term and use a renewal-only fallback. Verify expected notification runs, dates and no duplicate triggers.",
+    "featureIds": [
+      "F030",
+      "F031"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T016",
+    "slice": "S8",
+    "description": "Use normal settings and billing UI to inspect a failed page, retry it and correct an unmapped subject. Verify permission limits and only the affected draft changes.",
+    "featureIds": [
+      "F032",
+      "F035"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T017",
+    "slice": "S8",
+    "description": "Import a spreadsheet with buy, retail and sell columns, map an existing product, select a scoped price policy and inspect a binding preview. Apply twice and compare resulting catalogue/contract prices to preview.",
+    "featureIds": [
+      "F033",
+      "F034"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T018",
+    "slice": "S8",
+    "description": "Generate the PDF and open the portal invoice after later assignments change. Compare dates, quantities and sell totals, verify customer scoping and absence of buy-side data.",
+    "featureIds": [
+      "F036"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T019",
+    "slice": "S9",
+    "description": "Register an independently implemented fixture reader using only the guide. Run the conformance suite for procurement-only, consumption-only and complementary feeds; verify no vendor credentials or billing-specific code in the reader.",
+    "featureIds": [
+      "F037"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T020",
+    "slice": "S9",
+    "description": "Rehearse the 27th–26th draft and final cycle in PRD §7 via production entry points, including transfer, ambiguous mapping ticket, delayed import, four residual seats, price-policy divergence, and stable portal/PDF replay.",
+    "featureIds": [
+      "F038"
+    ],
+    "implemented": false
+  }
+]

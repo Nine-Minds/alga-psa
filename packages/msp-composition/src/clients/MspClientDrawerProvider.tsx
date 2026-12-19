@@ -2,9 +2,7 @@
 
 import React, { useCallback, useMemo, type ReactNode } from 'react';
 import { useDrawer, ClientDrawerContext, type ClientDrawerOptions } from '@alga-psa/ui';
-import ClientQuickView from '@alga-psa/clients/components/clients/ClientQuickView';
-import { getClientByIdForAssets } from '@alga-psa/assets/actions/clientLookupActions';
-import { MspClientCrossFeatureProvider } from './MspClientCrossFeatureProvider';
+import { loadClientQuickView } from './loadClientQuickView';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
@@ -22,8 +20,11 @@ export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
     );
 
     try {
-      const clientData = await getClientByIdForAssets(clientId);
-      if (!clientData) {
+      const [data, { default: ClientQuickViewContent }] = await Promise.all([
+        loadClientQuickView(clientId),
+        import('./MspClientDrawerContent'),
+      ]);
+      if (!data) {
         replaceDrawer(
           <div className="p-4 text-sm text-gray-600">{t('clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>,
           undefined,
@@ -32,15 +33,7 @@ export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
         return;
       }
       replaceDrawer(
-        <MspClientCrossFeatureProvider>
-          <ClientQuickView
-            id="client-drawer-details"
-            client={clientData}
-            isInDrawer={true}
-            quickView={true}
-            initialPanel={options?.initialPanel}
-          />
-        </MspClientCrossFeatureProvider>,
+        <ClientQuickViewContent client={data.client} fields={data.fields} initialPanel={options?.initialPanel} />,
         undefined,
         '900px'
       );
@@ -52,7 +45,7 @@ export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
         '900px'
       );
     }
-  }, [openDrawer, replaceDrawer]);
+  }, [openDrawer, replaceDrawer, t]);
 
   const contextValue = useMemo(() => ({ openClientDrawer }), [openClientDrawer]);
 

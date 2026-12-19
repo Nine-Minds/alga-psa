@@ -5,8 +5,14 @@
  * currently supporting NinjaOne with extensibility for other providers.
  */
 
+import type { RmmRemoteConnectionType } from '@alga-psa/integrations/lib/rmm/connectionTypes';
+
+// One definition of the remote connection types, owned by the connection-type registry.
+export type { RmmRemoteConnectionType, KnownRmmRemoteConnectionType } from '@alga-psa/integrations/lib/rmm/connectionTypes';
+
 // Provider types
-export type RmmProvider = 'ninjaone' | 'tacticalrmm' | 'tanium' | 'levelio' | 'datto' | 'connectwise_automate' | 'huntress';
+// LEVERAGE: pattern rmm-provider-union — RmmProvider is duplicated in three files; every new provider edits all of them
+export type RmmProvider = 'ninjaone' | 'tacticalrmm' | 'xcitium' | 'tanium' | 'levelio' | 'unifi' | 'datto' | 'connectwise_automate' | 'huntress' | 'action1';
 export type RmmSyncStatus = 'pending' | 'syncing' | 'completed' | 'error';
 export type RmmAlertSeverity = 'critical' | 'major' | 'moderate' | 'minor' | 'none';
 export type RmmAlertStatus = 'active' | 'acknowledged' | 'resolved' | 'auto_resolved';
@@ -333,6 +339,10 @@ export interface RmmSyncResult {
   items_deleted?: number;
   items_failed: number;
   errors?: string[];
+  /** UniFi multi-key: per-credential outcome (labels only, never key material). */
+  credentials?: Array<{ label: string; status: string; consolesReached: number }>;
+  /** UniFi multi-key: consoles no configured key can reach. */
+  unreachableConsoles?: Array<{ hostId: string; name: string; suggestedAction: string }>;
 }
 
 // Connection status for UI
@@ -360,7 +370,7 @@ export interface RmmConnectionStatus {
 export interface RmmRemoteAccessLink {
   url: string;
   expires_at?: string;
-  connection_type: 'splashtop' | 'teamviewer' | 'vnc' | 'rdp' | 'shell';
+  connection_type: RmmRemoteConnectionType;
 }
 
 // Webhook payload types (for inbound webhooks from RMM)

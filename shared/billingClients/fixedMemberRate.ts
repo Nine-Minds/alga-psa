@@ -11,6 +11,12 @@
 
 export type FixedRateBasis = 'per_unit' | 'share';
 
+/** Legacy recurring product/license billing treats a missing or zero quantity as one. */
+export function legacyRecurringQuantity(value: number | string | null | undefined): number {
+  const parsed = value == null ? 1 : Number(value);
+  return Math.max(1, Math.round(Number.isFinite(parsed) && parsed !== 0 ? parsed : 1));
+}
+
 /**
  * Stored label → meaning. Seats (`pricing_basis='unit'`) are always per-unit.
  * A NULL label on a non-NULL rate (pre-backfill rows, synthetic simulator rows)

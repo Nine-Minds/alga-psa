@@ -63,6 +63,16 @@ const entryCase = (
 ): EmitterCase => ({ site, ctx: scheduleUserCtx, build: () => build(changes) });
 
 const SCHEDULING = 'packages/scheduling/src/actions';
+const WORKFLOW_SCHEDULING = 'shared/workflow/runtime/actions/businessOperations/scheduling.ts';
+const workflowProvenance = { workflowRunId: IDS.scheduleEntry, workflowLineage: [IDS.user] };
+const workflowSnapshot = (title: string, assignedUserIds: string[]) => ({
+  id: IDS.scheduleEntry,
+  title,
+  status: 'scheduled',
+  isRecurring: false,
+  isPrivate: false,
+  assignedUserIds,
+});
 const APPOINTMENT_REQUEST_PARAMS = {
   appointmentRequestId: IDS.appointmentRequest,
   serviceId: IDS.service,
@@ -218,6 +228,18 @@ export const workerSchemaContracts = {
   SCHEDULE_ENTRY_CREATED: {
     status: 'covered',
     cases: [
+      entryCase(`${WORKFLOW_SCHEDULING}#scheduling.assign_user`, (changes) => buildScheduleEntryCreatedPayload({ ...entryParams, ...workflowProvenance, changes }), {
+        after: workflowSnapshot('Scheduled work', [IDS.technician]),
+        assignedUserIds: [IDS.technician],
+      }),
+      entryCase(`${WORKFLOW_SCHEDULING}#scheduling.create_entry`, (changes) => buildScheduleEntryCreatedPayload({ ...entryParams, ...workflowProvenance, changes }), {
+        after: workflowSnapshot('Scheduled work', [IDS.technician]),
+        assignedUserIds: [IDS.technician],
+      }),
+      entryCase(`${WORKFLOW_SCHEDULING}#recurringSplit`, (changes) => buildScheduleEntryCreatedPayload({ ...entryParams, ...workflowProvenance, changes }), {
+        after: workflowSnapshot('Scheduled work', [IDS.technician]),
+        assignedUserIds: [IDS.technician],
+      }),
       entryCase(`${SCHEDULING}/scheduleActions.ts#addScheduleEntry`, (changes) => buildScheduleEntryCreatedPayload({ ...entryParams, changes }), {
         after: { title: 'Site visit', work_item_type: 'ticket' },
       }),
@@ -244,6 +266,26 @@ export const workerSchemaContracts = {
   SCHEDULE_ENTRY_UPDATED: {
     status: 'covered',
     cases: [
+      entryCase(`${WORKFLOW_SCHEDULING}#scheduling.reschedule`, (changes) => buildScheduleEntryUpdatedPayload({ ...entryParams, ...workflowProvenance, changes }), {
+        before: workflowSnapshot('Scheduled work', [IDS.technician]),
+        after: workflowSnapshot('Scheduled work', [IDS.assignee]),
+        updateType: 'single',
+      }),
+      entryCase(`${WORKFLOW_SCHEDULING}#scheduling.reassign`, (changes) => buildScheduleEntryUpdatedPayload({ ...entryParams, ...workflowProvenance, changes }), {
+        before: workflowSnapshot('Scheduled work', [IDS.technician]),
+        after: workflowSnapshot('Scheduled work', [IDS.assignee]),
+        updateType: 'single',
+      }),
+      entryCase(`${WORKFLOW_SCHEDULING}#scheduling.cancel`, (changes) => buildScheduleEntryUpdatedPayload({ ...entryParams, ...workflowProvenance, changes }), {
+        before: workflowSnapshot('Scheduled work', [IDS.technician]),
+        after: workflowSnapshot('Scheduled work', [IDS.assignee]),
+        updateType: 'single',
+      }),
+      entryCase(`${WORKFLOW_SCHEDULING}#scheduling.complete`, (changes) => buildScheduleEntryUpdatedPayload({ ...entryParams, ...workflowProvenance, changes }), {
+        before: workflowSnapshot('Scheduled work', [IDS.technician]),
+        after: workflowSnapshot('Scheduled work', [IDS.assignee]),
+        updateType: 'single',
+      }),
       entryCase(`${SCHEDULING}/scheduleActions.ts#updateScheduleEntry`, (changes) => buildScheduleEntryUpdatedPayload({ ...entryParams, changes }), {
         before: { title: 'Site visit' },
         after: { title: 'Site visit (rescheduled)' },

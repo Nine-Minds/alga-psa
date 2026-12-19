@@ -6,10 +6,10 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb, writeAccountingAudit } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
-import { getStoredQboCredentialsMap, QboClientService } from '@alga-psa/integrations/lib/qbo/qboClientService';
+import { getStoredQboCredentialsMap, QboClientService, resolveTenantQboEnvironment } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import { getStoredXeroConnections } from '@alga-psa/integrations/lib/xero/xeroClientService';
 import { isAccountingReconnectRequired } from '@alga-psa/integrations/lib/accountingReconnectHeuristic';
-import { isProviderDisconnectActive, PROVIDER_QBO, PROVIDER_XERO } from '@alga-psa/integrations/lib/providerDisconnect';
+import { PROVIDER_XERO, type ProviderType } from '@alga-psa/integrations/lib/providerDisconnect';
 import {
   getAccountingSyncSettings,
   updateAccountingSyncSettings,
@@ -20,7 +20,13 @@ import { SyncOperationsRepository } from '../services/accountingSync/syncOperati
 import { SyncCycleRepository } from '../services/accountingSync/syncCycleRepository';
 import { SyncMappingLedger } from '../services/accountingSync/syncMappingLedger';
 import { WorkflowTaskSyncExceptionService } from '../services/accountingSync/syncExceptionService';
+import { isInvoiceSyncBlockedStatus } from '../lib/invoiceSyncEligibility';
 import { MAPPING_SYNC_STATUS, type AccountingSyncCycleRecord } from '../services/accountingSync/accountingSync.types';
+import {
+  acceptPendingTaxRefresh,
+  TAX_REFRESH_REFUSED_INVOICE_SENT,
+  type PendingTaxRefresh
+} from '../services/accountingSync/driftDetector';
 
 function isEnterpriseEdition(): boolean {
   return (
@@ -63,28 +69,13 @@ async function checkMappingsManageAccess(user: IUserWithRoles): Promise<void> {
   }
 }
 
-/**
- * Explicit guard for sync/export entry points: a disconnect record in any
- * non-finalized state means provider cleanup is in flight and credentials are
- * tombstoned, so sync must not start. The tombstoned credentials are the
- * backstop; this check gives a clear reason instead of a generic "not
- * connected" error.
- */
-async function assertNoActiveProviderDisconnect(tenantId: string): Promise<void> {
-  const { knex } = await createTenantKnex();
-  const [qboActive, xeroActive] = await Promise.all([
-    isProviderDisconnectActive(knex, tenantId, PROVIDER_QBO).catch(() => false),
-    isProviderDisconnectActive(knex, tenantId, PROVIDER_XERO).catch(() => false)
-  ]);
-  if (qboActive) {
-    throw new Error('QuickBooks is being disconnected. Sync and exports are paused until the disconnect completes.');
-  }
-  if (xeroActive) {
-    throw new Error('Xero is being disconnected. Sync and exports are paused until the disconnect completes.');
-  }
+/** Actionable, provider-named error for a provider whose disconnect is not finalized. */
+function providerDisconnectError(provider: ProviderType): Error {
+  const name = provider === PROVIDER_XERO ? 'Xero' : 'QuickBooks';
+  return new Error(`${name} is being disconnected. Sync and exports are paused until the disconnect completes.`);
 }
 
-import { resolveSyncTarget } from '../services/accountingSync/syncTarget';
+import { resolveSyncTarget, resolveGuardedSyncTarget } from '../services/accountingSync/syncTarget';
 export { resolveSyncTarget };
 export type { ResolvedSyncTarget } from '../services/accountingSync/syncTarget';
 import type { AccountingIntegrationSelection } from '../services/accountingSync/connectedAccountingIntegration';
@@ -154,13 +145,16 @@ export const runAccountingSyncNow = withAuth(async (
 ): Promise<RunCycleResult> => {
   assertEnterpriseEdition();
   await checkExportsExecuteAccess(user);
-  await assertNoActiveProviderDisconnect(tenant);
   const { knex } = await createTenantKnex();
 
-  const target = await resolveSyncTarget(knex, tenant, selection);
-  if (!target) {
+  const resolution = await resolveGuardedSyncTarget(knex, tenant, selection);
+  if (resolution.status === 'blocked') {
+    throw providerDisconnectError(resolution.provider);
+  }
+  if (resolution.status !== 'ready') {
     return { ran: false, status: 'skipped', error: selectionUnavailableError(selection) };
   }
+  const target = resolution.target;
 
   const { integration, adapter, refreshTokenExpiresAt } = target;
 
@@ -190,24 +184,46 @@ export const runAccountingSyncNow = withAuth(async (
   return result;
 });
 
+export type InvoiceSyncRefusalReason = 'not_found' | 'paid' | 'cancelled';
+
 /** Queue a single invoice for (re-)export on the next cycle. */
 export const queueInvoiceSync = withAuth(async (
   user,
   { tenant },
   invoiceId: string,
   selection?: AccountingIntegrationSelection
-): Promise<{ queued: boolean; error?: string }> => {
+): Promise<{ queued: boolean; error?: string; reason?: InvoiceSyncRefusalReason; opId?: string }> => {
   assertEnterpriseEdition();
   await checkExportsExecuteAccess(user);
-  await assertNoActiveProviderDisconnect(tenant);
   const { knex } = await createTenantKnex();
 
-  const target = await resolveSyncTarget(knex, tenant, selection);
-  if (!target) {
+  const resolution = await resolveGuardedSyncTarget(knex, tenant, selection);
+  if (resolution.status === 'blocked') {
+    throw providerDisconnectError(resolution.provider);
+  }
+  if (resolution.status !== 'ready') {
     return { queued: false, error: selectionUnavailableError(selection) };
   }
+  const target = resolution.target;
 
-  await new SyncOperationsRepository(knex).enqueue({
+  const invoice = await tenantDb(knex, tenant)
+    .table('invoices')
+    .where({ invoice_id: invoiceId })
+    .first('status');
+  if (!invoice) {
+    return { queued: false, error: 'Invoice not found.', reason: 'not_found' };
+  }
+  if (isInvoiceSyncBlockedStatus(invoice.status)) {
+    return {
+      queued: false,
+      reason: invoice.status === 'paid' ? 'paid' : 'cancelled',
+      error: invoice.status === 'paid'
+        ? 'Paid invoices are not synced to the accounting provider.'
+        : 'Voided or cancelled invoices are not synced to the accounting provider.'
+    };
+  }
+
+  const op = await new SyncOperationsRepository(knex).enqueue({
     tenant,
     adapterType: target.integration.adapterType,
     targetRealm: target.integration.targetRealm,
@@ -216,7 +232,7 @@ export const queueInvoiceSync = withAuth(async (
     algaEntityId: invoiceId
   });
 
-  return { queued: true };
+  return { queued: true, opId: op.op_id };
 });
 
 /** Drift resolution: push Alga's version back to the provider (queues a re-export). */
@@ -228,13 +244,16 @@ export const resolveAccountingDriftReExport = withAuth(async (
 ): Promise<{ queued: boolean; error?: string }> => {
   assertEnterpriseEdition();
   await checkExportsExecuteAccess(user);
-  await assertNoActiveProviderDisconnect(tenant);
   const { knex } = await createTenantKnex();
 
-  const target = await resolveSyncTarget(knex, tenant, selection);
-  if (!target) {
+  const resolution = await resolveGuardedSyncTarget(knex, tenant, selection);
+  if (resolution.status === 'blocked') {
+    throw providerDisconnectError(resolution.provider);
+  }
+  if (resolution.status !== 'ready') {
     return { queued: false, error: selectionUnavailableError(selection) };
   }
+  const target = resolution.target;
 
   await new SyncOperationsRepository(knex).enqueue({
     tenant,
@@ -298,6 +317,54 @@ export const resolveAccountingDriftAccept = withAuth(async (
   return { resolved: true };
 });
 
+/**
+ * Drift resolution for a tax-only change the sync cycle refused because the
+ * client already had the invoice (`invoice_already_sent`): apply the
+ * accounting system's tax to the Alga invoice after a person confirms. Uses the
+ * same guards as the scheduled refresh, re-checked now, and writes the same
+ * "Tax updated from …" record to the invoice History.
+ */
+export const resolveAccountingDriftAcceptTax = withAuth(async (
+  user,
+  { tenant },
+  invoiceId: string,
+  selection?: AccountingIntegrationSelection
+): Promise<{ applied: boolean; reason?: string; error?: string }> => {
+  assertEnterpriseEdition();
+  // Rewrites invoice tax and the mapping's reconciliation state.
+  await checkMappingsManageAccess(user);
+  if (!await hasPermission(user, 'invoice', 'update')) {
+    throw new Error('Forbidden');
+  }
+  const { knex } = await createTenantKnex();
+
+  const target = await resolveSyncTarget(knex, tenant, selection);
+  if (!target) {
+    return { applied: false, error: selectionUnavailableError(selection) };
+  }
+  const { integration } = target;
+
+  const ledger = new SyncMappingLedger(knex, tenant, integration.adapterType);
+  const mapping = await ledger.findByAlgaId('invoice', invoiceId, integration.targetRealm);
+  if (!mapping) {
+    return { applied: false, error: 'Invoice has no mapping for the connected company.' };
+  }
+
+  const result = await acceptPendingTaxRefresh({
+    knex,
+    tenantId: tenant,
+    adapterType: integration.adapterType,
+    ledger,
+    exceptions: new WorkflowTaskSyncExceptionService(knex, tenant),
+    mapping,
+    userId: user.user_id ?? null
+  });
+  if (result.applied === false) {
+    return { applied: false, reason: result.reason };
+  }
+  return { applied: true };
+});
+
 export type InvoiceSyncState = 'not_synced' | 'queued' | 'synced' | 'drift' | 'error' | 'voided';
 
 export interface InvoiceSyncStatus {
@@ -313,6 +380,19 @@ export interface InvoiceSyncStatus {
   provider?: 'qbo' | 'xero';
   /** Human-readable organisation name when the provider exposes one. */
   organisationName?: string | null;
+  /**
+   * Drift that is a tax-only change the cycle refused because the client
+   * already had the invoice: the provider's tax (minor units) that "Accept
+   * tax" would apply. Absent for any other drift.
+   */
+  pendingExternalTax?: number | null;
+}
+
+function pendingExternalTaxFor(metadata: Record<string, any> | null | undefined): number | null {
+  if (metadata?.tax_refresh_refused_reason !== TAX_REFRESH_REFUSED_INVOICE_SENT) return null;
+  const pending = metadata.pending_tax_refresh as PendingTaxRefresh | undefined;
+  if (!pending || !Array.isArray(pending.lines) || pending.lines.length === 0) return null;
+  return pending.lines.reduce((sum, line) => sum + Number(line.taxAmountCents ?? 0), 0);
 }
 
 /** Batched per-invoice sync status for list views and the badge. */
@@ -356,7 +436,7 @@ export const getInvoiceSyncStatuses = withAuth(async (
       .whereIn('alga_entity_id', ids)
       .where('target_realm', targetRealm)
       .whereIn('status', ['pending', 'in_progress', 'skipped'])
-      .select('alga_entity_id', 'status', 'last_error')
+      .select('alga_entity_id', 'status', 'last_error', 'attempts')
   ]);
 
   const mappingByInvoice = new Map(mappings.map((row: any) => [row.alga_entity_id, row]));
@@ -370,10 +450,11 @@ export const getInvoiceSyncStatuses = withAuth(async (
   }
 
   // The Intuit environment only applies to the QBO deep link; Xero has none.
+  // Resolved per realm: the environment stamped on the stored connection, else
+  // the tenant setting, else the deployment default.
   let environment: 'sandbox' | 'production' | undefined;
   if (integrationType === 'quickbooks_online') {
-    const { getQboEnvironment } = await import('@alga-psa/integrations/lib/qbo/qboClientService');
-    environment = getQboEnvironment();
+    environment = target.qboEnvironment ?? (await resolveTenantQboEnvironment(tenant));
   }
 
   const result: Record<string, InvoiceSyncStatus> = {};
@@ -386,6 +467,10 @@ export const getInvoiceSyncStatuses = withAuth(async (
       // A terminal skipped op only matters while the invoice has never been
       // exported — once a mapping exists, a later export succeeded and the
       // mapping is the live truth.
+      state = 'error';
+    } else if (op && op.status !== 'skipped' && op.status === 'pending' && op.attempts > 0 && op.last_error) {
+      // The export was attempted and failed; the op stays pending only so a
+      // later cycle can retry it. Say so instead of presenting it as queued.
       state = 'error';
     } else if (op && op.status !== 'skipped') {
       state = 'queued';
@@ -408,7 +493,8 @@ export const getInvoiceSyncStatuses = withAuth(async (
       lastSyncedAt: mapping?.last_synced_at ?? null,
       error: op?.last_error ?? null,
       environment,
-      provider: integrationType === 'xero' ? 'xero' : 'qbo'
+      provider: integrationType === 'xero' ? 'xero' : 'qbo',
+      pendingExternalTax: state === 'drift' ? pendingExternalTaxFor(mapping?.metadata) : null
     };
   }
 
@@ -537,6 +623,187 @@ export const getAccountingSyncHealth = withAuth(async (
     adapterType,
     organisationName
   };
+});
+
+export type InvoiceSyncOutcome =
+  | { outcome: 'synced' }
+  | { outcome: 'failed'; reason: string | null }
+  | { outcome: 'skipped'; reason: string | null }
+  | { outcome: 'pending' }
+  | { outcome: 'unknown' };
+
+/**
+ * What actually happened to the export op queued for one invoice. `done` is the
+ * only synced state. A pending op that already recorded an error was attempted
+ * and failed (it is retried by a later cycle) — reported as failed, never as
+ * success.
+ */
+export const getInvoiceSyncOutcome = withAuth(async (
+  user,
+  { tenant },
+  invoiceId: string,
+  opId: string
+): Promise<InvoiceSyncOutcome> => {
+  assertEnterpriseEdition();
+  await checkExportsExecuteAccess(user);
+  const { knex } = await createTenantKnex();
+
+  const op = await new SyncOperationsRepository(knex).getById(tenant, opId);
+  if (!op || op.alga_entity_type !== 'invoice' || op.alga_entity_id !== invoiceId) {
+    return { outcome: 'unknown' };
+  }
+  switch (op.status) {
+    case 'done':
+      return { outcome: 'synced' };
+    case 'failed':
+      return { outcome: 'failed', reason: op.last_error || null };
+    case 'skipped':
+      return { outcome: 'skipped', reason: op.last_error || null };
+    default:
+      return op.attempts > 0 && op.last_error
+        ? { outcome: 'failed', reason: op.last_error }
+        : { outcome: 'pending' };
+  }
+});
+
+export type ErroredSyncEntityKind =
+  | 'invoice'
+  | 'credit_memo'
+  | 'vendor_bill'
+  /** record_payment op; displayName is the paid invoice's number. */
+  | 'payment'
+  /** apply_credit op; displayName is the invoice the credit was applied to. */
+  | 'credit_application'
+  | 'other';
+
+export interface ErroredSyncOperationRow {
+  opId: string;
+  entityType: string;
+  entityKind: ErroredSyncEntityKind;
+  /** Resolved on the server; null when the entity was deleted or has no display field. Never an ID. */
+  displayName: string | null;
+  operation: string;
+  status: 'failed' | 'skipped';
+  attempts: number;
+  lastError: string | null;
+  timestamp: string;
+  batchId: string | null;
+  batchLabel: string | null;
+  batchQueuedAt: string | null;
+}
+
+const ERRORED_OPS_LIMIT = 500;
+
+/** Failed + skipped sync operations behind the "Errored ops" badge, same scope. */
+export const getErroredSyncOperations = withAuth(async (
+  user,
+  { tenant },
+  selection: AccountingIntegrationSelection = {}
+): Promise<ErroredSyncOperationRow[]> => {
+  assertEnterpriseEdition();
+  await checkCatalogReadAccess(user);
+  const { knex } = await createTenantKnex();
+
+  const target = await resolveSyncTarget(knex, tenant, selection);
+  const adapterType = target?.integration.adapterType ?? selection.preferredAdapterType ?? null;
+  const realm = target?.integration.targetRealm ?? null;
+  // Mirrors getAccountingSyncHealth: without a resolved adapter + realm the badge is 0.
+  if (!target || !realm || !adapterType) return [];
+
+  const ops = await new SyncOperationsRepository(knex).listErrored(tenant, adapterType, realm, {
+    limit: ERRORED_OPS_LIMIT
+  });
+  if (ops.length === 0) return [];
+
+  const idsOf = (type: string) => [...new Set(ops.filter((o) => o.alga_entity_type === type).map((o) => o.alga_entity_id))];
+  const invoiceIds = idsOf('invoice');
+  const billIds = idsOf('vendor_bill');
+  const paymentIds = idsOf('invoice_payment');
+  const allocationIds = idsOf('credit_allocation');
+  const db = tenantDb(knex, tenant);
+
+  // One batched query per entity type — never per row. Payments and credit
+  // applications are named by the invoice they settle.
+  const [invoiceRows, billRows, batchRows, paymentRows, allocationRows] = await Promise.all([
+    invoiceIds.length
+      ? db.table('invoices').whereIn('invoice_id', invoiceIds).select('invoice_id', 'invoice_number', 'invoice_type')
+      : Promise.resolve([] as any[]),
+    billIds.length
+      // vendor_bills is not in the tenantDb table registry (vendorBillExportActions
+      // also reads it through raw knex), so scope by tenant explicitly.
+      ? knex('vendor_bills').where({ tenant }).whereIn('bill_id', billIds).select('bill_id', 'bill_number')
+      : Promise.resolve([] as any[]),
+    invoiceIds.length + billIds.length
+      ? db.tenantJoin(db.table('accounting_export_lines as line'), 'accounting_export_batches as batch', 'line.batch_id', 'batch.batch_id')
+          .where({ 'batch.adapter_type': adapterType, 'batch.target_realm': realm })
+          // Lines reference documents generically (document_id); export_type keeps
+          // invoice and vendor-bill documents apart.
+          .where((q: any) =>
+            q.where((inv: any) => inv.where('batch.export_type', 'invoice').whereIn('line.document_id', invoiceIds))
+              .orWhere((bill: any) => bill.where('batch.export_type', 'vendor_bill').whereIn('line.document_id', billIds))
+          )
+          .orderBy('batch.created_at', 'desc')
+          .select('line.document_id', 'batch.batch_id', 'batch.export_type', 'batch.queued_at')
+      : Promise.resolve([] as any[]),
+    paymentIds.length
+      ? db.tenantJoin(db.table('invoice_payments as payment'), 'invoices as inv', 'payment.invoice_id', 'inv.invoice_id')
+          .whereIn('payment.payment_id', paymentIds)
+          .select('payment.payment_id', 'inv.invoice_number')
+      : Promise.resolve([] as any[]),
+    allocationIds.length
+      ? db.tenantJoin(db.table('credit_allocations as allocation'), 'invoices as inv', 'allocation.invoice_id', 'inv.invoice_id')
+          .whereIn('allocation.allocation_id', allocationIds)
+          .select('allocation.allocation_id', 'inv.invoice_number')
+      : Promise.resolve([] as any[])
+  ]);
+
+  const invoices = new Map<string, any>(invoiceRows.map((r: any) => [r.invoice_id, r]));
+  const bills = new Map<string, any>(billRows.map((r: any) => [r.bill_id, r]));
+  const paymentInvoiceNumbers = new Map<string, string>(paymentRows.map((r: any) => [r.payment_id, r.invoice_number]));
+  const allocationInvoiceNumbers = new Map<string, string>(allocationRows.map((r: any) => [r.allocation_id, r.invoice_number]));
+  const latestBatch = new Map<string, any>();
+  for (const row of batchRows as any[]) {
+    const key = `${row.export_type}:${row.document_id}`;
+    if (!latestBatch.has(key)) latestBatch.set(key, row);
+  }
+
+  return ops.map((op): ErroredSyncOperationRow => {
+    let entityKind: ErroredSyncEntityKind = 'other';
+    let displayName: string | null = null;
+    let batch: any = null;
+    if (op.alga_entity_type === 'invoice') {
+      const invoice = invoices.get(op.alga_entity_id);
+      entityKind = invoice?.invoice_type === 'credit_note' || op.operation === 'export_credit_memo' ? 'credit_memo' : 'invoice';
+      displayName = invoice?.invoice_number ?? null;
+      batch = latestBatch.get(`invoice:${op.alga_entity_id}`) ?? null;
+    } else if (op.alga_entity_type === 'vendor_bill') {
+      entityKind = 'vendor_bill';
+      displayName = bills.get(op.alga_entity_id)?.bill_number ?? null;
+      batch = latestBatch.get(`vendor_bill:${op.alga_entity_id}`) ?? null;
+    } else if (op.alga_entity_type === 'invoice_payment') {
+      entityKind = 'payment';
+      displayName = paymentInvoiceNumbers.get(op.alga_entity_id) ?? null;
+    } else if (op.alga_entity_type === 'credit_allocation') {
+      entityKind = 'credit_application';
+      displayName = allocationInvoiceNumbers.get(op.alga_entity_id) ?? null;
+    }
+    // LEVERAGE: pattern sync-entity-display-name — the op entity types are a closed set (SyncOperationType);
+    // a registry of per-entity-type resolvers would replace this chain. Unknown types render a placeholder, never the ID.
+    return {
+      opId: op.op_id,
+      entityType: op.alga_entity_type,
+      entityKind,
+      displayName,
+      operation: op.operation,
+      status: op.status as 'failed' | 'skipped',
+      attempts: op.attempts,
+      lastError: op.last_error,
+      timestamp: String(op.processed_at ?? op.created_at),
+      batchId: batch?.batch_id ?? null,
+      batchLabel: batch ? String(batch.export_type) : null,
+      batchQueuedAt: batch?.queued_at ? String(batch.queued_at) : null
+    };
+  });
 });
 
 /** Best-effort read of QBO 'Automatically apply credits'; null when unreadable. */

@@ -4,6 +4,9 @@
  * server actions and used by both server actions and workflow actions.
  */
 
+import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../billingClients/paymentTermRules';
+import { assertPaymentTermAssignment } from '../billingClients/paymentTermValidation';
+import { assertClientPatchKeepsSeatArrangement } from '@alga-psa/core/config/deletion';
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
@@ -39,6 +42,7 @@ export const clientFormSchema = z.object({
   zip: z.string().optional(),
   country: z.string().optional(),
   notes: z.string().optional(),
+  payment_terms: paymentTermAssignmentSchema,
   // Calendar date the relationship began; null keeps the created_at fallback.
   client_since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'client_since must be a YYYY-MM-DD date').optional().nullable(),
   properties: z.record(z.string(), z.any()).optional(),
@@ -73,7 +77,7 @@ export const clientSchema = z.object({
   // mapping engine. Optional/nullable so existing callers are unaffected; Zod
   // would otherwise strip these keys before the UPDATE.
   tax_id_number: z.string().nullable().optional(),
-  payment_terms: z.string().nullable().optional(),
+  payment_terms: storedPaymentTermSchema,
   billing_cycle: z.string().nullable().optional(),
   credit_limit: z.number().nullable().optional(),
   preferred_payment_method: z.string().nullable().optional(),
@@ -241,6 +245,7 @@ export class ClientModel {
       client_type: clientData.client_type || 'company',
       url: clientData.url || null,
       notes: clientData.notes || null,
+      payment_terms: clientData.payment_terms,
       client_since: clientData.client_since || null,
       is_inactive: false,
       // jsonb: node-postgres serializes the object, so do not pre-stringify it.
@@ -275,6 +280,11 @@ export class ClientModel {
     const now = new Date();
     const updateData = { ...validation.data };
 
+    if (updateData.payment_terms !== undefined) {
+      const current = await tenantDb(trx, tenant).table('clients').where({ client_id: clientId }).first('payment_terms');
+      await assertPaymentTermAssignment(trx, tenant, updateData.payment_terms, current?.payment_terms);
+    }
+
     // Sync website fields
     if (updateData.properties?.website && !updateData.url) {
       updateData.url = updateData.properties.website;
@@ -296,6 +306,9 @@ export class ClientModel {
     if (dbData.properties) {
       dbData.properties = JSON.stringify(dbData.properties);
     }
+
+    // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
+    await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, dbData);
 
     // Update client
     await tenantDb(trx, tenant).table('clients')

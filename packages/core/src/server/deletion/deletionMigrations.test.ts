@@ -24,6 +24,9 @@ function makeTrx(
     b.whereRaw = vi.fn().mockReturnValue(b);
     b.whereNot = vi.fn().mockReturnValue(b);
     b.select = vi.fn().mockReturnValue(b);
+    b.leftJoin = vi.fn().mockReturnValue(b);
+    b.whereNull = vi.fn().mockReturnValue(b);
+    b.orderBy = vi.fn().mockResolvedValue([]);
     b.pluck = vi.fn().mockResolvedValue([]);
     b.first = vi.fn().mockResolvedValue({ count: String(count) });
     return b;

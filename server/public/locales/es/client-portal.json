@@ -1,4 +1,19 @@
 {
+  "tabs": {
+    "paymentMethods": "Métodos de pago y pago automático"
+  },
+  "invoice": {
+    "autopayWillCharge": "Se cargará el {{date}} a {{brand}} •••• {{last4}}",
+    "algapayApproved": "Pago automático aprobado para esta factura.",
+    "algapayApproveFailed": "No se pudo aprobar el pago automático. Inténtelo de nuevo.",
+    "algapayCapApprovalNeeded": "Supera el límite de pago automático ({{cap}}) — se requiere la aprobación del pagador",
+    "algapayScheduledNotice": "Pago automático programado para el {{date}} mediante {{method}}",
+    "approvalRequiredBadge": "Aprobación requerida",
+    "approvedBadge": "Pago automático aprobado",
+    "approveAutopayAction": "Aprobar pago automático",
+    "algapayAboveCapDetail": "Esta factura supera su límite de pago automático de {{cap}} ({{method}}). Apruebe el pago automático para esta factura o pague ahora mediante el enlace alojado.",
+    "algapayScheduledDetail": "Programada para pago automático el {{date}} usando {{method}}."
+  },
   "nav": {
     "dashboard": "Panel",
     "tickets": "Tickets",
@@ -11,6 +26,7 @@
     "account": "Cuenta",
     "signOut": "Cerrar sesión",
     "clientPortal": "Portal del cliente",
+    "clientPortalLabel": "Portal del cliente",
     "portal": "Portal",
     "notifications": "Notificaciones",
     "documents": "Documentos",
@@ -21,9 +37,10 @@
     "newRequest": "Nueva solicitud",
     "schedule": "Agenda",
     "myDevices": "Mis dispositivos",
+    "checkouts": "Préstamos",
+    "myEquipment": "Mi equipo",
     "helpCenter": "Centro de ayuda",
     "organization": "Organización",
-    "clientPortalLabel": "Portal del cliente",
     "supportCard": {
       "title": "¿Necesita ayuda urgente?",
       "description": "Contáctanos en cualquier momento."
@@ -34,7 +51,168 @@
       "more": "Más",
       "apps": "Aplicaciones"
     },
-    "licenses": "Licencias"
+    "licenses": "Licencias",
+    "reports": "Informes"
+  },
+  "sidebar": {
+    "goToDashboard": "Ir al panel",
+    "logoAlt": "Logo del portal del cliente",
+    "expandSidebar": "Expandir barra lateral",
+    "collapseSidebar": "Contraer barra lateral",
+    "needHelp": {
+      "title": "¿Necesita ayuda?",
+      "trigger": "Mostrar el contacto de soporte"
+    }
+  },
+  "devices": {
+    "pageTitle": "Mis dispositivos",
+    "loading": "Cargando dispositivos…",
+    "statusOkTitle": "Todos los dispositivos activos",
+    "statusOkBody": "{{count}} dispositivos reportando",
+    "empty": {
+      "title": "Aún no hay dispositivos",
+      "body": "Los dispositivos gestionados por su proveedor aparecerán aquí."
+    },
+    "types": {
+      "workstation": "Estaciones de trabajo",
+      "server": "Servidores",
+      "mobile": "Móvil",
+      "printer": "Impresoras",
+      "network": "Red",
+      "unknown": "Otros"
+    },
+    "statusAttentionTitle": "Algunos dispositivos requieren atención",
+    "statusAttentionBody": "{{active}} de {{total}} dispositivos activos",
+    "statusCount": "{{count}} {{status}}",
+    "searchPlaceholder": "Buscar por nombre, etiqueta o serie",
+    "filters": {
+      "allTypes": "Todos los tipos",
+      "allStatuses": "Todos los estados"
+    },
+    "clearFilters": "Limpiar filtros",
+    "columns": {
+      "name": "Nombre",
+      "type": "Tipo",
+      "status": "Estado",
+      "location": "Ubicación",
+      "updated": "Actualizado",
+      "actions": "Acciones"
+    },
+    "notAvailable": "N/D",
+    "detailsTitle": "Detalles del activo",
+    "createTicket": "Crear ticket",
+    "createTicketForDevice": "Crear ticket para este dispositivo",
+    "rowActionsLabel": "Acciones de fila"
+  },
+  "checkouts": {
+    "pageTitle": "Préstamos",
+    "loadError": "No se pudieron cargar los préstamos",
+    "unknownItem": "Artículo desconocido",
+    "notAvailable": "N/D",
+    "holderProviderStaff": "Personal del proveedor",
+    "columns": {
+      "item": "Artículo",
+      "kind": "Tipo",
+      "quantity": "Cant.",
+      "heldBy": "En poder de",
+      "checkedOut": "Entregado",
+      "expectedBack": "Devolución prevista",
+      "checkedIn": "Devuelto",
+      "status": "Estado"
+    },
+    "filters": {
+      "allStatuses": "Todos los estados",
+      "allKinds": "Todos los tipos"
+    },
+    "itemKinds": {
+      "asset": "Equipo",
+      "license": "Puesto de licencia",
+      "product": "Producto"
+    },
+    "status": {
+      "open": "Abierto",
+      "overdue": "Vencido",
+      "closed": "Cerrado"
+    },
+    "acceptance": {
+      "pending": "Aceptación pendiente",
+      "accepted": "Aceptado",
+      "declined": "Rechazado"
+    },
+    "empty": {
+      "title": "Aún no hay préstamos",
+      "filteredTitle": "Ningún préstamo coincide con estos filtros",
+      "body": "Aquí aparecerán los equipos, licencias y productos prestados a su organización."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Mi equipo",
+    "loading": "Cargando su equipo…",
+    "loadFailed": "No se pudo cargar su equipo. Inténtelo de nuevo en un momento.",
+    "retry": "Reintentar",
+    "empty": {
+      "title": "Aún no hay equipo",
+      "body": "Aquí aparecerán los equipos, puestos de licencia y accesorios que se le hayan asignado."
+    },
+    "pending": {
+      "title": "Esperando su respuesta",
+      "subtitle": "Revise y acepte el equipo que se le ha asignado.",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "dueBy": "Devolver antes del {{date}}"
+    },
+    "sections": {
+      "assets": "Activos",
+      "licenseSeats": "Puestos de licencia",
+      "accessories": "Accesorios"
+    },
+    "columns": {
+      "name": "Nombre",
+      "heldBy": "En poder de",
+      "dueDate": "Devolución",
+      "acceptance": "Aceptación",
+      "quantity": "Cantidad"
+    },
+    "heldBy": {
+      "you": "Usted",
+      "via": "A través de {{name}}"
+    },
+    "noDueDate": "Sin fecha de devolución",
+    "overdue": "Vencido",
+    "loaner": "Préstamo",
+    "acceptanceStates": {
+      "not_required": "No requerida",
+      "pending": "Esperándole a usted",
+      "pendingOther": "Aceptación pendiente",
+      "accepted": "Aceptada",
+      "declined": "Rechazada"
+    },
+    "dialog": {
+      "acceptTitle": "Aceptar {{item}}",
+      "declineTitle": "Rechazar {{item}}",
+      "agreementLabel": "Acuerdo",
+      "signerLabel": "Escriba su nombre completo para firmar",
+      "signerPlaceholder": "Su nombre completo",
+      "commentLabel": "Comentario",
+      "commentPlaceholder": "Indique a su proveedor por qué lo rechaza (opcional)",
+      "confirmAccept": "Aceptar equipo",
+      "confirmDecline": "Rechazar equipo",
+      "cancel": "Cancelar",
+      "saving": "Guardando…"
+    },
+    "toast": {
+      "accepted": "Gracias, ha aceptado este equipo.",
+      "declined": "Ha rechazado este equipo. Se ha avisado a su proveedor."
+    },
+    "errors": {
+      "portalOnly": "Solo los usuarios del portal de clientes pueden ver su equipo.",
+      "permissionDenied": "No tiene permiso para ver el equipo ni responder a él.",
+      "notFound": "No se encontró esta solicitud.",
+      "agreementChanged": "El acuerdo ha cambiado. Recargue la página y revíselo de nuevo.",
+      "noLongerPending": "Esta solicitud ya no está pendiente de decisión.",
+      "invalidInput": "Revise lo que ha introducido e inténtelo de nuevo.",
+      "decisionFailed": "No se pudo guardar su respuesta. Inténtelo de nuevo."
+    }
   },
   "dashboard": {
     "title": "Panel",
@@ -61,27 +239,6 @@
       "upcomingVisitsDescription": "Citas programadas con nuestros técnicos.",
       "activeDevicesDescription": "Equipos que gestionamos y supervisamos actualmente."
     },
-    "quickActions": {
-      "title": "Acciones rápidas",
-      "createTicket": "Crear ticket",
-      "requestAppointment": "Solicitar cita",
-      "viewLatestInvoice": "Ver la última factura",
-      "newServiceRequest": "Nueva solicitud de servicio",
-      "createSupportTicket": "Crear ticket de soporte"
-    },
-    "appointments": {
-      "title": "Próximas citas",
-      "noUpcoming": "No hay citas próximas. ¡Solicita una ahora!",
-      "requestButton": "Solicitar cita",
-      "viewAll": "Ver todas las citas →",
-      "technician": "Técnico",
-      "noUpcomingShort": "Nada en el calendario",
-      "countLabel": "{{count}} próximos"
-    },
-    "recentActivity": {
-      "title": "Actividad reciente"
-    },
-    "viewAll": "Ver todos los {{item}} →",
     "welcomeBack": "Bienvenido de nuevo",
     "heroSubtitle": "Aquí tiene un resumen de su actividad de soporte de TI. Nuestro equipo está disponible para ayudarle.",
     "greeting": {
@@ -124,7 +281,8 @@
           "_default": "Solicitud de servicio: {{name}}",
           "pending": "Solicitud de servicio enviada: {{name}}",
           "succeeded": "Solicitud de servicio cumplida: {{name}}",
-          "failed": "Solicitud de servicio fallida: {{name}}"
+          "failed": "Solicitud de servicio fallida: {{name}}",
+          "cancelled": "Solicitud de servicio cancelada: {{name}}"
         },
         "appointment": {
           "_default": "Cita: {{name}}",
@@ -132,6 +290,11 @@
           "approved": "Cita confirmada: {{name}}",
           "declined": "Cita rechazada: {{name}}",
           "cancelled": "Cita cancelada: {{name}}"
+        }
+      },
+      "descriptions": {
+        "service_request": {
+          "failed": "No se pudo procesar esta solicitud. Póngase en contacto con su proveedor de servicios para obtener ayuda."
         }
       },
       "algadeskEmptyHint": "Cuando los tickets se actualicen, los verá aquí."
@@ -143,6 +306,27 @@
       "emptyShort": "Aún no hay dispositivos",
       "emptyBody": "Los dispositivos gestionados por su proveedor aparecerán aquí."
     },
+    "quickActions": {
+      "title": "Acciones rápidas",
+      "createTicket": "Crear ticket",
+      "requestAppointment": "Solicitar cita",
+      "viewLatestInvoice": "Ver la última factura",
+      "newServiceRequest": "Nueva solicitud de servicio",
+      "createSupportTicket": "Crear ticket de soporte"
+    },
+    "appointments": {
+      "title": "Próximas citas",
+      "noUpcoming": "No hay citas próximas. ¡Solicita una ahora!",
+      "noUpcomingShort": "Nada en el calendario",
+      "countLabel": "{{count}} próximos",
+      "requestButton": "Solicitar cita",
+      "viewAll": "Ver todas las citas →",
+      "technician": "Técnico"
+    },
+    "recentActivity": {
+      "title": "Actividad reciente"
+    },
+    "viewAll": "Ver todos los {{item}} →",
     "timeAgo": {
       "justNow": "ahora mismo",
       "minutes": "hace {{count}} min",
@@ -168,7 +352,9 @@
       "emailPlaceholder": "Ingrese su correo electrónico",
       "sendResetButton": "Enviar enlace de restablecimiento",
       "backToLogin": "← Volver al inicio de sesión",
-      "resetLinkSent": "Si existe una cuenta con este correo electrónico, se ha enviado un enlace de restablecimiento de contraseña."
+      "resetLinkSent": "Si existe una cuenta con este correo electrónico, se ha enviado un enlace de restablecimiento de contraseña.",
+      "rateLimited_one": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minuto e inténtelo de nuevo.",
+      "rateLimited_other": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minutos e inténtelo de nuevo."
     },
     "resetPassword": "Restablecer contraseña",
     "backToSignIn": "Volver a iniciar sesión",
@@ -240,14 +426,19 @@
         "contactNotFound": "Contacto no encontrado.",
         "contactMissingEmail": "El contacto no tiene una dirección de correo electrónico.",
         "contactInvalidEmail": "El contacto tiene una dirección de correo electrónico no válida.",
+        "contactInactive": "Este contacto ya no está activo. Póngase en contacto con su proveedor de servicios.",
         "userExistsForContact": "Ya existe una cuenta de usuario para este contacto.",
-        "portalUserAlreadyExists": "Ya existe un usuario del portal para este contacto.",
+        "portalUserAlreadyExists": "Ya existe una cuenta para esta dirección de correo electrónico. Inicie sesión o restablezca su contraseña desde la página de inicio de sesión.",
         "noDefaultClient": "No hay un cliente predeterminado configurado para este inquilino.",
         "noDefaultLocation": "El cliente predeterminado no tiene una ubicación predeterminada configurada.",
         "noLocationEmail": "La ubicación del cliente no tiene un correo de contacto configurado.",
         "baseUrlNotConfigured": "La URL base de la aplicación no está configurada.",
         "invitationNotFound": "Invitación no encontrada.",
-        "revokeFailed": "No se pudo revocar la invitación. Inténtelo de nuevo."
+        "revokeFailed": "No se pudo revocar la invitación. Inténtelo de nuevo.",
+        "batchLimitExceeded": "Demasiados contactos en una sola solicitud. Invite a menos contactos a la vez.",
+        "noTargetsSelected": "Seleccione al menos un contacto para invitar.",
+        "invitationStateMismatch": "Esta invitación ya no es válida. Solicite una nueva a su proveedor de servicios.",
+        "rateLimited": "Demasiados intentos. Espere unos minutos e inténtelo de nuevo."
       }
     },
     "features": {
@@ -292,6 +483,8 @@
       "submitting": "Enviando...",
       "invalidEmail": "Ingrese un correo electrónico válido",
       "linksSent": "Revise su correo electrónico para ver los enlaces de inicio de sesión",
+      "rateLimited_one": "Demasiadas solicitudes para esta dirección. Esta vez no se envió nada. Espere {{count}} minuto e inténtelo de nuevo.",
+      "rateLimited_other": "Demasiadas solicitudes para esta dirección. Esta vez no se envió nada. Espere {{count}} minutos e inténtelo de nuevo.",
       "sent": {
         "title": "Revise su correo electrónico",
         "description": "Si existe una cuenta con ese correo electrónico, le hemos enviado enlaces de inicio de sesión para cada organización a la que tiene acceso.",
@@ -416,6 +609,7 @@
       "addPaymentError": "No se pudo agregar el método de pago",
       "removePaymentError": "No se pudo eliminar el método de pago",
       "setDefaultError": "No se pudo establecer el método de pago predeterminado",
+      "methodUpdateError": "No se pudo actualizar este método de pago. Inténtelo de nuevo.",
       "loadingBillingInfo": "Cargando información de facturación...",
       "overviewTitle": "Resumen de facturación",
       "paymentMethodsTitle": "Métodos de pago",
@@ -435,28 +629,6 @@
         "adding": "Agregando...",
         "view": "Ver"
       },
-      "fields": {
-        "cardNumber": "Número de tarjeta",
-        "expiryMonth": "Mes",
-        "expiryYear": "Año",
-        "cvv": "CVV",
-        "setAsDefault": "Establecer como método de pago predeterminado",
-        "billingProfile": "Paga por"
-      },
-      "history": {
-        "period": "Período",
-        "startDate": "Fecha de inicio",
-        "endDate": "Fecha de finalización",
-        "status": "Estado",
-        "empty": "No hay historial de facturación disponible"
-      },
-      "validation": {
-        "cardNumber": "Introduzca un número de tarjeta válido de 16 dígitos",
-        "expMonth": "Introduzca un mes válido (01-12)",
-        "expYear": "Introduzca un año válido (2024-2099)",
-        "cvv": "Introduzca un CVV válido"
-      },
-      "methodUpdateError": "No se pudo actualizar este método de pago. Inténtelo de nuevo.",
       "cardSetup": {
         "success": "Tarjeta guardada de forma segura.",
         "error": "No pudimos guardar la tarjeta. Inténtelo de nuevo."
@@ -488,6 +660,84 @@
         "unavailable": "No pudimos abrir la página de pago en este momento. Inténtelo de nuevo en unos minutos.",
         "viewInPortal": "Ver la factura en el portal del cliente",
         "contactProvider": "Póngase en contacto con su proveedor de facturación para obtener un nuevo enlace."
+      },
+      "fields": {
+        "cardNumber": "Número de tarjeta",
+        "expiryMonth": "Mes",
+        "expiryYear": "Año",
+        "cvv": "CVV",
+        "setAsDefault": "Establecer como método de pago predeterminado",
+        "billingProfile": "Paga por"
+      },
+      "history": {
+        "period": "Período",
+        "startDate": "Fecha de inicio",
+        "endDate": "Fecha de finalización",
+        "status": "Estado",
+        "empty": "No hay historial de facturación disponible"
+      },
+      "validation": {
+        "cardNumber": "Introduzca un número de tarjeta válido de 16 dígitos",
+        "expMonth": "Introduzca un mes válido (01-12)",
+        "expYear": "Introduzca un año válido (2024-2099)",
+        "cvv": "Introduzca un CVV válido"
+      },
+      "algapay": {
+        "cardTitle": "Métodos guardados y pago automático · {{profile}}",
+        "hostedNotice": "Los datos de pago se ingresan y almacenan exclusivamente en la plataforma alojada segura de AlgaPay.",
+        "invalidNoticeDays": "El aviso previo debe estar entre 0 y 30 días.",
+        "loading": "Cargando configuración de pagos de AlgaPay…",
+        "policyError": "No se pudieron actualizar las preferencias de pago automático.",
+        "policySaved": "Preferencias de pago automático actualizadas para {{profile}}.",
+        "revokedSuccess": "Consentimiento de pago automático revocado para {{profile}}.",
+        "revokeError": "No se pudo revocar el consentimiento de pago automático.",
+        "sessionError": "No se pudo abrir la gestión alojada de métodos de pago. Inténtelo de nuevo.",
+        "actions": {
+          "manageHosted": "Administrar método guardado en AlgaPay",
+          "revokeConsent": "Revocar consentimiento",
+          "savePolicy": "Guardar configuración de pago automático",
+          "setupHosted": "Configurar método guardado y pago automático"
+        },
+        "controls": {
+          "advanceNotice": "Aviso previo (días)",
+          "approvalCap": "Límite de aprobación (opcional)",
+          "approvalCapHelp": "Las facturas que superen este monto requieren la aprobación explícita del pagador.",
+          "scheduleTiming": "Momento del cobro"
+        },
+        "fields": {
+          "approvalCap": "Límite de aprobación",
+          "nextAttempt": "Próximo intento programado",
+          "noCap": "Sin límite",
+          "noMethod": "Ninguno guardado",
+          "noScheduledAttempt": "Ninguno programado",
+          "savedMethod": "Método guardado",
+          "schedule": "Programación y aviso"
+        },
+        "hostedDialog": {
+          "body": "Continúe en la plataforma alojada de AlgaPay para administrar los métodos de pago guardados y la autorización de pago automático para {{profile}}.",
+          "open": "Abrir página alojada",
+          "title": "Enlace alojado de configuración de AlgaPay"
+        },
+        "method": {
+          "achDebit": "Débito bancario ACH",
+          "card": "Tarjeta"
+        },
+        "revokeDialog": {
+          "body": "Revocar el consentimiento de pago automático para {{profile}} detiene de inmediato los débitos automáticos futuros. Aún puede pagar facturas manualmente mediante el enlace de pago alojado.",
+          "title": "Revocar consentimiento de pago automático"
+        },
+        "status": {
+          "active": "Activo",
+          "none": "No inscrito",
+          "pending": "Autorización pendiente",
+          "revoked": "Revocado"
+        },
+        "timing": {
+          "dueDate": "En la fecha de vencimiento de la factura",
+          "dueDateSummary": "En la fecha de vencimiento (aviso de {{days}} d)",
+          "finalization": "Al finalizar",
+          "finalizationSummary": "Al finalizar (aviso de {{days}} d)"
+        }
       }
     }
   },
@@ -598,16 +848,16 @@
     "messages": {
       "updateSuccess": "Perfil actualizado correctamente",
       "updateError": "No se pudo actualizar el perfil",
+      "emailAlreadyExists": "Ya existe un usuario con esta dirección de correo electrónico",
+      "reportsToSelf": "Un usuario no puede reportarse a sí mismo",
+      "reportsToCycle": "Esto crearía una cadena de reporte circular",
+      "invalidTimezone": "Elige una zona horaria basada en una ciudad, como America/New_York.",
       "photoUploaded": "Foto subida correctamente",
       "photoRemoved": "Foto eliminada correctamente",
       "userNotFound": "Usuario no encontrado",
       "loadError": "No se pudo cargar el perfil",
       "loading": "Cargando perfil...",
-      "avatarDescription": "Este avatar se muestra al personal del MSP cuando consultan su información de contacto.",
-      "emailAlreadyExists": "Ya existe un usuario con esta dirección de correo electrónico",
-      "reportsToSelf": "Un usuario no puede reportarse a sí mismo",
-      "reportsToCycle": "Esto crearía una cadena de reporte circular",
-      "invalidTimezone": "Elige una zona horaria basada en una ciudad, como America/New_York."
+      "avatarDescription": "Este avatar se muestra al personal del MSP cuando consultan su información de contacto."
     },
     "imageUpload": {
       "uploadAvatar": "Subir avatar",
@@ -643,7 +893,9 @@
       "cropFromWide": "Recortar del logotipo ancho",
       "recropSuccess": "Marca actualizada.",
       "recropError": "No se pudo actualizar la marca.",
-      "fileNameLabel": "Archivo almacenado"
+      "fileNameLabel": "Archivo almacenado",
+      "changeLogo": "Cambiar logotipo",
+      "changeAvatar": "Cambiar avatar"
     },
     "validation": {
       "clientNameRequired": "El nombre de la empresa es obligatorio",
@@ -719,14 +971,62 @@
       "permissionError": "No tiene permiso para administrar usuarios",
       "loadError": "No se pudieron cargar los usuarios",
       "emailExists": "Ya existe un contacto con esta dirección de correo electrónico",
-      "createError": "No se pudo crear el usuario",
-      "deleteError": "No se pudo eliminar el usuario",
       "emailAlreadyExists": "Ya existe un usuario con esta dirección de correo electrónico",
       "reportsToSelf": "Un usuario no puede reportarse a sí mismo",
       "reportsToCycle": "Esto crearía una cadena de reporte circular",
+      "createError": "No se pudo crear el usuario",
+      "deleteError": "No se pudo eliminar el usuario",
       "reportsTo": "Reporta a",
       "noManager": "Sin responsable",
-      "reportsToHelp": "Un responsable puede ver los tickets, dispositivos y proyectos de las personas que dependen de él, cuando su grupo de visibilidad se limita a sus propios registros."
+      "reportsToHelp": "Un responsable puede ver los tickets, dispositivos y proyectos de las personas que dependen de él, cuando su grupo de visibilidad se limita a sus propios registros.",
+      "locations": "Ubicaciones",
+      "primaryLocation": "Principal",
+      "remote": "Remota",
+      "thisUser": "este usuario",
+      "deactivate": {
+        "title": "Desactivar usuario y gestionar el trabajo pendiente",
+        "confirm": "Desactivar usuario",
+        "deactivating": "Desactivando…",
+        "thisUserCapitalized": "Este usuario",
+        "openWorkPrompt": "tiene trabajo pendiente. Elija qué hacer antes de desactivar la cuenta.",
+        "reassignTo": "Reasignar el trabajo pendiente a",
+        "selectAssignee": "Seleccione un usuario interno activo",
+        "noAssignee": "No hay ningún usuario interno activo disponible para la reasignación.",
+        "selectedUser": "la persona seleccionada",
+        "buckets": {
+          "tickets": "Tickets",
+          "tasks": "Tareas de proyecto"
+        },
+        "openCount": "{{count}} {{label}} pendientes",
+        "actions": {
+          "reassign": "Reasignar",
+          "unassign": "Quitar asignación",
+          "archive": "Archivar"
+        },
+        "labels": {
+          "ticket": "ticket",
+          "tickets": "tickets",
+          "projectTask": "tarea de proyecto",
+          "projectTasks": "tareas de proyecto"
+        },
+        "summary": {
+          "archived": "Se archivará lo siguiente: {{count}} {{label}}",
+          "unassigned": "Quedará sin asignar lo siguiente: {{count}} {{label}}",
+          "reassigned": "Se reasignará a {{name}} lo siguiente: {{count}} {{label}}"
+        }
+      }
+    },
+    "messages": {
+      "saveChanges": "Guardar cambios",
+      "failedToLoad": "No se pudo cargar la información de la cuenta",
+      "updateSuccess": "Configuración de la empresa actualizada correctamente",
+      "userAdded": "Usuario agregado correctamente",
+      "userRemoved": "Usuario eliminado correctamente",
+      "inviteSent": "Invitación enviada correctamente",
+      "noPermission": "No tiene permiso para acceder a la configuración de la empresa",
+      "clientNotFound": "Empresa no encontrada",
+      "detailsLoadError": "No se pudieron cargar los detalles de la empresa",
+      "updateError": "No se pudieron actualizar los detalles de la empresa"
     },
     "visibilityGroups": {
       "title": "Grupos de visibilidad",
@@ -783,18 +1083,6 @@
       "scopeSummaryAll": "Todos",
       "scopeSummaryOwn": "Propios"
     },
-    "messages": {
-      "saveChanges": "Guardar cambios",
-      "failedToLoad": "No se pudo cargar la información de la cuenta",
-      "updateSuccess": "Configuración de la empresa actualizada correctamente",
-      "userAdded": "Usuario agregado correctamente",
-      "userRemoved": "Usuario eliminado correctamente",
-      "inviteSent": "Invitación enviada correctamente",
-      "noPermission": "No tiene permiso para acceder a la configuración de la empresa",
-      "clientNotFound": "Empresa no encontrada",
-      "detailsLoadError": "No se pudieron cargar los detalles de la empresa",
-      "updateError": "No se pudieron actualizar los detalles de la empresa"
-    },
     "domain": {
       "title": "Dominio personalizado",
       "description": "Los clientes con el plan Pro pueden alojar el portal en un dominio personalizado. Su dirección alojada predeterminada se muestra a continuación.",
@@ -807,6 +1095,7 @@
     "bellUnreadAria": "Notificaciones ({{unread}} sin leer)",
     "unreadDot": "Notificaciones sin leer",
     "reconnecting": "Reconectando...",
+    "toastOpen": "Abrir",
     "markAsRead": "Marcar como leído",
     "markAllAsRead": "Marcar todo como leído",
     "noNotifications": "No hay notificaciones nuevas",
@@ -866,53 +1155,12 @@
       "noMessage": "Sin mensaje"
     },
     "unreadCount_few": "{{count}} notificaciones sin leer",
-    "unreadCount_many": "{{count}} notificaciones sin leer"
-  },
-  "sidebar": {
-    "goToDashboard": "Ir al panel",
-    "logoAlt": "Logo del portal del cliente",
-    "expandSidebar": "Expandir barra lateral",
-    "collapseSidebar": "Contraer barra lateral"
-  },
-  "devices": {
-    "pageTitle": "Mis dispositivos",
-    "loading": "Cargando dispositivos…",
-    "statusOkTitle": "Todos los dispositivos activos",
-    "statusOkBody": "{{count}} dispositivos reportando",
-    "empty": {
-      "title": "Aún no hay dispositivos",
-      "body": "Los dispositivos gestionados por su proveedor aparecerán aquí."
-    },
-    "types": {
-      "workstation": "Estaciones de trabajo",
-      "server": "Servidores",
-      "mobile": "Móvil",
-      "printer": "Impresoras",
-      "network": "Red",
-      "unknown": "Otros"
-    },
-    "statusAttentionTitle": "Algunos dispositivos requieren atención",
-    "statusAttentionBody": "{{active}} de {{total}} dispositivos activos",
-    "statusCount": "{{count}} {{status}}",
-    "searchPlaceholder": "Buscar por nombre, etiqueta o serie",
-    "filters": {
-      "allTypes": "Todos los tipos",
-      "allStatuses": "Todos los estados"
-    },
-    "clearFilters": "Limpiar filtros",
-    "columns": {
-      "name": "Nombre",
-      "type": "Tipo",
-      "status": "Estado",
-      "location": "Ubicación",
-      "updated": "Actualizado",
-      "actions": "Acciones"
-    },
-    "notAvailable": "N/D",
-    "detailsTitle": "Detalles del activo",
-    "createTicket": "Crear ticket",
-    "createTicketForDevice": "Crear ticket para este dispositivo",
-    "rowActionsLabel": "Acciones de fila"
+    "unreadCount_many": "{{count}} notificaciones sin leer",
+    "reconnectingToServer": "Reconectando con el servidor...",
+    "refresh": "Actualizar",
+    "markAllRead": "Marcar todas como leídas",
+    "emptyTitle": "No hay notificaciones",
+    "emptyDescription": "¡Está al día!"
   },
   "billing": {
     "columns": {
@@ -925,6 +1173,13 @@
       "endDate": "Fecha de finalización",
       "apply": "Aplicar filtro"
     },
+    "export": {
+      "csv": "Exportar CSV",
+      "client": "Cliente",
+      "dateRange": "Intervalo de fechas",
+      "period": "Período",
+      "rangeValue": "{{start}} a {{end}}"
+    },
     "usageMetrics": {
       "title": "Métricas de uso",
       "bucketHistoryTitle": "Historial de uso de la bolsa de horas",
@@ -935,9 +1190,19 @@
       "empty": {
         "title": "No hay métricas de uso disponibles",
         "description": "No hay métricas de uso registradas para el intervalo de fechas seleccionado."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Inicio del período",
+          "periodEnd": "Fin del período",
+          "hoursUsed": "Horas utilizadas",
+          "hoursTotal": "Horas totales",
+          "percentUsed": "% utilizado"
+        }
       }
     },
     "hoursByService": {
+      "title": "Horas por servicio",
       "columns": {
         "serviceType": "Tipo de servicio",
         "hours": "Horas"
@@ -1020,13 +1285,24 @@
       }
     },
     "segments": {
+      "title": "Facturación por segmento",
       "allSegments": "Toda la organización",
       "organizationTotalLabel": "Total de su organización",
       "periodLabel": "{{start}} a {{end}}",
       "selectorLabel": "Mostrar",
       "empty": "No hay cargos facturados en este período.",
       "chargesTitle": "Cargos de este segmento",
-      "noCharges": "No hay cargos en este período."
+      "noCharges": "No hay cargos en este período.",
+      "columns": {
+        "segment": "Segmento",
+        "total": "Total",
+        "share": "Participación %",
+        "currency": "Moneda",
+        "description": "Descripción",
+        "invoiceNumber": "Número de factura",
+        "invoiceDate": "Fecha de la factura",
+        "amount": "Importe"
+      }
     }
   },
   "assets": {
@@ -1042,7 +1318,34 @@
     },
     "unassigned": "Sin asignar",
     "sharedWorkspace": "Espacio compartido: {{name}}",
-    "sharedWorkspaceLabel": "Espacio compartido"
+    "sharedWorkspaceLabel": "Espacio compartido",
+    "details": {
+      "notProvided": "No proporcionado",
+      "notAvailable": "N/D",
+      "cpuWithModel": "{{model}} ({{count}} núcleos)",
+      "cpuCores": "{{count}} núcleos",
+      "workstationTitle": "Detalles de la estación de trabajo",
+      "networkDeviceTitle": "Detalles del dispositivo de red",
+      "serverTitle": "Detalles del servidor",
+      "basicInformation": "Información básica",
+      "os": "Sistema operativo",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Almacenamiento",
+      "deviceType": "Tipo de dispositivo",
+      "ipAddress": "Dirección IP",
+      "ports": "Puertos",
+      "firmware": "Firmware",
+      "type": "Tipo",
+      "virtual": "Virtual",
+      "physical": "Físico",
+      "assetTag": "Etiqueta de activo",
+      "serialNumber": "Número de serie",
+      "status": "Estado",
+      "location": "Ubicación",
+      "purchaseDate": "Fecha de compra",
+      "warrantyEndDate": "Fecha de fin de garantía"
+    }
   },
   "errors": {
     "account": {
@@ -1064,7 +1367,9 @@
       "invoiceData": "Sin autorización para acceder a los datos de la factura",
       "billingData": "Sin autorización para acceder a los datos de facturación",
       "settingsUpdate": "No tiene permiso para actualizar esta configuración.",
-      "billingSegment": "Sin autorización para acceder a ese segmento de facturación"
+      "billingSegment": "Sin autorización para acceder a ese segmento de facturación",
+      "warrantyReport": "Permiso denegado: el informe de vencimiento de la garantía no está habilitado para su cuenta",
+      "auditReport": "Permiso denegado: el informe de auditorías de sitios no está habilitado para su cuenta"
     },
     "billing": {
       "quoteNotFound": "Cotización no encontrada o acceso denegado",
@@ -1095,12 +1400,78 @@
       "recordInvalid": "Uno de los registros del grupo de visibilidad seleccionados ya no es válido. Actualice la página e inténtelo de nuevo.",
       "duplicate": "Ya existe un grupo de visibilidad con estos datos para este cliente.",
       "invalidData": "Datos del grupo de visibilidad no válidos. Revise los datos del grupo y los tableros seleccionados."
+    },
+    "roles": {
+      "lastMspAdmin": "Un inquilino debe conservar al menos un usuario MSP Admin activo.",
+      "lastRole": "Un usuario debe conservar al menos un rol. Asigne primero otro rol y luego quite este."
     }
   },
-  "tabs": {
-    "paymentMethods": "Métodos de pago y pago automático"
-  },
-  "invoice": {
-    "autopayWillCharge": "Se cargará el {{date}} a {{brand}} •••• {{last4}}"
+  "reports": {
+    "actions": {
+      "exportCsv": "Exportar CSV"
+    },
+    "errors": {
+      "load": "No se pudo cargar este informe. Inténtelo de nuevo."
+    },
+    "warranty": {
+      "title": "Vencimiento de la garantía",
+      "description": "Sus dispositivos agrupados según la garantía que les queda.",
+      "asOf": "Garantía restante al {{date}}",
+      "empty": "Ninguno de sus dispositivos tiene todavía una fecha de garantía registrada.",
+      "truncated": "Se muestran los {{count}} dispositivos que vencen antes; los totales de arriba cubren todos sus dispositivos.",
+      "buckets": {
+        "expired": "Vencida",
+        "d30": "En 30 días o menos",
+        "d60": "En 60 días o menos",
+        "d90": "En 90 días o menos",
+        "y1": "En 1 año o menos",
+        "m18": "En 18 meses o menos",
+        "later": "Más adelante"
+      },
+      "columns": {
+        "device": "Dispositivo",
+        "serial": "Número de serie / etiqueta",
+        "expiry": "La garantía termina",
+        "timeRemaining": "Tiempo restante",
+        "devices": "Dispositivos"
+      },
+      "metrics": {
+        "total": "Dispositivos con garantía",
+        "within90": "En 90 días o menos",
+        "withoutWarranty": "Sin fecha de garantía registrada"
+      },
+      "sections": {
+        "buckets": "Dispositivos por tiempo restante",
+        "devices": "Dispositivos por fin de garantía"
+      }
+    },
+    "audits": {
+      "title": "Auditorías de sitios",
+      "description": "Lo que encontró un recorrido por su sitio, lo que no encontró y lo que no se esperaba allí.",
+      "detailTitle": "Auditoría de sitio",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Cada auditoría enumera los dispositivos encontrados en un sitio y los que no.",
+      "empty": "Su proveedor todavía no ha compartido ninguna auditoría de sitio con usted.",
+      "emptyRestricted": "Una auditoría de sitio abarca todos los dispositivos de una ubicación, por lo que solo se muestra a las personas que pueden ver todos sus dispositivos. Su acceso está limitado a algunos de ellos.",
+      "truncated": "Se muestran {{count}} dispositivos, primero los que faltan y los inesperados; los recuentos anteriores abarcan toda la auditoría.",
+      "noLocation": "Todas las ubicaciones",
+      "auditedOn": "Auditado el {{date}}",
+      "backToList": "Volver a las auditorías de sitios",
+      "unavailable": "Esta auditoría de sitio ya no está disponible.",
+      "sectionEmpty": "No hay nada en esta lista.",
+      "redactedDevice": "Un dispositivo que no pertenece a su inventario",
+      "sections": {
+        "present": "Dispositivos encontrados",
+        "missing": "Dispositivos no encontrados",
+        "unexpected": "Dispositivos no esperados aquí"
+      },
+      "metrics": {
+        "expected": "Dispositivos esperados"
+      },
+      "columns": {
+        "result": "Resultado",
+        "audited": "Fecha de auditoría"
+      }
+    }
   }
 }

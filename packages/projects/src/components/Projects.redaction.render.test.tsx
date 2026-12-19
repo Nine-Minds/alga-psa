@@ -72,7 +72,7 @@ afterEach(cleanup);
 
 describe('Projects consumer with redacted project records', () => {
   it('renders the wildcard-suppressed list as empty', () => {
-    render(<Projects initialProjects={[]} clients={[]} />);
+    render(<Projects initialProjects={[]} />);
     expect(screen.getByTestId('projects-table').children).toHaveLength(0);
     expect(screen.queryByTestId('project-row')).toBeNull();
   });
@@ -82,7 +82,7 @@ describe('Projects consumer with redacted project records', () => {
       { project_id: 'p2', project_number: 'PRJ-2', is_inactive: false } as IProject,
       { project_id: 'p1', project_name: 'Visible project', project_number: 'PRJ-1', is_inactive: false } as IProject,
     ];
-    render(<Projects initialProjects={projects} clients={[]} />);
+    render(<Projects initialProjects={projects} />);
 
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual(['Project name hidden', 'Visible project']);
@@ -96,20 +96,20 @@ describe('Projects consumer with redacted project records', () => {
     const project = { project_id: 'p-hidden', project_number: 'PRJ-9163', is_inactive: false } as IProject;
 
     searchState.result = [];
-    const view = render(<Projects initialProjects={[project]} clients={[]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: hiddenName }} />);
+    const view = render(<Projects initialProjects={[project]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: hiddenName }} />);
     await vi.advanceTimersByTimeAsync(350);
     expect(searchProjectListIds).toHaveBeenCalledWith(hiddenName);
     expect(screen.queryByTestId('project-row')).toBeNull();
 
     view.unmount();
-    const fragmentView = render(<Projects initialProjects={[project]} clients={[]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: 'Nacre-9162' }} />);
+    const fragmentView = render(<Projects initialProjects={[project]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: 'Nacre-9162' }} />);
     await vi.advanceTimersByTimeAsync(350);
     expect(searchProjectListIds).toHaveBeenLastCalledWith('Nacre-9162');
     expect(screen.queryByTestId('project-row')).toBeNull();
 
     searchState.result = ['p-hidden'];
     fragmentView.unmount();
-    render(<Projects initialProjects={[project]} clients={[]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: 'PRJ-9163' }} />);
+    render(<Projects initialProjects={[project]} initialFilters={{ status: 'all', projectStatus: 'all', searchQuery: 'PRJ-9163' }} />);
     await vi.advanceTimersByTimeAsync(350);
     expect(screen.getByTestId('project-row')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Project name hidden' })).toBeTruthy();

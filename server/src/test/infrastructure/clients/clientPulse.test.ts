@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
 import { getCurrentUser } from '@alga-psa/auth';
 
 const mockedTenantConnection = vi.hoisted(() => ({
@@ -588,7 +589,7 @@ describe('client pulse infrastructure', () => {
     });
   });
 
-  it('T002: computes aging buckets from finalized invoice balances, credits, and completed payments', async () => {
+  it('T002: computes aging buckets from finalized invoice balances, credits, and net payments', async () => {
     const id = suffix();
     const currentInvoiceId = await seedInvoice(context, {
       invoiceNumber: `INV-CUR-${id}`,
@@ -619,8 +620,33 @@ describe('client pulse infrastructure', () => {
       createdOffsetDays: -1,
       finalized: true,
     });
+    // Voided: it keeps finalized_at and its gross total, so it must be left
+    // out here exactly as the AR aging report leaves it out. One client cannot
+    // be shown two different balances by two surfaces.
+    await seedInvoice(context, {
+      invoiceNumber: `INV-VOID-${id}`,
+      totalCents: 60000,
+      dueOffsetDays: -20,
+      createdOffsetDays: -1,
+      finalized: true,
+      status: 'cancelled',
+    });
+    // Marked paid by webhook, which records no payment row: nothing is owed.
+    await seedInvoice(context, {
+      invoiceNumber: `INV-WEBHOOK-${id}`,
+      totalCents: 70000,
+      dueOffsetDays: -20,
+      createdOffsetDays: -1,
+      finalized: true,
+      status: 'paid',
+    });
     await seedPayment(context, d30InvoiceId, 5000, 'completed');
-    await seedPayment(context, currentInvoiceId, 7000, 'pending');
+    // Paid in full, then refunded in full: the refund is a negative row stamped
+    // 'refunded' beside the original, so the money is owed again and this
+    // invoice stays at its full 10000. Filtering payments to 'completed' used
+    // to report the refunded money as still paid.
+    await seedPayment(context, currentInvoiceId, 10000, 'completed');
+    await seedPayment(context, currentInvoiceId, -10000, 'refunded');
 
     const pulse = await getClientPulse(context.clientId);
 
@@ -950,6 +976,26 @@ describe('client pulse infrastructure', () => {
         created_at: isoOffset(-25),
         updated_at: NOW.toISOString(),
       },
+      {
+        // S28: an operational (seat technician) entry is never unbilled work, even one carrying billable minutes
+        // (adversarial: a real operational write stores 0) and older than every commercial row.
+        tenant: context.tenantId,
+        entry_id: randomUUID(),
+        user_id: context.userId,
+        start_time: isoOffset(-40),
+        end_time: new Date(new Date(isoOffset(-40)).getTime() + 120 * 60_000).toISOString(),
+        notes: 'Operational seat technician time',
+        work_item_id: ticketId,
+        billable_duration: 120,
+        billing_mode: 'operational',
+        work_item_type: 'ticket',
+        approval_status: 'APPROVED',
+        invoiced: false,
+        work_date: dateOffset(-40),
+        work_timezone: 'UTC',
+        created_at: isoOffset(-40),
+        updated_at: NOW.toISOString(),
+      },
     ]);
 
     await context.db('ticket_materials').insert([
@@ -989,6 +1035,7 @@ describe('client pulse infrastructure', () => {
       unbilledHours: 1.5,
       unbilledEntryCount: 1,
       unbilledMaterialsCents: 10000,
+      materialsByCurrency: [{ currencyCode: 'USD', amountCents: 10000 }],
       unbilledMaterialCount: 1,
       oldestUnbilledDays: 20,
     });
@@ -1014,12 +1061,11 @@ describe('client pulse infrastructure', () => {
     await seedDeliveredUnit(context, serviceId, `SN-T008-SOON-${id}`, 30);
     await seedDeliveredUnit(context, serviceId, `SN-T008-NONE-${id}`, null);
 
-    await context.db('assets').insert({
+    await insertTestAssets(context.db, {
       tenant: context.tenantId,
-      asset_id: randomUUID(),
+      asset_tag: `AST-T008-${id}`,
       client_id: context.clientId,
       asset_type: 'workstation',
-      asset_tag: `AST-T008-${id}`,
       name: 'Warranty tracked workstation',
       status: 'active',
       warranty_end_date: isoOffset(200),
@@ -1063,12 +1109,11 @@ describe('client pulse infrastructure', () => {
       updated_at: NOW.toISOString(),
     });
 
-    await context.db('assets').insert({
+    await insertTestAssets(context.db, {
       tenant: context.tenantId,
-      asset_id: randomUUID(),
+      asset_tag: `AST-T008-NONE-${id}`,
       client_id: clientWithoutWarrantyId,
       asset_type: 'workstation',
-      asset_tag: `AST-T008-NONE-${id}`,
       name: 'Warranty untracked workstation',
       status: 'active',
       warranty_end_date: null,

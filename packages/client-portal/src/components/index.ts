@@ -12,6 +12,9 @@ export { RequestAppointmentModal } from './appointments/RequestAppointmentModal'
 
 export { default as BillingOverview } from './billing/BillingOverview';
 export { default as QuoteDetailPage } from './billing/QuoteDetailPage';
+export { default as QuoteLinkDecisionPanel, type QuoteLinkDecisionPanelProps, type QuoteLinkAgreement } from './billing/QuoteLinkDecisionPanel';
+export { QuoteDocumentView } from './billing/QuoteDocumentView';
+export { PublicQuoteReview } from './billing/PublicQuoteReview';
 
 export { default as ClientDocumentsPage } from './documents/ClientDocumentsPage';
 export { PaymentRedirect } from './billing/PaymentRedirect';
@@ -36,6 +39,22 @@ export { default as LicenseManagementPage } from './account/LicenseManagementPag
 
 export { default as ClientPortalLayout } from './layout/ClientPortalLayout';
 export { ClientDevicesPage } from './assets/ClientDevicesPage';
+export { ClientEquipmentPage } from './assets/ClientEquipmentPage';
+
+// Fixed portal reports; each one is off until the MSP grants its permission.
+export { ClientReportsShell, type ClientReportsShellProps } from './reports/ClientReportsShell';
+export {
+  CLIENT_PORTAL_REPORTS,
+  clientPortalReport,
+  clientPortalReportGranted,
+  grantedClientPortalReports,
+  type ClientPortalReportAccess,
+  type ClientPortalReportEntry,
+  type ClientPortalReportKey,
+} from './reports/clientPortalReports';
+export { ClientWarrantyReport } from './reports/ClientWarrantyReport';
+export { ClientAuditReportList } from './reports/ClientAuditReportList';
+export { ClientAuditReportDetail } from './reports/ClientAuditReportDetail';
 export {
   ClientPortalPageProvider,
   useClientPortalHeader,
@@ -50,3 +69,9 @@ export { ClientKBPage, ClientKBArticleView } from './kb';
 
 // Appliance Licenses (C6)
 export { default as ClientLicensesPage } from './licenses/ClientLicensesPage';
+
+// Requester task thread (L4c): the app supplies the implementation, the package owns the capability gate.
+export { RequesterTaskConversationProvider, RequesterSharedTasksProvider, useRequesterSharedTaskIds } from './projects/RequesterTaskConversation';
+export type { RequesterTaskConversationProps } from './projects/RequesterTaskConversation';
+
+export { ClientCheckoutLedgerPage } from './checkouts/ClientCheckoutLedgerPage';

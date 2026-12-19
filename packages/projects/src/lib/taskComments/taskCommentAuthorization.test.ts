@@ -34,11 +34,13 @@ vi.mock('../../models/project', () => ({
   default: { getById: async (_t: unknown, _tenant: string, id: string) => ({ project_id: id }) },
 }));
 vi.mock('../projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action: 'read' | 'update') => async (p: { project_id: string }) =>
-    state.decisionOverrides[p.project_id]?.[action] ?? {
+  createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action: 'read' | 'update' = 'read') => async (p: { project_id: string }) => ({
+    ...(state.decisionOverrides[p.project_id]?.[action] ?? {
       allowed: state.allowedProjects.has(p.project_id),
       redactedFields: state.redactedProjects.has(p.project_id) ? ['description'] : [],
-    },
+    }),
+    governed: false,
+  }),
 }));
 
 import { withTaskCommentAccess, withTaskCommentBatchReadAccess } from './taskCommentAuthorization';

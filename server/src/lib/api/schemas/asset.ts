@@ -24,7 +24,8 @@ export const assetTypeSchema = z.string().min(1, 'Asset type is required').max(2
 export const createAssetSchema = z.object({
   client_id: uuidSchema,
   asset_type: assetTypeSchema,
-  asset_tag: z.string().min(1, 'Asset tag is required').max(255),
+  asset_tag: z.string().max(255).optional(),
+  asset_number_reservation_id: uuidSchema.optional(),
   name: z.string().min(1, 'Asset name is required').max(255),
   status: z.string().min(1, 'Status is required'),
   location_id: uuidSchema.nullable().optional(),
@@ -162,6 +163,33 @@ export const assetFilterSchema = baseFilterSchema.extend({
 // Asset list query schema
 export const assetListQuerySchema = createListQuerySchema(assetFilterSchema);
 
+const checkoutHolderKindSchema = z.enum(['contact', 'user', 'location', 'asset', 'client']);
+
+export const assetOwnerSummarySchema = z.object({
+  kind: z.enum(['client', 'msp']),
+  client_id: uuidSchema,
+  name: z.string().nullable()
+});
+
+export const assetHolderSummarySchema = z.object({
+  kind: checkoutHolderKindSchema,
+  id: uuidSchema,
+  name: z.string().nullable(),
+  client_id: uuidSchema.nullable()
+});
+
+export const assetPhysicalLocationSchema = z.object({
+  source: z.enum(['custody', 'asset']),
+  custody_id: uuidSchema.nullable(),
+  custody_state: z.enum(['in_office', 'with_vendor']).nullable(),
+  stock_location_id: uuidSchema.nullable(),
+  stock_location_name: z.string().nullable(),
+  bin: z.string().nullable(),
+  location_id: uuidSchema.nullable(),
+  location_name: z.string().nullable(),
+  label: z.string().nullable()
+});
+
 // Asset response schema
 export const assetResponseSchema = z.object({
   asset_id: uuidSchema,
@@ -170,9 +198,15 @@ export const assetResponseSchema = z.object({
   asset_tag: z.string(),
   name: z.string(),
   status: z.string(),
+  ownership: z.enum(['client', 'msp']).optional(),
+  owner: assetOwnerSummarySchema.nullable().optional(),
   location_id: uuidSchema.nullable().optional(),
   contact_name_id: uuidSchema.nullable().optional(),
+  holder_kind: checkoutHolderKindSchema.nullable().optional(),
+  holder_id: uuidSchema.nullable().optional(),
+  holder: assetHolderSummarySchema.nullable().optional(),
   location: z.string().nullable(),
+  physical_location: assetPhysicalLocationSchema.nullable().optional(),
   serial_number: z.string().nullable(),
   purchase_date: dateSchema.nullable(),
   warranty_end_date: dateSchema.nullable(),
@@ -225,7 +259,7 @@ export const assetWithDetailsResponseSchema = assetResponseSchema.extend({
   ]).optional(),
   
   relationships: z.array(z.object({
-    relationship_id: uuidSchema,
+    relationship_id: z.string(),
     related_asset_id: uuidSchema,
     relationship_type: z.string(),
     related_asset_name: z.string(),
@@ -235,8 +269,8 @@ export const assetWithDetailsResponseSchema = assetResponseSchema.extend({
   documents: z.array(z.object({
     document_id: uuidSchema,
     original_filename: z.string(),
-    file_size: z.number(),
-    mime_type: z.string(),
+    file_size: z.number().nullable().optional(),
+    mime_type: z.string().nullable().optional(),
     uploaded_at: z.string().datetime(),
     notes: z.string().nullable()
   })).optional(),
@@ -265,7 +299,7 @@ export const linkAssetTicketSchema = z.object({
 });
 
 export const assetRelationshipResponseSchema = z.object({
-  relationship_id: uuidSchema,
+  relationship_id: z.string(),
   asset_id: uuidSchema,
   related_asset_id: uuidSchema,
   relationship_type: z.string(),
@@ -290,18 +324,24 @@ export const createAssetDocumentSchema = z.object({
 
 export const assetDocumentResponseSchema = z.object({
   association_id: uuidSchema,
+  entity_type: z.literal('asset'),
+  entity_id: uuidSchema,
   asset_id: uuidSchema,
   document_id: uuidSchema,
   notes: z.string().nullable(),
   created_at: z.string().datetime(),
   tenant: uuidSchema,
+  original_filename: z.string().optional(),
+  file_size: z.number().nullable().optional(),
+  mime_type: z.string().nullable().optional(),
+  uploaded_at: z.string().datetime().optional(),
   
   // Document details
   document: z.object({
     document_id: uuidSchema,
     original_filename: z.string(),
-    file_size: z.number(),
-    mime_type: z.string(),
+    file_size: z.number().nullable().optional(),
+    mime_type: z.string().nullable().optional(),
     uploaded_at: z.string().datetime()
   }).optional()
 });
@@ -445,7 +485,9 @@ export const assetStatsResponseSchema = z.object({
   maintenance_due: z.number(),
   maintenance_overdue: z.number(),
   average_asset_age_days: z.number().nullable(),
-  total_asset_value: z.number(),
+  total_asset_value: z.number().optional(),
+  total_asset_value_currency: z.string().optional(),
+  asset_value_by_currency: z.record(z.string(), z.number()).optional(),
   assets_added_this_month: z.number()
 });
 

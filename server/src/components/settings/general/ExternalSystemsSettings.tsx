@@ -51,6 +51,7 @@ const EMPTY_FORM: SystemFormState = {
 
 const ExternalSystemsSettings: React.FC = () => {
   const { t } = useTranslation('msp/settings');
+  const { t: tTickets } = useTranslation('features/tickets');
 
   const [systems, setSystems] = useState<ExternalSystemOption[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -262,7 +263,7 @@ const ExternalSystemsSettings: React.FC = () => {
               key={system.key}
               className="rounded-md border border-[rgb(var(--color-border-200))] px-2 py-1 text-xs text-[rgb(var(--color-text-600))]"
             >
-              {system.label}
+              {system.labelKey ? tTickets(system.labelKey, { defaultValue: system.label }) : system.label}
             </span>
           ))}
         </div>

@@ -1,8 +1,8 @@
-import { paymentTermOptions } from '@alga-psa/shared/billingClients/paymentPreferences';
 import {
   createExternalEntityMapping,
   deleteExternalEntityMapping,
   getExternalEntityMappings,
+  getMappingPaymentTerms,
   updateExternalEntityMapping,
   type CreateMappingData,
   type ExternalEntityMapping,
@@ -21,7 +21,8 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { getIntegrationClients } from '../../actions/clientLookupActions';
+import { createClientAlgaSearch } from '../accounting-mappings/clientAlgaSearch';
+import type { AccountingMappingAlgaSearch } from '../accounting-mappings/types';
 import {
   AUTOMATIC_DISCOUNT_MAPPING_ID,
   DISCOUNT_MAPPING_ENTITY_TYPE
@@ -36,12 +37,7 @@ type MappingLoadConfig<TAlga> = {
   mapAlga: (entity: TAlga) => { id: string; name: string };
 };
 
-type PaymentTermOption = {
-  id: string;
-  name: string;
-};
-
-export const PAYMENT_TERMS: PaymentTermOption[] = paymentTermOptions();
+type PaymentTermOption = Awaited<ReturnType<typeof getMappingPaymentTerms>>[number];
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -60,11 +56,14 @@ function throwIfActionError(value: unknown): void {
   }
 }
 
-export function createCsvMappingModules(t?: TFn): AccountingMappingModule[] {
+export function createCsvMappingModules(
+  t?: TFn,
+  clients: AccountingMappingAlgaSearch = createClientAlgaSearch(undefined)
+): AccountingMappingModule[] {
   const tab = (key: string, fallback: string) =>
     t ? t(`integrations.accounting.modules.tabs.${key}`, { defaultValue: fallback }) : fallback;
   return [
-    createCustomerModule(tab('clients', 'Clients')),
+    createCustomerModule(tab('clients', 'Clients'), clients),
     createServiceModule(tab('itemsServices', 'Items / Services')),
     createTaxCodeModule(tab('taxCodes', 'Tax Codes')),
     createPaymentTermModule(tab('paymentTerms', 'Payment Terms')),
@@ -72,8 +71,9 @@ export function createCsvMappingModules(t?: TFn): AccountingMappingModule[] {
   ];
 }
 
-function createCustomerModule(tabLabel: string): AccountingMappingModule {
+function createCustomerModule(tabLabel: string, clients: AccountingMappingAlgaSearch): AccountingMappingModule {
   return {
+    algaSearch: clients,
     id: 'qbcsv-customer-mappings',
     adapterType: ADAPTER_TYPE,
     manualExternalEntry: true,
@@ -115,7 +115,8 @@ function createCustomerModule(tabLabel: string): AccountingMappingModule {
       return loadMappings<IClient>({
         context,
         algaEntityType: 'client',
-        loadAlgaEntities: async () => getIntegrationClients(true),
+        // Clients are searched on the server (algaSearch); the engine names the mapped ones.
+        loadAlgaEntities: async () => [],
         mapAlga: (client) => ({
           id: client.client_id,
           name: client.client_name
@@ -386,11 +387,8 @@ function createPaymentTermModule(tabLabel: string): AccountingMappingModule {
       return loadMappings<PaymentTermOption>({
         context,
         algaEntityType: 'payment_term',
-        loadAlgaEntities: async () => PAYMENT_TERMS,
-        mapAlga: (term) => ({
-          id: term.id,
-          name: term.name
-        })
+        loadAlgaEntities: () => getMappingPaymentTerms(),
+        mapAlga: term => term
       });
     },
     create(context, input) {
@@ -426,6 +424,7 @@ async function loadMappings<TAlga>({
     loadAlgaEntities(context)
   ]);
   throwIfActionError(mappings);
+  throwIfActionError(algaEntities);
 
   return {
     mappings: mappings as ExternalEntityMapping[],

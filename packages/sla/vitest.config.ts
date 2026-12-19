@@ -11,6 +11,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@alga-psa/types': path.resolve(__dirname, '../types/src'),
+      // The report CSV document and its escaper, shared with every other report's exporter.
+      '@alga-psa/ui/lib/csv': path.resolve(__dirname, '../ui/src/lib/csv.ts'),
       '@alga-psa/notifications/notifications/email': path.resolve(__dirname, '../notifications/src/notifications/email'),
       '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions': path.resolve(
         __dirname,

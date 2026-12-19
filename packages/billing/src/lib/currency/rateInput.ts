@@ -14,6 +14,24 @@ export function minorUnitsToRateText(minorUnits: number, currency: string): stri
     .toFixed(currencyFractionDigits(currency));
 }
 
+/** Parse a complete base-10 major-unit amount at the currency's supported precision. */
+export function parseRateTextToMinorUnits(value: string | number, currency: string): number | null {
+  const text = String(value).trim();
+  const match = /^(-?)(?:(\d+)(?:\.(\d*))?|\.(\d+))$/.exec(text);
+  if (!match) return null;
+
+  const fraction = match[3] ?? match[4] ?? '';
+  const scale = currencyFractionDigits(currency);
+  if (fraction.length > scale) return null;
+
+  const whole = match[2] ?? '0';
+  const minor = BigInt(whole) * (10n ** BigInt(scale))
+    + BigInt(fraction.padEnd(scale, '0') || '0');
+  const signedMinor = match[1] === '-' ? -minor : minor;
+  const result = Number(signedMinor);
+  return Number.isSafeInteger(result) ? result : null;
+}
+
 /** Typed major-unit text (or number) → the currency's own minor units. */
 export function rateTextToMinorUnits(value: string | number, currency: string): number {
   const major = typeof value === 'number' ? value : parseFloat(value);
