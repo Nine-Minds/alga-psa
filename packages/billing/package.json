@@ -81,6 +81,14 @@
       "types": "./src/lib/billing/timeEntryWorkContext.ts",
       "import": "./dist/lib/billing/timeEntryWorkContext.mjs"
     },
+    "./lib/billing/seatRevisions": {
+      "types": "./src/lib/billing/seatRevisions.ts",
+      "import": "./dist/lib/billing/seatRevisions.mjs"
+    },
+    "./lib/billing/billingMutationLock": {
+      "types": "./src/lib/billing/billingMutationLock.ts",
+      "import": "./dist/lib/billing/billingMutationLock.mjs"
+    },
     "./services": {
       "types": "./src/services/index.ts",
       "import": "./dist/services/index.mjs"

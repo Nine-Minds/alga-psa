@@ -12,6 +12,8 @@ export * from './poolAllocationContracts';
 export * from './poolAllocationRepository';
 export * from './pricingPolicyContracts';
 export * from './pricingPolicyRepository';
+export * from './pricingPublicationContracts';
+export * from './pricingPublicationService';
 export * from './contractBindingContracts';
 export * from './contractBindingRepository';
 export * from './reconciliationEngine';

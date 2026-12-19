@@ -1185,6 +1185,13 @@ export interface ResolveEffectivePricingAssignmentInput {
   asOf?: Date | string;
   /** Accepted to document independence; never alters price precedence. */
   quantityPolicyContext?: QuantityPolicyContext | null;
+  /**
+   * When true (must run inside an active transaction), acquire assignment scope
+   * advisory locks and `FOR SHARE` row locks on candidate active assignments and
+   * the governing policy row so concurrent policy-version/archive/assignment
+   * mutations serialize cleanly with pricing publication apply.
+   */
+  lockForApply?: boolean;
 }
 
 export interface EffectivePricingAssignmentResult {
@@ -1201,21 +1208,73 @@ export async function resolveEffectivePricingAssignment(
   input: ResolveEffectivePricingAssignmentInput
 ): Promise<EffectivePricingAssignmentResult> {
   const asOf = input.asOf ?? new Date().toISOString();
+  const lockForApply = Boolean(input.lockForApply);
+  if (lockForApply) {
+    if (!(conn as { isTransaction?: boolean }).isTransaction) {
+      throw new MarketplacePricingError(
+        'invalid_input',
+        'resolveEffectivePricingAssignment with lockForApply=true requires an active database transaction.'
+      );
+    }
+    const trx = conn as Knex.Transaction;
+    // Acquire assignment scope locks in a deterministic order (product ->
+    // contract_item without config -> contract_item with explicit config) so
+    // concurrent `assignProductPricingPolicy` / `assignContractItemPricingPolicy`
+    // writes serialize cleanly without deadlocking.
+    await acquirePricingAssignmentScopeLock(trx, tenant, {
+      scopeKind: 'product',
+      serviceId: input.serviceId,
+    });
+    if (input.scopeKind === 'contract_item' && input.clientContractId && input.contractLineId) {
+      await acquirePricingAssignmentScopeLock(trx, tenant, {
+        scopeKind: 'contract_item',
+        clientContractId: input.clientContractId,
+        contractLineId: input.contractLineId,
+        serviceId: input.serviceId,
+        configId: null,
+      });
+      if (input.configId) {
+        await acquirePricingAssignmentScopeLock(trx, tenant, {
+          scopeKind: 'contract_item',
+          clientContractId: input.clientContractId,
+          contractLineId: input.contractLineId,
+          serviceId: input.serviceId,
+          configId: input.configId,
+        });
+      }
+    }
+  }
+
   const tables = marketplacePricingTables(conn, tenant);
 
-  const candidates = await tables
+  const candidatesQuery = tables
     .assignments()
     .where({ service_id: input.serviceId, status: 'active' })
     .andWhere((qb) => {
       qb.where({ scope_kind: 'product' });
       if (input.scopeKind === 'contract_item' && input.clientContractId && input.contractLineId) {
-        qb.orWhere({
-          scope_kind: 'contract_item',
-          client_contract_id: input.clientContractId,
-          contract_line_id: input.contractLineId,
+        qb.orWhere((ciQb) => {
+          ciQb.where({
+            scope_kind: 'contract_item',
+            client_contract_id: input.clientContractId,
+            contract_line_id: input.contractLineId,
+          });
+          if (input.configId) {
+            ciQb.andWhere((cfgQb) => {
+              cfgQb.where({ config_id: input.configId }).orWhereNull('config_id');
+            });
+          } else {
+            ciQb.whereNull('config_id');
+          }
         });
       }
     });
+  if (lockForApply) {
+    // `FOR SHARE` in deterministic `assignment_id` order serializes with
+    // `deactivatePricingPolicyAssignment` and `assign*PricingPolicy` updates.
+    candidatesQuery.orderBy('assignment_id', 'asc').forShare();
+  }
+  const candidates = await candidatesQuery;
 
   const resolution = resolvePricingPrecedencePure({
     scopeKind: input.scopeKind,
@@ -1249,7 +1308,9 @@ export async function resolveEffectivePricingAssignment(
   }
 
   const policyId = resolution.winningAssignment.policy_id!;
-  const policy = await getPricingPolicy(conn, tenant, policyId);
+  const policy = lockForApply
+    ? ((await tables.policies().where({ policy_id: policyId }).forShare().first()) ?? null)
+    : await getPricingPolicy(conn, tenant, policyId);
   if (!policy) {
     throw new MarketplacePricingError(
       'policy_not_found',
@@ -1313,6 +1374,12 @@ export interface EvaluateMarketplacePricingInput {
   quantityPolicyContext?: QuantityPolicyContext | null;
   /** Persist decision idempotently into `marketplace_pricing_decisions` (default: `true`). */
   persist?: boolean;
+  /**
+   * When true (requires an active transaction), lock assignment scopes, active
+   * candidate assignments, and the governing policy row `FOR SHARE` to serialize
+   * with concurrent policy version / archive / assignment edits.
+   */
+  lockForApply?: boolean;
   metadata?: Record<string, unknown>;
 }
 
@@ -1530,6 +1597,102 @@ async function persistDecisionIdempotently(
   );
 }
 
+export interface PersistEvaluatedMarketplacePricingDecisionInput {
+  scopeKind: MarketplacePricingAssignmentScopeKind;
+  serviceId: string;
+  clientContractId?: string | null;
+  contractLineId?: string | null;
+  configId?: string | null;
+  asOf: Date | string;
+  evaluation: EvaluateMarketplacePricingResult;
+  metadata?: Record<string, unknown>;
+}
+
+export interface PersistEvaluatedMarketplacePricingDecisionResult {
+  readonly decision: MarketplacePricingDecisionRow;
+  readonly reusedExisting: boolean;
+}
+
+function buildDecisionPayloadForEvaluation(
+  evaluation: EvaluateMarketplacePricingResult,
+  metadata?: Record<string, unknown>
+): Record<string, unknown> {
+  const timing = evaluation.timing!;
+  const meta = metadata ?? {};
+  if (evaluation.precedenceSource === 'catalog_default') {
+    return {
+      timingBasis: timing.basis,
+      metadata: meta,
+    };
+  }
+  if (evaluation.pricingMode === 'fixed_rate' || evaluation.pricingMode === 'catalog_price') {
+    return {
+      timingBasis: timing.basis,
+      autoApply: evaluation.policyVersion?.auto_apply ?? false,
+      metadata: meta,
+    };
+  }
+  return {
+    timingBasis: timing.basis,
+    floorDate: timing.floorDate,
+    costEffectiveDate: timing.costEffectiveDate,
+    earliestEligibleDate: timing.earliestEligibleDate,
+    autoApply: evaluation.policyVersion?.auto_apply ?? false,
+    costAuthorityPolicy: evaluation.costBasis?.costAuthorityPolicy ?? null,
+    governingSource: evaluation.costBasis?.governingSource ?? null,
+    metadata: meta,
+  };
+}
+
+/**
+ * Persist an already-computed `EvaluateMarketplacePricingResult` idempotently
+ * into `marketplace_pricing_decisions` without re-reading or re-evaluating
+ * policy, assignment, or cost rows. Guarantees the persisted decision row
+ * matches the exact in-memory evaluation snapshot.
+ */
+export async function persistEvaluatedMarketplacePricingDecision(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  input: PersistEvaluatedMarketplacePricingDecisionInput
+): Promise<PersistEvaluatedMarketplacePricingDecisionResult> {
+  const { evaluation } = input;
+  if (!evaluation.computation || !evaluation.timing || !evaluation.decisionFingerprint) {
+    throw new MarketplacePricingError(
+      'invalid_input',
+      'Cannot persist a pricing decision without computation, timing, and decisionFingerprint.'
+    );
+  }
+  const asOfIso = parseIsoTimestampMs(input.asOf, 'asOf').iso;
+  const targetClientContractId =
+    input.scopeKind === 'contract_item' ? (input.clientContractId ?? null) : null;
+  const targetContractLineId =
+    input.scopeKind === 'contract_item' ? (input.contractLineId ?? null) : null;
+  const targetConfigId =
+    input.scopeKind === 'contract_item' ? (input.configId ?? null) : null;
+
+  return persistDecisionIdempotently(conn, tenant, {
+    decisionFingerprint: evaluation.decisionFingerprint,
+    scopeKind: input.scopeKind,
+    serviceId: input.serviceId,
+    clientContractId: targetClientContractId,
+    contractLineId: targetContractLineId,
+    configId: targetConfigId,
+    assignmentId: evaluation.assignment?.assignment_id ?? null,
+    policyId: evaluation.policy?.policy_id ?? null,
+    policyVersionId: evaluation.policyVersion?.policy_version_id ?? null,
+    policyVersionNumber: evaluation.policyVersion?.version_number ?? null,
+    precedenceSource: evaluation.precedenceSource,
+    pricingMode: evaluation.pricingMode,
+    rateDecimal: evaluation.computation.rateDecimal,
+    repricingTiming: evaluation.timing.repricingTiming,
+    resolvedEffectiveDate: evaluation.timing.resolvedEffectiveDate,
+    evaluationAsOfIso: asOfIso,
+    costBasis: evaluation.costBasis,
+    computation: evaluation.computation,
+    decisionPayload: buildDecisionPayloadForEvaluation(evaluation, input.metadata),
+  });
+}
+
 export async function evaluateMarketplacePricing(
   conn: Knex | Knex.Transaction,
   tenant: string,
@@ -1562,6 +1725,7 @@ export async function evaluateMarketplacePricing(
     configId: input.configId,
     asOf: asOfIso,
     quantityPolicyContext: input.quantityPolicyContext,
+    lockForApply: input.lockForApply,
   });
 
   const targetClientContractId =

@@ -60,6 +60,8 @@ export {
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
   'marketplace_contract_item_bindings',
+  'marketplace_pricing_review_issues',
+  'marketplace_pricing_publications',
   'marketplace_pricing_decisions',
   'marketplace_pricing_policy_assignments',
   'marketplace_pricing_policy_versions',
