@@ -205,6 +205,11 @@ export default defineConfig({
     'googleapis',
     'google-auth-library',
     '@js-temporal/polyfill',
+    // safeFetch pins connections with an undici Agent. undici is CommonJS that
+    // dynamically requires node built-ins, which an ESM bundle cannot do, and
+    // the worker image's shared build stage has no undici to inline anyway. The
+    // consumers (server, temporal worker) declare it as a runtime dependency.
+    'undici',
     /^@alga-psa\//,
   ],
   noExternal: [

@@ -8,6 +8,8 @@ export interface ContactListFilters {
   sortDirection: 'asc' | 'desc';
   search?: string;
   tags?: string[];
+  /** Contacts of any of these clients. */
+  clientIds?: string[];
 }
 
 export interface ContactListQuery extends ContactListFilters {

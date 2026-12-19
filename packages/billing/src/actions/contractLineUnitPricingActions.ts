@@ -248,6 +248,7 @@ async function resolveRecurringUnitMidPeriodImpl(
   }
   try {
     const { knex } = await createTenantKnex();
+    await assertContractLineClientScope(knex, tenant, user, input.contract_line_id);
     const kind = await detectRecurringUnitKind(knex, tenant, {
       contract_line_id: input.contract_line_id,
       service_id: input.service_id,

@@ -1,3 +1,5 @@
+import { validatedReportTimeZone, type ReportDateRange } from '@alga-psa/reporting/actions/reportRange';
+import { parseReportLinkContext } from '@alga-psa/reporting/lib/schedulable/reportLinkContext';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import ReportsHub from '@alga-psa/msp-composition/reports/ReportsHub';
@@ -26,9 +28,11 @@ function parseDays(raw: string | undefined): 7 | 30 | 90 {
 function parseRange(
   from: string | undefined,
   to: string | undefined,
-): { from: string; to: string } | null {
+  zone: string | undefined,
+): ReportDateRange | null {
+  const timeZone = validatedReportTimeZone(zone);
   const isDay = (value: string | undefined): value is string => !!value && /^\d{4}-\d{2}-\d{2}$/.test(value);
-  return isDay(from) && isDay(to) ? { from, to } : null;
+  return isDay(from) && isDay(to) ? { from, to, ...(timeZone ? { timeZone } : {}) } : null;
 }
 
 /**
@@ -78,8 +82,9 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
       reports={reports}
       selectedReportId={reportId}
       initialRangeDays={parseDays(firstValue(query.days))}
-      initialRange={parseRange(firstValue(query.from), firstValue(query.to))}
+      initialRange={parseRange(firstValue(query.from), firstValue(query.to), firstValue(query.timeZone))}
       initialMonth={parseMonth(firstValue(query.month))}
+      initialContext={parseReportLinkContext(reportId, firstValue(query.context))}
     />
   );
 }

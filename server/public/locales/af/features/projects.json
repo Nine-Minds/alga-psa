@@ -199,6 +199,7 @@
     "serviceHelp": "Die verstekdiens geld vir tydinskrywings op hierdie projek as daar geen diens vir die taak of die fase ingestel is nie."
   },
   "projectDetail": {
+    "permissionDenied": "U het nie toestemming om hierdie projek te bekyk nie.",
     "allAgents": "Alle agente",
     "primaryAssigneeOnly": "Wys slegs take waarvoor die gekose agent die primêre toegewysde persoon is",
     "taskType": "Taaktipe",

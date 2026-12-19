@@ -39,6 +39,7 @@ export interface EmployeeUtilizationReport {
   byUser: Array<{
     userId: string;
     name: string;
+    nameKey?: string;
     workedHours: number;
     billableHours: number;
     entries: number;
@@ -119,6 +120,7 @@ export function buildEmployeeUtilizationReport(
     return {
       userId: row.userId,
       name: row.name || 'Unknown user',
+      ...(!row.name ? { nameKey: 'scheduledReports.labels.unknownUser' } : {}),
       workedHours,
       billableHours,
       entries: toCount(row.entries),

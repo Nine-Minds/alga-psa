@@ -199,6 +199,7 @@
     "serviceHelp": "Usato per le registrazioni ore su questo progetto quando né l’attività né la sua fase impostano un servizio."
   },
   "projectDetail": {
+    "permissionDenied": "Non hai il permesso di visualizzare questo progetto.",
     "allAgents": "Tutti gli agenti",
     "primaryAssigneeOnly": "Mostra solo le attività in cui l’agente selezionato è l’assegnatario principale",
     "taskType": "Tipo attività",

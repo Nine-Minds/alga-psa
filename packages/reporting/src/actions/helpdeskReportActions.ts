@@ -1,6 +1,7 @@
 'use server';
 
 import { withAuth } from '@alga-psa/auth';
+import { getReportExecutionClock } from '../lib/reportExecutionClock';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { clientScopedTenantDb } from '../lib/reports/clientScope';
 import { assertReportAccess, resolveRosterScope, type RosterScope } from '../catalog/assertReportAccess';
@@ -32,6 +33,7 @@ export type { ReportDateRange, ReportRangeDays, ReportRangeInput } from './repor
 
 export interface ReportBucket {
   label: string;
+  labelKey?: string;
   count: number;
 }
 
@@ -123,6 +125,7 @@ export interface TimeUtilizationReport extends ReportRangeEcho, RosterScopeEcho 
   byUser: Array<{
     userId: string;
     name: string;
+    nameKey?: string;
     totalHours: number;
     billableHours: number;
     entries: number;
@@ -142,6 +145,7 @@ export interface TeamPerformanceReport extends ReportRangeEcho, RosterScopeEcho 
   byAssignee: Array<{
     userId: string;
     name: string;
+    nameKey?: string;
     createdTickets: number;
     closedTickets: number;
     openTickets: number;
@@ -191,8 +195,9 @@ async function windowForViewer(
   requested: ResolvedReportRange,
 ): Promise<{ reportWindow: ResolvedReportRange; timeZone: string }> {
   if (!requested.range) return { reportWindow: requested, timeZone: 'UTC' };
-  const timeZone = await resolveEffectiveTimeZone(knex, tenant, user.user_id);
-  const today = localDateForInstant(new Date(), timeZone).toString();
+  const executionClock = getReportExecutionClock(tenant);
+  const timeZone = executionClock?.timeZone ?? requested.range.timeZone ?? await resolveEffectiveTimeZone(knex, tenant, user.user_id);
+  const today = executionClock?.today ?? localDateForInstant(new Date(), timeZone).toString();
   return { reportWindow: clampReportRangeToToday(requested, today), timeZone };
 }
 
@@ -278,23 +283,24 @@ export const getTicketWorkloadReport = withAuth(
         .limit(8),
       withPriority(withStatus(scopedDb.table('tickets as t')))
         .where('s.is_closed', false)
-        .select(knex.raw("COALESCE(p.priority_name, 'No priority') as label"))
+        .select('p.priority_name as label')
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('p.priority_name')
         .orderBy('count', 'desc')
         .limit(8),
       withAssignee(withStatus(scopedDb.table('tickets as t')))
         .where('s.is_closed', false)
-        .select(knex.raw("COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), 'Unassigned') as label"))
+        .select(knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as label"))
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('u.first_name', 'u.last_name')
         .orderBy('count', 'desc')
         .limit(8),
     ]);
 
-    const mapBuckets = (rows: Array<{ label: string | null; count: string }>): ReportBucket[] =>
+    const mapBuckets = (rows: Array<{ label: string | null; count: string }>, fallback = 'Unknown', labelKey = 'scheduledReports.labels.unknown'): ReportBucket[] =>
       rows.map((row) => ({
-        label: row.label || 'Unknown',
+        label: row.label || fallback,
+        ...(!row.label ? { labelKey } : {}),
         count: toCount(row.count),
       }));
 
@@ -309,8 +315,8 @@ export const getTicketWorkloadReport = withAuth(
           awaitingInternal: toCount(awaitingInternalRow?.count),
         },
         byStatus: mapBuckets(statusRows),
-        byPriority: mapBuckets(priorityRows),
-        byAssignee: mapBuckets(assigneeRows),
+        byPriority: mapBuckets(priorityRows, 'No priority', 'scheduledReports.labels.noPriority'),
+        byAssignee: mapBuckets(assigneeRows, 'Unassigned', 'scheduledReports.labels.unassigned'),
       };
     } catch (error) {
       const expected = reportingActionErrorFrom(error);
@@ -347,7 +353,7 @@ export const getTimeUtilizationReport = withAuth(
       withinWorkDays(ownAliasedRows(withUser(scopedDb.table('time_entries as te'))), 'te', reportWindow)
         .select(
           'te.user_id',
-          knex.raw("COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), 'Unknown user') as name"),
+          knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as name"),
           knex.raw('COUNT(*)::int as entries'),
           knex.raw('COALESCE(SUM(EXTRACT(EPOCH FROM (te.end_time - te.start_time)) / 60), 0) as total_minutes'),
           knex.raw('COALESCE(SUM(te.billable_duration), 0) as billable_minutes'),
@@ -356,13 +362,13 @@ export const getTimeUtilizationReport = withAuth(
         .orderBy('total_minutes', 'desc')
         .limit(10),
       withinWorkDays(ownAliasedRows(withService(scopedDb.table('time_entries as te'))), 'te', reportWindow)
-        .select(knex.raw("COALESCE(sc.service_name, 'No service') as label"))
+        .select('sc.service_name as label')
         .sum<{ label: string | null; count: string }[]>({ count: 'te.billable_duration' })
         .groupBy('sc.service_name')
         .orderBy('count', 'desc')
         .limit(8),
       withinWorkDays(ownRows(scopedDb.table('time_entries')), '', reportWindow)
-        .select(knex.raw("COALESCE(NULLIF(work_item_type, ''), 'No work type') as label"))
+        .select(knex.raw("NULLIF(work_item_type, '') as label"))
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('work_item_type')
         .orderBy('count', 'desc')
@@ -387,16 +393,19 @@ export const getTimeUtilizationReport = withAuth(
         byUser: userRows.map((row) => ({
           userId: row.user_id,
           name: row.name || 'Unknown user',
+          ...(!row.name ? { nameKey: 'scheduledReports.labels.unknownUser' } : {}),
           totalHours: minutesToHours(row.total_minutes),
           billableHours: minutesToHours(row.billable_minutes),
           entries: toCount(row.entries),
         })),
         byService: serviceRows.map((row) => ({
           label: row.label || 'No service',
+          ...(!row.label ? { labelKey: 'scheduledReports.labels.noService' } : {}),
           count: minutesToHours(row.count),
         })),
         byWorkType: workTypeRows.map((row) => ({
           label: row.label || 'No work type',
+          labelKey: row.label ? `scheduledReports.workTypes.${row.label}` : 'scheduledReports.labels.noWorkType',
           count: toCount(row.count),
         })),
       };
@@ -424,7 +433,7 @@ export const getTeamPerformanceReport = withAuth(
         scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
       const withStatus = (query: Knex.QueryBuilder, type: 'inner' | 'left' = 'inner') =>
         scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', type === 'left' ? { type: 'left' } : undefined);
-      const userNameExpression = knex.raw("COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), 'Unassigned') as name");
+      const userNameExpression = knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as name");
       // The summary row counts both windows inside one aggregate, so it needs
       // the window as a fragment rather than a where clause.
       const enteredInRange = rangeConditionSql('t.entered_at', reportWindow, timeZone);
@@ -483,7 +492,8 @@ export const getTeamPerformanceReport = withAuth(
       if (existing) return existing;
       const row = {
         userId,
-        name,
+        name: name || 'Unassigned',
+        ...(!name ? { nameKey: 'scheduledReports.labels.unassigned' } : {}),
         createdTickets: 0,
         closedTickets: 0,
         openTickets: 0,
@@ -522,11 +532,13 @@ export const getTeamPerformanceReport = withAuth(
         },
         byAssignee,
         openByAssignee: openRows.map((row) => ({
-          label: row.name,
+          label: row.name || 'Unassigned',
+          ...(!row.name ? { labelKey: 'scheduledReports.labels.unassigned' } : {}),
           count: toCount(row.count),
         })),
         closedByAssignee: closedRows.map((row) => ({
-          label: row.name,
+          label: row.name || 'Unassigned',
+          ...(!row.name ? { labelKey: 'scheduledReports.labels.unassigned' } : {}),
           count: toCount(row.count),
         })),
       };
@@ -800,7 +812,7 @@ export const getEmployeeUtilizationReport = withAuth(
           .where('is_inactive', false)
           .select(
             'user_id',
-            knex.raw("COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), email, 'Unknown user') as name"),
+            knex.raw("COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), email, '') as name"),
           ),
         timeEntryWindow
           .select(
