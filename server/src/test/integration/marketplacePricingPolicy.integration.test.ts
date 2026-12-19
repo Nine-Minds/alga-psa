@@ -7,6 +7,7 @@ import knex, { type Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import {
+  MarketplacePricingError,
   assignContractItemPricingPolicy,
   assignProductPricingPolicy,
   createPricingPolicy,
@@ -1193,5 +1194,537 @@ describeDb('Marketplace pricing policies & evaluation S6 (T006, real PostgreSQL)
     expect(contractAssignmentsAfter).toHaveLength(1);
     expect(contractAssignmentsAfter[0].assignment_id).toBe(priorContractAssignment.assignment_id);
     expect(contractAssignmentsAfter[0].effective_end).toBeNull();
+  });
+
+  it('serializes concurrent product and contract-item assignment writes across distinct effective_start dates without overlapping active intervals', async () => {
+    const tenant = await createTenant(db, `ConcurrentAssign MSP ${randomUUID().slice(0, 6)}`);
+    const fixture = await seedPricingFixture(db, tenant, randomUUID().slice(0, 6));
+
+    const policy = await createPricingPolicy(db, tenant, {
+      policyKey: 'concurrent-assign-policy',
+      policyName: 'Concurrent Assign 20% Markup',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.20',
+        currencyCode: 'USD',
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      },
+    });
+
+    const assertNoActiveOverlap = (
+      rows: Array<{ effective_start: Date | string; effective_end: Date | string | null }>
+    ) => {
+      const sorted = [...rows].sort(
+        (a, b) => new Date(a.effective_start).getTime() - new Date(b.effective_start).getTime()
+      );
+      for (let i = 0; i < sorted.length - 1; i += 1) {
+        expect(sorted[i].effective_end).not.toBeNull();
+        expect(new Date(sorted[i].effective_end!).getTime()).toBeLessThanOrEqual(
+          new Date(sorted[i + 1].effective_start).getTime()
+        );
+      }
+    };
+
+    // 1. Deterministic held-transaction proof for assignProductPricingPolicy:
+    //    Seed open-ended Oct 1; trx1 closes Oct 1 -> Nov 15 and inserts Nov 15..null;
+    //    while trx1 is uncommitted, a concurrent writer tries Nov 1..null and must
+    //    block on the scope lock until trx1 commits, then fail with overlapping_assignment.
+    await assignProductPricingPolicy(db, tenant, {
+      serviceId: fixture.productId,
+      policyId: policy.policy.policy_id,
+      effectiveStart: '2026-10-01T00:00:00.000Z',
+    });
+
+    const productTrx1 = await db.transaction();
+    let productTrx1Settled = false;
+    try {
+      await assignProductPricingPolicy(productTrx1, tenant, {
+        serviceId: fixture.productId,
+        policyId: policy.policy.policy_id,
+        effectiveStart: '2026-11-15T00:00:00.000Z',
+      });
+
+      let secondSettledBeforeCommit = false;
+      const concurrentProductWrite = assignProductPricingPolicy(db, tenant, {
+        serviceId: fixture.productId,
+        policyId: policy.policy.policy_id,
+        effectiveStart: '2026-11-01T00:00:00.000Z',
+      }).finally(() => {
+        if (!productTrx1Settled) {
+          secondSettledBeforeCommit = true;
+        }
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(secondSettledBeforeCommit).toBe(false);
+
+      productTrx1Settled = true;
+      await productTrx1.commit();
+
+      await expect(concurrentProductWrite).rejects.toMatchObject({
+        name: 'MarketplacePricingError',
+        code: 'overlapping_assignment',
+      });
+    } catch (err) {
+      if (!productTrx1Settled) {
+        await productTrx1.rollback().catch(() => undefined);
+      }
+      throw err;
+    }
+
+    const productRowsAfterHeld = await listPricingPolicyAssignments(db, tenant, {
+      scopeKind: 'product',
+      serviceId: fixture.productId,
+      status: 'active',
+    });
+    expect(productRowsAfterHeld).toHaveLength(2);
+    assertNoActiveOverlap(productRowsAfterHeld);
+
+    // 2. Parallel burst race on assignProductPricingPolicy with distinct effectiveStart dates
+    //    (both closePriorOpenEnded=true and a separate product with closePriorOpenEnded=false).
+    const productBurstResults = await Promise.allSettled([
+      assignProductPricingPolicy(db, tenant, {
+        serviceId: fixture.productId,
+        policyId: policy.policy.policy_id,
+        effectiveStart: '2026-12-01T00:00:00.000Z',
+      }),
+      assignProductPricingPolicy(db, tenant, {
+        serviceId: fixture.productId,
+        policyId: policy.policy.policy_id,
+        effectiveStart: '2026-12-05T00:00:00.000Z',
+      }),
+      assignProductPricingPolicy(db, tenant, {
+        serviceId: fixture.productId,
+        policyId: policy.policy.policy_id,
+        effectiveStart: '2026-12-10T00:00:00.000Z',
+      }),
+      assignProductPricingPolicy(db, tenant, {
+        serviceId: fixture.productId,
+        policyId: policy.policy.policy_id,
+        effectiveStart: '2026-12-15T00:00:00.000Z',
+      }),
+    ]);
+    const productBurstFulfilled = productBurstResults.filter((r) => r.status === 'fulfilled');
+    const productBurstRejected = productBurstResults.filter(
+      (r): r is PromiseRejectedResult => r.status === 'rejected'
+    );
+    expect(productBurstFulfilled.length).toBeGreaterThanOrEqual(1);
+    for (const rejected of productBurstRejected) {
+      expect(rejected.reason).toBeInstanceOf(MarketplacePricingError);
+      expect((rejected.reason as MarketplacePricingError).code).toBe('overlapping_assignment');
+    }
+
+    const productRowsAfterBurst = await listPricingPolicyAssignments(db, tenant, {
+      scopeKind: 'product',
+      serviceId: fixture.productId,
+      status: 'active',
+    });
+    assertNoActiveOverlap(productRowsAfterBurst);
+
+    // 3. Deterministic held-transaction proof + parallel burst for assignContractItemPricingPolicy
+    //    (including both configId-scoped and no-config scopes).
+    await assignContractItemPricingPolicy(db, tenant, {
+      clientContractId: fixture.clientContractAId,
+      contractLineId: fixture.sharedContractLineId,
+      serviceId: fixture.productId,
+      configId: fixture.sharedConfigId,
+      pricingOverrideMode: 'policy',
+      policyId: policy.policy.policy_id,
+      effectiveStart: '2026-10-01T00:00:00.000Z',
+    });
+
+    const contractTrx1 = await db.transaction();
+    let contractTrx1Settled = false;
+    try {
+      await assignContractItemPricingPolicy(contractTrx1, tenant, {
+        clientContractId: fixture.clientContractAId,
+        contractLineId: fixture.sharedContractLineId,
+        serviceId: fixture.productId,
+        configId: fixture.sharedConfigId,
+        pricingOverrideMode: 'fixed_rate',
+        fixedUnitPrice: '92.00',
+        fixedCurrencyCode: 'USD',
+        effectiveStart: '2026-11-20T00:00:00.000Z',
+      });
+
+      let secondContractSettledBeforeCommit = false;
+      const concurrentContractWrite = assignContractItemPricingPolicy(db, tenant, {
+        clientContractId: fixture.clientContractAId,
+        contractLineId: fixture.sharedContractLineId,
+        serviceId: fixture.productId,
+        configId: fixture.sharedConfigId,
+        pricingOverrideMode: 'fixed_rate',
+        fixedUnitPrice: '91.00',
+        fixedCurrencyCode: 'USD',
+        effectiveStart: '2026-11-05T00:00:00.000Z',
+      }).finally(() => {
+        if (!contractTrx1Settled) {
+          secondContractSettledBeforeCommit = true;
+        }
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(secondContractSettledBeforeCommit).toBe(false);
+
+      contractTrx1Settled = true;
+      await contractTrx1.commit();
+
+      await expect(concurrentContractWrite).rejects.toMatchObject({
+        name: 'MarketplacePricingError',
+        code: 'overlapping_assignment',
+      });
+    } catch (err) {
+      if (!contractTrx1Settled) {
+        await contractTrx1.rollback().catch(() => undefined);
+      }
+      throw err;
+    }
+
+    const contractRowsAfterHeld = await listPricingPolicyAssignments(db, tenant, {
+      scopeKind: 'contract_item',
+      clientContractId: fixture.clientContractAId,
+      contractLineId: fixture.sharedContractLineId,
+      serviceId: fixture.productId,
+      configId: fixture.sharedConfigId,
+      status: 'active',
+    });
+    expect(contractRowsAfterHeld).toHaveLength(2);
+    assertNoActiveOverlap(contractRowsAfterHeld);
+
+    // Parallel burst on contract-item (configId = null) with closePriorOpenEnded = false:
+    // overlapping open-ended assignments with distinct starts -> strictly 1 succeeds, 3 fail cleanly.
+    const noCfgBurst = await Promise.allSettled([
+      assignContractItemPricingPolicy(db, tenant, {
+        clientContractId: fixture.clientContractBId,
+        contractLineId: fixture.sharedContractLineId,
+        serviceId: fixture.productId,
+        configId: null,
+        pricingOverrideMode: 'fixed_rate',
+        fixedUnitPrice: '90.00',
+        fixedCurrencyCode: 'USD',
+        effectiveStart: '2026-11-01T00:00:00.000Z',
+        closePriorOpenEnded: false,
+      }),
+      assignContractItemPricingPolicy(db, tenant, {
+        clientContractId: fixture.clientContractBId,
+        contractLineId: fixture.sharedContractLineId,
+        serviceId: fixture.productId,
+        configId: null,
+        pricingOverrideMode: 'fixed_rate',
+        fixedUnitPrice: '91.00',
+        fixedCurrencyCode: 'USD',
+        effectiveStart: '2026-11-05T00:00:00.000Z',
+        closePriorOpenEnded: false,
+      }),
+      assignContractItemPricingPolicy(db, tenant, {
+        clientContractId: fixture.clientContractBId,
+        contractLineId: fixture.sharedContractLineId,
+        serviceId: fixture.productId,
+        configId: null,
+        pricingOverrideMode: 'fixed_rate',
+        fixedUnitPrice: '92.00',
+        fixedCurrencyCode: 'USD',
+        effectiveStart: '2026-11-10T00:00:00.000Z',
+        closePriorOpenEnded: false,
+      }),
+      assignContractItemPricingPolicy(db, tenant, {
+        clientContractId: fixture.clientContractBId,
+        contractLineId: fixture.sharedContractLineId,
+        serviceId: fixture.productId,
+        configId: null,
+        pricingOverrideMode: 'fixed_rate',
+        fixedUnitPrice: '93.00',
+        fixedCurrencyCode: 'USD',
+        effectiveStart: '2026-11-15T00:00:00.000Z',
+        closePriorOpenEnded: false,
+      }),
+    ]);
+    expect(noCfgBurst.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const noCfgRejected = noCfgBurst.filter(
+      (r): r is PromiseRejectedResult => r.status === 'rejected'
+    );
+    expect(noCfgRejected).toHaveLength(3);
+    for (const rejected of noCfgRejected) {
+      expect(rejected.reason).toBeInstanceOf(MarketplacePricingError);
+      expect((rejected.reason as MarketplacePricingError).code).toBe('overlapping_assignment');
+    }
+
+    const contractBRows = await listPricingPolicyAssignments(db, tenant, {
+      scopeKind: 'contract_item',
+      clientContractId: fixture.clientContractBId,
+      contractLineId: fixture.sharedContractLineId,
+      serviceId: fixture.productId,
+      status: 'active',
+    });
+    expect(contractBRows).toHaveLength(1);
+    assertNoActiveOverlap(contractBRows);
+  });
+
+  it('serializes concurrent createPricingPolicyVersion appends with FOR UPDATE, preserves prior versions, and maps 23505 to duplicate_conflict', async () => {
+    const tenant = await createTenant(db, `ConcurrentVer MSP ${randomUUID().slice(0, 6)}`);
+
+    const created = await createPricingPolicy(db, tenant, {
+      policyKey: 'concurrent-version-policy',
+      policyName: 'Concurrent Version Policy',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.20',
+        currencyCode: 'USD',
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      },
+    });
+    const policyId = created.policy.policy_id;
+    const v1Id = created.initialVersion!.policy_version_id;
+
+    // 1. Deterministic held-transaction proof: trx1 locks policy row FOR UPDATE and inserts v2;
+    //    concurrent caller blocks until trx1 commits and then cleanly receives version_number = 3.
+    const verTrx1 = await db.transaction();
+    let verTrx1Settled = false;
+    try {
+      const v2 = await createPricingPolicyVersion(verTrx1, tenant, {
+        policyId,
+        pricingMode: 'markup',
+        rateDecimal: '0.22',
+        currencyCode: 'USD',
+        effectiveStart: '2026-02-01T00:00:00.000Z',
+      });
+      expect(v2.version_number).toBe(2);
+
+      let v3SettledBeforeCommit = false;
+      const v3Promise = createPricingPolicyVersion(db, tenant, {
+        policyId,
+        pricingMode: 'markup',
+        rateDecimal: '0.24',
+        currencyCode: 'USD',
+        effectiveStart: '2026-03-01T00:00:00.000Z',
+      }).finally(() => {
+        if (!verTrx1Settled) {
+          v3SettledBeforeCommit = true;
+        }
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(v3SettledBeforeCommit).toBe(false);
+
+      verTrx1Settled = true;
+      await verTrx1.commit();
+
+      const v3 = await v3Promise;
+      expect(v3.version_number).toBe(3);
+    } catch (err) {
+      if (!verTrx1Settled) {
+        await verTrx1.rollback().catch(() => undefined);
+      }
+      throw err;
+    }
+
+    // 2. Parallel burst of 6 concurrent appends: all 6 succeed with contiguous version numbers 4..9.
+    const burst = await Promise.all(
+      [4, 5, 6, 7, 8, 9].map((idx) =>
+        createPricingPolicyVersion(db, tenant, {
+          policyId,
+          pricingMode: 'markup',
+          rateDecimal: `0.${20 + idx}`,
+          currencyCode: 'USD',
+          effectiveStart: `2026-0${idx}-01T00:00:00.000Z`,
+        })
+      )
+    );
+    expect(burst.map((v) => v.version_number).sort((a, b) => a - b)).toEqual([4, 5, 6, 7, 8, 9]);
+
+    // Prior v1 remains immutable.
+    const allVersions = await listPricingPolicyVersions(db, tenant, policyId);
+    expect(allVersions).toHaveLength(9);
+    expect(allVersions[0].policy_version_id).toBe(v1Id);
+    expect(allVersions[0].version_number).toBe(1);
+    expect(allVersions[0].rate_decimal).toBe('0.200000');
+
+    // 3. Explicit duplicate_conflict mapping for duplicate policyVersionId (pkey 23505).
+    await expect(
+      createPricingPolicyVersion(db, tenant, {
+        policyId,
+        policyVersionId: v1Id,
+        pricingMode: 'markup',
+        rateDecimal: '0.35',
+        currencyCode: 'USD',
+        effectiveStart: '2026-10-01T00:00:00.000Z',
+      })
+    ).rejects.toMatchObject({
+      name: 'MarketplacePricingError',
+      code: 'duplicate_conflict',
+    });
+
+    // 4. Deterministic 23505 on marketplace_pricing_policy_versions_policy_num_ux (via a
+    //    REPEATABLE READ snapshot racing with an out-of-band direct version insert) maps to
+    //    MarketplacePricingError('duplicate_conflict') instead of leaking a raw PostgreSQL error.
+    const rrTrx = await db.transaction({ isolationLevel: 'repeatable read' });
+    try {
+      // Pin the REPEATABLE READ snapshot before the out-of-band insert commits.
+      await rrTrx.raw('SELECT 1');
+
+      await marketplacePricingTables(db, tenant).policyVersions().insert({
+        tenant,
+        policy_id: policyId,
+        version_number: 10,
+        pricing_mode: 'markup',
+        rate_decimal: '0.310000',
+        repricing_timing: 'next_service_period_boundary',
+        auto_apply: false,
+        effective_start: '2026-10-15T00:00:00.000Z',
+      });
+
+      await expect(
+        createPricingPolicyVersion(rrTrx, tenant, {
+          policyId,
+          pricingMode: 'markup',
+          rateDecimal: '0.32',
+          currencyCode: 'USD',
+          effectiveStart: '2026-10-20T00:00:00.000Z',
+        })
+      ).rejects.toMatchObject({
+        name: 'MarketplacePricingError',
+        code: 'duplicate_conflict',
+      });
+    } finally {
+      await rrTrx.rollback().catch(() => undefined);
+    }
+  });
+
+  it('handles concurrent decision fingerprint collisions inside a caller-supplied transaction without aborting it, and treats costAuthorityOverride: null as inheriting configured authority', async () => {
+    const tenant = await createTenant(db, `TxDecisionNullAuth MSP ${randomUUID().slice(0, 6)}`);
+    const fixture = await seedPricingFixture(db, tenant, randomUUID().slice(0, 6));
+
+    const offer = await upsertSupplierOffer(db, tenant, {
+      offerKey: `tx-null-auth:${fixture.vendorId}:M365`,
+      vendorId: fixture.vendorId,
+      serviceId: fixture.productId,
+      offerName: 'M365 Dual-Source Offer',
+      unitOfMeasure: 'seat_month',
+      currencyCode: 'USD',
+      costAuthorityPolicy: 'provider_api',
+    });
+
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: offer.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      unit: 'seat_month',
+      currencyCode: 'USD',
+      unitCost: '80.000000',
+      effectiveStart: '2026-11-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-11-01T01:00:00.000Z',
+      sourceEvidenceRef: 'api:tx-null-auth',
+      contentFingerprint: 'fp-tx-null-auth-api-80',
+    });
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: offer.supplier_offer_id,
+      sourceKind: 'csv_import',
+      finality: 'estimated',
+      unit: 'seat_month',
+      currencyCode: 'USD',
+      unitCost: '75.000000',
+      effectiveStart: '2026-11-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-11-02T01:00:00.000Z',
+      sourceEvidenceRef: 'csv:tx-null-auth',
+      contentFingerprint: 'fp-tx-null-auth-csv-75',
+    });
+
+    const policy = await createPricingPolicy(db, tenant, {
+      policyKey: 'tx-null-auth-policy',
+      policyName: '20% Markup (provider_api)',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.20',
+        currencyCode: 'USD',
+        unitOfMeasure: 'seat_month',
+        costAuthorityPolicy: 'provider_api',
+        effectiveStart: '2026-10-01T00:00:00.000Z',
+      },
+    });
+    await assignProductPricingPolicy(db, tenant, {
+      serviceId: fixture.productId,
+      policyId: policy.policy.policy_id,
+      supplierOfferId: offer.supplier_offer_id,
+      costAuthorityPolicy: 'provider_api',
+      effectiveStart: '2026-10-01T00:00:00.000Z',
+    });
+
+    // 1. costAuthorityOverride: null inherits assignment/policy/offer authority ('provider_api' -> $80 * 1.2 = $96.00)
+    //    rather than suppressing it into ambiguous_cost_authority.
+    const withNullOverride = await evaluateMarketplacePricing(db, tenant, {
+      scopeKind: 'product',
+      serviceId: fixture.productId,
+      costAuthorityOverride: null,
+      asOf: '2026-11-15T00:00:00.000Z',
+      schedule: { billingCycle: 'monthly', billingAnchor: { dayOfMonth: 1 } },
+      persist: false,
+    });
+    expect(withNullOverride.costBasis?.governingSource).toBe('provider_api');
+    expect(withNullOverride.computation?.sellUnitRateMinorUnits).toBe(9600);
+
+    // Explicit string override still wins ('csv_import' -> $75 * 1.2 = $90.00).
+    const withExplicitOverride = await evaluateMarketplacePricing(db, tenant, {
+      scopeKind: 'product',
+      serviceId: fixture.productId,
+      costAuthorityOverride: 'csv_import',
+      asOf: '2026-11-15T00:00:00.000Z',
+      schedule: { billingCycle: 'monthly', billingAnchor: { dayOfMonth: 1 } },
+      persist: false,
+    });
+    expect(withExplicitOverride.costBasis?.governingSource).toBe('csv_import');
+    expect(withExplicitOverride.computation?.sellUnitRateMinorUnits).toBe(9000);
+
+    // 2. Concurrent identical decision inside a caller-supplied transaction:
+    //    trx1 inserts the decision first (uncommitted); trx2 enters recordMarketplacePricingDecision
+    //    and blocks on ON CONFLICT DO NOTHING until trx1 commits; trx2 must reuse trx1's decision
+    //    WITHOUT aborting trx2 (subsequent queries + commit inside trx2 succeed).
+    const evalInput = {
+      scopeKind: 'product' as const,
+      serviceId: fixture.productId,
+      costAuthorityOverride: null,
+      asOf: '2026-11-15T00:00:00.000Z',
+      schedule: { billingCycle: 'monthly' as const, billingAnchor: { dayOfMonth: 1 } },
+    };
+
+    const trx1 = await db.transaction();
+    const trx2 = await db.transaction();
+    let trx1Done = false;
+    let trx2Done = false;
+    try {
+      const first = await recordMarketplacePricingDecision(trx1, tenant, evalInput);
+      expect(first.reusedExisting).toBe(false);
+      expect(first.decision).not.toBeNull();
+
+      let secondSettledBeforeCommit = false;
+      const secondPromise = recordMarketplacePricingDecision(trx2, tenant, evalInput).finally(
+        () => {
+          if (!trx1Done) {
+            secondSettledBeforeCommit = true;
+          }
+        }
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(secondSettledBeforeCommit).toBe(false);
+
+      trx1Done = true;
+      await trx1.commit();
+
+      const second = await secondPromise;
+      expect(second.reusedExisting).toBe(true);
+      expect(second.decision?.decision_id).toBe(first.decision!.decision_id);
+
+      // Verify trx2 is NOT in an aborted state (25P02): another query + commit succeed.
+      const stillAlive = await getPricingDecision(trx2, tenant, first.decision!.decision_id);
+      expect(stillAlive?.decision_id).toBe(first.decision!.decision_id);
+      trx2Done = true;
+      await trx2.commit();
+    } catch (err) {
+      if (!trx1Done) await trx1.rollback().catch(() => undefined);
+      if (!trx2Done) await trx2.rollback().catch(() => undefined);
+      throw err;
+    }
   });
 });

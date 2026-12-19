@@ -326,6 +326,31 @@ async function runInTransaction<T>(
   return conn.transaction(work);
 }
 
+/**
+ * Acquire a deterministic transaction-scoped advisory lock keyed on tenant +
+ * assignment scope so concurrent active assignment writes with distinct
+ * `effective_start` values serialize before overlap evaluation and close+insert.
+ */
+async function acquirePricingAssignmentScopeLock(
+  trx: Knex.Transaction,
+  tenant: string,
+  scope:
+    | { scopeKind: 'product'; serviceId: string }
+    | {
+        scopeKind: 'contract_item';
+        clientContractId: string;
+        contractLineId: string;
+        serviceId: string;
+        configId: string | null;
+      }
+): Promise<void> {
+  const scopeKey =
+    scope.scopeKind === 'product'
+      ? `marketplace_pricing_assignment:product:${tenant}:${scope.serviceId}`
+      : `marketplace_pricing_assignment:contract_item:${tenant}:${scope.clientContractId}:${scope.contractLineId}:${scope.serviceId}:${scope.configId ?? '__no_config__'}`;
+  await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [scopeKey]);
+}
+
 function intervalsOverlap(
   aStartMs: number,
   aEndMs: number | null,
@@ -543,6 +568,8 @@ export interface CreatePricingPolicyVersionInput extends CreatePricingPolicyVers
 /**
  * Append a new immutable policy version (`version_number = max + 1`).
  * Prior versions referenced by historical decisions are never mutated.
+ * Locks the parent policy row `FOR UPDATE` inside a transaction to serialize
+ * concurrent version appends and maps unique violations to `duplicate_conflict`.
  */
 export async function createPricingPolicyVersion(
   conn: Knex | Knex.Transaction,
@@ -550,58 +577,80 @@ export async function createPricingPolicyVersion(
   input: CreatePricingPolicyVersionInput
 ): Promise<MarketplacePricingPolicyVersionRow> {
   const validated = validatePolicyVersionParams(input);
-  const tables = marketplacePricingTables(conn, tenant);
 
-  const policy = await tables
-    .policies()
-    .where({ policy_id: input.policyId })
-    .first();
-  if (!policy) {
-    throw new MarketplacePricingError(
-      'policy_not_found',
-      `Pricing policy "${input.policyId}" was not found in tenant.`
-    );
-  }
-  if (policy.status === 'archived') {
-    throw new MarketplacePricingError(
-      'policy_archived',
-      `Pricing policy "${input.policyId}" is archived; cannot add new versions.`
-    );
-  }
+  return runInTransaction(conn, async (trx) => {
+    const tables = marketplacePricingTables(trx, tenant);
 
-  const latest = await tables
-    .policyVersions()
-    .where({ policy_id: input.policyId })
-    .orderBy('version_number', 'desc')
-    .first();
-  const nextVersionNumber = (latest?.version_number ?? 0) + 1;
+    const policy = await tables
+      .policies()
+      .where({ policy_id: input.policyId })
+      .forUpdate()
+      .first();
+    if (!policy) {
+      throw new MarketplacePricingError(
+        'policy_not_found',
+        `Pricing policy "${input.policyId}" was not found in tenant.`
+      );
+    }
+    if (policy.status === 'archived') {
+      throw new MarketplacePricingError(
+        'policy_archived',
+        `Pricing policy "${input.policyId}" is archived; cannot add new versions.`
+      );
+    }
 
-  const nowIso = new Date().toISOString();
-  const [created] = await tables
-    .policyVersions()
-    .insert({
-      tenant,
-      ...(input.policyVersionId ? { policy_version_id: input.policyVersionId } : {}),
-      policy_id: input.policyId,
-      version_number: nextVersionNumber,
-      pricing_mode: validated.pricingMode,
-      rate_decimal: validated.rateDecimal,
-      fixed_unit_price: validated.fixedUnitPrice,
-      fixed_unit_rate_minor_units: validated.fixedUnitRateMinorUnits,
-      currency_code: validated.currencyCode,
-      unit_of_measure: validated.unitOfMeasure,
-      cost_authority_policy: validated.costAuthorityPolicy,
-      repricing_timing: validated.repricingTiming,
-      auto_apply: validated.autoApply,
-      effective_start: validated.effectiveStartIso,
-      effective_end: validated.effectiveEndIso,
-      created_by: input.createdBy?.trim() || null,
-      created_at: nowIso,
-      metadata: JSON.stringify(input.metadata ?? {}) as unknown as Record<string, unknown>,
-    })
-    .returning('*');
+    const latest = await tables
+      .policyVersions()
+      .where({ policy_id: input.policyId })
+      .orderBy('version_number', 'desc')
+      .first();
+    const nextVersionNumber = (latest?.version_number ?? 0) + 1;
 
-  return created;
+    const nowIso = new Date().toISOString();
+    try {
+      const [created] = await tables
+        .policyVersions()
+        .insert({
+          tenant,
+          ...(input.policyVersionId ? { policy_version_id: input.policyVersionId } : {}),
+          policy_id: input.policyId,
+          version_number: nextVersionNumber,
+          pricing_mode: validated.pricingMode,
+          rate_decimal: validated.rateDecimal,
+          fixed_unit_price: validated.fixedUnitPrice,
+          fixed_unit_rate_minor_units: validated.fixedUnitRateMinorUnits,
+          currency_code: validated.currencyCode,
+          unit_of_measure: validated.unitOfMeasure,
+          cost_authority_policy: validated.costAuthorityPolicy,
+          repricing_timing: validated.repricingTiming,
+          auto_apply: validated.autoApply,
+          effective_start: validated.effectiveStartIso,
+          effective_end: validated.effectiveEndIso,
+          created_by: input.createdBy?.trim() || null,
+          created_at: nowIso,
+          metadata: JSON.stringify(input.metadata ?? {}) as unknown as Record<string, unknown>,
+        })
+        .returning('*');
+
+      return created;
+    } catch (error) {
+      const dbErr = error as { code?: string; constraint?: string };
+      const constraint = stripCitusShardSuffix(dbErr?.constraint);
+      if (
+        dbErr?.code === '23505' &&
+        (constraint === 'marketplace_pricing_policy_versions_policy_num_ux' ||
+          constraint === 'marketplace_pricing_policy_versions_pkey')
+      ) {
+        throw new MarketplacePricingError(
+          'duplicate_conflict',
+          constraint === 'marketplace_pricing_policy_versions_pkey'
+            ? `A pricing policy version with policyVersionId "${input.policyVersionId}" already exists in tenant.`
+            : `Concurrent pricing policy version conflict for policy "${input.policyId}" at version_number ${nextVersionNumber}.`
+        );
+      }
+      throw error;
+    }
+  });
 }
 
 export async function archivePricingPolicy(
@@ -746,13 +795,20 @@ export async function assignProductPricingPolicy(
     const toClose: MarketplacePricingPolicyAssignmentRow[] = [];
 
     if (status === 'active') {
+      await acquirePricingAssignmentScopeLock(trx, tenant, {
+        scopeKind: 'product',
+        serviceId: input.serviceId,
+      });
+
       const existingActive = await tables
         .assignments()
         .where({
           scope_kind: 'product',
           service_id: input.serviceId,
           status: 'active',
-        });
+        })
+        .orderBy('assignment_id', 'asc')
+        .forUpdate();
       for (const row of existingActive) {
         const existingStartMs = new Date(row.effective_start).getTime();
         const existingEndMs =
@@ -965,13 +1021,25 @@ export async function assignContractItemPricingPolicy(
     const toClose: MarketplacePricingPolicyAssignmentRow[] = [];
 
     if (status === 'active') {
-      const query = tables.assignments().where({
-        scope_kind: 'contract_item',
-        client_contract_id: input.clientContractId,
-        contract_line_id: input.contractLineId,
-        service_id: input.serviceId,
-        status: 'active',
+      await acquirePricingAssignmentScopeLock(trx, tenant, {
+        scopeKind: 'contract_item',
+        clientContractId: input.clientContractId,
+        contractLineId: input.contractLineId,
+        serviceId: input.serviceId,
+        configId: input.configId ?? null,
       });
+
+      const query = tables
+        .assignments()
+        .where({
+          scope_kind: 'contract_item',
+          client_contract_id: input.clientContractId,
+          contract_line_id: input.contractLineId,
+          service_id: input.serviceId,
+          status: 'active',
+        })
+        .orderBy('assignment_id', 'asc')
+        .forUpdate();
       if (input.configId) {
         query.andWhere({ config_id: input.configId });
       } else {
@@ -1228,7 +1296,7 @@ export interface EvaluateMarketplacePricingInput {
   asOf?: Date | string;
   /** Explicit cost basis offer ID (required if multiple mapped offers exist and assignment does not select one). */
   supplierOfferId?: string | null;
-  /** Optional override for cost source-of-authority policy. */
+  /** Optional override for cost source-of-authority policy (`null`/`undefined` inherits assignment/policy/offer). */
   costAuthorityOverride?: MarketplaceCostSourceKind | null;
   /** Defaults to `'unit_cost'`. Pass `'any'` to allow finalized statements with unit_cost. */
   costEntryKind?: MarketplaceCostEntryKind | 'any';
@@ -1396,70 +1464,70 @@ async function persistDecisionIdempotently(
 
   const costEntry = rowInput.costBasis?.costEntry ?? null;
   const nowIso = new Date().toISOString();
-  try {
-    const [inserted] = await tables
-      .decisions()
-      .insert({
-        tenant,
-        decision_fingerprint: rowInput.decisionFingerprint,
-        scope_kind: rowInput.scopeKind,
-        service_id: rowInput.serviceId,
-        client_contract_id: rowInput.clientContractId,
-        contract_line_id: rowInput.contractLineId,
-        config_id: rowInput.configId,
-        assignment_id: rowInput.assignmentId,
-        policy_id: rowInput.policyId,
-        policy_version_id: rowInput.policyVersionId,
-        policy_version_number: rowInput.policyVersionNumber,
-        precedence_source: rowInput.precedenceSource,
-        pricing_mode: rowInput.pricingMode,
-        rate_decimal: rowInput.rateDecimal,
-        repricing_timing: rowInput.repricingTiming,
-        resolved_effective_date: rowInput.resolvedEffectiveDate,
-        evaluation_as_of: rowInput.evaluationAsOfIso,
-        supplier_offer_id: rowInput.costBasis?.offer.supplier_offer_id ?? null,
-        cost_entry_id: costEntry?.cost_entry_id ?? null,
-        cost_source_kind: costEntry?.source_kind ?? null,
-        cost_finality: costEntry?.finality ?? null,
-        cost_evidence_ref: costEntry?.source_evidence_ref ?? null,
-        cost_content_fingerprint: costEntry?.content_fingerprint ?? null,
-        cost_effective_start: costEntry
-          ? parseIsoTimestampMs(costEntry.effective_start, 'cost_effective_start').iso
-          : null,
-        cost_observed_at: costEntry
-          ? parseIsoTimestampMs(costEntry.observed_at, 'cost_observed_at').iso
-          : null,
-        unit_cost: rowInput.computation.unitCost,
-        unit_of_measure: rowInput.computation.unitOfMeasure,
-        currency_code: rowInput.computation.currencyCode,
-        computed_unit_price: rowInput.computation.computedUnitPrice,
-        sell_unit_rate_minor_units: rowInput.computation.sellUnitRateMinorUnits,
-        currency_fraction_digits: rowInput.computation.currencyFractionDigits,
-        decision_payload: JSON.stringify(rowInput.decisionPayload) as unknown as Record<
-          string,
-          unknown
-        >,
-        created_at: nowIso,
-      })
-      .returning('*');
+  const [inserted] = await tables
+    .decisions()
+    .insert({
+      tenant,
+      decision_fingerprint: rowInput.decisionFingerprint,
+      scope_kind: rowInput.scopeKind,
+      service_id: rowInput.serviceId,
+      client_contract_id: rowInput.clientContractId,
+      contract_line_id: rowInput.contractLineId,
+      config_id: rowInput.configId,
+      assignment_id: rowInput.assignmentId,
+      policy_id: rowInput.policyId,
+      policy_version_id: rowInput.policyVersionId,
+      policy_version_number: rowInput.policyVersionNumber,
+      precedence_source: rowInput.precedenceSource,
+      pricing_mode: rowInput.pricingMode,
+      rate_decimal: rowInput.rateDecimal,
+      repricing_timing: rowInput.repricingTiming,
+      resolved_effective_date: rowInput.resolvedEffectiveDate,
+      evaluation_as_of: rowInput.evaluationAsOfIso,
+      supplier_offer_id: rowInput.costBasis?.offer.supplier_offer_id ?? null,
+      cost_entry_id: costEntry?.cost_entry_id ?? null,
+      cost_source_kind: costEntry?.source_kind ?? null,
+      cost_finality: costEntry?.finality ?? null,
+      cost_evidence_ref: costEntry?.source_evidence_ref ?? null,
+      cost_content_fingerprint: costEntry?.content_fingerprint ?? null,
+      cost_effective_start: costEntry
+        ? parseIsoTimestampMs(costEntry.effective_start, 'cost_effective_start').iso
+        : null,
+      cost_observed_at: costEntry
+        ? parseIsoTimestampMs(costEntry.observed_at, 'cost_observed_at').iso
+        : null,
+      unit_cost: rowInput.computation.unitCost,
+      unit_of_measure: rowInput.computation.unitOfMeasure,
+      currency_code: rowInput.computation.currencyCode,
+      computed_unit_price: rowInput.computation.computedUnitPrice,
+      sell_unit_rate_minor_units: rowInput.computation.sellUnitRateMinorUnits,
+      currency_fraction_digits: rowInput.computation.currencyFractionDigits,
+      decision_payload: JSON.stringify(rowInput.decisionPayload) as unknown as Record<
+        string,
+        unknown
+      >,
+      created_at: nowIso,
+    })
+    .onConflict(['tenant', 'decision_fingerprint'])
+    .ignore()
+    .returning('*');
+
+  if (inserted) {
     return { decision: inserted, reusedExisting: false };
-  } catch (error) {
-    const dbErr = error as { code?: string; constraint?: string };
-    if (
-      dbErr?.code === '23505' &&
-      stripCitusShardSuffix(dbErr.constraint) ===
-        'marketplace_pricing_decisions_fingerprint_ux'
-    ) {
-      const concurrent = await tables
-        .decisions()
-        .where({ decision_fingerprint: rowInput.decisionFingerprint })
-        .first();
-      if (concurrent) {
-        return { decision: concurrent, reusedExisting: true };
-      }
-    }
-    throw error;
   }
+
+  const concurrent = await tables
+    .decisions()
+    .where({ decision_fingerprint: rowInput.decisionFingerprint })
+    .first();
+  if (concurrent) {
+    return { decision: concurrent, reusedExisting: true };
+  }
+
+  throw new MarketplacePricingError(
+    'duplicate_conflict',
+    `Concurrent pricing decision conflict for fingerprint "${rowInput.decisionFingerprint}".`
+  );
 }
 
 export async function evaluateMarketplacePricing(
@@ -1930,8 +1998,8 @@ export async function evaluateMarketplacePricing(
   const constrainedUnit = expectedUnit ?? policyVersion!.unit_of_measure ?? undefined;
 
   const effectiveCostAuthority =
-    input.costAuthorityOverride !== undefined
-      ? input.costAuthorityOverride
+    input.costAuthorityOverride != null
+      ? assertPricingCostAuthority(input.costAuthorityOverride)
       : assignment.cost_authority_policy !== null
         ? assignment.cost_authority_policy
         : policyVersion!.cost_authority_policy !== null
