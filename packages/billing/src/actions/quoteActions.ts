@@ -23,7 +23,7 @@ import { renderResolvedQuoteEmail, resolveQuoteEmail, type QuoteTemplateName } f
 import { loadQuoteAcceptance } from '../lib/quoteAcceptance';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { quoteLineImageOf, type QuoteLineImageChoice } from '@alga-psa/shared/lib/quotes/quoteLineImages';
-import { generatePendingQuoteImagePreviews, loadQuoteLineThumbnails } from '../services/quoteLineImageService';
+import { attachQuoteLineImages, generatePendingQuoteImagePreviews, loadQuoteLineThumbnails } from '../services/quoteLineImageService';
 import { mapLoadedQuoteToViewModel, resolveQuoteAcceptedByName } from '../lib/adapters/quoteAdapters';
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -1057,7 +1057,10 @@ export const getQuoteForRendering = withAuth(async (
   const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
   if (!quote) return null;
 
-  return mapLoadedQuoteToViewModel(knex, tenant, quote);
+  const viewModel = await mapLoadedQuoteToViewModel(knex, tenant, quote);
+  // The layout can change while the preview is open, so the pictures do not depend on it.
+  if (viewModel) await attachQuoteLineImages(knex, tenant, viewModel);
+  return viewModel;
 });
 
 export const listQuotes = withAuth(async (

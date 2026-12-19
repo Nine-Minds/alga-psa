@@ -88,14 +88,14 @@ export async function loadQuoteLineThumbnails(
   return embedQuoteImages(conn, tenant, await resolveQuoteLineImageFiles(conn, tenant, items), 'small');
 }
 
-/** Fills `image_url` when the layout shows it; other layouts read no file at all. */
+/** Fills `image_url`. Given a layout that does not show it, reads no file at all. */
 export async function attachQuoteLineImages(
   conn: Knex | Knex.Transaction,
   tenant: string,
   viewModel: QuoteViewModel,
-  templateAst: TemplateAst,
+  templateAst?: TemplateAst,
 ): Promise<void> {
-  if (!JSON.stringify(templateAst).includes('image_url')) return;
+  if (templateAst && !JSON.stringify(templateAst).includes('image_url')) return;
   const items: QuoteLine[] = await tenantDb(conn, tenant).table('quote_items')
     .where({ quote_id: viewModel.quote_id })
     .where((query) => query.whereNotNull('image_file_id').orWhereNotNull('image_document_id'))

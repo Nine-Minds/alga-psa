@@ -504,6 +504,20 @@ describe('what a client sees', () => {
     expect(await portal.getClientQuoteImages(quoteId)).toHaveProperty('permissionError');
   });
 
+  it('the layout preview of a quote carries the same pictures as its PDF', async () => {
+    const { quoteId } = await quoteWithPicture();
+    await addLine(quoteId, null, { description: 'Custom' });
+    const preview: any = await quotes.getQuoteForRendering(quoteId);
+
+    const { mapLoadedQuoteToViewModel } = await import('@alga-psa/billing/lib/adapters/quoteAdapters');
+    const { attachQuoteLineImages } = await import('@alga-psa/billing/services/quoteLineImageService');
+    const printed = await mapLoadedQuoteToViewModel(db, ref.tenant, (await Quote.getById(db, ref.tenant, quoteId))!);
+    await attachQuoteLineImages(db, ref.tenant, printed!, { image_url: true } as any);
+    const pictures = (model: any) => model.line_items.map((item: any) => item.image_url);
+    expect(pictures(preview)).toEqual([expect.stringMatching(/^data:image\/jpeg;base64,/), null]);
+    expect(pictures(preview)).toEqual(pictures(printed));
+  });
+
   it('the PDF never gets the uploaded file, only a JPEG copy without its metadata', async () => {
     const productId = await makeProduct();
     const documentId = await attach(productId);
