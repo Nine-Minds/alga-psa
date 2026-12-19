@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import workflowsTsupConfig from '../../ee/packages/workflows/tsup.config';
+import workflowsTsupConfig from '../../../../../ee/packages/workflows/tsup.config';
 
 /**
  * The workflow-worker imports @alga-psa/workflows/runtime/core natively, i.e.
@@ -22,7 +22,7 @@ import workflowsTsupConfig from '../../ee/packages/workflows/tsup.config';
 
 type Pattern = string | RegExp;
 
-const packageRoot = path.resolve(__dirname, '../../ee/packages/workflows');
+const packageRoot = path.resolve(__dirname, '../../../../../ee/packages/workflows');
 const config = workflowsTsupConfig as { external?: Pattern[]; noExternal?: Pattern[] };
 const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
   dependencies?: Record<string, string>;
