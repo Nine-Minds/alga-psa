@@ -25,7 +25,7 @@ import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-
 export const PROJECT_MASKED_ROW_COLUMNS = [
   'tenant', 'project_id', 'project_name', 'description', 'project_number', 'wbs_code', 'is_inactive', 'start_date', 'end_date',
   'created_at', 'updated_at', 'budgeted_hours', 'client_portal_config', 'service_id', 'billing_profile_id', 'status', 'client_id',
-  'contact_name_id', 'assigned_to',
+  'contact_name_id', 'assigned_to', 'completion_timestamps',
 ] as const;
 
 /** Status enriched with mapping metadata as returned by getProjectTaskStatuses. */
