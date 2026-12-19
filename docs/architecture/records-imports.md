@@ -131,13 +131,18 @@ export async function createTicketRowImporter(knex: Knex, tenant: string, option
 }
 ```
 
-In the dialog, three things replace the in-request write:
+In the dialog, these replace the in-request write:
 
 ```tsx
 const run = useRecordsImport('tickets', { isOpen, onFinished: refreshList });
 
 // On Start: the cleaned rows, numbered as in the user's file, and the choices for the whole file.
-await run.start(serializeRecordsImportFile(TICKET_IMPORT_FIELDS, rows, rowNumbers), file.name, 'skip', { boardId });
+const started = await run.start(serializeRecordsImportFile(TICKET_IMPORT_FIELDS, rows, rowNumbers), file.name, 'skip', { boardId });
+// Back to the dialog's first step, which "Import another file" shows again. A refused start stays on the preview.
+if (started) resetSteps();
+
+// The file input waits until the last import was looked up.
+<Input type="file" disabled={!run.ready} onChange={handleFileUpload} />
 
 // Instead of the dialog's own steps, for as long as `run.shown` is true. The footer works the same way.
 <RecordsImportProgress idPrefix="tickets" run={run} name={{ label: t('table.title'), field: 'title' }} />

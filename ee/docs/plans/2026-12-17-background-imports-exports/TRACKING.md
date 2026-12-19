@@ -139,9 +139,18 @@ service, not through the dialog.
 |---|---|---|---|---|---|---|---|
 | 20,000 | 20,000 | 0 | 0 | 0 | 245 | 12 ms | 38.8 ms |
 
-**Still to do before this PR merges.** Connections on the test machine's own loopback interface were dropped at random that day,
-also to a plain Node listener, so these did not finish:
+**20,000 rows through the Clients dialog, in both editions.** Measured on 2026-12-19 with
+`RECORDS_IMPORT_ROWS=20000` and `records-import-dialogs.playwright.test.ts`, against the development web server and, for
+Enterprise, the built Temporal worker. Of every 1,000 rows one repeats an earlier name in capitals and one names a country that
+does not exist. The counts on screen equal the file's, and the database holds 19,960 clients with 19,960 different names.
 
-- `records-import-dialogs.playwright.test.ts`, which drives both dialogs in a headless browser. It has not passed yet.
-- The 20,000-row file through the Clients dialog in each edition. The same spec does it with `RECORDS_IMPORT_ROWS=20000`.
-- An Enterprise run on the changed engine. The worker builds with it; the Enterprise figures above are from PR 1.
+| Edition | Rows | Created | Updated | Already existed | Failed | Uploaded and started | Ended after |
+|---|---|---|---|---|---|---|---|
+| Community, pg-boss in the web process | 20,000 | 19,960 | 0 | 20 | 20 | 414 ms | 251 s |
+| Enterprise, Temporal worker | 20,000 | 19,960 | 0 | 20 | 20 | 426 ms | 222 s |
+
+**Both dialogs in a headless browser.** The same spec passes in both editions without retries: a small file, a file with a bad
+row, update-existing off and on, closing and reopening during an import, a new page load, stopping, and a user who may create but
+not update.
+
+**Not run.** The two migrations on a Citus database.

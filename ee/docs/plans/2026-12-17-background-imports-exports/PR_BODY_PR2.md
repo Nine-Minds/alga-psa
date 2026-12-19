@@ -17,9 +17,10 @@ result of every row and the reason. An import can be stopped while it runs. "Imp
 **What was not done.** No exports. No other record types: tickets, project tasks and opening stock balances come next and reuse
 this screen. While an import runs the screen shows the counts; the rows are listed when it has ended.
 
-**Not checked yet.** Nobody has seen the new dialogs work in a real browser. The browser test is written but has not passed: the
-test machine dropped local connections at random. The large file was imported in Community without the dialog (20,000 of 20,000
-rows created), and not again in Enterprise.
+**What was checked.** Both dialogs were driven in a real browser, in Community and in Enterprise: bad rows, update on and off,
+closing and coming back, stopping, and a user without the right to update. A file of 20,000 clients went through the dialog in
+each edition. It took about four minutes, and the results matched the file: 19,960 created, 20 already there, 20 refused. The
+database change was not tried on a Citus database.
 
 **What needs a decision**
 
@@ -43,6 +44,8 @@ This PR is stacked on `feature/csv_imports_background_jobs` (PR 1) and shows its
 - **Dialogs.** Both keep their mapping and preview. `importClientsFromCSV`, `importContactsFromCSV` and `findClientsByNames` are
   removed. A search of the whole repository, including the REST API, workflows, onboarding, extensions and the tool registry,
   found no caller outside the two dialogs and their tests.
+- **Browser test.** `records-import-dialogs.playwright.test.ts` drives both dialogs. It is not part of CI. The measurements are in
+  `TRACKING.md`.
 - **Translations** for all ten languages and the two pseudo-locales.
 
 ## Engine changes
