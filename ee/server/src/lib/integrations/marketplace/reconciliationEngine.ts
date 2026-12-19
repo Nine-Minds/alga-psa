@@ -349,16 +349,17 @@ async function readContractedQuantityForPeriod(
     .whereIn('config_id', configIds)
     .where('effective_period_start', '<=', input.periodStartDate);
   if (input.clientContractId) {
-    revQuery
-      .where((qb) => {
-        qb.whereNull('client_contract_id').orWhere('client_contract_id', input.clientContractId);
-      })
-      .orderByRaw('CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC');
+    revQuery.where((qb) => {
+      qb.whereNull('client_contract_id').orWhere('client_contract_id', input.clientContractId);
+    });
   } else {
     revQuery.whereNull('client_contract_id');
   }
+  revQuery.orderBy('effective_period_start', 'desc');
+  if (input.clientContractId) {
+    revQuery.orderByRaw('CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC');
+  }
   const revisionRows = (await revQuery
-    .orderBy('effective_period_start', 'desc')
     .orderBy('version', 'desc')
     .orderBy('created_at', 'desc')
     .select('revision_id', 'config_id', 'quantity', 'effective_period_start')) as Array<{

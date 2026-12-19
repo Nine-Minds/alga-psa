@@ -358,6 +358,134 @@ describe('Multi-segment mid-period recurring-unit math (CE billing primitive)', 
     expect(rateA.rateCents).toBe(10500);
     expect(rateA.revisionId).toBe('rev-a');
   });
+
+  it('orders effective_period_start DESC ahead of client_contract_id so newer line-wide revisions outrank older assignment revisions while same-date assignment revisions win', () => {
+    const revisions = [
+      toRecurringUnitRevisionCandidate({
+        revision_id: 'rev-line-feb',
+        client_contract_id: null,
+        quantity: 11,
+        unit_rate_cents: 10000,
+        price_policy: 'override',
+        version: 1,
+        effective_period_start: '2026-02-01',
+      }),
+      toRecurringUnitRevisionCandidate({
+        revision_id: 'rev-a-feb',
+        client_contract_id: 'cc-a',
+        quantity: 15,
+        unit_rate_cents: 10000,
+        price_policy: 'override',
+        version: 1,
+        effective_period_start: '2026-02-01',
+      }),
+      toRecurringUnitRevisionCandidate({
+        revision_id: 'rev-line-mar',
+        client_contract_id: null,
+        quantity: 18,
+        unit_rate_cents: 11000,
+        price_policy: 'override',
+        version: 1,
+        effective_period_start: '2026-03-01',
+      }),
+    ];
+    const baseline = { quantity: 10, unitRateCents: 9500 };
+
+    // (a) Same boundary date (2026-02-01): assignment-scoped revision wins for cc-a; sibling cc-b sees line-wide.
+    expect(
+      selectEffectiveRecurringUnitPricing({
+        boundary: '2026-02-01',
+        baseline,
+        revisions,
+        clientContractId: 'cc-a',
+      }),
+    ).toMatchObject({ revisionId: 'rev-a-feb', quantity: 15, unitRateCents: 10000 });
+    expect(
+      selectEffectiveRecurringUnitPricing({
+        boundary: '2026-02-01',
+        baseline,
+        revisions,
+        clientContractId: 'cc-b',
+      }),
+    ).toMatchObject({ revisionId: 'rev-line-feb', quantity: 11, unitRateCents: 10000 });
+
+    // (b) Later boundary date (2026-03-01): newer line-wide revision wins over older cc-a revision (2026-02-01).
+    expect(
+      selectEffectiveRecurringUnitPricing({
+        boundary: '2026-03-01',
+        baseline,
+        revisions,
+        clientContractId: 'cc-a',
+      }),
+    ).toMatchObject({ revisionId: 'rev-line-mar', quantity: 18, unitRateCents: 11000 });
+    expect(
+      selectEffectiveRecurringUnitPricing({
+        boundary: '2026-03-01',
+        baseline,
+        revisions,
+        clientContractId: 'cc-b',
+      }),
+    ).toMatchObject({ revisionId: 'rev-line-mar', quantity: 18, unitRateCents: 11000 });
+
+    // resolveMemberRate matches the exact same precedence rule across dates.
+    const rateRevisions = [
+      {
+        revision_id: 'rev-line-feb',
+        client_contract_id: null,
+        service_id: 'svc-1',
+        config_id: 'cfg-1',
+        effective_period_start: '2026-02-01',
+        quantity: 11,
+        unit_rate_cents: 10000,
+        price_policy: 'override',
+      },
+      {
+        revision_id: 'rev-a-feb',
+        client_contract_id: 'cc-a',
+        service_id: 'svc-1',
+        config_id: 'cfg-1',
+        effective_period_start: '2026-02-01',
+        quantity: 15,
+        unit_rate_cents: 10200,
+        price_policy: 'override',
+      },
+      {
+        revision_id: 'rev-line-mar',
+        client_contract_id: null,
+        service_id: 'svc-1',
+        config_id: 'cfg-1',
+        effective_period_start: '2026-03-01',
+        quantity: 18,
+        unit_rate_cents: 11000,
+        price_policy: 'override',
+      },
+    ];
+    const febRateA = resolveMemberRate(
+      {
+        period: { start: '2026-02-01', end: '2026-03-01' },
+        currency: 'USD',
+        clientContractId: 'cc-a',
+        revisions: rateRevisions,
+        catalogPrices: [],
+      },
+      { service_id: 'svc-1', config_id: 'cfg-1' },
+    );
+    expect(febRateA.revisionId).toBe('rev-a-feb');
+    expect(febRateA.rateCents).toBe(10200);
+
+    const marRateA = resolveMemberRate(
+      {
+        period: { start: '2026-03-01', end: '2026-04-01' },
+        currency: 'USD',
+        clientContractId: 'cc-a',
+        revisions: rateRevisions,
+        catalogPrices: [],
+      },
+      { service_id: 'svc-1', config_id: 'cfg-1' },
+    );
+    expect(marRateA.revisionId).toBe('rev-line-mar');
+    expect(marRateA.rateCents).toBe(11000);
+  });
 });
 
 describe('Marketplace quantity application pure planner (EE)', () => {
@@ -597,6 +725,65 @@ describe('Marketplace quantity application pure planner (EE)', () => {
     });
     expect(fp1).toBe(fp2);
     expect(fp1).not.toBe(fpDifferentStanding);
+  });
+
+  it('holds instead of coercing to 0 when current-period or boundary catalog unit rate is missing', () => {
+    // 1. Prorating contract with missing current-period rate (`null`) -> held with missing_price_evidence.
+    const missingCurrentRatePlan = planMarketplaceQuantityApplicationPure({
+      tenant: 'tenant-1',
+      bindingId: 'binding-1',
+      clientContractId: 'cc-a',
+      contractLineId: 'line-1',
+      serviceId: 'svc-1',
+      configId: 'cfg-1',
+      quantityAuthority: 'assigned',
+      bindingStatus: 'active',
+      enableProration: true,
+      periodStartDate: '2026-01-01',
+      periodEndDate: '2026-02-01',
+      baselineQuantity: 10,
+      currentBoundaryQuantity: 10,
+      currentPeriodUnitRateCents: null,
+      preservedBoundaryPricePolicy: 'catalog',
+      preservedBoundaryUnitRateCents: null,
+      nextBoundaryCatalogUnitRateCents: 10000,
+      recurringUnitKind: 'product',
+      currencyCode: 'USD',
+      holdDecision: makeClearHold(),
+      authoritativeQuantityStatus: 'available',
+      proposedQuantity: '12.000000',
+    });
+    expect(missingCurrentRatePlan.decision).toBe('held');
+    expect(missingCurrentRatePlan.holdReasons.map((r) => r.code)).toContain('missing_price_evidence');
+    expect(missingCurrentRatePlan.nonZeroAdjustments).toEqual([]);
+
+    // 2. Boundary-only catalog-priced product with missing next-boundary catalog price -> held.
+    const missingBoundaryRatePlan = planMarketplaceQuantityApplicationPure({
+      tenant: 'tenant-1',
+      bindingId: 'binding-1',
+      clientContractId: 'cc-a',
+      contractLineId: 'line-1',
+      serviceId: 'svc-1',
+      configId: 'cfg-1',
+      quantityAuthority: 'assigned',
+      bindingStatus: 'active',
+      enableProration: false,
+      periodStartDate: '2026-01-01',
+      periodEndDate: '2026-02-01',
+      baselineQuantity: 10,
+      currentBoundaryQuantity: 10,
+      currentPeriodUnitRateCents: null,
+      preservedBoundaryPricePolicy: 'catalog',
+      preservedBoundaryUnitRateCents: null,
+      nextBoundaryCatalogUnitRateCents: null,
+      recurringUnitKind: 'product',
+      currencyCode: 'USD',
+      holdDecision: makeClearHold(),
+      authoritativeQuantityStatus: 'available',
+      proposedQuantity: '12.000000',
+    });
+    expect(missingBoundaryRatePlan.decision).toBe('held');
+    expect(missingBoundaryRatePlan.holdReasons.map((r) => r.code)).toContain('missing_price_evidence');
   });
 });
 

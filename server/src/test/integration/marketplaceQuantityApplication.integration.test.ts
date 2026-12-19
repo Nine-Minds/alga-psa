@@ -13,7 +13,11 @@ import knex, { type Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { BillingEngine } from '@alga-psa/billing/services';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
-import { scheduleRecurringUnitRevisionInTransaction } from '@alga-psa/billing/lib/billing/seatRevisions';
+import {
+  resolveEffectiveSeatPricing,
+  scheduleRecurringUnitRevisionInTransaction,
+  validateProspectivePricingBoundary,
+} from '@alga-psa/billing/lib/billing/seatRevisions';
 import { reconcileContractChangeAdjustmentsForInvoice } from '@alga-psa/billing/lib/billing/reconcileContractChangeAdjustments';
 import { enrichContractChangeDescriptions } from '@alga-psa/billing/lib/billing/contractChangeInvoiceProjection.server';
 import { prorateRecurringCoverageByDays } from '@alga-psa/shared/billingClients/coverageProration';
@@ -1491,5 +1495,517 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
     expect(catApplied.preservedUnitRateCents).toBeNull();
     expect(catApplied.revision?.price_policy).toBe('catalog');
     expect(catApplied.revision?.unit_rate_cents).toBeNull();
+  }, 120_000);
+
+  it('orders effective_period_start DESC ahead of client_contract_id across BillingEngine, S8 reconciliation, and seat pricing', async () => {
+    const tenant = await createTenant(db, `S10 Rev Precedence ${randomUUID().slice(0, 6)}`);
+    const fx = await seedSharedTemplatePoolScenario(db, tenant, {
+      suffix: 'prec1',
+      enableProration: true,
+      baselineQuantity: 10,
+      unitRateCents: 10000,
+      pricePolicy: 'override',
+    });
+
+    // Add March 2026 billing cycles for both clients.
+    const marCycleAId = randomUUID();
+    const marCycleBId = randomUUID();
+    await seedBillingCycle(db, tenant, {
+      billing_cycle_id: marCycleAId,
+      tenant,
+      client_id: fx.clientAId,
+      billing_cycle: 'monthly',
+      effective_date: '2026-03-01T00:00:00Z',
+      period_start_date: '2026-03-01T00:00:00Z',
+      period_end_date: '2026-04-01T00:00:00Z',
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    await seedBillingCycle(db, tenant, {
+      billing_cycle_id: marCycleBId,
+      tenant,
+      client_id: fx.clientBId,
+      billing_cycle: 'monthly',
+      effective_date: '2026-03-01T00:00:00Z',
+      period_start_date: '2026-03-01T00:00:00Z',
+      period_end_date: '2026-04-01T00:00:00Z',
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+
+    // Seed:
+    //  1) Line-wide revision at 2026-02-01 (11 seats @ $100)
+    //  2) Assignment-scoped revision for Client A at 2026-02-01 (15 seats @ $100)
+    //  3) Newer line-wide revision at 2026-03-01 (18 seats @ $110 — e.g. later repricing / manual boundary edit)
+    await db.transaction(async (trx) => {
+      const lineFeb = await scheduleRecurringUnitRevisionInTransaction({
+        trx,
+        tenant,
+        userId: 'ops-manual',
+        contractLineId: fx.sharedLineId,
+        serviceId: fx.product.serviceId,
+        configId: fx.sharedConfigId,
+        clientContractId: null,
+        kind: 'product',
+        quantity: 11,
+        pricePolicy: 'override',
+        unitRateCents: 10000,
+        effectivePeriodStart: '2026-02-01',
+        allowMidPeriod: false,
+        expectedVersion: null,
+      });
+      expect(lineFeb.ok).toBe(true);
+
+      const assignAFeb = await scheduleRecurringUnitRevisionInTransaction({
+        trx,
+        tenant,
+        userId: 'ops-s10',
+        contractLineId: fx.sharedLineId,
+        serviceId: fx.product.serviceId,
+        configId: fx.sharedConfigId,
+        clientContractId: fx.clientContractAId,
+        kind: 'product',
+        quantity: 15,
+        pricePolicy: 'override',
+        unitRateCents: 10000,
+        effectivePeriodStart: '2026-02-01',
+        allowMidPeriod: false,
+        expectedVersion: null,
+      });
+      expect(assignAFeb.ok).toBe(true);
+
+      const lineMar = await scheduleRecurringUnitRevisionInTransaction({
+        trx,
+        tenant,
+        userId: 'ops-s7-reprice',
+        contractLineId: fx.sharedLineId,
+        serviceId: fx.product.serviceId,
+        configId: fx.sharedConfigId,
+        clientContractId: null,
+        kind: 'product',
+        quantity: 18,
+        pricePolicy: 'override',
+        unitRateCents: 11000,
+        effectivePeriodStart: '2026-03-01',
+        allowMidPeriod: false,
+        expectedVersion: null,
+      });
+      expect(lineMar.ok).toBe(true);
+    });
+
+    // (a) Same boundary date (2026-02-01): assignment-scoped revision (15) wins for Client A;
+    //     sibling Client B sees line-wide (11) and is completely isolated from Client A.
+    const febBillingA = await runBillingPreview(
+      db,
+      tenant,
+      fx.clientAId,
+      '2026-02-01',
+      '2026-03-01',
+      fx.clientACycleIds['2026-02-01'],
+    );
+    const febBillingB = await runBillingPreview(
+      db,
+      tenant,
+      fx.clientBId,
+      '2026-02-01',
+      '2026-03-01',
+      fx.clientBCycleIds['2026-02-01'],
+    );
+    expect(febBillingA.charges.reduce((s, c) => s + Number(c.total), 0)).toBe(15 * 10000);
+    expect(febBillingB.charges.reduce((s, c) => s + Number(c.total), 0)).toBe(11 * 10000);
+
+    const febReconA = await reconcileContractItemBindingForPeriod(db, tenant, {
+      bindingId: fx.bindingA.binding_id,
+      periodStart: '2026-02-01T00:00:00.000Z',
+      periodEnd: '2026-03-01T00:00:00.000Z',
+    });
+    const febReconB = await reconcileContractItemBindingForPeriod(db, tenant, {
+      bindingId: fx.bindingB.binding_id,
+      periodStart: '2026-02-01T00:00:00.000Z',
+      periodEnd: '2026-03-01T00:00:00.000Z',
+    });
+    expect(febReconA.contractedQuantity).toBe('15.000000');
+    expect(febReconB.contractedQuantity).toBe('11.000000');
+
+    const febSeatA = await db.transaction((trx) =>
+      resolveEffectiveSeatPricing({
+        trx,
+        tenant,
+        contractLineId: fx.sharedLineId,
+        serviceId: fx.product.serviceId,
+        configId: fx.sharedConfigId,
+        boundary: '2026-02-01',
+        clientContractId: fx.clientContractAId,
+      }),
+    );
+    expect(febSeatA).toEqual({ quantity: 15, unitRateCents: 10000 });
+
+    // (b) Later boundary date (2026-03-01): newer line-wide revision (18 @ $110) wins over older
+    //     assignment-scoped revision (2026-02-01) across BillingEngine, S8 reconciliation, and seat pricing.
+    const marBillingA = await runBillingPreview(
+      db,
+      tenant,
+      fx.clientAId,
+      '2026-03-01',
+      '2026-04-01',
+      marCycleAId,
+    );
+    const marBillingB = await runBillingPreview(
+      db,
+      tenant,
+      fx.clientBId,
+      '2026-03-01',
+      '2026-04-01',
+      marCycleBId,
+    );
+    expect(marBillingA.charges.reduce((s, c) => s + Number(c.total), 0)).toBe(18 * 11000);
+    expect(marBillingB.charges.reduce((s, c) => s + Number(c.total), 0)).toBe(18 * 11000);
+
+    const marReconA = await reconcileContractItemBindingForPeriod(db, tenant, {
+      bindingId: fx.bindingA.binding_id,
+      periodStart: '2026-03-01T00:00:00.000Z',
+      periodEnd: '2026-04-01T00:00:00.000Z',
+    });
+    const marReconB = await reconcileContractItemBindingForPeriod(db, tenant, {
+      bindingId: fx.bindingB.binding_id,
+      periodStart: '2026-03-01T00:00:00.000Z',
+      periodEnd: '2026-04-01T00:00:00.000Z',
+    });
+    expect(marReconA.contractedQuantity).toBe('18.000000');
+    expect(marReconB.contractedQuantity).toBe('18.000000');
+
+    const marSeatA = await db.transaction((trx) =>
+      resolveEffectiveSeatPricing({
+        trx,
+        tenant,
+        contractLineId: fx.sharedLineId,
+        serviceId: fx.product.serviceId,
+        configId: fx.sharedConfigId,
+        boundary: '2026-03-01',
+        clientContractId: fx.clientContractAId,
+      }),
+    );
+    expect(marSeatA).toEqual({ quantity: 18, unitRateCents: 11000 });
+  }, 120_000);
+
+  it('keeps preview and apply consistent (held with missing_price_evidence, zero writes) when catalog price is missing', async () => {
+    const tenant = await createTenant(db, `S10 Missing Catalog Rate ${randomUUID().slice(0, 6)}`);
+    const fxProrate = await seedSharedTemplatePoolScenario(db, tenant, {
+      suffix: 'nocatp',
+      enableProration: true,
+      baselineQuantity: 10,
+      unitRateCents: 10000,
+      pricePolicy: 'catalog',
+    });
+    const fxBoundary = await seedSharedTemplatePoolScenario(db, tenant, {
+      suffix: 'nocatb',
+      enableProration: false,
+      baselineQuantity: 10,
+      unitRateCents: 10000,
+      pricePolicy: 'catalog',
+    });
+
+    // Remove all catalog prices covering Jan/Feb 2026 so resolvedUnitRateCents === null.
+    await tenantDb(db, tenant)
+      .table('service_prices')
+      .whereIn('service_id', [fxProrate.product.serviceId, fxBoundary.product.serviceId])
+      .delete();
+    await tenantDb(db, tenant)
+      .table('service_catalog')
+      .whereIn('service_id', [fxProrate.product.serviceId, fxBoundary.product.serviceId])
+      .update({ default_rate: null });
+
+    for (const fx of [fxProrate, fxBoundary]) {
+      await applyIdentityPartitionResolver(db, tenant, {
+        poolSubjectMappingId: fx.poolMapping.subject_mapping_id,
+        effectiveAt: '2026-01-01T00:00:00.000Z',
+        effectiveDateBasis: 'source_effective',
+        observedAt: '2026-01-01T00:05:00.000Z',
+        subjects: [
+          { allocationSubjectKey: `u-${fx.product.serviceId}@nocat.test`, quantity: '12.000000', unit: 'seat' },
+        ],
+        resolver: makePartitionResolver({
+          [`u-${fx.product.serviceId}@nocat.test`]: { status: 'unique', clientId: fx.clientAId },
+        }),
+      });
+
+      const preview = await previewMarketplaceContractItemQuantity(db, tenant, {
+        bindingId: fx.bindingA.binding_id,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-02-01',
+      });
+      expect(preview.plan.decision).toBe('held');
+      expect(preview.plan.holdReasons.map((r) => r.code)).toContain('missing_price_evidence');
+      expect(preview.plan.nonZeroAdjustments).toEqual([]);
+
+      const applied = await applyMarketplaceContractItemQuantity(db, tenant, {
+        bindingId: fx.bindingA.binding_id,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-02-01',
+      });
+      expect(applied.status).toBe('held');
+      expect(applied.mutated).toBe(false);
+      expect(applied.holdReasons.map((r) => r.code)).toContain('missing_price_evidence');
+      expect(
+        await tenantDb(db, tenant)
+          .table('contract_line_unit_pricing_revisions')
+          .where({ contract_line_id: fx.sharedLineId }),
+      ).toHaveLength(0);
+    }
+  }, 120_000);
+
+  it('resolves independent mid-period and boundary schedules on a shared template when sibling clients have different billing cycles and materialized recurring_service_periods exist', async () => {
+    const tenant = await createTenant(db, `S10 Multi Cycle Template ${randomUUID().slice(0, 6)}`);
+    const fx = await seedSharedTemplatePoolScenario(db, tenant, {
+      suffix: 'mcyc1',
+      enableProration: true,
+      baselineQuantity: 10,
+      unitRateCents: 10000,
+      pricePolicy: 'override',
+    });
+
+    // Replace Client B's billing cycles with a 15th-to-15th monthly cadence (2026-01-15..2026-02-15, 2026-02-15..2026-03-15),
+    // while Client A stays on 1st-to-1st WITH materialized recurring_service_periods on the shared obligation_id!
+    await tenantDb(db, tenant)
+      .table('client_billing_cycles')
+      .where({ client_id: fx.clientBId })
+      .delete();
+    await seedBillingCycle(db, tenant, {
+      billing_cycle_id: randomUUID(),
+      tenant,
+      client_id: fx.clientBId,
+      billing_cycle: 'monthly',
+      effective_date: '2026-01-15T00:00:00Z',
+      period_start_date: '2026-01-15T00:00:00Z',
+      period_end_date: '2026-02-15T00:00:00Z',
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    await seedBillingCycle(db, tenant, {
+      billing_cycle_id: randomUUID(),
+      tenant,
+      client_id: fx.clientBId,
+      billing_cycle: 'monthly',
+      effective_date: '2026-02-15T00:00:00Z',
+      period_start_date: '2026-02-15T00:00:00Z',
+      period_end_date: '2026-03-15T00:00:00Z',
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+
+    // Materialize Client A's 1st-to-1st recurring_service_periods rows on the shared contract_line_id.
+    // Note: Client B's boundary 2026-02-15 falls strictly inside Client A's 2026-02-01..2026-03-01 row!
+    await tenantDb(db, tenant).table('recurring_service_periods').insert([
+      {
+        tenant,
+        schedule_key: `client:${fx.clientAId}:${fx.sharedLineId}`,
+        period_key: '2026-01-01/2026-02-01',
+        revision: 1,
+        obligation_id: fx.sharedLineId,
+        charge_family: 'product',
+        cadence_owner: 'client',
+        due_position: 'advance',
+        service_period_start: '2026-01-01',
+        service_period_end: '2026-02-01',
+        invoice_window_start: '2026-01-01',
+        invoice_window_end: '2026-02-01',
+        lifecycle_state: 'generated',
+        provenance_kind: 'generated',
+        source_rule_version: 'client_cadence:v1',
+      },
+      {
+        tenant,
+        schedule_key: `client:${fx.clientAId}:${fx.sharedLineId}`,
+        period_key: '2026-02-01/2026-03-01',
+        revision: 1,
+        obligation_id: fx.sharedLineId,
+        charge_family: 'product',
+        cadence_owner: 'client',
+        due_position: 'advance',
+        service_period_start: '2026-02-01',
+        service_period_end: '2026-03-01',
+        invoice_window_start: '2026-02-01',
+        invoice_window_end: '2026-03-01',
+        lifecycle_state: 'generated',
+        provenance_kind: 'generated',
+        source_rule_version: 'client_cadence:v1',
+      },
+    ]);
+
+    // Seed pool allocations for Client B: 10 seats on Jan 15, then +3 seats on Jan 25 (21/31 days until Feb 15).
+    const subjects = Array.from({ length: 13 }, (_, i) => ({
+      allocationSubjectKey: `mcyc-u${i + 1}@mcyc.test`,
+      quantity: '1.000000',
+      unit: 'seat',
+    }));
+    const jan15Map: Record<string, { status: 'unique'; clientId: string }> = {};
+    for (let i = 0; i < 13; i += 1) {
+      jan15Map[subjects[i].allocationSubjectKey] = {
+        status: 'unique',
+        clientId: i < 10 ? fx.clientBId : fx.clientAId,
+      };
+    }
+    await applyIdentityPartitionResolver(db, tenant, {
+      poolSubjectMappingId: fx.poolMapping.subject_mapping_id,
+      effectiveAt: '2026-01-15T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-15T00:05:00.000Z',
+      subjects,
+      resolver: makePartitionResolver(jan15Map),
+    });
+
+    const jan25Map = { ...jan15Map };
+    jan25Map['mcyc-u11@mcyc.test'] = { status: 'unique', clientId: fx.clientBId };
+    jan25Map['mcyc-u12@mcyc.test'] = { status: 'unique', clientId: fx.clientBId };
+    jan25Map['mcyc-u13@mcyc.test'] = { status: 'unique', clientId: fx.clientBId };
+    await applyIdentityPartitionResolver(db, tenant, {
+      poolSubjectMappingId: fx.poolMapping.subject_mapping_id,
+      effectiveAt: '2026-01-25T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-25T00:05:00.000Z',
+      subjects: subjects.slice(10, 13),
+      resolver: makePartitionResolver(jan25Map),
+    });
+
+    // Boundary validation accepts Client B's canonical 2026-02-15 boundary despite Client A's
+    // 2026-02-01..2026-03-01 materialized row, and rejects Client A's 2026-02-01 boundary for Client B.
+    const validB = await db.transaction((trx) =>
+      validateProspectivePricingBoundary(trx, tenant, fx.sharedLineId, '2026-02-15', fx.clientContractBId),
+    );
+    const invalidB = await db.transaction((trx) =>
+      validateProspectivePricingBoundary(trx, tenant, fx.sharedLineId, '2026-02-01', fx.clientContractBId),
+    );
+    expect(validB).toBeNull();
+    expect(invalidB).toContain('canonical service-period boundary');
+
+    // Apply mid-period quantity change for Client B over its 2026-01-15..2026-02-15 cycle.
+    const appliedB = await applyMarketplaceContractItemQuantity(db, tenant, {
+      bindingId: fx.bindingB.binding_id,
+      periodStart: '2026-01-15',
+      periodEnd: '2026-02-15',
+      actorUserId: 'ops-mcyc',
+    });
+    expect(appliedB.status).toBe('applied');
+    expect(appliedB.canonicalBoundary).toBe('2026-02-15');
+    expect(appliedB.standingQuantity).toBe(13);
+    expect(appliedB.nonZeroAdjustments).toHaveLength(1);
+    expect(appliedB.nonZeroAdjustments[0].coveredDays).toBe(21);
+    expect(appliedB.nonZeroAdjustments[0].fullPeriodDays).toBe(31);
+    expect(appliedB.totalAdjustmentCents).toBe(prorateRecurringCoverageByDays(3 * 10000, 21, 31));
+
+    // Finalizing an invoice on Client A does NOT block Client B's boundary,
+    // while finalizing an invoice on Client B DOES block Client B's boundary.
+    const invAId = randomUUID();
+    const chgAId = randomUUID();
+    await tenantDb(db, tenant).table('invoices').insert({
+      tenant,
+      invoice_id: invAId,
+      invoice_number: `INV-A-${invAId.slice(0, 6)}`,
+      invoice_date: '2026-02-01T00:00:00Z',
+      due_date: '2026-02-15T00:00:00Z',
+      billing_period_start: '2026-01-01T00:00:00Z',
+      billing_period_end: '2026-02-01T00:00:00Z',
+      subtotal: 100000,
+      tax: 0,
+      total_amount: 100000,
+      status: 'finalized',
+      finalized_at: db.fn.now(),
+      client_id: fx.clientAId,
+      client_contract_id: fx.clientContractAId,
+      currency_code: 'USD',
+      is_manual: false,
+    });
+    await tenantDb(db, tenant).table('invoice_charges').insert({
+      tenant,
+      item_id: chgAId,
+      invoice_id: invAId,
+      service_id: fx.product.serviceId,
+      client_contract_id: fx.clientContractAId,
+      description: 'Client A Feb finalized',
+      quantity: 10,
+      unit_price: 10000,
+      net_amount: 100000,
+      total_price: 100000,
+      tax_amount: 0,
+      tax_rate: 0,
+      is_manual: false,
+      is_discount: false,
+      is_taxable: false,
+    });
+    await tenantDb(db, tenant).table('invoice_charge_details').insert({
+      tenant,
+      item_detail_id: randomUUID(),
+      item_id: chgAId,
+      service_id: fx.product.serviceId,
+      config_id: fx.sharedConfigId,
+      quantity: 10,
+      rate: 10000,
+      service_period_start: '2026-02-01',
+      service_period_end: '2026-02-28',
+      billing_timing: 'advance',
+    });
+
+    // Client B's 2026-02-15 boundary is STILL unblocked despite Client A's finalized Feb invoice!
+    expect(
+      await db.transaction((trx) =>
+        validateProspectivePricingBoundary(trx, tenant, fx.sharedLineId, '2026-02-15', fx.clientContractBId),
+      ),
+    ).toBeNull();
+
+    // Now finalize an invoice for Client B covering 2026-02-15..2026-03-14 -> Client B's 2026-02-15 boundary IS blocked!
+    const invBId = randomUUID();
+    const chgBId = randomUUID();
+    await tenantDb(db, tenant).table('invoices').insert({
+      tenant,
+      invoice_id: invBId,
+      invoice_number: `INV-B-${invBId.slice(0, 6)}`,
+      invoice_date: '2026-02-15T00:00:00Z',
+      due_date: '2026-03-01T00:00:00Z',
+      billing_period_start: '2026-02-15T00:00:00Z',
+      billing_period_end: '2026-03-15T00:00:00Z',
+      subtotal: 130000,
+      tax: 0,
+      total_amount: 130000,
+      status: 'finalized',
+      finalized_at: db.fn.now(),
+      client_id: fx.clientBId,
+      client_contract_id: fx.clientContractBId,
+      currency_code: 'USD',
+      is_manual: false,
+    });
+    await tenantDb(db, tenant).table('invoice_charges').insert({
+      tenant,
+      item_id: chgBId,
+      invoice_id: invBId,
+      service_id: fx.product.serviceId,
+      client_contract_id: fx.clientContractBId,
+      description: 'Client B Feb 15 finalized',
+      quantity: 13,
+      unit_price: 10000,
+      net_amount: 130000,
+      total_price: 130000,
+      tax_amount: 0,
+      tax_rate: 0,
+      is_manual: false,
+      is_discount: false,
+      is_taxable: false,
+    });
+    await tenantDb(db, tenant).table('invoice_charge_details').insert({
+      tenant,
+      item_detail_id: randomUUID(),
+      item_id: chgBId,
+      service_id: fx.product.serviceId,
+      config_id: fx.sharedConfigId,
+      quantity: 13,
+      rate: 10000,
+      service_period_start: '2026-02-15',
+      service_period_end: '2026-03-14',
+      billing_timing: 'advance',
+    });
+
+    const blockedB = await db.transaction((trx) =>
+      validateProspectivePricingBoundary(trx, tenant, fx.sharedLineId, '2026-02-15', fx.clientContractBId),
+    );
+    expect(blockedB).toContain('already-billed');
   }, 120_000);
 });

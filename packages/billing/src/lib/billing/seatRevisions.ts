@@ -163,6 +163,20 @@ export async function resolveNextUnbilledSeatBoundary(params: {
   return toBoundaryDay(nextUnbilled.service_period_start);
 }
 
+async function hasMultipleActiveAssignments(
+  trx: Knex.Transaction,
+  tenant: string,
+  contractId: string | null | undefined,
+): Promise<boolean> {
+  if (!contractId) return false;
+  const rows = await tenantDb(trx, tenant)
+    .table('client_contracts')
+    .where({ contract_id: contractId, is_active: true })
+    .limit(2)
+    .select('client_contract_id');
+  return rows.length > 1;
+}
+
 /**
  * Reject an effective boundary that falls inside an already-billed or
  * finalizing period: the change would rewrite an invoiced period. A boundary
@@ -182,7 +196,8 @@ export async function rejectBilledSeatBoundary(params: {
   if (clientContractId) {
     const assignment = await db.table('client_contracts')
       .where({ client_contract_id: clientContractId })
-      .first<{ client_id: string } | undefined>('client_id');
+      .first<{ client_id: string; contract_id: string } | undefined>('client_id', 'contract_id');
+    const sharedTemplate = await hasMultipleActiveAssignments(trx, tenant, assignment?.contract_id);
     const periodQuery = db.table('recurring_service_periods as rsp');
     db.tenantJoin(periodQuery, 'invoices as inv', 'inv.invoice_id', 'rsp.invoice_id', { type: 'left' });
     conflicting = await periodQuery
@@ -190,9 +205,17 @@ export async function rejectBilledSeatBoundary(params: {
       .whereIn('rsp.lifecycle_state', ['billed', 'locked'])
       .where('rsp.service_period_end', '>', effectivePeriodStart)
       .where(function () {
-        this.whereNull('rsp.invoice_id');
-        if (assignment?.client_id) {
-          this.orWhere('inv.client_id', assignment.client_id);
+        if (sharedTemplate) {
+          if (assignment?.client_id) {
+            this.where('inv.client_id', assignment.client_id);
+          } else {
+            this.whereRaw('1 = 0');
+          }
+        } else {
+          this.whereNull('rsp.invoice_id');
+          if (assignment?.client_id) {
+            this.orWhere('inv.client_id', assignment.client_id);
+          }
         }
       })
       .first('rsp.record_id');
@@ -275,16 +298,17 @@ export async function resolveEffectiveSeatPricing(params: {
     })
     .where('effective_period_start', '<=', boundary);
   if (clientContractId) {
-    revQuery
-      .where(function () {
-        this.whereNull('client_contract_id').orWhere('client_contract_id', clientContractId);
-      })
-      .orderByRaw('CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC');
+    revQuery.where(function () {
+      this.whereNull('client_contract_id').orWhere('client_contract_id', clientContractId);
+    });
   } else {
     revQuery.whereNull('client_contract_id');
   }
+  revQuery.orderBy('effective_period_start', 'desc');
+  if (clientContractId) {
+    revQuery.orderByRaw('CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC');
+  }
   const revision = await revQuery
-    .orderBy('effective_period_start', 'desc')
     .orderBy('version', 'desc')
     .orderBy('created_at', 'desc')
     .first<{ quantity: number; unit_rate_cents: number | string } | undefined>(
@@ -337,13 +361,29 @@ export async function validateProspectivePricingBoundary(
   if (assignments.length && !assignments.some(a => toBoundaryDay(a.start_date) <= boundary && (!a.end_date || toBoundaryDay(a.end_date) >= boundary))) {
     return 'The contract assignment is not effective at this boundary.';
   }
-  const periods = await db.table('recurring_service_periods').where('obligation_id', lineId)
-    .whereNotIn('lifecycle_state', ['superseded', 'archived']).orderBy('service_period_start').select('*');
-  const known = periods.some(p => toBoundaryDay(p.service_period_start) === boundary || toBoundaryDay(p.service_period_end) === boundary);
-  if (known) return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
-  const last = periods.at(-1);
-  if (periods.some(p => toBoundaryDay(p.service_period_start) < boundary && boundary < toBoundaryDay(p.service_period_end))) {
-    return 'Choose a service-period boundary; mid-period pricing changes are not supported.';
+
+  // When scoped to a specific client contract assignment with client-owned
+  // cadence (or on a shared template with multiple active assignments), resolve
+  // the canonical boundary from that specific assignment's schedule rather than
+  // letting another client's materialized `recurring_service_periods` rows on
+  // `obligation_id = lineId` override or reject it.
+  const sharedTemplate = clientContractId
+    ? await hasMultipleActiveAssignments(trx, tenant, line.contract_id)
+    : false;
+  const useAssignmentScheduleDirectly = Boolean(
+    clientContractId && (line.cadence_owner !== 'contract' || sharedTemplate),
+  );
+
+  let last: { service_period_start?: unknown } | undefined;
+  if (!useAssignmentScheduleDirectly) {
+    const periods = await db.table('recurring_service_periods').where('obligation_id', lineId)
+      .whereNotIn('lifecycle_state', ['superseded', 'archived']).orderBy('service_period_start').select('*');
+    const known = periods.some(p => toBoundaryDay(p.service_period_start) === boundary || toBoundaryDay(p.service_period_end) === boundary);
+    if (known) return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
+    last = periods.at(-1);
+    if (periods.some(p => toBoundaryDay(p.service_period_start) < boundary && boundary < toBoundaryDay(p.service_period_end))) {
+      return 'Choose a service-period boundary; mid-period pricing changes are not supported.';
+    }
   }
   if (line.cadence_owner !== 'contract' && assignments.length) {
     const assignment = assignments.find(a => toBoundaryDay(a.start_date) <= boundary && (!a.end_date || toBoundaryDay(a.end_date) >= boundary))!;
@@ -474,6 +514,57 @@ export async function resolveMidPeriodServicePeriod(params: {
   midDate: string;
   clientContractId?: string | null;
 }): Promise<{ start: string; end: string } | null> {
+  const db = tenantDb(params.trx, params.tenant);
+
+  // When scoped to a specific client assignment whose cadence is client-owned
+  // or shared across multiple active client_contracts on one template, derive
+  // the containing service period from that specific assignment's schedule so
+  // another client's materialized `recurring_service_periods` rows never
+  // override or corrupt this assignment's period boundaries.
+  if (params.clientContractId) {
+    const line = await db.table('contract_lines')
+      .where('contract_line_id', params.contractLineId)
+      .first<{ contract_id: string | null; cadence_owner: string | null } | undefined>(
+        'contract_id',
+        'cadence_owner',
+      );
+    const sharedTemplate = await hasMultipleActiveAssignments(
+      params.trx,
+      params.tenant,
+      line?.contract_id,
+    );
+    if (line?.cadence_owner !== 'contract' || sharedTemplate) {
+      const assignment = await db.table('client_contracts')
+        .where({ client_contract_id: params.clientContractId, is_active: true })
+        .first<{ client_id: string } | undefined>('client_id');
+      if (!assignment) return null;
+      const blockedPeriodQuery = db.table('recurring_service_periods as rsp');
+      db.tenantJoin(blockedPeriodQuery, 'invoices as inv', 'inv.invoice_id', 'rsp.invoice_id', { type: 'left' });
+      const blocked = await blockedPeriodQuery
+        .where('rsp.obligation_id', params.contractLineId)
+        .whereIn('rsp.lifecycle_state', ['billed', 'locked'])
+        .where('rsp.service_period_start', '<=', params.midDate)
+        .andWhere('rsp.service_period_end', '>', params.midDate)
+        .where(function () {
+          if (sharedTemplate) {
+            this.where('inv.client_id', assignment.client_id);
+          } else {
+            this.whereNull('rsp.invoice_id').orWhere('inv.client_id', assignment.client_id);
+          }
+        })
+        .first('rsp.record_id');
+      if (blocked) return null;
+
+      return resolveClientAssignmentServicePeriodForDate({
+        trx: params.trx,
+        tenant: params.tenant,
+        contractLineId: params.contractLineId,
+        clientContractId: params.clientContractId,
+        midDate: params.midDate,
+      });
+    }
+  }
+
   const period = await tenantScopedTable(params.trx, params.tenant, 'recurring_service_periods')
     .where({ tenant: params.tenant, obligation_id: params.contractLineId })
     .whereNotIn('lifecycle_state', ['billed', 'locked', 'superseded', 'archived'])
@@ -492,10 +583,7 @@ export async function resolveMidPeriodServicePeriod(params: {
   }
   if (!params.clientContractId) return null;
 
-  // Shared templates may not carry materialized recurring_service_periods rows.
-  // Confirm no billed/locked recurring_service_periods row blocks this client,
-  // then derive the containing period from the assignment's billing schedule.
-  const db = tenantDb(params.trx, params.tenant);
+  // Fallback for single-client contract-owned cadence without materialized periods.
   const assignment = await db.table('client_contracts')
     .where({ client_contract_id: params.clientContractId })
     .first<{ client_id: string } | undefined>('client_id');

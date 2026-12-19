@@ -112,9 +112,12 @@ export interface PlanMarketplaceQuantityApplicationInput {
   readonly periodEndDate: string;
   readonly baselineQuantity: number;
   readonly currentBoundaryQuantity: number;
-  readonly currentPeriodUnitRateCents: number;
+  readonly currentPeriodUnitRateCents: number | null;
   readonly preservedBoundaryPricePolicy: 'override' | 'catalog';
   readonly preservedBoundaryUnitRateCents: number | null;
+  readonly nextBoundaryCatalogUnitRateCents?: number | null;
+  readonly recurringUnitKind?: 'product' | 'service';
+  readonly currencyCode?: string;
   readonly holdDecision: MarketplaceContractItemBillingHold;
   readonly authoritativeQuantityStatus: MarketplaceQuantityEvidenceStatus;
   readonly proposedQuantity: string | null;

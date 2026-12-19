@@ -276,15 +276,15 @@ function effectiveUnitPricingRevision(
       );
     })
     .sort((a, b) => {
-      const byScope =
-        Number((b.client_contract_id ?? null) !== null) -
-        Number((a.client_contract_id ?? null) !== null);
-      if (byScope !== 0) return byScope;
       const byDate = compareCalendarDates(
         toCalendarDate(b.effective_period_start),
         toCalendarDate(a.effective_period_start),
       );
       if (byDate !== 0) return byDate;
+      const byScope =
+        Number((b.client_contract_id ?? null) !== null) -
+        Number((a.client_contract_id ?? null) !== null);
+      if (byScope !== 0) return byScope;
       const byVersion = Number(b.version ?? 1) - Number(a.version ?? 1);
       if (byVersion !== 0) return byVersion;
       return compareCalendarDates(

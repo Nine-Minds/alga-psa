@@ -66,11 +66,6 @@ exports.up = async function up(knex) {
       ON ${REVISIONS} (tenant, client_contract_id, contract_line_id, service_id, config_id, effective_period_start)
       WHERE client_contract_id IS NOT NULL
     `);
-    await knex.raw(`
-      CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_cl_unit_pricing_revisions_assignment_lookup
-      ON ${REVISIONS} (tenant, client_contract_id, contract_line_id, service_id, config_id, effective_period_start)
-      WHERE client_contract_id IS NOT NULL
-    `);
     if (await hasConstraint(knex, REVISIONS, 'contract_line_unit_pricing_revisions_effective_unique')) {
       await inLockBoundedTransaction(knex, async (trx) => {
         await trx.raw(
@@ -125,7 +120,6 @@ exports.down = async function down(knex) {
   }
 
   if (await knex.schema.hasTable(REVISIONS)) {
-    await knex.raw('DROP INDEX IF EXISTS idx_cl_unit_pricing_revisions_assignment_lookup');
     await knex.raw('DROP INDEX IF EXISTS ux_cl_unit_pricing_revisions_assignment_effective');
     await knex.raw('DROP INDEX IF EXISTS ux_cl_unit_pricing_revisions_line_effective');
     if (!(await hasConstraint(knex, REVISIONS, 'contract_line_unit_pricing_revisions_effective_unique'))) {

@@ -212,12 +212,15 @@ export function filterRevisionsForAssignment<
 }
 
 /**
- * Latest revision effective at/before `boundary`. Assignment-scoped revisions
- * matching `options.clientContractId` take precedence over line-wide
- * (`clientContractId == null`) revisions and are invisible to sibling
- * assignments. Within the same scope, later effective dates win; ties fall back
- * to higher concurrency version, then most recently created row. Returns null
- * when no revision applies yet, which means the item keeps its baseline.
+ * Latest revision effective at/before `boundary`. Later effective dates win
+ * across scopes so a newer line-wide revision (e.g. a later repricing or manual
+ * boundary edit) is never permanently shadowed by an older assignment-scoped
+ * revision. On identical `effectivePeriodStart` dates, an assignment-scoped
+ * revision matching `options.clientContractId` wins over a line-wide
+ * (`clientContractId == null`) revision; sibling assignments' rows are always
+ * invisible. Remaining ties fall back to higher concurrency version, then most
+ * recently created row. Returns null when no revision applies yet, which means
+ * the item keeps its baseline.
  */
 export function selectLatestApplicableRevision(
   revisions: readonly RecurringUnitRevisionCandidate[],
@@ -228,26 +231,26 @@ export function selectLatestApplicableRevision(
   const visible = filterRevisionsForAssignment(revisions, options?.clientContractId);
   let best: RecurringUnitRevisionCandidate | null = null;
   for (const revision of visible) {
-    if (normalizeRecurringBoundary(revision.effectivePeriodStart) > asOf) {
+    const candidateStart = normalizeRecurringBoundary(revision.effectivePeriodStart);
+    if (candidateStart > asOf) {
       continue;
     }
     if (!best) {
       best = revision;
       continue;
     }
-    const candidateScoped = (revision.clientContractId ?? null) !== null;
-    const bestScoped = (best.clientContractId ?? null) !== null;
-    if (candidateScoped !== bestScoped) {
-      if (candidateScoped) best = revision;
-      continue;
-    }
-    const candidateStart = normalizeRecurringBoundary(revision.effectivePeriodStart);
     const bestStart = normalizeRecurringBoundary(best.effectivePeriodStart);
     if (candidateStart > bestStart) {
       best = revision;
       continue;
     }
     if (candidateStart < bestStart) {
+      continue;
+    }
+    const candidateScoped = (revision.clientContractId ?? null) !== null;
+    const bestScoped = (best.clientContractId ?? null) !== null;
+    if (candidateScoped !== bestScoped) {
+      if (candidateScoped) best = revision;
       continue;
     }
     if (revision.version > best.version) {

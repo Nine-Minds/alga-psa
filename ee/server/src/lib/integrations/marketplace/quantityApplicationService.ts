@@ -27,7 +27,6 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { IContractLineUnitPricingRevision } from '@alga-psa/types';
 import { lockTenantBilling } from '@alga-psa/billing/lib/billing/billingMutationLock';
 import {
-  resolveEffectiveRecurringUnitPricingInTransaction,
   resolveRecurringUnitDisplayPricing,
   scheduleRecurringUnitRevisionInTransaction,
 } from '@alga-psa/billing/lib/billing/seatRevisions';
@@ -755,7 +754,7 @@ async function prepareApplicationState(
     clientContractId: binding.client_contract_id,
   });
 
-  const nextBoundaryEffective = await resolveEffectiveRecurringUnitPricingInTransaction({
+  const nextBoundaryEffective = await resolveRecurringUnitDisplayPricing({
     trx,
     tenant,
     contractLineId: binding.contract_line_id,
@@ -821,10 +820,14 @@ async function prepareApplicationState(
       ? existingBoundaryRevision?.unit_rate_cents ?? nextBoundaryEffective.unitRateCents
       : null;
 
-  const currentPeriodUnitRateCents =
-    currentPeriodDisplay.resolvedUnitRateCents ??
-    currentPeriodDisplay.unitRateCents ??
-    0;
+  // Preserve null when no effective unit price covers `periodStartDate` (never
+  // coerce a missing catalog price to 0; planner surfaces a consistent hold).
+  const currentPeriodUnitRateCents: number | null =
+    currentPeriodDisplay.resolvedUnitRateCents;
+  const nextBoundaryCatalogUnitRateCents: number | null =
+    nextBoundaryEffective.catalogUnitRateCents;
+  const currencyCode =
+    currentPeriodDisplay.currencyCode || nextBoundaryEffective.currencyCode || 'USD';
 
   let datedSegments: RecurringUnitMidPeriodSegmentSpec[] | undefined;
   let evidenceSummary: Record<string, unknown> = {
@@ -875,6 +878,9 @@ async function prepareApplicationState(
     currentPeriodUnitRateCents,
     preservedBoundaryPricePolicy,
     preservedBoundaryUnitRateCents,
+    nextBoundaryCatalogUnitRateCents,
+    recurringUnitKind: target.recurringUnitKind,
+    currencyCode,
     holdDecision: reconciliation.holdDecision,
     authoritativeQuantityStatus: reconciliation.authoritativeQuantityStatus,
     proposedQuantity: reconciliation.proposedQuantity,

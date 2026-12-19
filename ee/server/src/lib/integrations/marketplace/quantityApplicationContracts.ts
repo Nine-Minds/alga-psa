@@ -103,12 +103,22 @@ export interface PlanMarketplaceQuantityApplicationInput {
   readonly periodEndDate: string;
   readonly baselineQuantity: number;
   readonly currentBoundaryQuantity: number;
-  /** Effective unit rate at `periodStartDate` used strictly for mid-period proration math. */
-  readonly currentPeriodUnitRateCents: number;
+  /**
+   * Effective unit rate at `periodStartDate` used strictly for mid-period
+   * proration math, or `null` when no effective rate (e.g. missing catalog
+   * price) covers `periodStartDate`. Never coerced to 0.
+   */
+  readonly currentPeriodUnitRateCents: number | null;
   /** Preserved price policy for the next canonical boundary revision at `periodEndDate`. */
   readonly preservedBoundaryPricePolicy: RecurringPricePolicy;
   /** Preserved explicit override rate for `periodEndDate` (null when `catalog`). */
   readonly preservedBoundaryUnitRateCents: number | null;
+  /** Resolved catalog unit rate covering `periodEndDate` (`null` when missing). */
+  readonly nextBoundaryCatalogUnitRateCents?: number | null;
+  /** Recurring-unit target kind (`product` vs `service`) for catalog-price validation. */
+  readonly recurringUnitKind?: 'product' | 'service';
+  /** Contract billing currency used in missing-rate hold messages. */
+  readonly currencyCode?: string;
   readonly holdDecision: MarketplaceContractItemBillingHold;
   readonly authoritativeQuantityStatus: MarketplaceQuantityEvidenceStatus;
   readonly proposedQuantity: string | null;
@@ -499,8 +509,46 @@ export function planMarketplaceQuantityApplicationPure(
     input.proposedQuantity,
     'proposedQuantity',
   );
+  const currencyLabel = input.currencyCode?.trim() || 'contract-currency';
+
+  const makeMissingPriceHold = (message: string): MarketplaceQuantityApplicationPlan => {
+    const missingPriceReason: MarketplaceBillingHoldReason = {
+      code: 'missing_price_evidence',
+      message,
+      affectsQuantityMutation: true,
+      affectsDerivedCharge: false,
+      evidenceRefs: [],
+    };
+    const holdReasons = input.holdDecision.holdReasons.some(
+      (r) => r.code === 'missing_price_evidence' && r.message === message,
+    )
+      ? input.holdDecision.holdReasons
+      : [...input.holdDecision.holdReasons, missingPriceReason];
+    return {
+      ...base,
+      decision: 'held',
+      reason: message,
+      standingQuantity: null,
+      segments: [],
+      nonZeroAdjustments: [],
+      totalAdjustmentCents: 0,
+      holdReasons,
+      applicationFingerprint: null,
+      multiSegmentCalculation: null,
+    };
+  };
 
   if (prorationMode === 'prorated_mid_period') {
+    if (
+      input.currentPeriodUnitRateCents === null ||
+      !Number.isFinite(input.currentPeriodUnitRateCents) ||
+      input.currentPeriodUnitRateCents < 0
+    ) {
+      return makeMissingPriceHold(
+        `No ${currencyLabel} effective unit price covers ${input.periodStartDate} for binding "${input.bindingId}". Add a currency catalog price or set an explicit unit price override before applying prorated quantity changes.`,
+      );
+    }
+
     const rawSegments =
       input.datedSegments && input.datedSegments.length > 0
         ? input.datedSegments
@@ -521,6 +569,17 @@ export function planMarketplaceQuantityApplicationPure(
     });
 
     const resolvedStandingQuantity = multiCalc.standingQuantity;
+    if (
+      input.recurringUnitKind === 'product' &&
+      input.preservedBoundaryPricePolicy === 'catalog' &&
+      resolvedStandingQuantity > 0 &&
+      input.nextBoundaryCatalogUnitRateCents === null
+    ) {
+      return makeMissingPriceHold(
+        `No ${currencyLabel} catalog price covers boundary ${canonicalBoundary} for binding "${input.bindingId}". Add a currency catalog price or set an explicit unit price override before applying quantity changes.`,
+      );
+    }
+
     const requiresWrite =
       resolvedStandingQuantity !== input.currentBoundaryQuantity ||
       multiCalc.nonZeroAdjustments.length > 0 ||
@@ -579,6 +638,17 @@ export function planMarketplaceQuantityApplicationPure(
 
   // Boundary-only mode (`enable_proration = false`): update only standing quantity
   // at the next canonical boundary with zero mid-period true-up adjustments.
+  if (
+    input.recurringUnitKind === 'product' &&
+    input.preservedBoundaryPricePolicy === 'catalog' &&
+    standingQuantity > 0 &&
+    input.nextBoundaryCatalogUnitRateCents === null
+  ) {
+    return makeMissingPriceHold(
+      `No ${currencyLabel} catalog price covers boundary ${canonicalBoundary} for binding "${input.bindingId}". Add a currency catalog price or set an explicit unit price override before applying quantity changes.`,
+    );
+  }
+
   const requiresWrite =
     standingQuantity !== input.currentBoundaryQuantity ||
     Boolean(input.hasExistingPendingAdjustmentsOnBoundaryRevision);

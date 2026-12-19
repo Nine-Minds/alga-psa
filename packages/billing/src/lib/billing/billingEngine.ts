@@ -5422,19 +5422,22 @@ export class BillingEngine {
         })
         .where("effective_period_start", "<=", servicePeriodStart);
       if (clientContractLine.client_contract_id) {
-        fixedRevQuery
-          .where(function () {
-            this.whereNull("client_contract_id").orWhere(
-              "client_contract_id",
-              clientContractLine.client_contract_id,
-            );
-          })
-          .orderByRaw("CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC");
+        fixedRevQuery.where(function () {
+          this.whereNull("client_contract_id").orWhere(
+            "client_contract_id",
+            clientContractLine.client_contract_id,
+          );
+        });
       } else {
         fixedRevQuery.whereNull("client_contract_id");
       }
+      fixedRevQuery.orderBy("effective_period_start", "desc");
+      if (clientContractLine.client_contract_id) {
+        fixedRevQuery.orderByRaw(
+          "CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC",
+        );
+      }
       const revisionRows = (await fixedRevQuery
-        .orderBy("effective_period_start", "desc")
         .orderBy("version", "desc")
         .orderBy("created_at", "desc")) as Array<{
         revision_id: string;
@@ -7627,19 +7630,22 @@ export class BillingEngine {
       })
       .where("effective_period_start", "<=", timingResolution.servicePeriodStart);
     if (clientContractLine.client_contract_id) {
-      recurringRevQuery
-        .where(function () {
-          this.whereNull("client_contract_id").orWhere(
-            "client_contract_id",
-            clientContractLine.client_contract_id,
-          );
-        })
-        .orderByRaw("CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC");
+      recurringRevQuery.where(function () {
+        this.whereNull("client_contract_id").orWhere(
+          "client_contract_id",
+          clientContractLine.client_contract_id,
+        );
+      });
     } else {
       recurringRevQuery.whereNull("client_contract_id");
     }
+    recurringRevQuery.orderBy("effective_period_start", "desc");
+    if (clientContractLine.client_contract_id) {
+      recurringRevQuery.orderByRaw(
+        "CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC",
+      );
+    }
     const recurringUnitRevisionRows = (await recurringRevQuery
-      .orderBy("effective_period_start", "desc")
       .orderBy("version", "desc")
       .orderBy("created_at", "desc")) as Array<{
       revision_id: string;
