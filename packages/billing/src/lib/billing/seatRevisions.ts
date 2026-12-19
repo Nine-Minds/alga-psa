@@ -1,6 +1,7 @@
 import { Knex } from 'knex';
 import { toPlainDate } from '@alga-psa/core';
 import { lockTenantBilling } from './billingMutationLock';
+import { inspectInvoiceEditable } from '../../services/invoiceAdjustmentEditability';
 import { tenantDb } from '@alga-psa/db';
 import { onlyPublishedPriceBookRows } from '../catalog/priceBooks';
 import { getClientBillingCycleAnchor } from '@alga-psa/shared/billingClients/billingSchedule';
@@ -26,9 +27,12 @@ import {
 } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import {
   computeRecurringUnitMidPeriodAdjustment,
+  computeRecurringUnitMultiSegmentAdjustments,
   daysBetweenOnly,
   formatRecurringUnitMidPeriodReason,
   isValidDateOnly,
+  type RecurringUnitDatedSegmentCalculation,
+  type RecurringUnitMidPeriodSegmentSpec,
 } from '@alga-psa/shared/billingClients/recurringUnitMidPeriodAdjustment';
 
 /**
@@ -50,6 +54,56 @@ function tenantScopedTable(
   table: string,
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
+}
+
+const ASSIGNMENT_REVISIONS_TABLE = 'contract_assignment_unit_pricing_revisions';
+const ADJUSTMENT_SEGMENTS_TABLE = 'contract_recurring_unit_adjustment_segments';
+
+async function hasTableSafe(
+  conn: Knex | Knex.Transaction,
+  tableName: string,
+): Promise<boolean> {
+  if (!conn || typeof (conn as Knex).schema?.hasTable !== 'function') return false;
+  try {
+    return await (conn as Knex).schema.hasTable(tableName);
+  } catch {
+    return false;
+  }
+}
+
+function toSortTimestampMs(value: unknown): number {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'string' && value.length > 0) {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
+}
+
+function compareMergedRevisionsDesc(
+  a: {
+    effective_period_start: unknown;
+    client_contract_id?: string | null;
+    version?: number | string | null;
+    created_at?: unknown;
+  },
+  b: {
+    effective_period_start: unknown;
+    client_contract_id?: string | null;
+    version?: number | string | null;
+    created_at?: unknown;
+  },
+): number {
+  const startA = toBoundaryDay(a.effective_period_start);
+  const startB = toBoundaryDay(b.effective_period_start);
+  if (startA !== startB) return startA > startB ? -1 : 1;
+  const scopeA = a.client_contract_id ? 0 : 1;
+  const scopeB = b.client_contract_id ? 0 : 1;
+  if (scopeA !== scopeB) return scopeA - scopeB;
+  const verA = Number(a.version ?? 1);
+  const verB = Number(b.version ?? 1);
+  if (verA !== verB) return verB - verA;
+  return toSortTimestampMs(b.created_at) - toSortTimestampMs(a.created_at);
 }
 
 function toBoundaryDay(value: unknown): string {
@@ -116,20 +170,31 @@ export async function resolveNextUnbilledSeatBoundary(params: {
   trx: Knex.Transaction;
   tenant: string;
   contractLineId: string;
+  clientContractId?: string | null;
 }): Promise<string | null> {
-  const { trx, tenant, contractLineId } = params;
-  const nextUnbilled = await tenantScopedTable(trx, tenant, 'recurring_service_periods')
-    .where({ tenant, obligation_id: contractLineId })
-    .whereNotIn('lifecycle_state', ['billed', 'locked', 'superseded', 'archived'])
-    .orderBy('service_period_start', 'asc')
-    .first<{ service_period_start: unknown }>('service_period_start');
+  const { trx, tenant, contractLineId, clientContractId } = params;
+  const nextUnbilled = !clientContractId
+    ? await tenantScopedTable(trx, tenant, 'recurring_service_periods')
+        .where({ tenant, obligation_id: contractLineId })
+        .whereNotIn('lifecycle_state', ['billed', 'locked', 'superseded', 'archived'])
+        .orderBy('service_period_start', 'asc')
+        .first<{ service_period_start: unknown }>('service_period_start')
+    : undefined;
   if (!nextUnbilled) {
-    const latest = await tenantScopedTable(trx, tenant, 'recurring_service_periods')
-      .where({ obligation_id: contractLineId }).orderBy('service_period_end', 'desc').first();
+    const latest = !clientContractId
+      ? await tenantScopedTable(trx, tenant, 'recurring_service_periods')
+          .where({ obligation_id: contractLineId }).orderBy('service_period_end', 'desc').first()
+      : undefined;
     if (latest) return toBoundaryDay(latest.service_period_end);
     const line = await tenantScopedTable(trx, tenant, 'contract_lines').where('contract_line_id', contractLineId).first();
-    const assignment = line?.contract_id && await tenantScopedTable(trx, tenant, 'client_contracts')
-      .where({ contract_id: line.contract_id, is_active: true }).orderBy('start_date').first();
+    const assignment = line?.contract_id
+      ? clientContractId
+        ? await tenantScopedTable(trx, tenant, 'client_contracts')
+            .where({ contract_id: line.contract_id, client_contract_id: clientContractId, is_active: true })
+            .first()
+        : await tenantScopedTable(trx, tenant, 'client_contracts')
+            .where({ contract_id: line.contract_id, is_active: true }).orderBy('start_date').first()
+      : undefined;
     if (!assignment) return null; // Unassigned authoring configuration has no priced history.
     let boundary = toPlainDate(toBoundaryDay(assignment.start_date));
     const today = new Date().toISOString().slice(0, 10);
@@ -149,6 +214,20 @@ export async function resolveNextUnbilledSeatBoundary(params: {
   return toBoundaryDay(nextUnbilled.service_period_start);
 }
 
+async function hasMultipleActiveAssignments(
+  trx: Knex.Transaction,
+  tenant: string,
+  contractId: string | null | undefined,
+): Promise<boolean> {
+  if (!contractId) return false;
+  const rows = await tenantDb(trx, tenant)
+    .table('client_contracts')
+    .where({ contract_id: contractId, is_active: true })
+    .limit(2)
+    .select('client_contract_id');
+  return rows.length > 1;
+}
+
 /**
  * Reject an effective boundary that falls inside an already-billed or
  * finalizing period: the change would rewrite an invoiced period. A boundary
@@ -159,16 +238,55 @@ export async function rejectBilledSeatBoundary(params: {
   tenant: string;
   contractLineId: string;
   effectivePeriodStart: string;
+  clientContractId?: string | null;
 }): Promise<string | null> {
-  const { trx, tenant, contractLineId, effectivePeriodStart } = params;
-  const conflicting = await tenantScopedTable(trx, tenant, 'recurring_service_periods')
-    .where({ tenant, obligation_id: contractLineId })
-    .whereIn('lifecycle_state', ['billed', 'locked'])
-    .where('service_period_end', '>', effectivePeriodStart)
-    .first('record_id');
+  const { trx, tenant, contractLineId, effectivePeriodStart, clientContractId } = params;
   const db = tenantDb(trx, tenant);
+
+  let conflicting: unknown;
+  if (clientContractId) {
+    const assignment = await db.table('client_contracts')
+      .where({ client_contract_id: clientContractId })
+      .first<{ client_id: string; contract_id: string } | undefined>('client_id', 'contract_id');
+    const sharedTemplate = await hasMultipleActiveAssignments(trx, tenant, assignment?.contract_id);
+    const periodQuery = db.table('recurring_service_periods as rsp');
+    db.tenantJoin(periodQuery, 'invoices as inv', 'inv.invoice_id', 'rsp.invoice_id', { type: 'left' });
+    conflicting = await periodQuery
+      .where('rsp.obligation_id', contractLineId)
+      .whereIn('rsp.lifecycle_state', ['billed', 'locked'])
+      .where('rsp.service_period_end', '>', effectivePeriodStart)
+      .where((qb) => {
+        if (sharedTemplate) {
+          if (assignment?.client_id) {
+            qb.where('inv.client_id', assignment.client_id);
+          } else {
+            qb.whereRaw('1 = 0');
+          }
+        } else {
+          qb.whereNull('rsp.invoice_id');
+          if (assignment?.client_id) {
+            qb.orWhere('inv.client_id', assignment.client_id);
+          }
+        }
+      })
+      .first('rsp.record_id');
+  } else {
+    conflicting = await tenantScopedTable(trx, tenant, 'recurring_service_periods')
+      .where({ tenant, obligation_id: contractLineId })
+      .whereIn('lifecycle_state', ['billed', 'locked'])
+      .where('service_period_end', '>', effectivePeriodStart)
+      .first('record_id');
+  }
+
   const history = db.table('invoice_charge_details as detail');
   db.tenantJoin(history, 'contract_line_service_configuration as config', 'detail.config_id', 'config.config_id');
+  if (clientContractId) {
+    db.tenantJoin(history, 'invoice_charges as charge', 'charge.item_id', 'detail.item_id');
+    db.tenantJoin(history, 'invoices as inv', 'inv.invoice_id', 'charge.invoice_id');
+    history
+      .where('charge.client_contract_id', clientContractId)
+      .whereNotIn('inv.status', ['void', 'voided', 'cancelled', 'canceled']);
+  }
   const billedDetail = await history.where('config.contract_line_id', contractLineId)
     .where('detail.service_period_end', '>=', effectivePeriodStart).first('detail.item_detail_id');
   if (conflicting || billedDetail) {
@@ -194,7 +312,13 @@ export async function configurationDeletionGuard(params: {
   const revision = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
     .where({ tenant, config_id: configId })
     .first('revision_id');
-  if (revision) {
+  const assignmentRevision =
+    !revision && (await hasTableSafe(trx, ASSIGNMENT_REVISIONS_TABLE))
+      ? await tenantScopedTable(trx, tenant, ASSIGNMENT_REVISIONS_TABLE)
+          .where({ tenant, config_id: configId })
+          .first('revision_id')
+      : undefined;
+  if (revision || assignmentRevision) {
     return 'This item has scheduled recurring quantity/price revisions. Stop it by scheduling a zero quantity — that keeps the item and its history — instead of removing it.';
   }
   const billed = await tenantDb(trx, tenant)
@@ -219,9 +343,10 @@ export async function resolveEffectiveSeatPricing(params: {
   serviceId: string;
   configId: string;
   boundary: string;
+  clientContractId?: string | null;
 }): Promise<{ quantity: number; unitRateCents: number }> {
-  const { trx, tenant, contractLineId, serviceId, configId, boundary } = params;
-  const revision = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
+  const { trx, tenant, contractLineId, serviceId, configId, boundary, clientContractId } = params;
+  const templateRevision = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
     .where({
       tenant,
       contract_line_id: contractLineId,
@@ -230,11 +355,57 @@ export async function resolveEffectiveSeatPricing(params: {
     })
     .where('effective_period_start', '<=', boundary)
     .orderBy('effective_period_start', 'desc')
+    .orderBy('version', 'desc')
     .orderBy('created_at', 'desc')
-    .first<{ quantity: number; unit_rate_cents: number | string } | undefined>(
+    .first<{
+      quantity: number;
+      unit_rate_cents: number | string;
+      effective_period_start: unknown;
+      version: number | string | null;
+      created_at: unknown;
+    } | undefined>(
       'quantity',
       'unit_rate_cents',
+      'effective_period_start',
+      'version',
+      'created_at',
     );
+  const assignmentRevision =
+    clientContractId && (await hasTableSafe(trx, ASSIGNMENT_REVISIONS_TABLE))
+      ? await tenantScopedTable(trx, tenant, ASSIGNMENT_REVISIONS_TABLE)
+          .where({
+            tenant,
+            client_contract_id: clientContractId,
+            contract_line_id: contractLineId,
+            service_id: serviceId,
+            config_id: configId,
+          })
+          .where('effective_period_start', '<=', boundary)
+          .orderBy('effective_period_start', 'desc')
+          .orderBy('version', 'desc')
+          .orderBy('created_at', 'desc')
+          .first<{
+            client_contract_id: string;
+            quantity: number;
+            unit_rate_cents: number | string;
+            effective_period_start: unknown;
+            version: number | string | null;
+            created_at: unknown;
+          } | undefined>(
+            'client_contract_id',
+            'quantity',
+            'unit_rate_cents',
+            'effective_period_start',
+            'version',
+            'created_at',
+          )
+      : undefined;
+
+  const candidates = [
+    ...(templateRevision ? [{ ...templateRevision, client_contract_id: null as string | null }] : []),
+    ...(assignmentRevision ? [assignmentRevision] : []),
+  ].sort(compareMergedRevisionsDesc);
+  const revision = candidates[0];
   if (revision) {
     return {
       quantity: Number(revision.quantity),
@@ -258,42 +429,178 @@ export async function resolveEffectiveSeatPricing(params: {
 }
 
 /** A future boundary must continue a persisted cadence, never an arbitrary date. */
-export async function validateProspectivePricingBoundary(trx: Knex.Transaction, tenant: string, lineId: string, boundary: string): Promise<string | null> {
+export async function validateProspectivePricingBoundary(
+  trx: Knex.Transaction,
+  tenant: string,
+  lineId: string,
+  boundary: string,
+  clientContractId?: string | null,
+): Promise<string | null> {
   let day;
   try { day = toPlainDate(boundary); } catch { return 'Choose a valid calendar date at a service-period boundary.'; }
   const db = tenantDb(trx, tenant);
   const line = await db.table('contract_lines').where('contract_line_id', lineId).first();
   if (!line) return 'Contract line not found.';
-  const assignments = line.contract_id ? await db.table('client_contracts').where({contract_id: line.contract_id, is_active: true}).select('*') : [];
+  const assignments = line.contract_id
+    ? clientContractId
+      ? await db.table('client_contracts').where({ contract_id: line.contract_id, client_contract_id: clientContractId, is_active: true }).select('*')
+      : await db.table('client_contracts').where({ contract_id: line.contract_id, is_active: true }).select('*')
+    : [];
+  if (clientContractId && assignments.length === 0) {
+    return 'The specified client contract assignment is not active for this contract line.';
+  }
   if (assignments.length && !assignments.some(a => toBoundaryDay(a.start_date) <= boundary && (!a.end_date || toBoundaryDay(a.end_date) >= boundary))) {
     return 'The contract assignment is not effective at this boundary.';
   }
-  const periods = await db.table('recurring_service_periods').where('obligation_id', lineId)
-    .whereNotIn('lifecycle_state', ['superseded', 'archived']).orderBy('service_period_start').select('*');
-  const known = periods.some(p => toBoundaryDay(p.service_period_start) === boundary || toBoundaryDay(p.service_period_end) === boundary);
-  if (known) return rejectBilledSeatBoundary({trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary});
-  const last = periods.at(-1);
-  if (periods.some(p => toBoundaryDay(p.service_period_start) < boundary && boundary < toBoundaryDay(p.service_period_end))) {
-    return 'Choose a service-period boundary; mid-period pricing changes are not supported.';
+
+  // When scoped to a specific client contract assignment with client-owned
+  // cadence (or on a shared template with multiple active assignments), resolve
+  // the canonical boundary from that specific assignment's schedule rather than
+  // letting another client's materialized `recurring_service_periods` rows on
+  // `obligation_id = lineId` override or reject it.
+  const sharedTemplate = clientContractId
+    ? await hasMultipleActiveAssignments(trx, tenant, line.contract_id)
+    : false;
+  const useAssignmentScheduleDirectly = Boolean(
+    clientContractId && (line.cadence_owner !== 'contract' || sharedTemplate),
+  );
+
+  let last: { service_period_start?: unknown } | undefined;
+  if (!useAssignmentScheduleDirectly) {
+    const periods = await db.table('recurring_service_periods').where('obligation_id', lineId)
+      .whereNotIn('lifecycle_state', ['superseded', 'archived']).orderBy('service_period_start').select('*');
+    const known = periods.some(p => toBoundaryDay(p.service_period_start) === boundary || toBoundaryDay(p.service_period_end) === boundary);
+    if (known) return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
+    last = periods.at(-1);
+    if (periods.some(p => toBoundaryDay(p.service_period_start) < boundary && boundary < toBoundaryDay(p.service_period_end))) {
+      return 'Choose a service-period boundary; mid-period pricing changes are not supported.';
+    }
   }
   if (line.cadence_owner !== 'contract' && assignments.length) {
     const assignment = assignments.find(a => toBoundaryDay(a.start_date) <= boundary && (!a.end_date || toBoundaryDay(a.end_date) >= boundary))!;
     if (await resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, boundary) !== boundary) {
       return 'Choose a canonical service-period boundary for this contract cadence.';
     }
-    return rejectBilledSeatBoundary({trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary});
+    return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
   }
   const anchor = last?.service_period_start ?? assignments[0]?.start_date;
   if (!anchor) return assignments.length ? 'Materialize a service period to establish the pricing boundary.' : null;
   const frequency = canonicalCadenceName(line.billing_frequency) ?? '';
-  const months = ({monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12} as Record<string, number>)[frequency];
+  const months = ({ monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12 } as Record<string, number>)[frequency];
   if (!months) return 'Materialize the future service period before changing this billing cadence.';
   const anchorDay = toPlainDate(toBoundaryDay(anchor));
   const distance = (day.year - anchorDay.year) * 12 + day.month - anchorDay.month;
-  if (distance % months !== 0 || anchorDay.add({months: distance}).toString() !== boundary) {
+  if (distance % months !== 0 || anchorDay.add({ months: distance }).toString() !== boundary) {
     return 'Choose a canonical service-period boundary for this contract cadence.';
   }
-  return rejectBilledSeatBoundary({trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary});
+  return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
+}
+
+/**
+ * Resolve the containing canonical service period for a specific client
+ * contract assignment when `recurring_service_periods` rows have not been
+ * materialized for a shared template line.
+ */
+async function resolveClientAssignmentServicePeriodForDate(params: {
+  trx: Knex.Transaction;
+  tenant: string;
+  contractLineId: string;
+  clientContractId: string;
+  midDate: string;
+}): Promise<{ start: string; end: string } | null> {
+  const { trx, tenant, contractLineId, clientContractId, midDate } = params;
+  const db = tenantDb(trx, tenant);
+  const line = await db.table('contract_lines').where('contract_line_id', contractLineId).first();
+  if (!line?.contract_id) return null;
+  const assignment = await db
+    .table('client_contracts')
+    .where({ contract_id: line.contract_id, client_contract_id: clientContractId, is_active: true })
+    .first<{ client_id: string; start_date: unknown; end_date: unknown } | undefined>(
+      'client_id',
+      'start_date',
+      'end_date',
+    );
+  if (!assignment) return null;
+  const startDay = toBoundaryDay(assignment.start_date);
+  const endDay = assignment.end_date ? toBoundaryDay(assignment.end_date) : null;
+  if (midDate < startDay || (endDay && midDate > endDay)) return null;
+
+  let period: { start: string; end: string } | null = null;
+  if (line.cadence_owner !== 'contract') {
+    const clientSchedule = await getClientBillingCycleAnchor(trx, tenant, assignment.client_id);
+    const schedule = await resolveRecurringLineSchedule(trx, tenant, {
+      clientId: assignment.client_id,
+      clientCycle: clientSchedule.billingCycle,
+    });
+    const { billingCycle } = schedule;
+    const anchor = normalizeAnchorSettingsForCycle(billingCycle, clientSchedule.anchor);
+    const cycleQuery = () => db
+      .table('client_billing_cycles')
+      .where({ client_id: assignment.client_id, is_active: true })
+      .where('period_start_date', '<=', `${midDate}T00:00:00Z`)
+      .where('period_end_date', '>', `${midDate}T00:00:00Z`)
+      .orderBy('period_start_date', 'desc');
+    let cycle = await cycleQuery().where({ billing_profile_id: schedule.billingProfileId }).first();
+    if (!cycle && schedule.isDefaultProfile) {
+      cycle = await cycleQuery().whereNull('billing_profile_id').first();
+    }
+    if (cycle && cycle.period_start_date && cycle.period_end_date) {
+      period = {
+        start: toBoundaryDay(cycle.period_start_date),
+        end: toBoundaryDay(cycle.period_end_date),
+      };
+    } else {
+      const computed = getBillingPeriodForDate(`${midDate}T00:00:00Z`, billingCycle, anchor);
+      period = {
+        start: toBoundaryDay(computed.periodStartDate),
+        end: toBoundaryDay(computed.periodEndDate),
+      };
+    }
+  } else {
+    const frequency = canonicalCadenceName(line.billing_frequency) ?? '';
+    const months = ({ monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12 } as Record<string, number>)[frequency];
+    if (!months) return null;
+    let cursor = toPlainDate(startDay);
+    while (cursor.add({ months }).toString() <= midDate) {
+      cursor = cursor.add({ months });
+    }
+    const next = cursor.add({ months });
+    if (cursor.toString() <= midDate && midDate < next.toString()) {
+      period = { start: cursor.toString(), end: next.toString() };
+    }
+  }
+
+  if (!period || period.start > midDate || midDate >= period.end) return null;
+
+  // Reject if a finalized, paid, exported, or exporting invoice already billed
+  // this period for this assignment.
+  const billedInvoicesQuery = db.table('invoice_charge_details as detail');
+  db.tenantJoin(billedInvoicesQuery, 'contract_line_service_configuration as config', 'detail.config_id', 'config.config_id');
+  db.tenantJoin(billedInvoicesQuery, 'invoice_charges as charge', 'charge.item_id', 'detail.item_id');
+  db.tenantJoin(billedInvoicesQuery, 'invoices as inv', 'inv.invoice_id', 'charge.invoice_id');
+  const billedInvoices = (await billedInvoicesQuery
+    .where('config.contract_line_id', contractLineId)
+    .where('charge.client_contract_id', clientContractId)
+    .whereNotIn('inv.status', ['void', 'voided', 'cancelled', 'canceled'])
+    .where('detail.service_period_start', '<', period.end)
+    .where('detail.service_period_end', '>=', period.start)
+    .distinct('inv.invoice_id', 'inv.status', 'inv.finalized_at')
+    .select('inv.invoice_id', 'inv.status', 'inv.finalized_at')) as Array<{
+    invoice_id: string;
+    status: string | null;
+    finalized_at: string | Date | null;
+  }>;
+  for (const inv of billedInvoices) {
+    if (inv.finalized_at || (inv.status && inv.status !== 'draft')) {
+      return null;
+    }
+    const { capability } = await inspectInvoiceEditable(trx, tenant, inv.invoice_id);
+    if (!capability.editable) {
+      return null;
+    }
+  }
+
+  return period;
 }
 
 /**
@@ -307,7 +614,59 @@ export async function resolveMidPeriodServicePeriod(params: {
   tenant: string;
   contractLineId: string;
   midDate: string;
+  clientContractId?: string | null;
 }): Promise<{ start: string; end: string } | null> {
+  const db = tenantDb(params.trx, params.tenant);
+
+  // When scoped to a specific client assignment whose cadence is client-owned
+  // or shared across multiple active client_contracts on one template, derive
+  // the containing service period from that specific assignment's schedule so
+  // another client's materialized `recurring_service_periods` rows never
+  // override or corrupt this assignment's period boundaries.
+  if (params.clientContractId) {
+    const line = await db.table('contract_lines')
+      .where('contract_line_id', params.contractLineId)
+      .first<{ contract_id: string | null; cadence_owner: string | null } | undefined>(
+        'contract_id',
+        'cadence_owner',
+      );
+    const sharedTemplate = await hasMultipleActiveAssignments(
+      params.trx,
+      params.tenant,
+      line?.contract_id,
+    );
+    if (line?.cadence_owner !== 'contract' || sharedTemplate) {
+      const assignment = await db.table('client_contracts')
+        .where({ client_contract_id: params.clientContractId, is_active: true })
+        .first<{ client_id: string } | undefined>('client_id');
+      if (!assignment) return null;
+      const blockedPeriodQuery = db.table('recurring_service_periods as rsp');
+      db.tenantJoin(blockedPeriodQuery, 'invoices as inv', 'inv.invoice_id', 'rsp.invoice_id', { type: 'left' });
+      const blocked = await blockedPeriodQuery
+        .where('rsp.obligation_id', params.contractLineId)
+        .whereIn('rsp.lifecycle_state', ['billed', 'locked'])
+        .where('rsp.service_period_start', '<=', params.midDate)
+        .andWhere('rsp.service_period_end', '>', params.midDate)
+        .where((qb) => {
+          if (sharedTemplate) {
+            qb.where('inv.client_id', assignment.client_id);
+          } else {
+            qb.whereNull('rsp.invoice_id').orWhere('inv.client_id', assignment.client_id);
+          }
+        })
+        .first('rsp.record_id');
+      if (blocked) return null;
+
+      return resolveClientAssignmentServicePeriodForDate({
+        trx: params.trx,
+        tenant: params.tenant,
+        contractLineId: params.contractLineId,
+        clientContractId: params.clientContractId,
+        midDate: params.midDate,
+      });
+    }
+  }
+
   const period = await tenantScopedTable(params.trx, params.tenant, 'recurring_service_periods')
     .where({ tenant: params.tenant, obligation_id: params.contractLineId })
     .whereNotIn('lifecycle_state', ['billed', 'locked', 'superseded', 'archived'])
@@ -318,11 +677,39 @@ export async function resolveMidPeriodServicePeriod(params: {
       'service_period_start',
       'service_period_end',
     );
-  if (!period) return null;
-  return {
-    start: toBoundaryDay(period.service_period_start),
-    end: toBoundaryDay(period.service_period_end),
-  };
+  if (period) {
+    return {
+      start: toBoundaryDay(period.service_period_start),
+      end: toBoundaryDay(period.service_period_end),
+    };
+  }
+  if (!params.clientContractId) return null;
+
+  // Fallback for single-client contract-owned cadence without materialized periods.
+  const assignment = await db.table('client_contracts')
+    .where({ client_contract_id: params.clientContractId })
+    .first<{ client_id: string } | undefined>('client_id');
+  if (!assignment) return null;
+  const blockedPeriodQuery = db.table('recurring_service_periods as rsp');
+  db.tenantJoin(blockedPeriodQuery, 'invoices as inv', 'inv.invoice_id', 'rsp.invoice_id', { type: 'left' });
+  const blocked = await blockedPeriodQuery
+    .where('rsp.obligation_id', params.contractLineId)
+    .whereIn('rsp.lifecycle_state', ['billed', 'locked'])
+    .where('rsp.service_period_start', '<=', params.midDate)
+    .andWhere('rsp.service_period_end', '>', params.midDate)
+    .where((qb) => {
+      qb.whereNull('rsp.invoice_id').orWhere('inv.client_id', assignment.client_id);
+    })
+    .first('rsp.record_id');
+  if (blocked) return null;
+
+  return resolveClientAssignmentServicePeriodForDate({
+    trx: params.trx,
+    tenant: params.tenant,
+    contractLineId: params.contractLineId,
+    clientContractId: params.clientContractId,
+    midDate: params.midDate,
+  });
 }
 
 /**
@@ -339,6 +726,7 @@ export async function resolveRecurringUnitMidPeriodContext(params: {
   configId: string;
   kind: RecurringUnitKind;
   midDate: string;
+  clientContractId?: string | null;
 }): Promise<
   | {
       periodStart: string;
@@ -355,6 +743,7 @@ export async function resolveRecurringUnitMidPeriodContext(params: {
     tenant: params.tenant,
     contractLineId: params.contractLineId,
     midDate: params.midDate,
+    clientContractId: params.clientContractId,
   });
   if (!period) {
     return {
@@ -370,6 +759,7 @@ export async function resolveRecurringUnitMidPeriodContext(params: {
     configId: params.configId,
     kind: params.kind,
     boundary: period.start,
+    clientContractId: params.clientContractId,
   });
   return {
     periodStart: period.start,
@@ -379,6 +769,102 @@ export async function resolveRecurringUnitMidPeriodContext(params: {
     pricePolicy: display.pricePolicy,
     currencyCode: display.currencyCode,
   };
+}
+
+async function isInvoiceProtectedForAdjustment(
+  trx: Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+): Promise<boolean> {
+  const { invoice, capability } = await inspectInvoiceEditable(trx, tenant, invoiceId);
+  return Boolean(invoice && !capability.editable);
+}
+
+async function cancelSingleAdjustmentRow(
+  trx: Knex.Transaction,
+  tenant: string,
+  tableName: 'contract_recurring_unit_adjustments' | typeof ADJUSTMENT_SEGMENTS_TABLE,
+  row: { adjustment_id: string; status: string; settled_invoice_id: string | null },
+  userId: string | null,
+): Promise<string | null> {
+  if (row.status === 'settled' && row.settled_invoice_id) {
+    if (await isInvoiceProtectedForAdjustment(trx, tenant, row.settled_invoice_id)) {
+      // A finalized/paid/exported settlement is permanent; never reset it.
+      return null;
+    }
+    // Settled on an editable draft: mark cancelled but keep the invoice link so
+    // reconciliation can remove the row from that draft.
+    await tenantScopedTable(trx, tenant, tableName)
+      .where({ tenant, adjustment_id: row.adjustment_id })
+      .update({ status: 'cancelled', updated_at: trx.fn.now(), updated_by: userId });
+    return row.settled_invoice_id;
+  }
+  if (row.status !== 'cancelled') {
+    await tenantScopedTable(trx, tenant, tableName)
+      .where({ tenant, adjustment_id: row.adjustment_id })
+      .update({
+        status: 'cancelled',
+        updated_at: trx.fn.now(),
+        updated_by: userId,
+        settled_invoice_id: null,
+        settled_charge_id: null,
+        settled_at: null,
+      });
+  }
+  return null;
+}
+
+/**
+ * Cancel all pending or editable-draft mid-period true-ups for a canonical
+ * revision (across both legacy single-change and multi-segment companion
+ * tables), returning every editable draft invoice ID that must be recalculated.
+ */
+export async function cancelRecurringUnitAdjustmentsForRevision(
+  trx: Knex.Transaction,
+  tenant: string,
+  revisionId: string,
+  userId: string | null,
+): Promise<string[]> {
+  const affectedInvoices = new Set<string>();
+  const legacyRows = (await tenantScopedTable(trx, tenant, 'contract_recurring_unit_adjustments')
+    .where({ tenant, revision_id: revisionId })
+    .forUpdate()
+    .select('adjustment_id', 'status', 'settled_invoice_id')) as Array<{
+    adjustment_id: string;
+    status: string;
+    settled_invoice_id: string | null;
+  }>;
+  for (const row of legacyRows) {
+    const invoiceId = await cancelSingleAdjustmentRow(
+      trx,
+      tenant,
+      'contract_recurring_unit_adjustments',
+      row,
+      userId,
+    );
+    if (invoiceId) affectedInvoices.add(invoiceId);
+  }
+  if (await hasTableSafe(trx, ADJUSTMENT_SEGMENTS_TABLE)) {
+    const segmentRows = (await tenantScopedTable(trx, tenant, ADJUSTMENT_SEGMENTS_TABLE)
+      .where({ tenant, revision_id: revisionId })
+      .forUpdate()
+      .select('adjustment_id', 'status', 'settled_invoice_id')) as Array<{
+      adjustment_id: string;
+      status: string;
+      settled_invoice_id: string | null;
+    }>;
+    for (const row of segmentRows) {
+      const invoiceId = await cancelSingleAdjustmentRow(
+        trx,
+        tenant,
+        ADJUSTMENT_SEGMENTS_TABLE,
+        row,
+        userId,
+      );
+      if (invoiceId) affectedInvoices.add(invoiceId);
+    }
+  }
+  return Array.from(affectedInvoices);
 }
 
 /**
@@ -392,50 +878,61 @@ export async function cancelRecurringUnitAdjustmentForRevision(
   revisionId: string,
   userId: string | null,
 ): Promise<string | null> {
-  const existing = await tenantScopedTable(trx, tenant, 'contract_recurring_unit_adjustments')
-    .where({ tenant, revision_id: revisionId })
-    .first<{ adjustment_id: string; status: string; settled_invoice_id: string | null } | undefined>(
-      'adjustment_id',
-      'status',
-      'settled_invoice_id',
-    );
-  if (!existing) return null;
-  if (existing.status === 'settled' && existing.settled_invoice_id) {
-    const settledInvoice = await tenantScopedTable(trx, tenant, 'invoices')
-      .where({ tenant, invoice_id: existing.settled_invoice_id })
-      .first<{ status: string | null; finalized_at: string | Date | null } | undefined>(
-        'status',
-        'finalized_at',
-      );
-    if (settledInvoice && (settledInvoice.finalized_at || settledInvoice.status !== 'draft')) {
-      // A finalized/paid/exported settlement is permanent; never reset it.
-      return null;
-    }
-    // Settled on an editable draft: mark cancelled but keep the invoice link so
-    // reconciliation can remove the row from that draft.
-    await tenantScopedTable(trx, tenant, 'contract_recurring_unit_adjustments')
-      .where({ tenant, adjustment_id: existing.adjustment_id })
-      .update({ status: 'cancelled', updated_at: trx.fn.now(), updated_by: userId });
-    return existing.settled_invoice_id;
-  }
-  await tenantScopedTable(trx, tenant, 'contract_recurring_unit_adjustments')
-    .where({ tenant, adjustment_id: existing.adjustment_id })
-    .update({
-      status: 'cancelled',
-      updated_at: trx.fn.now(),
-      updated_by: userId,
-      settled_invoice_id: null,
-      settled_charge_id: null,
-      settled_at: null,
-    });
-  return null;
+  const affected = await cancelRecurringUnitAdjustmentsForRevision(trx, tenant, revisionId, userId);
+  return affected[0] ?? null;
+}
+
+async function resolveAdjustmentOwnershipContext(
+  trx: Knex.Transaction,
+  tenant: string,
+  contractLineId: string,
+  clientContractId?: string | null,
+): Promise<{
+  contractId: string | null;
+  clientContractId: string | null;
+  clientId: string | null;
+  currencyCode: string;
+}> {
+  const line = await tenantScopedTable(trx, tenant, 'contract_lines')
+    .where({ tenant, contract_line_id: contractLineId })
+    .first<{ contract_id: string | null } | undefined>('contract_id');
+  const contract = line?.contract_id
+    ? await tenantScopedTable(trx, tenant, 'contracts')
+        .where({ tenant, contract_id: line.contract_id })
+        .first<{ currency_code: string | null; owner_client_id: string | null } | undefined>(
+          'currency_code',
+          'owner_client_id',
+        )
+    : undefined;
+  const assignment = clientContractId
+    ? await tenantScopedTable(trx, tenant, 'client_contracts')
+        .where({ tenant, client_contract_id: clientContractId })
+        .first<{ client_contract_id: string; client_id: string } | undefined>(
+          'client_contract_id',
+          'client_id',
+        )
+    : line?.contract_id
+      ? await tenantScopedTable(trx, tenant, 'client_contracts')
+          .where({ tenant, contract_id: line.contract_id, is_active: true })
+          .orderBy('start_date', 'asc')
+          .first<{ client_contract_id: string; client_id: string } | undefined>(
+            'client_contract_id',
+            'client_id',
+          )
+      : undefined;
+  return {
+    contractId: line?.contract_id ?? null,
+    clientContractId: assignment?.client_contract_id ?? clientContractId ?? null,
+    clientId: assignment?.client_id ?? contract?.owner_client_id ?? null,
+    currencyCode: (contract?.currency_code && String(contract.currency_code).trim()) || 'USD',
+  };
 }
 
 /**
- * Upsert the durable, source-linked true-up for a canonical revision. Keyed by
- * `(tenant, revision_id)` so editing a pending version reconciles the existing
- * adjustment in place instead of leaving duplicate billable versions. A zero
- * amount cancels the pending adjustment.
+ * Upsert the durable, source-linked true-up for a canonical single-change
+ * revision (`segment_key IS NULL`). Editing a pending version reconciles the
+ * existing adjustment in place instead of leaving duplicate billable rows.
+ * A zero amount cancels all pending adjustments on the revision.
  */
 export async function upsertRecurringUnitAdjustment(params: {
   trx: Knex.Transaction;
@@ -446,6 +943,7 @@ export async function upsertRecurringUnitAdjustment(params: {
   contractLineId: string;
   serviceId: string;
   configId: string;
+  clientContractId?: string | null;
   midPeriodEffectiveDate: string;
   adjustmentPeriodStart: string;
   adjustmentPeriodEnd: string;
@@ -460,7 +958,7 @@ export async function upsertRecurringUnitAdjustment(params: {
 }): Promise<string | null> {
   const {
     trx, tenant, userId, revisionId, revisionVersion, contractLineId, serviceId, configId,
-    midPeriodEffectiveDate, adjustmentPeriodStart, adjustmentPeriodEnd,
+    clientContractId, midPeriodEffectiveDate, adjustmentPeriodStart, adjustmentPeriodEnd,
     previousQuantity, newQuantity, unitRateCents, coveredDays, fullPeriodDays,
     amountCents, pricePolicy, reason,
   } = params;
@@ -469,36 +967,22 @@ export async function upsertRecurringUnitAdjustment(params: {
     return cancelRecurringUnitAdjustmentForRevision(trx, tenant, revisionId, userId);
   }
 
-  const line = await tenantScopedTable(trx, tenant, 'contract_lines')
-    .where({ tenant, contract_line_id: contractLineId })
-    .first<{ contract_id: string | null } | undefined>('contract_id');
-  const contract = line?.contract_id
-    ? await tenantScopedTable(trx, tenant, 'contracts')
-        .where({ tenant, contract_id: line.contract_id })
-        .first<{ currency_code: string | null; owner_client_id: string | null } | undefined>(
-          'currency_code',
-          'owner_client_id',
-        )
-    : undefined;
-  const assignment = line?.contract_id
-    ? await tenantScopedTable(trx, tenant, 'client_contracts')
-        .where({ tenant, contract_id: line.contract_id, is_active: true })
-        .orderBy('start_date', 'asc')
-        .first<{ client_contract_id: string; client_id: string } | undefined>(
-          'client_contract_id',
-          'client_id',
-        )
-    : undefined;
+  const ownership = await resolveAdjustmentOwnershipContext(
+    trx,
+    tenant,
+    contractLineId,
+    clientContractId,
+  );
 
   const values = {
     tenant,
     contract_line_id: contractLineId,
     service_id: serviceId,
     config_id: configId,
-    contract_id: line?.contract_id ?? null,
-    client_contract_id: assignment?.client_contract_id ?? null,
-    client_id: assignment?.client_id ?? contract?.owner_client_id ?? null,
-    currency_code: (contract?.currency_code && String(contract.currency_code).trim()) || 'USD',
+    contract_id: ownership.contractId,
+    client_contract_id: ownership.clientContractId,
+    client_id: ownership.clientId,
+    currency_code: ownership.currencyCode,
     revision_id: revisionId,
     revision_version: revisionVersion,
     adjustment_period_start: adjustmentPeriodStart,
@@ -516,8 +1000,32 @@ export async function upsertRecurringUnitAdjustment(params: {
     updated_at: trx.fn.now(),
   };
 
+  // Cancel any multi-segment rows on this revision if switching back to single-change.
+  let staleAffectedInvoiceId: string | null = null;
+  if (await hasTableSafe(trx, ADJUSTMENT_SEGMENTS_TABLE)) {
+    const staleSegments = (await tenantScopedTable(trx, tenant, ADJUSTMENT_SEGMENTS_TABLE)
+      .where({ tenant, revision_id: revisionId })
+      .forUpdate()
+      .select('adjustment_id', 'status', 'settled_invoice_id')) as Array<{
+      adjustment_id: string;
+      status: string;
+      settled_invoice_id: string | null;
+    }>;
+    for (const stale of staleSegments) {
+      const affected = await cancelSingleAdjustmentRow(
+        trx,
+        tenant,
+        ADJUSTMENT_SEGMENTS_TABLE,
+        stale,
+        userId,
+      );
+      if (affected && !staleAffectedInvoiceId) staleAffectedInvoiceId = affected;
+    }
+  }
+
   const existing = await tenantScopedTable(trx, tenant, 'contract_recurring_unit_adjustments')
     .where({ tenant, revision_id: revisionId })
+    .forUpdate()
     .first<{ adjustment_id: string; status: string; settled_invoice_id: string | null } | undefined>(
       'adjustment_id',
       'status',
@@ -529,19 +1037,13 @@ export async function upsertRecurringUnitAdjustment(params: {
       status: 'pending',
       created_by: userId,
     });
-    return null;
+    return staleAffectedInvoiceId;
   }
 
   if (existing.status === 'settled' && existing.settled_invoice_id) {
-    const settledInvoice = await tenantScopedTable(trx, tenant, 'invoices')
-      .where({ tenant, invoice_id: existing.settled_invoice_id })
-      .first<{ status: string | null; finalized_at: string | Date | null } | undefined>(
-        'status',
-        'finalized_at',
-      );
-    if (settledInvoice && (settledInvoice.finalized_at || settledInvoice.status !== 'draft')) {
+    if (await isInvoiceProtectedForAdjustment(trx, tenant, existing.settled_invoice_id)) {
       // Never reset or replace a finalized/paid/exported settlement.
-      return null;
+      return staleAffectedInvoiceId;
     }
     // Editable draft: update the source values in place, keep it settled there
     // so reconciliation refreshes that draft's row rather than duplicating.
@@ -569,7 +1071,204 @@ export async function upsertRecurringUnitAdjustment(params: {
       settled_at: null,
       updated_by: userId,
     });
-  return null;
+  return staleAffectedInvoiceId;
+}
+
+/**
+ * Atomically reconcile a full set of dated mid-period segment adjustments for
+ * one canonical next-boundary revision. Each non-zero segment is keyed by
+ * `(tenant, revision_id, segment_key)` so two or more change dates inside one
+ * period coexist without collapsing and update in place on replay/update; any
+ * obsolete segments (or prior single-change rows) on the same revision are
+ * cancelled cleanly.
+ */
+export async function reconcileRecurringUnitSegmentAdjustments(params: {
+  trx: Knex.Transaction;
+  tenant: string;
+  userId: string | null;
+  revisionId: string;
+  revisionVersion: number;
+  contractLineId: string;
+  serviceId: string;
+  configId: string;
+  clientContractId?: string | null;
+  adjustmentPeriodStart: string;
+  adjustmentPeriodEnd: string;
+  pricePolicy: RecurringPricePolicy;
+  segments: readonly RecurringUnitDatedSegmentCalculation[];
+}): Promise<{
+  adjustmentIds: string[];
+  settledInvoiceIds: string[];
+  totalAdjustmentCents: number;
+}> {
+  const {
+    trx, tenant, userId, revisionId, revisionVersion, contractLineId, serviceId, configId,
+    clientContractId, adjustmentPeriodStart, adjustmentPeriodEnd, pricePolicy, segments,
+  } = params;
+
+  const activeSegments = segments.filter(
+    (seg) => seg.quantityDelta !== 0 && seg.amountCents !== 0,
+  );
+  if (activeSegments.length === 0) {
+    const settledInvoiceIds = await cancelRecurringUnitAdjustmentsForRevision(
+      trx,
+      tenant,
+      revisionId,
+      userId,
+    );
+    return { adjustmentIds: [], settledInvoiceIds, totalAdjustmentCents: 0 };
+  }
+
+  const ownership = await resolveAdjustmentOwnershipContext(
+    trx,
+    tenant,
+    contractLineId,
+    clientContractId,
+  );
+
+  // Cancel any prior single-change adjustment on this revision so switching
+  // from single-change to multi-segment never leaves duplicate billable rows.
+  const affectedInvoices = new Set<string>();
+  const legacyRows = (await tenantScopedTable(trx, tenant, 'contract_recurring_unit_adjustments')
+    .where({ tenant, revision_id: revisionId })
+    .forUpdate()
+    .select('adjustment_id', 'status', 'settled_invoice_id')) as Array<{
+    adjustment_id: string;
+    status: string;
+    settled_invoice_id: string | null;
+  }>;
+  for (const legacy of legacyRows) {
+    const affected = await cancelSingleAdjustmentRow(
+      trx,
+      tenant,
+      'contract_recurring_unit_adjustments',
+      legacy,
+      userId,
+    );
+    if (affected) affectedInvoices.add(affected);
+  }
+
+  const existingRows = (await tenantScopedTable(trx, tenant, ADJUSTMENT_SEGMENTS_TABLE)
+    .where({ tenant, revision_id: revisionId })
+    .forUpdate()
+    .select('adjustment_id', 'segment_key', 'status', 'settled_invoice_id')) as Array<{
+    adjustment_id: string;
+    segment_key: string;
+    status: string;
+    settled_invoice_id: string | null;
+  }>;
+
+  const existingByKey = new Map<string, (typeof existingRows)[number]>();
+  const obsoleteRows: Array<(typeof existingRows)[number]> = [];
+  const desiredKeys = new Set(activeSegments.map((s) => s.segmentKey));
+
+  for (const row of existingRows) {
+    if (row.segment_key && desiredKeys.has(row.segment_key)) {
+      existingByKey.set(row.segment_key, row);
+    } else {
+      obsoleteRows.push(row);
+    }
+  }
+
+  for (const stale of obsoleteRows) {
+    const affected = await cancelSingleAdjustmentRow(
+      trx,
+      tenant,
+      ADJUSTMENT_SEGMENTS_TABLE,
+      stale,
+      userId,
+    );
+    if (affected) affectedInvoices.add(affected);
+  }
+
+  const adjustmentIds: string[] = [];
+  let totalAdjustmentCents = 0;
+
+  for (const seg of activeSegments) {
+    const values = {
+      tenant,
+      contract_line_id: contractLineId,
+      service_id: serviceId,
+      config_id: configId,
+      contract_id: ownership.contractId,
+      client_contract_id: ownership.clientContractId,
+      client_id: ownership.clientId,
+      currency_code: ownership.currencyCode,
+      revision_id: revisionId,
+      revision_version: revisionVersion,
+      adjustment_period_start: adjustmentPeriodStart,
+      adjustment_period_end: adjustmentPeriodEnd,
+      mid_period_effective_date: seg.segmentStart,
+      segment_end_date: seg.segmentEnd,
+      segment_key: seg.segmentKey,
+      previous_quantity: seg.baselineQuantity,
+      new_quantity: seg.quantity,
+      quantity_delta: seg.quantityDelta,
+      unit_rate_cents: Math.round(seg.unitRateCents),
+      covered_days: seg.coveredDays,
+      full_period_days: seg.fullPeriodDays,
+      amount_cents: seg.amountCents,
+      price_policy: pricePolicy,
+      reason: seg.reason,
+      updated_at: trx.fn.now(),
+    };
+
+    const existing = existingByKey.get(seg.segmentKey);
+    if (!existing) {
+      const [inserted] = (await tenantScopedTable(trx, tenant, ADJUSTMENT_SEGMENTS_TABLE)
+        .insert({
+          ...values,
+          status: 'pending',
+          created_by: userId,
+        })
+        .returning('adjustment_id')) as Array<{ adjustment_id: string }>;
+      adjustmentIds.push(String(inserted.adjustment_id));
+      totalAdjustmentCents += seg.amountCents;
+      continue;
+    }
+
+    if (existing.status === 'settled' && existing.settled_invoice_id) {
+      if (await isInvoiceProtectedForAdjustment(trx, tenant, existing.settled_invoice_id)) {
+        // Finalized/paid/exported invoice settlement is immutable.
+        adjustmentIds.push(existing.adjustment_id);
+        totalAdjustmentCents += seg.amountCents;
+        continue;
+      }
+      await tenantScopedTable(trx, tenant, ADJUSTMENT_SEGMENTS_TABLE)
+        .where({ tenant, adjustment_id: existing.adjustment_id })
+        .update({
+          ...values,
+          revision_version: revisionVersion,
+          status: 'settled',
+          settled_invoice_id: existing.settled_invoice_id,
+          updated_by: userId,
+        });
+      affectedInvoices.add(existing.settled_invoice_id);
+      adjustmentIds.push(existing.adjustment_id);
+      totalAdjustmentCents += seg.amountCents;
+      continue;
+    }
+
+    await tenantScopedTable(trx, tenant, ADJUSTMENT_SEGMENTS_TABLE)
+      .where({ tenant, adjustment_id: existing.adjustment_id })
+      .update({
+        ...values,
+        revision_version: revisionVersion,
+        status: 'pending',
+        settled_invoice_id: null,
+        settled_charge_id: null,
+        settled_at: null,
+        updated_by: userId,
+      });
+    adjustmentIds.push(existing.adjustment_id);
+    totalAdjustmentCents += seg.amountCents;
+  }
+
+  return {
+    adjustmentIds,
+    settledInvoiceIds: Array.from(affectedInvoices),
+    totalAdjustmentCents,
+  };
 }
 
 export interface IScheduleRecurringUnitRevisionParams {
@@ -579,6 +1278,13 @@ export interface IScheduleRecurringUnitRevisionParams {
   contractLineId: string;
   serviceId: string;
   configId: string;
+  /**
+   * Optional client contract assignment scope. When provided, the revision and
+   * any derived adjustments apply exclusively to this assignment without
+   * mutating shared template configurations or bleeding into sibling
+   * assignments. Null/omitted preserves legacy line-wide behavior.
+   */
+  clientContractId?: string | null;
   kind: RecurringUnitKind;
   quantity: number;
   pricePolicy: RecurringPricePolicy;
@@ -588,10 +1294,25 @@ export interface IScheduleRecurringUnitRevisionParams {
   /**
    * Explicit opt-in to a quantity-only mid-period change. When true,
    * `effectivePeriodStart` must be the affected period's next canonical
-   * boundary and `midPeriodEffectiveDate` the true in-period date.
+   * boundary and either `midPeriodEffectiveDate` (single change) or
+   * `midPeriodSegments` (multi-date segments) supplies the in-period coverage.
    */
   allowMidPeriod?: boolean;
   midPeriodEffectiveDate?: string | null;
+  /**
+   * Optional contiguous dated quantity segments covering `[midPeriodPeriodStart, midPeriodPeriodEnd)`
+   * when two or more mid-period changes target the same canonical boundary.
+   */
+  midPeriodSegments?: readonly RecurringUnitMidPeriodSegmentSpec[];
+  midPeriodPeriodStart?: string | null;
+  midPeriodPeriodEnd?: string | null;
+  /**
+   * When true on the multi-segment mid-period path, allows the standing
+   * boundary revision at `effectivePeriodStart` to retain an already-scheduled
+   * boundary price policy/rate while mid-period segments prorate at the
+   * current period's effective unit rate.
+   */
+  preserveBoundaryPricePolicy?: boolean;
   /**
    * Optimistic-concurrency expectation for the target boundary:
    *  - `undefined`: internal/legacy unconditional upsert (configuration service);
@@ -613,6 +1334,12 @@ export type ScheduleRecurringUnitRevisionResult =
        * edited or cancelled adjustment is reflected.
        */
       settledInvoiceId?: string | null;
+      /** All editable drafts affected across multi-segment adjustments. */
+      settledInvoiceIds?: string[];
+      /** Adjustment IDs created/updated on the multi-segment path. */
+      adjustmentIds?: string[];
+      /** Net signed true-up total (cents) across active segments. */
+      totalAdjustmentCents?: number;
     }
   | { ok: false; error: string };
 
@@ -633,17 +1360,52 @@ export type ScheduleSeatRevisionResult = ScheduleRecurringUnitRevisionResult;
 async function loadRecurringUnitRevisions(
   trx: Knex.Transaction,
   tenant: string,
-  params: { contractLineId: string; serviceId: string; configId: string },
+  params: {
+    contractLineId: string;
+    serviceId: string;
+    configId: string;
+    clientContractId?: string | null;
+    exactScopeOnly?: boolean;
+  },
 ): Promise<RecurringUnitRevisionRow[]> {
-  return (await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
-    .where({
-      tenant,
-      contract_line_id: params.contractLineId,
-      service_id: params.serviceId,
-      config_id: params.configId,
-    })
+  const baseWhere = {
+    tenant,
+    contract_line_id: params.contractLineId,
+    service_id: params.serviceId,
+    config_id: params.configId,
+  };
+
+  if (params.clientContractId && params.exactScopeOnly) {
+    if (!(await hasTableSafe(trx, ASSIGNMENT_REVISIONS_TABLE))) return [];
+    return (await tenantScopedTable(trx, tenant, ASSIGNMENT_REVISIONS_TABLE)
+      .where({ ...baseWhere, client_contract_id: params.clientContractId })
+      .orderBy('effective_period_start', 'asc')
+      .orderBy('created_at', 'asc')) as unknown as RecurringUnitRevisionRow[];
+  }
+
+  const templateRows = (await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
+    .where(baseWhere)
     .orderBy('effective_period_start', 'asc')
     .orderBy('created_at', 'asc')) as unknown as RecurringUnitRevisionRow[];
+
+  if (!params.clientContractId || !(await hasTableSafe(trx, ASSIGNMENT_REVISIONS_TABLE))) {
+    return templateRows;
+  }
+
+  const assignmentRows = (await tenantScopedTable(trx, tenant, ASSIGNMENT_REVISIONS_TABLE)
+    .where({ ...baseWhere, client_contract_id: params.clientContractId })
+    .orderBy('effective_period_start', 'asc')
+    .orderBy('created_at', 'asc')) as unknown as RecurringUnitRevisionRow[];
+
+  return [
+    ...templateRows.map((row) => ({ ...row, client_contract_id: null })),
+    ...assignmentRows,
+  ].sort((a, b) => {
+    const startA = toBoundaryDay(a.effective_period_start);
+    const startB = toBoundaryDay(b.effective_period_start);
+    if (startA !== startB) return startA < startB ? -1 : 1;
+    return toSortTimestampMs(a.created_at) - toSortTimestampMs(b.created_at);
+  });
 }
 
 /**
@@ -702,6 +1464,7 @@ export async function resolveEffectiveRecurringUnitPricingInTransaction(params: 
   configId: string;
   kind: RecurringUnitKind;
   boundary: string;
+  clientContractId?: string | null;
 }): Promise<EffectiveRecurringUnitPricing> {
   const baseline = await loadRecurringUnitBaseline(params.trx, params.tenant, {
     contractLineId: params.contractLineId,
@@ -713,11 +1476,13 @@ export async function resolveEffectiveRecurringUnitPricingInTransaction(params: 
     contractLineId: params.contractLineId,
     serviceId: params.serviceId,
     configId: params.configId,
+    clientContractId: params.clientContractId,
   });
   return selectEffectiveRecurringUnitPricing({
     boundary: params.boundary,
     baseline,
     revisions: rows.map(toRecurringUnitRevisionCandidate),
+    clientContractId: params.clientContractId,
   });
 }
 
@@ -762,6 +1527,7 @@ export async function resolveRecurringUnitDisplayPricing(params: {
   configId: string;
   kind: RecurringUnitKind;
   boundary: string;
+  clientContractId?: string | null;
 }): Promise<EffectiveRecurringUnitDisplayPricing> {
   const effective = await resolveEffectiveRecurringUnitPricingInTransaction(params);
   const { trx, tenant, contractLineId, serviceId, configId, boundary } = params;
@@ -869,6 +1635,7 @@ export async function scheduleRecurringUnitRevisionInTransaction(
     contractLineId,
     serviceId,
     configId,
+    clientContractId: rawClientContractId,
     kind,
     quantity,
     pricePolicy,
@@ -876,8 +1643,13 @@ export async function scheduleRecurringUnitRevisionInTransaction(
     effectivePeriodStart,
     allowMidPeriod,
     midPeriodEffectiveDate,
+    midPeriodSegments,
+    midPeriodPeriodStart,
+    midPeriodPeriodEnd,
+    preserveBoundaryPricePolicy,
     expectedVersion,
   } = params;
+  const clientContractId = rawClientContractId ?? null;
 
   if (!Number.isInteger(quantity) || quantity < 0) {
     return { ok: false, error: 'Quantity must be a whole number of 0 or more.' };
@@ -955,14 +1727,124 @@ export async function scheduleRecurringUnitRevisionInTransaction(
     fullPeriodDays: number;
     amountCents: number;
   } | null = null;
+  let pendingMultiSegments: {
+    periodStart: string;
+    periodEnd: string;
+    pricePolicy: RecurringPricePolicy;
+    segments: RecurringUnitDatedSegmentCalculation[];
+  } | null = null;
 
-  if (allowMidPeriod) {
+  if (allowMidPeriod && midPeriodSegments && midPeriodSegments.length > 0) {
+    const requestedStart = midPeriodPeriodStart ? String(midPeriodPeriodStart) : midPeriodSegments[0].segmentStart;
+    const requestedEnd = midPeriodPeriodEnd ? String(midPeriodPeriodEnd) : effectivePeriodStart;
+    if (!isValidDateOnly(requestedStart) || !isValidDateOnly(requestedEnd)) {
+      return { ok: false, error: 'Mid-period segment bounds must be valid calendar dates (YYYY-MM-DD).' };
+    }
+    const period = await resolveMidPeriodServicePeriod({
+      trx,
+      tenant,
+      contractLineId,
+      midDate: requestedStart,
+      clientContractId,
+    });
+    if (!period || period.start !== requestedStart || period.end !== requestedEnd) {
+      return {
+        ok: false,
+        error:
+          'That period is not an eligible unbilled service period for this contract. Choose an upcoming unbilled period or a service-period boundary.',
+      };
+    }
+    if (effectivePeriodStart !== period.end) {
+      return {
+        ok: false,
+        error: `The standing quantity must change at the next service-period boundary, ${period.end}.`,
+      };
+    }
+    const current = await resolveEffectiveRecurringUnitPricingInTransaction({
+      trx,
+      tenant,
+      contractLineId,
+      serviceId,
+      configId,
+      kind,
+      boundary: period.start,
+      clientContractId,
+    });
+    let currentRate = current.unitRateCents;
+    if (current.pricePolicy === 'catalog') {
+      const display = await resolveRecurringUnitDisplayPricing({
+        trx,
+        tenant,
+        contractLineId,
+        serviceId,
+        configId,
+        kind,
+        boundary: period.start,
+        clientContractId,
+      });
+      currentRate = display.resolvedUnitRateCents;
+      if (currentRate === null) {
+        return {
+          ok: false,
+          error: `No ${display.currencyCode} catalog price covers ${period.start}. Add a currency price or choose an explicit unit price override at a boundary.`,
+        };
+      }
+    }
+    if (currentRate === null || !Number.isFinite(currentRate) || currentRate < 0) {
+      return { ok: false, error: 'The effective unit rate for the affected period could not be resolved.' };
+    }
+    if (!preserveBoundaryPricePolicy) {
+      if (pricePolicy !== current.pricePolicy) {
+        return {
+          ok: false,
+          error:
+            'A mid-period change may only change quantity. Schedule a price change at a service-period boundary instead.',
+        };
+      }
+      if (pricePolicy === 'override' && Number(unitRateCents) !== Number(currentRate)) {
+        return {
+          ok: false,
+          error:
+            'A mid-period change may only change quantity, not the unit price. Schedule the price change at a service-period boundary instead.',
+        };
+      }
+    }
+    let multiCalc;
+    try {
+      multiCalc = computeRecurringUnitMultiSegmentAdjustments({
+        periodStart: period.start,
+        periodEnd: period.end,
+        baselineQuantity: current.quantity,
+        unitRateCents: Number(currentRate),
+        segments: midPeriodSegments,
+      });
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Invalid mid-period quantity segments.',
+      };
+    }
+    if (quantity !== multiCalc.standingQuantity) {
+      return {
+        ok: false,
+        error: `Standing quantity (${quantity}) must match the final mid-period segment quantity (${multiCalc.standingQuantity}).`,
+      };
+    }
+    canonicalBoundary = period.end;
+    storedMidDate = multiCalc.nonZeroAdjustments[0]?.segmentStart ?? null;
+    pendingMultiSegments = {
+      periodStart: period.start,
+      periodEnd: period.end,
+      pricePolicy: current.pricePolicy,
+      segments: multiCalc.nonZeroAdjustments,
+    };
+  } else if (allowMidPeriod) {
     const requestedMidDate = String(midPeriodEffectiveDate ?? effectivePeriodStart);
     if (!isValidDateOnly(requestedMidDate)) {
       return { ok: false, error: 'The mid-period effective date must be a valid calendar date (YYYY-MM-DD).' };
     }
     const period = await resolveMidPeriodServicePeriod({
-      trx, tenant, contractLineId, midDate: requestedMidDate,
+      trx, tenant, contractLineId, midDate: requestedMidDate, clientContractId,
     });
     if (!period) {
       return {
@@ -982,7 +1864,7 @@ export async function scheduleRecurringUnitRevisionInTransaction(
       };
     }
     const current = await resolveEffectiveRecurringUnitPricingInTransaction({
-      trx, tenant, contractLineId, serviceId, configId, kind, boundary: period.start,
+      trx, tenant, contractLineId, serviceId, configId, kind, boundary: period.start, clientContractId,
     });
     if (pricePolicy !== current.pricePolicy) {
       return {
@@ -994,7 +1876,7 @@ export async function scheduleRecurringUnitRevisionInTransaction(
     let currentRate = current.unitRateCents;
     if (current.pricePolicy === 'catalog') {
       const display = await resolveRecurringUnitDisplayPricing({
-        trx, tenant, contractLineId, serviceId, configId, kind, boundary: period.start,
+        trx, tenant, contractLineId, serviceId, configId, kind, boundary: period.start, clientContractId,
       });
       currentRate = display.resolvedUnitRateCents;
       if (currentRate === null) {
@@ -1036,14 +1918,20 @@ export async function scheduleRecurringUnitRevisionInTransaction(
     };
   }
 
-  const boundaryConflict = await validateProspectivePricingBoundary(trx, tenant, contractLineId, canonicalBoundary);
+  const boundaryConflict = await validateProspectivePricingBoundary(
+    trx,
+    tenant,
+    contractLineId,
+    canonicalBoundary,
+    clientContractId,
+  );
   if (boundaryConflict) {
     return { ok: false, error: boundaryConflict };
   }
 
   if (kind === 'product' && pricePolicy === 'catalog' && quantity > 0) {
     const pricing = await resolveRecurringUnitDisplayPricing({
-      trx, tenant, contractLineId, serviceId, configId, kind, boundary: canonicalBoundary,
+      trx, tenant, contractLineId, serviceId, configId, kind, boundary: canonicalBoundary, clientContractId,
     });
     if (pricing.catalogUnitRateCents === null) {
       return { ok: false, error: `No ${pricing.currencyCode} catalog price covers this boundary. Add a currency price or choose an explicit unit price override.` };
@@ -1055,13 +1943,37 @@ export async function scheduleRecurringUnitRevisionInTransaction(
   // canonical revision, so returning to boundary scheduling reconciles rather
   // than leaving a duplicate billable version.
   let settledInvoiceId: string | null = null;
+  let settledInvoiceIds: string[] = [];
+  let adjustmentIds: string[] = [];
+  let totalAdjustmentCents = 0;
   const reconcileAdjustment = async (revision: IContractLineUnitPricingRevision): Promise<void> => {
-    if (pendingAdjustment && storedMidDate) {
+    if (pendingMultiSegments) {
+      const result = await reconcileRecurringUnitSegmentAdjustments({
+        trx,
+        tenant,
+        userId,
+        revisionId: String(revision.revision_id),
+        revisionVersion: Number(revision.version ?? 1),
+        contractLineId,
+        serviceId,
+        configId,
+        clientContractId,
+        adjustmentPeriodStart: pendingMultiSegments.periodStart,
+        adjustmentPeriodEnd: pendingMultiSegments.periodEnd,
+        pricePolicy: pendingMultiSegments.pricePolicy,
+        segments: pendingMultiSegments.segments,
+      });
+      adjustmentIds = result.adjustmentIds;
+      settledInvoiceIds = result.settledInvoiceIds;
+      settledInvoiceId = result.settledInvoiceIds[0] ?? null;
+      totalAdjustmentCents = result.totalAdjustmentCents;
+    } else if (pendingAdjustment && storedMidDate) {
       settledInvoiceId = await upsertRecurringUnitAdjustment({
         trx, tenant, userId,
         revisionId: String(revision.revision_id),
         revisionVersion: Number(revision.version ?? 1),
         contractLineId, serviceId, configId,
+        clientContractId,
         midPeriodEffectiveDate: storedMidDate,
         adjustmentPeriodStart: pendingAdjustment.periodStart,
         adjustmentPeriodEnd: pendingAdjustment.periodEnd,
@@ -1081,23 +1993,48 @@ export async function scheduleRecurringUnitRevisionInTransaction(
           periodEndExclusive: pendingAdjustment.periodEnd,
         }),
       });
+      settledInvoiceIds = settledInvoiceId ? [settledInvoiceId] : [];
+      totalAdjustmentCents = pendingAdjustment.amountCents;
     } else {
-      settledInvoiceId = await cancelRecurringUnitAdjustmentForRevision(
+      settledInvoiceIds = await cancelRecurringUnitAdjustmentsForRevision(
         trx, tenant, String(revision.revision_id), userId,
       );
+      settledInvoiceId = settledInvoiceIds[0] ?? null;
+      totalAdjustmentCents = 0;
     }
   };
 
-  const existing = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
-    .where({
-      tenant,
-      contract_line_id: contractLineId,
-      service_id: serviceId,
-      config_id: configId,
-      effective_period_start: canonicalBoundary,
-    })
+  const revisionTable = clientContractId
+    ? ASSIGNMENT_REVISIONS_TABLE
+    : 'contract_line_unit_pricing_revisions';
+  const existingScope: Record<string, unknown> = {
+    tenant,
+    contract_line_id: contractLineId,
+    service_id: serviceId,
+    config_id: configId,
+    effective_period_start: canonicalBoundary,
+  };
+  if (clientContractId) {
+    existingScope.client_contract_id = clientContractId;
+  }
+  const existingCols = [
+    'revision_id',
+    ...(clientContractId ? ['client_contract_id'] : []),
+    'quantity',
+    'unit_rate_cents',
+    'price_policy',
+    'version',
+    'mid_period_effective_date',
+    'created_by',
+    'created_at',
+    'updated_by',
+    'updated_at',
+  ];
+  const existing = await tenantScopedTable(trx, tenant, revisionTable)
+    .where(existingScope)
     .first<{
       revision_id: string;
+      client_contract_id?: string | null;
       quantity: number;
       unit_rate_cents: number | string | null;
       price_policy: string | null;
@@ -1107,7 +2044,7 @@ export async function scheduleRecurringUnitRevisionInTransaction(
       created_at: string | Date | null;
       updated_by: string | null;
       updated_at: string | Date | null;
-    }>('revision_id', 'quantity', 'unit_rate_cents', 'price_policy', 'version', 'mid_period_effective_date', 'created_by', 'created_at', 'updated_by', 'updated_at');
+    }>(...existingCols);
 
   if (existing) {
     const storedVersion = Number(existing.version ?? 1);
@@ -1137,6 +2074,7 @@ export async function scheduleRecurringUnitRevisionInTransaction(
       tenant,
       revision_id: existing.revision_id,
       contract_line_id: contractLineId,
+      client_contract_id: existing.client_contract_id ?? clientContractId,
       service_id: serviceId,
       config_id: configId,
       quantity: Number(existing.quantity),
@@ -1155,7 +2093,7 @@ export async function scheduleRecurringUnitRevisionInTransaction(
       original_updated_by: existing.updated_by,
       original_updated_at: existing.updated_at,
     });
-    const [updated] = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
+    const [updated] = await tenantScopedTable(trx, tenant, revisionTable)
       .where({ tenant, revision_id: existing.revision_id })
       .update({
         quantity,
@@ -1171,7 +2109,14 @@ export async function scheduleRecurringUnitRevisionInTransaction(
       .returning('*');
     const revision = updated as unknown as IContractLineUnitPricingRevision;
     await reconcileAdjustment(revision);
-    return { ok: true, revision, settledInvoiceId };
+    return {
+      ok: true,
+      revision,
+      settledInvoiceId,
+      settledInvoiceIds,
+      adjustmentIds,
+      totalAdjustmentCents,
+    };
   }
 
   // A caller that expected to replace (a version number) but finds no row — or
@@ -1184,10 +2129,11 @@ export async function scheduleRecurringUnitRevisionInTransaction(
     };
   }
 
-  const [inserted] = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
+  const [inserted] = await tenantScopedTable(trx, tenant, revisionTable)
     .insert({
       tenant,
       contract_line_id: contractLineId,
+      ...(clientContractId ? { client_contract_id: clientContractId } : {}),
       service_id: serviceId,
       config_id: configId,
       quantity,
@@ -1202,7 +2148,14 @@ export async function scheduleRecurringUnitRevisionInTransaction(
     .returning('*');
   const revision = inserted as unknown as IContractLineUnitPricingRevision;
   await reconcileAdjustment(revision);
-  return { ok: true, revision, settledInvoiceId };
+  return {
+    ok: true,
+    revision,
+    settledInvoiceId,
+    settledInvoiceIds,
+    adjustmentIds,
+    totalAdjustmentCents,
+  };
 }
 
 /** Backwards-compatible seat wrapper: unit-priced Fixed service, explicit rate. */
@@ -1280,11 +2233,13 @@ export async function listRecurringUnitPricingRevisions(params: {
   contractLineId: string;
   serviceId: string;
   configId: string;
+  clientContractId?: string | null;
 }): Promise<IRecurringUnitPricingRevisionListRow[]> {
   const rows = await loadRecurringUnitRevisions(params.trx as Knex.Transaction, params.tenant, {
     contractLineId: params.contractLineId,
     serviceId: params.serviceId,
     configId: params.configId,
+    clientContractId: params.clientContractId,
   });
   const names = await loadUserDisplayNames(
     params.trx,
@@ -1346,14 +2301,23 @@ export async function listRecurringUnitPricingHistory(params: {
   contractLineId: string;
   serviceId: string;
   configId: string;
+  clientContractId?: string | null;
 }): Promise<IRecurringUnitPricingHistoryRow[]> {
-  const rows = (await tenantScopedTable(params.trx, params.tenant, 'contract_line_unit_pricing_revision_history')
+  const histQuery = tenantScopedTable(params.trx, params.tenant, 'contract_line_unit_pricing_revision_history')
     .where({
       tenant: params.tenant,
       contract_line_id: params.contractLineId,
       service_id: params.serviceId,
       config_id: params.configId,
-    })
+    });
+  if (params.clientContractId) {
+    histQuery.where((qb) => {
+      qb.whereNull('client_contract_id').orWhere('client_contract_id', params.clientContractId);
+    });
+  } else {
+    histQuery.whereNull('client_contract_id');
+  }
+  const rows = (await histQuery
     .orderBy('created_at', 'desc')) as Array<Record<string, unknown>>;
   const names = await loadUserDisplayNames(
     params.trx,

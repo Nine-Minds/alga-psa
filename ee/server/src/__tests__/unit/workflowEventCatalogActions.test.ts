@@ -35,7 +35,8 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@alga-psa/workflows/runtime', () => ({
   initializeWorkflowRuntimeV2: (...args: unknown[]) => initializeWorkflowRuntimeV2Mock(...args),
   getSchemaRegistry: () => ({
-    has: (...args: unknown[]) => schemaRegistryHasMock(...args)
+    has: (...args: unknown[]) => schemaRegistryHasMock(...args),
+    listRefs: () => ['payload.TicketCreated.v1', 'payload.MarketplaceIssueOpened.v1'],
   })
 }));
 
@@ -59,7 +60,8 @@ import {
   buildTriggerForCatalogEvent,
   createWorkflowFromEventAction,
   listEventCatalogCategoriesV2Action,
-  listEventCatalogOptionsV2Action
+  listEventCatalogOptionsV2Action,
+  listSchemaRegistryRefsAction,
 } from '@alga-psa/workflows/actions/workflow-event-catalog-v2-actions';
 import { EventCatalogModel } from '@alga-psa/workflows/models/eventCatalog';
 
@@ -234,5 +236,82 @@ describe('buildTriggerForCatalogEvent', () => {
     expect(result.payloadSchemaRef).toBe(schemaRef);
     expect(result.trigger).toMatchObject({ type: 'date', source });
     expect(result.dateSourceId).toBe(source);
+  });
+
+  it('hides MARKETPLACE_ISSUE_OPENED when marketplace-core is off and exposes it when enabled', async () => {
+    const prevForce = process.env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS;
+    const prevDisable = process.env.DISABLE_FEATURE_FLAGS;
+    const prevTargets = process.env.FEATURE_FLAG_TENANTS__MARKETPLACE_CORE;
+    const eventCatalogSpy = vi.spyOn(EventCatalogModel, 'getAll').mockResolvedValue([
+      {
+        event_id: 'evt-ticket',
+        tenant: null,
+        event_type: 'TICKET_CREATED',
+        name: 'Ticket Created',
+        description: 'Ticket created',
+        category: 'Tickets',
+        payload_schema_ref: 'payload.TicketCreated.v1',
+        status: 'active',
+      },
+      {
+        event_id: 'evt-mp',
+        tenant: null,
+        event_type: 'MARKETPLACE_ISSUE_OPENED',
+        name: 'Marketplace Issue Opened',
+        description: 'Marketplace issue opened',
+        category: 'Integrations',
+        payload_schema_ref: 'payload.MarketplaceIssueOpened.v1',
+        status: 'active',
+      },
+    ] as any);
+    const getByTypeSpy = vi.spyOn(EventCatalogModel, 'getByEventType').mockResolvedValue({
+      event_type: 'MARKETPLACE_ISSUE_OPENED',
+      payload_schema_ref: 'payload.MarketplaceIssueOpened.v1',
+    } as any);
+
+    try {
+      process.env.DISABLE_FEATURE_FLAGS = 'false';
+      process.env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS = '';
+      delete process.env.FEATURE_FLAG_TENANTS__MARKETPLACE_CORE;
+
+      // Flag OFF (default)
+      const offOptions = await listEventCatalogOptionsV2Action({ limit: 100 });
+      expect(offOptions.events.map((e: any) => e.event_type)).toEqual(['TICKET_CREATED']);
+      const offRefs = await listSchemaRegistryRefsAction();
+      expect(offRefs.refs).toEqual(['payload.TicketCreated.v1']);
+      await expect(
+        buildTriggerForCatalogEvent({ eventName: 'MARKETPLACE_ISSUE_OPENED' })
+      ).rejects.toThrow('Unknown workflow event: MARKETPLACE_ISSUE_OPENED');
+      await expect(
+        createWorkflowFromEventAction({
+          eventType: 'MARKETPLACE_ISSUE_OPENED',
+          payloadSchemaRef: 'payload.MarketplaceIssueOpened.v1',
+        })
+      ).rejects.toThrow('Unknown workflow event: MARKETPLACE_ISSUE_OPENED');
+
+      // Flag ON (forced locally)
+      process.env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS = 'marketplace-core:true';
+      const onOptions = await listEventCatalogOptionsV2Action({ limit: 100 });
+      expect(onOptions.events.map((e: any) => e.event_type)).toContain('MARKETPLACE_ISSUE_OPENED');
+      const onRefs = await listSchemaRegistryRefsAction();
+      expect(onRefs.refs).toContain('payload.MarketplaceIssueOpened.v1');
+      const trigger = await buildTriggerForCatalogEvent({
+        eventName: 'MARKETPLACE_ISSUE_OPENED',
+      });
+      expect(trigger.payloadSchemaRef).toBe('payload.MarketplaceIssueOpened.v1');
+      expect(trigger.trigger).toEqual({
+        type: 'event',
+        eventName: 'MARKETPLACE_ISSUE_OPENED',
+      });
+    } finally {
+      if (prevForce === undefined) delete process.env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS;
+      else process.env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS = prevForce;
+      if (prevDisable === undefined) delete process.env.DISABLE_FEATURE_FLAGS;
+      else process.env.DISABLE_FEATURE_FLAGS = prevDisable;
+      if (prevTargets === undefined) delete process.env.FEATURE_FLAG_TENANTS__MARKETPLACE_CORE;
+      else process.env.FEATURE_FLAG_TENANTS__MARKETPLACE_CORE = prevTargets;
+      eventCatalogSpy.mockRestore();
+      getByTypeSpy.mockRestore();
+    }
   });
 });

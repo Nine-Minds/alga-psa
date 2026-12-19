@@ -4,6 +4,7 @@ import { createTenantKnex, tenantDb, withTransaction } from "@alga-psa/db";
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { assertBoardScopedTicketStatusSelection } from '@shared/lib/boardScopedTicketStatusValidation';
@@ -23,8 +24,16 @@ import {
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { paymentTermDefinitionSchema, paymentTermIdSchema, type PaymentTermRule } from '@shared/billingClients/paymentTermRules';
 import { isPaymentTerms } from '@shared/billingClients/paymentPreferences';
-import { listPaymentTerms, readTenantDefaultPaymentTerms } from '@shared/billingClients/tenantPaymentTerms';
-import type { CadenceOwner } from '@alga-psa/types';
+import {
+  InvalidLegacyPaymentTermError,
+  listPaymentTerms,
+  listUnrecognizedPaymentTerms,
+  readTenantDefaultPaymentTerms,
+  remapUnrecognizedPaymentTerm,
+  type RemapUnrecognizedPaymentTermResult,
+  type UnrecognizedPaymentTermSummary,
+} from '@shared/billingClients/tenantPaymentTerms';
+import type { CadenceOwner, IUserWithRoles } from '@alga-psa/types';
 import { DEFAULT_QUOTE_VALIDITY_DAYS, isValidQuoteValidityDays } from '../constants/billing';
 
 function tenantScopedTable(
@@ -520,21 +529,119 @@ export const saveBillingPaymentTerm = withAuth(async (user, { tenant }, input: T
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const table = tenantDb(trx, tenant).table('tenant_payment_terms');
       const values = archive ? { is_active: false } : {
         name: definition.data!.name, ...definition.data!.rule,
       };
       if (id) {
-        const changed = await table.where({ payment_term_id: id, is_active: true })
+        const changed = await tenantDb(trx, tenant)
+          .table('tenant_payment_terms')
+          .where({ payment_term_id: id, is_active: true })
           .update({ ...values, updated_at: new Date() });
         if (!changed) return invalid();
       } else {
-        await table.insert({ tenant, ...values });
+        const maxRow = await tenantDb(trx, tenant)
+          .table('tenant_payment_terms')
+          .max({ maxSortOrder: 'sort_order' })
+          .first() as { maxSortOrder?: number | string | null } | undefined;
+        const nextSortOrder = Number(maxRow?.maxSortOrder ?? 0) + 1;
+        await tenantDb(trx, tenant)
+          .table('tenant_payment_terms')
+          .insert({ tenant, ...values, sort_order: nextSortOrder });
       }
       return listPaymentTerms(trx, tenant, true);
     });
   } catch (error) {
     if ((error as { code?: string }).code === '23505') return invalid();
+    throw error;
+  }
+});
+
+export const reorderBillingPaymentTerms = withAuth(async (
+  user,
+  { tenant },
+  orderedIds: string[],
+) => {
+  const denied = await requireBillingSettingsUpdatePermission(user);
+  if (denied) return denied;
+  const invalid = () => actionError(
+    'Provide a valid list of custom payment terms to reorder.',
+    'features/billing:namedTerms.reorderInvalid',
+  );
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) return invalid();
+  const seen = new Set<string>();
+  for (const id of orderedIds) {
+    if (
+      typeof id !== 'string' ||
+      isPaymentTerms(id) ||
+      !paymentTermIdSchema.safeParse(id).success ||
+      seen.has(id)
+    ) {
+      return invalid();
+    }
+    seen.add(id);
+  }
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const existing = await tenantDb(trx, tenant)
+      .table('tenant_payment_terms')
+      .whereIn('payment_term_id', orderedIds)
+      .select('payment_term_id');
+    if (existing.length !== orderedIds.length) return invalid();
+    const now = new Date();
+    for (let index = 0; index < orderedIds.length; index += 1) {
+      await tenantDb(trx, tenant)
+        .table('tenant_payment_terms')
+        .where({ payment_term_id: orderedIds[index] })
+        .update({ sort_order: index + 1, updated_at: now });
+    }
+    return listPaymentTerms(trx, tenant, true);
+  });
+});
+
+export interface MapUnrecognizedPaymentTermResult extends RemapUnrecognizedPaymentTermResult {
+  unrecognized: UnrecognizedPaymentTermSummary[];
+}
+
+export const getUnrecognizedPaymentTerms = withAuth(async (
+  user,
+  { tenant },
+): Promise<UnrecognizedPaymentTermSummary[] | BillingSettingsActionError> => {
+  if (!await hasPermission(user as any, 'billing_settings', 'read')) {
+    return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.readSettings');
+  }
+  const { knex } = await createTenantKnex();
+  const clientScope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
+  if ((await clientScope.narrowing('client')).narrowed) {
+    return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.readSettings');
+  }
+  return listUnrecognizedPaymentTerms(knex, tenant);
+});
+
+export const mapUnrecognizedPaymentTerm = withAuth(async (
+  user,
+  { tenant },
+  input: { legacyValue: string; targetTermId: string | null },
+): Promise<MapUnrecognizedPaymentTermResult | BillingSettingsActionError> => {
+  const denied = await requireBillingSettingsUpdatePermission(user);
+  if (denied) return denied;
+  if (!input || typeof input.legacyValue !== 'string' || (input.targetTermId !== null && typeof input.targetTermId !== 'string')) {
+    return actionError('Choose a valid payment term to map this legacy value.', 'features/billing:namedTerms.legacyMapInvalid');
+  }
+  const { knex } = await createTenantKnex();
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if ((await clientScope.narrowing('client')).narrowed) {
+        return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.updateSettings');
+      }
+      const counts = await remapUnrecognizedPaymentTerm(trx, tenant, input.legacyValue, input.targetTermId);
+      const unrecognized = await listUnrecognizedPaymentTerms(trx, tenant);
+      return { ...counts, unrecognized };
+    });
+  } catch (error) {
+    if (error instanceof InvalidPaymentTermError || error instanceof InvalidLegacyPaymentTermError) {
+      return actionError(error.message, 'features/billing:namedTerms.legacyMapInvalid');
+    }
     throw error;
   }
 });

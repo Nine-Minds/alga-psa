@@ -18,7 +18,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { resolveTenantCurrency } from '../lib';
+import { enableInventoryInTransaction } from '../lib/productInventorySettings';
 import { normalizeAssetSpecValues } from '@alga-psa/core/builtinAssetSpecs';
 
 /** Null/undefined clears the default; anything else must be a known AssetOwnership. */
@@ -97,16 +97,6 @@ async function withProductInventorySettingsActionErrors<T>(
 }
 
 /** Assert the service row exists and is a product; return its cost_currency. */
-async function assertProduct(trx: Knex.Transaction, tenant: string, serviceId: string): Promise<{ cost_currency: string | null }> {
-  const svc = await trx('service_catalog')
-    .where({ tenant, service_id: serviceId })
-    .select('item_kind', 'cost_currency')
-    .first();
-  if (!svc) throw new Error('Service not found');
-  if (svc.item_kind !== 'product') throw new Error('Inventory can only be enabled on products (item_kind=product)');
-  return { cost_currency: svc.cost_currency ?? null };
-}
-
 export const getProductInventorySettings = withAuth(
   async (user, { tenant }, serviceId: string): Promise<IProductInventorySettings | null | ProductInventorySettingsActionError> => {
     return withProductInventorySettingsActionErrors(async () => {
@@ -205,49 +195,7 @@ export const enableInventory = withAuth(
       assertProductAssetRole(input?.asset_role);
       const { knex: db } = await createTenantKnex();
       return withTransaction(db, async (trx: Knex.Transaction) => {
-        const { cost_currency } = await assertProduct(trx, tenant, serviceId);
-        const defaultCurrency = await resolveTenantCurrency(trx, tenant);
-
-        // Default preferred vendor from the legacy freeform service_catalog.vendor, if it maps to a vendor.
-        const svc = await trx('service_catalog').where({ tenant, service_id: serviceId }).select('vendor').first();
-        let preferredVendorId: string | null = null;
-        if (svc?.vendor && String(svc.vendor).trim()) {
-          const vendor = await trx('vendors')
-            .where({ tenant })
-            .whereRaw('LOWER(vendor_name) = LOWER(?)', [String(svc.vendor).trim()])
-            .first();
-          preferredVendorId = vendor?.vendor_id ?? null;
-        }
-
-        const mergePayload: Record<string, unknown> = { track_stock: true };
-        if (input?.asset_role !== undefined) {
-          mergePayload.asset_role = input.asset_role;
-        }
-        if (input?.requestable !== undefined) {
-          mergePayload.requestable = input.requestable === true;
-        }
-
-        const [row] = await trx('product_inventory_settings')
-          .insert({
-            tenant,
-            service_id: serviceId,
-            track_stock: true,
-            is_serialized: input?.is_serialized ?? false,
-            is_kit: input?.is_kit ?? false,
-            creates_asset_on_delivery: input?.creates_asset_on_delivery ?? false,
-            reorder_point: input?.reorder_point ?? null,
-            reorder_quantity: input?.reorder_quantity ?? null,
-            cost_currency: cost_currency ?? defaultCurrency,
-            default_location_id: input?.default_location_id ?? null,
-            default_asset_ownership: input?.default_asset_ownership ?? null,
-            asset_role: input?.asset_role ?? 'none',
-            requestable: input?.requestable === true,
-            preferred_vendor_id: preferredVendorId,
-          })
-          .onConflict(['tenant', 'service_id'])
-          .merge(mergePayload)
-          .returning('*');
-        return row as IProductInventorySettings;
+        return enableInventoryInTransaction(trx, tenant, serviceId, input);
       });
     });
   },
