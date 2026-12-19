@@ -452,6 +452,12 @@ export interface ExistingReconciliationIssueSnapshot {
   readonly lastOccurredAt: string;
   readonly occurrenceCount: number;
   readonly reopenCount: number;
+  /**
+   * True for explicit protected-period correction issues (slice S11). Ordinary
+   * reconciliation sync never auto-resolves these; they require explicit
+   * operator resolution after issuing a credit note or separate adjustment.
+   */
+  readonly isProtectedPeriodCorrection?: boolean;
 }
 
 export interface PlannedIssueOpen {
@@ -727,6 +733,9 @@ export function evaluateReconciliationIssueSyncPure(
   );
   for (const existing of sortedExisting) {
     if (matchedFingerprints.has(existing.issueFingerprint)) {
+      continue;
+    }
+    if (existing.isProtectedPeriodCorrection) {
       continue;
     }
     if (existing.status === 'open' || existing.status === 'acknowledged') {

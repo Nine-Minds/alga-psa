@@ -30,6 +30,7 @@ export const MARKETPLACE_QUANTITY_APPLICATION_OUTCOMES = [
   'skipped_inactive',
   'conflict',
   'ineligible',
+  'protected_period',
 ] as const;
 export type MarketplaceQuantityApplicationOutcome =
   (typeof MARKETPLACE_QUANTITY_APPLICATION_OUTCOMES)[number];
