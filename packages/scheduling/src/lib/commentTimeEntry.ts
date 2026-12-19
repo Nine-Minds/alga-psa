@@ -3,7 +3,7 @@ import { computeWorkDateFields, resolveUserTimeZone, tenantDb, truncateToMinute 
 import { hasPermission } from '@alga-psa/auth';
 import { actionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ITimeEntry, IUser, TicketCommentTimeEntryInput } from '@alga-psa/types';
-import { TimeSheetResolutionError } from '../actions/timeSheetActionErrors';
+import { TimeSheetResolutionError, timeSheetActionErrorFrom, type TimeSheetActionError } from '../actions/timeSheetActionErrors';
 import { persistTimeEntry, publishPersistedTimeEntryEvents, type PersistedTimeEntry } from './timeEntryWriteCore';
 import { prepareTimeEntryForSave } from './timeEntrySavePreparation';
 import { zonedWorkDayCalendar } from './timeEntryPeriodSelection';
@@ -29,6 +29,19 @@ export interface LoggedCommentTime {
 }
 
 const MINUTE_MS = 60_000;
+
+/** The refusal to show the comment's author, or null when the error is not an expected one. */
+export function commentTimeEntryErrorFrom(error: unknown): TimeSheetActionError | null {
+  // TimeEntryBillingModeError: a seat technician's save carried a service. Mapped here, not in the shared
+  // mapper: the time entry form and stopwatch actions let this code through.
+  if ((error as { code?: string } | null)?.code === 'OPERATIONAL_TIME_COMMERCIAL_FIELDS') {
+    return actionError(
+      'Your time is recorded without a service or billing details. Please refresh the page and try again.',
+      'msp/time-entry:errors.timeEntry.operationalNoBilling',
+    );
+  }
+  return timeSheetActionErrorFrom(error);
+}
 
 function spanFrom(start: Date, durationMinutes: number, timeZone: string): { start: string; end: string; workDate: string } {
   const end = new Date(start.getTime() + durationMinutes * MINUTE_MS);

@@ -3,8 +3,7 @@
  * dependency. Called at app startup; subpath imports only (the barrels pull in client code).
  */
 import { runWithApiKeyUser } from '@alga-psa/auth';
-import { timeSheetActionErrorFrom } from '@alga-psa/scheduling/actions/timeSheetActionErrors';
-import { logTimeForTicketComment } from '@alga-psa/scheduling/lib/commentTimeEntry';
+import { commentTimeEntryErrorFrom, logTimeForTicketComment } from '@alga-psa/scheduling/lib/commentTimeEntry';
 import { readCommentTimeEntries } from '@alga-psa/scheduling/lib/commentTimeEntryReads';
 import {
   CommentTimeEntryError,
@@ -20,7 +19,7 @@ export function registerCommentTimeEntryIntegration(): void {
       // Bind the actor the action already authenticated instead of reading the session again from here.
       return await runWithApiKeyUser(params.actor, () => logTimeForTicketComment(trx, params));
     } catch (error) {
-      const expected = timeSheetActionErrorFrom(error);
+      const expected = commentTimeEntryErrorFrom(error);
       if (expected) throw new CommentTimeEntryError(expected, error);
       throw error;
     }

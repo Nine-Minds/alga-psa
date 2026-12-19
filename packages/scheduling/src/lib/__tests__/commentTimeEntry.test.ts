@@ -40,8 +40,7 @@ vi.mock('../stopwatch/stopwatchCore', () => ({
   StopwatchError: class extends Error {},
 }));
 
-import { timeSheetActionErrorFrom } from '../../actions/timeSheetActionErrors';
-import { logTimeForTicketComment } from '../commentTimeEntry';
+import { commentTimeEntryErrorFrom, logTimeForTicketComment } from '../commentTimeEntry';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -54,7 +53,7 @@ const log = (input: Record<string, unknown>) => logTimeForTicketComment({} as an
   input: input as any, notes: 'Replaced the fuser',
 });
 const refusal = async (input: Record<string, unknown>) =>
-  timeSheetActionErrorFrom(await log(input).then(() => null, (error) => error));
+  commentTimeEntryErrorFrom(await log(input).then(() => null, (error) => error));
 
 describe('logTimeForTicketComment', () => {
   beforeEach(() => {
