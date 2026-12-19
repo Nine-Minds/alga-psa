@@ -146,6 +146,10 @@
       "import": "./src/nextauth/edge-auth.ts",
       "types": "./src/nextauth/edge-auth.ts"
     },
+    "./lib/clientPortalRoleScope": {
+      "import": "./src/lib/clientPortalRoleScope.ts",
+      "types": "./src/lib/clientPortalRoleScope.ts"
+    },
     "./lib/managedRoles": {
       "import": "./src/lib/managedRoles.ts",
       "types": "./src/lib/managedRoles.ts"
