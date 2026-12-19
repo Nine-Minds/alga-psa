@@ -36,7 +36,11 @@ vi.mock('@alga-psa/workflows/runtime', () => ({
   initializeWorkflowRuntimeV2: (...args: unknown[]) => initializeWorkflowRuntimeV2Mock(...args),
   getSchemaRegistry: () => ({
     has: (...args: unknown[]) => schemaRegistryHasMock(...args),
-    listRefs: () => ['payload.TicketCreated.v1', 'payload.MarketplaceIssueOpened.v1'],
+    listRefs: () => [
+      'payload.TicketCreated.v1',
+      'payload.MarketplaceIssueOpened.v1',
+      'payload.MarketplaceRenewalWindowDue.v1',
+    ],
   })
 }));
 
@@ -238,7 +242,7 @@ describe('buildTriggerForCatalogEvent', () => {
     expect(result.dateSourceId).toBe(source);
   });
 
-  it('hides MARKETPLACE_ISSUE_OPENED when marketplace-core is off and exposes it when enabled', async () => {
+  it('hides MARKETPLACE_ISSUE_OPENED and MARKETPLACE_RENEWAL_WINDOW_DUE when marketplace-core is off and exposes them when enabled', async () => {
     const prevForce = process.env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS;
     const prevDisable = process.env.DISABLE_FEATURE_FLAGS;
     const prevTargets = process.env.FEATURE_FLAG_TENANTS__MARKETPLACE_CORE;
@@ -263,11 +267,34 @@ describe('buildTriggerForCatalogEvent', () => {
         payload_schema_ref: 'payload.MarketplaceIssueOpened.v1',
         status: 'active',
       },
+      {
+        event_id: 'evt-mp-renewal',
+        tenant: null,
+        event_type: 'MARKETPLACE_RENEWAL_WINDOW_DUE',
+        name: 'Marketplace Renewal Window Due',
+        description: 'Marketplace renewal window due',
+        category: 'Integrations',
+        payload_schema_ref: 'payload.MarketplaceRenewalWindowDue.v1',
+        status: 'active',
+      },
     ] as any);
-    const getByTypeSpy = vi.spyOn(EventCatalogModel, 'getByEventType').mockResolvedValue({
-      event_type: 'MARKETPLACE_ISSUE_OPENED',
-      payload_schema_ref: 'payload.MarketplaceIssueOpened.v1',
-    } as any);
+    const getByTypeSpy = vi
+      .spyOn(EventCatalogModel, 'getByEventType')
+      .mockImplementation(async (_db: any, eventType: string) => {
+        if (eventType === 'MARKETPLACE_ISSUE_OPENED') {
+          return {
+            event_type: 'MARKETPLACE_ISSUE_OPENED',
+            payload_schema_ref: 'payload.MarketplaceIssueOpened.v1',
+          } as any;
+        }
+        if (eventType === 'MARKETPLACE_RENEWAL_WINDOW_DUE') {
+          return {
+            event_type: 'MARKETPLACE_RENEWAL_WINDOW_DUE',
+            payload_schema_ref: 'payload.MarketplaceRenewalWindowDue.v1',
+          } as any;
+        }
+        return null;
+      });
 
     try {
       process.env.DISABLE_FEATURE_FLAGS = 'false';
@@ -283,18 +310,29 @@ describe('buildTriggerForCatalogEvent', () => {
         buildTriggerForCatalogEvent({ eventName: 'MARKETPLACE_ISSUE_OPENED' })
       ).rejects.toThrow('Unknown workflow event: MARKETPLACE_ISSUE_OPENED');
       await expect(
+        buildTriggerForCatalogEvent({ eventName: 'MARKETPLACE_RENEWAL_WINDOW_DUE' })
+      ).rejects.toThrow('Unknown workflow event: MARKETPLACE_RENEWAL_WINDOW_DUE');
+      await expect(
         createWorkflowFromEventAction({
           eventType: 'MARKETPLACE_ISSUE_OPENED',
           payloadSchemaRef: 'payload.MarketplaceIssueOpened.v1',
         })
       ).rejects.toThrow('Unknown workflow event: MARKETPLACE_ISSUE_OPENED');
+      await expect(
+        createWorkflowFromEventAction({
+          eventType: 'MARKETPLACE_RENEWAL_WINDOW_DUE',
+          payloadSchemaRef: 'payload.MarketplaceRenewalWindowDue.v1',
+        })
+      ).rejects.toThrow('Unknown workflow event: MARKETPLACE_RENEWAL_WINDOW_DUE');
 
       // Flag ON (forced locally)
       process.env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS = 'marketplace-core:true';
       const onOptions = await listEventCatalogOptionsV2Action({ limit: 100 });
       expect(onOptions.events.map((e: any) => e.event_type)).toContain('MARKETPLACE_ISSUE_OPENED');
+      expect(onOptions.events.map((e: any) => e.event_type)).toContain('MARKETPLACE_RENEWAL_WINDOW_DUE');
       const onRefs = await listSchemaRegistryRefsAction();
       expect(onRefs.refs).toContain('payload.MarketplaceIssueOpened.v1');
+      expect(onRefs.refs).toContain('payload.MarketplaceRenewalWindowDue.v1');
       const trigger = await buildTriggerForCatalogEvent({
         eventName: 'MARKETPLACE_ISSUE_OPENED',
       });
@@ -302,6 +340,14 @@ describe('buildTriggerForCatalogEvent', () => {
       expect(trigger.trigger).toEqual({
         type: 'event',
         eventName: 'MARKETPLACE_ISSUE_OPENED',
+      });
+      const renewalTrigger = await buildTriggerForCatalogEvent({
+        eventName: 'MARKETPLACE_RENEWAL_WINDOW_DUE',
+      });
+      expect(renewalTrigger.payloadSchemaRef).toBe('payload.MarketplaceRenewalWindowDue.v1');
+      expect(renewalTrigger.trigger).toEqual({
+        type: 'event',
+        eventName: 'MARKETPLACE_RENEWAL_WINDOW_DUE',
       });
     } finally {
       if (prevForce === undefined) delete process.env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS;

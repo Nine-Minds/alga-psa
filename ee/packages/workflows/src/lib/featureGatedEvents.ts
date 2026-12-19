@@ -8,10 +8,12 @@ export const MARKETPLACE_CORE_FEATURE_FLAG = 'marketplace-core' as const;
 
 export const MARKETPLACE_GATED_WORKFLOW_EVENT_TYPES = [
   'MARKETPLACE_ISSUE_OPENED',
+  'MARKETPLACE_RENEWAL_WINDOW_DUE',
 ] as const;
 
 export const MARKETPLACE_GATED_PAYLOAD_SCHEMA_REFS = [
   'payload.MarketplaceIssueOpened.v1',
+  'payload.MarketplaceRenewalWindowDue.v1',
 ] as const;
 
 const MARKETPLACE_GATED_EVENT_SET = new Set<string>(
