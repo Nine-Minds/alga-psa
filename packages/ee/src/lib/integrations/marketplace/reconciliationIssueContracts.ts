@@ -237,6 +237,8 @@ export interface MarketplaceIssueOpenedTransition {
   readonly sequenceNumber: number;
   readonly transitionKind: 'opened' | 'reopened';
   readonly issueCode: MarketplaceReconciliationIssueCode;
+  readonly severity: MarketplaceReconciliationIssueSeverity;
+  readonly scope: MarketplaceReconciliationIssueScope;
   readonly issueFingerprint: string;
   readonly bindingId: string;
   readonly clientId: string;
@@ -255,6 +257,9 @@ export interface MarketplaceIssueOpenedTransition {
   readonly occurredAt: string;
   readonly summary: string;
   readonly reason: string;
+  readonly blocksBilling: boolean;
+  readonly affectsQuantityMutation: boolean;
+  readonly affectsDerivedCharge: boolean;
   readonly evidenceRefs: readonly string[];
   readonly recordReferences: MarketplaceIssueRecordReferences;
 }

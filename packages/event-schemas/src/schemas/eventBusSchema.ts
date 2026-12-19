@@ -160,6 +160,7 @@ import {
   integrationTokenRefreshFailedEventPayloadSchema,
   integrationWebhookReceivedEventPayloadSchema,
 } from './domain/integrationEventSchemas';
+import { marketplaceIssueOpenedEventPayloadSchema } from './domain/marketplaceEventSchemas';
 import {
   assetAssignedEventPayloadSchema,
   assetCheckedInEventPayloadSchema,
@@ -541,6 +542,7 @@ const CORE_EVENT_TYPES = [
   'INTEGRATION_TOKEN_EXPIRING',
   'INTEGRATION_TOKEN_REFRESH_FAILED',
   'EXTERNAL_MAPPING_CHANGED',
+  'MARKETPLACE_ISSUE_OPENED',
 
   // Messaging + mentions (legacy)
   'MESSAGE_SENT',
@@ -1632,6 +1634,7 @@ export const CorePayloadSchemas = {
   INTEGRATION_TOKEN_EXPIRING: integrationTokenExpiringEventPayloadSchema,
   INTEGRATION_TOKEN_REFRESH_FAILED: integrationTokenRefreshFailedEventPayloadSchema,
   EXTERNAL_MAPPING_CHANGED: externalMappingChangedEventPayloadSchema,
+  MARKETPLACE_ISSUE_OPENED: marketplaceIssueOpenedEventPayloadSchema,
 
   // Messaging + mentions (legacy)
   MESSAGE_SENT: MessageSentPayloadSchema,
@@ -1836,6 +1839,7 @@ export type CheckoutCheckinRequestedEvent = z.infer<typeof EventSchemas.CHECKOUT
 export type CheckoutAcceptedEvent = z.infer<typeof EventSchemas.CHECKOUT_ACCEPTED>;
 export type CheckoutDeclinedEvent = z.infer<typeof EventSchemas.CHECKOUT_DECLINED>;
 export type AssetCheckinDueEvent = z.infer<typeof EventSchemas.ASSET_CHECKIN_DUE>;
+export type MarketplaceIssueOpenedEvent = z.infer<typeof EventSchemas.MARKETPLACE_ISSUE_OPENED>;
 
 export type Event =
   {

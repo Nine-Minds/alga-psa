@@ -105,8 +105,6 @@ function buildMergedCeEeMigrationsDir(): string {
   });
   for (const entry of fs.readdirSync(eeDir, { withFileTypes: true })) {
     if (entry.name === '__tests__') continue;
-    // Include EE migrations up through S9 so later slices' FKs never block S9's roundtrip test.
-    if (/^\d+_/.test(entry.name) && entry.name > MIGRATION_FILENAME) continue;
     const src = path.join(eeDir, entry.name);
     const dst = path.join(tempDir, entry.name);
     fs.cpSync(src, dst, { recursive: true, force: true });
@@ -318,8 +316,17 @@ describeDb('Marketplace reconciliation issues lifecycle & mapping repair S9 (T00
   it('migrates cleanly on a populated DB (down -> populate -> up -> down -> up), enforces cross-tenant FKs (23503) and DB CHECK invariants (23514)', async () => {
     const req = createRequire(__filename);
     const migration = req(path.join(repoRoot, 'ee/server/migrations', MIGRATION_FILENAME));
+    const newerEeMigrations = fs
+      .readdirSync(path.join(repoRoot, 'ee/server/migrations'))
+      .filter((name) => /^\d+_/.test(name) && name > MIGRATION_FILENAME)
+      .sort()
+      .reverse()
+      .map((name) => req(path.join(repoRoot, 'ee/server/migrations', name)));
 
-    // 1. Roll back S9 migration
+    // 1. Roll back newer dependent EE migrations, then roll back S9 migration
+    for (const newer of newerEeMigrations) {
+      await newer.down(db);
+    }
     await migration.down(db);
     expect(await db.schema.hasTable(HISTORY_TABLE)).toBe(false);
     expect(await db.schema.hasTable(ISSUES_TABLE)).toBe(false);
@@ -389,7 +396,7 @@ describeDb('Marketplace reconciliation issues lifecycle & mapping repair S9 (T00
       effectiveStart: '2026-01-01T00:00:00.000Z',
     });
 
-    // 3. Apply S9 migration on populated DB, verify roundtrip down -> up
+    // 3. Apply S9 migration on populated DB, verify roundtrip down -> up, then restore newer EE migrations
     await migration.up(db);
     expect(await db.schema.hasTable(ISSUES_TABLE)).toBe(true);
     expect(await db.schema.hasTable(HISTORY_TABLE)).toBe(true);
@@ -399,6 +406,9 @@ describeDb('Marketplace reconciliation issues lifecycle & mapping repair S9 (T00
     await migration.up(db);
     expect(await db.schema.hasTable(ISSUES_TABLE)).toBe(true);
     expect(await db.schema.hasTable(HISTORY_TABLE)).toBe(true);
+    for (const newer of [...newerEeMigrations].reverse()) {
+      await newer.up(db);
+    }
 
     // 4. Cross-tenant composite FK rejection (SQLSTATE 23503)
     await expect(

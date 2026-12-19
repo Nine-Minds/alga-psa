@@ -533,6 +533,8 @@ describe('Community Edition marketplace stub counterpart', () => {
       'reconciliationIssueService.ts',
       'registry.ts',
       'runner.ts',
+      'workflowOccurrenceContracts.ts',
+      'workflowOccurrenceService.ts',
     ]);
     for (const file of files) {
       const content = fs.readFileSync(path.join(stubDir, file), 'utf8');
