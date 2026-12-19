@@ -34,6 +34,8 @@ export interface ContractChangeLedgerRow {
   adjustment_period_start: string;
   adjustment_period_end: string;
   mid_period_effective_date: string;
+  segment_end_date?: string | null;
+  segment_key?: string | null;
   previous_quantity: number;
   new_quantity: number;
   quantity_delta: number;
@@ -399,6 +401,20 @@ async function resolveAdjustmentMetadata(
   };
 }
 
+/**
+ * Stable `invoice_charges.adjustment_source_id` for a ledger row.
+ * Legacy single-change adjustments (`segment_key IS NULL`) continue to use
+ * `revision_id` so existing draft invoices reconcile in place; multi-segment
+ * adjustments (`segment_key IS NOT NULL`) use `adjustment_id` so sibling
+ * dated segments sharing one next-boundary revision never collide on
+ * `idx_invoice_charges_adjustment_source`.
+ */
+export function adjustmentSourceIdForLedgerRow(
+  row: Pick<ContractChangeLedgerRow, 'adjustment_id' | 'revision_id' | 'segment_key'>,
+): string {
+  return row.segment_key ? String(row.adjustment_id) : String(row.revision_id);
+}
+
 function buildChargeValues(
   tenant: string,
   invoiceId: string,
@@ -415,6 +431,7 @@ function buildChargeValues(
 ): Record<string, unknown> {
   const netAmount = Math.round(Number(adjustment.amount_cents) || 0);
   const delta = Number(adjustment.quantity_delta) || 0;
+  const sourceId = adjustmentSourceIdForLedgerRow(adjustment);
   return {
     service_id: adjustment.service_id,
     client_contract_id: adjustment.client_contract_id ?? null,
@@ -433,7 +450,7 @@ function buildChargeValues(
     billing_profile_source: metadata.billing_profile_source,
     location_id: metadata.location_id,
     adjustment_source_kind: 'contract_change',
-    adjustment_source_id: adjustment.revision_id,
+    adjustment_source_id: sourceId,
     adjustment_source_revision: Number(adjustment.revision_version) || 1,
     adjustment_scope: 'service',
     adjustment_base_amount: Math.abs(delta) * Math.round(Number(adjustment.unit_rate_cents) || 0),
@@ -442,6 +459,9 @@ function buildChargeValues(
     adjustment_period_end: dateOnly(adjustment.adjustment_period_end),
     manual_line_metadata: JSON.stringify({
       adjustmentId: adjustment.adjustment_id,
+      revisionId: adjustment.revision_id,
+      segmentKey: adjustment.segment_key ?? null,
+      segmentEndDate: adjustment.segment_end_date ? dateOnly(adjustment.segment_end_date) : null,
       previousQuantity: Number(adjustment.previous_quantity),
       newQuantity: Number(adjustment.new_quantity),
       quantityDelta: delta,
@@ -480,7 +500,9 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
     .where({ tenant })
     .whereIn('status', ['pending', 'settled'])
     .andWhere('amount_cents', '!=', 0)
-    .orderBy('adjustment_id')
+    .orderBy('adjustment_period_start', 'asc')
+    .orderBy('mid_period_effective_date', 'asc')
+    .orderBy('adjustment_id', 'asc')
     .forUpdate()
     .select('*')) as ContractChangeLedgerRow[];
 
@@ -539,7 +561,7 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
     item_id: string;
     adjustment_source_id: string | null;
   }>;
-  const existingByRevision = new Map(
+  const existingBySourceId = new Map(
     existingRows.map((row) => [String(row.adjustment_source_id), row.item_id]),
   );
 
@@ -584,14 +606,15 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
       if (!claimed) continue;
     }
 
-    const existingItemId = existingByRevision.get(row.revision_id);
+    const sourceId = adjustmentSourceIdForLedgerRow(row);
+    const existingItemId = existingBySourceId.get(sourceId);
     let chargeId: string;
     if (existingItemId) {
       chargeId = existingItemId;
       await table(trx, tenant, 'invoice_charges')
         .where({ tenant, invoice_id: invoiceId, item_id: existingItemId })
         .update(values);
-      existingByRevision.delete(row.revision_id);
+      existingBySourceId.delete(sourceId);
     } else {
       chargeId = randomUUID();
       await table(trx, tenant, 'invoice_charges').insert({
@@ -609,7 +632,7 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
   }
 
   // Remove rows this invoice no longer owns.
-  for (const [, itemId] of existingByRevision) {
+  for (const [, itemId] of existingBySourceId) {
     await table(trx, tenant, 'invoice_charges')
       .where({ tenant, invoice_id: invoiceId, item_id: itemId, adjustment_source_kind: 'contract_change' })
       .delete();

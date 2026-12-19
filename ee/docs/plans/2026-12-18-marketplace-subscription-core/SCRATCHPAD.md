@@ -291,3 +291,47 @@ The release gate is a draft and final invoice replay plus a real workflow run us
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
   - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**
+
+### Slice S10 — Mid-Period Seat Changes & Idempotent Contract Quantity Application (F023, T010)
+
+- **Release posture:** Dark (CE recurring-unit multi-segment + assignment-scoped billing primitive extensions, additive EE quantity-application ledger + services, minimal `@alga-psa/billing` subpath export, and inert CE stubs; zero HTTP routes, server action UI endpoints, menus, pages, UI changes, or recurring background schedules).
+- **Migrations:**
+  - CE migration `server/migrations/20261218060000_extend_recurring_unit_revisions_and_segments.cjs` (`transaction: false`, Citus-safe local-heap cleanup before concurrent partial unique indexes, clean `down()`):
+    - Adds nullable `client_contract_id` (plus tenant-leading composite FK to `client_contracts`) to `contract_line_unit_pricing_revisions` and `contract_line_unit_pricing_revision_history`, replacing `contract_line_unit_pricing_revisions_unique` with partial unique indexes for line-wide (`client_contract_id IS NULL`) and assignment-scoped (`client_contract_id IS NOT NULL`) rows.
+    - Adds nullable `segment_end_date` and `segment_key` to `contract_recurring_unit_adjustments`, replacing `contract_recurring_unit_adjustments_revision_unique` with partial unique indexes for legacy single-change (`segment_key IS NULL`) and multi-segment (`segment_key IS NOT NULL`) rows.
+  - EE migration `ee/server/migrations/20261218060100_create_marketplace_quantity_applications.cjs` (`transaction: false`, `ensureTenantDistribution` before composite FKs, no `CASCADE`/`SET NULL`, no triggers/RLS, unmerged-safe `citusDistribution.cjs`, clean `down()`):
+    - Creates `marketplace_quantity_applications` (PK `(tenant, application_id)`, UNIQUE `(tenant, application_fingerprint)`) as an immutable idempotency/audit ledger for automated contract quantity applications.
+    - Registered in all 6 tenant-table manifests (`packages/db/src/lib/tenantTableMetadata.ts`, `server/migrations/utils/tenantDb.cjs`, `scripts/lib/citus-shape-manifest.json`, `ee/temporal-workflows/src/db/tenantTableManifest.ts`, `ee/temporal-workflows/src/activities/tenant-deletion-activities.ts`, `ee/temporal-workflows/src/db/__tests__/tenantTableManifest.test.ts` — 704 deletion-order tables).
+- **Implementation files:**
+  - CE primitives:
+    - `shared/billingClients/recurringUnitMidPeriodAdjustment.ts` (`buildDatedQuantitySegments`, `computeRecurringUnitMultiSegmentAdjustments`, segment-aware reason formatting reusing `prorateRecurringCoverageByDays` and `daysBetweenOnly`)
+    - `shared/billingClients/recurringUnitPricing.ts`, `shared/billingClients/resolveFixedLineRate.ts`, `shared/billingClients/contractMonthlyValue.ts`, `packages/types/src/interfaces/usagePeriod.interfaces.ts` (assignment-scoped revision filtering with assignment-over-line-wide precedence)
+    - `packages/billing/src/lib/billing/seatRevisions.ts` (`clientContractId` scoping, shared-template schedule fallback, `reconcileRecurringUnitSegmentAdjustments`, `midPeriodSegments`, `preserveBoundaryPricePolicy`)
+    - `packages/billing/src/lib/billing/reconcileContractChangeAdjustments.ts` (`adjustmentSourceIdForLedgerRow`: `segment_key ? adjustment_id : revision_id` so multi-segment rows sharing one `revision_id` materialize as distinct `contract_change` charges while legacy single-change rows reconcile in place)
+    - `packages/billing/src/lib/billing/billingEngine.ts`, `packages/billing/src/lib/billing/pricing/loadFixedLineRateInputs.ts`, `packages/billing/src/lib/billing/contractChangeDescription.ts`, `packages/billing/src/lib/billing/contractChangeInvoiceProjection.ts`, `packages/billing/src/lib/billing/contractChangeInvoiceProjection.server.ts`, `packages/billing/src/services/invoiceChargeLineage.ts`, `packages/billing/src/services/accountingExportChargeExpansion.ts`, `packages/billing/src/services/contractLineServiceConfigurationService.ts`, `packages/billing/src/actions/contractLineSaveAction.ts`
+    - `packages/billing/{package.json,tsup.config.ts}` (added `./lib/billing/reconcileContractChangeAdjustments` subpath export)
+  - EE marketplace quantity application & S8 integration:
+    - `ee/server/src/lib/integrations/marketplace/{quantityApplicationContracts.ts,quantityApplicationService.ts,index.ts}` (`previewMarketplaceContractItemQuantity`, `applyMarketplaceContractItemQuantity`, `applyMarketplaceClientQuantitiesForPeriod`, repository reads)
+    - `ee/server/src/lib/integrations/marketplace/reconciliationEngine.ts` (scoped `readContractedQuantityForPeriod` to `binding.client_contract_id`)
+    - CE inert stubs: `packages/ee/src/lib/integrations/marketplace/{quantityApplicationContracts.ts,quantityApplicationService.ts,index.ts}`
+  - Tests:
+    - Unit & CE stub tests: `server/src/test/unit/integrations/marketplaceQuantityApplication.test.ts` (10 tests), updated `server/src/test/unit/integrations/marketplaceProviderRegistry.test.ts`
+    - Real PostgreSQL `T010` suite: `server/src/test/integration/marketplaceQuantityApplication.integration.test.ts` (5 tests covering migration `up -> down -> up`, cross-tenant FK rejection, two mid-period transfers on distinct dates across two clients sharing a template without template mutation or sibling bleed, `BillingEngine` preview + `reconcileContractChangeAdjustmentsForInvoice` + `recalculateInvoice` + `enrichContractChangeDescriptions` + next-period standing quantity, idempotent replay, concurrent apply races + CAS conflict retry with live draft recalculation, boundary-only `enable_proration = false`, `quantityMutationHeld` / `cost_only` / `contracted` guards, and boundary repricing policy preservation)
+- **Notes for downstream slices (S11, S16, S17):**
+  - Finalization-time version checks, concurrent invoice finalization vs late evidence races, and closed-period correction issues remain strictly out of scope for S10 and belong to S11 (`F025` / `T011`).
+  - Assignment-scoped revisions (`client_contract_id IS NOT NULL`) take precedence over line-wide revisions (`client_contract_id IS NULL`) for that assignment and are invisible to sibling assignments sharing the same template.
+  - Prorating applications preserve boundary repricing policy (`preserveBoundaryPricePolicy: true`), computing current-period mid-period true-ups at the current period's effective unit rate while keeping any pre-scheduled next-boundary rate/policy intact.
+- **Verification results:**
+  - `REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplaceQuantityApplication.integration.test.ts src/test/unit/integrations/marketplaceQuantityApplication.test.ts src/test/unit/integrations/marketplaceProviderRegistry.test.ts ../packages/billing/tests/pdfContractChangeDescriptions.test.ts ../packages/billing/tests/enterpriseMarketplaceBridge.ceContract.test.ts ../packages/db/src/lib/tenantTableManifest.golden.test.ts ../packages/db/src/lib/tenantTableManifest.scope.test.ts --coverage.enabled=false` — **7 files / 46 tests passed** (`T010` 5/5 passed across 2 consecutive runs, unit 10/10, registry 6/6, PDF descriptions 2/2, CE contract 8/8, manifest golden 13/13, scope 2/2)
+  - `TEMPORAL_TEST_SKIP_ENV_BOOTSTRAP=1 npx vitest run --root ee/temporal-workflows src/db/__tests__/tenantTableManifest.test.ts --coverage.enabled=false` — **1 file / 13 tests passed**
+  - Existing CE manual mid-period, per-seat, and repeat-save regression suites (`contractLineMidPeriodTrueUpApi.integration.test.ts`, `contractServicesPerSeatApi.integration.test.ts`, `contractLineRepeatSaveNoOpAndConflicts.integration.test.ts`) — **3 files / 31 tests passed**
+  - `packages/billing/src/services/contractInvoiceAdjustments.db.test.ts` — **1 file / 70 tests passed**
+  - Existing S7 & S8 marketplace integration suites (`marketplacePricingPublication.integration.test.ts`, `marketplaceContractBindings.integration.test.ts`) — **2 files / 13 tests passed**
+  - `npm run lint:migrations` and targeted `node scripts/ci/migration-lint.mjs --files server/migrations/20261218060000_extend_recurring_unit_revisions_and_segments.cjs ee/server/migrations/20261218060100_create_marketplace_quantity_applications.cjs` — **0 violations, 1 honoured annotation, 0 undecided, 0 stale**
+  - `npm run guard:citus-sql` — **passed** (2 allowlisted sites)
+  - `npm run guard:ee-import-counterparts` — **passed** (10,223 production source files checked)
+  - `npx tsx scripts/validate-tenant-management.ts` against freshly migrated CE+EE DB — **passed** (704 deletion-order tables, 699 tenant-scoped DB tables, 1,372 FKs verified)
+  - `npm -w packages/billing run build && NODE_OPTIONS=--max-old-space-size=16384 npm -w packages/billing run typecheck` — **passed**
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
+  - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**

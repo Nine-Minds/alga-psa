@@ -420,6 +420,7 @@ async function computeContractValuations(
   if (fixedLineIds.length > 0) {
     const revisionRows = (await db.table('contract_line_unit_pricing_revisions as rev')
       .whereIn('rev.contract_line_id', fixedLineIds)
+      .whereNull('rev.client_contract_id')
       .where('rev.effective_period_start', '<=', asOf)
       .orderBy('rev.effective_period_start', 'asc')
       .select(

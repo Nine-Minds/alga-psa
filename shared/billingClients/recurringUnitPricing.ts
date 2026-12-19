@@ -49,6 +49,8 @@ export function isRecurringUnitCapable(input: RecurringUnitCapabilityInput): boo
 
 export interface RecurringUnitRevisionCandidate {
   revisionId: string;
+  /** Optional assignment scope; null/undefined means line-wide. */
+  clientContractId?: string | null;
   quantity: number;
   unitRateCents: number | null;
   pricePolicy: RecurringPricePolicy;
@@ -73,6 +75,7 @@ export interface RecurringUnitBaseline {
 /** A persisted `contract_line_unit_pricing_revisions` row, DB-typed. */
 export interface RecurringUnitRevisionRow {
   revision_id: string;
+  client_contract_id?: string | null;
   quantity: number | string;
   unit_rate_cents: number | string | null;
   price_policy?: string | null;
@@ -101,6 +104,7 @@ export function toRecurringUnitRevisionCandidate(
       : Number(row.unit_rate_cents);
   return {
     revisionId: row.revision_id,
+    clientContractId: row.client_contract_id ?? null,
     quantity: Number(row.quantity),
     unitRateCents: rate,
     pricePolicy: policy,
@@ -187,23 +191,54 @@ export function normalizeRecurringBoundary(value: unknown): string {
 }
 
 /**
- * Latest revision effective at/before `boundary`. Later effective dates win;
- * ties (same boundary) fall back to the higher concurrency version, then the
- * most recently created row. Returns null when no revision applies yet, which
- * means the item keeps its baseline configuration.
+ * Filter candidate revisions to those visible to `clientContractId`.
+ * When `clientContractId` is provided, both assignment-scoped rows for that
+ * assignment and line-wide (`clientContractId == null`) rows are visible, while
+ * sibling assignments' rows are excluded. When `clientContractId` is null or
+ * omitted, only line-wide rows are visible.
+ */
+export function filterRevisionsForAssignment<
+  T extends { clientContractId?: string | null },
+>(
+  revisions: readonly T[],
+  clientContractId?: string | null,
+): T[] {
+  const scopeId = clientContractId ?? null;
+  return revisions.filter((revision) => {
+    const revScope = revision.clientContractId ?? null;
+    if (revScope === null) return true;
+    return scopeId !== null && revScope === scopeId;
+  });
+}
+
+/**
+ * Latest revision effective at/before `boundary`. Assignment-scoped revisions
+ * matching `options.clientContractId` take precedence over line-wide
+ * (`clientContractId == null`) revisions and are invisible to sibling
+ * assignments. Within the same scope, later effective dates win; ties fall back
+ * to higher concurrency version, then most recently created row. Returns null
+ * when no revision applies yet, which means the item keeps its baseline.
  */
 export function selectLatestApplicableRevision(
   revisions: readonly RecurringUnitRevisionCandidate[],
   boundary: string,
+  options?: { clientContractId?: string | null },
 ): RecurringUnitRevisionCandidate | null {
   const asOf = normalizeRecurringBoundary(boundary);
+  const visible = filterRevisionsForAssignment(revisions, options?.clientContractId);
   let best: RecurringUnitRevisionCandidate | null = null;
-  for (const revision of revisions) {
+  for (const revision of visible) {
     if (normalizeRecurringBoundary(revision.effectivePeriodStart) > asOf) {
       continue;
     }
     if (!best) {
       best = revision;
+      continue;
+    }
+    const candidateScoped = (revision.clientContractId ?? null) !== null;
+    const bestScoped = (best.clientContractId ?? null) !== null;
+    if (candidateScoped !== bestScoped) {
+      if (candidateScoped) best = revision;
       continue;
     }
     const candidateStart = normalizeRecurringBoundary(revision.effectivePeriodStart);
@@ -241,8 +276,11 @@ export function selectEffectiveRecurringUnitPricing(params: {
   boundary: string;
   baseline: RecurringUnitBaseline;
   revisions: readonly RecurringUnitRevisionCandidate[];
+  clientContractId?: string | null;
 }): EffectiveRecurringUnitPricing {
-  const revision = selectLatestApplicableRevision(params.revisions, params.boundary);
+  const revision = selectLatestApplicableRevision(params.revisions, params.boundary, {
+    clientContractId: params.clientContractId,
+  });
   if (!revision) {
     return {
       quantity: params.baseline.quantity,

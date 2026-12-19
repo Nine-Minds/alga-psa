@@ -303,6 +303,7 @@ async function readContractedQuantityForPeriod(
   conn: Knex | Knex.Transaction,
   tenant: string,
   input: {
+    clientContractId?: string | null;
     contractLineId: string;
     serviceId: string;
     configId: string | null;
@@ -339,15 +340,26 @@ async function readContractedQuantityForPeriod(
   }
 
   const configIds = configRows.map((c) => c.config_id);
-  const revisionRows = (await scoped
+  const revQuery = scoped
     .table('contract_line_unit_pricing_revisions')
     .where({
       contract_line_id: input.contractLineId,
       service_id: input.serviceId,
     })
     .whereIn('config_id', configIds)
-    .where('effective_period_start', '<=', input.periodStartDate)
+    .where('effective_period_start', '<=', input.periodStartDate);
+  if (input.clientContractId) {
+    revQuery
+      .where((qb) => {
+        qb.whereNull('client_contract_id').orWhere('client_contract_id', input.clientContractId);
+      })
+      .orderByRaw('CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC');
+  } else {
+    revQuery.whereNull('client_contract_id');
+  }
+  const revisionRows = (await revQuery
     .orderBy('effective_period_start', 'desc')
+    .orderBy('version', 'desc')
     .orderBy('created_at', 'desc')
     .select('revision_id', 'config_id', 'quantity', 'effective_period_start')) as Array<{
     revision_id: string;
@@ -1467,6 +1479,7 @@ async function evaluateResolvedBindingForPeriod(
 
   const [contracted, billed, pricing] = await Promise.all([
     readContractedQuantityForPeriod(conn, tenant, {
+      clientContractId: binding.client_contract_id,
       contractLineId: binding.contract_line_id,
       serviceId: binding.service_id,
       configId: binding.config_id,

@@ -33,9 +33,16 @@ export async function loadInvoiceChargeLineIds(
     // Explicit tenant join keeps this consumer compatible before the companion
     // table's metadata registration is merged into this branch.
     ledger.join('contract_recurring_unit_adjustments as source', function () {
-      // This branch permits text source IDs; the companion revision is UUID.
-      this.on(conn.raw('??::text = ??::text', ['source.revision_id', 'charge.adjustment_source_id']))
-        .andOn('source.tenant', '=', 'charge.tenant');
+      // Match both legacy single-change charges (adjustment_source_id = revision_id)
+      // and multi-segment charges (adjustment_source_id = adjustment_id or settled_charge_id).
+      this.on('source.tenant', '=', 'charge.tenant').andOn(function () {
+        this.on('source.settled_charge_id', '=', 'charge.item_id')
+          .orOn(conn.raw('??::text = ??::text', ['source.adjustment_id', 'charge.adjustment_source_id']))
+          .orOn(function () {
+            this.onNull('source.segment_key')
+              .andOn(conn.raw('??::text = ??::text', ['source.revision_id', 'charge.adjustment_source_id']));
+          });
+      });
     });
     add(await ledger.where({ 'charge.invoice_id': invoiceId, 'charge.adjustment_source_kind': 'contract_change' })
       .select('charge.item_id', 'source.contract_line_id'));

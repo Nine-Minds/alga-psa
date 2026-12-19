@@ -5414,16 +5414,31 @@ export class BillingEngine {
       planServices.length > 0 &&
       hasUnitPricedFixedMembers(planServices)
     ) {
-      const revisionRows = (await db
+      const fixedRevQuery = db
         .table("contract_line_unit_pricing_revisions")
         .where({
           tenant: this.tenant,
           contract_line_id: clientContractLine.contract_line_id,
         })
-        .where("effective_period_start", "<=", servicePeriodStart)
+        .where("effective_period_start", "<=", servicePeriodStart);
+      if (clientContractLine.client_contract_id) {
+        fixedRevQuery
+          .where(function () {
+            this.whereNull("client_contract_id").orWhere(
+              "client_contract_id",
+              clientContractLine.client_contract_id,
+            );
+          })
+          .orderByRaw("CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC");
+      } else {
+        fixedRevQuery.whereNull("client_contract_id");
+      }
+      const revisionRows = (await fixedRevQuery
         .orderBy("effective_period_start", "desc")
+        .orderBy("version", "desc")
         .orderBy("created_at", "desc")) as Array<{
         revision_id: string;
+        client_contract_id?: string | null;
         service_id: string;
         config_id: string;
         quantity: number | string;
@@ -5438,6 +5453,7 @@ export class BillingEngine {
         const contractCurrency = clientContractLine.currency_code || tenantDefaultCurrency;
         const revisionCandidates = revisionRows.map((revision) => ({
           revision_id: revision.revision_id,
+          client_contract_id: revision.client_contract_id ?? null,
           service_id: revision.service_id,
           config_id: revision.config_id,
           effective_period_start: revision.effective_period_start,
@@ -5485,6 +5501,7 @@ export class BillingEngine {
               currency: contractCurrency,
               revisions: revisionCandidates,
               tenantDefaultCurrency,
+              clientContractId: clientContractLine.client_contract_id ?? null,
               catalogPrices:
                 catalogRate === null
                   ? []
@@ -5622,6 +5639,7 @@ export class BillingEngine {
         servicePeriodStart,
         servicePeriodEnd,
         "advance",
+        clientContractLine.client_contract_id ?? null,
       );
       if (existingAdvance) return;
     }
@@ -7601,16 +7619,31 @@ export class BillingEngine {
     // (including its historical zero/null quantity coercion). The configuration
     // columns are never rewritten here — the effective copy only feeds this
     // obligation's charge math, so earlier periods stay historical.
-    const recurringUnitRevisionRows = (await db
+    const recurringRevQuery = db
       .table("contract_line_unit_pricing_revisions")
       .where({
         tenant,
         contract_line_id: clientContractLine.client_contract_line_id,
       })
-      .where("effective_period_start", "<=", timingResolution.servicePeriodStart)
+      .where("effective_period_start", "<=", timingResolution.servicePeriodStart);
+    if (clientContractLine.client_contract_id) {
+      recurringRevQuery
+        .where(function () {
+          this.whereNull("client_contract_id").orWhere(
+            "client_contract_id",
+            clientContractLine.client_contract_id,
+          );
+        })
+        .orderByRaw("CASE WHEN client_contract_id IS NULL THEN 1 ELSE 0 END ASC");
+    } else {
+      recurringRevQuery.whereNull("client_contract_id");
+    }
+    const recurringUnitRevisionRows = (await recurringRevQuery
       .orderBy("effective_period_start", "desc")
+      .orderBy("version", "desc")
       .orderBy("created_at", "desc")) as Array<{
       revision_id: string;
+      client_contract_id?: string | null;
       service_id: string;
       config_id: string;
       quantity: number | string;
@@ -7658,6 +7691,7 @@ export class BillingEngine {
               boundary: timingResolution.servicePeriodStart,
               baseline,
               revisions: candidates,
+              clientContractId: clientContractLine.client_contract_id ?? null,
             });
             if (
               effective.source !== "revision" ||
@@ -8158,6 +8192,7 @@ export class BillingEngine {
           adjustment_period_start: row.adjustment_period_start,
           adjustment_period_end: row.adjustment_period_end,
           mid_period_effective_date: row.mid_period_effective_date,
+          segment_end_date: row.segment_end_date ?? null,
           quantity_delta: row.quantity_delta,
           unit_rate_cents: row.unit_rate_cents,
           covered_days: row.covered_days,
@@ -8171,7 +8206,7 @@ export class BillingEngine {
         tax_rate: taxRate,
         tax_region: effectiveTaxRegion,
         is_taxable: Boolean(isTaxable),
-        client_contract_id: line?.client_contract_id || undefined,
+        client_contract_id: row.client_contract_id ?? line?.client_contract_id ?? undefined,
         contract_name: line?.contract_name || undefined,
         servicePeriodStart: normalizeRecurringBoundary(row.adjustment_period_start),
         servicePeriodEnd: Temporal.PlainDate.from(normalizeRecurringBoundary(row.adjustment_period_end)).subtract({ days: 1 }).toString(),
@@ -8202,6 +8237,7 @@ export class BillingEngine {
     servicePeriodStart: ISO8601String,
     servicePeriodEnd: ISO8601String,
     billingTiming: "arrears" | "advance",
+    clientContractId?: string | null,
   ): Promise<boolean> {
     await this.initKnex();
     if (!this.knex || !this.tenant) {
@@ -8217,6 +8253,17 @@ export class BillingEngine {
       "iid.config_id",
       "clsc.config_id",
     );
+    if (clientContractId) {
+      db.tenantJoin(
+        existingChargeQuery,
+        "invoice_charges as ic",
+        "ic.item_id",
+        "iid.item_id",
+      );
+      existingChargeQuery.where(function () {
+        this.where("ic.client_contract_id", clientContractId).orWhereNull("ic.client_contract_id");
+      });
+    }
 
     const existing = await existingChargeQuery
       .where("clsc.contract_line_id", clientContractLineId)
@@ -8232,21 +8279,31 @@ export class BillingEngine {
     const servicePeriodEndExclusive = toISODate(
       toPlainDate(servicePeriodEnd).add({ days: 1 }),
     );
-    const recurringLinkedCharge = await db
-      .table("recurring_service_periods")
+    const recurringQuery = db
+      .table("recurring_service_periods as rsp")
       // A cadence prepaid block fee is the other advance stream a line can bill.
-      .whereIn("charge_family", ["fixed", "prepaid_block"])
-      .where("due_position", billingTiming)
-      .whereNotNull("invoice_id")
-      .where("obligation_id", clientContractLineId)
-      .where("service_period_start", servicePeriodStart)
+      .whereIn("rsp.charge_family", ["fixed", "prepaid_block"])
+      .where("rsp.due_position", billingTiming)
+      .whereNotNull("rsp.invoice_id")
+      .where("rsp.obligation_id", clientContractLineId)
+      .where("rsp.service_period_start", servicePeriodStart)
       .where(function matchServicePeriodEnd() {
-        this.where("service_period_end", servicePeriodEnd).orWhere(
-          "service_period_end",
+        this.where("rsp.service_period_end", servicePeriodEnd).orWhere(
+          "rsp.service_period_end",
           servicePeriodEndExclusive,
         );
-      })
-      .first("record_id");
+      });
+    if (clientContractId) {
+      const assignment = await db
+        .table("client_contracts")
+        .where({ client_contract_id: clientContractId })
+        .first<{ client_id: string } | undefined>("client_id");
+      if (assignment?.client_id) {
+        db.tenantJoin(recurringQuery, "invoices as inv", "inv.invoice_id", "rsp.invoice_id");
+        recurringQuery.where("inv.client_id", assignment.client_id);
+      }
+    }
+    const recurringLinkedCharge = await recurringQuery.first("rsp.record_id");
 
     return Boolean(recurringLinkedCharge);
   }
