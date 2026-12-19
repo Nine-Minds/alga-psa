@@ -63,7 +63,9 @@ async function runConnector(task) {
       ? connectors.mspManagerODataConnector
       : task.connector === 'snipeit'
         ? connectors.snipeItConnector
-        : null;
+        : task.connector === 'halopsa-rest'
+          ? connectors.haloPsaConnector
+          : null;
   if (!connector) throw new Error(`No connector named ${String(task.connector)}`);
   const produced = await connector.produce({
     inputDir: task.inputDir,

@@ -21,6 +21,11 @@ const common: MigrationRecordType[] = [
 
 export const connectWiseRecordTypes: readonly MigrationRecordType[] = [...common, { type: 'products', requires: [] }];
 export const mspManagerRecordTypes: readonly MigrationRecordType[] = common;
+// A HaloPSA action is both the comment and its time, so time needs the comments.
+export const haloPsaRecordTypes: readonly MigrationRecordType[] = [
+  ...common.map(item => item.type === 'time_entries' ? { ...item, requires: ['tickets', 'ticket_comments'] } : item),
+  { type: 'products', requires: [] },
+];
 
 export const connectWiseFiles: Record<string, string> = {
   'companies.csv': 'organizations', 'sites.csv': 'locations', 'contacts.csv': 'contacts',
@@ -34,6 +39,13 @@ export const mspManagerFeeds: Record<string, string> = {
   TicketsView: 'tickets', TicketsNotes: 'ticket_comments', TicketsResponses: 'ticket_comments',
   ServiceItems: 'contracts', ServiceItemRates: 'contracts', TicketTimeEntriesView: 'time_entries',
   TicketsAttachments: 'attachments',
+};
+
+// Agents.csv is a lookup for authors and technicians, like MSP Manager's Users.
+export const haloPsaFiles: Record<string, string> = {
+  'Clients.csv': 'organizations', 'Sites.csv': 'locations', 'Users.csv': 'contacts', 'Tickets.csv': 'tickets',
+  'Actions.csv': 'ticket_comments', 'Attachments.csv': 'attachments', 'Assets.csv': 'assets',
+  'Items.csv': 'products', 'ItemSuppliers.csv': 'products', 'Contracts.csv': 'contracts',
 };
 
 export function requiredBy(roster: readonly MigrationRecordType[], excluded: readonly string[], type: string) {
