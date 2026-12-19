@@ -18,11 +18,12 @@ This is a reproducible, disposable PostgreSQL comparison of the stored-vector se
 Run from the repository root. Docker must be available. The port binds to loopback only. The disposable container uses local trust authentication because the repository migration knexfile reads its local secret file before environment overrides; do not reuse this container or database for application data.
 
 ```sh
+PGVECTOR_IMAGE=$(node -e "import('./scripts/lib/pinned-images.mjs').then((m) => console.log(m.pinnedImage('pgvector')))")
 docker run -d --name project-search-bench-20261123 \
   -e POSTGRES_PASSWORD=bench-local \
   -e POSTGRES_DB=postgres \
   -p 127.0.0.1:55843:5432 \
-  pgvector/pgvector:0.8.7-pg15-bookworm
+  "$PGVECTOR_IMAGE"
 docker exec project-search-bench-20261123 sh -lc \
   "sed -i 's/scram-sha-256/trust/g' \"\$PGDATA/pg_hba.conf\" && psql -U postgres -c 'SELECT pg_reload_conf()'"
 docker exec project-search-bench-20261123 createdb -U postgres project_search_test

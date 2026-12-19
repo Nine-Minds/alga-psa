@@ -1,4 +1,5 @@
 import type { IProject } from '@alga-psa/types';
+import type { ProjectAuthorizationFields } from '@alga-psa/authorization/projectReadAuthorization';
 
 export type ProjectReadDecision = {
   allowed: boolean;
@@ -139,11 +140,15 @@ export function projectRecord<T extends ProjectRecord>(record: T, redactedFields
   return projected as T;
 }
 
+type ProjectAuthorizer<T extends object> = (
+  record: T & ProjectAuthorizationFields,
+) => Promise<ProjectReadDecision>;
+
 export async function authorizeAndProjectProjectRecords<T extends object>(
   records: T[],
-  authorize: (record: T) => Promise<ProjectReadDecision>,
+  authorize: ProjectAuthorizer<T>,
 ): Promise<T[]> {
-  const decisions = await Promise.all(records.map((record) => authorize(record)));
+  const decisions = await Promise.all(records.map((record) => authorize(record as T & ProjectAuthorizationFields)));
   return records.flatMap((record, index) => {
     const decision = decisions[index];
     return decision?.allowed && !isWholeProjectRedacted(decision.redactedFields ?? [])
@@ -155,10 +160,10 @@ export async function authorizeAndProjectProjectRecords<T extends object>(
 /** Shared list/detail pipeline: project before enrichment and reapply each decision afterward. */
 export async function authorizeProjectRecordsForDisplay<T extends object>(
   records: T[],
-  authorize: (record: T) => Promise<ProjectReadDecision>,
+  authorize: ProjectAuthorizer<T>,
   enrich: (records: T[]) => Promise<T[]>,
 ): Promise<T[]> {
-  const decisions = await Promise.all(records.map((record) => authorize(record)));
+  const decisions = await Promise.all(records.map((record) => authorize(record as T & ProjectAuthorizationFields)));
   const authorized = records.flatMap((record, index) =>
     decisions[index]?.allowed && !isWholeProjectRedacted(decisions[index].redactedFields ?? [])
       ? [{ record: projectRecord(record as ProjectRecord, decisions[index].redactedFields ?? []) as T, decision: decisions[index] }]

@@ -352,7 +352,7 @@ async function filterAuthorizedProjects<T extends Partial<IProject>>(
   }
 
   const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
-  return authorizeAndProjectProjectRecords(projects, authorizeProjectRead);
+  return authorizeAndProjectProjectRecords<T>(projects, authorizeProjectRead);
 }
 
 /** Asserts the project is readable and returns the fields the caller's decision redacts on it. */
@@ -604,7 +604,7 @@ export const getProjects = withAuth(async (user, { tenant }): Promise<IProject[]
         const projects = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const rows = await ProjectModel.getAllRecords(trx, tenant, true);
             const authorize = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
-            return authorizeProjectRecordsForDisplay(rows, authorize, (projected) => ProjectModel.enrichDisplayData(trx, tenant, projected));
+            return authorizeProjectRecordsForDisplay<IProject>(rows, authorize, (projected) => ProjectModel.enrichDisplayData(trx, tenant, projected));
         });
 
         return await withClientLogos(withAssignedUsers(projects), tenant);
@@ -749,7 +749,7 @@ export const loadProjectListItemsByIds = withAuth(async (
                 ? decision
                 : { ...decision, redactedFields: Array.from(new Set([...(decision.redactedFields ?? []), ...hints])) };
         };
-        const authorized = await authorizeProjectRecordsForDisplay(rows, authorizeWithHints, (projected) => ProjectModel.enrichDisplayData(trx, tenant, projected));
+        const authorized = await authorizeProjectRecordsForDisplay<IProject>(rows, authorizeWithHints, (projected) => ProjectModel.enrichDisplayData(trx, tenant, projected));
         const byId = new Map(authorized.map((project) => [project.project_id, project] as const));
         const ordered = requestedIds
             .map((projectId) => byId.get(projectId))
@@ -1860,7 +1860,7 @@ export const getProject = withAuth(async (user, { tenant }, projectId: string): 
             }
 
             const authorize = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
-            const enriched = await authorizeProjectRecordsForDisplay([project], authorize, (projected) => ProjectModel.enrichDisplayData(trx, tenant, projected));
+            const enriched = await authorizeProjectRecordsForDisplay<IProject>([project], authorize, (projected) => ProjectModel.enrichDisplayData(trx, tenant, projected));
             return enriched[0] ?? null;
         });
     } catch (error) {

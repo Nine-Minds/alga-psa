@@ -129,10 +129,14 @@ const ProjectModel = {
       contactIds.length ? tenantScopedTable(knexOrTrx, 'contacts', tenant).whereIn('contact_name_id', contactIds).select('contact_name_id', 'full_name') : [],
       statusIds.length ? tenantScopedTable(knexOrTrx, 'statuses', tenant).whereIn('status_id', statusIds).select('status_id', 'name', 'is_closed') : [],
     ]);
-    const clientsById = new Map(clients.map((row: any) => [row.client_id, row.client_name]));
-    const usersById = new Map(users.map((row: any) => [row.user_id, row]));
-    const contactsById = new Map(contacts.map((row: any) => [row.contact_name_id, row.full_name]));
-    const statusesById = new Map(statuses.map((row: any) => [row.status_id, row]));
+    const clientsById = new Map<string, string | null>();
+    for (const row of clients as any[]) clientsById.set(row.client_id, row.client_name);
+    const usersById = new Map<string, { first_name?: string | null; last_name?: string | null }>();
+    for (const row of users as any[]) usersById.set(row.user_id, row);
+    const contactsById = new Map<string, string | null>();
+    for (const row of contacts as any[]) contactsById.set(row.contact_name_id, row.full_name);
+    const statusesById = new Map<string, { name?: string | null; is_closed?: boolean | null }>();
+    for (const row of statuses as any[]) statusesById.set(row.status_id, row);
     return projects.map(project => {
       const assigned = project.assigned_to ? usersById.get(project.assigned_to) : undefined;
       const status = project.status ? statusesById.get(project.status) : undefined;

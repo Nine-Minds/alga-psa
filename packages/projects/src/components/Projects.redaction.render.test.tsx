@@ -41,7 +41,10 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError: vi.fn(), isActionPermissionError: (value: any) => Boolean(value?.permissionError) }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({ ShortcutActiveRegion: ({ children }: any) => <>{children}</>, usePageCreateShortcut: vi.fn() }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useFormatters: () => ({ formatDate: () => 'date' }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: () => 'date' }),
+  useTranslation: () => ({ t: (_key: string, options?: any) => options?.defaultValue ?? _key }),
+}));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, options?: any) => options?.defaultValue ?? _key }) }));
 vi.mock('@alga-psa/projects/actions/projectActions', () => ({ deleteProject: vi.fn(), loadProjectListItemsByIds: vi.fn(), searchProjectListIds: vi.fn(async () => searchState.result) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ findUserById: vi.fn(), getAllUsersBasic: vi.fn().mockResolvedValue([]), getUserAvatarUrlsBatchAction: vi.fn() }));
@@ -61,7 +64,7 @@ vi.mock('../context/ClientIntegrationContext', () => ({ useClientIntegration: ()
   renderQuickAddContact: () => null,
   renderClientDetails: () => null,
 }) }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({}) }));
+vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({ views: [], isLoading: false }) }));
 vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
 vi.mock('@enterprise/components/smartSearch/SmartSearchResults', () => ({ SmartSearchResults: () => null }));
 

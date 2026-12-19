@@ -939,7 +939,7 @@ export const updateTaskWithChecklist = withAuth(async (
                 await ProjectTaskModel.deleteChecklistItems(trx, tenant, taskId);
 
                 for (const item of validatedChecklistItems) {
-                    await ProjectTaskModel.addChecklistItem(trx, tenant, taskId, item);
+                    await ProjectTaskModel.addChecklistItem(trx, tenant, taskId, item as Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>);
                 }
             }
 
@@ -1047,7 +1047,7 @@ export const addTaskToPhase = withAuth(async (
             }
 
             for (const item of validatedChecklistItems) {
-                await ProjectTaskModel.addChecklistItem(trx, tenant, newTask.task_id, item);
+                await ProjectTaskModel.addChecklistItem(trx, tenant, newTask.task_id, item as Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>);
             }
 
             const taskWithChecklist = await ProjectTaskModel.getTaskById(trx, tenant, newTask.task_id);

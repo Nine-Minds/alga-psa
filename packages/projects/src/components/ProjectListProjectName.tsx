@@ -23,6 +23,6 @@ export function ProjectListProjectName({
 }) {
   const name = project.project_name || fallback;
   return project.project_id
-    ? <Link href={`/msp/projects/${project.project_id}`} className="text-blue-600 hover:text-blue-800 block whitespace-normal break-words">{name}</Link>
+    ? <Link href={`/msp/projects/${project.project_id}`} className="text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] block whitespace-normal break-words">{name}</Link>
     : <span>{name}</span>;
 }

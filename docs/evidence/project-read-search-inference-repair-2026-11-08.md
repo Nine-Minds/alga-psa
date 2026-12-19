@@ -6,7 +6,7 @@ The primary specification is [the project read field redaction plan](../plans/20
 
 ## Action-level PostgreSQL results
 
-The production `searchProjectListIds` SQL ran against a dedicated, disposable `pgvector/pgvector:0.8.7-pg15-bookworm` container on `127.0.0.1:55842`, database `project_search_test`. It did not connect to `.env.localtest`'s shared `server` database. Test setup used `SECRET_READ_CHAIN=env` and credentials scoped to that disposable container; credential values are intentionally omitted here.
+The production `searchProjectListIds` SQL ran against a dedicated, disposable container using the pgvector image pinned in `docker-compose.images.yaml` (0.8.7-pg15-bookworm) on `127.0.0.1:55842`, database `project_search_test`. It did not connect to `.env.localtest`'s shared `server` database. Test setup used `SECRET_READ_CHAIN=env` and credentials scoped to that disposable container; credential values are intentionally omitted here.
 
 Command:
 
