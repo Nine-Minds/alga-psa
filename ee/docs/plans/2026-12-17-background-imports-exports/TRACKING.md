@@ -30,7 +30,7 @@ history. Changed on 2026-12-18; before that, cards 1 and 3 each had their own ru
 
 | Card | Delivers | Waits for | Status | PR |
 |---|---|---|---|---|
-| 1. Clients and Contacts imports | PR 1: records imports on the migration engine, for any record type. PR 2: both dialogs use it | Nothing | open: PR 1 in review, PR 2 after it merges | Branch `feature/csv_imports_background_jobs` |
+| 1. Clients and Contacts imports | PR 1: records imports on the migration engine, for any record type. PR 2: both dialogs use it | Nothing | converted with PR 2, which is stacked on PR 1. Both are in review | Branches `feature/csv_imports_background_jobs` and `feature/client_contact_import_dialogs` |
 | 2. Tickets, project tasks, stock balances | New record types on the same engine | Card 1 | open | |
 | 3. List and REST CSV exports | All list and REST exports, on the tenant export machinery | Tenant data export card (`feature/amp_export`) | open | |
 | 4. Accounting | Customer and item imports on the migration engine, tax imports as background jobs because they change existing invoices, exports on the tenant export machinery | Cards 1 and 3 | open | |
@@ -44,8 +44,8 @@ Decided for later cards: how REST exports behave is decided in card 3, and the l
 
 | Path | Limits at audit | Ran in | Disposition | Card | Status | PR |
 |---|---|---|---|---|---|---|
-| Clients CSV (`clientActions.ts:1796`) | 26 MB, no row limit | Web request | Engine ready with PR 1; the dialog still imports in the request until PR 2 | 1 | open | |
-| Contacts CSV (`contactActions.tsx:1313`) | 26 MB, no row limit, one transaction | Web request | Engine ready with PR 1; the dialog still imports in the request until PR 2 | 1 | open | |
+| Clients CSV (`clientActions.ts:1796`) | 26 MB, no row limit | Web request | The dialog starts a records import. `importClientsFromCSV` is gone. At most 100,000 rows | 1 | converted | PR 2 of card 1 |
+| Contacts CSV (`contactActions.tsx:1313`) | 26 MB, no row limit, one transaction | Web request | The dialog starts a records import. `importContactsFromCSV` is gone. At most 100,000 rows | 1 | converted | PR 2 of card 1 |
 | Tickets CSV (`ticketImportActions.ts:411`) | 26 MB, one transaction, loads every contact in the tenant | Web request | Convert | 2 | open | |
 | Project phases and tasks (`phaseTaskImportActions.ts:691`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
 | Opening stock balances (`openingBalanceActions.ts:74`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
@@ -125,10 +125,23 @@ start to finish. Event-loop delay was sampled every 10 ms, so each figure includ
 **Not shown by these runs.** Events sent in the moment of a kill: Redis had already trimmed them from the stream. The recovery
 suite checks the same thing with an interruption between two rows: 70 rows, 70 events.
 
-## What PR 2 still does
+## Card 1, PR 2 evidence
 
-- An upload purpose for these files, and thin server actions around `recordsImport/service.ts`.
-- Both dialogs and a shared progress view on those actions, with the translations for `common:recordsImport.*` and the two new
-  messages `nameAmbiguous` and `importClientAmbiguous`.
-- Removes `importClientsFromCSV` and `importContactsFromCSV`. Until then their row code exists twice.
-- The earlier version of the dialogs and progress view is in commit `74f4904e11` of this branch.
+PR 2 moves both dialogs to the engine, with an upload purpose, thin server actions and a progress view that knows no record
+type. The old in-request import is gone. It also fixes the engine defects listed in
+[PR_BODY_PR2.md](PR_BODY_PR2.md).
+
+**Community, pg-boss in the web process, 20,000 rows.** Measured on 2026-12-18 after the engine fixes, with
+`RECORDS_IMPORT_MEASURE_ROWS=20000` and `recordsImportCommunity.integration.test.ts`. This starts the import through the engine's
+service, not through the dialog.
+
+| Rows | Created | Updated | Skipped | Failed | Seconds | Event-loop delay p99 | Max |
+|---|---|---|---|---|---|---|---|
+| 20,000 | 20,000 | 0 | 0 | 0 | 245 | 12 ms | 38.8 ms |
+
+**Still to do before this PR merges.** Connections on the test machine's own loopback interface were dropped at random that day,
+also to a plain Node listener, so these did not finish:
+
+- `records-import-dialogs.playwright.test.ts`, which drives both dialogs in a headless browser. It has not passed yet.
+- The 20,000-row file through the Clients dialog in each edition. The same spec does it with `RECORDS_IMPORT_ROWS=20000`.
+- An Enterprise run on the changed engine. The worker builds with it; the Enterprise figures above are from PR 1.
