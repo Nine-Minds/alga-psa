@@ -798,7 +798,7 @@
       "F085"
     ],
     "commitGroup": "transfer-proof",
-    "note": "ampWorkspaceDirection.db.test.ts runs this direction from the real export to activation with login, permissions and the storage factory mocked. Open: two separately deployed installations and a live pg-boss runner."
+    "note": "ampWorkspaceDirection.db.test.ts runs this direction from the real export to activation with login, permissions and the storage factory mocked. The --transfer command also ran this direction through live Temporal workers on one host (SCRATCHPAD, round of 2026-12-18: live workers). Open: two separately deployed installations and a live pg-boss runner."
   },
   {
     "id": "T087",
@@ -808,7 +808,7 @@
       "F086"
     ],
     "commitGroup": "transfer-proof",
-    "note": "ampWorkspaceDirection.db.test.ts runs this direction from the real export to activation with login, permissions and the storage factory mocked. Open: two separately deployed installations and a live pg-boss runner."
+    "note": "ampWorkspaceDirection.db.test.ts runs this direction from the real export to activation with login, permissions and the storage factory mocked. The --transfer command also ran this direction through live Temporal workers on one host (SCRATCHPAD, round of 2026-12-18: live workers). Open: two separately deployed installations and a live pg-boss runner."
   },
   {
     "id": "T088",

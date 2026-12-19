@@ -591,8 +591,9 @@ TEST_DB_PORT=<port> TEST_DB_NAME=<name> node scripts/run-workspace-db-tests.mjs 
 ```
 
 The suites claim the admitted attempt exactly as `dispatch` hands it over and then
-run the registered handler in process. Export from Settings and apply through a
-live Temporal worker have been verified within one Enterprise installation.
-Delivery through a live pg-boss runner, and a transfer between two separately
-deployed installations, have not. Run both on disposable installations before
-relying on cutover.
+run the registered handler in process. The export and the `--transfer` and
+`--activate-job` commands have also run in both directions through live Temporal
+workers, between two Enterprise databases with their own storage roots and worker
+namespaces on one host. Delivery through a live pg-boss runner, and a transfer
+between two separately deployed installations, have not been verified. Run both on
+disposable installations before relying on cutover.

@@ -763,7 +763,7 @@
     "prdRefs": [
       "FR29–FR35"
     ],
-    "note": "Proven between two isolated databases and storage roots in one process. Not proven between two separately deployed installations, nor through a live pg-boss runner."
+    "note": "Proven between two isolated databases and storage roots, in one process and through live Temporal workers on one host. Not proven between two separately deployed installations, nor through a live pg-boss runner."
   },
   {
     "id": "F086",
@@ -773,7 +773,7 @@
     "prdRefs": [
       "FR29–FR35"
     ],
-    "note": "Proven between two isolated databases and storage roots in one process. Not proven between two separately deployed installations, nor through a live pg-boss runner."
+    "note": "Proven between two isolated databases and storage roots, in one process and through live Temporal workers on one host. Not proven between two separately deployed installations, nor through a live pg-boss runner."
   },
   {
     "id": "F087",

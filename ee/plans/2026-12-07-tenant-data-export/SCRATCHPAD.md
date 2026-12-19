@@ -1559,3 +1559,57 @@ schema, 28 tests; the billing detail suite on Community + Enterprise, 6; export 
 to Postgres in that lane. One browser load confirmed the export dialog text.
 
 **Not run:** a browser transfer, Citus, two separately deployed installations, a live pg-boss runner.
+
+## Round: test isolation and the owed transfer proof, live workers (2026-12-18)
+
+**Tests only, no product change.** `documentActions.update.test.ts` stubs the export-artifact guard
+itself, so it passes under the server config and the package's own (39 tests each). The workflow
+attachment suite resets its upload sessions and migration jobs in both describes; 20 tests pass with
+seeds 20260610 and 1797643247519.
+
+**Transfer suites on Community + Enterprise.** 1,569 merged migrations on a private Postgres 16,
+through `run-workspace-db-tests.mjs` with `TEST_MIGRATIONS_DIR` set to the merged directory: 3 files,
+28 tests passed. No setup command was refused this time.
+
+**Transfer proof.** Two Enterprise databases, A and B, each with its own storage root, Temporal
+namespace and worker. The worker was built from `1ca600fe16`. All on one host, synthetic data.
+The exports were started by a script that makes the same repository and runner calls as
+`startTenantExport`; the Settings screen, its session check and the audited download were not used.
+Then `alga-migrate validate`, `--check-transfer`, `--transfer --accept-not-carried`, and
+`--activate-job`, each exit 0.
+
+| | A to B | B to A |
+| --- | --- | --- |
+| Seed | `ampWorkspaceDirection`, co-managed | `ampWorkspaceBillingDetail`, plus comments and two files |
+| Export job | `6d7e4ed9-fa49-4668-95ea-88364e41599d` | `122a4fe3-32b9-4f63-8ba5-4ad6fe04855b` |
+| AMP sha256 | `27173e42…c0bade` | `a453660b…a1da759` |
+| Migration job | `3e0c3058-e752-401a-a4bf-7ef01bbd7f0d` | `8e084675-c891-4ef4-978a-d9ce261a62fb` |
+| Apply runner id | `61701721-f04b-46a7-92b0-b7760dfd6dba` | `c40b92f6-45c9-4c7d-b80f-bb1c39c18095` |
+| Records applied, failed | 42, 0 | 67, 0 |
+| Tenant tables with equal counts | 33 | 59 |
+| File sha256 | 1 of 1 identical | 2 of 2 identical |
+| Invoice total / tax / paid / outstanding (USD minor units) | 10500 / 500 / 3500 / 6000 | 10500 / 500 / 0 / draft, not due |
+| Credit left, prepaid minutes left | 1500, none | none, 540 |
+
+The comparison read every table with a `tenant` column on both sides, and joined contracts, comments
+and replies, time, projects and assets by name; all of those matched. Tables that differ, all expected:
+
+- migration bookkeeping, the origin ticket link, the import actor and the holding board are added
+- the export job and its two artifacts stay at the source
+- the managed role and its grant, the co-management relationship and live workflow tasks stay behind;
+  workflow history arrives as three `audit_logs` rows
+- A to B also gains one `checkouts`, `asset_assignments` and `asset_history` row, for the asset whose
+  contact the source held only on the asset itself
+
+Declared as not carried in both: the project number, and who opened and closed a ticket.
+
+The same `--transfer` again: `completed`, `resumed: true`, one migration job, and the same hash over
+all counts and facts. The other direction's package against the same target: refused with
+`TRANSFER_TARGET_NOT_FRESH`, nothing changed. After activation the suspension is lifted and no user
+is active.
+
+**Pre-existing failures, for the PR body.** Not caused by this branch and left alone, as the operator
+directed; not rerun here: `streamIngest` 256 MiB, `departedClosureVerification`, and `knexfile` under
+`NODE_ENV=development`.
+
+**Not run:** two separately deployed installations, a live pg-boss runner, Citus, a browser transfer.
