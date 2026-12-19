@@ -6,6 +6,7 @@ import {
   type MarketplaceReconciliationIssueStatus,
 } from '@enterprise/lib/integrations/marketplace';
 import {
+  badRequest,
   dynamic,
   handleMarketplaceRouteError,
   ok,
@@ -15,13 +16,22 @@ import {
 
 export { dynamic, runtime };
 
+const VALID_ISSUE_STATUS_FILTERS = new Set<string>(['open', 'acknowledged', 'resolved', 'all']);
+
 export async function GET(request: Request): Promise<Response> {
   const access = await requireMarketplaceBillingAccess('read');
   if (access instanceof Response) return access;
 
   try {
     const url = new URL(request.url);
-    const statusParam = url.searchParams.get('status') as
+    const rawStatusParam = url.searchParams.get('status');
+    if (rawStatusParam !== null && rawStatusParam !== '' && !VALID_ISSUE_STATUS_FILTERS.has(rawStatusParam)) {
+      return badRequest(
+        'status must be one of "open", "acknowledged", "resolved", or "all".',
+        'invalid_input'
+      );
+    }
+    const statusParam = (rawStatusParam || null) as
       | MarketplaceReconciliationIssueStatus
       | 'all'
       | null;

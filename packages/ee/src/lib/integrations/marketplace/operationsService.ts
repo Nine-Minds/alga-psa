@@ -287,6 +287,9 @@ export interface MarketplaceReconciliationIssueView {
   readonly serviceSku: string | null;
   readonly subjectMappingId: string | null;
   readonly subjectDisplayName: string | null;
+  readonly subjectExternalIdentityId: string | null;
+  readonly subjectFamily: 'subscription_term' | 'pool' | null;
+  readonly subjectConnectionId: string | null;
   readonly supplierOfferId: string | null;
   readonly offerDisplayName: string | null;
   readonly providerKey: string | null;
@@ -454,6 +457,10 @@ export function buildClientContractHref(clientContractId: string): string {
 
 export function buildDraftInvoiceHref(invoiceId: string): string {
   return `/msp/billing?tab=invoicing&subtab=drafts&invoiceId=${encodeURIComponent(invoiceId)}`;
+}
+
+export function findMatchingDraftInvoices(): MarketplaceAffectedDraftInvoiceView[] {
+  return [];
 }
 
 export async function listMarketplaceSyncHealthOverview(): Promise<MarketplaceSyncHealthOverview> {

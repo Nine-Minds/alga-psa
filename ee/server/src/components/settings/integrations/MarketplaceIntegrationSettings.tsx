@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   Card,
@@ -243,14 +243,52 @@ const MarketplaceIntegrationSettings: React.FC = () => {
   );
 
   // Support deep links from Billing Issue Queue (?category=marketplace&connectionId=...&sourceId=...&runId=...)
+  // Also handle connectionId-only deep links (e.g. from mapping reviews) by auto-opening the
+  // first failing/stale (or first available) source once overview loads.
+  const autoOpenedDeepLinkRef = useRef<string | null>(null);
   useEffect(() => {
     const deepConnId = searchParams?.get('connectionId');
     const deepSourceId = searchParams?.get('sourceId');
     const deepRunId = searchParams?.get('runId');
-    if (deepConnId && deepSourceId && !inspectedTarget) {
+    if (!deepConnId) return;
+
+    const deepLinkKey = `${deepConnId}::${deepSourceId ?? ''}::${deepRunId ?? ''}`;
+    if (autoOpenedDeepLinkRef.current === deepLinkKey) return;
+
+    if (deepSourceId) {
+      autoOpenedDeepLinkRef.current = deepLinkKey;
       void loadInspection(deepConnId, deepSourceId, deepRunId);
+      return;
     }
-  }, [searchParams, inspectedTarget, loadInspection]);
+
+    if (!overview) return;
+    const matchedConnection = overview.connections.find(
+      (c) => c.connectionId === deepConnId
+    );
+    if (!matchedConnection || matchedConnection.sources.length === 0) return;
+
+    const preferredSource =
+      matchedConnection.sources.find(
+        (s) =>
+          s.failedPageCount > 0 ||
+          s.rowRejectionCount > 0 ||
+          s.status === 'error' ||
+          (s.latestRun &&
+            s.latestRun.status !== 'completed' &&
+            s.latestRun.status !== 'running')
+      ) ??
+      matchedConnection.sources.find((s) => s.isStale) ??
+      matchedConnection.sources[0];
+
+    if (preferredSource) {
+      autoOpenedDeepLinkRef.current = deepLinkKey;
+      void loadInspection(
+        deepConnId,
+        preferredSource.sourceId,
+        deepRunId ?? preferredSource.latestRun?.runId ?? null
+      );
+    }
+  }, [searchParams, overview, loadInspection]);
 
   const providersByKey = useMemo(() => {
     const map = new Map<string, MarketplaceProviderCapabilities>();

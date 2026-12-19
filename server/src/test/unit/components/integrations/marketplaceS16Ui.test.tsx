@@ -660,6 +660,9 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
                   serviceSku: 'M365-BP',
                   subjectMappingId: null,
                   subjectDisplayName: null,
+                  subjectExternalIdentityId: null,
+                  subjectFamily: null,
+                  subjectConnectionId: null,
                   supplierOfferId: null,
                   offerDisplayName: null,
                   providerKey: 'synthetic-dist',
@@ -921,6 +924,350 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
     render(<MarketplaceBillingIssueQueueTab />);
     await waitFor(() => {
       expect(screen.getByText(/Read-only view:/i)).toBeInTheDocument();
+    });
+  });
+
+  it('auto-opens inspection for failing/stale source on connectionId-only deep link in MarketplaceIntegrationSettings', async () => {
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams(`category=marketplace&connectionId=${CONN_UUID}`)
+    );
+    const HEALTHY_SOURCE_UUID = '22222222-2222-4222-8222-222222222221';
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/integrations/marketplace/health')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              providers: [],
+              connections: [
+                {
+                  connectionId: CONN_UUID,
+                  providerKey: 'synthetic-dist',
+                  providerDisplayName: 'Synthetic Distributor',
+                  providerRegistered: true,
+                  contractVersion: '1.0',
+                  displayName: 'Primary Distributor Feed',
+                  status: 'active',
+                  credentialSecretRefSlots: [],
+                  disabledAt: null,
+                  createdAt: '2026-12-01T00:00:00.000Z',
+                  updatedAt: '2026-12-10T00:00:00.000Z',
+                  lastSuccessfulSyncAt: '2026-12-10T00:00:00.000Z',
+                  affectedBindingsCount: 1,
+                  openIssueCount: 1,
+                  openReviewCount: 1,
+                  staleSourceCount: 1,
+                  failingSourceCount: 1,
+                  sources: [
+                    {
+                      sourceId: HEALTHY_SOURCE_UUID,
+                      connectionId: CONN_UUID,
+                      accountScope: 'reseller-east',
+                      providerNamespace: 'prod',
+                      readerKind: 'procurement',
+                      streamKey: 'offers',
+                      streamDisplayName: 'Distributor Offers',
+                      feedMode: 'snapshot',
+                      removalSemantics: 'complete_snapshot_absence',
+                      status: 'active',
+                      lastSuccessfulSyncAt: '2026-12-10T00:00:00.000Z',
+                      latestCommittedAt: '2026-12-10T00:00:00.000Z',
+                      coverageStatus: 'complete',
+                      periodCoveredStart: null,
+                      periodCoveredEnd: null,
+                      lastCompleteWindowStart: null,
+                      lastCompleteWindowEnd: null,
+                      isStale: false,
+                      stalenessReasons: [],
+                      ageSinceLastCompleteMs: null,
+                      latestRun: {
+                        runId: 'run-ok',
+                        status: 'completed',
+                        startedAt: '2026-12-10T00:00:00.000Z',
+                        completedAt: '2026-12-10T00:00:01.000Z',
+                        pagesProcessed: 1,
+                        recordsAccepted: 1,
+                        recordsDeduplicated: 0,
+                        recordsRejected: 0,
+                        failureCode: null,
+                        failureMessage: null,
+                      },
+                      failedPageCount: 0,
+                      rowRejectionCount: 0,
+                      affectedBindingsCount: 0,
+                      openIssueCount: 0,
+                      checkpoint: null,
+                      health: { isStale: false, stalenessReasons: [] },
+                      inspectHref: `/msp/settings/integrations?category=marketplace&connectionId=${CONN_UUID}&sourceId=${HEALTHY_SOURCE_UUID}`,
+                    },
+                    {
+                      sourceId: SOURCE_UUID,
+                      connectionId: CONN_UUID,
+                      accountScope: 'reseller-east',
+                      providerNamespace: 'prod',
+                      readerKind: 'procurement',
+                      streamKey: 'subscriptions',
+                      streamDisplayName: 'Distributor Subscriptions',
+                      feedMode: 'snapshot',
+                      removalSemantics: 'complete_snapshot_absence',
+                      status: 'active',
+                      lastSuccessfulSyncAt: null,
+                      latestCommittedAt: null,
+                      coverageStatus: 'partial',
+                      periodCoveredStart: null,
+                      periodCoveredEnd: null,
+                      lastCompleteWindowStart: null,
+                      lastCompleteWindowEnd: null,
+                      isStale: true,
+                      stalenessReasons: ['never_completed'],
+                      ageSinceLastCompleteMs: null,
+                      latestRun: {
+                        runId: 'run-fail',
+                        status: 'failed_retryable',
+                        startedAt: '2026-12-10T00:00:00.000Z',
+                        completedAt: '2026-12-10T00:00:05.000Z',
+                        pagesProcessed: 1,
+                        recordsAccepted: 0,
+                        recordsDeduplicated: 0,
+                        recordsRejected: 0,
+                        failureCode: 'retryable',
+                        failureMessage: 'Timed out',
+                      },
+                      failedPageCount: 1,
+                      rowRejectionCount: 0,
+                      affectedBindingsCount: 1,
+                      openIssueCount: 1,
+                      checkpoint: null,
+                      health: { isStale: true, stalenessReasons: ['never_completed'] },
+                      inspectHref: `/msp/settings/integrations?category=marketplace&connectionId=${CONN_UUID}&sourceId=${SOURCE_UUID}`,
+                    },
+                  ],
+                },
+              ],
+              summary: {
+                registeredProviders: 0,
+                totalConnections: 1,
+                activeConnections: 1,
+                totalSources: 2,
+                staleSources: 1,
+                failingSources: 1,
+                totalAffectedBindings: 1,
+                openIssues: 1,
+                openReviews: 1,
+              },
+              permissions: { canRead: true, canUpdate: true },
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes(`/sources/${SOURCE_UUID}`)) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              connection: {
+                connectionId: CONN_UUID,
+                displayName: 'Primary Distributor Feed',
+                providerKey: 'synthetic-dist',
+                providerDisplayName: 'Synthetic Distributor',
+                providerRegistered: true,
+                status: 'active',
+              },
+              source: {
+                sourceId: SOURCE_UUID,
+                accountScope: 'reseller-east',
+                providerNamespace: 'prod',
+                readerKind: 'procurement',
+                streamKey: 'subscriptions',
+                streamDisplayName: 'Distributor Subscriptions',
+                feedMode: 'snapshot',
+                removalSemantics: 'complete_snapshot_absence',
+                status: 'active',
+              },
+              health: { isStale: true, stalenessReasons: ['never_completed'] },
+              runs: [],
+              selectedRunId: null,
+              stagedPages: [],
+              rowRejections: [],
+              recentObservations: [],
+              affectedBindings: [],
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ success: false }), { status: 404 });
+    });
+
+    render(<MarketplaceIntegrationSettings />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Primary Distributor Feed — Distributor Subscriptions')
+      ).toBeInTheDocument();
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(`/connections/${CONN_UUID}/sources/${SOURCE_UUID}`),
+      expect.anything()
+    );
+  });
+
+  it('supports Map action via mode: subject_mapping on an issue with subjectMappingId and null supplierOfferId', async () => {
+    const EXT_IDENTITY_UUID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const SUBJECT_MAPPING_UUID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/billing/marketplace/issues/map') && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              reEvaluation: {
+                evaluatedBindingIds: ['binding-a'],
+                resolvedIssues: [{ issue_id: ISSUE_UUID }],
+              },
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/billing/marketplace/issues')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              issues: [
+                {
+                  issueId: ISSUE_UUID,
+                  bindingId: 'binding-a',
+                  clientId: CLIENT_UUID,
+                  clientName: 'Acme Corp',
+                  clientContractId: CONTRACT_UUID,
+                  contractName: 'Acme Managed IT 2026',
+                  contractLineId: 'line-a',
+                  serviceId: SERVICE_UUID,
+                  serviceName: 'Microsoft 365 Business Premium',
+                  serviceSku: 'M365-BP',
+                  subjectMappingId: SUBJECT_MAPPING_UUID,
+                  subjectDisplayName: 'Shared M365 Pool',
+                  subjectExternalIdentityId: EXT_IDENTITY_UUID,
+                  subjectFamily: 'pool',
+                  subjectConnectionId: CONN_UUID,
+                  supplierOfferId: null,
+                  offerDisplayName: null,
+                  providerKey: 'synthetic-dist',
+                  providerDisplayName: 'Synthetic Distributor',
+                  connectionId: CONN_UUID,
+                  connectionDisplayName: 'Primary Distributor Feed',
+                  sourceId: SOURCE_UUID,
+                  sourceLabel: 'reseller-east / subscriptions',
+                  periodStart: '2026-10-27T00:00:00.000Z',
+                  periodEnd: '2026-11-26T00:00:00.000Z',
+                  measure: 'assigned_seats',
+                  unitOfMeasure: 'seat',
+                  quantityAuthority: 'assigned',
+                  issueCode: 'missing_evidence',
+                  severity: 'blocking',
+                  scope: 'pool',
+                  status: 'open',
+                  summary: 'Pool subject mapping requires repair.',
+                  blocksBilling: true,
+                  affectsQuantityMutation: true,
+                  affectsDerivedCharge: true,
+                  quantities: {
+                    procured: null,
+                    assigned: null,
+                    contracted: '20',
+                    billed: null,
+                    unitOfMeasure: 'seat',
+                  },
+                  pricing: { currencyCode: 'EUR', unitCost: null, sellUnitRateMinorUnits: null },
+                  firstOccurredAt: '2026-11-01T00:00:00.000Z',
+                  openedAt: '2026-11-01T00:00:00.000Z',
+                  lastOccurredAt: '2026-11-05T00:00:00.000Z',
+                  occurrenceCount: 1,
+                  reopenCount: 0,
+                  acknowledgedAt: null,
+                  acknowledgedBy: null,
+                  acknowledgedReason: null,
+                  resolvedAt: null,
+                  resolvedBy: null,
+                  resolutionKind: null,
+                  resolutionReason: null,
+                  evidenceRefs: [],
+                  lastGoodEvidence: {},
+                  links: {
+                    sourceEvidenceHref: null,
+                    contractHref: `/msp/billing?tab=client-contracts&clientContractId=${CONTRACT_UUID}`,
+                    affectedDraftInvoices: [],
+                  },
+                  historyCount: 1,
+                },
+              ],
+              mappingReviews: [],
+              expectedVariances: [],
+              lookupOptions: {
+                products: [
+                  {
+                    serviceId: SERVICE_UUID,
+                    name: 'Microsoft 365 Business Premium',
+                    sku: 'M365-BP',
+                    unitOfMeasure: 'seat',
+                  },
+                ],
+                supplierOffers: [],
+                clients: [{ clientId: CLIENT_UUID, name: 'Acme Corp' }],
+              },
+              summary: {
+                openIssuesCount: 1,
+                acknowledgedIssuesCount: 0,
+                resolvedIssuesCount: 0,
+                blockingHoldsCount: 1,
+                openMappingReviewsCount: 0,
+                expectedVariancesCount: 0,
+              },
+              permissions: { canRead: true, canMutate: true },
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ success: false }), { status: 404 });
+    });
+
+    render(<MarketplaceBillingIssueQueueTab />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Acme Corp')).toBeInTheDocument();
+    });
+
+    const mapBtn = document.getElementById(`marketplace-issue-map-button-${ISSUE_UUID}`);
+    expect(mapBtn).toBeInTheDocument();
+    fireEvent.click(mapBtn!);
+
+    expect(screen.getByText(/Map Subject — Shared M365 Pool/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Save Mapping & Re-evaluate/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/billing/marketplace/issues/map',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            mode: 'subject_mapping',
+            connectionId: CONN_UUID,
+            externalIdentityId: EXT_IDENTITY_UUID,
+            subjectKind: 'pool',
+            serviceId: SERVICE_UUID,
+            unitOfMeasure: 'seat',
+            periodStart: '2026-10-27T00:00:00.000Z',
+            periodEnd: '2026-11-26T00:00:00.000Z',
+            resolutionNote: null,
+          }),
+        })
+      );
     });
   });
 });

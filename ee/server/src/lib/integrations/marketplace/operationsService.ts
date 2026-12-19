@@ -78,6 +78,7 @@ import type {
 } from './contractBindingContracts';
 import {
   acknowledgeReconciliationIssue,
+  findAffectedBindingsForMappingRepair,
   getReconciliationIssue,
   getReconciliationIssueWithHistory,
   listReconciliationIssues,
@@ -570,6 +571,9 @@ export interface MarketplaceReconciliationIssueView {
   readonly serviceSku: string | null;
   readonly subjectMappingId: string | null;
   readonly subjectDisplayName: string | null;
+  readonly subjectExternalIdentityId: string | null;
+  readonly subjectFamily: 'subscription_term' | 'pool' | null;
+  readonly subjectConnectionId: string | null;
   readonly supplierOfferId: string | null;
   readonly offerDisplayName: string | null;
   readonly providerKey: string | null;
@@ -905,7 +909,7 @@ async function loadTenantDisplayMaps(
   };
 }
 
-interface DraftInvoiceCandidateRow {
+export interface DraftInvoiceCandidateRow {
   invoice_id: string;
   invoice_number: string;
   status: string;
@@ -989,7 +993,7 @@ async function loadTenantDraftInvoices(
   return Array.from(byInvoice.values());
 }
 
-function findMatchingDraftInvoices(
+export function findMatchingDraftInvoices(
   drafts: readonly DraftInvoiceCandidateRow[],
   filter: {
     clientId: string;
@@ -1001,14 +1005,12 @@ function findMatchingDraftInvoices(
     .filter((d) => {
       if (d.client_id !== filter.clientId) return false;
       if (filter.clientContractId && d.matched_contract_ids.size > 0) {
-        if (d.matched_contract_ids.has(filter.clientContractId)) return true;
-        if (filter.serviceId && d.matched_service_ids.has(filter.serviceId)) return true;
-        return false;
+        return d.matched_contract_ids.has(filter.clientContractId);
       }
-      if (filter.serviceId && d.matched_service_ids.size > 0) {
+      if (filter.serviceId) {
         return d.matched_service_ids.has(filter.serviceId);
       }
-      return true;
+      return false;
     })
     .map((d) => ({
       invoiceId: d.invoice_id,
@@ -2121,6 +2123,9 @@ function enrichIssueRow(
     serviceSku: service?.sku ?? null,
     subjectMappingId: row.subject_mapping_id,
     subjectDisplayName: subject?.externalDisplayName ?? subject?.externalId ?? null,
+    subjectExternalIdentityId: subject?.external_identity_id ?? null,
+    subjectFamily: subject?.subject_family ?? null,
+    subjectConnectionId: subject?.connection_id ?? row.connection_id ?? null,
     supplierOfferId: row.supplier_offer_id,
     offerDisplayName: offer?.offer_name ?? offer?.vendor_sku ?? null,
     providerKey,
@@ -2217,7 +2222,7 @@ export async function listMarketplaceBillingIssueQueue(
         .groupBy('issue_id') as Promise<Array<{ issue_id: string; cnt: string | number }>>,
       db
         .table('service_catalog')
-        .where({ item_kind: 'product', is_active: true })
+        .where({ is_active: true })
         .select('service_id', 'service_name', 'sku', 'unit_of_measure')
         .orderBy('service_name', 'asc') as Promise<
         Array<{
@@ -2899,47 +2904,127 @@ export async function mapAndReEvaluateMarketplaceIssue(
 
   let reEvaluation: MappingRepairReEvaluationResult | null = null;
   if (repairTarget) {
-    // Resolve evaluation period: prefer explicit periodStart/periodEnd, otherwise
-    // inspect open issues for the affected subject/offer, or fall back to current month.
-    let periodStart = input.periodStart ?? null;
-    let periodEnd = input.periodEnd ?? null;
+    // Resolve evaluation period(s): prefer explicit periodStart/periodEnd; otherwise
+    // resolve affected bindings via findAffectedBindingsForMappingRepair across
+    // open/acknowledged issue windows so unmapped offers (whose open
+    // missing_price_evidence issue has supplier_offer_id = NULL) and multi-period
+    // open issues are all re-evaluated on their actual billing periods.
+    const periodsToEvaluate: Array<{ periodStart: string; periodEnd: string }> = [];
 
-    if (!periodStart || !periodEnd) {
-      const relatedIssues = await listReconciliationIssues(conn, tenant, {
-        statuses: ['open', 'acknowledged'],
-        ...(repairTarget.kind === 'subject_mapping'
-          ? { subjectMappingId: repairTarget.subjectMappingId }
-          : repairTarget.kind === 'supplier_offer'
-            ? { supplierOfferId: repairTarget.supplierOfferId }
-            : {}),
+    if (input.periodStart && input.periodEnd) {
+      periodsToEvaluate.push({
+        periodStart: input.periodStart,
+        periodEnd: input.periodEnd,
       });
-      const firstIssue = relatedIssues[0];
-      if (firstIssue) {
-        periodStart = toIsoStringOrNull(firstIssue.period_start);
-        periodEnd = toIsoStringOrNull(firstIssue.period_end);
+    } else {
+      const openIssues = await listReconciliationIssues(conn, tenant, {
+        statuses: ['open', 'acknowledged'],
+      });
+
+      const issuesByPeriodKey = new Map<
+        string,
+        { periodStart: string; periodEnd: string; issues: MarketplaceReconciliationIssueRow[] }
+      >();
+      for (const issue of openIssues) {
+        const pStart = toIsoStringOrNull(issue.period_start);
+        const pEnd = toIsoStringOrNull(issue.period_end);
+        if (!pStart || !pEnd) continue;
+        const key = `${pStart}::${pEnd}`;
+        const existing = issuesByPeriodKey.get(key);
+        if (existing) {
+          existing.issues.push(issue);
+        } else {
+          issuesByPeriodKey.set(key, {
+            periodStart: pStart,
+            periodEnd: pEnd,
+            issues: [issue],
+          });
+        }
+      }
+
+      for (const entry of issuesByPeriodKey.values()) {
+        const affectedBindings = await findAffectedBindingsForMappingRepair(conn, tenant, {
+          target: repairTarget,
+          periodStart: entry.periodStart,
+          periodEnd: entry.periodEnd,
+        });
+        const affectedBindingIds = new Set(affectedBindings.map((b) => b.binding_id));
+
+        const periodHasMatchingIssue = entry.issues.some((issue) => {
+          if (affectedBindingIds.has(issue.binding_id)) return true;
+          if (
+            repairTarget.kind === 'subject_mapping' &&
+            issue.subject_mapping_id === repairTarget.subjectMappingId
+          ) {
+            return true;
+          }
+          if (
+            repairTarget.kind === 'supplier_offer' &&
+            issue.supplier_offer_id === repairTarget.supplierOfferId
+          ) {
+            return true;
+          }
+          return false;
+        });
+
+        if (periodHasMatchingIssue) {
+          periodsToEvaluate.push({
+            periodStart: entry.periodStart,
+            periodEnd: entry.periodEnd,
+          });
+        }
+      }
+
+      if (periodsToEvaluate.length === 0) {
+        const nowDate = options.asOfNow ? new Date(options.asOfNow) : new Date();
+        periodsToEvaluate.push({
+          periodStart: new Date(
+            Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), 1)
+          ).toISOString(),
+          periodEnd: new Date(
+            Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth() + 1, 1)
+          ).toISOString(),
+        });
       }
     }
 
-    if (!periodStart || !periodEnd) {
-      const nowDate = options.asOfNow ? new Date(options.asOfNow) : new Date();
-      periodStart = new Date(
-        Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), 1)
-      ).toISOString();
-      periodEnd = new Date(
-        Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth() + 1, 1)
-      ).toISOString();
+    const reason =
+      input.resolutionNote?.trim() ||
+      'Mapping repaired from Billing Issue Queue; affected bindings re-evaluated.';
+
+    const results: MappingRepairReEvaluationResult[] = [];
+    for (const window of periodsToEvaluate) {
+      const result = await reEvaluateAffectedBindingsAfterMappingRepair(conn, tenant, {
+        target: repairTarget,
+        periodStart: window.periodStart,
+        periodEnd: window.periodEnd,
+        asOfNow: options.asOfNow,
+        actor,
+        reason,
+      });
+      results.push(result);
     }
 
-    reEvaluation = await reEvaluateAffectedBindingsAfterMappingRepair(conn, tenant, {
-      target: repairTarget,
-      periodStart,
-      periodEnd,
-      asOfNow: options.asOfNow,
-      actor,
-      reason:
-        input.resolutionNote?.trim() ||
-        'Mapping repaired from Billing Issue Queue; affected bindings re-evaluated.',
-    });
+    if (results.length === 1) {
+      reEvaluation = results[0];
+    } else if (results.length > 1) {
+      const uniqueBindingIds = Array.from(
+        new Set(results.flatMap((r) => r.evaluatedBindingIds))
+      ).sort((a, b) => a.localeCompare(b));
+      reEvaluation = {
+        tenant,
+        target: repairTarget,
+        periodStart: results[0].periodStart,
+        periodEnd: results[results.length - 1].periodEnd,
+        evaluatedBindingIds: uniqueBindingIds,
+        bindingResults: results.flatMap((r) => r.bindingResults),
+        openedIssues: results.flatMap((r) => r.openedIssues),
+        reopenedIssues: results.flatMap((r) => r.reopenedIssues),
+        refreshedIssues: results.flatMap((r) => r.refreshedIssues),
+        resolvedIssues: results.flatMap((r) => r.resolvedIssues),
+        openedTransitions: results.flatMap((r) => r.openedTransitions),
+      };
+    }
   }
 
   return {

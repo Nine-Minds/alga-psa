@@ -63,6 +63,7 @@ import { POST as retryIssue } from '@ee/app/api/billing/marketplace/issues/[issu
 import { POST as mapIssue } from '@ee/app/api/billing/marketplace/issues/map/route';
 import {
   MarketplaceOperationsError,
+  findMatchingDraftInvoices,
   sanitizeCredentialSecretRefsInput,
 } from '@ee/lib/integrations/marketplace';
 
@@ -394,5 +395,108 @@ describe('S16 Marketplace API Permissions, Secret Safety, and CE Inertness', () 
     await expect(ceStubOperations.mapAndReEvaluateMarketplaceIssue()).rejects.toMatchObject({
       code: 'edition_unavailable',
     });
+  });
+
+  it('rejects invalid status query parameter with 400 invalid_input on GET /api/billing/marketplace/issues', async () => {
+    getCurrentUserMock.mockResolvedValue(MSP_ADMIN);
+    hasPermissionMock.mockResolvedValue(true);
+
+    const badRes = await listBillingIssues(
+      new Request('http://localhost/api/billing/marketplace/issues?status=invalid_status')
+    );
+    expect(badRes.status).toBe(400);
+    const badJson = await badRes.json();
+    expect(badJson).toMatchObject({ success: false, code: 'invalid_input' });
+    expect(opsMocks.listMarketplaceBillingIssueQueue).not.toHaveBeenCalled();
+
+    opsMocks.listMarketplaceBillingIssueQueue.mockResolvedValue({
+      issues: [],
+      mappingReviews: [],
+      expectedVariances: [],
+      lookupOptions: { products: [], supplierOffers: [], clients: [] },
+      summary: {
+        openIssuesCount: 0,
+        acknowledgedIssuesCount: 0,
+        resolvedIssuesCount: 0,
+        blockingHoldsCount: 0,
+        openMappingReviewsCount: 0,
+        expectedVariancesCount: 0,
+      },
+    });
+    const okRes = await listBillingIssues(
+      new Request('http://localhost/api/billing/marketplace/issues?status=acknowledged')
+    );
+    expect(okRes.status).toBe(200);
+  });
+
+  it('matches draft invoices strictly by contract without cross-contract or empty-draft misattribution', () => {
+    const drafts = [
+      {
+        invoice_id: 'inv-c1',
+        invoice_number: 'DRAFT-C1',
+        status: 'draft',
+        client_id: 'client-1',
+        client_contract_id: 'contract-1',
+        currency_code: 'EUR',
+        total_amount: 1000,
+        billing_period_start: '2026-10-27',
+        billing_period_end: '2026-11-26',
+        matched_contract_ids: new Set(['contract-1']),
+        matched_service_ids: new Set(['svc-shared']),
+      },
+      {
+        invoice_id: 'inv-c2',
+        invoice_number: 'DRAFT-C2',
+        status: 'draft',
+        client_id: 'client-1',
+        client_contract_id: 'contract-2',
+        currency_code: 'EUR',
+        total_amount: 2000,
+        billing_period_start: '2026-10-27',
+        billing_period_end: '2026-11-26',
+        matched_contract_ids: new Set(['contract-2']),
+        matched_service_ids: new Set(['svc-shared']),
+      },
+      {
+        invoice_id: 'inv-empty',
+        invoice_number: 'DRAFT-EMPTY',
+        status: 'draft',
+        client_id: 'client-1',
+        client_contract_id: null,
+        currency_code: 'EUR',
+        total_amount: 0,
+        billing_period_start: null,
+        billing_period_end: null,
+        matched_contract_ids: new Set<string>(),
+        matched_service_ids: new Set<string>(),
+      },
+      {
+        invoice_id: 'inv-unlinked-svc',
+        invoice_number: 'DRAFT-UNLINKED-SVC',
+        status: 'draft',
+        client_id: 'client-1',
+        client_contract_id: null,
+        currency_code: 'EUR',
+        total_amount: 500,
+        billing_period_start: null,
+        billing_period_end: null,
+        matched_contract_ids: new Set<string>(),
+        matched_service_ids: new Set(['svc-shared']),
+      },
+    ];
+
+    const matchedC1 = findMatchingDraftInvoices(drafts, {
+      clientId: 'client-1',
+      clientContractId: 'contract-1',
+      serviceId: 'svc-shared',
+    });
+    expect(matchedC1.map((d) => d.invoiceNumber)).toEqual(['DRAFT-C1', 'DRAFT-UNLINKED-SVC']);
+
+    const matchedC2 = findMatchingDraftInvoices(drafts, {
+      clientId: 'client-1',
+      clientContractId: 'contract-2',
+      serviceId: 'svc-shared',
+    });
+    expect(matchedC2.map((d) => d.invoiceNumber)).toEqual(['DRAFT-C2', 'DRAFT-UNLINKED-SVC']);
   });
 });

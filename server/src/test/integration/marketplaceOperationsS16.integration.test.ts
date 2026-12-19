@@ -270,9 +270,9 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
     const tenant1 = await createTenant(db, { name: 'S16 MSP Primary' });
     const tenant2 = await createTenant(db, { name: 'S16 MSP Isolated' });
 
-    const periodStart = '2026-12-01T00:00:00.000Z';
-    const periodEnd = '2027-01-01T00:00:00.000Z';
-    const observedAt = '2026-12-05T10:00:00.000Z';
+    const periodStart = '2026-10-27T00:00:00.000Z';
+    const periodEnd = '2026-11-26T00:00:00.000Z';
+    const observedAt = '2026-11-05T10:00:00.000Z';
 
     // 1. Register a deterministic two-page procurement fixture where page 2 fails once then recovers on retry
     let failPage2 = true;
@@ -335,7 +335,7 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
                     unit: 'seat',
                     quantityValue: '40',
                     effective: {
-                      effectiveAt: '2026-12-01T00:00:00.000Z',
+                      effectiveAt: '2026-10-27T00:00:00.000Z',
                       effectiveDateBasis: 'source_effective',
                     },
                     observedAt,
@@ -391,10 +391,10 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
                   unit: 'seat',
                   quantityValue: '10',
                   effective: {
-                    effectiveAt: '2026-12-01T00:00:00.000Z',
+                    effectiveAt: '2026-10-27T00:00:00.000Z',
                     effectiveDateBasis: 'source_effective',
                   },
-                  observedAt: '2026-12-05T10:05:00.000Z',
+                  observedAt: '2026-11-05T10:05:00.000Z',
                   sourceEvidenceRef: 's16-page-2:row-1',
                   sourceRevision: 'rev-1',
                   contentFingerprint: 'fp-s16-sub-2',
@@ -467,7 +467,7 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
       resolveSecret: async () => 'resolved-ephemeral-token',
       maxRetries: 0,
       sleep: async () => undefined,
-      now: () => new Date('2026-12-05T10:00:00.000Z'),
+      now: () => new Date('2026-11-05T10:00:00.000Z'),
     });
     expect(failedRun.status).toBe('failed_retryable');
     expect(failedRun.recordsAccepted).toBe(1);
@@ -497,7 +497,7 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
     // Inspect sync health overview & drill-down
     const overviewBefore = await listMarketplaceSyncHealthOverview(db, tenant1, {
       registry,
-      asOfNow: '2026-12-06T12:00:00.000Z',
+      asOfNow: '2026-11-06T12:00:00.000Z',
       staleAfterMs: 3600_000,
     });
     expect(overviewBefore.connections).toHaveLength(1);
@@ -531,7 +531,7 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
       {
         registry,
         resolveSecret: async () => 'resolved-ephemeral-token',
-        now: () => new Date('2026-12-05T10:05:00.000Z'),
+        now: () => new Date('2026-11-05T10:05:00.000Z'),
         sleep: async () => undefined,
       }
     );
@@ -589,6 +589,21 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
       })
     );
 
+    // Also seed an active 'service' catalogue item so lookupOptions.products includes both products and services
+    const serviceCatalogItemId = randomUUID();
+    await tenantDb(db, tenant1).table('service_catalog').insert({
+      tenant: tenant1,
+      service_id: serviceCatalogItemId,
+      service_name: 'Managed Seat Add-on Service',
+      sku: 'SVC-SEAT-ADDON',
+      item_kind: 'service',
+      billing_method: 'usage',
+      is_active: true,
+      default_rate: 1500,
+      unit_of_measure: 'seat',
+      custom_service_type_id: serviceTypeId,
+    });
+
     const contractA = await seedContractAndDraftInvoice(db, tenant1, {
       clientId: clientA,
       serviceId: product.serviceId,
@@ -599,6 +614,35 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
       quantity: 20,
       periodStart,
       periodEnd,
+    });
+
+    // Second contract for the SAME client sharing the SAME product, plus an unrelated empty draft
+    await seedContractAndDraftInvoice(db, tenant1, {
+      clientId: clientA,
+      serviceId: product.serviceId,
+      contractName: 'Alpha Branch Office Agreement',
+      invoiceNumber: 'DRAFT-ALPHA-SECOND',
+      currencyCode: 'EUR',
+      totalAmountMinorUnits: 11000,
+      quantity: 5,
+      periodStart,
+      periodEnd,
+    });
+    await tenantDb(db, tenant1).table('invoices').insert({
+      tenant: tenant1,
+      invoice_id: randomUUID(),
+      invoice_number: 'DRAFT-ALPHA-EMPTY',
+      invoice_date: periodStart,
+      due_date: periodEnd,
+      total_amount: 0,
+      subtotal: 0,
+      tax: 0,
+      status: 'draft',
+      client_id: clientA,
+      client_contract_id: null,
+      currency_code: 'EUR',
+      billing_period_start: periodStart.slice(0, 10),
+      billing_period_end: periodEnd.slice(0, 10),
     });
 
     const contractB = await seedContractAndDraftInvoice(db, tenant1, {
@@ -648,7 +692,7 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
       unitCost: '16.000000',
       currencyCode: 'EUR',
       unit: 'seat',
-      effectiveStart: '2026-11-01T00:00:00.000Z',
+      effectiveStart: '2026-10-01T00:00:00.000Z',
       effectiveDateBasis: 'source_effective',
       observedAt,
       sourceEvidenceRef: 's16-cost-ev-1',
@@ -696,7 +740,7 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
     // Allocate 20 seats to Client A and 16 seats to Client B (4 unused residual at pool scope)
     await applyIdentityPartitionResolver(db, tenant1, {
       poolSubjectMappingId: poolMapping.subject_mapping_id,
-      effectiveAt: '2026-12-01T00:00:00.000Z',
+      effectiveAt: '2026-10-27T00:00:00.000Z',
       effectiveDateBasis: 'source_effective',
       observedAt,
       subjects: [
@@ -752,7 +796,7 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
       unitCost: '6.000000',
       currencyCode: 'EUR',
       unit: 'seat',
-      effectiveStart: '2026-11-01T00:00:00.000Z',
+      effectiveStart: '2026-10-01T00:00:00.000Z',
       effectiveDateBasis: 'source_effective',
       observedAt,
       sourceEvidenceRef: 's16-cost-b',
@@ -809,24 +853,25 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
       bindingId: bindingA.binding_id,
       periodStart,
       periodEnd,
-      asOfNow: '2026-12-05T10:10:00.000Z',
+      asOfNow: '2026-11-05T10:10:00.000Z',
       targetCurrencyCode: 'EUR',
     });
     expect(syncA.openedIssues.length).toBeGreaterThanOrEqual(1);
     const issueA = syncA.openedIssues[0];
+    expect(issueA.supplier_offer_id).toBeNull();
 
     const syncB = await syncReconciliationIssuesForBinding(db, tenant1, {
       bindingId: bindingB.binding_id,
       periodStart,
       periodEnd,
-      asOfNow: '2026-12-05T10:10:00.000Z',
+      asOfNow: '2026-11-05T10:10:00.000Z',
       targetCurrencyCode: 'EUR',
     });
     expect(syncB.openedIssues).toHaveLength(0);
 
     // 5. Inspect Billing Issue Queue
     const queue = await listMarketplaceBillingIssueQueue(db, tenant1, {
-      asOfNow: '2026-12-05T10:10:00.000Z',
+      asOfNow: '2026-11-05T10:10:00.000Z',
       registry,
     });
     expect(queue.issues.length).toBeGreaterThanOrEqual(1);
@@ -834,12 +879,16 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
     expect(queuedIssueA.clientName).toBe('Alpha Medical Group');
     expect(queuedIssueA.contractName).toBe('Alpha Annual MSP Agreement');
     expect(queuedIssueA.serviceName).toBe('Microsoft 365 Business Premium');
+    expect(queuedIssueA.subjectExternalIdentityId).toBe(poolIdentity.identity_id);
+    expect(queuedIssueA.subjectFamily).toBe('pool');
+    expect(queuedIssueA.subjectConnectionId).toBe(connection.connection_id);
     expect(queuedIssueA.links.contractHref).toContain(contractA.clientContractId);
-    expect(queuedIssueA.links.affectedDraftInvoices.map((d) => d.invoiceNumber)).toContain(
-      'DRAFT-ALPHA-001'
-    );
-    expect(queuedIssueA.links.affectedDraftInvoices.map((d) => d.invoiceNumber)).not.toContain(
-      'DRAFT-BETA-002'
+    expect(queuedIssueA.links.affectedDraftInvoices.map((d) => d.invoiceNumber)).toEqual([
+      'DRAFT-ALPHA-001',
+    ]);
+    // Both 'product' and 'service' active catalogue items appear in lookupOptions.products
+    expect(queue.lookupOptions.products.map((p) => p.serviceId)).toEqual(
+      expect.arrayContaining([product.serviceId, serviceCatalogItemId])
     );
 
     // Expected unused pool capacity (4 seats) is separated cleanly from actionable exceptions
@@ -860,14 +909,14 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
       clientId: clientA,
       periodStart,
       periodEnd,
-      asOfNow: '2026-12-05T10:10:00.000Z',
+      asOfNow: '2026-11-05T10:10:00.000Z',
       targetCurrencyCode: 'EUR',
     });
     expect(holdAfterAck.heldCount).toBe(1);
 
     const detailAfterAck = await getMarketplaceBillingIssueDetail(db, tenant1, issueA.issue_id, {
       registry,
-      asOfNow: '2026-12-05T10:10:00.000Z',
+      asOfNow: '2026-11-05T10:10:00.000Z',
     });
     expect(detailAfterAck.issue.status).toBe('acknowledged');
     expect(detailAfterAck.history.map((h) => h.eventType)).toEqual(['opened', 'acknowledged']);
@@ -878,7 +927,8 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
       .where({ invoice_id: contractB.invoiceId })
       .first();
 
-    // 7. Repair unmapped offer via Map action -> ONLY Client A's binding is re-evaluated & cleared; Client B untouched
+    // 7. Repair unmapped offer via Map action WITHOUT passing periodStart/periodEnd (mirroring UI submission)
+    //    on a non-current-month 27th-26th billing cycle -> infers actual period via affected bindings & resolves issueA
     const mapResult = await mapAndReEvaluateMarketplaceIssue(
       db,
       tenant1,
@@ -889,18 +939,18 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
         targetId: product.serviceId,
         actor: 'billing-op@msp.test',
         resolutionNote: 'Mapped DIST-M365-UNMAPPED to Microsoft 365 Business Premium',
-        periodStart,
-        periodEnd,
       },
-      { asOfNow: '2026-12-05T10:15:00.000Z' }
+      { asOfNow: '2026-12-19T10:15:00.000Z' }
     );
     expect(mapResult.resolvedReview?.review_status).toBe('resolved');
+    expect(mapResult.reEvaluation?.periodStart).toBe(periodStart);
+    expect(mapResult.reEvaluation?.periodEnd).toBe(periodEnd);
     expect(mapResult.reEvaluation?.evaluatedBindingIds).toEqual([bindingA.binding_id]);
     expect(mapResult.reEvaluation?.evaluatedBindingIds).not.toContain(bindingB.binding_id);
 
     const detailAfterMap = await getMarketplaceBillingIssueDetail(db, tenant1, issueA.issue_id, {
       registry,
-      asOfNow: '2026-12-05T10:15:00.000Z',
+      asOfNow: '2026-11-05T10:15:00.000Z',
     });
     expect(detailAfterMap.issue.status).toBe('resolved');
     expect(detailAfterMap.issue.resolutionKind).toBe('mapping_repaired');
@@ -924,7 +974,7 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
       bindingId: bindingA.binding_id,
       periodStart,
       periodEnd,
-      asOfNow: '2026-12-05T10:20:00.000Z',
+      asOfNow: '2026-11-05T10:20:00.000Z',
       targetCurrencyCode: 'EUR',
     });
     expect(staleSync.openedIssues.length).toBeGreaterThanOrEqual(1);

@@ -348,6 +348,25 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           periodEnd: mapDialog.issue.periodEnd,
           resolutionNote: mapNote.trim() || null,
         };
+      } else if (
+        mapDialog.issue?.subjectMappingId &&
+        mapDialog.issue.subjectExternalIdentityId &&
+        mapDialog.issue.subjectFamily &&
+        (mapDialog.issue.subjectConnectionId || mapDialog.issue.connectionId)
+      ) {
+        body = {
+          mode: 'subject_mapping',
+          connectionId: mapDialog.issue.subjectConnectionId || mapDialog.issue.connectionId,
+          externalIdentityId: mapDialog.issue.subjectExternalIdentityId,
+          subjectKind: mapDialog.issue.subjectFamily,
+          ...(mapTargetKind === 'supplier_offer'
+            ? { supplierOfferId: mapTargetId }
+            : { serviceId: mapTargetId }),
+          unitOfMeasure: mapDialog.issue.unitOfMeasure,
+          periodStart: mapDialog.issue.periodStart,
+          periodEnd: mapDialog.issue.periodEnd,
+          resolutionNote: mapNote.trim() || null,
+        };
       } else {
         setError('Unable to determine mapping target for this issue.');
         return;
@@ -759,7 +778,11 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
                     {canMutate && issue.status !== 'resolved' && (
                       <div className="flex flex-wrap items-center gap-2">
-                        {issue.supplierOfferId && (
+                        {(issue.supplierOfferId ||
+                          (issue.subjectMappingId &&
+                            issue.subjectExternalIdentityId &&
+                            issue.subjectFamily &&
+                            (issue.subjectConnectionId || issue.connectionId))) && (
                           <Button
                             id={`marketplace-issue-map-button-${issue.issueId}`}
                             type="button"
@@ -1176,7 +1199,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           mapDialog?.review
             ? `Map Subject — ${mapDialog.review.subjectDisplayName}`
             : mapDialog?.issue
-              ? `Map Offer — ${mapDialog.issue.offerDisplayName || mapDialog.issue.serviceName}`
+              ? mapDialog.issue.supplierOfferId
+                ? `Map Offer — ${mapDialog.issue.offerDisplayName || mapDialog.issue.serviceName}`
+                : `Map Subject — ${mapDialog.issue.subjectDisplayName || mapDialog.issue.serviceName}`
               : 'Map Subject'
         }
         className="max-w-lg"
@@ -1207,7 +1232,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       >
         <DialogContent>
           <form id="marketplace-map-form" onSubmit={handleSubmitMap} className="mt-2 space-y-4">
-            {mapDialog?.review && (
+            {(mapDialog?.review ||
+              (!mapDialog?.issue?.supplierOfferId &&
+                mapDialog?.issue?.subjectFamily === 'subscription_term')) && (
               <div className="space-y-1.5">
                 <Label htmlFor="marketplace-map-target-kind">Mapping Target Type</Label>
                 <select
@@ -1228,12 +1255,13 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   }}
                   className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
                 >
-                  {mapDialog.review.subjectKind === 'account' ? (
+                  {mapDialog?.review?.subjectKind === 'account' ? (
                     <>
                       <option value="client">Client</option>
                       <option value="shared_pool">Shared Licence Pool</option>
                     </>
-                  ) : mapDialog.review.subjectKind === 'subscription_term' ? (
+                  ) : mapDialog?.review?.subjectKind === 'subscription_term' ||
+                    mapDialog?.issue?.subjectFamily === 'subscription_term' ? (
                     <>
                       <option value="product">Product</option>
                       <option value="supplier_offer">Supplier Offer</option>
