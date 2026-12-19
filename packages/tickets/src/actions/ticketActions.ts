@@ -1909,7 +1909,8 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         patch: updateData as Record<string, unknown>,
         actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
         source: TICKET_ACTIVITY_SOURCE.UI,
-        occurredAt,
+        // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+        occurredAt: updatedTicket.updated_at ?? occurredAt,
       });
 
       // Keep the ticket row's denormalized close flag aligned with the selected status.

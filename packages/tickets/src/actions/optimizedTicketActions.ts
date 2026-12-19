@@ -3710,7 +3710,8 @@ export async function updateTicketInTransaction(
       patch: { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
       actor: actorInfo,
       source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
-      occurredAt,
+      // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+      occurredAt: toIsoTimestamp(updatedTicket.updated_at, occurredAt),
       details: notificationSuppressionDetails,
     });
 

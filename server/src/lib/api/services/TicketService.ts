@@ -2801,6 +2801,8 @@ export class TicketService extends BaseService<ITicket> {
           userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         },
         source: TICKET_ACTIVITY_SOURCE.API,
+        // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+        occurredAt: ticket.updated_at,
       });
 
       return this.withDescriptionHtml(ticket as ITicket);
