@@ -18,6 +18,8 @@ describe('Enterprise tenant lifecycle manifest', () => {
     const enterpriseOrder = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
     const enterprisePrefix = [
       'service_principals',
+      'marketplace_reconciliation_issue_history',
+      'marketplace_reconciliation_issues',
       'marketplace_contract_item_bindings',
       'marketplace_pricing_review_issues',
       'marketplace_pricing_publications',
@@ -48,6 +50,17 @@ describe('Enterprise tenant lifecycle manifest', () => {
     }
     expect(enterpriseOrder).toEqual([...enterprisePrefix, ...sharedOrder]);
     expect(enterpriseOrder.indexOf('service_principals')).toBeLessThan(enterpriseOrder.indexOf('users'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issue_history')).toBeLessThan(enterpriseOrder.indexOf('marketplace_reconciliation_issues'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('marketplace_contract_item_bindings'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('clients'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('client_contracts'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('contract_lines'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('contract_line_service_configuration'));
+    expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('service_catalog'));
     expect(enterpriseOrder.indexOf('marketplace_contract_item_bindings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
     expect(enterpriseOrder.indexOf('marketplace_contract_item_bindings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
     expect(enterpriseOrder.indexOf('marketplace_contract_item_bindings')).toBeLessThan(enterpriseOrder.indexOf('client_contracts'));
@@ -122,10 +135,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 703 unique ordered names, including marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+  it('has 705 unique ordered names, including marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(703);
-    expect(new Set(order).size).toBe(703);
+    expect(order).toHaveLength(705);
+    expect(new Set(order).size).toBe(705);
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
     expect(order).toContain('tenant_payment_terms');
