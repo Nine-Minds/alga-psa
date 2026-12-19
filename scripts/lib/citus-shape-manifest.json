@@ -397,6 +397,7 @@
     "marketing_suppressions": "distributed",
     "marketplace_account_mappings": "distributed",
     "marketplace_connections": "distributed",
+    "marketplace_contract_item_bindings": "distributed",
     "marketplace_external_identities": "distributed",
     "marketplace_ingestion_row_rejections": "distributed",
     "marketplace_ingestion_runs": "distributed",
