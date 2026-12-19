@@ -230,3 +230,34 @@ The release gate is a draft and final invoice replay plus a real workflow run us
   - `npm run guard:ee-import-counterparts` — **passed** (10,199 production source files checked)
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
+
+
+### Slice S7 — Price Rules Publish Through Catalogue and Dated Contract Pricing with Review on Conflict (F017, F019, T007)
+
+- **Release posture:** Dark (additive EE schema, EE publication/preview/conflict-review services, minimal `@alga-psa/billing` subpath exports, and inert CE stubs; zero HTTP routes, server action UI endpoints, menus, pages, or visible UI changes).
+- **EE Migration:** `ee/server/migrations/20261218050000_create_marketplace_pricing_publication.cjs` (`transaction: false`, Citus-distributed colocated with `tenants`, composite `(tenant, ...)` PKs/FKs, no `ON DELETE CASCADE`/`SET NULL`, no triggers, no RLS, unmerged-safe `citusDistribution.cjs` resolution, clean `down()`):
+  - Tables:
+    1. `marketplace_pricing_publications` — PK `(tenant, publication_id)`, UNIQUE `(tenant, publication_fingerprint)`; durable idempotency and provenance ledger linking S6 `marketplace_pricing_decisions` to published catalogue `service_prices` or dated `contract_line_unit_pricing_revisions` rows (`authorization_mode`, `authorized_by`, `preview_token`, `resolved_effective_date`, `currency_code`, `sell_unit_rate_minor_units`, `preserved_quantity`, `price_policy`, `service_price_id`, `default_rate_updated`, `revision_id`, `revision_version`, `status`, `impact_summary`). Stores `service_price_id`/`revision_id` as reference IDs without restrictive FKs so ordinary catalog scheduled-price cleanup (`writeServiceCatalogPricing` `scheduled: []`) stays unobstructed.
+    2. `marketplace_pricing_review_issues` — PK `(tenant, issue_id)`, partial UNIQUE `(tenant, issue_fingerprint) WHERE status = 'open'`; durable actionable review issues (`missing_cost`, `unit_mismatch`, `currency_mismatch`, `invalid_margin`, `ambiguous_authority`, `competing_price_book`, `pending_manual_revision`, `concurrent_policy_edit`, `billed_period_protected`, `shared_template_conflict`, `unauthorized_auto_apply`, `ineligible_target`) with conflicting entity provenance, remediation guidance, idempotent replay `occurrence_count`, and resolution fields.
+  - Registered in all 6 manifests (`packages/db/src/lib/tenantTableMetadata.ts`, `server/migrations/utils/tenantDb.cjs`, `scripts/lib/citus-shape-manifest.json`, `ee/temporal-workflows/src/db/tenantTableManifest.ts`, `ee/temporal-workflows/src/activities/tenant-deletion-activities.ts`, `ee/temporal-workflows/src/db/__tests__/tenantTableManifest.test.ts` — 702 deletion-order tables).
+- **Implementation files:**
+  - EE: `ee/server/src/lib/integrations/marketplace/{pricingPublicationContracts.ts,pricingPublicationService.ts,index.ts}`
+  - CE inert stubs (`edition_unavailable` / empty reads, importing nothing from `ee/` or `@alga-psa/billing`): `packages/ee/src/lib/integrations/marketplace/{pricingPublicationContracts.ts,pricingPublicationService.ts,index.ts}`
+  - Minimal `@alga-psa/billing` subpath exports: `./lib/billing/seatRevisions` and `./lib/billing/billingMutationLock` in `packages/billing/{package.json,tsup.config.ts}`, plus `@alga-psa/billing` source alias in `ee/scripts/vite.marketplace-conformance.config.mjs`.
+  - Tests: `server/src/test/unit/integrations/marketplacePricingPublication.test.ts`, updated `server/src/test/unit/integrations/marketplaceProviderRegistry.test.ts`, and real-PostgreSQL `T007` suite `server/src/test/integration/marketplacePricingPublication.integration.test.ts`.
+- **Notes for downstream slices (S8, S16, S17):**
+  - Catalogue preview (`previewCatalogPricingPublication`) delegates directly to `previewCatalogPriceChanges`, and apply (`applyCatalogPricingPublication`) writes under `lockTenantBilling` via `writeServiceCatalogPricing` (`appendAt`, `priceBookId: null`) mirroring `default_rate` only when `resolvedEffectiveDate === today` while preserving future-dated `default_rate` stability and leaving fixed/custom contract overrides untouched.
+  - Contract-item preview/apply (`previewContractItemPricingPublication` / `applyContractItemPricingPublication`) delegates directly to `scheduleRecurringUnitRevisionInTransaction` under `lockTenantBilling` with `allowMidPeriod: false`, `expectedVersion: null` CAS, standing quantity preserved via `resolveEffectiveRecurringUnitPricingInTransaction`, fixed-rate no-op immunity across wholesale cost changes, and `shared_template_conflict` blocking when multiple active `client_contracts` share one `contract_line_id`.
+  - Replaying an already-applied publication with or without the original `expectedPreviewToken` returns `{ status: 'applied', alreadyApplied: true, reusedExisting: true }` with zero duplicate `service_prices`, `contract_line_unit_pricing_revisions`, `contract_line_unit_pricing_revision_history`, or `marketplace_pricing_publications` rows.
+- **Verification results:**
+  - `npx vitest run --root server src/test/unit/integrations/marketplaceProviderRegistry.test.ts src/test/unit/integrations/marketplacePricingPolicy.test.ts src/test/unit/integrations/marketplacePricingPublication.test.ts ../packages/db/src/lib/tenantTableManifest.golden.test.ts ../packages/db/src/lib/tenantTableManifest.scope.test.ts --coverage.enabled=false` — **5 files / 40 tests passed**
+  - `TEMPORAL_TEST_SKIP_ENV_BOOTSTRAP=1 npx vitest run --root ee/temporal-workflows src/db/__tests__/tenantTableManifest.test.ts --coverage.enabled=false` — **1 file / 13 tests passed**
+  - `REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplacePricingPolicy.integration.test.ts src/test/integration/marketplacePricingPublication.integration.test.ts --coverage.enabled=false` — **2 files / 15 tests passed** (S6/T006: 10 tests, S7/T007: 5 tests)
+  - `node scripts/ci/migration-lint.mjs --files ee/server/migrations/20261218050000_create_marketplace_pricing_publication.cjs` — **0 violations, 0 undecided**
+  - `npm run guard:citus-sql` — **passed**
+  - `npm run guard:ee-import-counterparts` — **passed** (10,214 files checked)
+  - `npx tsx scripts/validate-tenant-management.ts` against freshly migrated CE+EE DB — **passed** (702 deletion-order tables, 697 DB tenant tables, 1,359 FKs verified)
+  - `npm -w packages/billing run build && NODE_OPTIONS=--max-old-space-size=16384 npm -w packages/billing run typecheck` — **passed**
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
+  - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**

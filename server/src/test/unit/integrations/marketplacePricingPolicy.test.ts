@@ -726,6 +726,22 @@ describe('Community Edition marketplace pricing policy stubs', () => {
       code: 'edition_unavailable',
     });
 
+    await expect(
+      ceStubMarketplace.persistEvaluatedMarketplacePricingDecision(
+        {} as never,
+        '00000000-0000-4000-8000-000000000001',
+        {
+          scopeKind: 'product',
+          serviceId: '00000000-0000-4000-8000-000000000100',
+          asOf: '2026-06-15T00:00:00.000Z',
+          evaluation: {} as never,
+        }
+      )
+    ).rejects.toMatchObject({
+      name: 'MarketplacePricingError',
+      code: 'edition_unavailable',
+    });
+
     expect(
       await ceStubMarketplace.getPricingPolicy(
         {} as never,
