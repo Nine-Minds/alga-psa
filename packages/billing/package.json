@@ -85,6 +85,10 @@
       "types": "./src/lib/billing/seatRevisions.ts",
       "import": "./dist/lib/billing/seatRevisions.mjs"
     },
+    "./lib/billing/reconcileContractChangeAdjustments": {
+      "types": "./src/lib/billing/reconcileContractChangeAdjustments.ts",
+      "import": "./dist/lib/billing/reconcileContractChangeAdjustments.mjs"
+    },
     "./lib/billing/billingMutationLock": {
       "types": "./src/lib/billing/billingMutationLock.ts",
       "import": "./dist/lib/billing/billingMutationLock.mjs"
