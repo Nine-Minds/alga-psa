@@ -20,7 +20,7 @@ import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
 import { registerAuthEmailProvider } from '@alga-psa/auth';
 import { broadcastNotification, runPostCreationHooks } from '@alga-psa/notifications';
 import { registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
-import { registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
+import { registerWorkflowDocumentPreviewGenerator, registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
 import { registerWorkflowScheduleJobRunner } from '@alga-psa/workflows/lib/jobRunnerProvider';
 import { getRedisClient } from '../config/redisConfig';
 import { registerEnterpriseStorageProviders } from './storage/registerEnterpriseStorageProviders';
@@ -204,6 +204,10 @@ export async function initializeApp() {
       StaticTemplateProcessor: StaticTemplateProcessor as any,
       EmailProviderManager: EmailProviderManager as any,
       buildTenantPortalUrl,
+    });
+    registerWorkflowDocumentPreviewGenerator(async (documentId) => {
+      const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
+      return generatePreviewsForDocument(documentId);
     });
     registerWorkflowInAppNotificationDispatcher(async (notification) => {
       await broadcastNotification(notification).catch((err) => {

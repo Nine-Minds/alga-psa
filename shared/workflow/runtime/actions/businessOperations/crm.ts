@@ -1,4 +1,4 @@
-import { quoteLineImageOf } from '../../../../lib/quotes/quoteLineImages';
+import { generatePendingQuotePreviews, quoteLineImageOf } from '../../../../lib/quotes/quoteLineImages';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
@@ -7,6 +7,7 @@ import { env } from 'node:process';
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy } from '@alga-psa/event-schemas';
 import { getWorkflowEmailProvider } from '../../registries/workflowEmailRegistry';
+import { getWorkflowDocumentPreviewGenerator } from '../../registries/workflowDocumentPreviewRegistry';
 import {
   Quote,
   QuoteActivity,
@@ -2976,6 +2977,9 @@ export function registerCrmActions(): void {
             message: 'Only draft or approved quotes can be sent',
           });
         }
+
+        await generatePendingQuotePreviews(tx.trx, tx.tenantId, input.quote_id,
+          async (documentId) => getWorkflowDocumentPreviewGenerator()(documentId));
 
         const sentAt = new Date().toISOString();
         await Quote.update(tx.trx, tx.tenantId, input.quote_id, {
