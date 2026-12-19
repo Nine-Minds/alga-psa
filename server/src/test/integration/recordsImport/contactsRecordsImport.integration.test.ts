@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { captureJobs, runImport, useDirectDatabaseEndpoint } from '../../../../test-utils/recordsImportHarness';
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { grantUserPermissions } from '../../../../test-utils/rbacTestHelpers';
 import { createClient, createTenant, createUser } from '../../../../test-utils/testDataFactory';
 
@@ -103,6 +104,26 @@ describe('contacts CSV import', () => {
     const updated = await run([{ full_name: 'Full', email: 'full.home@x.example', client: 'Acme', tags: 'Two, Three', location_names: ['Nowhere'] }], true);
     expect(updated.rows[0]).toMatchObject({ outcome: 'failed', messageKey: 'msp/contacts:errors.contact.importLocationUnknown' });
     expect(await tags()).toEqual(['One', 'Two']);
+  });
+
+  it('stores custom email labels, and swaps the primary address for one the contact already has', async () => {
+    await run([{
+      full_name: 'Hybrid', email: 'owner@h.example', primary_email_canonical_type: 'work',
+      additional_email_addresses: [{ email_address: 'billing@h.example', canonical_type: 'billing', custom_type: null, display_order: 0 }],
+    }]);
+    const swapped = await run([{
+      full_name: 'Hybrid', email: 'billing@h.example', primary_email_canonical_type: 'billing', role: 'Billing Owner',
+      additional_email_addresses: [
+        { email_address: 'owner@h.example', canonical_type: 'work', custom_type: null, display_order: 0 },
+        { email_address: 'alerts@h.example', canonical_type: null, custom_type: 'Escalations', display_order: 1 },
+      ],
+    }], true);
+    expect(outcomes(swapped)).toEqual(['updated']);
+    const saved = await db.transaction((trx) => ContactModel.getContactById(swapped.rows[0].recordId!, tenant, trx));
+    expect(saved).toMatchObject({ email: 'billing@h.example', primary_email_canonical_type: 'billing', role: 'Billing Owner' });
+    expect(saved!.additional_email_addresses).toEqual(expect.arrayContaining([
+      expect.objectContaining({ email_address: 'alerts@h.example', custom_type: 'Escalations' }),
+    ]));
   });
 
   it('refuses a row whose addresses belong to several contacts', async () => {

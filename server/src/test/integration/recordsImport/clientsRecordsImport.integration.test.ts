@@ -2,6 +2,7 @@
  * Clients CSV import as a job of the migration engine, on a real database: what a row creates, updates, skips and
  * refuses. Defaults and messages are those of the in-request import.
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
@@ -170,6 +171,73 @@ describe('clients CSV import', () => {
       outcome: 'created',
       warnings: [{ key: 'msp/clients:errors.billingProfile.ignoredPaymentTerm', params: { value: 'whenever' } }],
     });
+  });
+
+  it('reads a national phone number in the country the row names', async () => {
+    await run([{ client_name: 'Bogota Support', phone_number: '300 700 1234', country: 'colombia' }]);
+    expect(await location('Bogota Support')).toEqual([expect.objectContaining({ phone: '+573007001234', country_code: 'CO', country_name: 'Colombia' })]);
+  });
+
+  it("gives a row without a country the tenant's own one, and US while that is still the placeholder", async () => {
+    await run([{ client_name: 'The MSP itself', city: 'London' }]);
+    const own = await client('The MSP itself');
+    await db('tenant_companies').insert({ tenant, client_id: own.client_id, is_default: true });
+    const ownCountry = (country_code: string, country_name: string) =>
+      db('client_locations').where({ tenant, client_id: own.client_id }).update({ country_code, country_name });
+    try {
+      await ownCountry('GB', 'United Kingdom');
+      await run([{ client_name: 'Bloomsbury Chambers', phone_number: '020 7946 0958' }]);
+      expect(await location('Bloomsbury Chambers')).toEqual([expect.objectContaining({ country_code: 'GB', phone: '+442079460958' })]);
+      await ownCountry('XX', 'Unknown');
+      await run([{ client_name: 'Placeholder Tenant Co', city: 'Town' }]);
+      expect(await location('Placeholder Tenant Co')).toEqual([expect.objectContaining({ country_code: 'US' })]);
+    } finally {
+      await db('tenant_companies').where({ tenant, client_id: own.client_id }).delete();
+    }
+  });
+
+  it('on update adds the first location of a client that had none', async () => {
+    await run([{ client_name: 'Unhoused' }]);
+    await run([{ client_name: 'Unhoused', address_line1: '1201 Alaskan Way', city: 'Seattle' }], true);
+    expect(await location('Unhoused')).toEqual([expect.objectContaining({ address_line1: '1201 Alaskan Way', is_default: true })]);
+  });
+
+  it('folds the case of client types on update too', async () => {
+    await run([{ client_name: 'Typed', client_type: ' Company ' }]);
+    expect((await client('Typed')).client_type).toBe('company');
+    await run([{ client_name: 'Typed', client_type: 'INDIVIDUAL' }], true);
+    expect((await client('Typed')).client_type).toBe('individual');
+  });
+
+  it('overwrites a mapped client-since date and leaves an unmapped one alone', async () => {
+    const since = async () => (await db.raw('select client_since::text as day from clients where tenant = ? and client_name = ?', [tenant, 'Tenured'])).rows[0].day;
+    await run([{ client_name: 'Tenured', client_since: '2015-06-01' }]);
+    await run([{ client_name: 'Tenured', client_since: '2011-03-14' }], true);
+    expect(await since()).toBe('2011-03-14');
+    await run([{ client_name: 'Tenured', notes: 'n' }], true);
+    expect(await since()).toBe('2011-03-14');
+  });
+
+  it('matches custom payment terms by name and id, ignores archived ones, and keeps a stored term over an unknown one', async () => {
+    const [custom, archived] = [randomUUID(), randomUUID()];
+    await db('tenant_payment_terms').insert([
+      { tenant, payment_term_id: custom, name: 'Next First', is_active: true, kind: 'next_month_day', days: 1 },
+      { tenant, payment_term_id: archived, name: 'Archived', is_active: false, kind: 'days', days: 10 },
+    ]);
+    const created = await run(['  due ON receipt ', 'NET_7', ' next FIRST ', custom.toUpperCase(), 'Archived']
+      .map((payment_terms, index) => ({ client_name: `Term ${index}`, payment_terms })));
+    expect(created.rows.map((row) => row.warnings.length)).toEqual([0, 0, 0, 0, 1]);
+    expect(await db('clients').where({ tenant }).where('client_name', 'like', 'Term _').orderBy('client_name').pluck('payment_terms'))
+      .toEqual(['due_on_receipt', 'net_7', custom, custom, '']);
+
+    const terms = async () => (await client('Term 1')).payment_terms;
+    await run([{ client_name: 'Term 1', payment_terms: '' }], true);
+    expect(await terms()).toBe('net_7');
+    const unknown = await run([{ client_name: 'Term 1', payment_terms: 'Net 45', notes: 'n' }], true);
+    expect(unknown.rows[0]).toMatchObject({ outcome: 'updated', warnings: [expect.objectContaining({ params: { value: 'Net 45' } })] });
+    expect(await client('Term 1')).toMatchObject({ payment_terms: 'net_7', notes: 'n' });
+    await run([{ client_name: 'Term 1', payment_terms: 'net_14' }], true);
+    expect(await terms()).toBe('net_14');
   });
 
   it('fails each bad row by itself with a reason, and imports the rows around it', async () => {
