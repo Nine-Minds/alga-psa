@@ -35,7 +35,11 @@ export async function releaseQuoteImageFiles(
       try {
         if (!await stopKeeping(knex, tenant, fileId)) continue;
         const db = tenantDb(knex, tenant);
-        if (await db.table('documents').where({ preview_file_id: fileId }).first('document_id')) continue;
+        // An older preview can be the uploaded file itself, so look at every file of a document.
+        if (await db.table('documents').where((query) => query
+          .where({ file_id: fileId })
+          .orWhere({ preview_file_id: fileId })
+          .orWhere({ thumbnail_file_id: fileId })).first('document_id')) continue;
         const file = await db.table('external_files').where({ file_id: fileId, is_deleted: false }).first('uploaded_by_id');
         if (file) await StorageService.deleteFile(fileId, file.uploaded_by_id);
       } catch (error) {

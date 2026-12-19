@@ -6,9 +6,9 @@
 import type { Knex } from 'knex';
 import type { IQuoteItem, QuoteViewModel, TemplateAst } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
-import { runWithTenant, tenantDb } from '@alga-psa/db';
-import { StorageProviderFactory, toSmallJpeg } from '@alga-psa/storage';
-import { pendingQuoteImageDocumentIds } from '@alga-psa/shared/lib/quotes/quoteLineImages';
+import { tenantDb } from '@alga-psa/db';
+import { StorageProviderFactory, toJpegCopy } from '@alga-psa/storage';
+import { generatePendingQuotePreviews } from '@alga-psa/shared/lib/quotes/quoteLineImages';
 
 type QuoteLine = Pick<IQuoteItem, 'quote_item_id' | 'image_document_id' | 'image_file_id'>;
 
@@ -44,12 +44,12 @@ export async function embedQuoteImages(
   const fileIds = [...new Set(files.values())];
   if (fileIds.length === 0) return {};
 
-  const rows: Array<{ file_id: string; storage_path: string }> = await tenantDb(conn, tenant)
+  const rows: Array<{ file_id: string; storage_path: string; metadata: { context?: string } | null }> = await tenantDb(conn, tenant)
     .table('external_files')
     .where({ is_deleted: false })
     .whereIn('file_id', fileIds)
-    .select('file_id', 'storage_path');
-  const paths = new Map(rows.map((row) => [row.file_id, row.storage_path]));
+    .select('file_id', 'storage_path', 'metadata');
+  const stored = new Map(rows.map((row) => [row.file_id, row]));
   const embedded = new Map<string, string>();
   const provider = rows.length > 0 ? await StorageProviderFactory.createProvider() : null;
 
@@ -57,10 +57,12 @@ export async function embedQuoteImages(
   const readNext = async (): Promise<void> => {
     for (let fileId = queue.shift(); fileId; fileId = queue.shift()) {
       try {
-        const path = paths.get(fileId);
-        if (!path || !provider) throw new Error('file not found');
-        const stored = await provider.download(path);
-        const jpeg = size === 'small' ? await toSmallJpeg(stored) : stored;
+        const file = stored.get(fileId);
+        if (!file || !provider) throw new Error('file not found');
+        const bytes = await provider.download(file.storage_path);
+        // An older preview can be the uploaded file itself, which must not reach a client.
+        const isPreviewJpeg = file.metadata?.context === 'document_preview';
+        const jpeg = size === 'preview' && isPreviewJpeg ? bytes : await toJpegCopy(bytes, size);
         embedded.set(fileId, `data:image/jpeg;base64,${jpeg.toString('base64')}`);
       } catch (error) {
         logger.warn('[embedQuoteImages] Quote picture left out', {
@@ -106,29 +108,14 @@ export async function attachQuoteLineImages(
   }
 }
 
-/**
- * Previews are made in the background. Before a quote is sent, make the ones its pictures still wait
- * for, once. A failure is logged here; the send then leaves that picture out and records it.
- */
+/** Before a quote is sent: one attempt to make the previews its pictures still wait for. */
 export async function generatePendingQuoteImagePreviews(
   conn: Knex | Knex.Transaction,
   tenant: string,
   quoteId: string,
 ): Promise<void> {
-  const documentIds = await pendingQuoteImageDocumentIds(conn, tenant, quoteId);
-  if (documentIds.length === 0) return;
-  const ready = await tenantDb(conn, tenant).table('documents')
-    .whereIn('document_id', documentIds)
-    .whereNotNull('preview_file_id')
-    .pluck('document_id') as string[];
-  const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
-  for (const documentId of documentIds.filter((id) => !ready.includes(id))) {
-    try {
-      await runWithTenant(tenant, () => generatePreviewsForDocument(documentId));
-    } catch (error) {
-      logger.warn('[generatePendingQuoteImagePreviews] No preview for a quote picture', {
-        tenant, quoteId, documentId, error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
+  await generatePendingQuotePreviews(conn, tenant, quoteId, async (documentId) => {
+    const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
+    await generatePreviewsForDocument(documentId);
+  });
 }

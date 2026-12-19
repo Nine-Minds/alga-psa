@@ -1,10 +1,18 @@
-const SMALL_IMAGE_WIDTH = 320;
+const SIZES = {
+  /** For a web page. */
+  small: { width: 320, height: 320, quality: 80 },
+  /** Like a stored document preview. */
+  preview: { width: 800, height: 600, quality: 85 },
+};
 
-/** A small JPEG copy for a web page, made in memory. Never larger than the source. */
-export async function toSmallJpeg(source: Buffer): Promise<Buffer> {
+/** A JPEG copy without the source's metadata, made in memory. Never larger than the source. */
+export async function toJpegCopy(source: Buffer, size: keyof typeof SIZES): Promise<Buffer> {
   const { default: sharp } = await import('sharp');
+  const { width, height, quality } = SIZES[size];
   return sharp(source)
-    .resize(SMALL_IMAGE_WIDTH, SMALL_IMAGE_WIDTH, { fit: 'inside', withoutEnlargement: true })
-    .jpeg({ quality: 80 })
+    .rotate()
+    .resize(width, height, { fit: 'inside', withoutEnlargement: true })
+    .flatten({ background: '#ffffff' })
+    .jpeg({ quality })
     .toBuffer();
 }

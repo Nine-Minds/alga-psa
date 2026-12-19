@@ -161,10 +161,21 @@ const addLine = (quoteId: string, productId: string | null, extra: Record<string
     is_optional: false, is_selected: true, is_recurring: false, ...extra,
   } as any);
 
+/** How the preview of a document is stored: as it is made today, or in one of the two older ways. */
+const PREVIEW_KINDS = ['a preview', 'an older preview without metadata', 'the uploaded file itself'] as const;
+type PreviewKind = typeof PREVIEW_KINDS[number];
+
+async function makeOlder(documentId: string, kind: PreviewKind) {
+  const document = t('documents').where({ document_id: documentId });
+  if (kind === 'the uploaded file itself') await document.clone().update({ preview_file_id: db.ref('file_id') });
+  if (kind !== 'a preview') await t('external_files').where({ file_id: await previewOf(documentId) }).update({ metadata: null });
+}
+
 /** A product with a picture, on a quote. */
-async function quoteWithPicture() {
+async function quoteWithPicture(kind: PreviewKind = 'a preview') {
   const productId = await makeProduct();
   const documentId = await attach(productId);
+  await makeOlder(documentId, kind);
   const quoteId = await makeQuote();
   const line = await addLine(quoteId, productId);
   return { productId, documentId, quoteId, lineId: line.quote_item_id, fileId: line.image_file_id as string };
@@ -257,7 +268,7 @@ describe('which picture a line gets', () => {
   });
 });
 
-describe('a sent quote keeps its picture', () => {
+describe.each(PREVIEW_KINDS)('a sent quote keeps its picture (%s)', (kind) => {
   const events: Array<[string, (q: Awaited<ReturnType<typeof quoteWithPicture>>) => Promise<unknown>]> = [
     ['the document is replaced', async ({ documentId }) => {
       const other = await attach(await makeProduct(), '#ff0000');
@@ -284,7 +295,7 @@ describe('a sent quote keeps its picture', () => {
   ];
 
   it.each(events)('when %s', async (_name, happen) => {
-    const quote = await quoteWithPicture();
+    const quote = await quoteWithPicture(kind);
     await send(quote.quoteId);
     const before = await computePublicQuoteFingerprint(db, ref.tenant, quote.quoteId);
 
@@ -311,8 +322,8 @@ describe('the stored file', () => {
     expect(await isStored(fileId)).toBe(false);
   });
 
-  it('stays while its document still shows it, and goes when the picture is taken off after that', async () => {
-    const { documentId, lineId, fileId } = await quoteWithPicture();
+  it.each(PREVIEW_KINDS)('stays while its document still shows it, and goes when the picture is taken off after that (%s)', async (kind) => {
+    const { documentId, lineId, fileId } = await quoteWithPicture(kind);
     await quotes.updateQuoteItem(lineId, { image_choice: 'none' });
     expect(await isStored(fileId)).toBe(true);
 
@@ -321,6 +332,14 @@ describe('the stored file', () => {
     expect(await isStored(fileId)).toBe(true);
     await quotes.updateQuoteItem(lineId, { image_choice: 'none' });
     expect(await isStored(fileId)).toBe(false);
+  });
+
+  it('stays when it is the upload of a document that has since got a preview of its own', async () => {
+    const { documentId, lineId, fileId } = await quoteWithPicture('the uploaded file itself');
+    await inTenant(() => generatePreviews(documentId));
+    expect(await previewOf(documentId)).not.toBe(fileId);
+    await quotes.removeQuoteItem(lineId);
+    expect(await isStored(fileId)).toBe(true);
   });
 
   it('is not deleted when the removal of the line is rolled back', async () => {
@@ -483,6 +502,25 @@ describe('what a client sees', () => {
     await t('user_roles').where({ user_id: portalId }).del();
     actAs('portal');
     expect(await portal.getClientQuoteImages(quoteId)).toHaveProperty('permissionError');
+  });
+
+  it('the PDF never gets the uploaded file, only a JPEG copy without its metadata', async () => {
+    const productId = await makeProduct();
+    const documentId = await attach(productId);
+    await makeOlder(documentId, 'the uploaded file itself');
+    const { storage_path } = await t('external_files').where({ file_id: await previewOf(documentId) }).first('storage_path');
+    const upload = await sharp(await picture('#3366cc')).withExif({ IFD0: { Copyright: 'secret' } }).png().toBuffer();
+    writeFileSync(path.join(env.dir, storage_path), upload);
+    const quoteId = await makeQuote();
+    await addLine(quoteId, productId);
+
+    const { mapLoadedQuoteToViewModel } = await import('@alga-psa/billing/lib/adapters/quoteAdapters');
+    const { attachQuoteLineImages } = await import('@alga-psa/billing/services/quoteLineImageService');
+    const viewModel = await mapLoadedQuoteToViewModel(db, ref.tenant, (await Quote.getById(db, ref.tenant, quoteId))!);
+    await attachQuoteLineImages(db, ref.tenant, viewModel, { image_url: true } as any);
+    const embedded = await sharp(Buffer.from(viewModel.line_items[0].image_url!.split(',')[1], 'base64')).metadata();
+    expect(embedded).toMatchObject({ format: 'jpeg', width: 600, height: 400 });
+    expect(embedded.exif).toBeUndefined();
   });
 
   it('the public view carries no ids, and a lost file costs only the picture', async () => {

@@ -25,8 +25,6 @@ import { stageFileUpload, deferFileUploadEvents } from './fileUploadTransaction'
 import type { Knex } from 'knex';
 
 import {
-    getProviderConfig,
-    getStorageConfig,
     validateFileUpload as validateFileConfig,
     validateSystemArtifact,
     getUploadPolicy,
@@ -45,10 +43,10 @@ async function validateUpload(origin: StorageArtifactOrigin | undefined, mimeTyp
     }
     await validateFileConfig(mimeType, fileSize);
 }
-import { LocalProviderConfig, S3ProviderConfig } from './types/storage';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import { isValidUUID } from '@alga-psa/validation';
+// Not from @alga-psa/validation: it is exported as TypeScript source, which the plain-node workers cannot load.
+import { isValidUUID } from '@alga-psa/core';
 import {
   buildDocumentDeletedPayload,
   buildDocumentUploadedPayload,
@@ -123,23 +121,6 @@ export class StorageService {
         throw new Error('Storage provider does not support seekable input');
       }
       return provider.getSeekableInput(file.storage_path, ttlSeconds);
-    }
-
-    private static async getTypedProviderConfig<T>(providerType: string): Promise<T> {
-        const config = await getStorageConfig();
-        const providerConfig = await getProviderConfig(config.defaultProvider);
-        // Hold the discriminant as a plain string so the default branch can
-        // report it — the local/s3 cases narrow providerConfig to never here.
-        const resolvedProviderType: string = providerConfig.type;
-
-        switch (resolvedProviderType) {
-            case 'local':
-                return providerConfig as LocalProviderConfig as T;
-            case 's3':
-                return providerConfig as S3ProviderConfig as T;
-            default:
-                throw new Error(`Unsupported provider type: ${resolvedProviderType}`);
-        }
     }
 
     // LEVERAGE: pattern storage-ingest-pipeline — uploadStream trusts a declared size and creates its row before its own size check; ingestToWriteSession (src/ingest/pipeline.ts) already does counted, hashed, sniffed streaming and could replace it.
@@ -590,9 +571,10 @@ export class StorageService {
     }
 
     /**
-     * A document preview marked `kept_for_quotes` stays: a sent quote keeps its picture when the
-     * document is replaced, deleted or previewed again. The quote code clears the mark after the last
-     * line that shows the file, and then deletes it.
+     * A file marked `kept_for_quotes` stays: a sent quote keeps its picture when the document is
+     * replaced, deleted or previewed again. The quote code clears the mark after the last line that
+     * shows the file, and then deletes it. The mark alone decides: older previews have no metadata of
+     * their own, and some are the uploaded file itself.
      */
     static async deleteFile(file_id: string, deleted_by_id: string, transaction?: Knex.Transaction): Promise<void> {
         try {
@@ -604,20 +586,19 @@ export class StorageService {
                 throw new Error('File not found');
             }
 
-            // Only previews are ever shown on quotes, so every other file skips the check.
-            if (fileRecord.metadata?.context === 'document_preview') {
-                await withTransaction(knex, async (trx) => {
-                    // Waits for a quote line that is taking this file right now, then reads its mark.
-                    const current = await tenantDb(trx, fileRecord.tenant).table<FileStore>('external_files')
-                        .where({ file_id, is_deleted: false })
-                        .forUpdate()
-                        .first('metadata');
-                    if (!current || current.metadata?.kept_for_quotes) return;
-                    await this.removeStoredFile(trx, fileRecord, deleted_by_id, tenant!);
-                });
-                return;
-            }
-            await this.removeStoredFile(knex, fileRecord, deleted_by_id, tenant!);
+            const removed = await withTransaction(knex, async (trx) => {
+                // Waits for a quote line that is taking this file right now, then reads its mark.
+                const current = await tenantDb(trx, fileRecord.tenant).table<FileStore>('external_files')
+                    .where({ file_id, is_deleted: false })
+                    .forUpdate()
+                    .first('metadata');
+                if (!current || current.metadata?.kept_for_quotes) return false;
+                const provider = await StorageProviderFactory.createProvider();
+                await provider.delete(fileRecord.storage_path);
+                await FileStoreModel.softDelete(trx, file_id, deleted_by_id);
+                return true;
+            });
+            if (removed) await this.publishFileDeleted(knex, fileRecord, deleted_by_id, tenant!);
         } catch (error) {
             if (error instanceof StorageError) {
                 throw error;
@@ -626,25 +607,13 @@ export class StorageService {
         }
     }
 
-    private static async removeStoredFile(
+    private static async publishFileDeleted(
         knex: Knex | Knex.Transaction,
         fileRecord: FileStore,
         deleted_by_id: string,
         tenant: string,
     ): Promise<void> {
         const file_id = fileRecord.file_id;
-        const config = await getStorageConfig();
-        const providerConfig = await this.getTypedProviderConfig<LocalProviderConfig | S3ProviderConfig>(config.defaultProvider);
-
-        // Get storage provider
-        const provider = await StorageProviderFactory.createProvider();
-
-        // Delete file from storage provider
-        await provider.delete(fileRecord.storage_path);
-
-        // Soft delete file record
-        await FileStoreModel.softDelete(knex, file_id, deleted_by_id);
-
         try {
           const deletedRecord = await FileStoreModel.findById(knex, file_id);
           const deletedAt = deletedRecord?.deleted_at ?? new Date().toISOString();

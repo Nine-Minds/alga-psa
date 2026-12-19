@@ -11,7 +11,7 @@ export type {
   UploadEntityImageOptions,
 } from './entityImageService';
 export { parseLogoCrop } from './imageCrop';
-export { toSmallJpeg } from './smallImage';
+export { toJpegCopy } from './smallImage';
 export type { LogoCropRect } from './imageCrop';
 export type { FileStore } from './types/storage';
 export {

@@ -13,7 +13,8 @@
  * Shared by the billing quote model and its copy in the workflow worker.
  */
 import type { Knex } from 'knex';
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
+import { runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
 import { findProductImageDocumentId } from '../productDocuments';
 
 export interface QuoteLineImage {
@@ -90,18 +91,35 @@ export async function withQuoteLineImage<T>(
   return withTransaction(conn, async (trx) => write(trx, await resolveQuoteLineImage(trx, tenant, source)));
 }
 
-/** Documents of this quote's pictures that have no stored preview on their line yet. */
-export async function pendingQuoteImageDocumentIds(
+/**
+ * Previews are made in the background. Before a quote is sent, make the ones its pictures still wait
+ * for, once. A failure is logged here; the send then leaves that picture out and records it.
+ */
+export async function generatePendingQuotePreviews(
   conn: Knex | Knex.Transaction,
   tenant: string,
   quoteId: string,
-): Promise<string[]> {
-  const ids: string[] = await tenantDb(conn, tenant).table('quote_items')
+  generatePreviews: (documentId: string) => Promise<unknown>,
+): Promise<void> {
+  const pending: string[] = await tenantDb(conn, tenant).table('quote_items')
     .where({ quote_id: quoteId })
     .whereNotNull('image_document_id')
     .whereNull('image_file_id')
     .pluck('image_document_id');
-  return [...new Set(ids)];
+  if (pending.length === 0) return;
+  const missing: string[] = await tenantDb(conn, tenant).table('documents')
+    .whereIn('document_id', [...new Set(pending)])
+    .whereNull('preview_file_id')
+    .pluck('document_id');
+  for (const documentId of missing) {
+    try {
+      await runWithTenant(tenant, () => generatePreviews(documentId));
+    } catch (error) {
+      logger.warn('[generatePendingQuotePreviews] No preview for a quote picture', {
+        tenant, quoteId, documentId, error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
 }
 
 /**

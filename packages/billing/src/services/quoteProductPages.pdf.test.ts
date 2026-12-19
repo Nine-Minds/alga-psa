@@ -24,7 +24,7 @@ vi.mock('@alga-psa/storage', () => ({
       },
     }),
   },
-  toSmallJpeg: async (bytes: Buffer) => bytes,
+  toJpegCopy: async () => { throw new Error('a stored preview is embedded as it is'); },
 }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -35,7 +35,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
         select: () => query, orderBy: () => query, first: async () => undefined, tenantJoin: () => query,
         then: (resolve: (rows: unknown[]) => unknown, reject: any) => Promise.resolve(
           name === 'quote_items' ? store.lines
-            : name === 'external_files' ? [...new Set(store.lines.map((line) => line.image_file_id))].map((id) => ({ file_id: id, storage_path: id }))
+            : name === 'external_files' ? [...new Set(store.lines.map((line) => line.image_file_id))].map((id) => ({ file_id: id, storage_path: id, metadata: { context: 'document_preview' } }))
               : [],
         ).then(resolve, reject),
       };
