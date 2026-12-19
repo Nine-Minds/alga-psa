@@ -89,6 +89,15 @@ import {
   type ManualInvoiceErrorCode,
   type ManualInvoiceFailure,
 } from '../errors/manualInvoiceErrors';
+import {
+  MarketplaceFinalizationVersionConflictError,
+  verifyInvoiceMarketplaceFinalizationBridge,
+  type MarketplaceFinalizationVersionExpectationBridge,
+} from '../services/enterpriseMarketplaceBridge';
+export {
+  MarketplaceFinalizationVersionConflictError,
+  type MarketplaceFinalizationVersionExpectationBridge,
+};
 import { INVOICE_ACTION_CAPABILITY } from './invoiceActionCapabilities';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
@@ -766,6 +775,9 @@ function toInvoiceActionError(error: unknown): InvoiceActionError | null {
   if (error instanceof ExpectedInvoiceActionError) {
     return actionError(error.message, error.i18nKey, error.messageParams);
   }
+  if (error instanceof MarketplaceFinalizationVersionConflictError) {
+    return actionError(error.message);
+  }
 
   return null;
 }
@@ -1217,6 +1229,12 @@ export async function finalizeInvoiceWithKnex(
     finalizedAt?: string;
     /** Extra detail merged into the finalize audit row (e.g. recurring provenance). */
     auditDetails?: Record<string, unknown>;
+    /**
+     * Optional caller-supplied marketplace version expectations captured during
+     * preview / draft preparation (plan pl-1c2265e9, slice S11, feature F025).
+     * Ignored on CE builds and unbound invoices.
+     */
+    marketplaceVersionExpectation?: MarketplaceFinalizationVersionExpectationBridge;
   } = {},
 ): Promise<{ warnings: FinalizeWarning[] }> {
   const warnings: FinalizeWarning[] = [];
@@ -1279,6 +1297,13 @@ export async function finalizeInvoiceWithKnex(
   // and the audit row. Anything that can fail without invalidating the finalize
   // runs after the commit (see runPostCommitStep).
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Enforce consistent lock order across finalization, quantity application,
+    // pricing publication, recalculation, and deletion: acquire tenant billing
+    // lock before taking row locks on `invoices`.
+    if (typeof trx.raw === 'function') {
+      await lockTenantBilling(trx, tenant);
+    }
+
     // Check if invoice exists and is not already finalized
     invoice = await tenantScopedTable(trx, tenant, 'invoices')
       .where({
@@ -1312,6 +1337,21 @@ export async function finalizeInvoiceWithKnex(
 
     if (invoice.finalized_at) {
       throw expectedInvoiceActionError('Invoice is already finalized');
+    }
+
+    // Finalization-time marketplace version recheck (bound items only).
+    // Inert on CE builds (zero queries) and unbound invoices.
+    const marketplaceGuard = await verifyInvoiceMarketplaceFinalizationBridge(
+      trx,
+      tenant,
+      {
+        invoiceId,
+        invoice,
+        expectedVersion: options.marketplaceVersionExpectation,
+      },
+    );
+    if (marketplaceGuard.blocked) {
+      throw new MarketplaceFinalizationVersionConflictError(invoiceId, marketplaceGuard);
     }
 
     // Financial-document identity is fixed at finalization: negative-total
@@ -2010,6 +2050,9 @@ async function updateManualInvoiceItemsInternal(
   const currentDate = Temporal.Now.plainDateISO().toString();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    if (typeof trx.raw === 'function') {
+      await lockTenantBilling(trx, tenant);
+    }
     // Lock the invoice and re-check the full editability contract inside the
     // write transaction. A concurrent finalize/export/void that commits while
     // the operator is editing must win the race, not be overwritten by a stale
@@ -2634,6 +2677,9 @@ async function addManualInvoiceItemsInternal(
   const billingEngine = new BillingEngine();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    if (typeof trx.raw === 'function') {
+      await lockTenantBilling(trx, tenant);
+    }
     // Add-only mutations were previously unchecked after the outer read, so a
     // concurrent finalize/export could still receive new rows. Lock and recheck
     // the lifecycle in the same transaction that inserts them.

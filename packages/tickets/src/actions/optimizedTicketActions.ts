@@ -151,6 +151,7 @@ import { compilePredicateFragment } from '@alga-psa/predicates/sql';
 import type { PredicateGroup } from '@alga-psa/predicates';
 import { resolveTicketTagIdsByText } from '../lib/ticketTagFilter';
 import { createTicketQuerySchema } from '../lib/ticketQuerySchema';
+import { toTicketFormUserOption, type TicketFormUserOption } from '../lib/ticketFormOptions';
 import { ticketFiltersToPredicates, type TicketFilterCodecContext } from '../lib/ticketFilterPredicates';
 import { getClientContactVisibilityContext } from '../lib/clientPortalVisibility.server';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
@@ -2835,6 +2836,9 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
       if (!await hasPermission(user, 'ticket', 'read', trx)) {
         throw new Error('Permission denied: Cannot view ticket options');
       }
+      if (!isMspPrincipalUserType(user.user_type)) {
+        throw new Error('Permission denied: Ticket form options are available to MSP principals only');
+      }
 
       // A seat technician is offered only the technicians of their own client, never an MSP user.
       const seatAssigneeAudience = await resolveSeatAssigneeAudience(trx, tenant, user);
@@ -2922,8 +2926,10 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         .orderBy('td.created_at', 'asc')
     ]);
 
-      const safeUsers = markAssignableAgents(
-        (users as Array<Record<string, unknown>>).map((row) => sanitizeUserForResponse(row)),
+      // The pickers get the narrow user DTO (no credentials, contact details or directory metadata), marked
+      // for assignability so a seat technician's assignee controls still offer only its own client's technicians.
+      const safeUsers: TicketFormUserOption[] = markAssignableAgents(
+        (users as Array<Record<string, unknown>>).map((row) => toTicketFormUserOption(row)),
         seatAssigneeAudience
       );
 

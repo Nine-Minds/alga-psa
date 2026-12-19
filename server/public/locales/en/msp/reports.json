@@ -43,7 +43,10 @@
       "openReport": "Open report",
       "popOut": "Open in a new window",
       "refresh": "Refresh",
-      "openOwningScreen": "Open on its own screen"
+      "openOwningScreen": "Open on its own screen",
+      "requiresTier": "Requires {{tier}}",
+      "comingSoon": "Coming soon",
+      "scheduleReport": "Schedule"
     },
     "errors": {
       "loadReport": "Failed to load report."
@@ -84,6 +87,7 @@
       "openNow": "Open now",
       "awaitingCustomer": "Awaiting customer",
       "awaitingInternal": "Awaiting internal",
+      "noResponseState": "No response state",
       "under2Days": "Under 2 days",
       "days2To7": "2 to 7 days",
       "days8To30": "8 to 30 days",
@@ -322,7 +326,8 @@
       "success": "Success",
       "failed": "Failed",
       "partial": "Partial",
-      "processing": "Processing"
+      "processing": "Processing",
+      "skipped": "Skipped"
     },
     "search": {
       "placeholder": "Search reports",
@@ -339,6 +344,9 @@
       "client": "Client",
       "pickClient": "Choose a client",
       "chooseClientHint": "Choose a client to compare spend across its billing profiles. Only clients billed through more than one profile have something to compare."
+    },
+    "badges": {
+      "planned": "Planned"
     },
     "warrantyAging": {
       "asOf": "Warranty cover remaining as of {{date}}",
@@ -462,7 +470,10 @@
       "neverExpires": "Never",
       "adhocBlock": "Ad-hoc",
       "remainingValue": "Remaining value",
-      "validFrom": "Valid from"
+      "validFrom": "Valid from",
+      "billingBasis": "Billing basis",
+      "fixedOnly": "Fixed",
+      "fixedPlusVariableUsage": "Fixed + variable usage"
     },
     "statusValues": {
       "active": "Active",
@@ -548,10 +559,10 @@
         "uncostedMinutes": "{{hours}} uncosted hours",
         "unattributedMinutes": "{{hours}} unattributed hours",
         "unapprovedMinutes": "{{hours}} unapproved hours included",
-        "zeroDuration": "{{count}} zero-duration entries",
-        "uncostedMaterials": "{{count}} uncosted materials",
-        "unconvertedRevenue": "{{count}} unconverted revenue rows",
-        "materialCurrencyMismatch": "{{count}} material currency mismatches"
+        "zeroDuration": "{{formattedCount}} zero-duration entries",
+        "uncostedMaterials": "{{formattedCount}} uncosted materials",
+        "unconvertedRevenue": "{{formattedCount}} unconverted revenue rows",
+        "materialCurrencyMismatch": "{{formattedCount}} material currency mismatches"
       },
       "summary": {
         "revenue": "Revenue",
@@ -572,7 +583,12 @@
         "ticketsDescription": "Ticket-level labor, material cost, attributed revenue, and margin."
       },
       "fallbacks": {
-        "untitledTicket": "Untitled ticket"
+        "untitledTicket": "Untitled ticket",
+        "noClient": "No client",
+        "unknownClient": "Unknown client",
+        "adHocAgreement": "Ad-hoc / manual",
+        "unattributedAgreement": "Unattributed",
+        "unknownAgreement": "Unknown agreement"
       }
     },
     "columnsMenu": {
@@ -681,6 +697,203 @@
         "planRequired": "This report is not included in your current plan.",
         "notPermitted": "You do not have permission to view this report."
       }
+    }
+  },
+  "scheduledReports": {
+    "title": "Scheduled reports",
+    "description": "Reports emailed on a cadence. Each one runs with the access of the person who set it up.",
+    "timezoneNote": "Cadence times are in the workspace timezone; run times are shown in yours.",
+    "loading": "Loading scheduled reports…",
+    "empty": "Nothing is scheduled yet. Use \"Schedule\" on a report above.",
+    "never": "—",
+    "nextRun": "Next run",
+    "lastRun": "Last run",
+    "lastError": "Last error",
+    "owner": "Owner",
+    "recipientSkipped": "A recipient was skipped: {{reason}}",
+    "recipientFailed": "Delivery to {{email}} failed: {{reason}}",
+    "sendNowQueued": "The report is being sent now.",
+    "deleteTitle": "Delete this scheduled report?",
+    "deleteMessage": "It will stop being emailed. Its run history is removed with it.",
+    "defaultName": "{{report}} digest",
+    "status": {
+      "active": "Active",
+      "paused": "Paused"
+    },
+    "cadence": {
+      "weekly": "Weekly",
+      "monthly": "Monthly"
+    },
+    "cadenceSummary": {
+      "weekly": "Weekly on {{day}} at {{time}}",
+      "monthly": "Monthly on day {{day}} at {{time}}"
+    },
+    "monthDay": {
+      "last": "Last day of the month"
+    },
+    "weekday": {
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday",
+      "sunday": "Sunday"
+    },
+    "range": {
+      "last7Days": "Last 7 days",
+      "last30Days": "Last 30 days",
+      "last90Days": "Last 90 days",
+      "previousWeek": "Previous week",
+      "previousMonth": "Previous month",
+      "monthToDate": "Month to date"
+    },
+    "window": {
+      "month": "Month {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Rollforward ({{currency}})",
+      "closingBalance": "Closing ({{currency}})",
+      "spanningPeriods": "Bucket periods spanning calendar-month boundaries attribute their burn to the month the period ends in.",
+      "missingLinkage": "Credit balances affected by ledger activity that cannot be attributed to a specific credit (missing credit linkage) are reported at their current remaining balance."
+    },
+    "dialog": {
+      "createTitle": "Schedule this report",
+      "editTitle": "Edit scheduled report",
+      "description": "The report is emailed as an attachment, rendered with your own access to it. Times are in the workspace timezone."
+    },
+    "fields": {
+      "name": "Schedule name",
+      "cadence": "Cadence",
+      "weekday": "Day of the week",
+      "monthDay": "Day of the month",
+      "sendTime": "Send time",
+      "range": "Period covered",
+      "noRange": "This report covers all active work and takes no date range.",
+      "client": "Client",
+      "internalRecipients": "Internal recipients",
+      "internalRecipientsHint": "Only users who are allowed to see this report themselves can be added.",
+      "noEligibleUsers": "No user in this workspace is allowed to receive this report.",
+      "contactRecipients": "Client contacts",
+      "noContacts": "Pick a client to choose contacts.",
+      "contactsNotAllowed": "This report is not shareable with client contacts.",
+      "formats": "Attachments",
+      "includeLink": "Include a link to the live report (internal recipients only)",
+      "unavailableRecipient": "Unavailable recipient ({{id}}) — uncheck to remove"
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "save": "Save schedule",
+      "sendNow": "Send now",
+      "pause": "Pause",
+      "resume": "Resume",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "pausedReason": {
+      "manual": "Paused by hand",
+      "reportMissing": "This report can no longer be delivered by email.",
+      "ownerMissing": "The owner of this schedule no longer exists.",
+      "ownerInactive": "The owner of this schedule has been deactivated.",
+      "ownerLostPermission": "The owner no longer has permission to read this report.",
+      "ownerLostClientAccess": "The owner no longer has access to the clients this report covers.",
+      "tierNotIncluded": "This report is not included in the workspace plan any more.",
+      "productNotIncluded": "This report is not part of the workspace product any more.",
+      "ownerRefusedMidRun": "The report refused to run for its owner, so nothing was sent.",
+      "tooManyFailures": "Delivery failed too many times in a row."
+    },
+    "errors": {
+      "loadFailed": "Scheduled reports could not be loaded.",
+      "saveFailed": "The schedule could not be saved.",
+      "recipientRefused": "A recipient cannot receive this report: {{reason}}",
+      "notOwner": "Only the schedule owner or an administrator can change it.",
+      "cannotRead": "You do not have permission to view reports.",
+      "cannotCreate": "You do not have permission to schedule reports.",
+      "cannotUpdate": "You do not have permission to change scheduled reports.",
+      "cannotDelete": "You do not have permission to delete scheduled reports.",
+      "notFound": "That schedule no longer exists.",
+      "notAvailable": "That schedule is not available to you.",
+      "invalidPayload": "This schedule is incomplete: {{detail}}",
+      "unknownReport": "That report cannot be scheduled.",
+      "rangeNotOffered": "This report takes no date range.",
+      "rangeNotAccepted": "This report does not offer that period.",
+      "clientRequired": "This report is about one client, so a client has to be chosen.",
+      "clientNotAllowed": "This report covers the whole workspace and takes no client.",
+      "invalidFields": "Check the schedule fields and try again.",
+      "actionFailed": "The schedule action failed. Please try again."
+    },
+    "accessRefusal": {
+      "notInternal": "Scheduled reports are for internal users only.",
+      "inactive": "That user is deactivated.",
+      "missingPermission": "That user is not allowed to read this report.",
+      "productNotIncluded": "This report is not part of the workspace product.",
+      "tierNotIncluded": "This report is not included in the workspace plan.",
+      "clientNotInScope": "That client is outside their client scope.",
+      "clientNarrowedUser": "This report covers the whole workspace, which their client scope does not.",
+      "profilesRequired": "This report requires two active billing profiles."
+    },
+    "recipientRefusal": {
+      "userMissing": "That user no longer exists.",
+      "userNoEmail": "That user has no email address.",
+      "contactMissing": "That contact no longer exists.",
+      "contactInactive": "That contact is inactive.",
+      "contactEmailChanged": "The contact’s email address has changed. Select the contact again.",
+      "contactNoEmail": "That contact has no email address.",
+      "contactOtherClient": "That contact belongs to a different client than the report.",
+      "notShareable": "This report is not shareable with client contacts.",
+      "financialReport": "A financial report is never emailed to client contacts.",
+      "notificationDisabled": "Scheduled report emails are switched off for this workspace.",
+      "notificationOptedOut": "That recipient turned scheduled report emails off on their profile.",
+      "sendFailed": "The message could not be delivered."
+    },
+    "runError": {
+      "unknownReport": "This schedule names a report that no longer exists ({{reportId}}).",
+      "ownerMissing": "The owner of this schedule no longer exists.",
+      "ownerAccess": "The schedule owner can no longer run this report: {{reason}}",
+      "noRunner": "This report cannot be rendered for email yet ({{reportId}}).",
+      "reportRefused": "The report refused to run for its owner: {{reason}}",
+      "noRecipients": "No recipient of this schedule still qualifies to receive it.",
+      "deliveryFailed": "Delivery failed: {{reason}}",
+      "unknownCause": "no reason given",
+      "executionFailed": "The scheduled report could not be delivered. Try again or contact your administrator.",
+      "manualEnqueueFailed": "The report could not be queued. Please try again.",
+      "enqueueFailed": "The report could not be queued. Delivery will be attempted again.",
+      "runMissing": "The scheduled run did not finish. Some or all recipients may not have received the report."
+    },
+    "rosterScope": {
+      "self": "This report covers only the schedule owner’s work.",
+      "managed": "This report covers the schedule owner and the people they manage."
+    },
+    "filters": {
+      "technicianId": "Technician",
+      "templateId": "Survey template",
+      "compare": "Compare with the preceding period",
+      "boardIds": "Boards",
+      "categoryIds": "Categories",
+      "unavailable": "Unavailable option ({{id}})"
+    },
+    "amountUnits": "Amounts are in currency minor units (for example, cents).",
+    "labels": {
+      "unknown": "Unknown",
+      "noPriority": "No priority",
+      "unassigned": "Unassigned",
+      "noService": "No service",
+      "noWorkType": "No work type",
+      "unknownUser": "Unknown user"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Project task",
+      "non_billable_category": "Non-billable category",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interaction",
+      "appointment_request": "Appointment request",
+      "opportunity_step": "Opportunity step",
+      "co_managed": "Co-managed"
     }
   },
   "arAging": {
