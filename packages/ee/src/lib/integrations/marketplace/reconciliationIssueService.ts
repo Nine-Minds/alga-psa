@@ -26,6 +26,7 @@ import {
   type MarketplaceReconciliationIssueStatus,
   type MarketplaceReconciliationResolutionKind,
 } from './reconciliationIssueContracts';
+import type { MarketplaceWorkflowOccurrenceRow } from './workflowOccurrenceService';
 
 const EDITION_ERROR_MESSAGE =
   'Marketplace reconciliation issues are only available in Alga PSA Enterprise Edition.';
@@ -151,6 +152,7 @@ export interface SyncReconciliationIssuesResult {
   readonly resolvedIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly activeIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly openedTransitions: readonly MarketplaceIssueOpenedTransition[];
+  readonly committedOccurrences: readonly MarketplaceWorkflowOccurrenceRow[];
 }
 
 export async function syncReconciliationIssuesForResult(
@@ -214,6 +216,7 @@ export interface SyncClientReconciliationIssuesResult {
   readonly refreshedIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly resolvedIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly openedTransitions: readonly MarketplaceIssueOpenedTransition[];
+  readonly committedOccurrences: readonly MarketplaceWorkflowOccurrenceRow[];
 }
 
 export async function syncReconciliationIssuesForClientPeriod(
@@ -270,6 +273,7 @@ export interface ReopenReconciliationIssueInput {
 export interface ReopenReconciliationIssueResult
   extends OperatorIssueTransitionResult {
   readonly openedTransition: MarketplaceIssueOpenedTransition;
+  readonly committedOccurrence: MarketplaceWorkflowOccurrenceRow;
 }
 
 export async function reopenReconciliationIssue(
@@ -321,6 +325,7 @@ export interface MappingRepairReEvaluationResult {
   readonly refreshedIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly resolvedIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly openedTransitions: readonly MarketplaceIssueOpenedTransition[];
+  readonly committedOccurrences: readonly MarketplaceWorkflowOccurrenceRow[];
 }
 
 export async function reEvaluateAffectedBindingsAfterMappingRepair(

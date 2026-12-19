@@ -360,6 +360,23 @@ it, so turning it on for a tenant affects ticket conversations only.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true, served: false`).
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
 
+### 17. `marketplace-core`
+Controls user-facing discovery and rollout of the Marketplace & Subscription Core capabilities in Enterprise Edition (Pro), starting with Workflow Designer and Events Catalog triggers for marketplace reconciliation issues (S14).
+
+**Affected Areas:**
+- **Workflow Designer & Events Catalog (`ee/packages/workflows`):**
+  - Event trigger selector (`listEventCatalogOptionsV2Action`, `WorkflowDesigner`, `CreateWorkflowFromTicketDialog`, `/api/workflow/registry/events`)
+  - Events Catalog listing & category filter (`listEventCatalogWithMetricsAction`, `listEventCatalogCategoriesV2Action`, `EventsCatalogV2`)
+  - Schema registry listing & event trigger builder (`listSchemaRegistryRefsAction`, `buildTriggerForCatalogEvent`, `createWorkflowFromEventAction`)
+  - Workflow Run Dialog event selector (`getEventCatalogEntries`, `getEventCatalogEntryById`, `getEventCatalogEntryByEventType`, `WorkflowRunDialog`)
+
+**Behavior:**
+- Default is off (`'marketplace-core': false` in `DEFAULT_BOOLEAN_FLAGS`).
+- Bootstrapped server-side in `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts` via `evaluateFeatureFlag('marketplace-core', { tenantId })` so `FEATURE_FLAG_TENANTS__MARKETPLACE_CORE`, `DISABLE_FEATURE_FLAGS`, and PostHog tenant targeting take effect on first paint without rebuilding the client bundle, while `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-core:true` also works for local development and QA.
+- **When disabled (default):** `MARKETPLACE_ISSUE_OPENED` (`payload.MarketplaceIssueOpened.v1`) is completely omitted from Workflow Designer trigger selectors, Events Catalog listings and categories, Schema Registry ref listings, and the Workflow Run Dialog event selector; attempting to build or attach a trigger from the catalog for `MARKETPLACE_ISSUE_OPENED` rejects it as unknown. Existing workflows and all non-marketplace catalog events behave identically to prior releases.
+- **When enabled:** `MARKETPLACE_ISSUE_OPENED` appears in Workflow Designer, Events Catalog, and the Workflow Run Dialog with its full typed payload fields (`issueCode`, `severity`, `scope`, `transitionKind`, `providerKey`, `clientId`, `bindingId`, `blocksBilling`, `recordReference`, etc.) available for conditions and action input mappings.
+- **Backend durability:** Additive EE schema (`marketplace_workflow_occurrences`), transactional occurrence persistence on S9 transitions into `open`, and the post-commit delivery service remain structurally available regardless of flag state, and only emit when explicitly configured marketplace bindings produce reconciliation issues.
+
 ## Capabilities
 
 `@alga-psa/core/capability` is a registry of capability gates. `co-managed`,
