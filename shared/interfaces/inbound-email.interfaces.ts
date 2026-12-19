@@ -174,6 +174,22 @@ export interface SenderAuthEvidence {
   /** Lower-cased From domain the alignment in `results` was evaluated against. */
   fromDomain: string | null;
   results: SenderAuthResults | null;
+  /**
+   * Independent DKIM verification over the original raw MIME (IMAP only). Deliberately NOT
+   * part of `results` / SenderAuthResults: it may widen CONTACT attribution only, through
+   * `contactDkimAlignedFromEvidence`. Internal-user attribution never reads it.
+   */
+  contactDkim?: ContactDkimEvidence;
+}
+
+/** Result of `verifyContactDkim`; computed from raw MIME bytes only, never from header text. */
+export interface ContactDkimEvidence {
+  /** A strict-mode DKIM signature over the whole body passed. */
+  verified: boolean;
+  /** d= of the passing signature (the aligned one when present), lower-cased. */
+  signingDomain: string | null;
+  /** The signing domain is the From domain or a subdomain, and the signed From is that address. */
+  aligned: boolean;
 }
 
 export interface EmailMessageDetails extends EmailMessage {

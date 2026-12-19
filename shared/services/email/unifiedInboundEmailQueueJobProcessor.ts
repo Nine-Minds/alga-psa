@@ -1,6 +1,9 @@
-import { buildSenderAuthEvidence } from '../../lib/email/senderAuthVerification';
+import { allowsContactSenderAttribution, buildSenderAuthEvidence } from '../../lib/email/senderAuthVerification';
+import { verifyContactDkim } from '../../lib/email/contactDkimEvidence';
+import type { DKIMVerifyOptions } from 'mailauth';
 import {
   MICROSOFT_TRUSTED_AUTHSERV_IDS,
+  normalizeTrustedAuthservIds,
   MICROSOFT_TRUSTS_OMITTED_AUTHSERV_ID,
 } from '../../lib/email/trustedAuthservIds';
 import { isInboundRetryLaterError } from './inboundRetryLaterError';
@@ -351,16 +354,6 @@ function extractAuthenticationResultsInWireOrder(parsed: any): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
-function normalizeTrustedAuthservIds(value: unknown): string[] {
-  let list: unknown = value;
-  if (typeof list === 'string') {
-    try { list = JSON.parse(list); } catch { return []; }
-  }
-  return Array.isArray(list)
-    ? list.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-    : [];
-}
-
 export function mapParsedMimeToEmailMessageDetails(params: {
   provider: 'microsoft' | 'imap';
   providerId: string;
@@ -496,6 +489,40 @@ export function mapParsedMimeToEmailMessageDetails(params: {
  * auth-pause paths.
  */
 const CONSUMER_CONNECT_ERROR_PREFIX = 'Inbound message fetch failed: ';
+
+/**
+ * IMAP ingestion: map the parsed MIME, then add independent DKIM evidence over the raw bytes.
+ *
+ * Coverage decision: IMAP ONLY. IMAP is the one provider whose Authentication-Results is
+ * untrusted until an admin configures `trusted_authserv_ids`, so without this fallback every
+ * existing mailbox silently stops crediting routine contact replies. Gmail and Microsoft
+ * already have vetted provider-written results, so running DKIM there would add a DNS-bound
+ * cost to every message for no behavioural gain (and would change their behaviour, which is
+ * out of scope). The result is contact-only evidence (`senderAuth.contactDkim`); it never
+ * feeds internal-user attribution.
+ *
+ * DKIM runs only when the provider's own results do not already credit the contact, so a
+ * mailbox with trusted ids configured pays nothing. Any DNS failure or timeout means "not
+ * verified" and the message is processed normally.
+ */
+export async function mapImapMessageWithContactDkim(
+  params: Parameters<typeof mapParsedMimeToEmailMessageDetails>[0] & {
+    dkimResolver?: DKIMVerifyOptions['resolver'];
+    dkimTimeoutMs?: number;
+  }
+): Promise<EmailMessageDetails> {
+  const { dkimResolver, dkimTimeoutMs, ...mapParams } = params;
+  const details = mapParsedMimeToEmailMessageDetails(mapParams);
+  const evidence = details.senderAuth;
+  if (!evidence || allowsContactSenderAttribution(evidence.results)) return details;
+  const contactDkim = await verifyContactDkim({
+    rawMime: params.rawMimeBuffer,
+    fromEmail: details.from?.email,
+    resolver: dkimResolver,
+    timeoutMs: dkimTimeoutMs,
+  });
+  return { ...details, senderAuth: { ...evidence, contactDkim } };
+}
 
 function isTransientGraphConnectFailure(failure: { status?: number; code?: string; message?: string }): boolean {
   const status = Number(failure.status);
@@ -817,7 +844,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
           parseTimeoutMs,
           'imap_mime_parse'
         );
-        return mapParsedMimeToEmailMessageDetails({
+        return await mapImapMessageWithContactDkim({
           provider: 'imap',
           providerId: provider.id,
           tenant: provider.tenant,

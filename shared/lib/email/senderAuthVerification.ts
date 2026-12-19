@@ -172,6 +172,23 @@ export function senderAuthResultsFromEvidence(
   return evidence.results;
 }
 
+/**
+ * CONTACT-ONLY accessor for the independent DKIM evidence. Only the contact gate in
+ * processInboundEmailInApp may call this; it is deliberately not reachable from
+ * `senderAuthResultsFromEvidence`, `allowsInternalSenderAttribution` or the cm2
+ * internal-attribution flag. Same staleness rule as above: evidence evaluated against a
+ * different From domain is ignored.
+ */
+export function contactDkimAlignedFromEvidence(
+  evidence: SenderAuthEvidence | null | undefined,
+  senderEmail: string | null | undefined
+): boolean {
+  const dkim = evidence?.contactDkim;
+  if (!evidence || !dkim || dkim.verified !== true || dkim.aligned !== true) return false;
+  const senderDomain = extractEmailDomain(senderEmail ?? '')?.toLowerCase() ?? null;
+  return Boolean(senderDomain && evidence.fromDomain === senderDomain);
+}
+
 export function allowsInternalSenderAttribution(results: SenderAuthResults | null): boolean {
   return Boolean(results?.aligned.dmarc || (results?.aligned.spf && results?.aligned.dkim));
 }

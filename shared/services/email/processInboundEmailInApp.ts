@@ -58,6 +58,7 @@ import {
 } from './notificationLoopDetection';
 import {
   allowsContactSenderAttribution,
+  contactDkimAlignedFromEvidence,
   isMicrosoftIntraOrgSender,
   allowsInternalSenderAttribution,
   senderAuthResultsFromEvidence,
@@ -1018,7 +1019,12 @@ export async function processInboundEmailInApp(
   // Same-M365-tenant mail has no Authentication-Results; Exchange's internal-auth stamp
   // stands in for aligned SPF/DKIM for both contact and internal-user attribution.
   const isTrustedIntraOrgSender = isMicrosoftIntraOrgSender(emailData.provider, emailData.headers);
-  const contactSenderTrusted = allowsContactSenderAttribution(senderAuthResults) || isVerifiedListRewrite || isTrustedIntraOrgSender;
+  // Independent raw-MIME DKIM (IMAP only) widens CONTACT attribution and nothing else: the
+  // internal-user gate and cm2 internalAttributionTrusted below read senderAuthResults only.
+  const contactSenderTrusted = allowsContactSenderAttribution(senderAuthResults)
+    || contactDkimAlignedFromEvidence(emailData.senderAuth, senderEmail)
+    || isVerifiedListRewrite
+    || isTrustedIntraOrgSender;
   const durableExecution = options.durableExecution ?? null;
 
   const helperExecutionOptions = (kind: 'ticket' | 'comment'): InboundEmailExecutionOptions | undefined => {
