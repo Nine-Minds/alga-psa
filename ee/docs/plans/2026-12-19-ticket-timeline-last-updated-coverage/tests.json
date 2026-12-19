@@ -1,0 +1,83 @@
+[
+  {
+    "id": "T001",
+    "description": "DB-backed: add, pause, resume and remove a watcher as a UI user; each leaves one row with the right actor, name and source, and updated_at moves",
+    "featureIds": [
+      "F011",
+      "F012"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed: repeat an identical add, repair a drifted mirror, seed watchers on ticket create, and fill in a missing name; none leaves a watcher row, and the first, second and last do not move updated_at",
+    "featureIds": [
+      "F013"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed: REST watcher add with act-as records the human as actor and the principal as via; a silent add still suppresses notifications and still leaves the entry",
+    "featureIds": [
+      "F012"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T004",
+    "description": "DB-backed: saving only the description, only the location and only ITIL urgency through the UI and REST paths leaves exactly one row each; the description text is absent from changes and details",
+    "featureIds": [
+      "F001",
+      "F002",
+      "F009",
+      "F010"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T005",
+    "description": "DB-backed: a status change from My Activities and closes from RMM, Huntress and a workflow each leave exactly one row with the right actor type",
+    "featureIds": [
+      "F003",
+      "F004",
+      "F005",
+      "F006"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T006",
+    "description": "DB-backed: TicketModel.updateTicket via workflow field update, inbound webhook and asset maintenance assignment leaves exactly one row, and rolls back with the transaction",
+    "featureIds": [
+      "F007"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T007",
+    "description": "DB-backed: a Teams assignment leaves exactly one row; an embedded-image rewrite leaves none and does not move updated_at",
+    "featureIds": [
+      "F008",
+      "F014"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T008",
+    "description": "Rendering: both timelines show watcher events and each new field without raw IDs; setting a title, due date and contact shows the new value, and emptying one says cleared",
+    "featureIds": [
+      "F015",
+      "F016"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T009",
+    "description": "DB-backed: a watcher event does not change the auto-close date, the status-age trigger or time-entry suggestions, while a description edit does count",
+    "featureIds": [
+      "F017"
+    ],
+    "implemented": false
+  }
+]

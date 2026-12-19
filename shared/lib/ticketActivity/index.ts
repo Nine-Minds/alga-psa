@@ -14,6 +14,7 @@ export {
   TICKET_ACTIVITY_ACTOR,
   TICKET_ACTIVITY_SOURCE,
   CURATED_TICKET_FIELDS,
+  TICKET_WATCHER_ACTIVITY_EVENTS,
 } from './types';
 export type {
   TicketActivityEvent,
@@ -29,6 +30,10 @@ export type {
 } from './types';
 
 export { writeTicketActivity } from './writeTicketActivity';
+export { recordTicketUpdateActivity, pickTicketUpdateEventType } from './recordTicketUpdateActivity';
+export type { RecordTicketUpdateActivityInput, TicketActivityContext } from './recordTicketUpdateActivity';
+export { applyTicketPatch } from './applyTicketPatch';
+export type { ApplyTicketPatchInput, ApplyTicketPatchResult } from './applyTicketPatch';
 
 export {
   buildCuratedTicketDiff,

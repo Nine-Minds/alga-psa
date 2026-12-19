@@ -60,7 +60,24 @@ export const TICKET_ACTIVITY_EVENT = {
    * configured and what was used.
    */
   BOARD_FIELD_ADJUSTED: 'TICKET_BOARD_FIELD_ADJUSTED',
+  /** A person was put on, paused on, resumed on or taken off the ticket's watch list. */
+  WATCHER_ADDED: 'TICKET_WATCHER_ADDED',
+  WATCHER_PAUSED: 'TICKET_WATCHER_PAUSED',
+  WATCHER_RESUMED: 'TICKET_WATCHER_RESUMED',
+  WATCHER_REMOVED: 'TICKET_WATCHER_REMOVED',
 } as const;
+
+/**
+ * Watcher timeline events. Managing who is copied on a ticket is not work on it, so these rows
+ * never count as ticket activity for auto-close, "in status for N days" or suggested time
+ * entries. Every reader that needs the list imports it from here.
+ */
+export const TICKET_WATCHER_ACTIVITY_EVENTS: readonly string[] = [
+  TICKET_ACTIVITY_EVENT.WATCHER_ADDED,
+  TICKET_ACTIVITY_EVENT.WATCHER_PAUSED,
+  TICKET_ACTIVITY_EVENT.WATCHER_RESUMED,
+  TICKET_ACTIVITY_EVENT.WATCHER_REMOVED,
+];
 
 export type TicketActivityEvent =
   (typeof TICKET_ACTIVITY_EVENT)[keyof typeof TICKET_ACTIVITY_EVENT];
@@ -132,6 +149,11 @@ export const CURATED_TICKET_FIELDS = [
   'closed_at',
   'closed_by',
   'url',
+  'location_id',
+  'itil_impact',
+  'itil_urgency',
+  /** Reads `attributes.description` only; the text itself is never stored (see `redacted`). */
+  'description',
 ] as const;
 
 export type CuratedTicketField = (typeof CURATED_TICKET_FIELDS)[number];
@@ -148,6 +170,8 @@ export interface TicketActivityFieldChange {
   new: unknown;
   oldLabel?: string | null;
   newLabel?: string | null;
+  /** True when the values are deliberately not stored (description): only the fact of the change is. */
+  redacted?: boolean;
 }
 
 export type TicketActivityChanges = Partial<

@@ -1,0 +1,138 @@
+[
+  {
+    "id": "F001",
+    "description": "Add recordTicketUpdateActivity in shared/lib/ticketActivity: labelled curated diff, event type choice, one row, nothing when no meaningful field changed",
+    "prdRefs": [
+      "Design 1"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F002",
+    "description": "UI save (optimizedTicketActions), REST save (TicketService) and ticketActions updateTicket use recordTicketUpdateActivity in place of their own diff and event-type code",
+    "prdRefs": [
+      "Design 1"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F003",
+    "description": "Add applyTicketPatch: lock, update with stamp and status clock patch, record the entry",
+    "prdRefs": [
+      "Design 2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F004",
+    "description": "My Activities ticket writes go through applyTicketPatch",
+    "prdRefs": [
+      "Design 2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F005",
+    "description": "RMM alert auto-resolve and the Huntress incident and escalation closes go through applyTicketPatch as the system actor",
+    "prdRefs": [
+      "Design 2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F006",
+    "description": "Workflow contact assign, client assign and ticket close go through applyTicketPatch with the workflow source",
+    "prdRefs": [
+      "Design 2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F007",
+    "description": "TicketModel.updateTicket requires an activity context and records the entry; all callers supply it and none logs twice",
+    "prdRefs": [
+      "Design 2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F008",
+    "description": "Teams ticket writes that stamp updated_at leave one entry each",
+    "prdRefs": [
+      "Design 2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F009",
+    "description": "Location, ITIL impact and ITIL urgency are curated fields; location resolves to a name or address",
+    "prdRefs": [
+      "Design 3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F010",
+    "description": "Description edits are logged as changed, with no old or new text stored",
+    "prdRefs": [
+      "Design 3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F011",
+    "description": "Watcher added, paused, resumed and removed events are written by ticketWatcherService in the same transaction, one row per watcher",
+    "prdRefs": [
+      "Design 4"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F012",
+    "description": "UI, REST (with act-as principal) and inbound email callers pass the right actor and source for watcher events",
+    "prdRefs": [
+      "Design 4"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F013",
+    "description": "No watcher entry for no-op writes, mirror repairs, create-time seeding or name/entity fill-in; fill-in does not stamp",
+    "prdRefs": [
+      "Design 4"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F014",
+    "description": "inboundEmbeddedImageUrlRewrite no longer stamps the ticket",
+    "prdRefs": [
+      "Design 5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F015",
+    "description": "Grid and classic timelines describe watcher events and the new fields with readable names, in every locale",
+    "prdRefs": [
+      "Design 6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F016",
+    "description": "The grid timeline says cleared only when the new value is empty; title, due date, URL, response state and contact show their new value",
+    "prdRefs": [
+      "Design 6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F017",
+    "description": "Auto-close, ticket-in-status-for-N-days and suggested time entries ignore watcher events through one shared list",
+    "prdRefs": [
+      "Effects on other readers"
+    ],
+    "implemented": false
+  }
+]
