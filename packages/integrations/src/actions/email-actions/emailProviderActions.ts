@@ -988,6 +988,7 @@ export const getEmailProviders = withAuth(async (
             'auto_process_emails',
             'max_emails_per_sync',
             'folder_filters',
+            'trusted_authserv_ids',
             'oauth_authorize_url',
             'oauth_token_url',
             'oauth_credentials_token_url',

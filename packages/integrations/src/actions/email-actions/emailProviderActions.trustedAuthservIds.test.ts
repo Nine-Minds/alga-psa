@@ -39,7 +39,16 @@ function makeTable(name: string) {
   const chain: any = {
     where: () => chain,
     orderBy: () => chain,
-    select: () => thenable(() => seed().rows ?? [], { first: async () => seed().first }),
+    // IMAP config reads honour the explicit column list, so a column the loader forgets to
+    // select is missing from the result exactly as it would be against Postgres.
+    select: (...cols: any[]) => thenable(() => seed().rows ?? [], {
+      first: async () => {
+        const row = seed().first;
+        const wanted = cols.flat().filter((c) => typeof c === 'string');
+        if (name !== 'imap_email_provider_config' || !row || wanted.length === 0) return row;
+        return Object.fromEntries(Object.entries(row).filter(([key]) => wanted.includes(key)));
+      },
+    }),
     first: async () => seed().first,
     update: (values: any) => {
       mocks.updates.push([name, values]);
@@ -261,5 +270,26 @@ describe('IMAP trusted_authserv_ids settings', () => {
     expect(result.actionError ?? result.error ?? JSON.stringify(result)).toMatch(/authserv-id/i);
     expect(mocks.merges).toEqual([]);
     expect(mocks.inserts.filter(([t]) => t === 'imap_email_provider_config')).toEqual([]);
+  });
+
+  it('the provider list returns the stored list, so the edit form shows it and saving does not wipe it', async () => {
+    seed({
+      email_providers: { rows: [providerRow] },
+      imap_email_provider_config: {
+        first: {
+          email_provider_id: 'prov-1',
+          tenant: 'tenant-123',
+          host: 'imap.example.test',
+          username: 'support@example.test',
+          folder_filters: [],
+          trusted_authserv_ids: ['mx.corp.example'],
+        },
+      },
+    });
+    const { getEmailProviders } = await import('./emailProviderActions');
+    const result: any = await getEmailProviders();
+    expect(result.providers).toHaveLength(1);
+    expect(result.providers[0].imapConfig.host).toBe('imap.example.test');
+    expect(result.providers[0].imapConfig.trusted_authserv_ids).toEqual(['mx.corp.example']);
   });
 });
