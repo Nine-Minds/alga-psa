@@ -2328,8 +2328,19 @@
           "sla": "SLA",
           "surveys": "Surveys",
           "tickets": "Tickets",
-          "time": "Time"
+          "time": "Time",
+          "reports": "Reports"
         }
+      },
+      "scheduledReport": {
+        "title": "Scheduled report",
+        "recipientName": "Recipient name",
+        "scheduleName": "Schedule name",
+        "reportTitle": "Report title",
+        "reportWindow": "Reporting period",
+        "reportLink": "Live report link for internal recipients",
+        "companyName": "Company name",
+        "currentYear": "Current year"
       }
     }
   },

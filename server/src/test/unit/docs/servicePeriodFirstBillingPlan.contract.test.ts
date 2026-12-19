@@ -121,7 +121,7 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Prepaid balance alert subscriber integration test (feature/low-balance-alerts)
   // seeds billing_cycle_alignment in fixtures; landed after the pass-0 snapshot.
   'server/src/lib/eventBus/subscribers/prepaidBalanceAlertSubscriber.integration.test.ts',
-  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReport.db.test.ts',
+  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReportFixtures.ts',
   'server/src/lib/api/openapi/routes/contractLines.ts',
   'server/src/lib/mcp/registry.generated.ts',
   'server/src/test/integration/contractLineBucketsMigration.integration.test.ts',
@@ -283,7 +283,7 @@ const servicePeriodPostInventoryRefs = new Set([
   // Deferred-revenue reporting reads persisted service-period boundaries to
   // value prepaid bucket liability; it landed after the pass-0 snapshot.
   'packages/reporting/src/actions/report-actions/deferred-revenue/compose.test.ts',
-  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReport.db.test.ts',
+  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReportFixtures.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/fee.test.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/fee.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/loaders.ts',

@@ -512,6 +512,13 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // Document thumbnail/preview generation reads files with server-image tools,
   // so forward it across the same execution boundary.
   registerForwardedJobHandler('generate-document-previews');
+  // One send of one scheduled report, enqueued by the report-schedule-dispatch
+  // fan-out tick and by "send now" in the reports hub. The handler renders a PDF
+  // with the pooled browser and sends through TenantEmailService, both
+  // server-local, so it forwards like the invoice jobs above. Without this the
+  // dispatcher would claim the schedule, advance next_run_at, and no mail would
+  // ever leave on EE.
+  registerForwardedJobHandler('report-schedule-send');
   // Scheduled comment publication reaches server-local ticket settings and job
   // modules, so execute it through the same server-side forwarding boundary.
   registerForwardedJobHandler(PUBLISH_SCHEDULED_COMMENT_JOB);

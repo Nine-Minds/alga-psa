@@ -359,6 +359,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'inbound_webhooks',
   'external_entity_mappings',
   'import_sources',
+  'report_schedule_runs',
+  'report_schedules',
   'recurring_ticket_client_assets',
   'recurring_ticket_occurrences',
   'recurring_ticket_definition_clients',

@@ -538,6 +538,8 @@
     "recurring_ticket_definition_clients": "distributed",
     "recurring_ticket_definitions": "distributed",
     "recurring_ticket_occurrences": "distributed",
+    "report_schedule_runs": "distributed",
+    "report_schedules": "distributed",
     "resources": "distributed",
     "rma_cases": "distributed",
     "rma_events": "distributed",
