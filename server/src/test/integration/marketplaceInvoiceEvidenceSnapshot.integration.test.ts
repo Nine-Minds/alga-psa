@@ -1,11 +1,44 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+const activeGenerationContext = vi.hoisted(() => ({
+  db: null as Knex | null,
+  tenant: '',
+  user: null as Record<string, unknown> | null,
+}));
+
 // Forward `@enterprise/lib/integrations/marketplace` to the real EE implementation
 // so BillingEngine, invoiceGeneration, and invoiceModification exercise the live
 // EE snapshot capture, refresh, finalization seal, draft delete, and read paths.
 vi.mock('@enterprise/lib/integrations/marketplace', async () =>
   import('@ee/lib/integrations/marketplace')
 );
+
+// Minimal shims for `createInvoiceFromBillingResultImpl`'s internal helpers that
+// invoke `withAuth` / `createTenantKnex()` (`generateInvoiceNumber`,
+// `ClientContractLine.getClientCredit`, and `hasPermission` without an explicit
+// trx). All other real exports (`tenantDb`, `withTransaction`, `resolveTenantToday`,
+// `hasPermission`, etc.) are preserved untouched via `importOriginal`.
+vi.mock('@alga-psa/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/auth')>();
+  return {
+    ...actual,
+    withAuth:
+      (fn: (...args: any[]) => any) =>
+      (...args: any[]) =>
+        fn(activeGenerationContext.user, { tenant: activeGenerationContext.tenant }, ...args),
+  };
+});
+
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    createTenantKnex: async (tenantOverride?: string) => ({
+      knex: activeGenerationContext.db!,
+      tenant: tenantOverride ?? activeGenerationContext.tenant,
+    }),
+  };
+});
 
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -19,6 +52,7 @@ import {
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
 import { BillingEngine } from '@alga-psa/billing/services';
+import { createInvoiceFromBillingResultImpl } from '../../../../packages/billing/src/actions/invoiceGeneration';
 import {
   deleteInvoiceWithKnex,
   finalizeInvoiceWithKnex,
@@ -65,6 +99,7 @@ import { createClient, createTenant } from '../../../test-utils/testDataFactory'
 import {
   ensureClientPlanBundlesTable,
   ensureDefaultBillingSettings,
+  setupClientTaxConfiguration,
 } from '../../../test-utils/billingTestHelpers';
 import { seedBillingCycle } from '../../../test-utils/billingProfileTestHelpers';
 import { getSecret } from '../../lib/utils/getSecret';
@@ -184,7 +219,17 @@ function collectAllKeys(obj: unknown, out: Set<string> = new Set()): Set<string>
 }
 
 interface SeededAuthUsers {
-  billingOperator: { user_id: string; tenant: string; user_type: 'internal' };
+  billingOperator: {
+    user_id: string;
+    tenant: string;
+    user_type: 'internal';
+    username: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+    icon: null;
+    contact_id: null;
+  };
   unauthorizedInternal: { user_id: string; tenant: string; user_type: 'internal' };
   coManagedScopedToClientB: { user_id: string; tenant: string; user_type: 'internal' };
   portalClientA: { user_id: string; tenant: string; user_type: 'client'; contact_id: string };
@@ -239,8 +284,9 @@ async function seedRbacAndPortalUsers(
     is_default: false,
   });
 
-  // Permissions: internal billing:read and client-portal billing:read
+  // Permissions: internal billing:read, internal invoice:create, and client-portal billing:read
   const internalBillingReadPermId = randomUUID();
+  const internalInvoiceCreatePermId = randomUUID();
   const clientBillingReadPermId = randomUUID();
   await tdb.table('permissions').insert([
     {
@@ -248,6 +294,14 @@ async function seedRbacAndPortalUsers(
       permission_id: internalBillingReadPermId,
       resource: 'billing',
       action: 'read',
+      msp: true,
+      client: false,
+    },
+    {
+      tenant: tenantId,
+      permission_id: internalInvoiceCreatePermId,
+      resource: 'invoice',
+      action: 'create',
       msp: true,
       client: false,
     },
@@ -299,6 +353,7 @@ async function seedRbacAndPortalUsers(
 
   await tdb.table('role_permissions').insert([
     { tenant: tenantId, role_id: mspBillingRoleId, permission_id: internalBillingReadPermId },
+    { tenant: tenantId, role_id: mspBillingRoleId, permission_id: internalInvoiceCreatePermId },
     { tenant: tenantId, role_id: clientBillingRoleId, permission_id: clientBillingReadPermId },
   ]);
 
@@ -434,7 +489,17 @@ async function seedRbacAndPortalUsers(
   });
 
   return {
-    billingOperator: { user_id: billingOpId, tenant: tenantId, user_type: 'internal' },
+    billingOperator: {
+      user_id: billingOpId,
+      tenant: tenantId,
+      user_type: 'internal',
+      username: `billing-op-${suffix}`,
+      email: `billing-op-${suffix}@msp.test`,
+      first_name: `billing-op-${suffix}`,
+      last_name: 'Test',
+      icon: null,
+      contact_id: null,
+    },
     unauthorizedInternal: { user_id: unauthInternalId, tenant: tenantId, user_type: 'internal' },
     coManagedScopedToClientB: { user_id: coManagedId, tenant: tenantId, user_type: 'internal' },
     portalClientA: {
@@ -527,12 +592,14 @@ async function seedFullMarketplaceScenario(
   await ensureDefaultBillingSettings(billingFixture);
   await ensureClientPlanBundlesTable(billingFixture);
 
-  for (const [start, end] of [
-    ['2026-01-01', '2026-02-01'],
-    ['2026-02-01', '2026-03-01'],
+  const janCycleId = randomUUID();
+  const febCycleId = randomUUID();
+  for (const [cycleId, start, end] of [
+    [janCycleId, '2026-01-01', '2026-02-01'],
+    [febCycleId, '2026-02-01', '2026-03-01'],
   ] as const) {
     await seedBillingCycle(conn, tenantId, {
-      billing_cycle_id: randomUUID(),
+      billing_cycle_id: cycleId,
       tenant: tenantId,
       client_id: clientAId,
       billing_cycle: 'monthly',
@@ -971,6 +1038,8 @@ async function seedFullMarketplaceScenario(
     tenantId,
     clientAId,
     clientBId,
+    janCycleId,
+    febCycleId,
     serviceId,
     unboundServiceId: unboundProduct.serviceId,
     vendorId,
@@ -1094,6 +1163,7 @@ describeDb('T012 — Invoice Licence Evidence Snapshots & Authorized Projections
     }
 
     db = await createAdminKnex(databaseName, 12);
+    activeGenerationContext.db = db;
     await db.migrate.latest();
   }, 180_000);
 
@@ -1951,5 +2021,561 @@ describeDb('T012 — Invoice Licence Evidence Snapshots & Authorized Projections
         user: { user_id: '' },
       })
     ).rejects.toBeInstanceOf(MarketplaceInvoiceEvidenceSnapshotError);
+  }, 60_000);
+
+  it('persists draft marketplace evidence snapshot header and prorated segments atomically during createInvoiceFromBillingResultImpl and seals the same snapshot on finalize', async () => {
+    const suffix = 'genpath';
+    const scenario = await seedFullMarketplaceScenario(db, {
+      suffix,
+      initialSeatsClientA: 10,
+      initialSeatsClientB: 5,
+      unitRateCents: 10000,
+    });
+    const auth = await seedRbacAndPortalUsers(
+      db,
+      scenario.tenantId,
+      scenario.clientAId,
+      scenario.clientBId,
+      suffix
+    );
+
+    // Seed default tax region for Client A so createInvoiceFromBillingResultImpl passes tax setup
+    await setupClientTaxConfiguration(
+      { db, tenantId: scenario.tenantId, clientId: scenario.clientAId } as any,
+      {
+        regionCode: 'US-TX',
+        regionName: 'Texas',
+        taxPercentage: 0,
+        clientId: scenario.clientAId,
+      }
+    );
+
+    // Apply a mid-period seat transfer (+2 seats from pool to Client A on 2026-01-17) BEFORE invoice
+    // generation so createInvoiceFromBillingResultImpl reconciles the prorated contract_change
+    // true-up and snapshots BOTH the full-period recurring segment and the prorated mid-period
+    // segment inside the same generation transaction.
+    await applyIdentityPartitionResolver(db, scenario.tenantId, {
+      poolSubjectMappingId: scenario.poolMappingId,
+      effectiveAt: '2026-01-17T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-17T01:00:00.000Z',
+      subjects: [
+        {
+          allocationSubjectKey: `clientA-user-${suffix}-11`,
+          quantity: '1.000000',
+          unit: 'seat',
+          sourceEvidenceRef: `assign-a-${suffix}-11`,
+        },
+        {
+          allocationSubjectKey: `clientA-user-${suffix}-12`,
+          quantity: '1.000000',
+          unit: 'seat',
+          sourceEvidenceRef: `assign-a-${suffix}-12`,
+        },
+      ],
+      resolver: makePartitionResolver({
+        [`clientA-user-${suffix}-11`]: { status: 'unique', clientId: scenario.clientAId },
+        [`clientA-user-${suffix}-12`]: { status: 'unique', clientId: scenario.clientAId },
+      }),
+    });
+
+    const qtyApply = await applyMarketplaceContractItemQuantity(db, scenario.tenantId, {
+      bindingId: scenario.bindingId,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-02-01',
+      asOf: '2026-01-31T23:59:59.000Z',
+      asOfNow: '2026-01-31T23:59:59.000Z',
+      recalculateSettledDrafts: false,
+      actorUserId: auth.billingOperator.user_id,
+    });
+    expect(qtyApply.status).toBe('applied');
+
+    // Seed real recurring_service_periods row for the bound fixed contract line
+    const recurringPeriodRecordId = randomUUID();
+    await tenantDb(db, scenario.tenantId).table('recurring_service_periods').insert({
+      tenant: scenario.tenantId,
+      record_id: recurringPeriodRecordId,
+      schedule_key: `client:${scenario.clientAId}:line:${scenario.contractLineId}`,
+      period_key: '2026-01-01..2026-02-01',
+      revision: 1,
+      obligation_id: scenario.contractLineId,
+      charge_family: 'fixed',
+      cadence_owner: 'client',
+      due_position: 'advance',
+      lifecycle_state: 'generated',
+      service_period_start: '2026-01-01',
+      service_period_end: '2026-02-01',
+      invoice_window_start: '2026-01-01',
+      invoice_window_end: '2026-02-01',
+      provenance_kind: 'generated',
+      source_rule_version: 'v1',
+      invoice_id: null,
+      invoice_charge_detail_id: null,
+      invoice_linked_at: null,
+    });
+
+    // Compute real IBillingResult via BillingEngine for the persisted recurring service period
+    const billingResult = await db.transaction(async (trx) => {
+      const engine = BillingEngine.forTransaction(trx, scenario.tenantId);
+      return engine.calculateBilling(
+        scenario.clientAId,
+        '2026-01-01',
+        '2026-02-01',
+        scenario.janCycleId,
+        {
+          recurringTimingSelectionSource: 'persisted',
+          recurringTimingSelections: {
+            [scenario.contractLineId]: {
+              line: {
+                servicePeriodRecordId: recurringPeriodRecordId,
+                duePosition: 'advance',
+                servicePeriodStart: '2026-01-01',
+                servicePeriodEnd: '2026-01-31',
+                servicePeriodStartExclusive: '2026-01-01',
+                servicePeriodEndExclusive: '2026-02-01',
+                coverageRatio: 1,
+              },
+            },
+          },
+        }
+      );
+    });
+    expect(
+      billingResult.charges.some(
+        (c) => c.type === 'fixed' && (c as { config_id?: string }).config_id === scenario.configId
+      )
+    ).toBe(true);
+
+    // Execute real createInvoiceFromBillingResultImpl directly (no manual snapshot capture or recalculateInvoice)
+    activeGenerationContext.tenant = scenario.tenantId;
+    activeGenerationContext.user = auth.billingOperator;
+    let generatedInvoice;
+    try {
+      generatedInvoice = await createInvoiceFromBillingResultImpl(
+        auth.billingOperator,
+        { tenant: scenario.tenantId },
+        billingResult,
+        scenario.clientAId,
+        '2026-01-01',
+        '2026-02-01',
+        scenario.janCycleId,
+        auth.billingOperator.user_id,
+        {
+          knex: db,
+          invoiceDate: '2026-01-31',
+          billingProfileId: auth.clientAProfile1Id,
+        }
+      );
+    } finally {
+      activeGenerationContext.tenant = '';
+      activeGenerationContext.user = null;
+    }
+
+    const invoiceId = generatedInvoice.invoice_id;
+    expect(invoiceId).toBeTruthy();
+
+    // 1. Verify persisted invoice row in PostgreSQL is a draft
+    const invoiceRow = await tenantDb(db, scenario.tenantId)
+      .table('invoices')
+      .where({ invoice_id: invoiceId })
+      .first();
+    expect(invoiceRow).toBeTruthy();
+    expect(invoiceRow.status).toBe('draft');
+    expect(invoiceRow.client_id).toBe(scenario.clientAId);
+    expect(invoiceRow.currency_code).toBe('USD');
+    expect(invoiceRow.invoice_number).toBeTruthy();
+
+    // Verify recurring_service_periods row was linked by persistInvoiceCharges
+    const linkedPeriod = await tenantDb(db, scenario.tenantId)
+      .table('recurring_service_periods')
+      .where({ record_id: recurringPeriodRecordId })
+      .first();
+    expect(linkedPeriod?.invoice_id).toBe(invoiceId);
+    expect(linkedPeriod?.invoice_charge_detail_id).toBeTruthy();
+
+    // 2. Directly inspect persisted snapshot header row in marketplace_invoice_evidence_snapshots
+    const snapshotRows = await marketplaceInvoiceEvidenceSnapshotTables(db, scenario.tenantId)
+      .snapshots()
+      .where({ invoice_id: invoiceId });
+    expect(snapshotRows).toHaveLength(1);
+    const headerRow = snapshotRows[0];
+
+    const liveStamp = await computeMarketplaceBoundInvoiceVersionStamp(db, scenario.tenantId, {
+      invoiceId,
+    });
+    expect(liveStamp.hasBoundItems).toBe(true);
+    expect(liveStamp.stamp).not.toBeNull();
+
+    expect(headerRow).toMatchObject({
+      tenant: scenario.tenantId,
+      invoice_id: invoiceId,
+      client_id: scenario.clientAId,
+      invoice_number: invoiceRow.invoice_number,
+      invoice_status: 'draft',
+      snapshot_status: 'draft',
+      currency_code: 'USD',
+      currency_fraction_digits: 2,
+      captured_by: auth.billingOperator.user_id,
+      finalized_at: null,
+      finalized_by: null,
+      segment_count: 2,
+      version_token: liveStamp.stamp!.versionToken,
+      source_version: liveStamp.stamp!.components.sourceVersion,
+      policy_version: liveStamp.stamp!.components.policyVersion,
+      draft_state_version: liveStamp.stamp!.components.draftStateVersion,
+      contract_revision_version: liveStamp.stamp!.components.contractRevisionVersion,
+    });
+    expect(headerRow.binding_ids).toEqual([scenario.bindingId]);
+    expect(Number(headerRow.subtotal_minor_units)).toBe(Number(invoiceRow.subtotal));
+    expect(Number(headerRow.tax_minor_units)).toBe(Number(invoiceRow.tax));
+    expect(Number(headerRow.total_amount_minor_units)).toBe(Number(invoiceRow.total_amount));
+
+    // 3. Directly inspect persisted per-segment rows in marketplace_invoice_evidence_snapshot_segments
+    const segmentRows = await marketplaceInvoiceEvidenceSnapshotTables(db, scenario.tenantId)
+      .segments()
+      .where({ snapshot_id: headerRow.snapshot_id })
+      .orderBy('segment_ordinal', 'asc');
+    expect(segmentRows).toHaveLength(2);
+
+    const normalizeDbDate = (val: unknown) =>
+      val instanceof Date ? val.toISOString().slice(0, 10) : String(val).slice(0, 10);
+
+    // Segment 0: full-period recurring charge (10 seats @ $100 sell, $80 cost, 20% target margin)
+    const recurringSeg = segmentRows[0];
+    expect(normalizeDbDate(recurringSeg.segment_start)).toBe('2026-01-01');
+    expect(normalizeDbDate(recurringSeg.segment_end)).toBe('2026-02-01');
+    expect(recurringSeg).toMatchObject({
+      segment_ordinal: 0,
+      segment_kind: 'recurring',
+      quantity: '10.000000',
+      prior_quantity: null,
+      quantity_delta: null,
+      service_id: scenario.serviceId,
+      product_name: `Microsoft 365 Business Premium ${suffix}`,
+      product_sku: `M365-BP-${suffix.toUpperCase()}`,
+      unit_of_measure: 'seat',
+      client_id: scenario.clientAId,
+      client_contract_id: scenario.clientContractId,
+      contract_line_id: scenario.contractLineId,
+      config_id: scenario.configId,
+      binding_id: scenario.bindingId,
+      quantity_authority: 'assigned',
+      measure: 'assigned_seats',
+      sell_currency_code: 'USD',
+      sell_unit_rate_decimal: '100.000000',
+      pricing_mode: 'target_margin',
+      precedence_source: 'contract_item_override',
+      policy_id: scenario.policyId,
+      policy_version_id: scenario.policyVersionId,
+      policy_version_number: 1,
+      rate_decimal: '0.200000',
+      pricing_decision_id: scenario.pricingDecisionId,
+      pricing_publication_id: scenario.pricingPublicationId,
+      subject_mapping_id: scenario.poolMappingId,
+      supplier_offer_id: scenario.offerId,
+      cost_entry_id: scenario.initialCostEntryId,
+      cost_source_kind: 'provider_api',
+      cost_finality: 'final',
+      cost_currency_code: 'USD',
+      cost_unit_rate: '80.000000',
+      cost_total_amount: '800.000000',
+      margin_rate_decimal: '0.200000',
+      margin_status: 'computed',
+      is_prorated: false,
+      covered_days: 31,
+      period_days: 31,
+      proration_factor: '1.000000',
+      proration_basis: 'full_period',
+    });
+    expect(Number(recurringSeg.sell_unit_rate_minor_units)).toBe(10000);
+    expect(Number(recurringSeg.sell_net_amount_minor_units)).toBe(100000);
+    expect(Number(recurringSeg.margin_amount_minor_units)).toBe(20000);
+    expect(recurringSeg.invoice_charge_item_id).toBeTruthy();
+    expect(recurringSeg.invoice_charge_detail_id).toBe(linkedPeriod.invoice_charge_detail_id);
+    expect(recurringSeg.observation_ids).toContain(scenario.initialObservationId);
+    // All 12 Client A shares overlapping [2026-01-01, 2026-02-01) (10 initial + 2 transferred Jan 17); zero Client B shares
+    expect(recurringSeg.share_ids).toHaveLength(12);
+
+    // Segment 1: prorated mid-period contract_change (+2 seats on 2026-01-17, 15/31 days)
+    const proratedSeg = segmentRows[1];
+    expect(normalizeDbDate(proratedSeg.segment_start)).toBe('2026-01-17');
+    expect(normalizeDbDate(proratedSeg.segment_end)).toBe('2026-02-01');
+    expect(proratedSeg).toMatchObject({
+      segment_ordinal: 1,
+      segment_kind: 'contract_change',
+      quantity: '12.000000',
+      prior_quantity: '10.000000',
+      quantity_delta: '2.000000',
+      service_id: scenario.serviceId,
+      product_name: `Microsoft 365 Business Premium ${suffix}`,
+      product_sku: `M365-BP-${suffix.toUpperCase()}`,
+      unit_of_measure: 'seat',
+      client_id: scenario.clientAId,
+      client_contract_id: scenario.clientContractId,
+      contract_line_id: scenario.contractLineId,
+      config_id: scenario.configId,
+      binding_id: scenario.bindingId,
+      sell_currency_code: 'USD',
+      pricing_mode: 'target_margin',
+      precedence_source: 'contract_item_override',
+      policy_id: scenario.policyId,
+      policy_version_id: scenario.policyVersionId,
+      pricing_decision_id: scenario.pricingDecisionId,
+      pricing_publication_id: scenario.pricingPublicationId,
+      supplier_offer_id: scenario.offerId,
+      cost_entry_id: scenario.initialCostEntryId,
+      cost_currency_code: 'USD',
+      cost_unit_rate: '80.000000',
+      margin_status: 'computed',
+      is_prorated: true,
+      covered_days: 15,
+      period_days: 31,
+      proration_factor: '0.483871',
+      proration_basis: 'daily_calendar',
+    });
+    expect(Number(proratedSeg.sell_unit_rate_minor_units)).toBe(10000);
+    expect(Number(proratedSeg.sell_net_amount_minor_units)).toBeGreaterThan(0);
+    expect(proratedSeg.invoice_charge_item_id).toBeTruthy();
+    expect(proratedSeg.settled_adjustment_id).toBeTruthy();
+    expect(proratedSeg.observation_ids).toContain(scenario.initialObservationId);
+    expect(proratedSeg.share_ids).toHaveLength(12);
+
+    // 4. Authorized internal read returns the persisted draft snapshot; portal client is denied until finalize
+    const internalDraft = await readInternalInvoiceEvidenceSnapshot(db, scenario.tenantId, {
+      invoiceId,
+      user: auth.billingOperator,
+    });
+    expect(internalDraft).not.toBeNull();
+    expect(internalDraft!.snapshotId).toBe(headerRow.snapshot_id);
+    expect(internalDraft!.snapshotStatus).toBe('draft');
+    expect(internalDraft!.capturedBy).toBe(auth.billingOperator.user_id);
+    expect(internalDraft!.versionStamp).toEqual({
+      versionToken: liveStamp.stamp!.versionToken,
+      sourceVersion: liveStamp.stamp!.components.sourceVersion,
+      policyVersion: liveStamp.stamp!.components.policyVersion,
+      draftStateVersion: liveStamp.stamp!.components.draftStateVersion,
+      contractRevisionVersion: liveStamp.stamp!.components.contractRevisionVersion,
+    });
+    expect(internalDraft!.segments).toHaveLength(2);
+    expect(internalDraft!.segments[0]).toMatchObject({
+      segmentKind: 'recurring',
+      quantity: '10.000000',
+      sellNetAmountMinorUnits: 100000,
+      costTotalAmount: '800.000000',
+      marginAmountMinorUnits: 20000,
+      isProrated: false,
+    });
+    expect(internalDraft!.segments[1]).toMatchObject({
+      segmentKind: 'contract_change',
+      quantity: '12.000000',
+      priorQuantity: '10.000000',
+      quantityDelta: '2.000000',
+      isProrated: true,
+      coveredDays: 15,
+      periodDays: 31,
+      prorationFactor: '0.483871',
+    });
+
+    await expect(
+      readClientSafeInvoiceEvidenceSnapshot(db, scenario.tenantId, {
+        invoiceId,
+        user: auth.portalClientA,
+      })
+    ).rejects.toMatchObject({ code: 'not_finalized' });
+
+    // 5. Finalizing seals the exact snapshot created by createInvoiceFromBillingResultImpl (no manual capture)
+    await finalizeInvoiceWithKnex(invoiceId, db, scenario.tenantId, auth.billingOperator.user_id, {
+      internalValidation: true,
+      finalizedAt: '2026-02-01T12:00:00.000Z',
+      marketplaceVersionExpectation: {
+        versionToken: liveStamp.stamp!.versionToken,
+      },
+    });
+
+    const sealedInternal = await readInternalInvoiceEvidenceSnapshot(db, scenario.tenantId, {
+      invoiceId,
+      user: auth.billingOperator,
+    });
+    expect(sealedInternal).not.toBeNull();
+    expect(sealedInternal!.snapshotId).toBe(headerRow.snapshot_id);
+    expect(sealedInternal!.snapshotStatus).toBe('finalized');
+    expect(sealedInternal!.finalizedBy).toBe(auth.billingOperator.user_id);
+    expect(sealedInternal!.versionStamp.versionToken).toBe(liveStamp.stamp!.versionToken);
+    expect(sealedInternal!.segments).toHaveLength(2);
+
+    const sealedPortal = await readClientSafeInvoiceEvidenceSnapshot(db, scenario.tenantId, {
+      invoiceId,
+      user: auth.portalClientA,
+    });
+    expect(sealedPortal).not.toBeNull();
+    expect(sealedPortal!.segments).toHaveLength(2);
+    expect(sealedPortal!.segments[0]).toMatchObject({
+      segmentKind: 'recurring',
+      quantity: '10.000000',
+      isProrated: false,
+      coveredDays: 31,
+      periodDays: 31,
+    });
+    expect(sealedPortal!.segments[1]).toMatchObject({
+      segmentKind: 'contract_change',
+      quantity: '12.000000',
+      isProrated: true,
+      coveredDays: 15,
+      periodDays: 31,
+    });
+  }, 60_000);
+
+  it('rolls back invoice, charges, period linkage, and snapshot atomically when snapshot persistence fails inside createInvoiceFromBillingResultImpl', async () => {
+    const suffix = 'genatom';
+    const scenario = await seedFullMarketplaceScenario(db, {
+      suffix,
+      initialSeatsClientA: 10,
+      initialSeatsClientB: 5,
+      unitRateCents: 10000,
+    });
+    const auth = await seedRbacAndPortalUsers(
+      db,
+      scenario.tenantId,
+      scenario.clientAId,
+      scenario.clientBId,
+      suffix
+    );
+
+    await setupClientTaxConfiguration(
+      { db, tenantId: scenario.tenantId, clientId: scenario.clientAId } as any,
+      {
+        regionCode: 'US-TX',
+        regionName: 'Texas',
+        taxPercentage: 0,
+        clientId: scenario.clientAId,
+      }
+    );
+
+    const recurringPeriodRecordId = randomUUID();
+    await tenantDb(db, scenario.tenantId).table('recurring_service_periods').insert({
+      tenant: scenario.tenantId,
+      record_id: recurringPeriodRecordId,
+      schedule_key: `client:${scenario.clientAId}:line:${scenario.contractLineId}`,
+      period_key: '2026-01-01..2026-02-01',
+      revision: 1,
+      obligation_id: scenario.contractLineId,
+      charge_family: 'fixed',
+      cadence_owner: 'client',
+      due_position: 'advance',
+      lifecycle_state: 'generated',
+      service_period_start: '2026-01-01',
+      service_period_end: '2026-02-01',
+      invoice_window_start: '2026-01-01',
+      invoice_window_end: '2026-02-01',
+      provenance_kind: 'generated',
+      source_rule_version: 'v1',
+      invoice_id: null,
+      invoice_charge_detail_id: null,
+      invoice_linked_at: null,
+    });
+
+    const billingResult = await db.transaction(async (trx) => {
+      const engine = BillingEngine.forTransaction(trx, scenario.tenantId);
+      return engine.calculateBilling(
+        scenario.clientAId,
+        '2026-01-01',
+        '2026-02-01',
+        scenario.janCycleId,
+        {
+          recurringTimingSelectionSource: 'persisted',
+          recurringTimingSelections: {
+            [scenario.contractLineId]: {
+              line: {
+                servicePeriodRecordId: recurringPeriodRecordId,
+                duePosition: 'advance',
+                servicePeriodStart: '2026-01-01',
+                servicePeriodEnd: '2026-01-31',
+                servicePeriodStartExclusive: '2026-01-01',
+                servicePeriodEndExclusive: '2026-02-01',
+                coverageRatio: 1,
+              },
+            },
+          },
+        }
+      );
+    });
+
+    // Install a tenant-scoped PostgreSQL trigger that aborts segment insertion inside
+    // captureDraftInvoiceMarketplaceEvidenceSnapshotBridge AFTER invoice, charges, totals,
+    // and the snapshot header row have already been inserted in persistInvoice's transaction.
+    const triggerFnName = `fail_s12_snapshot_segment_${suffix}`;
+    const triggerName = `trg_fail_s12_snapshot_segment_${suffix}`;
+    await db.raw(`
+      CREATE OR REPLACE FUNCTION ${triggerFnName}() RETURNS trigger AS $$
+      BEGIN
+        IF NEW.tenant = '${scenario.tenantId}'::uuid THEN
+          RAISE EXCEPTION 'forced_snapshot_segment_failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $$ LANGUAGE plpgsql;
+    `);
+    await db.raw(`
+      CREATE TRIGGER ${triggerName}
+      BEFORE INSERT ON marketplace_invoice_evidence_snapshot_segments
+      FOR EACH ROW EXECUTE FUNCTION ${triggerFnName}();
+    `);
+
+    activeGenerationContext.tenant = scenario.tenantId;
+    activeGenerationContext.user = auth.billingOperator;
+    try {
+      await expect(
+        createInvoiceFromBillingResultImpl(
+          auth.billingOperator,
+          { tenant: scenario.tenantId },
+          billingResult,
+          scenario.clientAId,
+          '2026-01-01',
+          '2026-02-01',
+          scenario.janCycleId,
+          auth.billingOperator.user_id,
+          {
+            knex: db,
+            invoiceDate: '2026-01-31',
+            billingProfileId: auth.clientAProfile1Id,
+          }
+        )
+      ).rejects.toThrow('forced_snapshot_segment_failure');
+    } finally {
+      activeGenerationContext.tenant = '';
+      activeGenerationContext.user = null;
+      await db.raw(
+        `DROP TRIGGER IF EXISTS ${triggerName} ON marketplace_invoice_evidence_snapshot_segments`
+      );
+      await db.raw(`DROP FUNCTION IF EXISTS ${triggerFnName}()`);
+    }
+
+    // Verify full transaction rollback: zero orphan invoice, charges, details, or snapshot rows
+    const orphanInvoices = await tenantDb(db, scenario.tenantId).table('invoices');
+    const orphanCharges = await tenantDb(db, scenario.tenantId).table('invoice_charges');
+    const orphanDetails = await tenantDb(db, scenario.tenantId).table('invoice_charge_details');
+    const orphanSnapshots = await marketplaceInvoiceEvidenceSnapshotTables(
+      db,
+      scenario.tenantId
+    ).snapshots();
+    const orphanSegments = await marketplaceInvoiceEvidenceSnapshotTables(
+      db,
+      scenario.tenantId
+    ).segments();
+
+    expect(orphanInvoices).toHaveLength(0);
+    expect(orphanCharges).toHaveLength(0);
+    expect(orphanDetails).toHaveLength(0);
+    expect(orphanSnapshots).toHaveLength(0);
+    expect(orphanSegments).toHaveLength(0);
+
+    // And the recurring_service_periods row remains unclaimed for retry
+    const unlinkedPeriod = await tenantDb(db, scenario.tenantId)
+      .table('recurring_service_periods')
+      .where({ record_id: recurringPeriodRecordId })
+      .first();
+    expect(unlinkedPeriod?.lifecycle_state).toBe('generated');
+    expect(unlinkedPeriod?.invoice_id).toBeNull();
+    expect(unlinkedPeriod?.invoice_charge_detail_id).toBeNull();
   }, 60_000);
 });
