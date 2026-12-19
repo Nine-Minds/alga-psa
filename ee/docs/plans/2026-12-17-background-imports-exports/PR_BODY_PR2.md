@@ -9,6 +9,11 @@ result of every row and the reason. An import can be stopped while it runs. "Imp
 
 - Two client names that differ only in capitals are now the same client. A file that used to create "ACME" next to "Acme"
   now skips or updates "Acme".
+- A client row that fills a billing column (payment terms, billing cycle, credit limit, auto invoice and the like) now needs the
+  permission to change client billing. Without it the whole row is refused, not only the billing part.
+- A row with tags the user may not add is now refused. Before, the record was imported and the tags were silently left out.
+- Updating clients from a file without the columns for inactive, tax exempt or auto invoice now leaves those settings alone.
+  Before, such a file set all three to "no".
 - A row about a client or contact the user may not see is refused. The answer is the same when that record does not exist.
 - A file can hold at most 100,000 rows.
 - An ordinary migration may now run for 4 hours instead of 1 before it is cut off. That came with the engine in PR 1 and
@@ -46,7 +51,9 @@ This PR is stacked on `feature/csv_imports_background_jobs` (PR 1) and shows its
   found no caller outside the two dialogs and their tests.
 - **Browser test.** `records-import-dialogs.playwright.test.ts` drives both dialogs. It is not part of CI. The measurements are in
   `TRACKING.md`.
-- **Translations** for all ten languages and the two pseudo-locales.
+- **Translations** for all ten languages and the two pseudo-locales. Every reason a Clients or Contacts row can fail with has a
+  key, so the results table is in the reader's language, the website, email and length checks included. A page of results loads
+  each translation file once, not once per row.
 
 ## Engine changes
 
