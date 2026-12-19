@@ -281,7 +281,10 @@ describe('records import stays inside the importing user\'s access', () => {
     restrictedRole = await grantUserPermissions(db, tenant, restrictedId, base.filter(({ action }) => action !== 'update'));
     await expect(create(restrictedId, 'contacts', 'update')).rejects.toMatchObject({ code: 'permission' });
     await expect(create(restrictedId, 'no-such-type', 'skip')).rejects.toMatchObject({ code: 'permission' });
-    await expect(create(restrictedId, 'contacts', 'skip')).resolves.toEqual({ migrationJobId: expect.any(String) });
+    const started = await create(restrictedId, 'contacts', 'skip');
+    expect(started).toEqual({ migrationJobId: expect.any(String) });
+    // One import of a kind at a time: left running, it would refuse this user's imports in the other tests.
+    expect(await imports.cancelRecordsImport(db, tenant, as(restrictedId), started.migrationJobId)).toMatchObject({ state: 'cancelled' });
     await revokeTestRole(db, tenant, restrictedRole);
     restrictedRole = await grantUserPermissions(db, tenant, restrictedId, base);
 
