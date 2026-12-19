@@ -18,6 +18,7 @@ import {
   MARKETPLACE_PROVIDER_CONTRACT_VERSION,
   MarketplaceProfitabilityError,
   applyIdentityPartitionResolver,
+  closeContractItemBinding,
   createContractItemBinding,
   createStaticIdentityPartitionResolver,
   insertMarketplaceConnection,
@@ -893,8 +894,12 @@ describeDb('T013 — Marketplace profitability dated cost & allocation query lay
       effectiveTotal: '1700.000000',
       finalTotal: '1700.000000',
       estimatedTotal: '0.000000',
-      replacedEstimatedTotal: '3200.000000',
+      replacedEstimatedTotal: '1600.000000', // Client A's 20/40 slice of $3,200 (never leaks Client B's share!)
     });
+    expect(
+      clientAResult.attributedLines.find((l) => l.currencyCode === 'USD')
+        ?.coveredEstimatedAmount
+    ).toBe('1600.000000');
     expect(clientAResult.totalsByCurrency.EUR).toEqual({
       currencyCode: 'EUR',
       attributedTotal: '125.000000', // 10 * €12.50
@@ -1262,5 +1267,664 @@ describeDb('T013 — Marketplace profitability dated cost & allocation query lay
         scope: { kind: 'pool', poolSubjectMappingId: env.poolMapping.subject_mapping_id },
       })
     ).rejects.toBeInstanceOf(MarketplaceProfitabilityError);
+  });
+
+  it('clips period queries to binding effective intervals across contiguous mid-period handoffs without double counting', async () => {
+    const tenant = await createTenant(db, 's13-handoff');
+    const env = await seedSharedPoolEnvironment(db, tenant, 'handoff');
+
+    // Pool allocation: Client A = 20, Client B = 20 (total 40 funded).
+    const resolver = createStaticIdentityPartitionResolver('handoff-res', (s) => ({
+      allocationSubjectKey: s.allocationSubjectKey,
+      status: 'unique',
+      clientId: s.allocationSubjectKey === 'a' ? env.clientAId : env.clientBId,
+    }));
+    await applyIdentityPartitionResolver(db, tenant, {
+      poolSubjectMappingId: env.poolMapping.subject_mapping_id,
+      resolver,
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T01:00:00.000Z',
+      subjects: [
+        { allocationSubjectKey: 'a', quantity: '20.000000', unit: 'seat' },
+        { allocationSubjectKey: 'b', quantity: '20.000000', unit: 'seat' },
+      ],
+    });
+
+    // Pool offer estimated rate $80/seat + final statement $3,400 for 30-day window [Jan 1, Jan 31).
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: env.offer.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      entryKind: 'unit_cost',
+      unit: 'seat',
+      currencyCode: 'USD',
+      unitCost: '80.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: '2026-01-31T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-02T00:00:00.000Z',
+      obligationKey: 'obl-handoff-pool',
+      sourceEvidenceRef: 'ev-handoff-pool-est',
+      contentFingerprint: 'fp-handoff-pool-est',
+    });
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: env.offer.supplier_offer_id,
+      sourceKind: 'statement',
+      finality: 'final',
+      entryKind: 'statement_charge',
+      unit: 'seat',
+      currencyCode: 'USD',
+      quantity: '40.000000',
+      totalAmount: '3400.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: '2026-01-31T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-02-02T00:00:00.000Z',
+      statementPeriodStart: '2026-01-01T00:00:00.000Z',
+      statementPeriodEnd: '2026-01-31T00:00:00.000Z',
+      obligationKey: 'obl-handoff-pool',
+      sourceEvidenceRef: 'ev-handoff-pool-stmt',
+      contentFingerprint: 'fp-handoff-pool-stmt',
+    });
+
+    // Contiguous mid-period binding handoff on Client A's pool-backed contract item:
+    // Binding 1: [Jan 1, Jan 16) (15 of 30 days), then closed and replaced by Binding 2: [Jan 16, null).
+    const poolBinding1 = await createContractItemBinding(db, tenant, {
+      clientContractId: env.assignA.clientContractId,
+      contractLineId: env.sharedContractLineId,
+      serviceId: env.product.serviceId,
+      configId: env.assignA.configId,
+      subjectMappingId: env.poolMapping.subject_mapping_id,
+      quantityAuthority: 'assigned',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+    await closeContractItemBinding(db, tenant, {
+      bindingId: poolBinding1.binding_id,
+      effectiveEnd: '2026-01-16T00:00:00.000Z',
+    });
+    await createContractItemBinding(db, tenant, {
+      clientContractId: env.assignA.clientContractId,
+      contractLineId: env.sharedContractLineId,
+      serviceId: env.product.serviceId,
+      configId: env.assignA.configId,
+      subjectMappingId: env.poolMapping.subject_mapping_id,
+      quantityAuthority: 'assigned',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-16T00:00:00.000Z',
+    });
+
+    // Client B has a single partial-period binding active ONLY [Jan 1, Jan 16) (no second binding).
+    const poolBindingB = await createContractItemBinding(db, tenant, {
+      clientContractId: env.assignB.clientContractId,
+      contractLineId: env.sharedContractLineId,
+      serviceId: env.product.serviceId,
+      configId: env.assignB.configId,
+      subjectMappingId: env.poolMapping.subject_mapping_id,
+      quantityAuthority: 'assigned',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: '2026-01-16T00:00:00.000Z',
+    });
+    expect(poolBindingB.effective_end).not.toBeNull();
+
+    // Direct binding handoff on a second product:
+    // Binding D1 [Jan 1, Jan 16) @ Offer 1 ($60/seat, 10 seats -> $300 for 15/30 days)
+    // Binding D2 [Jan 16, Jan 31) @ Offer 2 ($100/seat, 10 seats -> $500 for 15/30 days)
+    // Total = $800.000000 (not $600 + $1,000 = $1,600!).
+    const directProduct = await db.transaction((trx) =>
+      createProductCore(trx, tenant, {
+        service_name: 'Direct Handoff SaaS',
+        sku: 'DIRECT-HANDOFF-1',
+        custom_service_type_id: env.serviceTypeId,
+        cost_currency: 'EUR',
+        currency_code: 'EUR',
+        default_rate: 12000,
+      })
+    );
+    const directOffer1 = await upsertSupplierOffer(db, tenant, {
+      offerKey: 'offer-direct-handoff-1',
+      vendorId: env.vendorId,
+      serviceId: directProduct.serviceId,
+      offerName: 'Direct Offer 1',
+      unitOfMeasure: 'seat',
+      currencyCode: 'EUR',
+      mappingStatus: 'mapped',
+    });
+    const directOffer2 = await upsertSupplierOffer(db, tenant, {
+      offerKey: 'offer-direct-handoff-2',
+      vendorId: env.vendorId,
+      serviceId: directProduct.serviceId,
+      offerName: 'Direct Offer 2',
+      unitOfMeasure: 'seat',
+      currencyCode: 'EUR',
+      mappingStatus: 'mapped',
+    });
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: directOffer1.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      entryKind: 'unit_cost',
+      unit: 'seat',
+      currencyCode: 'EUR',
+      unitCost: '60.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: null,
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T01:00:00.000Z',
+      sourceEvidenceRef: 'ev-d1-60',
+      contentFingerprint: 'fp-d1-60',
+    });
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: directOffer2.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      entryKind: 'unit_cost',
+      unit: 'seat',
+      currencyCode: 'EUR',
+      unitCost: '100.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: null,
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T01:00:00.000Z',
+      sourceEvidenceRef: 'ev-d2-100',
+      contentFingerprint: 'fp-d2-100',
+    });
+
+    const directContractId = randomUUID();
+    await tenantDb(db, tenant).table('contracts').insert({
+      tenant,
+      contract_id: directContractId,
+      contract_name: 'Direct Handoff Contract',
+      billing_frequency: 'monthly',
+      is_active: true,
+      status: 'active',
+      is_template: false,
+      currency_code: 'EUR',
+    });
+    const directLineId = randomUUID();
+    await tenantDb(db, tenant).table('contract_lines').insert({
+      tenant,
+      contract_line_id: directLineId,
+      contract_line_name: 'Direct Handoff Line',
+      billing_frequency: 'monthly',
+      contract_id: directContractId,
+      is_active: true,
+      is_template: false,
+      billing_timing: 'arrears',
+    });
+    const directAssignA = await seedContractAssignment(db, tenant, {
+      clientId: env.clientAId,
+      contractId: directContractId,
+      contractLineId: directLineId,
+      serviceId: directProduct.serviceId,
+      quantity: 10,
+    });
+    await createContractItemBinding(db, tenant, {
+      clientContractId: directAssignA.clientContractId,
+      contractLineId: directLineId,
+      serviceId: directProduct.serviceId,
+      configId: directAssignA.configId,
+      supplierOfferId: directOffer1.supplier_offer_id,
+      quantityAuthority: 'cost_only',
+      measure: 'contracted_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: '2026-01-16T00:00:00.000Z',
+    });
+    await createContractItemBinding(db, tenant, {
+      clientContractId: directAssignA.clientContractId,
+      contractLineId: directLineId,
+      serviceId: directProduct.serviceId,
+      configId: directAssignA.configId,
+      supplierOfferId: directOffer2.supplier_offer_id,
+      quantityAuthority: 'cost_only',
+      measure: 'contracted_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-16T00:00:00.000Z',
+      effectiveEnd: null,
+    });
+
+    // Pool-backed handoff on Client A: $850 (Jan 1-16) + $850 (Jan 16-31) = $1,700 (exact 1x, zero double counting!).
+    // Replaced estimated total = $800 + $800 = $1,600 (scoped to Client A only).
+    const contractA = await readProfitabilityCostsByContract(db, tenant, {
+      clientContractId: env.assignA.clientContractId,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-01-31T00:00:00.000Z',
+    });
+    expect(contractA.attributedLines).toHaveLength(2);
+    expect(contractA.totalsByCurrency.USD).toEqual({
+      currencyCode: 'USD',
+      attributedTotal: '1700.000000',
+      unattributedResidualTotal: '0.000000',
+      unmatchedStatementTotal: '0.000000',
+      effectiveTotal: '1700.000000',
+      finalTotal: '1700.000000',
+      estimatedTotal: '0.000000',
+      replacedEstimatedTotal: '1600.000000',
+    });
+
+    // Partial-period binding on Client B ([Jan 1, Jan 16) only): $850 (NOT charged for inactive Jan 16-31!).
+    const contractB = await readProfitabilityCostsByContract(db, tenant, {
+      clientContractId: env.assignB.clientContractId,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-01-31T00:00:00.000Z',
+    });
+    expect(contractB.attributedLines).toHaveLength(1);
+    expect(contractB.totalsByCurrency.USD).toEqual({
+      currencyCode: 'USD',
+      attributedTotal: '850.000000',
+      unattributedResidualTotal: '0.000000',
+      unmatchedStatementTotal: '0.000000',
+      effectiveTotal: '850.000000',
+      finalTotal: '850.000000',
+      estimatedTotal: '0.000000',
+      replacedEstimatedTotal: '800.000000',
+    });
+
+    // Direct binding handoff on Client A: €300 (Jan 1-16) + €500 (Jan 16-31) = €800 exact.
+    const directContractRes = await readProfitabilityCostsByContract(db, tenant, {
+      clientContractId: directAssignA.clientContractId,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-01-31T00:00:00.000Z',
+    });
+    expect(directContractRes.attributedLines).toHaveLength(2);
+    expect(directContractRes.totalsByCurrency.EUR).toEqual({
+      currencyCode: 'EUR',
+      attributedTotal: '800.000000',
+      unattributedResidualTotal: '0.000000',
+      unmatchedStatementTotal: '0.000000',
+      effectiveTotal: '800.000000',
+      finalTotal: '0.000000',
+      estimatedTotal: '800.000000',
+      replacedEstimatedTotal: '0.000000',
+    });
+  });
+
+  it('includes all distinct direct client subscriptions sharing a single supplier_offer_id', async () => {
+    const tenant = await createTenant(db, 's13-direct-subs');
+    const { serviceTypeId, vendorId } = await seedServiceTypeAndVendor(
+      db,
+      tenant,
+      'dsubs'
+    );
+    const clientId = await createClient(db, tenant, 'Direct Multi-Sub Client');
+
+    const product = await db.transaction((trx) =>
+      createProductCore(trx, tenant, {
+        service_name: 'Endpoint Backup Seat',
+        sku: 'BACKUP-SEAT-1',
+        custom_service_type_id: serviceTypeId,
+        cost_currency: 'USD',
+        currency_code: 'USD',
+        default_rate: 3000,
+      })
+    );
+
+    const connection = await insertMarketplaceConnection(db, tenant, {
+      providerKey: 'dist-dsubs',
+      contractVersion: MARKETPLACE_PROVIDER_CONTRACT_VERSION,
+      displayName: 'Direct Sub Distributor',
+      status: 'active',
+      credentialSecretRefs: { api_key: 'ref-dsubs' },
+    });
+    const source = await insertMarketplaceSource(db, tenant, {
+      connectionId: connection.connection_id,
+      accountScope: 'client-direct-acct',
+      providerNamespace: 'dist-ns',
+      readerKind: 'procurement',
+      streamKey: 'subs-direct',
+      feedMode: 'snapshot',
+      status: 'active',
+    });
+
+    await upsertAccountMapping(db, tenant, {
+      connectionId: connection.connection_id,
+      accountScope: 'client-direct-acct',
+      providerNamespace: 'dist-ns',
+      scopeKind: 'client',
+      clientId,
+    });
+
+    const sharedOffer = await upsertSupplierOffer(db, tenant, {
+      offerKey: 'offer-backup-shared',
+      vendorId,
+      serviceId: product.serviceId,
+      offerName: 'Endpoint Backup Monthly',
+      unitOfMeasure: 'seat',
+      currencyCode: 'USD',
+      mappingStatus: 'mapped',
+    });
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: sharedOffer.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      entryKind: 'unit_cost',
+      unit: 'seat',
+      currencyCode: 'USD',
+      unitCost: '20.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: null,
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T01:00:00.000Z',
+      sourceEvidenceRef: 'ev-backup-20',
+      contentFingerprint: 'fp-backup-20',
+    });
+
+    // Two distinct direct subscriptions (10 seats + 5 seats) mapped to the SAME sharedOffer.
+    const subAIdent = await upsertMarketplaceExternalIdentity(db, tenant, {
+      connectionId: connection.connection_id,
+      accountScope: 'client-direct-acct',
+      providerNamespace: 'dist-ns',
+      entityFamily: 'subscription_term',
+      externalId: 'direct-sub-a',
+      displayName: 'HQ Subscription',
+    });
+    const subBIdent = await upsertMarketplaceExternalIdentity(db, tenant, {
+      connectionId: connection.connection_id,
+      accountScope: 'client-direct-acct',
+      providerNamespace: 'dist-ns',
+      entityFamily: 'subscription_term',
+      externalId: 'direct-sub-b',
+      displayName: 'Branch Subscription',
+    });
+
+    const subAMap = await upsertSubscriptionMapping(db, tenant, {
+      connectionId: connection.connection_id,
+      externalIdentityId: subAIdent.identity_id,
+      serviceId: product.serviceId,
+      supplierOfferId: sharedOffer.supplier_offer_id,
+      unitOfMeasure: 'seat',
+    });
+    const subBMap = await upsertSubscriptionMapping(db, tenant, {
+      connectionId: connection.connection_id,
+      externalIdentityId: subBIdent.identity_id,
+      serviceId: product.serviceId,
+      supplierOfferId: sharedOffer.supplier_offer_id,
+      unitOfMeasure: 'seat',
+    });
+
+    await insertMarketplaceObservationDeduplicated(db, tenant, {
+      connectionId: connection.connection_id,
+      sourceId: source.source_id,
+      identityId: subAIdent.identity_id,
+      entityFamily: 'subscription_term',
+      measure: 'purchased_seats',
+      unit: 'seat',
+      quantityValue: '10.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T02:00:00.000Z',
+      sourceEvidenceRef: 'obs-direct-sub-a',
+      contentFingerprint: 'fp-obs-direct-sub-a',
+      valueStatus: 'present',
+      completeness: 'complete',
+    });
+    await insertMarketplaceObservationDeduplicated(db, tenant, {
+      connectionId: connection.connection_id,
+      sourceId: source.source_id,
+      identityId: subBIdent.identity_id,
+      entityFamily: 'subscription_term',
+      measure: 'purchased_seats',
+      unit: 'seat',
+      quantityValue: '5.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T02:00:00.000Z',
+      sourceEvidenceRef: 'obs-direct-sub-b',
+      contentFingerprint: 'fp-obs-direct-sub-b',
+      valueStatus: 'present',
+      completeness: 'complete',
+    });
+
+    const result = await readProfitabilityCostsByClient(db, tenant, {
+      clientId,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-02-01T00:00:00.000Z',
+    });
+
+    expect(result.attributedLines).toHaveLength(2);
+    expect(
+      result.attributedLines.map((l) => l.subscriptionSubjectMappingId).sort()
+    ).toEqual([subAMap.subject_mapping_id, subBMap.subject_mapping_id].sort());
+    expect(result.totalsByCurrency.USD).toEqual({
+      currencyCode: 'USD',
+      attributedTotal: '300.000000', // (10 + 5) * $20
+      unattributedResidualTotal: '0.000000',
+      unmatchedStatementTotal: '0.000000',
+      effectiveTotal: '300.000000',
+      finalTotal: '0.000000',
+      estimatedTotal: '300.000000',
+      replacedEstimatedTotal: '0.000000',
+    });
+  });
+
+  it('reconciles partial-period final statements ([Jan 1, Jan 16)) with full-month estimates ([Jan 1, Jan 31)) without dropping uncovered days or double counting', async () => {
+    const tenant = await createTenant(db, 's13-partial-stmt');
+    const env = await seedSharedPoolEnvironment(db, tenant, 'partial');
+
+    // Pool allocation: Client A = 20, Client B = 16, Unused residual = 4 (40 funded).
+    const resolver = createStaticIdentityPartitionResolver('partial-res', (s) => ({
+      allocationSubjectKey: s.allocationSubjectKey,
+      status: 'unique',
+      clientId: s.allocationSubjectKey === 'a' ? env.clientAId : env.clientBId,
+    }));
+    await applyIdentityPartitionResolver(db, tenant, {
+      poolSubjectMappingId: env.poolMapping.subject_mapping_id,
+      resolver,
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T01:00:00.000Z',
+      subjects: [
+        { allocationSubjectKey: 'a', quantity: '20.000000', unit: 'seat' },
+        { allocationSubjectKey: 'b', quantity: '16.000000', unit: 'seat' },
+      ],
+    });
+
+    // Full-month estimate ($80/seat, obligation_key: null) across [Jan 1, Feb 1).
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: env.offer.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      entryKind: 'unit_cost',
+      unit: 'seat',
+      currencyCode: 'USD',
+      unitCost: '80.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: '2026-02-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T02:00:00.000Z',
+      obligationKey: null,
+      sourceEvidenceRef: 'ev-partial-pool-est',
+      contentFingerprint: 'fp-partial-pool-est',
+    });
+
+    // Partial-period final statement covering ONLY [Jan 1, Jan 16) (15 of 30 days) for $1,680.
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: env.offer.supplier_offer_id,
+      sourceKind: 'statement',
+      finality: 'final',
+      entryKind: 'statement_charge',
+      unit: 'seat',
+      currencyCode: 'USD',
+      quantity: '40.000000',
+      totalAmount: '1680.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: '2026-01-16T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-17T00:00:00.000Z',
+      statementPeriodStart: '2026-01-01T00:00:00.000Z',
+      statementPeriodEnd: '2026-01-16T00:00:00.000Z',
+      obligationKey: null,
+      sourceEvidenceRef: 'ev-partial-pool-stmt-h1',
+      contentFingerprint: 'fp-partial-pool-stmt-h1',
+    });
+
+    // Direct binding on a second product with the same partial-period pattern:
+    // 10 seats, full-month estimate $80/seat ($800/month), partial final statement [Jan 1, Jan 16) = $420.
+    const directProduct = await db.transaction((trx) =>
+      createProductCore(trx, tenant, {
+        service_name: 'Direct Partial SaaS',
+        sku: 'DIRECT-PARTIAL-1',
+        custom_service_type_id: env.serviceTypeId,
+        cost_currency: 'EUR',
+        currency_code: 'EUR',
+        default_rate: 10000,
+      })
+    );
+    const directOffer = await upsertSupplierOffer(db, tenant, {
+      offerKey: 'offer-direct-partial',
+      vendorId: env.vendorId,
+      serviceId: directProduct.serviceId,
+      offerName: 'Direct Partial Offer',
+      unitOfMeasure: 'seat',
+      currencyCode: 'EUR',
+      mappingStatus: 'mapped',
+    });
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: directOffer.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'estimated',
+      entryKind: 'unit_cost',
+      unit: 'seat',
+      currencyCode: 'EUR',
+      unitCost: '80.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: '2026-02-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T02:00:00.000Z',
+      obligationKey: null,
+      sourceEvidenceRef: 'ev-partial-direct-est',
+      contentFingerprint: 'fp-partial-direct-est',
+    });
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: directOffer.supplier_offer_id,
+      sourceKind: 'statement',
+      finality: 'final',
+      entryKind: 'statement_charge',
+      unit: 'seat',
+      currencyCode: 'EUR',
+      quantity: '10.000000',
+      totalAmount: '420.000000',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: '2026-01-16T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-17T00:00:00.000Z',
+      statementPeriodStart: '2026-01-01T00:00:00.000Z',
+      statementPeriodEnd: '2026-01-16T00:00:00.000Z',
+      obligationKey: null,
+      sourceEvidenceRef: 'ev-partial-direct-stmt-h1',
+      contentFingerprint: 'fp-partial-direct-stmt-h1',
+    });
+
+    const directContractId = randomUUID();
+    await tenantDb(db, tenant).table('contracts').insert({
+      tenant,
+      contract_id: directContractId,
+      contract_name: 'Direct Partial Contract',
+      billing_frequency: 'monthly',
+      is_active: true,
+      status: 'active',
+      is_template: false,
+      currency_code: 'EUR',
+    });
+    const directLineId = randomUUID();
+    await tenantDb(db, tenant).table('contract_lines').insert({
+      tenant,
+      contract_line_id: directLineId,
+      contract_line_name: 'Direct Partial Line',
+      billing_frequency: 'monthly',
+      contract_id: directContractId,
+      is_active: true,
+      is_template: false,
+      billing_timing: 'arrears',
+    });
+    const directAssignA = await seedContractAssignment(db, tenant, {
+      clientId: env.clientAId,
+      contractId: directContractId,
+      contractLineId: directLineId,
+      serviceId: directProduct.serviceId,
+      quantity: 10,
+    });
+    await createContractItemBinding(db, tenant, {
+      clientContractId: directAssignA.clientContractId,
+      contractLineId: directLineId,
+      serviceId: directProduct.serviceId,
+      configId: directAssignA.configId,
+      supplierOfferId: directOffer.supplier_offer_id,
+      quantityAuthority: 'cost_only',
+      measure: 'contracted_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    // 1) Pool scope over [Jan 1, Jan 31) (30 days):
+    //    Jan 1-16 (final $1,680): A=$840, B=$672, Residual=$168 (covered est = $1,600, variance = +$80)
+    //    Jan 16-31 (estimated $1,600): A=$800, B=$640, Residual=$160
+    //    Combined: attributed=$2,952, residual=$328, effective=$3,280 (final=$1,680 + estimated=$1,600), replaced=$1,600.
+    const poolRes = await readProfitabilityCostsByPool(db, tenant, {
+      poolSubjectMappingId: env.poolMapping.subject_mapping_id,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-01-31T00:00:00.000Z',
+    });
+    expect(poolRes.hasFinalStatements).toBe(true);
+    expect(poolRes.hasEstimatedCosts).toBe(true);
+    expect(poolRes.totalsByCurrency.USD).toEqual({
+      currencyCode: 'USD',
+      attributedTotal: '2952.000000',
+      unattributedResidualTotal: '328.000000',
+      unmatchedStatementTotal: '0.000000',
+      effectiveTotal: '3280.000000',
+      finalTotal: '1680.000000',
+      estimatedTotal: '1600.000000',
+      replacedEstimatedTotal: '1600.000000',
+    });
+
+    const finalLines = poolRes.lines.filter((l) => l.finality === 'final');
+    const estimatedLines = poolRes.lines.filter((l) => l.finality === 'estimated');
+    expect(finalLines.every((l) => l.windowStart === '2026-01-01T00:00:00.000Z' && l.windowEnd === '2026-01-16T00:00:00.000Z')).toBe(true);
+    expect(estimatedLines.every((l) => l.windowStart === '2026-01-16T00:00:00.000Z' && l.windowEnd === '2026-01-31T00:00:00.000Z')).toBe(true);
+
+    const poolVar = poolRes.reviewFlags.find((f) => f.code === 'statement_amount_variance');
+    expect(poolVar).toMatchObject({
+      estimatedAmount: '1600.000000',
+      finalAmount: '1680.000000',
+      deltaAmount: '80.000000',
+    });
+
+    // 2) Client A single_client read on the same pool:
+    //    Jan 1-16 final = $840 (replaced est = $800), Jan 16-31 estimated = $800 -> effective = $1,640!
+    const clientARes = await readProfitabilityCostsByClient(db, tenant, {
+      clientId: env.clientAId,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-01-31T00:00:00.000Z',
+    });
+    expect(clientARes.totalsByCurrency.USD).toEqual({
+      currencyCode: 'USD',
+      attributedTotal: '1640.000000',
+      unattributedResidualTotal: '0.000000',
+      unmatchedStatementTotal: '0.000000',
+      effectiveTotal: '1640.000000',
+      finalTotal: '840.000000',
+      estimatedTotal: '800.000000',
+      replacedEstimatedTotal: '800.000000',
+    });
+
+    // 3) Direct contract binding over [Jan 1, Jan 31):
+    //    Jan 1-16 final = €420 (replaced est = €400, variance = +€20), Jan 16-31 estimated = €400 -> effective = €820!
+    expect(clientARes.totalsByCurrency.EUR).toEqual({
+      currencyCode: 'EUR',
+      attributedTotal: '820.000000',
+      unattributedResidualTotal: '0.000000',
+      unmatchedStatementTotal: '0.000000',
+      effectiveTotal: '820.000000',
+      finalTotal: '420.000000',
+      estimatedTotal: '400.000000',
+      replacedEstimatedTotal: '400.000000',
+    });
   });
 });

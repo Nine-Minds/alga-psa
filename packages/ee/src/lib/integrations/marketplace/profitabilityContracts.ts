@@ -355,6 +355,10 @@ export function doesFinalCoverEstimatePure(): never {
   editionUnavailable();
 }
 
+export function isIntervalFullyCoveredByIntervalsPure(): never {
+  editionUnavailable();
+}
+
 export function reconcileOfferCostEntriesPure(): never {
   editionUnavailable();
 }

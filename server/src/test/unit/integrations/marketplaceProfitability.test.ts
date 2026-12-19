@@ -7,6 +7,7 @@ import {
   computeCoveredEstimatedTotalMicro,
   divRoundHalfAwayFromZeroBigInt,
   evaluateStatementVarianceFlagsPure,
+  isIntervalFullyCoveredByIntervalsPure,
   multiplyMicroUnits,
   normalizeProfitabilityScope,
   normalizeProfitabilityTimeWindow,
@@ -290,6 +291,90 @@ describe('S13 pure reconciliation — final statements replace covered estimates
 
     expect(reconciled.finalGroups).toHaveLength(0);
     expect(reconciled.uncoveredEstimates.map((e) => e.cost_entry_id)).toEqual(['est-jan']);
+  });
+
+  it('retains a partially-covered null-key estimate in uncoveredEstimates while excluding a fully-covered one', () => {
+    const window = normalizeProfitabilityTimeWindow({
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-01-31T00:00:00.000Z',
+    });
+
+    const estFullMonth = makeCostEntry({
+      cost_entry_id: 'est-jan-null-key',
+      obligation_key: null,
+      unit_cost: '80.000000',
+      effective_start: '2026-01-01T00:00:00.000Z',
+      effective_end: '2026-02-01T00:00:00.000Z',
+    });
+    const partialFinal = makeCostEntry({
+      cost_entry_id: 'stmt-jan-first-half',
+      source_kind: 'statement',
+      finality: 'final',
+      entry_kind: 'statement_charge',
+      obligation_key: null,
+      total_amount: '1680.000000',
+      effective_start: '2026-01-01T00:00:00.000Z',
+      effective_end: '2026-01-16T00:00:00.000Z',
+      statement_period_start: '2026-01-01T00:00:00.000Z',
+      statement_period_end: '2026-01-16T00:00:00.000Z',
+      source_evidence_ref: 'stmt-h1',
+    });
+
+    const partial = reconcileOfferCostEntriesPure({
+      supplierOfferId: 'offer-1',
+      offerCurrencyCode: 'USD',
+      entries: [estFullMonth, partialFinal],
+      window,
+    });
+
+    expect(partial.finalGroups).toHaveLength(1);
+    expect(partial.finalGroups[0].coveredEstimates.map((e) => e.cost_entry_id)).toEqual([
+      'est-jan-null-key',
+    ]);
+    // Uncovered sub-window [Jan 16, Jan 31) still needs the estimate!
+    expect(partial.uncoveredEstimates.map((e) => e.cost_entry_id)).toEqual([
+      'est-jan-null-key',
+    ]);
+
+    const secondHalfFinal = makeCostEntry({
+      cost_entry_id: 'stmt-jan-second-half',
+      source_kind: 'statement',
+      finality: 'final',
+      entry_kind: 'statement_charge',
+      obligation_key: null,
+      total_amount: '1680.000000',
+      effective_start: '2026-01-16T00:00:00.000Z',
+      effective_end: '2026-01-31T00:00:00.000Z',
+      statement_period_start: '2026-01-16T00:00:00.000Z',
+      statement_period_end: '2026-01-31T00:00:00.000Z',
+      source_evidence_ref: 'stmt-h2',
+    });
+
+    const fullyCovered = reconcileOfferCostEntriesPure({
+      supplierOfferId: 'offer-1',
+      offerCurrencyCode: 'USD',
+      entries: [estFullMonth, partialFinal, secondHalfFinal],
+      window,
+    });
+    expect(fullyCovered.uncoveredEstimates).toEqual([]);
+
+    expect(
+      isIntervalFullyCoveredByIntervalsPure(0, 30, [
+        { startMs: 0, endMs: 15 },
+      ])
+    ).toBe(false);
+    expect(
+      isIntervalFullyCoveredByIntervalsPure(0, 30, [
+        { startMs: 0, endMs: 15 },
+        { startMs: 15, endMs: 30 },
+      ])
+    ).toBe(true);
+    expect(
+      isIntervalFullyCoveredByIntervalsPure(0, 30, [
+        { startMs: 0, endMs: 10 },
+        { startMs: 12, endMs: 30 },
+      ])
+    ).toBe(false);
   });
 
   it('flags statement_currency_mismatch and never overwrites or blends distinct currencies', () => {

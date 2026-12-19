@@ -715,6 +715,43 @@ export function doesFinalCoverEstimatePure(
   return finWin.startMs < estEnd && estWin.startMs < finEnd;
 }
 
+/**
+ * Determine whether half-open interval `[targetStartMs, targetEndMs)` is
+ * completely covered (with zero uncovered gaps) by the union of `coverIntervals`.
+ */
+export function isIntervalFullyCoveredByIntervalsPure(
+  targetStartMs: number,
+  targetEndMs: number,
+  coverIntervals: readonly { readonly startMs: number; readonly endMs: number | null }[]
+): boolean {
+  if (targetEndMs <= targetStartMs) return true;
+  if (coverIntervals.length === 0) return false;
+
+  const clipped: Array<{ startMs: number; endMs: number }> = [];
+  for (const cov of coverIntervals) {
+    const start = Math.max(targetStartMs, cov.startMs);
+    const end = Math.min(targetEndMs, cov.endMs ?? Number.POSITIVE_INFINITY);
+    if (start < end) {
+      clipped.push({ startMs: start, endMs: end });
+    }
+  }
+  if (clipped.length === 0) return false;
+
+  clipped.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+  if (clipped[0].startMs > targetStartMs) return false;
+
+  let coveredUntil = clipped[0].endMs;
+  for (let i = 1; i < clipped.length; i += 1) {
+    if (clipped[i].startMs > coveredUntil) {
+      return false;
+    }
+    if (clipped[i].endMs > coveredUntil) {
+      coveredUntil = clipped[i].endMs;
+    }
+  }
+  return coveredUntil >= targetEndMs;
+}
+
 export interface ReconciledFinalStatementGroup<
   TEntry extends MarketplaceOfferCostCandidate = MarketplaceOfferCostCandidate,
 > {
@@ -787,6 +824,11 @@ export function reconcileOfferCostEntriesPure<
     });
 
   const coveredEstimateIds = new Set<string>();
+  const fullyCoveredEstimateIds = new Set<string>();
+  const coveringFinalIntervalsByEstimateId = new Map<
+    string,
+    Array<{ startMs: number; endMs: number | null }>
+  >();
   const coveredEstimates: MarketplaceReplacedEstimateRecord[] = [];
   const finalGroups: ReconciledFinalStatementGroup<TEntry>[] = [];
   const currencyMismatchFlags: MarketplaceProfitabilityReviewFlag[] = [];
@@ -808,15 +850,25 @@ export function reconcileOfferCostEntriesPure<
       const estWin = getCostEntryWindowMs(est);
       const estEnd = estWin.endMs ?? Number.POSITIVE_INFINITY;
 
+      const matchedByObligationKey =
+        finKey !== null && estKey !== null && finKey === estKey;
       const sameObligationOrOverlap =
         finKey !== null && estKey !== null
-          ? finKey === estKey
+          ? matchedByObligationKey
           : finWin.startMs < estEnd && estWin.startMs < finEnd;
 
       if (!sameObligationOrOverlap) continue;
 
       if (fin.currency_code === est.currency_code) {
         coveredForFin.push(est);
+        if (matchedByObligationKey) {
+          fullyCoveredEstimateIds.add(est.cost_entry_id);
+        } else {
+          const intervals =
+            coveringFinalIntervalsByEstimateId.get(est.cost_entry_id) ?? [];
+          intervals.push({ startMs: finWin.startMs, endMs: finWin.endMs });
+          coveringFinalIntervalsByEstimateId.set(est.cost_entry_id, intervals);
+        }
         if (!coveredEstimateIds.has(est.cost_entry_id)) {
           coveredEstimateIds.add(est.cost_entry_id);
           coveredEstimates.push({
@@ -922,9 +974,32 @@ export function reconcileOfferCostEntriesPure<
     });
   }
 
-  const uncoveredEstimates = estimatedEntries.filter(
-    (est) => !coveredEstimateIds.has(est.cost_entry_id)
-  );
+  // Determine which estimates still have uncovered sub-windows in the queried period.
+  // An estimate matched by explicit non-null obligation_key is fully covered;
+  // an estimate matched by time overlap (e.g. obligation_key = null) remains in
+  // `uncoveredEstimates` if same-currency final statements only partially cover
+  // its active window inside `[periodStart, periodEnd)`, so callers can apply
+  // final costs to covered sub-windows and estimates to uncovered sub-windows
+  // with zero double counting and zero dropped days.
+  const uncoveredEstimates = estimatedEntries.filter((est) => {
+    if (fullyCoveredEstimateIds.has(est.cost_entry_id)) return false;
+    if (!coveredEstimateIds.has(est.cost_entry_id)) return true;
+    if (input.window.queryMode === 'as_of') return false;
+
+    const estWin = getCostEntryWindowMs(est);
+    const targetStartMs = Math.max(input.window.periodStartMs!, estWin.startMs);
+    const targetEndMs = Math.min(
+      input.window.periodEndMs!,
+      estWin.endMs ?? input.window.periodEndMs!
+    );
+    const coverIntervals =
+      coveringFinalIntervalsByEstimateId.get(est.cost_entry_id) ?? [];
+    return !isIntervalFullyCoveredByIntervalsPure(
+      targetStartMs,
+      targetEndMs,
+      coverIntervals
+    );
+  });
 
   return {
     supplierOfferId: input.supplierOfferId,

@@ -211,14 +211,70 @@ function addPoolResidualSummary(
   });
 }
 
-function recordReplacedEstimateAmount(
+function addReplacedEstimateAmount(
   acc: ProfitabilityAccumulator,
   estimateId: string,
   amountMicro: bigint
 ): void {
-  if (!acc.replacedEstimateComputedAmounts.has(estimateId)) {
-    acc.replacedEstimateComputedAmounts.set(estimateId, amountMicro);
+  const prev = acc.replacedEstimateComputedAmounts.get(estimateId) ?? 0n;
+  acc.replacedEstimateComputedAmounts.set(estimateId, prev + amountMicro);
+}
+
+function hasExplicitStatementEstimate(
+  coveredEstimates: readonly MarketplaceOfferCostRow[]
+): boolean {
+  return coveredEstimates.some(
+    (e) => e.entry_kind === 'statement_charge' && e.total_amount !== null
+  );
+}
+
+function clipWindowToBindingInterval(
+  window: NormalizedProfitabilityTimeWindow,
+  binding: MarketplaceContractItemBindingWithClientRow
+): {
+  readonly clippedWindow: NormalizedProfitabilityTimeWindow;
+  readonly bindingClip: { readonly startMs: number; readonly endMs: number } | null;
+  readonly fullPeriodWeight: bigint;
+} | null {
+  if (window.queryMode === 'as_of') {
+    return {
+      clippedWindow: window,
+      bindingClip: null,
+      fullPeriodWeight: 1n,
+    };
   }
+  const periodStartMs = window.periodStartMs!;
+  const periodEndMs = window.periodEndMs!;
+  const bindingStartMs = parseProfitabilityTimestampMs(
+    binding.effective_start,
+    'binding.effective_start'
+  ).ms;
+  const bindingEndMs =
+    binding.effective_end != null
+      ? parseProfitabilityTimestampMs(binding.effective_end, 'binding.effective_end').ms
+      : null;
+
+  const clipStartMs = Math.max(periodStartMs, bindingStartMs);
+  const clipEndMs = Math.min(periodEndMs, bindingEndMs ?? periodEndMs);
+  if (clipStartMs >= clipEndMs) {
+    return null;
+  }
+
+  return {
+    clippedWindow: {
+      queryMode: 'period',
+      asOf: null,
+      asOfMs: null,
+      periodStart: new Date(clipStartMs).toISOString(),
+      periodStartMs: clipStartMs,
+      periodEnd: new Date(clipEndMs).toISOString(),
+      periodEndMs: clipEndMs,
+      observedAsOf: window.observedAsOf,
+      observedAsOfMs: window.observedAsOfMs,
+    },
+    bindingClip: { startMs: clipStartMs, endMs: clipEndMs },
+    fullPeriodWeight: BigInt(periodEndMs - periodStartMs),
+  };
 }
 
 // ── Shared Tenant-Scoped Data Loaders ────────────────────────────────────────
@@ -432,15 +488,20 @@ async function loadPoolContextForProfitability(
 }
 
 /**
- * Split period segments at additional cost-entry effective boundaries so a
- * mid-period unit-cost change produces exact contiguous costed segments.
+ * Split period segments at additional cost-entry and/or binding effective
+ * boundaries so mid-period rate changes, partial-period final statements, and
+ * contiguous binding handoffs produce exact contiguous costed segments.
  */
 function refinePoolSegmentsByCostBoundaries(
   segments: readonly PoolWindowSegment[],
   costEntries: readonly MarketplaceOfferCostRow[],
-  window: NormalizedProfitabilityTimeWindow
+  window: NormalizedProfitabilityTimeWindow,
+  extraTimestamps: readonly number[] = []
 ): PoolWindowSegment[] {
-  if (window.queryMode !== 'period' || costEntries.length === 0) {
+  if (
+    window.queryMode !== 'period' ||
+    (costEntries.length === 0 && extraTimestamps.length === 0)
+  ) {
     return [...segments];
   }
   const periodStartMs = window.periodStartMs!;
@@ -454,6 +515,11 @@ function refinePoolSegmentsByCostBoundaries(
     }
     if (win.endMs !== null && win.endMs > periodStartMs && win.endMs < periodEndMs) {
       extraBoundaries.push(win.endMs);
+    }
+  }
+  for (const ts of extraTimestamps) {
+    if (ts > periodStartMs && ts < periodEndMs) {
+      extraBoundaries.push(ts);
     }
   }
   if (extraBoundaries.length === 0) return [...segments];
@@ -715,7 +781,7 @@ function buildPoolBuckets(
         bindingForClient !== undefined &&
         bindingForClient.client_id === clientAlloc.clientId;
       buckets.push({
-        key: `pool:${snap.poolSubjectMappingId}:seg:${idx}:client:${clientAlloc.clientId}`,
+        key: `${isBoundClient ? `binding:${bindingForClient.binding_id}:` : ''}pool:${snap.poolSubjectMappingId}:seg:${idx}:client:${clientAlloc.clientId}`,
         segmentIndex: idx,
         segment: seg,
         attributionKind: isBoundClient ? 'client_contract_binding' : 'pool_client_share',
@@ -817,12 +883,22 @@ async function evaluatePoolForProfitability(
     readonly mode: 'full_pool' | 'single_client';
     readonly targetClientId?: string;
     readonly binding?: MarketplaceContractItemBindingWithClientRow;
+    readonly bindingClip?: { readonly startMs: number; readonly endMs: number } | null;
     readonly explicitSupplierOfferId?: string | null;
     readonly costAuthorityPolicyOverride?: MarketplaceCostSourceKind | null;
     readonly currencyFilter?: string;
   }
 ): Promise<void> {
   const { poolContext, window, mode, targetClientId, binding } = input;
+  const bindingClip = input.bindingClip ?? null;
+  const clipBounds =
+    bindingClip && window.queryMode === 'period'
+      ? [bindingClip.startMs, bindingClip.endMs]
+      : [];
+  const isSegmentInClip = (seg: PoolWindowSegment): boolean => {
+    if (!bindingClip || window.queryMode !== 'period') return true;
+    return seg.startMs >= bindingClip.startMs && seg.endMs! <= bindingClip.endMs;
+  };
   const poolId = poolContext.pool.subject_mapping_id;
   const serviceId = poolContext.pool.service_id;
 
@@ -975,7 +1051,13 @@ async function evaluatePoolForProfitability(
       },
     });
 
-    const buckets = buildPoolBuckets(poolContext.segments, binding);
+    const clippedSegments = refinePoolSegmentsByCostBoundaries(
+      poolContext.segments,
+      [],
+      window,
+      clipBounds
+    ).filter(isSegmentInClip);
+    const buckets = buildPoolBuckets(clippedSegments, binding);
     for (const bucket of buckets) {
       if (!shouldEmitBucket(bucket)) continue;
       acc.lines.push({
@@ -1203,32 +1285,68 @@ async function evaluatePoolForProfitability(
     }
   }
 
-  // Allocate governing final statements across the pool buckets.
+  // Allocate governing final statements across ONLY the pool segments overlapping each
+  // statement's effective/statement period (refined on statement + binding clip boundaries).
+  const governingFinalEntries = governingFinalGroups.map((g) => g.finalEntry);
   if (governingFinalGroups.length > 0) {
-    const buckets = buildPoolBuckets(poolContext.segments, binding);
-    const totalWeight = buckets.reduce((sum, b) => sum + b.weight, 0n);
+    const finalRefinedSegments = refinePoolSegmentsByCostBoundaries(
+      poolContext.segments,
+      governingFinalEntries,
+      window,
+      clipBounds
+    );
 
     for (const group of governingFinalGroups) {
       const fin = group.finalEntry;
-      const { totalMicro: stmtTotalMicro, effectiveUnitCost } =
-        resolveStatementTotalMicro(fin, expectedPoolQtyMicro);
+      const finWin = getCostEntryWindowMs(fin);
+      const finEnd = finWin.endMs ?? Number.POSITIVE_INFINITY;
 
-      const probeIso = window.asOf ?? window.periodStart!;
-      const coveredEstMicro = computeCoveredEstimatedTotalMicro(
+      const finSegments =
+        window.queryMode === 'as_of'
+          ? finalRefinedSegments
+          : finalRefinedSegments.filter(
+              (seg) => seg.startMs < finEnd && seg.endMs! > finWin.startMs
+            );
+
+      if (finSegments.length === 0) {
+        continue;
+      }
+
+      // In single_client mode with a binding clip, skip statements that do not overlap
+      // the binding's active interval so inactive bindings neither emit lines nor inflate totals.
+      if (mode === 'single_client' && bindingClip && !finSegments.some(isSegmentInClip)) {
+        continue;
+      }
+
+      const buckets = buildPoolBuckets(finSegments, binding);
+      const totalWeight = buckets.reduce((sum, b) => sum + b.weight, 0n);
+      const expectedQtyForFinMicro = computeExpectedPoolQuantityMicro(finSegments);
+
+      const { totalMicro: stmtTotalMicro, effectiveUnitCost } =
+        resolveStatementTotalMicro(fin, expectedQtyForFinMicro);
+
+      const probeIso = finSegments[0].windowStart;
+      const rawCoveredEstMicro = computeCoveredEstimatedTotalMicro(
         group.coveredEstimates,
-        expectedPoolQtyMicro,
+        expectedQtyForFinMicro,
         costAuthorityPolicy,
         probeIso
       );
-
-      if (coveredEstMicro !== null && group.coveredEstimates.length > 0) {
-        // Attribute covered estimated total to the primary covered estimate so replacedEstimatedTotal reflects exact amount.
-        recordReplacedEstimateAmount(
-          acc,
-          group.coveredEstimates[0].cost_entry_id,
-          coveredEstMicro
-        );
-      }
+      const coveredDurationWeight = finSegments.reduce(
+        (sum, seg) => sum + seg.durationWeight,
+        0n
+      );
+      const fullPeriodWeight = finSegments[0].totalPeriodWeight;
+      const coveredEstMicro =
+        rawCoveredEstMicro !== null &&
+        window.queryMode === 'period' &&
+        !hasExplicitStatementEstimate(group.coveredEstimates)
+          ? scaleMicroUnitsByRatio(
+              rawCoveredEstMicro,
+              coveredDurationWeight,
+              fullPeriodWeight
+            )
+          : rawCoveredEstMicro;
 
       if (group.coveredEstimates.length === 0) {
         acc.reviewFlags.push({
@@ -1248,8 +1366,8 @@ async function evaluatePoolForProfitability(
             stmtTotalMicro !== null ? scaledBigIntToDecimal6(stmtTotalMicro) : null,
           deltaAmount: null,
           expectedQuantity:
-            expectedPoolQtyMicro !== null
-              ? scaledBigIntToDecimal6(expectedPoolQtyMicro)
+            expectedQtyForFinMicro !== null
+              ? scaledBigIntToDecimal6(expectedQtyForFinMicro)
               : null,
           statementQuantity:
             fin.quantity != null
@@ -1269,7 +1387,7 @@ async function evaluatePoolForProfitability(
         finalTotalMicro: stmtTotalMicro,
         coveredEstimates: group.coveredEstimates,
         coveredEstimatedTotalMicro: coveredEstMicro,
-        expectedQuantityMicro: expectedPoolQtyMicro,
+        expectedQuantityMicro: expectedQtyForFinMicro,
         expectedUnit: poolUnit,
         context: {
           clientId: targetClientId ?? null,
@@ -1281,6 +1399,17 @@ async function evaluatePoolForProfitability(
       acc.reviewFlags.push(...varianceFlags);
 
       if (stmtTotalMicro === null || totalWeight === 0n) {
+        if (
+          coveredEstMicro !== null &&
+          group.coveredEstimates.length > 0 &&
+          mode === 'full_pool'
+        ) {
+          addReplacedEstimateAmount(
+            acc,
+            group.coveredEstimates[0].cost_entry_id,
+            coveredEstMicro
+          );
+        }
         if (mode === 'full_pool') {
           acc.lines.push(
             buildUnmatchedStatementLine({
@@ -1288,8 +1417,8 @@ async function evaluatePoolForProfitability(
               entry: fin,
               totalMicro: stmtTotalMicro,
               effectiveUnitCost,
-              windowStart: window.asOf ?? window.periodStart!,
-              windowEnd: window.periodEnd,
+              windowStart: finSegments[0].windowStart,
+              windowEnd: finSegments[finSegments.length - 1].windowEnd,
               serviceId,
               poolSubjectMappingId: poolId,
               subscriptionSubjectMappingId: null,
@@ -1317,19 +1446,24 @@ async function evaluatePoolForProfitability(
         : [];
       const allocatedByKey = new Map(allocated.map((a) => [a.key, a]));
 
-      const coveredAllocated =
+      const coveredAllocatedList =
         unitCompatible && coveredEstMicro !== null
-          ? new Map(
-              allocateAmountProportionallyPure(coveredEstMicro, allocInputs).map((a) => [
-                a.key,
-                a.allocatedDecimal6,
-              ])
-            )
-          : null;
+          ? allocateAmountProportionallyPure(coveredEstMicro, allocInputs)
+          : [];
+      const coveredAllocatedByKey = new Map(
+        coveredAllocatedList.map((a) => [a.key, a])
+      );
+
+      let emittedCoveredEstMicro = 0n;
 
       for (const bucket of buckets) {
         if (!shouldEmitBucket(bucket)) continue;
+        if (!isSegmentInClip(bucket.segment)) continue;
         const allocRow = allocatedByKey.get(bucket.key);
+        const coveredRow = coveredAllocatedByKey.get(bucket.key);
+        if (coveredRow) {
+          emittedCoveredEstMicro += coveredRow.allocatedMicro;
+        }
         const totalCostStr = unitCompatible
           ? (allocRow?.allocatedDecimal6 ?? '0.000000')
           : null;
@@ -1388,10 +1522,21 @@ async function evaluatePoolForProfitability(
           replacedEstimatedCostEntryIds: group.coveredEstimates.map(
             (e) => e.cost_entry_id
           ),
-          coveredEstimatedAmount: coveredAllocated?.get(bucket.key) ?? null,
+          coveredEstimatedAmount: coveredRow?.allocatedDecimal6 ?? null,
           shareIds: bucket.shareIds,
           subjectCount: bucket.subjectCount,
         });
+      }
+
+      if (coveredEstMicro !== null && group.coveredEstimates.length > 0) {
+        // In full_pool mode record the pool's covered estimate; in single_client mode
+        // record ONLY the queried client's/binding's emitted slice so replacedEstimatedTotal
+        // never leaks other clients' volume or contradicts coveredEstimatedAmount.
+        addReplacedEstimateAmount(
+          acc,
+          group.coveredEstimates[0].cost_entry_id,
+          mode === 'full_pool' ? coveredEstMicro : emittedCoveredEstMicro
+        );
       }
     }
   }
@@ -1439,7 +1584,13 @@ async function evaluatePoolForProfitability(
       details: {},
     });
 
-    const buckets = buildPoolBuckets(poolContext.segments, binding);
+    const clippedMissingSegments = refinePoolSegmentsByCostBoundaries(
+      poolContext.segments,
+      [],
+      window,
+      clipBounds
+    ).filter(isSegmentInClip);
+    const buckets = buildPoolBuckets(clippedMissingSegments, binding);
     for (const bucket of buckets) {
       if (!shouldEmitBucket(bucket)) continue;
       acc.lines.push({
@@ -1505,12 +1656,13 @@ async function evaluatePoolForProfitability(
   for (const [currencyCode, currencyEstimates] of Array.from(
     uncoveredByCurrency.entries()
   ).sort(([a], [b]) => a.localeCompare(b))) {
-    // Skip emitting uncovered estimates for a currency already fully covered by a governing final statement
-    // unless there is an uncovered segment.
+    // Refine segments on BOTH estimate boundaries AND governing final-statement + binding clip boundaries
+    // so covered sub-windows are skipped while uncovered sub-windows retain estimated costs with zero drift.
     const refinedSegments = refinePoolSegmentsByCostBoundaries(
       poolContext.segments,
-      currencyEstimates,
-      window
+      [...currencyEstimates, ...governingFinalEntries],
+      window,
+      clipBounds
     );
 
     const refinedBuckets = buildPoolBuckets(refinedSegments, binding);
@@ -1523,6 +1675,7 @@ async function evaluatePoolForProfitability(
 
     for (let segIdx = 0; segIdx < refinedSegments.length; segIdx += 1) {
       const seg = refinedSegments[segIdx];
+      if (!isSegmentInClip(seg)) continue;
       // Check whether a governing final statement of the same currency covers this segment.
       const coveredByFinal = governingFinalGroups.some((g) => {
         if (g.finalEntry.currency_code !== currencyCode) return false;
@@ -1799,12 +1952,18 @@ async function evaluateDirectOfferForProfitability(
     readonly quantityStatus: 'available' | 'explicit_zero' | 'missing' | 'stale' | 'unsupported' | 'removed';
     readonly expectedUnit: string | null;
     readonly window: NormalizedProfitabilityTimeWindow;
+    readonly fullPeriodWeight?: bigint;
     readonly currencyFilter?: string;
   }
 ): Promise<void> {
   const { window } = input;
   const windowStart = window.asOf ?? window.periodStart!;
   const windowEnd = window.periodEnd;
+  const fullPeriodWeight =
+    input.fullPeriodWeight ??
+    (window.queryMode === 'period'
+      ? BigInt(window.periodEndMs! - window.periodStartMs!)
+      : 1n);
 
   if (input.quantityStatus !== 'available' && input.quantityStatus !== 'explicit_zero' && input.quantityStatus !== 'removed') {
     acc.reviewFlags.push({
@@ -2026,16 +2185,71 @@ async function evaluateDirectOfferForProfitability(
 
   for (const group of directGoverningFinals) {
     const fin = group.finalEntry;
-    const { totalMicro: stmtTotalMicro, effectiveUnitCost } =
+    const finWin = getCostEntryWindowMs(fin);
+
+    let lineWindowStart = windowStart;
+    let lineWindowEnd = windowEnd;
+    let overlapDurWeight = fullPeriodWeight;
+    let statementSpanWeight: bigint | null = null;
+
+    if (window.queryMode === 'period') {
+      const pStart = window.periodStartMs!;
+      const pEnd = window.periodEndMs!;
+      const overlapStart = Math.max(pStart, finWin.startMs);
+      const overlapEnd = Math.min(pEnd, finWin.endMs ?? pEnd);
+      if (overlapStart >= overlapEnd) {
+        continue;
+      }
+      lineWindowStart = new Date(overlapStart).toISOString();
+      lineWindowEnd = new Date(overlapEnd).toISOString();
+      overlapDurWeight = BigInt(overlapEnd - overlapStart);
+      if (finWin.endMs !== null && finWin.endMs > finWin.startMs) {
+        statementSpanWeight = BigInt(finWin.endMs - finWin.startMs);
+      }
+    }
+
+    const { totalMicro: rawStmtTotalMicro, effectiveUnitCost } =
       resolveStatementTotalMicro(fin, qtyMicro);
-    const coveredEstMicro = computeCoveredEstimatedTotalMicro(
+    const stmtTotalMicro =
+      rawStmtTotalMicro !== null &&
+      window.queryMode === 'period' &&
+      statementSpanWeight !== null &&
+      overlapDurWeight < statementSpanWeight
+        ? scaleMicroUnitsByRatio(
+            rawStmtTotalMicro,
+            overlapDurWeight,
+            statementSpanWeight
+          )
+        : rawStmtTotalMicro;
+
+    const rawCoveredEstMicro = computeCoveredEstimatedTotalMicro(
       group.coveredEstimates,
       qtyMicro,
       costAuthorityPolicy,
-      windowStart
+      lineWindowStart
     );
+    let coveredEstMicro = rawCoveredEstMicro;
+    if (rawCoveredEstMicro !== null && window.queryMode === 'period') {
+      if (!hasExplicitStatementEstimate(group.coveredEstimates)) {
+        coveredEstMicro = scaleMicroUnitsByRatio(
+          rawCoveredEstMicro,
+          overlapDurWeight,
+          fullPeriodWeight
+        );
+      } else if (
+        statementSpanWeight !== null &&
+        overlapDurWeight < statementSpanWeight
+      ) {
+        coveredEstMicro = scaleMicroUnitsByRatio(
+          rawCoveredEstMicro,
+          overlapDurWeight,
+          statementSpanWeight
+        );
+      }
+    }
+
     if (coveredEstMicro !== null && group.coveredEstimates.length > 0) {
-      recordReplacedEstimateAmount(
+      addReplacedEstimateAmount(
         acc,
         group.coveredEstimates[0].cost_entry_id,
         coveredEstMicro
@@ -2132,8 +2346,8 @@ async function evaluateDirectOfferForProfitability(
           : null,
       allocationShareNumerator: null,
       allocationShareDenominator: null,
-      windowStart,
-      windowEnd,
+      windowStart: lineWindowStart,
+      windowEnd: lineWindowEnd,
       effectiveStart: toIso(fin.effective_start),
       effectiveEnd: toOptionalIso(fin.effective_end),
       effectiveDateBasis: fin.effective_date_basis,
@@ -2227,8 +2441,12 @@ async function evaluateDirectOfferForProfitability(
   for (const [currencyCode, currencyEstimates] of Array.from(
     uncoveredByCurrency.entries()
   ).sort(([a], [b]) => a.localeCompare(b))) {
-    // Build sub-windows if mid-period rate changes exist.
+    // Build sub-windows split on BOTH estimate boundaries AND governing final-statement
+    // boundaries so covered sub-windows are skipped while uncovered sub-windows retain
+    // estimated costs with zero double counting and zero dropped days.
     const subWindows: Array<{
+      startMs: number;
+      endMs: number | null;
       startIso: string;
       endIso: string | null;
       durWeight: bigint;
@@ -2237,6 +2455,8 @@ async function evaluateDirectOfferForProfitability(
 
     if (window.queryMode === 'as_of') {
       subWindows.push({
+        startMs: window.asOfMs!,
+        endMs: null,
         startIso: window.asOf!,
         endIso: null,
         durWeight: 1n,
@@ -2251,20 +2471,36 @@ async function evaluateDirectOfferForProfitability(
         if (w.startMs > pStart && w.startMs < pEnd) bounds.add(w.startMs);
         if (w.endMs !== null && w.endMs > pStart && w.endMs < pEnd) bounds.add(w.endMs);
       }
+      for (const g of directGoverningFinals) {
+        if (g.finalEntry.currency_code !== currencyCode) continue;
+        const w = getCostEntryWindowMs(g.finalEntry);
+        if (w.startMs > pStart && w.startMs < pEnd) bounds.add(w.startMs);
+        if (w.endMs !== null && w.endMs > pStart && w.endMs < pEnd) bounds.add(w.endMs);
+      }
       const sortedPts = Array.from(bounds).sort((a, b) => a - b);
-      const totalWeight = BigInt(pEnd - pStart);
       for (let i = 0; i < sortedPts.length - 1; i += 1) {
         subWindows.push({
+          startMs: sortedPts[i],
+          endMs: sortedPts[i + 1],
           startIso: new Date(sortedPts[i]).toISOString(),
           endIso: new Date(sortedPts[i + 1]).toISOString(),
           durWeight: BigInt(sortedPts[i + 1] - sortedPts[i]),
-          totalWeight,
+          totalWeight: fullPeriodWeight,
         });
       }
     }
 
     for (let idx = 0; idx < subWindows.length; idx += 1) {
       const sw = subWindows[idx];
+      const coveredByFinal = directGoverningFinals.some((g) => {
+        if (g.finalEntry.currency_code !== currencyCode) return false;
+        const finWin = getCostEntryWindowMs(g.finalEntry);
+        const finEnd = finWin.endMs ?? Number.POSITIVE_INFINITY;
+        const swEnd = sw.endMs ?? sw.startMs + 1;
+        return finWin.startMs <= sw.startMs && finEnd >= swEnd;
+      });
+      if (coveredByFinal) continue;
+
       const resolution = resolveCostCandidatesPure(currencyEstimates, {
         asOf: sw.startIso,
         costAuthorityPolicy,
@@ -2464,6 +2700,12 @@ async function evaluateContractBindingForProfitability(
   const { binding, window } = input;
   const scoped = tenantDb(conn, tenant);
 
+  const bindingWindowClip = clipWindowToBindingInterval(window, binding);
+  if (!bindingWindowClip) {
+    return;
+  }
+  const { clippedWindow, bindingClip, fullPeriodWeight } = bindingWindowClip;
+
   let subjectMapping: MarketplaceSubjectMappingRow | null = null;
   if (binding.subject_mapping_id) {
     subjectMapping =
@@ -2488,7 +2730,8 @@ async function evaluateContractBindingForProfitability(
       input.fundingMeasures
     );
 
-    // For `assigned` or `cost_only` on a pool: attribute the client's allocated pool share cleanly.
+    // For `assigned` or `cost_only` on a pool: attribute ONLY this client's allocated pool
+    // share across the binding's active interval (never double-counting contiguous handoffs).
     if (
       binding.quantity_authority === 'assigned' ||
       binding.quantity_authority === 'cost_only'
@@ -2499,6 +2742,7 @@ async function evaluateContractBindingForProfitability(
         mode: 'single_client',
         targetClientId: binding.client_id,
         binding,
+        bindingClip,
         explicitSupplierOfferId:
           binding.supplier_offer_id ?? input.explicitSupplierOfferId ?? null,
         costAuthorityPolicyOverride: binding.cost_authority_policy ?? undefined,
@@ -2508,7 +2752,7 @@ async function evaluateContractBindingForProfitability(
     }
 
     // For `contracted` or `procured` linked to a pool: keep pool residuals visible as metadata
-    // and resolve the binding's contracted or pool-funded quantity against the pool's offer.
+    // and resolve the binding's contracted or pool-funded quantity clipped to the binding interval.
     for (const seg of poolContext.segments) {
       addPoolResidualSummary(acc, seg);
     }
@@ -2527,7 +2771,7 @@ async function evaluateContractBindingForProfitability(
     let quantity: string | null = null;
     let quantityStatus: 'available' | 'explicit_zero' | 'missing' = 'missing';
     if (binding.quantity_authority === 'contracted') {
-      const asOfDate = (window.asOf ?? window.periodStart!).slice(0, 10);
+      const asOfDate = (clippedWindow.asOf ?? clippedWindow.periodStart!).slice(0, 10);
       quantity = await readContractedQuantityAsOf(conn, tenant, {
         contractLineId: binding.contract_line_id,
         serviceId: binding.service_id,
@@ -2541,7 +2785,17 @@ async function evaluateContractBindingForProfitability(
             ? 'explicit_zero'
             : 'available';
     } else {
-      const poolFundedMicro = computeExpectedPoolQuantityMicro(poolContext.segments);
+      const clippedPoolSegments =
+        bindingClip && window.queryMode === 'period'
+          ? refinePoolSegmentsByCostBoundaries(poolContext.segments, [], window, [
+              bindingClip.startMs,
+              bindingClip.endMs,
+            ]).filter(
+              (seg) =>
+                seg.startMs >= bindingClip.startMs && seg.endMs! <= bindingClip.endMs
+            )
+          : poolContext.segments;
+      const poolFundedMicro = computeExpectedPoolQuantityMicro(clippedPoolSegments);
       if (poolFundedMicro !== null) {
         quantity = scaledBigIntToDecimal6(poolFundedMicro);
         quantityStatus = poolFundedMicro === 0n ? 'explicit_zero' : 'available';
@@ -2566,7 +2820,8 @@ async function evaluateContractBindingForProfitability(
       quantity,
       quantityStatus,
       expectedUnit: binding.unit_of_measure,
-      window,
+      window: clippedWindow,
+      fullPeriodWeight,
       currencyFilter: input.currencyFilter,
     });
     return;
@@ -2624,7 +2879,7 @@ async function evaluateContractBindingForProfitability(
       conn,
       tenant,
       subjectMapping,
-      window,
+      clippedWindow,
       input.fundingMeasures
     );
     quantity = subQty.quantity;
@@ -2638,14 +2893,14 @@ async function evaluateContractBindingForProfitability(
       conn,
       tenant,
       subjectMapping,
-      window,
+      clippedWindow,
       input.fundingMeasures
     );
     if (subQty.quantity !== null) {
       quantity = subQty.quantity;
       quantityStatus = subQty.status;
     } else {
-      const asOfDate = (window.asOf ?? window.periodStart!).slice(0, 10);
+      const asOfDate = (clippedWindow.asOf ?? clippedWindow.periodStart!).slice(0, 10);
       quantity = await readContractedQuantityAsOf(conn, tenant, {
         contractLineId: binding.contract_line_id,
         serviceId: binding.service_id,
@@ -2660,7 +2915,7 @@ async function evaluateContractBindingForProfitability(
             : 'available';
     }
   } else {
-    const asOfDate = (window.asOf ?? window.periodStart!).slice(0, 10);
+    const asOfDate = (clippedWindow.asOf ?? clippedWindow.periodStart!).slice(0, 10);
     quantity = await readContractedQuantityAsOf(conn, tenant, {
       contractLineId: binding.contract_line_id,
       serviceId: binding.service_id,
@@ -2695,7 +2950,8 @@ async function evaluateContractBindingForProfitability(
     quantity,
     quantityStatus,
     expectedUnit: binding.unit_of_measure,
-    window,
+    window: clippedWindow,
+    fullPeriodWeight,
     currencyFilter: input.currencyFilter,
   });
 }
@@ -2807,10 +3063,12 @@ async function evaluateDirectClientAccountMappings(
     .orderBy('subject_mapping_id', 'asc');
 
   const evaluatedOffers = new Set<string>(input.coveredOfferIds);
+  const evaluatedSubscriptionIds = new Set<string>(input.coveredSubscriptionIds);
 
   for (const sub of subMappings) {
-    if (input.coveredSubscriptionIds.has(sub.subject_mapping_id)) continue;
+    if (evaluatedSubscriptionIds.has(sub.subject_mapping_id)) continue;
     if (poolFundedSubIds.has(sub.subject_mapping_id)) continue;
+    evaluatedSubscriptionIds.add(sub.subject_mapping_id);
 
     let offer: MarketplaceSupplierOfferRow | null = null;
     if (sub.supplier_offer_id) {
@@ -2823,7 +3081,8 @@ async function evaluateDirectClientAccountMappings(
     }
 
     if (offer) {
-      if (evaluatedOffers.has(offer.supplier_offer_id)) continue;
+      // Track offer solely so Step 2 (orphan-offer scan) does not re-emit already-evaluated offers;
+      // never skip distinct direct client subscriptions that share a supplier_offer_id.
       evaluatedOffers.add(offer.supplier_offer_id);
     }
 
