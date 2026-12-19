@@ -87,6 +87,18 @@ export async function initializeApp() {
       logger.error('Failed to register the SLA integration:', error);
     }
 
+    // The comment composer's "log time": the time entry is written on the comment's transaction.
+    try {
+      const { registerCommentTimeEntryIntegration } = await import(
+        '@alga-psa/msp-composition/tickets/registerCommentTimeEntryIntegration'
+      );
+      registerCommentTimeEntryIntegration();
+      const { assertCommentTimeEntryWriterRegistered } = await import('@alga-psa/tickets/lib/commentTimeEntryHooks');
+      assertCommentTimeEntryWriterRegistered('server/initializeApp');
+    } catch (error) {
+      logger.error('Failed to register the comment time entry integration:', error);
+    }
+
     // The one board create, for the callers that cannot import the tickets package: the
     // reference-data board import creates a board through this registration rather than inserting
     // one of its own (F111).

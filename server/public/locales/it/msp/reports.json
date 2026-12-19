@@ -869,7 +869,6 @@
       "unavailableRecipient": "Destinatario non disponibile ({{id}}) — deseleziona la casella per rimuoverlo"
     },
     "actions": {
-      "cancel": "Annulla",
       "save": "Salva la pianificazione",
       "sendNow": "Invia ora",
       "pause": "Metti in pausa",

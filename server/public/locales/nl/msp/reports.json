@@ -869,7 +869,6 @@
       "unavailableRecipient": "Niet-beschikbare ontvanger ({{id}}) — vink uit om te verwijderen"
     },
     "actions": {
-      "cancel": "Annuleren",
       "save": "Planning opslaan",
       "sendNow": "Nu verzenden",
       "pause": "Pauzeren",

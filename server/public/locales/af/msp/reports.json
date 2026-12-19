@@ -869,7 +869,6 @@
       "unavailableRecipient": "Onbeskikbare ontvanger ({{id}}) — ontmerk om te verwyder"
     },
     "actions": {
-      "cancel": "Kanselleer",
       "save": "Stoor skedule",
       "sendNow": "Stuur nou",
       "pause": "Onderbreek",

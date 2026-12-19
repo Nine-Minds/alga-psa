@@ -869,7 +869,6 @@
       "unavailableRecipient": "Nicht verfügbarer Empfänger ({{id}}) — zum Entfernen abwählen"
     },
     "actions": {
-      "cancel": "Abbrechen",
       "save": "Zeitplan speichern",
       "sendNow": "Jetzt senden",
       "pause": "Pausieren",

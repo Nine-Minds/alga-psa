@@ -869,7 +869,6 @@
       "unavailableRecipient": "Destinatário indisponível ({{id}}) — desmarque para remover"
     },
     "actions": {
-      "cancel": "Cancelar",
       "save": "Salve o agendamento",
       "sendNow": "Envie agora",
       "pause": "Pausar",

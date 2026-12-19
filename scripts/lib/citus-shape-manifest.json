@@ -188,6 +188,7 @@
     "comment_attachment_drafts": "distributed",
     "comment_reactions": "distributed",
     "comment_threads": "distributed",
+    "comment_time_entries": "distributed",
     "comments": "distributed",
     "composite_tax_mappings": "local",
     "conditional_display_rules": "distributed",

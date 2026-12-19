@@ -10,6 +10,7 @@ const fixture = vi.hoisted(() => ({
     { file_id: 'tickets', original_name: 'service_tickets.csv.part0001', file_size: 300 },
     { file_id: 'rates', original_name: 'products.csv.part0001', file_size: 120 },
   ],
+  source: { source_system: 'connectwise-psa', source_type: 'connectwise-psa-csv' },
   reports: new Map<string, unknown>(),
   translate: vi.fn((_key: string, options: { defaultValue: string }) => options.defaultValue),
 }));
@@ -43,8 +44,8 @@ vi.mock('@alga-psa/db', async importOriginal => ({
         validation_state: 'valid', validation_errors: [] }],
       async first() {
         if (name !== 'migration_reports') return {
-          migration_job_id: 'job', price_book_id: null, source_system: 'connectwise-psa',
-          created_at: 0, updated_at: 0, source_origin: 'pull', source_type: 'connectwise-psa-csv',
+          migration_job_id: 'job', price_book_id: null, ...fixture.source,
+          created_at: 0, updated_at: 0, source_origin: 'pull',
           source_file_ids: fixture.sourceFiles.map(file => file.file_id),
         };
         return { summary: fixture.reports.get(this.reportType) ?? { issues: [], excludedRecordTypes: [
@@ -61,6 +62,23 @@ it('filters the pull download links with the same grant as the price CSV', async
     expect(await ids()).toEqual(['tickets']);
   });
   expect(await ids()).toEqual(['tickets', 'rates']);
+});
+
+it('does not list HaloPSA price files without billing:read', async () => {
+  const { source, sourceFiles } = fixture;
+  // As stored by the pull, before staging names the source system.
+  fixture.source = { source_system: null as unknown as string, source_type: 'halopsa-rest' };
+  fixture.sourceFiles = ['Tickets', 'Items', 'ItemSuppliers', 'Contracts'].map(name => (
+    { file_id: name, original_name: `${name}.csv.part0001`, file_size: 100 }));
+  const ids = async () => (await getMigrationJobDetails('job')).sourceFiles.map(file => file.fileId);
+  try {
+    await fixture.hasPermission.withImplementation(async (_, resource) => resource !== 'billing', async () => {
+      expect(await ids()).toEqual(['Tickets']);
+    });
+    expect(await ids()).toEqual(['Tickets', 'Items', 'ItemSuppliers', 'Contracts']);
+  } finally {
+    Object.assign(fixture, { source, sourceFiles });
+  }
 });
 
 it('protects stored monetary values with the download grants while retaining warning locations', async () => {
