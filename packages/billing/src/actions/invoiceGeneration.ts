@@ -90,6 +90,7 @@ import { persistProjectScheduleCharges } from '../services/projectScheduleCharge
 import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
+import { captureDraftInvoiceMarketplaceEvidenceSnapshotBridge } from '../services/enterpriseMarketplaceBridge';
 import {
   computePurchaseOrderOverage,
   getClientContractPurchaseOrderContext,
@@ -4202,6 +4203,14 @@ export async function createInvoiceFromBillingResultImpl(
       total_amount: Math.ceil(totalAmount),
       credit_applied: 0,
     };
+
+    // Persist draft marketplace licence evidence snapshot atomically inside
+    // this generation transaction (zero queries/locks on CE or unbound invoices).
+    await captureDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+      invoiceId: invoice.invoice_id,
+      invoice: persistedInvoice as unknown as Record<string, unknown>,
+      capturedBy: userId ?? null,
+    });
 
     if (capDeltas.length > 0) {
       const invoiceTransaction = await tenantDb(trx, tenant).table('transactions')

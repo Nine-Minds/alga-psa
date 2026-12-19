@@ -91,6 +91,8 @@ import {
 } from '../errors/manualInvoiceErrors';
 import {
   MarketplaceFinalizationVersionConflictError,
+  deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge,
+  finalizeInvoiceMarketplaceEvidenceSnapshotBridge,
   verifyInvoiceMarketplaceFinalizationBridge,
   type MarketplaceFinalizationVersionExpectationBridge,
 } from '../services/enterpriseMarketplaceBridge';
@@ -1401,6 +1403,21 @@ export async function finalizeInvoiceWithKnex(
     if (Object.keys(identityUpdates).length > 0) {
       invoice = { ...invoice, ...identityUpdates };
     }
+
+    // Capture/refresh from verified finalization inputs and seal the marketplace
+    // licence evidence snapshot as immutable inside this transaction.
+    // Inert (zero queries/locks) on CE builds and unbound invoices.
+    await finalizeInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+      invoiceId,
+      invoice: {
+        ...invoice,
+        status: derivedStatus,
+        finalized_at: finalizedAtValue,
+      },
+      finalizedAt: finalizedAtValue,
+      finalizedBy: userId,
+      verifiedStamp: marketplaceGuard.actualStamp,
+    });
 
     // Ad-hoc prepaid hour blocks linked to this invoice go active at finalize
     // — inside the SAME transaction as the invoice's own finalization: the
@@ -3151,6 +3168,11 @@ export async function deleteInvoiceWithKnex(
     // plain Postgres), so the link must be released explicitly before the
     // invoice row goes.
     await releaseQuoteConversionForDeletedInvoice(trx, tenant, invoiceId, userId);
+
+    // 10c. Clean up any draft marketplace licence evidence snapshot before
+    // deleting the invoice row so restrictive composite FKs do not block
+    // editable draft deletion (inert on CE builds and unbound invoices).
+    await deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, invoiceId);
 
     // 11. Delete invoice record
     await tenantScopedTable(trx, tenant, 'invoices')

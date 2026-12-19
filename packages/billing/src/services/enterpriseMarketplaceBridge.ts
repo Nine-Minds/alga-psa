@@ -484,3 +484,345 @@ export async function verifyInvoiceMarketplaceFinalizationBridge(
     throw error;
   }
 }
+
+// ── Invoice Licence Evidence Snapshots & Read Projections Bridge (S12 F026/F027) ─
+
+export interface MarketplaceInvoiceEvidenceActorBridge {
+  readonly user_id: string;
+  readonly tenant?: string | null;
+  readonly user_type?: string | null;
+  readonly contact_id?: string | null;
+  readonly clientId?: string | null;
+}
+
+export interface MarketplaceClientSafeInvoiceEvidenceSegmentBridge {
+  readonly productName: string;
+  readonly productSku: string | null;
+  readonly unitOfMeasure: string;
+  readonly lineDescription: string;
+  readonly segmentStart: string;
+  readonly segmentEnd: string;
+  readonly quantity: string;
+  readonly isProrated: boolean;
+  readonly coveredDays: number | null;
+  readonly periodDays: number | null;
+  readonly segmentKind: 'recurring' | 'contract_change';
+  readonly sellUnitRateMinorUnits: number;
+  readonly sellNetAmountMinorUnits: number;
+  readonly currencyCode: string;
+}
+
+export interface MarketplaceClientSafeInvoiceEvidenceSnapshotBridge {
+  readonly invoiceId: string;
+  readonly invoiceNumber: string | null;
+  readonly currencyCode: string;
+  readonly billingPeriodStart: string | null;
+  readonly billingPeriodEnd: string | null;
+  readonly finalizedAt: string | null;
+  readonly segments: readonly MarketplaceClientSafeInvoiceEvidenceSegmentBridge[];
+}
+
+export interface CaptureDraftInvoiceMarketplaceEvidenceSnapshotBridgeResult {
+  readonly action: 'captured' | 'refreshed' | 'skipped_unbound' | 'preserved_finalized';
+  readonly snapshot: Record<string, unknown> | null;
+}
+
+export interface FinalizeInvoiceMarketplaceEvidenceSnapshotBridgeResult {
+  readonly action: 'finalized' | 'already_finalized' | 'skipped_unbound';
+  readonly snapshot: Record<string, unknown> | null;
+}
+
+const INERT_CAPTURE_SNAPSHOT_RESULT: CaptureDraftInvoiceMarketplaceEvidenceSnapshotBridgeResult =
+  Object.freeze({
+    action: 'skipped_unbound',
+    snapshot: null,
+  });
+
+const INERT_FINALIZE_SNAPSHOT_RESULT: FinalizeInvoiceMarketplaceEvidenceSnapshotBridgeResult =
+  Object.freeze({
+    action: 'skipped_unbound',
+    snapshot: null,
+  });
+
+async function hasSnapshotTables(
+  conn: Knex | Knex.Transaction
+): Promise<boolean> {
+  if (typeof (conn as Knex).schema?.hasTable !== 'function') {
+    return true;
+  }
+  const hasSnapshots = await (conn as Knex).schema.hasTable(
+    'marketplace_invoice_evidence_snapshots'
+  );
+  if (!hasSnapshots) return false;
+  return (conn as Knex).schema.hasTable('marketplace_contract_item_bindings');
+}
+
+/**
+ * Capture or refresh a draft marketplace invoice licence evidence snapshot
+ * inside invoice generation or editable draft recalculation (`F026`, slice S12).
+ *
+ * Performs 0 SQL statements and 0 locks on CE builds, degrades cleanly on
+ * pre-S12/pre-S8 schemas via `hasTable` / `42P01`, and propagates unexpected
+ * errors (including `TypeError`).
+ */
+export async function captureDraftInvoiceMarketplaceEvidenceSnapshotBridge(
+  conn: Knex | Knex.Transaction | null | undefined,
+  tenant: string | null | undefined,
+  input: {
+    readonly invoiceId: string;
+    readonly invoice?: Record<string, unknown> | null;
+    readonly capturedBy?: string | null;
+  }
+): Promise<CaptureDraftInvoiceMarketplaceEvidenceSnapshotBridgeResult> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return INERT_CAPTURE_SNAPSHOT_RESULT;
+  }
+  if (!tenant || !conn || typeof conn !== 'function') {
+    return INERT_CAPTURE_SNAPSHOT_RESULT;
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.captureDraftInvoiceEvidenceSnapshot !== 'function') {
+    return INERT_CAPTURE_SNAPSHOT_RESULT;
+  }
+
+  if (!(await hasSnapshotTables(conn))) {
+    return INERT_CAPTURE_SNAPSHOT_RESULT;
+  }
+
+  try {
+    const fn = mod.captureDraftInvoiceEvidenceSnapshot as (
+      db: Knex | Knex.Transaction,
+      tenantId: string,
+      params: {
+        invoiceId: string;
+        invoice?: Record<string, unknown> | null;
+        capturedBy?: string | null;
+      }
+    ) => Promise<CaptureDraftInvoiceMarketplaceEvidenceSnapshotBridgeResult | null | undefined>;
+    const raw = await fn(conn, tenant, input);
+    return raw ?? INERT_CAPTURE_SNAPSHOT_RESULT;
+  } catch (error) {
+    const pgCode = (error as { code?: string } | null)?.code;
+    if (pgCode === '42P01' || pgCode === '42703') {
+      return INERT_CAPTURE_SNAPSHOT_RESULT;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Seal a marketplace invoice licence evidence snapshot as immutable during
+ * `finalizeInvoiceWithKnex` (`F026`, slice S12).
+ *
+ * Performs 0 SQL statements and 0 locks on CE builds, degrades cleanly on
+ * pre-S12/pre-S8 schemas, and propagates unexpected errors (including
+ * `TypeError`).
+ */
+export async function finalizeInvoiceMarketplaceEvidenceSnapshotBridge(
+  conn: Knex | Knex.Transaction | null | undefined,
+  tenant: string | null | undefined,
+  input: {
+    readonly invoiceId: string;
+    readonly invoice?: Record<string, unknown> | null;
+    readonly finalizedAt?: Date | string | null;
+    readonly finalizedBy?: string | null;
+    readonly verifiedStamp?: MarketplaceBoundInvoiceVersionStampBridge | null;
+  }
+): Promise<FinalizeInvoiceMarketplaceEvidenceSnapshotBridgeResult> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return INERT_FINALIZE_SNAPSHOT_RESULT;
+  }
+  if (!tenant || !conn || typeof conn !== 'function') {
+    return INERT_FINALIZE_SNAPSHOT_RESULT;
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.finalizeInvoiceEvidenceSnapshot !== 'function') {
+    return INERT_FINALIZE_SNAPSHOT_RESULT;
+  }
+
+  if (!(await hasSnapshotTables(conn))) {
+    return INERT_FINALIZE_SNAPSHOT_RESULT;
+  }
+
+  try {
+    const fn = mod.finalizeInvoiceEvidenceSnapshot as (
+      db: Knex | Knex.Transaction,
+      tenantId: string,
+      params: {
+        invoiceId: string;
+        invoice?: Record<string, unknown> | null;
+        finalizedAt?: Date | string | null;
+        finalizedBy?: string | null;
+        verifiedStamp?: MarketplaceBoundInvoiceVersionStampBridge | null;
+      }
+    ) => Promise<FinalizeInvoiceMarketplaceEvidenceSnapshotBridgeResult | null | undefined>;
+    const raw = await fn(conn, tenant, input);
+    return raw ?? INERT_FINALIZE_SNAPSHOT_RESULT;
+  } catch (error) {
+    const pgCode = (error as { code?: string } | null)?.code;
+    if (pgCode === '42P01' || pgCode === '42703') {
+      return INERT_FINALIZE_SNAPSHOT_RESULT;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Delete draft snapshot rows before deleting an editable draft invoice
+ * (`deleteInvoiceWithKnex`), preserving restrictive composite FKs on
+ * `(tenant, invoice_id)`. Inert (0 SQL) on CE builds and pre-S12 schemas.
+ */
+export async function deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(
+  conn: Knex | Knex.Transaction | null | undefined,
+  tenant: string | null | undefined,
+  invoiceId: string
+): Promise<{ readonly deleted: boolean }> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return { deleted: false };
+  }
+  if (!tenant || !conn || typeof conn !== 'function') {
+    return { deleted: false };
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.deleteDraftInvoiceEvidenceSnapshot !== 'function') {
+    return { deleted: false };
+  }
+
+  if (typeof (conn as Knex).schema?.hasTable === 'function') {
+    const hasSnapshots = await (conn as Knex).schema.hasTable(
+      'marketplace_invoice_evidence_snapshots'
+    );
+    if (!hasSnapshots) {
+      return { deleted: false };
+    }
+  }
+
+  try {
+    const fn = mod.deleteDraftInvoiceEvidenceSnapshot as (
+      db: Knex | Knex.Transaction,
+      tenantId: string,
+      id: string
+    ) => Promise<{ readonly deleted: boolean } | null | undefined>;
+    const raw = await fn(conn, tenant, invoiceId);
+    return raw ?? { deleted: false };
+  } catch (error) {
+    const pgCode = (error as { code?: string } | null)?.code;
+    if (pgCode === '42P01' || pgCode === '42703') {
+      return { deleted: false };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Dark CE-safe authorized read bridge for the internal invoice evidence
+ * snapshot projection (`F027`, slice S12). Returns `null` on CE builds,
+ * pre-S12 schemas, or unbound invoices. Authorization failures and unexpected
+ * errors (including `TypeError`) propagate cleanly.
+ */
+export async function readInternalInvoiceMarketplaceEvidenceSnapshotBridge(
+  conn: Knex | Knex.Transaction | null | undefined,
+  tenant: string | null | undefined,
+  input: {
+    readonly invoiceId: string;
+    readonly user: MarketplaceInvoiceEvidenceActorBridge;
+  }
+): Promise<Record<string, unknown> | null> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return null;
+  }
+  if (!tenant || !conn || typeof conn !== 'function') {
+    return null;
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.readInternalInvoiceEvidenceSnapshot !== 'function') {
+    return null;
+  }
+
+  if (typeof (conn as Knex).schema?.hasTable === 'function') {
+    const hasSnapshots = await (conn as Knex).schema.hasTable(
+      'marketplace_invoice_evidence_snapshots'
+    );
+    if (!hasSnapshots) {
+      return null;
+    }
+  }
+
+  try {
+    const fn = mod.readInternalInvoiceEvidenceSnapshot as (
+      db: Knex | Knex.Transaction,
+      tenantId: string,
+      params: {
+        invoiceId: string;
+        user: MarketplaceInvoiceEvidenceActorBridge;
+      }
+    ) => Promise<Record<string, unknown> | null | undefined>;
+    return (await fn(conn, tenant, input)) ?? null;
+  } catch (error) {
+    const pgCode = (error as { code?: string } | null)?.code;
+    if (pgCode === '42P01' || pgCode === '42703') {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Dark CE-safe authorized read bridge for the strict allowlist client-safe
+ * invoice evidence snapshot projection (`F027`, slice S12; ready for S18 PDF
+ * and portal rendering). Returns `null` on CE builds, pre-S12 schemas, or
+ * unbound invoices. Authorization failures and unexpected errors propagate.
+ */
+export async function readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge(
+  conn: Knex | Knex.Transaction | null | undefined,
+  tenant: string | null | undefined,
+  input: {
+    readonly invoiceId: string;
+    readonly user: MarketplaceInvoiceEvidenceActorBridge;
+    readonly allowDraftPreviewForInternal?: boolean;
+  }
+): Promise<MarketplaceClientSafeInvoiceEvidenceSnapshotBridge | null> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return null;
+  }
+  if (!tenant || !conn || typeof conn !== 'function') {
+    return null;
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.readClientSafeInvoiceEvidenceSnapshot !== 'function') {
+    return null;
+  }
+
+  if (typeof (conn as Knex).schema?.hasTable === 'function') {
+    const hasSnapshots = await (conn as Knex).schema.hasTable(
+      'marketplace_invoice_evidence_snapshots'
+    );
+    if (!hasSnapshots) {
+      return null;
+    }
+  }
+
+  try {
+    const fn = mod.readClientSafeInvoiceEvidenceSnapshot as (
+      db: Knex | Knex.Transaction,
+      tenantId: string,
+      params: {
+        invoiceId: string;
+        user: MarketplaceInvoiceEvidenceActorBridge;
+        allowDraftPreviewForInternal?: boolean;
+      }
+    ) => Promise<MarketplaceClientSafeInvoiceEvidenceSnapshotBridge | null | undefined>;
+    return (await fn(conn, tenant, input)) ?? null;
+  } catch (error) {
+    const pgCode = (error as { code?: string } | null)?.code;
+    if (pgCode === '42P01' || pgCode === '42703') {
+      return null;
+    }
+    throw error;
+  }
+}

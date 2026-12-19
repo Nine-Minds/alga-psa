@@ -24,5 +24,7 @@ export * from './profitabilityContracts';
 export * from './profitabilityReadService';
 export * from './invoiceProtectionContracts';
 export * from './invoiceProtectionService';
+export * from './invoiceEvidenceSnapshotContracts';
+export * from './invoiceEvidenceSnapshotService';
 export * from './workflowOccurrenceContracts';
 export * from './workflowOccurrenceService';
