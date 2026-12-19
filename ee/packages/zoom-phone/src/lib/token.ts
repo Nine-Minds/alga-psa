@@ -7,7 +7,7 @@ export interface ZoomCredentials {
 }
 
 export class ZoomError extends Error {
-  constructor(public readonly reason: 'badCredentials' | 'missingScopes' | 'requestFailed') {
+  constructor(public readonly reason: 'badCredentials' | 'missingScopes' | 'requestFailed' | 'fileTooLarge') {
     super(reason);
   }
 }

@@ -170,10 +170,24 @@ const tenantsWithZoomPhone: TenantSelector = (db) => db
   .where('status', 'active')
   .distinct('tenant');
 
-const tenantsWithPendingCallArtifacts: TenantSelector = (db) => db
-  .unscoped<{ tenant: string }>('telephony_call_records', 'maintenance fanout narrows the call artifact sweep to tenants with calls awaiting artifacts')
-  .whereRaw("artifact_status = 'pending' OR voicemail_ticket_due_at <= now()")
-  .distinct('tenant');
+// The same sweep deletes expired Zoom media, so it also wakes tenants that only
+// have that. The interval mirrors purgeZoomPendingMedia.
+const tenantsWithPendingCallArtifacts: TenantSelector = async (db) => {
+  const calls = await db
+    .unscoped<{ tenant: string }>('telephony_call_records', 'maintenance fanout narrows the call artifact sweep to tenants with calls awaiting artifacts')
+    .whereRaw("artifact_status = 'pending' OR voicemail_ticket_due_at <= now()")
+    .distinct('tenant');
+  try {
+    const expired = await db
+      .unscoped<{ tenant: string }>('zoom_phone_pending_media', 'the call artifact sweep also deletes expired Zoom media')
+      .whereRaw("created_at < now() - interval '7 days'")
+      .distinct('tenant');
+    return [...new Map([...calls, ...expired].map((row) => [row.tenant, row])).values()];
+  } catch {
+    // A missing column (a deployment mid-migration) must not stop the sweep.
+    return calls;
+  }
+};
 
 // The per-tenant handlers are the same functions the CE pg-boss runner invokes
 // per tenant; here a single global run fans them out across all tenants. System

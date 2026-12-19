@@ -173,6 +173,8 @@ export interface TelephonyCallArtifactRow {
   content_url: string | null;
   document_id: string | null;
   file_id: string | null;
+  /** Why this media can never be stored; it is not fetched again. */
+  failure_reason?: string | null;
   created_date_time: string | Date | null;
   created_at: string | Date;
   updated_at: string | Date;

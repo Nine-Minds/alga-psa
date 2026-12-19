@@ -237,9 +237,14 @@ async function persistArtifact(
         artifact_type: transcript ? 'transcript' : voicemail ? 'voicemail' : 'recording',
         content_url: url, created_date_time: element.date_time || new Date(),
       }).onConflict(['tenant', 'call_record_id', 'artifact_type', 'provider_artifact_id'])
-        .merge(['content_url']).returning(['file_id', 'document_id']);
+        .merge({
+          content_url: trx.raw('excluded.content_url'),
+          // Only a fresh URL is worth another try after a permanent failure.
+          failure_reason: trx.raw(`CASE WHEN telephony_call_artifacts.content_url = excluded.content_url
+            THEN telephony_call_artifacts.failure_reason END`),
+        }).returning(['file_id', 'document_id', 'failure_reason']);
       // Re-open a settled call for new media or a retry with a fresh URL.
-      if (!artifact.file_id && !artifact.document_id) {
+      if (!artifact.file_id && !artifact.document_id && !artifact.failure_reason) {
         await scoped.table('telephony_call_records').where({ call_record_id: callRecordId })
           .update({ artifact_status: 'pending', last_artifact_fetch_at: null, artifact_fetch_attempts: 0 });
       }

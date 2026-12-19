@@ -1,4 +1,6 @@
-import { fetchZoomArtifacts, downloadZoomAudio, applyZoomVoicemailPolicy, retryZoomVoicemailTickets } from './zoomPhoneArtifacts';
+import {
+  fetchZoomArtifacts, downloadZoomAudio, applyZoomVoicemailPolicy, permanentZoomFailure, purgeZoomPendingMedia, retryZoomVoicemailTickets,
+} from './zoomPhoneArtifacts';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import type {
@@ -230,6 +232,7 @@ export async function buildTelephonyCallArtifactDeps(): Promise<CaptureCallArtif
         (await import('@alga-psa/storage/fileUploadTransaction')).withFileUploadTransaction(knex, tenant, run),
     },
     providerFetchers: { ...providerFetchers, 'zoom-phone': fetchZoomArtifacts },
+    permanentFailure: permanentZoomFailure,
     downloadRecording: async ({ tenantId, call, artifact, actorUserId }) => {
       if (!artifact.contentUrl) {
         return null;
@@ -364,6 +367,14 @@ export async function telephonyCallArtifactSweepHandler(
     const { captureCallArtifacts, isCallArtifactFetchDue, listCallsAwaitingArtifacts } =
       await import('@alga-psa/telephony');
 
+    try {
+      await purgeZoomPendingMedia(data.tenantId);
+    } catch (error) {
+      // Cleanup must not stop the sweep for other calls.
+      logger.warn('[Telephony] Pending media cleanup failed', {
+        tenantId: data.tenantId, error: error instanceof Error ? error.message : String(error),
+      });
+    }
     await retryZoomVoicemailTickets(data.tenantId);
     const now = new Date();
     const pending = await listCallsAwaitingArtifacts({ tenantId: data.tenantId });

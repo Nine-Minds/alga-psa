@@ -1,10 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { fetchPublicBytes } from '@alga-psa/core/net/safeFetch';
-import { ZoomPhoneClient } from './client';
+import { fetchPublicBytes, ResponseTooLargeError } from '@alga-psa/core/net/safeFetch';
+import { maxMediaBytes, ZoomPhoneClient } from './client';
 
-vi.mock('@alga-psa/core/net/safeFetch', async importActual => ({
-  fetchPublicBytes: vi.fn((await importActual<typeof import('@alga-psa/core/net/safeFetch')>()).fetchPublicBytes),
-}));
+vi.mock('@alga-psa/core/net/safeFetch', async importActual => {
+  const actual = await importActual<typeof import('@alga-psa/core/net/safeFetch')>();
+  return { ...actual, fetchPublicBytes: vi.fn(actual.fetchPublicBytes) };
+});
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
@@ -94,4 +95,34 @@ it('stops redirect loops and refuses a sign-in page', async () => {
   expect(loop.fetcher).toHaveBeenCalledTimes(5);
   const page = downloader('page', () => new Response('<html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
   await expect(page.client.download('https://zoom.us/audio')).rejects.toThrow('requestFailed');
+});
+
+it('caps direct and redirected downloads alike', async () => {
+  const cancel = vi.fn();
+  const chunk = new Uint8Array(64 * 1024 * 1024);
+  let sent = 0;
+  const pull = vi.fn((controller: ReadableStreamDefaultController) => { sent++; controller.enqueue(chunk); });
+  const endless = (length?: number) => new Response(new ReadableStream({ pull, cancel }, { highWaterMark: 0 }), {
+    headers: length ? { 'content-length': String(length) } : {},
+  });
+
+  // A declared oversize is refused before any of the body is read.
+  const declared = downloader('declared', () => endless(maxMediaBytes + 1));
+  await expect(declared.client.download('https://zoom.us/audio')).rejects.toThrow('fileTooLarge');
+  expect(pull).not.toHaveBeenCalled();
+  expect(cancel).toHaveBeenCalledTimes(1);
+
+  // Without a length, or with a false one, reading stops just past the cap.
+  for (const length of [undefined, 10]) {
+    sent = 0;
+    const { client } = downloader('undeclared' + length, () => endless(length));
+    await expect(client.download('https://zoom.us/audio')).rejects.toThrow('fileTooLarge');
+    expect(sent).toBe(Math.floor(maxMediaBytes / chunk.byteLength) + 1);
+  }
+  expect(cancel).toHaveBeenCalledTimes(3);
+
+  vi.mocked(fetchPublicBytes).mockRejectedValueOnce(new ResponseTooLargeError(maxMediaBytes));
+  const stored = downloader('stored', () => redirect('https://files.example.org/audio'));
+  await expect(stored.client.download('https://zoom.us/audio')).rejects.toThrow('fileTooLarge');
+  expect(vi.mocked(fetchPublicBytes).mock.lastCall?.[1]?.maxBytes).toBe(maxMediaBytes);
 });

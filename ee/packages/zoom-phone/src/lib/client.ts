@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { fetchPublicBytes } from '@alga-psa/core/net/safeFetch';
+import { fetchPublicBytes, ResponseTooLargeError } from '@alga-psa/core/net/safeFetch';
 import { emulatorOrigin, zoomToken, ZoomError, type ZoomCredentials } from './token';
 
 export interface ZoomUser {
@@ -9,11 +9,13 @@ export interface ZoomUser {
 
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 const maxRedirects = 3;
+// Over three and a half hours of audio at 128 kbps. Files are held in memory.
+export const maxMediaBytes = 200 * 1024 * 1024;
 const storedMedia = {
   accept: '*/*',
   // Storage hosts often omit the type or send a generic one. HTML is never media.
   allowedContentTypes: ['audio/', 'application/json', 'application/octet-stream', 'binary/octet-stream', 'text/plain', ''],
-  maxBytes: 500 * 1024 * 1024,
+  maxBytes: maxMediaBytes,
   timeoutMs: 60000,
 };
 
@@ -22,6 +24,25 @@ function isZoomHost(target: URL) {
   const emulator = emulatorOrigin();
   return emulator ? target.origin === emulator :
     target.protocol === 'https:' && !target.port && /(^|\.)zoom\.us$/.test(target.hostname);
+}
+
+async function readMedia(response: Response) {
+  if (Number(response.headers.get('content-length')) > maxMediaBytes) {
+    await response.body?.cancel();
+    throw new ResponseTooLargeError(maxMediaBytes);
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = response.body?.getReader();
+  for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
+    total += part.value.byteLength;
+    if (total > maxMediaBytes) {
+      await reader?.cancel();
+      throw new ResponseTooLargeError(maxMediaBytes);
+    }
+    chunks.push(part.value);
+  }
+  return Buffer.concat(chunks);
 }
 
 export class ZoomPhoneClient {
@@ -93,6 +114,14 @@ export class ZoomPhoneClient {
 
   // Zoom answers transcript downloads with a redirect to the stored file.
   async download(url: string) {
+    try {
+      return await this.downloadMedia(url);
+    } catch (error) {
+      throw error instanceof ResponseTooLargeError ? new ZoomError('fileTooLarge') : error;
+    }
+  }
+
+  private async downloadMedia(url: string) {
     let target = new URL(url);
     for (let hop = 0; hop <= maxRedirects; hop++) {
       if (target.username || target.password) throw new ZoomError('requestFailed');
@@ -105,7 +134,7 @@ export class ZoomPhoneClient {
       if (response.ok) {
         // A sign-in page is not media.
         if (response.headers.get('content-type')?.startsWith('text/html')) throw new ZoomError('requestFailed');
-        return Buffer.from(await response.arrayBuffer());
+        return readMedia(response);
       }
       await response.body?.cancel();
       const location = response.headers.get('location');

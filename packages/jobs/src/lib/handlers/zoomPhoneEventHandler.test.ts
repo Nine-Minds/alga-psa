@@ -19,7 +19,7 @@ vi.mock('@alga-psa/notifications/realtime/internalNotificationBroadcaster', () =
 }));
 vi.mock('@alga-psa/db', () => ({
   runWithTenant: (_tenant: string, fn: () => Promise<void>) => fn(),
-  withTransaction: (_knex: unknown, run: (trx: object) => Promise<void>) => run({}),
+  withTransaction: (_knex: unknown, run: (trx: object) => Promise<void>) => run({ raw: vi.fn() }),
   createTenantKnex: async () => ({ knex: {} }), tenantDb: () => ({
     tenantJoin: vi.fn(),
     table: (name: string) => ({

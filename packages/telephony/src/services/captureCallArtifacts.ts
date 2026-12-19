@@ -65,6 +65,8 @@ export interface CaptureCallArtifactsDependencies {
   providerFetchers?: Record<string, CallArtifactProviderFetcher>;
   /** Push providers race with the sweep and need atomic file ownership. */
   providerUploadTransactions?: Record<string, typeof import('@alga-psa/storage/fileUploadTransaction').withFileUploadTransaction>;
+  /** For push providers: why a failed artifact must not be tried again, if so. */
+  permanentFailure?: (error: unknown) => string | null;
   /** Download and store a recording blob; returns the stored file id. */
   downloadRecording?: (input: {
     tenantId: string;
@@ -98,6 +100,9 @@ export type CaptureCallArtifactsOutcome =
 async function noopFetchArtifacts(): Promise<CallArtifactPayload[]> {
   return [];
 }
+
+const awaitsDownload = (row: TelephonyCallArtifactRow) =>
+  Boolean(row.content_url && !row.document_id && !row.file_id && !row.failure_reason);
 
 async function defaultSettings(): Promise<CallArtifactCaptureSettings> {
   return { downloadRecordings: false, exposeRecordingsInPortal: false };
@@ -135,7 +140,7 @@ export async function captureCallArtifacts(
     const pointers = async (connection: any) => {
       const rows: TelephonyCallArtifactRow[] = await tenantDb(connection, input.tenantId)
         .table('telephony_call_artifacts').where({ call_record_id: input.callRecordId }).select('*');
-      return rows.filter(row => row.content_url && !row.document_id && !row.file_id);
+      return rows.filter(awaitsDownload);
     };
     const pending = await pointers(knex);
     let outcome: CaptureCallArtifactsOutcome = { status: 'skipped', reason: 'settled' };
@@ -165,7 +170,9 @@ export async function captureCallArtifacts(
           return { value, fileIds };
         });
       } catch (error) {
-        failure ??= error;
+        const reason = item && dependencies.permanentFailure?.(error);
+        if (reason) outcome = await rejectArtifact(knex, input, call, item, reason, dependencies.now?.() ?? new Date());
+        else failure ??= error;
       }
     }
     if (failure) {
@@ -178,7 +185,7 @@ export async function captureCallArtifacts(
         if (!locked || locked.artifact_fetch_attempts !== call.artifact_fetch_attempts) return;
         const media = await scoped.table('telephony_call_artifacts')
           .where({ call_record_id: call.call_record_id }).select('*');
-        const remaining = media.filter(row => row.content_url && !row.document_id && !row.file_id);
+        const remaining = media.filter(awaitsDownload);
         if (remaining.some(row => !pending.some(item =>
           item.artifact_id === row.artifact_id && item.content_url === row.content_url))) return;
         const now = dependencies.now?.() ?? new Date();
@@ -192,6 +199,38 @@ export async function captureCallArtifacts(
   }
 
   return capturePendingArtifacts(input, dependencies, knex, call);
+}
+
+/** Give up on one artifact without failing its siblings or retrying the call. */
+async function rejectArtifact(
+  knex: any,
+  input: CaptureCallArtifactsInput,
+  call: TelephonyCallRecordRow,
+  item: TelephonyCallArtifactRow,
+  reason: string,
+  now: Date,
+): Promise<CaptureCallArtifactsOutcome> {
+  return withTransaction(knex, async trx => {
+    const scoped = tenantDb(trx, input.tenantId);
+    const key = { call_record_id: call.call_record_id };
+    const locked = await scoped.table('telephony_call_records').where(key).forUpdate().first();
+    if (!locked) return { status: 'skipped', reason: 'not_found' };
+    // A new URL or a concurrent upload must not inherit this failure.
+    const rejected = await scoped.table('telephony_call_artifacts')
+      .where({ artifact_id: item.artifact_id, content_url: item.content_url })
+      .whereNull('document_id').whereNull('file_id')
+      .update({ failure_reason: reason, updated_at: now });
+    if (rejected) {
+      logger.warn('[Telephony] Call artifact rejected', {
+        tenantId: input.tenantId, callRecordId: call.call_record_id, artifactId: item.artifact_id, reason,
+      });
+    }
+    const media: TelephonyCallArtifactRow[] = await scoped.table('telephony_call_artifacts').where(key).select('*');
+    if (media.some(awaitsDownload)) return { status: 'captured', artifactStatus: 'pending', captured: 0 };
+    const artifactStatus = media.some(row => row.document_id || row.file_id) ? 'ready' : 'none';
+    await settle(scoped, call.call_record_id, artifactStatus, locked, now);
+    return { status: 'captured', artifactStatus, captured: 0 };
+  });
 }
 
 async function capturePendingArtifacts(
@@ -425,8 +464,7 @@ async function capturePendingArtifacts(
 
   // Do not settle or back off between independent uploads. The last
   // successful receipt settles the call, even when workers interleave.
-  if (pointer && existing.some(row => row.artifact_id !== pointer.artifact_id
-    && row.content_url && !row.document_id && !row.file_id)) {
+  if (pointer && existing.some(row => row.artifact_id !== pointer.artifact_id && awaitsDownload(row))) {
     return { status: 'captured', artifactStatus: 'pending', captured };
   }
 

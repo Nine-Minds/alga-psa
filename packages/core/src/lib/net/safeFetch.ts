@@ -22,6 +22,13 @@ export class UnsafeUrlError extends Error {
   }
 }
 
+export class ResponseTooLargeError extends Error {
+  constructor(maxBytes: number) {
+    super(`Response exceeds ${maxBytes} bytes`);
+    this.name = 'ResponseTooLargeError';
+  }
+}
+
 const MAX_REDIRECTS = 3;
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -403,7 +410,7 @@ export async function fetchPublicBytes(
       const declared = Number(headerValue(res.headers['content-length']));
       if (Number.isFinite(declared) && declared > maxBytes) {
         res.destroy?.();
-        throw new Error(`Response exceeds ${maxBytes} bytes`);
+        throw new ResponseTooLargeError(maxBytes);
       }
 
       const chunks: Buffer[] = [];
@@ -412,7 +419,7 @@ export async function fetchPublicBytes(
         total += chunk.byteLength;
         if (total > maxBytes) {
           res.destroy?.();
-          throw new Error(`Response exceeds ${maxBytes} bytes`);
+          throw new ResponseTooLargeError(maxBytes);
         }
         chunks.push(Buffer.from(chunk));
       }

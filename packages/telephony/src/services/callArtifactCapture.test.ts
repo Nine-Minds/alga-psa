@@ -58,6 +58,10 @@ const hoisted = vi.hoisted(() => {
       },
       forUpdate() { return query; },
       whereRaw() { return query; },
+      whereNull(name: string) {
+        predicates.push((row) => row[column(name)] == null);
+        return query;
+      },
       select() { return query; },
       orderBy() { return query; },
       limit() { return query; },
@@ -256,6 +260,35 @@ describe('captureCallArtifacts', () => {
     expect(table('telephony_call_artifacts')[1].document_id).toBe('document');
     expect(table('telephony_call_records')[0]).toMatchObject({ artifact_status: 'pending', artifact_fetch_attempts: 1 });
     expect(annotate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['bad', 'worse'], ['worse', 'bad'],
+  ])('rejects a permanent failure without hiding a temporary one (%s first)', async (...ids) => {
+    const callRecordId = seedCall({ provider: 'zoom-phone', updated_at: NOW.toISOString() });
+    for (const id of ids) {
+      table('telephony_call_artifacts').push({
+        tenant: TENANT, artifact_id: id, call_record_id: callRecordId, artifact_type: 'transcript',
+        provider_artifact_id: id, content_url: 'https://zoom.us/' + id,
+      });
+    }
+    const fetcher = vi.fn(async ({ pointer }: any) => { throw new Error(pointer.artifact_id); });
+    const capture = () => captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
+      providerUploadTransactions: { 'zoom-phone': async (_knex, _tenant, run) => (await run(hoisted.knexMock)).value },
+      providerFetchers: { 'zoom-phone': fetcher },
+      permanentFailure: error => (error as Error).message === 'worse' ? 'Too large' : null,
+      now: () => NOW,
+    });
+    await expect(capture()).rejects.toThrow('bad');
+    const rows = Object.fromEntries(table('telephony_call_artifacts').map(row => [row.artifact_id, row]));
+    expect(rows.worse.failure_reason).toBe('Too large');
+    expect(rows.bad.failure_reason).toBeUndefined();
+    expect(table('telephony_call_records')[0]).toMatchObject({ artifact_status: 'pending', artifact_fetch_attempts: 1 });
+
+    table('telephony_call_records')[0].last_artifact_fetch_at = null;
+    fetcher.mockClear();
+    await expect(capture()).rejects.toThrow('bad');
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it.each([true, false])('settles expired Zoom failures after rollback (stored sibling=%s)', async stored => {

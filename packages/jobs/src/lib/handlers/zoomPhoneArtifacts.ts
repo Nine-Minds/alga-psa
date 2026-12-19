@@ -45,6 +45,19 @@ export const downloadZoomAudio: NonNullable<CaptureCallArtifactsDependencies['do
     return file.file_id;
   };
 
+export function permanentZoomFailure(error: unknown) {
+  return error instanceof Error && 'reason' in error && error.reason === 'fileTooLarge'
+    ? 'The file is larger than the 200 MB limit for call audio.' : null;
+}
+
+// Media whose call leg never completes. It holds download URLs and transcript
+// text, so it must not be kept. tenantsWithPendingCallArtifacts uses the same age.
+export async function purgeZoomPendingMedia(tenantId: string) {
+  const { knex } = await createTenantKnex(tenantId);
+  await tenantDb(knex, tenantId).table('zoom_phone_pending_media')
+    .where('created_at', '<', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)).delete();
+}
+
 const retryDelayMs = 5 * 60 * 1000;
 
 // Ticket work survives download settlement and has its own batch limit.

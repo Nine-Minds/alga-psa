@@ -151,7 +151,7 @@ export async function attachProvidedTranscript(
 
     const pendingDownload = input.preservePendingDownloads && await db.table('telephony_call_artifacts')
       .where({ call_record_id: call.call_record_id })
-      .whereNotNull('content_url').whereNull('file_id').whereNull('document_id').first('artifact_id');
+      .whereNotNull('content_url').whereNull('file_id').whereNull('document_id').whereNull('failure_reason').first('artifact_id');
     if (!pendingDownload) {
       await db.table('telephony_call_records')
         .where({ call_record_id: call.call_record_id })
