@@ -23,3 +23,4 @@ export * from './workflowClockTriggerSchema';
 
 export * from "./quoteEventSchemas";
 export * from './serviceRequestEventSchemas';
+export * from './marketplaceEventSchemas';

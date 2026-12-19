@@ -424,6 +424,7 @@
     "marketplace_stream_checkpoints": "distributed",
     "marketplace_subject_mappings": "distributed",
     "marketplace_supplier_offers": "distributed",
+    "marketplace_workflow_occurrences": "distributed",
     "mcp_agent_audit": "local",
     "mcp_oauth_auth_codes": "local",
     "mcp_oauth_clients": "local",

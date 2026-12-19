@@ -5,6 +5,7 @@ import { resolveCapabilityBootstrap } from '@/lib/capability/bootstrap';
 import {
   ALGA_PAY_FEATURE_FLAG,
   ASSET_CHECKOUT_FEATURE_FLAG,
+  MARKETPLACE_CORE_FEATURE_FLAG,
   resolveRootFeatureFlagBootstrap,
 } from './rootFeatureFlagBootstrap';
 
@@ -12,7 +13,7 @@ const TENANT_A = '00000000-0000-4000-8000-000000000011';
 const TENANT_B = '00000000-0000-4000-8000-000000000022';
 const checker = vi.fn();
 
-describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
+describe('resolveRootFeatureFlagBootstrap (asset-checkout, alga-pay & marketplace-core)', () => {
   beforeEach(() => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('FORCE_CAPABILITIES', '');
@@ -48,12 +49,14 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
       ...capabilityOnly,
       [ASSET_CHECKOUT_FEATURE_FLAG]: false,
       [ALGA_PAY_FEATURE_FLAG]: false,
+      [MARKETPLACE_CORE_FEATURE_FLAG]: false,
     });
     expect(checker).toHaveBeenCalledWith(ASSET_CHECKOUT_FEATURE_FLAG, { tenantId: TENANT_A });
     expect(checker).toHaveBeenCalledWith(ALGA_PAY_FEATURE_FLAG, { tenantId: TENANT_A });
+    expect(checker).toHaveBeenCalledWith(MARKETPLACE_CORE_FEATURE_FLAG, { tenantId: TENANT_A });
   });
 
-  it('omits asset-checkout and alga-pay when flag evaluation is unavailable so the browser falls back to default-off', async () => {
+  it('omits asset-checkout, alga-pay, and marketplace-core when flag evaluation is unavailable so the browser falls back to default-off', async () => {
     checker.mockResolvedValue({ status: 'unavailable', enabled: false });
     registerFeatureFlagChecker(checker);
 
@@ -68,6 +71,7 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
     });
     expect(Object.prototype.hasOwnProperty.call(combined, ASSET_CHECKOUT_FEATURE_FLAG)).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(combined, ALGA_PAY_FEATURE_FLAG)).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(combined, MARKETPLACE_CORE_FEATURE_FLAG)).toBe(false);
   });
 
   it('respects FEATURE_FLAG_TENANTS__ASSET_CHECKOUT without altering resolveCapabilityBootstrap', async () => {
@@ -134,9 +138,42 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
     expect(checker).not.toHaveBeenCalledWith(ALGA_PAY_FEATURE_FLAG, expect.anything());
   });
 
+  it('respects FEATURE_FLAG_TENANTS__MARKETPLACE_CORE without altering resolveCapabilityBootstrap', async () => {
+    vi.stubEnv('FEATURE_FLAG_TENANTS__MARKETPLACE_CORE', TENANT_A);
+    checker.mockResolvedValue({ status: 'evaluated', enabled: false });
+    registerFeatureFlagChecker(checker);
+
+    expect(await resolveRootFeatureFlagBootstrap(TENANT_A)).toMatchObject({
+      'capability:co-managed': false,
+      'capability:co-managed:admit': false,
+      'capability:co-managed-seat': false,
+      'capability:co-managed-seat:admit': false,
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': false,
+      [ASSET_CHECKOUT_FEATURE_FLAG]: false,
+      [ALGA_PAY_FEATURE_FLAG]: false,
+      [MARKETPLACE_CORE_FEATURE_FLAG]: true,
+    });
+
+    expect(await resolveRootFeatureFlagBootstrap(TENANT_B)).toMatchObject({
+      [MARKETPLACE_CORE_FEATURE_FLAG]: false,
+    });
+
+    expect(await resolveCapabilityBootstrap(TENANT_A)).toEqual({
+      'capability:co-managed': false,
+      'capability:co-managed:admit': false,
+      'capability:co-managed-seat': false,
+      'capability:co-managed-seat:admit': false,
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': false,
+    });
+    expect(checker).not.toHaveBeenCalledWith(MARKETPLACE_CORE_FEATURE_FLAG, expect.anything());
+  });
+
   it('bootstraps nothing for anonymous requests (tenantId = null)', async () => {
     vi.stubEnv('FEATURE_FLAG_TENANTS__ASSET_CHECKOUT', TENANT_A);
     vi.stubEnv('FEATURE_FLAG_TENANTS__ALGA_PAY', TENANT_A);
+    vi.stubEnv('FEATURE_FLAG_TENANTS__MARKETPLACE_CORE', TENANT_A);
     registerFeatureFlagChecker(checker);
 
     expect(await resolveRootFeatureFlagBootstrap(null)).toEqual({});

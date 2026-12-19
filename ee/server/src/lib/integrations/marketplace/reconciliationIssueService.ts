@@ -80,6 +80,10 @@ import {
   type MarketplaceReconciliationResolutionKind,
   type ReconciliationIssueDraft,
 } from './reconciliationIssueContracts';
+import {
+  recordIssueOpenedOccurrenceInTransaction,
+  type MarketplaceWorkflowOccurrenceRow,
+} from './workflowOccurrenceService';
 
 // ── Table Names, Row Types & Accessors ───────────────────────────────────────
 
@@ -318,6 +322,8 @@ function buildOpenedTransition(
     sequenceNumber: Number(history.sequence_number),
     transitionKind,
     issueCode: issue.issue_code,
+    severity: issue.severity,
+    scope: issue.scope,
     issueFingerprint: issue.issue_fingerprint,
     bindingId: issue.binding_id,
     clientId: issue.client_id,
@@ -336,6 +342,9 @@ function buildOpenedTransition(
     occurredAt: toIsoString(history.occurred_at),
     summary: issue.summary,
     reason: history.reason,
+    blocksBilling: Boolean(issue.blocks_billing),
+    affectsQuantityMutation: Boolean(issue.affects_quantity_mutation),
+    affectsDerivedCharge: Boolean(issue.affects_derived_charge),
     evidenceRefs: asStringArray(issue.evidence_refs),
     recordReferences: buildRecordReferences(issue),
   };
@@ -542,6 +551,7 @@ export interface SyncReconciliationIssuesResult {
   readonly resolvedIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly activeIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly openedTransitions: readonly MarketplaceIssueOpenedTransition[];
+  readonly committedOccurrences: readonly MarketplaceWorkflowOccurrenceRow[];
 }
 
 /**
@@ -621,6 +631,7 @@ export async function syncReconciliationIssuesForResult(
     const refreshedIssues: MarketplaceReconciliationIssueRow[] = [];
     const resolvedIssues: MarketplaceReconciliationIssueRow[] = [];
     const openedTransitions: MarketplaceIssueOpenedTransition[] = [];
+    const committedOccurrences: MarketplaceWorkflowOccurrenceRow[] = [];
 
     const nowIso = new Date().toISOString();
 
@@ -714,12 +725,17 @@ export async function syncReconciliationIssuesForResult(
         .returning('*');
 
       const transition = buildOpenedTransition(insertedIssue, historyRow, 'opened');
+      const { occurrence } = await recordIssueOpenedOccurrenceInTransaction(
+        trx,
+        transition
+      );
       if (input.onIssueOpenedTransition) {
         await input.onIssueOpenedTransition(trx, transition);
       }
 
       openedIssues.push(insertedIssue);
       openedTransitions.push(transition);
+      committedOccurrences.push(occurrence);
     }
 
     // 2. Reopen resolved issues on recurrence (preserving original first_occurred_at)
@@ -798,12 +814,17 @@ export async function syncReconciliationIssuesForResult(
         .returning('*');
 
       const transition = buildOpenedTransition(updatedIssue, historyRow, 'reopened');
+      const { occurrence } = await recordIssueOpenedOccurrenceInTransaction(
+        trx,
+        transition
+      );
       if (input.onIssueOpenedTransition) {
         await input.onIssueOpenedTransition(trx, transition);
       }
 
       reopenedIssues.push(updatedIssue);
       openedTransitions.push(transition);
+      committedOccurrences.push(occurrence);
     }
 
     // 3. Refresh persistent `open` or `acknowledged` issues (no transition emitted)
@@ -910,6 +931,7 @@ export async function syncReconciliationIssuesForResult(
       resolvedIssues,
       activeIssues,
       openedTransitions,
+      committedOccurrences,
     };
   });
 }
@@ -1007,6 +1029,7 @@ export interface SyncClientReconciliationIssuesResult {
   readonly refreshedIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly resolvedIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly openedTransitions: readonly MarketplaceIssueOpenedTransition[];
+  readonly committedOccurrences: readonly MarketplaceWorkflowOccurrenceRow[];
 }
 
 /**
@@ -1050,6 +1073,7 @@ export async function syncReconciliationIssuesForClientPeriod(
     const refreshedIssues: MarketplaceReconciliationIssueRow[] = [];
     const resolvedIssues: MarketplaceReconciliationIssueRow[] = [];
     const openedTransitions: MarketplaceIssueOpenedTransition[] = [];
+    const committedOccurrences: MarketplaceWorkflowOccurrenceRow[] = [];
 
     for (const recResult of sortedResults) {
       const synced = await syncReconciliationIssuesForResult(trx, tenant, {
@@ -1066,6 +1090,7 @@ export async function syncReconciliationIssuesForClientPeriod(
       refreshedIssues.push(...synced.refreshedIssues);
       resolvedIssues.push(...synced.resolvedIssues);
       openedTransitions.push(...synced.openedTransitions);
+      committedOccurrences.push(...synced.committedOccurrences);
     }
 
     return {
@@ -1080,6 +1105,7 @@ export async function syncReconciliationIssuesForClientPeriod(
       refreshedIssues,
       resolvedIssues,
       openedTransitions,
+      committedOccurrences,
     };
   });
 }
@@ -1305,6 +1331,7 @@ export interface ReopenReconciliationIssueInput {
 export interface ReopenReconciliationIssueResult
   extends OperatorIssueTransitionResult {
   readonly openedTransition: MarketplaceIssueOpenedTransition;
+  readonly committedOccurrence: MarketplaceWorkflowOccurrenceRow;
 }
 
 /**
@@ -1407,11 +1434,13 @@ export async function reopenReconciliationIssue(
       .returning('*');
 
     const openedTransition = buildOpenedTransition(updated, historyEntry, 'reopened');
+    const { occurrence: committedOccurrence } =
+      await recordIssueOpenedOccurrenceInTransaction(trx, openedTransition);
     if (input.onIssueOpenedTransition) {
       await input.onIssueOpenedTransition(trx, openedTransition);
     }
 
-    return { issue: updated, historyEntry, openedTransition };
+    return { issue: updated, historyEntry, openedTransition, committedOccurrence };
   });
 }
 
@@ -1990,6 +2019,7 @@ export interface MappingRepairReEvaluationResult {
   readonly refreshedIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly resolvedIssues: readonly MarketplaceReconciliationIssueRow[];
   readonly openedTransitions: readonly MarketplaceIssueOpenedTransition[];
+  readonly committedOccurrences: readonly MarketplaceWorkflowOccurrenceRow[];
 }
 
 /**
@@ -2033,6 +2063,7 @@ export async function reEvaluateAffectedBindingsAfterMappingRepair(
     const refreshedIssues: MarketplaceReconciliationIssueRow[] = [];
     const resolvedIssues: MarketplaceReconciliationIssueRow[] = [];
     const openedTransitions: MarketplaceIssueOpenedTransition[] = [];
+    const committedOccurrences: MarketplaceWorkflowOccurrenceRow[] = [];
 
     for (const binding of affectedBindings) {
       evaluatedBindingIds.push(binding.binding_id);
@@ -2056,6 +2087,7 @@ export async function reEvaluateAffectedBindingsAfterMappingRepair(
       refreshedIssues.push(...synced.refreshedIssues);
       resolvedIssues.push(...synced.resolvedIssues);
       openedTransitions.push(...synced.openedTransitions);
+      committedOccurrences.push(...synced.committedOccurrences);
     }
 
     return {
@@ -2070,6 +2102,7 @@ export async function reEvaluateAffectedBindingsAfterMappingRepair(
       refreshedIssues,
       resolvedIssues,
       openedTransitions,
+      committedOccurrences,
     };
   });
 }

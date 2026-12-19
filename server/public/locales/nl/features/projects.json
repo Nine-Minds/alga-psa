@@ -199,6 +199,7 @@
     "serviceHelp": "Wordt gebruikt voor tijdinvoer op dit project wanneer noch de taak noch de fase een service instelt."
   },
   "projectDetail": {
+    "permissionDenied": "U heeft geen toestemming om dit project te bekijken.",
     "allAgents": "Alle agenten",
     "primaryAssigneeOnly": "Toon alleen taken waarbij de geselecteerde agent de primaire toegewezen persoon is",
     "taskType": "Taaktype",

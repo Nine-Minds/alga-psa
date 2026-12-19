@@ -801,6 +801,8 @@ function buildCorrectionOpenedTransition(
     sequenceNumber: Number(history.sequence_number),
     transitionKind,
     issueCode: issue.issue_code,
+    severity: issue.severity,
+    scope: issue.scope,
     issueFingerprint: issue.issue_fingerprint,
     bindingId: issue.binding_id,
     clientId: issue.client_id,
@@ -819,6 +821,9 @@ function buildCorrectionOpenedTransition(
     occurredAt: isoOrNull(history.occurred_at) ?? '',
     summary: issue.summary,
     reason: history.reason,
+    blocksBilling: Boolean(issue.blocks_billing),
+    affectsQuantityMutation: Boolean(issue.affects_quantity_mutation),
+    affectsDerivedCharge: Boolean(issue.affects_derived_charge),
     evidenceRefs: asStrings(issue.evidence_refs),
     recordReferences,
   };
