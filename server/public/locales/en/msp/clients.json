@@ -2281,5 +2281,16 @@
       "finalization": "Upon finalization",
       "finalizationSummary": "On finalization ({{days}}d notice)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Subscriptions & Shared-Pool Allocations",
+    "description": "Client-scoped licence attributions and direct subscriptions. Unallocated pool residuals remain at pool level and are never attributed to a client.",
+    "loading": "Loading client subscriptions and allocations...",
+    "sharedPoolsHeading": "Shared-Pool Allocations",
+    "subscriptionsHeading": "Attributed Subscriptions",
+    "noPoolAllocations": "No shared-pool allocations are attributed to this client.",
+    "noSubscriptions": "No direct supplier subscriptions are mapped to this client.",
+    "attributed": "Attributed",
+    "ongoing": "Ongoing"
   }
 }

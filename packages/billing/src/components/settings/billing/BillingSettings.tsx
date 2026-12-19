@@ -21,7 +21,18 @@ import CostRatesSettings from './CostRatesSettings';
 import QuoteSettings from './QuoteSettings';
 import DefaultPaymentTermsSettings from './DefaultPaymentTermsSettings';
 import { PRICE_BOOK_FEATURE_FLAG } from '../../../lib/catalog/priceBookFlag';
+import { MARKETPLACE_CORE_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
 import { DefaultBillingSettingsProvider } from './DefaultBillingSettingsProvider';
+
+const MarketplacePricingPoliciesPanel = dynamic(
+  () =>
+    import('@product/billing/entry').then(
+      (mod) =>
+        (mod as unknown as { MarketplacePricingPoliciesPanel: React.ComponentType })
+          .MarketplacePricingPoliciesPanel
+    ),
+  { ssr: false }
+);
 
 // Payment Settings Skeleton Component
 const PaymentSettingsSkeleton: React.FC = () => {
@@ -88,7 +99,7 @@ const PaymentSettingsConfig = dynamic(
 );
 
 const DEFAULT_BILLING_SECTION = 'general';
-const billingSectionIds: readonly string[] = ['general', 'cost-rates', 'numbering', 'payments', 'price-books'];
+const billingSectionIds: readonly string[] = ['general', 'cost-rates', 'numbering', 'payments', 'price-books', 'pricing-policies'];
 
 // Numbering cards start collapsed (and remember the user's choice) so the
 // Numbering tab reads as a compact list of document types.
@@ -134,7 +145,15 @@ interface BillingSettingsProps {
 const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
   const { t } = useTranslation('msp/billing-settings');
   const priceBooksFlag = useFeatureFlag(PRICE_BOOK_FEATURE_FLAG);
-  const priceBooksEnabled = Boolean(priceBooksTab) && (typeof priceBooksFlag === 'boolean' ? priceBooksFlag : Boolean(priceBooksFlag?.enabled));
+  const marketplaceCoreFlag = useFeatureFlag(MARKETPLACE_CORE_FEATURE_FLAG, { defaultValue: false });
+  const marketplaceCoreEnabled =
+    typeof marketplaceCoreFlag === 'boolean'
+      ? marketplaceCoreFlag
+      : !marketplaceCoreFlag?.loading && !marketplaceCoreFlag?.error && Boolean(marketplaceCoreFlag?.enabled);
+  const priceBooksEnabled =
+    Boolean(priceBooksTab) &&
+    ((typeof priceBooksFlag === 'boolean' ? priceBooksFlag : Boolean(priceBooksFlag?.enabled)) ||
+      marketplaceCoreEnabled);
   const searchParams = useSearchParams();
   const sectionParam = searchParams?.get('section');
 
@@ -389,6 +408,13 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
           id: 'price-books',
           label: t('tabs.priceBooks', { defaultValue: 'Price books' }),
           content: priceBooksTab,
+        }]
+      : []),
+    ...(marketplaceCoreEnabled
+      ? [{
+          id: 'pricing-policies',
+          label: t('tabs.pricingPolicies', { defaultValue: 'Pricing policies' }),
+          content: <MarketplacePricingPoliciesPanel />,
         }]
       : []),
   ];

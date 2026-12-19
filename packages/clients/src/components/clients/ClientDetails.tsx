@@ -308,7 +308,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const { t } = useTranslation('msp/clients');
   // Field messages live under common:clients.validation.*, not this page's namespace.
   const { t: tValidation } = useTranslation('common');
-  const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration } = useClientCrossFeature();
+  const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration, renderClientMarketplaceAllocations } = useClientCrossFeature();
+  const marketplaceCoreFlag = useFeatureFlag('marketplace-core', { defaultValue: false });
+  const marketplaceCoreEnabled =
+    typeof marketplaceCoreFlag === 'boolean'
+      ? marketplaceCoreFlag
+      : !marketplaceCoreFlag?.loading && !marketplaceCoreFlag?.error && Boolean(marketplaceCoreFlag?.enabled);
   const { renderDocuments, getDocumentsByEntity } = useDocumentsCrossFeature();
   const [editedClient, setEditedClient] = useState<IClient>(() => ({
     ...client,
@@ -1778,6 +1783,17 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         </div>
       )
     },
+    ...(marketplaceCoreEnabled && shouldRenderPsaOnlyClientSurfaces && renderClientMarketplaceAllocations
+      ? [{
+          id: 'marketplace-allocations',
+          label: t('clientDetails.marketplaceAllocations', { defaultValue: 'Subscriptions & Allocations' }),
+          content: (
+            <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+              {renderClientMarketplaceAllocations({ clientId: client.client_id })}
+            </div>
+          ),
+        }]
+      : []),
     {
       id: 'contacts',
       label: t('clientDetails.contacts', { defaultValue: 'Contacts' }),

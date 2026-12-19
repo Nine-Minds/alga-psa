@@ -298,11 +298,56 @@ export const PRICE_BOOK_TARGETS = [
   'is_active',
 ] as const;
 
+/**
+ * Extended targets enabled when the `marketplace-core` feature flag is active:
+ * separates distributor wholesale/buy costs, suggested retail (MSRP reference
+ * only, never published as MSP sell price), and supplier offer identity/terms.
+ */
+export const MARKETPLACE_PRICE_BOOK_TARGETS = [
+  'wholesale_cost',
+  'wholesale_currency',
+  'suggested_retail',
+  'suggested_retail_currency',
+  'supplier_vendor',
+  'supplier_offer_code',
+  'supplier_offer_name',
+  'billing_term',
+  'commitment_term',
+  'cost_effective_date',
+] as const;
+
+export type MarketplacePriceBookTarget = (typeof MARKETPLACE_PRICE_BOOK_TARGETS)[number];
+
+export interface PriceBookMappingOptions {
+  /** Enable marketplace buy/retail/sell separation and supplier offer targets. */
+  includeMarketplace?: boolean;
+}
+
+export type PriceBookMonetaryDestinationKind =
+  | 'wholesale_cost'
+  | 'suggested_retail_reference'
+  | 'catalog_sell_price';
+
+export interface PriceBookMonetaryDestination {
+  header: string;
+  target: string;
+  destinationKind: PriceBookMonetaryDestinationKind;
+  currencyCode: string | null;
+  writesToCatalogSellPrice: boolean;
+  writesToSupplierOfferCost: boolean;
+}
+
 const PRICE_COLUMN_TARGET = /^price:([A-Z]{3})$/;
 
 /** True for a price book target, including `price:<CCY>` of a supported currency. */
-export function isPriceBookTarget(target: string): boolean {
+export function isPriceBookTarget(target: string, options: PriceBookMappingOptions = {}): boolean {
   if ((PRICE_BOOK_TARGETS as readonly string[]).includes(target)) return true;
+  if (
+    options.includeMarketplace &&
+    (MARKETPLACE_PRICE_BOOK_TARGETS as readonly string[]).includes(target)
+  ) {
+    return true;
+  }
   const match = PRICE_COLUMN_TARGET.exec(target);
   return match !== null && isSupportedCurrency(match[1]);
 }
@@ -311,6 +356,53 @@ export function isPriceBookTarget(target: string): boolean {
 export function priceColumnCurrency(target: string): string | null {
   const match = PRICE_COLUMN_TARGET.exec(target);
   return match ? match[1] : null;
+}
+
+/**
+ * Describes where each mapped monetary column writes before apply so billing
+ * admins can distinguish wholesale buy cost, reference-only suggested retail
+ * (MSRP), and published MSP catalogue sell prices.
+ */
+export function describePriceBookMonetaryDestinations(
+  mapping: Record<string, string>
+): PriceBookMonetaryDestination[] {
+  const destinations: PriceBookMonetaryDestination[] = [];
+  for (const [header, target] of Object.entries(mapping)) {
+    const currencyPrice = priceColumnCurrency(target);
+    if (target === 'price' || currencyPrice !== null) {
+      destinations.push({
+        header,
+        target,
+        destinationKind: 'catalog_sell_price',
+        currencyCode: currencyPrice,
+        writesToCatalogSellPrice: true,
+        writesToSupplierOfferCost: false,
+      });
+      continue;
+    }
+    if (target === 'wholesale_cost' || target === 'cost') {
+      destinations.push({
+        header,
+        target,
+        destinationKind: 'wholesale_cost',
+        currencyCode: null,
+        writesToCatalogSellPrice: false,
+        writesToSupplierOfferCost: true,
+      });
+      continue;
+    }
+    if (target === 'suggested_retail') {
+      destinations.push({
+        header,
+        target,
+        destinationKind: 'suggested_retail_reference',
+        currencyCode: null,
+        writesToCatalogSellPrice: false,
+        writesToSupplierOfferCost: false,
+      });
+    }
+  }
+  return destinations;
 }
 
 const PRICE_BOOK_ALIASES: AliasTable = {
@@ -367,17 +459,86 @@ const PRICE_BOOK_ALIASES: AliasTable = {
   enabled: 'is_active',
 };
 
-const CURRENCY_PRICE_HEADER = /^(?:price|rate|list_price|sell_price|unit_price)_([a-z]{3})$|^([a-z]{3})_(?:price|rate)$/;
+const MARKETPLACE_PRICE_BOOK_ALIASES: AliasTable = {
+  ...PRICE_BOOK_ALIASES,
+  // Wholesale / distributor buy price -> supplier offer dated cost evidence
+  wholesale: 'wholesale_cost',
+  wholesale_cost: 'wholesale_cost',
+  wholesale_price: 'wholesale_cost',
+  buy_price: 'wholesale_cost',
+  buy_cost: 'wholesale_cost',
+  dealer_cost: 'wholesale_cost',
+  partner_cost: 'wholesale_cost',
+  unit_cost: 'wholesale_cost',
+  cost: 'wholesale_cost',
+  wholesale_currency: 'wholesale_currency',
+  buy_currency: 'wholesale_currency',
+  cost_currency: 'wholesale_currency',
+  // Suggested retail (MSRP) -> labelled reference only, NEVER published as MSP sell price
+  msrp: 'suggested_retail',
+  suggested_retail: 'suggested_retail',
+  suggested_retail_price: 'suggested_retail',
+  retail_price: 'suggested_retail',
+  rrp: 'suggested_retail',
+  recommended_retail_price: 'suggested_retail',
+  erp: 'suggested_retail',
+  vendor_retail_price: 'suggested_retail',
+  msrp_currency: 'suggested_retail_currency',
+  suggested_retail_currency: 'suggested_retail_currency',
+  retail_currency: 'suggested_retail_currency',
+  // MSP sell price -> published catalogue price book
+  msp_sell_price: 'price',
+  msp_price: 'price',
+  sell_price: 'price',
+  customer_price: 'price',
+  list_price: 'price',
+  price: 'price',
+  unit_price: 'price',
+  rate: 'price',
+  // Supplier offer identity & terms
+  vendor: 'supplier_vendor',
+  vendor_name: 'supplier_vendor',
+  supplier: 'supplier_vendor',
+  supplier_name: 'supplier_vendor',
+  distributor: 'supplier_vendor',
+  distributor_name: 'supplier_vendor',
+  offer_code: 'supplier_offer_code',
+  supplier_offer_code: 'supplier_offer_code',
+  offer_sku: 'supplier_offer_code',
+  offer_id: 'supplier_offer_code',
+  external_offer_id: 'supplier_offer_code',
+  vendor_sku: 'supplier_offer_code',
+  supplier_sku: 'supplier_offer_code',
+  distributor_sku: 'supplier_offer_code',
+  offer_name: 'supplier_offer_name',
+  supplier_offer_name: 'supplier_offer_name',
+  offer_title: 'supplier_offer_name',
+  billing_term: 'billing_term',
+  billing_cycle: 'billing_term',
+  commitment_term: 'commitment_term',
+  term: 'commitment_term',
+  contract_term: 'commitment_term',
+  cost_effective_date: 'cost_effective_date',
+  effective_date: 'cost_effective_date',
+};
+
+const CURRENCY_PRICE_HEADER = /^(?:price|rate|list_price|sell_price|msp_sell_price|unit_price)_([a-z]{3})$|^([a-z]{3})_(?:price|rate|sell_price)$/;
 
 /** Map one normalized header to a price book target, or undefined. */
-export function priceBookTargetForHeader(header: string): string | undefined {
+export function priceBookTargetForHeader(
+  header: string,
+  options: PriceBookMappingOptions = {}
+): string | undefined {
   const normalized = normalizeHeader(header);
   const currency = CURRENCY_PRICE_HEADER.exec(normalized);
   if (currency) {
     const code = (currency[1] ?? currency[2]).toUpperCase();
     if (isSupportedCurrency(code)) return `price:${code}`;
   }
-  return PRICE_BOOK_ALIASES[normalized];
+  const aliases = options.includeMarketplace
+    ? MARKETPLACE_PRICE_BOOK_ALIASES
+    : PRICE_BOOK_ALIASES;
+  return aliases[normalized];
 }
 
 /**
@@ -386,17 +547,23 @@ export function priceBookTargetForHeader(header: string): string | undefined {
  * other targets use the first matching header. The caller's confirmed mapping
  * replaces this one entirely.
  */
-export async function inferPriceBookMapping(path: string): Promise<Record<string, string>> {
+export async function inferPriceBookMapping(
+  path: string,
+  options: PriceBookMappingOptions = {}
+): Promise<Record<string, string>> {
   const { headers, rows } = await streamSpreadsheet(path);
   for await (const _row of rows) { /* validate widths without retaining rows */ }
-  return inferPriceBookMappingFromHeaders(headers);
+  return inferPriceBookMappingFromHeaders(headers, options);
 }
 
-export function inferPriceBookMappingFromHeaders(headers: string[]): Record<string, string> {
+export function inferPriceBookMappingFromHeaders(
+  headers: string[],
+  options: PriceBookMappingOptions = {}
+): Record<string, string> {
   const mapping: Record<string, string> = {};
   const taken = new Set<string>();
   for (const header of headers) {
-    const target = priceBookTargetForHeader(header);
+    const target = priceBookTargetForHeader(header, options);
     if (!target || (target !== 'price' && !target.startsWith('price:') && taken.has(target))) continue;
     if (target !== 'price' && !target.startsWith('price:')) taken.add(target);
     mapping[header] = target;

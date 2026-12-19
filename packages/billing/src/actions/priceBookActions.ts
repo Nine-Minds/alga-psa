@@ -28,6 +28,7 @@ import {
   type PriceBookSummary,
 } from '../lib/catalog/priceBooks';
 import { PRICE_BOOK_FEATURE_FLAG } from '../lib/catalog/priceBookFlag';
+import { MARKETPLACE_CORE_FEATURE_FLAG } from '../lib/catalog/marketplaceFlag';
 import {
   isServiceCatalogPricingError,
   todayCalendarDate,
@@ -46,7 +47,10 @@ async function gate(
   tenant: string,
   requirements: Array<[string, string]>,
 ): Promise<PriceBookActionError | null> {
-  if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
+  if (
+    !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant })) &&
+    !(await featureFlags.isEnabled(MARKETPLACE_CORE_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))
+  ) {
     return actionError('Price books are not enabled for this account.', 'msp/billing-settings:priceBooks.errors.notEnabled');
   }
   for (const [resource, action] of requirements) {

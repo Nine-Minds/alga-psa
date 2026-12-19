@@ -10,6 +10,7 @@ import { featureFlags } from '@alga-psa/core/server';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
+import { MARKETPLACE_CORE_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
 
 export const runtime = 'nodejs';
@@ -23,7 +24,14 @@ export const runtime = 'nodejs';
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user?.tenant || !(await hasPermission(user, 'import_export', 'manage'))) return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
-  if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: user.tenant }))) return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
+  const flagContext = { userId: user.user_id, tenantId: user.tenant };
+  const [priceBookEnabled, marketplaceCoreEnabled] = await Promise.all([
+    featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, flagContext),
+    featureFlags.isEnabled(MARKETPLACE_CORE_FEATURE_FLAG, flagContext),
+  ]);
+  if (!priceBookEnabled && !marketplaceCoreEnabled) {
+    return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
+  }
   if (!(await hasPermission(user, 'billing', 'read'))) return NextResponse.json({ error: 'PRICE_BOOK_PERMISSION_DENIED' }, { status: 403 });
 
   const encodedName = request.headers.get('x-amp-file-name');
@@ -38,8 +46,17 @@ export async function POST(request: Request) {
     return await runWithTenant(user.tenant, async () => {
       await pipeline(Readable.fromWeb(request.body as never), meter, createWriteStream(inputPath, { mode: 0o600 }));
       const { inspectSpreadsheet } = await import('@alga-psa/migration-connectors/csv');
-      const inspection = await inspectSpreadsheet(inputPath, { sampleRows: 5 });
-      return NextResponse.json(inspection, { status: 200 });
+      const inspection = await inspectSpreadsheet(inputPath, {
+        sampleRows: 5,
+        includeMarketplace: marketplaceCoreEnabled,
+      });
+      return NextResponse.json(
+        {
+          ...inspection,
+          ...(marketplaceCoreEnabled ? { marketplaceEnabled: true } : {}),
+        },
+        { status: 200 }
+      );
     });
   } catch {
     return NextResponse.json({ error: 'AMP_SPREADSHEET_FAILED' }, { status: 400 });

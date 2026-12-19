@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -25,12 +26,34 @@ import {
   previewPriceBookImport,
   resumePriceBookImport,
   updatePriceBookJobConfiguration,
+  updatePriceBookMarketplaceAuthorityPolicy,
   type PriceBookImpactLine,
   type PriceBookImportPreview,
   type PriceBookImportReport,
   type PriceBookPreviewRow,
 } from '@/lib/migrations/priceBookImportActions';
 import type { CatalogPriceOutcome } from '@/lib/migrations/types';
+import type { MarketplaceCostSourceKind } from '@enterprise/lib/integrations/marketplace/catalogMappingContracts';
+import type {
+  MarketplaceMonetaryDestinationsBannerProps,
+  MarketplacePriceBookPreviewPanelProps,
+  MarketplaceSpreadsheetMonetaryDestination,
+} from '@enterprise/components/marketplace/MarketplacePriceBookPreviewPanel';
+
+const MarketplaceMonetaryDestinationsBanner = dynamic<MarketplaceMonetaryDestinationsBannerProps>(
+  () =>
+    import('@enterprise/components/marketplace/MarketplacePriceBookPreviewPanel').then(
+      (mod) => mod.MarketplaceMonetaryDestinationsBanner
+    ),
+  { ssr: false }
+);
+const MarketplacePriceBookPreviewPanel = dynamic<MarketplacePriceBookPreviewPanelProps>(
+  () =>
+    import('@enterprise/components/marketplace/MarketplacePriceBookPreviewPanel').then(
+      (mod) => mod.default
+    ),
+  { ssr: false }
+);
 
 type Step = 'upload' | 'map' | 'preview' | 'applying' | 'result';
 
@@ -40,9 +63,23 @@ interface Props {
   /** Called after an apply so the list of price books refreshes. */
   onApplied: () => void;
   savedJobId?: string | null;
+  /** Enabled when `marketplace-core` feature flag is active (off by default). */
+  marketplaceCoreEnabled?: boolean;
 }
 
 const TARGET_KEYS = ['item_kind', 'item_ref', 'sku', 'name', 'service_type', 'price', 'currency', 'cost', 'cost_currency', 'unit_of_measure', 'description', 'category', 'is_active'] as const;
+const MARKETPLACE_TARGET_KEYS = [
+  'wholesale_cost',
+  'wholesale_currency',
+  'suggested_retail',
+  'suggested_retail_currency',
+  'supplier_vendor',
+  'supplier_offer_code',
+  'supplier_offer_name',
+  'billing_term',
+  'commitment_term',
+  'cost_effective_date',
+] as const;
 const OUTCOME_VARIANT: Record<CatalogPriceOutcome, BadgeVariant> = {
   create: 'success', update: 'info', unchanged: 'default-muted', unmatched: 'warning', ambiguous: 'warning', conflict: 'error', invalid: 'error',
 };
@@ -55,9 +92,11 @@ const nextMonthBoundary = (): Date => {
   return new Date(now.getFullYear(), now.getMonth() + 1, 1);
 };
 
-export default function PriceBookImportDialog({ isOpen, onClose, onApplied, savedJobId = null }: Props): React.JSX.Element {
+export default function PriceBookImportDialog({ isOpen, onClose, onApplied, savedJobId = null, marketplaceCoreEnabled: marketplaceCoreEnabledProp = false }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const format = useCurrencyFormat();
+  const [serverMarketplaceEnabled, setServerMarketplaceEnabled] = React.useState(false);
+  const marketplaceCoreEnabled = marketplaceCoreEnabledProp || serverMarketplaceEnabled;
 
   const [step, setStep] = React.useState<Step>('upload');
   const [file, setFile] = React.useState<File | null>(null);
@@ -94,6 +133,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     setBusy(false);
     setStep('upload'); setFile(null); setName(''); setHeaders([]); setSampleRows([]); setMapping({});
     setJobId(null); setPreview(null); setReport(null); setError(null); setOutcomeFilter('all');
+    setServerMarketplaceEnabled(false);
     setEffectiveDate(nextMonthBoundary());
   };
   const close = () => { reset(); onClose(); };
@@ -106,13 +146,32 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
 
   const targets = React.useMemo(() => [
     ...TARGET_KEYS.map((key) => ({ value: key, label: t(`priceBooks.import.targets.${key}`, { defaultValue: key }) })),
+    ...(marketplaceCoreEnabled
+      ? MARKETPLACE_TARGET_KEYS.map((key) => ({
+          value: key,
+          label: t(`priceBooks.import.targets.${key}`, {
+            defaultValue: {
+              wholesale_cost: 'Wholesale / buy cost (Supplier offer)',
+              wholesale_currency: 'Wholesale currency',
+              suggested_retail: 'Suggested retail / MSRP (Reference only)',
+              suggested_retail_currency: 'Suggested retail currency',
+              supplier_vendor: 'Supplier / vendor name',
+              supplier_offer_code: 'Supplier offer SKU / code',
+              supplier_offer_name: 'Supplier offer name',
+              billing_term: 'Billing term',
+              commitment_term: 'Commitment term',
+              cost_effective_date: 'Cost effective date',
+            }[key],
+          }),
+        }))
+      : []),
     // Mapping choices come from tenant-supported currencies, not only headers
     // the inference recognized or currencies selected in another row.
     ...CURRENCY_OPTIONS.map(({ value }) => ({
       value: `price:${value}`,
       label: t('priceBooks.import.targets.priceIn', { defaultValue: 'Price in {{currency}}', currency: value }),
     })),
-  ], [t]);
+  ], [marketplaceCoreEnabled, t]);
 
   const inspect = async () => {
     if (!file) return;
@@ -124,6 +183,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       if (!response.ok) throw new Error(body.error ?? 'AMP_SPREADSHEET_FAILED');
       if (generation !== responseGeneration.current) return;
       setHeaders(body.headers); setSampleRows(body.sampleRows); setMapping(body.mapping);
+      if (body.marketplaceEnabled === true) setServerMarketplaceEnabled(true);
       setStep('map');
     } catch {
       if (generation !== responseGeneration.current) return;
@@ -206,6 +266,25 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       const saved = await updatePriceBookJobConfiguration(jobId, { services: { serviceTypeId, billingMethod }, products: { serviceTypeId } });
       if (generation !== responseGeneration.current) return;
       if ('error' in saved) setError(saved.error); else await loadPreview(jobId, false, generation);
+    } catch (caught) {
+      if (generation === responseGeneration.current) setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      if (generation === responseGeneration.current) setBusy(false);
+    }
+  };
+
+  const saveMarketplaceAuthorityAndRefresh = async (patch: {
+    defaultCostAuthorityPolicy?: MarketplaceCostSourceKind | null;
+    rowAuthorityPolicies?: Record<string, MarketplaceCostSourceKind>;
+  }) => {
+    if (!jobId) return;
+    const generation = responseGeneration.current;
+    setBusy(true); setError(null);
+    try {
+      const saved = await updatePriceBookMarketplaceAuthorityPolicy(jobId, patch);
+      if (generation !== responseGeneration.current) return;
+      if ('error' in saved) setError(saved.error);
+      else await loadPreview(jobId, false, generation);
     } catch (caught) {
       if (generation === responseGeneration.current) setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -304,7 +383,44 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
   const hasName = name.trim().length > 0;
   const mappedTargets = new Set(Object.values(mapping));
   const hasPriceColumn = [...mappedTargets].some((value) => value === 'price' || value.startsWith('price:'));
+  const hasWholesaleColumn = marketplaceCoreEnabled && (mappedTargets.has('wholesale_cost') || mappedTargets.has('cost'));
+  const hasMonetaryColumn = hasPriceColumn || hasWholesaleColumn;
   const hasKeyColumn = ['item_ref', 'sku', 'name'].some((value) => mappedTargets.has(value));
+  const mappedMonetaryDestinations = React.useMemo<MarketplaceSpreadsheetMonetaryDestination[]>(() => {
+    if (!marketplaceCoreEnabled) return [];
+    const results: MarketplaceSpreadsheetMonetaryDestination[] = [];
+    for (const [header, target] of Object.entries(mapping)) {
+      if (target === 'price' || target.startsWith('price:')) {
+        results.push({
+          header,
+          target,
+          destinationKind: 'catalog_sell_price',
+          currencyCode: target.startsWith('price:') ? target.slice(6) : null,
+          writesToCatalogSellPrice: true,
+          writesToSupplierOfferCost: false,
+        });
+      } else if (target === 'wholesale_cost' || target === 'cost') {
+        results.push({
+          header,
+          target,
+          destinationKind: 'wholesale_cost',
+          currencyCode: null,
+          writesToCatalogSellPrice: false,
+          writesToSupplierOfferCost: true,
+        });
+      } else if (target === 'suggested_retail') {
+        results.push({
+          header,
+          target,
+          destinationKind: 'suggested_retail_reference',
+          currencyCode: null,
+          writesToCatalogSellPrice: false,
+          writesToSupplierOfferCost: false,
+        });
+      }
+    }
+    return results;
+  }, [mapping, marketplaceCoreEnabled]);
 
   const rowColumns: ColumnDefinition<PriceBookPreviewRow>[] = [
     // Explicit widths (with minWidth on the wide columns) so every column, Outcome included,
@@ -422,12 +538,15 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
                 ignoreColumn: t('priceBooks.import.map.ignore', { defaultValue: 'Ignore' }),
               }}
             />
-            {(!hasPriceColumn || !hasKeyColumn) && (
+            {marketplaceCoreEnabled && mappedMonetaryDestinations.length > 0 && (
+              <MarketplaceMonetaryDestinationsBanner destinations={mappedMonetaryDestinations} />
+            )}
+            {(!hasMonetaryColumn || !hasKeyColumn) && (
               <Alert id="price-book-import-map-warning" variant="warning"><AlertDescription>{t('priceBooks.import.map.required', { defaultValue: 'Map a price column and at least one of SKU, name or item ref.' })}</AlertDescription></Alert>
             )}
             <div className="flex justify-between">
               <Button id="price-book-import-back-upload" variant="outline" onClick={() => setStep('upload')}>{t('priceBooks.import.back', { defaultValue: 'Back' })}</Button>
-              <Button id="price-book-import-upload" onClick={upload} disabled={busy || !hasPriceColumn || !hasKeyColumn}>{t('priceBooks.import.map.preview', { defaultValue: 'Preview' })}</Button>
+              <Button id="price-book-import-upload" onClick={upload} disabled={busy || !hasMonetaryColumn || !hasKeyColumn}>{t('priceBooks.import.map.preview', { defaultValue: 'Preview' })}</Button>
             </div>
           </div>
         )}
@@ -487,9 +606,34 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
               ))}
             </div>
 
+            {marketplaceCoreEnabled && preview.marketplacePreview && (
+              <MarketplacePriceBookPreviewPanel
+                preview={preview.marketplacePreview}
+                busy={busy}
+                onSelectDefaultAuthority={(policy) =>
+                  void saveMarketplaceAuthorityAndRefresh({ defaultCostAuthorityPolicy: policy })
+                }
+                onSelectRowAuthority={(sourceRow, policy) =>
+                  void saveMarketplaceAuthorityAndRefresh({
+                    rowAuthorityPolicies: { [String(sourceRow)]: policy },
+                  })
+                }
+              />
+            )}
+
             <div className="flex justify-between">
               <Button id="price-book-import-back-map" variant="outline" onClick={() => setStep('map')}>{t('priceBooks.import.back', { defaultValue: 'Back' })}</Button>
-              <Button id="price-book-apply" onClick={apply} disabled={busy || jobBlockers.length > 0}>{t('priceBooks.import.apply', { defaultValue: 'Apply price book' })}</Button>
+              <Button
+                id="price-book-apply"
+                onClick={apply}
+                disabled={
+                  busy ||
+                  jobBlockers.length > 0 ||
+                  Boolean(marketplaceCoreEnabled && preview.marketplacePreview?.hasUnresolvedAuthorityConflicts)
+                }
+              >
+                {t('priceBooks.import.apply', { defaultValue: 'Apply price book' })}
+              </Button>
             </div>
           </div>
         )}

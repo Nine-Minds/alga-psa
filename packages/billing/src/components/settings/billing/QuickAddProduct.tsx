@@ -3,6 +3,24 @@
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { MARKETPLACE_CORE_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
+
+const ProductMarketplacePanel = dynamic(
+  () =>
+    import('@product/billing/entry').then(
+      (mod) =>
+        (
+          mod as unknown as {
+            ProductMarketplacePanel: React.ComponentType<{
+              serviceId: string;
+              onCatalogPriceApplied?: () => void;
+            }>;
+          }
+        ).ProductMarketplacePanel
+    ),
+  { ssr: false }
+);
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -86,6 +104,11 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
   // S41 / F064: the Requestable toggle only exists with `asset-checkout` on.
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutEnabled = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
+  const marketplaceCoreFlagState = useFeatureFlag(MARKETPLACE_CORE_FEATURE_FLAG, { defaultValue: false });
+  const marketplaceCoreEnabled =
+    !marketplaceCoreFlagState.loading &&
+    !marketplaceCoreFlagState.error &&
+    Boolean(marketplaceCoreFlagState.enabled);
   const defaultAssetTypeOptions = useBuiltinAssetTypeOptions();
   const { money } = useCurrencyFormat();
   const isEditMode = !!product;
@@ -1394,6 +1417,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               )}
             </div>
           )}
+
+          {marketplaceCoreEnabled &&
+            isEditMode &&
+            product?.service_id &&
+            (product.item_kind ?? 'product') === 'product' && (
+              <ProductMarketplacePanel
+                serviceId={product.service_id}
+                onCatalogPriceApplied={onProductAdded}
+              />
+            )}
 
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">

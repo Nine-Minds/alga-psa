@@ -291,3 +291,35 @@ The release gate is a draft and final invoice replay plus a real workflow run us
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
   - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**
+
+
+### Slice S17 — Billing Admins Map Supplier Offers, Set Price Rules, and Preview Contract Bindings (F033, F034, T017)
+
+- **Release posture:** Feature-flagged behind `marketplace-core` (registered in `DEFAULT_BOOLEAN_FLAGS` as `false`, bootstrapped in `rootFeatureFlagBootstrap.ts`, documented in `docs/features/feature-flags.md`) and strictly behind the `ee/` Enterprise boundary with inert CE stubs in `packages/ee/src/` and `@product/billing/entry` (`oss/entry.tsx` returning `null`). Zero new database migrations required (reuses S1–S8 tables directly).
+- **Implementation files:**
+  - Feature flag & docs: `packages/core/src/lib/featureFlagRuntime.ts`, `packages/billing/src/lib/catalog/marketplaceFlag.ts`, `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts`, `server/src/lib/feature-flags/rootFeatureFlagBootstrap.test.ts`, `docs/features/feature-flags.md`.
+  - Extended Price Book CSV/XLSX import (buy/wholesale cost → S4 supplier offer cost, suggested retail / MSRP → labelled reference-only never published as MSP sell price, MSP sell price → catalogue price book; competing CSV-vs-API source-of-authority choice while preserving both observations):
+    - `packages/migration-connectors/src/csv/{mapping.ts,priceBook.ts,convert.ts,index.ts}`
+    - `ee/server/src/lib/integrations/marketplace/spreadsheetImportService.ts` + CE stub `packages/ee/src/lib/integrations/marketplace/spreadsheetImportService.ts`
+    - `packages/jobs/src/lib/migrations/types.ts`, `packages/jobs/src/lib/migrations/apply/enterpriseMarketplaceSpreadsheetBridge.ts`, `packages/jobs/src/lib/migrations/apply/MigrationDomainApplier.ts`
+    - `packages/billing/src/actions/priceBookActions.ts`, `server/src/app/api/migrations/price-books/{route.ts,inspect/route.ts}`, `server/src/lib/migrations/{migrationActions.ts,priceBookImportActions.ts}`, `server/src/components/settings/billing/{PriceBookImportDialog.tsx,PriceBooksTab.tsx}`, `server/src/app/msp/settings/billing/BillingSettingsBody.tsx`
+  - EE server actions & CE inert stubs:
+    - `ee/server/src/lib/actions/marketplace/{marketplaceCatalogActions.ts,marketplaceClientAndContractActions.ts}`
+    - `packages/ee/src/lib/actions/marketplace/{marketplaceCatalogActions.ts,marketplaceClientAndContractActions.ts}`
+  - EE UI components, CE inert stubs, mount points & i18n:
+    - `ee/server/src/components/marketplace/{marketplaceFormatting.ts,MarketplacePricingPoliciesPanel.tsx,ProductMarketplacePanel.tsx,MarketplacePriceBookPreviewPanel.tsx,ClientMarketplaceAllocationsPanel.tsx,ContractItemMarketplacePanel.tsx}`
+    - `packages/ee/src/components/marketplace/{MarketplacePricingPoliciesPanel.tsx,ProductMarketplacePanel.tsx,MarketplacePriceBookPreviewPanel.tsx,ClientMarketplaceAllocationsPanel.tsx,ContractItemMarketplacePanel.tsx}`
+    - `packages/product-billing/{ee,oss}/entry.tsx`
+    - Mounts (all flag-gated behind `marketplace-core`, default off): `BillingSettings.tsx` (Price Books reachability + Pricing policies tab), `QuickAddProduct.tsx` (edit mode supplier offers, cost authority, manual cost, product pricing rules & catalogue preview/apply), `ClientDetails.tsx` via cycle-free `ClientCrossFeatureContext.tsx` + `MspClientCrossFeatureProvider.tsx` + `WorkspaceProviders.tsx` (client-scoped subscriptions & shared-pool allocations with held conflicts, zero cross-client leak or residual attribution), `ContractDetail.tsx` & `ContractLines.tsx` (strictly client-contract-scoped binding, independent pricing controls, and first-eligible-period combined reconciliation + pricing preview & idempotent apply).
+    - English locales: `server/public/locales/en/msp/{billing-settings.json,clients.json,contracts.json}`.
+  - Tests: `packages/migration-connectors/tests/marketplacePriceBook.test.ts`, `server/src/test/unit/integrations/marketplaceS17Ui.test.tsx`, `server/src/test/unit/integrations/marketplaceS17ActionsAuth.test.ts`, `server/src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts` (T017).
+- **Notes for downstream slices (S16, S18):**
+  - `MARKETPLACE_CORE_FEATURE_FLAG` lives in its own module `packages/billing/src/lib/catalog/marketplaceFlag.ts` (separate from `priceBookFlag.ts`) so existing unit tests mocking `priceBookFlag` with only `PRICE_BOOK_FEATURE_FLAG` remain untouched.
+  - Standalone component tests render `PriceBookImportDialog`, `PriceBooksTab`, and `ContractLines` without `<SessionProvider />`, so `marketplaceCoreEnabled` is evaluated in parent containers (`BillingSettingsBody`, `ContractDetail`) and passed down as an optional boolean prop defaulting to `false`.
+- **Verification results:**
+  - Real PostgreSQL integration suites (`REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts src/test/integration/marketplacePoolAllocation.integration.test.ts src/test/integration/marketplacePricingPublication.integration.test.ts src/test/integration/marketplaceContractBindings.integration.test.ts --coverage.enabled=false`) — **4 files / 20 tests passed** (including full T017 import → competing CSV/API authority → product & contract pricing policies → client-scoped allocations → contract binding reconciliation preview with holds → idempotent double-apply equality assertions, plus S5/T005, S7/T007, S8/T008).
+  - Server unit & component suites (`marketplaceS17ActionsAuth.test.ts`, `marketplaceS17Ui.test.tsx`, `rootFeatureFlagBootstrap.test.ts`, `marketplaceProviderRegistry.test.ts`, `PriceBookImportDialog.recovery.test.tsx`, `PriceBooksTab.i18n.test.tsx`, `priceBookUploadLimits.test.ts`, `marketplaceContractBindings.test.ts`, `marketplacePricingPublication.test.ts`) — **9 files / 71 tests passed**.
+  - Migration-connectors tests & typecheck (`npm -w packages/migration-connectors run test -- tests/priceBook.test.ts tests/priceBookStreaming.test.ts tests/marketplacePriceBook.test.ts && npm -w packages/migration-connectors run typecheck`) — **3 files / 22 tests passed**, typecheck **passed**.
+  - Billing unit & CE contract suites (`enterpriseMarketplaceBridge.ceContract.test.ts`, `ContractDetail.featureFlag.test.tsx`, `contractLines.productPricing.test.tsx`) — **3 files / 26 tests passed**.
+  - Guards: `npm run guard:ee-import-counterparts` (**passed**, 13,595 production source files checked) and `npm run guard:citus-sql` (**passed**).
+  - Builds & typechecks: `packages/core`, `packages/clients`, `packages/billing` rebuilt cleanly; `server`, `ee/server`, `packages/billing`, `packages/clients`, `packages/core`, `packages/migration-connectors`, and CE stubs (`packages/ee/src/lib/integrations/marketplace/*`) typechecks all **passed**.

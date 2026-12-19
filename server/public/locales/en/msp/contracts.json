@@ -3310,5 +3310,10 @@
     "clientPeriodWithRate": "Bill bundle {{rate}} every {{cycle}} (client schedule)",
     "clientPeriod": "Bill every {{cycle}} (client schedule)",
     "bundleRateScope": "Bundle rates exclude unit-priced services. Those services are charged separately on the selected schedule."
+  },
+  "marketplaceBinding": {
+    "title": "Marketplace Quantity Binding & Pricing Rules",
+    "subtitle": "Scoped strictly to this client contract assignment ({{currency}}). Quantity authority and pricing policy are configured independently.",
+    "loading": "Loading marketplace binding & pricing controls..."
   }
 }

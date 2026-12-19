@@ -527,6 +527,7 @@ describe('Community Edition marketplace stub counterpart', () => {
       'reconciliationEngine.ts',
       'registry.ts',
       'runner.ts',
+      'spreadsheetImportService.ts',
     ]);
     for (const file of files) {
       const content = fs.readFileSync(path.join(stubDir, file), 'utf8');

@@ -32,10 +32,16 @@ import { refreshMeetingRecordings } from '@alga-psa/scheduling/actions/onlineMee
 import { getClientSoftwareSummary } from '@alga-psa/assets/actions/softwareActions';
 import { hasAssetAuditReadAccess } from '@alga-psa/assets/actions/assetAuditActions';
 
-export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegration }: {
+export function MspClientCrossFeatureProvider({
+  children,
+  clientCoManagedIntegration,
+  clientMarketplaceAllocations,
+}: {
   children: ReactNode;
   /** App-owned co-managed integration injected from the server workspace, never imported here. */
   clientCoManagedIntegration?: RenderClientCoManagedIntegration;
+  /** App-owned EE marketplace allocations panel injected from WorkspaceProviders. */
+  clientMarketplaceAllocations?: (props: { clientId: string }) => ReactNode;
 }) {
   const openTicketDetails = useTicketDetailsDrawer();
   const openOpportunityDetails = useOpportunityDetailsDrawer();
@@ -245,6 +251,7 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
       refreshMeetingRecordings,
       getSlaPolicies,
       renderClientCoManagedIntegration: clientCoManagedIntegration,
+      renderClientMarketplaceAllocations: clientMarketplaceAllocations,
     }),
     [
       renderQuickAddTicket,
@@ -270,6 +277,7 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
       refreshMeetingRecordings,
       getSlaPolicies,
       clientCoManagedIntegration,
+      clientMarketplaceAllocations,
     ]
   );
 

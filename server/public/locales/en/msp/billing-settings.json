@@ -6,7 +6,8 @@
     "tax": "Tax",
     "payments": "Payments",
     "costRates": "Cost Rates",
-    "priceBooks": "Price books"
+    "priceBooks": "Price books",
+    "pricingPolicies": "Pricing policies"
   },
   "general": {
     "currency": {
@@ -2118,6 +2119,34 @@
       "notConfigured": "AlgaPay is not configured for this installation.",
       "remote": "AlgaPay could not be reached or refused the request. No changes were made.",
       "failed": "The AlgaPay action failed."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "Marketplace core is not enabled for this account.",
+      "permissionDenied": "Permission denied for marketplace configuration."
+    },
+    "policies": {
+      "title": "Marketplace Pricing Policies",
+      "description": "Reusable append-only pricing rules for markup, target gross margin, fixed rate, or catalogue price publication.",
+      "showArchived": "Show archived policies",
+      "loading": "Loading pricing policies...",
+      "autoApply": "Auto-apply",
+      "actions": {
+        "new": "New pricing policy",
+        "newVersion": "New version",
+        "archive": "Archive",
+        "createPolicy": "Create policy",
+        "saveVersion": "Append version"
+      }
+    },
+    "product": {
+      "title": "Supplier Offers & Marketplace Pricing",
+      "subtitle": "Map multiple distributor SKUs and terms to this product, choose cost authority when sources compete, and preview rule-driven sell prices.",
+      "loading": "Loading supplier offers & pricing rules...",
+      "actions": {
+        "linkOffer": "Link supplier offer"
+      }
     }
   }
 }

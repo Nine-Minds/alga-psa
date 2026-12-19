@@ -69,6 +69,10 @@
       "types": "./src/lib/catalog/priceBookFlag.ts",
       "import": "./dist/lib/catalog/priceBookFlag.mjs"
     },
+    "./lib/catalog/marketplaceFlag": {
+      "types": "./src/lib/catalog/marketplaceFlag.ts",
+      "import": "./dist/lib/catalog/marketplaceFlag.mjs"
+    },
     "./lib/catalog/productCatalogCore": {
       "types": "./src/lib/catalog/productCatalogCore.ts",
       "import": "./dist/lib/catalog/productCatalogCore.mjs"

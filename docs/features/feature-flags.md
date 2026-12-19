@@ -448,6 +448,25 @@ Keys are matched whole: `co-managed-seat:off` closes the seat shape for every te
 and leaves `co-managed` as it was, and `co-managed:off` does not close `co-managed-seat`. `NEXT_PUBLIC_FORCE_CAPABILITIES` is a dev/CI fallback for the browser only when
 the bootstrap key is absent, and is ignored in production builds.
 
+### 15. `marketplace-core`
+Controls access to the Enterprise Marketplace and Subscription Core billing-admin UI surfaces (off by default).
+
+**Affected Areas:**
+- **Product Detail / Edit (`ProductsManager` / `QuickAddProduct`):**
+  - Linked supplier offers, dated wholesale costs, source-of-authority policy selection (`provider_api`, `csv_import`, `statement`, `manual`), attributed dated manual cost entry, active product pricing policy assignment, and catalogue price publication preview/apply.
+- **Billing Settings:**
+  - Reusable MSP pricing policy management (`markup`, `target_margin`, `fixed_rate`, `catalog_price`, append-only versions, archiving).
+  - Price Books tab & extended CSV/XLSX import (`PriceBookImportDialog`, `/api/migrations/price-books*`, `priceBookImportActions`) with explicitly labelled wholesale buy cost, suggested retail (MSRP reference-only), and MSP sell price destinations, plus competing cost source-of-authority resolution.
+- **Client Detail (`ClientDetails`):**
+  - Client-scoped attributed subscriptions and shared-pool allocations view (including held-conflict notices without exposing other clients' shares or attributing pool residual).
+- **Contract Detail / Contract Lines (`ContractDetail` / `ContractLines`):**
+  - Client-contract-scoped quantity authority binding (`cost_only`, `contracted`, `procured`, `assigned`), independent pricing policy controls (inherit product policy, contract-item policy override, or fixed-rate agreement), and first-eligible-period billing impact preview & idempotent apply.
+
+**Behavior:**
+- **When disabled (default):** Existing product catalog, Price Book CSV import, Client Detail, and Contract Detail/Lines screens render and behave identically to before without marketplace panels, tabs, or extra spreadsheet columns.
+- **When enabled (Pro/Enterprise edition only):** Billing admins gain access to the marketplace configuration, extended spreadsheet import, client allocations, and contract-item preview/apply surfaces subject to RBAC and client-scope permissions. Community Edition builds keep all marketplace surfaces inert regardless of flag state.
+- **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_CORE=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-core:true` / `DISABLE_FEATURE_FLAGS=true`.
+
 ## Implementation Details
 
 ### User Identification
