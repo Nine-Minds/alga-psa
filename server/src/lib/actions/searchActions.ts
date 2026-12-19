@@ -6,22 +6,7 @@ import { createTenantKnex } from '@alga-psa/db';
 import { withProjectSearchAccess } from '@alga-psa/search/projectSearchAccess';
 import { coManagedBrowserActor } from '../co-managed/browserActor';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
-
-import {
-  resolveSearchAclPrincipal,
-  verifyResultVisibility,
-} from '@alga-psa/search/acl';
-import {
-  countSearchMatches,
-  runSearchTypeaheadQuery,
-} from '@alga-psa/search/query';
-import {
-  filterTypesByPermission,
-  resolveAllowedTypes,
-  resolveClientAccess,
-  runAppSearch,
-  toSearchResultRow,
-} from '@alga-psa/search/runAppSearch';
+import { runAppSearch, runAppTypeahead } from '@alga-psa/search/runAppSearch';
 import {
   SearchRateLimitError,
   searchAppInputSchema,
@@ -130,21 +115,12 @@ export const searchAppTypeaheadAction = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     const { visibleHits, totalCount } = await withProjectSearchAccess(knex, tenant, user, () => coManagedSearchAuthentication(user, tenant), async (accessKnex, searchIndex) => {
-      const requestedTypes = resolveAllowedTypes(parsedInput.types);
-      const clientAccess = resolveClientAccess(user);
-      const acl = await resolveSearchAclPrincipal(accessKnex, user, clientAccess);
-      const allowedTypes = filterTypesByPermission(requestedTypes, acl.permissions);
-
-      // Typeahead and its count read the same admitted relation as the full search.
-      const [hits, count] = await Promise.all([
-        runSearchTypeaheadQuery({ knex: accessKnex, tenant, query: parsedInput.query, allowedTypes, cursor: parsedInput.cursor, acl, searchIndex }),
-        countSearchMatches({ knex: accessKnex, tenant, query: parsedInput.query, allowedTypes, acl, searchIndex }),
-      ]);
-      return { visibleHits: await verifyResultVisibility(accessKnex, acl, hits), totalCount: count };
+      const result = await runAppTypeahead(accessKnex, tenant, user, parsedInput, searchIndex);
+      return { visibleHits: result.results, totalCount: result.totalCount };
     });
     const result: SearchTypeaheadResult = {
       results: visibleHits.slice(0, 5).map((hit) => ({
-        ...toSearchResultRow(hit),
+        ...hit,
         snippet: undefined,
       })),
       totalCount,

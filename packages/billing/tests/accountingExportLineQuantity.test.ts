@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { currencyFractionDigits, minorUnitsToUnitPriceText } from '@alga-psa/core';
 import { reconcileExportLineQuantity } from '../src/adapters/accounting/exportLineQuantity';
 
 const qbo = (quantity: unknown, unitPriceCents: number | null, amountCents: number) =>
@@ -66,5 +67,96 @@ describe('reconcileExportLineQuantity', () => {
         }
       }
     }
+  });
+});
+
+
+describe('authoritative fixed-plan seat quantities', () => {
+  const seats = (quantity: unknown, rate: number | null, amount: number, digits = 2, amountDigits = 0) =>
+    reconcileExportLineQuantity({ quantity, unitPriceCents: rate, amountCents: amount,
+      maxQuantityDecimals: 6, authoritativeQuantity: true, maxUnitPriceFractionDigits: digits,
+      lineAmountFractionDigits: amountDigits });
+
+  it('keeps divisible allocations and derives a price for non-divisible allocations', () => {
+    expect(seats('4', 1400, 5600)).toEqual({ quantity: 4, unitPriceCents: 1400, strategy: 'stored' });
+    expect(seats('4', 1400, 5599)).toEqual({ quantity: 4, unitPriceCents: 1399.75, strategy: 'repriced' });
+    expect(seats(1, 1400, 5599)).toEqual({ quantity: 1, unitPriceCents: 5599, strategy: 'repriced' });
+  });
+
+  it('falls back when the price precision cannot reproduce the amount', () => {
+    expect(seats(4, 1400, 5599, 0)).toEqual({ quantity: 1, unitPriceCents: 5599, strategy: 'lump' });
+    expect(seats(1000000, 1, 5599, 2)).toEqual({ quantity: 1, unitPriceCents: 5599, strategy: 'lump' });
+    expect(seats(1000000, 1, 5599, 5)).toEqual({ quantity: 1, unitPriceCents: 5599, strategy: 'lump' });
+    expect(seats(1000000, 1, 5600, 5)).toEqual({ quantity: 1000000, unitPriceCents: 0.0056, strategy: 'repriced' });
+  });
+
+  it('uses currency-relative precision, including whole yen', () => {
+    expect(seats(4, 1400, 5599, 4, 2)).toEqual({ quantity: 4, unitPriceCents: 1399.75, strategy: 'repriced' });
+    expect(seats(3, 1866, 5599, 4, 2)).toEqual({ quantity: 3, unitPriceCents: 1866.3333, strategy: 'repriced' });
+  });
+
+  it.each([[105, 2], [1050, 3], [105000, 5]])(
+    'lumps ambiguous half-cent products for %i seats at %i fractional minor-unit digits',
+    (quantity, digits) => {
+      for (const amount of [913, -913]) {
+        expect(seats(quantity, null, amount, digits)).toEqual({
+          quantity: 1, unitPriceCents: amount, strategy: 'lump',
+        });
+      }
+    },
+  );
+
+  it('reconciles JPY at the target two-decimal amount precision', () => {
+    // 600 × 9.3317 rounds to 5599 yen, but the target calculates 5599.02.
+    expect(seats(600, 9, 5599, 4, 2)).toEqual({ quantity: 1, unitPriceCents: 5599, strategy: 'lump' });
+    expect(seats(600, 9, 5599, 5, 2)).toEqual({ quantity: 600, unitPriceCents: 9.33167, strategy: 'repriced' });
+    expect(seats(600000, 0, 5599, 7, 2)).toEqual({ quantity: 1, unitPriceCents: 5599, strategy: 'lump' });
+  });
+
+  it.each([[99, 1], [990, 2], [99000, 4]])(
+    'preserves both BHD precision and target precision for %i seats', (quantity, digits) => {
+      for (const amount of [5596, -5596, 5599, -5599]) {
+        // 5596 crosses the target rounding boundary; 5599 stays in that
+        // interval but still changes the currency's minor-unit allocation.
+        expect(seats(quantity, Math.round(amount / quantity), amount, digits, -1))
+          .toEqual({ quantity: 1, unitPriceCents: amount, strategy: 'lump' });
+      }
+      expect(seats(8, 700, 5596, digits, -1))
+        .toEqual({ quantity: 8, unitPriceCents: 699.5, strategy: 'repriced' });
+    },
+  );
+
+  it.each([[11, 5595], [9, -5595]])(
+    'rejects a BHD product that preserves minor units but crosses the target boundary (%i seats, %i minor units)',
+    (quantity, amount) => {
+      expect(seats(quantity, null, amount, 1, -1))
+        .toEqual({ quantity: 1, unitPriceCents: amount, strategy: 'lump' });
+    },
+  );
+
+  it('never substitutes a fractional seat count, but leaves unflagged behavior unchanged', () => {
+    expect(qbo(4, 1400, 5599).strategy).toBe('derived');
+    expect(seats(4, 1400, 5599).quantity).toBe(4);
+    expect(seats(4, null, 5599).quantity).toBe(4);
+    for (const quantity of [0, -4, null, 'bad', Infinity]) {
+      expect(seats(quantity, 1400, 5599)).toEqual({ quantity: 1, unitPriceCents: 5599, strategy: 'lump' });
+    }
+  });
+});
+
+
+describe('fractional export rate formatting', () => {
+  it.each([
+    ['USD', 1399.75, 4, '13.9975'],
+    ['USD', -1399.75, 5, '-13.9975'],
+    ['JPY', 1399.75, 4, '1399.75'],
+    ['BHD', 1399.75, 5, '1.39975'],
+  ])('formats %s without losing fractional minor units', (currency, value, precision, expected) => {
+    expect(minorUnitsToUnitPriceText(value, currency, precision)).toBe(expected);
+    const line = reconcileExportLineQuantity({ quantity: 4, unitPriceCents: 1400, amountCents: 5599,
+      maxQuantityDecimals: 4, authoritativeQuantity: true,
+      maxUnitPriceFractionDigits: precision - currencyFractionDigits(currency) });
+    const rate = Number(minorUnitsToUnitPriceText(line.unitPriceCents, currency, precision));
+    expect(Math.round(line.quantity * rate * 10 ** currencyFractionDigits(currency))).toBe(5599);
   });
 });

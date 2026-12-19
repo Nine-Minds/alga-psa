@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useCallback, useMemo } from 'react';
+import { LazyQuickAddTicket as QuickAddTicket, LazyTicketDetails as TicketDetails } from '../lazy';
 import type { TicketIntegrationContextType } from '@alga-psa/projects/context/TicketIntegrationContext';
 import { getTicketsForList, deleteTicket as deleteTicketAction } from '@alga-psa/tickets/actions/ticketActions';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { getTicketCategories } from '@alga-psa/tickets/actions/ticketCategoryActions';
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
-import { QuickAddTicket } from '@alga-psa/tickets/components/QuickAddTicket';
 import { renderQuickAddAssetPicker } from '../tickets/renderQuickAddAssetPicker';
-import TicketDetails from '@alga-psa/tickets/components/ticket/TicketDetails';
 import { ticketDetailsInitialProps } from '../tickets/ticketDetailsInitialProps';
 import CategoryPicker from '@alga-psa/tickets/components/CategoryPicker';
 import { PrioritySelect } from '@alga-psa/ui/components';
@@ -50,7 +49,6 @@ export function useTicketIntegrationValue(): TicketIntegrationContextType {
           boardOptions={ticketData.options.board}
           priorityOptions={ticketData.options.priority}
           initialCategories={ticketData.categories}
-          initialClients={ticketData.clients}
           initialLocations={ticketData.locations}
           initialAgentSchedules={ticketData.agentSchedules}
           initialUserMap={ticketData.userMap}

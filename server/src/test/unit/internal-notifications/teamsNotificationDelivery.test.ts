@@ -359,9 +359,19 @@ describe('Teams notification delivery', () => {
     const cases = [
       {
         notification: makeNotification({
-          template_name: 'ticket-comment-added-client',
+          template_name: 'ticket-comment-added',
           title: 'Ticket #1002 received a customer reply',
           link: '/msp/tickets/ticket-2',
+          metadata: { authorType: 'client' },
+        }),
+        expectedCategory: 'customer_reply',
+        expectedActivityType: 'customerReplyReceived',
+      },
+      {
+        notification: makeNotification({
+          template_name: 'ticket-board-customer-reply',
+          title: 'Ticket #1002b received a board customer reply',
+          link: '/msp/tickets/ticket-2b',
         }),
         expectedCategory: 'customer_reply',
         expectedActivityType: 'customerReplyReceived',
@@ -427,8 +437,9 @@ describe('Teams notification delivery', () => {
 
     const disabledCategory = await deliverTeamsNotification(
       makeNotification({
-        template_name: 'ticket-comment-added-client',
+        template_name: 'ticket-comment-added',
         title: 'Ticket #1002 received a customer reply',
+        metadata: { authorType: 'client' },
       })
     );
     expect(disabledCategory).toEqual({
@@ -513,5 +524,190 @@ describe('Teams notification delivery', () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(hoisted.publishWorkflowEventMock).not.toHaveBeenCalled();
+  });
+
+  it('T006: classifies MSP customer replies while skipping internal comments and client-portal comment notifications', async () => {
+    const deliveredCases = [
+      makeNotification({
+        internal_notification_id: 'notif-client-comment',
+        template_name: 'ticket-comment-added',
+        title: 'Ticket #2001 received a customer reply',
+        link: '/msp/tickets/ticket-2001',
+        metadata: { authorType: 'client' },
+      }),
+      makeNotification({
+        internal_notification_id: 'notif-board-customer-reply',
+        template_name: 'ticket-board-customer-reply',
+        title: 'Ticket #2002 board customer reply',
+        link: '/msp/tickets/ticket-2002',
+        metadata: null,
+      }),
+    ];
+
+    for (const notification of deliveredCases) {
+      fetchMock
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ access_token: 'graph-token' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          headers: new Headers({ 'request-id': `req-${notification.internal_notification_id}` }),
+        });
+
+      expect(classifyTeamsNotificationCategory(notification)).toBe('customer_reply');
+      const result = await deliverTeamsNotification(notification);
+      expect(result).toMatchObject({
+        status: 'delivered',
+        category: 'customer_reply',
+      });
+
+      const graphPayload = JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body));
+      expect(graphPayload.activityType).toBe('customerReplyReceived');
+    }
+
+    fetchMock.mockClear();
+
+    const skippedCases = [
+      makeNotification({
+        internal_notification_id: 'notif-internal-comment',
+        template_name: 'ticket-comment-added',
+        metadata: { authorType: 'internal' },
+      }),
+      makeNotification({
+        internal_notification_id: 'notif-empty-metadata-comment',
+        template_name: 'ticket-comment-added',
+        metadata: {},
+      }),
+      makeNotification({
+        internal_notification_id: 'notif-null-metadata-comment',
+        template_name: 'ticket-comment-added',
+        metadata: null,
+      }),
+      makeNotification({
+        internal_notification_id: 'notif-client-portal-no-meta',
+        template_name: 'ticket-comment-added-client',
+        metadata: null,
+      }),
+      makeNotification({
+        internal_notification_id: 'notif-client-portal-with-author',
+        template_name: 'ticket-comment-added-client',
+        metadata: { authorType: 'client' },
+      }),
+    ];
+
+    for (const notification of skippedCases) {
+      expect(classifyTeamsNotificationCategory(notification)).toBeNull();
+      const result = await deliverTeamsNotification(notification);
+      expect(result).toEqual({
+        status: 'skipped',
+        reason: 'unsupported_category',
+      });
+    }
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('T006: maps new_ticket templates (opt-in), additional assignment templates, and board unassigned escalations', async () => {
+    const newTicketNotifications = [
+      makeNotification({
+        internal_notification_id: 'notif-ticket-created',
+        template_name: 'ticket-created',
+        title: 'Ticket #3001 created',
+        link: '/msp/tickets/ticket-3001',
+      }),
+      makeNotification({
+        internal_notification_id: 'notif-board-created',
+        template_name: 'ticket-board-created',
+        title: 'Ticket #3002 created on Support Board',
+        link: '/msp/tickets/ticket-3002',
+      }),
+    ];
+
+    // Default 5-category tenant config skips new_ticket as category_disabled.
+    for (const notification of newTicketNotifications) {
+      expect(classifyTeamsNotificationCategory(notification)).toBe('new_ticket');
+      const skipped = await deliverTeamsNotification(notification);
+      expect(skipped).toEqual({
+        status: 'skipped',
+        reason: 'category_disabled',
+      });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Once opted in, new_ticket delivers using the existing assignmentCreated manifest activityType.
+    hoisted.state.teamsIntegrations[0]!.notification_categories = [
+      'assignment',
+      'customer_reply',
+      'approval_request',
+      'escalation',
+      'sla_risk',
+      'new_ticket',
+    ];
+
+    const deliveredCases = [
+      {
+        notification: newTicketNotifications[0]!,
+        expectedCategory: 'new_ticket',
+        expectedActivityType: 'assignmentCreated',
+      },
+      {
+        notification: newTicketNotifications[1]!,
+        expectedCategory: 'new_ticket',
+        expectedActivityType: 'assignmentCreated',
+      },
+      {
+        notification: makeNotification({
+          internal_notification_id: 'notif-team-assigned',
+          template_name: 'ticket-team-assigned',
+          title: 'Ticket #3003 assigned to your team',
+          link: '/msp/tickets/ticket-3003',
+        }),
+        expectedCategory: 'assignment',
+        expectedActivityType: 'assignmentCreated',
+      },
+      {
+        notification: makeNotification({
+          internal_notification_id: 'notif-additional-agent-assigned',
+          template_name: 'ticket-additional-agent-assigned',
+          title: 'Added as additional agent on Ticket #3004',
+          link: '/msp/tickets/ticket-3004',
+        }),
+        expectedCategory: 'assignment',
+        expectedActivityType: 'assignmentCreated',
+      },
+      {
+        notification: makeNotification({
+          internal_notification_id: 'notif-board-unassigned-escalation',
+          template_name: 'ticket-board-unassigned-escalation',
+          title: 'Ticket #3005 unassigned escalation',
+          link: '/msp/tickets/ticket-3005',
+        }),
+        expectedCategory: 'escalation',
+        expectedActivityType: 'workEscalated',
+      },
+    ] as const;
+
+    for (const testCase of deliveredCases) {
+      fetchMock
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ access_token: 'graph-token' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          headers: new Headers({ 'request-id': `req-${testCase.notification.internal_notification_id}` }),
+        });
+
+      expect(classifyTeamsNotificationCategory(testCase.notification)).toBe(testCase.expectedCategory);
+      const result = await deliverTeamsNotification(testCase.notification);
+      expect(result).toMatchObject({
+        status: 'delivered',
+        category: testCase.expectedCategory,
+      });
+
+      const graphPayload = JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body));
+      expect(graphPayload.activityType).toBe(testCase.expectedActivityType);
+    }
   });
 });

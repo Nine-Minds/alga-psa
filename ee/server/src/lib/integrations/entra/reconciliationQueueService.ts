@@ -1,8 +1,7 @@
 import { randomUUID } from 'crypto';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
-import { ContactModel } from '@alga-psa/shared/models/contactModel';
+import { createContactAs, type ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { queueContactCreated } from '@alga-psa/shared/lib/contacts/contactEvents';
 import type { Knex } from 'knex';
 import type { EntraSyncUser } from './sync/types';
 import type { EntraContactMatchCandidate } from './sync/contactMatcher';
@@ -324,9 +323,17 @@ export async function resolveEntraQueueToExistingContact(input: {
   });
 }
 
+/**
+ * Operator-initiated "resolve as new": the only caller is the resolve-new route, which gates on
+ * `requireEntraAccess('update')` and passes the signed-in user as `actor`. The contact is therefore created
+ * through the one actor create command (RBAC `contact:create`, record-create scope on the queue item's client,
+ * scope-projected duplicate check), which also queues the single `contact.created` event. A refusal throws
+ * before the link or the queue resolution is written, and the transaction rolls back.
+ */
 export async function resolveEntraQueueToNewContact(input: {
   tenantId: string;
   queueItemId: string;
+  actor: ContactCreateActor;
   resolvedBy?: string;
 }): Promise<{ queueItemId: string; contactNameId: string }> {
   return runWithTenant(input.tenantId, async () => {
@@ -343,17 +350,16 @@ export async function resolveEntraQueueToNewContact(input: {
         throw new Error('Queue item does not include a valid email identity for contact creation.');
       }
 
-      const created = await ContactModel.createContact(
-        {
+      const created = await createContactAs(trx, {
+        tenant: input.tenantId,
+        actor: input.actor,
+        input: {
           full_name: queueRow.display_name || email.split('@')[0] || 'Entra Contact',
           email,
           client_id: String(queueRow.client_id),
           is_inactive: false,
         },
-        input.tenantId,
-        trx
-      );
-      queueContactCreated(trx, input.tenantId, created as any);
+      });
 
       await upsertEntraContactLinkActive(trx, {
         tenantId: input.tenantId,

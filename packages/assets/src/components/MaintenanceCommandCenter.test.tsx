@@ -8,6 +8,9 @@ import { SWRConfig } from 'swr';
 
 const listMaintenanceOccurrences = vi.fn();
 const listAssets = vi.fn();
+const setOccurrenceTicketAssignee = vi.fn();
+const toastError = vi.fn();
+vi.mock('react-hot-toast', () => ({ default: { error: (...args: unknown[]) => toastError(...args) } }));
 
 vi.mock('next/link', () => ({
   __esModule: true,
@@ -22,6 +25,8 @@ vi.mock('../actions/assetActions', () => ({
   setSchedulePaused: vi.fn(),
   skipOccurrence: vi.fn(),
   listAssets: (...args: unknown[]) => listAssets(...args),
+  listMaintenanceAssignableUsers: async () => [{ user_id: 'new-agent', first_name: 'New', last_name: 'Agent' }],
+  setOccurrenceTicketAssignee: (...args: unknown[]) => setOccurrenceTicketAssignee(...args),
 }));
 
 vi.mock('../context/AssetCrossFeatureContext', () => ({
@@ -79,6 +84,26 @@ describe('MaintenanceCommandCenter', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+  });
+
+  it.each([
+    'Die ausgewählte Gruppe hat keine Teamleitung.',
+    'Dieser Techniker darf dieses Ticket nicht bearbeiten.',
+  ])('displays the localized assignment refusal and keeps the saved assignee (%s)', async message => {
+    listMaintenanceOccurrences.mockResolvedValue({
+      occurrences: [{ ...completedOccurrence, status: 'open', ticket_id: 'ticket-1', ticket_assigned_to: null }], total: 1,
+    });
+    setOccurrenceTicketAssignee.mockResolvedValueOnce({ actionError: message });
+    const user = userEvent.setup();
+    const { container } = render(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><MaintenanceCommandCenter /></SWRConfig>);
+    await screen.findByRole('option', { name: 'New Agent' });
+    const picker = container.querySelector<HTMLSelectElement>('#maintenance-assignee-select')!;
+    const reads = listMaintenanceOccurrences.mock.calls.length;
+    await user.selectOptions(picker, 'new-agent');
+    await waitFor(() => expect(toastError).toHaveBeenCalledExactlyOnceWith(message));
+    expect(setOccurrenceTicketAssignee).toHaveBeenCalledExactlyOnceWith(completedOccurrence.occurrence_id, 'new-agent');
+    expect(picker.value).toBe('');
+    expect(listMaintenanceOccurrences).toHaveBeenCalledTimes(reads);
   });
 
   it('does not carry an invisible work-queue search filter into History', async () => {

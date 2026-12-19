@@ -1,0 +1,436 @@
+{
+  "settings": {
+    "title": "Sleutelbordkortpaaie",
+    "description": "Pas sleutelbordkortpaaie vir hierdie toestel en rekening aan.",
+    "loading": "Sleutelbordkortpaaie word gelaai…",
+    "capturePrompt": "Druk die sleutels",
+    "columns": {
+      "action": "Aksie",
+      "scope": "Omvang",
+      "default": "Verstek",
+      "effective": "Huidige sleuteltoewysing",
+      "enabled": "Geaktiveer",
+      "reset": "Stel terug"
+    },
+    "actions": {
+      "resetAll": "Stel alles terug",
+      "replace": "Vervang",
+      "copyCheatsheet": "Kopieer kortpadlys",
+      "printCheatsheet": "Druk",
+      "reassign": "Wys opnuut toe",
+      "rebind": "Verander sleutels",
+      "reset": "Stel terug",
+      "resetAllTo": "Stel alles terug na {{profile}}"
+    },
+    "messages": {
+      "bindingUpdated": "Sleutelbordkortpad bygewerk",
+      "enabledUpdated": "Sleutelbordkortpad bygewerk",
+      "resetOne": "Sleutelbordkortpad teruggestel",
+      "resetAll": "Sleutelbordkortpaaie teruggestel",
+      "cheatsheetCopied": "Kortpadlys na die knipbord gekopieer",
+      "profileChanged": "Profiel verander"
+    },
+    "errors": {
+      "saveFailed": "U voorkeure vir sleutelbordkortpaaie kon nie gestoor word nie.",
+      "copyFailed": "Die kortpadlys kon nie gekopieer word nie.",
+      "printFailed": "Die drukvenster kon nie oopgemaak word nie. Laat opspringvensters toe en probeer weer."
+    },
+    "resetAll": {
+      "title": "Stel alle kortpaaie terug?",
+      "message": "Alle pasgemaakte sleutelbordkortpaaie sal verwyder word."
+    },
+    "conflict": {
+      "title": "Vervang die bestaande kortpad?",
+      "message": "{{binding}} is reeds aan “{{action}}” toegewys.",
+      "indicator": "Bots met ’n ander aksie"
+    },
+    "advisory": {
+      "hostileCombo": "{{binding}} kan bots met kortpaaie wat die blaaier of bedryfstelsel vir “{{action}}” gebruik."
+    },
+    "boundTo": "Toegewys aan",
+    "chords": {
+      "empty": "Geen sleutelkombinasies of -reekse stem ooreen nie.",
+      "search": "Soek…",
+      "title": "Sleutelkombinasies en -reekse"
+    },
+    "hint": "Beweeg die muiswyser oor ’n sleutel om die aksie te sien. Klik op die sleutel om die toewysing te verander. Kies hier bo watter wysigersleutels die kortpaaie moet insluit.",
+    "modified": "Gewysig",
+    "notSet": "Nie ingestel nie",
+    "modHint": "Op hierdie toestel staan mod vir {{modKey}}."
+  },
+  "help": {
+    "title": "Sleutelbordkortpaaie",
+    "close": "Sluit die kortpadlys",
+    "custom": "Pasgemaak"
+  },
+  "commandPalette": {
+    "title": "Opdragpalet",
+    "placeholder": "Soek navigasieopsies en aksies",
+    "placeholderFulltext": "Soek rekords, opmerkings, dokumente…",
+    "loading": "Soek tans…",
+    "resultCount": "Aantal resultate: {{count}}",
+    "seeAll": "Bekyk alle resultate",
+    "fulltextHint": "Tik minstens 2 karakters om rekords te deursoek.",
+    "fulltextInlineHelp": "Rekords, opmerkings en dokumente word deursoek.",
+    "modes": {
+      "ariaLabel": "Soekmodus",
+      "navigation": "Navigasie",
+      "fulltext": "Volteks"
+    },
+    "syntax": {
+      "title": "Soekwenke",
+      "summary": "Tik ’n kieslysnaam of aksie. Gebruik /nav of >action om die soektog te beperk.",
+      "inlineHelp": "Gebruik /nav vir navigasie of >action vir aksies."
+    },
+    "types": {
+      "nav": "Navigasie",
+      "action": "Aksie",
+      "record": "Rekord",
+      "help": "Hulp"
+    }
+  },
+  "groups": {
+    "global": "Globaal",
+    "ai": "AI",
+    "page": "Bladsy",
+    "selection": "Seleksie",
+    "navigation": "Navigasie",
+    "assets": "Bates",
+    "dialog": "Dialoogvenster",
+    "panel": "Paneel",
+    "record": "Rekord",
+    "editor": "Redigeerder",
+    "scroll": "Blaai"
+  },
+  "actions": {
+    "global": {
+      "search": {
+        "label": "Soek",
+        "description": "Plaas die fokus op die soekveld in die sybalk."
+      },
+      "commandPalette": {
+        "label": "Opdragpalet",
+        "description": "Maak die soekvenster vir navigasieopsies en aksies oop."
+      },
+      "toggleChat": {
+        "label": "Maak AI-klets oop of toe",
+        "description": "Maak die AI-assistent oop of plaas die fokus op die huidige klets."
+      },
+      "openShortcuts": {
+        "label": "Maak kortpadlys oop",
+        "description": "Wys die lys sleutelbordkortpaaie."
+      },
+      "quickCreate": {
+        "label": "Skep vinnig",
+        "description": "Maak die dialoogvenster “Skep vinnig” oop."
+      }
+    },
+    "ai": {
+      "quickAsk": {
+        "label": "Vra AI",
+        "description": "Maak die invoerveld vir ’n vinnige vraag aan die AI-assistent oop."
+      }
+    },
+    "page": {
+      "create": {
+        "label": "Skep item op bladsy",
+        "description": "Skep ’n nuwe item op die huidige bladsy."
+      },
+      "save": {
+        "label": "Stoor bladsy",
+        "description": "Stoor die huidige bladsy."
+      }
+    },
+    "selection": {
+      "previous": {
+        "label": "Vorige item",
+        "description": "Skuif die seleksie na die vorige item."
+      },
+      "next": {
+        "label": "Volgende item",
+        "description": "Skuif die seleksie na die volgende item."
+      },
+      "open": {
+        "label": "Maak seleksie oop",
+        "description": "Maak die gekose item oop."
+      }
+    },
+    "navigation": {
+      "goTickets": {
+        "label": "Gaan na ondersteuningskaartjies",
+        "description": "Gaan na die bladsy vir ondersteuningskaartjies."
+      },
+      "goAssets": {
+        "label": "Gaan na bates",
+        "description": "Gaan na die bladsy vir bates."
+      },
+      "goClients": {
+        "label": "Gaan na kliënte",
+        "description": "Gaan na die bladsy vir kliënte."
+      },
+      "goDashboard": {
+        "label": "Gaan na kontrolepaneel",
+        "description": "Gaan na die kontrolepaneel."
+      },
+      "goProjects": {
+        "label": "Gaan na projekte",
+        "description": "Gaan na die bladsy vir projekte."
+      },
+      "goBilling": {
+        "label": "Gaan na rekeningadministrasie",
+        "description": "Gaan na rekeningadministrasie."
+      },
+      "goSettings": {
+        "label": "Gaan na instellings",
+        "description": "Gaan na die instellings."
+      },
+      "goSearch": {
+        "label": "Gaan na die globale soekveld",
+        "description": "Plaas die fokus op die globale soekveld."
+      },
+      "goHelp": {
+        "label": "Gaan na sleutelbordhulp",
+        "description": "Maak die lys sleutelbordkortpaaie oop."
+      },
+      "backToParent": {
+        "label": "Terug na die hoërvlaklys",
+        "description": "Aktiveer die bladsy se terugknoppie as dit beskikbaar is."
+      }
+    },
+    "assets": {
+      "commandPalette": {
+        "label": "Opdragpalet vir bates",
+        "description": "Maak die opdragte vir die batebladsy oop."
+      }
+    },
+    "dialog": {
+      "cancel": {
+        "label": "Kanselleer dialoogvenster",
+        "description": "Sluit of kanselleer die aktiewe dialoogvenster."
+      },
+      "submit": {
+        "label": "Dien vorm in",
+        "description": "Dien die vorm in die aktiewe dialoogvenster in."
+      }
+    },
+    "panel": {
+      "close": {
+        "label": "Sluit paneel",
+        "description": "Sluit die aktiewe paneel of sypaneel."
+      },
+      "submit": {
+        "label": "Stoor vorm in paneel",
+        "description": "Stoor die vorm in die aktiewe paneel of sypaneel."
+      }
+    },
+    "drawer": {
+      "historyBack": {
+        "label": "Terug in sypaneel",
+        "description": "Gaan terug in die sypaneel se geskiedenis."
+      },
+      "historyForward": {
+        "label": "Vorentoe in sypaneel",
+        "description": "Gaan vorentoe in die sypaneel se geskiedenis."
+      }
+    },
+    "record": {
+      "previous": {
+        "label": "Vorige rekord",
+        "description": "Maak die vorige rekord oop."
+      },
+      "next": {
+        "label": "Volgende rekord",
+        "description": "Maak die volgende rekord oop."
+      },
+      "addTime": {
+        "label": "Voeg tydinskrywing by",
+        "description": "Maak die huidige rekord se sypaneel vir tydinskrywings oop."
+      }
+    },
+    "editor": {
+      "undo": {
+        "label": "Maak ongedaan",
+        "description": "Maak die wysiging in die redigeerder ongedaan."
+      },
+      "redo": {
+        "label": "Herdoen",
+        "description": "Herdoen die wysiging in die redigeerder."
+      },
+      "save": {
+        "label": "Stoor inhoud",
+        "description": "Stoor die inhoud van die redigeerder."
+      },
+      "deleteSelection": {
+        "label": "Skrap seleksie",
+        "description": "Skrap die gekose item in die redigeerder."
+      },
+      "cancel": {
+        "label": "Kanselleer redigeeraksie",
+        "description": "Kanselleer die aktiewe aksie in die redigeerder."
+      },
+      "moveUp": {
+        "label": "Skuif op",
+        "description": "Skuif die gekose item in die redigeerder op."
+      },
+      "moveDown": {
+        "label": "Skuif af",
+        "description": "Skuif die gekose item in die redigeerder af."
+      },
+      "moveLeft": {
+        "label": "Skuif links",
+        "description": "Skuif die gekose item in die redigeerder na links."
+      },
+      "moveRight": {
+        "label": "Skuif regs",
+        "description": "Skuif die gekose item in die redigeerder na regs."
+      },
+      "moveOut": {
+        "label": "Skuif uit houer",
+        "description": "Skuif die gekose blok uit sy houer."
+      },
+      "moveInto": {
+        "label": "Skuif in houer in",
+        "description": "Skuif die gekose blok in die voorafgaande houer in."
+      },
+      "copy": {
+        "label": "Kopieer",
+        "description": "Kopieer die gekose blok."
+      },
+      "cut": {
+        "label": "Knip",
+        "description": "Knip die gekose blok uit."
+      },
+      "paste": {
+        "label": "Plak",
+        "description": "Plak die gekopieerde blok."
+      },
+      "duplicate": {
+        "label": "Dupliseer",
+        "description": "Dupliseer die gekose blok."
+      },
+      "copyStyle": {
+        "label": "Kopieer styl",
+        "description": "Kopieer die gekose blok se kleure, rande, spasiëring en teksstyl."
+      },
+      "pasteStyle": {
+        "label": "Plak styl",
+        "description": "Pas die gekopieerde styl op die gekose blok toe."
+      }
+    },
+    "scroll": {
+      "halfDown": {
+        "label": "Blaai ’n halwe bladsy af",
+        "description": "Blaai ’n halwe bladsy af."
+      },
+      "halfUp": {
+        "label": "Blaai ’n halwe bladsy op",
+        "description": "Blaai ’n halwe bladsy op."
+      },
+      "fullDown": {
+        "label": "Blaai ’n hele bladsy af",
+        "description": "Blaai een volle bladsy af."
+      },
+      "fullUp": {
+        "label": "Blaai ’n hele bladsy op",
+        "description": "Blaai een volle bladsy op."
+      },
+      "top": {
+        "label": "Blaai tot heel bo",
+        "description": "Blaai tot heel bo aan die huidige bladsy of paneel."
+      },
+      "bottom": {
+        "label": "Blaai tot heel onder",
+        "description": "Blaai tot heel onder aan die huidige bladsy of paneel."
+      }
+    },
+    "focus": {
+      "primarySearch": {
+        "label": "Fokus op die bladsy se soekveld",
+        "description": "Plaas die fokus op die primêre soekveld op die huidige bladsy."
+      }
+    },
+    "table": {
+      "nextRow": {
+        "label": "Volgende tabelry",
+        "description": "Skuif die merker vir die aktiewe ry na die volgende kiesbare tabelry."
+      },
+      "previousRow": {
+        "label": "Vorige tabelry",
+        "description": "Skuif die merker vir die aktiewe ry na die vorige kiesbare tabelry."
+      },
+      "toggleRow": {
+        "label": "Wissel ryseleksie",
+        "description": "Kies die aktiewe tabelry of hef die seleksie daarvan op."
+      },
+      "visualRange": {
+        "label": "Visuele ryseleksie",
+        "description": "Begin of staak die seleksie van ’n reeks opeenvolgende tabelrye."
+      },
+      "openRow": {
+        "label": "Maak tabelry oop",
+        "description": "Maak die aktiewe tabelry oop."
+      }
+    },
+    "repeat": {
+      "lastAction": {
+        "label": "Herhaal laaste aksie",
+        "description": "Herhaal die laaste navigasieaksie in Vim-styl."
+      }
+    },
+    "macro": {
+      "record": {
+        "label": "Neem makro op",
+        "description": "Begin of staak die opname van ’n navigasiemakro in Vim-styl."
+      },
+      "play": {
+        "label": "Speel makro af",
+        "description": "Speel ’n opgeneemde navigasiemakro in Vim-styl af."
+      }
+    },
+    "linkhints": {
+      "show": {
+        "label": "Wys skakelwenke",
+        "description": "Wys sleutelbordwenke vir sigbare skakels en kontroles."
+      },
+      "showNewTab": {
+        "label": "Wys skakelwenke vir ’n nuwe oortjie",
+        "description": "Wys sleutelbordwenke en maak skakels waar moontlik in ’n nuwe oortjie oop."
+      }
+    },
+    "designer": {
+      "toggleFocusMode": {
+        "label": "Skakel fokusmodus aan of af",
+        "description": "Vergroot die uitlegredigeerder om die hele venster te vul of keer terug na die normale uitleg."
+      }
+    }
+  },
+  "platform": {
+    "modifiers": {
+      "meta": "Meta",
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift"
+    },
+    "keys": {
+      "space": "Spasiebalk"
+    },
+    "aria": {
+      "control": "Beheersleutel",
+      "meta": "Meta",
+      "alt": "Alt",
+      "shift": "Shift"
+    }
+  },
+  "hud": {
+    "combinations": "kombinasies",
+    "thenPress": "dan…"
+  },
+  "vim": {
+    "macro": {
+      "recording": "Makro-opname in @{{register}}",
+      "recordPrompt": "Tik ’n letter of syfer om die makro in dié register op te neem.",
+      "playPrompt": "Tik die register se letter of syfer om die makro af te speel."
+    },
+    "visualRowRange": "Visuele ryseleksie"
+  }
+}

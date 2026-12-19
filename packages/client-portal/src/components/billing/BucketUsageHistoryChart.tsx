@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { usePortalDateFormatter } from './usePortalDateFormatter';
 
 interface BucketUsageHistoryData {
   period_start: string;
@@ -23,6 +24,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
   historyData
 }) => {
   const { t } = useTranslation('client-portal');
+  const { formatDayMonth } = usePortalDateFormatter();
 
   // Sort data by period start date
   const sortedData = useMemo(() => {
@@ -50,12 +52,6 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
   const maxPercentage = useMemo(() => {
     return Math.max(...sortedData.map(d => d.percentage_used), 100);
   }, [sortedData]);
-
-  // Format date for display
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return `${date.getMonth() + 1}/${date.getDate()}`;
-  };
 
   if (sortedData.length === 0) {
     return null;
@@ -103,7 +99,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
             <div key={`${period.period_start}-${period.period_end}`} className="relative">
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-xs text-gray-600 w-20">
-                  {formatDate(period.period_start)}
+                  {formatDayMonth(period.period_start)}
                 </span>
                 <div className="flex-1 bg-gray-200 rounded-full h-6 relative overflow-hidden">
                   <div

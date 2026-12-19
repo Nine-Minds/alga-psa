@@ -71,6 +71,7 @@ export {
   getCurrentUser,
   getCurrentUserWithRevocationCheck
 } from './lib/getCurrentUser';
+export { registerAuthRenderScope } from './lib/authRenderScope';
 export { runWithApiKeyUser, getApiKeyUserOverride } from './lib/apiKeyUserContext';
 
 // Deletion pre-check (auth-guarded validation)

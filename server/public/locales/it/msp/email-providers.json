@@ -222,6 +222,27 @@
       "missingDescription": "Nessun watch di Gmail è registrato per {{mailbox}}, quindi non arriverà posta in entrata. Usa Aggiorna Pub/Sub e guarda per registrarne uno.",
       "expiringTitle": "Il recapito push di Gmail scade entro un giorno",
       "expiringDescription": "I watch di Gmail durano sette giorni. Usa Aggiorna Pub/Sub e guarda prima che scada, altrimenti la posta in entrata si fermerà senza altro preavviso."
+    },
+    "trustedGateway": {
+      "title": "Gateway in entrata attendibile",
+      "description": "Se un gateway di sicurezza della posta riscrive i messaggi prima che questa casella li riceva, il server ricevente può considerare fallita l’autenticazione del mittente anche se il gateway l’ha verificata. Scegli come fidarti del verdetto del gateway. Riguarda solo l’associazione del mittente a un contatto del cliente, mai gli utenti interni.",
+      "modeLabel": "Modalità di fiducia del gateway",
+      "modes": {
+        "off": "Disattivato (solo server di posta ricevente)",
+        "arcSealed": "Verifica il sigillo ARC del gateway",
+        "mtaArcPass": "Affidati al risultato ARC del server di posta"
+      },
+      "idsLabel": "authserv-id attendibili",
+      "idsPlaceholder": "mx.example.net",
+      "idsHelp": "Separati da virgole. Usa il nome che il gateway mette all’inizio della sua intestazione Authentication-Results (ad esempio mx.avanan.net). Sono considerati attendibili solo i gateway elencati qui.",
+      "contactOnly": "Solo associazione ai contatti. I messaggi da indirizzi di utenti interni continuano a essere verificati solo dal server ricevente.",
+      "verifies": {
+        "arcSealed": "Alga verifica da solo i sigilli ARC del messaggio. Un gateway elencato è attendibile solo se il sigillo è valido, il dominio di firma del sigillo è l’authserv-id del gateway o un suo dominio padre, e il gateway segnala un esito SPF o DKIM allineato positivo.",
+        "mtaArcPass": "Alga non verifica da solo il sigillo ARC. Si affida al server di posta ricevente, che deve segnalare arc=pass. Un gateway elencato è attendibile solo se il dominio di firma del sigillo è il suo authserv-id o un suo dominio padre, e se segnala un esito SPF o DKIM allineato positivo."
+      },
+      "save": "Salva",
+      "saved": "Impostazioni del gateway attendibile salvate",
+      "saveFailed": "Impossibile salvare le impostazioni del gateway attendibile"
     }
   },
   "forms": {
@@ -418,6 +439,7 @@
         "oauthStatus": "Stato OAuth",
         "connected": "Collegato",
         "notConnected": "Non connesso",
+        "reauthorizationRequired": "Nuova autorizzazione richiesta",
         "reconnectOauth": "Riconnetti OAuth",
         "authorizeUrl": "Autorizza l'URL",
         "tokenUrl": "URL del token",
@@ -435,7 +457,7 @@
         "active": "Attivo"
       },
       "messages": {
-        "reconnectRequired": "Le impostazioni OAuth sono cambiate. Ricollega la casella di posta per autorizzarla con le nuove impostazioni."
+        "reconnectRequired": "Le impostazioni di connessione o autenticazione sono cambiate. Inserisci nuove credenziali o riconnetti OAuth prima di testare la connessione."
       }
     }
   },
@@ -449,7 +471,9 @@
       "boardRequired": "La bacheca è obbligatoria",
       "statusRequired": "Lo stato è obbligatorio",
       "priorityRequired": "La priorità è obbligatoria",
-      "clientRequired": "Il cliente è obbligatorio"
+      "clientRequired": "Il cliente è obbligatorio",
+      "priorityBoardMismatch": "La priorità salvata non è tra quelle offerte da questa bacheca, quindi le email usano la priorità predefinita della bacheca. Scegli una priorità per questa bacheca.",
+      "priorityMissing": "La priorità salvata non esiste più, quindi le email usano la priorità predefinita della bacheca. Scegli una priorità per questa bacheca."
     },
     "fields": {
       "shortName": {
@@ -574,6 +598,7 @@
       "statusLabel": "Stato OAuth",
       "connected": "Collegato",
       "notConnected": "Non connesso",
+      "reauthorizationRequired": "Nuova autorizzazione richiesta",
       "authorizing": "Autorizzazione in corso...",
       "reconnect": "Riconnetti OAuth"
     },
@@ -587,7 +612,7 @@
       "createProvider": "Crea fornitore"
     },
     "messages": {
-      "reconnectRequired": "Le impostazioni OAuth sono cambiate. Ricollega la casella di posta per autorizzarla con le nuove impostazioni."
+      "reconnectRequired": "Le impostazioni di connessione o autenticazione sono cambiate. Inserisci nuove credenziali o riconnetti OAuth prima di testare la connessione."
     }
   },
   "microsoftForm": {
@@ -1084,6 +1109,7 @@
       "noClient": "Nessun cliente corrispondente",
       "outcome": {
         "assignClient": "Ticket assegnato al cliente \"{{client}}\"",
+        "matchedClient": "il cliente corrispondente",
         "fallback": "Nessun cliente corrispondente — ticket instradato verso la destinazione di fallback",
         "none": "La regola non ha prodotto un esito — l'elaborazione normale continua",
         "setDestination": "Ticket instradato verso la destinazione selezionata",
@@ -1129,7 +1155,8 @@
       "ticketingFromDomainMismatch": "L’indirizzo mittente dei ticket deve utilizzare il dominio in uscita configurato",
       "refreshFailed": "Impossibile recuperare le impostazioni aggiornate",
       "updateFailed": "Impossibile aggiornare le impostazioni email",
-      "mailboxesLoadFailed": "Impossibile caricare le cassette postali Microsoft 365"
+      "mailboxesLoadFailed": "Impossibile caricare le cassette postali Microsoft 365",
+      "secretRequiredAfterConnectionChange": "Inserisci di nuovo la password per {{provider}}: l’indirizzo del server o i dati di accesso sono cambiati."
     },
     "inboundRules": {
       "notFound": "Regola per le email in entrata non trovata",
@@ -1153,7 +1180,8 @@
       "updateFailed": "Impossibile aggiornare i valori predefiniti dei ticket in entrata. Riprovare.",
       "locationRequiresClient": "Seleziona un cliente prima di selezionare una posizione",
       "locationClientMismatch": "La posizione selezionata non appartiene al cliente selezionato",
-      "referencedByProviders": "Questa configurazione è ancora usata dai seguenti provider email: {{providers}}. Seleziona altri valori predefiniti dei ticket in entrata per quei provider prima di eliminarla."
+      "referencedByProviders": "Questa configurazione è ancora usata dai seguenti provider email: {{providers}}. Seleziona altri valori predefiniti dei ticket in entrata per quei provider prima di eliminarla.",
+      "priorityNotValidForBoard": "La priorità selezionata non è valida per la bacheca selezionata"
     },
     "ticketFieldOptions": {
       "permissionDenied": "Autorizzazione negata: impossibile leggere le opzioni dei campi del ticket",
@@ -1167,5 +1195,55 @@
         "users": "Impossibile caricare gli utenti. Riprovare."
       }
     }
+  },
+  "quarantine": {
+    "title": "E-mail in entrata in quarantena",
+    "description": "Messaggi in entrata rifiutati invece di essere aggiunti a un ticket. Controllali e scarta quelli gestiti.",
+    "backToSettings": "Torna alle impostazioni e-mail",
+    "openQueue": "E-mail in quarantena",
+    "empty": "Nessuna e-mail in quarantena con questi filtri.",
+    "loadError": "Impossibile caricare le e-mail in quarantena",
+    "dismissError": "Impossibile scartare la voce",
+    "dismissed": "Voce scartata",
+    "noSubject": "(nessun oggetto)",
+    "dismiss": "Scarta",
+    "filters": {
+      "mailbox": "Casella",
+      "reason": "Motivo",
+      "status": "Stato",
+      "allMailboxes": "Tutte le caselle",
+      "allReasons": "Tutti i motivi",
+      "allStatuses": "Tutti gli stati",
+      "ticket": "Filtrato su un ticket",
+      "clearTicket": "Mostra tutti i ticket"
+    },
+    "status": {
+      "open": "Aperto",
+      "dismissed": "Scartato"
+    },
+    "columns": {
+      "mailbox": "Casella",
+      "sender": "Mittente",
+      "subject": "Oggetto",
+      "reason": "Motivo",
+      "ticket": "Ticket",
+      "received": "Ricevuto",
+      "status": "Stato",
+      "actions": "Azioni"
+    },
+    "reasons": {
+      "unauthorized_thread_header_sender": "Il mittente non è nel ticket",
+      "reply_outside_sender_audience": "Risposta fuori dal pubblico della notifica",
+      "co_managed_token_refused": "Link di risposta di co-gestione rifiutato",
+      "co_managed_token_unserved": "Thread di co-gestione non accettato qui",
+      "co_managed_sender_unauthenticated": "Mittente di co-gestione non verificato"
+    },
+    "banner_one": "{{count}} e-mail in entrata per questo ticket è stata messa in quarantena",
+    "banner_many": "{{count}} e-mail in entrata per questo ticket sono state messe in quarantena",
+    "banner_other": "{{count}} e-mail in entrata per questo ticket sono state messe in quarantena",
+    "bannerLink": "Controlla le e-mail in quarantena",
+    "bannerAskAdmin_one": "Chiedi a un amministratore e-mail di esaminarla.",
+    "bannerAskAdmin_many": "Chiedi a un amministratore e-mail di esaminarli.",
+    "bannerAskAdmin_other": "Chiedi a un amministratore e-mail di esaminarli."
   }
 }

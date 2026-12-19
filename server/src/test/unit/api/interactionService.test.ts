@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Client-scope narrowing and the create gate are covered by the S18 integration test; this suite has no subject to resolve.
+vi.mock('@alga-psa/clients/lib/interactionAuthorizationSql', () => ({ resolveInteractionReadScope: async () => ({ narrowed: false, apply: () => undefined, applyWith: () => undefined, subject: null }) }));
+
 const mocks = vi.hoisted(() => ({
   createInteractionWithSideEffects: vi.fn(),
   createInteractionScheduleEntry: vi.fn(),
@@ -28,7 +31,7 @@ vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({
   assertHumanWorkOwner: vi.fn(async () => undefined),
 }));
 
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: mocks.hasPermission }));
+vi.mock('../../../lib/auth/rbac', () => ({ hasPermission: mocks.hasPermission }));
 
 import { InteractionService } from '../../../lib/api/services/InteractionService';
 
@@ -42,6 +45,7 @@ const context = {
 function queryResolving<T>(result: T) {
   const query: any = {
     where: vi.fn(),
+    forShare: vi.fn().mockReturnThis(),
     select: vi.fn(),
     orderBy: vi.fn(),
     limit: vi.fn(),
@@ -79,7 +83,7 @@ describe('InteractionService', () => {
 
   it.each([undefined, [], ['user-1']])('books self without a schedule permission check (%j)', async (ids) => {
     const publish = vi.fn();
-    mocks.createInteractionScheduleEntry.mockResolvedValue({ publishScheduleEntryCreated: publish });
+    mocks.createInteractionScheduleEntry.mockResolvedValue({ entry: { entry_id: 'entry-1' }, publishScheduleEntryCreated: publish });
     await new InteractionService().create({ ...scheduleInput, schedule_assigned_user_ids: ids }, context);
     expect(mocks.hasPermission).not.toHaveBeenCalled();
     expect(mocks.createInteractionScheduleEntry).toHaveBeenCalledWith({
@@ -112,6 +116,13 @@ describe('InteractionService', () => {
   it('leaves scheduling opt-in even when times and assignees are present', async () => {
     await new InteractionService().create({ ...scheduleInput, create_schedule_entry: false, schedule_assigned_user_ids: ['user-2'] }, context);
     expect(mocks.hasPermission).not.toHaveBeenCalled();
+    expect(mocks.createInteractionScheduleEntry).not.toHaveBeenCalled();
+  });
+
+  it('returns a validation error before scheduling an interaction with an unknown type', async () => {
+    mocks.createInteractionWithSideEffects.mockRejectedValue({ code: 'INVALID_INTERACTION_TYPE' });
+    await expect(new InteractionService().create(scheduleInput, context))
+      .rejects.toMatchObject({ statusCode: 400, details: { reason: 'INVALID_INTERACTION_TYPE' } });
     expect(mocks.createInteractionScheduleEntry).not.toHaveBeenCalled();
   });
 
@@ -286,20 +297,29 @@ describe('InteractionService', () => {
   });
 
   it('updates status/notes only after validating the interaction and the status type, then returns the hydrated row', async () => {
+    mocks.withTransaction.mockImplementation(async (_knex, callback) => callback({ trx: true, raw: context.db.raw }));
     const interactionsTable = {
       where: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
-      first: vi.fn().mockResolvedValue({ interaction_id: 'interaction-1' }),
+      first: vi.fn().mockResolvedValue({ interaction_id: 'interaction-1', type_id: 'call' }),
       update: vi.fn().mockResolvedValue(1),
     };
     const statusesTable = { where: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), first: vi.fn().mockResolvedValue({ status_id: 'status-closed' }) };
     const hydrated = queryResolving(undefined);
     hydrated.first.mockResolvedValue({ interaction_id: 'interaction-1', type_name: 'Call', status_name: 'Done' });
-    const table = vi.fn((name: string) => (name === 'statuses' ? statusesTable : name === 'interactions as i' ? hydrated : interactionsTable));
+    const types = queryResolving(undefined);
+    types.first.mockResolvedValue({ type_id: 'call' });
+    const table = vi.fn((name: string) => {
+      if (name === 'system_interaction_types') return queryResolving(undefined);
+      if (name === 'interaction_types') return types;
+      return name === 'statuses' ? statusesTable : name === 'interactions as i' ? hydrated : interactionsTable;
+    });
     mocks.tenantDb.mockReturnValue({ table, tenantJoin: vi.fn((q: unknown) => q) });
 
     const result = await new InteractionService().updateStatusOrNotes('interaction-1', { status_id: 'status-closed', notes: 'done' }, context);
 
+    expect(types.forShare).toHaveBeenCalledOnce();
+    expect(mocks.tenantDb).toHaveBeenCalledWith(expect.objectContaining({ trx: true }), context.tenant);
     expect(statusesTable.where).toHaveBeenCalledWith({ status_id: 'status-closed', status_type: 'interaction' });
     expect(interactionsTable.update).toHaveBeenCalledWith({ status_id: 'status-closed', notes: 'done' });
     expect(result).toEqual({ interaction_id: 'interaction-1', type_name: 'call', status_name: 'Done' });
@@ -311,6 +331,18 @@ describe('InteractionService', () => {
     interactionsTable.first.mockResolvedValue(undefined);
     await expect(new InteractionService().updateStatusOrNotes('missing', { notes: 'x' }, context))
       .rejects.toThrow('Interaction not found');
+  });
+
+  it.each([null, 'stale-type'])('rejects edits when the stored type is invalid (%s)', async (type_id) => {
+    const interactions = queryResolving(undefined);
+    interactions.first.mockResolvedValue({ interaction_id: 'interaction-1', type_id });
+    interactions.update = vi.fn();
+    const table = vi.fn((name: string) => name === 'interactions' ? interactions : queryResolving(undefined));
+    mocks.tenantDb.mockReturnValue({ table });
+
+    await expect(new InteractionService().updateStatusOrNotes('interaction-1', { notes: 'changed' }, context))
+      .rejects.toMatchObject({ statusCode: 400, details: { reason: 'INVALID_INTERACTION_TYPE' } });
+    expect(interactions.update).not.toHaveBeenCalled();
   });
 
   it('lists interaction statuses in display order', async () => {

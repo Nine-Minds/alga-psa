@@ -1,10 +1,13 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { assertContractLineClientScope, assertContractConfigurationClientScope } from '../lib/billing/contractLineClientScope';
+
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { withTransaction } from '@alga-psa/db';
 import { upsertBucketOverlayInTransaction } from './bucketOverlayActions';
-import { ContractLineServiceConfigurationService } from '../services/contractLineServiceConfigurationService';
+import { ContractLineServiceConfigurationService, type ConfigurationRebindInput } from '../services/contractLineServiceConfigurationService';
 import {
   IContractLineServiceConfiguration,
   IContractLineServiceHourlyConfig,
@@ -12,68 +15,23 @@ import {
   IContractLineServiceBucketConfig,
   IContractLineServiceRateTierInput,
   IUserTypeRate,
-  UsageMeasurementMode
+  ContractLineServiceConfigurationMutableValues,
+  UsageMeasurementMode,
+  IUserWithRoles
 } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   actionError,
   permissionError,
-  isActionMessageError,
-  isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { setUsageMeasurementModeInTransaction } from '../lib/billing/usageMeasurementTransitions';
-import { FixedMemberRatePairError } from '@alga-psa/shared/billingClients/fixedMemberRate';
+import {
+  contractLineServiceConfigActionErrorFrom,
+  type ContractLineServiceConfigActionError,
+} from './contractLineServiceConfigurationActionErrors';
 
-export type ContractLineServiceConfigActionError = ActionMessageError | ActionPermissionError;
-
-function contractLineServiceConfigActionErrorFrom(error: unknown): ContractLineServiceConfigActionError | null {
-  if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
-  }
-
-  if (error instanceof Error) {
-    if (error.message === 'System-managed default contracts are attribution-only; contract-line service configuration authoring is disabled.') {
-      return actionError(error.message);
-    }
-    if (error.message.includes('not found')) {
-      return actionError('The selected service configuration is no longer available. Please refresh and try again.', 'msp/contract-lines:errors.configuration.unavailable');
-    }
-  }
-
-  const dbError = error as { code?: string; column?: string };
-  if (dbError?.code === '22P02') {
-    return actionError('One of the selected service configuration values is invalid. Please refresh and try again.', 'msp/contract-lines:errors.configuration.invalidValue');
-  }
-  if (dbError?.code === '23502') {
-    return dbError.column
-      ? actionError(
-          `Missing required service configuration field: ${dbError.column}.`,
-          'msp/contract-lines:errors.configuration.missingFieldNamed',
-          { field: dbError.column },
-        )
-      : actionError('Missing required service configuration field.', 'msp/contract-lines:errors.configuration.missingField');
-  }
-  if (dbError?.code === '23503') {
-    return actionError('The selected contract line or service no longer exists. Please refresh and try again.', 'msp/contract-lines:errors.service.referenceMissing');
-  }
-  if (dbError?.code === '23505') {
-    return actionError('This service configuration already exists for the selected contract line.', 'msp/contract-lines:errors.configuration.duplicate');
-  }
-  // The fixed-config model refuses a split rate/basis pair before the DB
-  // CHECK does; to the operator both are the same "value not allowed". Matched
-  // by name too, since a bundled copy of the class defeats instanceof.
-  if (
-    dbError?.code === '23514' ||
-    error instanceof FixedMemberRatePairError ||
-    (error as { name?: string } | null)?.name === 'FixedMemberRatePairError'
-  ) {
-    return actionError('One of the service configuration values is not allowed. Please review the form and try again.', 'msp/contract-lines:errors.configuration.notAllowed');
-  }
-
-  return null;
-}
+export type { ContractLineServiceConfigActionError };
 
 async function isTemplateLine(knex: any, tenant: string, contractLineId: string): Promise<boolean> {
   const row = await tenantDb(knex, tenant)
@@ -137,7 +95,7 @@ export const getConfigurationWithDetails = withAuth(async (
       throw new Error('tenant context not found');
     }
     const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return service.getConfigurationWithDetails(configId, effectiveDate ?? new Date().toISOString().slice(0, 10));
+    return await service.getConfigurationWithDetails(configId, effectiveDate ?? new Date().toISOString().slice(0, 10));
   } catch (error) {
     console.error(`Error fetching service configuration ${configId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -162,7 +120,7 @@ export const getConfigurationsForPlan = withAuth(async (
       throw new Error('tenant context not found');
     }
     const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return service.getConfigurationsForPlan(contractLineId);
+    return await service.getConfigurationsForPlan(contractLineId);
   } catch (error) {
     console.error(`Error fetching service configurations for contract line ${contractLineId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -188,7 +146,7 @@ export const getConfigurationForService = withAuth(async (
       throw new Error('tenant context not found');
     }
     const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return service.getConfigurationForService(contractLineId, serviceId);
+    return await service.getConfigurationForService(contractLineId, serviceId);
   } catch (error) {
     console.error(`Error fetching service configuration for contract line ${contractLineId} and service ${serviceId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -215,9 +173,12 @@ export const createConfiguration = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    await assertContractLineIsAuthorableByLineId(knex, tenant, baseConfig.contract_line_id);
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return service.createConfiguration(baseConfig, typeConfig, rateTiers as any, userTypeRates);
+    return await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractLineIsAuthorableByLineId(trx, tenant, baseConfig.contract_line_id);
+      const service = new ContractLineServiceConfigurationService(trx, tenant);
+      return await service.createConfiguration(baseConfig, typeConfig, rateTiers as any, userTypeRates);
+    });
   } catch (error) {
     console.error(`Error creating service configuration for contract line ${baseConfig.contract_line_id}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -232,7 +193,7 @@ export const updateConfiguration = withAuth(async (
   user,
   { tenant },
   configId: string,
-  baseConfig?: Partial<IContractLineServiceConfiguration>,
+  baseConfig?: ContractLineServiceConfigurationMutableValues,
   typeConfig?: Partial<IContractLineServiceUsageConfig | IContractLineServiceBucketConfig | Record<string, unknown>>,
   rateTiers?: IContractLineServiceRateTierInput[]
 ) => {
@@ -241,20 +202,44 @@ export const updateConfiguration = withAuth(async (
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     const { knex } = await createTenantKnex();
-    if (!tenant) {
-      throw new Error('tenant context not found');
-    }
-    await assertContractLineIsAuthorableByConfigId(knex, tenant, configId);
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-    // Awaited so a rejected update reaches the catch below and is returned as
-    // an action error rather than thrown past it.
-    return await service.updateConfiguration(configId, baseConfig, typeConfig, rateTiers as any);
+    if (!tenant) throw new Error('tenant context not found');
+    return await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractConfigurationClientScope(trx, tenant, user, configId);
+      await assertContractLineIsAuthorableByConfigId(trx, tenant, configId);
+      const service = new ContractLineServiceConfigurationService(trx, tenant);
+      return service.updateConfiguration(configId, baseConfig, typeConfig, rateTiers as any);
+    });
   } catch (error) {
     console.error(`Error updating service configuration ${configId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
     if (expected) {
       return expected;
     }
+    throw error;
+  }
+});
+
+export const rebindConfiguration = withAuth(async (
+  user,
+  { tenant },
+  configId: string,
+  input: ConfigurationRebindInput,
+) => {
+  try {
+    const { knex } = await createTenantKnex();
+    if (!tenant) throw new Error('tenant context not found');
+    return await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractConfigurationClientScope(trx, tenant, user, configId);
+      await assertContractLineClientScope(trx, tenant, user, input.targetContractLineId);
+      const service = new ContractLineServiceConfigurationService(trx, tenant);
+      return service.rebindConfiguration(user as IUserWithRoles, configId, input);
+    });
+  } catch (error) {
+    console.error(`Error rebinding service configuration ${configId}:`, error);
+    const expected = contractLineServiceConfigActionErrorFrom(error);
+    if (expected) return expected;
     throw error;
   }
 });
@@ -274,7 +259,7 @@ export const deleteConfiguration = withAuth(async (
     }
     await assertContractLineIsAuthorableByConfigId(knex, tenant, configId);
     const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return service.deleteConfiguration(configId);
+    return await service.deleteConfiguration(configId);
   } catch (error) {
     console.error(`Error deleting service configuration ${configId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -297,12 +282,14 @@ export const upsertPlanServiceHourlyConfiguration = withAuth(async (
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
-    if (!tenant) {
-      throw new Error('tenant context not found');
-    }
-    await assertContractLineIsAuthorableByLineId(knex, tenant, contractLineId);
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return service.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyConfigData);
+    if (!tenant) throw new Error('tenant context not found');
+    return await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      await assertContractLineIsAuthorableByLineId(trx, tenant, contractLineId);
+      const service = new ContractLineServiceConfigurationService(trx, tenant);
+      return await service.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyConfigData, user as IUserWithRoles);
+    });
   } catch (error) {
     console.error(`Error upserting hourly configuration for contract line ${contractLineId} and service ${serviceId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -325,6 +312,7 @@ export const upsertPlanServiceBucketConfigurationAction = withAuth(async (
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
+    await assertContractLineClientScope(knex, tenant, user, contractLineId);
     if (!tenant) {
       throw new Error('tenant context not found');
     }
@@ -347,11 +335,14 @@ export const upsertPlanServiceBucketConfigurationAction = withAuth(async (
         overage_rate: overageRate,
         allow_rollover: bucketConfigData.allow_rollover ?? false,
         billing_period: bucketConfigData.billing_period ?? 'monthly',
-      });
+      }, user as IUserWithRoles);
       return { configId };
     }
     let configId = '';
     await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      await assertContractLineIsAuthorableByLineId(trx, tenant, contractLineId);
       configId = await upsertBucketOverlayInTransaction(
         trx,
         tenant,
@@ -416,24 +407,24 @@ export const upsertPlanServiceConfiguration = withAuth(async (
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
+    await assertContractLineClientScope(knex, tenant, user, payload.contractLineId);
     if (!tenant) {
       throw new Error('tenant context not found');
     }
     await assertContractLineIsAuthorableByLineId(knex, tenant, payload.contractLineId);
     const service = new ContractLineServiceConfigurationService(knex, tenant);
-    const existing = await service.getConfigurationForService(payload.contractLineId, payload.serviceId);
 
     // LEVERAGE: pattern template-vs-live-branch — template usage config is a plain upsert (no tiers/measurement mode).
     if (await isTemplateLine(knex, tenant, payload.contractLineId)) {
       if (payload.enable_tiered_pricing || (payload.tiers && payload.tiers.length > 0)) {
         return actionError('Rate tiers are not supported on contract template lines; remove the tiers or configure them on a live contract line.');
       }
-      return service.upsertPlanServiceUsageConfiguration(payload.contractLineId, payload.serviceId, {
+      return await service.upsertPlanServiceUsageConfiguration(payload.contractLineId, payload.serviceId, {
         unit_rate: payload.base_rate,
         unit_of_measure: payload.unit_of_measure,
         enable_tiered_pricing: payload.enable_tiered_pricing,
         minimum_usage: payload.minimum_usage,
-      });
+      }, user as IUserWithRoles);
     }
 
     const usageConfig: Partial<IContractLineServiceUsageConfig> = {
@@ -456,7 +447,11 @@ export const upsertPlanServiceConfiguration = withAuth(async (
     // half-saved under the old mode), and a failure after the transition
     // rolls the mode back too — no partial pricing writes in either order.
     return await knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, payload.contractLineId);
+      await assertContractLineIsAuthorableByLineId(trx, tenant, payload.contractLineId);
       const txService = new ContractLineServiceConfigurationService(trx, tenant);
+      const existing = await txService.getConfigurationForService(payload.contractLineId, payload.serviceId);
 
       if (existing) {
         await txService.updateConfiguration(existing.config_id, undefined,
@@ -524,7 +519,7 @@ export const upsertUserTypeRatesForConfig = withAuth(async (
     }
     await assertContractLineIsAuthorableByConfigId(knex, tenant, configId);
     const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return service.upsertUserTypeRates(configId, rates);
+    return await service.upsertUserTypeRates(configId, rates);
   } catch (error) {
     console.error(`Error upserting user type rates for service configuration ${configId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);

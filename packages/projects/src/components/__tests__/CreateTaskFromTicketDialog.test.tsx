@@ -96,8 +96,8 @@ function createMockTicketIntegration(
 function getDrawerTaskQuickAddProps(): any {
   expect(openDrawerMock).toHaveBeenCalled();
   const drawerElement = openDrawerMock.mock.calls[openDrawerMock.mock.calls.length - 1][0];
-  // openDrawer receives <TicketIntegrationProvider><TaskQuickAdd .../></TicketIntegrationProvider>
-  return drawerElement.props.children.props;
+  // Both integration contexts must travel into the separately rendered drawer.
+  return drawerElement.props.children.props.children.props;
 }
 
 afterEach(() => {

@@ -49,4 +49,14 @@ describe('TicketOriginBadge render contract', () => {
     expect(html).toContain('Created via Other');
     expect(html).toContain('data-ticket-origin="other"');
   });
+
+  it('renders an imported ticket with its own label, not the Other fallback', () => {
+    const html = renderToStaticMarkup(
+      <TicketOriginBadge origin={'import'} systemLabel="Previous PSA" />
+    );
+
+    expect(html).toContain('Created via Import');
+    expect(html).toContain('data-ticket-origin="import"');
+    expect(html).not.toContain('Created via Other');
+  });
 });

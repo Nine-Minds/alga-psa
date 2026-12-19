@@ -18,7 +18,7 @@ import type { ProjectStatusRenameImpact } from '@alga-psa/projects/lib/projectSt
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
 import type { DeletionValidationResult, IStatus, IStandardStatus } from '@alga-psa/types';
 import { ChevronUp, ChevronDown, Trash2, Edit2, Plus, Palette, Info, AlertTriangle } from 'lucide-react';
-import * as LucideIcons from 'lucide-react';
+import { getProjectStatusIconComponent } from '../../../lib/projectStatusIcons';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { StatusImportDialog } from '@alga-psa/ui/components/settings/dialogs/StatusImportDialog';
@@ -444,7 +444,7 @@ export function TenantProjectTaskStatusSettings() {
                   {/* Icon and color preview */}
                   <div className="flex items-center gap-2">
                     {status.icon && (() => {
-                      const IconComponent = (LucideIcons as any)[status.icon];
+                      const IconComponent = getProjectStatusIconComponent(status.icon);
                       return IconComponent ? (
                         <div
                           className="flex items-center justify-center w-8 h-8 rounded"
@@ -595,7 +595,7 @@ export function TenantProjectTaskStatusSettings() {
                       }}
                     >
                       {formData.icon && (() => {
-                        const IconComponent = (LucideIcons as any)[formData.icon];
+                        const IconComponent = getProjectStatusIconComponent(formData.icon);
                         return IconComponent ? (
                           <IconComponent className="w-4 h-4" style={{ color: '#ffffff' }} />
                         ) : null;
@@ -668,7 +668,7 @@ export function TenantProjectTaskStatusSettings() {
                     id="icon-picker-trigger"
                   >
                     {formData.icon && (() => {
-                      const IconComponent = (LucideIcons as any)[formData.icon];
+                      const IconComponent = getProjectStatusIconComponent(formData.icon);
                       return IconComponent ? (
                         <div
                           className="flex items-center justify-center w-8 h-8 rounded"
@@ -710,7 +710,7 @@ export function TenantProjectTaskStatusSettings() {
                               <h4 className="text-xs font-semibold text-gray-600 mb-1.5">{category}</h4>
                               <div className="grid grid-cols-9 gap-1">
                                 {icons.map((iconName) => {
-                                  const IconComponent = (LucideIcons as any)[iconName];
+                                  const IconComponent = getProjectStatusIconComponent(iconName);
                                   if (!IconComponent) return null;
 
                                   const isSelected = formData.icon === iconName;

@@ -9,6 +9,7 @@ import type { IContractLine, IContractLineServiceRateTier } from '@alga-psa/type
 import { resolveFixedMemberRatePair } from '@shared/billingClients/fixedMemberRate';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 import { computeContractLineVersion } from '../lib/billing/contractLineVersion';
 import {
   assertContractLineIsAuthorable,
@@ -57,10 +58,20 @@ export interface ContractLineEditDraft {
   line: {
     billing_timing?: IContractLine['billing_timing'];
     cadence_owner?: IContractLine['cadence_owner'];
+    /**
+     * Only meaningful when the line bills on the contract's own schedule, or
+     * when the editor moves a line onto the client schedule (then it must state
+     * the client's cycle). Repeating the stored value is never a change. It is
+     * also the one field a BILLED line may still send, to confirm the client
+     * period a flagged mismatch actually bills on.
+     */
+    billing_frequency?: IContractLine['billing_frequency'];
     minimum_billable_time?: number | null;
     round_up_to_nearest?: number | null;
     location_id?: string | null;
     invoice_line_description?: string | null;
+    /** Muted second line under the bundle title (Fixed lines). */
+    invoice_line_subtitle?: string | null;
     start_date?: string | null;
     end_date?: string | null;
   };
@@ -106,8 +117,8 @@ export const getContractLineEditVersion = withAuth(async (
 });
 
 const LINE_FIELDS = [
-  'billing_timing', 'cadence_owner', 'minimum_billable_time', 'round_up_to_nearest',
-  'location_id', 'invoice_line_description', 'start_date', 'end_date',
+  'billing_timing', 'cadence_owner', 'billing_frequency', 'minimum_billable_time', 'round_up_to_nearest',
+  'location_id', 'invoice_line_description', 'invoice_line_subtitle', 'start_date', 'end_date',
 ] as const;
 
 const finiteNonNegative = (value: unknown, label: string) => {
@@ -159,6 +170,7 @@ export const saveContractLineEdit = withAuth(async (
       }
 
       await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       const lineRow = await db.table('contract_lines')
         .where({ contract_line_id: contractLineId }).forUpdate().first();
       if (!lineRow) throw new Error(`Contract Line with ID ${contractLineId} not found.`);
@@ -190,11 +202,22 @@ export const saveContractLineEdit = withAuth(async (
         .where({ contract_line_id: contractLineId })
         .select<ExistingConfigRow[]>('config_id', 'service_id', 'configuration_type');
       const configById = new Map(existingConfigs.map((c) => [c.config_id, c]));
-      const fixedRows = await db.table('contract_line_service_fixed_config')
-        .whereIn('config_id', existingConfigs.filter((c) => c.configuration_type === 'Fixed').map((c) => c.config_id))
-        .select('config_id', 'pricing_basis', 'base_rate_basis');
+      const fixedConfigs = existingConfigs.filter((c) => c.configuration_type === 'Fixed');
+      const fixedRows = fixedConfigs.length > 0
+        ? await db.table('contract_line_service_fixed_config')
+            .whereIn('config_id', fixedConfigs.map((c) => c.config_id))
+            .select('config_id', 'pricing_basis', 'base_rate_basis')
+        : [];
       const fixedByConfig = new Map<string, { pricing_basis: string | null; base_rate_basis: 'per_unit' | 'share' | null }>(
         fixedRows.map((r: any) => [r.config_id, r]),
+      );
+      const serviceCatalogRows = fixedConfigs.length > 0
+        ? await db.table('service_catalog')
+            .whereIn('service_id', Array.from(new Set(fixedConfigs.map((c) => c.service_id))))
+            .select('service_id', 'item_kind')
+        : [];
+      const itemKindByService = new Map<string, string | null>(
+        serviceCatalogRows.map((r: any) => [r.service_id, r.item_kind ?? null]),
       );
 
       for (const configId of draft.removed_config_ids) {
@@ -259,8 +282,9 @@ export const saveContractLineEdit = withAuth(async (
         // Usage members, stored otherwise. An untouched member produces no write
         // and no revision, so a revision already scheduled for it is never replaced.
         const stored = fixedByConfig.get(config.config_id);
-        const showsEffective = config.configuration_type === 'Usage'
-          || (config.configuration_type === 'Fixed' && stored?.pricing_basis === 'unit');
+        const isRecurringUnitFixed = config.configuration_type === 'Fixed'
+          && (stored?.pricing_basis === 'unit' || itemKindByService.get(config.service_id) === 'product');
+        const showsEffective = config.configuration_type === 'Usage' || isRecurringUnitFixed;
         const current = await configService.getConfigurationWithDetails(
           config.config_id,
           showsEffective ? boundary : undefined,
@@ -281,7 +305,7 @@ export const saveContractLineEdit = withAuth(async (
           const revisionBoundary = boundary
             ?? await resolveNextUnbilledSeatBoundary({ trx, tenant, contractLineId });
           if (revisionBoundary) {
-            if (stored?.pricing_basis === 'unit') write.type.effective_period_start = revisionBoundary;
+            if (isRecurringUnitFixed) write.type.effective_period_start = revisionBoundary;
             const existingRevision = await db.table('contract_line_unit_pricing_revisions')
               .where({ config_id: config.config_id, effective_period_start: revisionBoundary })
               .first('version');
@@ -300,10 +324,18 @@ export const saveContractLineEdit = withAuth(async (
         if (key in draft.line) (linePatch as Record<string, unknown>)[key] = (draft.line as Record<string, unknown>)[key];
       }
 
+      // `billing_frequency` and `cadence_owner` are resolved by the shared
+      // recurring authoring policy inside updateContractLineInTransaction:
+      // under client cadence it normalizes what this request authors to the
+      // client's billing cycle (the only cadence the engine bills there), and a
+      // save that merely repeats the stored values of a legacy mismatched line
+      // changes neither of them.
+
       // ---- Writes. Everything below shares `trx`; any throw rolls it all back. ----
       const before = {
         billing_timing: lineRow.billing_timing,
         cadence_owner: lineRow.cadence_owner,
+        billing_frequency: lineRow.billing_frequency,
         start_date: normalizeContractLineDate(lineRow.start_date),
         end_date: normalizeContractLineDate(lineRow.end_date),
       };
@@ -312,7 +344,7 @@ export const saveContractLineEdit = withAuth(async (
       let updatedLine: IContractLine = lineRow as IContractLine;
       let updatedFields: string[] = [];
       if (Object.keys(linePatch).length > 0) {
-        const res = await updateContractLineInTransaction(trx, tenant, contractLineId, linePatch);
+        const res = await updateContractLineInTransaction(trx, tenant, contractLineId, linePatch, 'live');
         updatedLine = res.line;
         updatedFields = res.updatedFields;
       }
@@ -343,7 +375,7 @@ export const saveContractLineEdit = withAuth(async (
         await applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, contractLineId, {
           additions,
           removals: removedIds,
-        });
+        }, 'live');
       }
 
       // 5. Bucket overlays (after memberships so an added service has its configuration).
@@ -371,6 +403,12 @@ export const saveContractLineEdit = withAuth(async (
         membershipChanged ||
         before.billing_timing !== after.billing_timing ||
         before.cadence_owner !== after.cadence_owner ||
+        // Contract cadence derives its boundaries from the line's frequency.
+        // Under client cadence the frequency is a label the engine never reads,
+        // so confirming it (a flagged mismatch, including on a billed line)
+        // re-shapes nothing and must not rematerialize.
+        (before.billing_frequency !== after.billing_frequency
+          && (after.cadence_owner ?? 'client') === 'contract') ||
         before.start_date !== normalizeContractLineDate(after.start_date) ||
         before.end_date !== normalizeContractLineDate(after.end_date);
       if (periodShapeChanged) {

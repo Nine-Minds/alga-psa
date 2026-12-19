@@ -1,27 +1,13 @@
 import { sanitizeUserForResponse } from '@alga-psa/types';
-import type { IClient } from '@alga-psa/types';
+import type { IUser } from '@alga-psa/types';
+import type { AssignabilityMark } from './assignableAgents';
 
-/** The user fields required by the ticket form's assignable-agent pickers. */
-export interface TicketFormUserOption {
-  user_id: string;
-  first_name?: string;
-  last_name?: string;
-  icon?: string;
-  tenant?: string;
-  user_type: string;
-  is_inactive: boolean;
-}
-
-/** The client fields read by the ticket dashboard and its in-memory ClientPicker. */
-export interface TicketFormClientOption {
-  client_id: string;
-  client_name: string;
-  client_type?: IClient['client_type'];
-  tenant?: string;
-  is_inactive: boolean;
-  logoUrl: string | null;
-  displayTags: IClient['displayTags'];
-}
+/**
+ * The user fields required by the ticket form's assignee and user pickers. `assignable` is set by
+ * `markAssignableAgents` (false for a person a seat technician may see but not assign to).
+ */
+export type TicketFormUserOption =
+  Pick<IUser, 'user_id' | 'first_name' | 'last_name' | 'icon' | 'tenant' | 'user_type' | 'is_inactive'> & AssignabilityMark;
 
 export function toTicketFormUserOption(row: Record<string, unknown>): TicketFormUserOption {
   const safeUser = sanitizeUserForResponse(row);

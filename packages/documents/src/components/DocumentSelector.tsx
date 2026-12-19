@@ -5,15 +5,14 @@
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Search, X, Check, FileText, FileImage, Video, File } from 'lucide-react';
+import { X, Check, FileText, FileImage, Video, File } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import DocumentStorageCard from './DocumentStorageCard';
 import type { IDocument } from '@alga-psa/types';
 import { getAllDocuments, createDocumentAssociations, getDocumentsByFolder } from '../actions/documentActions';
-import { Text } from '@radix-ui/themes';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import Pagination from '@alga-psa/ui/components/Pagination';
 import FolderTreeView from './FolderTreeView';
@@ -300,23 +299,22 @@ export default function DocumentSelector({
                     <div className="space-y-4">
                         {/* Description */}
                         {description && (
-                            <Text as="p" size="2" className="text-gray-600">
+                            <p className="text-sm text-[rgb(var(--color-text-600))]">
                                 {description}
-                            </Text>
+                            </p>
                         )}
 
                         {/* Search Bar */}
                         <div className="relative">
-                            <Input
+                            <SearchInput
                                 id={`${id}-search`}
-                                type="text"
                                 placeholder={t('documents.selector.searchPlaceholder', 'Search documents...')}
                                 value={searchTerm}
                                 onChange={handleSearchChange}
+                              onClear={() => setSearchTerm('')}
                                 onKeyPress={handleSearchKeyPress}
-                                className="pl-10"
+                                className="w-full h-9 text-sm"
                             />
-                            <Search className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" />
                         </div>
 
                         {/* Error Message */}
@@ -329,8 +327,8 @@ export default function DocumentSelector({
                         {/* Two-pane layout: Folders + Documents */}
                         <div className="flex gap-4">
                             {/* Folder Navigation Sidebar */}
-                            <div className="w-64 flex-shrink-0 border-r border-gray-200 pr-4">
-                                <div className="text-sm font-medium text-gray-700 mb-2">
+                            <div className="w-64 flex-shrink-0 border-r border-[rgb(var(--color-border-200))] pr-4">
+                                <div className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                                     {t('documents.selector.foldersLabel', 'Folders')}
                                 </div>
                                 <FolderTreeView
@@ -364,7 +362,7 @@ export default function DocumentSelector({
                                                         className={`relative cursor-pointer rounded-lg border-2 overflow-hidden transition-all aspect-square ${
                                                             selectedDocuments.has(document.document_id)
                                                                 ? 'border-primary-500 ring-2 ring-primary-500'
-                                                                : 'border-gray-200 hover:border-primary-300'
+                                                                : 'border-[rgb(var(--color-border-200))] hover:border-primary-300'
                                                         }`}
                                                         onClick={() => toggleDocumentSelection(document.document_id)}
                                                     >
@@ -395,17 +393,17 @@ export default function DocumentSelector({
                                                                 </div>
                                                             </div>
                                                         ) : (
-                                                            <div className="w-full h-full flex flex-col items-center justify-center bg-gray-50">
+                                                            <div className="w-full h-full flex flex-col items-center justify-center bg-[rgb(var(--color-border-50))]">
                                                                 {isVideo ? (
-                                                                    <Video className="w-12 h-12 text-gray-400 mb-2" />
+                                                                    <Video className="w-12 h-12 text-[rgb(var(--color-text-400))] mb-2" />
                                                                 ) : isPdf ? (
                                                                     <FileText className="w-12 h-12 text-red-400 mb-2" />
                                                                 ) : (
-                                                                    <File className="w-12 h-12 text-gray-400 mb-2" />
+                                                                    <File className="w-12 h-12 text-[rgb(var(--color-text-400))] mb-2" />
                                                                 )}
-                                                                <Text as="p" size="1" className="text-gray-500 text-center px-2">
+                                                                <p className="text-xs text-[rgb(var(--color-text-500))] text-center px-2">
                                                                     {document.mime_type?.split('/')[1]?.toUpperCase() || 'FILE'}
-                                                                </Text>
+                                                                </p>
                                                             </div>
                                                         )}
 
@@ -418,31 +416,26 @@ export default function DocumentSelector({
 
                                                         {/* Document Name Overlay */}
                                                         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 via-black/50 to-transparent p-2 pt-8">
-                                                            <Text
-                                                                as="p"
-                                                                size="1"
-                                                                className="text-white font-medium truncate"
-                                                                title={document.document_name}
-                                                            >
+                                                            <p title={document.document_name} className="text-xs text-white font-medium truncate">
                                                                 {document.document_name}
-                                                            </Text>
+                                                            </p>
                                                         </div>
                                                     </div>
                                                 );
                                             })}
                                             {documents.length === 0 && !isLoading && (
                                                 <div className="col-span-full text-center py-8">
-                                                    <File className="w-12 h-12 text-gray-400 mx-auto mb-2" />
-                                                    <Text as="div" size="2" color="gray">
+                                                    <File className="w-12 h-12 text-[rgb(var(--color-text-400))] mx-auto mb-2" />
+                                                    <div className="text-sm text-muted-foreground">
                                                         {t('documents.empty.default', 'No documents found')}
-                                                    </Text>
+                                                    </div>
                                                     {selectedFolder && (
-                                                        <Text as="div" size="1" color="gray" className="mt-1">
+                                                        <div className="text-xs text-muted-foreground mt-1">
                                                             {t('documents.selector.folderHint', {
                                                                 folder: selectedFolder,
                                                                 defaultValue: `in folder "${selectedFolder}"`
                                                             })}
-                                                        </Text>
+                                                        </div>
                                                     )}
                                                 </div>
                                             )}

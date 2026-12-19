@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { TEMPLATE_AST_VERSION, type TemplateAst, type WasmInvoiceViewModel } from '@alga-psa/types';
 import {
+  applyInvoiceDiscountSummary,
+  attachInvoiceTimeCollections,
   buildInvoiceTimeCollections,
   buildLocationAddressBlock,
+  buildInvoiceLocationGroups,
+  enrichWithGroupedItems,
   mapDbInvoiceToWasmViewModel,
   type InvoiceTimeCollectionSource,
 } from './invoiceAdapters';
+import { evaluateTemplateAst } from '../invoice-template-ast/evaluator';
+import { renderEvaluatedTemplateAst } from '../invoice-template-ast/react-renderer';
+import { getStandardTemplateAstByCode } from '../invoice-template-ast/standardTemplates';
 
 describe('mapDbInvoiceToWasmViewModel', () => {
   describe('per-line service period', () => {
@@ -786,5 +794,424 @@ describe('buildLocationAddressBlock', () => {
       buildLocationAddressBlock({ address_line1: '1 Main', city: 'Tampa', state_province: '', postal_code: ' ' } as any),
     ).toBe('1 Main\nTampa');
     expect(buildLocationAddressBlock({ address_line1: '', city: '  ' } as any)).toBeNull();
+  });
+});
+
+describe('mapDbInvoiceToWasmViewModel bundle components (T007)', () => {
+  const snapshot = {
+    version: 1 as const,
+    subtitle: 'Seats and backup',
+    components: [
+      { serviceId: 's1', name: 'Seat', quantity: 25, pricingBasis: 'unit' as const, order: 0, servicePeriodStart: '2026-01-01', servicePeriodEnd: '2026-02-01', detailItemIds: ['d1'], previousQuantity: 22, comparison: 'compared' as const },
+      { serviceId: 's2', name: 'Backup', quantity: null, pricingBasis: 'bundle' as const, order: 1, servicePeriodStart: '2026-01-01', servicePeriodEnd: '2026-02-01', detailItemIds: ['d2'], previousQuantity: null, comparison: 'no_prior_period' as const },
+    ],
+  };
+  const base = {
+    invoice_number: 'INV-1', invoice_date: '2026-02-01', due_date: '2026-02-15',
+    client: { name: 'Acme', address: '1 Main' }, subtotal: '1000', tax: '0', total: '1000',
+  };
+  const bundleCharge = {
+    item_id: 'bundle-1', description: 'Managed IT', quantity: '1', unit_price: '1000', total_price: '1000', net_amount: '1000',
+    billing_timing: 'arrears', service_period_start: '2026-01-01', service_period_end: '2026-02-01',
+  };
+
+  it('keeps qty 1 / rate = total and attaches subtitle + components without prices by default', () => {
+    const vm = mapDbInvoiceToWasmViewModel({ ...base, invoice_charges: [{ ...bundleCharge, bundle_presentation: snapshot }] } as any)!;
+    const item = vm.items[0] as any;
+    expect(item.quantity).toBe(1);
+    expect(item.unitPrice).toBe(1000);
+    expect(item.total).toBe(1000);
+    expect(item.subtitle).toBe('Seats and backup');
+    expect(item.hasComponents).toBe(true);
+    expect(item.components.map((c: any) => [c.name, c.quantity, c.quantityChange])).toEqual([['Seat', 25, 3], ['Backup', null, null]]);
+    expect(item.components.every((c: any) => c.total === undefined && c.unitPrice === undefined)).toBe(true);
+  });
+
+  it('adds component money only when amounts were loaded', () => {
+    const vm = mapDbInvoiceToWasmViewModel({
+      ...base,
+      invoice_charges: [{
+        ...bundleCharge, bundle_presentation: snapshot,
+        bundle_component_amounts: { d1: { allocated_amount: 7, rate: 3 }, d2: { allocated_amount: 3, rate: 0 } },
+      }],
+    } as any)!;
+    const components = (vm.items[0] as any).components;
+    expect(components[0].total).toBeGreaterThan(0);
+    expect(components[1].total).toBeGreaterThan(0);
+  });
+
+  it('leaves snapshot-less invoices unchanged', () => {
+    const vm = mapDbInvoiceToWasmViewModel({ ...base, invoice_charges: [bundleCharge] } as any)!;
+    const item = vm.items[0] as any;
+    expect('components' in item).toBe(false);
+    expect('subtitle' in item).toBe(false);
+    expect('hasComponents' in item).toBe(false);
+  });
+
+  it('components ride along into recurringItems and ticketPresentationRows', () => {
+    const vm = enrichWithGroupedItems(
+      mapDbInvoiceToWasmViewModel({ ...base, invoice_charges: [{ ...bundleCharge, bundle_presentation: snapshot }] } as any)!,
+    ) as any;
+    expect(vm.recurringItems[0].components).toHaveLength(2);
+    expect(vm.ticketPresentationRows[0].components).toHaveLength(2);
+    expect(vm.ticketPresentationRows[0].subtitle).toBe('Seats and backup');
+    expect((buildInvoiceLocationGroups(vm.items)[0].items[0] as any).components).toHaveLength(2);
+  });
+});
+
+describe('invoice discount summary (alga0002295)', () => {
+  const dbInvoice = (overrides: Record<string, unknown> = {}) => ({
+    invoice_number: 'INV-D1',
+    invoice_date: '2026-07-30',
+    due_date: '2026-08-15',
+    currency_code: 'EUR',
+    client: { name: 'Client', address: '2 Main St' },
+    invoice_charges: [
+      { item_id: 's1', description: 'Service', quantity: 1, unit_price: 10_000, net_amount: 10_000, tax_amount: 0, total_price: 10_000, is_discount: false },
+      { item_id: 'd1', description: 'Discount', quantity: 1, unit_price: -1_000, net_amount: -1_000, tax_amount: 0, total_price: -1_000, is_discount: true },
+      { item_id: 'c1', description: 'Manual credit', quantity: 1, unit_price: -500, net_amount: -500, tax_amount: 0, total_price: -500, is_discount: true },
+      { item_id: 'a1', description: 'Contract adjustment', quantity: 1, unit_price: -200, net_amount: -200, tax_amount: 0, total_price: -200, is_discount: false },
+    ],
+    subtotal: 8_300,
+    tax: 830,
+    total: 9_130,
+    ...overrides,
+  });
+
+  it('maps is_discount to isDiscount on the DB branch', () => {
+    const mapped = mapDbInvoiceToWasmViewModel(dbInvoice());
+    expect(mapped?.items.map((item) => item.isDiscount)).toEqual([false, true, true, false]);
+  });
+
+  it('derives a positive discountTotal from discounts and credits only, and keeps both identities', () => {
+    const mapped = mapDbInvoiceToWasmViewModel(dbInvoice())!;
+    expect(mapped.discountTotal).toBe(1_500);
+    expect(mapped.grossSubtotal).toBe(9_800);
+    expect(mapped.grossSubtotal! - mapped.discountTotal!).toBe(mapped.subtotal);
+    expect(mapped.subtotal + mapped.tax).toBe(mapped.total);
+    // Non-discount negative rows stay inside the gross figure; net values are unchanged.
+    expect(mapped.subtotal).toBe(8_300);
+    expect(mapped.tax).toBe(830);
+    expect(mapped.total).toBe(9_130);
+  });
+
+  it('is zero / equal to subtotal when no line is a discount', () => {
+    const mapped = mapDbInvoiceToWasmViewModel(
+      dbInvoice({
+        invoice_charges: [
+          { item_id: 's1', description: 'Service', quantity: 1, unit_price: 10_000, net_amount: 10_000, tax_amount: 0, total_price: 10_000 },
+        ],
+        subtotal: 10_000,
+        tax: 0,
+        total: 10_000,
+      })
+    )!;
+    expect(mapped.discountTotal).toBe(0);
+    expect(Object.is(mapped.discountTotal, 0)).toBe(true);
+    expect(mapped.grossSubtotal).toBe(mapped.subtotal);
+  });
+
+  it('keeps the identity on legacy major-unit payloads', () => {
+    const mapped = mapDbInvoiceToWasmViewModel(
+      dbInvoice({
+        invoice_charges: [
+          { item_id: 's1', description: 'Service', quantity: 1, unit_price: 8000, total_price: 8000 },
+          { item_id: 'd1', description: 'Discount', quantity: 1, unit_price: -500, total_price: -500, is_discount: true },
+        ],
+        subtotal: 0,
+        tax: 0,
+        total: 7500,
+      })
+    )!;
+    expect(mapped.subtotal).toBe(750_000);
+    expect(mapped.discountTotal).toBe(50_000);
+    expect(mapped.grossSubtotal).toBe(800_000);
+    expect(mapped.grossSubtotal! - mapped.discountTotal!).toBe(mapped.subtotal);
+  });
+
+  it('uses the computed subtotal fallback when the persisted subtotal is 0', () => {
+    const mapped = mapDbInvoiceToWasmViewModel(dbInvoice({ subtotal: 0, tax: 0, total: 0 }))!;
+    expect(mapped.subtotal).toBe(8_300);
+    expect(mapped.grossSubtotal! - mapped.discountTotal!).toBe(mapped.subtotal);
+  });
+
+  it('keeps isDiscount through the pass-through Wasm branch and re-derives idempotently', () => {
+    const wasm = {
+      invoiceNumber: 'INV-W1',
+      issueDate: '2026-01-01',
+      dueDate: '2026-01-31',
+      currencyCode: 'USD',
+      customer: { name: 'C', address: 'A' },
+      tenantClient: null,
+      items: [
+        { id: 'a', description: 'Svc', quantity: '1', unitPrice: '5000', total: '5000' },
+        { id: 'b', description: 'Disc', quantity: '1', unitPrice: '-500', total: '-500', isDiscount: true },
+      ],
+      subtotal: 4_500,
+      tax: 0,
+      total: 4_500,
+    } as unknown as WasmInvoiceViewModel;
+    const once = mapDbInvoiceToWasmViewModel(wasm)!;
+    expect(once.items[1].isDiscount).toBe(true);
+    expect(once.discountTotal).toBe(500);
+    expect(once.grossSubtotal).toBe(5_000);
+    const twice = mapDbInvoiceToWasmViewModel(once)!;
+    expect(twice.discountTotal).toBe(500);
+    expect(twice.grossSubtotal).toBe(5_000);
+  });
+
+  it('is safe on legacy Wasm payloads with no isDiscount flag', () => {
+    const vm = applyInvoiceDiscountSummary({
+      items: [{ id: 'a', description: 'x', quantity: 1, unitPrice: -100, total: -100 }],
+      subtotal: 1_000,
+      tax: 0,
+      total: 1_000,
+    } as unknown as WasmInvoiceViewModel);
+    expect(vm.discountTotal).toBe(0);
+    expect(vm.grossSubtotal).toBe(1_000);
+  });
+});
+
+describe('charge-level invoice quantity display rounding (alga-2026-0002771 follow-up)', () => {
+  const renderWithAst = async (ast: TemplateAst, vm: WasmInvoiceViewModel) =>
+    (
+      await renderEvaluatedTemplateAst(
+        ast,
+        evaluateTemplateAst(ast, vm as unknown as Record<string, unknown>),
+      )
+    ).html;
+
+  const renderStandard = async (code: string, vm: WasmInvoiceViewModel) =>
+    renderWithAst(getStandardTemplateAstByCode(code)!, vm);
+
+  const dbPayload = () => ({
+    invoice_number: 'INV-2771',
+    invoice_date: '2026-09-01',
+    due_date: '2026-10-01',
+    currency_code: 'USD',
+    client: { name: 'Acme Corp', address: '123 Main St' },
+    invoice_charges: [
+      {
+        item_id: 'time-1',
+        invoice_id: 'inv-2771',
+        tenant: 'tenant-1',
+        billing_charge_type: 'time',
+        description: 'Remote Support',
+        quantity: 2.083333, // 125 minutes at $150/hr = $312.50 exact (not 2.08 * $150 = $312.00)
+        unit_price: 15_000,
+        net_amount: 31_250,
+        tax_amount: 3_125,
+        total_price: 34_375,
+        location_id: 'loc-1',
+        time_entry_snapshots: [
+          {
+            version: 2,
+            entryId: 'entry-1',
+            workItemType: 'ticket',
+            workItemId: 'ticket-1',
+            ticketNumber: 'T-100',
+            title: 'Email outage',
+            description: 'Mail server restored',
+            entryDate: '2026-08-15',
+            billedMinutes: 125,
+            rateKind: 'uniform',
+            uniformRate: 15_000,
+            netAmount: 31_250,
+            serviceId: 'svc-time',
+            serviceName: 'Remote Support',
+          },
+        ],
+        time_entry_links: [
+          {
+            itemId: 'time-1',
+            invoiceId: 'inv-2771',
+            tenant: 'tenant-1',
+            entryId: 'entry-1',
+            snapshot: {
+              version: 2,
+              workItemType: 'ticket',
+              workItemId: 'ticket-1',
+              ticketNumber: 'T-100',
+              title: 'Email outage',
+              description: 'Mail server restored',
+              entryDate: '2026-08-15',
+              billedMinutes: 125,
+              rateKind: 'uniform',
+              uniformRate: 15_000,
+              netAmount: 31_250,
+              serviceId: 'svc-time',
+              serviceName: 'Remote Support',
+            },
+          },
+        ],
+      },
+      {
+        item_id: 'seats-1',
+        invoice_id: 'inv-2771',
+        tenant: 'tenant-1',
+        description: 'Managed Workstations',
+        quantity: 3,
+        unit_price: 10_000,
+        net_amount: 30_000,
+        tax_amount: 3_000,
+        total_price: 33_000,
+        billing_timing: 'arrears',
+        service_period_start: '2026-08-01',
+        service_period_end: '2026-08-31',
+        location_id: 'loc-1',
+      },
+    ],
+    subtotal: 61_250,
+    tax: 6_125,
+    total: 67_375,
+  });
+
+  it('rounds DB-shaped fractional quantities to 2dp while preserving integers, totals, and 6dp time collections', async () => {
+    const vm = mapDbInvoiceToWasmViewModel(dbPayload(), 'en-US')!;
+    // Line-item display quantities are rounded; integers stay untouched.
+    expect(vm.items[0].quantity).toBe(2.08);
+    expect(vm.items[1].quantity).toBe(3);
+
+    // Monetary amounts are never recomputed from rounded quantities ($312.50, not $312.00).
+    expect(vm.items[0].unitPrice).toBe(15_000);
+    expect(vm.items[0].total).toBe(31_250);
+    expect(vm.items[0].taxAmount).toBe(3_125);
+    expect(vm.subtotal).toBe(61_250);
+    expect(vm.tax).toBe(6_125);
+    expect(vm.total).toBe(67_375);
+
+    // Derived 6dp time-collection hours and authoritative minutes are untouched.
+    expect(vm.timeEntries![0].hours).toBe(2.083333);
+    expect(vm.timeEntries![0].billedMinutes).toBe(125);
+    expect(vm.ticketGroups![0].totalHours).toBe(2.083333);
+    expect(vm.ticketGroups![0].totalMinutes).toBe(125);
+
+    // Attach location groups (as enrichInvoiceViewModelWithLocations does) to verify by-location too.
+    vm.items[0].location = { id: 'loc-1', location_name: 'HQ' };
+    vm.items[1].location = { id: 'loc-1', location_name: 'HQ' };
+    vm.groupsByLocation = buildInvoiceLocationGroups(vm.items);
+
+    for (const code of [
+      'standard-default',
+      'standard-detailed',
+      'standard-grouped',
+      'standard-invoice-by-location',
+      'standard-invoice-by-ticket',
+      'standard-bundle-quantities',
+    ]) {
+      const html = await renderStandard(code, vm);
+      expect(html, `${code} should render 2.08`).toContain('>2.08<');
+      expect(html, `${code} must not leak 6dp 2.083333`).not.toContain('2.083333');
+      expect(html, `${code} should render integer 3 without trailing decimals`).toContain('>3<');
+      expect(html, `${code} must not render integer 3 as 3.00`).not.toContain('>3.00<');
+      expect(html, `${code} must preserve exact line amount $312.50`).toContain('$312.50');
+      if (code === 'standard-grouped') {
+        expect(html, `${code} must preserve exact recurring total $330.00`).toContain('$330.00');
+        expect(html, `${code} must preserve exact one-time total $343.75`).toContain('$343.75');
+      } else {
+        expect(html, `${code} must preserve exact invoice total $673.75`).toContain('$673.75');
+      }
+    }
+  });
+
+  it('rounds WASM-shaped pass-through quantities and serves rounded values to custom AST templates', async () => {
+    const wasmInput: WasmInvoiceViewModel = {
+      invoiceNumber: 'INV-WASM-2771',
+      issueDate: '2026-09-01',
+      dueDate: '2026-10-01',
+      currencyCode: 'USD',
+      customer: { name: 'Acme Corp', address: '123 Main St' },
+      tenantClient: null,
+      items: [
+        { id: 'time-1', description: 'Remote Support', quantity: 2.083333, unitPrice: 15_000, total: 31_250, taxAmount: 3_125 },
+        { id: 'seats-1', description: 'Managed Workstations', quantity: 3, unitPrice: 10_000, total: 30_000, taxAmount: 3_000 },
+      ],
+      subtotal: 61_250,
+      tax: 6_125,
+      total: 67_375,
+    };
+
+    const vm = mapDbInvoiceToWasmViewModel(wasmInput, 'en-US')!;
+    expect(vm.items[0].quantity).toBe(2.08);
+    expect(vm.items[1].quantity).toBe(3);
+    expect(vm.items[0].total).toBe(31_250);
+    expect(vm.subtotal).toBe(61_250);
+    expect(vm.tax).toBe(6_125);
+    expect(vm.total).toBe(67_375);
+
+    const detailedHtml = await renderStandard('standard-detailed', vm);
+    expect(detailedHtml).toContain('>2.08<');
+    expect(detailedHtml).not.toContain('2.083333');
+    expect(detailedHtml).toContain('>3<');
+    expect(detailedHtml).not.toContain('>3.00<');
+    expect(detailedHtml).toContain('$312.50');
+
+    const defaultHtml = await renderStandard('standard-default', vm);
+    expect(defaultHtml).toContain('>2.08<');
+    expect(defaultHtml).not.toContain('2.083333');
+
+    const customAst: TemplateAst = {
+      kind: 'invoice-template-ast',
+      version: TEMPLATE_AST_VERSION,
+      metadata: { templateName: 'Custom Quantity Template' },
+      bindings: {
+        values: {
+          currencyCode: { id: 'currencyCode', kind: 'value', path: 'currencyCode' },
+        },
+        collections: {
+          lineItems: { id: 'lineItems', kind: 'collection', path: 'items' },
+        },
+      },
+      layout: {
+        id: 'root',
+        type: 'document',
+        children: [
+          {
+            id: 'custom-lines',
+            type: 'dynamic-table',
+            repeat: { sourceBinding: { bindingId: 'lineItems' }, itemBinding: 'item' },
+            columns: [
+              { id: 'desc', header: 'Item', value: { type: 'path', path: 'item.description' } },
+              { id: 'qty', header: 'Qty', value: { type: 'path', path: 'item.quantity' }, format: 'number' },
+              { id: 'amt', header: 'Amount', value: { type: 'path', path: 'item.total' }, format: 'currency' },
+            ],
+          },
+        ],
+      },
+    };
+
+    const customHtml = await renderWithAst(customAst, vm);
+    expect(customHtml).toContain('>2.08<');
+    expect(customHtml).not.toContain('2.083333');
+    expect(customHtml).toContain('>3<');
+    expect(customHtml).not.toContain('>3.00<');
+    expect(customHtml).toContain('$312.50');
+  });
+
+  it('rounds fallback canonical rows when attachInvoiceTimeCollections is called directly on an unrounded vm', () => {
+    const vm: WasmInvoiceViewModel = {
+      invoiceNumber: 'INV-FALLBACK',
+      issueDate: '2026-09-01',
+      dueDate: '2026-10-01',
+      currencyCode: 'USD',
+      customer: { name: 'Acme Corp', address: '123 Main St' },
+      tenantClient: null,
+      items: [
+        { id: 'unlinked-time', description: 'Legacy Support', quantity: 2.083333, unitPrice: 15_000, total: 31_250 },
+        { id: 'seats', description: 'Seats', quantity: 3, unitPrice: 10_000, total: 30_000 },
+      ],
+      subtotal: 61_250,
+      tax: 0,
+      total: 61_250,
+    };
+
+    attachInvoiceTimeCollections(vm, [
+      { item_id: 'unlinked-time', invoice_id: 'inv-fb', tenant: 't', billing_charge_type: 'time', time_entry_links: [] },
+      { item_id: 'seats', invoice_id: 'inv-fb', tenant: 't', time_entry_links: [] },
+    ]);
+
+    expect(vm.ticketPresentationRows![0].quantity).toBe(2.08);
+    expect(vm.ticketPresentationRows![1].quantity).toBe(3);
+    expect(vm.ticketPresentationRows![0].amount).toBe(31_250);
   });
 });

@@ -47,10 +47,19 @@ describe('search index source event publishing contracts', () => {
   it('T058 contact CRUD emits CONTACT_* events with tenant context', () => {
     const source = readRepoFile('server/src/lib/api/services/ContactService.ts');
 
-    expect(source).toContain("eventType: 'CONTACT_CREATED'");
-    expect(source).toContain('payload: buildContactCreatedPayload({');
-    expect(source).toContain('contactId: contact.contact_name_id');
-    expect(source).toContain('ctx: { tenantId: context.tenant, occurredAt, actor }');
+    // REST creates go through the one contact create command, which queues CONTACT_CREATED (after commit, with the
+    // tenant and acting user); the service must not publish a second one inline.
+    expect(source).toContain('await createContactAs(trx, {');
+    expect(source).toContain('tenant: context.tenant,');
+    expect(source).not.toContain("eventType: 'CONTACT_CREATED'");
+    const command = readRepoFile('shared/models/contactCreateCommand.ts');
+    expect(command).toContain('queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id })');
+    const events = readRepoFile('shared/lib/contacts/contactEvents.ts');
+    expect(events).toContain("eventType: 'CONTACT_CREATED'");
+    expect(events).toContain('payload: buildContactCreatedPayload({');
+    expect(events).toContain('contactId: contact.contact_name_id');
+    expect(events).toContain('ctx: ctxFor(tenant, occurredAt, options.actorUserId)');
+    expect(events).toContain('tenantId: tenant,');
 
     expect(source).toContain("eventType: 'CONTACT_UPDATED'");
     expect(source).toContain('payload: updatedPayload');
@@ -138,18 +147,18 @@ describe('search index source event publishing contracts', () => {
     }
   });
 
-  it('T063 contract and client-contract CRUD emit contract-family events', () => {
+  it('T063 contract creation and assignment edits emit contract-family events', () => {
+    // Shared update/delete publishing is exercised in billing/contractLifecycle.behavior.test.ts.
     const contractSource = readRepoFile('packages/billing/src/actions/contractActions.ts');
     const clientContractSource = readRepoFile('packages/clients/src/actions/clientContractActions.ts');
 
-    for (const eventType of ['CONTRACT_CREATED', 'CONTRACT_UPDATED', 'CONTRACT_DELETED']) {
+    for (const eventType of ['CONTRACT_CREATED', 'CONTRACT_UPDATED']) {
       expect(contractSource + clientContractSource).toContain(`eventType: '${eventType}'`);
     }
 
     for (const eventType of [
       'CLIENT_CONTRACT_CREATED',
       'CLIENT_CONTRACT_UPDATED',
-      'CLIENT_CONTRACT_DELETED',
     ]) {
       expect(contractSource + clientContractSource).toContain(`eventType: '${eventType}'`);
     }
@@ -159,6 +168,8 @@ describe('search index source event publishing contracts', () => {
     const documentSource = readRepoFile('packages/documents/src/actions/documentActions.ts');
     const contentSource = readRepoFile('packages/documents/src/actions/documentBlockContentActions.ts');
     const shareLinkSource = readRepoFile('packages/documents/src/actions/shareLinkActions.ts');
+    // The DOCUMENT_UPDATED publisher is shared with chunked-upload completion.
+    const documentEventSource = readRepoFile('packages/documents/src/lib/createDocumentFromCommittedFile.ts');
 
     expect(contentSource).toContain('export const updateBlockContent = withAuth(async');
     expect(contentSource).toContain("eventType: 'DOCUMENT_UPDATED'");
@@ -166,7 +177,11 @@ describe('search index source event publishing contracts', () => {
     expect(documentSource).toContain('createDocumentAssociations = withAuth(async');
     expect(documentSource).toContain('removeDocumentAssociations = withAuth(async');
     expect(documentSource).toContain("['document_associations']");
-    expect(documentSource).toContain("eventType: 'DOCUMENT_UPDATED'");
+    expect(documentSource).toContain("from '../lib/createDocumentFromCommittedFile'");
+    const associationActions = documentSource.slice(documentSource.indexOf('createDocumentAssociations = withAuth(async'));
+    expect(associationActions.match(/await publishDocumentUpdatedSearchEvent\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(documentEventSource).toContain('export async function publishDocumentUpdatedSearchEvent(');
+    expect(documentEventSource).toContain("eventType: 'DOCUMENT_UPDATED'");
 
     expect(shareLinkSource).toContain('createShareLink = withAuth(');
     expect(shareLinkSource).toContain('revokeShareLink = withAuth(');
@@ -237,8 +252,14 @@ describe('search index source event publishing contracts', () => {
     const timeEntrySource =
       readRepoFile('packages/scheduling/src/actions/timeEntryCrudActions.ts') +
       readRepoFile('server/src/lib/api/services/TimeEntryService.ts');
+    // Board create/update/delete live in the shared lifecycle module that both the web action
+    // and the REST service call (F103/F110), so that is where the events are published.
     const boardSource =
       readRepoFile('packages/tickets/src/actions/board-actions/boardActions.ts') +
+      readRepoFile('packages/tickets/src/services/boardLifecycle.ts') +
+      // BOARD_CREATED is published by the one board create, which lives below the packages that
+      // call it (F111 of ee/plans/2026-11-21-itil-remediation).
+      readRepoFile('shared/lib/tickets/boardCreateCore.ts') +
       readRepoFile('server/src/lib/api/services/BoardService.ts');
     const categorySource =
       readRepoFile('packages/tickets/src/actions/ticketCategoryActions.ts') +

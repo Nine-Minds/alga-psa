@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  TENANT_TABLE_MANIFEST as SHARED_TENANT_TABLE_MANIFEST,
+  computeTenantDeletionOrder,
+  tenantDeletionOrder,
+} from '@alga-psa/db/tenantTableManifest';
+import { TENANT_TABLE_MANIFEST } from '../tenantTableManifest';
+
+describe('Enterprise tenant lifecycle manifest', () => {
+  it('includes description upload sessions in the deletion activity order', () => {
+    expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toContain('project_task_description_upload_sessions');
+    expect(parseActivityLiteral()).toContain('project_task_description_upload_sessions');
+  });
+  it('deletes enterprise-only tables before shared tables while preserving the shared order', () => {
+    const sharedOrder = tenantDeletionOrder(SHARED_TENANT_TABLE_MANIFEST);
+    const enterpriseOrder = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    const enterprisePrefix = [
+      'service_principals',
+      'marketplace_pricing_decisions',
+      'marketplace_pricing_policy_assignments',
+      'marketplace_pricing_policy_versions',
+      'marketplace_pricing_policies',
+      'marketplace_pool_allocation_shares',
+      'marketplace_pool_funding_links',
+      'marketplace_snapshot_cycle_seen',
+      'marketplace_scope_coverage',
+      'marketplace_ingestion_row_rejections',
+      'marketplace_ingestion_staged_pages',
+      'marketplace_ingestion_runs',
+      'marketplace_stream_checkpoints',
+      'marketplace_mapping_reviews',
+      'marketplace_subject_mappings',
+      'marketplace_account_mappings',
+      'marketplace_offer_costs',
+      'marketplace_supplier_offers',
+      'marketplace_observations',
+      'marketplace_external_identities',
+      'marketplace_sources',
+      'marketplace_connections',
+    ];
+    for (const table of enterprisePrefix) {
+      expect(sharedOrder).not.toContain(table);
+    }
+    expect(enterpriseOrder).toEqual([...enterprisePrefix, ...sharedOrder]);
+    expect(enterpriseOrder.indexOf('service_principals')).toBeLessThan(enterpriseOrder.indexOf('users'));
+    expect(enterpriseOrder.indexOf('marketplace_pricing_decisions')).toBeLessThan(enterpriseOrder.indexOf('marketplace_pricing_policy_assignments'));
+    expect(enterpriseOrder.indexOf('marketplace_pricing_decisions')).toBeLessThan(enterpriseOrder.indexOf('marketplace_pricing_policy_versions'));
+    expect(enterpriseOrder.indexOf('marketplace_pricing_decisions')).toBeLessThan(enterpriseOrder.indexOf('marketplace_pricing_policies'));
+    expect(enterpriseOrder.indexOf('marketplace_pricing_decisions')).toBeLessThan(enterpriseOrder.indexOf('marketplace_offer_costs'));
+    expect(enterpriseOrder.indexOf('marketplace_pricing_decisions')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_pricing_policy_assignments')).toBeLessThan(enterpriseOrder.indexOf('marketplace_pricing_policies'));
+    expect(enterpriseOrder.indexOf('marketplace_pricing_policy_assignments')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_pricing_policy_versions')).toBeLessThan(enterpriseOrder.indexOf('marketplace_pricing_policies'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_observations'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('clients'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_funding_links')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_funding_links')).toBeLessThan(enterpriseOrder.indexOf('service_catalog'));
+    expect(enterpriseOrder.indexOf('marketplace_snapshot_cycle_seen')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_snapshot_cycle_seen')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_scope_coverage')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_ingestion_row_rejections')).toBeLessThan(enterpriseOrder.indexOf('marketplace_ingestion_staged_pages'));
+    expect(enterpriseOrder.indexOf('marketplace_ingestion_staged_pages')).toBeLessThan(enterpriseOrder.indexOf('marketplace_ingestion_runs'));
+    expect(enterpriseOrder.indexOf('marketplace_ingestion_runs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_stream_checkpoints')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_account_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_subject_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_subject_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_account_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_offer_costs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_offer_costs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_observations'));
+    expect(enterpriseOrder.indexOf('marketplace_supplier_offers')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_observations')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_observations')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_external_identities')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_sources')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(computeTenantDeletionOrder(TENANT_TABLE_MANIFEST).violations).toEqual([]);
+    expect(TENANT_TABLE_MANIFEST[0].scope).toEqual({ scope: 'tenant' });
+  });
+});
+
+const ACTIVITY = path.resolve(__dirname, '../../activities/tenant-deletion-activities.ts');
+
+function parseActivityLiteral(): string[] {
+  const content = readFileSync(ACTIVITY, 'utf-8');
+  const match = content.match(/const\s+TENANT_TABLES_DELETION_ORDER\s*:\s*string\[\]\s*=\s*\[([\s\S]*?)\n\];/);
+  if (!match) throw new Error('TENANT_TABLES_DELETION_ORDER not found');
+  return [...match[1].replace(/\/\/.*$/gm, '').matchAll(/'([a-z_0-9]+)'/g)].map(m => m[1]);
+}
+
+describe('tenant table manifest golden order', () => {
+  it('computed order equals the activity literal element for element, with zero violations', () => {
+    const literal = parseActivityLiteral();
+    const computed = computeTenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    expect(computed.violations).toEqual([]);
+    expect(computed.order).toEqual(literal);
+    expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
+  });
+
+  it('has 700 unique ordered names, including marketplace pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    expect(order).toHaveLength(700);
+    expect(new Set(order).size).toBe(700);
+    expect(order).toContain('project_task_description_upload_sessions');
+    expect(order).toContain('project_template_task_images');
+    expect(order).toContain('tenant_payment_terms');
+    expect(order).toContain('catalog_price_books');
+    expect(order).toContain('telephony_call_ticket_claims');
+    expect(order).toContain('catalog_price_book_staged_prices');
+    expect(order).toContain('board_notification_rule_escalations');
+    expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+  });
+
+  it('deletes every AlgaPay child before the connection, delegation, transaction and invoice rows it references', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    const before = (child: string, parent: string) =>
+      expect(order.indexOf(child), `${child} before ${parent}`).toBeLessThan(order.indexOf(parent));
+    for (const child of [
+      'algapay_merchant_mappings',
+      'algapay_invoice_delegations',
+      'algapay_command_outbox',
+      'algapay_event_inbox',
+      'algapay_event_cursors',
+      'algapay_delivery_records',
+      'algapay_attempt_reservations',
+      'algapay_transaction_identities',
+      'algapay_allocation_identities',
+      'algapay_fee_records',
+      'algapay_payouts',
+      'algapay_disputes',
+      'algapay_reconciliation_discrepancies',
+    ]) {
+      before(child, 'algapay_connections');
+    }
+    before('algapay_invoice_delegations', 'algapay_merchant_mappings');
+    for (const child of [
+      'algapay_command_outbox',
+      'algapay_delivery_records',
+      'algapay_attempt_reservations',
+      'algapay_transaction_identities',
+      'algapay_fee_records',
+      'algapay_disputes',
+      'algapay_reconciliation_discrepancies',
+    ]) {
+      before(child, 'algapay_invoice_delegations');
+    }
+    before('algapay_allocation_identities', 'algapay_transaction_identities');
+    before('algapay_transaction_identities', 'algapay_event_inbox');
+    before('algapay_invoice_delegations', 'invoices');
+    before('algapay_allocation_identities', 'invoices');
+    before('algapay_fee_records', 'invoices');
+    before('algapay_disputes', 'invoices');
+    before('algapay_reconciliation_discrepancies', 'invoices');
+  });
+
+  it('deletes acceptance requests before their append-only decisions, so decisions leave only through the request cascade', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    for (const table of ['acceptance_requests', 'acceptance_links', 'acceptance_decisions']) expect(order).toContain(table);
+    // The acceptance_decisions trigger refuses a direct DELETE while the parent request exists.
+    expect(order.indexOf('acceptance_requests')).toBeLessThan(order.indexOf('acceptance_decisions'));
+    expect(order.indexOf('acceptance_requests')).toBeLessThan(order.indexOf('acceptance_links'));
+  });
+
+  it('keeps deleting the retired portable restore tables until their contract drop, and AMP staged attachments before their jobs', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    // The tables survive this release for N-1 (blue/green) compatibility, so tenant deletion must still clear them.
+    for (const retired of ['portable_workspace_activations', 'portable_restore_suspensions', 'portable_workspace_restores', 'portable_workspace_restore_uploads']) {
+      expect(order).toContain(retired);
+    }
+    expect(order.indexOf('portable_workspace_activations')).toBeLessThan(order.indexOf('portable_workspace_restores'));
+    expect(order).toContain('migration_staged_attachments');
+    expect(order.indexOf('migration_staged_attachments')).toBeLessThan(order.indexOf('migration_jobs'));
+  });
+
+  it('deletes stopwatch session entry links before their sessions and time entries', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    expect(order).toContain('time_tracking_session_entries');
+    expect(order.indexOf('time_tracking_session_entries')).toBeLessThan(order.indexOf('time_tracking_sessions'));
+    expect(order.indexOf('time_tracking_session_entries')).toBeLessThan(order.indexOf('time_entries'));
+  });
+
+  it('deletes asset numbering dependents before assets and their immutable claims', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    const tables = ['asset_tag_audit', 'asset_tag_activation', 'asset_number_reservations', 'assets', 'asset_tag_legacy_bindings', 'asset_tag_claims'];
+    expect(order.filter(table => tables.includes(table))).toEqual(tables);
+    expect(order.indexOf('asset_number_reservations')).toBeLessThan(order.indexOf('clients'));
+  });
+
+  it('deletes time sheet notes before their parent time sheets', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    expect(order).toContain('time_sheet_notes');
+    expect(order.indexOf('time_sheet_notes')).toBeLessThan(order.indexOf('time_sheets'));
+  });
+
+  it('schedules organization SLA history and priority mappings before their parents', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    const history = [
+      'sla_organization_notification_events',
+      'sla_organization_events',
+      'sla_organization_obligations',
+    ];
+    expect(order.filter(table => history.includes(table))).toEqual(history);
+
+    const mappings = ['co_managed_sla_priority_mappings', 'priorities'];
+    expect(order.filter(table => mappings.includes(table))).toEqual(mappings);
+  });
+
+  it('declares the eight breakCircularDependencies FKs as null-before-delete', () => {
+    const declared = SHARED_TENANT_TABLE_MANIFEST.flatMap(e => (e.references ?? []).map(r => `${e.table}.${r.column}->${r.table}`)).sort();
+    expect(declared).toEqual([
+      'assets.stock_unit_id->stock_units',
+      'authorization_bundles.published_revision_id->authorization_bundle_revisions',
+      'clients.account_manager_id->users',
+      'contacts.client_id->clients',
+      'inbound_ticket_defaults.client_id->clients',
+      'opportunities.suggestion_id->opportunity_suggestions',
+      'statuses.board_id->boards',
+      'stock_units.allocated_staging_line_id->project_staging_lines',
+    ]);
+  });
+
+  it('keeps the eight declarations in step with the breakCircularDependencies source', () => {
+    const src = readFileSync(ACTIVITY, 'utf-8');
+    const start = src.indexOf('breakCircularDependencies');
+    expect(start).toBeGreaterThan(-1);
+    const body = src.slice(start);
+    for (const [table, column] of [
+      ['assets', 'stock_unit_id'], ['authorization_bundles', 'published_revision_id'], ['clients', 'account_manager_id'],
+      ['contacts', 'client_id'], ['inbound_ticket_defaults', 'client_id'], ['opportunities', 'suggestion_id'],
+      ['statuses', 'board_id'], ['stock_units', 'allocated_staging_line_id'],
+    ]) {
+      expect(body, `${table}.${column}`).toMatch(new RegExp(`${table}[\\s\\S]{0,400}${column}`));
+    }
+  });
+});

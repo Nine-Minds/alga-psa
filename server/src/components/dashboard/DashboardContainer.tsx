@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { usePerformanceTracking } from '@alga-psa/analytics/client';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -19,9 +19,9 @@ import {
 // App shell: dashboard landing container (server-owned, uses analytics).
 import {
   Ticket,
-  BarChart3,
+  FileBarChart,
   Shield,
-  HeartPulse,
+  SquareActivity,
   ClipboardList,
   Calendar,
 } from 'lucide-react';
@@ -68,7 +68,8 @@ const featureCards: FeatureCardDefinition[] = [
   },
   {
     id: 'monitoring',
-    icon: HeartPulse,
+    // Same glyph the nav uses for System Monitoring.
+    icon: SquareActivity,
     href: '/msp/jobs',
     analyticsName: 'system_monitoring',
     titleKey: 'features.monitoring.title',
@@ -98,7 +99,9 @@ const featureCards: FeatureCardDefinition[] = [
   },
   {
     id: 'reports',
-    icon: BarChart3,
+    // Same glyph the nav uses for Reports.
+    icon: FileBarChart,
+    href: '/msp/reports',
     analyticsName: 'reporting_analytics',
     titleKey: 'features.reports.title',
     titleDefault: 'Reporting & Analytics',
@@ -118,7 +121,7 @@ const featureCards: FeatureCardDefinition[] = [
 ];
 
 const FeatureCard = ({ icon: Icon, title, description, analyticsName }: FeatureCardProps) => {
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
 
   const handleHover = () => {
     posthog?.capture('feature_card_hovered', {
@@ -154,7 +157,7 @@ const WelcomeDashboard = ({
   selfHost = false,
   welcomeCompanyName = null,
 }: DashboardContainerProps) => {
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const { t } = useTranslation('msp/dashboard');
   const [mobileDismissed, setMobileDismissed] = useState(initialMobileAppCardDismissed);
   const [isMobilePending, startMobileTransition] = useTransition();

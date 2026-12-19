@@ -31,6 +31,8 @@ import {
   ServiceCard,
 } from './PulseCards';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -61,6 +63,12 @@ interface ClientCommandCenterProps {
   renderSurveySummaryCard: (props: { summary: SurveyClientSatisfactionSummary | null }) => React.ReactNode;
   /** AlgaDesk composes the command center without billing/inventory surfaces. */
   isAlgaDeskMode?: boolean;
+  /** Whether the viewer holds `client:update` and should see RecordCard edit affordances. */
+  canUpdateClient?: boolean;
+  /** Server-started first-paint data; each tile falls back to its client fetch when absent. */
+  initialPulse?: Promise<any>;
+  initialTimeline?: Promise<any>;
+  initialSoftware?: Promise<any>;
   t: TFn;
 }
 
@@ -96,6 +104,10 @@ export default function ClientCommandCenter({
   surveySummary,
   renderSurveySummaryCard,
   isAlgaDeskMode = false,
+  canUpdateClient = false,
+  initialPulse,
+  initialTimeline,
+  initialSoftware,
   t,
 }: ClientCommandCenterProps) {
   const router = useRouter();
@@ -130,6 +142,7 @@ export default function ClientCommandCenter({
     () => getClientPulse(clientId),
     [clientId, pulseRefreshKey, refreshNonce],
     pulseFallback,
+    initialPulse,
   );
 
   const openContactQuickView = useContactQuickViewDrawer();
@@ -188,18 +201,15 @@ export default function ClientCommandCenter({
   }, [resolveTab, openFocus]);
 
   const { money } = useCurrencyFormat();
+  const { locale } = useFormatters();
   const currencyCode = pulse?.money?.currencyCode ?? 'USD';
-  const formatMoney = useCallback((cents: number) => {
+  const formatMoney = useCallback((cents: number, currency = currencyCode) => {
     try {
-      return new Intl.NumberFormat(undefined, {
-        style: 'currency',
-        currency: currencyCode,
-        maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
-      }).format(cents / 100);
+      return formatCurrencyFromMinorUnits(cents, locale, currency);
     } catch {
       return money(cents);
     }
-  }, [currencyCode, money]);
+  }, [currencyCode, locale, money]);
 
   const navigateToRef = useCallback((refType: string, refId: string) => {
     switch (refType) {
@@ -379,7 +389,7 @@ export default function ClientCommandCenter({
             <RecordCard
               id={`${idPrefix}-card-record`}
               data={pulse.record}
-              onOpen={focusOpener('details')}
+              onOpen={canUpdateClient ? focusOpener('details') : null}
               onOpenAdditionalInfo={focusOpener('additional-info')}
               onOpenContact={handleOpenContact}
               className={pulse.service ? SPAN_THIRD : SPAN_FULL}
@@ -407,6 +417,9 @@ export default function ClientCommandCenter({
               // Only when Equipment holds the header action — otherwise the
               // header already opens Assets and the footer link would duplicate it.
               onOpenAssetList={tabIds.has('equipment') ? focusOpener('assets') : null}
+              // Only when the Audits tab is registered — it is gated on
+              // asset:read, so without it the link would lead to a refusal.
+              onOpenAudits={tabIds.has('audits') ? focusOpener('audits') : null}
               onOpenAsset={(assetId) => router.push(`/msp/assets/${assetId}`)}
               className={SPAN_HALF}
               t={t}
@@ -419,6 +432,7 @@ export default function ClientCommandCenter({
               getSummary={getSoftwareSummary}
               onOpen={focusOpener('software')}
               className={SPAN_HALF}
+              initial={initialSoftware}
               t={t}
             />
           )}
@@ -484,6 +498,7 @@ export default function ClientCommandCenter({
             formatMoney={formatMoney}
             onEventClick={handleTimelineEventClick}
             isAlgaDeskMode={isAlgaDeskMode}
+            initial={initialTimeline}
             t={t}
           />
         </div>

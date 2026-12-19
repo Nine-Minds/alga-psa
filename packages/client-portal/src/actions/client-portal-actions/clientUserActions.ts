@@ -1,6 +1,7 @@
 'use server';
 
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { getContactLocations } from '@alga-psa/shared/models/contactLocation';
 import { createTenantKnex, getTenantSlugForTenant, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -16,10 +17,21 @@ import {
   CreatePortalUserInput
 } from '@shared/models/userModel';
 import { assertValidContactManager } from '@shared/models/contactModel';
-import { collectReportContactIds } from '@alga-psa/authorization/portal/visibility.server';
+import { collectReportContactIds, getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { IUser, IRole } from '@shared/interfaces/user.interfaces';
-import type { IUserWithRoles } from '@alga-psa/types';
+import type { ContactWorkArrangement, IContactLocation, IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
+import { canManageContactAvatar } from '@alga-psa/user-composition/lib/contactAvatarAuthorization';
+
+/**
+ * A portal user plus the read-only facts about where their contact works. These live on
+ * `contacts`/`contact_locations`, never on `users`, so they ride alongside `IUser` instead of
+ * widening it; the portal write path rejects both fields.
+ */
+export type ClientUserWithLocations = IUser & {
+  work_arrangement?: ContactWorkArrangement | null;
+  locations?: IContactLocation[];
+};
 
 export type ClientUserActionError =
   | { readonly actionError: string }
@@ -401,6 +413,15 @@ export const updateClientUser = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
+    // Locations and work arrangement are MSP-managed facts about where someone works, not portal
+    // self-service profile fields. The field allowlist below would drop them silently; rejecting
+    // outright is the honest answer, and it keeps the portal from looking like it can edit them.
+    for (const field of ['locations', 'work_arrangement'] as const) {
+      if (Object.prototype.hasOwnProperty.call(userData, field)) {
+        return { actionError: 'Locations and work arrangement cannot be changed from the client portal' };
+      }
+    }
+
     const [updatedUser] = await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanManageClientUser(user, tenant, trx, userId);
 
@@ -507,7 +528,7 @@ export const getClientUserById = withAuth(async (
   user: IUserWithRoles,
   { tenant }: AuthContext,
   userId: string
-): Promise<IUser | null> => {
+): Promise<ClientUserWithLocations | null> => {
   try {
     const { knex } = await createTenantKnex();
 
@@ -540,7 +561,26 @@ export const getClientUserById = withAuth(async (
         .first();
     });
 
-    return (clientUser as IUser | undefined) || null;
+    if (!clientUser) return null;
+
+    // Read-only in the portal: the locations line tells the person (and their client admin) where
+    // this account's contact works, but nothing here can change the links — the portal write path
+    // rejects them outright.
+    const contactId = (clientUser as { contact_id?: string | null }).contact_id;
+    if (contactId) {
+      const locations = await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const contact = await tenantDb(trx, tenant).table('contacts')
+          .where({ contact_name_id: contactId })
+          .first(['work_arrangement']);
+        return {
+          work_arrangement: (contact as { work_arrangement?: ContactWorkArrangement | null })?.work_arrangement ?? null,
+          locations: await getContactLocations(trx, tenant, contactId),
+        };
+      });
+      return { ...(clientUser as IUser), ...locations };
+    }
+
+    return clientUser as ClientUserWithLocations;
   } catch (error) {
     console.error('Error getting client user:', error);
     throw error;
@@ -627,48 +667,7 @@ export const uploadContactAvatar = withAuth(async (
 ): Promise<{ success: boolean; message?: string; imageUrl?: string | null }> => {
   const { knex } = await createTenantKnex();
 
-  // Permission check
-  let canModify = false;
-  if (currentUser.user_type === 'client') {
-    // For client users, we need to check if they're trying to modify their own contact's avatar
-    // This can happen in two ways:
-    // 1. The contactId matches their contact_id (direct match)
-    // 2. They're trying to modify a contact that's associated with their user account
-    if (currentUser.contact_id === contactId) {
-      canModify = true;
-    } else {
-      // Check if this contact is associated with the current user
-      const userContact = await withTransaction(knex, async (trx: Knex.Transaction) => {
-        return await tenantDb(trx, tenant).table('contacts')
-          .where({
-            contact_name_id: contactId,
-          })
-          .first();
-      });
-      
-      if (userContact) {
-        // Check if there's a user with this contact_id
-        const contactUser = await withTransaction(knex, async (trx: Knex.Transaction) => {
-          return await tenantDb(trx, tenant).table('users')
-            .where({
-              contact_id: contactId,
-              user_id: currentUser.user_id,
-            })
-            .first();
-        });
-        
-        if (contactUser) {
-          canModify = true;
-        }
-      }
-    }
-  } else if (currentUser.user_type === 'internal') {
-    // MSP (internal) users can modify any contact's avatar by default
-    console.log(`[uploadContactAvatar] Internal user ${currentUser.user_id} granted permission to modify contact avatar`);
-    canModify = true;
-  }
-
-  if (!canModify) {
+  if (!await canManageContactAvatar(currentUser, tenant, contactId, knex)) {
     return { success: false, message: 'You do not have permission to modify this contact\'s avatar' };
   }
 
@@ -738,48 +737,7 @@ export const deleteContactAvatar = withAuth(async (
 ): Promise<{ success: boolean; message?: string }> => {
   const { knex } = await createTenantKnex();
 
-  // Permission check
-  let canDelete = false;
-  if (currentUser.user_type === 'client') {
-    // For client users, we need to check if they're trying to delete their own contact's avatar
-    // This can happen in two ways:
-    // 1. The contactId matches their contact_id (direct match)
-    // 2. They're trying to delete a contact that's associated with their user account
-    if (currentUser.contact_id === contactId) {
-      canDelete = true;
-    } else {
-      // Check if this contact is associated with the current user
-      const userContact = await withTransaction(knex, async (trx: Knex.Transaction) => {
-        return await tenantDb(trx, tenant).table('contacts')
-          .where({
-            contact_name_id: contactId,
-          })
-          .first();
-      });
-
-      if (userContact) {
-        // Check if there's a user with this contact_id
-        const contactUser = await withTransaction(knex, async (trx: Knex.Transaction) => {
-          return await tenantDb(trx, tenant).table('users')
-            .where({
-              contact_id: contactId,
-              user_id: currentUser.user_id,
-            })
-            .first();
-        });
-
-        if (contactUser) {
-          canDelete = true;
-        }
-      }
-    }
-  } else if (currentUser.user_type === 'internal') {
-    // MSP (internal) users can delete any contact's avatar by default
-    console.log(`[deleteContactAvatar] Internal user ${currentUser.user_id} granted permission to delete contact avatar`);
-    canDelete = true;
-  }
-
-  if (!canDelete) {
+  if (!await canManageContactAvatar(currentUser, tenant, contactId, knex)) {
     return { success: false, message: 'You do not have permission to delete this contact\'s avatar' };
   }
 
@@ -866,12 +824,15 @@ export const checkClientPortalPermissions = withAuth(async (
 ): Promise<{
   hasBillingAccess: boolean;
   hasUserManagementAccess: boolean;
-  hasClientSettingsAccess: boolean;
+  hasClientReadAccess: boolean;
   hasAccountAccess: boolean;
   hasVisibilityGroupAccess: boolean;
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
+  hasWarrantyReportAccess: boolean;
+  hasAuditReportAccess: boolean;
   isLicenseDistributor: boolean;
+  hasClientAssetScope: boolean;
 }> => {
   try {
     const { knex } = await createTenantKnex();
@@ -885,13 +846,17 @@ export const checkClientPortalPermissions = withAuth(async (
       .catch(() => false);
 
     // Check permissions using the hasPermission function from rbac
-    const [hasBilling, hasUser, hasClient, hasSettings, hasProject, hasDocument] = await Promise.all([
+    // The two portal reports are off until the MSP grants them to a portal
+    // role, so each is its own resource rather than a flag on an existing one.
+    const [hasBilling, hasUser, hasClient, hasSettings, hasProject, hasDocument, hasWarrantyReport, hasAuditReport] = await Promise.all([
       hasPermission(currentUser, 'billing', 'read'),
       hasPermission(currentUser, 'user', 'read'),
       hasPermission(currentUser, 'client', 'read'),
       hasPermission(currentUser, 'settings', 'read'),
       hasPermission(currentUser, 'project', 'read'),
-      hasPermission(currentUser, 'document', 'read')
+      hasPermission(currentUser, 'document', 'read'),
+      hasPermission(currentUser, 'warranty_report', 'read'),
+      hasPermission(currentUser, 'audit_report', 'read')
     ]);
 
     let hasVisibilityGroupAccess = false;
@@ -905,6 +870,24 @@ export const checkClientPortalPermissions = withAuth(async (
       hasVisibilityGroupAccess = !!actorContact?.is_client_admin;
     }
 
+    // S40: the checkout-ledger nav link needs `asset_checkout:read` and the effective asset scope (forced to
+    // `client` for client admins), the same server-side gate as the ledger action. The portal flag is read
+    // client-side; any failure reads as "no".
+    let hasClientAssetScope = false;
+    if (currentUser.user_type === 'client' && currentUser.contact_id) {
+      try {
+        if (await hasPermission(currentUser, 'asset_checkout', 'read')) {
+          const contactId = currentUser.contact_id;
+          const visibility = await withTransaction(knex, (trx: Knex.Transaction) =>
+            getClientContactVisibilityContext(trx, tenant, contactId),
+          );
+          hasClientAssetScope = visibility.effectiveAssetScope === 'client';
+        }
+      } catch {
+        hasClientAssetScope = false;
+      }
+    }
+
     // Appliance-license distribution is Enterprise-only; resolved via the
     // @enterprise seam (no-op stub on CE), so no licensing logic ships in CE.
     const { isLicenseDistributionTenant } = await import('@enterprise/lib/license/distributionTenant');
@@ -912,7 +895,7 @@ export const checkClientPortalPermissions = withAuth(async (
     return {
       hasBillingAccess: hasBilling,
       hasUserManagementAccess: hasUser,
-      hasClientSettingsAccess: hasClient,
+      hasClientReadAccess: hasClient,
       // Account access requires both hosted tenant and settings permission
       hasAccountAccess: isHosted && hasSettings,
       hasVisibilityGroupAccess,
@@ -920,21 +903,27 @@ export const checkClientPortalPermissions = withAuth(async (
       // permissions server-side.
       hasProjectAccess: hasProject,
       hasDocumentAccess: hasDocument,
+      hasWarrantyReportAccess: hasWarrantyReport,
+      hasAuditReportAccess: hasAuditReport,
       // Only the Nine Minds distribution tenant (with distribution enabled) sees
       // the appliance-license surface.
-      isLicenseDistributor: isLicenseDistributionTenant(tenant)
+      isLicenseDistributor: isLicenseDistributionTenant(tenant),
+      hasClientAssetScope
     };
   } catch (error) {
     console.error('Error checking client portal permissions:', error);
     return {
       hasBillingAccess: false,
       hasUserManagementAccess: false,
-      hasClientSettingsAccess: false,
+      hasClientReadAccess: false,
       hasAccountAccess: false,
       hasVisibilityGroupAccess: false,
       hasProjectAccess: false,
       hasDocumentAccess: false,
-      isLicenseDistributor: false
+      hasWarrantyReportAccess: false,
+      hasAuditReportAccess: false,
+      isLicenseDistributor: false,
+      hasClientAssetScope: false
     };
   }
 });

@@ -1,6 +1,7 @@
 export * from './appointmentRequestActions';
 export * from './client-billing-metrics';
 export * from './client-billing';
+export * from './clientAlgaPayActions';
 export * from './client-billing-segments';
 export * from './client-client';
 export * from './client-documents';
@@ -14,4 +15,7 @@ export * from './visibilityGroupActions';
 export * from './dashboard';
 export * from './notificationActivities';
 export * from './client-assets';
+export * from './client-reports';
+export * from './client-checkout-ledger';
 export * from './clientPortalFeatureSettingsActions';
+export * from './client-equipment';

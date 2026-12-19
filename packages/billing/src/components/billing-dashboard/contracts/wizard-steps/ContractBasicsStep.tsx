@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import { isSupportedContractCadenceFrequency } from '@shared/billingClients/clientCadenceFrequencyRule';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -12,7 +14,8 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ContractWizardData } from '../ContractWizard';
 import { BillingTimingField } from '../BillingTimingField';
-import { getAllClientsForBilling } from '@alga-psa/billing/actions/billingClientsActions';
+import { getClientByIdForBilling } from '@alga-psa/billing/actions/billingClientsActions';
+import type { UseBillingClientResult } from '../../../../hooks/useBillingClient';
 import { CURRENCY_OPTIONS, getCurrencySymbol, currencyFractionDigits } from '@alga-psa/core';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -30,12 +33,18 @@ import { format as formatDateFns, parse as parseDateFns } from 'date-fns';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
-import { IClient } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 
+import { ClientCadenceFrequencyNotice } from '../ClientCadenceFrequencyNotice';
+import { DraftFrequencyChoice } from './DraftFrequencyChoice';
+import {
+  clearDraftLineFrequencies,
+  draftClientCadenceFrequencyDivergence,
+  keepDraftLineFrequenciesOnContractCadence,
+} from './draftLineFrequency';
 import { templatePickerLabel } from './templatePickerOption';
 
 type TemplateOption = {
@@ -50,6 +59,7 @@ type TemplateOption = {
 
 interface ContractBasicsStepProps {
   data: ContractWizardData;
+  billingClient: UseBillingClientResult;
   updateData: (data: Partial<ContractWizardData>) => void;
   templates: TemplateOption[];
   isLoadingTemplates: boolean;
@@ -69,6 +79,7 @@ const parseLocalYMD = (ymd?: string): Date | undefined => {
 
 export function ContractBasicsStep({
   data,
+  billingClient,
   updateData,
   templates,
   isLoadingTemplates,
@@ -82,8 +93,10 @@ export function ContractBasicsStep({
   const billingFrequencyOptions = useBillingFrequencyOptions();
   const formatBillingFrequency = useFormatBillingFrequency();
   const { renderQuickAddClient } = useQuickAddClient();
-  const [clients, setClients] = useState<IClient[]>([]);
-  const [isLoadingClients, setIsLoadingClients] = useState(true);
+  // Name for the summary, looked up by id (the picker searches the server, so no list is held).
+  const { client: summaryClient, prime: primeSummaryClient } = billingClient;
+  // Latest picked client id: a slow currency lookup for an earlier pick must not apply.
+  const latestPickedClientIdRef = useRef<string>(data.client_id || '');
   const [poAmountInput, setPoAmountInput] = useState<string>('');
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
@@ -98,25 +111,6 @@ export function ContractBasicsStep({
     return { currencyCode, fractionDigits, minorUnitFactor: Math.pow(10, fractionDigits) };
   }, [data.currency_code]);
   const currencySymbol = getCurrencySymbol(data.currency_code);
-
-  useEffect(() => {
-    const loadClients = async () => {
-      try {
-        const fetchedClients = await getAllClientsForBilling();
-        if (isActionMessageError(fetchedClients) || isActionPermissionError(fetchedClients)) {
-          setClients([]);
-          return;
-        }
-        setClients(fetchedClients);
-      } catch (error) {
-        console.error('Error loading clients:', error);
-      } finally {
-        setIsLoadingClients(false);
-      }
-    };
-
-    void loadClients();
-  }, []);
 
   useEffect(() => {
     if (data.po_amount !== undefined) {
@@ -175,6 +169,17 @@ export function ContractBasicsStep({
     ],
     [t]
   );
+
+  // Under client cadence the engine bills one CLIENT billing period at a time
+  // and never reads the line frequency, so the wizard stops offering one: the
+  // contract's frequency IS the client's cycle. The state is kept in step with
+  // the client by ContractWizard so the lookup survives step navigation.
+  const followsClientSchedule = (data.cadence_owner ?? 'client') === 'client';
+  const clientBillingCycle = summaryClient?.billing_cycle ?? null;
+  // Dropping the authored frequencies leaves the submission with nothing to
+  // request, so each line is written with the cycle the engine bills on.
+  const clearedLineFrequencies: Partial<ContractWizardData> = clearDraftLineFrequencies(data);
+  const draftFrequencyDivergence = draftClientCadenceFrequencyDivergence(data);
 
   const selectedTemplate = selectedTemplateId
     ? templates.find((template) => template.contract_id === selectedTemplateId)
@@ -264,26 +269,34 @@ export function ContractBasicsStep({
         </Label>
         <ClientPicker
           id="contract-basics-client-picker"
-          clients={clients}
           selectedClientId={data.client_id || null}
           onSelect={(id) => {
-            const selectedClient = clients.find((c) => c.client_id === id);
-            const clientCurrency = selectedClient?.default_currency_code || data.currency_code;
+            latestPickedClientIdRef.current = id || '';
             updateData({
               client_id: id || '',
-              currency_code: clientCurrency,
+              client_billing_cycle: null,
               // A profile belongs to exactly one client; keeping the previous
               // pick would be rejected on save.
               billing_profile_id: null,
             });
+            if (!id) return;
+            // The contract's currency defaults to the picked client's; read just that client.
+            void (async () => {
+              try {
+                const picked = await getClientByIdForBilling(id);
+                if (latestPickedClientIdRef.current !== id) return;
+                if (isActionMessageError(picked) || isActionPermissionError(picked) || !picked) return;
+                if (picked.default_currency_code) updateData({ currency_code: picked.default_currency_code });
+              } catch (error) {
+                console.error('Error loading client currency:', error);
+              }
+            })();
           }}
           filterState={filterState}
           onFilterStateChange={setFilterState}
           clientTypeFilter={clientTypeFilter}
           onClientTypeFilterChange={setClientTypeFilter}
-          placeholder={isLoadingClients
-            ? t('wizardBasics.client.loadingClients', { defaultValue: 'Loading clients…' })
-            : t('wizardBasics.client.selectClient', { defaultValue: 'Select a client' })}
+          placeholder={t('wizardBasics.client.selectClient', { defaultValue: 'Select a client' })}
           className="w-full"
           onAddNew={() => setIsQuickAddClientOpen(true)}
         />
@@ -291,8 +304,9 @@ export function ContractBasicsStep({
           open: isQuickAddClientOpen,
           onOpenChange: setIsQuickAddClientOpen,
           onClientAdded: (newClient) => {
-            setClients(prev => [...prev, newClient]);
-            updateData({ client_id: newClient.client_id });
+            latestPickedClientIdRef.current = newClient.client_id;
+            primeSummaryClient(newClient);
+            updateData({ client_id: newClient.client_id, client_billing_cycle: null });
           },
           skipSuccessDialog: true,
         })}
@@ -340,23 +354,30 @@ export function ContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="billing-frequency" className="flex items-center gap-2">
-          <Repeat className="h-4 w-4" />
-          {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing Frequency' })} *
-        </Label>
-        <CustomSelect
-          id="billing-frequency"
-          options={billingFrequencyOptions}
-          onValueChange={(value: string) => updateData({ billing_frequency: value })}
-          value={data.billing_frequency}
-          placeholder={t('wizardBasics.billingFrequency.placeholder', { defaultValue: 'Select billing frequency' })}
-          className="w-full"
+      {followsClientSchedule ? (
+        <ClientCadenceFrequencyNotice
+          clientBillingCycle={clientBillingCycle}
+          automationId="contract-basics-client-cadence-frequency"
         />
-        <p className="text-xs text-[rgb(var(--color-text-400))]">
-          {t('wizardBasics.billingFrequency.hint', { defaultValue: 'How often should this contract be billed?' })}
-        </p>
-      </div>
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor="billing-frequency" className="flex items-center gap-2">
+            <Repeat className="h-4 w-4" />
+            {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing Frequency' })} *
+          </Label>
+          <CustomSelect
+            id="billing-frequency"
+            options={billingFrequencyOptions.filter((option) => isSupportedContractCadenceFrequency(option.value))}
+            onValueChange={(value: string) => updateData({ billing_frequency: value })}
+            value={data.billing_frequency}
+            placeholder={t('wizardBasics.billingFrequency.placeholder', { defaultValue: 'Select billing frequency' })}
+            className="w-full"
+          />
+          <p className="text-xs text-[rgb(var(--color-text-400))]">
+            {t('wizardBasics.billingFrequency.hint', { defaultValue: 'How often should this contract be billed?' })}
+          </p>
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label htmlFor="contract-basics-billing-timing" className="flex items-center gap-2">
@@ -394,10 +415,38 @@ export function ContractBasicsStep({
           name="contract-basics-cadence-owner"
           options={cadenceOwnerOptions}
           value={data.cadence_owner ?? 'client'}
-          onChange={(value) =>
-            updateData({ cadence_owner: value as ContractWizardData['cadence_owner'] })
-          }
+          onChange={(value) => {
+            const cadenceOwner = value as ContractWizardData['cadence_owner'];
+            // Under the client's schedule the alternate-frequency selects are
+            // hidden; an already-authored value would still submit and trip the
+            // server refusal from a control the user can no longer see.
+            if (cadenceOwner !== 'client') {
+              updateData({ cadence_owner: cadenceOwner,
+                billing_frequency: isSupportedContractCadenceFrequency(data.billing_frequency) ? data.billing_frequency : 'monthly',
+              });
+              return;
+            }
+            updateData({
+              cadence_owner: cadenceOwner,
+              ...clearedLineFrequencies,
+            });
+          }}
         />
+        {/* A resumed draft (a converted quote, or a draft saved before this
+            rule) can hold line frequencies the client's schedule will not
+            bill. The selects for them are hidden here, so the question is
+            asked next to the cadence control that answers it. */}
+        {draftFrequencyDivergence ? (
+          <DraftFrequencyChoice
+            divergence={draftFrequencyDivergence}
+            clientName={summaryClient?.client_name ?? null}
+            onResolve={(resolution) =>
+              resolution === 'contract-cadence'
+                ? updateData(keepDraftLineFrequenciesOnContractCadence(data))
+                : updateData(clearedLineFrequencies)
+            }
+          />
+        ) : null}
       </div>
 
       <div className="space-y-2">
@@ -829,7 +878,7 @@ export function ContractBasicsStep({
             <div className="text-sm space-y-1">
               <p>
                 <strong>{t('wizardBasics.summary.labels.client', { defaultValue: 'Client:' })}</strong>{' '}
-                {clients.find((c) => c.client_id === data.client_id)?.client_name
+                {summaryClient?.client_name
                   || t('wizardBasics.summary.values.notSelected', { defaultValue: 'Not selected' })}
               </p>
               <p>

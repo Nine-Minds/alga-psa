@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 
 import React from 'react';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within, configure, cleanup } from '@testing-library/react';
+import { render, screen, within, configure, cleanup, waitFor } from '@testing-library/react';
 
 // Components under test attach automation ids via the plain
 // `data-automation-id` attribute, so point Testing Library's testId queries
@@ -20,6 +20,8 @@ afterAll(() => {
 });
 import userEvent from '@testing-library/user-event';
 import TaskCommentThread from './TaskCommentThread';
+import { ProjectDataSourceProvider } from '../context/ProjectDataSourceContext';
+import { nativeProjectDataSource } from '../lib/nativeProjectDataSource';
 import type { IProjectTaskCommentWithUser } from '@alga-psa/types';
 
 const NOTE = JSON.stringify([
@@ -34,6 +36,7 @@ const taskStore = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/ui/editor', () => ({
+  hasEditorContent: (blocks: any[]) => blocks.some(block => block.type === 'image' || block.content?.some((item: any) => item.type !== 'text' || item.text?.trim())),
   DEFAULT_BLOCK: [
     {
       type: 'paragraph',
@@ -41,7 +44,7 @@ vi.mock('@alga-psa/ui/editor', () => ({
     },
   ],
   RichTextViewer: () => <div data-automation-id="rich-text-viewer" />,
-  TextEditor: ({ editorRef }: any) => {
+  TextEditor: ({ editorRef, uploadFile, id, ...props }: any) => {
     if (editorRef) {
       editorRef.current = {
         document: [
@@ -53,7 +56,7 @@ vi.mock('@alga-psa/ui/editor', () => ({
         replaceBlocks: vi.fn(),
       };
     }
-    return <div data-automation-id="task-comment-editor" />;
+    return <div data-automation-id={props['data-automation-id'] ?? id ?? 'task-comment-editor'} data-has-upload-file={String(Boolean(uploadFile))} />;
   },
 }));
 
@@ -191,7 +194,11 @@ describe('TaskCommentThread threaded replies', () => {
       }),
     ];
 
-    render(<TaskCommentThread taskId="task-1" projectId="project-1" />);
+    render(
+      <ProjectDataSourceProvider dataSource={{ ...nativeProjectDataSource, uploadTaskCommentDocument: vi.fn() }}>
+        <TaskCommentThread taskId="task-1" projectId="project-1" />
+      </ProjectDataSourceProvider>
+    );
 
     expect(await screen.findByTestId('task-comment-reply-1')).toBeInTheDocument();
 
@@ -206,10 +213,11 @@ describe('TaskCommentThread threaded replies', () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByTestId('task-comment-root')).toBeInTheDocument();
     expect(within(dialog).getByTestId('task-comment-reply-1')).toBeInTheDocument();
+    expect(within(dialog).getByTestId('task-task-1-comment-thread-drawer-composer-editor')).toHaveAttribute('data-has-upload-file', 'true');
 
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Expand' })).toBeInTheDocument();
   });
 

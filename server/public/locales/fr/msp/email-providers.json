@@ -222,6 +222,27 @@
       "missingDescription": "Aucune surveillance Gmail n'est enregistrée pour {{mailbox}}, aucun e-mail entrant n'arrivera donc. Actualisez Pub/Sub et regardez pour en enregistrer une.",
       "expiringTitle": "La distribution push Gmail expire dans moins d’un jour",
       "expiringDescription": "Une surveillance Gmail dure sept jours. Actualisez Pub/Sub et regardez avant son expiration, sinon les e-mails entrants cesseront sans autre avertissement."
+    },
+    "trustedGateway": {
+      "title": "Passerelle entrante de confiance",
+      "description": "Si une passerelle de sécurité de messagerie réécrit les messages avant que cette boîte aux lettres ne les reçoive, le serveur destinataire peut considérer l’authentification de l’expéditeur comme échouée alors que la passerelle l’a vérifiée. Choisissez comment faire confiance au verdict de la passerelle. Cela concerne uniquement l’association de l’expéditeur à un contact client, jamais les utilisateurs internes.",
+      "modeLabel": "Mode de confiance de la passerelle",
+      "modes": {
+        "off": "Désactivé (serveur de messagerie destinataire uniquement)",
+        "arcSealed": "Vérifier le sceau ARC de la passerelle",
+        "mtaArcPass": "Se fier au résultat ARC du serveur de messagerie"
+      },
+      "idsLabel": "authserv-ids de confiance",
+      "idsPlaceholder": "mx.example.net",
+      "idsHelp": "Séparés par des virgules. Utilisez le nom que la passerelle place au début de son en-tête Authentication-Results (par exemple mx.avanan.net). Seules les passerelles listées ici sont approuvées.",
+      "contactOnly": "Association des contacts uniquement. Les messages provenant d’adresses d’utilisateurs internes restent vérifiés par le seul serveur destinataire.",
+      "verifies": {
+        "arcSealed": "Alga vérifie lui-même les sceaux ARC du message. Une passerelle listée n’est approuvée que si le sceau est valide, si le domaine de signature du sceau est l’authserv-id de la passerelle ou un domaine parent de celui-ci, et si la passerelle signale un SPF ou DKIM aligné réussi.",
+        "mtaArcPass": "Alga ne vérifie pas lui-même le sceau ARC. Il s’appuie sur le serveur de messagerie récepteur, qui doit signaler arc=pass. Une passerelle listée n’est approuvée que si le domaine de signature du sceau est son authserv-id ou un domaine parent de celui-ci, et si elle signale un SPF ou DKIM aligné réussi."
+      },
+      "save": "Enregistrer",
+      "saved": "Paramètres de la passerelle de confiance enregistrés",
+      "saveFailed": "Échec de l’enregistrement des paramètres de la passerelle de confiance"
     }
   },
   "forms": {
@@ -418,6 +439,7 @@
         "oauthStatus": "Statut OAuth",
         "connected": "Connecté",
         "notConnected": "Non connecté",
+        "reauthorizationRequired": "Nouvelle autorisation requise",
         "reconnectOauth": "Reconnecter OAuth",
         "authorizeUrl": "Autoriser l'URL",
         "tokenUrl": "URL du jeton",
@@ -435,7 +457,7 @@
         "active": "Actif"
       },
       "messages": {
-        "reconnectRequired": "Les paramètres OAuth ont changé. Reconnectez la boîte mail pour l'autoriser avec les nouveaux paramètres."
+        "reconnectRequired": "Les paramètres de connexion ou d’authentification ont changé. Saisissez de nouveaux identifiants ou reconnectez OAuth avant de tester la connexion."
       }
     }
   },
@@ -449,7 +471,9 @@
       "boardRequired": "Le tableau est requis",
       "statusRequired": "Le statut est requis",
       "priorityRequired": "La priorité est requise",
-      "clientRequired": "La société est requise"
+      "clientRequired": "La société est requise",
+      "priorityBoardMismatch": "La priorité enregistrée n’est pas proposée par ce tableau ; les e-mails utilisent donc la priorité par défaut du tableau. Choisissez une priorité pour ce tableau.",
+      "priorityMissing": "La priorité enregistrée n’existe plus ; les e-mails utilisent donc la priorité par défaut du tableau. Choisissez une priorité pour ce tableau."
     },
     "fields": {
       "shortName": {
@@ -574,6 +598,7 @@
       "statusLabel": "Statut OAuth",
       "connected": "Connecté",
       "notConnected": "Non connecté",
+      "reauthorizationRequired": "Nouvelle autorisation requise",
       "authorizing": "Autorisation...",
       "reconnect": "Reconnecter OAuth"
     },
@@ -587,7 +612,7 @@
       "createProvider": "Créer un fournisseur"
     },
     "messages": {
-      "reconnectRequired": "Les paramètres OAuth ont changé. Reconnectez la boîte mail pour l'autoriser avec les nouveaux paramètres."
+      "reconnectRequired": "Les paramètres de connexion ou d’authentification ont changé. Saisissez de nouveaux identifiants ou reconnectez OAuth avant de tester la connexion."
     }
   },
   "microsoftForm": {
@@ -1084,6 +1109,7 @@
       "noClient": "Aucun client correspondant",
       "outcome": {
         "assignClient": "Ticket attribué au client \"{{client}}\"",
+        "matchedClient": "le client correspondant",
         "fallback": "Aucun client correspondant — ticket acheminé vers la destination de repli",
         "none": "La règle n'a pas abouti — le traitement normal se poursuit",
         "setDestination": "Ticket acheminé vers la destination sélectionnée",
@@ -1129,7 +1155,8 @@
       "ticketingFromDomainMismatch": "L’adresse d’expéditeur des tickets doit utiliser le domaine d’envoi configuré",
       "refreshFailed": "Échec de la récupération des paramètres mis à jour",
       "updateFailed": "Échec de la mise à jour des paramètres d’e-mail",
-      "mailboxesLoadFailed": "Échec du chargement des boîtes aux lettres Microsoft 365"
+      "mailboxesLoadFailed": "Échec du chargement des boîtes aux lettres Microsoft 365",
+      "secretRequiredAfterConnectionChange": "Saisissez à nouveau le mot de passe de {{provider}} : l’adresse du serveur ou les identifiants de connexion ont changé."
     },
     "inboundRules": {
       "notFound": "Règle d’e-mail entrant introuvable",
@@ -1153,7 +1180,8 @@
       "updateFailed": "Échec de la mise à jour des valeurs par défaut des tickets entrants. Veuillez réessayer.",
       "locationRequiresClient": "Sélectionnez une société avant de sélectionner un emplacement",
       "locationClientMismatch": "L’emplacement sélectionné n’appartient pas à la société sélectionnée",
-      "referencedByProviders": "Cette configuration est encore utilisée par les fournisseurs d’e-mail suivants : {{providers}}. Sélectionnez d’autres valeurs par défaut des tickets entrants pour ces fournisseurs avant de la supprimer."
+      "referencedByProviders": "Cette configuration est encore utilisée par les fournisseurs d’e-mail suivants : {{providers}}. Sélectionnez d’autres valeurs par défaut des tickets entrants pour ces fournisseurs avant de la supprimer.",
+      "priorityNotValidForBoard": "La priorité sélectionnée n’est pas valide pour le tableau sélectionné"
     },
     "ticketFieldOptions": {
       "permissionDenied": "Autorisation refusée : impossible de lire les options de champ de ticket",
@@ -1167,5 +1195,55 @@
         "users": "Échec du chargement des utilisateurs. Veuillez réessayer."
       }
     }
+  },
+  "quarantine": {
+    "title": "E-mails entrants en quarantaine",
+    "description": "Messages entrants refusés au lieu d'être ajoutés à un ticket. Examinez-les et écartez ceux que vous avez traités.",
+    "backToSettings": "Retour aux paramètres e-mail",
+    "openQueue": "E-mails en quarantaine",
+    "empty": "Aucun e-mail en quarantaine pour ces filtres.",
+    "loadError": "Impossible de charger les e-mails en quarantaine",
+    "dismissError": "Impossible d'écarter l'entrée",
+    "dismissed": "Entrée écartée",
+    "noSubject": "(sans objet)",
+    "dismiss": "Écarter",
+    "filters": {
+      "mailbox": "Boîte aux lettres",
+      "reason": "Motif",
+      "status": "Statut",
+      "allMailboxes": "Toutes les boîtes",
+      "allReasons": "Tous les motifs",
+      "allStatuses": "Tous les statuts",
+      "ticket": "Filtré sur un ticket",
+      "clearTicket": "Afficher tous les tickets"
+    },
+    "status": {
+      "open": "Ouvert",
+      "dismissed": "Écarté"
+    },
+    "columns": {
+      "mailbox": "Boîte aux lettres",
+      "sender": "Expéditeur",
+      "subject": "Objet",
+      "reason": "Motif",
+      "ticket": "Ticket",
+      "received": "Reçu",
+      "status": "Statut",
+      "actions": "Actions"
+    },
+    "reasons": {
+      "unauthorized_thread_header_sender": "L'expéditeur ne figure pas sur le ticket",
+      "reply_outside_sender_audience": "Réponse hors de l'audience de la notification",
+      "co_managed_token_refused": "Lien de réponse de cogestion refusé",
+      "co_managed_token_unserved": "Fil de cogestion non accepté ici",
+      "co_managed_sender_unauthenticated": "Expéditeur de cogestion non vérifié"
+    },
+    "banner_one": "{{count}} e-mail entrant pour ce ticket a été mis en quarantaine",
+    "banner_many": "{{count}} e-mails entrants pour ce ticket ont été mis en quarantaine",
+    "banner_other": "{{count}} e-mails entrants pour ce ticket ont été mis en quarantaine",
+    "bannerLink": "Examiner les e-mails en quarantaine",
+    "bannerAskAdmin_one": "Demandez à un administrateur de messagerie de l'examiner.",
+    "bannerAskAdmin_many": "Demandez à un administrateur de messagerie de les examiner.",
+    "bannerAskAdmin_other": "Demandez à un administrateur de messagerie de les examiner."
   }
 }

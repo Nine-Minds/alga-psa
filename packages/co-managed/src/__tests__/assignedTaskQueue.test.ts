@@ -1,12 +1,13 @@
 /** listCoManagedAssignedTasks applies the reader's CURRENT redactions to the cached reference snapshots. Mocked: the DB, admission wrapper, identity lock and licence gate. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ references: [] as any[], redactedFields: [] as string[], denied: new Set<string>() }));
+const state = vi.hoisted(() => ({ references: [] as any[], redactedFields: [] as string[], denied: new Set<string>(), taskIds: [] as string[] }));
 
 vi.mock('@alga-psa/db', () => ({
   withTransaction: async (_db: any, work: any) => work({}),
-  tenantDb: () => ({ table: () => {
-    const builder: any = { where: () => builder, orderBy: () => builder, limit: () => builder, select: async () => state.references };
+  tenantDb: () => ({ tenantJoin: () => undefined, table: (name: string) => {
+    const builder: any = { where: () => builder, whereIn: (_field: string, ids: string[]) => { state.taskIds = ids; return builder; }, orderBy: () => builder, limit: () => builder,
+      first: async () => ({ client_name: 'Acme' }), select: async () => name === 'project_tasks as task' ? state.taskIds.map(task_id => ({ task_id })) : name === 'co_managed_project_task_references' ? state.references : [] };
     return builder;
   } }),
 }));
@@ -19,11 +20,11 @@ vi.mock('../sharedWork', async () => {
   const actual = await vi.importActual<typeof import('../sharedWorkIdentity')>('../sharedWorkIdentity');
   return { withCoManagedSharedWork: async (_db: any, _actor: any, resource: any, _action: string, work: any) => {
     if (state.denied.has(resource.id)) throw new actual.CoManagedSharedWorkError();
-    return work({ trx: {}, redactedFields: state.redactedFields });
+    return work({ trx: {}, redactedFields: state.redactedFields, actor: _actor, resource });
   } };
 });
 
-import { listCoManagedAssignedTasks } from '../projectTaskQueue';
+import { listCoManagedAssignedTasks, readCoManagedCustomerOrganizationName } from '../projectTaskQueue';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const actor: any = { tenant: U(1), userId: U(2) };
@@ -35,7 +36,7 @@ beforeEach(() => { state.references = [reference(1), reference(2, U(9))]; state.
 describe('listCoManagedAssignedTasks redaction', () => {
   it('with nothing redacted returns the old shape', async () => {
     const page = await listCoManagedAssignedTasks({} as any, actor);
-    expect(page.rows[0]).toEqual({ customerTenant: U(3), relationshipId: U(4), taskId: U(201), taskName: 'Task 1', projectName: 'Rollout', organizationName: 'Acme', assigneeName: 'Alex', assignedToMe: true, revision: 1 });
+    expect(page.rows[0]).toEqual({ customerTenant: U(3), relationshipId: U(4), taskId: U(201), taskName: 'Task 1', projectName: 'Rollout', organizationName: 'Acme', assigneeName: 'Alex', assignedToMe: true, isAssigned: true, revision: 1 });
     expect(page.rows[1].assignedToMe).toBe(false);
   });
   it('a redacted task_name nulls only taskName', async () => {
@@ -59,5 +60,15 @@ describe('listCoManagedAssignedTasks redaction', () => {
   it('still drops a denied row', async () => {
     state.denied.add(U(201));
     expect((await listCoManagedAssignedTasks({} as any, actor)).rows.map(r => r.taskId)).toEqual([U(202)]);
+  });
+  // Hand-fed redactedFields; organizationNameRedaction.behaviour.test.ts derives them through the real admission wrapper.
+  it.each(['organization_name', 'values.organization_name', 'client_name', 'organizationName', 'tenants'])('a redacted %s hides the organization name on the queue row and the live read', async field => {
+    state.redactedFields = [field];
+    const [row] = (await listCoManagedAssignedTasks({} as any, actor)).rows;
+    expect(row).toMatchObject({ taskName: 'Task 1', projectName: 'Rollout', organizationName: null, assigneeName: 'Alex' });
+    expect(await readCoManagedCustomerOrganizationName({} as any, U(3), state.redactedFields)).toBe('');
+  });
+  it('with nothing redacted the live read returns the real organization name', async () => {
+    expect(await readCoManagedCustomerOrganizationName({} as any, U(3), [])).toBe('Acme');
   });
 });

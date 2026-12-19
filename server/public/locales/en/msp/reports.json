@@ -2,12 +2,6 @@
   "page": {
     "title": "Reports"
   },
-  "actions": {
-    "refresh": "Refresh"
-  },
-  "placeholders": {
-    "selectContract": "Select contract..."
-  },
   "units": {
     "hoursShort": "hrs",
     "days": "days",
@@ -33,22 +27,23 @@
         "placeholder": "[Team Performance Chart Placeholder]"
       }
     },
-    "description": "Canned operational reports for the current workspace. More customization will layer onto this catalog later.",
+    "description": "Every report in the workspace, in one place. Each one has its own link you can bookmark or share.",
     "categories": {
       "helpdesk": "Help desk",
       "operations": "Operations",
       "billing": "Billing",
-      "inventory": "Inventory"
-    },
-    "badges": {
-      "planned": "Planned"
+      "inventory": "Inventory",
+      "service": "Service levels",
+      "sales": "Sales",
+      "assets": "Assets"
     },
     "actions": {
       "viewReport": "View report",
       "openInBilling": "Open in billing",
       "openReport": "Open report",
-      "requiresTier": "Requires {{tier}}",
-      "comingSoon": "Coming soon"
+      "popOut": "Open in a new window",
+      "refresh": "Refresh",
+      "openOwningScreen": "Open on its own screen"
     },
     "errors": {
       "loadReport": "Failed to load report."
@@ -61,12 +56,24 @@
       "noEmailChannels": "No email channels are configured.",
       "noCapacity": "n/a — no capacity set",
       "noEstimate": "n/a — no estimate set",
-      "noOverruns": "No task has passed its estimate."
+      "noOverruns": "No task has passed its estimate.",
+      "noReportsForRole": "Your role does not include access to any reports. Ask an administrator if you need one."
     },
     "fallbackTitle": "Report",
     "dateRange": {
       "lastDays": "Last {{count}} days",
-      "allActiveProjects": "All active projects, life-to-date"
+      "allActiveProjects": "All active projects, life-to-date",
+      "customRange": "{{start}} to {{end}}",
+      "customFrom": "From date",
+      "customTo": "To date",
+      "agingSnapshotNote": "Counts and age groups show tickets open right now. The date range only filters the oldest open tickets list.",
+      "selectRange": "Select date range",
+      "month": "Month",
+      "contractBook": "Live contract book, revenue year to date",
+      "pipelineSnapshot": "Open pipeline now, won this quarter, closing in the next 30 days",
+      "asOfDate": "Balances as of the date chosen below",
+      "stockOnHandNow": "Stock on hand now, valued at cost",
+      "warrantyAsOfToday": "Every managed device with a warranty date, measured from today"
     },
     "units": {
       "daysWithCount": "{{count}} days"
@@ -112,7 +119,11 @@
       "estimatedHours": "Estimated hours",
       "actualHours": "Actual hours",
       "projectsOverEstimate": "Over estimate",
-      "projectsOverBudget": "Over budget"
+      "projectsOverBudget": "Over budget",
+      "slaOverallRate": "Overall compliance %",
+      "slaResponseRate": "Response compliance %",
+      "slaResolutionRate": "Resolution compliance %",
+      "slaTrackedTickets": "Tracked tickets"
     },
     "sections": {
       "openByStatus": "Open by status",
@@ -134,7 +145,15 @@
       "utilizationByUser": "Utilization by user",
       "hoursByProject": "Hours by project",
       "hoursByPhase": "Hours by phase",
-      "largestTaskOverruns": "Largest task overruns"
+      "largestTaskOverruns": "Largest task overruns",
+      "projects": "Projects",
+      "hourBlockUsage": "Hour block usage",
+      "profitabilityByClient": "Profitability by client",
+      "profitabilityByAgreement": "Profitability by agreement",
+      "slaBreachByPriority": "Breach rate by priority",
+      "slaTrend": "Compliance trend",
+      "slaTicketsAtRisk": "Tickets at risk",
+      "slaRecentBreaches": "Recent breaches"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -163,7 +182,7 @@
       },
       "contractReports": {
         "title": "Contract Reports",
-        "description": "Contract revenue, renewals, bucket utilization, and profitability."
+        "description": "Contract revenue, renewals due, bucket utilization and hour-block consumption."
       },
       "deferredRevenue": {
         "title": "Deferred Revenue",
@@ -184,6 +203,46 @@
       "projectHours": {
         "title": "Project Hours vs Estimates",
         "description": "Tracked hours against task estimates and project budgets, with the phases running long."
+      },
+      "sla": {
+        "title": "SLA Attainment",
+        "description": "Compliance rate, breaches by priority, technician and client, and the tickets at risk now."
+      },
+      "csatDashboard": {
+        "title": "CSAT Dashboard",
+        "description": "Survey response rate, satisfaction distribution and the issues customers raise most."
+      },
+      "csatAnalytics": {
+        "title": "CSAT Analytics",
+        "description": "Response trend, rating distribution and the full response log with filters."
+      },
+      "profitability": {
+        "title": "Profitability",
+        "description": "Revenue, cost and margin by client, agreement and ticket."
+      },
+      "spendByBillingProfile": {
+        "title": "Spend by Billing Profile",
+        "description": "What each billing profile was charged, and the charges behind the total."
+      },
+      "opportunityPipeline": {
+        "title": "Opportunity Pipeline",
+        "description": "Weighted pipeline and forecast by stage and currency, with the deals behind each total."
+      },
+      "arAging": {
+        "title": "AR Aging",
+        "description": "Outstanding invoice balances per client, aged into current, 1–30, 31–60, 61–90 and 90+ days."
+      },
+      "slaBreach": {
+        "title": "SLA Breach Rate",
+        "description": "Response and resolution breach rates per technician and per client, with the breached tickets behind each rate."
+      },
+      "inventoryValue": {
+        "title": "Inventory Value",
+        "description": "Stock on hand valued at cost, by product and location, totalled per currency."
+      },
+      "warrantyAging": {
+        "title": "Warranty Aging",
+        "description": "Managed devices grouped by the warranty cover they have left, from already expired to 18 months out."
       }
     },
     "table": {
@@ -217,7 +276,42 @@
       "actualHours": "Actual",
       "variance": "Variance",
       "estimateUsed": "Estimate used",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} tasks done"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} tasks done",
+      "label": "Label",
+      "count": "Count",
+      "metric": "Metric",
+      "value": "Value",
+      "hours": "Hours",
+      "title": "Title",
+      "scope": "Scope",
+      "total": "Total",
+      "date": "Date",
+      "provider": "Provider",
+      "failed": "Failed",
+      "lastSync": "Last sync",
+      "ticketsCreated": "Tickets created",
+      "openTasks": "Open tasks",
+      "closedTasks": "Closed tasks",
+      "contract": "Contract",
+      "currency": "Currency",
+      "monthlyRecurring": "Monthly recurring",
+      "billedYtd": "Billed YTD",
+      "endDate": "End date",
+      "daysUntil": "Days until",
+      "monthlyValue": "Monthly value",
+      "usedHours": "Used hours",
+      "remainingHours": "Remaining hours",
+      "overageHours": "Overage hours",
+      "revenue": "Revenue",
+      "laborCost": "Labor cost",
+      "materialCost": "Material cost",
+      "margin": "Margin",
+      "marginPercent": "Margin %",
+      "breached": "Breached",
+      "breachRate": "Breach rate %",
+      "complianceRate": "Compliance %",
+      "dueAt": "Due at",
+      "breachedAt": "Breached at"
     },
     "statusValues": {
       "connected": "Connected",
@@ -229,6 +323,62 @@
       "failed": "Failed",
       "partial": "Partial",
       "processing": "Processing"
+    },
+    "search": {
+      "placeholder": "Search reports",
+      "noMatches": "No reports match that search."
+    },
+    "loading": {
+      "slaDashboard": "Loading SLA dashboard…"
+    },
+    "rosterScope": {
+      "self": "Showing your own work only. Seeing other people's hours needs timesheet approval permission.",
+      "managed": "Showing your own work and the people you manage, not everyone."
+    },
+    "spendByBillingProfile": {
+      "client": "Client",
+      "pickClient": "Choose a client",
+      "chooseClientHint": "Choose a client to compare spend across its billing profiles. Only clients billed through more than one profile have something to compare."
+    },
+    "warrantyAging": {
+      "asOf": "Warranty cover remaining as of {{date}}",
+      "truncated": "Showing the {{count}} soonest to expire; the counts above cover every device.",
+      "buckets": {
+        "expired": "Expired",
+        "d30": "Within 30 days",
+        "d60": "Within 60 days",
+        "d90": "Within 90 days",
+        "y1": "Within 1 year",
+        "m18": "Within 18 months",
+        "later": "Later"
+      },
+      "metrics": {
+        "withWarranty": "Devices with a warranty",
+        "expired": "Expired",
+        "within90Days": "Expired or within 90 days",
+        "clients": "Clients covered"
+      },
+      "sections": {
+        "buckets": "Devices by time remaining",
+        "devices": "Devices by warranty end date"
+      },
+      "table": {
+        "device": "Device",
+        "type": "Type",
+        "serial": "Serial / tag",
+        "location": "Location",
+        "expiry": "Warranty ends",
+        "daysRemaining": "Days remaining",
+        "bucket": "Time remaining",
+        "devices": "Devices"
+      },
+      "assetTypes": {
+        "workstation": "Workstation",
+        "server": "Server",
+        "network_device": "Network Device",
+        "mobile_device": "Mobile Device",
+        "printer": "Printer"
+      }
     }
   },
   "contractReports": {
@@ -431,67 +581,9 @@
       "reset": "Reset to default columns"
     }
   },
-  "contractPerformance": {
-    "title": "Contract Performance Metrics",
-    "errors": {
-      "loadData": "Failed to load contract data"
-    },
-    "metrics": {
-      "totalClients": "Total Clients",
-      "activeClients": "Active Clients",
-      "totalPlans": "Total Plans",
-      "averagePlansPerClient": "Avg. Plans Per Client",
-      "totalRevenue": "Total Revenue",
-      "averageRevenuePerClient": "Avg. Revenue Per Client"
-    },
-    "empty": {
-      "selectContract": "Select a contract to view performance metrics",
-      "noContracts": "No contracts available"
-    },
-    "comparison": {
-      "title": "Contract Comparison",
-      "table": {
-        "contract": "Contract",
-        "clients": "Clients",
-        "plans": "Plans",
-        "revenue": "Revenue"
-      }
-    }
-  },
-  "contractUsage": {
-    "title": "Contract Usage Report",
-    "errors": {
-      "loadInitialData": "Failed to load initial data",
-      "loadUsageData": "Failed to load contract usage data"
-    },
-    "empty": {
-      "noClientsUsingContract": "No clients are using this contract",
-      "selectContract": "Select a contract to view usage data"
-    },
-    "table": {
-      "client": "Client",
-      "startDate": "Start Date",
-      "endDate": "End Date",
-      "contractLines": "Contract Lines",
-      "totalBilled": "Total Billed",
-      "status": "Status"
-    },
-    "statusValues": {
-      "active": "Active",
-      "inactive": "Inactive",
-      "ongoing": "Ongoing",
-      "unknownClient": "Unknown Client"
-    },
-    "summary": {
-      "title": "Summary",
-      "totalClients": "Total Clients",
-      "activeAssignments": "Active Assignments",
-      "totalBilled": "Total Billed"
-    }
-  },
   "deferredRevenue": {
     "title": "Deferred revenue / prepaid liability",
-    "description": "Per-client, per-month rollforward of client credit balances and unburned prepaid bucket hours.",
+    "description": "Per-client, per-month rollforward of client credit balances and unburned prepaid hours (bucket periods and hour blocks).",
     "printSubtitle": "Month {{month}}",
     "printTable": "Per-client rollforward",
     "empty": "No prepaid liability for this month.",
@@ -543,19 +635,131 @@
       "feeSource": "Fee",
       "rollover": "rollover",
       "notBilled": "Not yet billed",
-      "billed": "Billed"
+      "billed": "Billed",
+      "blocks": "Prepaid hour blocks",
+      "noBlocks": "No prepaid hour blocks.",
+      "service": "Service",
+      "purchased": "Purchased",
+      "expiration": "Expiration",
+      "never": "Never",
+      "status": "Status",
+      "statusActive": "Active",
+      "statusExpired": "Expired",
+      "statusVoided": "Voided",
+      "statusPending": "Pending"
     },
     "csv": {
       "client": "Client",
       "currency": "Currency"
-    }
+    },
+    "month": "Month"
   },
   "errors": {
     "report": {
       "invalidValue": "One of the selected report records is invalid. Please refresh and try again.",
       "referenceMissing": "One of the selected report records no longer exists. Please refresh and try again.",
       "missingField": "Missing required report field.",
-      "missingFieldNamed": "Missing required report field: {{field}}."
+      "missingFieldNamed": "Missing required report field: {{field}}.",
+      "clientScopeRefused": {
+        "undeclared_table": "This report is not available to you because it cannot be limited to your clients: it reads {{table}}, which has no client ownership rule.",
+        "raw_sql": "This report is not available to you because it cannot be limited to your clients: it is built from raw SQL.",
+        "unsupported_join": "This report is not available to you because it cannot be limited to your clients: it joins {{table}} in a way that keeps rows from other clients.",
+        "no_client_anchor": "This report is not available to you because it cannot be limited to your clients: none of the data it reads belongs to a client.",
+        "not_client_attributable": "This report is not available to you because it cannot be limited to your clients: it reads {{table}}, which is not attributable to a client.",
+        "unnarrowable_report": "This report is not available to you because it cannot be limited to your clients: it totals the accounts of every client together."
+      },
+      "clientOutOfScope": "You do not have access to this client.",
+      "range": {
+        "malformed": "The custom date range could not be read. Pick both dates again.",
+        "backwards": "The end date is before the start date.",
+        "tooLong": "A custom date range can cover at most {{maxDays}} days.",
+        "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
+      },
+      "access": {
+        "internalOnly": "This report is available to internal users only.",
+        "productUnavailable": "This report is not available in this workspace.",
+        "planRequired": "This report is not included in your current plan.",
+        "notPermitted": "You do not have permission to view this report."
+      }
+    }
+  },
+  "arAging": {
+    "title": "AR aging",
+    "description": "Outstanding invoice balances per client, aged from each invoice’s due date, net of applied credit and payments received. Refunds and reversals put the money back on the balance.",
+    "asOf": "As of",
+    "asOfNote": "Balances as of {{date}}.",
+    "empty": "No outstanding balances as of this date.",
+    "printTable": "Outstanding balances by client",
+    "errors": {
+      "load": "Failed to load the AR aging report."
+    },
+    "table": {
+      "client": "Client",
+      "currencyHeading": "Currency",
+      "total": "Total outstanding",
+      "totalsRow": "Total ({{currency}})",
+      "invoices": "Open invoices"
+    },
+    "buckets": {
+      "current": "Current",
+      "d1To30": "1–30 days",
+      "d31To60": "31–60 days",
+      "d61To90": "61–90 days",
+      "d90Plus": "90+ days"
+    },
+    "detail": {
+      "invoice": "Invoice",
+      "dueDate": "Due",
+      "bucket": "Age",
+      "balance": "Balance",
+      "noDueDate": "No due date"
+    },
+    "csv": {
+      "totalsRow": "Total",
+      "sectionTitle": "AR aging ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA breach rate",
+    "description": "Response and resolution breach rates per technician and per client, each against the tickets whose clock actually ran.",
+    "notMeasured": "Not measured",
+    "ratePercent": "{{rate}}%",
+    "ofTickets": "({{breached}} of {{total}})",
+    "unassigned": "Unassigned",
+    "noClient": "No client",
+    "printTable": "Breach rate by {{dimension}}",
+    "columns": {
+      "technician": "Technician",
+      "client": "Client",
+      "tickets": "Tickets",
+      "response": "Response",
+      "resolution": "Resolution",
+      "responseBreachRate": "Response breach rate",
+      "resolutionBreachRate": "Resolution breach rate"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Client",
+      "priority": "Priority",
+      "breached": "Breached",
+      "truncatedNotice": "Showing the {{count}} most recent breaches — the ticket count beside the rate still covers the whole window. Narrow the date range to see them all."
+    },
+    "empty": {
+      "noRows": "No SLA outcomes recorded in this window.",
+      "noBreachedTickets": "No breached tickets in this window."
+    },
+    "errors": {
+      "load": "Failed to load the SLA breach report.",
+      "drill": "Failed to load the breached tickets."
+    },
+    "csv": {
+      "responseMeasured": "Response measured",
+      "responseBreached": "Response breached",
+      "responseRate": "Response breach %",
+      "resolutionMeasured": "Resolution measured",
+      "resolutionBreached": "Resolution breached",
+      "resolutionRate": "Resolution breach %",
+      "totalsRow": "Total"
     }
   }
 }

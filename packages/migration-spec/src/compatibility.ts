@@ -5,14 +5,29 @@
  * version is refused.
  */
 
-export const AMP_FORMAT_VERSION = '1.1.0';
-
 export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
-  supportedMajor: 1,
+  supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 1,
+  supportedMinor: 3,
 } as const;
+
+const currentMinor = `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor}` as const;
+export const AMP_FORMAT_VERSION = `${currentMinor}.0` as const;
+export const AMP_FORMAT_SERIES = `${currentMinor}.x` as const;
+
+/**
+ * Columns added by a minor version after the one that introduced their table.
+ * A package written by an older producer legitimately lacks them, so the
+ * validator's exact column-set check treats them as optional and readers
+ * select only the columns a file actually has.
+ */
+export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  tickets: ['source_ticket_number'],
+  assets: ['asset_tag'],
+  checkouts: ['stock_location_package_record_id'],
+  services: ['sku', 'service_type_name', 'category_name', 'unit_of_measure', 'is_active'],
+};
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
 
@@ -24,6 +39,12 @@ export function parseFormatVersion(
     return null;
   }
   return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
+}
+
+// Even empty tables outside an older reader's allowlist prevent it from opening the package.
+export function tablesRequiringAmp23(version: string): readonly ('contracts' | 'time_entries')[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 3 ? ['contracts', 'time_entries'] : [];
 }
 
 /**

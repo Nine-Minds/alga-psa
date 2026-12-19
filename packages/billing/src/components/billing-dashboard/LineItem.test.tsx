@@ -143,6 +143,36 @@ it('publishes the current expanded editor draft immediately without collapsing',
   expect(document.getElementById('collapse-line-item-button')).toBeTruthy();
 });
 
+it('asks for a price when the picked product has no catalog price instead of prefilling 0', () => {
+  const onChange = vi.fn();
+  render(
+    <LineItem
+      item={baseItem}
+      index={0}
+      isExpanded
+      serviceOptions={[...serviceOptions, { value: 'prod-unpriced', label: '[Product] Imported switch', tax_rate_id: null }]}
+      onRemove={vi.fn()}
+      onChange={onChange}
+      onToggleExpand={vi.fn()}
+      currencyCode="USD"
+    />,
+  );
+
+  fireEvent.change(document.getElementById('service-select-item-1')!, { target: { value: 'prod-unpriced' } });
+
+  expect((document.getElementById('rate-input') as HTMLInputElement).value).toBe('');
+  expect(screen.getByText('This item has no catalog price. Enter a rate before saving.')).toBeTruthy();
+  expect((document.getElementById('collapse-line-item-button') as HTMLButtonElement).disabled).toBe(true);
+
+  fireEvent.change(document.getElementById('rate-input')!, { target: { value: '80' } });
+  expect(screen.queryByText('This item has no catalog price. Enter a rate before saving.')).toBeNull();
+  fireEvent.click(document.getElementById('collapse-line-item-button')!);
+
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({ service_id: 'prod-unpriced', rate: 8000, needs_price: false }),
+  );
+});
+
 // A rate of 50 on a zero-decimal currency is ¥50, not 5000 minor units: the fixed ×100
 // banked ¥5,000 and the invoice (which scales by the currency's exponent) billed ¥5,000.
 it('banks a yen rate as whole yen, not hundredths', () => {
@@ -340,4 +370,45 @@ it('reflects the effective tax treatment on the collapsed row', () => {
 
   render(collapsed(null));
   expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+});
+
+describe('collapsed taxability label under delegated tax (Xero)', () => {
+  const collapsed = (itemPatch: Record<string, unknown>, delegatesTax: boolean) => (
+    <LineItem
+      item={{ ...baseItem, service_id: 'svc-1', ...itemPatch }}
+      index={0}
+      isExpanded={false}
+      serviceOptions={serviceOptions}
+      onRemove={vi.fn()}
+      onChange={vi.fn()}
+      onToggleExpand={vi.fn()}
+      currencyCode="USD"
+      delegatesTax={delegatesTax}
+    />
+  );
+
+  it('T012a: shows "(Non-Taxable)" for an explicit Non-taxable selection (tax_rate_id null)', () => {
+    render(collapsed({ tax_rate_id: null }, true));
+    expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+  });
+
+  it('T012b: shows "(Non-Taxable)" for a loaded charge persisted as non_taxable', () => {
+    render(collapsed({ tax_rate_id: undefined, tax_treatment: 'non_taxable' }, true));
+    expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+  });
+
+  it.each([
+    ['no choice', { tax_rate_id: undefined }],
+    ['persisted taxable', { tax_rate_id: undefined, tax_treatment: 'taxable' }],
+    ['legacy null treatment', { tax_rate_id: undefined, tax_treatment: null }],
+  ])('T012c: provider-taxed no-rate line (%s) does not show "(Non-Taxable)"', (_label, patch) => {
+    render(collapsed(patch, true));
+    expect(screen.getByText('Support')).toBeTruthy();
+    expect(screen.queryByText('(Non-Taxable)')).toBeNull();
+  });
+
+  it('T012d: a non-delegated draft is unchanged', () => {
+    render(collapsed({ tax_rate_id: null }, false));
+    expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+  });
 });
