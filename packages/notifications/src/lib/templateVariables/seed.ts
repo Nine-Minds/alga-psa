@@ -2030,6 +2030,65 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
     ]
   },
   {
+    "category": "reports",
+    "templates": [
+      {
+        "templateName": "scheduled-report",
+        "variables": [
+          {
+            "path": "recipientName",
+            "type": "string",
+            "description": "Recipient name",
+            "example": "Alex Smith",
+            "availability": "used"
+          },
+          {
+            "path": "scheduleName",
+            "type": "string",
+            "description": "Schedule name",
+            "example": "Weekly workload",
+            "availability": "used"
+          },
+          {
+            "path": "reportTitle",
+            "type": "string",
+            "description": "Report title",
+            "example": "Ticket Workload",
+            "availability": "used"
+          },
+          {
+            "path": "reportWindow",
+            "type": "string",
+            "description": "Reporting period",
+            "example": "March 2–8, 2026",
+            "availability": "used"
+          },
+          {
+            "path": "reportLink",
+            "type": "url",
+            "description": "Live report link for internal recipients",
+            "example": "https://app.example.com/msp/reports/ticket-workload?from=2026-03-02&to=2026-03-08",
+            "availability": "used"
+          },
+          {
+            "path": "companyName",
+            "type": "string",
+            "description": "Company name",
+            "example": "Northwind Services",
+            "availability": "used"
+          },
+          {
+            "path": "currentYear",
+            "type": "number",
+            "description": "Current year",
+            "example": "2026",
+            "availability": "used"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "category": "sla",
     "templates": [
       {

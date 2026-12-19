@@ -150,10 +150,10 @@ describe('ProjectTaskCommentService API-key project bundle authorization', () =>
     const authorizeUpdate = await createProjectReadAuthorizer(ctx.db, tenant, user, 'update', keyIds[0]);
     const projects = await table('projects').whereIn('project_id', projectIds).select('*');
     const projectById = new Map(projects.map((project: any) => [project.project_id, project]));
-    expect(await authorizeRead(projectById.get(projectIds[0])!)).toBe(true);
-    expect(await authorizeUpdate(projectById.get(projectIds[0])!)).toBe(true);
-    expect(await authorizeRead(projectById.get(projectIds[1])!)).toBe(false);
-    expect(await authorizeUpdate(projectById.get(projectIds[1])!)).toBe(false);
+    expect((await authorizeRead(projectById.get(projectIds[0])!)).allowed).toBe(true);
+    expect((await authorizeUpdate(projectById.get(projectIds[0])!)).allowed).toBe(true);
+    expect((await authorizeRead(projectById.get(projectIds[1])!)).allowed).toBe(false);
+    expect((await authorizeUpdate(projectById.get(projectIds[1])!)).allowed).toBe(false);
 
     return {
       tenant, user, userId, restrictedKeyId: keyIds[0], openKeyId: keyIds[1],

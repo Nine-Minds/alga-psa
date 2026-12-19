@@ -4,15 +4,18 @@ import {
 } from '@alga-psa/db/tenantTableManifest';
 
 // Enterprise lifecycle consumers compose their additional tables with the shared
-// manifest. Children precede their parents (reconciliation issue history ->
-// reconciliation issues -> contract item bindings; pricing
-// review issues / publications -> pricing decisions -> assignments -> versions
-// -> policies; pool shares/funding links; snapshot cycle seen / scope coverage /
-// row rejections -> staged pages -> runs / checkpoints; reviews -> subject/
-// account mappings/costs -> offers -> observations -> identities/sources ->
-// connections).
+// manifest. Children precede their parents (workflow occurrences ->
+// reconciliation issue history -> reconciliation issues -> contract item
+// bindings; pricing review issues / publications -> pricing decisions ->
+// assignments -> versions -> policies; pool shares/funding links; snapshot
+// cycle seen / scope coverage / row rejections -> staged pages -> runs /
+// checkpoints; reviews -> subject/account mappings/costs -> offers ->
+// observations -> identities/sources -> connections).
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'service_principals', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_quantity_applications', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_workflow_occurrences', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_renewal_window_rules', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_reconciliation_issue_history', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_reconciliation_issues', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_contract_item_bindings', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },

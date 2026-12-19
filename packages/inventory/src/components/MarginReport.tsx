@@ -1,5 +1,8 @@
 'use client';
 
+import { buildMarginCsv } from '../lib/MarginReportCsv';
+export { buildMarginCsv } from '../lib/MarginReportCsv';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -14,7 +17,6 @@ import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
-import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { marginReport, type MarginReport as MarginReportData, type MarginReportRow } from '../actions';
@@ -133,53 +135,6 @@ function MarginReportBody({
   );
 }
 
-/** The window's margin as CSV: the four totals, then a row per product. Cents and percents, not money text. */
-export function buildMarginCsv(
-  report: MarginReportData,
-  window: { from: string; to: string },
-  t: InventoryTranslator,
-): CsvDocument {
-  return {
-    filename: csvFilename(['margin-report', window.from, window.to]),
-    sections: [
-      {
-        title: t('margin.title', 'Margin Report'),
-        headers: [
-          t('margin.metrics.revenue', 'Revenue'),
-          t('margin.metrics.cogs', 'COGS'),
-          t('margin.metrics.margin', 'Margin'),
-          t('margin.metrics.marginPct', 'Margin %'),
-        ],
-        rows: [[
-          report.total_revenue_cents,
-          report.total_cogs_cents,
-          report.total_margin_cents,
-          report.total_margin_pct ?? '',
-        ]],
-      },
-      {
-        // Same columns the print layout uses, so the file and the paper agree.
-        headers: [
-          t('margin.columns.product', 'Product'),
-          t('margin.columns.qtySold', 'Qty sold'),
-          t('margin.columns.revenue', 'Revenue'),
-          t('margin.columns.cogs', 'COGS'),
-          t('margin.columns.margin', 'Margin'),
-          t('margin.columns.marginPct', 'Margin %'),
-        ],
-        rows: (report.rows ?? []).map((row) => [
-          [row.service_name, row.sku].filter(Boolean).join(' · '),
-          Number(row.qty_sold ?? 0),
-          row.revenue_cents,
-          row.cogs_cents,
-          row.margin_cents,
-          row.margin_pct ?? '',
-        ]),
-      },
-    ],
-  };
-}
-
 export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   const { t, i18n } = useTranslation('features/inventory');
   const [report, setReport] = useState<MarginReportData | null>(null);
@@ -195,7 +150,7 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   const run = async () => {
     setLoading(true);
     try {
-      const result = await marginReport({ from: from || undefined, to: to || undefined });
+      const result = await marginReport({ from: from || undefined, to: to || undefined, timeZone: hostedRange?.timeZone });
       // A refusal from the report catalog stands in place of the report, with its own sentence, rather
       // than as a red toast over an empty screen. An ordinary failure — an unparseable window — stays a
       // toast, so the pickers that caused it are still on screen to correct.
@@ -223,7 +178,7 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   useEffect(() => {
     void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hostedRange?.from, hostedRange?.to]);
+  }, [hostedRange?.from, hostedRange?.to, hostedRange?.timeZone]);
 
   useRegisterReportCsv(
     useMemo(

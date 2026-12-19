@@ -452,6 +452,12 @@ export interface ExistingReconciliationIssueSnapshot {
   readonly lastOccurredAt: string;
   readonly occurrenceCount: number;
   readonly reopenCount: number;
+  /**
+   * True for explicit protected-period correction issues (slice S11). Ordinary
+   * reconciliation sync never auto-resolves these; they require explicit
+   * operator resolution after issuing a credit note or separate adjustment.
+   */
+  readonly isProtectedPeriodCorrection?: boolean;
 }
 
 export interface PlannedIssueOpen {
@@ -729,6 +735,9 @@ export function evaluateReconciliationIssueSyncPure(
     if (matchedFingerprints.has(existing.issueFingerprint)) {
       continue;
     }
+    if (existing.isProtectedPeriodCorrection) {
+      continue;
+    }
     if (existing.status === 'open' || existing.status === 'acknowledged') {
       toResolve.push({
         existingIssueId: existing.issueId,
@@ -789,6 +798,8 @@ export interface MarketplaceIssueOpenedTransition {
   readonly sequenceNumber: number;
   readonly transitionKind: 'opened' | 'reopened';
   readonly issueCode: MarketplaceReconciliationIssueCode;
+  readonly severity: MarketplaceReconciliationIssueSeverity;
+  readonly scope: MarketplaceReconciliationIssueScope;
   readonly issueFingerprint: string;
   readonly bindingId: string;
   readonly clientId: string;
@@ -807,6 +818,9 @@ export interface MarketplaceIssueOpenedTransition {
   readonly occurredAt: string;
   readonly summary: string;
   readonly reason: string;
+  readonly blocksBilling: boolean;
+  readonly affectsQuantityMutation: boolean;
+  readonly affectsDerivedCharge: boolean;
   readonly evidenceRefs: readonly string[];
   readonly recordReferences: MarketplaceIssueRecordReferences;
 }

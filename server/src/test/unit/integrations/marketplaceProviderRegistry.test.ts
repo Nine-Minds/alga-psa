@@ -518,6 +518,8 @@ describe('Community Edition marketplace stub counterpart', () => {
       'fingerprint.ts',
       'fixtures.ts',
       'index.ts',
+      'invoiceProtectionContracts.ts',
+      'invoiceProtectionService.ts',
       'operationsService.ts',
       'poolAllocationContracts.ts',
       'poolAllocationRepository.ts',
@@ -525,11 +527,19 @@ describe('Community Edition marketplace stub counterpart', () => {
       'pricingPolicyRepository.ts',
       'pricingPublicationContracts.ts',
       'pricingPublicationService.ts',
+      'profitabilityContracts.ts',
+      'profitabilityReadService.ts',
+      'quantityApplicationContracts.ts',
+      'quantityApplicationService.ts',
       'reconciliationEngine.ts',
       'reconciliationIssueContracts.ts',
       'reconciliationIssueService.ts',
       'registry.ts',
+      'renewalWindowContracts.ts',
+      'renewalWindowService.ts',
       'runner.ts',
+      'workflowOccurrenceContracts.ts',
+      'workflowOccurrenceService.ts',
     ]);
     for (const file of files) {
       const content = fs.readFileSync(path.join(stubDir, file), 'utf8');

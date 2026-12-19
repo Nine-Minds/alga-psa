@@ -43,7 +43,10 @@
       "openReport": "Otwórz raport",
       "popOut": "Otwórz w nowym oknie",
       "refresh": "Odśwież",
-      "openOwningScreen": "Otwórz na własnym ekranie"
+      "openOwningScreen": "Otwórz na własnym ekranie",
+      "requiresTier": "Wymaga {{tier}}",
+      "comingSoon": "Wkrótce",
+      "scheduleReport": "Zaplanuj"
     },
     "errors": {
       "loadReport": "Nie udało się załadować raportu."
@@ -84,6 +87,7 @@
       "openNow": "Teraz otwarte",
       "awaitingCustomer": "Oczekuje na klienta",
       "awaitingInternal": "Oczekuje wewnętrznie",
+      "noResponseState": "Brak stanu odpowiedzi",
       "under2Days": "Poniżej 2 dni",
       "days2To7": "Od 2 do 7 dni",
       "days8To30": "Od 8 do 30 dni",
@@ -322,7 +326,8 @@
       "success": "Sukces",
       "failed": "Niepowodzenie",
       "partial": "Czesciowo",
-      "processing": "Przetwarzanie"
+      "processing": "Przetwarzanie",
+      "skipped": "Pominięto"
     },
     "search": {
       "placeholder": "Szukaj raportów",
@@ -339,6 +344,9 @@
       "client": "Klient",
       "pickClient": "Wybierz klienta",
       "chooseClientHint": "Wybierz klienta, aby porównać wydatki w jego profilach rozliczeniowych. Tylko klienci rozliczani w więcej niż jednym profilu mają co porównywać."
+    },
+    "badges": {
+      "planned": "Planowane"
     },
     "warrantyAging": {
       "asOf": "Pozostała gwarancja na dzień {{date}}",
@@ -462,7 +470,10 @@
       "neverExpires": "Nigdy",
       "adhocBlock": "Doraźny",
       "remainingValue": "Pozostała wartość",
-      "validFrom": "Obowiązuje od"
+      "validFrom": "Obowiązuje od",
+      "billingBasis": "Podstawa rozliczenia",
+      "fixedOnly": "Stałe",
+      "fixedPlusVariableUsage": "Stałe + zmienne użycie"
     },
     "statusValues": {
       "active": "Aktywny",
@@ -540,10 +551,10 @@
         "uncostedMinutes": "Godziny bez wyceny: {{hours}}",
         "unattributedMinutes": "{{hours}} godz. nieprzypisanych",
         "unapprovedMinutes": "Uwzględnione godziny niezatwierdzone: {{hours}}",
-        "zeroDuration": "Wpisy o zerowym czasie trwania: {{count}}",
-        "uncostedMaterials": "Materiały bez wyceny: {{count}}",
-        "unconvertedRevenue": "Nieprzeliczone wiersze przychodu: {{count}}",
-        "materialCurrencyMismatch": "Niezgodności walut materiałów: {{count}}"
+        "zeroDuration": "Wpisy o zerowym czasie trwania: {{formattedCount}}",
+        "uncostedMaterials": "Materiały bez wyceny: {{formattedCount}}",
+        "unconvertedRevenue": "Nieprzeliczone wiersze przychodu: {{formattedCount}}",
+        "materialCurrencyMismatch": "Niezgodności walut materiałów: {{formattedCount}}"
       },
       "summary": {
         "revenue": "Przychód",
@@ -564,7 +575,12 @@
         "ticketsDescription": "Koszty pracy i materiałów, przypisany przychód oraz marża na poziomie zgłoszeń."
       },
       "fallbacks": {
-        "untitledTicket": "Zgłoszenie bez tytułu"
+        "untitledTicket": "Zgłoszenie bez tytułu",
+        "noClient": "Brak klienta",
+        "unknownClient": "Nieznany klient",
+        "adHocAgreement": "Ad hoc / ręcznie",
+        "unattributedAgreement": "Nieprzypisane",
+        "unknownAgreement": "Nieznana umowa"
       },
       "print": {
         "dateRange": "{{start}} do {{end}}",
@@ -681,6 +697,203 @@
         "planRequired": "Ten raport nie jest objęty Twoim obecnym planem.",
         "notPermitted": "Nie masz uprawnień do wyświetlenia tego raportu."
       }
+    }
+  },
+  "scheduledReports": {
+    "title": "Zaplanowane raporty",
+    "description": "Raporty wysyłane e-mailem w ustalonym rytmie. Każdy działa z uprawnieniami osoby, która go utworzyła.",
+    "timezoneNote": "Godziny cyklu są w strefie czasowej przestrzeni roboczej; godziny uruchomień pokazujemy w Twojej.",
+    "loading": "Ładowanie zaplanowanych raportów…",
+    "empty": "Nic jeszcze nie zaplanowano. Użyj „Zaplanuj” przy raporcie powyżej.",
+    "never": "—",
+    "nextRun": "Następne uruchomienie",
+    "lastRun": "Ostatnie uruchomienie",
+    "lastError": "Ostatni błąd",
+    "owner": "Właściciel",
+    "recipientSkipped": "Pominięto odbiorcę: {{reason}}",
+    "recipientFailed": "Dostarczenie do {{email}} nie udało się: {{reason}}",
+    "sendNowQueued": "Raport jest teraz wysyłany.",
+    "deleteTitle": "Usunąć ten zaplanowany raport?",
+    "deleteMessage": "Przestanie być wysyłany. Jego historia uruchomień zostanie usunięta razem z nim.",
+    "defaultName": "Podsumowanie {{report}}",
+    "status": {
+      "active": "Aktywny",
+      "paused": "Wstrzymany"
+    },
+    "cadence": {
+      "weekly": "Co tydzień",
+      "monthly": "Co miesiąc"
+    },
+    "cadenceSummary": {
+      "weekly": "Co tydzień w {{day}} o {{time}}",
+      "monthly": "Co miesiąc w dniu {{day}} o {{time}}"
+    },
+    "monthDay": {
+      "last": "Ostatni dzień miesiąca"
+    },
+    "weekday": {
+      "monday": "Poniedziałek",
+      "tuesday": "Wtorek",
+      "wednesday": "Środa",
+      "thursday": "Czwartek",
+      "friday": "Piątek",
+      "saturday": "Sobota",
+      "sunday": "Niedziela"
+    },
+    "range": {
+      "last7Days": "Ostatnie 7 dni",
+      "last30Days": "Ostatnie 30 dni",
+      "last90Days": "Ostatnie 90 dni",
+      "previousWeek": "Poprzedni tydzień",
+      "previousMonth": "Poprzedni miesiąc",
+      "monthToDate": "Bieżący miesiąc"
+    },
+    "window": {
+      "month": "Miesiąc {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Zmiany ({{currency}})",
+      "closingBalance": "Saldo końcowe ({{currency}})",
+      "spanningPeriods": "W okresach pakietów godzin obejmujących kilka miesięcy zużycie przypisywane jest do miesiąca zakończenia okresu.",
+      "missingLinkage": "Salda kredytów z zapisami księgowymi bez powiązania z konkretnym kredytem są przedstawiane według aktualnego pozostałego salda."
+    },
+    "dialog": {
+      "createTitle": "Zaplanuj ten raport",
+      "editTitle": "Edytuj zaplanowany raport",
+      "description": "Raport jest wysyłany jako załącznik i generowany z Twoimi uprawnieniami. Godziny obowiązują w strefie czasowej przestrzeni roboczej."
+    },
+    "fields": {
+      "name": "Nazwa harmonogramu",
+      "cadence": "Rytm",
+      "weekday": "Dzień tygodnia",
+      "monthDay": "Dzień miesiąca",
+      "sendTime": "Godzina wysyłki",
+      "range": "Objęty okres",
+      "noRange": "Ten raport obejmuje całą aktywną pracę i nie przyjmuje okresu.",
+      "client": "Klient",
+      "internalRecipients": "Odbiorcy wewnętrzni",
+      "internalRecipientsHint": "Można dodać tylko użytkowników, którzy sami mogą zobaczyć ten raport.",
+      "noEligibleUsers": "Żaden użytkownik tej przestrzeni roboczej nie może otrzymać tego raportu.",
+      "contactRecipients": "Kontakty klienta",
+      "noContacts": "Wybierz klienta, aby wskazać kontakty.",
+      "contactsNotAllowed": "Tego raportu nie można udostępniać kontaktom klienta.",
+      "formats": "Załączniki",
+      "includeLink": "Dołącz link do raportu na żywo (tylko odbiorcy wewnętrzni)",
+      "unavailableRecipient": "Niedostępny odbiorca ({{id}}) — odznacz, aby usunąć"
+    },
+    "actions": {
+      "cancel": "Anuluj",
+      "save": "Zapisz harmonogram",
+      "sendNow": "Wyślij teraz",
+      "pause": "Wstrzymaj",
+      "resume": "Wznów",
+      "edit": "Edytuj",
+      "delete": "Usuń"
+    },
+    "pausedReason": {
+      "manual": "Wstrzymany ręcznie",
+      "reportMissing": "Tego raportu nie można już wysłać e-mailem.",
+      "ownerMissing": "Właściciel tego harmonogramu już nie istnieje.",
+      "ownerInactive": "Właściciel tego harmonogramu został dezaktywowany.",
+      "ownerLostPermission": "Właściciel nie ma już uprawnienia do odczytu tego raportu.",
+      "ownerLostClientAccess": "Właściciel nie ma już dostępu do klientów objętych tym raportem.",
+      "tierNotIncluded": "Ten raport nie jest już objęty planem przestrzeni roboczej.",
+      "productNotIncluded": "Ten raport nie należy już do produktu przestrzeni roboczej.",
+      "ownerRefusedMidRun": "Raport nie mógł zostać uruchomiony dla właściciela, więc nic nie wysłano.",
+      "tooManyFailures": "Dostarczanie nie udało się zbyt wiele razy z rzędu."
+    },
+    "errors": {
+      "loadFailed": "Nie udało się wczytać zaplanowanych raportów.",
+      "saveFailed": "Nie udało się zapisać harmonogramu.",
+      "recipientRefused": "Odbiorca nie może otrzymać tego raportu: {{reason}}",
+      "notOwner": "Tylko właściciel harmonogramu lub administrator może go zmienić.",
+      "cannotRead": "Nie masz uprawnień do przeglądania raportów.",
+      "cannotCreate": "Nie masz uprawnień do planowania raportów.",
+      "cannotUpdate": "Nie masz uprawnień do zmiany zaplanowanych raportów.",
+      "cannotDelete": "Nie masz uprawnień do usuwania zaplanowanych raportów.",
+      "notFound": "Ten harmonogram już nie istnieje.",
+      "notAvailable": "Ten harmonogram nie jest dla Ciebie dostępny.",
+      "invalidPayload": "Ten harmonogram jest niekompletny: {{detail}}",
+      "unknownReport": "Tego raportu nie można zaplanować.",
+      "rangeNotOffered": "Ten raport nie korzysta z zakresu dat.",
+      "rangeNotAccepted": "Ten raport nie oferuje tego okresu.",
+      "clientRequired": "Ten raport dotyczy jednego klienta, więc trzeba wybrać klienta.",
+      "clientNotAllowed": "Ten raport obejmuje całą przestrzeń roboczą i nie korzysta z klienta.",
+      "invalidFields": "Sprawdź pola harmonogramu i spróbuj ponownie.",
+      "actionFailed": "Operacja na harmonogramie nie powiodła się. Spróbuj ponownie."
+    },
+    "accessRefusal": {
+      "notInternal": "Zaplanowane raporty są tylko dla użytkowników wewnętrznych.",
+      "inactive": "Ten użytkownik jest dezaktywowany.",
+      "missingPermission": "Ten użytkownik nie może czytać tego raportu.",
+      "productNotIncluded": "Ten raport nie należy do produktu tej przestrzeni roboczej.",
+      "tierNotIncluded": "Ten raport nie jest objęty planem tej przestrzeni roboczej.",
+      "clientNotInScope": "Ten klient jest poza zakresem klientów tego użytkownika.",
+      "clientNarrowedUser": "Ten raport obejmuje całą przestrzeń roboczą, a zakres klientów tego użytkownika nie.",
+      "profilesRequired": "Ten raport wymaga dwóch aktywnych profili rozliczeniowych."
+    },
+    "recipientRefusal": {
+      "userMissing": "Ten użytkownik już nie istnieje.",
+      "userNoEmail": "Ten użytkownik nie ma adresu e-mail.",
+      "contactMissing": "Ten kontakt już nie istnieje.",
+      "contactInactive": "Ten kontakt jest nieaktywny.",
+      "contactEmailChanged": "Adres e-mail kontaktu uległ zmianie. Wybierz kontakt ponownie.",
+      "contactNoEmail": "Ten kontakt nie ma adresu e-mail.",
+      "contactOtherClient": "Ten kontakt należy do innego klienta niż raport.",
+      "notShareable": "Tego raportu nie można udostępniać kontaktom klienta.",
+      "financialReport": "Raport finansowy nigdy nie jest wysyłany do kontaktów klienta.",
+      "notificationDisabled": "Wiadomości e-mail z zaplanowanymi raportami są wyłączone w tej przestrzeni roboczej.",
+      "notificationOptedOut": "Ten odbiorca wyłączył w swoim profilu wiadomości e-mail z zaplanowanymi raportami.",
+      "sendFailed": "Nie udało się dostarczyć wiadomości."
+    },
+    "runError": {
+      "unknownReport": "Ten harmonogram wskazuje raport, który już nie istnieje ({{reportId}}).",
+      "ownerMissing": "Właściciel tego harmonogramu już nie istnieje.",
+      "ownerAccess": "Właściciel harmonogramu nie może już uruchomić tego raportu: {{reason}}",
+      "noRunner": "Tego raportu nie można jeszcze przygotować do wysyłki e-mail ({{reportId}}).",
+      "reportRefused": "Raport nie uruchomił się dla swojego właściciela: {{reason}}",
+      "noRecipients": "Żaden odbiorca tego harmonogramu nie może go już otrzymać.",
+      "deliveryFailed": "Dostarczenie nie udało się: {{reason}}",
+      "unknownCause": "brak podanej przyczyny",
+      "executionFailed": "Nie udało się dostarczyć zaplanowanego raportu. Spróbuj ponownie lub skontaktuj się z administratorem.",
+      "manualEnqueueFailed": "Nie udało się dodać raportu do kolejki. Spróbuj ponownie.",
+      "enqueueFailed": "Nie udało się dodać raportu do kolejki. Dostarczenie zostanie ponowione.",
+      "runMissing": "Zaplanowane uruchomienie nie zostało ukończone. Niektórzy lub wszyscy odbiorcy mogli nie otrzymać raportu."
+    },
+    "rosterScope": {
+      "self": "Ten raport obejmuje tylko pracę właściciela harmonogramu.",
+      "managed": "Ten raport obejmuje właściciela harmonogramu i osoby, którymi zarządza."
+    },
+    "filters": {
+      "technicianId": "Technik",
+      "templateId": "Szablon ankiety",
+      "compare": "Porównaj z poprzednim okresem",
+      "boardIds": "Tablice",
+      "categoryIds": "Kategorie",
+      "unavailable": "Niedostępna opcja ({{id}})"
+    },
+    "amountUnits": "Kwoty są podane w mniejszych jednostkach waluty (na przykład w groszach).",
+    "labels": {
+      "unknown": "Nieznany",
+      "noPriority": "Brak priorytetu",
+      "unassigned": "Nieprzypisany",
+      "noService": "Brak usługi",
+      "noWorkType": "Brak typu pracy",
+      "unknownUser": "Nieznany użytkownik"
+    },
+    "workTypes": {
+      "ticket": "Zgłoszenie",
+      "project_task": "Zadanie projektu",
+      "non_billable_category": "Kategoria nierozliczana",
+      "ad_hoc": "Doraźne",
+      "interaction": "Interakcja",
+      "appointment_request": "Prośba o spotkanie",
+      "opportunity_step": "Etap szansy sprzedaży",
+      "co_managed": "Współzarządzanie"
     }
   },
   "arAging": {

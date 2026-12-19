@@ -23,6 +23,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import { reportTimeZone, reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import { Knex } from 'knex';
 import {
@@ -44,18 +45,19 @@ import {
  * Apply common filters to a query builder.
  */
 function applyFilters(
+  tenant: string,
   query: Knex.QueryBuilder,
   filters: ISlaReportingFilters,
   tableAlias: string = 't'
 ): Knex.QueryBuilder {
   if (filters.dateFrom) {
-    query.where(`${tableAlias}.entered_at`, '>=', filters.dateFrom);
+    query.where(`${tableAlias}.entered_at`, '>=', reportMidnight(tenant, filters.dateFrom, filters?.timeZone));
   }
   if (filters.dateTo) {
     // `dateTo` is the window's last calendar day, inclusive. `entered_at` is a timestamptz, so a bare day
     // compared `<=` would be read as that day's midnight and every ticket entered on it — on the default
     // window, today's — would fall out of the figures the header says it is showing.
-    query.where(`${tableAlias}.entered_at`, '<', exclusiveEndBound(filters.dateTo));
+    query.where(`${tableAlias}.entered_at`, '<', reportMidnight(tenant, exclusiveEndBound(filters.dateTo), filters?.timeZone));
   }
   if (filters.boardId) {
     query.where(`${tableAlias}.board_id`, filters.boardId);
@@ -110,7 +112,7 @@ export const getSlaComplianceRate = withAuth(async (
           .orWhereNotNull('t.sla_resolution_met');
       });
 
-    query = applyFilters(query, filters);
+    query = applyFilters(tenant, query, filters);
 
     const tickets = await query.select(
       't.sla_response_met',
@@ -173,7 +175,7 @@ export const getAverageTimesMetrics = withAuth(async (
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id');
 
-    query = applyFilters(query, filters);
+    query = applyFilters(tenant, query, filters);
 
     const avgTimes = await query
       .select(
@@ -193,7 +195,7 @@ export const getAverageTimesMetrics = withAuth(async (
       },
     });
 
-    targetQuery = applyFilters(targetQuery, filters);
+    targetQuery = applyFilters(tenant, targetQuery, filters);
 
     const avgTargets = await targetQuery
       .select(
@@ -239,7 +241,7 @@ export const getBreachRateByPriority = withAuth(async (
       });
     scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id');
 
-    query = applyFilters(query, filters);
+    query = applyFilters(tenant, query, filters);
 
     const results = await query
       .select(
@@ -286,7 +288,7 @@ export const getBreachRateByTechnician = withAuth(async (
       });
     scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
 
-    query = applyFilters(query, filters);
+    query = applyFilters(tenant, query, filters);
 
     const results = await query
       .select(
@@ -333,7 +335,7 @@ export const getBreachRateByClient = withAuth(async (
       });
     scopedDb.tenantJoin(query, 'clients as c', 't.client_id', 'c.client_id');
 
-    query = applyFilters(query, filters);
+    query = applyFilters(tenant, query, filters);
 
     const results = await query
       .select(
@@ -377,17 +379,18 @@ export const getSlaTrend = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const zone = reportTimeZone(tenant, filters?.timeZone);
     const dateFrom = filters.dateFrom || new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .whereNotNull('t.closed_at')
-      .where('t.closed_at', '>=', dateFrom);
+      .where('t.closed_at', '>=', reportMidnight(tenant, dateFrom, filters?.timeZone));
 
     if (filters.dateTo) {
       // Inclusive last day again: without the step to the following midnight the trend's final point —
       // today's — is always missing from a window that ends today.
-      query.where('t.closed_at', '<', exclusiveEndBound(filters.dateTo));
+      query.where('t.closed_at', '<', reportMidnight(tenant, exclusiveEndBound(filters.dateTo), filters?.timeZone));
     }
     if (filters.boardId) {
       query.where('t.board_id', filters.boardId);
@@ -398,13 +401,13 @@ export const getSlaTrend = withAuth(async (
 
     const results = await query
       .select(
-        trx.raw(`DATE(t.closed_at) as date`),
+        zone ? trx.raw('(t.closed_at AT TIME ZONE ?)::date::text as date', [zone]) : trx.raw('DATE(t.closed_at) as date'),
         trx.raw('COUNT(*) as ticket_count'),
         trx.raw(`
           SUM(CASE WHEN t.sla_response_met = false OR t.sla_resolution_met = false THEN 1 ELSE 0 END) as breach_count
         `)
       )
-      .groupByRaw('DATE(t.closed_at)')
+      .groupByRaw('1')
       .orderBy('date') as any[];
 
     return results.map((row: any) => {
@@ -452,7 +455,7 @@ export const getRecentBreaches = withAuth(async (
     scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id');
     scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
 
-    query = applyFilters(query, filters);
+    query = applyFilters(tenant, query, filters);
 
     const results = await query
       .select(
@@ -641,7 +644,7 @@ export const getSlaOverview = withAuth(async (
       .where('s.is_closed', false);
     scopedDb.tenantJoin(activeQuery, 'statuses as s', 't.status_id', 's.status_id');
 
-    activeQuery = applyFilters(activeQuery, filters);
+    activeQuery = applyFilters(tenant, activeQuery, filters);
 
     const activeCounts = await activeQuery
       .select(

@@ -3023,6 +3023,7 @@ export async function mapAndReEvaluateMarketplaceIssue(
         refreshedIssues: results.flatMap((r) => r.refreshedIssues),
         resolvedIssues: results.flatMap((r) => r.resolvedIssues),
         openedTransitions: results.flatMap((r) => r.openedTransitions),
+        committedOccurrences: results.flatMap((r) => r.committedOccurrences),
       };
     }
   }
