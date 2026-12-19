@@ -448,7 +448,7 @@ Keys are matched whole: `co-managed-seat:off` closes the seat shape for every te
 and leaves `co-managed` as it was, and `co-managed:off` does not close `co-managed-seat`. `NEXT_PUBLIC_FORCE_CAPABILITIES` is a dev/CI fallback for the browser only when
 the bootstrap key is absent, and is ignored in production builds.
 
-### 15. `marketplace-core`
+### 16. `marketplace-core`
 Controls access to the Enterprise Marketplace and Subscription Core billing-admin UI surfaces (off by default).
 
 **Affected Areas:**

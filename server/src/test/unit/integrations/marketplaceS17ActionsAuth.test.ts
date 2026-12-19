@@ -9,6 +9,14 @@ const mockHasPermission = vi.fn();
 const mockScopePermits = vi.fn();
 const mockFlagIsEnabled = vi.fn();
 const mockCreateTenantKnex = vi.fn();
+const mockTenantDb = vi.fn();
+const mockResolveClientContractCurrency = vi.fn();
+const mockGetContractItemBinding = vi.fn();
+const mockUpdateContractItemBindingStatus = vi.fn();
+const mockReconcileContractItemBindingForPeriod = vi.fn();
+const mockPreviewContractItemPricingPublication = vi.fn();
+const mockListContractItemBindings = vi.fn();
+const mockDeactivatePricingPolicyAssignment = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth:
@@ -39,12 +47,40 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   return {
     ...actual,
     createTenantKnex: (...args: unknown[]) => mockCreateTenantKnex(...args),
+    tenantDb: (...args: unknown[]) => mockTenantDb(...args),
+  };
+});
+
+vi.mock('@alga-psa/shared/billingClients', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/shared/billingClients')>();
+  return {
+    ...actual,
+    resolveClientContractCurrency: (...args: unknown[]) =>
+      mockResolveClientContractCurrency(...args),
+  };
+});
+
+vi.mock('@ee/lib/integrations/marketplace', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@ee/lib/integrations/marketplace')>();
+  return {
+    ...actual,
+    getContractItemBinding: (...args: unknown[]) => mockGetContractItemBinding(...args),
+    updateContractItemBindingStatus: (...args: unknown[]) =>
+      mockUpdateContractItemBindingStatus(...args),
+    reconcileContractItemBindingForPeriod: (...args: unknown[]) =>
+      mockReconcileContractItemBindingForPeriod(...args),
+    previewContractItemPricingPublication: (...args: unknown[]) =>
+      mockPreviewContractItemPricingPublication(...args),
+    listContractItemBindings: (...args: unknown[]) => mockListContractItemBindings(...args),
+    deactivatePricingPolicyAssignment: (...args: unknown[]) =>
+      mockDeactivatePricingPolicyAssignment(...args),
   };
 });
 
 import {
   applyProductCatalogPricingAction,
   createPricingPolicyAction,
+  deactivatePricingPolicyAssignmentAction,
   getProductMarketplaceOverviewAction,
   linkSupplierOfferToProductAction,
   recordManualSupplierCostAction,
@@ -52,6 +88,7 @@ import {
 } from '@ee/lib/actions/marketplace/marketplaceCatalogActions';
 import {
   applyContractItemImpactAction,
+  deactivateContractItemBindingAction,
   getClientMarketplaceAllocationsAction,
   getContractItemMarketplaceContextAction,
   previewContractItemImpactAction,
@@ -191,5 +228,149 @@ describe('S17 EE server actions RBAC permission & feature-flag enforcement', () 
     const res = await getClientMarketplaceAllocationsAction('00000000-0000-4000-8000-000000000030');
     expect(isActionPermissionError(res)).toBe(true);
     expect(getErrorMessage(res)).toMatch(/outside your authorized scope/i);
+  });
+
+  it('rejects cross-contract bindingId in deactivateContractItemBindingAction without mutating', async () => {
+    mockHasPermission.mockResolvedValue(true);
+    mockScopePermits.mockResolvedValue(true);
+    mockCreateTenantKnex.mockResolvedValue({ knex: {} });
+    mockResolveClientContractCurrency.mockResolvedValue('CAD');
+    mockTenantDb.mockReturnValue({
+      table: () => ({
+        where: () => ({
+          first: vi.fn().mockResolvedValue({
+            client_contract_id: 'cc-client-a',
+            client_id: 'client-a',
+            contract_id: 'contract-a',
+            start_date: '2026-01-01',
+            end_date: '2026-12-31',
+          }),
+        }),
+      }),
+    });
+    mockGetContractItemBinding.mockResolvedValue({
+      binding_id: 'binding-client-b',
+      client_contract_id: 'cc-client-b',
+      contract_line_id: 'line-b',
+      service_id: 'svc-1',
+    });
+
+    const res = await deactivateContractItemBindingAction('cc-client-a', 'binding-client-b');
+    expect(isActionPermissionError(res)).toBe(true);
+    expect(getErrorMessage(res)).toMatch(/not found for this client contract/i);
+    expect(mockUpdateContractItemBindingStatus).not.toHaveBeenCalled();
+  });
+
+  it('rejects cross-contract explicit bindingId in previewContractItemImpactAction without reconciling', async () => {
+    mockHasPermission.mockResolvedValue(true);
+    mockScopePermits.mockResolvedValue(true);
+    mockCreateTenantKnex.mockResolvedValue({ knex: {} });
+    mockResolveClientContractCurrency.mockResolvedValue('CAD');
+    mockTenantDb.mockReturnValue({
+      table: () => ({
+        where: () => ({
+          first: vi.fn().mockResolvedValue({
+            client_contract_id: 'cc-client-a',
+            client_id: 'client-a',
+            contract_id: 'contract-a',
+            start_date: '2026-01-01',
+            end_date: null,
+          }),
+        }),
+      }),
+    });
+    mockGetContractItemBinding.mockResolvedValue({
+      binding_id: 'binding-client-b',
+      client_contract_id: 'cc-client-b',
+      contract_line_id: 'line-a',
+      service_id: 'svc-1',
+    });
+
+    const res = await previewContractItemImpactAction({
+      clientContractId: 'cc-client-a',
+      contractLineId: 'line-a',
+      serviceId: 'svc-1',
+      bindingId: 'binding-client-b',
+    });
+    expect(isActionPermissionError(res)).toBe(true);
+    expect(getErrorMessage(res)).toMatch(/does not belong/i);
+    expect(mockReconcileContractItemBindingForPeriod).not.toHaveBeenCalled();
+    expect(mockPreviewContractItemPricingPublication).not.toHaveBeenCalled();
+  });
+
+  it('passes renewalDate: null (never fabricated servicePeriodStart) when contract has no end_date', async () => {
+    mockHasPermission.mockResolvedValue(true);
+    mockScopePermits.mockResolvedValue(true);
+    mockCreateTenantKnex.mockResolvedValue({ knex: {} });
+    mockResolveClientContractCurrency.mockResolvedValue('CAD');
+    mockTenantDb.mockReturnValue({
+      table: () => ({
+        where: () => ({
+          first: vi.fn().mockResolvedValue({
+            client_contract_id: 'cc-no-end',
+            client_id: 'client-a',
+            contract_id: 'contract-a',
+            start_date: '2026-01-01',
+            end_date: null,
+          }),
+        }),
+      }),
+    });
+    mockListContractItemBindings.mockResolvedValue([]);
+    mockPreviewContractItemPricingPublication.mockResolvedValue({
+      status: 'review_required',
+      previewToken: null,
+      reviewIssues: [{ issueCode: 'billed_period_protected' }],
+    });
+
+    const res = await previewContractItemImpactAction({
+      clientContractId: 'cc-no-end',
+      contractLineId: 'line-a',
+      serviceId: 'svc-1',
+      servicePeriodStart: '2026-08-01',
+      servicePeriodEnd: '2026-09-01',
+    });
+
+    expect(isActionPermissionError(res)).toBe(false);
+    expect(isActionMessageError(res)).toBe(false);
+    expect(mockPreviewContractItemPricingPublication).toHaveBeenCalledWith(
+      expect.anything(),
+      'tenant-test',
+      expect.objectContaining({
+        schedule: {
+          servicePeriodBoundaries: ['2026-08-01'],
+          earliestEligibleBoundary: '2026-08-01',
+          renewalDate: null,
+        },
+      })
+    );
+  });
+
+  it('rejects deactivatePricingPolicyAssignmentAction when lacking service:update or targeting a contract_item assignment', async () => {
+    mockHasPermission.mockImplementation(
+      async (_user: unknown, resource: string, action: string) =>
+        resource === 'billing' && action === 'update'
+    );
+    const missingPermRes = await deactivatePricingPolicyAssignmentAction('assign-1');
+    expect(isActionPermissionError(missingPermRes)).toBe(true);
+    expect(mockCreateTenantKnex).not.toHaveBeenCalled();
+
+    mockHasPermission.mockResolvedValue(true);
+    mockCreateTenantKnex.mockResolvedValue({ knex: {} });
+    mockTenantDb.mockReturnValue({
+      table: () => ({
+        where: () => ({
+          first: vi.fn().mockResolvedValue({
+            assignment_id: 'assign-contract-1',
+            scope_kind: 'contract_item',
+          }),
+        }),
+      }),
+    });
+
+    const wrongScopeRes = await deactivatePricingPolicyAssignmentAction('assign-contract-1');
+    expect(isActionPermissionError(wrongScopeRes)).toBe(true);
+    expect(getErrorMessage(wrongScopeRes)).toMatch(/client-scoped contract controls/i);
+    expect(mockDeactivatePricingPolicyAssignment).not.toHaveBeenCalled();
   });
 });

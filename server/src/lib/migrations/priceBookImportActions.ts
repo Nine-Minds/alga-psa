@@ -276,9 +276,22 @@ async function preparePriceBookReview(
           ({ matchedServiceId: _sid, existingOfferId: _oid, offerKey: _ok, ...safeRow }) => safeRow
         ),
       };
-    } catch {
-      // CE builds throw edition_unavailable; keep marketplacePreview null so CE stays inert.
-      marketplacePreview = null;
+    } catch (error) {
+      const errorCode =
+        error && typeof error === 'object' && 'code' in error
+          ? (error as { code?: unknown }).code
+          : undefined;
+      if (errorCode === 'edition_unavailable') {
+        // CE builds throw edition_unavailable; keep marketplacePreview null so CE stays inert.
+        marketplacePreview = null;
+      } else {
+        return {
+          error:
+            error instanceof Error && error.message
+              ? error.message
+              : 'Failed to preview marketplace spreadsheet columns.',
+        };
+      }
     }
   }
 

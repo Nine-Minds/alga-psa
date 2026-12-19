@@ -841,11 +841,28 @@ export const deactivatePricingPolicyAssignmentAction = withAuth(
     { tenant },
     assignmentId: string
   ): Promise<{ assignmentId: string } | MarketplaceActionError> => {
-    const denied = await authorizeMarketplace(user, tenant, [['billing', 'update']]);
+    const denied = await authorizeMarketplace(user, tenant, [
+      ['service', 'update'],
+      ['billing', 'update'],
+    ]);
     if (denied) return denied;
 
     try {
       const { knex } = await createTenantKnex(tenant);
+      const db = tenantDb(knex, tenant);
+      const assignment = await db
+        .table('marketplace_pricing_policy_assignments')
+        .where({ assignment_id: assignmentId })
+        .first<{ assignment_id: string; scope_kind: string }>('assignment_id', 'scope_kind');
+      if (!assignment) {
+        return actionError('Product pricing policy assignment not found.');
+      }
+      if (assignment.scope_kind !== 'product') {
+        return permissionError(
+          'Contract-item pricing assignments must be updated through client-scoped contract controls.'
+        );
+      }
+
       const updated = await deactivatePricingPolicyAssignment(knex, tenant, assignmentId);
       return { assignmentId: updated.assignment_id };
     } catch (error) {

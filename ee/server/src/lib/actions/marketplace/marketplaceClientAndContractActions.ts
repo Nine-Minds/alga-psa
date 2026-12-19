@@ -26,6 +26,7 @@ import {
   closeContractItemBinding,
   createContractItemBinding,
   deactivatePricingPolicyAssignment,
+  getContractItemBinding,
   listAccountMappings,
   listContractItemBindings,
   listPricingPolicies,
@@ -841,6 +842,13 @@ export const deactivateContractItemBindingAction = withAuth(
       const access = await verifyClientContractAccess(knex, tenant, user, clientContractId);
       if ('error' in access) return access.error;
 
+      const binding = await getContractItemBinding(knex, tenant, bindingId);
+      if (!binding || binding.client_contract_id !== clientContractId) {
+        return permissionError(
+          'Contract item binding not found for this client contract assignment.'
+        );
+      }
+
       const updated = await updateContractItemBindingStatus(knex, tenant, {
         bindingId,
         status: 'inactive',
@@ -982,7 +990,7 @@ function buildContractScheduleContext(
   return {
     servicePeriodBoundaries: [servicePeriodStart],
     earliestEligibleBoundary: servicePeriodStart,
-    renewalDate: renewalDate ?? servicePeriodStart,
+    renewalDate: renewalDate ?? null,
   };
 }
 
@@ -1013,7 +1021,19 @@ export const previewContractItemImpactAction = withAuth(
 
       let reconciliation: MarketplaceContractItemReconciliationResult | null = null;
       let targetBindingId = input.bindingId ?? null;
-      if (!targetBindingId) {
+      if (targetBindingId) {
+        const explicitBinding = await getContractItemBinding(knex, tenant, targetBindingId);
+        if (
+          !explicitBinding ||
+          explicitBinding.client_contract_id !== input.clientContractId ||
+          explicitBinding.contract_line_id !== input.contractLineId ||
+          explicitBinding.service_id !== input.serviceId
+        ) {
+          return permissionError(
+            'Contract item binding does not belong to the requested client contract item.'
+          );
+        }
+      } else {
         const activeBindings = await listContractItemBindings(knex, tenant, {
           clientContractId: input.clientContractId,
           contractLineId: input.contractLineId,
