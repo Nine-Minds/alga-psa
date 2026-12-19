@@ -312,6 +312,190 @@ describe('Profitability cost read bridge (S13 F028) — CE & EE behavior', () =>
   });
 });
 
+describe('Finalization version recheck bridge (S11 F025) — CE & EE behavior', () => {
+  const FINALIZE_INPUT = {
+    invoiceId: 'inv-1',
+    expectedVersion: {
+      versionToken: 'sha256:expected-token',
+      sourceVersion: 'sha256:src-1',
+    },
+  };
+
+  it('stays inert in CE builds without importing EE or querying DB', async () => {
+    vi.stubEnv('EDITION', 'community');
+    vi.stubEnv('NEXT_PUBLIC_EDITION', 'community');
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    const fakeConn = vi.fn() as never;
+    const stamp = await bridge.computeInvoiceMarketplaceVersionStampBridge(
+      fakeConn,
+      'tenant-1',
+      { invoiceId: 'inv-1' }
+    );
+    expect(stamp).toEqual({ hasBoundItems: false, stamp: null });
+
+    const check = await bridge.verifyInvoiceMarketplaceFinalizationBridge(
+      fakeConn,
+      'tenant-1',
+      FINALIZE_INPUT
+    );
+    expect(check).toMatchObject({
+      ok: true,
+      blocked: false,
+      hasBoundItems: false,
+      conflictCode: null,
+      driftedDimensions: [],
+      drifts: [],
+    });
+    expect(fakeConn).not.toHaveBeenCalled();
+  });
+
+  it('degrades cleanly on PostgreSQL 42P01 and 42703 without blocking finalize', async () => {
+    for (const pgCode of ['42P01', '42703']) {
+      vi.stubEnv('EDITION', 'enterprise');
+      vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
+        verifyInvoiceMarketplaceFinalization: vi.fn(async () => {
+          const err = new Error(`pg error ${pgCode}`);
+          (err as { code?: string }).code = pgCode;
+          throw err;
+        }),
+        computeMarketplaceBoundInvoiceVersionStamp: vi.fn(async () => {
+          const err = new Error(`pg error ${pgCode}`);
+          (err as { code?: string }).code = pgCode;
+          throw err;
+        }),
+      }));
+      vi.resetModules();
+
+      const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+      const fakeConn = (() => undefined) as never;
+      expect(
+        await bridge.computeInvoiceMarketplaceVersionStampBridge(fakeConn, 'tenant-1', {
+          invoiceId: 'inv-1',
+        })
+      ).toEqual({ hasBoundItems: false, stamp: null });
+      expect(
+        await bridge.verifyInvoiceMarketplaceFinalizationBridge(
+          fakeConn,
+          'tenant-1',
+          FINALIZE_INPUT
+        )
+      ).toMatchObject({ ok: true, blocked: false, hasBoundItems: false });
+    }
+  });
+
+  it('short-circuits via schema.hasTable before querying when marketplace_contract_item_bindings is absent (pre-S8 tx safety)', async () => {
+    vi.stubEnv('EDITION', 'enterprise');
+    const stampSpy = vi.fn(async () => {
+      throw new Error('should not be called when table is absent');
+    });
+    const verifySpy = vi.fn(async () => {
+      throw new Error('should not be called when table is absent');
+    });
+    vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
+      computeMarketplaceBoundInvoiceVersionStamp: stampSpy,
+      verifyInvoiceMarketplaceFinalization: verifySpy,
+    }));
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    const hasTable = vi.fn(async () => false);
+    const fakeConn = Object.assign(() => undefined, {
+      schema: { hasTable },
+    }) as never;
+
+    expect(
+      await bridge.computeInvoiceMarketplaceVersionStampBridge(fakeConn, 'tenant-1', {
+        invoiceId: 'inv-1',
+      })
+    ).toEqual({ hasBoundItems: false, stamp: null });
+    expect(
+      await bridge.verifyInvoiceMarketplaceFinalizationBridge(
+        fakeConn,
+        'tenant-1',
+        FINALIZE_INPUT
+      )
+    ).toMatchObject({ ok: true, blocked: false, hasBoundItems: false });
+    expect(hasTable).toHaveBeenCalledWith('marketplace_contract_item_bindings');
+    expect(hasTable).toHaveBeenCalledTimes(2);
+    expect(stampSpy).not.toHaveBeenCalled();
+    expect(verifySpy).not.toHaveBeenCalled();
+  });
+
+  it('propagates unexpected TypeError instead of silently failing open', async () => {
+    vi.stubEnv('EDITION', 'enterprise');
+    vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
+      verifyInvoiceMarketplaceFinalization: vi.fn(async () => {
+        throw new TypeError('unexpected finalization guard bug');
+      }),
+    }));
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    const fakeConn = (() => undefined) as never;
+    await expect(
+      bridge.verifyInvoiceMarketplaceFinalizationBridge(fakeConn, 'tenant-1', FINALIZE_INPUT)
+    ).rejects.toThrow('unexpected finalization guard bug');
+  });
+
+  it('passes through structured drift conflicts from EE and builds MarketplaceFinalizationVersionConflictError', async () => {
+    vi.stubEnv('EDITION', 'ee');
+    const blockedResult = {
+      ok: false,
+      blocked: true,
+      hasBoundItems: true,
+      conflictCode: 'version_drift' as const,
+      reason: 'Source evidence drifted since preview.',
+      driftedDimensions: ['source' as const],
+      drifts: [
+        {
+          dimension: 'source' as const,
+          expected: 'sha256:src-1',
+          actual: 'sha256:src-2',
+          message: 'Source evidence drifted since preview.',
+        },
+      ],
+      expectedVersion: FINALIZE_INPUT.expectedVersion,
+      actualStamp: {
+        versionToken: 'sha256:actual-token',
+        tenant: 'tenant-1',
+        invoiceId: 'inv-1',
+        bindingIds: ['binding-1'],
+        components: {
+          sourceVersion: 'sha256:src-2',
+          policyVersion: 'sha256:pol-1',
+          draftStateVersion: 'sha256:draft-1',
+          contractRevisionVersion: 'sha256:rev-1',
+        },
+        itemStamps: [],
+        computedAt: '2026-02-01T00:00:00.000Z',
+      },
+    };
+    const spy = vi.fn(async () => blockedResult);
+    vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
+      verifyInvoiceMarketplaceFinalization: spy,
+    }));
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    const fakeConn = (() => undefined) as never;
+    const res = await bridge.verifyInvoiceMarketplaceFinalizationBridge(
+      fakeConn,
+      'tenant-1',
+      FINALIZE_INPUT
+    );
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(res).toEqual(blockedResult);
+
+    const conflictErr = new bridge.MarketplaceFinalizationVersionConflictError('inv-1', res);
+    expect(conflictErr).toBeInstanceOf(Error);
+    expect(conflictErr.code).toBe('version_drift');
+    expect(conflictErr.driftedDimensions).toEqual(['source']);
+    expect(conflictErr.invoiceId).toBe('inv-1');
+  });
+});
+
 describe('static: single CE-safe marketplace bridge in packages/billing/src', () => {
   const servicesDir = path.resolve(__dirname, '../src/services');
 

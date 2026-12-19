@@ -79,6 +79,16 @@ import {
   type NormalizedQuantityPeriodBounds,
   type TimestampedQuantitySegmentInput,
 } from './quantityApplicationContracts';
+import type {
+  MarketplaceIssueOpenedTransition,
+  MarketplaceIssueOpenedTransitionHook,
+} from './reconciliationIssueContracts';
+import type { MarketplaceReconciliationIssueRow } from './reconciliationIssueService';
+import type { MarketplaceProtectedInvoiceSnapshot } from './invoiceProtectionContracts';
+import {
+  findProtectedInvoicesForBindingPeriod,
+  recordProtectedPeriodCorrectionIssue,
+} from './invoiceProtectionService';
 
 export const MARKETPLACE_QUANTITY_APPLICATION_TABLES = {
   applications: 'marketplace_quantity_applications',
@@ -157,6 +167,12 @@ export interface ApplyMarketplaceContractItemQuantityInput
    */
   readonly expectedRevisionVersion?: number | null;
   /**
+   * Optional optimistic-concurrency application fingerprint captured from
+   * `previewMarketplaceContractItemQuantity`. A mismatch rejects stale
+   * previews cleanly without mutating billing state.
+   */
+  readonly expectedApplicationFingerprint?: string | null;
+  /**
    * Optional number of automatic retries on transient DB race / CAS conflict
    * when running outside an already-open caller transaction. Defaults to `0`.
    */
@@ -167,6 +183,10 @@ export interface ApplyMarketplaceContractItemQuantityInput
    * inside the same transaction.
    */
   readonly recalculateSettledDrafts?: boolean;
+  /** Optional timestamp recorded on durable protected-period correction issues. */
+  readonly occurredAt?: Date | string;
+  /** Optional S14 hook invoked inside the transaction if a correction issue opens/reopens. */
+  readonly onIssueOpenedTransition?: MarketplaceIssueOpenedTransitionHook;
   readonly metadata?: Record<string, unknown>;
 }
 
@@ -222,6 +242,9 @@ export interface MarketplaceQuantityApplicationResult {
   readonly holdDecision: MarketplaceContractItemBillingHold | null;
   readonly holdReasons: readonly MarketplaceBillingHoldReason[];
   readonly reconciliation: MarketplaceContractItemReconciliationResult | null;
+  readonly protectedInvoices?: readonly MarketplaceProtectedInvoiceSnapshot[];
+  readonly correctionIssue?: MarketplaceReconciliationIssueRow | null;
+  readonly correctionIssueTransitions?: readonly MarketplaceIssueOpenedTransition[];
   readonly reason: string;
 }
 
@@ -239,6 +262,8 @@ export interface ApplyMarketplaceClientQuantitiesInput {
   readonly actorUserId?: string | null;
   readonly maxRetries?: number;
   readonly recalculateSettledDrafts?: boolean;
+  readonly occurredAt?: Date | string;
+  readonly onIssueOpenedTransition?: MarketplaceIssueOpenedTransitionHook;
   readonly metadata?: Record<string, unknown>;
 }
 
@@ -251,6 +276,7 @@ export interface ApplyMarketplaceClientQuantitiesResult {
   readonly appliedCount: number;
   readonly alreadyAppliedCount: number;
   readonly heldCount: number;
+  readonly protectedCount: number;
   readonly noopCount: number;
   readonly results: readonly MarketplaceQuantityApplicationResult[];
 }
@@ -1153,15 +1179,46 @@ async function executeSingleQuantityApplyAttempt(
       )
     : null;
 
-  if (existingApp) {
-    const liveRevMatchesApp =
-      existingApp.revision_id === null
-        ? existingBoundaryRevision === null
-        : existingBoundaryRevision !== null &&
-          existingBoundaryRevision.revision_id === existingApp.revision_id &&
-          existingBoundaryRevision.version === Number(existingApp.revision_version);
+  const liveRevMatchesApp =
+    existingApp != null &&
+    (existingApp.revision_id === null
+      ? existingBoundaryRevision === null
+      : existingBoundaryRevision !== null &&
+        existingBoundaryRevision.revision_id === existingApp.revision_id &&
+        existingBoundaryRevision.version === Number(existingApp.revision_version));
 
-    if (liveRevMatchesApp) {
+  // Protected-period immutability guard (slice S11, feature F025):
+  // Any issued, paid, or exported invoice covering [periodStartDate, periodEndDate)
+  // is immutable. Late evidence or a stale preview targeting that period must NEVER
+  // mutate the protected invoice, its charges, or its settled adjustments; instead
+  // it persists/refreshes an explicit durable correction issue with original-charge
+  // references.
+  const protectedMatches = await findProtectedInvoicesForBindingPeriod(trx, tenant, {
+    clientId: target.clientId,
+    clientContractId: binding.client_contract_id,
+    contractLineId: binding.contract_line_id,
+    serviceId: binding.service_id,
+    configId: target.configId,
+    periodStartDate: bounds.periodStartDate,
+    periodEndDate: bounds.periodEndDate,
+  });
+
+  if (protectedMatches.length > 0) {
+    const protectedSnapshots = protectedMatches.map((m) => m.invoice);
+    const isStaleFingerprint =
+      input.expectedApplicationFingerprint != null &&
+      input.expectedApplicationFingerprint !== plan.applicationFingerprint;
+    const currentVersion = existingBoundaryRevision?.version ?? null;
+    const isStaleVersion =
+      effectiveExpectedVersion !== undefined &&
+      (effectiveExpectedVersion === null
+        ? currentVersion !== null
+        : currentVersion === null || Number(effectiveExpectedVersion) !== currentVersion);
+    const isStalePreview = isStaleFingerprint || isStaleVersion;
+
+    // Pure idempotent replay of an already-applied change that matches the
+    // finalized state with zero drift and no stale preview expectations.
+    if (existingApp && liveRevMatchesApp && !isStalePreview) {
       const liveRevision = existingApp.revision_id
         ? ((await tenantDb(trx, tenant)
             .table('contract_assignment_unit_pricing_revisions')
@@ -1183,9 +1240,166 @@ async function executeSingleQuantityApplyAttempt(
         settledInvoiceIds: [],
         revision: liveRevision,
         application: existingApp,
-        reason: `Identical quantity application (${existingApp.application_id}) is already converged at revision version ${existingApp.revision_version ?? 'none'}.`,
+        protectedInvoices: protectedSnapshots,
+        correctionIssue: null,
+        correctionIssueTransitions: [],
+        reason: `Identical quantity application (${existingApp.application_id}) is already converged on protected period.`,
       };
     }
+
+    const primaryProtected = protectedMatches[0];
+    const proposedQty = plan.standingQuantity;
+    const billedQty = primaryProtected.totalBilledQuantity;
+    const differsFromBilled =
+      plan.decision === 'apply' ||
+      isStalePreview ||
+      (proposedQty !== null && billedQty !== null && proposedQty !== billedQty);
+
+    if (!differsFromBilled && plan.decision === 'noop_unchanged') {
+      return {
+        ...baseResult,
+        status: 'noop_unchanged',
+        mutated: false,
+        alreadyApplied: false,
+        reusedExisting: false,
+        retryable: false,
+        adjustmentIds: [],
+        totalAdjustmentCents: 0,
+        settledInvoiceIds: [],
+        revision: null,
+        application: existingApp,
+        protectedInvoices: protectedSnapshots,
+        correctionIssue: null,
+        correctionIssueTransitions: [],
+        reason: plan.reason,
+      };
+    }
+
+    const correctionKind = isStalePreview
+      ? ('stale_preview_apply' as const)
+      : ('late_quantity_change' as const);
+
+    const correctionTransitions: MarketplaceIssueOpenedTransition[] = [];
+    let primaryCorrectionIssue: MarketplaceReconciliationIssueRow | null = null;
+
+    for (const match of protectedMatches) {
+      const originalQty = match.totalBilledQuantity ?? plan.baselineQuantity;
+      const qtyDelta =
+        proposedQty !== null && originalQty !== null ? proposedQty - originalQty : null;
+      const originalRate = match.effectiveBilledUnitRateMinorUnits;
+      const estimatedDelta =
+        plan.totalAdjustmentCents !== 0
+          ? plan.totalAdjustmentCents
+          : qtyDelta !== null && originalRate !== null
+            ? qtyDelta * originalRate
+            : null;
+
+      const recorded = await recordProtectedPeriodCorrectionIssue(trx, tenant, {
+        binding,
+        clientId: target.clientId,
+        configId: target.configId,
+        periodStart: bounds.periodStartIso,
+        periodEnd: bounds.periodEndIso,
+        correctionKind,
+        protectedMatch: match,
+        delta: {
+          originalBilledQuantity: originalQty,
+          proposedQuantity: proposedQty,
+          quantityDelta: qtyDelta,
+          originalUnitRateMinorUnits: originalRate,
+          proposedUnitRateMinorUnits: originalRate,
+          unitRateDeltaMinorUnits: 0,
+          estimatedAmountDeltaMinorUnits: estimatedDelta,
+          currencyCode: match.invoice.currencyCode,
+        },
+        sourceEvidence: {
+          observationIds: reconciliation.provenance.observationIds,
+          shareIds: reconciliation.provenance.shareIds,
+          costEntryId: null,
+          supplierOfferId: reconciliation.provenance.supplierOfferId,
+          policyId: reconciliation.provenance.pricingPolicyId,
+          policyVersionId: reconciliation.provenance.pricingPolicyVersionId,
+          decisionId: reconciliation.provenance.pricingDecisionId,
+          evidenceRefs: reconciliation.provenance.evidenceRefs,
+        },
+        occurredAt: input.occurredAt,
+        actor: input.actorUserId ?? 'marketplace-quantity-sync',
+        onIssueOpenedTransition: input.onIssueOpenedTransition,
+      });
+
+      if (!primaryCorrectionIssue) primaryCorrectionIssue = recorded.issue;
+      if (recorded.openedTransition) {
+        correctionTransitions.push(recorded.openedTransition);
+      }
+    }
+
+    const protectedLabels = protectedSnapshots
+      .map((inv) => `${inv.invoiceNumber ?? inv.invoiceId} (${inv.protectionReason})`)
+      .join(', ');
+    return {
+      ...baseResult,
+      status: 'protected_period',
+      mutated: false,
+      alreadyApplied: false,
+      reusedExisting: false,
+      retryable: false,
+      adjustmentIds: [],
+      totalAdjustmentCents: 0,
+      settledInvoiceIds: [],
+      revision: null,
+      application: null,
+      protectedInvoices: protectedSnapshots,
+      correctionIssue: primaryCorrectionIssue,
+      correctionIssueTransitions: correctionTransitions,
+      reason: `Period [${bounds.periodStartDate}, ${bounds.periodEndDate}) is protected by ${protectedLabels}. Protected invoice history was preserved and an explicit correction issue (${primaryCorrectionIssue?.issue_id ?? 'recorded'}) was opened/updated.`,
+    };
+  }
+
+  if (existingApp && liveRevMatchesApp) {
+    const liveRevision = existingApp.revision_id
+      ? ((await tenantDb(trx, tenant)
+          .table('contract_assignment_unit_pricing_revisions')
+          .where({ revision_id: existingApp.revision_id })
+          .first()) as IContractLineUnitPricingRevision | undefined) ?? null
+      : null;
+
+    return {
+      ...baseResult,
+      status: 'already_applied',
+      mutated: false,
+      alreadyApplied: true,
+      reusedExisting: true,
+      retryable: false,
+      adjustmentIds: Array.isArray(existingApp.adjustment_ids)
+        ? existingApp.adjustment_ids.map(String)
+        : [],
+      totalAdjustmentCents: Number(existingApp.total_adjustment_cents ?? 0),
+      settledInvoiceIds: [],
+      revision: liveRevision,
+      application: existingApp,
+      reason: `Identical quantity application (${existingApp.application_id}) is already converged at revision version ${existingApp.revision_version ?? 'none'}.`,
+    };
+  }
+
+  // Reject stale preview fingerprints against an editable draft before mutating.
+  if (
+    input.expectedApplicationFingerprint != null &&
+    input.expectedApplicationFingerprint !== plan.applicationFingerprint
+  ) {
+    return {
+      ...baseResult,
+      status: 'conflict',
+      mutated: false,
+      alreadyApplied: false,
+      reusedExisting: false,
+      retryable: true,
+      adjustmentIds: [],
+      totalAdjustmentCents: 0,
+      settledInvoiceIds: [],
+      revision: null,
+      application: null,
+      reason: `Preview application fingerprint (${input.expectedApplicationFingerprint}) is stale; live plan fingerprint is ${String(plan.applicationFingerprint)}. Re-preview before applying.`,
+    };
   }
 
   if (plan.decision === 'noop_unchanged') {
@@ -1465,6 +1679,8 @@ export async function applyMarketplaceClientQuantitiesForPeriod(
         actorUserId: input.actorUserId,
         maxRetries: input.maxRetries,
         recalculateSettledDrafts: input.recalculateSettledDrafts,
+        occurredAt: input.occurredAt,
+        onIssueOpenedTransition: input.onIssueOpenedTransition,
         metadata: input.metadata,
       }),
     );
@@ -1479,6 +1695,7 @@ export async function applyMarketplaceClientQuantitiesForPeriod(
     appliedCount: results.filter((r) => r.status === 'applied').length,
     alreadyAppliedCount: results.filter((r) => r.status === 'already_applied').length,
     heldCount: results.filter((r) => r.status === 'held').length,
+    protectedCount: results.filter((r) => r.status === 'protected_period').length,
     noopCount: results.filter(
       (r) =>
         r.status === 'noop_unchanged' ||
