@@ -4,7 +4,8 @@ import {
 } from '@alga-psa/db/tenantTableManifest';
 
 // Enterprise lifecycle consumers compose their additional tables with the shared
-// manifest. Children precede their parents (contract item bindings; pricing
+// manifest. Children precede their parents (reconciliation issue history ->
+// reconciliation issues -> contract item bindings; pricing
 // review issues / publications -> pricing decisions -> assignments -> versions
 // -> policies; pool shares/funding links; snapshot cycle seen / scope coverage /
 // row rejections -> staged pages -> runs / checkpoints; reviews -> subject/
@@ -12,6 +13,8 @@ import {
 // connections).
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'service_principals', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_reconciliation_issue_history', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_reconciliation_issues', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_contract_item_bindings', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_pricing_review_issues', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_pricing_publications', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
