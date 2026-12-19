@@ -139,7 +139,7 @@ import { useTicketListChanges } from '../hooks/useTicketListChanges';
 import type { TicketListChange } from '../lib/listChangeFilters';
 
 import QuickAddCategory from './QuickAddCategory';
-import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
+import MultiUserAndTeamPicker, { type MultiUserAndTeamPickerUser } from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { useDrawer } from '@alga-psa/ui';
@@ -207,7 +207,7 @@ interface TicketingDashboardProps {
   /** Contact / client tag definitions for the Requester tags / Client tags filters. */
   contactTagDefinitions?: ITag[];
   clientTagDefinitions?: ITag[];
-  initialUsers?: IUser[];
+  initialUsers?: MultiUserAndTeamPickerUser[];
   totalCount: number;
   /** Named views of the list (with their counts) the server offers this caller. Absent for callers with none. */
   namedViews?: ITicketListViewSummary[];
