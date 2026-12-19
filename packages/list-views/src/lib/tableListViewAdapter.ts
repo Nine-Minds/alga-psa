@@ -42,7 +42,10 @@ export interface TableListDefaults<F extends object> {
 
 export interface TableListViewAdapterOptions<F extends object> {
   listKey: ListViewKey;
-  /** The keys a view stores; anything else on the live filter object is not view state. */
+  /**
+   * The keys a view stores; anything else on the live filter object is not view
+   * state. Never a search key: see the search rule on `differsByCapture`.
+   */
   filterKeys: readonly (keyof F & string)[];
   /** The list with nothing applied. */
   defaults: TableListDefaults<F>;
