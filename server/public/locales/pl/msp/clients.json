@@ -1201,7 +1201,6 @@
     "mapFieldsTitle": "Mapuj pola klienta na kolumny CSV",
     "mapFieldsDescription": "Wybierz, która kolumna CSV zawiera dane dla każdego pola klienta. Pola oznaczone * są wymagane.",
     "previewTitle": "Podgląd importu",
-    "importComplete": "Import zakończony",
     "downloadTemplate": "Pobierz szablon CSV",
     "replaceExisting": "Zastąp dane istniejących klientów",
     "skipInvalidRecords": "Pomiń nieprawidłowe rekordy",
@@ -1233,15 +1232,24 @@
     "email": "E-mail",
     "clientName": "Nazwa klienta",
     "importCompleteMessage": "Pomyślnie zaimportowano klientów {{count}}",
-    "importCompleteWithErrors": "Import zakończony z błędami",
-    "importResultSummary": "{{created}} utworzono, {{updated}} zaktualizowano, {{skipped}} pominięto, {{failed}} nie powiodło się",
-    "skippedExistingMessage": "Pominięto {{count}} klientów, ponieważ już istnieją. Włącz „Zaktualizuj istniejących klientów”, aby ich nadpisać.",
-    "error": "Błąd",
     "updateExistingTitle": "Zaktualizuj istniejących klientów",
     "updateExistingMessage": "Klienci {{count}} już istnieją. Chcesz je zaktualizować o nowe dane?",
     "invalidRowsBlocked": "Przed importem popraw {{count}} nieprawidłowych wierszy lub włącz opcję „Pomiń nieprawidłowe rekordy”.",
     "noValidRows": "Brak prawidłowych wierszy klientów do zaimportowania.",
-    "serverFailures": "Nie udało się zaimportować {{failed}} z {{total}} klientów. Sprawdź poniższe problemy z wierszami."
+    "rows": {
+      "nameRequired": "Nazwa klienta jest wymagana",
+      "nameAmbiguous": "Kilku klientów ma nazwę {{name}}, różniącą się wielkością liter",
+      "alreadyExists": "Klient o nazwie {{name}} już istnieje",
+      "created": "Utworzono klienta",
+      "updated": "Zaktualizowano klienta",
+      "phoneInvalid": "Wprowadź prawidłowy numer telefonu",
+      "extensionInvalid": "Wprowadź prawidłowy numer wewnętrzny",
+      "unknownCountry": "Nieznany kraj: {{value}}",
+      "clientSinceInvalid": "„Klient od” musi być datą w formacie RRRR-MM-DD",
+      "clientTypeInvalid": "Typ klienta musi mieć wartość „company” lub „individual”",
+      "nameTaken": "Ta nazwa klienta jest już używana",
+      "invalidData": "Ten wiersz zawiera wartość, której nie można zapisać"
+    }
   },
   "clientsList": {
     "name": "Nazwa",

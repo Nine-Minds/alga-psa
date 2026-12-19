@@ -1152,7 +1152,6 @@
     "mapFieldsTitle": "Karteer kliëntvelde na CSV-kolomme",
     "mapFieldsDescription": "Kies vir elke kliëntveld die CSV-kolom wat die data bevat. Velde met ’n * is verpligtend.",
     "previewTitle": "Bekyk voorskou van invoer",
-    "importComplete": "Invoer voltooi",
     "downloadTemplate": "Laai CSV-sjabloon af",
     "replaceExisting": "Vervang bestaande kliënte se data",
     "skipInvalidRecords": "Slaan ongeldige rekords oor",
@@ -1184,15 +1183,24 @@
     "email": "E-pos",
     "clientName": "Kliëntnaam",
     "importCompleteMessage": "Kliënte suksesvol ingevoer: {{count}}",
-    "importCompleteWithErrors": "Invoer met foute voltooi",
-    "importResultSummary": "{{created}} geskep, {{updated}} bygewerk, {{skipped}} oorgeslaan, {{failed}} misluk",
-    "skippedExistingMessage": "Kliënte wat reeds bestaan en dus oorgeslaan is: {{count}}. Aktiveer “Werk bestaande kliënte by” om die bestaande data te oorskryf.",
-    "error": "Fout",
     "updateExistingTitle": "Werk bestaande kliënte by",
     "updateExistingMessage": "Aantal kliënte wat reeds bestaan: {{count}}. Wil u die kliëntdata met die nuwe inligting bywerk?",
     "invalidRowsBlocked": "Stel die ongeldige rye ({{count}}) reg of aktiveer “Slaan ongeldige rekords oor” voordat u die data invoer.",
     "noValidRows": "Daar is geen geldige kliëntrye om in te voer nie.",
-    "serverFailures": "Kliënte wat nie ingevoer kon word nie: {{failed}} van {{total}}. Gaan die probleme met die rye hieronder na."
+    "rows": {
+      "nameRequired": "Die kliëntnaam is verpligtend",
+      "nameAmbiguous": "Verskeie kliënte heet {{name}} met verskillende hoofletters",
+      "alreadyExists": "'n Kliënt met die naam {{name}} bestaan reeds",
+      "created": "Kliënt geskep",
+      "updated": "Kliënt bygewerk",
+      "phoneInvalid": "Voer 'n geldige telefoonnommer in",
+      "extensionInvalid": "Voer 'n geldige telefoonuitbreiding in",
+      "unknownCountry": "Onbekende land: {{value}}",
+      "clientSinceInvalid": "“Kliënt sedert” moet 'n datum in die formaat JJJJ-MM-DD wees",
+      "clientTypeInvalid": "Die kliënttipe moet “company” of “individual” wees",
+      "nameTaken": "Hierdie kliëntnaam is reeds in gebruik",
+      "invalidData": "Hierdie ry bevat 'n waarde wat nie gestoor kan word nie"
+    }
   },
   "clientsList": {
     "name": "Naam",

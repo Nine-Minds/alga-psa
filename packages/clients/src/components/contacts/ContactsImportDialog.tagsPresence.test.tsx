@@ -3,7 +3,7 @@
  *
  * Tags presence through the contact CSV import dialog. A row carries `tags`
  * only when the Tags column is mapped AND the trimmed cell is non-empty. A
- * blank cell is "no opinion" and must reach `importContactsFromCSV` with no
+ * blank cell is "no opinion" and must be uploaded with no
  * `tags` key (existing tags are kept); an unmapped column never produces it.
  * The failed-records download must preserve that: it writes a Tags column only
  * when the import carried one, so re-importing it cannot turn an unmapped Tags
@@ -12,12 +12,14 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
-  importContactsFromCSV: vi.fn(),
+  upload: vi.fn(),
+  start: vi.fn(),
+  status: vi.fn(),
+  results: vi.fn(),
   checkExistingEmails: vi.fn(),
-  findClientsByNames: vi.fn(),
   unparseCSV: vi.fn(),
 }));
 
@@ -29,9 +31,7 @@ vi.mock('@alga-psa/core', async (importOriginal) => {
 });
 
 vi.mock('@alga-psa/clients/actions', () => ({
-  importContactsFromCSV: hoisted.importContactsFromCSV,
   checkExistingEmails: hoisted.checkExistingEmails,
-  findClientsByNames: hoisted.findClientsByNames,
   generateContactCSVTemplate: vi.fn(async () => ''),
 }));
 
@@ -62,25 +62,57 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: () => null }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
+vi.mock('@alga-psa/ui/components/Progress', () => ({ Progress: () => null }));
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</> }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: any) => <div>{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
 }));
 
+import { RecordsImportClientProvider, type RecordsImportClient } from '@alga-psa/ui/context/RecordsImportContext';
+import { readRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
+import { CONTACT_IMPORT_FIELDS } from '../../lib/recordsImport/fields';
 import ContactsImportDialog from './ContactsImportDialog';
 
-const CLIENTS = [{ client_id: 'client-acme', client_name: 'Acme Corp' }];
+const client: RecordsImportClient = {
+  upload: hoisted.upload, start: hoisted.start, status: hoisted.status, results: hoisted.results,
+  latest: async () => null, cancel: vi.fn(), dismiss: vi.fn(async () => undefined),
+};
+
+/** jsdom files can only be read through a FileReader. */
+const readFile = (file: File) => new Promise<string>((resolve) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result));
+  reader.readAsText(file);
+});
+
+/** The rows as the worker will read them from the uploaded file. */
+async function uploadedRows() {
+  const [file] = hoisted.upload.mock.calls[0] as [File];
+  const text = await readFile(file);
+  async function* chunks() { yield text; }
+  const rows: Array<Record<string, unknown>> = [];
+  for await (const row of readRecordsImportFile(chunks(), CONTACT_IMPORT_FIELDS, { maxRows: 100, maxRowBytes: 10_000 })) rows.push(row.values);
+  return rows;
+}
+
+const ended = (counts: object) => ({
+  migrationJobId: 'run-1', recordType: 'contacts', fileName: 'contacts.csv', state: 'completed', existing: 'skip', total: 1, processed: 1, created: 0, updated: 0,
+  skipped: 0, failed: 0, notProcessed: 0, cancelRequested: false, dismissed: false, resultsAvailable: true,
+  failureCode: null, createdAt: '', finishedAt: null, ...counts,
+});
 
 async function importCsv(csv: string, options: { unmapTags?: boolean } = {}) {
   const onImportComplete = vi.fn();
   render(
-    <ContactsImportDialog isOpen onClose={vi.fn()} onImportComplete={onImportComplete} />,
+    <RecordsImportClientProvider client={client}>
+      <ContactsImportDialog isOpen onClose={vi.fn()} onImportComplete={onImportComplete} />
+    </RecordsImportClientProvider>,
   );
 
   await act(async () => {
     fireEvent.change(screen.getByTestId('csv-file'), {
-      target: { files: [{ text: async () => csv }] },
+      target: { files: [{ name: 'contacts.csv', text: async () => csv }] },
     });
   });
   await waitFor(() => expect(document.getElementById('preview-import')).toBeInTheDocument());
@@ -102,25 +134,22 @@ async function importCsv(csv: string, options: { unmapTags?: boolean } = {}) {
   await act(async () => {
     fireEvent.click(document.getElementById('import-contacts')!);
   });
-  await waitFor(() => expect(hoisted.importContactsFromCSV).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(hoisted.start).toHaveBeenCalledWith({ recordType: 'contacts', fileId: 'file-1', fileName: 'contacts.csv', existing: 'skip' }));
 
-  const [rows, updateExisting] = hoisted.importContactsFromCSV.mock.calls[0];
-  return { rows: rows as Array<Record<string, unknown>>, updateExisting, onImportComplete };
+  await act(async () => { await vi.advanceTimersByTimeAsync(2_100); });
+  return { rows: await uploadedRows(), onImportComplete };
 }
 
 describe('ContactsImportDialog — Tags presence from the column mapping', () => {
   beforeEach(() => {
-    hoisted.importContactsFromCSV.mockReset();
-    hoisted.checkExistingEmails.mockReset();
-    hoisted.findClientsByNames.mockReset();
-    hoisted.findClientsByNames.mockImplementation(async (names: string[]) =>
-      CLIENTS.filter((client) => names.includes(client.client_name)),
-    );
-    hoisted.checkExistingEmails.mockResolvedValue([]);
-    hoisted.importContactsFromCSV.mockImplementation(async (rows: any[]) =>
-      rows.map((row) => ({ success: true, message: 'ok', originalData: row })),
-    );
+    hoisted.checkExistingEmails.mockReset().mockResolvedValue([]);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    hoisted.upload.mockReset().mockResolvedValue({ fileId: 'file-1' });
+    hoisted.start.mockReset().mockResolvedValue({ migrationJobId: 'run-1' });
+    hoisted.status.mockReset().mockResolvedValue(ended({ created: 1 }));
+    hoisted.results.mockReset().mockResolvedValue({ rows: [], total: 0 });
   });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('sends no tags key for a mapped Tags column whose cell is blank', async () => {
     const { rows } = await importCsv('Name,Email,Tags\nAda Lovelace,ada@example.com,\n');
@@ -161,28 +190,27 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
     expect(rows[0]).toHaveProperty('tags', 'vip, board');
   });
 
-  it('passes resolved client names to the list after a successful import', async () => {
-    hoisted.importContactsFromCSV.mockImplementation(async (rows: any[]) =>
-      rows.map((row, index) => ({
-        success: true, originalData: row,
-        contact: { ...row, contact_name_id: `contact-${index}` },
-      })),
-    );
-    const { onImportComplete } = await importCsv(
+  it('sends the client as written and tells the list once the import has ended', async () => {
+    const { rows, onImportComplete } = await importCsv(
       'Name,Email,Client\nAda Lovelace,ada@example.com,Acme Corp\n',
     );
-    await waitFor(() => expect(onImportComplete).toHaveBeenCalledWith([
-      expect.objectContaining({ client_id: 'client-acme', client_name: 'Acme Corp' }),
-    ]));
-    expect(hoisted.findClientsByNames).toHaveBeenCalledWith(['Acme Corp']);
+    expect(rows[0]).toHaveProperty('client', 'Acme Corp');
+    await waitFor(() => expect(onImportComplete).toHaveBeenCalledTimes(1));
   });
 
   describe('failed-records download', () => {
     beforeEach(() => {
       hoisted.unparseCSV.mockClear();
-      hoisted.importContactsFromCSV.mockImplementation(async (rows: any[]) =>
-        rows.map((row) => ({ success: false, message: 'boom', originalData: row })),
-      );
+      hoisted.status.mockResolvedValue(ended({ failed: 1 }));
+      hoisted.results.mockImplementation(async () => {
+        const rows = await uploadedRows();
+        return {
+          total: rows.length,
+          rows: rows.map((values, index) => ({
+            rowNumber: index + 2, outcome: 'failed', message: 'boom', warnings: [], recordId: null, name: null, detail: null, values,
+          })),
+        };
+      });
       Object.assign(window.URL, {
         createObjectURL: vi.fn(() => 'blob:failed'),
         revokeObjectURL: vi.fn(),
@@ -197,7 +225,7 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
       await act(async () => {
         fireEvent.click(document.getElementById('download-failed-records')!);
       });
-      expect(hoisted.unparseCSV).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(hoisted.unparseCSV).toHaveBeenCalledTimes(1));
       const [rows, fields] = hoisted.unparseCSV.mock.calls[0];
       return { rows: rows as Array<Record<string, string>>, fields: fields as string[] };
     }

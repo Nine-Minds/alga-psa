@@ -198,8 +198,7 @@
       "nameRequired": "O nome é obrigatório",
       "emailRequired": "O e-mail é obrigatório",
       "invalidEmail": "Formato de e-mail inválido",
-      "processingCsv": "Erro ao processar dados CSV",
-      "importFailed": "Falha na importação"
+      "processingCsv": "Erro ao processar dados CSV"
     },
     "importOptions": {
       "updateExisting": {
@@ -212,20 +211,16 @@
       }
     },
     "results": {
-      "title": "Importar resultados",
       "downloadFailedRecords": "Baixar registros com falha"
     },
     "table": {
       "status": "Status",
       "name": "Nome",
       "email": "E-mail",
-      "message": "Mensagem",
       "exists": "Existe",
       "issues": "Problemas"
     },
     "tooltips": {
-      "importSuccessful": "Importação bem-sucedida",
-      "importFailed": "Falha na importação",
       "validReady": "Válido - Pronto para importar",
       "invalidHasErrors": "Inválido - contém erros"
     },
@@ -259,15 +254,6 @@
       "totalRecords": "Registros totais:",
       "valid": "Válido:",
       "invalid": "Inválido:"
-    },
-    "importing": {
-      "title": "Importando Contatos",
-      "processing": "Processamento: {{current}} de {{total}}",
-      "currentItem": "Processando atualmente: {{item}}"
-    },
-    "complete": {
-      "title": "Importação concluída",
-      "successMessage": "Contatos {{count}} importados com sucesso"
     },
     "confirmUpdate": {
       "title": "Atualizar contatos existentes",
@@ -992,6 +978,7 @@
       "groupInUse": "Não é possível excluir o grupo de visibilidade enquanto estiver atribuído a contatos",
       "importEmailInvalid": "Formato de email inválido para o contato: {{name}}",
       "importClientMissing": "Cliente não encontrado para o contato: {{name}}",
+      "importClientAmbiguous": "Vários clientes se chamam {{name}} com maiúsculas e minúsculas diferentes",
       "invalidEmailValue": "Formato de email inválido: {{email}}",
       "invalidData": "Dados de contato inválidos",
       "phoneExtensionInvalid": "Telefone {{index}}: Insira um ramal válido",

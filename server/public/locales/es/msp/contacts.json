@@ -198,8 +198,7 @@
       "nameRequired": "El nombre es obligatorio",
       "emailRequired": "El correo electrónico es obligatorio",
       "invalidEmail": "Formato de correo electrónico no válido",
-      "processingCsv": "Error al procesar los datos CSV",
-      "importFailed": "La importación ha fallado"
+      "processingCsv": "Error al procesar los datos CSV"
     },
     "importOptions": {
       "updateExisting": {
@@ -212,20 +211,16 @@
       }
     },
     "results": {
-      "title": "Resultados de la importación",
       "downloadFailedRecords": "Descargar registros fallidos"
     },
     "table": {
       "status": "Estado",
       "name": "Nombre",
       "email": "Correo electrónico",
-      "message": "Mensaje",
       "exists": "Existe",
       "issues": "Problemas"
     },
     "tooltips": {
-      "importSuccessful": "Importación correcta",
-      "importFailed": "Importación fallida",
       "validReady": "Válido - listo para importar",
       "invalidHasErrors": "No válido - tiene errores"
     },
@@ -259,15 +254,6 @@
       "totalRecords": "Registros totales:",
       "valid": "Válidos:",
       "invalid": "No válidos:"
-    },
-    "importing": {
-      "title": "Importando contactos",
-      "processing": "Procesando: {{current}} de {{total}}",
-      "currentItem": "Procesando actualmente: {{item}}"
-    },
-    "complete": {
-      "title": "Importación completa",
-      "successMessage": "Se importaron correctamente {{count}} contactos"
     },
     "confirmUpdate": {
       "title": "Actualizar contactos existentes",
@@ -992,6 +978,7 @@
       "groupInUse": "No se puede eliminar el grupo de visibilidad mientras esté asignado a contactos",
       "importEmailInvalid": "Formato de correo electrónico inválido para el contacto: {{name}}",
       "importClientMissing": "No se encontró el cliente del contacto: {{name}}",
+      "importClientAmbiguous": "Varios clientes se llaman {{name}} con distintas mayúsculas y minúsculas",
       "invalidEmailValue": "Formato de correo electrónico inválido: {{email}}",
       "invalidData": "Datos de contacto inválidos",
       "phoneExtensionInvalid": "Teléfono {{index}}: Ingrese una extensión válida",

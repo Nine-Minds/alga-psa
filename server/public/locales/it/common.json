@@ -2359,5 +2359,58 @@
       "enter": "Modalità focus",
       "exit": "Esci dalla modalità focus"
     }
+  },
+  "recordsImport": {
+    "rowFailed": "Impossibile importare questa riga a causa di un errore imprevisto.",
+    "rowNotPermitted": "Non hai l'autorizzazione per importare questa riga.",
+    "rowNotProcessed": "Non importata: l'importazione è terminata prima di questa riga.",
+    "tagsNotPermitted": "Non hai l'autorizzazione per modificare questi tag. La riga non è stata importata.",
+    "tagsNotSaved": "Impossibile salvare i tag.",
+    "startFailed": "Impossibile avviare l'importazione. Riprova.",
+    "stopFailed": "Impossibile interrompere l'importazione. Riprova.",
+    "statusUnavailable": "Impossibile caricare l'avanzamento. L'importazione non ne risente.",
+    "resultsUnavailable": "Impossibile caricare i risultati. Riprova.",
+    "uploading": "Caricamento del file...",
+    "uploadingHint": "Tieni aperta questa pagina fino al termine del caricamento del file.",
+    "preparing": "Lettura del file...",
+    "queued": "In attesa di avvio: {{total}} righe",
+    "running": "Importazione in corso: {{done}} righe di {{total}}",
+    "stopping": "Arresto in corso...",
+    "backgroundHint": "Puoi chiudere questa finestra o lasciare la pagina. L'importazione continua e riaprendo questa finestra ne vedrai l'avanzamento.",
+    "stop": "Interrompi importazione",
+    "completed": "Importazione completata",
+    "completedWithErrors": "Importazione completata con errori",
+    "cancelled": "Importazione interrotta",
+    "failed": "Impossibile completare l'importazione",
+    "summary": "{{created}} creati, {{updated}} aggiornati, {{skipped}} già esistenti, {{failed}} non riusciti",
+    "notProcessed": "Righe non elaborate: {{rows}}",
+    "skippedHint": "I record già esistenti non sono stati modificati. Per modificarli, importa di nuovo il file attivando l'aggiornamento dei record esistenti.",
+    "resultsExpired": "I dettagli delle righe di questa importazione non sono più conservati.",
+    "another": "Importa un altro file",
+    "showPrevious": "Mostra i risultati dell'ultima importazione",
+    "onlyProblems": "Mostra solo le righe che richiedono attenzione",
+    "noRows": "Nessuna riga da mostrare.",
+    "failure": {
+      "requester_unavailable": "L'utente che l'ha avviata non è più attivo.",
+      "permission_denied": "L'utente che l'ha avviata non è più autorizzato a importare questi record.",
+      "interrupted": "È stata interrotta troppe volte. Importa di nuovo le righe rimanenti.",
+      "unsupported": "Questo tipo di importazione non è supportato.",
+      "file_unreadable": "Impossibile leggere il file.",
+      "too_many_rows": "Un file può contenere al massimo 100.000 righe.",
+      "row_too_large": "Una riga di questo file è troppo grande per essere importata."
+    },
+    "errors": {
+      "permission": "Non hai l'autorizzazione per importare questi record.",
+      "not_found": "Questa importazione non esiste più.",
+      "already_running": "Un'altra importazione di questo tipo è ancora in corso. Attendi che sia terminata.",
+      "file_too_large": "Questo file è troppo grande per essere importato. Dividilo in file più piccoli."
+    },
+    "table": {
+      "row": "Riga",
+      "status": "Stato",
+      "imported": "Importata",
+      "notImported": "Non importata",
+      "message": "Messaggio"
+    }
   }
 }
