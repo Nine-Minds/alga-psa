@@ -1198,6 +1198,9 @@
       "clientSinceInvalid": "'Klant sinds' moet een datum zijn in de notatie JJJJ-MM-DD",
       "clientTypeInvalid": "Het klanttype moet 'company' of 'individual' zijn",
       "nameTaken": "Deze klantnaam is al in gebruik",
+      "nameTooLong": "De klantnaam mag maximaal {{max}} tekens bevatten",
+      "emailTooLong": "Het e-mailadres mag maximaal {{max}} tekens bevatten",
+      "websiteTooLong": "De website-URL mag maximaal {{max}} tekens bevatten",
       "invalidData": "Deze rij bevat een waarde die niet kan worden opgeslagen"
     }
   },

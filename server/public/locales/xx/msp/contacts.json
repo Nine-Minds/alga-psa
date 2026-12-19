@@ -1013,6 +1013,8 @@
       "locationClientMismatch": "⟦Ŧħȧŧ ŀȯƈȧŧīȯƞ ƀḗŀȯƞɠş ŧȯ ȧƞȯŧħḗř ƈŀīḗƞŧ.⟧",
       "importLocationUnknown": "⟦Ƈȧƞƞȯŧ īḿƥȯřŧ {{name}}: ŧħḗ ŀȯƈȧŧīȯƞ \"{{location}}\" ḓȯḗş ƞȯŧ ḗẋīşŧ ƒȯř ŧħȧŧ ƈŀīḗƞŧ⟧",
       "importLocationNoClient": "⟦Ƈȧƞƞȯŧ īḿƥȯřŧ {{name}}: ŀȯƈȧŧīȯƞş ƞḗḗḓ ȧ ƈŀīḗƞŧ ȯƞ ŧħḗ şȧḿḗ řȯẇ⟧",
+      "importWorkArrangementInvalid": "⟦Ẇȯřķ ȧřřȧƞɠḗḿḗƞŧ ḿŭşŧ ƀḗ 'ȯƞ_şīŧḗ', 'ħẏƀřīḓ' ȯř 'řḗḿȯŧḗ'⟧",
+      "importEmailLabelRepeated": "⟦Ŧħḗ ḗḿȧīŀ ŀȧƀḗŀ \"{{label}}\" īş ŭşḗḓ ḿȯřḗ ŧħȧƞ ȯƞƈḗ īƞ ŧħīş řȯẇ⟧",
       "emailInUse": "⟦Ŧħīş ḗḿȧīŀ ȧḓḓřḗşş īş ȧŀřḗȧḓẏ īƞ ŭşḗ.⟧"
     }
   },

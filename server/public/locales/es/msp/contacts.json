@@ -1013,6 +1013,8 @@
       "locationClientMismatch": "Esa ubicación pertenece a otro cliente.",
       "importLocationUnknown": "No se puede importar {{name}}: la ubicación «{{location}}» no existe para ese cliente",
       "importLocationNoClient": "No se puede importar {{name}}: las ubicaciones necesitan un cliente en la misma fila",
+      "importWorkArrangementInvalid": "La modalidad de trabajo debe ser «on_site», «hybrid» o «remote»",
+      "importEmailLabelRepeated": "El tipo de correo «{{label}}» aparece más de una vez en esta fila",
       "emailInUse": "Esta dirección de correo electrónico ya está en uso."
     }
   },

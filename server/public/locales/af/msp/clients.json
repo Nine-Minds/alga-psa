@@ -1198,6 +1198,9 @@
       "clientSinceInvalid": "“Kliënt sedert” moet 'n datum in die formaat JJJJ-MM-DD wees",
       "clientTypeInvalid": "Die kliënttipe moet “company” of “individual” wees",
       "nameTaken": "Hierdie kliëntnaam is reeds in gebruik",
+      "nameTooLong": "Die kliëntnaam mag hoogstens {{max}} karakters bevat",
+      "emailTooLong": "Die e-posadres mag hoogstens {{max}} karakters bevat",
+      "websiteTooLong": "Die webwerf se URL mag hoogstens {{max}} karakters bevat",
       "invalidData": "Hierdie ry bevat 'n waarde wat nie gestoor kan word nie"
     }
   },

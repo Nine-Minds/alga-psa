@@ -1189,6 +1189,9 @@
       "clientSinceInvalid": "”Kund sedan” måste vara ett datum i formatet ÅÅÅÅ-MM-DD",
       "clientTypeInvalid": "Kundtypen måste vara ”company” eller ”individual”",
       "nameTaken": "Kundnamnet används redan",
+      "nameTooLong": "Kundnamnet får innehålla högst {{max}} tecken",
+      "emailTooLong": "E-postadressen får innehålla högst {{max}} tecken",
+      "websiteTooLong": "Webbplatsens URL får innehålla högst {{max}} tecken",
       "invalidData": "Raden innehåller ett värde som inte kan sparas"
     }
   },

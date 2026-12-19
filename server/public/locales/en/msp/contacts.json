@@ -1013,6 +1013,8 @@
       "locationClientMismatch": "That location belongs to another client.",
       "importLocationUnknown": "Cannot import {{name}}: the location \"{{location}}\" does not exist for that client",
       "importLocationNoClient": "Cannot import {{name}}: locations need a client on the same row",
+      "importWorkArrangementInvalid": "Work arrangement must be 'on_site', 'hybrid' or 'remote'",
+      "importEmailLabelRepeated": "The email label \"{{label}}\" is used more than once in this row",
       "emailInUse": "This email address is already in use."
     }
   },

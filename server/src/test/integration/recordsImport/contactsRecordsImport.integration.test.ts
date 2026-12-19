@@ -156,13 +156,26 @@ describe('contacts CSV import', () => {
       { full_name: 'G4', email: 'g4@x.example', phone_number: '(212) 555-0107' },
       { full_name: 'G5', email: 'g5@x.example', work_arrangement: 'moonbase' },
       { full_name: 'G6', email: 'g6@x.example', phone_number: '+1 212 555 0107 ext. 9' },
+      { full_name: 'G7' },
+      {
+        full_name: 'G8',
+        email: 'g8@x.example',
+        additional_email_addresses: ['On call', ' on  CALL'].map((custom_type, index) => (
+          { email_address: `g8.${index}@x.example`, canonical_type: null, custom_type, display_order: index })),
+      },
+      // Nothing a file can contain: the model's own English refusal, without its field path.
+      { full_name: 'G9', email: 'g9@x.example', additional_email_addresses: [{ email_address: 'g9.1@x.example', display_order: 0 }] },
     ]);
-    expect(outcomes(result)).toEqual(['failed', 'failed', 'failed', 'failed', 'failed', 'created']);
-    expect(result.rows.slice(0, 4).map((row) => row.messageKey)).toEqual([
+    expect(outcomes(result)).toEqual(['failed', 'failed', 'failed', 'failed', 'failed', 'created', 'failed', 'failed', 'failed']);
+    expect(result.rows.filter((row) => row.outcome === 'failed').map((row) => row.messageKey)).toEqual([
       'msp/contacts:errors.contact.fullNameRequired',
       'msp/contacts:errors.contact.importEmailInvalid',
       'msp/contacts:errors.contact.phoneNumberInvalid',
       'msp/contacts:errors.contact.phoneCountryRequired',
+      'msp/contacts:errors.contact.importWorkArrangementInvalid',
+      'msp/contacts:contactsImportDialog.errors.emailRequired',
+      'msp/contacts:errors.contact.importEmailLabelRepeated',
+      'msp/contacts:errors.contact.importRowFailed',
     ]);
     const { contact_name_id } = await contact('g6@x.example');
     expect(await db('contact_phone_numbers').where({ tenant, contact_name_id }).first()).toMatchObject({ phone_number: '+12125550107', extension: '9' });

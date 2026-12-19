@@ -37,7 +37,7 @@ screens promise an answer for every row exactly as it was typed.
 | Part | Where | What it does |
 |---|---|---|
 | Upload purpose `records-import` | `packages/documents/src/lib/documentUploadSessions.ts`, `server/src/lib/api/documentUploads/handlers.ts` | Internal users only, `.csv` only. The route asks for `create` on the records. The stored file is marked, and only a marked file of the same user can be imported |
-| Server actions | `server/src/lib/recordsImport/recordsImportActions.ts` | Start, status, latest, results, cancel and dismiss, for every record type. They call `recordsImport/service.ts` and translate its messages |
+| Server actions | `server/src/lib/recordsImport/recordsImportActions.ts` | Start, status, latest, results, cancel and dismiss, for every record type. They call `recordsImport/service.ts` and translate its messages. A message without a `key` reaches every reader in English, so a row importer gives each one a key |
 | `RecordsImportClientProvider` | `packages/ui/src/context/RecordsImportContext.tsx`, mounted by `MspLayoutClient` | Hands those actions to dialogs in packages that cannot import the server |
 | `useRecordsImport` | `packages/ui/src/components/recordsImport/useRecordsImport.ts` | Uploads, starts, asks for progress every two seconds while the dialog is open, and finds the user's last import when it opens |
 | `RecordsImportProgress`, `RecordsImportFooter`, `PreviousRecordsImportButton` | `packages/ui/src/components/recordsImport/RecordsImportProgress.tsx` | Progress with live counts, the summary, the result of every row, stop and dismiss |

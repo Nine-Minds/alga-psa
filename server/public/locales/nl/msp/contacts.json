@@ -1009,6 +1009,8 @@
       "locationClientMismatch": "Die locatie hoort bij een andere klant.",
       "importLocationUnknown": "{{name}} kan niet worden geïmporteerd: de locatie ‘{{location}}’ bestaat niet voor die klant",
       "importLocationNoClient": "{{name}} kan niet worden geïmporteerd: locaties vereisen een klant op dezelfde regel",
+      "importWorkArrangementInvalid": "De werkvorm moet 'on_site', 'hybrid' of 'remote' zijn",
+      "importEmailLabelRepeated": "Het e-mailtype '{{label}}' komt meer dan één keer voor in deze rij",
       "emailInUse": "Dit e-mailadres is al in gebruik."
     }
   },

@@ -1198,6 +1198,9 @@
       "clientSinceInvalid": "Client since must be a date in YYYY-MM-DD form",
       "clientTypeInvalid": "Client type must be 'company' or 'individual'",
       "nameTaken": "This client name is already in use",
+      "nameTooLong": "Client name must be {{max}} characters or less",
+      "emailTooLong": "Email address must be {{max}} characters or less",
+      "websiteTooLong": "Website URL must be {{max}} characters or less",
       "invalidData": "This row contains a value that cannot be saved"
     }
   },

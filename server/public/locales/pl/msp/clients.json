@@ -1247,6 +1247,9 @@
       "clientSinceInvalid": "„Klient od” musi być datą w formacie RRRR-MM-DD",
       "clientTypeInvalid": "Typ klienta musi mieć wartość „company” lub „individual”",
       "nameTaken": "Ta nazwa klienta jest już używana",
+      "nameTooLong": "Maksymalna długość nazwy klienta w znakach: {{max}}",
+      "emailTooLong": "Maksymalna długość adresu e-mail w znakach: {{max}}",
+      "websiteTooLong": "Maksymalna długość adresu strony internetowej w znakach: {{max}}",
       "invalidData": "Ten wiersz zawiera wartość, której nie można zapisać"
     }
   },

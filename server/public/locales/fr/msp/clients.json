@@ -1189,6 +1189,9 @@
       "clientSinceInvalid": "« Client depuis » doit être une date au format AAAA-MM-JJ",
       "clientTypeInvalid": "Le type de client doit être « company » ou « individual »",
       "nameTaken": "Ce nom de client est déjà utilisé",
+      "nameTooLong": "Le nom du client ne peut pas dépasser {{max}} caractères",
+      "emailTooLong": "L’adresse e-mail ne peut pas dépasser {{max}} caractères",
+      "websiteTooLong": "L’URL du site web ne peut pas dépasser {{max}} caractères",
       "invalidData": "Cette ligne contient une valeur qui ne peut pas être enregistrée"
     }
   },

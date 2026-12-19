@@ -1013,6 +1013,8 @@
       "locationClientMismatch": "Ce site appartient à un autre client.",
       "importLocationUnknown": "Impossible d’importer {{name}} : le site « {{location}} » n’existe pas pour ce client",
       "importLocationNoClient": "Impossible d’importer {{name}} : les sites exigent un client sur la même ligne",
+      "importWorkArrangementInvalid": "L’organisation du travail doit être « on_site », « hybrid » ou « remote »",
+      "importEmailLabelRepeated": "Le type d’e-mail « {{label}} » apparaît plusieurs fois dans cette ligne",
       "emailInUse": "Cette adresse e-mail est déjà utilisée."
     }
   },

@@ -1009,6 +1009,8 @@
       "locationClientMismatch": "Daardie ligging behoort aan ’n ander kliënt.",
       "importLocationUnknown": "{{name}} kan nie ingevoer word nie. Die ligging “{{location}}” bestaan nie vir daardie kliënt nie.",
       "importLocationNoClient": "{{name}} kan nie ingevoer word nie. As u liggings invoer, moet u ook ’n kliënt in dieselfde ry spesifiseer.",
+      "importWorkArrangementInvalid": "Die werkreëling moet “on_site”, “hybrid” of “remote” wees",
+      "importEmailLabelRepeated": "Die e-postipe “{{label}}” word meer as een keer in hierdie ry gebruik",
       "emailInUse": "Hierdie e-posadres is reeds in gebruik."
     }
   },

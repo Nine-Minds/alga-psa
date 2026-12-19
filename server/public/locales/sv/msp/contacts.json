@@ -1013,6 +1013,8 @@
       "locationClientMismatch": "Den platsen hör till en annan klient.",
       "importLocationUnknown": "Kan inte importera {{name}}: platsen ”{{location}}” finns inte för den klienten",
       "importLocationNoClient": "Kan inte importera {{name}}: platser kräver en klient på samma rad",
+      "importWorkArrangementInvalid": "Arbetsformen måste vara ”on_site”, ”hybrid” eller ”remote”",
+      "importEmailLabelRepeated": "E-posttypen ”{{label}}” förekommer mer än en gång på den här raden",
       "emailInUse": "Den här e-postadressen används redan."
     }
   },

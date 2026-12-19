@@ -240,6 +240,27 @@ describe('clients CSV import', () => {
     expect(await terms()).toBe('net_14');
   });
 
+  it('gives the structural refusals a key, so the reader gets them in their own language', async () => {
+    const long = 'x'.repeat(256);
+    const result = await run([
+      { client_name: 'Bad website', website: 'n/a' },
+      { client_name: 'Strict mail', email: 'a..b@x.example' },
+      { client_name: long },
+      { client_name: 'Long website', website: `${long}.example` },
+      { client_name: 'Long mail', email: `a@${long}.example` },
+      { client_name: '   ' },
+    ]);
+    expect(outcomes(result)).toEqual(Array(6).fill('failed'));
+    expect(result.rows.map((row) => [row.messageKey, row.messageParams, row.message])).toEqual([
+      ['common:clients.validation.url.structural', undefined, 'Please enter a valid website URL (e.g., apple.com)'],
+      ['common:clients.validation.email.structural', undefined, 'Please enter a valid email address'],
+      ['msp/clients:clientsImportDialog.rows.nameTooLong', { max: 255 }, 'Client name must be 255 characters or less'],
+      ['msp/clients:clientsImportDialog.rows.websiteTooLong', { max: 255 }, 'Website URL must be 255 characters or less'],
+      ['msp/clients:clientsImportDialog.rows.emailTooLong', { max: 255 }, 'Email address must be 255 characters or less'],
+      ['msp/clients:clientsImportDialog.rows.nameRequired', undefined, 'Client name is required'],
+    ]);
+  });
+
   it('fails each bad row by itself with a reason, and imports the rows around it', async () => {
     const result = await run([
       { client_name: 'Good before' },
@@ -263,6 +284,7 @@ describe('clients CSV import', () => {
       'This row contains a value that cannot be saved',
     ]);
     expect(result.rows.map((row) => row.message).join()).not.toMatch(/insert into|uuid/i);
+    expect(result.rows.filter((row) => !row.messageKey)).toEqual([]);
     expect(await db('clients').where({ tenant }).where('client_name', 'like', 'Bad %')).toEqual([]);
     expect(result.job.state).toBe('completed_with_errors');
     expect(result.counts).toEqual({ planned: 9, created: 2, updated: 0, skipped: 0, failed: 7 });
