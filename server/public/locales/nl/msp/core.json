@@ -77,7 +77,8 @@
       "usageTracking": "Gebruikstracking",
       "reports": "Rapporten",
       "accountingExports": "Boekhoudexports",
-      "payments": "Betalingen"
+      "payments": "Betalingen",
+      "marketplaceIssues": "Probleemwachtrij"
     },
     "schedule": "Planning",
     "technicianDispatch": "Technicus-dispatch",

@@ -210,6 +210,10 @@ const apiKeySkipPaths = [
   '/api/integrations/qbo/callback',
   // Entra integration API routes use session auth via requireEntraAccess
   '/api/integrations/entra/',
+  // Marketplace integration & billing issue queue API routes use session auth via
+  // requireMarketplaceIntegrationAccess / requireMarketplaceBillingAccess
+  '/api/integrations/marketplace/',
+  '/api/billing/marketplace/',
   // AI chat endpoints are session-authenticated (MSP UI)
   '/api/chat/',
   // Smart ticket search stream (MSP Tickets page): session-authenticated in-route

@@ -90,7 +90,8 @@
       "usageTracking": "Rastreamento de uso",
       "reports": "Relatórios",
       "accountingExports": "Exportações Contábeis",
-      "payments": "Pagamentos"
+      "payments": "Pagamentos",
+      "marketplaceIssues": "Fila de ocorrências"
     },
     "schedule": "Agendar",
     "technicianDispatch": "Alocação de Técnicos",

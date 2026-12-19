@@ -16,6 +16,8 @@ import {
 
 export { dynamic, runtime };
 
+const DEFAULT_MARKETPLACE_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ connectionId: string; sourceId: string }> }
@@ -32,6 +34,11 @@ export async function GET(
     if (limit !== undefined && (!Number.isFinite(limit) || limit <= 0)) {
       return badRequest('limit must be a positive number.');
     }
+    const staleAfterRaw = url.searchParams.get('staleAfterMs');
+    const staleAfterMs =
+      staleAfterRaw && Number.isFinite(Number(staleAfterRaw)) && Number(staleAfterRaw) > 0
+        ? Number(staleAfterRaw)
+        : DEFAULT_MARKETPLACE_STALE_AFTER_MS;
 
     const { knex } = await createTenantKnex(access.tenantId);
     const detail = await inspectMarketplaceSourceRun(
@@ -39,7 +46,7 @@ export async function GET(
       access.tenantId,
       connectionId,
       sourceId,
-      { runId, limit }
+      { runId, limit, staleAfterMs }
     );
     return ok({
       ...detail,

@@ -4037,7 +4037,8 @@
     "categoryHeading": "Integracje {{label}}",
     "loading": {
       "payments": "Ładowanie ustawień płatności...",
-      "hudu": "Ładowanie ustawień integracji z Hudu..."
+      "hudu": "Ładowanie ustawień integracji z Hudu...",
+      "marketplace": "Ładowanie stanu synchronizacji Marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4074,6 +4075,10 @@
       "payments": {
         "label": "Płatności",
         "description": "Przyjmuj płatności online za faktury"
+      },
+      "marketplace": {
+        "label": "Rynek",
+        "description": "Podłącz czytniki dystrybucji i zużycia, monitoruj stan i pokrycie synchronizacji oraz ponawiaj nieudane przebiegi."
       }
     },
     "items": {
@@ -4128,12 +4133,93 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Zapisuj rozmowy jako interakcje, rozpoznawaj dzwoniących i zamieniaj rozmowę w zgłoszenie"
+      },
+      "marketplace": {
+        "name": "Integracje Marketplace",
+        "description": "Podłącz czytniki dystrybucji i zużycia, monitoruj stan i pokrycie synchronizacji oraz ponawiaj nieudane przebiegi."
       }
     },
     "addOnRequired": {
       "heading": "Funkcja {{featureName}} wymaga dodatku {{addOnName}}",
       "manageAddOns": "Zarządzaj dodatkami",
       "entraDescription": "Kup dodatek Enterprise, aby aktywować Microsoft Entra Sync, w tym wykrywanie organizacji, mapowanie klientów, synchronizację kontaktów i workflow uzgadniania danych."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Dodaj połączenie",
+        "addSource": "Dodaj źródło",
+        "close": "Zamknij",
+        "disable": "Wyłącz",
+        "enable": "Włącz",
+        "inspect": "Sprawdź",
+        "refresh": "Odśwież",
+        "retry": "Ponów"
+      },
+      "affectedBindingsLabel": "{{count}} powiązań objętych zmianą",
+      "badges": {
+        "fresh": "Aktualne",
+        "stale": "Nieaktualne"
+      },
+      "description": "Konfiguruj czytniki dystrybucji i zużycia z referencjami sekretów organizacji, monitoruj pokrycie i aktualność, ponawiaj nieudane strony i przeglądaj obserwacje.",
+      "emptyConnections": "Dla tego obszaru roboczego nie skonfigurowano połączeń Marketplace.",
+      "errors": {
+        "inspectFailed": "Nie udało się sprawdzić szczegółów źródła Marketplace.",
+        "loadFailed": "Nie udało się wczytać stanu synchronizacji Marketplace."
+      },
+      "inspection": {
+        "affectedBindings": "Powiązania umów objęte zmianą",
+        "loading": "Ładowanie historii przebiegów, stron roboczych i obserwacji...",
+        "noObservations": "Brak zapisanych obserwacji dla tego źródła.",
+        "noRuns": "Brak zarejestrowanych przebiegów pobierania dla tego źródła.",
+        "noStagedPages": "Brak zapisanych stron roboczych dla wybranego przebiegu.",
+        "observations": "Obserwacje w zakresie",
+        "rowRejections": "Odrzucenia na poziomie wiersza",
+        "runHistory": "Historia przebiegów pobierania",
+        "stagedPages": "Strony robocze",
+        "title": "Inspekcja przebiegu źródła"
+      },
+      "lastSync": "Ostatnia udana synchronizacja: {{time}}",
+      "loading": "Ładowanie stanu synchronizacji źródeł Marketplace...",
+      "noProviders": {
+        "description": "Nowe połączenia będzie można utworzyć po zarejestrowaniu adaptera dostawcy zakupów lub zużycia w rejestrze Enterprise. Istniejące połączenia i dane historyczne pozostają dostępne poniżej.",
+        "title": "Nie zarejestrowano jeszcze żadnych adapterów dostawców Marketplace"
+      },
+      "noSources": "Brak źródeł pobierania skonfigurowanych dla tego połączenia.",
+      "notices": {
+        "connectionCreated": "Połączenie Marketplace zostało utworzone.",
+        "connectionDisabled": "Połączenie wyłączone. Zapisane dane i historia zostały zachowane.",
+        "connectionEnabled": "Połączenie włączone.",
+        "retryCompleted": "Ponowienie zakończone statusem „{{status}}” (zaakceptowano {{accepted}} rekordów).",
+        "sourceCreated": "Strumień źródłowy dodany do połączenia."
+      },
+      "openIssuesLabel": "{{count}} otwartych problemów",
+      "proFeature": {
+        "description": "Stan synchronizacji źródeł Marketplace i kanały subskrypcji wymagają Alga PSA Pro.",
+        "title": "Funkcja Enterprise Edition"
+      },
+      "providerUnregistered": "Adapter niezaładowany",
+      "readOnlyNotice": "Masz dostęp tylko do odczytu stanu synchronizacji Marketplace. Skontaktuj się z administratorem z uprawnieniami edycji ustawień, aby skonfigurować połączenia lub ponowić przebiegi.",
+      "secretRefsLabel": "Referencje sekretów: {{slots}}",
+      "setupDialog": {
+        "title": "Dodaj połączenie Marketplace"
+      },
+      "summary": {
+        "activeConnections": "Aktywne połączenia",
+        "affectedBindings": "Powiązania objęte zmianą",
+        "failingSources": "Błędne źródła",
+        "openIssues": "Otwarte problemy rozliczeniowe",
+        "providers": "Zarejestrowani dostawcy",
+        "staleSources": "Nieaktualne źródła"
+      },
+      "table": {
+        "actions": "Akcje",
+        "affected": "Elementy objęte zmianą",
+        "coverage": "Pokrycie i okres",
+        "health": "Stan i błędy",
+        "lastSync": "Ostatnia udana synchronizacja",
+        "source": "Źródło / Strumień"
+      },
+      "title": "Stan synchronizacji źródeł Marketplace"
     }
   },
   "orgChart": {

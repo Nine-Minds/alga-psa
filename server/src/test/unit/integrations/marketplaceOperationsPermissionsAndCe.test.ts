@@ -499,4 +499,33 @@ describe('S16 Marketplace API Permissions, Secret Safety, and CE Inertness', () 
     });
     expect(matchedC2.map((d) => d.invoiceNumber)).toEqual(['DRAFT-C2', 'DRAFT-UNLINKED-SVC']);
   });
+
+  it('App Router shims return 403 edition_unavailable in CE and middleware allows session-auth marketplace routes', async () => {
+    vi.stubEnv('EDITION', 'community');
+    vi.stubEnv('NEXT_PUBLIC_EDITION', 'community');
+
+    const { GET: shimHealthGet } = await import(
+      'server/src/app/api/integrations/marketplace/health/route'
+    );
+    const { GET: shimIssuesGet } = await import(
+      'server/src/app/api/billing/marketplace/issues/route'
+    );
+
+    const healthRes = await shimHealthGet(new Request('http://localhost/api/integrations/marketplace/health'));
+    expect(healthRes.status).toBe(403);
+    expect(await healthRes.json()).toMatchObject({ code: 'edition_unavailable' });
+
+    const issuesRes = await shimIssuesGet(new Request('http://localhost/api/billing/marketplace/issues'));
+    expect(issuesRes.status).toBe(403);
+    expect(await issuesRes.json()).toMatchObject({ code: 'edition_unavailable' });
+
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const middlewareSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../../middleware.ts'),
+      'utf8'
+    );
+    expect(middlewareSrc).toContain("'/api/integrations/marketplace/'");
+    expect(middlewareSrc).toContain("'/api/billing/marketplace/'");
+  });
 });
