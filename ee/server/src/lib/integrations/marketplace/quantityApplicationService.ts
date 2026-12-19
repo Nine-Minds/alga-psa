@@ -767,7 +767,7 @@ async function prepareApplicationState(
 
   // Check if an assignment-scoped revision already exists at canonicalBoundary (`periodEndDate`).
   const existingRevRow = await tenantDb(trx, tenant)
-    .table('contract_line_unit_pricing_revisions')
+    .table('contract_assignment_unit_pricing_revisions')
     .where({
       contract_line_id: binding.contract_line_id,
       service_id: binding.service_id,
@@ -800,12 +800,19 @@ async function prepareApplicationState(
 
   let hasExistingPendingAdjustmentsOnBoundaryRevision = false;
   if (existingBoundaryRevision) {
-    const activeAdj = await tenantDb(trx, tenant)
-      .table('contract_recurring_unit_adjustments')
+    const activeSegmentAdj = await tenantDb(trx, tenant)
+      .table('contract_recurring_unit_adjustment_segments')
       .where({ revision_id: existingBoundaryRevision.revision_id })
       .whereIn('status', ['pending', 'settled'])
       .first('adjustment_id');
-    hasExistingPendingAdjustmentsOnBoundaryRevision = Boolean(activeAdj);
+    const activeLegacyAdj = !activeSegmentAdj
+      ? await tenantDb(trx, tenant)
+          .table('contract_recurring_unit_adjustments')
+          .where({ revision_id: existingBoundaryRevision.revision_id })
+          .whereIn('status', ['pending', 'settled'])
+          .first('adjustment_id')
+      : undefined;
+    hasExistingPendingAdjustmentsOnBoundaryRevision = Boolean(activeSegmentAdj || activeLegacyAdj);
   }
 
   // Keep quantity changes strictly separate from repricing dates:
@@ -906,8 +913,8 @@ function isRetryablePgError(error: unknown): boolean {
     const base = stripCitusShardSuffix(pgErr.constraint);
     return (
       base === 'marketplace_quantity_applications_fingerprint_ux' ||
-      base === 'ux_cl_unit_pricing_revisions_assignment_effective' ||
-      base === 'ux_contract_recurring_unit_adjustments_revision_segment'
+      base === 'contract_assignment_unit_pricing_revisions_effective_unique' ||
+      base === 'contract_recurring_unit_adjustment_segments_revision_segment_ux'
     );
   }
   return false;
@@ -1157,7 +1164,7 @@ async function executeSingleQuantityApplyAttempt(
     if (liveRevMatchesApp) {
       const liveRevision = existingApp.revision_id
         ? ((await tenantDb(trx, tenant)
-            .table('contract_line_unit_pricing_revisions')
+            .table('contract_assignment_unit_pricing_revisions')
             .where({ revision_id: existingApp.revision_id })
             .first()) as IContractLineUnitPricingRevision | undefined) ?? null
         : null;

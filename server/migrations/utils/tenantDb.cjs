@@ -142,6 +142,8 @@ const TENANT_TABLE_METADATA = {
   contacts: { scope: 'tenant' },
   comment_threads: { scope: 'tenant' },
   contracts: { scope: 'tenant' },
+  contract_assignment_unit_pricing_revisions: { scope: 'tenant' },
+  contract_recurring_unit_adjustment_segments: { scope: 'tenant' },
   contract_pricing_schedules: { scope: 'tenant' },
   contract_lines: { scope: 'tenant' },
   contract_line_buckets: { scope: 'tenant' },

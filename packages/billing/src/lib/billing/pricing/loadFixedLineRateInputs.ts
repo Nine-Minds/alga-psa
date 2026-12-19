@@ -303,12 +303,11 @@ export async function loadFixedLineRateInputs(
     schedulesByContract.set(key, list);
   }
 
-  const revisionRows = await db
+  const templateRevisionRows = await db
     .table("contract_line_unit_pricing_revisions")
     .whereIn("contract_line_id", uniqueIds)
     .select(
       "revision_id",
-      "client_contract_id",
       "contract_line_id",
       "service_id",
       "config_id",
@@ -319,6 +318,30 @@ export async function loadFixedLineRateInputs(
       "version",
       "created_at",
     );
+  const assignmentRevisionRows =
+    typeof trx.schema?.hasTable === "function" &&
+    (await trx.schema.hasTable("contract_assignment_unit_pricing_revisions"))
+      ? await db
+          .table("contract_assignment_unit_pricing_revisions")
+          .whereIn("contract_line_id", uniqueIds)
+          .select(
+            "revision_id",
+            "client_contract_id",
+            "contract_line_id",
+            "service_id",
+            "config_id",
+            "effective_period_start",
+            "quantity",
+            "unit_rate_cents",
+            "price_policy",
+            "version",
+            "created_at",
+          )
+      : [];
+  const revisionRows = [
+    ...(templateRevisionRows as any[]).map((row) => ({ ...row, client_contract_id: null })),
+    ...(assignmentRevisionRows as any[]),
+  ];
   const revisionsByLine = new Map<string, UnitPricingRevisionRateRow[]>();
   for (const row of revisionRows as any[]) {
     const key = String(row.contract_line_id);

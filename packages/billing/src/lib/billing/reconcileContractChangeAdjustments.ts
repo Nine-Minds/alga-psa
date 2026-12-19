@@ -73,6 +73,37 @@ function table(conn: Knex | Knex.Transaction, tenant: string, name: string): Kne
   return tenantDb(conn, tenant).table(name);
 }
 
+const LEGACY_ADJUSTMENTS_TABLE = 'contract_recurring_unit_adjustments';
+const SEGMENT_ADJUSTMENTS_TABLE = 'contract_recurring_unit_adjustment_segments';
+
+async function hasTableSafe(
+  conn: Knex | Knex.Transaction,
+  tableName: string,
+): Promise<boolean> {
+  if (!conn || typeof (conn as Knex).schema?.hasTable !== 'function') return false;
+  try {
+    return await (conn as Knex).schema.hasTable(tableName);
+  } catch {
+    return false;
+  }
+}
+
+function adjustmentTableForRow(
+  row: Pick<ContractChangeLedgerRow, 'segment_key'>,
+): typeof LEGACY_ADJUSTMENTS_TABLE | typeof SEGMENT_ADJUSTMENTS_TABLE {
+  return row.segment_key ? SEGMENT_ADJUSTMENTS_TABLE : LEGACY_ADJUSTMENTS_TABLE;
+}
+
+function orderLedgerRows(a: ContractChangeLedgerRow, b: ContractChangeLedgerRow): number {
+  const startA = dateOnly(a.adjustment_period_start);
+  const startB = dateOnly(b.adjustment_period_start);
+  if (startA !== startB) return startA < startB ? -1 : 1;
+  const midA = dateOnly(a.mid_period_effective_date);
+  const midB = dateOnly(b.mid_period_effective_date);
+  if (midA !== midB) return midA < midB ? -1 : 1;
+  return String(a.adjustment_id).localeCompare(String(b.adjustment_id));
+}
+
 export function contractAdjustmentDateOnly(value: unknown): string {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   return String(value ?? '').slice(0, 10);
@@ -189,12 +220,28 @@ export async function resolveContractChangeAdjustmentTargets(params: {
     };
   }
 
-  const adjustments = params.adjustments ?? ((await table(conn, tenant, 'contract_recurring_unit_adjustments')
-    .where({ tenant })
-    .whereIn('status', ['pending', 'settled'])
-    .whereIn('contract_line_id', lineIds)
-    .andWhere('amount_cents', '!=', 0)
-    .select('*')) as ContractChangeLedgerRow[]);
+  let adjustments: ContractChangeLedgerRow[];
+  if (params.adjustments) {
+    adjustments = params.adjustments;
+  } else {
+    const legacyRows = (await hasTableSafe(conn, LEGACY_ADJUSTMENTS_TABLE))
+      ? ((await table(conn, tenant, LEGACY_ADJUSTMENTS_TABLE)
+          .where({ tenant })
+          .whereIn('status', ['pending', 'settled'])
+          .whereIn('contract_line_id', lineIds)
+          .andWhere('amount_cents', '!=', 0)
+          .select('*')) as ContractChangeLedgerRow[])
+      : [];
+    const segmentRows = (await hasTableSafe(conn, SEGMENT_ADJUSTMENTS_TABLE))
+      ? ((await table(conn, tenant, SEGMENT_ADJUSTMENTS_TABLE)
+          .where({ tenant })
+          .whereIn('status', ['pending', 'settled'])
+          .whereIn('contract_line_id', lineIds)
+          .andWhere('amount_cents', '!=', 0)
+          .select('*')) as ContractChangeLedgerRow[])
+      : [];
+    adjustments = [...legacyRows, ...segmentRows].sort(orderLedgerRows);
+  }
   if (adjustments.length === 0) {
     return {
       adjustments: [],
@@ -334,7 +381,9 @@ export async function resolveContractChangeChargesForWindow(params: {
   clientContractIds?: string[];
 }): Promise<ContractChangeLedgerRow[]> {
   try {
-    if (!(await params.conn.schema.hasTable('contract_recurring_unit_adjustments'))) return [];
+    const hasLegacy = await hasTableSafe(params.conn, LEGACY_ADJUSTMENTS_TABLE);
+    const hasSegments = await hasTableSafe(params.conn, SEGMENT_ADJUSTMENTS_TABLE);
+    if (!hasLegacy && !hasSegments) return [];
     const resolved = await resolveContractChangeAdjustmentTargets(params);
     return resolved.adjustments;
   } catch (error) {
@@ -486,7 +535,9 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
   invoiceId: string;
 }): Promise<ReconcileContractAdjustmentsResult> {
   const { trx, tenant, invoiceId } = params;
-  if (!(await trx.schema.hasTable('contract_recurring_unit_adjustments'))) {
+  const hasLegacy = await hasTableSafe(trx, LEGACY_ADJUSTMENTS_TABLE);
+  const hasSegments = await hasTableSafe(trx, SEGMENT_ADJUSTMENTS_TABLE);
+  if (!hasLegacy && !hasSegments) {
     return { changed: false, settledInvoiceId: null, amountCents: 0 };
   }
   const invoice = await loadEditableInvoice(trx, tenant, invoiceId);
@@ -496,15 +547,29 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
     await loadIncludedLinesByInvoice(trx, tenant, [invoiceId])
   ).get(invoiceId) ?? new Set<string>();
 
-  const ledgerRows = (await table(trx, tenant, 'contract_recurring_unit_adjustments')
-    .where({ tenant })
-    .whereIn('status', ['pending', 'settled'])
-    .andWhere('amount_cents', '!=', 0)
-    .orderBy('adjustment_period_start', 'asc')
-    .orderBy('mid_period_effective_date', 'asc')
-    .orderBy('adjustment_id', 'asc')
-    .forUpdate()
-    .select('*')) as ContractChangeLedgerRow[];
+  const legacyRows = hasLegacy
+    ? ((await table(trx, tenant, LEGACY_ADJUSTMENTS_TABLE)
+        .where({ tenant })
+        .whereIn('status', ['pending', 'settled'])
+        .andWhere('amount_cents', '!=', 0)
+        .orderBy('adjustment_period_start', 'asc')
+        .orderBy('mid_period_effective_date', 'asc')
+        .orderBy('adjustment_id', 'asc')
+        .forUpdate()
+        .select('*')) as ContractChangeLedgerRow[])
+    : [];
+  const segmentRows = hasSegments
+    ? ((await table(trx, tenant, SEGMENT_ADJUSTMENTS_TABLE)
+        .where({ tenant })
+        .whereIn('status', ['pending', 'settled'])
+        .andWhere('amount_cents', '!=', 0)
+        .orderBy('adjustment_period_start', 'asc')
+        .orderBy('mid_period_effective_date', 'asc')
+        .orderBy('adjustment_id', 'asc')
+        .forUpdate()
+        .select('*')) as ContractChangeLedgerRow[])
+    : [];
+  const ledgerRows = [...legacyRows, ...segmentRows].sort(orderLedgerRows);
 
   const assignments = await table(trx, tenant, 'invoice_charges')
     .where({ tenant, invoice_id: invoiceId })
@@ -520,7 +585,7 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
         !includedLineIds.has(row.contract_line_id) ||
         dateOnly(row.adjustment_period_start) >= invoice.end ||
         (row.client_contract_id && !assignmentIds.has(row.client_contract_id))) {
-      await table(trx, tenant, 'contract_recurring_unit_adjustments')
+      await table(trx, tenant, adjustmentTableForRow(row))
         .where({ tenant, adjustment_id: row.adjustment_id, settled_invoice_id: invoiceId })
         .update({ status: 'pending', settled_invoice_id: null, settled_charge_id: null, settled_at: null });
       row.status = 'pending';
@@ -586,15 +651,16 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
       now,
     );
 
+    const rowTable = adjustmentTableForRow(row);
     let claimed = row.status === 'settled' && row.settled_invoice_id === invoiceId;
     if (!claimed) {
       // Compare-and-set: only the first transaction to flip the row from
       // pending (or its prior owner) to this invoice may materialize it.
-      const updated = await table(trx, tenant, 'contract_recurring_unit_adjustments')
+      const updated = await table(trx, tenant, rowTable)
         .where({ tenant, adjustment_id: row.adjustment_id })
         .whereIn('status', ['pending', 'settled'])
-        .where(function () {
-          this.where('settled_invoice_id', invoiceId).orWhereNull('settled_invoice_id');
+        .where((qb) => {
+          qb.where('settled_invoice_id', invoiceId).orWhereNull('settled_invoice_id');
         })
         .update({
           status: 'settled',
@@ -624,7 +690,7 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
         ...values,
       });
     }
-    await table(trx, tenant, 'contract_recurring_unit_adjustments')
+    await table(trx, tenant, rowTable)
       .where({ tenant, adjustment_id: row.adjustment_id })
       .update({ settled_charge_id: chargeId, updated_at: now });
     adjustmentTotal += Math.round(Number(row.amount_cents) || 0);
@@ -655,14 +721,28 @@ export async function releaseOrphanedContractAdjustments(params: {
   tenant: string;
 }): Promise<void> {
   const { trx, tenant } = params;
-  if (!(await trx.schema.hasTable('contract_recurring_unit_adjustments'))) return;
-  const settled = (await table(trx, tenant, 'contract_recurring_unit_adjustments')
-    .where({ tenant, status: 'settled' })
-    .whereNotNull('settled_invoice_id')
-    .select('adjustment_id', 'settled_invoice_id')) as Array<{
+  const candidateTables: Array<typeof LEGACY_ADJUSTMENTS_TABLE | typeof SEGMENT_ADJUSTMENTS_TABLE> = [];
+  if (await hasTableSafe(trx, LEGACY_ADJUSTMENTS_TABLE)) candidateTables.push(LEGACY_ADJUSTMENTS_TABLE);
+  if (await hasTableSafe(trx, SEGMENT_ADJUSTMENTS_TABLE)) candidateTables.push(SEGMENT_ADJUSTMENTS_TABLE);
+  if (candidateTables.length === 0) return;
+
+  const settled: Array<{
+    tableName: typeof LEGACY_ADJUSTMENTS_TABLE | typeof SEGMENT_ADJUSTMENTS_TABLE;
     adjustment_id: string;
     settled_invoice_id: string;
-  }>;
+  }> = [];
+  for (const tableName of candidateTables) {
+    const rows = (await table(trx, tenant, tableName)
+      .where({ tenant, status: 'settled' })
+      .whereNotNull('settled_invoice_id')
+      .select('adjustment_id', 'settled_invoice_id')) as Array<{
+      adjustment_id: string;
+      settled_invoice_id: string;
+    }>;
+    for (const row of rows) {
+      settled.push({ tableName, ...row });
+    }
+  }
   if (settled.length === 0) return;
   const invoiceIds = [...new Set(settled.map((row) => row.settled_invoice_id))];
   const invoices = (await table(trx, tenant, 'invoices')
@@ -672,7 +752,7 @@ export async function releaseOrphanedContractAdjustments(params: {
   const existing = new Set(invoices.map((row) => row.invoice_id));
   const orphaned = settled.filter((row) => !existing.has(row.settled_invoice_id));
   for (const row of orphaned) {
-    await table(trx, tenant, 'contract_recurring_unit_adjustments')
+    await table(trx, tenant, row.tableName)
       .where({ tenant, adjustment_id: row.adjustment_id, status: 'settled', settled_invoice_id: row.settled_invoice_id })
       .update({
         status: 'pending',

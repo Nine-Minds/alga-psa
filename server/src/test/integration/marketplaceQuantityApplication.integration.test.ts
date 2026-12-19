@@ -24,16 +24,11 @@ import { prorateRecurringCoverageByDays } from '@alga-psa/shared/billingClients/
 import {
   MARKETPLACE_PROVIDER_CONTRACT_VERSION,
   applyIdentityPartitionResolver,
-  applyMarketplaceClientQuantitiesForPeriod,
-  applyMarketplaceContractItemQuantity,
   createContractItemBinding,
   insertMarketplaceConnection,
   insertMarketplaceObservationDeduplicated,
   insertMarketplaceSource,
   linkSubscriptionToPool,
-  listMarketplaceQuantityApplications,
-  marketplaceQuantityApplicationTables,
-  previewMarketplaceContractItemQuantity,
   reconcileContractItemBindingForPeriod,
   upsertMarketplaceExternalIdentity,
   upsertPoolMapping,
@@ -41,6 +36,13 @@ import {
   upsertSupplierOffer,
   type MarketplaceIdentityPartitionResolver,
 } from '@ee/lib/integrations/marketplace';
+import {
+  applyMarketplaceClientQuantitiesForPeriod,
+  applyMarketplaceContractItemQuantity,
+  listMarketplaceQuantityApplications,
+  marketplaceQuantityApplicationTables,
+  previewMarketplaceContractItemQuantity,
+} from '@ee/lib/integrations/marketplace/quantityApplicationService';
 import { wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
@@ -83,16 +85,17 @@ let db: Knex;
 let nextServiceTypeOrder = 1;
 let migrationRoundtrip: {
   initialHasEeTable: boolean;
-  initialHasClientContractId: boolean;
+  initialHasAssignmentRevisionsTable: boolean;
+  initialHasAdjustmentSegmentsTable: boolean;
   initialHasHistoryClientContractId: boolean;
-  initialHasSegmentEndDate: boolean;
-  initialHasSegmentKey: boolean;
+  baselineRevisionUniquePreserved: boolean;
+  baselineAdjustmentUniquePreserved: boolean;
   afterEeDownHasTable: boolean;
-  afterCeDownHasClientContractId: boolean;
-  afterCeDownHasSegmentKey: boolean;
+  afterCeDownHasAssignmentRevisionsTable: boolean;
+  afterCeDownHasAdjustmentSegmentsTable: boolean;
   afterReUpHasEeTable: boolean;
-  afterReUpHasClientContractId: boolean;
-  afterReUpHasSegmentKey: boolean;
+  afterReUpHasAssignmentRevisionsTable: boolean;
+  afterReUpHasAdjustmentSegmentsTable: boolean;
 };
 
 function buildMergedCeEeMigrationsDir(): string {
@@ -648,60 +651,67 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
 
     // Verify clean up -> down -> up roundtrip before tests populate multi-segment rows
     // (immune to Vitest random test-order shuffling).
+    const hasPgConstraint = async (tableName: string, constraintName: string): Promise<boolean> => {
+      const res = await db.raw(
+        `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = ?::regclass AND conname = ?) AS present`,
+        [tableName, constraintName],
+      );
+      return Boolean(res.rows?.[0]?.present);
+    };
+
     const initialHasEeTable = await db.schema.hasTable(S10_TABLE);
-    const initialHasClientContractId = await db.schema.hasColumn(
-      'contract_line_unit_pricing_revisions',
-      'client_contract_id',
+    const initialHasAssignmentRevisionsTable = await db.schema.hasTable(
+      'contract_assignment_unit_pricing_revisions',
+    );
+    const initialHasAdjustmentSegmentsTable = await db.schema.hasTable(
+      'contract_recurring_unit_adjustment_segments',
     );
     const initialHasHistoryClientContractId = await db.schema.hasColumn(
       'contract_line_unit_pricing_revision_history',
       'client_contract_id',
     );
-    const initialHasSegmentEndDate = await db.schema.hasColumn(
-      'contract_recurring_unit_adjustments',
-      'segment_end_date',
+    const baselineRevisionUniquePreserved = await hasPgConstraint(
+      'contract_line_unit_pricing_revisions',
+      'contract_line_unit_pricing_revisions_effective_unique',
     );
-    const initialHasSegmentKey = await db.schema.hasColumn(
+    const baselineAdjustmentUniquePreserved = await hasPgConstraint(
       'contract_recurring_unit_adjustments',
-      'segment_key',
+      'contract_recurring_unit_adjustments_revision_unique',
     );
 
     await db.migrate.down({ name: EE_MIGRATION_FILENAME });
     const afterEeDownHasTable = await db.schema.hasTable(S10_TABLE);
 
     await db.migrate.down({ name: CE_MIGRATION_FILENAME });
-    const afterCeDownHasClientContractId = await db.schema.hasColumn(
-      'contract_line_unit_pricing_revisions',
-      'client_contract_id',
+    const afterCeDownHasAssignmentRevisionsTable = await db.schema.hasTable(
+      'contract_assignment_unit_pricing_revisions',
     );
-    const afterCeDownHasSegmentKey = await db.schema.hasColumn(
-      'contract_recurring_unit_adjustments',
-      'segment_key',
+    const afterCeDownHasAdjustmentSegmentsTable = await db.schema.hasTable(
+      'contract_recurring_unit_adjustment_segments',
     );
 
     await db.migrate.latest();
     const afterReUpHasEeTable = await db.schema.hasTable(S10_TABLE);
-    const afterReUpHasClientContractId = await db.schema.hasColumn(
-      'contract_line_unit_pricing_revisions',
-      'client_contract_id',
+    const afterReUpHasAssignmentRevisionsTable = await db.schema.hasTable(
+      'contract_assignment_unit_pricing_revisions',
     );
-    const afterReUpHasSegmentKey = await db.schema.hasColumn(
-      'contract_recurring_unit_adjustments',
-      'segment_key',
+    const afterReUpHasAdjustmentSegmentsTable = await db.schema.hasTable(
+      'contract_recurring_unit_adjustment_segments',
     );
 
     migrationRoundtrip = {
       initialHasEeTable,
-      initialHasClientContractId,
+      initialHasAssignmentRevisionsTable,
+      initialHasAdjustmentSegmentsTable,
       initialHasHistoryClientContractId,
-      initialHasSegmentEndDate,
-      initialHasSegmentKey,
+      baselineRevisionUniquePreserved,
+      baselineAdjustmentUniquePreserved,
       afterEeDownHasTable,
-      afterCeDownHasClientContractId,
-      afterCeDownHasSegmentKey,
+      afterCeDownHasAssignmentRevisionsTable,
+      afterCeDownHasAdjustmentSegmentsTable,
       afterReUpHasEeTable,
-      afterReUpHasClientContractId,
-      afterReUpHasSegmentKey,
+      afterReUpHasAssignmentRevisionsTable,
+      afterReUpHasAdjustmentSegmentsTable,
     };
   }, 180_000);
 
@@ -725,16 +735,17 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
   it('migrates cleanly up -> down -> up and enforces tenant isolation FKs on marketplace_quantity_applications', async () => {
     expect(migrationRoundtrip).toEqual({
       initialHasEeTable: true,
-      initialHasClientContractId: true,
+      initialHasAssignmentRevisionsTable: true,
+      initialHasAdjustmentSegmentsTable: true,
       initialHasHistoryClientContractId: true,
-      initialHasSegmentEndDate: true,
-      initialHasSegmentKey: true,
+      baselineRevisionUniquePreserved: true,
+      baselineAdjustmentUniquePreserved: true,
       afterEeDownHasTable: false,
-      afterCeDownHasClientContractId: false,
-      afterCeDownHasSegmentKey: false,
+      afterCeDownHasAssignmentRevisionsTable: false,
+      afterCeDownHasAdjustmentSegmentsTable: false,
       afterReUpHasEeTable: true,
-      afterReUpHasClientContractId: true,
-      afterReUpHasSegmentKey: true,
+      afterReUpHasAssignmentRevisionsTable: true,
+      afterReUpHasAdjustmentSegmentsTable: true,
     });
 
     // Cross-tenant FK rejection on marketplace_quantity_applications.
@@ -883,10 +894,10 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
     expect(applyB.totalAdjustmentCents).toBe(-(seg1Charge + seg2Charge));
 
     const revisionsA = await tenantDb(db, tenant)
-      .table('contract_line_unit_pricing_revisions')
+      .table('contract_assignment_unit_pricing_revisions')
       .where({ contract_line_id: fx.sharedLineId, client_contract_id: fx.clientContractAId });
     const revisionsB = await tenantDb(db, tenant)
-      .table('contract_line_unit_pricing_revisions')
+      .table('contract_assignment_unit_pricing_revisions')
       .where({ contract_line_id: fx.sharedLineId, client_contract_id: fx.clientContractBId });
     expect(revisionsA).toHaveLength(1);
     expect(Number(revisionsA[0].quantity)).toBe(15);
@@ -1109,7 +1120,7 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
     expect(statuses).toEqual(['already_applied', 'applied']);
 
     const revsAfterRace = await tenantDb(db, tenant)
-      .table('contract_line_unit_pricing_revisions')
+      .table('contract_assignment_unit_pricing_revisions')
       .where({ contract_line_id: fx.sharedLineId, client_contract_id: fx.clientContractAId });
     expect(revsAfterRace).toHaveLength(1);
     expect(Number(revsAfterRace[0].version)).toBe(1);
@@ -1252,9 +1263,13 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
     expect(applied.totalAdjustmentCents).toBe(0);
 
     const adjRows = await tenantDb(db, tenant)
-      .table('contract_recurring_unit_adjustments')
+      .table('contract_recurring_unit_adjustment_segments')
       .where({ contract_line_id: fx.sharedLineId, client_contract_id: fx.clientContractAId });
     expect(adjRows).toHaveLength(0);
+    const legacyAdjRows = await tenantDb(db, tenant)
+      .table('contract_recurring_unit_adjustments')
+      .where({ contract_line_id: fx.sharedLineId, client_contract_id: fx.clientContractAId });
+    expect(legacyAdjRows).toHaveLength(0);
 
     // January bills baseline 10 with zero true-ups; February bills new standing quantity 14.
     const janRes = await runBillingPreview(
@@ -1316,7 +1331,7 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
     expect(heldResult.holdDecision?.quantityMutationHeld).toBe(true);
     expect(
       await tenantDb(db, tenant)
-        .table('contract_line_unit_pricing_revisions')
+        .table('contract_assignment_unit_pricing_revisions')
         .where({ contract_line_id: fx.sharedLineId }),
     ).toHaveLength(0);
 
@@ -1748,7 +1763,7 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
       expect(applied.holdReasons.map((r) => r.code)).toContain('missing_price_evidence');
       expect(
         await tenantDb(db, tenant)
-          .table('contract_line_unit_pricing_revisions')
+          .table('contract_assignment_unit_pricing_revisions')
           .where({ contract_line_id: fx.sharedLineId }),
       ).toHaveLength(0);
     }

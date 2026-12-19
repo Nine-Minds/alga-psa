@@ -308,7 +308,6 @@ export const saveContractLineEdit = withAuth(async (
             if (isRecurringUnitFixed) write.type.effective_period_start = revisionBoundary;
             const existingRevision = await db.table('contract_line_unit_pricing_revisions')
               .where({ config_id: config.config_id, effective_period_start: revisionBoundary })
-              .whereNull('client_contract_id')
               .first('version');
             expectedRevisionVersion = existingRevision ? Number(existingRevision.version ?? 1) : null;
           }

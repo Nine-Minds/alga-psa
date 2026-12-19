@@ -717,10 +717,7 @@ export class ContractLineServiceConfigurationService {
     }
 
     // 3. One revision per boundary: unchanged / exists / version conflict.
-    const existing = await revisions()
-      .where({ ...scope, effective_period_start: period.end })
-      .whereNull('client_contract_id')
-      .first();
+    const existing = await revisions().where({ ...scope, effective_period_start: period.end }).first();
     if (existing) {
       const storedVersion = Number(existing.version ?? 1);
       const identical =

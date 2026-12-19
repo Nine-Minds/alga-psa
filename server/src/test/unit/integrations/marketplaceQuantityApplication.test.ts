@@ -24,6 +24,7 @@ import {
   type MarketplaceContractItemBillingHold,
 } from '@ee/lib/integrations/marketplace';
 import * as ceStubMarketplace from '@alga-psa/ee-stubs/lib/integrations/marketplace';
+import * as ceStubQuantityApplicationService from '@alga-psa/ee-stubs/lib/integrations/marketplace/quantityApplicationService';
 
 function makeClearHold(
   overrides: Partial<MarketplaceContractItemBillingHold> = {},
@@ -792,38 +793,38 @@ describe('Community Edition quantity application stub boundary', () => {
     const tenantId = '00000000-0000-4000-8000-000000000001';
 
     expect(
-      await ceStubMarketplace.getMarketplaceQuantityApplication(
+      await ceStubQuantityApplicationService.getMarketplaceQuantityApplication(
         {} as never,
         tenantId,
         '00000000-0000-4000-8000-000000000002',
       ),
     ).toBeNull();
     expect(
-      await ceStubMarketplace.findMarketplaceQuantityApplicationByFingerprint(
+      await ceStubQuantityApplicationService.findMarketplaceQuantityApplicationByFingerprint(
         {} as never,
         tenantId,
         'fp-1',
       ),
     ).toBeNull();
     expect(
-      await ceStubMarketplace.listMarketplaceQuantityApplications({} as never, tenantId),
+      await ceStubQuantityApplicationService.listMarketplaceQuantityApplications({} as never, tenantId),
     ).toEqual([]);
 
     for (const invoke of [
       () =>
-        ceStubMarketplace.applyMarketplaceContractItemQuantity({} as never, tenantId, {
+        ceStubQuantityApplicationService.applyMarketplaceContractItemQuantity({} as never, tenantId, {
           bindingId: 'b-1',
           periodStart: '2026-01-01',
           periodEnd: '2026-02-01',
         }),
       () =>
-        ceStubMarketplace.previewMarketplaceContractItemQuantity({} as never, tenantId, {
+        ceStubQuantityApplicationService.previewMarketplaceContractItemQuantity({} as never, tenantId, {
           bindingId: 'b-1',
           periodStart: '2026-01-01',
           periodEnd: '2026-02-01',
         }),
       () =>
-        ceStubMarketplace.applyMarketplaceClientQuantitiesForPeriod({} as never, tenantId, {
+        ceStubQuantityApplicationService.applyMarketplaceClientQuantitiesForPeriod({} as never, tenantId, {
           clientId: 'c-1',
           periodStart: '2026-01-01',
           periodEnd: '2026-02-01',

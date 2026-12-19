@@ -20,4 +20,3 @@ export * from './reconciliationEngine';
 export * from './reconciliationIssueContracts';
 export * from './reconciliationIssueService';
 export * from './quantityApplicationContracts';
-export * from './quantityApplicationService';
