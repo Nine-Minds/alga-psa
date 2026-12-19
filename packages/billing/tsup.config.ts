@@ -20,6 +20,8 @@ export default defineConfig({
     'lib/catalog/publishedPriceBookRows': 'src/lib/catalog/publishedPriceBookRows.ts',
     'lib/catalog/tenantDefaultCurrency': 'src/lib/catalog/tenantDefaultCurrency.ts',
     'lib/billing/timeEntryWorkContext': 'src/lib/billing/timeEntryWorkContext.ts',
+    'lib/billing/seatRevisions': 'src/lib/billing/seatRevisions.ts',
+    'lib/billing/billingMutationLock': 'src/lib/billing/billingMutationLock.ts',
     'lib/payments/invoicePaymentUrls': 'src/lib/payments/invoicePaymentUrls.ts',
   },
   format: ['esm'],

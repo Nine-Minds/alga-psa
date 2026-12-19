@@ -520,6 +520,8 @@ describe('Community Edition marketplace stub counterpart', () => {
       'poolAllocationRepository.ts',
       'pricingPolicyContracts.ts',
       'pricingPolicyRepository.ts',
+      'pricingPublicationContracts.ts',
+      'pricingPublicationService.ts',
       'registry.ts',
       'runner.ts',
     ]);
