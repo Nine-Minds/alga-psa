@@ -26,7 +26,7 @@ import { toCalendarDateString } from '@alga-psa/core';
 import { settleManualExpirationDate } from '../lib/hourBlockExpiration';
 import { generateInvoiceNumber } from './invoiceGeneration';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms, type InvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { resolveInvoiceDates, type InvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import * as invoiceService from '../services/invoiceService';
 import { TaxService } from '../services/taxService';
@@ -186,7 +186,7 @@ export interface CreateHourBlockPurchaseInvoiceInternalInput {
   client: DbRow;
   service: DbRow;
   currencyCode: string;
-  dueDate: string;
+  dueDate?: string;
   billingTerms?: InvoiceBillingTerms;
   /**
    * Invoice date (YYYY-MM-DD) the due date was derived from. When absent, the
@@ -231,12 +231,30 @@ export async function createHourBlockPurchaseInvoiceInternal(
   const invoiceId = uuidv4();
   const totalMinutes = Math.round(hours * 60);
   const purchaseAmount = Math.round(hours * hourlyRate);
+  const {
+    invoiceDate: resolvedInvoiceDate,
+    dueDate: resolvedDueDate,
+    billingTerms: resolvedBillingTerms,
+  } = await resolveInvoiceDates(trx, tenant, {
+    invoiceDate,
+    dueDate,
+    clientId,
+    billingTerms: input.billingTerms,
+  });
   const invoice = {
     invoice_id: invoiceId,
     tenant,
     client_id: clientId,
-    invoice_date: invoiceDate ?? (await resolveTenantToday(trx, tenant)).toString(),
-    ...(input.billingTerms ? invoiceTermSnapshot(input.billingTerms) : { due_date: dueDate }),
+    ...(resolvedBillingTerms
+      ? {
+          billing_profile_id: resolvedBillingTerms.billingProfileId,
+          payment_method: resolvedBillingTerms.paymentMethod,
+        }
+      : {}),
+    invoice_date: resolvedInvoiceDate,
+    ...(resolvedBillingTerms
+      ? invoiceTermSnapshot(resolvedBillingTerms, dueDate ? resolvedDueDate : undefined)
+      : { due_date: resolvedDueDate }),
     invoice_number: invoiceNumber,
     status: 'draft',
     currency_code: currencyCode,
@@ -332,8 +350,6 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
       }
 
       const currencyCode = client.default_currency_code || 'USD';
-      const currentDate = (await resolveTenantToday(trx, tenant)).toString();
-      const billingTerms = await resolveInvoiceBillingTerms(trx, tenant, clientId, currentDate);
       const taxSource = await getInitialInvoiceTaxSource(clientId);
       if (isActionError(taxSource)) throw new Error(getErrorMessage(taxSource));
 
@@ -350,9 +366,6 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
         client,
         service,
         currencyCode,
-        billingTerms,
-        dueDate: billingTerms.dueDate,
-        invoiceDate: currentDate,
         taxSource,
         invoiceNumber: await generateInvoiceNumber(),
         createdBy: user.user_id,

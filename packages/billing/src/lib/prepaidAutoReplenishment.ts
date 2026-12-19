@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
-import { tenantDb, resolveTenantToday } from '@alga-psa/db';
+import { tenantDb } from '@alga-psa/db';
 import { createPrepaymentInvoiceInternal } from '../actions/creditActions';
 import { createHourBlockPurchaseInvoiceInternal } from '../actions/hourBlockActions';
 import { createPrepaidBlockFollowOnInvoice } from '../services/prepaidBlockFollowOnInvoice';
@@ -142,7 +142,6 @@ export async function createPrepaidReplenishmentInvoice(
     .where({ service_id: serviceId })
     .first();
   if (!service) throw new Error('Bucket replenishment service not found');
-  const invoiceDate = (await resolveTenantToday(trx, input.tenant)).toString();
   const created = await createHourBlockPurchaseInvoiceInternal({
     trx,
     tenant: input.tenant,
@@ -153,8 +152,6 @@ export async function createPrepaidReplenishmentInvoice(
     client,
     service,
     currencyCode: input.currencyCode,
-    invoiceDate,
-    dueDate: invoiceDate,
     taxSource: 'internal',
     invoiceNumber,
     createdBy: null,

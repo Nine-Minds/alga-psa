@@ -45,13 +45,15 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: createClientScopeContextMock,
 }));
 
-vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: createTenantKnexMock,
-  resolveEffectiveTimeZone: async () => 'UTC',
-  localDateForInstant: (date: Date) => date.toISOString().slice(0, 10),
-  withTransaction: async (db: unknown, callback: (trx: unknown) => Promise<unknown>) => callback(db),
-  tenantDb: (db: any, tenant: string) => ({ table: (name: string) => db(name).where({ tenant }) }),
-}));
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    createTenantKnex: createTenantKnexMock,
+    withTransaction: async (db: unknown, callback: (trx: unknown) => Promise<unknown>) => callback(db),
+    tenantDb: (db: any, tenant: string) => ({ table: (name: string) => db(name).where({ tenant }) }),
+  };
+});
 
 // The document read scope: null (nothing narrows the caller) unless a test hands one in.
 const documentReadScopeMock = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));

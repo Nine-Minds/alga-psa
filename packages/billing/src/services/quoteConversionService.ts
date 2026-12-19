@@ -20,7 +20,7 @@ import { getEffectiveTaxSourceForClient } from '@alga-psa/shared/billingClients/
 import { resolveConvertedRecurringLineCadence } from '@alga-psa/shared/billingClients/convertedRecurringLineCadence';
 import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import {
   allocatedOneTimeAmountFor,
   allocatedReductionForBase,
@@ -878,16 +878,13 @@ async function convertQuoteToDraftInvoiceRecords(
   // Header and charges bill the same profile, so resolve it once, before the
   // insert. A quote-converted charge has no contract line and no work item, so
   // the chain terminates immediately at the client default (F032). Terms
-  // resolve profile first, then client. invoice_date is a full timestamp;
-  // the due date is computed from its UTC calendar date.
-  const invoiceDate = toIsoString(quote.accepted_at || quote.quote_date || nowIso);
-  const billingTerms = await resolveInvoiceBillingTerms(
-    knexOrTrx,
-    tenant,
-    quote.client_id,
-    invoiceDate,
-  );
-  const quoteBillingProfileId = billingTerms.billingProfileId;
+  // resolve profile first, then client.
+  const explicitQuoteDate = quote.accepted_at || quote.quote_date;
+  const { invoiceDate, billingTerms } = await resolveInvoiceDates(knexOrTrx, tenant, {
+    invoiceDate: explicitQuoteDate ? toIsoString(explicitQuoteDate) : undefined,
+    clientId: quote.client_id,
+  });
+  const quoteBillingProfileId = billingTerms!.billingProfileId;
   // A quote always estimates tax internally (quotes never reach the accounting
   // system), but the invoice it becomes must honour the client's effective tax
   // source like every other invoice path: the client decides, not the quote.
@@ -907,9 +904,9 @@ async function convertQuoteToDraftInvoiceRecords(
     client_id: quote.client_id,
     po_number: quote.po_number ?? null,
     invoice_date: invoiceDate,
-    ...invoiceTermSnapshot(billingTerms),
-    payment_method: billingTerms.paymentMethod,
-    billing_profile_id: billingTerms.billingProfileId,
+    ...invoiceTermSnapshot(billingTerms!),
+    payment_method: billingTerms!.paymentMethod,
+    billing_profile_id: billingTerms!.billingProfileId,
     subtotal: 0,
     tax: 0,
     total_amount: 0,

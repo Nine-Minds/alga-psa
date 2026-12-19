@@ -70,7 +70,7 @@ import { notifyInvoiceTerminalStatus } from '@alga-psa/billing/services';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { invoiceTermSnapshot, readInvoiceSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms } from '@alga-psa/billing/lib/billing/invoiceDueDate';
+import { resolveInvoiceDates } from '@alga-psa/billing/lib/billing/invoiceDueDate';
 import InvoiceModel from '@alga-psa/billing/models/invoice';
 
 // Import schemas and interfaces
@@ -699,7 +699,6 @@ export class InvoiceService extends BaseService<IInvoice> {
     return this.createDraft(
       {
         client_id: original.client_id,
-        invoice_date: new Date().toISOString().split('T')[0],
         billing_profile_id: original.billing_profile_id ?? null,
         items: original.invoice_charges || [],
       },
@@ -747,8 +746,6 @@ export class InvoiceService extends BaseService<IInvoice> {
       // Generate invoice number
       const invoiceNumber = await generateInvoiceNumber(trx);
 
-      const invoiceDate = data.invoice_date || new Date().toISOString().split('T')[0];
-
       // The invoice's client must belong to the caller's tenant. The row's tenant is forced
       // from the context, so a foreign client_id would otherwise be persisted against it.
       await this.assertClientInTenant(trx, context.tenant, data.client_id);
@@ -758,9 +755,13 @@ export class InvoiceService extends BaseService<IInvoice> {
       if (data.billing_profile_id) {
         await this.assertBillingProfileBelongsToClient(trx, context.tenant, data.client_id, data.billing_profile_id);
       }
-      const billingTerms = await resolveInvoiceBillingTerms(
-        trx, context.tenant, data.client_id, invoiceDate, data.billing_profile_id, data.payment_term_id,
-      ).catch((error: unknown) => {
+      const { invoiceDate, dueDate, billingTerms } = await resolveInvoiceDates(trx, context.tenant, {
+        invoiceDate: data.invoice_date,
+        dueDate: data.due_date,
+        clientId: data.client_id,
+        billingProfileId: data.billing_profile_id,
+        paymentTermId: data.payment_term_id,
+      }).catch((error: unknown) => {
         if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
         throw error;
       });
@@ -772,7 +773,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         client_id: data.client_id,
         status: 'draft',
         invoice_date: invoiceDate,
-        ...invoiceTermSnapshot(billingTerms, data.due_date),
+        ...invoiceTermSnapshot(billingTerms!, data.due_date ? dueDate : undefined),
         payment_method: data.payment_method ?? billingTerms?.paymentMethod ?? null,
         billing_profile_id: data.billing_profile_id ?? billingTerms?.billingProfileId ?? null,
         // Header totals are engine-derived from the charges below; never caller-supplied.
@@ -2606,7 +2607,6 @@ export class InvoiceService extends BaseService<IInvoice> {
     const invoiceId = uuidv4();
     const numberingService = new NumberingService({ knex, tenant });
     const invoiceNumber = await numberingService.getNextNumber('INVOICE');
-    const currentDate = Temporal.Now.plainDateISO().toString();
     const sessionLike = { user: { id: context.userId } } as { user: { id: string } };
 
     let createdInvoice: InvoiceViewModel | null = null;
@@ -2626,24 +2626,30 @@ export class InvoiceService extends BaseService<IInvoice> {
         if (data.billingProfileId) {
           await this.assertBillingProfileBelongsToClient(trx, tenant, data.clientId, data.billingProfileId);
         }
-        const billingTerms = await resolveInvoiceBillingTerms(
-          trx,
-          tenant,
-          data.clientId,
-          currentDate,
-          data.billingProfileId,
-          data.paymentTermId,
-        );
+        const {
+          invoiceDate: resolvedInvoiceDate,
+          dueDate: resolvedDueDate,
+          billingTerms,
+        } = await resolveInvoiceDates(trx, tenant, {
+          invoiceDate: (data as { invoiceDate?: string | null }).invoiceDate,
+          dueDate: data.dueDate,
+          clientId: data.clientId,
+          billingProfileId: data.billingProfileId,
+          paymentTermId: data.paymentTermId,
+        }).catch((error: unknown) => {
+          if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
+          throw error;
+        });
 
         await tenantDb(trx, tenant).table('invoices').insert({
           invoice_id: invoiceId,
           tenant,
           client_id: data.clientId,
           invoice_number: invoiceNumber,
-          invoice_date: currentDate,
-          ...invoiceTermSnapshot(billingTerms, data.dueDate),
-          payment_method: billingTerms.paymentMethod,
-          billing_profile_id: billingTerms.billingProfileId,
+          invoice_date: resolvedInvoiceDate,
+          ...invoiceTermSnapshot(billingTerms!, data.dueDate ? resolvedDueDate : undefined),
+          payment_method: billingTerms!.paymentMethod,
+          billing_profile_id: billingTerms!.billingProfileId,
           status: 'draft',
           currency_code: currencyCode,
           subtotal: 0,

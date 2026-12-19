@@ -25,7 +25,7 @@ import { paymentMethodDisplayLabel } from '@alga-psa/shared/billingClients/payme
 import { prepaidBlockFeeDescription } from '../lib/billing/compute/prepaidBlockDescriptions';
 import { claimTicketChargeSources } from '../lib/billing/ticketChargeClaims';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { invoiceTermsFromIdentity } from '../lib/billing/invoiceDueDate';
+import { invoiceTermsFromIdentity, resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import ProjectBillingCapUsage from '../models/projectBillingCapUsage';
 import ProjectBillingConfig from '../models/projectBillingConfig';
 import {
@@ -3900,12 +3900,6 @@ export async function createInvoiceFromBillingResultImpl(
     console.error(`[createInvoiceFromBillingResult] Cannot create invoice for client ${clientId} (${client.client_name}) because it lacks a default tax region (region_code) even after auto-configuration attempt.`);
     throw new Error(`Client '${client.client_name}' does not have a default tax region configured. Please set one before generating invoices.`);
   }
-  // `invoice_date` (and the due date computed from it) is the invoice's "today".
-  // The calendar month-end close passes `options.invoiceDate` — the tenant-local
-  // final calendar day its eligibility gate approved — so the draft is stamped on
-  // the billing calendar. Every other caller omits it and gets the tenant-local
-  // calendar date (never the server host's UTC date). `knex` may be a transaction.
-  const currentDate = options.invoiceDate ?? (await resolveTenantToday(knex, tenant)).toString();
   // taxService initialized above
   // let subtotal = 0; // Subtotal will be calculated by persistInvoiceCharges
 
@@ -3948,7 +3942,13 @@ export async function createInvoiceFromBillingResultImpl(
   // Terms and payment method come from the invoice's profile too. The method
   // is snapshotted so a later profile edit never changes an issued invoice,
   // including whether it offers online payment.
-  const billingTerms = invoiceTermsFromIdentity(billingIdentity, currentDate);
+  // `invoice_date` (and the due date computed from it) comes from the shared
+  // resolver: `options.invoiceDate` when supplied (e.g., month-end close),
+  // otherwise the tenant-local calendar date via `resolveTenantToday`.
+  const { invoiceDate, billingTerms } = await resolveInvoiceDates(knex, tenant, {
+    invoiceDate: options.invoiceDate,
+    billingIdentity,
+  });
 
   // Create base invoice object
   const invoiceData = {
@@ -3958,8 +3958,8 @@ export async function createInvoiceFromBillingResultImpl(
     billing_profile_id: profileScope.billingProfileId,
     payment_method: billingIdentity.preferredPaymentMethod,
     po_number: invoicePoNumber,
-    invoice_date: toISODate(Temporal.PlainDate.from(currentDate)),
-    ...invoiceTermSnapshot(billingTerms),
+    invoice_date: invoiceDate,
+    ...invoiceTermSnapshot(billingTerms!),
     subtotal: 0,
     tax: 0,
     total_amount: 0,

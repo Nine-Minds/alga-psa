@@ -1,18 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from '@js-temporal/polyfill';
-import { dueDateForPaymentTerms } from '@alga-psa/shared/billingClients/paymentDueDate';
-import { builtInTerms } from '@alga-psa/shared/billingClients/paymentTermRules';
-import type { resolveInvoiceBillingTerms } from '../../../../../packages/billing/src/lib/billing/invoiceDueDate';
 
-// generateInvoiceForSalesOrder: the date handed to the terms resolver and the inserted
-// invoice_date must be the same tenant-local "today" (resolved once per order).
-// The real resolveTenantToday runs against the fake DB below; only the clock
-// (Temporal.Now.instant) is stubbed.
+// generateInvoiceForSalesOrder: invoice_date and due_date come from the real
+// resolveInvoiceDates (resolveTenantToday + resolveInvoiceBillingTerms) running
+// against the fake DB below; only the clock (Temporal.Now.instant) is stubbed.
 
 const mocks = vi.hoisted(() => ({
   settings: undefined as Record<string, unknown> | undefined,
+  clientPaymentTerms: 'net_30' as string | null,
   insertedInvoices: [] as Array<Record<string, any>>,
-  resolveInvoiceBillingTerms: vi.fn<typeof resolveInvoiceBillingTerms>(),
 }));
 
 function makeBuilder(table: string) {
@@ -38,6 +34,12 @@ function makeBuilder(table: string) {
         return { so_id: 'so-1', so_number: 'SO-1', client_id: 'client-1', currency_code: 'USD', status: 'confirmed', invoice_mode: 'manual' };
       }
       if (table === 'tenant_settings') return mocks.settings ? { settings: mocks.settings } : undefined;
+      if (table === 'clients') {
+        return { client_id: 'client-1', client_name: 'Acme', payment_terms: mocks.clientPaymentTerms, preferred_payment_method: null };
+      }
+      if (table === 'client_billing_profiles') {
+        return { billing_profile_id: 'profile-1', name: 'Default', is_default: true, payment_terms: null, preferred_payment_method: null };
+      }
       return undefined;
     },
     then: (resolve: any, reject: any) => Promise.resolve(rows()).then(resolve, reject),
@@ -64,9 +66,6 @@ vi.mock('@alga-psa/inventory/actions/dropShipActions', () => ({ confirmDropShipS
 vi.mock('../../../../../packages/billing/src/actions/invoiceGeneration', () => ({
   generateInvoiceNumber: vi.fn(async () => 'INV-1'),
 }));
-vi.mock('../../../../../packages/billing/src/lib/billing/invoiceDueDate', () => ({
-  resolveInvoiceBillingTerms: mocks.resolveInvoiceBillingTerms,
-}));
 vi.mock('../../../../../packages/billing/src/actions/taxSourceActions', () => ({
   getInitialInvoiceTaxSource: vi.fn(async () => 'internal'),
 }));
@@ -85,16 +84,8 @@ import { generateInvoiceForSalesOrder } from '../../../../../packages/billing/sr
 describe('generateInvoiceForSalesOrder tenant-local invoice date', () => {
   beforeEach(() => {
     mocks.settings = undefined;
+    mocks.clientPaymentTerms = 'net_30';
     mocks.insertedInvoices.length = 0;
-    const term = builtInTerms.find(item => item.id === 'net_30')!;
-    mocks.resolveInvoiceBillingTerms.mockReset();
-    mocks.resolveInvoiceBillingTerms.mockImplementation(async (_trx, _tenant, _clientId, base) => ({
-      billingProfileId: 'profile-1',
-      paymentMethod: null,
-      term,
-      source: 'profile' as const,
-      dueDate: dueDateForPaymentTerms(base, term.rule),
-    }));
     vi.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from('2026-10-18T22:00:00Z'));
   });
   afterEach(() => vi.restoreAllMocks());
@@ -105,15 +96,13 @@ describe('generateInvoiceForSalesOrder tenant-local invoice date', () => {
     const result = await (generateInvoiceForSalesOrder as any)('so-1');
 
     expect(result).toMatchObject({ success: true });
-    expect(mocks.resolveInvoiceBillingTerms).toHaveBeenCalledTimes(1);
-    expect(mocks.resolveInvoiceBillingTerms).toHaveBeenCalledWith(fakeDb, 'tenant-1', 'client-1', '2026-10-19');
     expect(mocks.insertedInvoices[0]).toMatchObject({
       invoice_date: '2026-10-19',
       due_date: '2026-11-18',
       payment_term_id: 'net_30',
       payment_term_name: 'Net 30',
       payment_term_rule: { kind: 'days', days: 30 },
-      payment_term_source: 'profile',
+      payment_term_source: 'client',
       due_date_overridden: false,
     });
   });
@@ -122,7 +111,6 @@ describe('generateInvoiceForSalesOrder tenant-local invoice date', () => {
     const result = await (generateInvoiceForSalesOrder as any)('so-1');
 
     expect(result).toMatchObject({ success: true });
-    expect(mocks.resolveInvoiceBillingTerms).toHaveBeenCalledWith(fakeDb, 'tenant-1', 'client-1', '2026-10-18');
     expect(mocks.insertedInvoices[0].invoice_date).toBe('2026-10-18');
     expect(mocks.insertedInvoices[0].due_date).toBe('2026-11-17');
   });

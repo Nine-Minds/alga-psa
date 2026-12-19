@@ -3,7 +3,7 @@
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { Temporal } from '@js-temporal/polyfill';
-import { withTransaction, createTenantKnex, resolveTenantToday } from '@alga-psa/db';
+import { withTransaction, createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import {
@@ -25,7 +25,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { generateInvoiceNumber } from './invoiceGeneration';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import { TaxService } from '../services/taxService';
 import * as invoiceService from '../services/invoiceService';
@@ -225,7 +225,6 @@ export const generateInvoiceForSalesOrder = withAuth(
     // above is safe to key them on; the authoritative state is re-read under the lock.
     let session: Awaited<ReturnType<typeof invoiceService.validateSessionAndTenant>>['session'];
     let client: any;
-    let invoiceDate: string;
     let taxSource: any;
     try {
       ({ session } = await invoiceService.validateSessionAndTenant());
@@ -245,9 +244,6 @@ export const generateInvoiceForSalesOrder = withAuth(
             'Client billing email is required',
         };
       }
-      // Tenant-local today, resolved once per order: the invoice date and the due date
-      // derived from it share this value so they cannot drift (e.g. across midnight).
-      invoiceDate = (await resolveTenantToday(db, tenant)).toString();
       const source = await getInitialInvoiceTaxSource(header.client_id);
       if (isActionMessageError(source) || isActionPermissionError(source)) {
         return { success: false, invoiced: 0, error: getErrorMessage(source) };
@@ -379,12 +375,15 @@ export const generateInvoiceForSalesOrder = withAuth(
           // invoice and the invoiced counters share one commit.
           invoiceId = uuidv4();
           const invoiceNumber = await generateInvoiceNumber(trx);
+          const { invoiceDate, billingTerms } = await resolveInvoiceDates(trx, tenant, {
+            clientId: so.client_id,
+          });
           await trx('invoices').insert({
             invoice_id: invoiceId,
             tenant,
             client_id: so.client_id,
             invoice_date: invoiceDate,
-            ...invoiceTermSnapshot(await resolveInvoiceBillingTerms(trx, tenant, so.client_id, invoiceDate)),
+            ...invoiceTermSnapshot(billingTerms!),
             invoice_number: invoiceNumber,
             status: 'draft',
             currency_code: so.currency_code,
