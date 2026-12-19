@@ -9,8 +9,14 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { DEFAULT_PAYMENT_TERMS } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { builtInTerms } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { PaymentTermEditor } from './PaymentTermEditor';
-import { getBillingPaymentTerms, updateDefaultBillingSettings } from '../../../actions/billingSettingsActions';
+import { LegacyPaymentTermsMapper } from './LegacyPaymentTermsMapper';
+import {
+  getBillingPaymentTerms,
+  getUnrecognizedPaymentTerms,
+  updateDefaultBillingSettings,
+} from '../../../actions/billingSettingsActions';
 import { paymentTermsOptions } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
+import type { UnrecognizedPaymentTermSummary } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { useDefaultBillingSettings } from './DefaultBillingSettingsProvider';
 
 /**
@@ -28,6 +34,7 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
   const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [terms, setTerms] = React.useState<string>(DEFAULT_PAYMENT_TERMS);
   const [catalog, setCatalog] = React.useState(builtInTerms);
+  const [unrecognized, setUnrecognized] = React.useState<UnrecognizedPaymentTermSummary[]>([]);
   const [loadError, setLoadError] = React.useState(false);
 
   React.useEffect(() => {
@@ -35,7 +42,11 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
     let cancelled = false;
     const loadSettings = async () => {
       try {
-        const [settings, options] = await Promise.all([loadBillingSettings(), getBillingPaymentTerms()]);
+        const [settings, options, legacy] = await Promise.all([
+          loadBillingSettings(),
+          getBillingPaymentTerms(),
+          getUnrecognizedPaymentTerms(),
+        ]);
         if (cancelled) return;
         if (isActionPermissionError(settings) || isActionMessageError(settings)) {
           handleError(new Error(getErrorMessage(settings)), t('general.paymentTerms.errors.load', { defaultValue: 'Failed to load settings' }));
@@ -45,6 +56,11 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
         if (!Array.isArray(options)) throw new Error(getErrorMessage(options));
         setCatalog(options);
         setTerms(settings.defaultPaymentTerms ?? DEFAULT_PAYMENT_TERMS);
+        if (Array.isArray(legacy)) {
+          setUnrecognized(legacy);
+        } else if (legacy && (isActionPermissionError(legacy) || isActionMessageError(legacy))) {
+          handleError(new Error(getErrorMessage(legacy)), t('general.paymentTerms.errors.load', { defaultValue: 'Failed to load settings' }));
+        }
       } catch (error) {
         if (cancelled) return;
         setLoadError(true);
@@ -100,6 +116,13 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
         {t('general.paymentTerms.actions.save', { defaultValue: 'Save' })}
       </Button>
       {!loadError && <PaymentTermEditor catalog={catalog} onChange={setCatalog} />}
+      {!loadError && (
+        <LegacyPaymentTermsMapper
+          catalog={catalog}
+          unrecognized={unrecognized}
+          onChange={setUnrecognized}
+        />
+      )}
     </div>
   );
 };
