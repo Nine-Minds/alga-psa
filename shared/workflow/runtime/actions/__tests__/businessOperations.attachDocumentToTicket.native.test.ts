@@ -350,6 +350,8 @@ describe('attachDocumentToTicket url branch: cleanup of the stored object', () =
     state.documents = [];
     state.associations = [];
     state.externalFiles = [];
+    state.uploadSessions = [];
+    state.migrationJobs = [];
   });
 
   afterEach(() => {
