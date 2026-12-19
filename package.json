@@ -69,6 +69,8 @@
     "rollback-tenant": "cd server && npm run rollback-tenant",
     "search:backfill": "tsx server/src/scripts/search-backfill.ts",
     "lint": "eslint \"{server,ee/server,ee/packages,shared,services,packages}/**/*.{js,mjs,cjs,ts,jsx,tsx}\"",
+    "lint:ui-chrome:baseline": "node scripts/ui-chrome-baseline.mjs",
+    "lint:ui-chrome:check": "node scripts/ui-chrome-baseline.mjs --check",
     "guard:temporal-packaging-contract": "node scripts/check-temporal-worker-packaging-contract.mjs",
     "test:temporal-snapshot-runtime": "node scripts/temporal-snapshot-runtime-smoke.cjs",
     "guard:temporal-dist-smoke": "node scripts/temporal-worker-dist-import-smoke.mjs",
