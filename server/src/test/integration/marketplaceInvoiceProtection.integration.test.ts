@@ -33,6 +33,8 @@ import {
   createPricingPolicy,
   createPricingPolicyVersion,
   evaluateMarketplacePricing,
+  findActiveBindingForContractItemScope,
+  findProtectedInvoicesForBindingPeriod,
   getReconciliationIssueWithHistory,
   insertMarketplaceConnection,
   insertMarketplaceObservationDeduplicated,
@@ -2082,5 +2084,818 @@ describeDb('T011: Issued invoices stay protected from late evidence and concurre
       internalValidation: true,
       skipAutoApply: true,
     });
+  });
+
+  it('7. Legacy contract_recurring_unit_adjustments charges (adjustment_source_id === revision_id) pass verification and finalize cleanly while sibling legacy charges remain isolated', async () => {
+    const fx = await seedBoundScenario(db, {
+      suffix: 'legacy-adj',
+      initialSeats: 10,
+      unitRateCents: 10000,
+    });
+
+    // Create a sibling contract line + config on the same contract sharing fx.serviceId (unbound)
+    const siblingLineId = randomUUID();
+    const siblingLineConfigId = randomUUID();
+    await tenantDb(db, fx.tenantId).table('contract_lines').insert({
+      tenant: fx.tenantId,
+      contract_line_id: siblingLineId,
+      contract_id: fx.contractId,
+      contract_line_name: 'M365 Sibling Legacy Line',
+      contract_line_type: 'Fixed',
+      billing_frequency: 'monthly',
+      billing_timing: 'advance',
+      billing_cycle_alignment: 'start',
+      cadence_owner: 'client',
+      enable_proration: true,
+      is_active: true,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_services').insert({
+      tenant: fx.tenantId,
+      contract_line_id: siblingLineId,
+      service_id: fx.serviceId,
+      quantity: 4,
+      custom_rate: 10000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_configuration').insert({
+      tenant: fx.tenantId,
+      config_id: siblingLineConfigId,
+      contract_line_id: siblingLineId,
+      service_id: fx.serviceId,
+      configuration_type: 'Fixed',
+      quantity: 4,
+      custom_rate: 10000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_fixed_config').insert({
+      tenant: fx.tenantId,
+      config_id: siblingLineConfigId,
+      base_rate: 0,
+      pricing_basis: 'unit',
+      rate_provenance: 'custom',
+      base_rate_basis: 'per_unit',
+    });
+
+    // Draft carrying recurring charges for BOTH bound item and sibling unbound line
+    const { invoiceId } = await createDraftInvoiceForPeriod(db, fx.tenantId, {
+      clientId: fx.clientId,
+      clientContractId: fx.clientContractId,
+      serviceId: fx.serviceId,
+      configId: fx.configId,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-02-01',
+      periodEndInclusive: '2026-01-31',
+      baseQuantity: 10,
+      unitRateCents: 10000,
+    });
+    const siblingRecurringChargeId = randomUUID();
+    await tenantDb(db, fx.tenantId).table('invoice_charges').insert({
+      tenant: fx.tenantId,
+      item_id: siblingRecurringChargeId,
+      invoice_id: invoiceId,
+      service_id: fx.serviceId,
+      client_contract_id: fx.clientContractId,
+      description: 'Sibling line base recurring subscription',
+      quantity: 4,
+      unit_price: 10000,
+      net_amount: 40000,
+      total_price: 40000,
+      tax_amount: 0,
+      tax_rate: 0,
+      is_manual: false,
+      is_discount: false,
+      is_taxable: false,
+    });
+    await tenantDb(db, fx.tenantId).table('invoice_charge_details').insert({
+      tenant: fx.tenantId,
+      item_detail_id: randomUUID(),
+      item_id: siblingRecurringChargeId,
+      service_id: fx.serviceId,
+      config_id: siblingLineConfigId,
+      quantity: 4,
+      rate: 10000,
+      service_period_start: '2026-01-01',
+      service_period_end: '2026-01-31',
+      billing_timing: 'advance',
+    });
+
+    // Seed pending legacy adjustments in contract_recurring_unit_adjustments for BOTH lines
+    const boundAdjId = randomUUID();
+    const boundRevId = randomUUID();
+    const siblingAdjId = randomUUID();
+    const siblingRevId = randomUUID();
+    await tenantDb(db, fx.tenantId).table('contract_recurring_unit_adjustments').insert([
+      {
+        tenant: fx.tenantId,
+        adjustment_id: boundAdjId,
+        contract_line_id: fx.contractLineId,
+        service_id: fx.serviceId,
+        config_id: fx.configId,
+        contract_id: fx.contractId,
+        client_contract_id: fx.clientContractId,
+        client_id: fx.clientId,
+        currency_code: 'USD',
+        revision_id: boundRevId,
+        revision_version: 1,
+        adjustment_period_start: '2026-01-01',
+        adjustment_period_end: '2026-02-01',
+        mid_period_effective_date: '2026-01-16',
+        previous_quantity: 8,
+        new_quantity: 10,
+        quantity_delta: 2,
+        unit_rate_cents: 10000,
+        covered_days: 16,
+        full_period_days: 31,
+        amount_cents: 10323,
+        price_policy: 'override',
+        reason: 'Mid-period legacy seat true-up (bound)',
+        status: 'pending',
+      },
+      {
+        tenant: fx.tenantId,
+        adjustment_id: siblingAdjId,
+        contract_line_id: siblingLineId,
+        service_id: fx.serviceId,
+        config_id: siblingLineConfigId,
+        contract_id: fx.contractId,
+        client_contract_id: fx.clientContractId,
+        client_id: fx.clientId,
+        currency_code: 'USD',
+        revision_id: siblingRevId,
+        revision_version: 1,
+        adjustment_period_start: '2026-01-01',
+        adjustment_period_end: '2026-02-01',
+        mid_period_effective_date: '2026-01-16',
+        previous_quantity: 2,
+        new_quantity: 4,
+        quantity_delta: 2,
+        unit_rate_cents: 10000,
+        covered_days: 16,
+        full_period_days: 31,
+        amount_cents: 10323,
+        price_policy: 'override',
+        reason: 'Mid-period legacy seat true-up (sibling)',
+        status: 'pending',
+      },
+    ]);
+
+    // Reconcile both legacy adjustments through the production reconciler
+    await db.transaction(async (trx) => {
+      await reconcileContractChangeAdjustmentsForInvoice({
+        trx,
+        tenant: fx.tenantId,
+        invoiceId,
+      });
+    });
+
+    // Confirm production reconciler stored revision_id (not adjustment_id) in adjustment_source_id
+    const settledBoundCharge = await tenantDb(db, fx.tenantId)
+      .table('invoice_charges')
+      .where({
+        invoice_id: invoiceId,
+        adjustment_source_kind: 'contract_change',
+        adjustment_source_id: boundRevId,
+      })
+      .first('item_id', 'adjustment_source_id', 'net_amount');
+    expect(settledBoundCharge).toBeDefined();
+    expect(settledBoundCharge.adjustment_source_id).toBe(boundRevId);
+    expect(settledBoundCharge.adjustment_source_id).not.toBe(boundAdjId);
+
+    const settledSiblingCharge = await tenantDb(db, fx.tenantId)
+      .table('invoice_charges')
+      .where({
+        invoice_id: invoiceId,
+        adjustment_source_kind: 'contract_change',
+        adjustment_source_id: siblingRevId,
+      })
+      .first('item_id', 'adjustment_source_id', 'net_amount');
+    expect(settledSiblingCharge).toBeDefined();
+
+    // Capture version stamp before mutating the unrelated sibling charge to prove sibling isolation
+    const stampBeforeSiblingChange = await computeMarketplaceBoundInvoiceVersionStamp(
+      db,
+      fx.tenantId,
+      { invoiceId }
+    );
+    expect(stampBeforeSiblingChange.hasBoundItems).toBe(true);
+    expect(stampBeforeSiblingChange.stamp).not.toBeNull();
+
+    // Mutate sibling legacy charge amount (without changing invoice header) — must remain isolated
+    // from the bound item's draft_state component hash and never cause drift/cross-matching
+    await tenantDb(db, fx.tenantId)
+      .table('invoice_charges')
+      .where({ item_id: settledSiblingCharge.item_id })
+      .update({ net_amount: 99999, total_price: 99999 });
+
+    const stampAfterSiblingChange = await computeMarketplaceBoundInvoiceVersionStamp(
+      db,
+      fx.tenantId,
+      { invoiceId }
+    );
+    expect(stampAfterSiblingChange.stamp!.components.draftStateHash).toBe(
+      stampBeforeSiblingChange.stamp!.components.draftStateHash
+    );
+
+    // Verification must succeed cleanly (no stale_draft / missing_charge false positive)
+    const verifyRes = await verifyInvoiceMarketplaceFinalization(db, fx.tenantId, {
+      invoiceId,
+    });
+    expect(verifyRes.ok).toBe(true);
+    expect(verifyRes.blocked).toBe(false);
+    expect(verifyRes.hasBoundItems).toBe(true);
+    expect(verifyRes.drifts).toEqual([]);
+
+    // Also verify fallback resolution by revision_id when settled_charge_id is NULL
+    await tenantDb(db, fx.tenantId)
+      .table('contract_recurring_unit_adjustments')
+      .where({ adjustment_id: boundAdjId })
+      .update({ settled_charge_id: null });
+    const verifyViaRevisionFallback = await verifyInvoiceMarketplaceFinalization(db, fx.tenantId, {
+      invoiceId,
+    });
+    expect(verifyViaRevisionFallback.ok).toBe(true);
+    expect(verifyViaRevisionFallback.blocked).toBe(false);
+    expect(verifyViaRevisionFallback.drifts).toEqual([]);
+
+    // Restore settled_charge_id and finalize cleanly through finalizeInvoiceWithKnex
+    await tenantDb(db, fx.tenantId)
+      .table('contract_recurring_unit_adjustments')
+      .where({ adjustment_id: boundAdjId })
+      .update({ settled_charge_id: settledBoundCharge.item_id });
+
+    await finalizeInvoiceWithKnex(invoiceId, db, fx.tenantId, null, {
+      internalValidation: true,
+      skipAutoApply: true,
+    });
+    const finalized = await tenantDb(db, fx.tenantId)
+      .table('invoices')
+      .where({ invoice_id: invoiceId })
+      .first('status', 'finalized_at');
+    expect(finalized.status).toBe('sent');
+    expect(finalized.finalized_at).not.toBeNull();
+  });
+
+  it('8. findProtectedInvoicesForBindingPeriod isolates sibling contract lines and sibling configs for recurring and contract_change charges (both explicit and null configId)', async () => {
+    const fx = await seedBoundScenario(db, {
+      suffix: 'prot-scope',
+      initialSeats: 10,
+      unitRateCents: 10000,
+    });
+
+    // Sibling config A2 on the SAME contract line (fx.contractLineId) and SAME service_id
+    const configA2Id = randomUUID();
+    await tenantDb(db, fx.tenantId).table('contract_line_service_configuration').insert({
+      tenant: fx.tenantId,
+      config_id: configA2Id,
+      contract_line_id: fx.contractLineId,
+      service_id: fx.serviceId,
+      configuration_type: 'Fixed',
+      quantity: 4,
+      custom_rate: 12000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_fixed_config').insert({
+      tenant: fx.tenantId,
+      config_id: configA2Id,
+      base_rate: 0,
+      pricing_basis: 'unit',
+      rate_provenance: 'custom',
+      base_rate_basis: 'per_unit',
+    });
+
+    // Sibling contract line B + config B1 on the SAME contract and SAME service_id
+    const lineBId = randomUUID();
+    const configB1Id = randomUUID();
+    await tenantDb(db, fx.tenantId).table('contract_lines').insert({
+      tenant: fx.tenantId,
+      contract_line_id: lineBId,
+      contract_id: fx.contractId,
+      contract_line_name: 'M365 Sibling Contract Line B',
+      contract_line_type: 'Fixed',
+      billing_frequency: 'monthly',
+      billing_timing: 'advance',
+      billing_cycle_alignment: 'start',
+      cadence_owner: 'client',
+      enable_proration: true,
+      is_active: true,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_services').insert({
+      tenant: fx.tenantId,
+      contract_line_id: lineBId,
+      service_id: fx.serviceId,
+      quantity: 7,
+      custom_rate: 15000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_configuration').insert({
+      tenant: fx.tenantId,
+      config_id: configB1Id,
+      contract_line_id: lineBId,
+      service_id: fx.serviceId,
+      configuration_type: 'Fixed',
+      quantity: 7,
+      custom_rate: 15000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_fixed_config').insert({
+      tenant: fx.tenantId,
+      config_id: configB1Id,
+      base_rate: 0,
+      pricing_basis: 'unit',
+      rate_provenance: 'custom',
+      base_rate_basis: 'per_unit',
+    });
+
+    // Create ONE invoice billing all three items (A1, A2, B1) — recurring + contract_change each
+    const { invoiceId, baseChargeId: chargeA1RecurringId } = await createDraftInvoiceForPeriod(
+      db,
+      fx.tenantId,
+      {
+        clientId: fx.clientId,
+        clientContractId: fx.clientContractId,
+        serviceId: fx.serviceId,
+        configId: fx.configId,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-02-01',
+        periodEndInclusive: '2026-01-31',
+        baseQuantity: 10,
+        unitRateCents: 10000,
+      }
+    );
+
+    const chargeA2RecurringId = randomUUID();
+    const chargeB1RecurringId = randomUUID();
+    await tenantDb(db, fx.tenantId).table('invoice_charges').insert([
+      {
+        tenant: fx.tenantId,
+        item_id: chargeA2RecurringId,
+        invoice_id: invoiceId,
+        service_id: fx.serviceId,
+        client_contract_id: fx.clientContractId,
+        description: 'Line A Config A2 recurring',
+        quantity: 4,
+        unit_price: 12000,
+        net_amount: 48000,
+        total_price: 48000,
+        tax_amount: 0,
+        tax_rate: 0,
+        is_manual: false,
+        is_discount: false,
+        is_taxable: false,
+      },
+      {
+        tenant: fx.tenantId,
+        item_id: chargeB1RecurringId,
+        invoice_id: invoiceId,
+        service_id: fx.serviceId,
+        client_contract_id: fx.clientContractId,
+        description: 'Line B Config B1 recurring',
+        quantity: 7,
+        unit_price: 15000,
+        net_amount: 105000,
+        total_price: 105000,
+        tax_amount: 0,
+        tax_rate: 0,
+        is_manual: false,
+        is_discount: false,
+        is_taxable: false,
+      },
+    ]);
+    await tenantDb(db, fx.tenantId).table('invoice_charge_details').insert([
+      {
+        tenant: fx.tenantId,
+        item_detail_id: randomUUID(),
+        item_id: chargeA2RecurringId,
+        service_id: fx.serviceId,
+        config_id: configA2Id,
+        quantity: 4,
+        rate: 12000,
+        service_period_start: '2026-01-01',
+        service_period_end: '2026-01-31',
+        billing_timing: 'advance',
+      },
+      {
+        tenant: fx.tenantId,
+        item_detail_id: randomUUID(),
+        item_id: chargeB1RecurringId,
+        service_id: fx.serviceId,
+        config_id: configB1Id,
+        quantity: 7,
+        rate: 15000,
+        service_period_start: '2026-01-01',
+        service_period_end: '2026-01-31',
+        billing_timing: 'advance',
+      },
+    ]);
+
+    // Add settled contract_change charges for A1, A2, and B1 on the same invoice
+    const adjA1Id = randomUUID();
+    const revA1Id = randomUUID();
+    const adjA2Id = randomUUID();
+    const revA2Id = randomUUID();
+    const adjB1Id = randomUUID();
+    const revB1Id = randomUUID();
+    const chargeA1AdjId = randomUUID();
+    const chargeA2AdjId = randomUUID();
+    const chargeB1AdjId = randomUUID();
+
+    await tenantDb(db, fx.tenantId).table('invoice_charges').insert([
+      {
+        tenant: fx.tenantId,
+        item_id: chargeA1AdjId,
+        invoice_id: invoiceId,
+        service_id: fx.serviceId,
+        client_contract_id: fx.clientContractId,
+        description: 'Line A Config A1 adjustment',
+        quantity: 1,
+        unit_price: 2500,
+        net_amount: 2500,
+        total_price: 2500,
+        tax_amount: 0,
+        tax_rate: 0,
+        is_manual: false,
+        is_discount: false,
+        is_taxable: false,
+        adjustment_source_kind: 'contract_change',
+        adjustment_source_id: revA1Id,
+        adjustment_source_revision: 1,
+        adjustment_period_start: '2026-01-01',
+        adjustment_period_end: '2026-02-01',
+      },
+      {
+        tenant: fx.tenantId,
+        item_id: chargeA2AdjId,
+        invoice_id: invoiceId,
+        service_id: fx.serviceId,
+        client_contract_id: fx.clientContractId,
+        description: 'Line A Config A2 adjustment',
+        quantity: 1,
+        unit_price: 1200,
+        net_amount: 1200,
+        total_price: 1200,
+        tax_amount: 0,
+        tax_rate: 0,
+        is_manual: false,
+        is_discount: false,
+        is_taxable: false,
+        adjustment_source_kind: 'contract_change',
+        adjustment_source_id: revA2Id,
+        adjustment_source_revision: 1,
+        adjustment_period_start: '2026-01-01',
+        adjustment_period_end: '2026-02-01',
+      },
+      {
+        tenant: fx.tenantId,
+        item_id: chargeB1AdjId,
+        invoice_id: invoiceId,
+        service_id: fx.serviceId,
+        client_contract_id: fx.clientContractId,
+        description: 'Line B Config B1 adjustment',
+        quantity: 1,
+        unit_price: 3300,
+        net_amount: 3300,
+        total_price: 3300,
+        tax_amount: 0,
+        tax_rate: 0,
+        is_manual: false,
+        is_discount: false,
+        is_taxable: false,
+        adjustment_source_kind: 'contract_change',
+        adjustment_source_id: revB1Id,
+        adjustment_source_revision: 1,
+        adjustment_period_start: '2026-01-01',
+        adjustment_period_end: '2026-02-01',
+      },
+    ]);
+
+    await tenantDb(db, fx.tenantId).table('contract_recurring_unit_adjustments').insert([
+      {
+        tenant: fx.tenantId,
+        adjustment_id: adjA1Id,
+        contract_line_id: fx.contractLineId,
+        service_id: fx.serviceId,
+        config_id: fx.configId,
+        contract_id: fx.contractId,
+        client_contract_id: fx.clientContractId,
+        client_id: fx.clientId,
+        currency_code: 'USD',
+        revision_id: revA1Id,
+        revision_version: 1,
+        adjustment_period_start: '2026-01-01',
+        adjustment_period_end: '2026-02-01',
+        mid_period_effective_date: '2026-01-16',
+        previous_quantity: 9,
+        new_quantity: 10,
+        quantity_delta: 1,
+        unit_rate_cents: 10000,
+        covered_days: 16,
+        full_period_days: 31,
+        amount_cents: 2500,
+        price_policy: 'override',
+        reason: 'A1 adjustment',
+        status: 'settled',
+        settled_invoice_id: invoiceId,
+        settled_charge_id: chargeA1AdjId,
+      },
+      {
+        tenant: fx.tenantId,
+        adjustment_id: adjA2Id,
+        contract_line_id: fx.contractLineId,
+        service_id: fx.serviceId,
+        config_id: configA2Id,
+        contract_id: fx.contractId,
+        client_contract_id: fx.clientContractId,
+        client_id: fx.clientId,
+        currency_code: 'USD',
+        revision_id: revA2Id,
+        revision_version: 1,
+        adjustment_period_start: '2026-01-01',
+        adjustment_period_end: '2026-02-01',
+        mid_period_effective_date: '2026-01-16',
+        previous_quantity: 3,
+        new_quantity: 4,
+        quantity_delta: 1,
+        unit_rate_cents: 12000,
+        covered_days: 16,
+        full_period_days: 31,
+        amount_cents: 1200,
+        price_policy: 'override',
+        reason: 'A2 adjustment',
+        status: 'settled',
+        settled_invoice_id: invoiceId,
+        settled_charge_id: chargeA2AdjId,
+      },
+      {
+        tenant: fx.tenantId,
+        adjustment_id: adjB1Id,
+        contract_line_id: lineBId,
+        service_id: fx.serviceId,
+        config_id: configB1Id,
+        contract_id: fx.contractId,
+        client_contract_id: fx.clientContractId,
+        client_id: fx.clientId,
+        currency_code: 'USD',
+        revision_id: revB1Id,
+        revision_version: 1,
+        adjustment_period_start: '2026-01-01',
+        adjustment_period_end: '2026-02-01',
+        mid_period_effective_date: '2026-01-16',
+        previous_quantity: 6,
+        new_quantity: 7,
+        quantity_delta: 1,
+        unit_rate_cents: 15000,
+        covered_days: 16,
+        full_period_days: 31,
+        amount_cents: 3300,
+        price_policy: 'override',
+        reason: 'B1 adjustment',
+        status: 'settled',
+        settled_invoice_id: invoiceId,
+        settled_charge_id: chargeB1AdjId,
+      },
+    ]);
+
+    // Mark the invoice issued/protected
+    await tenantDb(db, fx.tenantId)
+      .table('invoices')
+      .where({ invoice_id: invoiceId })
+      .update({
+        status: 'sent',
+        finalized_at: '2026-02-01T00:00:00.000Z',
+        subtotal: 260000,
+        total_amount: 260000,
+      });
+
+    // 1. Explicit configId = A1 on Line A -> ONLY A1's recurring + contract_change charges
+    const matchesA1 = await findProtectedInvoicesForBindingPeriod(db, fx.tenantId, {
+      clientId: fx.clientId,
+      clientContractId: fx.clientContractId,
+      contractLineId: fx.contractLineId,
+      serviceId: fx.serviceId,
+      configId: fx.configId,
+      periodStartDate: '2026-01-01',
+      periodEndDate: '2026-02-01',
+    });
+    expect(matchesA1).toHaveLength(1);
+    expect(matchesA1[0].originalCharges.map((c) => c.itemId).sort()).toEqual(
+      [chargeA1RecurringId, chargeA1AdjId].sort()
+    );
+    expect(matchesA1[0].totalBilledQuantity).toBe(10);
+    expect(matchesA1[0].totalBilledNetAmountMinorUnits).toBe(102500);
+    expect(matchesA1[0].settledAdjustmentIds).toEqual([adjA1Id]);
+
+    // 2. Null / omitted configId on Line A -> ONLY Line A's items (A1 + A2), ZERO from Line B
+    const matchesLineA = await findProtectedInvoicesForBindingPeriod(db, fx.tenantId, {
+      clientId: fx.clientId,
+      clientContractId: fx.clientContractId,
+      contractLineId: fx.contractLineId,
+      serviceId: fx.serviceId,
+      configId: null,
+      periodStartDate: '2026-01-01',
+      periodEndDate: '2026-02-01',
+    });
+    expect(matchesLineA).toHaveLength(1);
+    expect(matchesLineA[0].originalCharges.map((c) => c.itemId).sort()).toEqual(
+      [chargeA1RecurringId, chargeA1AdjId, chargeA2RecurringId, chargeA2AdjId].sort()
+    );
+    expect(matchesLineA[0].totalBilledQuantity).toBe(14);
+    expect(matchesLineA[0].totalBilledNetAmountMinorUnits).toBe(151700);
+    expect(matchesLineA[0].settledAdjustmentIds).toEqual([adjA1Id, adjA2Id].sort());
+
+    // 3. Omitted configId on Line B -> ONLY Line B's items (B1), ZERO from Line A
+    const matchesLineB = await findProtectedInvoicesForBindingPeriod(db, fx.tenantId, {
+      clientId: fx.clientId,
+      clientContractId: fx.clientContractId,
+      contractLineId: lineBId,
+      serviceId: fx.serviceId,
+      periodStartDate: '2026-01-01',
+      periodEndDate: '2026-02-01',
+    });
+    expect(matchesLineB).toHaveLength(1);
+    expect(matchesLineB[0].originalCharges.map((c) => c.itemId).sort()).toEqual(
+      [chargeB1RecurringId, chargeB1AdjId].sort()
+    );
+    expect(matchesLineB[0].totalBilledQuantity).toBe(7);
+    expect(matchesLineB[0].totalBilledNetAmountMinorUnits).toBe(108300);
+    expect(matchesLineB[0].settledAdjustmentIds).toEqual([adjB1Id]);
+  });
+
+  it('9. findActiveBindingForContractItemScope and applyContractItemPricingPublication never cross-match an unbound sibling config to another config binding, while exact-config and line-wide bindings match', async () => {
+    const fx = await seedBoundScenario(db, {
+      suffix: 'scope-cfg',
+      initialSeats: 10,
+      unitRateCents: 10000,
+    });
+
+    // Add an unbound sibling config (Config B) on the SAME contract_line_id and SAME service_id
+    const unboundConfigId = randomUUID();
+    await tenantDb(db, fx.tenantId).table('contract_line_service_configuration').insert({
+      tenant: fx.tenantId,
+      config_id: unboundConfigId,
+      contract_line_id: fx.contractLineId,
+      service_id: fx.serviceId,
+      configuration_type: 'Fixed',
+      quantity: 5,
+      custom_rate: 10000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_fixed_config').insert({
+      tenant: fx.tenantId,
+      config_id: unboundConfigId,
+      base_rate: 0,
+      pricing_basis: 'unit',
+      rate_provenance: 'custom',
+      base_rate_basis: 'per_unit',
+    });
+
+    // Exact config A matches Config A's binding; unbound sibling Config B returns null
+    const exactMatch = await findActiveBindingForContractItemScope(db, fx.tenantId, {
+      clientContractId: fx.clientContractId,
+      contractLineId: fx.contractLineId,
+      serviceId: fx.serviceId,
+      configId: fx.configId,
+      asOfDate: '2026-01-15',
+    });
+    expect(exactMatch?.binding_id).toBe(fx.bindingId);
+
+    const unboundMatch = await findActiveBindingForContractItemScope(db, fx.tenantId, {
+      clientContractId: fx.clientContractId,
+      contractLineId: fx.contractLineId,
+      serviceId: fx.serviceId,
+      configId: unboundConfigId,
+      asOfDate: '2026-01-15',
+    });
+    expect(unboundMatch).toBeNull();
+
+    // Finalize a January invoice covering unbound Config B so the period is protected
+    const { invoiceId: protectedInvId } = await createDraftInvoiceForPeriod(db, fx.tenantId, {
+      clientId: fx.clientId,
+      clientContractId: fx.clientContractId,
+      serviceId: fx.serviceId,
+      configId: unboundConfigId,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-02-01',
+      periodEndInclusive: '2026-01-31',
+      baseQuantity: 5,
+      unitRateCents: 10000,
+    });
+    await finalizeInvoiceWithKnex(protectedInvId, db, fx.tenantId, null, {
+      internalValidation: true,
+      skipAutoApply: true,
+    });
+
+    // Assign pricing policy for unbound Config B and attempt protected-period publication
+    const policy = await createPricingPolicy(db, fx.tenantId, {
+      policyKey: 's11-sibling-cfg-policy',
+      policyName: 'Sibling Config Pricing Policy',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.500000', // $80 * 1.50 = $120
+        currencyCode: 'USD',
+        repricingTiming: 'next_service_period_boundary',
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      },
+    });
+    await assignContractItemPricingPolicy(db, fx.tenantId, {
+      clientContractId: fx.clientContractId,
+      contractLineId: fx.contractLineId,
+      serviceId: fx.serviceId,
+      configId: unboundConfigId,
+      policyId: policy.policy.policy_id,
+      supplierOfferId: fx.offerId,
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    const pubRes = await applyContractItemPricingPublication(db, fx.tenantId, {
+      clientContractId: fx.clientContractId,
+      contractLineId: fx.contractLineId,
+      serviceId: fx.serviceId,
+      configId: unboundConfigId,
+      asOf: '2026-01-15T00:00:00.000Z',
+      schedule: { servicePeriodBoundaries: ['2026-01-01'] },
+      authorization: {
+        mode: 'manual_authorized',
+        authorized: true,
+        actorUserId: 'billing-admin',
+      },
+    });
+    expect(pubRes.status).toBe('blocked');
+    expect(pubRes.issues.some((i) => i.issue_code === 'billed_period_protected')).toBe(true);
+
+    // Config A's unrelated binding MUST NOT receive a late_pricing_change correction issue
+    const issuesOnConfigA = await listProtectedPeriodCorrectionIssues(db, fx.tenantId, {
+      bindingId: fx.bindingId,
+    });
+    expect(issuesOnConfigA).toHaveLength(0);
+
+    // Now verify line-wide (config_id = null) matching on a second contract line:
+    // both explicit configId and omitted/null configId resolve to the line-wide binding.
+    const lineWideContractLineId = randomUUID();
+    const lineWideConfigId = randomUUID();
+    await tenantDb(db, fx.tenantId).table('contract_lines').insert({
+      tenant: fx.tenantId,
+      contract_line_id: lineWideContractLineId,
+      contract_id: fx.contractId,
+      contract_line_name: 'M365 Line-Wide Bound Line',
+      contract_line_type: 'Fixed',
+      billing_frequency: 'monthly',
+      billing_timing: 'advance',
+      billing_cycle_alignment: 'start',
+      cadence_owner: 'client',
+      enable_proration: true,
+      is_active: true,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_services').insert({
+      tenant: fx.tenantId,
+      contract_line_id: lineWideContractLineId,
+      service_id: fx.serviceId,
+      quantity: 5,
+      custom_rate: 10000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_configuration').insert({
+      tenant: fx.tenantId,
+      config_id: lineWideConfigId,
+      contract_line_id: lineWideContractLineId,
+      service_id: fx.serviceId,
+      configuration_type: 'Fixed',
+      quantity: 5,
+      custom_rate: 10000,
+    });
+    await tenantDb(db, fx.tenantId).table('contract_line_service_fixed_config').insert({
+      tenant: fx.tenantId,
+      config_id: lineWideConfigId,
+      base_rate: 0,
+      pricing_basis: 'unit',
+      rate_provenance: 'custom',
+      base_rate_basis: 'per_unit',
+    });
+
+    const lineWideBinding = await createContractItemBinding(db, fx.tenantId, {
+      clientContractId: fx.clientContractId,
+      contractLineId: lineWideContractLineId,
+      serviceId: fx.serviceId,
+      configId: null,
+      subjectMappingId: fx.poolMappingId,
+      supplierOfferId: fx.offerId,
+      quantityAuthority: 'assigned',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    const fallbackToLineWide = await findActiveBindingForContractItemScope(db, fx.tenantId, {
+      clientContractId: fx.clientContractId,
+      contractLineId: lineWideContractLineId,
+      serviceId: fx.serviceId,
+      configId: lineWideConfigId,
+      asOfDate: '2026-01-15',
+    });
+    expect(fallbackToLineWide?.binding_id).toBe(lineWideBinding.binding_id);
+
+    const omittedConfigMatchesLineWide = await findActiveBindingForContractItemScope(
+      db,
+      fx.tenantId,
+      {
+        clientContractId: fx.clientContractId,
+        contractLineId: lineWideContractLineId,
+        serviceId: fx.serviceId,
+        asOfDate: '2026-01-15',
+      }
+    );
+    expect(omittedConfigMatchesLineWide?.binding_id).toBe(lineWideBinding.binding_id);
   });
 });

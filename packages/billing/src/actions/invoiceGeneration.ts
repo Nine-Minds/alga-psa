@@ -3654,6 +3654,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
         invoiceDate: params.options?.invoiceDate,
         recurringSelectorInputs: params.normalizedSelectorInputs,
         billingProfileId: intendedBillingProfileId,
+        billingLockHeld: true,
       },
     );
     if (zeroDollarInvoiceHandling === 'finalized') {
@@ -3688,6 +3689,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
       invoiceDate: params.options?.invoiceDate,
       recurringSelectorInputs: params.normalizedSelectorInputs,
       billingProfileId: intendedBillingProfileId,
+      billingLockHeld: true,
     },
   );
 
@@ -3873,6 +3875,11 @@ export async function createInvoiceFromBillingResultImpl(
     recurringSelectorInputs?: IRecurringDueSelectionInput[];
     /** Resolved from the selected recurring execution window. */
     billingProfileId?: string | null;
+    /**
+     * True when the caller already acquired `lockTenantBilling(trx, tenant)`
+     * in the active transaction (e.g., `generateInvoiceForNormalizedSelectionInputs`).
+     */
+    billingLockHeld?: boolean;
   } = {},
 ): Promise<IInvoice> {
   // Verify that the userId matches the current user
@@ -3983,6 +3990,10 @@ export async function createInvoiceFromBillingResultImpl(
     if (!await hasPermission(user, 'invoice', 'create', trx) && !await hasPermission(user, 'invoice', 'generate', trx)) {
       throw new Error('Permission denied: Cannot create invoices');
     }
+    const hasRealSqlTrx = typeof trx.raw === 'function';
+    if (!options.billingLockHeld && hasRealSqlTrx) {
+      await lockTenantBilling(trx, tenant);
+    }
     const [invoice] = await tenantDb(trx, tenant).table('invoices').insert(invoiceData).returning('*');
     if (!invoice) {
       throw new Error('Invoice creation completed without returning an invoice.');
@@ -4055,7 +4066,7 @@ export async function createInvoiceFromBillingResultImpl(
       trx,
       tenant,
       invoiceId: invoice.invoice_id,
-      billingLockHeld: true,
+      billingLockHeld: Boolean(options.billingLockHeld || hasRealSqlTrx),
     });
     const calculatedSubtotal =
       standardSubtotal + projectScheduleSubtotal + reconciledAdjustments.amountCents;

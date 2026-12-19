@@ -402,28 +402,38 @@ export async function findProtectedInvoicesForBindingPeriod(
     }>;
 
     const chargeItemIds = chargeRows.map((c) => String(c.item_id));
-    const detailRows =
-      chargeItemIds.length > 0
-        ? ((await db
-            .table('invoice_charge_details')
-            .whereIn('item_id', chargeItemIds)
-            .orderBy('item_detail_id', 'asc')
-            .select(
-              'item_id',
-              'config_id',
-              'quantity',
-              'rate',
-              'service_period_start',
-              'service_period_end'
-            )) as Array<{
-            item_id: string;
-            config_id: string | null;
-            quantity: number | string | null;
-            rate: number | string | null;
-            service_period_start: Date | string | null;
-            service_period_end: Date | string | null;
-          }>)
-        : [];
+    let detailRows: Array<{
+      item_id: string;
+      config_id: string | null;
+      quantity: number | string | null;
+      rate: number | string | null;
+      service_period_start: Date | string | null;
+      service_period_end: Date | string | null;
+    }> = [];
+    if (chargeItemIds.length > 0) {
+      const chargeDetailQuery = db.table('invoice_charge_details as detail');
+      db.tenantJoin(
+        chargeDetailQuery,
+        'contract_line_service_configuration as cfg',
+        'cfg.config_id',
+        'detail.config_id'
+      );
+      chargeDetailQuery
+        .whereIn('detail.item_id', chargeItemIds)
+        .where('cfg.contract_line_id', input.contractLineId)
+        .orderBy('detail.item_detail_id', 'asc');
+      if (input.configId) {
+        chargeDetailQuery.where('detail.config_id', input.configId);
+      }
+      detailRows = (await chargeDetailQuery.select(
+        'detail.item_id',
+        'detail.config_id',
+        'detail.quantity',
+        'detail.rate',
+        'detail.service_period_start',
+        'detail.service_period_end'
+      )) as typeof detailRows;
+    }
     const detailByItemId = new Map(detailRows.map((d) => [String(d.item_id), d]));
 
     // Load settled adjustment rows belonging to this invoice
@@ -435,6 +445,7 @@ export async function findProtectedInvoicesForBindingPeriod(
         revision_version: number;
         segment_key: string | null;
         config_id: string | null;
+        settled_charge_id: string | null;
       }
     >();
     const settledAdjBySourceId = new Map<
@@ -445,6 +456,7 @@ export async function findProtectedInvoicesForBindingPeriod(
         revision_version: number;
         segment_key: string | null;
         config_id: string | null;
+        settled_charge_id: string | null;
       }
     >();
     const allSettledAdjIds = new Set<string>();
@@ -460,7 +472,7 @@ export async function findProtectedInvoicesForBindingPeriod(
         'adjustment_period_end',
         ...(tableName === SEGMENT_ADJUSTMENTS_TABLE ? ['segment_key'] : []),
       ];
-      const settledRows = (await db
+      const settledQuery = db
         .table(tableName)
         .where({
           settled_invoice_id: inv.invoice_id,
@@ -468,7 +480,13 @@ export async function findProtectedInvoicesForBindingPeriod(
           service_id: input.serviceId,
           status: 'settled',
         })
-        .select(...cols)) as Array<{
+        .where((qb) => {
+          qb.where('client_contract_id', input.clientContractId).orWhereNull('client_contract_id');
+        });
+      if (input.configId) {
+        settledQuery.where('config_id', input.configId);
+      }
+      const settledRows = (await settledQuery.select(...cols)) as Array<{
         adjustment_id: string;
         revision_id: string;
         revision_version: number | string;
@@ -479,17 +497,18 @@ export async function findProtectedInvoicesForBindingPeriod(
       }>;
 
       for (const adj of settledRows) {
-        if (input.configId && adj.config_id && adj.config_id !== input.configId) continue;
+        if (input.configId && adj.config_id !== input.configId) continue;
         const entry = {
           adjustment_id: String(adj.adjustment_id),
           revision_id: String(adj.revision_id),
           revision_version: Number(adj.revision_version ?? 1),
           segment_key: adj.segment_key ? String(adj.segment_key) : null,
           config_id: adj.config_id ? String(adj.config_id) : null,
+          settled_charge_id: adj.settled_charge_id ? String(adj.settled_charge_id) : null,
         };
         allSettledAdjIds.add(entry.adjustment_id);
-        if (adj.settled_charge_id) {
-          settledAdjByChargeId.set(String(adj.settled_charge_id), entry);
+        if (entry.settled_charge_id) {
+          settledAdjByChargeId.set(entry.settled_charge_id, entry);
         }
         const sourceKey = entry.segment_key ? entry.adjustment_id : entry.revision_id;
         settledAdjBySourceId.set(sourceKey, entry);
@@ -552,8 +571,9 @@ export async function findProtectedInvoicesForBindingPeriod(
     let totalNet = 0;
 
     for (const charge of chargeRows) {
-      const detail = detailByItemId.get(String(charge.item_id));
-      if (input.configId && detail?.config_id && detail.config_id !== input.configId) {
+      const chargeItemId = String(charge.item_id);
+      const detail = detailByItemId.get(chargeItemId);
+      if (input.configId && detail && detail.config_id !== input.configId) {
         continue;
       }
       const isContractChange = charge.adjustment_source_kind === 'contract_change';
@@ -561,11 +581,19 @@ export async function findProtectedInvoicesForBindingPeriod(
         continue;
       }
       const meta = parseJsonObject(charge.manual_line_metadata);
+      const candidateBySource = charge.adjustment_source_id
+        ? settledAdjBySourceId.get(String(charge.adjustment_source_id))
+        : undefined;
       const settledAdj =
-        settledAdjByChargeId.get(String(charge.item_id)) ??
-        (charge.adjustment_source_id
-          ? settledAdjBySourceId.get(String(charge.adjustment_source_id))
+        settledAdjByChargeId.get(chargeItemId) ??
+        (candidateBySource &&
+        (!candidateBySource.settled_charge_id ||
+          candidateBySource.settled_charge_id === chargeItemId)
+          ? candidateBySource
           : undefined);
+      if (isContractChange && !settledAdj) {
+        continue;
+      }
 
       const qty = Number(detail?.quantity ?? charge.quantity ?? 0);
       const unitPrice = Math.round(Number(detail?.rate ?? charge.unit_price ?? 0));
@@ -1302,6 +1330,7 @@ async function loadBoundInvoiceVersionContext(
       'adjustment_source_revision',
       'adjustment_period_start',
       'adjustment_period_end',
+      'manual_line_metadata',
       'updated_at'
     )) as Array<{
     item_id: string;
@@ -1316,6 +1345,7 @@ async function loadBoundInvoiceVersionContext(
     adjustment_source_revision: number | string | null;
     adjustment_period_start: Date | string | null;
     adjustment_period_end: Date | string | null;
+    manual_line_metadata: unknown;
     updated_at: Date | string | null;
   }>;
 
@@ -1408,50 +1438,125 @@ async function loadBoundInvoiceVersionContext(
   // Pre-load contract_line_id / config_id ownership for any contract_change charges
   // on this invoice so sibling contract lines or configs sharing the same service_id
   // and client_contract_id are never cross-matched to an unrelated binding.
+  // Legacy rows (`contract_recurring_unit_adjustments`) store `revision_id` in
+  // `invoice_charges.adjustment_source_id` while segment rows store `adjustment_id`,
+  // and both store `settled_charge_id` matching `invoice_charges.item_id`.
+  interface ContractChangeAdjMeta {
+    adjustment_id: string;
+    revision_id: string;
+    settled_charge_id: string | null;
+    settled_invoice_id: string | null;
+    contract_line_id: string;
+    config_id: string | null;
+    service_id: string;
+    client_contract_id: string | null;
+  }
+  const contractChangeChargeRows = chargeRows.filter(
+    (c) => c.adjustment_source_kind === 'contract_change'
+  );
+  const contractChangeItemIds = Array.from(
+    new Set(contractChangeChargeRows.map((c) => String(c.item_id)))
+  );
   const contractChangeSourceIds = Array.from(
     new Set(
-      chargeRows
+      contractChangeChargeRows
         .filter(
           (c) =>
-            c.adjustment_source_kind === 'contract_change' &&
             typeof c.adjustment_source_id === 'string' &&
             c.adjustment_source_id.length > 0
         )
         .map((c) => String(c.adjustment_source_id))
     )
   );
-  const contractChangeAdjMetaById = new Map<
-    string,
-    {
-      contract_line_id: string;
-      config_id: string | null;
-      service_id: string;
-      client_contract_id: string | null;
+  const contractChangeAdjMetaByChargeId = new Map<string, ContractChangeAdjMeta[]>();
+  const contractChangeAdjMetaBySourceId = new Map<string, ContractChangeAdjMeta[]>();
+  const pushMeta = (
+    map: Map<string, ContractChangeAdjMeta[]>,
+    key: string,
+    entry: ContractChangeAdjMeta
+  ) => {
+    const list = map.get(key);
+    if (list) {
+      list.push(entry);
+    } else {
+      map.set(key, [entry]);
     }
-  >();
-  if (contractChangeSourceIds.length > 0) {
-    const loadChargeAdjMeta = async (tableName: string) => {
+  };
+  if (contractChangeItemIds.length > 0 || contractChangeSourceIds.length > 0) {
+    const loadChargeAdjMeta = async (tableName: string, isLegacy: boolean) => {
       const rows = (await db
         .table(tableName)
-        .whereIn('adjustment_id', contractChangeSourceIds)
-        .select('adjustment_id', 'contract_line_id', 'config_id', 'service_id', 'client_contract_id')) as Array<{
+        .where((qb) => {
+          let hasClause = false;
+          if (contractChangeItemIds.length > 0) {
+            qb.whereIn('settled_charge_id', contractChangeItemIds);
+            hasClause = true;
+          }
+          if (contractChangeSourceIds.length > 0) {
+            if (isLegacy) {
+              if (hasClause) {
+                qb.orWhereIn('revision_id', contractChangeSourceIds).orWhereIn(
+                  'adjustment_id',
+                  contractChangeSourceIds
+                );
+              } else {
+                qb.whereIn('revision_id', contractChangeSourceIds).orWhereIn(
+                  'adjustment_id',
+                  contractChangeSourceIds
+                );
+              }
+            } else if (hasClause) {
+              qb.orWhereIn('adjustment_id', contractChangeSourceIds);
+            } else {
+              qb.whereIn('adjustment_id', contractChangeSourceIds);
+            }
+          }
+        })
+        .select(
+          'adjustment_id',
+          'revision_id',
+          'settled_charge_id',
+          'settled_invoice_id',
+          'contract_line_id',
+          'config_id',
+          'service_id',
+          'client_contract_id'
+        )) as Array<{
         adjustment_id: string;
+        revision_id: string;
+        settled_charge_id: string | null;
+        settled_invoice_id: string | null;
         contract_line_id: string;
         config_id: string | null;
         service_id: string;
         client_contract_id: string | null;
       }>;
       for (const r of rows) {
-        contractChangeAdjMetaById.set(String(r.adjustment_id), {
+        const entry: ContractChangeAdjMeta = {
+          adjustment_id: String(r.adjustment_id),
+          revision_id: String(r.revision_id),
+          settled_charge_id: r.settled_charge_id ? String(r.settled_charge_id) : null,
+          settled_invoice_id: r.settled_invoice_id ? String(r.settled_invoice_id) : null,
           contract_line_id: String(r.contract_line_id),
           config_id: r.config_id ? String(r.config_id) : null,
           service_id: String(r.service_id),
           client_contract_id: r.client_contract_id ? String(r.client_contract_id) : null,
-        });
+        };
+        if (entry.settled_charge_id) {
+          pushMeta(contractChangeAdjMetaByChargeId, entry.settled_charge_id, entry);
+        }
+        if (isLegacy) {
+          pushMeta(contractChangeAdjMetaBySourceId, entry.revision_id, entry);
+          if (entry.adjustment_id !== entry.revision_id) {
+            pushMeta(contractChangeAdjMetaBySourceId, entry.adjustment_id, entry);
+          }
+        } else {
+          pushMeta(contractChangeAdjMetaBySourceId, entry.adjustment_id, entry);
+        }
       }
     };
-    if (hasLegacyAdjs) await loadChargeAdjMeta(LEGACY_ADJUSTMENTS_TABLE);
-    if (hasSegmentAdjs) await loadChargeAdjMeta(SEGMENT_ADJUSTMENTS_TABLE);
+    if (hasLegacyAdjs) await loadChargeAdjMeta(LEGACY_ADJUSTMENTS_TABLE, true);
+    if (hasSegmentAdjs) await loadChargeAdjMeta(SEGMENT_ADJUSTMENTS_TABLE, false);
   }
 
   const boundItems: BoundInvoiceItemContext[] = [];
@@ -1475,15 +1580,52 @@ async function loadBoundInvoiceVersionContext(
       return true;
     });
 
+    const matchesBindingAdjMeta = (adjMeta: ContractChangeAdjMeta): boolean => {
+      if (adjMeta.service_id !== binding.service_id) return false;
+      if (
+        adjMeta.client_contract_id &&
+        adjMeta.client_contract_id !== binding.client_contract_id
+      ) {
+        return false;
+      }
+      if (adjMeta.contract_line_id !== binding.contract_line_id) return false;
+      if (binding.config_id && adjMeta.config_id !== binding.config_id) return false;
+      return true;
+    };
+
     const matchingDetailChargeIds = new Set(matchingDetails.map((d) => String(d.item_id)));
     const matchingCharges = candidateCharges.filter((c) => {
       if (c.adjustment_source_kind === 'contract_change') {
+        const chargeId = String(c.item_id);
+        const byChargeId = contractChangeAdjMetaByChargeId.get(chargeId);
+        if (byChargeId && byChargeId.length > 0) {
+          return byChargeId.some(matchesBindingAdjMeta);
+        }
         if (!c.adjustment_source_id) return false;
-        const adjMeta = contractChangeAdjMetaById.get(String(c.adjustment_source_id));
-        if (!adjMeta) return false;
-        if (adjMeta.contract_line_id !== binding.contract_line_id) return false;
-        if (binding.config_id && adjMeta.config_id !== binding.config_id) return false;
-        return true;
+        const bySourceId = contractChangeAdjMetaBySourceId.get(String(c.adjustment_source_id));
+        if (!bySourceId || bySourceId.length === 0) return false;
+        const meta = parseJsonObject(c.manual_line_metadata);
+        const metaAdjustmentId =
+          typeof meta.adjustmentId === 'string' && meta.adjustmentId.length > 0
+            ? meta.adjustmentId
+            : null;
+        const scopedCandidates = bySourceId.filter((adjMeta) => {
+          if (adjMeta.settled_charge_id && adjMeta.settled_charge_id !== chargeId) {
+            return false;
+          }
+          if (adjMeta.settled_invoice_id && adjMeta.settled_invoice_id !== input.invoiceId) {
+            return false;
+          }
+          if (metaAdjustmentId && adjMeta.adjustment_id !== metaAdjustmentId) {
+            return false;
+          }
+          return true;
+        });
+        const onThisInvoice = scopedCandidates.filter(
+          (adjMeta) => adjMeta.settled_invoice_id === input.invoiceId
+        );
+        const candidates = onThisInvoice.length > 0 ? onThisInvoice : scopedCandidates;
+        return candidates.some(matchesBindingAdjMeta);
       }
       return matchingDetailChargeIds.has(String(c.item_id));
     });
@@ -2649,8 +2791,9 @@ export async function findActiveBindingForContractItemScope(
   if (params.configId) {
     const exact = rows.find((r) => r.config_id === params.configId);
     if (exact) return exact;
+    return rows.find((r) => r.config_id === null) ?? null;
   }
-  return rows[0] ?? null;
+  return rows.find((r) => r.config_id === null) ?? rows[0] ?? null;
 }
 
 export { getContractItemBinding };
