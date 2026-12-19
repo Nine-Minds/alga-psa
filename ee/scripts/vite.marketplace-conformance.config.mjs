@@ -26,6 +26,8 @@ export default {
       { find: /^@alga-psa\/validation\/(.*)$/, replacement: path.resolve(repoRoot, 'packages/validation/src/$1') },
       { find: /^@alga-psa\/ee-stubs$/, replacement: path.resolve(repoRoot, 'packages/ee/src/index.ts') },
       { find: /^@alga-psa\/ee-stubs\/(.*)$/, replacement: path.resolve(repoRoot, 'packages/ee/src/$1') },
+      { find: /^@alga-psa\/billing$/, replacement: path.resolve(repoRoot, 'packages/billing/src/index.ts') },
+      { find: /^@alga-psa\/billing\/(.*)$/, replacement: path.resolve(repoRoot, 'packages/billing/src/$1') },
     ],
   },
 };

@@ -417,6 +417,7 @@
       "CLIENT_NOT_FOUND": "O cliente selecionado não foi encontrado. Atualize a página e tente novamente.",
       "SERVICE_NOT_FOUND": "O serviço {{serviceId}} não foi encontrado. Atualize a página e tente novamente.",
       "INVALID_QUANTITY": "A quantidade deve ser maior que zero.",
+      "priceRequired": "Este item não tem preço de catálogo. Introduza uma tarifa antes de guardar.",
       "NO_TAX_RATE": "Não foi encontrada uma taxa de imposto ativa para {{region}} em {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "O serviço {{serviceId}} para este desconto não foi encontrado.",
       "INVALID_PAYMENT_TERM": "Esta condição de pagamento não está disponível. Atualize a página e escolha uma condição ativa.",

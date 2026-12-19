@@ -979,6 +979,9 @@ export async function deleteTimeEntryCore(
   }
   // --- End Hour-block burn reversal ---
 
+  // The FK cascades where it can be enforced; this covers a deployment where it cannot.
+  await trxTenantDb.table('comment_time_entries').where({ entry_id: entryId }).delete();
+
   const deleteCount = await trxTenantDb.table('time_entries')
     .where({ entry_id: entryId })
     .delete();

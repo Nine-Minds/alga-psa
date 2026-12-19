@@ -120,6 +120,7 @@ const isManualInvoiceFailure = (result: unknown): result is ManualInvoiceFailure
 // Reverted: Keep is_taxable, remove tax_rate_id
 interface EditableInvoiceItem extends Omit<IInvoiceCharge, 'tenant' | 'created_at' | 'updated_at' | 'created_by' | 'updated_by' | 'tax_rate' | 'tax_amount' | 'net_amount' | 'total_price' | 'unit_price'> {
   rate: number; // Represents unit_price for editing (in cents)
+  needs_price?: boolean;
   /** Chosen tax treatment for one-time lines; null/empty means non-taxable. */
   tax_rate_id?: string | null;
   is_taxable?: boolean; // Add is_taxable back to the interface
@@ -1058,6 +1059,12 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       }));
       return;
     }
+    if (itemsForSubmit.some((item) => !item.isRemoved && !item.is_discount && item.needs_price)) {
+      setError(t('manualInvoices.errors.priceRequired', {
+        defaultValue: 'This item has no catalog price. Enter a rate before saving.',
+      }));
+      return;
+    }
     if (!currentInvoiceData && selectedClient === null && !selectedSalesOrder) {
       setError(t('manualInvoices.errors.selectClient', {
         defaultValue: 'Please select a client',
@@ -1522,9 +1529,10 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       const currencyRate = service.prices?.find((p) => p.currency_code === currencyCode)?.rate;
       // `service.default_rate` is the legacy, untagged (effectively USD-only) rate. Only fall
       // back to it when the invoice currency is USD; for any other currency a service without a
-      // matching `service_prices` entry has no valid rate (0) — the user enters the correct
+      // matching `service_prices` entry has no valid rate — the user enters the correct
       // amount rather than seeing a USD price relabeled in the client's currency.
-      const rate = currencyRate ?? (currencyCode === 'USD' ? service.default_rate : undefined) ?? 0;
+      // An unpriced service leaves `rate` undefined so the line asks for a price instead of billing 0.
+      const rate = currencyRate ?? (currencyCode === 'USD' ? service.default_rate : undefined);
       const label =
         `${service.item_kind === 'product' ? '[Product] ' : ''}${service.service_name}` +
         (service.sku ? ` (${service.sku})` : '');
@@ -1532,7 +1540,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       return {
         value: service.service_id,
         label,
-        rate: Number(rate) || 0,
+        rate: rate === null || rate === undefined || !Number.isFinite(Number(rate)) ? undefined : Number(rate),
         tax_rate_id: service.tax_rate_id ?? null,
       };
     });

@@ -1,0 +1,3 @@
+id,name,description,assetgroup_name,goodsoutunit,manufacturer_name,supplier_part_code,isrecurringitem,baseprice,recurringprice,costprice,recurringcost,sales_currency_code_name,purchase_currency_code_name
+51,Edge router,Small office router,Network,Each,Contoso,CR-1,false,199.99,0,120.5,0,,
+52,Mailbox licence,Per mailbox,Cloud,Each,,,true,0,8,0,5.25,GBP,GBP

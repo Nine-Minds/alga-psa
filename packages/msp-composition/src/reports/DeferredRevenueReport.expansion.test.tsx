@@ -8,6 +8,8 @@ import type {
   DeferredRevenueReport as DeferredRevenueReportPayload,
   CreditDetailRow,
 } from '@alga-psa/reporting/actions/report-actions/getDeferredRevenueReport';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
+import { LOCALE_CONFIG } from '@alga-psa/ui/lib/i18n/config';
 const getDeferredRevenueReport = vi.fn();
 
 // Stable stubs so the report effect (keyed on `t`) does not re-fetch on every
@@ -33,6 +35,9 @@ vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: stubT }),
+  // The money seam reads the active locale through this hook; without a
+  // provider it falls back to the default locale, as it does on the page.
+  useOptionalI18n: () => null,
   // formatCalendarDate: the month select names its months through it.
   useFormatters: () => ({
     formatCurrency: stubFormatCurrency,
@@ -166,6 +171,33 @@ describe('DeferredRevenueReport expansion toggle', () => {
       expect(table.getByText(text)).toBeTruthy();
     }
     expect(table.queryByText('2026-07-01')).toBeNull();
+  });
+
+  /**
+   * The screen divided every stored amount by a hardcoded hundred while the
+   * emailed attachment scaled by the currency's exponent, so 10,000 stored
+   * minor units read as ¥100 here and ¥10,000 there. Both readers go through
+   * `formatCurrencyFromMinorUnits` now, so this asserts the screen against the
+   * very function the attachment formats with.
+   */
+  it.each(['JPY', 'KWD', 'USD'] as const)('scales %s on screen exactly as the attachment does', async (currencyCode) => {
+    getDeferredRevenueReport.mockResolvedValue(reportPayload([section({
+      currencyCode,
+      clients: [clientRow({
+        clientId: 'client-exp', clientName: 'Exponent client', currencyCode,
+        credits: movement({ issued: 10000, closing: 10000 }),
+        total: movement({ issued: 10000, closing: 10000 }),
+      })],
+    })]));
+
+    render(<DeferredRevenueReport />);
+    await screen.findAllByText('Exponent client');
+
+    // Intl separates some currency codes with a non-breaking space, which the
+    // DOM query normalizes away.
+    const expected = formatCurrencyFromMinorUnits(10000, LOCALE_CONFIG.defaultLocale, currencyCode)
+      .replace(/\u00a0/g, ' ');
+    expect(screen.getAllByText(expected).length).toBeGreaterThan(0);
   });
 
   it('expands only the clicked client row and collapses it on a second click', async () => {

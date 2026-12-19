@@ -2328,8 +2328,19 @@
           "sla": "SLA",
           "surveys": "Opnames",
           "tickets": "Ondersteuningskaartjies",
-          "time": "Tyd"
+          "time": "Tyd",
+          "reports": "Verslae"
         }
+      },
+      "scheduledReport": {
+        "title": "Geskeduleerde verslag",
+        "recipientName": "Ontvanger se naam",
+        "scheduleName": "Skedulenaam",
+        "reportTitle": "Verslagtitel",
+        "reportWindow": "Verslagtydperk",
+        "reportLink": "Skakel na die huidige verslag vir interne ontvangers",
+        "companyName": "Maatskappynaam",
+        "currentYear": "Huidige jaar"
       }
     }
   },
@@ -2683,6 +2694,8 @@
         "jobNotFound": "Agtergrondtaak vir migrasie nie gevind nie.",
         "cwFilesInvalid": "Kies die ConnectWise-CSV-lêers vir die gekose rekordtipes. Gebruik die gedokumenteerde lêername en maak seker dat geen lêer leeg is nie.",
         "cwFeedUnknown": "Onherkende lêers: {{files}}. Gebruik slegs die gelyste ConnectWise-CSV-lêername.",
+        "haloFilesInvalid": "Kies die CSV-lêers van een HaloPSA-aflaai gelyktydig, met hul oorspronklike lêername. Geen lêer mag leeg wees nie.",
+        "haloFeedUnknown": "Onherkende lêers: {{files}}. Gebruik slegs die CSV-lêers wat ’n HaloPSA-aflaai skryf.",
         "mspFilesInvalid": "Kies nieleë MSP Manager-lêers met hul oorspronklike name vir die gekose rekordtipes, of een XLSX-werkboek met die vereiste werkblaaie.",
         "mspFeedMissing": "Ontbrekende toevoere: {{files}}. Voeg hierdie lêers by en kies weer die volledige stel.",
         "mspFeedDuplicate": "Duplikaattoevoere: {{files}}. Kies net een lêer per toevoer, selfs al verskil die formate.",
@@ -3102,6 +3115,11 @@
         "accountLabel": "Bronrekeningsleutel",
         "accountHelp": "Hergebruik hierdie sleutel vir elke uitvoer uit dieselfde MSP Manager-rekening, ook vir reggestelde uitvoere. Gebruik net vir ’n ander rekening ’n ander sleutel. Rekords wat reeds ingevoer is, word oorgeslaan en nie bygewerk nie."
       },
+      "haloPsa": {
+        "instructions": "Kies die CSV-lêers van een HaloPSA-aflaai gelyktydig: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Gebruik hul oorspronklike name. Datums, kaartjienommers, outeurs van opmerkings en sigbaarheid bly behoue. Opsionele lêers sluit die volgende in: Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Verkoopsgeleenthede, kwotasies, bestellings, voorraadvlakke, fakture, projekte, afsprake, kennisbasisartikels, wagwoordvelde, en agente en spanne as rekords word uitgesluit. Onaktiewe kliënte, liggings en kontakte word as aktief ingevoer.",
+        "accountHelp": "Hergebruik hierdie sleutel vir elke invoer uit dieselfde HaloPSA-rekening. Gebruik net vir ’n ander rekening ’n ander sleutel. Rekords wat reeds ingevoer is, word oorgeslaan en nie bygewerk nie."
+      },
       "boardMapping": {
         "selectBoard": "Kies ’n bord om die geldige statusse, prioriteite en kategorieë daarvan te sien.",
         "reset": "Bord verander. Kies weer die karterings en verstekke vir status, prioriteit en kategorie.",
@@ -3158,6 +3176,9 @@
         "unmapped": "Kolom {{column}} is as die waarde van ’n pasgemaakte veld behou.",
         "unresolved": "Verwysing {{column}} stem nie met ’n uitgevoerde rekord ooreen nie. Stel dit reg voordat u die migrasie toepas.",
         "referenceCleared": "Verwysing {{column}} wys na ’n rekord wat oorgeslaan is. Die verwysing is uitgevee.",
+        "referenceMissing": "Verwysing {{column}} noem {{value}}, wat nie in die uitgevoerde lêers is nie. Die verwysing is uitgevee.",
+        "inactiveAsActive": "Rekords wat by die bron onaktief is: {{count}}. Hulle sal as aktief ingevoer word.",
+        "visibilityUnknown": "Die bron dui nie aan of die kliënt hierdie opmerking kan sien nie. Dit sal as intern ingevoer word.",
         "referencedRowSkipped": "Verwysing {{column}} wys na ’n rekord wat oorgeslaan is. Die ry is oorgeslaan.",
         "textTruncated": "Die teks in {{column}} was langer as wat die invoer toelaat en is verkort.",
         "rowIds": "Rye sonder bron-ID’s: {{count}}. Rynommers is gebruik. Laat die uitgevoerde data onveranderd.",
@@ -3402,7 +3423,8 @@
           "permission": {
             "generic": "’n Rekening by die bron wat toestemming het om die data deur die bron se API te lees.",
             "mspmanager-odata": "’n MSP Manager-rekening waarvan die rol die “Read data via Public API”-toestemming het.",
-            "connectwise-psa-csv": "’n SQL Server-aanmeldrekening wat die ConnectWise-databasis mag lees, en ’n brandmuurreël wat hierdie installasie toegang daartoe gee."
+            "connectwise-psa-csv": "’n SQL Server-aanmeldrekening wat die ConnectWise-databasis mag lees, en ’n brandmuurreël wat hierdie installasie toegang daartoe gee.",
+            "halopsa-rest": "’n HaloPSA-API-toepassing wat ’n kliënt-ID en geheim gebruik, slegs leestoestemmings het en gekoppel is aan ’n agent wat alle kliënte en ondersteuningskaartjies kan sien."
           },
           "addresses": "Die bron moet verbindings vanaf hierdie adresse aanvaar:",
           "addressesNote": "Dit is die adresse waarvandaan invoere tans verbind. Hulle kan verander nadat hierdie installasie bygewerk is. As kopiëring dus geweier word, laat die adres in die foutboodskap toe en probeer weer.",
@@ -3437,6 +3459,19 @@
             "encryptionMandatory": "Onderhandelde enkripsie",
             "trustServerCertificate": "Aanvaar ’n sertifikaat waarvan hierdie bediener nie die egtheid kan bewys nie",
             "trustServerCertificateHelp": "Laat dit af, tensy die databasis ’n sertifikaat gebruik wat deur geen sertifikaatowerheid onderteken is nie. Die verbinding bly in albei gevalle geënkripteer, maar ’n ongeverifieerde sertifikaat kan nie bewys watter bediener geantwoord het nie."
+          },
+          "halopsa": {
+            "baseUrl": "Hulpbronbediener",
+            "baseUrlHelp": "In HaloPSA onder Config > Integrations > Halo API. Die adres eindig gewoonlik op /api.",
+            "authUrl": "Magtigingsbediener",
+            "authUrlHelp": "Op dieselfde bladsy in HaloPSA. Die adres eindig gewoonlik op /auth.",
+            "tenant": "Huurder",
+            "tenantHelp": "Nodig vir ’n rekening wat HaloPSA huisves. Laat dit leeg vir u eie bediener.",
+            "clientId": "Kliënt-ID",
+            "clientIdHelp": "Van ’n API-toepassing in HaloPSA wat met ’n kliënt-ID en geheim aanmeld. Gee dit slegs leestoestemmings.",
+            "clientSecret": "Kliëntgeheim",
+            "scope": "Omvang",
+            "scopeHelp": "Laat dit soos dit is, tensy HaloPSA dit weier."
           }
         },
         "section": {

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { paymentRuleCompatibility, fileTermRule } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import { paymentTermsLabels } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
 import { MoreVertical } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
@@ -85,10 +86,16 @@ export function AccountingMappingModuleView({
           )
         : result.algaEntities;
 
+      const paymentLabels = module.algaEntityType === 'payment_term'
+        ? paymentTermsLabels(tBilling)
+        : null;
       const labeledEntities = module.algaEntityType === 'payment_term'
-        ? algaEntities.map(term => term.active === false
-          ? { ...term, name: `${term.name} (${tBilling('namedTerms.archived', { defaultValue: 'Archived' })})` }
-          : term)
+        ? algaEntities.map(term => {
+            const baseName = paymentLabels?.[term.id] ?? term.name;
+            return term.active === false
+              ? { ...term, name: `${baseName} (${tBilling('namedTerms.archived', { defaultValue: 'Archived' })})` }
+              : { ...term, name: baseName };
+          })
         : algaEntities;
       setAlgaOptions(labeledEntities);
       setExternalOptions(result.externalEntities);

@@ -34,8 +34,9 @@ export async function GET(
       const job = await tenantDb(knex, user.tenant!)
         .table('migration_jobs')
         .where({ migration_job_id: jobId })
-        .first('source_file_ids', 'source_file_id', 'source_type', 'source_system', 'price_book_id');
-      if (!job) return NextResponse.json({ error: 'AMP_SOURCE_FILES_UNKNOWN' }, { status: 404 });
+        .first('source_file_ids', 'source_file_id', 'source_type', 'source_system', 'price_book_id', 'records_import');
+      // A records import's file may name records this caller cannot see.
+      if (!job || job.records_import) return NextResponse.json({ error: 'AMP_SOURCE_FILES_UNKNOWN' }, { status: 404 });
       const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
       const ids = new Set<string>([
         ...(Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string') : []),

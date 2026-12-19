@@ -17,6 +17,9 @@ import TeamAvatar from './TeamAvatar';
 import { useTranslation } from '../lib/i18n/client';
 import { truncateTeamDescription } from '../lib/utils';
 
+/** The user fields the picker reads; a full `IUser` satisfies it, and so does a narrow picker DTO. */
+export type MultiUserAndTeamPickerUser = Pick<IUser, 'user_id' | 'first_name' | 'last_name' | 'tenant' | 'user_type' | 'is_inactive'>;
+
 /**
  * A caller-supplied pseudo-option pinned above the user list (next to "Unassigned"). Its `value` lives in
  * the picker's `values` alongside user ids; the picker attaches no meaning to it.
@@ -35,7 +38,7 @@ interface MultiUserAndTeamPickerProps {
   values: string[];
   onValuesChange: (values: string[]) => void;
   size?: 'sm' | 'lg';
-  users: IUser[];
+  users: MultiUserAndTeamPickerUser[];
   getUserAvatarUrlsBatch?: GetUserAvatarUrlsBatch;
   getTeamAvatarUrlsBatch?: GetTeamAvatarUrlsBatch;
   loading?: boolean;

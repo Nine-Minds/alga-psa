@@ -178,11 +178,43 @@ describe('contract reports CSV', () => {
     // Minor units are converted once, in the builder, so the file matches the screen.
     expect(csv).toContain('Fixed MRR (USD),4500');
     expect(csv).toContain('YTD Revenue (USD),12000');
-    expect(csv).toContain('Managed Care,Acme,USD,2500,9000,active');
-    expect(csv).toContain('Backup Plus,Globex,2027-01-31,57,USD,800');
+    expect(csv).toContain('Managed Care,Acme,USD,2500,Fixed,9000,Active');
+    expect(csv).toContain('Backup Plus,Globex,2027-01-31,57,USD,800,Fixed');
     expect(csv).toContain('Block 20,Acme,20,13,7,65,0');
     expect(csv).toContain('Globex,10,4,6');
     expect(buildContractReportsCsv(data, t).filename).toBe('contract-reports');
+  });
+
+  /**
+   * The amount column alone lies about usage billing: a purely usage-billed
+   * contract has a fixed recurring of zero. The screen and the print view both
+   * label it, so the emailed file must too.
+   */
+  it('names the billing basis of usage-billed contracts and repeats the MRR caveat', () => {
+    const usage = {
+      ...data,
+      revenueData: [
+        { ...data.revenueData[0], contract_name: 'Usage Only', monthly_recurring: 0, has_variable_usage: true },
+        { ...data.revenueData[0], contract_name: 'Mixed', has_variable_usage: true },
+      ],
+      expirationData: [{ ...data.expirationData[0], monthly_value: 0, has_variable_usage: true }],
+    } as unknown as Parameters<typeof buildContractReportsCsv>[0];
+
+    const csv = toCsv(buildContractReportsCsv(usage, t));
+
+    expect(csv).toContain('Usage Only,Acme,USD,0,Variable usage,9000,Active');
+    expect(csv).toContain('Mixed,Acme,USD,2500,Fixed + variable usage,9000,Active');
+    expect(csv).toContain('Backup Plus,Globex,2027-01-31,57,USD,0,Variable usage');
+    expect(csv).toContain('1 active contracts also bill variable usage (not included),1');
+  });
+
+  it('leaves the usage caveat out when no contract bills usage', () => {
+    const noUsage = {
+      ...data,
+      summary: { ...data.summary, variableUsageContractCount: 0 },
+    } as unknown as Parameters<typeof buildContractReportsCsv>[0];
+
+    expect(toCsv(buildContractReportsCsv(noUsage, t))).not.toContain('also bill variable usage');
   });
 });
 
@@ -230,6 +262,61 @@ describe('profitability CSV', () => {
 
   it('names the file after the range it was read with', () => {
     expect(buildProfitabilityCsv(data, range, t).filename).toBe('profitability-2026-11-01-2026-11-30');
+  });
+
+  /** The screen and the print view both end on tickets; the attachment used to drop them. */
+  it('exports the ticket rows with their attribution', () => {
+    const withTickets = {
+      ...data,
+      tickets: [{
+        ...metrics,
+        ticketId: 't1',
+        ticketNumber: '1042',
+        title: 'Mail flow',
+        clientId: 'c1',
+        clientName: 'Acme',
+        attribution: 'allocated',
+        billableMinutes: 390,
+        uncosted: true,
+      }],
+    } as unknown as Parameters<typeof buildProfitabilityCsv>[0];
+
+    const csv = toCsv(buildProfitabilityCsv(withTickets, range, t));
+
+    expect(csv).toContain('Tickets');
+    expect(csv).toContain('#1042 Mail flow,Acme,5000,2000,500,2500,50,6.5,Allocated (uncosted)');
+  });
+
+  /**
+   * Names the product invented are translated through their key; a name the
+   * customer chose is printed as it stands, even when it reads like ours.
+   */
+  it('translates invented client and agreement names but never customer names', () => {
+    const translate = (key: string, options?: Record<string, unknown> | string) =>
+      typeof options === 'string' ? options : `de:${key}`;
+    const invented = {
+      ...data,
+      clients: [
+        { ...metrics, clientId: null, clientName: 'No client', clientNameKey: 'contractReports.profitability.fallbacks.noClient' },
+        { ...metrics, clientId: 'c9', clientName: 'No client' },
+      ],
+      agreements: [{
+        ...metrics,
+        clientId: 'c1',
+        clientName: 'Acme',
+        contractName: 'Ad-hoc / manual',
+        contractNameKey: 'contractReports.profitability.fallbacks.adHocAgreement',
+        rowType: 'ad_hoc',
+        lines: [],
+      }],
+      tickets: [],
+    } as unknown as Parameters<typeof buildProfitabilityCsv>[0];
+
+    const csv = toCsv(buildProfitabilityCsv(invented, range, translate));
+
+    expect(csv).toContain('de:contractReports.profitability.fallbacks.noClient,5000');
+    expect(csv).toContain('No client,5000');
+    expect(csv).toContain('de:contractReports.profitability.fallbacks.adHocAgreement,5000');
   });
 });
 

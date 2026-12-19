@@ -632,6 +632,14 @@
       "attachments_other": "{{count}} załącznika",
       "show": "Pokaż oryginalną wiadomość e-mail",
       "hide": "Ukryj oryginalną wiadomość e-mail"
+    },
+    "timeLog": {
+      "logTime": "Zarejestruj czas",
+      "remove": "Nie rejestruj czasu",
+      "fromStopwatch": "Ze stopera. Opublikowanie go zatrzyma.",
+      "fromTicketView": "Czas spędzony na tym zgłoszeniu. W razie potrzeby zmień go.",
+      "chip": "Czas zarejestrowany z tym komentarzem",
+      "unavailableScheduled": "Nie można zarejestrować czasu z zaplanowanym komentarzem"
     }
   },
   "responseState": {
@@ -2132,7 +2140,8 @@
       "hr": "godz.",
       "hrs": "godz.",
       "min": "min"
-    }
+    },
+    "fromComment": "Z komentarza"
   },
   "liveUpdates": {
     "editing": {
