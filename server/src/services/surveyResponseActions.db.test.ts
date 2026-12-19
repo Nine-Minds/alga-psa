@@ -14,6 +14,11 @@ vi.mock('@alga-psa/db', async () => {
     },
   };
 });
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({ reportAccessRefusal: async () => null }));
+const viewerScope = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/reporting/lib/reports/clientScope/reportClientScope', () => ({
+  resolveReportClientScope: viewerScope,
+}));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => state.trx }));
 vi.mock('@alga-psa/auth', () => ({ localizeActionError: async (error: unknown) => error, withAuth: (fn: any) => (...args: any[]) => fn({}, { tenant: state.tenant }, ...args) }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
@@ -234,7 +239,16 @@ describe.each(['ticket', 'project'] as const)('%s survey response persistence', 
     expect((await SurveyAnalyticsService.getResponsesPage(state.trx!, f.tenant, { filters: { technicianId: randomUUID() } })).totalCount).toBe(0);
     expect((await SurveyAnalyticsService.getResponsesPage(state.trx!, f.otherTenant)).totalCount).toBe(0);
     state.tenant = f.tenant;
+    viewerScope.mockResolvedValue({ narrowed: false });
     expect((await getSurveyFilterOptions()).technicians).toEqual([{ value: userId, label: 'Report Agent' }]);
+    viewerScope.mockResolvedValueOnce({
+      narrowed: true,
+      narrowTable(query: Knex.QueryBuilder, root: string, passthrough: string[]) {
+        if (!passthrough.includes(root)) query.where('sr.client_id', randomUUID());
+        return { ok: true };
+      },
+    });
+    expect((await getSurveyFilterOptions()).technicians).toEqual([]);
     await state.trx!('users').where({ user_id: userId }).update({ tenant: f.otherTenant });
     expect((await SurveyAnalyticsService.getResponsesPage(state.trx!, f.tenant)).items[0].technicianName).toBeNull();
     expect((await getSurveyFilterOptions()).technicians).toEqual([]);

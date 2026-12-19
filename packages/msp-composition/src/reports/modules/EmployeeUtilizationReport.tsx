@@ -1,5 +1,6 @@
 'use client';
 
+import { reportPersonName } from '@alga-psa/reporting/lib/reportLabels';
 import { useEffect, useMemo, useState } from 'react';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -75,7 +76,7 @@ export default function EmployeeUtilizationView({ range, onWindowLoaded }: { ran
 
   type ByUserRow = (typeof report.byUser)[number];
   const byUserColumns: PrintableTableColumn<ByUserRow>[] = [
-    { key: 'name', header: t('reportsPage.table.user', { defaultValue: 'User' }), render: (row) => row.name },
+    { key: 'name', header: t('reportsPage.table.user', { defaultValue: 'User' }), render: (row) => reportPersonName(row, t) },
     { key: 'worked', header: t('reportsPage.table.workedHours', { defaultValue: 'Worked hours' }), render: (row) => formatHours(row.workedHours) },
     {
       key: 'capacity',
@@ -122,7 +123,7 @@ export default function EmployeeUtilizationView({ range, onWindowLoaded }: { ran
                 ) : (
                   report.byUser.map((row) => (
                     <tr key={row.userId}>
-                      <td className="px-4 py-3 font-medium text-[rgb(var(--color-text-900))]">{row.name}</td>
+                      <td className="px-4 py-3 font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(row, t)}</td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{formatHours(row.workedHours)}</td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">
                         {formatCapacity(row.capacityHours)}
@@ -212,7 +213,7 @@ export function buildCsv(report: EmployeeUtilizationReport, t: TranslateFn): Csv
           t('reportsPage.table.utilization', { defaultValue: 'Utilization' }),
         ],
         rows: report.byUser.map((row) => [
-          row.name,
+          reportPersonName(row, t),
           row.workedHours,
           row.billableHours,
           row.entries,
