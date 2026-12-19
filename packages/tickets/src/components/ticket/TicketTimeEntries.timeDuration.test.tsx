@@ -112,7 +112,7 @@ describe('TicketTimeEntries worked duration and billability', () => {
     );
     fireEvent.click(await screen.findByTestId('time-time-entries-others-toggle'));
     expect(screen.getAllByText('From comment')).toHaveLength(1);
-    fireEvent.click(screen.getByTestId('time-mine-own-non-billable-comment-link'));
+    fireEvent.click(screen.getByRole('button', { name: 'From comment' }));
     expect(onOpenSourceComment).toHaveBeenCalledWith('comment-1');
   });
 });

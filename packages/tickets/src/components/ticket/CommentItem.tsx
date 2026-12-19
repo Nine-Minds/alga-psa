@@ -730,8 +730,9 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   />
                 )}
                 {timeEntries.map((entry, index) => {
+                  const chipId = `${commentId}-time-chip${index > 0 ? `-${index + 1}` : ''}`;
                   const chipProps = {
-                    ...withDataAutomationId({ id: `${commentId}-time-chip${index > 0 ? `-${index + 1}` : ''}` }),
+                    ...withDataAutomationId({ id: chipId }),
                     className: 'inline-flex shrink-0 items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]',
                     title: t('conversation.timeLog.chip', 'Time logged with this comment'),
                   };
@@ -746,12 +747,16 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     </>
                   );
                   return onOpenTimeEntry && currentUserId && conversation.user_id === currentUserId ? (
-                    <button key={entry.entry_id} type="button" {...chipProps}
-                      className={`${chipProps.className} hover:underline`}
+                    <Button
+                      key={entry.entry_id}
+                      id={chipId}
+                      variant="link"
+                      title={chipProps.title}
+                      className={`${chipProps.className} h-auto`}
                       onClick={() => onOpenTimeEntry(entry.entry_id)}
                     >
                       {label}
-                    </button>
+                    </Button>
                   ) : (
                     <span key={entry.entry_id} {...chipProps}>{label}</span>
                   );

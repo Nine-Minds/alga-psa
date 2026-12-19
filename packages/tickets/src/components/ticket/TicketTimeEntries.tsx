@@ -5,6 +5,7 @@ import { Clock, ChevronDown, ChevronRight, EyeOff, Pencil, Trash2 } from 'lucide
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useContentCardVariant } from '@alga-psa/ui/components';
 import { useSchedulingCallbacks } from '@alga-psa/ui/context';
 import { formatMinutesAsHoursAndMinutes, getUserTimeZone, workedMinutes } from '@alga-psa/core';
@@ -437,14 +438,14 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
         </div>
       )}
       {entry.source_comment_id && onOpenSourceComment && (
-        <button
-          {...withDataAutomationId({ id: `${id}-comment-link` })}
-          type="button"
+        <Button
+          id={`${id}-comment-link`}
+          variant="link"
           onClick={() => onOpenSourceComment(entry.source_comment_id!)}
-          className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+          className="h-auto p-0 text-xs font-medium text-[rgb(var(--color-primary-600))]"
         >
           {t('timeEntries.fromComment', 'From comment')}
-        </button>
+        </Button>
       )}
     </li>
   );
