@@ -653,9 +653,10 @@ function shortenOversizedText(rows: AmpPackageRows, exclude: WorkspaceExclude): 
         });
       }
     }
-    for (const [field, count] of shortened) {
-      exclude('deferred', `${count} ${table}.${field} value(s) were longer than the format allows and were shortened.`,
-        { code: 'TEXT_SHORTENED', entity: table, count, fields: field });
+    if (shortened.size) {
+      const count = [...shortened.values()].reduce((total, values) => total + values, 0), names = [...shortened.keys()].join(',');
+      exclude('deferred', `${count} ${table} value(s) (${names}) were longer than the format allows and were shortened.`,
+        { code: 'TEXT_SHORTENED', entity: table, count, fields: names });
     }
   }
   if (diagnostics.length > 0) {

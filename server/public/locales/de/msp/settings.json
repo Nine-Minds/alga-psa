@@ -2730,9 +2730,9 @@
         "FOLDER_RULE_UNCLASSIFIED": "Eine Ablageregel für kommerzielle oder nicht klassifizierte Inhalte wurde ausgelassen.",
         "THREAD_WITHOUT_ROOT": "Konversationsangaben ohne exportierte erste Nachricht wurden ausgelassen; die Nachrichten selbst reisen mit.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} Inhaltsfeld(er) über der übertragbaren Größe wurden ausgelassen. Die Datensätze selbst reisen mit.",
-        "TEXT_SHORTENED": "{{entity}}: {{count}} Wert(e) von {{fields}} waren länger, als das Format zulässt, und wurden gekürzt. Die Datensätze selbst reisen mit.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} Wert(e) waren länger, als das Format zulässt, und wurden gekürzt. Die Datensätze selbst reisen mit.",
         "PARENT_UNAVAILABLE": "{{entity}}: Datensätze, deren erforderlicher übergeordneter Datensatz nicht in diesem Export enthalten ist, wurden ausgelassen.",
-        "REFERENCE_CLEARED": "{{entity}}: Die Verknüpfung {{fields}} wurde entfernt, weil ihr Ziel nicht in diesem Export enthalten ist. Die Datensätze selbst wandern mit.",
+        "REFERENCE_CLEARED": "{{entity}}: Die Verknüpfung mit „{{target}}“ wurde entfernt, weil ihr Ziel nicht in diesem Export enthalten ist. Die Datensätze selbst wandern mit.",
         "RECORDS_NOT_CARRIED": "{{entity}}: nicht Teil dieses Exports. Diese Datensätze bleiben in diesem Arbeitsbereich.",
         "DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden ohne diese Angaben übertragen: {{fields}}.",
         "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}"
@@ -2781,6 +2781,7 @@
         "workflow_data": "Workflow-Zeitpläne und gespeicherte Daten",
         "extensions": "Installierte Erweiterungen und ihre Daten",
         "monitoring_alerts": "Überwachungswarnungen und Warnregeln",
+        "marketplace_renewals": "Regeln für Marketplace-Verlängerungsfristen",
         "webhooks": "Webhooks"
       },
       "uncarriedDetails": {

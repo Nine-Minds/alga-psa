@@ -1002,5 +1002,23 @@
     "prdRefs": [
       "FR56"
     ]
+  },
+  {
+    "id": "F112",
+    "description": "Name a cleared link by the record type it pointed at and report shortened text once per record type, so no column name reaches the Exports screen in any locale",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR57"
+    ]
+  },
+  {
+    "id": "F113",
+    "description": "Declare marketplace renewal window rules as an area a transfer may go ahead without",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR58"
+    ]
   }
 ]

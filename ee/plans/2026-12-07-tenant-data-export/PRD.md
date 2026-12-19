@@ -632,3 +632,12 @@ rates. Purchase orders, vendor bills and stock are refused too. The full list is
   its catalog rows unchanged: name, description, unit and active state, without rates, SKU or cost.
 - FR56. A quote's link to an opportunity is an acceptable omission like the opportunity itself. It
   is declared as a quote detail and does not block a transfer.
+
+## Review round: exclusion wording and renewal rules (2026-12-19)
+
+- FR57. No exclusion sentence shows a column name. A cleared link is named by the record type it
+  pointed at, in the reader's language. Shortened text is reported once per record type, with the
+  total; the package diagnostics still name the field and the record.
+- FR58. Marketplace renewal window rules are declared as their own area and do not block a transfer.
+  They hold lead times for workflow triggers, not money, and refer to marketplace connections that
+  are set up again at the destination.

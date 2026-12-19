@@ -1303,5 +1303,23 @@
       "F111"
     ],
     "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T138",
+    "description": "Unit: in all 12 locales, the cleared-link sentence for every optional AMP link and the shortened-text sentence show translated record types and no column name.",
+    "implemented": true,
+    "featureIds": [
+      "F112"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T139",
+    "description": "DB, Enterprise schema: a tenant with a renewal window rule declares it, and the transfer preflight reports no blocking exclusion.",
+    "implemented": true,
+    "featureIds": [
+      "F113"
+    ],
+    "commitGroup": "transfer-billing-spec"
   }
 ]

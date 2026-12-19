@@ -1,5 +1,5 @@
 import type { AssetTypeFieldKind } from '@alga-psa/types';
-import type { AmpAuxiliaryTable, AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_ENTITY_REFERENCES, type AmpAuxiliaryTable, type AmpEntityType } from '@alga-psa/migration-spec';
 import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_UPLOAD_ERROR_CODES,
@@ -1634,9 +1634,9 @@ export const EXPORT_EXCLUSION_COPY = {
   FOLDER_RULE_UNCLASSIFIED: 'A filing rule for commercial or unclassified content was left out.',
   THREAD_WITHOUT_ROOT: 'Conversation details with no exported first message were left out; the messages themselves travel.',
   CONTENT_TOO_LARGE: '{{entity}}: {{count}} content field(s) over the transferable size were left out. The records themselves travel.',
-  TEXT_SHORTENED: '{{entity}}: {{count}} value(s) of {{fields}} were longer than the format allows and were shortened. The records themselves travel.',
+  TEXT_SHORTENED: '{{entity}}: {{count}} value(s) were longer than the format allows and were shortened. The records themselves travel.',
   PARENT_UNAVAILABLE: '{{entity}}: records whose required parent is not in this export were left out.',
-  REFERENCE_CLEARED: '{{entity}}: the link {{fields}} was cleared because its target is not in this export. The records themselves travel.',
+  REFERENCE_CLEARED: '{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.',
 };
 
 const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
@@ -1654,14 +1654,23 @@ function detailNames(fields: string, translate: MigrationTranslate): string {
     : field).join(', ');
 }
 
+/** What a cleared link pointed at; the column itself means nothing to a reader. */
+function clearedLinkTarget(exclusion: TenantExportExclusion): AmpEntityType | undefined {
+  const entity = exclusion.entity as AmpEntityType;
+  return Object.hasOwn(AMP_ENTITY_REFERENCES, entity)
+    ? AMP_ENTITY_REFERENCES[entity].find(edge => edge.column === exclusion.fields)?.targetTable : undefined;
+}
+
 export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, translate: MigrationTranslate): string {
   const code = exclusion.code;
   const known = code != null && Object.hasOwn(EXPORT_EXCLUSION_COPY, code);
+  const target = code === 'REFERENCE_CLEARED' ? clearedLinkTarget(exclusion) : undefined;
   const complete =
     known &&
     (!COUNTED_EXCLUSIONS.has(code!) || exclusion.count != null) &&
     (!ENTITY_EXCLUSIONS.has(code!) || Boolean(exclusion.entity)) &&
-    (!['REFERENCE_CLEARED', 'TEXT_SHORTENED', 'DETAILS_NOT_CARRIED'].includes(code!) || Boolean(exclusion.fields));
+    (code !== 'REFERENCE_CLEARED' || target != null) &&
+    (code !== 'DETAILS_NOT_CARRIED' || Boolean(exclusion.fields));
   // An unknown or incomplete code would otherwise render the package's own
   // English prose to a reader in another language. Say what is known instead,
   // and keep the producer's statement alongside it rather than as the message.
@@ -1675,7 +1684,8 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
     defaultValue: EXPORT_EXCLUSION_COPY[code as keyof typeof EXPORT_EXCLUSION_COPY],
     count: exclusion.count,
     entity: exclusion.entity ? exclusionSubject(exclusion.entity, translate) : undefined,
-    fields: code === 'DETAILS_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : exclusion.fields,
+    fields: code === 'DETAILS_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : undefined,
+    target: target ? migrationEntityLabel(target, translate) : undefined,
   });
   // A bare count needs no copy of its own: the statement already reads as one line.
   return (exclusion.occurrences ?? 1) > 1 ? `${message} (${exclusion.occurrences})` : message;

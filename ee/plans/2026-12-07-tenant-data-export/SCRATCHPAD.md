@@ -1697,3 +1697,24 @@ Community + Enterprise; export handler 11; unit migrations 1,089 without its `*.
 
 A full transfer still refuses a tenant with products, contract templates or presets, discounts,
 materials, custom layouts, bucket usage, purchasing or stock. Many MSP tenants have at least one.
+
+## Round: exclusion wording and renewal rules (2026-12-19)
+
+`origin/main` at `0696347e76` is merged (7 commits). The one conflict was the tenant table count in
+the Temporal manifest test; it is 712 now.
+
+1. **Column names inside translated sentences: confirmed.** A cleared link now names the record type
+   it pointed at ("the link to “Services” was cleared"). Shortened text drops the field name and is
+   one statement per record type, because the screen collapses identical lines (FR57).
+2. **`marketplace_renewal_window_rules` had no decision: confirmed.** It is its own area, declared and
+   acceptable (FR58). It holds lead times, no money, so it does not join the pricing area that blocks.
+
+**Evidence**, on the merged tree, two private Postgres 16 servers:
+
+- transfer suites: 31 passed on Community and 31 on Community + Enterprise; export handler 11; six
+  `*.db.test.ts` files of the unit migrations folder, on Community + Enterprise
+- unit migrations, settings, jobs and maintenance fan-out: 1,594 passed without those database files
+- Temporal table manifest 13; `test:i18n` exit 0; migration lint clean; `jobs`, `server` and the
+  Temporal worker typecheck
+
+**Not run:** Citus, a live pg-boss runner, two separately deployed installations.

@@ -110,6 +110,7 @@ export const ACCEPTABLE_AREAS = {
   extensions: { label: 'Installed extensions and their data', tables: [
     'tenant_extension_install', 'tenant_extension_schedule', 'extension_storage', 'ext_storage_records', 'storage_records'] },
   monitoring_alerts: { label: 'Monitoring alerts and alert rules', tables: ['rmm_alerts', 'rmm_alert_rules', 'rmm_maintenance_windows'] },
+  marketplace_renewals: { label: 'Marketplace renewal window rules', tables: ['marketplace_renewal_window_rules'] },
   webhooks: { label: 'Webhooks', tables: ['webhooks', 'inbound_webhooks'] },
 } as const satisfies Record<string, UncarriedArea>;
 

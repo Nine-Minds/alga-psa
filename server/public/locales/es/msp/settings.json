@@ -2730,9 +2730,9 @@
         "FOLDER_RULE_UNCLASSIFIED": "Se omitió una regla de archivado para contenido comercial o sin clasificar.",
         "THREAD_WITHOUT_ROOT": "Se omitieron los datos de conversaciones sin un primer mensaje exportado; los mensajes en sí viajan en la exportación.",
         "CONTENT_TOO_LARGE": "{{entity}}: se omitieron {{count}} campo(s) de contenido que superan el tamaño transferible. Los registros en sí viajan en la exportación.",
-        "TEXT_SHORTENED": "{{entity}}: {{count}} valor(es) de {{fields}} superaban la longitud que admite el formato y se acortaron. Los registros en sí viajan en la exportación.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} valor(es) superaban la longitud que admite el formato y se acortaron. Los registros en sí viajan en la exportación.",
         "PARENT_UNAVAILABLE": "{{entity}}: se omitieron los registros cuyo registro superior obligatorio no está en esta exportación.",
-        "REFERENCE_CLEARED": "{{entity}}: se borró el vínculo {{fields}} porque su destino no está en esta exportación. Los registros en sí viajan.",
+        "REFERENCE_CLEARED": "{{entity}}: se borró el vínculo con «{{target}}» porque su destino no está en esta exportación. Los registros en sí viajan.",
         "RECORDS_NOT_CARRIED": "{{entity}}: no forma parte de esta exportación. Estos registros permanecen en este espacio de trabajo.",
         "DETAILS_NOT_CARRIED": "{{entity}}: los registros viajan sin estos datos: {{fields}}.",
         "unknown": "Este paquete informa de una exclusión que esta versión no describe: {{detail}}"
@@ -2781,6 +2781,7 @@
         "workflow_data": "Programaciones de flujos de trabajo y datos almacenados",
         "extensions": "Extensiones instaladas y sus datos",
         "monitoring_alerts": "Alertas de supervisión y reglas de alerta",
+        "marketplace_renewals": "Reglas de plazos de renovación del marketplace",
         "webhooks": "Webhooks"
       },
       "uncarriedDetails": {

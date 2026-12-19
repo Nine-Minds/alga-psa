@@ -2730,9 +2730,9 @@
         "FOLDER_RULE_UNCLASSIFIED": "Une règle de classement pour du contenu commercial ou non classé a été laissée de côté.",
         "THREAD_WITHOUT_ROOT": "Les informations de conversation sans premier message exporté ont été laissées de côté ; les messages eux-mêmes sont inclus.",
         "CONTENT_TOO_LARGE": "{{entity}} : {{count}} champ(s) de contenu dépassant la taille transférable ont été laissés de côté. Les enregistrements eux-mêmes sont inclus.",
-        "TEXT_SHORTENED": "{{entity}} : {{count}} valeur(s) de {{fields}} dépassaient la longueur admise par le format et ont été raccourcies. Les enregistrements eux-mêmes sont inclus.",
+        "TEXT_SHORTENED": "{{entity}} : {{count}} valeur(s) dépassaient la longueur admise par le format et ont été raccourcies. Les enregistrements eux-mêmes sont inclus.",
         "PARENT_UNAVAILABLE": "{{entity}} : les enregistrements dont l’enregistrement parent obligatoire ne figure pas dans cet export ont été laissés de côté.",
-        "REFERENCE_CLEARED": "{{entity}} : le lien {{fields}} a été effacé car sa cible ne figure pas dans cet export. Les enregistrements eux-mêmes voyagent.",
+        "REFERENCE_CLEARED": "{{entity}} : le lien vers « {{target}} » a été effacé car sa cible ne figure pas dans cet export. Les enregistrements eux-mêmes voyagent.",
         "RECORDS_NOT_CARRIED": "{{entity}} : ne fait pas partie de cet export. Ces enregistrements restent dans cet espace de travail.",
         "DETAILS_NOT_CARRIED": "{{entity}} : les enregistrements sont exportés sans ces informations : {{fields}}.",
         "unknown": "Ce paquet signale une exclusion que cette version ne décrit pas : {{detail}}"
@@ -2781,6 +2781,7 @@
         "workflow_data": "Planifications de workflows et données stockées",
         "extensions": "Extensions installées et leurs données",
         "monitoring_alerts": "Alertes de supervision et règles d’alerte",
+        "marketplace_renewals": "Règles de délai de renouvellement du marketplace",
         "webhooks": "Webhooks"
       },
       "uncarriedDetails": {

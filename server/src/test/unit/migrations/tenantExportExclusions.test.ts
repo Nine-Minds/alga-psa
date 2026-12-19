@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { summarizeExclusions } from '@alga-psa/jobs/handlers/tenantExportHandler';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
@@ -8,6 +10,7 @@ import {
   exportFailureMessage,
 } from '@/components/settings/migrations/migrationUi';
 import type { TenantExportFailureCode } from '@/lib/migrations/types';
+import { AMP_ENTITY_REFERENCES } from '@alga-psa/migration-spec';
 import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 import englishSettings from '../../../../public/locales/en/msp/settings.json';
 
@@ -85,10 +88,11 @@ describe('the sentence an admin reads', () => {
   it('translates every code the exporter can emit', () => {
     for (const code of Object.keys(EXPORT_EXCLUSION_COPY)) {
       const message = exportExclusionDetailMessage(
-        { reason: 'deferred', detail: 'server prose', code, entity: 'tickets', count: 4, fields: 'tax_region' },
+        { reason: 'deferred', detail: 'server prose', code, entity: 'invoice_charges', count: 4, fields: code === 'DETAILS_NOT_CARRIED' ? 'due_date' : 'service_package_record_id' },
         translate
       );
-      expect(message, code).not.toBe('server prose');
+      expect(message, code).not.toContain('server prose');
+      expect(message, code).not.toMatch(/[a-z]_[a-z]/);
       expect(message, code).not.toContain('{{');
     }
   });
@@ -103,10 +107,35 @@ describe('the sentence an admin reads', () => {
     const say = (code: string, entity: string, fields?: string) => exportExclusionDetailMessage({ reason: 'deferred', detail: 'server prose', code, entity, fields }, translate);
     expect(say('RECORDS_NOT_CARRIED', 'tags')).toBe('Tags: not part of this export. These records stay in this workspace.');
     expect(say('DETAILS_NOT_CARRIED', 'tickets', 'due_date,team')).toBe('Tickets: the records travel without these details: due date, assigned team.');
+    expect(say('REFERENCE_CLEARED', 'invoice_charges', 'service_package_record_id'))
+      .toBe('Invoice charges: the link to “Services” was cleared because its target is not in this export. The records themselves travel.');
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'discounts')).toMatch(/^Discounts: /);
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'quote_activities')).toMatch(/^Quote activity: /);
     // An export made before areas existed stored the table.
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'sales_order_lines')).toMatch(/^Sales orders: /);
+  });
+
+  // Every locale, because a sentence that still interpolates the column shows it only there.
+  it.each(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])('keeps columns out of the cleared-link and shortened-text sentences in %s', locale => {
+    const settings = JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${locale}/msp/settings.json`), 'utf8'));
+    const localized = ((key: string, options?: Record<string, unknown>) => {
+      const copy = key.split('.').reduce((node, part) => node?.[part], settings);
+      expect(copy, key).toBeTypeOf('string');
+      return copy.replace(/\{\{(\w+)\}\}/g, (_match: string, name: string) => String(options?.[name] ?? `{{${name}}}`));
+    }) as never;
+    const say = (exclusion: { code: string; entity: string; fields: string; count?: number }) =>
+      exportExclusionDetailMessage({ reason: 'deferred', detail: 'server prose', ...exclusion }, localized);
+    const { invoice_charges: charges, services, tickets } = settings.importExport.migration.entities;
+
+    const cleared = say({ code: 'REFERENCE_CLEARED', entity: 'invoice_charges', fields: 'service_package_record_id' });
+    expect(cleared).toContain(charges);
+    expect(cleared).toContain(services);
+    const shortened = say({ code: 'TEXT_SHORTENED', entity: 'tickets', count: 2, fields: 'title,custom_summary' });
+    expect(shortened).toContain(tickets);
+    expect(shortened).toContain('2');
+    const links = Object.entries(AMP_ENTITY_REFERENCES).flatMap(([entity, edges]) =>
+      edges.filter(edge => !edge.required).map(edge => say({ code: 'REFERENCE_CLEARED', entity, fields: edge.column })));
+    for (const message of [...links, shortened]) expect(message).not.toMatch(/\{\{|[a-z]_[a-z]|\btitle\b|server prose/);
   });
 
   it('has copy for every area and detail', () => {

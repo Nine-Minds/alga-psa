@@ -2730,9 +2730,9 @@
         "FOLDER_RULE_UNCLASSIFIED": "A filing rule for commercial or unclassified content was left out.",
         "THREAD_WITHOUT_ROOT": "Conversation details with no exported first message were left out; the messages themselves travel.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} content field(s) over the transferable size were left out. The records themselves travel.",
-        "TEXT_SHORTENED": "{{entity}}: {{count}} value(s) of {{fields}} were longer than the format allows and were shortened. The records themselves travel.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} value(s) were longer than the format allows and were shortened. The records themselves travel.",
         "PARENT_UNAVAILABLE": "{{entity}}: records whose required parent is not in this export were left out.",
-        "REFERENCE_CLEARED": "{{entity}}: the link {{fields}} was cleared because its target is not in this export. The records themselves travel.",
+        "REFERENCE_CLEARED": "{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.",
         "RECORDS_NOT_CARRIED": "{{entity}}: not part of this export. These records stay in this workspace.",
         "DETAILS_NOT_CARRIED": "{{entity}}: the records travel without these details: {{fields}}.",
         "unknown": "This package reports an exclusion this version does not describe: {{detail}}"
@@ -2781,6 +2781,7 @@
         "workflow_data": "Workflow schedules and stored data",
         "extensions": "Installed extensions and their data",
         "monitoring_alerts": "Monitoring alerts and alert rules",
+        "marketplace_renewals": "Marketplace renewal window rules",
         "webhooks": "Webhooks"
       },
       "uncarriedDetails": {

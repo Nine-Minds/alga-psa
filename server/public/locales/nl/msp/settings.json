@@ -2730,9 +2730,9 @@
         "FOLDER_RULE_UNCLASSIFIED": "Een opslagregel voor commerciële of niet-geclassificeerde inhoud is weggelaten.",
         "THREAD_WITHOUT_ROOT": "Gespreksgegevens zonder geëxporteerd eerste bericht zijn weggelaten; de berichten zelf reizen mee.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} inhoudsveld(en) boven de overdraagbare grootte zijn weggelaten. De records zelf reizen mee.",
-        "TEXT_SHORTENED": "{{entity}}: {{count}} waarde(n) van {{fields}} waren langer dan het formaat toestaat en zijn ingekort. De records zelf reizen mee.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} waarde(n) waren langer dan het formaat toestaat en zijn ingekort. De records zelf reizen mee.",
         "PARENT_UNAVAILABLE": "{{entity}}: records waarvan het verplichte bovenliggende record niet in deze export zit, zijn weggelaten.",
-        "REFERENCE_CLEARED": "{{entity}}: de koppeling {{fields}} is gewist omdat het doel niet in deze export zit. De records zelf reizen mee.",
+        "REFERENCE_CLEARED": "{{entity}}: de koppeling met ‘{{target}}’ is gewist omdat het doel niet in deze export zit. De records zelf reizen mee.",
         "RECORDS_NOT_CARRIED": "{{entity}}: geen onderdeel van deze export. Deze records blijven in deze werkruimte.",
         "DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee zonder deze gegevens: {{fields}}.",
         "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}"
@@ -2781,6 +2781,7 @@
         "workflow_data": "Workflowschema’s en opgeslagen gegevens",
         "extensions": "Geïnstalleerde extensies en hun gegevens",
         "monitoring_alerts": "Bewakingswaarschuwingen en waarschuwingsregels",
+        "marketplace_renewals": "Regels voor marketplace-verlengingstermijnen",
         "webhooks": "Webhooks"
       },
       "uncarriedDetails": {

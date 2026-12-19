@@ -2730,9 +2730,9 @@
         "FOLDER_RULE_UNCLASSIFIED": "En arkiveringsregel för kommersiellt eller oklassificerat innehåll utelämnades.",
         "THREAD_WITHOUT_ROOT": "Konversationsuppgifter utan ett exporterat första meddelande utelämnades; själva meddelandena följer med.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} innehållsfält över den överförbara storleken utelämnades. Själva posterna följer med.",
-        "TEXT_SHORTENED": "{{entity}}: {{count}} värde(n) för {{fields}} var längre än formatet tillåter och kortades. Själva posterna följer med.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} värde(n) var längre än formatet tillåter och kortades. Själva posterna följer med.",
         "PARENT_UNAVAILABLE": "{{entity}}: poster vars obligatoriska överordnade post inte finns i den här exporten utelämnades.",
-        "REFERENCE_CLEARED": "{{entity}}: länken {{fields}} rensades eftersom målet inte finns i den här exporten. Själva posterna följer med.",
+        "REFERENCE_CLEARED": "{{entity}}: länken till ”{{target}}” rensades eftersom målet inte finns i den här exporten. Själva posterna följer med.",
         "RECORDS_NOT_CARRIED": "{{entity}}: ingår inte i den här exporten. Posterna finns kvar i den här arbetsytan.",
         "DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med utan dessa uppgifter: {{fields}}.",
         "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}"
@@ -2781,6 +2781,7 @@
         "workflow_data": "Arbetsflödesscheman och lagrade data",
         "extensions": "Installerade tillägg och deras data",
         "monitoring_alerts": "Övervakningslarm och larmregler",
+        "marketplace_renewals": "Regler för förnyelsefrister i marketplace",
         "webhooks": "Webhookar"
       },
       "uncarriedDetails": {

@@ -2730,9 +2730,9 @@
         "FOLDER_RULE_UNCLASSIFIED": "’n Liasseerreël vir kommersiële of ongeklassifiseerde inhoud is uitgelaat.",
         "THREAD_WITHOUT_ROOT": "Gespreksbesonderhede sonder ’n uitgevoerde eerste boodskap is uitgelaat; die boodskappe self reis saam.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} inhoudveld(e) bo die oordraagbare grootte is uitgelaat. Die rekords self reis saam.",
-        "TEXT_SHORTENED": "{{entity}}: {{count}} waarde(s) van {{fields}} was langer as wat die formaat toelaat en is verkort. Die rekords self reis saam.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} waarde(s) was langer as wat die formaat toelaat en is verkort. Die rekords self reis saam.",
         "PARENT_UNAVAILABLE": "{{entity}}: rekords waarvan die vereiste ouer nie in hierdie uitvoer is nie, is uitgelaat.",
-        "REFERENCE_CLEARED": "{{entity}}: die skakel {{fields}} is uitgevee omdat die teiken nie in hierdie uitvoer is nie. Die rekords self reis saam.",
+        "REFERENCE_CLEARED": "{{entity}}: die skakel na “{{target}}” is uitgevee omdat die teiken nie in hierdie uitvoer is nie. Die rekords self reis saam.",
         "RECORDS_NOT_CARRIED": "{{entity}}: nie deel van hierdie uitvoer nie. Hierdie rekords bly in hierdie werkruimte.",
         "DETAILS_NOT_CARRIED": "{{entity}}: die rekords reis sonder hierdie besonderhede: {{fields}}.",
         "unknown": "Hierdie pakket rapporteer 'n uitsluiting wat hierdie weergawe nie beskryf nie: {{detail}}"
@@ -2781,6 +2781,7 @@
         "workflow_data": "Werkvloeiskedules en gestoorde data",
         "extensions": "Geïnstalleerde uitbreidings en hul data",
         "monitoring_alerts": "Moniteringswaarskuwings en waarskuwingsreëls",
+        "marketplace_renewals": "Reëls vir marketplace-hernuwingstydperke",
         "webhooks": "Webhooks"
       },
       "uncarriedDetails": {

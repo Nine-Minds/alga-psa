@@ -498,7 +498,13 @@ describe('billing details of a full transfer', () => {
       expect(await db('tenants').where({ tenant: target }).first()).toBeUndefined();
       await take();
     }
-    expect(blocking((await exportPackage(source, 'supported-again')).notes)).toEqual([]);
+    // Lead times for workflow triggers are declared, and cost nobody a balance.
+    const renewalRules = await db.schema.hasTable('marketplace_renewal_window_rules');
+    if (renewalRules) await add('marketplace_renewal_window_rules', { scope_kind: 'tenant', lead_days: 30 });
+    const { path, notes } = await exportPackage(source, 'supported-again');
+    expect(blocking(notes)).toEqual([]);
+    expect(notes.some(note => note.code === 'RECORDS_NOT_CARRIED' && note.entity === 'marketplace_renewals')).toBe(renewalRules);
+    expect((await preflightWorkspaceTransfer(db, path, randomUUID())).issues.map(issue => issue.code)).not.toContain('TRANSFER_EXCLUSIONS');
   }, 180_000);
 
   // A column added to a restored billing table shows up here. Carry it, or add

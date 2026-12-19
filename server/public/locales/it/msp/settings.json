@@ -2730,9 +2730,9 @@
         "FOLDER_RULE_UNCLASSIFIED": "Una regola di archiviazione per contenuti commerciali o non classificati è stata esclusa.",
         "THREAD_WITHOUT_ROOT": "I dati delle conversazioni senza un primo messaggio esportato sono stati esclusi; i messaggi stessi viaggiano.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} campo/i di contenuto oltre la dimensione trasferibile sono stati esclusi. I record stessi viaggiano.",
-        "TEXT_SHORTENED": "{{entity}}: {{count}} valore/i di {{fields}} superavano la lunghezza consentita dal formato e sono stati accorciati. I record stessi viaggiano.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} valore/i superavano la lunghezza consentita dal formato e sono stati accorciati. I record stessi viaggiano.",
         "PARENT_UNAVAILABLE": "{{entity}}: i record il cui record superiore obbligatorio non è in questa esportazione sono stati esclusi.",
-        "REFERENCE_CLEARED": "{{entity}}: il collegamento {{fields}} è stato rimosso perché la sua destinazione non è in questa esportazione. I record stessi viaggiano.",
+        "REFERENCE_CLEARED": "{{entity}}: il collegamento a “{{target}}” è stato rimosso perché la sua destinazione non è in questa esportazione. I record stessi viaggiano.",
         "RECORDS_NOT_CARRIED": "{{entity}}: non fa parte di questa esportazione. Questi record restano in questo spazio di lavoro.",
         "DETAILS_NOT_CARRIED": "{{entity}}: i record viaggiano senza questi dati: {{fields}}.",
         "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}"
@@ -2781,6 +2781,7 @@
         "workflow_data": "Pianificazioni dei flussi di lavoro e dati archiviati",
         "extensions": "Estensioni installate e relativi dati",
         "monitoring_alerts": "Avvisi di monitoraggio e regole di avviso",
+        "marketplace_renewals": "Regole sui termini di rinnovo del marketplace",
         "webhooks": "Webhook"
       },
       "uncarriedDetails": {
