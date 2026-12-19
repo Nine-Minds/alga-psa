@@ -255,3 +255,222 @@ export async function readMarketplaceProfitabilityCostsBridge(
     throw error;
   }
 }
+
+// ── Finalization-Time Version Recheck Bridge (S11 F025) ──────────────────────
+
+export type MarketplaceFinalizationVersionDimensionBridge =
+  | 'source'
+  | 'policy'
+  | 'draft_state'
+  | 'contract_revision';
+
+export type MarketplaceFinalizationConflictCodeBridge =
+  | 'version_drift'
+  | 'stale_draft'
+  | 'source_drift'
+  | 'active_billing_hold';
+
+export interface MarketplaceBoundInvoiceVersionComponentsBridge {
+  readonly sourceVersion: string;
+  readonly policyVersion: string;
+  readonly draftStateVersion: string;
+  readonly contractRevisionVersion: string;
+}
+
+export interface MarketplaceBoundInvoiceVersionStampBridge {
+  readonly versionToken: string;
+  readonly tenant: string;
+  readonly invoiceId: string;
+  readonly bindingIds: readonly string[];
+  readonly components: MarketplaceBoundInvoiceVersionComponentsBridge;
+  readonly itemStamps: readonly Record<string, unknown>[];
+  readonly computedAt: string;
+}
+
+export interface MarketplaceFinalizationVersionExpectationBridge {
+  readonly versionToken?: string | null;
+  readonly sourceVersion?: string | null;
+  readonly policyVersion?: string | null;
+  readonly draftStateVersion?: string | null;
+  readonly contractRevisionVersion?: string | null;
+}
+
+export interface MarketplaceFinalizationDriftBridge {
+  readonly dimension: MarketplaceFinalizationVersionDimensionBridge;
+  readonly expected: string | null;
+  readonly actual: string | null;
+  readonly message: string;
+  readonly bindingId?: string | null;
+  readonly details?: Readonly<Record<string, unknown>>;
+}
+
+export interface MarketplaceFinalizationCheckBridgeResult {
+  readonly ok: boolean;
+  readonly blocked: boolean;
+  readonly hasBoundItems: boolean;
+  readonly conflictCode: MarketplaceFinalizationConflictCodeBridge | null;
+  readonly reason: string | null;
+  readonly driftedDimensions: readonly MarketplaceFinalizationVersionDimensionBridge[];
+  readonly drifts: readonly MarketplaceFinalizationDriftBridge[];
+  readonly expectedVersion: MarketplaceFinalizationVersionExpectationBridge | null;
+  readonly actualStamp: MarketplaceBoundInvoiceVersionStampBridge | null;
+}
+
+export class MarketplaceFinalizationVersionConflictError extends Error {
+  public readonly code: MarketplaceFinalizationConflictCodeBridge;
+  public readonly invoiceId: string;
+  public readonly driftedDimensions: readonly MarketplaceFinalizationVersionDimensionBridge[];
+  public readonly drifts: readonly MarketplaceFinalizationDriftBridge[];
+  public readonly expectedVersion: MarketplaceFinalizationVersionExpectationBridge | null;
+  public readonly actualStamp: MarketplaceBoundInvoiceVersionStampBridge | null;
+
+  constructor(invoiceId: string, result: MarketplaceFinalizationCheckBridgeResult) {
+    super(
+      result.reason ??
+        `Invoice ${invoiceId} cannot be finalized because marketplace billing inputs changed.`
+    );
+    this.name = 'MarketplaceFinalizationVersionConflictError';
+    this.code = result.conflictCode ?? 'version_drift';
+    this.invoiceId = invoiceId;
+    this.driftedDimensions = result.driftedDimensions;
+    this.drifts = result.drifts;
+    this.expectedVersion = result.expectedVersion;
+    this.actualStamp = result.actualStamp;
+  }
+}
+
+const INERT_FINALIZATION_CHECK_RESULT: MarketplaceFinalizationCheckBridgeResult = Object.freeze({
+  ok: true,
+  blocked: false,
+  hasBoundItems: false,
+  conflictCode: null,
+  reason: null,
+  driftedDimensions: Object.freeze([]),
+  drifts: Object.freeze([]),
+  expectedVersion: null,
+  actualStamp: null,
+});
+
+/**
+ * Compute the canonical 4-component marketplace version stamp for a draft
+ * invoice (returns `{ hasBoundItems: false, stamp: null }` on CE builds,
+ * pre-S8 schemas, or unbound invoices).
+ */
+export async function computeInvoiceMarketplaceVersionStampBridge(
+  conn: Knex | Knex.Transaction | null | undefined,
+  tenant: string | null | undefined,
+  input: {
+    readonly invoiceId: string;
+    readonly invoice?: Record<string, unknown> | null;
+    readonly asOfNow?: Date | string;
+  }
+): Promise<{
+  readonly hasBoundItems: boolean;
+  readonly stamp: MarketplaceBoundInvoiceVersionStampBridge | null;
+}> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return { hasBoundItems: false, stamp: null };
+  }
+  if (!tenant || !conn || typeof conn !== 'function') {
+    return { hasBoundItems: false, stamp: null };
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.computeMarketplaceBoundInvoiceVersionStamp !== 'function') {
+    return { hasBoundItems: false, stamp: null };
+  }
+
+  try {
+    const fn = mod.computeMarketplaceBoundInvoiceVersionStamp as (
+      db: Knex | Knex.Transaction,
+      tenantId: string,
+      params: {
+        invoiceId: string;
+        invoice?: Record<string, unknown> | null;
+        asOfNow?: Date | string;
+      }
+    ) => Promise<{
+      hasBoundItems: boolean;
+      stamp: MarketplaceBoundInvoiceVersionStampBridge | null;
+    } | null | undefined>;
+    const raw = await fn(conn, tenant, input);
+    if (!raw) {
+      return { hasBoundItems: false, stamp: null };
+    }
+    return {
+      hasBoundItems: Boolean(raw.hasBoundItems),
+      stamp: raw.stamp ?? null,
+    };
+  } catch (error) {
+    const pgCode = (error as { code?: string } | null)?.code;
+    if (pgCode === '42P01' || pgCode === '42703') {
+      return { hasBoundItems: false, stamp: null };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Finalization-time version recheck bridge for `finalizeInvoiceWithKnex`.
+ *
+ * Returns an inert pass-through (`ok: true, blocked: false, hasBoundItems: false`)
+ * on CE builds, pre-S8 schemas (`42P01`/`42703`), or unbound invoices — with
+ * zero marketplace DB queries in CE. Unexpected errors (e.g. `TypeError`)
+ * propagate cleanly so the finalization guard never fails open.
+ */
+export async function verifyInvoiceMarketplaceFinalizationBridge(
+  conn: Knex | Knex.Transaction | null | undefined,
+  tenant: string | null | undefined,
+  input: {
+    readonly invoiceId: string;
+    readonly invoice?: Record<string, unknown> | null;
+    readonly expectedVersion?: MarketplaceFinalizationVersionExpectationBridge | null;
+    readonly asOfNow?: Date | string;
+  }
+): Promise<MarketplaceFinalizationCheckBridgeResult> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return INERT_FINALIZATION_CHECK_RESULT;
+  }
+  if (!tenant || !conn || typeof conn !== 'function') {
+    return INERT_FINALIZATION_CHECK_RESULT;
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.verifyInvoiceMarketplaceFinalization !== 'function') {
+    return INERT_FINALIZATION_CHECK_RESULT;
+  }
+
+  // Avoid poisoning an active PostgreSQL transaction with 42P01 on pre-S8 schemas.
+  if (typeof (conn as Knex).schema?.hasTable === 'function') {
+    const hasBindingsTable = await (conn as Knex).schema.hasTable(
+      'marketplace_contract_item_bindings'
+    );
+    if (!hasBindingsTable) {
+      return INERT_FINALIZATION_CHECK_RESULT;
+    }
+  }
+
+  try {
+    const fn = mod.verifyInvoiceMarketplaceFinalization as (
+      db: Knex | Knex.Transaction,
+      tenantId: string,
+      params: {
+        invoiceId: string;
+        invoice?: Record<string, unknown> | null;
+        expectedVersion?: MarketplaceFinalizationVersionExpectationBridge | null;
+        asOfNow?: Date | string;
+      }
+    ) => Promise<MarketplaceFinalizationCheckBridgeResult | null | undefined>;
+    const raw = await fn(conn, tenant, input);
+    if (!raw || typeof raw.blocked !== 'boolean') {
+      return INERT_FINALIZATION_CHECK_RESULT;
+    }
+    return raw;
+  } catch (error) {
+    const pgCode = (error as { code?: string } | null)?.code;
+    if (pgCode === '42P01' || pgCode === '42703') {
+      return INERT_FINALIZATION_CHECK_RESULT;
+    }
+    throw error;
+  }
+}

@@ -4055,6 +4055,7 @@ export async function createInvoiceFromBillingResultImpl(
       trx,
       tenant,
       invoiceId: invoice.invoice_id,
+      billingLockHeld: true,
     });
     const calculatedSubtotal =
       standardSubtotal + projectScheduleSubtotal + reconciledAdjustments.amountCents;

@@ -247,6 +247,10 @@ function mapPgConstraintError(error: unknown): never {
 function rowToExistingSnapshot(
   row: MarketplaceReconciliationIssueRow
 ): ExistingReconciliationIssueSnapshot {
+  const details =
+    row.details && typeof row.details === 'object'
+      ? (row.details as Record<string, unknown>)
+      : {};
   return {
     issueId: row.issue_id,
     issueFingerprint: row.issue_fingerprint,
@@ -257,6 +261,8 @@ function rowToExistingSnapshot(
     lastOccurredAt: toIsoString(row.last_occurred_at),
     occurrenceCount: Number(row.occurrence_count),
     reopenCount: Number(row.reopen_count),
+    isProtectedPeriodCorrection:
+      details.issueCategory === 'protected_period_correction',
   };
 }
 

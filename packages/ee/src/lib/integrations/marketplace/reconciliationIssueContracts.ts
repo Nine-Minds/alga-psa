@@ -148,6 +148,7 @@ export interface ExistingReconciliationIssueSnapshot {
   readonly lastOccurredAt: string;
   readonly occurrenceCount: number;
   readonly reopenCount: number;
+  readonly isProtectedPeriodCorrection?: boolean;
 }
 
 export interface PlannedIssueOpen {
