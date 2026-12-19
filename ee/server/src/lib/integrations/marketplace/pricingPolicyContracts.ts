@@ -15,7 +15,7 @@ import {
   normalizeAnchorSettingsForCycle,
   validateAnchorSettingsForCycle,
   type BillingCycleAnchorSettingsInput,
-} from '@alga-psa/billing/lib/billing/billingCycleAnchors';
+} from '@alga-psa/shared/billingClients/billingCycleAnchors';
 import {
   assertCostSourceKind,
   assertIsoCurrencyCode,
@@ -913,7 +913,7 @@ export function resolvePricingPrecedencePure<
 export interface RepricingScheduleContext {
   /** Explicit candidate service-period boundary start dates (`YYYY-MM-DD` or ISO). */
   readonly servicePeriodBoundaries?: readonly (Date | string)[];
-  /** Recurring billing cycle aligned with `packages/billing/src/lib/billing/billingCycleAnchors.ts`. */
+  /** Recurring billing cycle aligned with `shared/billingClients/billingCycleAnchors.ts`. */
   readonly billingCycle?: BillingCycleType | null;
   /** Billing cycle anchor settings (e.g. `{ dayOfMonth: 27 }` for 27th–26th cycles). */
   readonly billingAnchor?: BillingCycleAnchorSettingsInput | null;
@@ -961,7 +961,7 @@ function maxCalendarDate(a: string, b: string): string {
  *
  * - `next_service_period_boundary`: picks the earliest service-period boundary `>= floor`,
  *   using explicit `servicePeriodBoundaries` when supplied or `billingCycle` + `billingAnchor`
- *   aligned with `packages/billing/src/lib/billing/billingCycleAnchors.ts`.
+ *   aligned with `shared/billingClients/billingCycleAnchors.ts`.
  * - `renewal_only`: defers price change to the earliest contract renewal date `>= floor`,
  *   failing fast with `missing_renewal_date` if no eligible renewal date is known.
  */

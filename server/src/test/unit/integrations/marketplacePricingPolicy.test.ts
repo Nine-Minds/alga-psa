@@ -774,4 +774,49 @@ describe('Community Edition marketplace pricing policy stubs', () => {
       expect(content).not.toMatch(/from\s+['"]@ee\//);
     }
   });
+
+  it('resolves @ee/lib/integrations/marketplace through vite.marketplace-conformance.config.mjs and evaluates anchored repricing dates', async () => {
+    const { createServer } = await import('vite');
+    const { ViteNodeServer } = await import('vite-node/server');
+    const { ViteNodeRunner } = await import('vite-node/client');
+    const repoRoot = path.resolve(__dirname, '../../../../..');
+    const conformanceConfigPath = path.join(
+      repoRoot,
+      'ee/scripts/vite.marketplace-conformance.config.mjs'
+    );
+
+    const viteServer = await createServer({
+      configFile: conformanceConfigPath,
+      root: repoRoot,
+      optimizeDeps: { noDiscovery: true },
+      server: { middlewareMode: true, hmr: false },
+      logLevel: 'silent',
+    });
+
+    try {
+      await viteServer.pluginContainer.buildStart({});
+      const node = new ViteNodeServer(viteServer);
+      const runner = new ViteNodeRunner({
+        root: viteServer.config.root,
+        base: viteServer.config.base,
+        fetchModule: (id) => node.fetchModule(id),
+        resolveId: (id, importer) => node.resolveId(id, importer),
+      });
+
+      const marketplace = (await runner.executeId(
+        '@ee/lib/integrations/marketplace'
+      )) as typeof import('@ee/lib/integrations/marketplace');
+
+      const timing = marketplace.resolveRepricingEffectiveDatePure({
+        repricingTiming: 'next_service_period_boundary',
+        costEffectiveAt: '2026-11-12T00:00:00.000Z',
+        asOf: '2026-11-12T10:00:00.000Z',
+        schedule: { billingCycle: 'monthly', billingAnchor: { dayOfMonth: 27 } },
+      });
+      expect(timing.resolvedEffectiveDate).toBe('2026-11-27');
+      expect(timing.basis).toBe('billing_cycle_anchor_boundary');
+    } finally {
+      await viteServer.close();
+    }
+  });
 });
