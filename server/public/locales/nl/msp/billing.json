@@ -287,7 +287,8 @@
       "fixedAmount": "Vast bedrag"
     },
     "errors": {
-      "serviceRequired": "Wijs een dienst toe aan deze kostenpost voordat u opslaat."
+      "serviceRequired": "Wijs een dienst toe aan deze kostenpost voordat u opslaat.",
+      "priceRequired": "Dit artikel heeft geen catalogusprijs. Voer een tarief in voordat u opslaat."
     }
   },
   "contractLineServices": {

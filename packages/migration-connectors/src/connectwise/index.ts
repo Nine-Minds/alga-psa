@@ -1,3 +1,4 @@
+import { selectedExclusions, connectWiseRecordTypes } from '../recordTypeSelection';
 import { parseMoneyToMinorUnits } from '../csv/values';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -199,6 +200,7 @@ const transformConnectWiseValue: CsvValueTransform = (target, value, warn) => {
 };
 
 export const connectwisePsaCsvDescriptor: AmpConnectorDescriptor = {
+  recordTypes: connectWiseRecordTypes,
   name: 'connectwise-psa-csv',
   version: '1.0.0',
   supportedAmpVersions: AMP_FORMAT_SERIES,
@@ -234,23 +236,25 @@ export const connectwisePsaCsvDescriptor: AmpConnectorDescriptor = {
 export const connectwisePsaCsvConnector: AmpConnector = {
   descriptor: connectwisePsaCsvDescriptor,
 
-  async produce({ inputDir, outputPath, namespace, defaultCurrency }) {
+  async produce({ inputDir, outputPath, namespace, defaultCurrency, excludeRecordTypes }) {
+    const excluded = selectedExclusions(connectWiseRecordTypes, excludeRecordTypes);
     requireNonEmpty(inputDir, 'inputDir');
     requireNonEmpty(outputPath, 'outputPath');
     requireNonEmpty(namespace, 'namespace');
 
-    const missing = CONNECTWISE_FILES.filter(
+    const selectedFiles = CONNECTWISE_FILES.filter(file => !excluded.includes(file.entityType));
+    const missing = selectedFiles.filter(
       (file) => !file.optional && !existsSync(join(inputDir, file.fileName))
     ).map((file) => file.fileName);
     if (missing.length > 0) {
       throw new Error(
         `ConnectWise export directory ${inputDir} is missing required file(s): ${missing.join(', ')}. ` +
-          `Expected: ${CONNECTWISE_FILES.filter(file => !file.optional).map((file) => file.fileName).join(', ')}.`
+          `Expected: ${selectedFiles.filter(file => !file.optional).map((file) => file.fileName).join(', ')}.`
       );
     }
 
     const inputs: StreamingEntityRowsInput[] = [];
-    for (const file of CONNECTWISE_FILES) {
+    for (const file of selectedFiles) {
       const path = join(inputDir, file.fileName);
       if (file.optional && !existsSync(path)) continue;
       const sheet = await streamSpreadsheet(path);
@@ -302,7 +306,8 @@ export const connectwisePsaCsvConnector: AmpConnector = {
 
     const attachments = join(inputDir, 'attachments.csv');
     const result = await runConversion({
-      ticketAttachments: !existsSync(attachments) ? undefined : (async function* () {
+      excludeRecordTypes: excluded,
+      ticketAttachments: excluded.includes('attachments') || !existsSync(attachments) ? undefined : (async function* () {
         const sheet = await streamSpreadsheet(attachments);
         for await (const row of sheet.rows) yield {
           id: row.Doc_Attach_RecID, ticket: row.SR_Service_RecID, name: row.File_Name, size: row.File_Size,

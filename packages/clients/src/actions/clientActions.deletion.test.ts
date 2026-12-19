@@ -6,6 +6,7 @@ const tenantDbMock = vi.hoisted(() => vi.fn((conn: any) => ({
 })));
 const withTransactionMock = vi.hoisted(() => vi.fn());
 const deleteEntityWithValidationMock = vi.hoisted(() => vi.fn());
+const lockTenantBillingMock = vi.hoisted(() => vi.fn());
 const preCheckDeletionMock = vi.hoisted(() => vi.fn());
 const hasPermissionAsyncMock = vi.hoisted(() => vi.fn());
 const deleteEntityTagsMock = vi.hoisted(() => vi.fn());
@@ -127,6 +128,7 @@ vi.mock('@alga-psa/workflow-streams', () => ({
   buildContactPrimarySetPayload: vi.fn(),
 }));
 
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: lockTenantBillingMock }));
 vi.mock('@alga-psa/shared/billingClients/defaultContract', () => ({
   ensureDefaultContractForClientIfBillingConfigured: vi.fn(),
 }));
@@ -472,10 +474,11 @@ describe('client deletion actions', () => {
       expect(deleteEntityWithValidationMock).toHaveBeenCalledWith(
         'client',
         'client-1',
-        {},
+        expect.any(Function),
         'tenant-1',
         expect.any(Function)
       );
+      expect(lockTenantBillingMock).toHaveBeenCalledBefore(deleteEntityWithValidationMock);
       expect(result).toMatchObject({
         success: true,
         deleted: true,

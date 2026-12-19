@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   hasPermission: vi.fn(),
   getConnection: vi.fn(),
   tenantDb: vi.fn(),
+  isSelfHostLicensing: vi.fn(),
+  edition: { isEnterprise: true },
+  readSeats: vi.fn(),
 }));
 
 vi.mock('@alga-psa/auth/withAuth', () => ({
@@ -16,12 +19,19 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: mocks.hasPermission }));
 vi.mock('@alga-psa/licensing/server', () => ({ getLicenseUsage: mocks.getLicenseUsage }));
+vi.mock('@alga-psa/licensing', () => ({ isSelfHostLicensing: mocks.isSelfHostLicensing }));
+vi.mock('@alga-psa/core/features', () => ({
+  get isEnterprise() { return mocks.edition.isEnterprise; },
+}));
+vi.mock('@alga-psa/users/lib/internalUserLicenseGuard', () => ({
+  readInternalUserSeatAvailability: mocks.readSeats,
+}));
 vi.mock('@alga-psa/db', () => ({
   getConnection: mocks.getConnection,
   tenantDb: mocks.tenantDb,
 }));
 
-const { getActiveUserCountAction, getLicenseUsageAction } = await import(
+const { getActiveUserCountAction, getLicenseUsageAction, getUserSeatAvailabilityAction } = await import(
   '../../lib/actions/licensingActions'
 );
 
@@ -82,5 +92,49 @@ describe('licensing actions enforce authenticated tenant scope', () => {
     expect(mocks.hasPermission).toHaveBeenNthCalledWith(2, mocks.currentUser, 'account_management', 'read');
     expect(mocks.getLicenseUsage).not.toHaveBeenCalled();
     expect(mocks.getConnection).not.toHaveBeenCalled();
+  });
+});
+
+describe('getUserSeatAvailabilityAction', () => {
+  const seats = { createRefusal: 'LICENSE_LIMIT_REACHED', inviteRefusal: 'LICENSE_LIMIT_REACHED', pendingInvitations: 0 };
+  const trx = { isTransaction: true };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.currentUser = { user_id: 'user-a', tenant: 'tenant-a', user_type: 'internal' };
+    mocks.edition.isEnterprise = true;
+    mocks.isSelfHostLicensing.mockResolvedValue(false);
+    mocks.hasPermission.mockResolvedValue(true);
+    mocks.readSeats.mockResolvedValue(seats);
+    mocks.getConnection.mockResolvedValue({ transaction: (work: (t: unknown) => unknown) => work(trx) });
+  });
+
+  it('reads the seat verdicts through the guard, in a transaction for the session tenant', async () => {
+    await expect(getUserSeatAvailabilityAction()).resolves.toEqual({
+      ...seats, purchaseInApp: true, canPurchaseLicenses: true,
+    });
+    expect(mocks.getConnection).toHaveBeenCalledWith('tenant-a');
+    expect(mocks.readSeats).toHaveBeenCalledWith(trx, 'tenant-a');
+    expect(mocks.hasPermission).toHaveBeenCalledWith(mocks.currentUser, 'account_management', 'update');
+  });
+
+  it('offers no purchase to a viewer without account management update', async () => {
+    mocks.hasPermission.mockImplementation(async (_user: unknown, resource: string) => resource !== 'account_management');
+    await expect(getUserSeatAvailabilityAction()).resolves.toMatchObject({ purchaseInApp: true, canPurchaseLicenses: false });
+  });
+
+  it.each([
+    ['Community Edition', false, false],
+    ['a self-hosted Enterprise install', true, true],
+  ])('offers no in-app purchase on %s', async (_label, enterprise, selfHost) => {
+    mocks.edition.isEnterprise = enterprise;
+    mocks.isSelfHostLicensing.mockResolvedValue(selfHost);
+    await expect(getUserSeatAvailabilityAction()).resolves.toMatchObject({ purchaseInApp: false, canPurchaseLicenses: false });
+  });
+
+  it('refuses a viewer who may not read users', async () => {
+    mocks.hasPermission.mockResolvedValue(false);
+    await expect(getUserSeatAvailabilityAction()).rejects.toThrow('Permission denied');
+    expect(mocks.readSeats).not.toHaveBeenCalled();
   });
 });

@@ -37,6 +37,7 @@ vi.mock('@alga-psa/db', () => {
     withTransaction: vi.fn(async (_knex: unknown, callback: (trx: any) => unknown) => callback(knex)),
   };
 });
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 vi.mock('../src/models/contractLine', () => ({ default: {
   findById: vi.fn(async () => state.currentLine),
   update: vi.fn(async (_trx: unknown, _id: string, data: any) => { state.persisted(data); return { ...state.currentLine, ...data }; }),

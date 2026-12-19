@@ -39,6 +39,7 @@ export default defineConfig({
       'src/lib/prepaidBalanceAlerts.test.ts',
       'src/lib/hourBlockExpiration.test.ts',
       'src/lib/contractRecurringShape.test.ts',
+      'src/lib/contractWizardBillingTiming.test.ts',
       'src/lib/taxRateApplicability.test.ts',
       'src/lib/currency/rateInput.test.ts',
       'src/lib/billing/compute/**/*.test.ts',
@@ -168,6 +169,9 @@ export default defineConfig({
       // move/delete choice, and the create-from-template item override.
       'src/components/billing-dashboard/quotes/QuoteForm.locations.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteDecisionLine.test.tsx',
+      'src/components/billing-dashboard/quotes/QuoteExternalSourceLine.test.tsx',
+      // The quote page users open from the list (QuotesTab -> QuoteForm) for an imported quote.
+      'src/components/billing-dashboard/quotes/QuotesTab.externalOrder.test.tsx',
       // Timezone-safe date-only rendering: the renderer and field formatting
       // share one UTC-pinned formatter — listed for the same reason as above.
       'src/lib/invoice-template-ast/fieldFormatting.test.ts',

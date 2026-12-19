@@ -1439,6 +1439,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Konfigurieren Sie mindestens einen aktiven Steuersatz, bevor Sie Standard-Steuereinstellungen erstellen.",
+      "componentInUse": "Entfernen Sie diese Komponente vor dem Löschen aus allen zusammengesetzten Steuersätzen.",
       "componentNotFound": "Steuerkomponente nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "bracketNotFound": "Steuerstufe nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "holidayNotFound": "Steuerbefreiungszeitraum nicht gefunden. Er wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

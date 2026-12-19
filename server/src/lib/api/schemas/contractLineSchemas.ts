@@ -900,6 +900,9 @@ export const copyContractLineSchema = z.object({
   new_contract_line_name: z.string().min(1).max(255),
   copy_services: z.boolean().optional().default(true),
   copy_configurations: z.boolean().optional().default(true),
+  // With copy_services: applied to every stored price on the copy (line rate, service
+  // rates, tiers, overage, block price, dated prices), percentage first. Prices that
+  // follow the catalog, and zero rates, are left as they are.
   modify_rates: z.object({
     percentage_change: z.number().optional(),
     fixed_adjustment: z.number().optional()
