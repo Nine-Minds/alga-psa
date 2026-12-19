@@ -19,6 +19,7 @@ import {
   acknowledgeReconciliationIssue,
   applyIdentityPartitionResolver,
   assignContractItemPricingPolicy,
+  assignProductPricingPolicy,
   createContractItemBinding,
   createPricingPolicy,
   evaluateClientBillingHoldsForPeriod,
@@ -1743,5 +1744,188 @@ describeDb('Marketplace reconciliation issues lifecycle & mapping repair S9 (T00
         periodEnd: PERIOD_END,
       })
     ).rejects.toThrow(MarketplaceReconciliationIssueError);
+  });
+
+  it('excludes fixed_rate and higher-precedence different-offer contract-item overrides when a product-level policy points to Offer 1', async () => {
+    const tenant = await createTenant(db, 'S9 Offer Precedence Isolation Tenant');
+    const { serviceTypeId, vendorId } = await seedServiceTypeAndVendor(
+      db,
+      tenant,
+      'offer-prec'
+    );
+
+    const prod = await db.transaction((trx) =>
+      createProductCore(trx, tenant, {
+        service_name: 'Precedence Product',
+        sku: 'S9-PREC-1',
+        custom_service_type_id: serviceTypeId,
+        cost_currency: 'USD',
+        currency_code: 'USD',
+        default_rate: 10000,
+      })
+    );
+
+    const clientInherited = await createClient(db, tenant, 'Client Inherited Product Policy');
+    const clientFixedOverride = await createClient(db, tenant, 'Client Fixed Override');
+    const clientOffer2Override = await createClient(db, tenant, 'Client Offer2 Override');
+    const clientCostOnly = await createClient(db, tenant, 'Client CostOnly Inherited');
+
+    const contractInherited = await seedFixedProductContract(db, tenant, {
+      clientId: clientInherited,
+      contractName: 'Inherited Contract',
+      lineName: 'Inherited Line',
+      serviceId: prod.serviceId,
+      quantity: 10,
+    });
+    const contractFixed = await seedFixedProductContract(db, tenant, {
+      clientId: clientFixedOverride,
+      contractName: 'Fixed Override Contract',
+      lineName: 'Fixed Override Line',
+      serviceId: prod.serviceId,
+      quantity: 10,
+    });
+    const contractOffer2 = await seedFixedProductContract(db, tenant, {
+      clientId: clientOffer2Override,
+      contractName: 'Offer2 Override Contract',
+      lineName: 'Offer2 Override Line',
+      serviceId: prod.serviceId,
+      quantity: 10,
+    });
+    const contractCostOnly = await seedFixedProductContract(db, tenant, {
+      clientId: clientCostOnly,
+      contractName: 'CostOnly Contract',
+      lineName: 'CostOnly Line',
+      serviceId: prod.serviceId,
+      quantity: 10,
+    });
+
+    const offer1 = await upsertSupplierOffer(db, tenant, {
+      vendorId,
+      serviceId: prod.serviceId,
+      offerKey: 'prec-offer-1',
+      offerName: 'Precedence Offer 1',
+      costAuthorityPolicy: 'provider_api',
+    });
+    const offer2 = await upsertSupplierOffer(db, tenant, {
+      vendorId,
+      serviceId: prod.serviceId,
+      offerKey: 'prec-offer-2',
+      offerName: 'Precedence Offer 2',
+      costAuthorityPolicy: 'provider_api',
+    });
+
+    const { policy: markupPolicy } = await createPricingPolicy(db, tenant, {
+      policyKey: 'prec-markup-20',
+      policyName: 'Precedence 20% Markup',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.200000',
+        currencyCode: 'USD',
+        unitOfMeasure: 'seat',
+        costAuthorityPolicy: 'provider_api',
+        repricingTiming: 'next_service_period_boundary',
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      },
+    });
+
+    // Product-level derived pricing policy points to Offer 1
+    await assignProductPricingPolicy(db, tenant, {
+      serviceId: prod.serviceId,
+      policyId: markupPolicy.policy_id,
+      supplierOfferId: offer1.supplier_offer_id,
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    // Contract-item fixed_rate override (supersedes product-level Offer 1 policy)
+    await assignContractItemPricingPolicy(db, tenant, {
+      serviceId: prod.serviceId,
+      clientContractId: contractFixed.clientContractId,
+      contractLineId: contractFixed.contractLineId,
+      configId: contractFixed.configId,
+      pricingOverrideMode: 'fixed_rate',
+      fixedUnitPrice: '99.000000',
+      fixedCurrencyCode: 'USD',
+      fixedUnitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    // Contract-item policy override pinned to Offer 2 (supersedes product-level Offer 1 policy)
+    await assignContractItemPricingPolicy(db, tenant, {
+      serviceId: prod.serviceId,
+      clientContractId: contractOffer2.clientContractId,
+      contractLineId: contractOffer2.contractLineId,
+      configId: contractOffer2.configId,
+      policyId: markupPolicy.policy_id,
+      supplierOfferId: offer2.supplier_offer_id,
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    // Bindings (all with supplierOfferId = null so they rely on pricing policy precedence)
+    const bindingInherited = await createContractItemBinding(db, tenant, {
+      clientContractId: contractInherited.clientContractId,
+      contractLineId: contractInherited.contractLineId,
+      serviceId: prod.serviceId,
+      configId: contractInherited.configId,
+      quantityAuthority: 'contracted',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+    const bindingFixed = await createContractItemBinding(db, tenant, {
+      clientContractId: contractFixed.clientContractId,
+      contractLineId: contractFixed.contractLineId,
+      serviceId: prod.serviceId,
+      configId: contractFixed.configId,
+      quantityAuthority: 'contracted',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+    const bindingOffer2 = await createContractItemBinding(db, tenant, {
+      clientContractId: contractOffer2.clientContractId,
+      contractLineId: contractOffer2.contractLineId,
+      serviceId: prod.serviceId,
+      configId: contractOffer2.configId,
+      quantityAuthority: 'contracted',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+    const bindingCostOnly = await createContractItemBinding(db, tenant, {
+      clientContractId: contractCostOnly.clientContractId,
+      contractLineId: contractCostOnly.contractLineId,
+      serviceId: prod.serviceId,
+      configId: contractCostOnly.configId,
+      quantityAuthority: 'cost_only',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    const PERIOD_START = '2026-01-01T00:00:00.000Z';
+    const PERIOD_END = '2026-02-01T00:00:00.000Z';
+
+    const affectedOffer1 = await findAffectedBindingsForMappingRepair(db, tenant, {
+      target: { kind: 'supplier_offer', supplierOfferId: offer1.supplier_offer_id },
+      periodStart: PERIOD_START,
+      periodEnd: PERIOD_END,
+    });
+    const affectedOffer1Ids = affectedOffer1.map((b) => b.binding_id);
+
+    // Inherited derived binding and cost_only binding inheriting Offer 1 are included;
+    // fixed_rate override and Offer 2 contract-item override are BOTH excluded!
+    expect(affectedOffer1Ids).toEqual(
+      [bindingInherited.binding_id, bindingCostOnly.binding_id].sort()
+    );
+    expect(affectedOffer1Ids).not.toContain(bindingFixed.binding_id);
+    expect(affectedOffer1Ids).not.toContain(bindingOffer2.binding_id);
+
+    // Conversely, Offer 2 matches ONLY bindingOffer2
+    const affectedOffer2 = await findAffectedBindingsForMappingRepair(db, tenant, {
+      target: { kind: 'supplier_offer', supplierOfferId: offer2.supplier_offer_id },
+      periodStart: PERIOD_START,
+      periodEnd: PERIOD_END,
+    });
+    expect(affectedOffer2.map((b) => b.binding_id)).toEqual([bindingOffer2.binding_id]);
   });
 });

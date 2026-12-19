@@ -1521,7 +1521,7 @@ async function resolveSupplierOfferAffectedBindings(
 
   const byId = new Map<string, MarketplaceContractItemBindingWithClientRow>();
 
-  // 1. Bindings directly pinned to this supplier_offer_id
+  // 1. Bindings directly pinned to this supplier_offer_id are always included.
   const directBindings = await listContractItemBindings(conn, tenant, {
     supplierOfferId,
     status: 'active',
@@ -1532,7 +1532,17 @@ async function resolveSupplierOfferAffectedBindings(
     byId.set(b.binding_id, b);
   }
 
-  // 2. Active S6 pricing policy assignments referencing this supplier_offer_id
+  // 2. Collect unpinned (`supplier_offer_id IS NULL`) candidate active bindings
+  //    from active S6 pricing policy assignments referencing this offer AND
+  //    from the offer's mapped `service_id`, then evaluate effective pricing
+  //    precedence at `asOfIso` (aligned with S8 `readPricingEvidenceForBinding`).
+  const candidates = new Map<string, MarketplaceContractItemBindingWithClientRow>();
+  const addCandidate = (b: MarketplaceContractItemBindingWithClientRow) => {
+    if (byId.has(b.binding_id) || candidates.has(b.binding_id)) return;
+    if (b.supplier_offer_id !== null) return;
+    candidates.set(b.binding_id, b);
+  };
+
   const offerAssignments = await marketplacePricingTables(conn, tenant)
     .assignments()
     .where({
@@ -1556,9 +1566,7 @@ async function resolveSupplierOfferAffectedBindings(
         periodEnd: periodEndIso,
       });
       for (const b of matched) {
-        if (b.supplier_offer_id === null || b.supplier_offer_id === supplierOfferId) {
-          byId.set(b.binding_id, b);
-        }
+        addCandidate(b);
       }
     } else if (assignment.scope_kind === 'product') {
       const matched = await listContractItemBindings(conn, tenant, {
@@ -1568,15 +1576,11 @@ async function resolveSupplierOfferAffectedBindings(
         periodEnd: periodEndIso,
       });
       for (const b of matched) {
-        if (b.supplier_offer_id === null || b.supplier_offer_id === supplierOfferId) {
-          byId.set(b.binding_id, b);
-        }
+        addCandidate(b);
       }
     }
   }
 
-  // 3. Bindings for the offer's mapped service_id with no explicit different offer pin
-  //    that use derived pricing (markup/target_margin) or inherit this offer pin.
   if (offer.service_id) {
     const serviceBindings = await listContractItemBindings(conn, tenant, {
       serviceId: offer.service_id,
@@ -1585,36 +1589,37 @@ async function resolveSupplierOfferAffectedBindings(
       periodEnd: periodEndIso,
     });
     for (const b of serviceBindings) {
-      if (byId.has(b.binding_id)) continue;
-      if (b.supplier_offer_id !== null && b.supplier_offer_id !== supplierOfferId) {
-        continue;
-      }
+      addCandidate(b);
+    }
+  }
 
-      const effectivePricing = await resolveEffectivePricingAssignment(conn, tenant, {
-        scopeKind: 'contract_item',
-        serviceId: b.service_id,
-        clientContractId: b.client_contract_id,
-        contractLineId: b.contract_line_id,
-        configId: b.config_id,
-        asOf: asOfIso,
-      });
-      const assignmentOfferId =
-        effectivePricing.assignment?.supplier_offer_id ??
-        effectivePricing.inheritedProductAssignment?.supplier_offer_id ??
-        null;
-      const pricingMode =
-        effectivePricing.assignment?.pricing_override_mode === 'fixed_rate'
-          ? 'fixed_rate'
-          : effectivePricing.policyVersion?.pricing_mode ?? 'catalog_price';
-      const isDerived =
-        pricingMode === 'markup' || pricingMode === 'target_margin';
+  for (const b of candidates.values()) {
+    const effectivePricing = await resolveEffectivePricingAssignment(conn, tenant, {
+      scopeKind: 'contract_item',
+      serviceId: b.service_id,
+      clientContractId: b.client_contract_id,
+      contractLineId: b.contract_line_id,
+      configId: b.config_id,
+      asOf: asOfIso,
+    });
+    const effectiveOfferId =
+      effectivePricing.assignment?.supplier_offer_id ??
+      effectivePricing.inheritedProductAssignment?.supplier_offer_id ??
+      null;
+    const pricingMode =
+      effectivePricing.assignment?.pricing_override_mode === 'fixed_rate'
+        ? 'fixed_rate'
+        : effectivePricing.policyVersion?.pricing_mode ?? 'catalog_price';
+    const isDerived =
+      pricingMode === 'markup' || pricingMode === 'target_margin';
 
-      if (
-        assignmentOfferId === supplierOfferId ||
-        (assignmentOfferId === null && isDerived)
-      ) {
-        byId.set(b.binding_id, b);
-      }
+    if (
+      (isDerived &&
+        (effectiveOfferId === supplierOfferId ||
+          (effectiveOfferId === null && offer.service_id === b.service_id))) ||
+      (b.quantity_authority === 'cost_only' && effectiveOfferId === supplierOfferId)
+    ) {
+      byId.set(b.binding_id, b);
     }
   }
 
@@ -1695,11 +1700,17 @@ async function resolveMappingReviewAffectedBindings(
           configId: b.config_id,
           asOf: asOfIso,
         });
+        const effectiveOfferId =
+          effectivePricing.assignment?.supplier_offer_id ??
+          effectivePricing.inheritedProductAssignment?.supplier_offer_id ??
+          null;
         const pricingMode =
           effectivePricing.assignment?.pricing_override_mode === 'fixed_rate'
             ? 'fixed_rate'
             : effectivePricing.policyVersion?.pricing_mode ?? 'catalog_price';
-        if (pricingMode === 'markup' || pricingMode === 'target_margin') {
+        const isDerived =
+          pricingMode === 'markup' || pricingMode === 'target_margin';
+        if (effectiveOfferId === null && isDerived) {
           byId.set(b.binding_id, b);
         }
       }

@@ -490,6 +490,46 @@ describe('Marketplace reconciliation issues — pure state machine & fingerprint
       validateMappingRepairTarget({ kind: 'unknown' } as never)
     ).toThrowError(expect.objectContaining({ code: 'invalid_repair_target' }));
   });
+
+  it('does not attach blocking hold flags to a non-authoritative warning channel when both channels emit missing_evidence on an assigned binding', () => {
+    const dualMissingResult = makeReconciliationResult({
+      procurement: {
+        ...makeReconciliationInput().procurement,
+        status: 'missing',
+        quantity: null,
+        evidenceRefs: ['dist:sub1:missing'],
+      },
+      assignment: {
+        ...makeReconciliationInput().assignment,
+        status: 'missing',
+        clientAllocatedQuantity: null,
+        poolResidualQuantity: null,
+        evidenceRefs: ['entra:assign:missing'],
+      },
+    });
+
+    const drafts = extractActionableIssueDraftsPure(dualMissingResult);
+    expect(drafts).toHaveLength(2);
+
+    const assignmentDraft = drafts.find(
+      (d) => d.issueCode === 'missing_evidence' && d.dimension === 'assignment'
+    );
+    const procurementDraft = drafts.find(
+      (d) => d.issueCode === 'missing_evidence' && d.dimension === 'procurement'
+    );
+
+    expect(assignmentDraft).toBeDefined();
+    expect(assignmentDraft!.severity).toBe('blocking');
+    expect(assignmentDraft!.blocksBilling).toBe(true);
+    expect(assignmentDraft!.affectsDerivedCharge).toBe(true);
+    expect(assignmentDraft!.affectsQuantityMutation).toBe(true);
+
+    expect(procurementDraft).toBeDefined();
+    expect(procurementDraft!.severity).toBe('warning');
+    expect(procurementDraft!.blocksBilling).toBe(false);
+    expect(procurementDraft!.affectsDerivedCharge).toBe(false);
+    expect(procurementDraft!.affectsQuantityMutation).toBe(false);
+  });
 });
 
 describe('Community Edition reconciliation issues stub counterpart', () => {

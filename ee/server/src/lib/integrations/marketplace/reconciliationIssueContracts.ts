@@ -514,6 +514,9 @@ function matchHoldReasonsForVariance(
   variance: MarketplaceReconciliationVariance,
   holdReasons: readonly MarketplaceBillingHoldReason[]
 ): readonly MarketplaceBillingHoldReason[] {
+  if (variance.severity !== 'blocking') {
+    return [];
+  }
   return holdReasons.filter((reason) => {
     if (reason.code !== variance.code) return false;
     if (variance.code === 'unit_mismatch') {
