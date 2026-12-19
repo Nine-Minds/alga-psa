@@ -515,7 +515,8 @@
         "defaultRequired": "Mindestens ein Board muss als Standard festgelegt sein",
         "defaultUpdate": "Standard-Board konnte nicht festgelegt werden",
         "duplicate": "Board existiert bereits",
-        "create": "Board konnte nicht erstellt werden. Bitte versuchen Sie es erneut."
+        "create": "Board konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
+        "createItil": "Konnte nicht als ITIL-Board erstellt werden"
       },
       "delete": {
         "fallbackEntity": "dieses Board"
@@ -556,7 +557,11 @@
           "one": "1 Board erfolgreich importiert.",
           "other": "{{count}} Boards erfolgreich importiert."
         },
-        "empty": "Alle Standard-Boards wurden bereits importiert."
+        "empty": "Alle Standard-Boards wurden bereits importiert.",
+        "skipped": {
+          "one": "1 Board konnte nicht importiert werden:",
+          "other": "{{count}} Boards konnten nicht importiert werden:"
+        }
       },
       "table": {
         "headers": {

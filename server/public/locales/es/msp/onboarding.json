@@ -515,7 +515,8 @@
         "defaultRequired": "Al menos un tablero debe estar establecido como predeterminado",
         "defaultUpdate": "No se pudo establecer el tablero predeterminado",
         "duplicate": "El tablero ya existe",
-        "create": "No se pudo crear el tablero. Inténtelo de nuevo."
+        "create": "No se pudo crear el tablero. Inténtelo de nuevo.",
+        "createItil": "No se pudo crear como tablero ITIL"
       },
       "delete": {
         "fallbackEntity": "este tablero"
@@ -556,7 +557,11 @@
           "one": "1 tablero importado correctamente.",
           "other": "{{count}} tableros importados correctamente."
         },
-        "empty": "Todos los tableros estándar ya están importados."
+        "empty": "Todos los tableros estándar ya están importados.",
+        "skipped": {
+          "one": "No se pudo importar 1 tablero:",
+          "other": "No se pudieron importar {{count}} tableros:"
+        }
       },
       "table": {
         "headers": {

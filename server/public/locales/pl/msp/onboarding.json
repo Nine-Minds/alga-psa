@@ -517,7 +517,8 @@
         "defaultRequired": "Co najmniej jedna tablica musi być ustawiona jako domyślna",
         "defaultUpdate": "Nie udało się ustawić domyślnej tablicy",
         "duplicate": "Tablica już istnieje",
-        "create": "Nie udało się utworzyć tablicy. Spróbuj ponownie."
+        "create": "Nie udało się utworzyć tablicy. Spróbuj ponownie.",
+        "createItil": "Nie udało się utworzyć jako tablicy ITIL"
       },
       "delete": {
         "fallbackEntity": "ta tablica"
@@ -558,7 +559,11 @@
           "one": "Pomyślnie zaimportowano 1 tablicę.",
           "other": "Pomyślnie zaimportowano {{count}} tablic."
         },
-        "empty": "Wszystkie standardowe tablice zostały już zaimportowane."
+        "empty": "Wszystkie standardowe tablice zostały już zaimportowane.",
+        "skipped": {
+          "one": "Nie udało się zaimportować 1 tablicy:",
+          "other": "Nie udało się zaimportować {{count}} tablic:"
+        }
       },
       "table": {
         "headers": {

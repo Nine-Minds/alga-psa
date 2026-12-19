@@ -515,7 +515,8 @@
         "defaultRequired": "Almeno una bacheca deve essere impostata come predefinita",
         "defaultUpdate": "Impossibile impostare la bacheca predefinita",
         "duplicate": "La bacheca esiste già",
-        "create": "Impossibile creare la bacheca. Riprova."
+        "create": "Impossibile creare la bacheca. Riprova.",
+        "createItil": "Impossibile creare come bacheca ITIL"
       },
       "delete": {
         "fallbackEntity": "questa bacheca"
@@ -556,7 +557,11 @@
           "one": "Importata correttamente 1 bacheca.",
           "other": "Importate correttamente {{count}} bacheche."
         },
-        "empty": "Tutte le bacheche standard sono già state importate."
+        "empty": "Tutte le bacheche standard sono già state importate.",
+        "skipped": {
+          "one": "Impossibile importare 1 bacheca:",
+          "other": "Impossibile importare {{count}} bacheche:"
+        }
       },
       "table": {
         "headers": {

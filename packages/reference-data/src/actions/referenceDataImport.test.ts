@@ -266,6 +266,54 @@ describe('tenant scoping', () => {
   });
 });
 
+describe('ITIL priority metadata propagation', () => {
+  it('writes is_from_itil_standard and itil_priority_level for ITIL standard priorities', async () => {
+    tables.set('standard_priorities', [
+      { priority_id: 'p1', priority_name: 'Critical', order_number: 1, color: '#ef4444', item_type: 'ticket', is_itil_standard: true, itil_priority_level: 1 },
+      { priority_id: 'p2', priority_name: 'High', order_number: 2, color: '#f97316', item_type: 'ticket', is_itil_standard: true, itil_priority_level: 2 },
+      { priority_id: 'p3', priority_name: 'Medium', order_number: 3, color: '#eab308', item_type: 'ticket', is_itil_standard: true, itil_priority_level: 3 },
+      { priority_id: 'p4', priority_name: 'Low', order_number: 4, color: '#22c55e', item_type: 'ticket', is_itil_standard: true, itil_priority_level: 4 },
+      { priority_id: 'p5', priority_name: 'Planning', order_number: 5, color: '#3b82f6', item_type: 'ticket', is_itil_standard: true, itil_priority_level: 5 },
+    ]);
+    tables.set('priorities', []);
+
+    const result: any = await importReferenceData('priorities');
+
+    expect(result.imported).toHaveLength(5);
+    expect(result.imported.map((row: any) => ({
+      priority_name: row.priority_name,
+      is_from_itil_standard: row.is_from_itil_standard,
+      itil_priority_level: row.itil_priority_level,
+    }))).toEqual([
+      { priority_name: 'Critical', is_from_itil_standard: true, itil_priority_level: 1 },
+      { priority_name: 'High', is_from_itil_standard: true, itil_priority_level: 2 },
+      { priority_name: 'Medium', is_from_itil_standard: true, itil_priority_level: 3 },
+      { priority_name: 'Low', is_from_itil_standard: true, itil_priority_level: 4 },
+      { priority_name: 'Planning', is_from_itil_standard: true, itil_priority_level: 5 },
+    ]);
+  });
+
+  it('writes is_from_itil_standard=false and itil_priority_level=null for non-ITIL standard priorities', async () => {
+    tables.set('standard_priorities', [
+      { priority_id: 'np1', priority_name: 'Normal', order_number: 1, color: '#64748b', item_type: 'project_task', is_itil_standard: false, itil_priority_level: 3 },
+      { priority_id: 'np2', priority_name: 'Backlog', order_number: 2, color: '#94a3b8', item_type: 'project_task' },
+    ]);
+    tables.set('priorities', []);
+
+    const result: any = await importReferenceData('priorities');
+
+    expect(result.imported).toHaveLength(2);
+    expect(result.imported.map((row: any) => ({
+      priority_name: row.priority_name,
+      is_from_itil_standard: row.is_from_itil_standard,
+      itil_priority_level: row.itil_priority_level,
+    }))).toEqual([
+      { priority_name: 'Normal', is_from_itil_standard: false, itil_priority_level: null },
+      { priority_name: 'Backlog', is_from_itil_standard: false, itil_priority_level: null },
+    ]);
+  });
+});
+
 
 describe('category import board rules (R2)', () => {
   it('refuses without ticket_settings:update before reading or writing persistence', async () => {

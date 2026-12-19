@@ -515,7 +515,8 @@
         "defaultRequired": "Au moins un tableau doit être défini par défaut",
         "defaultUpdate": "Impossible de définir le tableau par défaut",
         "duplicate": "Le tableau existe déjà",
-        "create": "Impossible de créer le tableau. Veuillez réessayer."
+        "create": "Impossible de créer le tableau. Veuillez réessayer.",
+        "createItil": "Impossible de créer en tant que tableau ITIL"
       },
       "delete": {
         "fallbackEntity": "ce tableau"
@@ -556,7 +557,11 @@
           "one": "1 tableau importé avec succès.",
           "other": "{{count}} tableaux importés avec succès."
         },
-        "empty": "Tous les tableaux standard sont déjà importés."
+        "empty": "Tous les tableaux standard sont déjà importés.",
+        "skipped": {
+          "one": "1 tableau n’a pas pu être importé :",
+          "other": "{{count}} tableaux n’ont pas pu être importés :"
+        }
       },
       "table": {
         "headers": {

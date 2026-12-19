@@ -515,7 +515,8 @@
         "defaultRequired": "Pelo menos um quadro deve ser definido como padrão",
         "defaultUpdate": "Falha ao definir quadro padrão",
         "duplicate": "O quadro já existe",
-        "create": "Falha ao criar o quadro. Por favor, tente novamente."
+        "create": "Falha ao criar o quadro. Por favor, tente novamente.",
+        "createItil": "Falha ao criar como quadro ITIL"
       },
       "delete": {
         "fallbackEntity": "este quadro"
@@ -556,7 +557,11 @@
           "one": "1 quadro importado com sucesso.",
           "other": "Quadros {{count}} importados com sucesso."
         },
-        "empty": "Todos os quadros padrão já foram importados."
+        "empty": "Todos os quadros padrão já foram importados.",
+        "skipped": {
+          "one": "Não foi possível importar 1 quadro:",
+          "other": "Não foi possível importar {{count}} quadros:"
+        }
       },
       "table": {
         "headers": {
