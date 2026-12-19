@@ -1,6 +1,6 @@
 import logger from '@alga-psa/core/logger';
 import { recurringSchedule, supportedPeriod, tenantBillingDefaultFields, tenantBillingDefaultReferences } from './workspaceBillingSupport';
-import { declareUncarriedBilling } from './workspaceTableCoverage';
+import { declareUncarriedData, notCarriedId } from './workspaceTableCoverage';
 import { jsonReferenceDocuments, mapJsonReferences } from './workspaceJsonReferences';
 import { creditProvenance } from './workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
@@ -214,6 +214,10 @@ export type WorkspaceExclusionCode =
   | 'CONTENT_TOO_LARGE'
   /** The record travels; one text value was cut at the format's limit. */
   | 'TEXT_SHORTENED'
+  /** A business area AMP has no entity for; `entity` names the area. */
+  | 'RECORDS_NOT_CARRIED'
+  /** The records travel; `fields` lists the kinds of detail they travel without. */
+  | 'DETAILS_NOT_CARRIED'
   /** The record itself was dropped: a required parent was not available. */
   | 'PARENT_UNAVAILABLE'
   /** The record travels; one optional reference on it was cleared. */
@@ -323,14 +327,16 @@ export async function exportWorkspaceRecords(
   const output = rows as Record<string, Record<string, unknown>[]>;
   const exclude: WorkspaceExclude = (reason, detail, note) => {
     const packageRecordId = note.code === 'PRODUCT_ARTIFACTS' ? 'product-artifacts-excluded'
-      : note.code === 'MANAGED_ROLES' ? 'managed-roles-excluded' : `workspace-exclusion-${rows.exclusions?.length ?? 0}`;
+      : note.code === 'MANAGED_ROLES' ? 'managed-roles-excluded'
+      : note.code === 'RECORDS_NOT_CARRIED' ? notCarriedId('records', note.entity!)
+      : note.code === 'DETAILS_NOT_CARRIED' ? notCarriedId('details', note.entity!) : `workspace-exclusion-${rows.exclusions?.length ?? 0}`;
     appendRow(rows, 'exclusions', { package_record_id: packageRecordId, reason, detail });
     signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
   };
   const countRows = () => Object.values(output).reduce((total, records) => total + (records?.length ?? 0), 0);
   if (profile.includeBilling) {
-    // Do not certify a zero balance when the source uses a domain AMP cannot represent.
-    await declareUncarriedBilling(trx, tenant, exclude);
+    // Nothing of the tenant's own business data may go missing unsaid, least of all a balance.
+    await declareUncarriedData(trx, tenant, exclude);
     if (!await own.table('service_catalog').where({ item_kind: 'product' }).first('service_id')) {
       rows.exclusions = rows.exclusions?.filter(row => row.package_record_id !== 'commercial-catalog-excluded');
     }

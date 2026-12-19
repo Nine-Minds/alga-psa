@@ -8,6 +8,7 @@ import {
   exportFailureMessage,
 } from '@/components/settings/migrations/migrationUi';
 import type { TenantExportFailureCode } from '@/lib/migrations/types';
+import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 import englishSettings from '../../../../public/locales/en/msp/settings.json';
 
 const note = (overrides: Partial<WorkspaceExclusionNote> & Pick<WorkspaceExclusionNote, 'packageRecordId' | 'code'>): WorkspaceExclusionNote => ({
@@ -96,6 +97,22 @@ describe('the sentence an admin reads', () => {
     expect(exportExclusionDetailMessage(
       { reason: 'deferred', detail: 'server prose', code: 'FIELDS_NOT_PROVISIONED', entity: 'workflow_history', fields: 'user_name' }, translate
     )).toBe('Workflow history: this installation does not store some details of this record type, so they were left out.');
+  });
+
+  it('names the area or the details left behind, never a table or a column', () => {
+    const say = (code: string, entity: string, fields?: string) => exportExclusionDetailMessage({ reason: 'deferred', detail: 'server prose', code, entity, fields }, translate);
+    expect(say('RECORDS_NOT_CARRIED', 'tags')).toBe('Tags: not part of this export. These records stay in this workspace.');
+    expect(say('DETAILS_NOT_CARRIED', 'tickets', 'due_date,team')).toBe('Tickets: the records travel without these details: due date, assigned team.');
+    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'discounts')).toMatch(/^Discounts: /);
+    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'quote_activities')).toMatch(/^Quote activity: /);
+    // An export made before areas existed stored the table.
+    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'sales_order_lines')).toMatch(/^Sales orders: /);
+  });
+
+  it('has copy for every area and detail', () => {
+    const labels = Object.fromEntries([...Object.entries(BLOCKING_AREAS), ...Object.entries(ACCEPTABLE_AREAS)].map(([key, area]) => [key, area.label]));
+    expect(englishSettings.importExport.export.uncarriedAreas).toEqual(labels);
+    expect(englishSettings.importExport.export.uncarriedDetails).toEqual(UNCARRIED_DETAIL_LABELS);
   });
 
   // The producer's prose is English package content. When the sentence this

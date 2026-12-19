@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { AMP_LIMITS } from '@alga-psa/migration-spec';
 import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from '@alga-psa/jobs/lib/migrations/types';
 const mocked = vi.hoisted(() => ({ limit: vi.fn() }));
-vi.mock('@alga-psa/db', () => ({ tenantDb: () => ({ table: () => {
+vi.mock('@alga-psa/db', () => ({ registerTenantTables: () => undefined, tenantDb: () => ({ table: () => {
   const query = { select: () => query, orderBy: () => query, limit: mocked.limit };
   return query;
 } }) }));

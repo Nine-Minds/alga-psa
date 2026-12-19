@@ -27,6 +27,7 @@ import type {
   TenantExportState,
 } from '@/lib/migrations/types';
 import { FULL_TRANSFER_MINIMUM_MINOR } from '@/lib/migrations/types';
+import { UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 
 /** AMP minor version a full tenant transfer reads, for product copy. */
 export const AMP_TRANSFER_VERSION = `2.${FULL_TRANSFER_MINIMUM_MINOR}`;
@@ -1618,14 +1619,16 @@ export const EXPORT_EXCLUSION_COPY = {
   CONVERSATION_FILE_UNLINKED: 'A conversation attachment whose message is not in this export was left out.',
   CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
   DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
-  FINANCIAL_HISTORY_UNSUPPORTED: 'Unsupported pricing records prevent a complete transfer. Review the package exclusions.',
+  FINANCIAL_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry these billing records or details. They prevent a complete transfer.',
   FIELDS_NOT_PROVISIONED: '{{entity}}: this installation does not store some details of this record type, so they were left out.',
   COMMERCIAL_TIME: '{{count}} commercial time record(s) were left out.',
   ASSET_ATTRIBUTE_UNDECLARED: 'An inventory attribute with no declared field was left out.',
   DOCUMENTS_COMMERCIAL: '{{count}} billing-generated or commercially linked document(s), and the content that depends on them, were left out.',
   DOCUMENTS_RESTRICTED: '{{count}} private, draft, commercial or unclassified document(s), and the content that depends on them, were left out.',
   CREDIT_HISTORY_MISSING: 'Credit allocation history is missing. Repair it at the source and export again.',
-  USAGE_HISTORY_UNSUPPORTED: 'Unsupported usage or recurring billing history prevents transfer. Check the package exclusions.',
+  USAGE_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry this usage or recurring billing history. It prevents a complete transfer.',
+  RECORDS_NOT_CARRIED: '{{entity}}: not part of this export. These records stay in this workspace.',
+  DETAILS_NOT_CARRIED: '{{entity}}: the records travel without these details: {{fields}}.',
   PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
   MANAGED_ROLES: '{{count}} role(s) managed by the system were left out. The destination creates them when the feature that uses them is set up.',
   FOLDER_RULE_UNCLASSIFIED: 'A filing rule for commercial or unclassified content was left out.',
@@ -1637,7 +1640,19 @@ export const EXPORT_EXCLUSION_COPY = {
 };
 
 const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
-const ENTITY_EXCLUSIONS = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
+const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
+
+/** An exclusion names a record type or, for records AMP has no entity for, a business area. */
+function exclusionSubject(name: string, translate: MigrationTranslate): string {
+  const area = uncarriedArea(name);
+  return area ? translate(`importExport.export.uncarriedAreas.${area.key}`, { defaultValue: area.label }) : migrationEntityLabel(name, translate);
+}
+
+function detailNames(fields: string, translate: MigrationTranslate): string {
+  return fields.split(',').map(field => Object.hasOwn(UNCARRIED_DETAIL_LABELS, field)
+    ? translate(`importExport.export.uncarriedDetails.${field}`, { defaultValue: UNCARRIED_DETAIL_LABELS[field as keyof typeof UNCARRIED_DETAIL_LABELS] })
+    : field).join(', ');
+}
 
 export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, translate: MigrationTranslate): string {
   const code = exclusion.code;
@@ -1646,7 +1661,7 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
     known &&
     (!COUNTED_EXCLUSIONS.has(code!) || exclusion.count != null) &&
     (!ENTITY_EXCLUSIONS.has(code!) || Boolean(exclusion.entity)) &&
-    (!['REFERENCE_CLEARED', 'TEXT_SHORTENED'].includes(code!) || Boolean(exclusion.fields));
+    (!['REFERENCE_CLEARED', 'TEXT_SHORTENED', 'DETAILS_NOT_CARRIED'].includes(code!) || Boolean(exclusion.fields));
   // An unknown or incomplete code would otherwise render the package's own
   // English prose to a reader in another language. Say what is known instead,
   // and keep the producer's statement alongside it rather than as the message.
@@ -1659,8 +1674,8 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
   const message = translate(`importExport.export.exclusionDetails.${code}`, {
     defaultValue: EXPORT_EXCLUSION_COPY[code as keyof typeof EXPORT_EXCLUSION_COPY],
     count: exclusion.count,
-    entity: exclusion.entity ? migrationEntityLabel(exclusion.entity, translate) : undefined,
-    fields: exclusion.fields,
+    entity: exclusion.entity ? exclusionSubject(exclusion.entity, translate) : undefined,
+    fields: code === 'DETAILS_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : exclusion.fields,
   });
   // A bare count needs no copy of its own: the statement already reads as one line.
   return (exclusion.occurrences ?? 1) > 1 ? `${message} (${exclusion.occurrences})` : message;

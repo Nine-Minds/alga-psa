@@ -432,7 +432,8 @@ npm exec -- tsx --tsconfig tsconfig.json scripts/import-amp-workspace.ts \
   --name "$NAME" --email "$EMAIL"
 ```
 
-Review the first report before running the second command. Exit 2 means
+Review the first report before running the second command. If its `notCarried`
+list is not empty, add `--accept-not-carried` once the source tenant agrees to it. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
 diagnostics. Only the Alga tenant-owner AMP 2.7.x profile from
@@ -450,8 +451,8 @@ stay out with it; the people who held it travel, inactive and without that role.
 A role that only shares the reserved name is refused as `TRANSFER_ROLE_RESERVED`;
 rename it at the source. Deleted files are omitted.
 Missing bytes for a live reference block transfer. Sessions, secrets, payment provider tokens and accounting
-bindings must be re-established independently. Business data exclusions block
-transfer. Besides the product catalog, commercial documents and nonstandard
+bindings must be re-established independently. Billing, stock and file exclusions
+block transfer. Besides the product catalog, commercial documents and nonstandard
 recurring schedules, the writer declares each of these that holds rows:
 
 - contract line buckets, prepaid block configuration and issuances, unit pricing revisions and their
@@ -463,13 +464,37 @@ recurring schedules, the writer declares each of these that holds rows:
 - portal access granted per billing profile, and external tax import records
 - bucket usage, usage totals and measurement revisions
 - tax holidays, tax thresholds and composite tax rates
+- purchase orders, vendor bills, stock, stock movements and returns
 
 The same holds for a column of a restored billing record that AMP has no field
-for: the worker log of the export names it. `workspaceTableCoverage.ts` is the
-list, and `workspaceTableCoverage.test.ts` fails when a table is added to the
-product without a decision about it. Remove the data at the source, or use a
+for: the worker log of the export names it. `uncarriedRecords.ts` and
+`workspaceTableCoverage.ts` are the list, and `workspaceTableCoverage.test.ts`
+fails when a table is added to the product without a decision about it. Remove the data at the source, or use a
 release that supports it.
 For missing references or file bytes, repair the source and export again.
+
+**Data that stays at the source.** Some business records outside billing have no
+AMP entity: tags, opportunities, project and ticket templates, recurring tickets,
+watchers, surveys, service requests, canned responses, custom field definitions,
+asset assignments and check-outs, software licenses, vendors and others. Some
+fields of restored records have none either, such as a ticket's due date, a
+client's notes, account manager and automatic invoicing, or a project's number.
+Each area or field that holds data is listed on the finished export, in
+`exclusions.csv`, and in the report's `notCarried` list. These do not block. The
+transfer stops with `TRANSFER_NOT_CARRIED`, before a destination exists, until the
+operator repeats it with `--accept-not-carried`. Agree the list with the source
+tenant first. The accepted list is repeated in the `transfer` report and in the
+activation result. The destination decides which omissions can be accepted; a
+package cannot extend that list.
+
+Checklist rules are restored disabled. Where `notCarried` names their conditions,
+set the conditions again before enabling a rule. Automatic invoicing is always off
+on restored clients: note at the source which clients use it, and turn it on again
+after activation.
+
+Logs, queues, sessions, connections to other systems and personal display
+preferences are not business records and are not listed one by one.
+
 For a limit failure, use a compatible installation with sufficient capacity.
 
 ### Monitor, resume and activate

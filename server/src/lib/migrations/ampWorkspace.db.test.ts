@@ -317,7 +317,7 @@ describe('AMP workspace replacement', () => {
         expect(JSON.stringify(rows)).not.toContain(otherTransaction);
       } finally { reader.close(); }
       const installer = new AmpWorkspaceImportService(db);
-      const input = { packagePath: path, targetTenant: proposedTarget, name: 'Isolated transfer', email: 'admin@example.invalid', transfer: true, expectedDigest: preflight.package.sha256 };
+      const input = { packagePath: path, targetTenant: proposedTarget, name: 'Isolated transfer', email: 'admin@example.invalid', transfer: true, acceptNotCarried: true, expectedDigest: preflight.package.sha256 };
       await expect(installer.importPackage({ ...input, targetTenant: other })).rejects.toThrow('TRANSFER_TARGET_NOT_FRESH');
       await expect(installer.importPackage({ ...input, expectedDigest: '0'.repeat(64) })).rejects.toThrow('digest differs');
       expect(await db('tenants').where({ tenant: proposedTarget }).first()).toBeUndefined();

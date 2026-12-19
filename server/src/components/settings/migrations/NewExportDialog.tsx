@@ -101,7 +101,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
       <DialogContent>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            {t('importExport.export.dialog.scope', { defaultValue: 'This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes and billable time. Credentials, sessions and provider tokens are never included, and the export lists everything it left out.' })}
+            {t('importExport.export.dialog.scope', { defaultValue: 'This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes and billable time. Credentials, sessions, connections to other systems, logs and personal display preferences are never included. Any other business records or details left out are listed on the finished export.' })}
           </p>
 
           {isEstimating ? (

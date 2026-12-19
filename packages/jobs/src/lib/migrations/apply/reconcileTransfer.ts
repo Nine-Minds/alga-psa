@@ -259,7 +259,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
     total: String(b.total), tax: String(b.tax), paid: String(b.paid), appliedCredit: String(b.credit),
     outstanding: String(b.total - b.credit - b.paid),
   }]));
-  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies };
+  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies, notCarried: transfer.notCarried ?? [] };
   await own.table('migration_reports').where({ ...job, report_type: 'transfer' }).delete();
   await own.table('migration_reports').insert({ ...job, tenant: context.tenant, report_type: 'transfer', summary: JSON.stringify(summary) });
   return summary;

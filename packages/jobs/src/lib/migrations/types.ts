@@ -355,7 +355,9 @@ export interface PriceBookMigrationConfiguration {
 
 export interface MigrationTargetPolicies {
   // Only an installation-owned migration_jobs row can grant this scope.
-  transfer?: { target: string; digest: string; packageId: string; counts: Record<string, number> };
+  transfer?: { target: string; digest: string; packageId: string; counts: Record<string, number>;
+    /** What the operator accepted leaving at the source; repeated in the transfer report. */
+    notCarried?: string[] };
   createTargetTenant: true;
   deactivateImportedUsers: true;
   requireReauthForConnections: true;

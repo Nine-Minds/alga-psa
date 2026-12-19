@@ -8,6 +8,7 @@ import { AMP_COMPATIBILITY, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COL
 import { AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { pricingRows, pricingTables } from './workspacePricing';
+import { ACCEPTABLE_EXCLUSIONS } from './workspaceTableCoverage';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
 
 export interface WorkspaceTransferIssue {
@@ -28,6 +29,8 @@ export interface WorkspaceTransferPreflight {
   declaredCapabilities: unknown;
   capabilities: { financialHistoryTransport: true; fullBillingRestore: boolean; activation: boolean };
   exclusions: { count: number; sample: Record<string, unknown>[] };
+  /** Business data outside billing that stays at the source. The transfer waits for the operator to accept it. */
+  notCarried: string[];
   issues: WorkspaceTransferIssue[];
 }
 
@@ -50,7 +53,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     destination: { targetTenant, reader: AMP_COMPATIBILITY }, limits: AMP_LIMITS,
     declaredCapabilities: null,
     capabilities: { financialHistoryTransport: true, fullBillingRestore: false, activation: false },
-    exclusions: { count: 0, sample: [] }, issues: [],
+    exclusions: { count: 0, sample: [] }, notCarried: [], issues: [],
   };
   const issue = (code: string, message: string, recovery: string, extra: Partial<WorkspaceTransferIssue> = {}) => {
     report.issues.push({ code, message, recovery, ...extra });
@@ -92,7 +95,12 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       report.exclusions.count++;
       if (report.exclusions.sample.length < 100) report.exclusions.sample.push(exclusion);
       // Credential exclusion is expected; omitted business records or bytes are
-      // not a successful full transfer. The package is descriptive, not authority.
+      // not a successful full transfer. The package is descriptive, not authority:
+      // which omissions an operator may accept is this build's list, not a flag in it.
+      if (exclusion.reason === 'deferred' && ACCEPTABLE_EXCLUSIONS.has(String(exclusion.package_record_id))) {
+        report.notCarried.push(String(exclusion.detail));
+        continue;
+      }
       const expected = (exclusion.reason === 'secret' && ['credential-vault-excluded', 'provider-state-excluded'].includes(String(exclusion.package_record_id)))
         || (exclusion.reason === 'deferred' && ['product-artifacts-excluded', 'managed-roles-excluded'].includes(String(exclusion.package_record_id)))
         || (exclusion.reason === 'msp_private' && exclusion.package_record_id === 'cross-tenant-stores-excluded');

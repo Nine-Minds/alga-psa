@@ -11,7 +11,7 @@ const { values } = parseArgs({ options: {
   package: { type: 'string' }, tenant: { type: 'string' }, name: { type: 'string' }, email: { type: 'string' },
   'check-transfer': { type: 'boolean' }, transfer: { type: 'boolean' }, sha256: { type: 'string' },
   'upload-tenant': { type: 'string' }, 'upload-job': { type: 'string' },
-  'activate-job': { type: 'string' }, 'reviewed-and-reconnected': { type: 'boolean' }, help: { type: 'boolean' },
+  'activate-job': { type: 'string' }, 'reviewed-and-reconnected': { type: 'boolean' }, 'accept-not-carried': { type: 'boolean' }, help: { type: 'boolean' },
 } });
 const print = (result: unknown) => process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 
@@ -21,6 +21,7 @@ async function run() {
 --check-transfer --package <file.amp>    Read-only report. Exit 2 means blocked.
 --transfer --sha256 <reviewed digest> --package <file.amp> --name <name> --email <email>
     Provision, stage and queue apply. Repeat with the same target and package to resume.
+    Add --accept-not-carried once you have reviewed the report's "notCarried" list.
     For either operation, --upload-tenant <UUID> --upload-job <UUID> can replace --package.
 --activate-job <UUID> --sha256 <digest> --reviewed-and-reconnected
     Reconcile again and lift suspension. Users and workflows stay disabled.
@@ -71,7 +72,7 @@ async function run() {
     }
     if (!values.name || !values.email) throw new Error('Specify destination name and email');
     const result = await service.importPackage({ packagePath: path, targetTenant: tenant, name: values.name,
-      email: values.email, transfer: values.transfer, expectedDigest: digest });
+      email: values.email, transfer: values.transfer, expectedDigest: digest, acceptNotCarried: values['accept-not-carried'] });
     if (values.transfer && result.state === 'ready') {
       const { getJobRunner } = require('../src/lib/jobs/JobRunnerFactory') as typeof import('../src/lib/jobs/JobRunnerFactory');
       const { handleMigrationApplyJob } = require('@alga-psa/jobs/handlers/migrationApplyHandler') as typeof import('@alga-psa/jobs/handlers/migrationApplyHandler');

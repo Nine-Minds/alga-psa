@@ -261,7 +261,7 @@ describe('Alga to Alga tenant transfer, both directions', () => {
         // 4. Provision the fresh destination and apply through the ordinary worker.
         const installer = new AmpWorkspaceImportService(destinationDb);
         const input = { packagePath: path, targetTenant: destinationTenant, name: 'Transferred tenant',
-          email: 'admin@example.invalid', transfer: true, expectedDigest: artifact.sha256 };
+          email: 'admin@example.invalid', transfer: true, acceptNotCarried: true, expectedDigest: artifact.sha256 };
         const admitted = await installer.importPackage(input);
         expect(admitted.state).toBe('ready');
         vi.stubEnv('DB_HOST_ADMIN', String(destinationDb.client.connectionSettings.host));

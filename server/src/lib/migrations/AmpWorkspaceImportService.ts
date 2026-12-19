@@ -41,6 +41,8 @@ interface WorkspaceInput {
   email: string;
   transfer?: boolean;
   expectedDigest?: string;
+  /** The operator has read the preflight's `notCarried` list and goes ahead without those records. */
+  acceptNotCarried?: boolean;
 }
 
 export class AmpWorkspaceImportService {
@@ -76,12 +78,15 @@ export class AmpWorkspaceImportService {
     // cannot become a successful tenant restore merely because apply skipped it.
     const report = input.transfer ? await preflightWorkspaceTransfer(this.knex, input.packagePath, input.targetTenant) : undefined;
     if (report && report.state !== 'ready') throw new Error(report.issues.map(i => i.code + ' ' + i.message + ' ' + i.recovery).join('\n'));
+    if (report?.notCarried.length && !input.acceptNotCarried) {
+      throw new Error(`TRANSFER_NOT_CARRIED This package leaves business data at the source. Review the list, then repeat with --accept-not-carried.\n${report.notCarried.join('\n')}`);
+    }
     if (!report) assertWorkspaceBillingSupported(validation.rowCounts);
     if (validation.manifest.source_instance_id?.toLowerCase() === input.targetTenant.toLowerCase()) throw new Error('Source and target tenants must differ');
     const sha256 = report?.package.sha256 ?? await sha256OfFile(input.packagePath);
     if ((input.transfer || input.expectedDigest) && sha256 !== input.expectedDigest) throw new Error('Package digest differs from the reviewed upload');
     const transfer = report ? { target: input.targetTenant, digest: sha256, packageId: validation.manifest.package_id,
-      counts: report.stagedCounts } : undefined;
+      counts: report.stagedCounts, notCarried: report.notCarried } : undefined;
     // A dedicated session lock spans creation, staging and resumable application. Other destinations
     // remain independent; a second request cannot import a different package into this target.
     const connection = await this.knex.client.acquireConnection();

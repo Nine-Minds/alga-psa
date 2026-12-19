@@ -115,6 +115,17 @@ describe('read-only full-transfer preflight', () => {
     }
   });
 
+  it('lists what an operator may accept losing, by its own list and not the package\'s word', async () => {
+    const row = (package_record_id: string) => ({ package_record_id, reason: 'deferred', detail: 'Tags: these records are not part of this export.' });
+    const listed = await preflightWorkspaceTransfer(database().db, await pkg({}, { exclusions: [row('not-carried:records:tags'), { ...row('not-carried:details:tickets'), detail: 'due date' }] }), randomUUID());
+    expect([...listed.notCarried].sort()).toEqual(['Tags: these records are not part of this export.', 'due date']);
+    expect(listed.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS')).toBe(false);
+    for (const invented of ['not-carried:records:invoices', 'not-carried:records:discounts', 'not-carried:details:invoices']) {
+      const refused = await preflightWorkspaceTransfer(database().db, await pkg({}, { exclusions: [row(invented)] }), randomUUID());
+      expect(refused.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS'), invented).toBe(true);
+    }
+  });
+
   it('refuses a role whose name the destination reserves, and nothing that only resembles it', async () => {
     const role = { package_record_id: 'r', source_record_id: 'r', external_identifier_namespace: 'alga:source', name: ' seat technician ', internal: 1, external: 0 };
     for (const [row, blocked] of [[role, true], [{ ...role, name: 'Technician' }, false], [{ ...role, internal: 0, external: 1 }, false]] as const) {

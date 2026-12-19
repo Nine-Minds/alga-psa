@@ -23,7 +23,7 @@ import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/am
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
-import { uncarriedBillingColumns, UNCARRIED_PARENT_SCOPED_TABLES } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
+import { uncarriedBillingColumns, UNCARRIED_DETAILS, UNCARRIED_PARENT_SCOPED_TABLES } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
@@ -153,10 +153,13 @@ async function exportPackage(tenant: string, name: string) {
   return { path, notes };
 }
 
+/** Declarations that stop a transfer; the rest an operator may accept. */
+const blocking = (notes: WorkspaceExclusionNote[]) => notes.filter(note => !['RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED'].includes(note.code)).map(note => `${note.code}:${note.entity}`);
+
 async function transfer(path: string) {
   const target = randomUUID(), installer = new AmpWorkspaceImportService(db);
   const digest = (await preflightWorkspaceTransfer(db, path, target)).package.sha256;
-  const { migrationJobId } = await installer.importPackage({ packagePath: path, targetTenant: target, name: 'Restored', email: 'admin@example.invalid', transfer: true, expectedDigest: digest });
+  const { migrationJobId } = await installer.importPackage({ packagePath: path, targetTenant: target, name: 'Restored', email: 'admin@example.invalid', transfer: true, acceptNotCarried: true, expectedDigest: digest });
   vi.stubEnv('DB_HOST_ADMIN', String(db.client.connectionSettings.host));
   vi.stubEnv('DB_PORT_ADMIN', String(db.client.connectionSettings.port));
   try {
@@ -174,7 +177,7 @@ describe('billing details of a full transfer', () => {
     const source = randomUUID(), id = await seed(source);
     const { path, notes } = await exportPackage(source, 'complete');
     // Nothing a seeded billing table or column holds was left out.
-    expect(notes.map(note => `${note.code}:${note.entity}`)).toEqual([]);
+    expect(blocking(notes)).toEqual([]);
     const preflight = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(preflight.issues).toEqual([]);
     expect(preflight.state).toBe('ready');
@@ -262,32 +265,105 @@ describe('billing details of a full transfer', () => {
     expect((await activate()).state).toBe('activated');
   }, 180_000);
 
+  // The documents below come from the product's own writers, not from shapes this test invented.
+  it('transfers the history ordinary billing work leaves behind', async () => {
+    const source = randomUUID(), id = await seed(source);
+    const [{ default: Quote }, { default: QuoteActivity }, { persistManualInvoiceCharges }, { releaseAndVoidLinkedBlock }] = await Promise.all([
+      import('@alga-psa/billing/models/quote'), import('@alga-psa/billing/models/quoteActivity'),
+      import('@alga-psa/billing/services/invoiceService'), import('@alga-psa/billing/services/prepaidBlockLifecycleService')]);
+    const revision = await Quote.createRevision(db, source, id.quote, id.user);
+    // An email provider's message id can itself be a UUID.
+    const messageId = randomUUID();
+    await QuoteActivity.create(db, source, { quote_id: id.quote, activity_type: 'sent', description: 'Sent', performed_by: id.user,
+      metadata: { recipients: ['casey@example.invalid'], email_sent: true, message_id: messageId, deliveries: [{ email: 'casey@example.invalid', success: true, message_id: messageId, link_id: randomUUID() }] } });
+    await db.transaction(async trx => {
+      await persistManualInvoiceCharges(trx, id.invoice, [{ description: 'Taxed visit', service_id: id.service, quantity: 1, rate: 2500, tax_rate_id: id.rate,
+        manual_line_metadata: { reason: 'After hours', tax_rate_id: id.rate } }], await trx('clients').where({ tenant: source }).first(),
+        { user: { id: id.user }, expires: '2027-01-01' } as Parameters<typeof persistManualInvoiceCharges>[4], source);
+      await releaseAndVoidLinkedBlock(trx, source, { blockId: id.block, status: 'active', contractLineId: null, issuanceId: null,
+        invoiceId: id.invoice, userId: id.user, now: new Date().toISOString(), reason: 'Invoice voided' });
+    });
+    const { path, notes } = await exportPackage(source, 'written-by-the-product');
+    expect(blocking(notes)).toEqual([]);
+
+    const { target, activate } = await transfer(path);
+    const own = (table: string) => db(table).where({ tenant: target });
+    const job = await own('migration_jobs').first();
+    expect(job.state, job.error).toBe('completed');
+    const charge = await own('invoice_charges').where({ description: 'Taxed visit' }).first();
+    expect(charge.manual_line_metadata).toEqual({ reason: 'After hours', tax_rate_id: (await own('tax_rates').first()).tax_rate_id });
+    const revised = await own('quotes').where({ version: revision.version }).first(), original = await own('quotes').whereNot({ version: revision.version }).first();
+    expect((await own('quote_activities').where({ activity_type: 'superseded' }).first()).metadata)
+      .toMatchObject({ supersededByQuoteId: revised.quote_id, revised_quote_id: revised.quote_id });
+    expect((await own('quote_activities').where({ activity_type: 'created_revision' }).first()).metadata).toMatchObject({ source_quote_id: original.quote_id });
+    expect((await own('quote_activities').where({ activity_type: 'sent' }).first()).metadata)
+      .toMatchObject({ message_id: messageId, deliveries: [{ message_id: messageId, link_id: null }] });
+    expect((await own('hour_block_audit').where({ type: 'allocation_release' }).first()).metadata).toEqual({ time_entry_ids: [(await own('time_entries').first()).entry_id] });
+    expect((await activate()).state).toBe('activated');
+  }, 180_000);
+
+  it('names the business data it leaves behind and waits for the operator to accept that', async () => {
+    const source = randomUUID(), id = await seed(source);
+    const declared = async (name: string) => {
+      const { path, notes } = await exportPackage(source, name);
+      expect(blocking(notes)).toEqual([]);
+      return { path, said: notes.map(note => [note.entity, note.fields].filter(Boolean).join(': ')) };
+    };
+    const before = (await declared('before')).said;
+    for (const absent of ['tags', 'opportunities', 'canned_responses']) expect(before).not.toContain(absent);
+    expect(before).toContain('tickets: opened_closed_by');
+    expect(before.some(line => line.startsWith('organizations'))).toBe(false);
+
+    await db('tag_definitions').insert({ tenant: source, tag_id: randomUUID(), tag_text: 'vip', tagged_type: 'client' });
+    await db('tickets').where({ tenant: source }).update({ due_date: '2026-12-01T00:00:00Z', escalated: true });
+    await db('clients').where({ tenant: source }).update({ notes: 'Call first', account_manager_id: id.user, auto_invoice: true, properties: { phone: '555', industry: 'Law' } });
+    await db('contacts').where({ tenant: source }).update({ notes: 'Prefers email' });
+    const { path, said } = await declared('after');
+    expect(said).toEqual(expect.arrayContaining(['tags', 'tickets: due_date,opened_closed_by,escalation', 'organizations: notes,account_manager,profile,automatic_invoicing', 'contacts: notes']));
+
+    const preflight = await preflightWorkspaceTransfer(db, path, randomUUID());
+    expect(preflight).toMatchObject({ state: 'ready', issues: [] });
+    expect(preflight.notCarried).toEqual(expect.arrayContaining(['Tags: these records are not part of this export.', expect.stringMatching(/^tickets: .*due date/)]));
+    const unaccepted = randomUUID();
+    await expect(new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant: unaccepted, name: 'Waiting', email: 'admin@example.invalid', transfer: true, expectedDigest: preflight.package.sha256 }))
+      .rejects.toThrow('TRANSFER_NOT_CARRIED');
+    expect(await db('tenants').where({ tenant: unaccepted }).first()).toBeUndefined();
+
+    const { target, activate } = await transfer(path);
+    const report = await db('migration_reports').where({ tenant: target, report_type: 'transfer' }).first();
+    expect(report.summary.notCarried.sort()).toEqual([...preflight.notCarried].sort());
+    expect((await activate()).summary.notCarried.sort()).toEqual([...preflight.notCarried].sort());
+  }, 180_000);
+
   it('refuses a tenant whose billing has a table or a column AMP does not carry', async () => {
     const source = randomUUID(), id = await seed(source);
     const add = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant: source });
-    const unsupported: Array<[string, () => Promise<unknown>, () => Promise<unknown>]> = [
-      ['ticket_materials', () => add('ticket_materials', { ticket_id: id.ticket, client_id: id.client, service_id: id.service, quantity: 1, rate: 100, currency_code: 'USD' }), () => db('ticket_materials').where({ tenant: source }).delete()],
-      ['discounts', () => add('discounts', { discount_id: randomUUID(), discount_name: 'Loyalty', discount_type: 'percentage', value: 5, start_date: '2026-01-01', is_active: true }), () => db('discounts').where({ tenant: source }).delete()],
-      ['invoice_templates', () => add('invoice_templates', { name: 'Own layout', version: 1, templateAst: {} }), () => db('invoice_templates').where({ tenant: source }).delete()],
+    // What is added, how it is removed, and the area the declaration names when it is a whole table.
+    const unsupported: Array<[string, () => Promise<unknown>, () => Promise<unknown>, string?]> = [
+      ['ticket_materials', () => add('ticket_materials', { ticket_id: id.ticket, client_id: id.client, service_id: id.service, quantity: 1, rate: 100, currency_code: 'USD' }), () => db('ticket_materials').where({ tenant: source }).delete(), 'materials'],
+      ['discounts', () => add('discounts', { discount_id: randomUUID(), discount_name: 'Loyalty', discount_type: 'percentage', value: 5, start_date: '2026-01-01', is_active: true }), () => db('discounts').where({ tenant: source }).delete(), 'discounts'],
+      ['invoice_templates', () => add('invoice_templates', { name: 'Own layout', version: 1, templateAst: {} }), () => db('invoice_templates').where({ tenant: source }).delete(), 'billing_layouts'],
       // These name no tenant of their own; it is their tax rate's.
-      ['tax_holidays', () => db('tax_holidays').insert({ tax_holiday_id: randomUUID(), tax_rate_id: id.rate, start_date: '2026-11-01', end_date: '2026-11-30' }), () => db('tax_holidays').where({ tax_rate_id: id.rate }).delete()],
-      ['tax_rate_thresholds', () => db('tax_rate_thresholds').insert({ tax_rate_threshold_id: randomUUID(), tax_rate_id: id.rate, min_amount: 0, rate: 2 }), () => db('tax_rate_thresholds').where({ tax_rate_id: id.rate }).delete()],
+      ['tax_holidays', () => db('tax_holidays').insert({ tax_holiday_id: randomUUID(), tax_rate_id: id.rate, start_date: '2026-11-01', end_date: '2026-11-30' }), () => db('tax_holidays').where({ tax_rate_id: id.rate }).delete(), 'special_tax_rules'],
+      ['tax_rate_thresholds', () => db('tax_rate_thresholds').insert({ tax_rate_threshold_id: randomUUID(), tax_rate_id: id.rate, min_amount: 0, rate: 2 }), () => db('tax_rate_thresholds').where({ tax_rate_id: id.rate }).delete(), 'special_tax_rules'],
+      ['vendor_bills', async () => { await add('vendors', { vendor_id: source, vendor_name: 'Distributor' }); await add('vendor_bills', { vendor_id: source, bill_number: 'B-1', bill_date: '2026-10-01' }); },
+        async () => { await db('vendor_bills').where({ tenant: source }).delete(); await db('vendors').where({ tenant: source }).delete(); }, 'purchasing'],
       // A column of a record whose other fields travel.
       ['invoice_charges', () => db('invoice_charges').where({ tenant: source, item_id: id.credit }).update({ adjustment_source_id: randomUUID() }), () => db('invoice_charges').where({ tenant: source }).update({ adjustment_source_id: null })],
       // An identity this build cannot place inside a document.
       ['quote_activities', () => db('quote_activities').where({ tenant: source }).update({ metadata: { shipment: randomUUID() } }), () => db('quote_activities').where({ tenant: source }).update({ metadata: {} })],
     ];
-    for (const [entity, put, take] of unsupported) {
+    for (const [entity, put, take, named] of unsupported) {
       await put();
       const { path, notes } = await exportPackage(source, `unsupported-${entity}`);
-      expect(notes.map(note => `${note.code}:${note.entity}`)).toEqual([`FINANCIAL_HISTORY_UNSUPPORTED:${entity}`]);
+      expect(blocking(notes)).toEqual([`FINANCIAL_HISTORY_UNSUPPORTED:${named ?? entity}`]);
       const target = randomUUID(), refused = await preflightWorkspaceTransfer(db, path, target);
       expect(refused.issues.map(issue => issue.code), entity).toEqual(['TRANSFER_EXCLUSIONS']);
       await expect(new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant: target, name: 'Refused', email: 'admin@example.invalid', transfer: true, expectedDigest: refused.package.sha256 })).rejects.toThrow('TRANSFER_EXCLUSIONS');
       expect(await db('tenants').where({ tenant: target }).first()).toBeUndefined();
       await take();
     }
-    expect((await exportPackage(source, 'supported-again')).notes).toEqual([]);
+    expect(blocking((await exportPackage(source, 'supported-again')).notes)).toEqual([]);
   }, 180_000);
 
   // A column added to a restored billing table shows up here. Carry it, or add
@@ -307,5 +383,15 @@ describe('billing details of a full transfer', () => {
       'service_catalog.manufacturer', 'service_catalog.product_category', 'service_catalog.vendor',
     ]);
     for (const table of Object.keys(UNCARRIED_PARENT_SCOPED_TABLES)) expect(await db.schema.hasTable(table), table).toBe(true);
+  });
+
+  // Declarations are only as good as the column names in them.
+  it('declares details by columns that exist', async () => {
+    const missing: string[] = [];
+    for (const { table, details } of Object.values(UNCARRIED_DETAILS)) {
+      const columns = await db(table).columnInfo();
+      missing.push(...Object.values(details).flat().filter(column => !columns[column]).map(column => `${table}.${column}`));
+    }
+    expect(missing).toEqual([]);
   });
 });

@@ -40,7 +40,7 @@ export const SELF_EXEMPT_PATHS = [
   'sdk/docs/openapi/alga-openapi.ee.json',
   'sdk/docs/openapi/alga-openapi.ee.yaml',
   'scripts/lib/citus-shape-manifest.json',
-  'server/src/test/unit/migrations/fixtures/tablesOutsideBillingTransfer.json',
+  'server/src/test/unit/migrations/fixtures/tablesNotDeclaredByTransfer.json',
 ];
 
 const SCANNED_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|json|sql|ya?ml|sh)$/;
