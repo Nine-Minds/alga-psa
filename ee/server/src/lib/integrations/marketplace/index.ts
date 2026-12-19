@@ -10,3 +10,5 @@ export * from './catalogMappingContracts';
 export * from './catalogMappingRepository';
 export * from './poolAllocationContracts';
 export * from './poolAllocationRepository';
+export * from './pricingPolicyContracts';
+export * from './pricingPolicyRepository';
