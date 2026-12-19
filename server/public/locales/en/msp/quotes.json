@@ -933,12 +933,18 @@
     "accepted": {
       "emailLink": "Accepted by {{signer}} via email link, {{date}}",
       "portal": "Accepted by {{signer}} via the client portal, {{date}}",
-      "mspMarked": "Marked as accepted by MSP on behalf of the client, {{date}}"
+      "mspMarked": "Marked as accepted by MSP on behalf of the client, {{date}}",
+      "external": "Ordered by {{signer}} in an external quoting tool, {{date}}"
     },
     "rejected": {
       "emailLink": "Rejected by {{signer}} via email link, {{date}}",
       "portal": "Rejected by {{signer}} via the client portal, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Ordered in {{source}}, #{{number}}",
+    "ordered": "Ordered in {{source}}",
+    "open": "Open in {{source}}"
   }
 }

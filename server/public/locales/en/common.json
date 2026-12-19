@@ -2030,7 +2030,17 @@
       "visibilityLabel": "Who can see it",
       "privateHint": "Only you can see this view.",
       "sharedHint": "Everyone who can open this list can see and apply it.",
-      "sharedDisabledHint": "You do not have permission to share views."
+      "sharedDisabledHint": "You do not have permission to share views.",
+      "keepsTitle": "This view keeps",
+      "keeps": {
+        "filters": "Filters",
+        "sort": "Sort order",
+        "pageSize": "Page size",
+        "columnWidths": "Column widths",
+        "columns": "Columns shown and their order",
+        "density": "Row density"
+      },
+      "searchNotSaved": "Your search \"{{search}}\" is not saved. Views never keep search text; use a filter to keep this narrowing."
     },
     "deleteDialog": {
       "title": "Delete view",
@@ -2060,7 +2070,8 @@
       "deleteFailed": "The view could not be deleted.",
       "defaultFailed": "Your default view could not be changed.",
       "copyFailed": "The link could not be copied."
-    }
+    },
+    "searchNotSavedNote": "Views do not keep your search text."
   },
   "unitOfMeasure": {
     "labels": {

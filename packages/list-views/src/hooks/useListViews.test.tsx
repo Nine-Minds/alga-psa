@@ -101,13 +101,18 @@ function renderListViews(options: {
   initialCollection?: ListViewCollection<Filters> | null;
   initialAppliedView?: ListViewSummary<Filters> | null;
   initialLive?: Live;
+  initial?: { collection: ListViewCollection<Filters>; view: ListViewSummary<Filters> | null };
+  searchText?: string;
+  adapter?: typeof adapter;
 } = {}) {
   const onApply = vi.fn();
   const hook = renderHook(
     ({ live }: { live: Live }) => useListViews<Live, Filters>({
-      adapter,
+      adapter: options.adapter ?? adapter,
       live,
       onApply,
+      initial: options.initial,
+      searchText: options.searchText,
       urlHasExplicitState: options.urlHasExplicitState,
       initialCollection: options.initialCollection,
       initialAppliedView: options.initialAppliedView,
@@ -242,6 +247,42 @@ describe('useListViews', () => {
   });
 });
 
+describe('useListViews and what a view keeps', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setUrl('');
+    actions.listListViews.mockResolvedValue(collection());
+  });
+
+  it('exposes the search for display but never saves it', async () => {
+    actions.createListView.mockResolvedValue(view(VIEW_A, { filters: { status: 'all', tags: [] } }));
+    const { result } = renderListViews({ searchText: '  mict ', initialLive: { status: 'all', tags: [] } });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.currentSearch).toBe('mict');
+
+    await act(async () => {
+      await result.current.saveAsNew({ name: 'All', visibility: 'private' });
+    });
+    expect(actions.createListView).toHaveBeenCalledWith('contacts', {
+      name: 'All',
+      visibility: 'private',
+      settings: { filters: { status: 'all', tags: [] } },
+    });
+  });
+
+  it('reports the optional parts the list captures', async () => {
+    const plain = renderListViews();
+    await waitFor(() => expect(plain.result.current.isLoading).toBe(false));
+    expect(plain.result.current.keeps).toEqual({ columns: false, density: false });
+
+    const rich = renderListViews({
+      adapter: { ...adapter, capture: (live) => ({ ...adapter.capture(live), columns: { order: ['name'] }, density: 0 }) },
+    });
+    await waitFor(() => expect(rich.result.current.isLoading).toBe(false));
+    expect(rich.result.current.keeps).toEqual({ columns: true, density: true });
+  });
+});
+
 /**
  * A page whose server component has already loaded the list's views and
  * resolved the one to open with (the MSP ticket list): the hook must spend no
@@ -343,6 +384,21 @@ describe('useListViews seeded by the server', () => {
     expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('no longer exist'));
     expect(actions.listListViews).not.toHaveBeenCalled();
     expect(result.current.activeView?.view_id).toBe(VIEW_B);
+  });
+
+  it('re-applies a route-resolved view once, with the toast, when a reference is gone', async () => {
+    const { result, onApply, rerender } = renderListViews({
+      initial: { collection: collection(), view: collection().views[1] },
+      initialLive: { status: 'all', tags: ['vip'] },
+    });
+
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
+    rerender({ live: { status: 'all', tags: ['vip'] } });
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onApply).toHaveBeenCalledWith({ status: 'all', tags: ['vip'] }, { viewId: VIEW_B });
+    expect(toastMock).toHaveBeenCalledTimes(1);
+    expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('tags'));
+    expect(result.current.isDirty).toBe(false);
   });
 
   it('leaves a seeded view whose references all resolve exactly as it arrived', async () => {

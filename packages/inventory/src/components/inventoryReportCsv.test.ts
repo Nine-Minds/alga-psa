@@ -123,13 +123,31 @@ describe('inventory report CSVs', () => {
     expect(csv).toContain('Ruby slipper · RS-7,Emerald store,Retired,-1,-5000,Damaged in transit,Dorothy Gale');
   });
 
+  /**
+   * `from`/`to` are tenant-local boundaries expressed in UTC: a New York
+   * November 30 end is 2026-12-01T04:59:59.999Z, so slicing it named the file
+   * after December. The payload's calendar dates are the window.
+   */
+  it('names the file after the tenant calendar window, not the UTC instants', () => {
+    const newYork = {
+      ...writeOffs,
+      from: '2026-11-01T04:00:00.000Z',
+      to: '2026-12-01T04:59:59.999Z',
+      from_date: '2026-11-01',
+      to_date: '2026-11-30',
+    } as unknown as WriteOffReportData;
+
+    expect(buildWriteOffsCsv(newYork, t).filename).toBe('write-offs-2026-11-01-2026-11-30');
+  });
+
   it('exports the ghost-usage funnel and the candidates behind it', () => {
     const csv = toCsv(buildGhostUsageCsv(ghostUsage, { from: '2026-03-01', to: '2026-03-31' }, t, (iso) => iso ?? ''));
 
     expect(csv).toContain('Closed in window,In hardware scope,Has materials,Ghost candidates');
     expect(csv).toContain('40,12,9,3');
     expect(csv).toContain('1042,Replace failed drive,Hardware,Storage,Munchkin Co');
-    expect(csv).toContain('hardware_missing');
+    expect(csv).toContain('Hardware missing');
+    expect(csv).not.toContain('hardware_missing');
     // An empty worklist still gets its heading, so a reader can tell it was empty rather than missing.
     expect(csv).toContain('Confirmed — record the material');
   });

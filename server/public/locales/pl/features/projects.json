@@ -199,6 +199,7 @@
     "serviceHelp": "Używana we wpisach czasu tego projektu, gdy ani zadanie, ani jego faza nie ustawia usługi."
   },
   "projectDetail": {
+    "permissionDenied": "Nie masz uprawnień do wyświetlania tego projektu.",
     "allAgents": "Wszyscy agenci",
     "primaryAssigneeOnly": "Wyświetlaj tylko zadania, w przypadku których wybrany agent jest głównym przypisanym",
     "taskType": "Typ zadania",

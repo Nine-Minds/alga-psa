@@ -3,6 +3,7 @@ import {
   createInvoiceSchema,
   updateInvoiceSchema,
   invoiceResponseSchema,
+  manualInvoiceRequestSchema,
 } from '../../../lib/api/schemas/invoiceSchemas';
 
 const baseInvoice = {
@@ -66,5 +67,48 @@ describe('invoice payment_method / billing_profile_id schema', () => {
 
   it('rejects a non-uuid billing_profile_id', () => {
     expect(createInvoiceSchema.safeParse({ ...baseInvoice, billing_profile_id: 'nope' }).success).toBe(false);
+  });
+});
+
+describe('manualInvoiceRequestSchema billingProfileId validation', () => {
+  const baseManualRequest = {
+    clientId: '11111111-1111-4111-8111-111111111111',
+    items: [
+      {
+        service_id: '22222222-2222-4222-8222-222222222222',
+        quantity: 1,
+        description: 'Manual work',
+        rate: 5000,
+      },
+    ],
+  };
+
+  it('treats billingProfileId as optional', () => {
+    const parsed = manualInvoiceRequestSchema.safeParse(baseManualRequest);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.billingProfileId).toBeUndefined();
+    }
+  });
+
+  it('accepts a valid UUID billingProfileId', () => {
+    const billingProfileId = '33333333-3333-4333-8333-333333333333';
+    const parsed = manualInvoiceRequestSchema.safeParse({
+      ...baseManualRequest,
+      billingProfileId,
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.billingProfileId).toBe(billingProfileId);
+    }
+  });
+
+  it('rejects a malformed/non-UUID billingProfileId', () => {
+    expect(
+      manualInvoiceRequestSchema.safeParse({
+        ...baseManualRequest,
+        billingProfileId: 'not-a-uuid',
+      }).success,
+    ).toBe(false);
   });
 });

@@ -1,3 +1,5 @@
+import { reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import type { Knex } from 'knex';
 import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import { dedupeStandardCategoriesForFilter } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
@@ -34,16 +36,17 @@ function isBareDate(value: string): boolean {
 }
 
 function applyClosedDateFilters(
+  tenant: string,
   query: Knex.QueryBuilder,
   filters: GhostUsageFilters,
 ): Knex.QueryBuilder {
   if (filters.closedFrom) {
-    query.andWhere('t.closed_at', '>=', filters.closedFrom);
+    query.andWhere('t.closed_at', '>=', reportMidnight(tenant, filters.closedFrom, filters.timeZone));
   }
 
   if (filters.closedTo) {
     if (isBareDate(filters.closedTo)) {
-      query.andWhereRaw("t.closed_at < (?::date + interval '1 day')", [filters.closedTo]);
+      query.andWhere('t.closed_at', '<', reportMidnight(tenant, exclusiveEndBound(filters.closedTo), filters.timeZone));
     } else {
       query.andWhere('t.closed_at', '<=', filters.closedTo);
     }
@@ -111,7 +114,7 @@ function baseClosedTicketQuery(
     });
 
   narrow?.(query, 't');
-  return applyClosedDateFilters(query, filters);
+  return applyClosedDateFilters(tenant, query, filters);
 }
 
 function baseHardwareScopedQuery(

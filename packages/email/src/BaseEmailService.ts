@@ -78,6 +78,8 @@ export interface BaseEmailParams {
   boardName?: string;
   senderId?: string;
   revalidateCommentOnRetry?: boolean;
+  /** Return a failure on rate limiting; never persist this message for delayed delivery. */
+  rateLimitBehavior?: 'queue' | 'fail';
   to: string | string[] | EmailAddress | EmailAddress[];
   from?: string | EmailAddress;
   fromName?: string;

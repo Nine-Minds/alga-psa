@@ -287,7 +287,8 @@
       "fixedAmount": "Monto Fijo"
     },
     "errors": {
-      "serviceRequired": "Asigne un servicio a este cargo antes de guardar."
+      "serviceRequired": "Asigne un servicio a este cargo antes de guardar.",
+      "priceRequired": "Este artículo no tiene precio de catálogo. Introduzca una tarifa antes de guardar."
     }
   },
   "contractLineServices": {

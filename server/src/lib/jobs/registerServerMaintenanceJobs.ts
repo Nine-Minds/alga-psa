@@ -21,6 +21,7 @@ import { huduAutoSyncHandler } from './handlers/huduAutoSyncHandler';
 import { reconcileScheduledCommentPublications } from './handlers/publishScheduledCommentHandler';
 import { createClientContractLineCyclesForAllTenants, createNextTimePeriodForTenant } from './tenantPeriodMaintenance';
 import { generateRecurringTicketsHandler, tenantsWithActiveRecurringTickets } from './handlers/generateRecurringTicketsHandler';
+import { reportScheduleDispatchHandler, tenantsWithActiveReportSchedules } from './handlers/reportScheduleDispatchHandler';
 import { wireJobCapabilityFilter } from './capabilityJobFilter';
 import { defineCoManagedSlaObservationJob } from './handlers/coManagedSlaObservationJob';
 import { initializeJobRunner } from './initializeJobRunner';
@@ -29,6 +30,7 @@ import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
 import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handlers/algapaySyncHandler';
+import { marketplaceRenewalWindowScanHandler } from './handlers/marketplaceRenewalWindowScanHandler';
 
 // The Temporal worker's maintenance-fanout:<jobName> schedules name these jobs
 // (packages/types/src/constants/maintenanceFanoutSchedules.ts). They are
@@ -40,6 +42,15 @@ import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handl
 const tenantsWithHuduAutoSync: TenantSelector = async (db) => {
   const mod = await import('@enterprise/lib/integrations/hudu/tenantSync');
   return typeof mod.listHuduAutoSyncTenants === 'function' ? mod.listHuduAutoSyncTenants(db) : [];
+};
+
+// Marketplace renewal-window tables are EE-only; the @enterprise alias resolves
+// to an inert stub returning [] in CE builds.
+const tenantsWithMarketplaceRenewalRules: TenantSelector = async (db) => {
+  const mod = await import('@enterprise/lib/integrations/marketplace');
+  return typeof mod.listMarketplaceRenewalScanTenants === 'function'
+    ? mod.listMarketplaceRenewalScanTenants(db)
+    : [];
 };
 
 /** Tenants with at least one enabled board notification rule that has an unassigned escalation threshold. */
@@ -149,6 +160,12 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithActiveRecurringTickets,
     concurrency: 5,
   });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.reportScheduleDispatch, {
+    scope: 'tenant',
+    run: (tenantId) => reportScheduleDispatchHandler({ tenantId }),
+    tenants: tenantsWithActiveReportSchedules,
+    concurrency: 5,
+  });
   // Narrow to tenants with an enabled unassigned escalation rule: most tenants have none, and the sweep runs every 5 minutes.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.boardUnassignedEscalationSweep, {
     scope: 'tenant',
@@ -161,6 +178,13 @@ export function registerServerMaintenanceJobs(): void {
     scope: 'tenant',
     run: (tenantId) => algapaySyncHandler({ tenantId }),
     tenants: tenantsWithActiveAlgaPayConnections,
+    concurrency: 3,
+  });
+  // Marketplace subscription renewal-window scan (EE-only; inert no-op in CE).
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.marketplaceRenewalWindowScan, {
+    scope: 'tenant',
+    run: (tenantId) => marketplaceRenewalWindowScanHandler({ tenantId }),
+    tenants: tenantsWithMarketplaceRenewalRules,
     concurrency: 3,
   });
   // Converges per-integration RMM polling schedules with rmm_integrations.

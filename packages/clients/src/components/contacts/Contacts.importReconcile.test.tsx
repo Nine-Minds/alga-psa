@@ -110,7 +110,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
     </div>
   ),
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({}) }));
+vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({ isLoading: false, views: [] }) }));
 vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: () => ({ value: 10, setValue: vi.fn() }),

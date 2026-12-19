@@ -398,13 +398,13 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                                     value={getServiceRateInput(presetId, service)}
                                     onChange={(e) => handleServiceRateChange(presetId, service.service_id, e.target.value)}
                                     onBlur={() => handleServiceRateBlur(presetId, service)}
-                                    placeholder={(service.default_rate! / 100).toFixed(2)}
+                                    placeholder={service.default_rate == null ? '—' : (service.default_rate / 100).toFixed(2)}
                                     className="h-9 text-sm"
                                   />
                                   <p className="text-xs text-muted-foreground mt-0.5">
                                     {t('addLines.hourlyConfig.defaultRate', {
                                       defaultValue: 'Default: {{rate}}',
-                                      rate: money(Number(service.default_rate), currencyCode),
+                                      rate: service.default_rate == null ? '—' : money(Number(service.default_rate), currencyCode),
                                     })}
                                   </p>
                                 </div>
@@ -438,13 +438,13 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                                     value={getServiceRateInput(presetId, service)}
                                     onChange={(e) => handleServiceRateChange(presetId, service.service_id, e.target.value)}
                                     onBlur={() => handleServiceRateBlur(presetId, service)}
-                                    placeholder={(service.default_rate! / 100).toFixed(2)}
+                                    placeholder={service.default_rate == null ? '—' : (service.default_rate / 100).toFixed(2)}
                                     className="h-9 text-sm"
                                   />
                                   <p className="text-xs text-muted-foreground mt-0.5">
                                     {t('addLines.usageConfig.defaultRate', {
                                       defaultValue: 'Default: {{rate}}',
-                                      rate: money(Number(service.default_rate), currencyCode),
+                                      rate: service.default_rate == null ? '—' : money(Number(service.default_rate), currencyCode),
                                     })}
                                   </p>
                                 </div>

@@ -19,12 +19,13 @@ export type ResponseFilterState = {
 
 type ResponseFiltersProps = {
   options: SurveyFilterOptions;
+  hideDateRange?: boolean;
   initialFilters?: ResponseFilterState;
   onApply?: (filters: ResponseFilterState) => void;
   onReset?: () => void;
 };
 
-export default function ResponseFilters({ options, initialFilters, onApply, onReset }: ResponseFiltersProps) {
+export default function ResponseFilters({ options, initialFilters, onApply, onReset, hideDateRange = false }: ResponseFiltersProps) {
   const { t } = useTranslation('msp/surveys');
   const { t: tCommon } = useTranslation('common');
   const createEmptyRange = useCallback((): DateRange => ({ from: undefined, to: undefined }), []);
@@ -46,6 +47,13 @@ export default function ResponseFilters({ options, initialFilters, onApply, onRe
     setClientId(initialFilters?.clientId ?? '__ALL__');
     setDateRange(initialFilters?.dateRange ?? createEmptyRange());
   }, [createEmptyRange, initialFilters]);
+
+  // A linked selection can outlive a picker option (for example a retired template).
+  // Keep its ID visible until reset, rather than displaying "All" for scoped data.
+  const withSelection = (choices: SurveyFilterOptions['templates'], selected: string) =>
+    selected !== '__ALL__' && !choices.some(option => option.value === selected)
+      ? [...choices, { value: selected, label: selected }]
+      : choices;
 
   const handleApply = () => {
     onApply?.({
@@ -73,7 +81,8 @@ export default function ResponseFilters({ options, initialFilters, onApply, onRe
           {t('responses.filters.labels.template', { defaultValue: 'Template' })}
         </span>
         <CustomSelect
-          options={[{ value: '__ALL__', label: t('responses.filters.placeholders.allTemplates', { defaultValue: 'All templates' }) }, ...options.templates]}
+          id="survey-response-template-filter"
+          options={[{ value: '__ALL__', label: t('responses.filters.placeholders.allTemplates', { defaultValue: 'All templates' }) }, ...withSelection(options.templates, templateId)]}
           value={templateId}
           onValueChange={setTemplateId}
           placeholder={t('responses.filters.placeholders.allTemplates', { defaultValue: 'All templates' })}
@@ -84,7 +93,8 @@ export default function ResponseFilters({ options, initialFilters, onApply, onRe
           {t('responses.filters.labels.technician', { defaultValue: 'Technician' })}
         </span>
         <CustomSelect
-          options={[{ value: '__ALL__', label: t('responses.filters.placeholders.allTechnicians', { defaultValue: 'All technicians' }) }, ...options.technicians]}
+          id="survey-response-technician-filter"
+          options={[{ value: '__ALL__', label: t('responses.filters.placeholders.allTechnicians', { defaultValue: 'All technicians' }) }, ...withSelection(options.technicians, technicianId)]}
           value={technicianId}
           onValueChange={setTechnicianId}
           placeholder={t('responses.filters.placeholders.allTechnicians', { defaultValue: 'All technicians' })}
@@ -106,12 +116,12 @@ export default function ResponseFilters({ options, initialFilters, onApply, onRe
           placeholder={t('responses.filters.placeholders.allClients', { defaultValue: 'All clients' })}
         />
       </div>
-      <div className={`${FIELD_CLASS} min-w-[250px]`}>
+      {!hideDateRange ? <div className={`${FIELD_CLASS} min-w-[250px]`}>
         <span className="text-sm font-medium text-gray-700">
           {t('responses.filters.labels.dateRange', { defaultValue: 'Date Range' })}
         </span>
         <DateRangePicker id="survey-response-date-range" value={dateRange} onChange={setDateRange} />
-      </div>
+      </div> : null}
       <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
         <Button id="survey-response-reset-filters" variant="outline" onClick={handleReset}>
           {tCommon('actions.reset', { defaultValue: 'Reset' })}

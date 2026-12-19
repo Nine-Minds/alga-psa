@@ -1030,6 +1030,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   const listViews = useListViews({
     adapter: clientListViewAdapter,
     live: listViewLive,
+    searchText: searchInput,
     onApply: handleListViewApply,
     initial: initial?.listViews,
   });

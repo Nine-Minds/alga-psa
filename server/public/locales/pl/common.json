@@ -2048,7 +2048,17 @@
       "visibilityLabel": "Kto może go zobaczyć",
       "privateHint": "Tylko Ty widzisz ten widok.",
       "sharedHint": "Każdy, kto może otworzyć tę listę, może go zobaczyć i zastosować.",
-      "sharedDisabledHint": "Nie masz uprawnień do udostępniania widoków."
+      "sharedDisabledHint": "Nie masz uprawnień do udostępniania widoków.",
+      "keepsTitle": "Ten widok zachowuje",
+      "keeps": {
+        "filters": "Filtry",
+        "sort": "Kolejność sortowania",
+        "pageSize": "Rozmiar strony",
+        "columnWidths": "Szerokości kolumn",
+        "columns": "Wyświetlane kolumny i ich kolejność",
+        "density": "Gęstość wierszy"
+      },
+      "searchNotSaved": "Wyszukiwanie „{{search}}” nie zostanie zapisane. Widoki nigdy nie zachowują wyszukiwanego tekstu; użyj filtra, aby zachować to zawężenie."
     },
     "deleteDialog": {
       "title": "Usuń widok",
@@ -2078,7 +2088,8 @@
       "deleteFailed": "Nie można usunąć widoku.",
       "defaultFailed": "Nie można zmienić Twojego widoku domyślnego.",
       "copyFailed": "Nie można skopiować linku."
-    }
+    },
+    "searchNotSavedNote": "Widoki nie zachowują wyszukiwanego tekstu."
   },
   "unitOfMeasure": {
     "labels": {

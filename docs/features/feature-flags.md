@@ -360,6 +360,25 @@ it, so turning it on for a tenant affects ticket conversations only.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true, served: false`).
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
 
+### 17. `marketplace-core`
+Controls user-facing discovery and rollout of the Marketplace & Subscription Core capabilities in Enterprise Edition (Pro), covering Workflow Designer and Events Catalog triggers for marketplace reconciliation issues (S14) and subscription renewal/cancellation lead windows (S15).
+
+**Affected Areas:**
+- **Workflow Designer & Events Catalog (`ee/packages/workflows`):**
+  - Event trigger selector (`listEventCatalogOptionsV2Action`, `WorkflowDesigner`, `CreateWorkflowFromTicketDialog`, `/api/workflow/registry/events`)
+  - Events Catalog listing & category filter (`listEventCatalogWithMetricsAction`, `listEventCatalogCategoriesV2Action`, `EventsCatalogV2`)
+  - Schema registry listing & event trigger builder (`listSchemaRegistryRefsAction`, `buildTriggerForCatalogEvent`, `createWorkflowFromEventAction`)
+  - Workflow Run Dialog event selector (`getEventCatalogEntries`, `getEventCatalogEntryById`, `getEventCatalogEntryByEventType`, `WorkflowRunDialog`)
+
+**Behavior:**
+- Default is off (`'marketplace-core': false` in `DEFAULT_BOOLEAN_FLAGS`).
+- Bootstrapped server-side in `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts` via `evaluateFeatureFlag('marketplace-core', { tenantId })` so `FEATURE_FLAG_TENANTS__MARKETPLACE_CORE`, `DISABLE_FEATURE_FLAGS`, and PostHog tenant targeting take effect on first paint without rebuilding the client bundle, while `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-core:true` also works for local development and QA.
+- **When disabled (default):** Both `MARKETPLACE_ISSUE_OPENED` (`payload.MarketplaceIssueOpened.v1`) and `MARKETPLACE_RENEWAL_WINDOW_DUE` (`payload.MarketplaceRenewalWindowDue.v1`) are completely omitted from Workflow Designer trigger selectors, Events Catalog listings and categories, Schema Registry ref listings, and the Workflow Run Dialog event selector; attempting to build or attach a trigger from the catalog for either event rejects it as unknown. Existing workflows and all non-marketplace catalog events behave identically to prior releases.
+- **When enabled:** Both triggers appear in Workflow Designer, Events Catalog, and the Workflow Run Dialog with their full typed payload fields available for conditions and action input mappings:
+  - `MARKETPLACE_ISSUE_OPENED`: `issueCode`, `severity`, `scope`, `transitionKind`, `providerKey`, `clientId`, `bindingId`, `blocksBilling`, `recordReference`, etc.
+  - `MARKETPLACE_RENEWAL_WINDOW_DUE`: `deadlineBasis` (`cancellation_deadline` vs `renewal_date_fallback`), `effectiveDeadlineAt`, `effectiveDeadlineLocalDate`, `cancellationDeadlineAt`, `renewalAt`, `leadWindowDays`, `businessTimezone`, `scheduledFor`, `windowDate`, `isCatchUp`, `providerKey`, `externalSubscriptionId`, `clientId`, `attributionScope`, `termFingerprint`, `recordReference`, etc.
+- **Backend durability:** Additive EE schema (`marketplace_workflow_occurrences`, `marketplace_renewal_window_rules`), transactional issue-opening occurrence persistence, scheduled renewal-window evaluation/invalidation (`marketplace-renewal-window-scan` EE-only maintenance fan-out), and the retry-safe post-commit delivery service remain structurally available regardless of flag state, and only emit when explicitly configured marketplace bindings produce reconciliation issues or active renewal-window rules match stored subscription terms.
+
 ## Capabilities
 
 `@alga-psa/core/capability` is a registry of capability gates. `co-managed`,

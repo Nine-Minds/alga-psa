@@ -30,6 +30,10 @@ function sortKeysDeep(value: unknown): unknown {
  * from a view when capturing it gives a different document than capturing the
  * state the view would produce. Comparing captured projections means anything
  * a view does not store (search text, current page) can never make it dirty.
+ *
+ * The search rule, for every list: search text is never view state. No adapter
+ * captures it, applying a view clears it, and the picker and save dialog tell
+ * the user so (`searchText` on useListViews).
  */
 export function differsByCapture<TLive, F>(
   capture: (live: TLive) => ListViewSettings<F>,

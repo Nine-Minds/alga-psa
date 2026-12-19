@@ -77,15 +77,15 @@ afterEach(() => {
  */
 describe('SlaDashboardView hosted in the reports hub', () => {
   it('filters by the window it was handed and hides its own selector', async () => {
-    render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31' }} />);
+    render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31', timeZone: 'America/New_York' }} />);
 
     await waitFor(() => {
       expect(getSlaOverview).toHaveBeenCalled();
     });
 
-    expect(getSlaOverview).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31' });
+    expect(getSlaOverview).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31', timeZone: 'America/New_York' });
     // 31 inclusive days, so the trend is asked for the same span the header names.
-    expect(getSlaTrend).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31' }, 31);
+    expect(getSlaTrend).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31', timeZone: 'America/New_York' }, 31);
     // No second range control inside the pane to disagree with the header's.
     expect(document.querySelector('#sla-dashboard-range')).toBeNull();
   });

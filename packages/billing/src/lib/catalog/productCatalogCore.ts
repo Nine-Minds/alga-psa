@@ -88,6 +88,15 @@ export type ProductCoreInput = Record<string, any> & {
   currency_code?: string;
 };
 
+export interface CreateProductOptions {
+  /**
+   * The product has no catalog price yet. `default_rate` stays NULL, which every price lookup reads
+   * as "no rate" (QuoteItem.create refuses the line, the quote picker asks for a price, the billing
+   * engine finds no catalog rate). The usual 0 would be a price: it would quote and bill at zero.
+   */
+  unpriced?: boolean;
+}
+
 export interface ProductCoreWriteResult<TRow = any> {
   serviceId: string;
   row: TRow;
@@ -125,7 +134,8 @@ export async function findProductBySkuCore(
 export async function createProductCore(
   trx: Knex.Transaction,
   tenant: string,
-  input: ProductCoreInput
+  input: ProductCoreInput,
+  options: CreateProductOptions = {}
 ): Promise<ProductCoreWriteResult> {
   const {
     currency_code: currencyCode,
@@ -136,6 +146,9 @@ export async function createProductCore(
     ...rest
   } = input;
   assertCurrencyShorthand(currencyCode, explicitPrices, rest.default_rate);
+  if (options.unpriced && (rest.default_rate != null || explicitPrices !== undefined || scheduledPrices !== undefined)) {
+    throw new ProductCatalogCoreError('validation', 'An unpriced product cannot carry a price');
+  }
   const prices =
     currencyCode !== undefined
       ? [{ currency_code: currencyCode, rate: Number(rest.default_rate) }]
@@ -153,8 +166,9 @@ export async function createProductCore(
     tenant,
     // service_catalog.default_rate is read as a required number; a missing,
     // null or blank price is stored as 0 (same invariant as the REST schema).
-    default_rate:
-      typeof rest.default_rate === 'string' ? parseFloat(rest.default_rate) || 0 : (rest.default_rate ?? 0),
+    default_rate: options.unpriced
+      ? null
+      : typeof rest.default_rate === 'string' ? parseFloat(rest.default_rate) || 0 : (rest.default_rate ?? 0),
     // Omitted inherits the tenant default; explicit null stays non-taxable.
     tax_rate_id: await resolveCatalogTaxRateIdForCreate(trx, tenant, rest.tax_rate_id, undefined, {
       lock: true,
