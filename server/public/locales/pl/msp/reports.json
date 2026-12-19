@@ -786,7 +786,6 @@
       "unavailableRecipient": "Niedostępny odbiorca ({{id}}) — odznacz, aby usunąć"
     },
     "actions": {
-      "cancel": "Anuluj",
       "save": "Zapisz harmonogram",
       "sendNow": "Wyślij teraz",
       "pause": "Wstrzymaj",

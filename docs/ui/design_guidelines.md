@@ -89,6 +89,66 @@ read `useContentCardVariant()` (`'default' | 'bento'`) from
 component can't reasonably compress (e.g. the documents manager), build a
 compact tile representation and open the full component in a `Dialog`.
 
+## Page chrome
+
+Page chrome is the frame around a screen's content: the back control, the page
+header, the save actions and the breadcrumbs. It looks and reads the same on
+every screen.
+
+**Back control.** Top-left, above the page title, with one look. The arrow icon
+belongs to the control; callers never add one or type "←". The label is "Back to
+\<destination\>": "Back to Tickets", "Back to Contracts". Each destination is one
+full string under `common:backTo.*`. Never interpolate "Back to {{name}}":
+Polish and German decline the noun.
+
+**Page header.** Title on the left, optional subtitle under it, actions
+right-aligned in the same row with the primary action last.
+
+**Save actions.** "Save" when creating an entry, "Save changes" when editing one,
+"Saving…" (the single ellipsis character) while pending. Sentence case. Cancel
+sits to the left of the primary button.
+
+**Breadcrumbs.** Every crumb except the current page is a link. A nav group with
+no page of its own links to the group's first page.
+
+### How the rules are enforced
+
+Two ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+today's count as a ceiling that may fall but never rise.
+
+| Check | Counts | Use instead | Baseline |
+|---|---|---|---|
+| `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
+| `custom-rules/ui-page-heading` | `<h1>` | `ListPageHeading` | same file |
+| `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
+| `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
+
+A file or namespace that is not in its baseline has a ceiling of zero. The lint
+rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
+
+- **You removed one.** The check asks for a lower ceiling. Run
+  `npm run lint:ui-chrome:baseline` or
+  `node tools/i18n/check-chrome-labels.cjs --write-baseline` and commit the result.
+- **You moved or renamed a listed file.** Run
+  `npm run lint:ui-chrome:baseline -- --allow-raise` in the same change.
+- **You have a justified exception**, such as a sign-in page that needs its own
+  title. Raise that file's ceiling with the same command and say why in the pull
+  request, where the reviewer sees it. Comments that switch these rules off are
+  rejected by `npm run lint:ui-chrome:check`.
+
+### Known gaps
+
+The shared controls do not meet every rule yet. The series in
+[the consolidation plan](../plans/2026-12-19-page-chrome-consolidation.md) closes
+these gaps:
+
+- `BackNav` has no icon of its own and cannot run a callback, so a side panel
+  that goes back without changing the page needs a reviewed exception. Card 2.
+- `common:backTo.*` does not exist yet. Card 2.
+- `common:actions.saving` is "Saving..." and `common:actions.saveChanges` is
+  "Save Changes". Use the keys anyway; their values change in card 4.
+- The header renders nav-group breadcrumbs as plain text. Card 5.
+
 ## Voice and microcopy
 
 - Sentence case everywhere: "Customer feedback", "Team and watchers",
