@@ -2277,6 +2277,10 @@ describeDb('T011: Issued invoices stay protected from late evidence and concurre
     );
     expect(stampBeforeSiblingChange.hasBoundItems).toBe(true);
     expect(stampBeforeSiblingChange.stamp).not.toBeNull();
+    expect(typeof stampBeforeSiblingChange.stamp!.components.draftStateVersion).toBe('string');
+    expect(stampBeforeSiblingChange.stamp!.components.draftStateVersion.length).toBeGreaterThan(0);
+    expect(typeof stampBeforeSiblingChange.stamp!.versionToken).toBe('string');
+    expect(stampBeforeSiblingChange.stamp!.versionToken.length).toBeGreaterThan(0);
 
     // Mutate sibling legacy charge amount (without changing invoice header) — must remain isolated
     // from the bound item's draft_state component hash and never cause drift/cross-matching
@@ -2290,8 +2294,14 @@ describeDb('T011: Issued invoices stay protected from late evidence and concurre
       fx.tenantId,
       { invoiceId }
     );
-    expect(stampAfterSiblingChange.stamp!.components.draftStateHash).toBe(
-      stampBeforeSiblingChange.stamp!.components.draftStateHash
+    expect(stampAfterSiblingChange.stamp).not.toBeNull();
+    expect(typeof stampAfterSiblingChange.stamp!.components.draftStateVersion).toBe('string');
+    expect(stampAfterSiblingChange.stamp!.components.draftStateVersion.length).toBeGreaterThan(0);
+    expect(stampAfterSiblingChange.stamp!.components.draftStateVersion).toBe(
+      stampBeforeSiblingChange.stamp!.components.draftStateVersion
+    );
+    expect(stampAfterSiblingChange.stamp!.versionToken).toBe(
+      stampBeforeSiblingChange.stamp!.versionToken
     );
 
     // Verification must succeed cleanly (no stale_draft / missing_charge false positive)
