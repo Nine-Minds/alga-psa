@@ -410,6 +410,8 @@
     "marketplace_pricing_policies": "distributed",
     "marketplace_pricing_policy_assignments": "distributed",
     "marketplace_pricing_policy_versions": "distributed",
+    "marketplace_pricing_publications": "distributed",
+    "marketplace_pricing_review_issues": "distributed",
     "marketplace_scope_coverage": "distributed",
     "marketplace_snapshot_cycle_seen": "distributed",
     "marketplace_sources": "distributed",
