@@ -1,6 +1,6 @@
 'use server';
 
-import { localizeActionError, withAuth } from '@alga-psa/auth';
+import { createMessageTranslator, withAuth } from '@alga-psa/auth';
 import { createTenantKnex } from '@alga-psa/db';
 import {
   RecordsImportRequestError,
@@ -30,12 +30,6 @@ async function answer<T>(work: () => Promise<T>): Promise<T | Failure> {
     const refusal = error.code === 'permission' ? permissionError : actionError;
     return refusal(error.message, `common:recordsImport.errors.${error.code}`);
   }
-}
-
-async function translate({ text, key, params }: RecordsImportMessage): Promise<string> {
-  if (!key) return text;
-  const localized = await localizeActionError({ actionError: text, messageKey: key, messageParams: params });
-  return localized.actionError;
 }
 
 /** Returns as soon as the import is stored and queued. */
@@ -69,6 +63,9 @@ export const getRecordsImportResultsAction = withAuth(async (
   const { knex } = await createTenantKnex();
   return answer(async () => {
     const { rows, total } = await getRecordsImportResults(knex, tenant, user, migrationJobId, input);
+    // One for the whole page: a page has up to 500 rows.
+    const translator = createMessageTranslator();
+    const translate = ({ text, key, params }: RecordsImportMessage) => (key ? translator(key, text, params) : text);
     return {
       total,
       rows: await Promise.all(rows.map(async (row) => ({

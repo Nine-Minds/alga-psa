@@ -21,8 +21,14 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth')>()),
   withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.user.tenant }, ...args),
-  // The translations have their own checks; here it matters that the key reaches the translator.
-  localizeActionError: async (error: any) => ({ ...error, actionError: `${error.messageKey}|${error.actionError}` }),
+}));
+// The translations have their own checks; here it matters that the key reaches the translator.
+const getServerTranslation = vi.hoisted(() => vi.fn(async (_locale: unknown, namespace: string) => ({
+  t: (key: string, { defaultValue }: { defaultValue: string }) => `${namespace}:${key}|${defaultValue}`,
+})));
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/ui/lib/i18n/serverOnly')>()),
+  getServerTranslation,
 }));
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -155,6 +161,7 @@ describe('records import actions', () => {
     const id = await started(['Listed', 'LISTED', '']);
     expect(await getRecordsImportResultsAction(id, ALL)).toEqual({ rows: [], total: 0 });
     await finish(id);
+    getServerTranslation.mockClear();
     const all = await getRecordsImportResultsAction(id, ALL) as { rows: any[]; total: number };
     expect(all.total).toBe(3);
     expect(all.rows.map(({ rowNumber, outcome, name, values }) => ({ rowNumber, outcome, name, values }))).toEqual([
@@ -163,6 +170,8 @@ describe('records import actions', () => {
       { rowNumber: 3, outcome: 'failed', name: null, values: { client_name: '' } },
     ]);
     expect(all.rows[2].message).toBe('msp/clients:clientsImportDialog.rows.nameRequired|Client name is required');
+    // Once for the page, however many rows it has.
+    expect(getServerTranslation.mock.calls).toEqual([[undefined, 'msp/clients']]);
     const problems = await getRecordsImportResultsAction(id, { page: 2, pageSize: 1, onlyProblems: true }) as { rows: any[]; total: number };
     expect(problems.total).toBe(2);
     expect(problems.rows.map((row) => row.rowNumber)).toEqual([3]);
