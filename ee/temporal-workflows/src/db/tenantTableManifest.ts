@@ -17,6 +17,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'marketplace_invoice_evidence_snapshots', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_quantity_applications', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_workflow_occurrences', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_renewal_window_rules', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_reconciliation_issue_history', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_reconciliation_issues', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_contract_item_bindings', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },

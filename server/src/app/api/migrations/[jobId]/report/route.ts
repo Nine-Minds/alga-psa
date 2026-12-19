@@ -9,7 +9,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
   if (!user?.tenant || !(await hasPermission(user, 'import_export', 'read'))) return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
   const { jobId } = await params; const { knex } = await createTenantKnex(user.tenant); const db = tenantDb(knex, user.tenant);
   const job = await db.table('migration_jobs').where({ migration_job_id: jobId }).first();
-  if (!job) return NextResponse.json({ error: 'MIGRATION_NOT_FOUND' }, { status: 404 });
+  // A records import is shown only to the person who started it, in the screen it came from.
+  if (!job || job.records_import) return NextResponse.json({ error: 'MIGRATION_NOT_FOUND' }, { status: 404 });
   const rows = await db.table('migration_staged_records').where({ migration_job_id: jobId }).select('entity_type', 'package_record_id', 'source_record_id', 'validation_state', 'validation_errors');
   const format = new URL(request.url).searchParams.get('format') ?? 'json';
   if (format === 'csv') {

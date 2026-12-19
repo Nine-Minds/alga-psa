@@ -164,7 +164,10 @@ import {
   integrationTokenRefreshFailedEventPayloadSchema,
   integrationWebhookReceivedEventPayloadSchema,
 } from './integrationEventSchemas';
-import { marketplaceIssueOpenedEventPayloadSchema } from './marketplaceEventSchemas';
+import {
+  marketplaceIssueOpenedEventPayloadSchema,
+  marketplaceRenewalWindowDueEventPayloadSchema,
+} from './marketplaceEventSchemas';
 import {
   assetAssignedEventPayloadSchema,
   assetCheckedInEventPayloadSchema,
@@ -421,6 +424,7 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.IntegrationTokenRefreshFailed.v1': integrationTokenRefreshFailedEventPayloadSchema,
   'payload.ExternalMappingChanged.v1': externalMappingChangedEventPayloadSchema,
   'payload.MarketplaceIssueOpened.v1': marketplaceIssueOpenedEventPayloadSchema,
+  'payload.MarketplaceRenewalWindowDue.v1': marketplaceRenewalWindowDueEventPayloadSchema,
 
   // Assets + Media
   'payload.AssetCreated.v1': assetCreatedEventPayloadSchema,

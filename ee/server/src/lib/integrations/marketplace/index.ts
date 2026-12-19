@@ -28,3 +28,5 @@ export * from './invoiceEvidenceSnapshotContracts';
 export * from './invoiceEvidenceSnapshotService';
 export * from './workflowOccurrenceContracts';
 export * from './workflowOccurrenceService';
+export * from './renewalWindowContracts';
+export * from './renewalWindowService';

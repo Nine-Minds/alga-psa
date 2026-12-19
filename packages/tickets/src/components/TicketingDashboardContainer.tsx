@@ -1336,7 +1336,12 @@ export default function TicketingDashboardContainer({
         savedViewSettings={savedViewForActiveTab}
         hasStoredDefaultView={hasStoredDefaultForActiveTab}
         onSavedViewChanged={handleSavedViewChanged}
-        listViewPicker={<ListViewPicker id="tickets-view-picker" controller={listViews} />}
+        renderListViewPicker={(searchText) => (
+          <ListViewPicker
+            id="tickets-view-picker"
+            controller={{ ...listViews, currentSearch: searchText.trim() }}
+          />
+        )}
         columnSizing={columnSizing}
         onColumnSizingChange={setColumnSizing}
         listCallout={listCallout}

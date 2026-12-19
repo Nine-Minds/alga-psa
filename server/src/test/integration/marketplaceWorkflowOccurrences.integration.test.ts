@@ -345,6 +345,7 @@ function buildMergedCeEeMigrationsDir(): string {
   });
   for (const entry of fs.readdirSync(eeDir, { withFileTypes: true })) {
     if (entry.name === '__tests__') continue;
+    if (entry.isFile() && entry.name > EE_MIGRATION_FILENAME) continue;
     const src = path.join(eeDir, entry.name);
     const dst = path.join(tempDir, entry.name);
     fs.cpSync(src, dst, { recursive: true, force: true });

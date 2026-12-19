@@ -1188,7 +1188,7 @@ describeDb('T012 — Invoice Licence Evidence Snapshots & Authorized Projections
 
   it('passes populated-DB migration down -> up roundtrip and enforces cross-tenant FK (23503) & CHECK (23514) constraints', async () => {
     // 1. Roll back S12 migration on a live DB, seed baseline invoice data, migrate up, down, up.
-    await db.migrate.down();
+    await db.migrate.down({ name: S12_MIGRATION_FILE });
     expect(await db.schema.hasTable('marketplace_invoice_evidence_snapshots')).toBe(false);
     expect(await db.schema.hasTable('marketplace_invoice_evidence_snapshot_segments')).toBe(false);
 
@@ -1212,7 +1212,7 @@ describeDb('T012 — Invoice Licence Evidence Snapshots & Authorized Projections
       is_manual: false,
     });
 
-    await db.migrate.latest();
+    await db.migrate.up({ name: S12_MIGRATION_FILE });
     expect(await db.schema.hasTable('marketplace_invoice_evidence_snapshots')).toBe(true);
     expect(await db.schema.hasTable('marketplace_invoice_evidence_snapshot_segments')).toBe(true);
 
@@ -1254,9 +1254,9 @@ describeDb('T012 — Invoice Licence Evidence Snapshots & Authorized Projections
     ).rejects.toMatchObject({ code: '23514' });
 
     // Clean down -> up roundtrip
-    await db.migrate.down();
+    await db.migrate.down({ name: S12_MIGRATION_FILE });
     expect(await db.schema.hasTable('marketplace_invoice_evidence_snapshots')).toBe(false);
-    await db.migrate.latest();
+    await db.migrate.up({ name: S12_MIGRATION_FILE });
     expect(await db.schema.hasTable('marketplace_invoice_evidence_snapshots')).toBe(true);
     expect(await db.schema.hasTable('marketplace_invoice_evidence_snapshot_segments')).toBe(true);
   }, 60_000);

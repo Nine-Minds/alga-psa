@@ -2328,8 +2328,19 @@
           "sla": "SLA",
           "surveys": "Umfragen",
           "tickets": "Tickets",
-          "time": "Zeit"
+          "time": "Zeit",
+          "reports": "Berichte"
         }
+      },
+      "scheduledReport": {
+        "title": "Geplanter Bericht",
+        "recipientName": "Name des Empfängers",
+        "scheduleName": "Name des Zeitplans",
+        "reportTitle": "Berichtstitel",
+        "reportWindow": "Berichtszeitraum",
+        "reportLink": "Link zum aktuellen Bericht für interne Empfänger",
+        "companyName": "Firmenname",
+        "currentYear": "Aktuelles Jahr"
       }
     }
   },

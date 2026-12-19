@@ -266,3 +266,16 @@ describe('ticket detail variable insertion', () => {
     expect(tokenForPath('credits.items')).toBe('{{credits.items}}');
   });
 });
+
+it('looks up the Reports category, scheduled template and variable descriptions in settings translations', async () => {
+  mocks.getTemplates.mockResolvedValue({
+    systemTemplates: [{ ...systemTemplate, category: 'Reports', name: 'scheduled-report' }],
+    tenantTemplates: [],
+  });
+  render(<EmailTemplates />);
+  await userEvent.click(await screen.findByText('notifications.templateVariables.enums.categories.reports'));
+  expect(screen.getByText('notifications.templateVariables.scheduledReport.title')).toBeTruthy();
+  render(<TemplateVariablePanel templateName="scheduled-report" />);
+  expect(screen.getByText('notifications.templateVariables.scheduledReport.reportLink')).toBeTruthy();
+  expect(screen.getByText('Northwind Services')).toBeTruthy();
+});
