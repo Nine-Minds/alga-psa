@@ -32,6 +32,7 @@ import {
   linkSubscriptionToPool,
   listContractItemBindings,
   marketplaceContractBindingTables,
+  marketplaceTables,
   reconcileClientBindingsForPeriod,
   reconcileContractItemBindingForPeriod,
   recordMarketplacePricingDecision,
@@ -1587,6 +1588,32 @@ describeDb('Marketplace contract bindings, reconciliation & billing holds S8 (T0
       expect(billingResultC.finalAmount).toBe(30000); // 10 × $30.00
       expect(billingResultC.marketplaceBillingHolds).toBeUndefined();
 
+      // Verify full-ISO timestamps in billingPeriod normalize cleanly (no malformed ...ZT00:00:00.000Z)
+      const isoWindowFilter = await db.transaction(async (trx) => {
+        const engine = BillingEngine.forTransaction(trx, tenant) as unknown as {
+          filterHeldMarketplaceObligationsAndCharges: (
+            clientId: string,
+            billingPeriod: { startDate: string; endDate: string },
+            billingCurrency: string,
+            obligations: unknown[],
+            supplementalCharges: unknown[]
+          ) => Promise<{ activeDerivedHolds: Array<{ bindingId: string }> }>;
+        };
+        return engine.filterHeldMarketplaceObligationsAndCharges(
+          clientA.clientId,
+          {
+            startDate: '2026-01-01T00:00:00.000Z',
+            endDate: '2026-02-01T00:00:00.000Z',
+          },
+          'USD',
+          [],
+          []
+        );
+      });
+      expect(isoWindowFilter.activeDerivedHolds.map((h) => h.bindingId)).toEqual([
+        assignedBinding.binding_id,
+      ]);
+
       // 3. Stale evidence check on a procured subscription binding preserves last-good evidence (30 seats) without lowering to 0
       await insertMarketplaceObservationDeduplicated(db, tenant, {
         connectionId: procConn.connection_id,
@@ -1644,5 +1671,459 @@ describeDb('Marketplace contract bindings, reconciliation & billing holds S8 (T0
         process.env.EDITION = prevEdition;
       }
     }
+  });
+
+  it('rejects and defensively detects config_id IS NULL vs config_id = <uuid> overlaps (including under concurrency) while keeping distinct non-null config_ids independent', async () => {
+    const tenant = await createTenant(db, 'S8 Config Null Overlap Tenant');
+    const fx = await seedSharedTemplateFixture(db, tenant, 'cfg-null');
+
+    // Add a second distinct configuration on the same contract line + service
+    const secondConfigId = randomUUID();
+    await tenantDb(db, tenant).table('contract_line_service_configuration').insert({
+      tenant,
+      config_id: secondConfigId,
+      service_id: fx.productId,
+      contract_line_id: fx.sharedContractLineId,
+      configuration_type: 'fixed',
+      quantity: 10,
+    });
+
+    // 1. Line+service-wide (configId = null) blocks subsequent config-specific overlap
+    const wideBinding = await createContractItemBinding(db, tenant, {
+      clientContractId: fx.clientContractAId,
+      contractLineId: fx.sharedContractLineId,
+      serviceId: fx.productId,
+      configId: null,
+      subjectMappingId: fx.poolMapping.subject_mapping_id,
+      quantityAuthority: 'assigned',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveEnd: '2026-02-01T00:00:00.000Z',
+    });
+
+    await expect(
+      createContractItemBinding(db, tenant, {
+        clientContractId: fx.clientContractAId,
+        contractLineId: fx.sharedContractLineId,
+        serviceId: fx.productId,
+        configId: fx.sharedConfigId,
+        subjectMappingId: fx.poolMapping.subject_mapping_id,
+        quantityAuthority: 'assigned',
+        measure: 'assigned_seats',
+        unitOfMeasure: 'seat',
+        effectiveStart: '2026-01-15T00:00:00.000Z',
+        effectiveEnd: '2026-02-15T00:00:00.000Z',
+      })
+    ).rejects.toMatchObject({ code: 'overlapping_authority' });
+
+    // 2. Two distinct non-null config_ids coexist independently in the next period,
+    //    and a line+service-wide binding (configId = null) is blocked by them.
+    const cfg1Binding = await createContractItemBinding(db, tenant, {
+      clientContractId: fx.clientContractAId,
+      contractLineId: fx.sharedContractLineId,
+      serviceId: fx.productId,
+      configId: fx.sharedConfigId,
+      subjectMappingId: fx.poolMapping.subject_mapping_id,
+      quantityAuthority: 'assigned',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-02-01T00:00:00.000Z',
+      effectiveEnd: '2026-03-01T00:00:00.000Z',
+    });
+    const cfg2Binding = await createContractItemBinding(db, tenant, {
+      clientContractId: fx.clientContractAId,
+      contractLineId: fx.sharedContractLineId,
+      serviceId: fx.productId,
+      configId: secondConfigId,
+      subjectMappingId: fx.poolMapping.subject_mapping_id,
+      quantityAuthority: 'procured',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-02-01T00:00:00.000Z',
+      effectiveEnd: '2026-03-01T00:00:00.000Z',
+    });
+    expect(cfg1Binding.binding_id).not.toBe(cfg2Binding.binding_id);
+
+    await expect(
+      createContractItemBinding(db, tenant, {
+        clientContractId: fx.clientContractAId,
+        contractLineId: fx.sharedContractLineId,
+        serviceId: fx.productId,
+        configId: null,
+        subjectMappingId: fx.poolMapping.subject_mapping_id,
+        quantityAuthority: 'assigned',
+        measure: 'assigned_seats',
+        unitOfMeasure: 'seat',
+        effectiveStart: '2026-02-10T00:00:00.000Z',
+        effectiveEnd: '2026-03-01T00:00:00.000Z',
+      })
+    ).rejects.toMatchObject({ code: 'overlapping_authority' });
+
+    // 3. Concurrent null vs specific config writes serialize on item-level advisory lock
+    const race = await Promise.allSettled([
+      createContractItemBinding(db, tenant, {
+        clientContractId: fx.clientContractBId,
+        contractLineId: fx.sharedContractLineId,
+        serviceId: fx.productId,
+        configId: null,
+        subjectMappingId: fx.poolMapping.subject_mapping_id,
+        quantityAuthority: 'assigned',
+        measure: 'assigned_seats',
+        unitOfMeasure: 'seat',
+        effectiveStart: '2026-04-01T00:00:00.000Z',
+        effectiveEnd: '2026-05-01T00:00:00.000Z',
+      }),
+      createContractItemBinding(db, tenant, {
+        clientContractId: fx.clientContractBId,
+        contractLineId: fx.sharedContractLineId,
+        serviceId: fx.productId,
+        configId: fx.sharedConfigId,
+        subjectMappingId: fx.poolMapping.subject_mapping_id,
+        quantityAuthority: 'assigned',
+        measure: 'assigned_seats',
+        unitOfMeasure: 'seat',
+        effectiveStart: '2026-04-10T00:00:00.000Z',
+        effectiveEnd: '2026-05-01T00:00:00.000Z',
+      }),
+    ]);
+    expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const rejected = race.filter(
+      (r): r is PromiseRejectedResult => r.status === 'rejected'
+    );
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0].reason as MarketplaceContractBindingError).code).toBe(
+      'overlapping_authority'
+    );
+
+    // 4. Defensive detection in reconcileContractItemBindingForPeriod when a raw
+    //    bypassed row overlaps an active config_id = null binding
+    const bypassedId = randomUUID();
+    await marketplaceContractBindingTables(db, tenant).bindings().insert({
+      tenant,
+      binding_id: bypassedId,
+      client_contract_id: fx.clientContractAId,
+      contract_line_id: fx.sharedContractLineId,
+      service_id: fx.productId,
+      config_id: fx.sharedConfigId,
+      subject_mapping_id: fx.poolMapping.subject_mapping_id,
+      supplier_offer_id: null,
+      cost_authority_policy: null,
+      quantity_authority: 'assigned',
+      measure: 'assigned_seats',
+      unit_of_measure: 'seat',
+      stale_after_ms: null,
+      effective_start: '2026-01-10T00:00:00.000Z',
+      effective_end: '2026-02-01T00:00:00.000Z',
+      status: 'active',
+      bound_by: 'raw-bypass',
+      binding_note: null,
+      metadata: '{}' as unknown as Record<string, unknown>,
+    });
+
+    const reconWide = await reconcileContractItemBindingForPeriod(db, tenant, {
+      bindingId: wideBinding.binding_id,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-02-01T00:00:00.000Z',
+    });
+    expect(reconWide.holdDecision.isHeld).toBe(true);
+    expect(reconWide.holdDecision.holdReasons.map((r) => r.code)).toContain(
+      'overlapping_authority'
+    );
+
+    const reconSpecific = await reconcileContractItemBindingForPeriod(db, tenant, {
+      bindingId: bypassedId,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-02-01T00:00:00.000Z',
+    });
+    expect(reconSpecific.holdDecision.isHeld).toBe(true);
+    expect(reconSpecific.holdDecision.holdReasons.map((r) => r.code)).toContain(
+      'overlapping_authority'
+    );
+  });
+
+  it('holds dependent procured/assigned bindings with lastGoodEvidence when a previously complete scope (lastCompleteAt !== null) suffers a partial or failed latest sync, supports custom funding measures, and handles intra-day derived-pricing windows', async () => {
+    const tenant = await createTenant(db, 'S8 Partial Failed Scope Tenant');
+    const fx = await seedSharedTemplateFixture(db, tenant, 'scope-inc');
+
+    // Seed a valid prior observation on sub1 using a custom measure (`licensed_units`)
+    // AND a valid prior complete coverage row (`last_complete_at !== null`)
+    await insertMarketplaceObservationDeduplicated(db, tenant, {
+      connectionId: fx.procConn.connection_id,
+      sourceId: fx.procSource.source_id,
+      identityId: fx.sub1Identity.identity_id,
+      entityFamily: 'subscription_term',
+      measure: 'licensed_units',
+      unit: 'seat',
+      quantityValue: '25.000000',
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T01:00:00.000Z',
+      sourceEvidenceRef: 'dist-custom:complete-1',
+      sourceRevision: 'rev-complete-1',
+      contentFingerprint: 'fp-custom-complete-1',
+      valueStatus: 'present',
+      completeness: 'complete',
+    });
+    await insertMarketplaceObservationDeduplicated(db, tenant, {
+      connectionId: fx.procConn.connection_id,
+      sourceId: fx.procSource.source_id,
+      identityId: fx.sub2Identity.identity_id,
+      entityFamily: 'subscription_term',
+      measure: 'licensed_units',
+      unit: 'seat',
+      quantityValue: '15.000000',
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T01:00:00.000Z',
+      sourceEvidenceRef: 'dist-custom:complete-2',
+      sourceRevision: 'rev-complete-2',
+      contentFingerprint: 'fp-custom-complete-2',
+      valueStatus: 'present',
+      completeness: 'complete',
+    });
+
+    // Seed an S3 scope_coverage row where an earlier sync completed cleanly
+    // (`last_complete_at` non-null) and a subsequent sync was PARTIAL
+    await marketplaceTables(db, tenant).scopeCoverage().insert({
+      tenant,
+      connection_id: fx.procConn.connection_id,
+      source_id: fx.procSource.source_id,
+      account_scope: fx.procSource.account_scope,
+      provider_namespace: fx.procSource.provider_namespace,
+      stream_key: fx.procSource.stream_key,
+      feed_mode: 'snapshot',
+      removal_semantics: 'explicit_only',
+      latest_run_status: 'completed',
+      latest_committed_at: '2026-01-10T01:00:00.000Z',
+      latest_feed_mode: 'snapshot',
+      latest_completeness: 'partial',
+      latest_authoritative: true,
+      latest_failure_code: null,
+      latest_failure_at: null,
+      last_complete_at: '2026-01-01T01:00:00.000Z',
+      last_complete_feed_mode: 'snapshot',
+      latest_coverage_scope: '{}' as unknown as Record<string, unknown>,
+      last_complete_coverage_scope: '{}' as unknown as Record<string, unknown>,
+    });
+
+    // 1. Direct subscription procured binding holds on partial latest sync even though last_complete_at !== null
+    const directSubBinding = await createContractItemBinding(db, tenant, {
+      clientContractId: fx.clientContractAId,
+      contractLineId: fx.sharedContractLineId,
+      serviceId: fx.productId,
+      configId: fx.sharedConfigId,
+      subjectMappingId: fx.sub1Mapping.subject_mapping_id,
+      quantityAuthority: 'procured',
+      measure: 'licensed_units',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    const partialRecon = await reconcileContractItemBindingForPeriod(db, tenant, {
+      bindingId: directSubBinding.binding_id,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-02-01T00:00:00.000Z',
+    });
+    expect(partialRecon.authoritativeQuantityStatus).toBe('incomplete');
+    expect(partialRecon.holdDecision.isHeld).toBe(true);
+    expect(partialRecon.holdDecision.quantityMutationHeld).toBe(true);
+    expect(partialRecon.holdDecision.derivedChargeHeld).toBe(true);
+    expect(partialRecon.holdDecision.holdReasons.map((r) => r.code)).toContain(
+      'incomplete_coverage'
+    );
+    expect(partialRecon.lastGoodEvidence.quantity?.quantity).toBe('25.000000');
+
+    // 2. Subsequent FAILED sync (`latest_run_status = 'failed_retryable'`, `latest_completeness = 'complete'`,
+    //    `last_complete_at` still non-null) also holds AND propagates failure reasons + lastGoodQuantity
+    await marketplaceTables(db, tenant)
+      .scopeCoverage()
+      .where({
+        connection_id: fx.procConn.connection_id,
+        source_id: fx.procSource.source_id,
+      })
+      .update({
+        latest_completeness: 'complete',
+        latest_run_status: 'failed_retryable',
+        latest_failure_code: 'upstream_429',
+        latest_failure_at: '2026-01-12T01:00:00.000Z',
+      });
+
+    const failedRecon = await reconcileContractItemBindingForPeriod(db, tenant, {
+      bindingId: directSubBinding.binding_id,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-02-01T00:00:00.000Z',
+    });
+    expect(failedRecon.authoritativeQuantityStatus).toBe('incomplete');
+    expect(failedRecon.holdDecision.isHeld).toBe(true);
+    expect(failedRecon.holdDecision.holdReasons.map((r) => r.code)).toContain(
+      'incomplete_coverage'
+    );
+    expect(failedRecon.lastGoodEvidence.quantity?.quantity).toBe('25.000000');
+    const incompleteVariance = failedRecon.actionableVariances.find(
+      (v) => v.code === 'incomplete_coverage'
+    );
+    expect(incompleteVariance?.details.incompleteCoverageReasons).toEqual(
+      expect.arrayContaining([
+        'latest_run_status:failed_retryable',
+        'latest_failure_code:upstream_429',
+      ])
+    );
+
+    // 3. Pool procured binding with custom funding measure (`licensed_units`, NOT `purchased_seats`)
+    //    detects the failed funding scope WITHOUT requiring `fundingMeasures` to be passed explicitly
+    const poolProcuredBinding = await createContractItemBinding(db, tenant, {
+      clientContractId: fx.clientContractBId,
+      contractLineId: fx.sharedContractLineId,
+      serviceId: fx.productId,
+      configId: fx.sharedConfigId,
+      subjectMappingId: fx.poolMapping.subject_mapping_id,
+      quantityAuthority: 'procured',
+      measure: 'licensed_units',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    const poolCustomMeasureRecon = await reconcileContractItemBindingForPeriod(
+      db,
+      tenant,
+      {
+        bindingId: poolProcuredBinding.binding_id,
+        periodStart: '2026-01-01T00:00:00.000Z',
+        periodEnd: '2026-02-01T00:00:00.000Z',
+      }
+    );
+    expect(poolCustomMeasureRecon.holdDecision.isHeld).toBe(true);
+    expect(poolCustomMeasureRecon.holdDecision.holdReasons.map((r) => r.code)).toContain(
+      'incomplete_coverage'
+    );
+    expect(poolCustomMeasureRecon.lastGoodEvidence.quantity?.quantity).toBe('25.000000');
+
+    // 4. Pool assigned binding also holds when pool consumption scope had a prior complete sync
+    //    followed by a failed sync (`failed_auth`), preserving lastGoodQuantity
+    await insertMarketplaceObservationDeduplicated(db, tenant, {
+      connectionId: fx.consConn.connection_id,
+      sourceId: fx.consSource.source_id,
+      identityId: fx.poolIdentity.identity_id,
+      entityFamily: 'pool',
+      measure: 'assigned_seats',
+      unit: 'seat',
+      quantityValue: '20.000000',
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T01:00:00.000Z',
+      sourceEvidenceRef: 'entra:complete-20',
+      sourceRevision: 'entra-rev-1',
+      contentFingerprint: 'fp-entra-complete-20',
+      valueStatus: 'present',
+      completeness: 'complete',
+    });
+    await marketplaceTables(db, tenant).scopeCoverage().insert({
+      tenant,
+      connection_id: fx.consConn.connection_id,
+      source_id: fx.consSource.source_id,
+      account_scope: fx.consSource.account_scope,
+      provider_namespace: fx.consSource.provider_namespace,
+      stream_key: fx.consSource.stream_key,
+      feed_mode: 'snapshot',
+      removal_semantics: 'complete_snapshot_absence',
+      latest_run_status: 'failed_auth',
+      latest_committed_at: '2026-01-01T01:00:00.000Z',
+      latest_feed_mode: 'snapshot',
+      latest_completeness: 'complete',
+      latest_authoritative: true,
+      latest_failure_code: 'token_expired',
+      latest_failure_at: '2026-01-12T02:00:00.000Z',
+      last_complete_at: '2026-01-01T01:00:00.000Z',
+      last_complete_feed_mode: 'snapshot',
+      latest_coverage_scope: '{}' as unknown as Record<string, unknown>,
+      last_complete_coverage_scope: '{}' as unknown as Record<string, unknown>,
+    });
+
+    const poolAssignedBinding = await createContractItemBinding(db, tenant, {
+      clientContractId: fx.clientContractAId,
+      contractLineId: fx.sharedContractLineId,
+      serviceId: fx.productId,
+      configId: fx.sharedConfigId,
+      subjectMappingId: fx.poolMapping.subject_mapping_id,
+      quantityAuthority: 'assigned',
+      measure: 'assigned_seats',
+      unitOfMeasure: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    const assignedFailedRecon = await reconcileContractItemBindingForPeriod(db, tenant, {
+      bindingId: poolAssignedBinding.binding_id,
+      periodStart: '2026-01-01T00:00:00.000Z',
+      periodEnd: '2026-02-01T00:00:00.000Z',
+    });
+    expect(assignedFailedRecon.authoritativeQuantityStatus).toBe('incomplete');
+    expect(assignedFailedRecon.holdDecision.isHeld).toBe(true);
+    expect(assignedFailedRecon.holdDecision.holdReasons.map((r) => r.code)).toContain(
+      'incomplete_coverage'
+    );
+    expect(assignedFailedRecon.lastGoodEvidence.quantity?.quantity).toBe('20.000000');
+
+    // 5. Intra-day reconciliation window (`periodStartDate === periodEndDate`) on a
+    //    derived-priced binding resolves cleanly without `missing_effective_boundary`
+    await marketplaceTables(db, tenant)
+      .scopeCoverage()
+      .where({
+        connection_id: fx.procConn.connection_id,
+        source_id: fx.procSource.source_id,
+      })
+      .update({
+        latest_completeness: 'complete',
+        latest_run_status: 'completed',
+        latest_failure_code: null,
+        latest_failure_at: null,
+      });
+
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: fx.offer1.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'final',
+      entryKind: 'unit_cost',
+      unitCost: '80.000000',
+      currencyCode: 'USD',
+      unit: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-01-01T00:00:00.000Z',
+      sourceEvidenceRef: 'dist:intraday-cost-80',
+      contentFingerprint: 'fp-intraday-cost-80',
+    });
+    const { policy } = await createPricingPolicy(db, tenant, {
+      policyKey: 's8-intraday-markup',
+      policyName: 'Intra-day 20% Markup',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.200000',
+        currencyCode: 'USD',
+        unitOfMeasure: 'seat',
+        costAuthorityPolicy: 'provider_api',
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      },
+    });
+    await assignContractItemPricingPolicy(db, tenant, {
+      clientContractId: fx.clientContractAId,
+      contractLineId: fx.sharedContractLineId,
+      serviceId: fx.productId,
+      configId: fx.sharedConfigId,
+      pricingOverrideMode: 'policy',
+      policyId: policy.policy_id,
+      supplierOfferId: fx.offer1.supplier_offer_id,
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+
+    const intraDayRecon = await reconcileContractItemBindingForPeriod(db, tenant, {
+      bindingId: directSubBinding.binding_id,
+      periodStart: '2026-01-15T00:00:00.000Z',
+      periodEnd: '2026-01-15T12:00:00.000Z',
+      targetCurrencyCode: 'USD',
+    });
+    expect(intraDayRecon.holdDecision.isHeld).toBe(false);
+    expect(intraDayRecon.holdDecision.eligibleForBilling).toBe(true);
+    expect(intraDayRecon.lastGoodEvidence.price?.computedUnitPrice).toBe('96.000000');
   });
 });

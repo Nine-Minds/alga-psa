@@ -456,14 +456,30 @@ export function bindingIntervalsOverlap(
   return false;
 }
 
+export function formatContractBindingItemScopeKey(_scope: {
+  clientContractId: string;
+  contractLineId: string;
+  serviceId: string;
+  measure: string;
+}): string {
+  return '';
+}
+
 export function formatContractBindingScopeKey(_scope: {
   clientContractId: string;
   contractLineId: string;
   serviceId: string;
-  configId: string | null;
+  configId?: string | null;
   measure: string;
 }): string {
   return '';
+}
+
+export function bindingConfigsConflict(
+  _configIdA: string | null,
+  _configIdB: string | null
+): boolean {
+  return false;
 }
 
 export function detectOverlappingActiveBindingsPure<

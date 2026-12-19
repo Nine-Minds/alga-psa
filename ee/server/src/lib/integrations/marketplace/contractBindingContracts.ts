@@ -287,11 +287,25 @@ export function bindingIntervalsOverlap(
   return aStartMs < bEnd && bStartMs < aEnd;
 }
 
+export function formatContractBindingItemScopeKey(scope: {
+  clientContractId: string;
+  contractLineId: string;
+  serviceId: string;
+  measure: string;
+}): string {
+  return [
+    scope.clientContractId,
+    scope.contractLineId,
+    scope.serviceId,
+    scope.measure,
+  ].join('::');
+}
+
 export function formatContractBindingScopeKey(scope: {
   clientContractId: string;
   contractLineId: string;
   serviceId: string;
-  configId: string | null;
+  configId?: string | null;
   measure: string;
 }): string {
   return [
@@ -301,6 +315,18 @@ export function formatContractBindingScopeKey(scope: {
     scope.configId ?? '__no_config__',
     scope.measure,
   ].join('::');
+}
+
+/**
+ * Two bindings on the same `(client_contract_id, contract_line_id, service_id, measure)`
+ * conflict on configuration scope whenever either is line+service-wide (`config_id IS NULL`)
+ * or both target the same `config_id`. Distinct non-null `config_id`s remain independent.
+ */
+export function bindingConfigsConflict(
+  configIdA: string | null,
+  configIdB: string | null
+): boolean {
+  return configIdA === null || configIdB === null || configIdA === configIdB;
 }
 
 // ── Binding Candidate & Pure Overlap / Effective Resolution ──────────────────
@@ -340,7 +366,9 @@ export interface ResolvedEffectiveBindingsResult<
 
 /**
  * Detect overlapping active bindings that share the same contract item and measure
- * `(client_contract_id, contract_line_id, service_id, config_id, measure)`.
+ * `(client_contract_id, contract_line_id, service_id, measure)` and have conflicting
+ * configuration scopes (`config_id IS NULL` conflicts with any `config_id`; distinct
+ * non-null `config_id`s remain independent).
  * When `[periodStart, periodEnd)` is provided, only overlaps intersecting that period
  * are reported.
  */
@@ -386,11 +414,10 @@ export function detectOverlappingActiveBindingsPure<
     ) {
       continue;
     }
-    const scopeKey = formatContractBindingScopeKey({
+    const scopeKey = formatContractBindingItemScopeKey({
       clientContractId: binding.client_contract_id,
       contractLineId: binding.contract_line_id,
       serviceId: binding.service_id,
-      configId: binding.config_id,
       measure: binding.measure,
     });
     const list = activeByScope.get(scopeKey) ?? [];
@@ -406,6 +433,9 @@ export function detectOverlappingActiveBindingsPure<
       for (let j = i + 1; j < entries.length; j += 1) {
         const a = entries[i];
         const b = entries[j];
+        if (!bindingConfigsConflict(a.binding.config_id, b.binding.config_id)) {
+          continue;
+        }
         const overlapStart = Math.max(
           a.startMs,
           b.startMs,

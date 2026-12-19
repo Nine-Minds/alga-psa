@@ -12,6 +12,7 @@
  * Placement: EE (`ee/server/src`) — paid Pro/Enterprise capability.
  */
 import type { Knex } from 'knex';
+import { Temporal } from '@js-temporal/polyfill';
 import { tenantDb } from '@alga-psa/db';
 import {
   decimal6ToScaledBigInt,
@@ -27,11 +28,13 @@ import {
 } from './catalogMappingRepository';
 import {
   getMarketplaceConnection,
+  marketplaceTables,
   type MarketplaceObservationRow,
 } from './evidenceRepository';
 import {
   readAsOfMarketplaceEvidence,
   type MarketplaceResolvedEvidence,
+  type MarketplaceScopeHealth,
 } from './coverageTemporal';
 import {
   readClientPoolAllocationsForPeriod,
@@ -145,6 +148,59 @@ function toOptionalIso(value: Date | string | null | undefined): string | null {
 function toPlainDateString(value: Date | string): string {
   const iso = parseContractBindingTimestampMs(value, 'date').iso;
   return iso.slice(0, 10);
+}
+
+/**
+ * Evaluate whether an S3 scope's latest run is incomplete or failed, regardless
+ * of whether an earlier run succeeded (`lastCompleteAt !== null`). Because S3
+ * intentionally preserves `lastCompleteAt` across subsequent partial or failed
+ * runs, dependent billing must still hold while surfacing `lastGoodObservation`.
+ */
+function collectScopeIncompleteReasons(
+  scopeHealth: MarketplaceScopeHealth | null
+): string[] {
+  if (!scopeHealth) return [];
+  const reasons: string[] = [];
+  if (
+    scopeHealth.latestCompleteness !== null &&
+    scopeHealth.latestCompleteness !== 'complete'
+  ) {
+    reasons.push(`latest_completeness:${scopeHealth.latestCompleteness}`);
+  }
+  if (
+    scopeHealth.latestRunStatus !== null &&
+    scopeHealth.latestRunStatus !== 'completed' &&
+    scopeHealth.latestRunStatus !== 'running'
+  ) {
+    reasons.push(`latest_run_status:${scopeHealth.latestRunStatus}`);
+    if (scopeHealth.latestFailureCode) {
+      reasons.push(`latest_failure_code:${scopeHealth.latestFailureCode}`);
+    }
+  }
+  return reasons;
+}
+
+/**
+ * Build eligible `servicePeriodBoundaries` for S6 read-only pricing checks,
+ * ensuring a boundary strictly after `periodStartDate` exists even for intra-day
+ * reconciliation windows where `periodStartDate === periodEndDate`.
+ */
+function buildPricingServicePeriodBoundaries(
+  periodStartDate: string,
+  periodEndDate: string,
+  asOfDate: string
+): string[] {
+  const candidates = new Set<string>([periodStartDate, periodEndDate]);
+  if (periodEndDate <= periodStartDate || periodEndDate < asOfDate) {
+    const anchor =
+      asOfDate > periodEndDate
+        ? asOfDate
+        : periodEndDate > periodStartDate
+          ? periodEndDate
+          : periodStartDate;
+    candidates.add(Temporal.PlainDate.from(anchor).add({ days: 1 }).toString());
+  }
+  return Array.from(candidates).sort();
 }
 
 function parseStaleAfterMs(value: string | number | null | undefined): number | undefined {
@@ -504,11 +560,8 @@ async function readSubscriptionEvidence(
     resolved.scopeHealth?.accountScope ?? null
   );
 
-  const scopeIncomplete =
-    resolved.scopeHealth !== null &&
-    resolved.scopeHealth.latestCompleteness !== null &&
-    resolved.scopeHealth.latestCompleteness !== 'complete' &&
-    resolved.scopeHealth.lastCompleteAt === null;
+  const scopeIncompleteReasons = collectScopeIncompleteReasons(resolved.scopeHealth);
+  const scopeIncomplete = scopeIncompleteReasons.length > 0;
 
   if (resolved.effectiveStatus === 'stale' || resolved.isStale) {
     return {
@@ -518,7 +571,7 @@ async function readSubscriptionEvidence(
       observationIds: obsIds,
       evidenceRefs,
       stalenessReasons: [...resolved.stalenessReasons],
-      incompleteCoverageReasons: scopeIncomplete ? ['incomplete_scope_coverage'] : [],
+      incompleteCoverageReasons: scopeIncompleteReasons,
       lastGoodQuantity: lastGood,
     };
   }
@@ -531,9 +584,7 @@ async function readSubscriptionEvidence(
       observationIds: obsIds,
       evidenceRefs,
       stalenessReasons: [...resolved.stalenessReasons],
-      incompleteCoverageReasons: [
-        `latest_completeness:${resolved.scopeHealth!.latestCompleteness}`,
-      ],
+      incompleteCoverageReasons: scopeIncompleteReasons,
       lastGoodQuantity: lastGood,
     };
   }
@@ -643,66 +694,125 @@ async function readPoolProcurementAndAssignmentEvidence(
   let anyFundingStale = false;
   let anyFundingIncomplete = false;
 
-  if (closingPoolSnap) {
+  if (closingPoolSnap && closingPoolSnap.fundingSubscriptions.length > 0) {
+    // Batch-resolve actual observed measures for funding subscriptions so
+    // custom-measure and multi-measure funding feeds never miss S3 health checks.
+    const subIdentityIds = Array.from(
+      new Set(closingPoolSnap.fundingSubscriptions.map((sub) => sub.externalIdentityId))
+    );
+    const subObsMeasureRows = (await marketplaceTables(conn, tenant)
+      .observations()
+      .where({ entity_family: 'subscription_term' })
+      .whereIn('identity_id', subIdentityIds)
+      .select('observation_id', 'connection_id', 'identity_id', 'measure')) as Array<{
+      observation_id: string;
+      connection_id: string;
+      identity_id: string;
+      measure: string;
+    }>;
+
+    const measureByObsId = new Map<string, string>();
+    const measuresByConnIdentity = new Map<string, Set<string>>();
+    for (const row of subObsMeasureRows) {
+      measureByObsId.set(row.observation_id, row.measure);
+      const key = `${row.connection_id}::${row.identity_id}`;
+      const set = measuresByConnIdentity.get(key) ?? new Set<string>();
+      set.add(row.measure);
+      measuresByConnIdentity.set(key, set);
+    }
+
+    const connectionStatusCache = new Map<string, boolean>();
+    const isConnectionInactive = async (connectionId: string): Promise<boolean> => {
+      if (connectionStatusCache.has(connectionId)) {
+        return connectionStatusCache.get(connectionId)!;
+      }
+      const connection = await getMarketplaceConnection(conn, tenant, connectionId);
+      const inactive = connection !== null && connection.status !== 'active';
+      connectionStatusCache.set(connectionId, inactive);
+      return inactive;
+    };
+
     for (const sub of closingPoolSnap.fundingSubscriptions) {
       if (sub.observationId) procObsIds.add(sub.observationId);
       if (sub.sourceEvidenceRef) procEvidenceRefs.add(sub.sourceEvidenceRef);
 
-      // Check S3 temporal health & last-good evidence on each funding subscription
-      const measureToCheck =
-        input.fundingMeasures && input.fundingMeasures.length > 0
-          ? input.fundingMeasures[0]
-          : 'purchased_seats';
-      const resolvedSub = await readAsOfMarketplaceEvidence(conn, tenant, {
-        connectionId: sub.connectionId,
-        identityId: sub.externalIdentityId,
-        measure: measureToCheck,
-        asOfEffectiveAt: input.asOfIso,
-        asOfNow: input.asOfNowIso,
-        staleAfterMs,
-      });
-
-      const subLastGood = mapObservationToLastGoodQuantity(
-        resolvedSub.lastGoodObservation ??
-          (resolvedSub.effectiveStatus === 'present' ||
-          resolvedSub.effectiveStatus === 'explicit_zero'
-            ? resolvedSub.observation
-            : null),
-        resolvedSub.scopeHealth?.accountScope ?? null
+      const candidateMeasures = new Set<string>();
+      if (sub.observationId) {
+        const obsMeasure = measureByObsId.get(sub.observationId);
+        if (obsMeasure) candidateMeasures.add(obsMeasure);
+      }
+      if (input.fundingMeasures && input.fundingMeasures.length > 0) {
+        for (const m of input.fundingMeasures) {
+          if (m.trim().length > 0) candidateMeasures.add(m.trim());
+        }
+      }
+      if (binding.quantity_authority === 'procured') {
+        candidateMeasures.add(binding.measure);
+      }
+      const observedMeasures = measuresByConnIdentity.get(
+        `${sub.connectionId}::${sub.externalIdentityId}`
       );
-      if (subLastGood && !procLastGood) {
-        procLastGood = subLastGood;
+      if (observedMeasures) {
+        for (const m of observedMeasures) {
+          candidateMeasures.add(m);
+        }
+      }
+      if (candidateMeasures.size === 0) {
+        candidateMeasures.add('purchased_seats');
       }
 
-      if (resolvedSub.observation) {
-        procObsIds.add(resolvedSub.observation.observation_id);
-        procEvidenceRefs.add(resolvedSub.observation.source_evidence_ref);
-      }
-
-      const hasExplicitStaleObs =
-        resolvedSub.effectiveStatus === 'stale' ||
-        resolvedSub.observedStatus === 'stale';
-      const hasCoverageStale =
-        resolvedSub.scopeHealth !== null && resolvedSub.isStale;
-      const connection = await getMarketplaceConnection(conn, tenant, sub.connectionId);
-      const connectionInactive = connection !== null && connection.status !== 'active';
-
-      if (hasExplicitStaleObs || hasCoverageStale || connectionInactive) {
+      const connectionInactive = await isConnectionInactive(sub.connectionId);
+      if (connectionInactive) {
         anyFundingStale = true;
-        for (const r of resolvedSub.stalenessReasons) procStalenessReasons.add(r);
-        if (connectionInactive) procStalenessReasons.add('connection_inactive');
+        procStalenessReasons.add('connection_inactive');
       }
 
-      if (
-        resolvedSub.scopeHealth !== null &&
-        resolvedSub.scopeHealth.latestCompleteness !== null &&
-        resolvedSub.scopeHealth.latestCompleteness !== 'complete' &&
-        resolvedSub.scopeHealth.lastCompleteAt === null
-      ) {
-        anyFundingIncomplete = true;
-        procIncompleteReasons.add(
-          `latest_completeness:${resolvedSub.scopeHealth.latestCompleteness}`
+      // Check S3 temporal health & last-good evidence across all candidate measures
+      for (const measureToCheck of candidateMeasures) {
+        const resolvedSub = await readAsOfMarketplaceEvidence(conn, tenant, {
+          connectionId: sub.connectionId,
+          identityId: sub.externalIdentityId,
+          measure: measureToCheck,
+          asOfEffectiveAt: input.asOfIso,
+          asOfNow: input.asOfNowIso,
+          staleAfterMs,
+        });
+
+        const subLastGood = mapObservationToLastGoodQuantity(
+          resolvedSub.lastGoodObservation ??
+            (resolvedSub.effectiveStatus === 'present' ||
+            resolvedSub.effectiveStatus === 'explicit_zero'
+              ? resolvedSub.observation
+              : null),
+          resolvedSub.scopeHealth?.accountScope ?? null
         );
+        if (subLastGood && !procLastGood) {
+          procLastGood = subLastGood;
+        }
+
+        if (resolvedSub.observation) {
+          procObsIds.add(resolvedSub.observation.observation_id);
+          procEvidenceRefs.add(resolvedSub.observation.source_evidence_ref);
+        }
+
+        const hasExplicitStaleObs =
+          resolvedSub.effectiveStatus === 'stale' ||
+          resolvedSub.observedStatus === 'stale';
+        const hasCoverageStale =
+          resolvedSub.scopeHealth !== null && resolvedSub.isStale;
+
+        if (hasExplicitStaleObs || hasCoverageStale) {
+          anyFundingStale = true;
+          for (const r of resolvedSub.stalenessReasons) procStalenessReasons.add(r);
+        }
+
+        const subIncompleteReasons = collectScopeIncompleteReasons(
+          resolvedSub.scopeHealth
+        );
+        if (subIncompleteReasons.length > 0) {
+          anyFundingIncomplete = true;
+          for (const r of subIncompleteReasons) procIncompleteReasons.add(r);
+        }
       }
     }
   }
@@ -827,17 +937,10 @@ async function readPoolProcurementAndAssignmentEvidence(
   const assignStalenessReasons = new Set<string>(poolObsResolved.stalenessReasons);
   if (poolConnInactive) assignStalenessReasons.add('connection_inactive');
 
-  const assignIncompleteReasons = new Set<string>();
-  const poolScopeIncomplete =
-    poolObsResolved.scopeHealth !== null &&
-    poolObsResolved.scopeHealth.latestCompleteness !== null &&
-    poolObsResolved.scopeHealth.latestCompleteness !== 'complete' &&
-    poolObsResolved.scopeHealth.lastCompleteAt === null;
-  if (poolScopeIncomplete) {
-    assignIncompleteReasons.add(
-      `latest_completeness:${poolObsResolved.scopeHealth!.latestCompleteness}`
-    );
-  }
+  const assignIncompleteReasons = new Set<string>(
+    collectScopeIncompleteReasons(poolObsResolved.scopeHealth)
+  );
+  const poolScopeIncomplete = assignIncompleteReasons.size > 0;
 
   const poolExplicitStale =
     poolObsResolved.effectiveStatus === 'stale' ||
@@ -1150,7 +1253,11 @@ async function readPricingEvidenceForBinding(
       targetCurrencyCode: input.targetCurrencyCode,
       asOf: input.asOfIso,
       schedule: {
-        servicePeriodBoundaries: [input.periodStartDate, input.periodEndDate],
+        servicePeriodBoundaries: buildPricingServicePeriodBoundaries(
+          input.periodStartDate,
+          input.periodEndDate,
+          toPlainDateString(input.asOfIso)
+        ),
       },
       persist: false,
     });
@@ -1474,12 +1581,13 @@ export async function reconcileContractItemBindingForPeriod(
     contract_id: clientContract.contract_id,
   };
 
-  // Defensively check for any overlapping active bindings in the same scope during this period
+  // Defensively check for any overlapping active bindings in the same item+measure
+  // scope during this period (omitting `configId` so mixed line+service-wide
+  // `config_id IS NULL` and config-specific `config_id = <uuid>` overlaps are caught).
   const effectiveInScope = await resolveEffectiveContractItemBindings(conn, tenant, {
     clientContractId: bindingRow.client_contract_id,
     contractLineId: bindingRow.contract_line_id,
     serviceId: bindingRow.service_id,
-    configId: bindingRow.config_id,
     measure: bindingRow.measure,
     periodStart: context.periodStartIso,
     periodEnd: context.periodEndIso,

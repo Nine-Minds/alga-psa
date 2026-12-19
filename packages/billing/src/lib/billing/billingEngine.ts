@@ -2231,13 +2231,24 @@ export class BillingEngine {
     supplementalCharges: IBillingCharge[];
     activeDerivedHolds: IMarketplaceBillingHold[];
   }> {
+    const normalizeBillingBoundaryIso = (value: string): string => {
+      const trimmed = value.trim();
+      if (trimmed.includes("T")) {
+        const parsed = new Date(trimmed);
+        if (!Number.isNaN(parsed.getTime())) {
+          return parsed.toISOString();
+        }
+      }
+      return `${toISODate(toPlainDate(trimmed))}T00:00:00.000Z`;
+    };
+
     const holdResult = await evaluateClientMarketplaceBillingHolds(
       this.knex,
       this.tenant,
       {
         clientId,
-        periodStart: `${billingPeriod.startDate}T00:00:00.000Z`,
-        periodEnd: `${billingPeriod.endDate}T00:00:00.000Z`,
+        periodStart: normalizeBillingBoundaryIso(billingPeriod.startDate),
+        periodEnd: normalizeBillingBoundaryIso(billingPeriod.endDate),
         targetCurrencyCode: billingCurrency,
       },
     );

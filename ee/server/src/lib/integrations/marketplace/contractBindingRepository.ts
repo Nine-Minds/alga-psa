@@ -31,7 +31,7 @@ import {
   assertQuantityAuthority,
   assertStaleAfterMs,
   bindingIntervalsOverlap,
-  formatContractBindingScopeKey,
+  formatContractBindingItemScopeKey,
   parseContractBindingTimestampMs,
   resolveEffectiveContractItemBindingsPure,
   type ContractItemBindingCandidate,
@@ -93,9 +93,11 @@ async function runInTransaction<T>(
 }
 
 /**
- * Deterministic transaction-scoped advisory lock keyed on tenant + contract item
- * + measure so concurrent writes to the same authority scope serialize cleanly
- * before overlap checking and insertion.
+ * Deterministic transaction-scoped advisory lock keyed on tenant +
+ * `(clientContractId, contractLineId, serviceId, measure)` (omitting `configId`)
+ * so concurrent writes mixing line+service-wide (`config_id IS NULL`) and
+ * config-specific (`config_id = <uuid>`) bindings serialize cleanly before
+ * overlap checking and insertion.
  */
 async function acquireContractBindingScopeLock(
   trx: Knex.Transaction,
@@ -104,11 +106,11 @@ async function acquireContractBindingScopeLock(
     clientContractId: string;
     contractLineId: string;
     serviceId: string;
-    configId: string | null;
+    configId?: string | null;
     measure: string;
   }
 ): Promise<void> {
-  const lockKey = `marketplace_contract_binding:${tenant}:${formatContractBindingScopeKey(scope)}`;
+  const lockKey = `marketplace_contract_binding:${tenant}:${formatContractBindingItemScopeKey(scope)}`;
   await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [lockKey]);
 }
 
@@ -326,10 +328,14 @@ async function lockActiveBindingsInScope(
       status: 'active',
     });
 
-  if (scope.configId === null) {
-    query.whereNull('config_id');
-  } else {
-    query.andWhere({ config_id: scope.configId });
+  // Line+service-wide (`config_id IS NULL`) conflicts with every active binding
+  // for this item+measure; a config-specific binding conflicts with both the same
+  // `config_id` and any line+service-wide `config_id IS NULL` binding, while
+  // distinct non-null `config_id`s remain independent.
+  if (scope.configId !== null) {
+    query.andWhere((qb) => {
+      qb.whereNull('config_id').orWhere({ config_id: scope.configId });
+    });
   }
   if (excludeBindingId) {
     query.whereNot({ binding_id: excludeBindingId });

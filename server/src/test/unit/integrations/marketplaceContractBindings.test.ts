@@ -6,10 +6,12 @@ import {
   assertContractBindingStatus,
   assertQuantityAuthority,
   assertStaleAfterMs,
+  bindingConfigsConflict,
   bindingIntervalsOverlap,
   detectOverlappingActiveBindingsPure,
   evaluateContractItemBillingHoldPure,
   evaluateContractItemReconciliationPure,
+  formatContractBindingItemScopeKey,
   resolveEffectiveContractItemBindingsPure,
   type AssignmentEvidenceInput,
   type ContractItemBindingCandidate,
@@ -303,6 +305,71 @@ describe('Marketplace contract-item binding validators & overlap detection (F020
     expect(overlapCheck.overlappingPairs).toHaveLength(1);
     expect(overlapCheck.overlappingBindingIdsByBindingId.get('b-1')).toEqual(['b-2']);
     expect(overlapCheck.overlappingBindingIdsByBindingId.get('b-2')).toEqual(['b-1']);
+  });
+
+  it('flags config_id IS NULL overlapping with config_id = <uuid> while keeping distinct non-null config_ids independent', () => {
+    const cfg2 = '00000000-0000-4000-8000-000000000502';
+    expect(bindingConfigsConflict(null, CFG_1)).toBe(true);
+    expect(bindingConfigsConflict(CFG_1, null)).toBe(true);
+    expect(bindingConfigsConflict(null, null)).toBe(true);
+    expect(bindingConfigsConflict(CFG_1, CFG_1)).toBe(true);
+    expect(bindingConfigsConflict(CFG_1, cfg2)).toBe(false);
+    expect(
+      formatContractBindingItemScopeKey({
+        clientContractId: CC_A,
+        contractLineId: LINE_1,
+        serviceId: SVC_1,
+        measure: 'assigned_seats',
+      })
+    ).toBe(`${CC_A}::${LINE_1}::${SVC_1}::assigned_seats`);
+
+    const mixedNullAndSpecific = [
+      makeCandidate({
+        binding_id: 'b-wide',
+        config_id: null,
+        effective_start: '2026-01-01T00:00:00.000Z',
+        effective_end: null,
+      }),
+      makeCandidate({
+        binding_id: 'b-cfg1',
+        config_id: CFG_1,
+        effective_start: '2026-01-10T00:00:00.000Z',
+        effective_end: '2026-02-01T00:00:00.000Z',
+      }),
+    ];
+    const mixedResolved = resolveEffectiveContractItemBindingsPure(
+      mixedNullAndSpecific,
+      { periodStart: PERIOD_START, periodEnd: PERIOD_END }
+    );
+    expect(mixedResolved.hasOverlappingAuthority).toBe(true);
+    expect(mixedResolved.overlappingPairs).toHaveLength(1);
+    expect(mixedResolved.overlappingBindingIdsByBindingId.get('b-wide')).toEqual([
+      'b-cfg1',
+    ]);
+    expect(mixedResolved.overlappingBindingIdsByBindingId.get('b-cfg1')).toEqual([
+      'b-wide',
+    ]);
+
+    const distinctConfigs = [
+      makeCandidate({
+        binding_id: 'b-cfg1',
+        config_id: CFG_1,
+        effective_start: '2026-01-01T00:00:00.000Z',
+        effective_end: null,
+      }),
+      makeCandidate({
+        binding_id: 'b-cfg2',
+        config_id: cfg2,
+        effective_start: '2026-01-01T00:00:00.000Z',
+        effective_end: null,
+      }),
+    ];
+    const distinctResolved = resolveEffectiveContractItemBindingsPure(distinctConfigs, {
+      periodStart: PERIOD_START,
+      periodEnd: PERIOD_END,
+    });
+    expect(distinctResolved.hasOverlappingAuthority).toBe(false);
+    expect(distinctResolved.overlappingPairs).toEqual([]);
   });
 });
 
@@ -662,6 +729,17 @@ describe('Community Edition contract-binding stubs', () => {
       })
     ).rejects.toMatchObject({ code: 'edition_unavailable' });
 
+    expect(
+      ceStubMarketplace.bindingConfigsConflict(null, CFG_1)
+    ).toBe(false);
+    expect(
+      ceStubMarketplace.formatContractBindingItemScopeKey({
+        clientContractId: CC_A,
+        contractLineId: LINE_1,
+        serviceId: SVC_1,
+        measure: 'assigned_seats',
+      })
+    ).toBe('');
     expect(
       await ceStubMarketplace.getContractItemBinding({} as never, TENANT, 'b-1')
     ).toBeNull();
