@@ -15,10 +15,12 @@ import { scheduleRecurringUnitRevisionInTransaction } from '@alga-psa/billing/li
 import {
   applyCatalogPricingPublication,
   applyContractItemPricingPublication,
+  archivePricingPolicy,
   assignContractItemPricingPolicy,
   assignProductPricingPolicy,
   createPricingPolicy,
   createPricingPolicyVersion,
+  deactivatePricingPolicyAssignment,
   listPricingPublications,
   listPricingReviewIssues,
   marketplacePricingPublicationTables,
@@ -1378,5 +1380,501 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
     expect(resolved.status).toBe('resolved');
     expect(resolved.resolved_by).toBe('billing-admin');
     expect(resolved.resolved_at).not.toBeNull();
+  });
+
+  it('serializes catalog apply with concurrent S6 policy/assignment mutations so provenance never mixes and stale previews surface concurrent_policy_edit', async () => {
+    const tenant = await createTenant(db, 'S7 Catalog Concurrency Tenant');
+    const { vendorId, productId } = await seedTenantBase(db, tenant, 'cat-conc');
+    const peerDb = await createAdminKnex(databaseName);
+
+    try {
+      const offer = await upsertSupplierOffer(db, tenant, {
+        offerKey: 'cat-conc-offer',
+        offerName: 'Catalog Concurrency Offer',
+        vendorId,
+        serviceId: productId,
+        mappingStatus: 'mapped',
+        costAuthorityPolicy: 'provider_api',
+      });
+      await recordSupplierOfferCost(db, tenant, {
+        supplierOfferId: offer.supplier_offer_id,
+        sourceKind: 'provider_api',
+        finality: 'final',
+        entryKind: 'unit_cost',
+        unitCost: '80.000000',
+        currencyCode: 'USD',
+        unit: 'seat_month',
+        effectiveStart: '2026-06-01T00:00:00.000Z',
+        effectiveDateBasis: 'source_effective',
+        observedAt: '2026-06-01T00:00:00.000Z',
+        sourceEvidenceRef: 'cat:conc:80',
+        contentFingerprint: 'fp:cat:conc:80',
+      });
+
+      const { policy, initialVersion: v1 } = await createPricingPolicy(db, tenant, {
+        policyKey: 'cat-conc-policy',
+        policyName: 'Catalog Concurrency 20% Margin',
+        initialVersion: {
+          pricingMode: 'target_margin',
+          rateDecimal: '0.20',
+          currencyCode: 'USD',
+          unitOfMeasure: 'seat_month',
+          effectiveStart: '2026-01-01T00:00:00.000Z',
+        },
+      });
+      const assignment1 = await assignProductPricingPolicy(db, tenant, {
+        serviceId: productId,
+        policyId: policy.policy_id,
+        supplierOfferId: offer.supplier_offer_id,
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      });
+
+      // 1. Concurrent policy version edit starts FIRST (holding FOR UPDATE on the policy row),
+      //    apply starts with v1 preview token, blocks on policy FOR SHARE until v2 commits,
+      //    then sees v2 coherently and reports concurrent_policy_edit with zero billing writes.
+      const preview1 = await previewCatalogPricingPublication(db, tenant, {
+        serviceId: productId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        today: '2026-06-15',
+        schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+      });
+      expect(preview1.status).toBe('ready');
+      expect(preview1.sellUnitRateMinorUnits).toBe(10000);
+
+      let markV2Locked!: () => void;
+      const v2Locked = new Promise<void>((resolve) => {
+        markV2Locked = resolve;
+      });
+      let releaseV2Commit!: () => void;
+      const allowV2Commit = new Promise<void>((resolve) => {
+        releaseV2Commit = resolve;
+      });
+
+      const v2Promise = peerDb.transaction(async (editTrx) => {
+        const createdV2 = await createPricingPolicyVersion(editTrx, tenant, {
+          policyId: policy.policy_id,
+          pricingMode: 'target_margin',
+          rateDecimal: '0.25',
+          currencyCode: 'USD',
+          unitOfMeasure: 'seat_month',
+          effectiveStart: '2026-06-10T00:00:00.000Z',
+        });
+        markV2Locked();
+        await allowV2Commit;
+        return createdV2;
+      });
+      await v2Locked;
+
+      let applySettled = false;
+      const applyRacedPromise = applyCatalogPricingPublication(db, tenant, {
+        serviceId: productId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        today: '2026-06-15',
+        schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+        authorization: { mode: 'manual_authorized', authorized: true },
+        expectedPreviewToken: preview1.previewToken,
+        expectedPolicyVersionId: v1!.policy_version_id,
+      }).finally(() => {
+        applySettled = true;
+      });
+
+      await new Promise((r) => setTimeout(r, 150));
+      expect(applySettled).toBe(false);
+
+      releaseV2Commit();
+      const [v2, applyRaced] = await Promise.all([v2Promise, applyRacedPromise]);
+
+      expect(applyRaced.status).toBe('blocked');
+      expect(applyRaced.issues[0].issue_code).toBe('concurrent_policy_edit');
+      expect(applyRaced.issues[0].conflicting_entity_id).toBe(v2.policy_version_id);
+      expect(applyRaced.decision?.policy_version_id).toBe(v2.policy_version_id);
+      expect(Number(applyRaced.decision?.sell_unit_rate_minor_units)).toBe(10667);
+      expect(applyRaced.publication).toBeNull();
+      expect(
+        await tenantDb(db, tenant)
+          .table('service_prices')
+          .where({ service_id: productId, effective_date: '2026-07-01' })
+          .first()
+      ).toBeUndefined();
+
+      // 2. Apply holds FOR SHARE on the governing policy while a concurrent v3 edit tries to
+      //    commit mid-apply: v3 MUST block until apply commits, and decision/publication/price
+      //    rows must all share one coherent v2 provenance (never mixing v2 rate with v3 decision).
+      const preview2 = await previewCatalogPricingPublication(db, tenant, {
+        serviceId: productId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        today: '2026-06-15',
+        schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+      });
+      expect(preview2.status).toBe('ready');
+      expect(preview2.sellUnitRateMinorUnits).toBe(10667);
+
+      let markApplyDoneBeforeCommit!: () => void;
+      const applyDoneBeforeCommit = new Promise<void>((resolve) => {
+        markApplyDoneBeforeCommit = resolve;
+      });
+      let releaseApplyCommit!: () => void;
+      const allowApplyCommit = new Promise<void>((resolve) => {
+        releaseApplyCommit = resolve;
+      });
+
+      const heldApplyPromise = db.transaction(async (applyTrx) => {
+        const res = await applyCatalogPricingPublication(applyTrx, tenant, {
+          serviceId: productId,
+          asOf: '2026-06-15T00:00:00.000Z',
+          today: '2026-06-15',
+          schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+          authorization: { mode: 'manual_authorized', authorized: true },
+          expectedPreviewToken: preview2.previewToken,
+          expectedPolicyVersionId: v2.policy_version_id,
+        });
+        markApplyDoneBeforeCommit();
+        await allowApplyCommit;
+        return res;
+      });
+      await applyDoneBeforeCommit;
+
+      let v3Settled = false;
+      const v3Promise = createPricingPolicyVersion(peerDb, tenant, {
+        policyId: policy.policy_id,
+        pricingMode: 'target_margin',
+        rateDecimal: '0.30',
+        currencyCode: 'USD',
+        unitOfMeasure: 'seat_month',
+        effectiveStart: '2026-06-12T00:00:00.000Z',
+      }).finally(() => {
+        v3Settled = true;
+      });
+
+      await new Promise((r) => setTimeout(r, 150));
+      expect(v3Settled).toBe(false);
+
+      releaseApplyCommit();
+      const [appliedV2, v3] = await Promise.all([heldApplyPromise, v3Promise]);
+
+      expect(appliedV2.status).toBe('applied');
+      expect(v3.version_number).toBe(3);
+      expect(appliedV2.decision?.policy_version_id).toBe(v2.policy_version_id);
+      expect(appliedV2.decision?.policy_version_number).toBe(2);
+      expect(Number(appliedV2.decision?.sell_unit_rate_minor_units)).toBe(10667);
+      expect(appliedV2.publication?.decision_id).toBe(appliedV2.decision?.decision_id);
+      expect(appliedV2.publication?.decision_fingerprint).toBe(
+        appliedV2.decision?.decision_fingerprint
+      );
+      expect(appliedV2.publication?.policy_version_id).toBe(v2.policy_version_id);
+      expect(appliedV2.publication?.policy_version_number).toBe(2);
+      expect(Number(appliedV2.publication?.sell_unit_rate_minor_units)).toBe(10667);
+      const writtenPrice = await tenantDb(db, tenant)
+        .table('service_prices')
+        .where({ service_id: productId, effective_date: '2026-07-01' })
+        .first();
+      expect(Number(writtenPrice.rate)).toBe(10667);
+
+      // 3. Concurrent archivePolicy after preview must block with concurrent_policy_edit
+      //    when optimistic concurrency guards are passed.
+      const preview3 = await previewCatalogPricingPublication(db, tenant, {
+        serviceId: productId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        today: '2026-06-15',
+        schedule: { servicePeriodBoundaries: ['2026-08-01'] },
+      });
+      expect(preview3.status).toBe('ready');
+
+      await archivePricingPolicy(db, tenant, policy.policy_id);
+      const archivedApply = await applyCatalogPricingPublication(db, tenant, {
+        serviceId: productId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        today: '2026-06-15',
+        schedule: { servicePeriodBoundaries: ['2026-08-01'] },
+        authorization: { mode: 'manual_authorized', authorized: true },
+        expectedPreviewToken: preview3.previewToken,
+        expectedPolicyVersionId: v3.policy_version_id,
+      });
+      expect(archivedApply.status).toBe('blocked');
+      expect(archivedApply.issues[0].issue_code).toBe('concurrent_policy_edit');
+
+      // 4. Concurrent deactivatePricingPolicyAssignment after preview must block with
+      //    concurrent_policy_edit rather than silently returning noop_no_policy.
+      await deactivatePricingPolicyAssignment(db, tenant, assignment1.assignment_id);
+      const deactivatedApply = await applyCatalogPricingPublication(db, tenant, {
+        serviceId: productId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        today: '2026-06-15',
+        schedule: { servicePeriodBoundaries: ['2026-08-01'] },
+        authorization: { mode: 'manual_authorized', authorized: true },
+        expectedPreviewToken: preview3.previewToken,
+        expectedAssignmentId: assignment1.assignment_id,
+      });
+      expect(deactivatedApply.status).toBe('blocked');
+      expect(deactivatedApply.issues[0].issue_code).toBe('concurrent_policy_edit');
+    } finally {
+      await peerDb.destroy();
+    }
+  });
+
+  it('serializes contract-item apply with concurrent S6 policy/assignment mutations so provenance never mixes and stale previews surface concurrent_policy_edit', async () => {
+    const tenant = await createTenant(db, 'S7 Contract Concurrency Tenant');
+    const { vendorId, productId } = await seedTenantBase(db, tenant, 'ci-conc');
+    const clientA = await seedClientContractForProduct(db, tenant, {
+      clientName: 'Client Concurrency A',
+      productId,
+      quantity: 14,
+      materializePeriods: [
+        { start: '2026-06-01', end: '2026-07-01', lifecycleState: 'generated' },
+        { start: '2026-07-01', end: '2026-08-01', lifecycleState: 'generated' },
+        { start: '2026-08-01', end: '2026-09-01', lifecycleState: 'generated' },
+      ],
+    });
+    const peerDb = await createAdminKnex(databaseName);
+
+    try {
+      const offer = await upsertSupplierOffer(db, tenant, {
+        offerKey: 'ci-conc-offer',
+        offerName: 'Contract Concurrency Offer',
+        vendorId,
+        serviceId: productId,
+        mappingStatus: 'mapped',
+        costAuthorityPolicy: 'provider_api',
+      });
+      await recordSupplierOfferCost(db, tenant, {
+        supplierOfferId: offer.supplier_offer_id,
+        sourceKind: 'provider_api',
+        finality: 'final',
+        entryKind: 'unit_cost',
+        unitCost: '80.000000',
+        currencyCode: 'USD',
+        unit: 'seat_month',
+        effectiveStart: '2026-06-01T00:00:00.000Z',
+        effectiveDateBasis: 'source_effective',
+        observedAt: '2026-06-01T00:00:00.000Z',
+        sourceEvidenceRef: 'ci:conc:80',
+        contentFingerprint: 'fp:ci:conc:80',
+      });
+
+      // Product-level baseline policy (inherited if contract-item override is deactivated).
+      const { policy: prodPolicy } = await createPricingPolicy(db, tenant, {
+        policyKey: 'ci-conc-prod',
+        policyName: 'Baseline Product Policy',
+        initialVersion: {
+          pricingMode: 'markup',
+          rateDecimal: '0.15',
+          currencyCode: 'USD',
+          unitOfMeasure: 'seat_month',
+          effectiveStart: '2026-01-01T00:00:00.000Z',
+        },
+      });
+      await assignProductPricingPolicy(db, tenant, {
+        serviceId: productId,
+        policyId: prodPolicy.policy_id,
+        supplierOfferId: offer.supplier_offer_id,
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      });
+
+      const { policy: ciPolicy, initialVersion: ciV1 } = await createPricingPolicy(db, tenant, {
+        policyKey: 'ci-conc-override',
+        policyName: 'Contract Override 20% Markup',
+        initialVersion: {
+          pricingMode: 'markup',
+          rateDecimal: '0.20',
+          currencyCode: 'USD',
+          unitOfMeasure: 'seat_month',
+          effectiveStart: '2026-01-01T00:00:00.000Z',
+        },
+      });
+      const ciAssignment1 = await assignContractItemPricingPolicy(db, tenant, {
+        clientContractId: clientA.clientContractId,
+        contractLineId: clientA.contractLineId,
+        serviceId: productId,
+        configId: clientA.configId,
+        pricingOverrideMode: 'policy',
+        policyId: ciPolicy.policy_id,
+        supplierOfferId: offer.supplier_offer_id,
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      });
+
+      // 1. Concurrent policy version edit holds FOR UPDATE on ciPolicy while contract-item
+      //    apply runs with v1's preview token -> apply blocks until v2 commits, then surfaces
+      //    concurrent_policy_edit with coherent v2 decision and zero revision writes.
+      const preview1 = await previewContractItemPricingPublication(db, tenant, {
+        clientContractId: clientA.clientContractId,
+        contractLineId: clientA.contractLineId,
+        serviceId: productId,
+        configId: clientA.configId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+      });
+      expect(preview1.status).toBe('ready');
+      expect(preview1.sellUnitRateMinorUnits).toBe(9600);
+
+      let markV2Locked!: () => void;
+      const v2Locked = new Promise<void>((resolve) => {
+        markV2Locked = resolve;
+      });
+      let releaseV2Commit!: () => void;
+      const allowV2Commit = new Promise<void>((resolve) => {
+        releaseV2Commit = resolve;
+      });
+
+      const v2Promise = peerDb.transaction(async (editTrx) => {
+        const createdV2 = await createPricingPolicyVersion(editTrx, tenant, {
+          policyId: ciPolicy.policy_id,
+          pricingMode: 'markup',
+          rateDecimal: '0.30',
+          currencyCode: 'USD',
+          unitOfMeasure: 'seat_month',
+          effectiveStart: '2026-06-10T00:00:00.000Z',
+        });
+        markV2Locked();
+        await allowV2Commit;
+        return createdV2;
+      });
+      await v2Locked;
+
+      let applySettled = false;
+      const applyRacedPromise = applyContractItemPricingPublication(db, tenant, {
+        clientContractId: clientA.clientContractId,
+        contractLineId: clientA.contractLineId,
+        serviceId: productId,
+        configId: clientA.configId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+        authorization: { mode: 'manual_authorized', authorized: true },
+        expectedPreviewToken: preview1.previewToken,
+        expectedPolicyVersionId: ciV1!.policy_version_id,
+      }).finally(() => {
+        applySettled = true;
+      });
+
+      await new Promise((r) => setTimeout(r, 150));
+      expect(applySettled).toBe(false);
+
+      releaseV2Commit();
+      const [ciV2, applyRaced] = await Promise.all([v2Promise, applyRacedPromise]);
+
+      expect(applyRaced.status).toBe('blocked');
+      expect(applyRaced.issues[0].issue_code).toBe('concurrent_policy_edit');
+      expect(applyRaced.issues[0].conflicting_entity_id).toBe(ciV2.policy_version_id);
+      expect(applyRaced.decision?.policy_version_id).toBe(ciV2.policy_version_id);
+      expect(Number(applyRaced.decision?.sell_unit_rate_minor_units)).toBe(10400);
+      expect(applyRaced.revision).toBeNull();
+      expect(
+        await tenantDb(db, tenant)
+          .table('contract_line_unit_pricing_revisions')
+          .where({ contract_line_id: clientA.contractLineId })
+      ).toHaveLength(0);
+
+      // 2. Contract-item apply holds assignment scope lock + policy FOR SHARE while a
+      //    concurrent assignContractItemPricingPolicy tries to replace the assignment:
+      //    the assignment write MUST block until apply commits, and decision/publication/revision
+      //    carry one coherent v2 provenance ($104.00, 14 seats).
+      const preview2 = await previewContractItemPricingPublication(db, tenant, {
+        clientContractId: clientA.clientContractId,
+        contractLineId: clientA.contractLineId,
+        serviceId: productId,
+        configId: clientA.configId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+      });
+      expect(preview2.status).toBe('ready');
+      expect(preview2.sellUnitRateMinorUnits).toBe(10400);
+
+      let markApplyDoneBeforeCommit!: () => void;
+      const applyDoneBeforeCommit = new Promise<void>((resolve) => {
+        markApplyDoneBeforeCommit = resolve;
+      });
+      let releaseApplyCommit!: () => void;
+      const allowApplyCommit = new Promise<void>((resolve) => {
+        releaseApplyCommit = resolve;
+      });
+
+      const heldApplyPromise = db.transaction(async (applyTrx) => {
+        const res = await applyContractItemPricingPublication(applyTrx, tenant, {
+          clientContractId: clientA.clientContractId,
+          contractLineId: clientA.contractLineId,
+          serviceId: productId,
+          configId: clientA.configId,
+          asOf: '2026-06-15T00:00:00.000Z',
+          schedule: { servicePeriodBoundaries: ['2026-07-01'] },
+          authorization: { mode: 'manual_authorized', authorized: true },
+          expectedPreviewToken: preview2.previewToken,
+          expectedPolicyVersionId: ciV2.policy_version_id,
+          expectedAssignmentId: ciAssignment1.assignment_id,
+        });
+        markApplyDoneBeforeCommit();
+        await allowApplyCommit;
+        return res;
+      });
+      await applyDoneBeforeCommit;
+
+      let assignSettled = false;
+      const assignPromise = assignContractItemPricingPolicy(peerDb, tenant, {
+        clientContractId: clientA.clientContractId,
+        contractLineId: clientA.contractLineId,
+        serviceId: productId,
+        configId: clientA.configId,
+        pricingOverrideMode: 'fixed_rate',
+        fixedUnitPrice: '112.00',
+        fixedCurrencyCode: 'USD',
+        fixedUnitOfMeasure: 'seat_month',
+        effectiveStart: '2026-06-12T00:00:00.000Z',
+      }).finally(() => {
+        assignSettled = true;
+      });
+
+      await new Promise((r) => setTimeout(r, 150));
+      expect(assignSettled).toBe(false);
+
+      releaseApplyCommit();
+      const [appliedV2, replacementAssignment] = await Promise.all([
+        heldApplyPromise,
+        assignPromise,
+      ]);
+
+      expect(appliedV2.status).toBe('applied');
+      expect(appliedV2.decision?.policy_version_id).toBe(ciV2.policy_version_id);
+      expect(appliedV2.decision?.assignment_id).toBe(ciAssignment1.assignment_id);
+      expect(Number(appliedV2.decision?.sell_unit_rate_minor_units)).toBe(10400);
+      expect(appliedV2.publication?.decision_id).toBe(appliedV2.decision?.decision_id);
+      expect(appliedV2.publication?.decision_fingerprint).toBe(
+        appliedV2.decision?.decision_fingerprint
+      );
+      expect(appliedV2.publication?.policy_version_id).toBe(ciV2.policy_version_id);
+      expect(appliedV2.publication?.assignment_id).toBe(ciAssignment1.assignment_id);
+      expect(Number(appliedV2.publication?.sell_unit_rate_minor_units)).toBe(10400);
+      expect(Number(appliedV2.revision?.unit_rate_cents)).toBe(10400);
+      expect(Number(appliedV2.revision?.quantity)).toBe(14);
+
+      // 3. Deactivating the replacement assignment after preview causes scope to fall back
+      //    to inherited product_policy; apply with expectedPreviewToken/expectedAssignmentId
+      //    must block with concurrent_policy_edit instead of silently returning noop_inherited_product_policy.
+      const preview3 = await previewContractItemPricingPublication(db, tenant, {
+        clientContractId: clientA.clientContractId,
+        contractLineId: clientA.contractLineId,
+        serviceId: productId,
+        configId: clientA.configId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        schedule: { servicePeriodBoundaries: ['2026-08-01'] },
+      });
+      expect(preview3.status).toBe('ready');
+      expect(preview3.sellUnitRateMinorUnits).toBe(11200);
+
+      await deactivatePricingPolicyAssignment(db, tenant, replacementAssignment.assignment_id);
+
+      const fallbackBlocked = await applyContractItemPricingPublication(db, tenant, {
+        clientContractId: clientA.clientContractId,
+        contractLineId: clientA.contractLineId,
+        serviceId: productId,
+        configId: clientA.configId,
+        asOf: '2026-06-15T00:00:00.000Z',
+        schedule: { servicePeriodBoundaries: ['2026-08-01'] },
+        authorization: { mode: 'manual_authorized', authorized: true },
+        expectedPreviewToken: preview3.previewToken,
+        expectedAssignmentId: replacementAssignment.assignment_id,
+      });
+      expect(fallbackBlocked.status).toBe('blocked');
+      expect(fallbackBlocked.issues[0].issue_code).toBe('concurrent_policy_edit');
+    } finally {
+      await peerDb.destroy();
+    }
   });
 });

@@ -328,6 +328,7 @@ export interface ResolveEffectivePricingAssignmentInput {
   configId?: string | null;
   asOf?: Date | string;
   quantityPolicyContext?: QuantityPolicyContext | null;
+  lockForApply?: boolean;
 }
 
 export interface EffectivePricingAssignmentResult {
@@ -375,6 +376,7 @@ export interface EvaluateMarketplacePricingInput {
   catalogFallbackPrice?: CatalogFallbackPriceInput | null;
   quantityPolicyContext?: QuantityPolicyContext | null;
   persist?: boolean;
+  lockForApply?: boolean;
   metadata?: Record<string, unknown>;
 }
 
@@ -397,6 +399,30 @@ export interface EvaluateMarketplacePricingResult {
   readonly decisionFingerprint: string | null;
   readonly decision: MarketplacePricingDecisionRow | null;
   readonly reusedExisting: boolean;
+}
+
+export interface PersistEvaluatedMarketplacePricingDecisionInput {
+  scopeKind: MarketplacePricingAssignmentScopeKind;
+  serviceId: string;
+  clientContractId?: string | null;
+  contractLineId?: string | null;
+  configId?: string | null;
+  asOf: Date | string;
+  evaluation: EvaluateMarketplacePricingResult;
+  metadata?: Record<string, unknown>;
+}
+
+export interface PersistEvaluatedMarketplacePricingDecisionResult {
+  readonly decision: MarketplacePricingDecisionRow;
+  readonly reusedExisting: boolean;
+}
+
+export async function persistEvaluatedMarketplacePricingDecision(
+  _conn: Knex | Knex.Transaction,
+  _tenant: string,
+  _input: PersistEvaluatedMarketplacePricingDecisionInput
+): Promise<PersistEvaluatedMarketplacePricingDecisionResult> {
+  return editionUnavailable();
 }
 
 export async function evaluateMarketplacePricing(

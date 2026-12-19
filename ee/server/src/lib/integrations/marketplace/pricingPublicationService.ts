@@ -36,6 +36,7 @@ import type {
 } from './catalogMappingContracts';
 import { parseIsoTimestampMs, stripCitusShardSuffix } from './catalogMappingContracts';
 import {
+  MarketplacePricingError,
   normalizeCalendarDate,
   type MarketplacePricingAssignmentScopeKind,
   type MarketplacePricingMode,
@@ -46,6 +47,7 @@ import {
   evaluateMarketplacePricing,
   listPricingPolicyVersions,
   marketplacePricingTables,
+  persistEvaluatedMarketplacePricingDecision,
   resolveEffectivePricingAssignment,
   type CatalogFallbackPriceInput,
   type EvaluateMarketplacePricingResult,
@@ -856,10 +858,108 @@ export interface ApplyCatalogPricingPublicationResult {
   readonly issues: MarketplacePricingReviewIssueRow[];
 }
 
+interface OptimisticConcurrencyExpectations {
+  expectedPreviewToken?: string | null;
+  expectedPolicyVersionId?: string | null;
+  expectedAssignmentId?: string | null;
+  expectedDecisionFingerprint?: string | null;
+}
+
+interface EvaluatePublicationCoreOptions {
+  /**
+   * When true, serialize evaluation with concurrent S6 policy/version/assignment
+   * writes inside the active apply transaction (`pg_advisory_xact_lock` + `FOR SHARE`).
+   */
+  lockForApply?: boolean;
+  /** Optional optimistic-concurrency guards supplied by `apply*` callers. */
+  concurrencyExpectations?: OptimisticConcurrencyExpectations;
+}
+
+function hasConcurrencyExpectations(
+  expectations: OptimisticConcurrencyExpectations | undefined
+): boolean {
+  if (!expectations) return false;
+  return (
+    expectations.expectedPreviewToken != null ||
+    expectations.expectedPolicyVersionId != null ||
+    expectations.expectedAssignmentId != null ||
+    expectations.expectedDecisionFingerprint != null
+  );
+}
+
+function buildEvaluationErrorIssues(params: {
+  error: unknown;
+  errContext: ReviewIssueScopeContext;
+  expectations?: OptimisticConcurrencyExpectations;
+}): MarketplacePricingReviewIssueDraft[] {
+  const { error, errContext, expectations } = params;
+  if (
+    hasConcurrencyExpectations(expectations) &&
+    error instanceof MarketplacePricingError &&
+    (error.code === 'policy_archived' || error.code === 'policy_version_not_found')
+  ) {
+    const conflictingEntityId =
+      errContext.policyVersionId ??
+      expectations?.expectedPolicyVersionId ??
+      errContext.assignmentId ??
+      expectations?.expectedAssignmentId ??
+      null;
+    const conflictingEntityType =
+      errContext.policyVersionId ?? expectations?.expectedPolicyVersionId
+        ? ('pricing_policy_version' as const)
+        : ('pricing_assignment' as const);
+    return [
+      buildReviewIssueDraft(errContext, {
+        issueCode: 'concurrent_policy_edit',
+        summary: `Concurrent pricing policy change detected before apply: ${error.message}`,
+        remediationGuidance:
+          'Re-run pricing preview to inspect the latest active pricing policy, versions, and assignment state before applying.',
+        conflictingEntityType,
+        conflictingEntityId,
+        details: {
+          sourceErrorCode: error.code,
+          expectedPreviewToken: expectations?.expectedPreviewToken ?? null,
+          expectedPolicyVersionId: expectations?.expectedPolicyVersionId ?? null,
+          expectedAssignmentId: expectations?.expectedAssignmentId ?? null,
+          expectedDecisionFingerprint: expectations?.expectedDecisionFingerprint ?? null,
+        },
+      }),
+    ];
+  }
+
+  const baseIssue = classifyPricingEvaluationErrorToIssue(error, errContext);
+  if (expectations) {
+    const versionDrifted =
+      expectations.expectedPolicyVersionId != null &&
+      errContext.policyVersionId != null &&
+      expectations.expectedPolicyVersionId !== errContext.policyVersionId;
+    const assignmentDrifted =
+      expectations.expectedAssignmentId != null &&
+      errContext.assignmentId != null &&
+      expectations.expectedAssignmentId !== errContext.assignmentId;
+    if (versionDrifted || assignmentDrifted) {
+      const driftIssue = detectConcurrentPolicyEditIssue({
+        expectedPolicyVersionId: expectations.expectedPolicyVersionId,
+        expectedAssignmentId: expectations.expectedAssignmentId,
+        actualPreviewToken: null,
+        actualPolicyVersionId: errContext.policyVersionId ?? null,
+        actualAssignmentId: errContext.assignmentId ?? null,
+        actualDecisionFingerprint: null,
+        context: errContext,
+      });
+      if (driftIssue) {
+        return [driftIssue, baseIssue];
+      }
+    }
+  }
+  return [baseIssue];
+}
+
 async function evaluateCatalogPublicationCore(
   trx: Knex.Transaction,
   tenant: string,
-  input: PreviewCatalogPricingPublicationInput
+  input: PreviewCatalogPricingPublicationInput,
+  options: EvaluatePublicationCoreOptions = {}
 ): Promise<{
   asOfIso: string;
   today: string;
@@ -977,6 +1077,7 @@ async function evaluateCatalogPublicationCore(
       catalogFallbackPrice: input.catalogFallbackPrice,
       quantityPolicyContext: input.quantityPolicyContext,
       persist: false,
+      lockForApply: options.lockForApply,
       metadata: input.metadata,
     });
   } catch (error) {
@@ -987,7 +1088,11 @@ async function evaluateCatalogPublicationCore(
       supplierOfferId: input.supplierOfferId,
       targetCurrencyCode: input.targetCurrencyCode,
     });
-    const issue = classifyPricingEvaluationErrorToIssue(error, errContext);
+    const issues = buildEvaluationErrorIssues({
+      error,
+      errContext,
+      expectations: options.concurrencyExpectations,
+    });
     return {
       asOfIso,
       today,
@@ -1004,7 +1109,7 @@ async function evaluateCatalogPublicationCore(
       existingPublication: null,
       latestPolicyVersionNumber: null,
       inspection: null,
-      issues: [issue],
+      issues,
     };
   }
 
@@ -1235,10 +1340,10 @@ function detectConcurrentPolicyEditIssue(params: {
   expectedPolicyVersionId?: string | null;
   expectedAssignmentId?: string | null;
   expectedDecisionFingerprint?: string | null;
-  actualPreviewToken: string;
+  actualPreviewToken: string | null;
   actualPolicyVersionId: string | null;
   actualAssignmentId: string | null;
-  actualDecisionFingerprint: string;
+  actualDecisionFingerprint: string | null;
   context: ReviewIssueScopeContext;
 }): MarketplacePricingReviewIssueDraft | null {
   const mismatches: string[] = [];
@@ -1316,12 +1421,61 @@ export async function applyCatalogPricingPublication(
 ): Promise<ApplyCatalogPricingPublicationResult> {
   return runInTransaction(conn, async (trx) => {
     // Acquire the tenant billing lock FIRST so evaluation, token verification,
-    // conflict checks, and billing writes are strictly serialized (no TOCTOU).
+    // conflict checks, and billing writes are strictly serialized against all
+    // billing writers (no TOCTOU). `lockForApply: true` additionally acquires S6
+    // assignment scope advisory locks and `FOR SHARE` row locks on active
+    // assignments and the governing policy so concurrent policy/version/assignment
+    // mutations serialize cleanly with this apply transaction.
     await lockTenantBilling(trx, tenant);
 
-    const core = await evaluateCatalogPublicationCore(trx, tenant, input);
+    const core = await evaluateCatalogPublicationCore(trx, tenant, input, {
+      lockForApply: true,
+      concurrencyExpectations: input,
+    });
 
     if (core.status === 'noop_no_policy') {
+      if (hasConcurrencyExpectations(input)) {
+        const noopDriftContext: ReviewIssueScopeContext = {
+          scopeKind: 'product',
+          serviceId: input.serviceId,
+          assignmentId: core.evaluation?.assignment?.assignment_id ?? null,
+          policyId: core.evaluation?.policy?.policy_id ?? null,
+          policyVersionId: core.evaluation?.policyVersion?.policy_version_id ?? null,
+          effectiveDate: core.resolvedEffectiveDate,
+          currencyCode: core.currencyCode,
+        };
+        const concurrencyIssue = detectConcurrentPolicyEditIssue({
+          expectedPreviewToken: input.expectedPreviewToken,
+          expectedPolicyVersionId: input.expectedPolicyVersionId,
+          expectedAssignmentId: input.expectedAssignmentId,
+          expectedDecisionFingerprint: input.expectedDecisionFingerprint,
+          actualPreviewToken: core.previewToken,
+          actualPolicyVersionId: core.evaluation?.policyVersion?.policy_version_id ?? null,
+          actualAssignmentId: core.evaluation?.assignment?.assignment_id ?? null,
+          actualDecisionFingerprint: core.evaluation?.decisionFingerprint ?? null,
+          context: noopDriftContext,
+        });
+        if (concurrencyIssue) {
+          const persistedIssues = await persistIssueDrafts(trx, tenant, [concurrencyIssue]);
+          return {
+            status: 'blocked',
+            alreadyApplied: false,
+            reusedExisting: false,
+            serviceId: input.serviceId,
+            resolvedEffectiveDate: null,
+            currencyCode: null,
+            sellUnitRateMinorUnits: null,
+            defaultRateUpdated: false,
+            previewToken: null,
+            decision: null,
+            publication: null,
+            writtenPrices: [],
+            servicePatch: {},
+            impact: null,
+            issues: persistedIssues,
+          };
+        }
+      }
       return {
         status: 'noop_no_policy',
         alreadyApplied: false,
@@ -1451,25 +1605,16 @@ export async function applyCatalogPricingPublication(
       }
     }
 
-    // 3. Persist S6 decision idempotently so any subsequent conflict issue or
-    //    publication row carries durable decision provenance.
-    const persistedEval = await evaluateMarketplacePricing(trx, tenant, {
+    // 3. Persist the single coherent S6 evaluation snapshot idempotently so any
+    //    subsequent conflict issue or publication row carries exact decision
+    //    provenance without re-evaluating under a newer MVCC snapshot.
+    const { decision } = await persistEvaluatedMarketplacePricingDecision(trx, tenant, {
       scopeKind: 'product',
       serviceId: input.serviceId,
       asOf: core.asOfIso,
-      supplierOfferId: input.supplierOfferId,
-      costAuthorityOverride: input.costAuthorityOverride,
-      costEntryKind: input.costEntryKind,
-      preferFinalOverEstimated: input.preferFinalOverEstimated,
-      targetCurrencyCode: input.targetCurrencyCode,
-      expectedUnitOfMeasure: input.expectedUnitOfMeasure,
-      schedule: input.schedule,
-      catalogFallbackPrice: input.catalogFallbackPrice,
-      quantityPolicyContext: input.quantityPolicyContext,
-      persist: true,
+      evaluation: core.evaluation,
       metadata: input.metadata,
     });
-    const decision = persistedEval.decision!;
     const enrichedContext: ReviewIssueScopeContext = {
       ...issueContext,
       decisionId: decision.decision_id,
@@ -2101,7 +2246,8 @@ async function loadExistingRevisionAtBoundary(
 async function evaluateContractItemPublicationCore(
   trx: Knex.Transaction,
   tenant: string,
-  input: PreviewContractItemPricingPublicationInput
+  input: PreviewContractItemPricingPublicationInput,
+  options: EvaluatePublicationCoreOptions = {}
 ): Promise<{
   asOfIso: string;
   status: ContractItemPricingPublicationPreview['status'];
@@ -2270,6 +2416,7 @@ async function evaluateContractItemPublicationCore(
       catalogFallbackPrice: input.catalogFallbackPrice,
       quantityPolicyContext: input.quantityPolicyContext,
       persist: false,
+      lockForApply: options.lockForApply,
       metadata: input.metadata,
     });
   } catch (error) {
@@ -2283,7 +2430,11 @@ async function evaluateContractItemPublicationCore(
       supplierOfferId: input.supplierOfferId,
       targetCurrencyCode: effectiveTargetCurrency,
     });
-    const issue = classifyPricingEvaluationErrorToIssue(error, errContext);
+    const issues = buildEvaluationErrorIssues({
+      error,
+      errContext,
+      expectations: options.concurrencyExpectations,
+    });
     return {
       asOfIso,
       status: 'blocked',
@@ -2303,7 +2454,7 @@ async function evaluateContractItemPublicationCore(
       publicationFingerprint: null,
       existingPublication: null,
       existingRevisionAtBoundary: null,
-      issues: [issue],
+      issues,
     };
   }
 
@@ -2735,12 +2886,61 @@ export async function applyContractItemPricingPublication(
   return runInTransaction(conn, async (trx) => {
     await lockTenantBilling(trx, tenant);
 
-    const core = await evaluateContractItemPublicationCore(trx, tenant, input);
+    const core = await evaluateContractItemPublicationCore(trx, tenant, input, {
+      lockForApply: true,
+      concurrencyExpectations: input,
+    });
 
     if (
       core.status === 'noop_no_policy' ||
       core.status === 'noop_inherited_product_policy'
     ) {
+      if (hasConcurrencyExpectations(input)) {
+        const noopDriftContext: ReviewIssueScopeContext = {
+          scopeKind: 'contract_item',
+          serviceId: input.serviceId,
+          clientContractId: input.clientContractId,
+          contractLineId: input.contractLineId,
+          configId: core.configId,
+          assignmentId: core.evaluation?.assignment?.assignment_id ?? null,
+          policyId: core.evaluation?.policy?.policy_id ?? null,
+          policyVersionId: core.evaluation?.policyVersion?.policy_version_id ?? null,
+          effectiveDate: core.resolvedEffectiveDate,
+          currencyCode: core.currencyCode,
+        };
+        const concurrencyIssue = detectConcurrentPolicyEditIssue({
+          expectedPreviewToken: input.expectedPreviewToken,
+          expectedPolicyVersionId: input.expectedPolicyVersionId,
+          expectedAssignmentId: input.expectedAssignmentId,
+          expectedDecisionFingerprint: input.expectedDecisionFingerprint,
+          actualPreviewToken: core.previewToken,
+          actualPolicyVersionId: core.evaluation?.policyVersion?.policy_version_id ?? null,
+          actualAssignmentId: core.evaluation?.assignment?.assignment_id ?? null,
+          actualDecisionFingerprint: core.evaluation?.decisionFingerprint ?? null,
+          context: noopDriftContext,
+        });
+        if (concurrencyIssue) {
+          const persistedIssues = await persistIssueDrafts(trx, tenant, [concurrencyIssue]);
+          return {
+            status: 'blocked',
+            alreadyApplied: false,
+            reusedExisting: false,
+            clientContractId: input.clientContractId,
+            contractLineId: input.contractLineId,
+            serviceId: input.serviceId,
+            configId: core.configId,
+            resolvedEffectiveDate: core.resolvedEffectiveDate,
+            currencyCode: core.currencyCode,
+            sellUnitRateMinorUnits: core.sellUnitRateMinorUnits,
+            preservedQuantity: core.standingQuantity,
+            previewToken: core.previewToken,
+            decision: null,
+            publication: null,
+            revision: null,
+            issues: persistedIssues,
+          };
+        }
+      }
       return {
         status: core.status,
         alreadyApplied: false,
@@ -2834,27 +3034,6 @@ export async function applyContractItemPricingPublication(
 
     // 2. Fixed-rate no-op: agreed fixed rate is already standing — zero spurious writes.
     if (core.status === 'noop_fixed') {
-      const persistedEval = await evaluateMarketplacePricing(trx, tenant, {
-        scopeKind: 'contract_item',
-        serviceId: input.serviceId,
-        clientContractId: input.clientContractId,
-        contractLineId: input.contractLineId,
-        configId: core.configId,
-        asOf: core.asOfIso,
-        supplierOfferId: input.supplierOfferId,
-        costAuthorityOverride: input.costAuthorityOverride,
-        costEntryKind: input.costEntryKind,
-        preferFinalOverEstimated: input.preferFinalOverEstimated,
-        targetCurrencyCode: input.targetCurrencyCode ?? core.contractCurrencyCode,
-        expectedUnitOfMeasure: input.expectedUnitOfMeasure,
-        schedule: input.schedule,
-        catalogFallbackPrice: input.catalogFallbackPrice,
-        quantityPolicyContext: input.quantityPolicyContext,
-        persist: true,
-        metadata: input.metadata,
-      });
-      const decision = persistedEval.decision!;
-
       if (core.existingPublication) {
         const tokenMatchesOriginalOrCurrent =
           input.expectedPreviewToken == null ||
@@ -2876,6 +3055,10 @@ export async function applyContractItemPricingPublication(
           assignmentMatches &&
           decisionMatches
         ) {
+          const existingDecision = await marketplacePricingTables(trx, tenant)
+            .decisions()
+            .where({ decision_id: core.existingPublication.decision_id })
+            .first();
           return {
             status: 'noop_fixed',
             alreadyApplied: true,
@@ -2889,13 +3072,24 @@ export async function applyContractItemPricingPublication(
             sellUnitRateMinorUnits: core.sellUnitRateMinorUnits,
             preservedQuantity: core.standingQuantity,
             previewToken: core.previewToken,
-            decision,
+            decision: existingDecision ?? null,
             publication: core.existingPublication,
             revision: null,
             issues: [],
           };
         }
       }
+
+      const { decision } = await persistEvaluatedMarketplacePricingDecision(trx, tenant, {
+        scopeKind: 'contract_item',
+        serviceId: input.serviceId,
+        clientContractId: input.clientContractId,
+        contractLineId: input.contractLineId,
+        configId: core.configId,
+        asOf: core.asOfIso,
+        evaluation: core.evaluation,
+        metadata: input.metadata,
+      });
 
       const noopContext: ReviewIssueScopeContext = {
         ...issueContext,
@@ -3061,27 +3255,18 @@ export async function applyContractItemPricingPublication(
       }
     }
 
-    // 4. Persist S6 decision idempotently for provenance on conflict or apply.
-    const persistedEval = await evaluateMarketplacePricing(trx, tenant, {
+    // 4. Persist the single coherent S6 evaluation snapshot idempotently for
+    //    provenance on conflict or apply (never re-evaluating under a newer snapshot).
+    const { decision } = await persistEvaluatedMarketplacePricingDecision(trx, tenant, {
       scopeKind: 'contract_item',
       serviceId: input.serviceId,
       clientContractId: input.clientContractId,
       contractLineId: input.contractLineId,
       configId: core.configId,
       asOf: core.asOfIso,
-      supplierOfferId: input.supplierOfferId,
-      costAuthorityOverride: input.costAuthorityOverride,
-      costEntryKind: input.costEntryKind,
-      preferFinalOverEstimated: input.preferFinalOverEstimated,
-      targetCurrencyCode: input.targetCurrencyCode ?? core.contractCurrencyCode,
-      expectedUnitOfMeasure: input.expectedUnitOfMeasure,
-      schedule: input.schedule,
-      catalogFallbackPrice: input.catalogFallbackPrice,
-      quantityPolicyContext: input.quantityPolicyContext,
-      persist: true,
+      evaluation: core.evaluation,
       metadata: input.metadata,
     });
-    const decision = persistedEval.decision!;
     const enrichedContext: ReviewIssueScopeContext = {
       ...issueContext,
       decisionId: decision.decision_id,
