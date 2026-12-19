@@ -12,7 +12,8 @@ export interface ZoomEvent {
 
 export interface ZoomRouteDeps {
   resolveTenantSlug(slug: string): Promise<string | null>;
-  checkRateLimit(tenantId: string): Promise<boolean>;
+  // Verified and unverified requests must draw on separate limits.
+  checkRateLimit(tenantId: string, verified: boolean): Promise<{ allowed: boolean; retryAfterMs?: number }>;
   secret(tenantId: string): Promise<string | null | undefined>;
   activeAccount(tenantId: string): Promise<string | null>;
   enqueue(tenantId: string, event: ZoomEvent): Promise<void>;
@@ -35,10 +36,18 @@ export function verifyZoomSignature(secret: string, headers: Headers, body: stri
 export async function handleZoomWebhook(request: Request, slug: string, deps: ZoomRouteDeps) {
   const tenantId = await deps.resolveTenantSlug(slug);
   if (!tenantId) return new Response(null, { status: 404 });
-  if (!await deps.checkRateLimit(tenantId)) return new Response(null, { status: 429 });
+  const reject = async () =>
+    new Response(null, { status: (await deps.checkRateLimit(tenantId, false)).allowed ? 401 : 429 });
+  if (!request.headers.has('x-zm-signature')) return reject();
   const body = await request.text();
   const secret = await deps.secret(tenantId);
-  if (!secret || !verifyZoomSignature(secret, request.headers, body)) return new Response(null, { status: 401 });
+  if (!secret || !verifyZoomSignature(secret, request.headers, body)) return reject();
+  const limit = await deps.checkRateLimit(tenantId, true);
+  if (!limit.allowed) {
+    // Zoom retries server errors but drops the event on any 4xx.
+    const seconds = Math.max(1, Math.ceil((limit.retryAfterMs ?? 0) / 1000));
+    return new Response(null, { status: 503, headers: { 'Retry-After': String(seconds) } });
+  }
 
   let event: ZoomEvent;
   try {

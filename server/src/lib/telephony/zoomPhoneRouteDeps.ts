@@ -8,12 +8,14 @@ import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 // The rate limiter looks up a UUID in inbound_webhooks. A stable provider
 // subject gets the default limit without sharing another webhook's bucket.
 const zoomRateLimitId = uuidv5('https://zoom.us/phone', uuidv5.URL);
+// Not a UUID, so refusing an unsigned request needs no limit lookup.
+const unverifiedRateLimitId = 'zoom-phone-unverified';
 
 export function buildZoomPhoneRouteDeps(): ZoomRouteDeps {
   return {
     resolveTenantSlug: resolveInboundWebhookTenantSlug,
-    checkRateLimit: async tenantId =>
-      (await checkInboundWebhookRateLimit(tenantId, zoomRateLimitId)).allowed,
+    checkRateLimit: (tenantId, verified) =>
+      checkInboundWebhookRateLimit(tenantId, verified ? zoomRateLimitId : unverifiedRateLimitId),
     secret: async tenantId => (await import('@alga-psa/ee-zoom-phone')).zoomWebhookSecret(tenantId),
     activeAccount: async tenantId => {
       const availability = await getTelephonyProviderAvailability('zoom-phone', { tenantId });

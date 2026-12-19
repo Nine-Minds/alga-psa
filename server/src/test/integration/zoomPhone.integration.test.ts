@@ -11,10 +11,15 @@ vi.hoisted(() => vi.stubEnv('EDITION', 'ee'));
 vi.mock('@alga-psa/integrations/lib/telephonyAvailability', () => ({
   getTelephonyProviderAvailability: async () => ({ enabled: true }),
 }));
+const downloads = vi.hoisted(() => ({ huge: 0 }));
 vi.mock('@alga-psa/ee-zoom-phone', async importActual => ({
   ...await importActual<typeof import('@alga-psa/ee-zoom-phone')>(),
   zoomClient: async () => ({ download: async (url: string) => {
     if (url.endsWith('/failed')) throw new Error('Download failed');
+    if (url.endsWith('/huge')) {
+      downloads.huge++;
+      throw new (await importActual<typeof import('@alga-psa/ee-zoom-phone')>()).ZoomError('fileTooLarge');
+    }
     if (url.endsWith('/transcript') || url.endsWith('/text')) {
       return Buffer.from(JSON.stringify({ timeline: [{ text: 'Please call back.', ts: '00:00:01.000', userId: '101' }] }));
     }
@@ -114,7 +119,7 @@ async function send(event: string, object: object) {
     'x-zm-signature': 'v0=' + createHmac('sha256', 'secret').update(`v0:${ts}:${body}`).digest('hex'),
   } });
   const response = await handleZoomWebhook(request, 'tenant', {
-    resolveTenantSlug: async () => ctx.tenantId, checkRateLimit: async () => true,
+    resolveTenantSlug: async () => ctx.tenantId, checkRateLimit: async () => ({ allowed: true }),
     activeAccount: async () => 'account', secret: async () => 'secret',
     enqueue: (tenantId, event) => processZoomPhoneEvent({ tenantId, event }),
   });
@@ -188,6 +193,45 @@ it('persists every batched pointer and captures healthy siblings across calls', 
   expect(rows.filter(row => row.file_id).map(row => row.provider_artifact_id).sort()).toEqual(['other', 'same']);
   expect(await table('telephony_call_records').where({ provider_call_id: call.call_id }).first())
     .toMatchObject({ artifact_status: 'pending' });
+});
+
+it('rejects an oversized recording once and keeps its sibling', async () => {
+  downloads.huge = 0;
+  const { telephonyCallArtifactSweepHandler } = await import('@alga-psa/jobs/handlers/telephonyCallArtifactHandler');
+  const huge = { ...call, id: 'huge', download_url: 'https://zoom.us/huge' };
+  const rows = async () => Object.fromEntries((await table('telephony_call_artifacts').where({ artifact_type: 'recording' }))
+    .map(row => [row.provider_artifact_id, row]));
+  const status = async () => (await table('telephony_call_records').where({ provider_call_id: call.call_id }).first()).artifact_status;
+
+  await send('phone.recording_completed', huge);
+  expect(await status()).toBe('none');
+  await send('phone.recording_completed', { recordings: [huge, { ...call, id: 'good', download_url: 'https://zoom.us/good' }] });
+  expect(await status()).toBe('ready');
+  await table('telephony_call_records').update({ last_artifact_fetch_at: null });
+  await telephonyCallArtifactSweepHandler({ tenantId: ctx.tenantId });
+  expect(downloads.huge).toBe(1);
+  let stored = await rows();
+  expect(stored.huge).toMatchObject({ file_id: null, failure_reason: expect.stringContaining('200 MB') });
+  expect(stored.good).toMatchObject({ file_id: expect.any(String), failure_reason: null });
+
+  // A replacement URL is a new file.
+  await send('phone.recording_completed', { ...huge, download_url: 'https://zoom.us/smaller' });
+  stored = await rows();
+  expect(stored.huge).toMatchObject({ file_id: expect.any(String), failure_reason: null });
+});
+
+it('deletes media whose call leg never completes after seven days', async () => {
+  const { telephonyCallArtifactSweepHandler } = await import('@alga-psa/jobs/handlers/telephonyCallArtifactHandler');
+  const ageInDays = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const media = (call_id: string) => ({
+    tenant: ctx.tenantId, account_id: 'account', call_id, element_id: 'leg',
+    event: 'phone.recording_completed', media_id: call_id, element: {},
+  });
+  await table('zoom_phone_pending_media').insert([
+    { ...media('expired'), created_at: ageInDays(7.1) }, { ...media('waiting'), created_at: ageInDays(6.9) }, media('new'),
+  ]);
+  await telephonyCallArtifactSweepHandler({ tenantId: ctx.tenantId });
+  expect((await table('zoom_phone_pending_media').select('call_id')).map(row => row.call_id).sort()).toEqual(['new', 'waiting']);
 });
 
 it('stores both a recording and its independently delivered transcript', async () => {

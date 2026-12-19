@@ -20,7 +20,7 @@ it('T010 connects the adapter to the emulator, validates, signs events and serve
     });
     const result = await handleZoomWebhook(request, 'tenant', {
       secret: async () => credentials.webhookSecret, activeAccount: async () => credentials.accountId,
-      resolveTenantSlug: async () => 'tenant', checkRateLimit: async () => true, enqueue,
+      resolveTenantSlug: async () => 'tenant', checkRateLimit: async () => ({ allowed: true }), enqueue,
     });
     res.writeHead(result.status);
     res.end(await result.text());
