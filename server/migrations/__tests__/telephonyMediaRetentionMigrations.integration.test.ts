@@ -21,9 +21,13 @@ beforeAll(async () => {
   db = connect(database);
   await db.raw('CREATE TABLE zoom_phone_pending_media (tenant uuid NOT NULL, call_id text NOT NULL)');
   await db.raw('CREATE TABLE telephony_call_artifacts (tenant uuid NOT NULL, document_id uuid)');
+  await db.raw('CREATE TABLE clients (tenant uuid NOT NULL, client_id uuid NOT NULL, is_inactive boolean, merged_into_client_id uuid)');
+  await db.raw('CREATE TABLE interactions (tenant uuid NOT NULL, interaction_id uuid NOT NULL, client_id uuid)');
+  await db.raw(`CREATE TABLE telephony_call_records (tenant uuid NOT NULL, call_record_id uuid NOT NULL,
+    matched_client_id uuid, interaction_id uuid)`);
   if (process.env.TEST_DB_BACKEND === 'citus') {
     await db.raw('CREATE EXTENSION citus');
-    for (const table of ['zoom_phone_pending_media', 'telephony_call_artifacts']) {
+    for (const table of ['zoom_phone_pending_media', 'telephony_call_artifacts', 'clients', 'interactions', 'telephony_call_records']) {
       await db.raw("SELECT create_distributed_table(?, 'tenant', shard_count => 4)", [table]);
     }
   }
@@ -74,15 +78,6 @@ it('builds the partial document index once and uses it for a document lookup', a
 }, 60_000);
 
 it('repairs ledger clients after old merges and leaves corrected interactions alone', async () => {
-  await db.raw('CREATE TABLE clients (tenant uuid NOT NULL, client_id uuid NOT NULL, is_inactive boolean, merged_into_client_id uuid)');
-  await db.raw('CREATE TABLE interactions (tenant uuid NOT NULL, interaction_id uuid NOT NULL, client_id uuid)');
-  await db.raw(`CREATE TABLE telephony_call_records (tenant uuid NOT NULL, call_record_id uuid NOT NULL,
-    matched_client_id uuid, interaction_id uuid)`);
-  if (process.env.TEST_DB_BACKEND === 'citus') {
-    for (const table of ['clients', 'interactions', 'telephony_call_records']) {
-      await db.raw("SELECT create_distributed_table(?, 'tenant', colocate_with => 'telephony_call_artifacts')", [table]);
-    }
-  }
   const [tenant, stranger] = [randomUUID(), randomUUID()];
   const [first, middle, last, archived, gone] = Array.from({ length: 5 }, () => randomUUID());
   const client = (client_id: string, is_inactive: boolean, merged_into_client_id: string | null = null) =>
@@ -112,4 +107,30 @@ it('repairs ledger clients after old merges and leaves corrected interactions al
       .where({ tenant: row.tenant, call_record_id: row.call_record_id }).first();
     expect(matched_client_id, name).toBe(expected);
   }
+}, 60_000);
+
+it('repairs more calls than fit in one page', async () => {
+  const [tenant, merged, target, named, nameless] = Array.from({ length: 5 }, () => randomUUID());
+  await db('clients').insert([
+    { tenant, client_id: merged, is_inactive: true, merged_into_client_id: target },
+    { tenant, client_id: target, is_inactive: false, merged_into_client_id: null },
+  ]);
+  await db('interactions').insert([
+    { tenant, interaction_id: named, client_id: target },
+    { tenant, interaction_id: nameless, client_id: null },
+  ]);
+  const add = (count: number, matched_client_id: string | null, interaction_id: string | null) =>
+    db.raw(`INSERT INTO telephony_call_records (tenant, call_record_id, matched_client_id, interaction_id)
+      SELECT ?::uuid, gen_random_uuid(), ?::uuid, ?::uuid FROM generate_series(1, ?::int)`,
+    [tenant, matched_client_id, interaction_id, count]);
+  await add(1100, merged, null);
+  await add(600, null, named);
+  // Never repairable: these must not stall the paging.
+  await add(600, null, nameless);
+  await ledger.up(db);
+  const count = async (where: object) =>
+    Number((await db('telephony_call_records').where({ tenant, ...where }).count('* as n').first())!.n);
+  expect(await count({ matched_client_id: target })).toBe(1700);
+  expect(await count({ matched_client_id: null, interaction_id: nameless })).toBe(600);
+  expect(await count({})).toBe(2300);
 }, 60_000);

@@ -9,6 +9,7 @@
 exports.config = { transaction: false };
 
 const CALLS = 'telephony_call_records';
+const PAGE_SIZE = 500;
 
 // Follow a merge chain to its active end. Null for a cycle or an archived end.
 async function survivor(knex, tenant, clientId) {
@@ -30,16 +31,30 @@ exports.up = async function (knex) {
     const calls = () => knex(CALLS).where({ tenant, matched_client_id: client_id });
     if (!await calls().first('call_record_id')) continue;
     const target = await survivor(knex, tenant, client_id);
-    if (target) await calls().update({ matched_client_id: target });
+    if (!target) continue;
+    // Updated calls stop matching, so each page is new work.
+    for (;;) {
+      const page = await calls().limit(PAGE_SIZE).pluck('call_record_id');
+      if (!page.length) break;
+      await calls().whereIn('call_record_id', page).update({ matched_client_id: target });
+    }
   }
 
-  const unnamed = await knex(CALLS).whereNull('matched_client_id').whereNotNull('interaction_id')
-    .select('tenant', 'call_record_id', 'interaction_id');
-  for (const { tenant, call_record_id, interaction_id } of unnamed) {
-    const interaction = await knex('interactions').where({ tenant, interaction_id }).first('client_id');
-    if (!interaction?.client_id) continue;
-    await knex(CALLS).where({ tenant, call_record_id }).whereNull('matched_client_id')
-      .update({ matched_client_id: interaction.client_id });
+  // Calls whose interaction has no client keep matching, so page by key.
+  let last = null;
+  for (;;) {
+    const unnamed = knex(CALLS).whereNull('matched_client_id').whereNotNull('interaction_id')
+      .orderBy(['tenant', 'call_record_id']).limit(PAGE_SIZE);
+    if (last) unnamed.whereRaw('(tenant, call_record_id) > (?::uuid, ?::uuid)', [last.tenant, last.call_record_id]);
+    const page = await unnamed.select('tenant', 'call_record_id', 'interaction_id');
+    for (const { tenant, call_record_id, interaction_id } of page) {
+      const interaction = await knex('interactions').where({ tenant, interaction_id }).first('client_id');
+      if (!interaction?.client_id) continue;
+      await knex(CALLS).where({ tenant, call_record_id }).whereNull('matched_client_id')
+        .update({ matched_client_id: interaction.client_id });
+    }
+    if (page.length < PAGE_SIZE) break;
+    last = page[page.length - 1];
   }
 };
 
