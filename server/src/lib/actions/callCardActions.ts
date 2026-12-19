@@ -340,14 +340,13 @@ export const linkCallToTicket = withAuth(async (
   // client the call was attributed to. Linking it to another client's ticket
   // would leave that interaction hanging on a ticket its own client cannot
   // reach — and hide the call from everyone who can open the ticket. The same
-  // boundary the call list's own "link to ticket" keeps. A Zoom Phone call still
+  // boundary the call list's own "link to ticket" keeps. A call still
   // to be journaled is held to the client its number matches.
   const otherClient = record
     ? Boolean(record.matched_client_id && ticket.client_id && record.matched_client_id !== ticket.client_id)
     : await telephony.claimClientConflictsWithNumber({
         knex,
         tenantId: tenant,
-        provider,
         phoneNumberE164: input.numberE164 ?? null,
         clientId: ticket.client_id ?? null,
       });

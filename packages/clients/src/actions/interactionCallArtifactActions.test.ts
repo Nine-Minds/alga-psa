@@ -74,9 +74,10 @@ describe('getInteractionCallArtifacts', () => {
   });
 
   it('T172: returns the call artifacts joined through the call record of the interaction, tenant-scoped', async () => {
+    const client = { matched_client_id: 'client-1', client_id: 'client-1' };
     hoisted.state.rows.push(
-      { artifact_id: 'a-1', artifact_type: 'transcript', document_id: 'doc-1', file_id: null, created_date_time: '2026-09-15T10:00:00.000Z' },
-      { artifact_id: 'a-2', artifact_type: 'recording', document_id: null, file_id: 'file-1', created_date_time: null },
+      { ...client, artifact_id: 'a-1', artifact_type: 'transcript', document_id: 'doc-1', file_id: null, created_date_time: '2026-09-15T10:00:00.000Z' },
+      { ...client, artifact_id: 'a-2', artifact_type: 'recording', document_id: null, file_id: 'file-1', created_date_time: null },
     );
 
     const result = await getInteractionCallArtifacts('interaction-1');
@@ -92,16 +93,15 @@ describe('getInteractionCallArtifacts', () => {
     expect(hoisted.state.joins).toEqual([['telephony_call_records as call', 'artifact.call_record_id', 'call.call_record_id'], ['interactions as i', 'call.interaction_id', 'i.interaction_id']]);
   });
 
-  it('withholds only Zoom media whose call has no matching client', async () => {
+  it('withholds media whose call has no matching client', async () => {
     const media = { artifact_type: 'recording', document_id: null, matched_client_id: null };
     hoisted.state.rows.push(
-      { ...media, artifact_id: 'zoom-moved', provider: 'zoom-phone', client_id: 'client-2' },
-      { ...media, artifact_id: 'zoom-unattributed', provider: 'zoom-phone', client_id: null },
-      { ...media, artifact_id: 'zoom-own', provider: 'zoom-phone', matched_client_id: 'client-2', client_id: 'client-2' },
-      { ...media, artifact_id: 'teams', provider: 'teams-phone', client_id: 'client-2' },
+      { ...media, artifact_id: 'moved', client_id: 'client-2' },
+      { ...media, artifact_id: 'unattributed', client_id: null },
+      { ...media, artifact_id: 'own', matched_client_id: 'client-2', client_id: 'client-2' },
     );
     const { artifacts } = await getInteractionCallArtifacts('interaction-1');
-    expect(artifacts.map(row => row.artifactId)).toEqual(['zoom-own', 'teams']);
+    expect(artifacts.map(row => row.artifactId)).toEqual(['own']);
   });
 
   it('withholds document metadata, transcript text and voicemail files outside document scope', async () => {

@@ -16,7 +16,6 @@ export function restrictTicketCallDocuments(query: Knex.QueryBuilder, ticketId: 
       })
       .whereRaw('media.tenant = da.tenant')
       .whereRaw('media.document_id = da.document_id')
-      .where('origin.provider', 'zoom-phone')
       .whereRaw('(origin.matched_client_id IS NULL OR origin.matched_client_id IS DISTINCT FROM target.client_id)');
   });
 }

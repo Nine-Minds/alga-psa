@@ -120,6 +120,14 @@ export async function matchCallParty(input: MatchCallPartyInput): Promise<CallMa
   return UNMATCHED;
 }
 
+/** Every known owner of this number is the given client. Several of its
+ * contacts may share a switchboard. */
+export function numberBelongsToClient(match: CallMatchResult, clientId: string | null): boolean {
+  if (!clientId) return false;
+  if (match.status !== 'ambiguous') return match.clientId === clientId;
+  return match.candidates.length > 0 && match.candidates.every(candidate => candidate.clientId === clientId);
+}
+
 // A contact can change clients without changing its ID. Hold the row
 // through the transaction that creates a ticket or document association.
 export async function isCurrentCallContact(db: TenantDb, contactId: string, clientId: string | null) {
@@ -129,31 +137,27 @@ export async function isCurrentCallContact(db: TenantDb, contactId: string, clie
 }
 
 /**
- * The party to file a call under. A technician can correct the interaction
- * after the call is logged, and that correction wins over the ledger.
- * Returns null for a Zoom call whose interaction names another client, or a
- * contact outside its client: voicemail must stay with its original client.
+ * The party to file a call under. A technician can correct the contact on the
+ * interaction after the call is logged, and that correction wins over the
+ * ledger. Returns null when the interaction names another client, or a contact
+ * outside its client: call media must stay with its original client.
  */
 export async function currentCallParty(
   db: TenantDb,
-  record: Pick<TelephonyCallRecordRow, 'provider' | 'interaction_id' | 'matched_client_id' | 'matched_contact_id'>,
+  record: Pick<TelephonyCallRecordRow, 'interaction_id' | 'matched_client_id' | 'matched_contact_id'>,
 ): Promise<{ clientId: string | null; contactId: string | null; interactionTicketId: string | null } | null> {
-  const zoom = record.provider === 'zoom-phone';
   const ledger = { clientId: record.matched_client_id, contactId: record.matched_contact_id, interactionTicketId: null };
   const interaction = record.interaction_id ? await db.table('interactions')
     .where({ interaction_id: record.interaction_id })
     .forUpdate().first('client_id', 'contact_name_id', 'ticket_id') : null;
-  if (zoom && record.interaction_id && interaction?.client_id !== record.matched_client_id) return null;
+  if (record.interaction_id && interaction?.client_id !== record.matched_client_id) return null;
 
   const party = interaction ? {
-    clientId: interaction.client_id ?? record.matched_client_id,
+    clientId: record.matched_client_id,
     contactId: interaction.contact_name_id ?? null,
     interactionTicketId: interaction.ticket_id ?? null,
   } : ledger;
-  const edited = party.clientId !== ledger.clientId || party.contactId !== ledger.contactId;
-  if (party.contactId && (zoom || edited) && !await isCurrentCallContact(db, party.contactId, party.clientId)) {
-    return zoom ? null : { ...party, contactId: null };
-  }
+  if (party.contactId && !await isCurrentCallContact(db, party.contactId, party.clientId)) return null;
   return party;
 }
 

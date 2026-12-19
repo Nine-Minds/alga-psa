@@ -453,6 +453,7 @@ describe('ingestCanonicalCall', () => {
 
   it('uses the tenant own-company country to normalize and match national numbers', async () => {
     setTenantCountry('GB');
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-london', client_id: 'client-london' });
     table('contact_phone_numbers').push({
       tenant: TENANT,
       contact_name_id: 'contact-london',
@@ -501,6 +502,7 @@ describe('ingestCanonicalCall', () => {
       phone: null,
     });
     table('countries').push({ code: 'GB', name: 'United Kingdom', is_active: true });
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-london', client_id: 'client-london' });
     table('contact_phone_numbers').push({
       tenant: TENANT,
       contact_name_id: 'contact-london',
@@ -623,6 +625,7 @@ describe('ingestCanonicalCall', () => {
   });
 
   it('T029: an outbound call matches on the callee and titles as outbound', async () => {
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-scarecrow', client_id: 'client-oz' });
     table('contact_phone_numbers').push({
       tenant: TENANT,
       contact_name_id: 'contact-scarecrow',
@@ -716,17 +719,19 @@ describe('ingestCanonicalCall', () => {
     });
   });
 
-  it.each(['reassigned', 'changed contact', 'competing call'])('validates and claims a Zoom intent before filing (%s)', async scenario => {
+  it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'].flatMap(provider =>
+    ['reassigned', 'changed contact', 'competing call'].map(scenario => [provider, scenario] as const),
+  ))('validates and claims a %s intent before filing (%s)', async (provider, scenario) => {
     table('tickets').push({ tenant: TENANT, ticket_id: 'ticket', client_id: scenario === 'reassigned' ? 'client-other' : 'client-oz',
       contact_name_id: scenario === 'changed contact' ? 'new' : null });
     table('telephony_call_intents').push({
-      tenant: TENANT, provider: 'zoom-phone', user_id: 'agent', provider_user_id: 'agent',
+      tenant: TENANT, provider, user_id: 'agent', provider_user_id: 'agent',
       ticket_id: 'ticket', client_id: 'client-oz', contact_id: null,
       phone_number_e164: '+15551234567', status: 'pending', intent_id: 'bound',
       created_at: '2026-08-22T14:59:30Z', expires_at: '2026-08-22T17:00:00Z',
     });
     const dial = (providerCallId: string) => ingestCanonicalCall({ tenantId: TENANT, call: {
-      ...inboundCall, providerCallId, provider: 'zoom-phone', organizerUserId: 'agent', direction: 'outbound',
+      ...inboundCall, providerCallId, provider, organizerUserId: 'agent', direction: 'outbound',
       calleeNumber: inboundCall.callerNumber,
     } });
     await Promise.all([dial('one'), dial('two')]);
@@ -736,21 +741,43 @@ describe('ingestCanonicalCall', () => {
     if (linked.length) expect(table('telephony_call_intents')[0].call_record_id).toBe(linked[0].call_record_id);
   });
 
-  it.each([null, 'other-agent', 'agent'])('keeps a conflicting Zoom intent pending even with a mapped user (%s)', async organizerUserId => {
+  it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'].flatMap(provider =>
+    [null, 'other-agent', 'agent'].map(user => [provider, user] as const),
+  ))('keeps a conflicting %s intent pending even with a mapped user (%s)', async (provider, organizerUserId) => {
     knownContact();
     table('tickets').push({ tenant: TENANT, ticket_id: 'other-ticket', client_id: 'client-other' });
     table('telephony_call_intents').push({
-      tenant: TENANT, provider: 'zoom-phone', user_id: 'agent', provider_user_id: 'agent',
+      tenant: TENANT, provider, user_id: 'agent', provider_user_id: 'agent',
       ticket_id: 'other-ticket', client_id: 'client-other', contact_id: null,
       phone_number_e164: '+15551234567', status: 'pending', intent_id: 'bound',
       created_at: '2026-08-22T14:59:30Z', expires_at: '2026-08-22T17:00:00Z',
     });
     await ingestCanonicalCall({ tenantId: TENANT, call: {
-      ...inboundCall, provider: 'zoom-phone', organizerUserId, direction: 'outbound',
+      ...inboundCall, provider, organizerUserId, direction: 'outbound',
       callerNumber: inboundCall.calleeNumber, calleeNumber: inboundCall.callerNumber,
     } });
     expect(table('interactions')).toMatchObject([{ client_id: 'client-oz', user_id: 'user-system', ticket_id: null }]);
     expect(table('telephony_call_intents')[0].status).toBe('pending');
+  });
+
+  it.each([['client-oz', 'ticket'], ['client-other', null]])('files a call to a shared number only when every owner is the ticket client (second owner %s)', async (secondOwner, filed) => {
+    knownContact();
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-toto', client_id: secondOwner });
+    table('contact_phone_numbers').push({
+      tenant: TENANT, contact_name_id: 'contact-toto', client_id: secondOwner, is_inactive: false,
+      normalized_phone_number: '15551234567', phone_number: '+1 (555) 123-4567',
+    });
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket', client_id: 'client-oz', contact_name_id: 'contact-dorothy' });
+    table('telephony_call_intents').push({
+      tenant: TENANT, provider: 'teams-phone', user_id: 'agent', provider_user_id: 'entra-agent',
+      ticket_id: 'ticket', client_id: 'client-oz', contact_id: 'contact-dorothy',
+      phone_number_e164: '+15551234567', status: 'pending', intent_id: 'bound',
+      created_at: '2026-08-22T14:59:30Z', expires_at: '2026-08-22T17:00:00Z',
+    });
+    await ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...inboundCall, organizerUserId: 'entra-agent', direction: 'outbound', calleeNumber: inboundCall.callerNumber,
+    } });
+    expect(table('telephony_call_records')[0].ticket_id).toBe(filed);
   });
 
   it('does not consume another Teams user\'s outbound intent', async () => {
@@ -1001,22 +1028,19 @@ describe('autoCreateTicketForCall', () => {
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
   });
 
-  it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('files a deferred %s ticket after the interaction is corrected', async provider => {
+  it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('files a deferred %s ticket under a corrected contact, never another client', async provider => {
     knownContact();
     const result = await ingestCanonicalCall({ tenantId: TENANT, call: { ...inboundCall, provider } });
     if (result.status !== 'ingested') throw new Error('Expected call');
     const input = { tenantId: TENANT, callRecordId: result.callRecordId, defaults };
-    const zoom = provider === 'zoom-phone';
-    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-new', client_id: zoom ? 'client-oz' : 'client-other' });
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-new', client_id: 'client-oz' });
     const [interaction] = table('interactions');
     interaction.contact_name_id = 'contact-new';
     interaction.client_id = 'client-other';
-    if (zoom) {
-      expect(await autoCreateTicketForCall(input)).toMatchObject({ reason: 'unmatched' });
-      interaction.client_id = 'client-oz';
-    }
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ reason: 'unmatched' });
+    interaction.client_id = 'client-oz';
     expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
-    const party = { client_id: zoom ? 'client-oz' : 'client-other', contact_id: 'contact-new' };
+    const party = { client_id: 'client-oz', contact_id: 'contact-new' };
     expect(hoisted.createTicketWithRetry.mock.calls[0][0]).toMatchObject(party);
     expect(table('telephony_call_records')[0]).toMatchObject({
       matched_client_id: party.client_id, matched_contact_id: party.contact_id, ticket_id: 'ticket-created-1',

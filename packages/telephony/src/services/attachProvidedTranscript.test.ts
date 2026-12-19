@@ -133,6 +133,10 @@ function seedUser(): void {
   });
 }
 
+function seedInteraction(client_id = 'client-oz'): void {
+  table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id, notes: '' });
+}
+
 describe('attachProvidedTranscript', () => {
   beforeEach(() => {
     for (const name of Object.keys(hoisted.tables)) {
@@ -140,9 +144,10 @@ describe('attachProvidedTranscript', () => {
     }
   });
 
-  it('omits the contact link if a contact moved before a delayed Zoom transcript was stored', async () => {
-    seedCall({ provider: 'zoom-phone' });
+  it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('omits the contact link if a contact moved before a delayed %s transcript was stored', async provider => {
+    seedCall({ provider });
     seedUser();
+    seedInteraction();
     table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-dorothy', client_id: 'client-other' });
     await attachProvidedTranscript({ tenantId: TENANT, callRecordId: 'call-record-1', transcription: 'Hello' });
     expect(table('document_associations')).toMatchObject([
@@ -151,9 +156,21 @@ describe('attachProvidedTranscript', () => {
     ]);
   });
 
+  it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('keeps a %s transcript and summary off an interaction moved to another client', async provider => {
+    seedCall({ provider, matched_contact_id: null });
+    seedUser();
+    seedInteraction('client-other');
+    await expect(attachProvidedTranscript({
+      tenantId: TENANT, callRecordId: 'call-record-1', transcription: 'Hello', summary: 'Private summary',
+    })).resolves.toMatchObject({ status: 'attached', summaryAppended: false });
+    expect(table('document_associations')).toMatchObject([{ entity_type: 'client', entity_id: 'client-oz' }]);
+    expect(table('interactions')[0].notes).toBe('');
+  });
+
   it('defers direct customer associations while voicemail attribution is provisional', async () => {
     seedCall({ provider: 'zoom-phone', raw: { provisional: true } });
     seedUser();
+    seedInteraction();
     await attachProvidedTranscript({ tenantId: TENANT, callRecordId: 'call-record-1', transcription: 'Hello' });
     expect(table('document_associations')).toMatchObject([{ entity_type: 'interaction', entity_id: 'interaction-1' }]);
   });
@@ -176,7 +193,8 @@ describe('attachProvidedTranscript', () => {
   it('T163: files the transcript on contact, client and interaction and marks the call ready', async () => {
     seedCall();
     seedUser();
-    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', notes: 'Provider: 3cx' });
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-dorothy', client_id: 'client-oz' });
+    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id: 'client-oz', notes: 'Provider: 3cx' });
 
     const outcome = await attachProvidedTranscript({
       tenantId: TENANT,
@@ -235,7 +253,7 @@ describe('attachProvidedTranscript', () => {
   it('a re-delivered report re-links the existing document and never appends the summary twice', async () => {
     seedCall();
     seedUser();
-    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', notes: '' });
+    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id: 'client-oz', notes: '' });
     const input = {
       tenantId: TENANT,
       callRecordId: 'call-record-1',

@@ -14,7 +14,6 @@ export interface CreateCallTranscriptDocumentInput {
   actorUserId: string;
   clientId: string | null;
   contactNameId: string | null;
-  provider?: string;
   interactionId?: string | null;
   isClientVisible: boolean;
 }
@@ -67,7 +66,7 @@ export async function createCallTranscriptDocument(
       updated_at: new Date(),
     });
 
-    const contactId = input.provider === 'zoom-phone' && input.contactNameId
+    const contactId = input.contactNameId
       && !await isCurrentCallContact(db, input.contactNameId, input.clientId) ? null : input.contactNameId;
     const associations: Array<[string, string | null | undefined]> = [
       ['client', input.clientId],
@@ -88,6 +87,17 @@ export async function createCallTranscriptDocument(
   });
 
   return documentId;
+}
+
+/** The call's interaction, unless a technician moved it to another client. The
+ * call's transcript and summary must not be written there. */
+export async function ownCallInteractionId(
+  db: TenantDb, call: Pick<TelephonyCallRecordRow, 'interaction_id' | 'matched_client_id'>,
+): Promise<string | null> {
+  if (!call.interaction_id) return null;
+  const interaction = await db.table('interactions')
+    .where({ interaction_id: call.interaction_id }).forUpdate().first('client_id');
+  return interaction?.client_id === call.matched_client_id ? call.interaction_id : null;
 }
 
 // Media can arrive before the call has an interaction. The caller holds

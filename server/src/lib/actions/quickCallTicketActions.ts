@@ -442,7 +442,6 @@ export const saveQuickCallTicket = withAuth(async (
       callNotLinked = await telephony.claimClientConflictsWithNumber({
         knex,
         tenantId: tenant,
-        provider: claim.provider,
         phoneNumberE164: claim.phone_number_e164,
         clientId: party.clientId,
       });

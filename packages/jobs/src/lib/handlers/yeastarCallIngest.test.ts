@@ -600,6 +600,7 @@ describe('yeastar call journaling', () => {
 
   it('T009: a number dialled on the phone itself keeps the tenant-country reading', async () => {
     seedGermanTenantDial();
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-gretel', client_id: 'client-berlin' });
     table('contact_phone_numbers').push({
       tenant: TENANT,
       contact_name_id: 'contact-gretel',

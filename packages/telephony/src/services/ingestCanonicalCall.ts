@@ -5,7 +5,7 @@ import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefault
 import type { CanonicalCallRecord, CallMatchResult, TelephonyCallRecordRow } from '../types';
 import { canonicalCallRecordSchema } from '../types';
 import { syncCallDocuments } from '../lib/callArtifactDocuments';
-import { isActiveCallClient, isCurrentCallContact, matchCallParty } from '../lib/callMatching';
+import { isActiveCallClient, isCurrentCallContact, matchCallParty, numberBelongsToClient } from '../lib/callMatching';
 import { matchCallTicketClaim } from './callTicketClaims';
 import { normalizeCountryCode, normalizeToE164 } from '../lib/phoneNumbers';
 import {
@@ -56,10 +56,11 @@ interface PendingCallIntentRow {
 }
 
 /**
- * Find the ticket-screen click that launched this outbound call. An exact
- * Zoom user match is required. Other providers may accept a single unambiguous
- * intent for the number and time window. This avoids filing a call on the
- * wrong ticket when two technicians dial the same number near-simultaneously.
+ * Find the ticket-screen click that launched this outbound call. A click that
+ * names its user needs that user on the call. Only a click without one (a Teams
+ * user with no linked Microsoft account) may match as the single intent for the
+ * number and time window. This avoids filing a call on the wrong ticket when
+ * two technicians dial the same number near-simultaneously.
  */
 async function resolvePendingCallIntent(input: {
   trx: any;
@@ -74,15 +75,10 @@ async function resolvePendingCallIntent(input: {
   const callStartedAt = new Date(input.startedAt).getTime();
   if (!Number.isFinite(callStartedAt)) return null;
 
-  // Zoom intents are always bound to the internal user. An unmapped
-  // extension has no proof of who launched the call.
-  const requireUser = input.provider === 'zoom-phone';
-  if (requireUser && !input.providerUserId) return null;
   const rows: PendingCallIntentRow[] = await tenantDb(input.trx, input.tenantId)
     .table('telephony_call_intents')
     .where({
       provider: input.provider,
-      ...(requireUser && { provider_user_id: input.providerUserId, user_id: input.providerUserId }),
       status: 'pending',
       phone_number_e164: input.phoneNumberE164,
     })
@@ -103,16 +99,14 @@ async function resolvePendingCallIntent(input: {
 
   if (input.providerUserId) {
     const exact = eligible.filter((row) => row.provider_user_id === input.providerUserId);
-    if (requireUser && exact.length > 1) return null;
+    // Clicks for two clients cannot both own the call.
+    if (exact.some((row) => row.client_id !== exact[0].client_id)) return null;
     if (exact.length > 0) return exact[0];
-
-    // A lone intent from a user without a Microsoft account link is still
-    // useful. Never fall back across a conflicting, known Teams identity.
-    const unbound = eligible.filter((row) => !row.provider_user_id);
-    return eligible.length === 1 && unbound.length === 1 ? unbound[0] : null;
   }
 
-  return eligible.length === 1 ? eligible[0] : null;
+  // A lone intent from a user without a Microsoft account link is still
+  // useful. Never fall back across a conflicting, known identity.
+  return eligible.length === 1 && !eligible[0].provider_user_id ? eligible[0] : null;
 }
 
 async function resolvePreferredContactMatch(
@@ -379,7 +373,7 @@ export async function ingestCanonicalCall(
       const ticket = await db.table('tickets').where({ ticket_id: callIntent.ticket_id })
         .forUpdate().first('client_id', 'contact_name_id');
       if (!callIntent.client_id || ticket?.client_id !== callIntent.client_id
-        || (call.provider === 'zoom-phone' && numberMatch.status !== 'unmatched' && numberMatch.clientId !== callIntent.client_id)
+        || (numberMatch.status !== 'unmatched' && !numberBelongsToClient(numberMatch, callIntent.client_id))
         || (hasMedia && existing?.matched_client_id && existing.matched_client_id !== callIntent.client_id)
         || (ticket.contact_name_id ?? null) !== callIntent.contact_id
         || !await isActiveCallClient(trx, input.tenantId, callIntent.client_id)
@@ -394,8 +388,8 @@ export async function ingestCanonicalCall(
     }
 
     // A ticket the technician started from the card (or the softphone link)
-    // while the call was up: its party wins over number matching, and its
-    // ticket is stamped on the ledger row so the auto-ticket tail sees the
+    // while the call was up: its party wins over an unmatched or ambiguous
+    // number, and its ticket is stamped on the ledger row so the auto-ticket tail sees the
     // call as already ticketed.
     let claim = callIntent || existing
       ? null
@@ -408,9 +402,10 @@ export async function ingestCanonicalCall(
           startedAt: call.startedAt ?? null,
         });
 
-    // Except on Zoom Phone, whose media follows the call: a claim for another
-    // client than the number's is dropped. The quick form tells the technician.
-    if (multiElement && claim) {
+    // Call media follows the call, so a claim for another client than the
+    // number's is dropped. The quick form tells the technician.
+    if (claim) {
+      claim.client_id ??= await resolveInteractionClientId(trx, input.tenantId, null, claim.contact_id);
       const clientId = claim.client_id ?? numberMatch.clientId;
       const ticket = claim.ticket_id && await db.table('tickets').where({ ticket_id: claim.ticket_id })
         .forUpdate().first('client_id');
@@ -456,9 +451,11 @@ export async function ingestCanonicalCall(
       ticket_id: callIntent?.ticket_id ?? claim?.ticket_id ?? null,
       ...(!existing && { auto_ticket_state: claim && !claim.ticket_id ? 'deferred' : null }),
     };
-    if (multiElement && attribution.matched_contact_id && attribution.matched_contact_id !== current?.contact_name_id
+    if (attribution.matched_contact_id && attribution.matched_contact_id !== current?.contact_name_id
       && !await isCurrentCallContact(db, attribution.matched_contact_id, attribution.matched_client_id)) {
-      return { status: 'skipped' as const, reason: 'conflicting_media' as const };
+      if (multiElement) return { status: 'skipped' as const, reason: 'conflicting_media' as const };
+      // A single record is never sent again. Keep the call without the contact.
+      attribution.matched_contact_id = null;
     }
     const changedParty = existing && (attribution.matched_client_id !== existing.matched_client_id
       || attribution.matched_contact_id !== existing.matched_contact_id);

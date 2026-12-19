@@ -126,6 +126,26 @@ async function send(event: string, object: object) {
   expect(response.status).toBe(200);
 }
 
+async function portalUsers() {
+  const tenant = ctx.tenantId;
+  const role_id = randomUUID();
+  await table('roles').insert({ tenant, role_id, role_name: role_id, msp: false, client: true });
+  for (const resource of ['ticket', 'document']) {
+    const { permission_id } = await table('permissions').where({ resource, action: 'read', client: true }).first();
+    await table('role_permissions').insert({ tenant, role_id, permission_id });
+  }
+  return async (contact_id: string) => {
+    const user_id = randomUUID();
+    const user = {
+      tenant, user_id, contact_id, username: user_id, email: `${user_id}@example.com`,
+      user_type: 'client', hashed_password: 'not-a-login-password', is_inactive: false,
+    };
+    await table('users').insert(user);
+    await table('user_roles').insert({ tenant, role_id, user_id });
+    return user;
+  };
+}
+
 it('T006 journals a matched interaction only once and updates it by call ID', async () => {
   for (const duration of [10, 10, 25]) {
     await send('phone.callee_call_element_completed', {
@@ -498,22 +518,7 @@ it('hides client-visible voicemail from the portal after its ticket moves to ano
     tenant, association_id: randomUUID(), document_id: handoff, entity_type: 'ticket', entity_id: ticket_id, created_at: new Date(),
   });
 
-  const role_id = randomUUID();
-  await table('roles').insert({ tenant, role_id, role_name: role_id, msp: false, client: true });
-  for (const resource of ['ticket', 'document']) {
-    const { permission_id } = await table('permissions').where({ resource, action: 'read', client: true }).first();
-    await table('role_permissions').insert({ tenant, role_id, permission_id });
-  }
-  const portalUser = async (contact_id: string) => {
-    const user_id = randomUUID();
-    const user = {
-      tenant, user_id, contact_id, username: user_id, email: `${user_id}@example.com`,
-      user_type: 'client', hashed_password: 'not-a-login-password', is_inactive: false,
-    };
-    await table('users').insert(user);
-    await table('user_roles').insert({ tenant, role_id, user_id });
-    return user;
-  };
+  const portalUser = await portalUsers();
   const other = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
   const original = await portalUser(fixture.contactId);
   const next = await portalUser(other.contactId);
@@ -561,25 +566,83 @@ it('allows a historical recording only at the verified end of a client merge cha
   expect(await read()).toEqual([]);
 });
 
-it.each(['teams-phone', '3cx', 'yeastar'])('keeps %s media on an interaction whose client was corrected', async provider => {
+it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('keeps %s media with its client when the ticket or interaction moves', async provider => {
+  const { attachProvidedTranscript, ingestCanonicalCall } = await import('@alga-psa/telephony');
   const { readableCallArtifacts } = await import('@alga-psa/clients/lib/callArtifactAccess');
-  for (const call_element_id of ['first', 'second']) {
-    await send('phone.callee_call_element_completed', { call_elements: [{ ...call, call_element_id, result: 'answered' }] });
-  }
-  await send('phone.recording_completed', { recordings: [{ ...call, call_element_id: 'first', id: 'media', download_url: 'https://zoom.us/audio' }] });
-  await send('phone.recording_transcript_completed', { recordings: [{ id: 'media', transcript_download_url: 'https://zoom.us/transcript' }] });
-  const record = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
-  await table('telephony_call_records').where({ call_record_id: record.call_record_id }).update({ provider });
-  const other = await createCloseRulesFixture(ctx.db, ctx.tenantId, ctx.userId);
-  const interactionId = record.interaction_id;
+  const { getAuthorizedDocumentById } = await import('@alga-psa/shared/lib/documentAccess');
+  const { getTicketInteractions } = await import('../../../../packages/tickets/src/actions/ticketBentoActions');
+  const { getClientTicketDetails, getClientTicketDocuments } =
+    await import('@alga-psa/client-portal/actions/client-portal-actions/client-tickets');
+  const { downloadClientDocument, getClientDocuments } =
+    await import('@alga-psa/client-portal/actions/client-portal-actions/client-documents');
+  const { TicketService } = await import('../../lib/api/services/TicketService');
+  const tenant = ctx.tenantId;
+
+  const now = new Date().toISOString();
+  const outcome = await ingestCanonicalCall({ tenantId: tenant, knex: ctx.db, call: {
+    provider, providerCallId: randomUUID(), direction: 'inbound', callerNumber: { raw: number, e164: number },
+    startedAt: now, endedAt: now, durationSeconds: 60,
+  } });
+  if (outcome.status !== 'ingested' || !outcome.interactionId) throw new Error('Expected a journaled call');
+  const { callRecordId, interactionId } = outcome;
+  const filed = await attachProvidedTranscript({ tenantId: tenant, knex: ctx.db, callRecordId, transcription: 'Private call' });
+  if (filed.status !== 'attached') throw new Error('Expected a transcript');
+  const document_id = filed.documentId;
+  await table('telephony_call_artifacts').insert({
+    tenant, call_record_id: callRecordId, artifact_type: 'recording', provider_artifact_id: 'audio', file_id: randomUUID(),
+  });
+
+  // A technician shares the transcript on the call's ticket.
+  const ticket_id = await insertTicket(ctx.db, fixture);
+  await table('telephony_call_records').where({ call_record_id: callRecordId }).update({ ticket_id });
+  await table('interactions').where({ interaction_id: interactionId }).update({ ticket_id });
+  await table('document_associations').insert({
+    tenant, association_id: randomUUID(), document_id, entity_type: 'ticket', entity_id: ticket_id, created_at: new Date(),
+  });
+  await table('documents').where({ document_id }).update({ is_client_visible: true });
+  const note = randomUUID();
+  const { interaction_id: _id, ...callInteraction } = await table('interactions').where({ interaction_id: interactionId }).first();
+  await table('interactions').insert({ ...callInteraction, interaction_id: note, title: 'Ordinary note' });
+
+  const service = new TicketService();
+  vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: ctx.db, tenant });
+  const ids = (rows: any[]) => rows.map(row => row.document_id);
+  const staff = async () => {
+    portal.user = ctx.user;
+    const tile: any = await getTicketInteractions(ticket_id);
+    return {
+      tile: tile.map((row: any) => row.interactionId).sort(),
+      ticket: ids(await service.getTicketDocuments(ticket_id, { tenant, userId: ctx.userId, user: ctx.user } as any)),
+      direct: Boolean(await ctx.db.transaction(trx => getAuthorizedDocumentById(trx, tenant, ctx.user, document_id,
+        async () => { throw new Error('Unexpected meeting document'); }))),
+    };
+  };
+  const portalUser = await portalUsers();
+  const client = async (contactId: string) => {
+    portal.user = await portalUser(contactId);
+    const documents: any = await getClientTicketDocuments(ticket_id);
+    const details: any = await getClientTicketDetails(ticket_id);
+    const hub: any = await getClientDocuments();
+    return [documents, details.documents, hub.documents].map(ids);
+  };
+  const media = async () => (await ctx.db.transaction(trx => readableCallArtifacts(trx, tenant, ctx.user, { interactionId })))
+    .map(row => row.artifact_type).sort();
+
+  expect(await staff()).toEqual({ tile: [interactionId, note].sort(), ticket: [document_id], direct: true });
+  expect(await client(fixture.contactId)).toEqual([[document_id], [document_id], [document_id]]);
+  expect(await media()).toEqual(['recording', 'transcript']);
+
+  const other = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
+  await table('tickets').where({ ticket_id }).update({ client_id: other.clientId, contact_name_id: other.contactId });
+  // Only the call leaves the tile. The original interaction still plays it.
+  expect(await staff()).toEqual({ tile: [note], ticket: [], direct: false });
+  expect(await client(other.contactId)).toEqual([[], [], []]);
+  await expect(downloadClientDocument(document_id)).rejects.toThrow('Document not found or access denied');
+  expect(await media()).toEqual(['recording', 'transcript']);
+
   await table('interactions').where({ interaction_id: interactionId })
     .update({ client_id: other.clientId, contact_name_id: other.contactId });
-  const read = (filter: Parameters<typeof readableCallArtifacts>[3]) =>
-    ctx.db.transaction(trx => readableCallArtifacts(trx, ctx.tenantId, ctx.user, filter));
-  const media = await read({ interactionId });
-  expect(media.map(row => row.artifact_type).sort()).toEqual(['recording', 'transcript']);
-  const recording = media.find(row => row.artifact_type === 'recording')!;
-  expect(await read({ artifactId: recording.artifact_id })).toHaveLength(1);
+  expect(await media()).toEqual([]);
 });
 
 it('withholds voicemail after its interaction is moved to another client', async () => {

@@ -281,7 +281,7 @@ vi.mock('@alga-psa/db', () => ({
   buildTenantPortalSlug: (tenantId: string) => tenantId.replace(/-/g, '').slice(0, 12),
 }));
 
-const matchCallParty = vi.hoisted(() => vi.fn(async () => ({ clientId: 'client-1' })));
+const matchCallParty = vi.hoisted(() => vi.fn(async () => ({ status: 'matched', clientId: 'client-1' })));
 const authorizeCreate = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: authorizeCreate }));
 
@@ -521,7 +521,7 @@ describe('telephony link-to-ticket', () => {
 
     it('refuses a Zoom dial intent for another client’s phone number', async () => {
       telephonyProviders.push({ tenant: 'tenant-1', provider: 'zoom-phone', status: 'active' });
-      matchCallParty.mockResolvedValueOnce({ clientId: 'client-2' });
+      matchCallParty.mockResolvedValueOnce({ status: 'matched', clientId: 'client-2' });
       const result = await createTelephonyCallIntent({ provider: 'zoom-phone', ticketId: 'ticket-1', phoneNumber: '+12025550100' });
       expect(result.success).toBe(false);
       expect(callIntents).toHaveLength(0);
@@ -697,6 +697,7 @@ describe('telephony link-to-ticket', () => {
         ...overrides,
       } as any;
       calls.push(record);
+      contacts.push({ tenant: 'tenant-1', client_id: 'client-1', contact_name_id: 'contact-1', is_inactive: false, full_name: 'Caller' });
       if (record.interaction_id) {
         interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, client_id: record.matched_client_id,
           contact_name_id: record.matched_contact_id, ticket_id: null });
@@ -713,20 +714,8 @@ describe('telephony link-to-ticket', () => {
       expect(calls[0]).toMatchObject({ matched_contact_id: 'contact-2', ticket_id: 'ticket-created-1' });
     });
 
-    it.each(['teams-phone', '3cx', 'yeastar'])('files and links a %s call under its corrected client', async provider => {
+    it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('explains why a %s call moved to another client cannot be filed', async provider => {
       addCallForTicket({ provider });
-      Object.assign(interactions[0], { client_id: 'client-2', contact_name_id: null });
-      expect((await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).tickets.map(ticket => ticket.ticketId)).toEqual(['ticket-3']);
-      expect(await linkTelephonyCallToTicket({ callRecordId: 'call-1', ticketId: 'ticket-1' })).toMatchObject({ success: false });
-      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: true });
-      expect(authorizeCreate).toHaveBeenLastCalledWith(hoisted.knexMock, 'tenant-1', hoisted.state.mockUser,
-        expect.objectContaining({ client_id: 'client-2', contact_name_id: null }));
-      expect(createTicketMock.mock.calls[0][0]).toMatchObject({ client_id: 'client-2', contact_id: undefined });
-      expect(calls[0]).toMatchObject({ matched_client_id: 'client-2', matched_contact_id: null });
-    });
-
-    it('explains why a Zoom call moved to another client cannot be filed', async () => {
-      addCallForTicket({ provider: 'zoom-phone' });
       interactions[0].client_id = 'client-2';
       expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toEqual({ success: false, error: 'partyMismatch' });
       expect(await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).toMatchObject({ success: false, tickets: [] });
@@ -751,8 +740,8 @@ describe('telephony link-to-ticket', () => {
       expect(createTicketMock).not.toHaveBeenCalled();
     });
 
-    it('hides a moved Zoom ticket link without reopening the call for filing', async () => {
-      const call = addCallForTicket({ provider: 'zoom-phone', ticket_id: 'linked', ticket_client_id: 'client-1' });
+    it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('hides a moved %s ticket link without reopening the call for filing', async provider => {
+      const call = addCallForTicket({ provider, ticket_id: 'linked', ticket_client_id: 'client-1' });
       expect((await getTelephonyOverview()).recentCalls[0].ticketId).toBe('linked');
       call.ticket_client_id = 'client-2';
       expect((await getTelephonyOverview()).recentCalls[0]).toMatchObject({ ticketId: null, hasTicket: true });
@@ -1214,6 +1203,14 @@ describe('telephony link-to-ticket', () => {
         phone_number_e164: '+15551234567',
         status: 'pending',
       });
+    });
+
+    it('still dials a number of another client, without filing the call on the ticket', async () => {
+      connectedPbx('1000');
+      matchCallParty.mockResolvedValueOnce({ status: 'matched', clientId: 'client-2' });
+      await expect(placeYeastarCall({ phoneNumber: '+15551234567', ticketId: 'ticket-1' })).resolves.toEqual({ success: true });
+      expect(dialYeastarMock).toHaveBeenCalledTimes(1);
+      expect(callIntents).toHaveLength(0);
     });
 
     it('T009: a dial from a contact page is remembered even though it mints no intent', async () => {

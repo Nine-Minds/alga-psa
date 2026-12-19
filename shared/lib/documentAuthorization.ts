@@ -261,7 +261,7 @@ async function resolveDocumentAuthorizationRecords(
   if (!associationOverrides && (contactIds.size || ticketIds.size)) {
     const media = scopedDb.table('telephony_call_artifacts as a').whereIn('a.document_id', documentIds);
     scopedDb.tenantJoin(media, 'telephony_call_records as c', 'a.call_record_id', 'c.call_record_id');
-    for (const row of await media.where('c.provider', 'zoom-phone').select('a.document_id', 'c.matched_client_id')) {
+    for (const row of await media.select('a.document_id', 'c.matched_client_id')) {
       callClients.set(row.document_id, row.matched_client_id);
     }
   }
@@ -437,7 +437,7 @@ export async function authorizeAndRedactDocuments<T extends IDocument>(
  * decided by the kernel's mutation path, which itself refuses a record the subject's read rules do not
  * allow before it evaluates the write rules. Coarse document RBAC stays with the caller.
  *
- * `callInteractionClientId` is for Zoom call media reached through the call's own interaction. The caller
+ * `callInteractionClientId` is for call media reached through the call's own interaction. The caller
  * must have checked that the user can read that interaction and that it is still on the call's client. It
  * replaces ticket access for a read only; every other document rule applies, against that client.
  */
@@ -719,7 +719,6 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
         })
         .whereRaw('?? = ??', ['scope_media.tenant', `${d}.tenant`])
         .whereRaw('?? = ??', ['scope_media.document_id', `${d}.document_id`])
-        .where('scope_call.provider', 'zoom-phone')
         .where(q => q.whereNull('scope_call.matched_client_id').orWhereNotIn('scope_call.matched_client_id', clientIds));
       pinTenant(this, 'scope_media', 'scope_call');
     });

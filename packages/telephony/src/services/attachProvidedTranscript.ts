@@ -6,6 +6,7 @@ import { resolveCallJournal, buildCallInteractionTitle } from '../lib/callIntera
 import {
   appendCallSummaryToInteraction,
   createCallTranscriptDocument,
+  ownCallInteractionId,
   resolveCallDocumentOwner,
 } from '../lib/callArtifactDocuments';
 
@@ -66,6 +67,8 @@ export async function attachProvidedTranscript(
       return { status: 'skipped' as const, reason: 'not_found' as const };
     }
 
+    call.interaction_id = await ownCallInteractionId(db, call);
+
     const existing: TelephonyCallArtifactRow | undefined = await db.table('telephony_call_artifacts')
       .where({ call_record_id: call.call_record_id, artifact_type: 'transcript', provider_artifact_id: providerArtifactId })
       .first();
@@ -106,7 +109,6 @@ export async function attachProvidedTranscript(
         },
         actorUserId: owner,
         clientId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_client_id,
-        provider: call.provider,
         contactNameId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_contact_id,
         interactionId: call.interaction_id,
         isClientVisible: input.isClientVisible ?? false,

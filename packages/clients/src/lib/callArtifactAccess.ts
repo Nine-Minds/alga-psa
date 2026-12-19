@@ -44,16 +44,16 @@ export async function readableCallArtifacts(
 
   const candidates = await query.orderBy('artifact.created_date_time', 'asc').select(
     'artifact.artifact_id', 'artifact.artifact_type', 'artifact.document_id', 'artifact.file_id', 'artifact.created_date_time',
-    'call.provider', 'call.matched_client_id', 'i.client_id',
+    'call.matched_client_id', 'i.client_id',
   );
   const rows: typeof candidates = [];
   const callInteractionClients = new Map<string, string>();
-  for (const { provider, matched_client_id, client_id, ...row } of candidates) {
-    // Zoom voicemail stays with the client it was left for. Media from other
-    // providers follows the interaction when a technician corrects its client.
-    if (provider === 'zoom-phone' && (!client_id
-      || (matched_client_id !== client_id && await currentClientId(trx, tenant, matched_client_id) !== client_id))) continue;
-    if (provider === 'zoom-phone') callInteractionClients.set(row.artifact_id, client_id);
+  for (const { matched_client_id, client_id, ...row } of candidates) {
+    // Media stays with the client the call was with, even when a technician
+    // moves the interaction to another one.
+    if (!client_id
+      || (matched_client_id !== client_id && await currentClientId(trx, tenant, matched_client_id) !== client_id)) continue;
+    callInteractionClients.set(row.artifact_id, client_id);
     rows.push(row);
   }
   const canReadDocuments = rows.some(row => row.document_id) && await hasMspPermission(user, 'document', 'read', trx);

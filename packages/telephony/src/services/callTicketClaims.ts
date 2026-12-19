@@ -531,18 +531,16 @@ export async function findCallTicketForClaim(input: {
 }
 
 /**
- * Will ingestion drop a claim for this client? Zoom Phone media follows the
- * call, so a call still to be journaled goes to the client its number matches.
+ * Will ingestion drop a claim for this client? Call media follows the call, so a call still to be journaled goes to the client its number matches.
  * Asked before the hangup, while the technician can still be told.
  */
 export async function claimClientConflictsWithNumber(input: {
   knex: any;
   tenantId: string;
-  provider: string;
   phoneNumberE164: string | null;
   clientId: string | null;
 }): Promise<boolean> {
-  if (input.provider !== 'zoom-phone' || !input.phoneNumberE164 || !input.clientId) return false;
+  if (!input.phoneNumberE164 || !input.clientId) return false;
   const match = await matchCallParty({
     knex: input.knex, tenantId: input.tenantId, phoneNumber: input.phoneNumberE164,
   });
@@ -554,8 +552,8 @@ export async function claimClientConflictsWithNumber(input: {
  * overwriting a ticket the automatic path won. Returns the ticket the call ends
  * up on, which is what the quick form must then file its notes and time against.
  *
- * A Zoom Phone call is never linked across clients, because its voicemail and
- * recordings follow it. `refused` leaves the call with its own client and the
+ * A call is never linked across clients, because its voicemail and recordings
+ * follow it. `refused` leaves the call with its own client and the
  * technician on their own ticket.
  */
 export async function attachClaimTicketToCall(input: {
@@ -571,11 +569,11 @@ export async function attachClaimTicketToCall(input: {
     const record = await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
       .forUpdate()
-      .first('call_record_id', 'ticket_id', 'interaction_id', 'provider', 'matched_client_id');
+      .first('call_record_id', 'ticket_id', 'interaction_id', 'matched_client_id');
     if (!record) {
       return { ticketId: input.ticketId, wonRace: true };
     }
-    if (record.provider === 'zoom-phone' && record.matched_client_id) {
+    if (record.matched_client_id) {
       const ticketIds = [...new Set([input.ticketId, record.ticket_id ?? input.ticketId])];
       const tickets: Array<{ client_id: string | null }> = await db.table('tickets')
         .whereIn('ticket_id', ticketIds).orderBy('ticket_id').forUpdate().select('client_id');

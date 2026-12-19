@@ -308,8 +308,29 @@ describe('captureCallArtifacts', () => {
     });
   });
 
+  it.each(['teams-phone', '3cx'])('never summarizes a %s transcript onto a ticket or interaction that moved to another client', async provider => {
+    seedCall({ provider });
+    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id: 'client-other', notes: '' });
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket-7', client_id: 'client-other' });
+    const annotate = vi.fn();
+    const artifacts = [{ ...transcript, summary: 'Private summary' }];
+    await captureCallArtifacts({ tenantId: TENANT, callRecordId: 'call-record-1' }, {
+      fetchArtifacts: async () => artifacts,
+      providerFetchers: { '3cx': async () => ({ status: 'fetched', artifacts }) },
+      annotateTicketFromTranscript: annotate,
+      now: () => NOW,
+    });
+    expect(table('documents')).toHaveLength(1);
+    expect(table('document_associations').map(row => row.entity_type)).toEqual(['client']);
+    expect(table('interactions')[0].notes).toBe('');
+    expect(annotate).not.toHaveBeenCalled();
+  });
+
   it('T075: files a transcript as a document and summarizes it onto the call ticket', async () => {
     seedCall();
+    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id: 'client-oz', notes: '' });
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-dorothy', client_id: 'client-oz' });
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket-7', client_id: 'client-oz' });
     const annotate = vi.fn(async () => table('telephony_call_artifacts')[0]?.document_id);
 
     const outcome = await captureCallArtifacts(
@@ -490,7 +511,9 @@ describe('captureCallArtifacts', () => {
   it('T168/F103: a provider transcript is filed on the interaction and its summary appended to the notes', async () => {
     seedCall({ provider: '3cx', organizer_user_id: null });
     seedUser();
-    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', notes: 'Provider: 3cx' });
+    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id: 'client-oz', notes: 'Provider: 3cx' });
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-dorothy', client_id: 'client-oz' });
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket-7', client_id: 'client-oz' });
     const fetcher = vi.fn(async () => ({
       status: 'fetched' as const,
       artifacts: [{ ...transcript, providerArtifactId: '42', summary: 'Laptop will not boot; replacement arranged.' }],

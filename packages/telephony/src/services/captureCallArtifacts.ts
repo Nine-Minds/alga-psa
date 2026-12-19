@@ -12,6 +12,7 @@ import { callArtifactFetchIntervalMs, hasCallArtifactWindowElapsed, isCallArtifa
 import {
   appendCallSummaryToInteraction,
   createCallTranscriptDocument,
+  ownCallInteractionId,
   resolveCallDocumentOwner,
 } from '../lib/callArtifactDocuments';
 
@@ -158,13 +159,6 @@ export async function captureCallArtifacts(
           const pointer = remaining.find(row => row.artifact_id === item?.artifact_id);
           if (!pointer && (item || remaining.length)) {
             return { value: { status: 'skipped', reason: 'settled' }, fileIds };
-          }
-          // A deferred upload can finish after a technician moved the
-          // interaction. Keep the file on the ledger without linking it there.
-          if (pointer && locked.interaction_id) {
-            const interaction = await scoped.table('interactions')
-              .where({ interaction_id: locked.interaction_id }).forUpdate().first('client_id');
-            if (interaction?.client_id !== locked.matched_client_id) locked.interaction_id = null;
           }
           const value = await capturePendingArtifacts(input, dependencies, trx, locked, fileIds, pointer);
           return { value, fileIds };
@@ -326,6 +320,9 @@ async function capturePendingArtifacts(
     calleeNumberRaw: call.callee_number_raw,
   });
 
+  // A deferred download can finish after a technician moved the interaction or
+  // the ticket. Keep the media on the ledger without writing it there.
+  const interactionId = fetched.length ? await ownCallInteractionId(db, call) : null;
   let captured = 0;
 
   for (const artifact of fetched) {
@@ -348,15 +345,14 @@ async function capturePendingArtifacts(
           artifact,
           actorUserId: owner,
           clientId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_client_id,
-          provider: call.provider,
           contactNameId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_contact_id,
-          interactionId: call.interaction_id,
+          interactionId,
           isClientVisible: settings.exposeRecordingsInPortal,
         });
 
         await appendCallSummaryToInteraction({
           db,
-          interactionId: call.interaction_id,
+          interactionId,
           summary: artifact.summary,
           now: now(),
         });
@@ -406,7 +402,7 @@ async function capturePendingArtifacts(
     if (artifact.artifactType === 'voicemail' && fileId && !documentId) {
       const owner = actorUserId ?? await resolveCallDocumentOwner(db);
       if (!owner) throw new Error('No internal user to own voicemail');
-      documentId = await createVoicemailDocument(db, call, fileId, owner);
+      documentId = await createVoicemailDocument(db, { ...call, interaction_id: interactionId }, fileId, owner);
       await queueVoicemailTicket(db, call);
     }
 
@@ -439,7 +435,8 @@ async function capturePendingArtifacts(
     // Preserve the existing Teams and 3CX annotation workflow. New
     // providers must opt in before sending transcripts for summarization.
     if ((call.provider === 'teams-phone' || call.provider === '3cx') && artifact.artifactType === 'transcript'
-      && documentId && !previous?.document_id && artifact.transcriptContent && dependencies.annotateTicketFromTranscript) {
+      && documentId && !previous?.document_id && artifact.transcriptContent && dependencies.annotateTicketFromTranscript
+      && await isLinkedTicketOnCallClient(db, call)) {
       try {
         await dependencies.annotateTicketFromTranscript({
           tenantId: input.tenantId,
@@ -486,6 +483,15 @@ async function capturePendingArtifacts(
   });
 
   return { status: 'captured', artifactStatus, captured };
+}
+
+// The summary quotes the call, so it must not reach a ticket that has moved.
+async function isLinkedTicketOnCallClient(db: ReturnType<typeof tenantDb>, call: TelephonyCallRecordRow) {
+  const ticketId = call.ticket_id ?? (call.interaction_id ? (await db.table('interactions')
+    .where({ interaction_id: call.interaction_id }).first('ticket_id'))?.ticket_id : null);
+  if (!ticketId || !call.matched_client_id) return false;
+  return Boolean(await db.table('tickets')
+    .where({ ticket_id: ticketId, client_id: call.matched_client_id }).first('ticket_id'));
 }
 
 async function settle(

@@ -115,6 +115,8 @@ export type TelephonyCallIntentProvider = 'teams-phone' | '3cx' | 'yeastar' | 'z
 export interface CreateTelephonyCallIntentResult {
   success: boolean;
   error?: string;
+  /** The call may still be placed, but will not be filed on the ticket. */
+  numberNotVerified?: boolean;
   intentId?: string;
 }
 
@@ -303,18 +305,16 @@ export const createTelephonyCallIntent = withAuth(async (
     return { success: false, error: 'Set a client on the ticket before calling.' };
   }
 
-  const { matchCallParty, normalizeToE164, resolveTenantPhoneCountryCode } = await import('@alga-psa/telephony');
+  const { matchCallParty, normalizeToE164, numberBelongsToClient, resolveTenantPhoneCountryCode } = await import('@alga-psa/telephony');
   const defaultCountryCode = await resolveTenantPhoneCountryCode(knex, tenant);
   const normalizedPhone = normalizeToE164(input.phoneNumber, { defaultCountryCode });
   if (!normalizedPhone) {
     return { success: false, error: 'Enter a valid phone number before calling.' };
   }
 
-  if (provider === 'zoom-phone') {
-    const party = await matchCallParty({ knex, tenantId: tenant, phoneNumber: normalizedPhone, defaultCountryCode });
-    if (party.clientId !== ticket.client_id) {
-      return { success: false, error: 'Cannot verify this number for the ticket client.' };
-    }
+  const party = await matchCallParty({ knex, tenantId: tenant, phoneNumber: normalizedPhone, defaultCountryCode });
+  if (!numberBelongsToClient(party, ticket.client_id)) {
+    return { success: false, numberNotVerified: true, error: 'Cannot verify this number for the ticket client.' };
   }
 
   if (provider === 'teams-phone') {
@@ -408,8 +408,7 @@ type CallAccess = Awaited<ReturnType<typeof callAccess>>;
 
 function toSummary(row: any, access: CallAccess): TelephonyCallSummary {
   // Preserve the filing receipt while hiding links to moved or deleted tickets.
-  const sameClient = row.provider !== 'zoom-phone'
-    || (row.matched_client_id && row.ticket_client_id === row.matched_client_id);
+  const sameClient = row.matched_client_id && row.ticket_client_id === row.matched_client_id;
   const candidates = Array.isArray(row.match_candidates)
     ? row.match_candidates
     : typeof row.match_candidates === 'string'
@@ -1016,7 +1015,7 @@ export const placeThreecxCall = withAuth(async (
 
   if (input.ticketId) {
     const intent = await createTelephonyCallIntent({ provider: '3cx', ticketId: input.ticketId, phoneNumber: input.phoneNumber });
-    if (!intent.success) {
+    if (!intent.success && !intent.numberNotVerified) {
       return { success: false, message: intent.error };
     }
   }
@@ -1297,7 +1296,7 @@ export const placeYeastarCall = withAuth(async (
       ticketId: input.ticketId,
       phoneNumber: input.phoneNumber,
     });
-    if (!intent.success) {
+    if (!intent.success && !intent.numberNotVerified) {
       return { success: false, message: intent.error };
     }
   }
