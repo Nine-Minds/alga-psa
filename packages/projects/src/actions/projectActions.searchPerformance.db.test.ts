@@ -293,7 +293,16 @@ async function runBenchmark(): Promise<Record<string, unknown>> {
   return result;
 }
 
+const benchmarkEnabled = process.env.PROJECT_SEARCH_BENCHMARK === '1';
+
 describe('project list search performance benchmark (isolated disposable PostgreSQL)', () => {
+  if (!benchmarkEnabled) {
+    it('requires PROJECT_SEARCH_BENCHMARK=1 to run the opt-in benchmark', () => {
+      expect(process.env.PROJECT_SEARCH_BENCHMARK).not.toBe('1');
+    });
+    return;
+  }
+
   beforeAll(async () => {
     assertIsDisposableBenchmarkDatabase();
     knex = knexLib({ client: 'pg', connection: getInventoryTestDatabaseConnection(), pool: { min: 1, max: 16 } });

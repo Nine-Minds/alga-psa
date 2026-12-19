@@ -180,6 +180,11 @@ export const createTaskSchema = projectTaskSchema.omit({
   service_id: z.string().guid().nullable().or(z.literal('')).transform(val => val === '' ? null : val).optional()
 });
 
+export const createTaskInputSchema = createTaskSchema
+  .omit({ phase_id: true, checklist_items: true })
+  .partial()
+  .extend({ task_name: z.string() });
+
 export const updateTaskSchema = projectTaskSchema.partial().omit({
   task_id: true,
   created_at: true,

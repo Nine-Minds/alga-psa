@@ -103,6 +103,16 @@ function requireGovernedStandIn(standIn: boolean, governed: boolean, action: Tas
   if (standIn && !governed) throw new Error(`Permission denied: Cannot ${COARSE_PERMISSION[action]} project_task`);
 }
 
+const COMMENT_IRRELEVANT_PROJECT_FIELDS = new Set(['budgeted_hours', 'billing_profile_id', 'service_id']);
+
+function redactionsBlockTaskComments(redactedFields: readonly string[]): boolean {
+  return redactedFields.some((raw) => {
+    if (raw.includes('*')) return true;
+    const field = raw.replace(/^(projects|project)\./, '');
+    return !COMMENT_IRRELEVANT_PROJECT_FIELDS.has(field);
+  });
+}
+
 /** Per-project record decisions, memoised for the request. */
 function projectDecider(
   trx: Knex.Transaction,
@@ -130,7 +140,7 @@ function projectDecider(
           governed = governed || Boolean(actionDecision.governed);
           // Parent-project redactions may hide the source fields behind comment bodies,
           // author identities, or other child details. Fail closed for this child surface.
-          if (!actionDecision.allowed || (actionDecision.redactedFields ?? []).length > 0) {
+          if (!actionDecision.allowed || redactionsBlockTaskComments(actionDecision.redactedFields ?? [])) {
             return {
               allowed: false,
               redactedFields: actionDecision.redactedFields ?? [],

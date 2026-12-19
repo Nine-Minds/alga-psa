@@ -46,7 +46,7 @@ import { createTenantKnex, tenantDb, withTransaction, registerAfterCommit } from
 import { omit } from 'lodash';
 import { getScopedProjectStatusMappings, ProjectStatusMappingDetails } from '../lib/projectStatusMappingUtils';
 import {
-    createTaskSchema,
+    createTaskInputSchema,
     updateTaskSchema,
     createChecklistItemSchema,
     updateChecklistItemSchema,
@@ -659,16 +659,20 @@ async function assertProjectMutationAllowed(
         const project = await ProjectModel.getById(trx, tenant, projectId);
         if (!project) throw new Error('Project not found');
         const readDecision = await authorizeRead(project);
-        if (!readDecision.allowed || (readDecision.redactedFields ?? []).length > 0) {
+        if (!readDecision.allowed) {
             throw new Error('Permission denied: Cannot read project');
         }
         if (action !== 'read') {
             const decision = await authorizeAction(project);
-            if (!decision.allowed || isWholeProjectRedacted(decision.redactedFields ?? [])) {
+            const redactedFields = [
+                ...(readDecision.redactedFields ?? []),
+                ...(decision.redactedFields ?? []),
+            ];
+            if (!decision.allowed || isWholeProjectRedacted(redactedFields)) {
                 throw new Error(`Permission denied: Cannot ${action} project`);
             }
             for (const write of writes) {
-                assertProjectChildFieldsWritable(decision.redactedFields ?? [], write.resource, write.fields);
+                assertProjectChildFieldsWritable(redactedFields, write.resource, write.fields);
             }
         }
     }
@@ -981,7 +985,7 @@ export const addTaskToPhase = withAuth(async (
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
-            const validatedTaskData = validateData(createTaskSchema.omit({ phase_id: true, checklist_items: true }), taskData);
+            const validatedTaskData = validateData(createTaskInputSchema, taskData);
             const validatedChecklistItems = validateArray(createChecklistItemSchema, checklistItems);
             await validateTaskDescriptionImageReferences(trx, tenant, user, validatedTaskData as any, descriptionUpload?.sessionId, undefined, () => resolveMeetingDocumentBrowserActor(user, tenant));
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');

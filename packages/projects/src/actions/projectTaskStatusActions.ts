@@ -257,18 +257,22 @@ async function assertProjectMutationAllowed(
   if (!project) throw new Error('Project not found');
   const authorizeRead = await createProjectReadAuthorizer(trx, tenant, user, 'read');
   const readDecision = await authorizeRead(project);
-  if (!readDecision.allowed || (readDecision.redactedFields ?? []).length > 0) {
+  if (!readDecision.allowed) {
     throw new Error('Permission denied: Cannot read project');
   }
   const action = typeof actionOrWrites === 'string' ? actionOrWrites : 'update';
   const authorizeUpdate = await createProjectReadAuthorizer(trx, tenant, user, action);
   const decision = await authorizeUpdate(project);
-  if (!decision.allowed || isWholeProjectRedacted(decision.redactedFields ?? [])) {
+  const redactedFields = [
+    ...(readDecision.redactedFields ?? []),
+    ...(decision.redactedFields ?? []),
+  ];
+  if (!decision.allowed || isWholeProjectRedacted(redactedFields)) {
     throw new Error(`Permission denied: Cannot ${action} project`);
   }
   if (Array.isArray(actionOrWrites)) {
     for (const write of actionOrWrites) {
-      assertProjectChildFieldsWritable(decision.redactedFields ?? [], write.resource, write.fields);
+      assertProjectChildFieldsWritable(redactedFields, write.resource, write.fields);
     }
   }
 }
