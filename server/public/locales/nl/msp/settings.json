@@ -2805,6 +2805,7 @@
         "portal": "instellingen van het klantportaal",
         "settings": "weergave-instellingen en standaardwaarden",
         "conditions": "voorwaarden",
+        "opportunity": "gekoppelde verkoopkans",
         "additional_fields": "aanvullende velden"
       },
       "limits": {

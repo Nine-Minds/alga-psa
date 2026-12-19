@@ -22,6 +22,7 @@ import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMIT
 import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from './types';
 import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
+import { withoutProducts } from './exportMemory';
 
 export const workspaceId = (entity: string, id: unknown): string => {
   const prefix: Record<string, string> = { organizations: 'org-', contacts: 'contact-', locations: 'loc-', tickets: 'ticket-', ticket_comments: 'comment-', assets: 'asset-' };
@@ -377,6 +378,8 @@ export async function exportWorkspaceRecords(
     for (const column of missing) columns.delete(column);
     let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1);
     if (entity === 'files') query = query.where({ is_deleted: false });
+    // The co-managed package keeps the catalog rows it has always had.
+    if (profile.includeBilling) query = withoutProducts(query, own, entity);
     if (entity === 'work_messages') {
       query = query.whereNull('deleted_at');
     }
@@ -653,7 +656,7 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: Work
           if (row[column] == null || !ids.get(field.target!)?.has(String(row[column]))) {
             if (field.required) { removed++; exclude('deferred', `${entity}: a required parent was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity }); return false; }
             const financial = (AMP_BILLING_TABLES as readonly string[]).includes(entity)
-              || (output.workspaces?.[0]?.extension_json && (entity === 'time_records' || entity === 'services'));
+              || (output.workspaces?.[0]?.extension_json && (entity === 'time_records' || entity === 'services' || field.target === 'services'));
             if (row[column] != null && (financial || field.target === 'files' || entity === 'people')) {
               exclude('deferred', `${entity}.${column}: a ${financial ? 'financial' : 'workspace'} reference was cleared; the record itself travels.`,
                 { code: 'REFERENCE_CLEARED', entity, fields: column });

@@ -2805,6 +2805,7 @@
         "portal": "kliënteportaalinstellings",
         "settings": "vertooninstellings en verstekwaardes",
         "conditions": "voorwaardes",
+        "opportunity": "gekoppelde verkoopsgeleentheid",
         "additional_fields": "bykomende velde"
       },
       "limits": {

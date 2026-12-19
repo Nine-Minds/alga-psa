@@ -2805,6 +2805,7 @@
         "portal": "client portal settings",
         "settings": "display settings and defaults",
         "conditions": "conditions",
+        "opportunity": "linked opportunity",
         "additional_fields": "additional fields"
       },
       "limits": {

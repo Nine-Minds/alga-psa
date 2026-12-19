@@ -5,7 +5,7 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
-import { AMP_BILLING_TABLES } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 
 let storage: LocalStorageProvider, db: Knex, directory: string;
@@ -23,6 +23,7 @@ vi.mock('@alga-psa/db', async original => ({
 import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
+import { estimateExportMemory } from '@alga-psa/jobs/lib/migrations/exportMemory';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
 import { uncarriedBillingColumns, UNCARRIED_DETAILS, UNCARRIED_PARENT_SCOPED_TABLES } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
@@ -404,12 +405,17 @@ describe('billing details of a full transfer', () => {
     await db('tickets').where({ tenant: source }).update({ due_date: '2026-12-01T00:00:00Z', escalated: true });
     await db('clients').where({ tenant: source }).update({ notes: 'Call first', account_manager_id: id.user, auto_invoice: true, properties: { phone: '555', industry: 'Law' } });
     await db('contacts').where({ tenant: source }).update({ notes: 'Prefers email' });
+    const opportunity = randomUUID();
+    await db('opportunities').insert({ tenant: source, opportunity_id: opportunity, opportunity_number: 'O-1', client_id: id.client, title: 'Support deal', opportunity_type: 'expansion',
+      owner_id: id.user, created_by: id.user, currency_code: 'USD', last_activity_at: '2026-09-01T00:00:00Z' });
+    await db('quotes').where({ tenant: source }).update({ opportunity_id: opportunity });
     const { path, said } = await declared('after');
-    expect(said).toEqual(expect.arrayContaining(['tags', 'tickets: due_date,opened_closed_by,escalation', 'organizations: notes,account_manager,profile,automatic_invoicing', 'contacts: notes']));
+    expect(said).toEqual(expect.arrayContaining(['tags', 'tickets: due_date,opened_closed_by,escalation', 'organizations: notes,account_manager,profile,automatic_invoicing', 'contacts: notes', 'opportunities', 'quotes: opportunity']));
 
     const preflight = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(preflight).toMatchObject({ state: 'ready', issues: [] });
-    expect(preflight.notCarried).toEqual(expect.arrayContaining(['Tags: these records are not part of this export.', expect.stringMatching(/^tickets: .*due date/)]));
+    expect(preflight.notCarried).toEqual(expect.arrayContaining(['Tags: these records are not part of this export.', expect.stringMatching(/^tickets: .*due date/),
+      'Opportunities: these records are not part of this export.', 'quotes: the records travel without linked opportunity.']));
     const unaccepted = randomUUID();
     await expect(new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant: unaccepted, name: 'Waiting', email: 'admin@example.invalid', transfer: true, expectedDigest: preflight.package.sha256 }))
       .rejects.toThrow('TRANSFER_NOT_CARRIED');
@@ -419,6 +425,43 @@ describe('billing details of a full transfer', () => {
     const report = await db('migration_reports').where({ tenant: target, report_type: 'transfer' }).first();
     expect(report.summary.notCarried.sort()).toEqual([...preflight.notCarried].sort());
     expect((await activate()).summary.notCarried.sort()).toEqual([...preflight.notCarried].sort());
+    expect(await db('quotes').where({ tenant: target })).toEqual([expect.objectContaining({ quote_number: 'Q-1', status: 'accepted', opportunity_id: null })]);
+  }, 180_000);
+
+  it('leaves products and their prices out, as its catalog statement says', async () => {
+    const source = randomUUID(), id = await seed(source), product = randomUUID();
+    const add = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant: source });
+    const measured = async () => (await estimateExportMemory(db, source, { includeBilling: true })).rows;
+    await add('service_prices', { service_id: id.service, currency_code: 'USD', rate: 9900 });
+    const rows = await measured();
+    await add('service_catalog', { service_id: product, service_name: 'Firewall 9000', item_kind: 'product', custom_service_type_id: id.serviceType, billing_method: 'usage', default_rate: 500, sku: 'FW-9000', cost: 300, cost_currency: 'USD' });
+    await add('service_prices', { service_id: product, currency_code: 'USD', rate: 500 });
+    await add('service_catalog_mode_defaults', { service_id: product, billing_mode: 'usage', currency_code: 'USD', rate: 500 });
+    expect(await measured()).toBe(rows);
+    // Records that name the product: each travels without it, or is declared as left out.
+    await db('invoice_charges').where({ tenant: source, item_id: id.credit }).update({ service_id: product });
+    await db('project_tasks').where({ tenant: source, task_id: id.task }).update({ service_id: product });
+    await add('contract_line_services', { contract_line_id: id.line, service_id: product, quantity: 1 });
+
+    const { path, notes } = await exportPackage(source, 'products');
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.allRows('services').map(row => row.name).sort()).toEqual(['Project hour', 'Support hour']);
+      expect(reader.allRows('service_prices').map(row => row.rate_minor)).toEqual([9900]);
+      expect(reader.allRows('service_mode_prices')).toHaveLength(1);
+      expect(reader.allRows('contract_line_services')).toHaveLength(1);
+      expect(reader.allRows('invoice_charges').find(row => row.description === 'Goodwill')).toMatchObject({ service_package_record_id: null });
+      expect(reader.allRows('exclusions')).toContainEqual(expect.objectContaining({ package_record_id: 'commercial-catalog-excluded', reason: 'commercial' }));
+      for (const entity of AMP_ENTITY_TABLES) expect(JSON.stringify(reader.allRows(entity)), entity).not.toMatch(/Firewall 9000|FW-9000/);
+    } finally { reader.close(); }
+    expect(blocking(notes).sort()).toEqual(['PARENT_UNAVAILABLE:contract_line_services', 'REFERENCE_CLEARED:invoice_charges', 'REFERENCE_CLEARED:work_items']);
+    expect((await preflightWorkspaceTransfer(db, path, randomUUID())).issues.map(issue => issue.code)).toEqual(['TRANSFER_EXCLUSIONS']);
+
+    // The co-managed export keeps the catalog rows it has always had, without rates, SKU or cost.
+    const coManaged = await new AmpExportService(db, source).exportWorkspace(), shared = new AmpSqliteReader(coManaged.path);
+    try {
+      expect(shared.allRows('services').find(row => row.name === 'Firewall 9000')).toMatchObject({ default_rate: null, sku: null, cost_minor: null });
+    } finally { shared.close(); await coManaged.dispose(); }
   }, 180_000);
 
   it('refuses a tenant whose billing has a table or a column AMP does not carry', async () => {
@@ -470,7 +513,7 @@ describe('billing details of a full transfer', () => {
       'client_billing_profiles.invoice_template_id', 'client_contracts.template_contract_id',
       'hour_blocks.issuance_id', 'hour_blocks.replenishment_bucket_usage_id',
       'invoice_charge_details.effective_pricing', 'invoice_charges.adjustment_source_id', 'invoice_charges.so_line_id',
-      'invoices.custom_fields', 'invoices.template_id', 'quotes.opportunity_id', 'quotes.template_id',
+      'invoices.custom_fields', 'invoices.template_id', 'quotes.template_id',
       'service_catalog.barcode', 'service_catalog.is_license', 'service_catalog.license_billing_cadence', 'service_catalog.license_term',
       'service_catalog.manufacturer', 'service_catalog.product_category', 'service_catalog.vendor',
     ]);

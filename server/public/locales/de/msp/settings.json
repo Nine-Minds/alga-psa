@@ -2805,6 +2805,7 @@
         "portal": "Kundenportal-Einstellungen",
         "settings": "Anzeigeeinstellungen und Standardwerte",
         "conditions": "Bedingungen",
+        "opportunity": "verknüpfte Verkaufschance",
         "additional_fields": "weitere Felder"
       },
       "limits": {

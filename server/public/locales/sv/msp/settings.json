@@ -2805,6 +2805,7 @@
         "portal": "inställningar för kundportalen",
         "settings": "visningsinställningar och standardvärden",
         "conditions": "villkor",
+        "opportunity": "länkad affärsmöjlighet",
         "additional_fields": "ytterligare fält"
       },
       "limits": {

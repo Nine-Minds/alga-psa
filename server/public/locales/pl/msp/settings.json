@@ -2815,6 +2815,7 @@
         "portal": "ustawienia portalu klienta",
         "settings": "ustawienia wyświetlania i wartości domyślne",
         "conditions": "warunki",
+        "opportunity": "powiązana szansa sprzedaży",
         "additional_fields": "dodatkowe pola"
       },
       "limits": {

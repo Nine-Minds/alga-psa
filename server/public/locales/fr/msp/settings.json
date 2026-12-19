@@ -2805,6 +2805,7 @@
         "portal": "paramètres du portail client",
         "settings": "paramètres d’affichage et valeurs par défaut",
         "conditions": "conditions",
+        "opportunity": "opportunité liée",
         "additional_fields": "champs supplémentaires"
       },
       "limits": {

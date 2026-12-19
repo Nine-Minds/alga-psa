@@ -2805,6 +2805,7 @@
         "portal": "configuración del portal de clientes",
         "settings": "opciones de visualización y valores predeterminados",
         "conditions": "condiciones",
+        "opportunity": "oportunidad vinculada",
         "additional_fields": "campos adicionales"
       },
       "limits": {

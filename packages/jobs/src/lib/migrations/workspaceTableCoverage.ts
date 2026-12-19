@@ -28,7 +28,7 @@ const OWN_ROWS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
 };
 
 /**
- * Fields outside billing that a carried record has no AMP field for. They are
+ * Fields that a carried record has no AMP field for and that hold no money. They are
  * declared per record type, named by the labels of `UNCARRIED_DETAIL_LABELS`.
  * The database suite pins the columns that are neither carried nor listed here.
  */
@@ -91,6 +91,8 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   time_change_requests: { table: 'time_entry_change_requests', details: { additional_fields: ['handled_by'] } },
   availability: { table: 'availability_settings', details: { settings: [
     'config_json', 'allow_without_contract', 'max_appointments_per_day', 'advance_booking_days', 'service_id', 'minimum_notice_hours'] } },
+  // Opportunities stay at the source, and so does a quote's link to one.
+  quotes: { table: 'quotes', details: { opportunity: ['opportunity_id'] } },
   // How a generated PDF was rendered. The file itself travels.
   documents: { table: 'documents', details: { additional_fields: ['source_template_id', 'source_template_version', 'rendered_locale'] } },
   document_folders: { table: 'document_folders', details: { additional_fields: ['entity_id', 'entity_type'] } },
@@ -138,10 +140,11 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   services: ['item_kind'],
 };
 
-/** Columns of a carried billing record that have no AMP field and are not left behind on purpose. */
+/** Columns of a carried billing record that have no AMP field, are not left behind on purpose and are not an acceptable detail. */
 export function uncarriedBillingColumns(entity: AmpWorkspaceEntity, columns: readonly string[]): string[] {
   const { key, columns: mapped } = WORKSPACE_MAPPING[entity];
-  const known = new Set<string>([key, ...Object.values(mapped), ...COLUMNS_LEFT_BEHIND['*'], ...(COLUMNS_LEFT_BEHIND[entity] ?? [])]);
+  const known = new Set<string>([key, ...Object.values(mapped), ...COLUMNS_LEFT_BEHIND['*'], ...(COLUMNS_LEFT_BEHIND[entity] ?? []),
+    ...Object.values(UNCARRIED_DETAILS[entity]?.details ?? {}).flat()]);
   return columns.filter(column => !known.has(column));
 }
 
