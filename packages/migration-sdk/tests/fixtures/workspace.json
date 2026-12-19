@@ -1985,7 +1985,8 @@
       "name": "name example",
       "active": 1,
       "kind": "kind example",
-      "days": 1
+      "days": 1,
+      "position": 1
     }
   ],
   "units_of_measure": [

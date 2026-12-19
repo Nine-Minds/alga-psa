@@ -966,5 +966,23 @@
     "prdRefs": [
       "FR52"
     ]
+  },
+  {
+    "id": "F108",
+    "description": "Carry the order of custom payment terms, so a tenant with its own terms is not refused",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR53"
+    ]
+  },
+  {
+    "id": "F109",
+    "description": "Decide each tenant table main added: marketplace pricing and contract quantity records and per-assignment unit pricing block a transfer by name, the marketplace workflow ledger is reviewed as bookkeeping",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR54"
+    ]
   }
 ]

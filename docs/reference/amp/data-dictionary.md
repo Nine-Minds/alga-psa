@@ -509,7 +509,7 @@ These entities are restored by a full transfer like the other billing entities.
 
 | Entity | Native table | AMP fields |
 | --- | --- | --- |
-| `payment_terms` | `tenant_payment_terms` | `code`, `name`, `active`, `kind`, `days` |
+| `payment_terms` | `tenant_payment_terms` | `code`, `name`, `active`, `kind`, `days`, `position` |
 | `units_of_measure` | `tenant_units_of_measure` | `code`, `label`, `kind`, `system` |
 | `service_mode_prices` | `service_catalog_mode_defaults` | `service_package_record_id`, `billing_mode`, `currency_code`, `rate_minor` |
 | `labor_cost_rates` | `user_cost_rates` | `person_package_record_id`, `rate_minor`, `effective_from`, `effective_to` |

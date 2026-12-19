@@ -2749,6 +2749,7 @@
       },
       "uncarriedAreas": {
         "contract_pricing": "Pakiety umowne, harmonogramy bloków i ceny jednostkowe",
+        "marketplace_pricing": "Reguły cenowe marketplace i powiązania ilości w umowach",
         "discounts": "Rabaty",
         "contract_templates": "Szablony umów i ustawienia wstępne",
         "materials": "Materiały zgłoszeń i projektów",

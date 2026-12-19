@@ -2739,6 +2739,7 @@
       },
       "uncarriedAreas": {
         "contract_pricing": "Pacotes de contrato, cronogramas de blocos e preços por unidade",
+        "marketplace_pricing": "Regras de preços do marketplace e vínculos de quantidades de contratos",
         "discounts": "Descontos",
         "contract_templates": "Modelos e predefinições de contrato",
         "materials": "Materiais de tickets e projetos",

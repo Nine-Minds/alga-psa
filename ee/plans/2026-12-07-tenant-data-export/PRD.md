@@ -613,3 +613,13 @@ rates. Purchase orders, vendor bills and stock are refused too. The full list is
   product catalog does. A link to a deleted record is dropped, because nothing is left to carry.
   The co-managed export still leaves every billing document out.
 - FR52. Each exclusion in a package has its own id, whatever was declared or withdrawn before it.
+
+## Review round: current main integrated (2026-12-19)
+
+- FR53. A custom payment term keeps its place in the list. `payment_terms.position` carries the
+  order main added; it is part of 2.7, which was never published.
+- FR54. Marketplace pricing rules, contract quantity bindings, quantity applications and
+  reconciliation issues are declared as one area and block a transfer: they decide prices,
+  quantities and billing holds. Quantity revisions per client assignment and their mid-period
+  segments block with the other contract unit pricing. The marketplace workflow delivery ledger
+  holds no business data and is not declared.

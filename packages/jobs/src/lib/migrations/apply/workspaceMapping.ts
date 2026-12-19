@@ -1289,6 +1289,7 @@ export const WORKSPACE_MAPPING = {
     active: 'is_active',
     kind: 'kind',
     days: 'days',
+    position: 'sort_order',
   } },
   units_of_measure: { table: 'tenant_units_of_measure', key: 'unit_id', columns: {
     code: 'code',

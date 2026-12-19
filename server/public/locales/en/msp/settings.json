@@ -2739,6 +2739,7 @@
       },
       "uncarriedAreas": {
         "contract_pricing": "Contract buckets, block schedules and unit pricing",
+        "marketplace_pricing": "Marketplace pricing rules and contract quantity links",
         "discounts": "Discounts",
         "contract_templates": "Contract templates and presets",
         "materials": "Ticket and project materials",

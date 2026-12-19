@@ -2739,6 +2739,7 @@
       },
       "uncarriedAreas": {
         "contract_pricing": "Contractbundels, blokschema’s en eenheidsprijzen",
+        "marketplace_pricing": "Marketplace-prijsregels en hoeveelheidskoppelingen van contracten",
         "discounts": "Kortingen",
         "contract_templates": "Contractsjablonen en voorinstellingen",
         "materials": "Ticket- en projectmaterialen",

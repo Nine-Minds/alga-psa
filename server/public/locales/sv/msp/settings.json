@@ -2739,6 +2739,7 @@
       },
       "uncarriedAreas": {
         "contract_pricing": "Avtalspotter, blockscheman och styckpriser",
+        "marketplace_pricing": "Prisregler för marketplace och kvantitetskopplingar för avtal",
         "discounts": "Rabatter",
         "contract_templates": "Avtalsmallar och förinställningar",
         "materials": "Material för ärenden och projekt",

@@ -389,7 +389,8 @@ Use the reviewed activation command below for transfers.
 The two installations can use different editions. Hosting describes who
 operates the destination. The deployed reader, schema, private storage and job
 runner determine compatibility. Tenant-owner export and authorized admission
-work with co-management disabled. Keep the source available and prevent
+work with co-management disabled. The destination is always created as the
+AlgaPSA product, even when the source tenant uses AlgaDesk. Keep the source available and prevent
 additional source writes during final cutover. The package is a snapshot and
 does not carry subsequent changes.
 
@@ -458,7 +459,10 @@ block transfer. Besides the product catalog, documents linked to a product and n
 recurring schedules, the writer declares each of these that holds rows:
 
 - contract line buckets, prepaid block configuration and issuances, unit pricing revisions and their
-  adjustments, service defaults, service rate tiers and staged price book rates
+  adjustments (per line and per client assignment), service defaults, service rate tiers and staged
+  price book rates
+- marketplace pricing policies with their assignments, decisions and publications, and the contract
+  quantity bindings, quantity applications and reconciliation issues that depend on them
 - discounts and their assignments
 - contract templates and contract line presets
 - ticket and project materials, and sales orders

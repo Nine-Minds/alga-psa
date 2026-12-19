@@ -2739,6 +2739,7 @@
       },
       "uncarriedAreas": {
         "contract_pricing": "Forfaits de contrat, échéanciers de blocs et tarifs unitaires",
+        "marketplace_pricing": "Règles de tarification du marketplace et liens de quantités des contrats",
         "discounts": "Remises",
         "contract_templates": "Modèles et préréglages de contrat",
         "materials": "Matériel des tickets et des projets",

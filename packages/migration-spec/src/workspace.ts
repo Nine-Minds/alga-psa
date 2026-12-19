@@ -1358,6 +1358,7 @@ export const AMP_WORKSPACE_FIELDS = {
     active: { kind: 'flag' },
     kind: { kind: 'text', required: true },
     days: { kind: 'integer', required: true },
+    position: { kind: 'integer' },
   },
   units_of_measure: {
     code: { kind: 'text', required: true },

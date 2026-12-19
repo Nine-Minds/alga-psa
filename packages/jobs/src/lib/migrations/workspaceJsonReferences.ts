@@ -60,13 +60,14 @@ const KEYS: Readonly<Record<string, AmpEntityType | null | 'text'>> = {
   document_id: 'documents',
   accepted_by: 'people',
   time_entry_ids: 'time_records',
-  // Emailed links, delivery claims, materials, sales orders and mid-period adjustments are not carried.
+  // Emailed links, delivery claims, materials, sales orders, quantity revisions and their mid-period adjustments are not carried.
   link_id: null,
   claim_id: null,
   material_ids: null,
   so_id: null,
   salesOrderId: null,
   adjustmentId: null,
+  revisionId: null,
   // Issued by the email provider, and by the quoting tool an order came from.
   message_id: 'text',
   external_quote_id: 'text',

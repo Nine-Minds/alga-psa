@@ -2739,6 +2739,7 @@
       },
       "uncarriedAreas": {
         "contract_pricing": "Pacchetti di contratto, pianificazioni dei blocchi e prezzi unitari",
+        "marketplace_pricing": "Regole di prezzo del marketplace e collegamenti alle quantità dei contratti",
         "discounts": "Sconti",
         "contract_templates": "Modelli e preimpostazioni di contratto",
         "materials": "Materiali di ticket e progetti",

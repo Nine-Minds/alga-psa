@@ -15,7 +15,14 @@ export const BLOCKING_AREAS = {
   contract_pricing: { label: 'Contract buckets, block schedules and unit pricing', tables: [
     'contract_line_buckets', 'contract_line_bucket_services', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
     'contract_line_service_defaults', 'contract_line_unit_pricing_revisions', 'contract_line_unit_pricing_revision_history',
-    'contract_recurring_unit_adjustments', 'service_rate_tiers', 'catalog_price_book_staged_prices'] },
+    'contract_recurring_unit_adjustments', 'contract_assignment_unit_pricing_revisions', 'contract_recurring_unit_adjustment_segments',
+    'service_rate_tiers', 'catalog_price_book_staged_prices'] },
+  // The feeds behind these are reconnected at the destination; the prices, quantities and billing holds decided from them are not.
+  marketplace_pricing: { label: 'Marketplace pricing rules and contract quantity links', tables: [
+    'marketplace_pricing_policies', 'marketplace_pricing_policy_versions', 'marketplace_pricing_policy_assignments',
+    'marketplace_pricing_decisions', 'marketplace_pricing_publications', 'marketplace_pricing_review_issues',
+    'marketplace_contract_item_bindings', 'marketplace_quantity_applications',
+    'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history'] },
   discounts: { label: 'Discounts', tables: ['discounts', 'contract_line_discounts', 'contract_discount_assignments'] },
   contract_templates: { label: 'Contract templates and presets', tables: [
     'contract_templates', 'contract_template_lines', 'contract_template_line_terms', 'contract_template_line_services',

@@ -1267,5 +1267,23 @@
       "F107"
     ],
     "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T134",
+    "description": "DB: custom payment terms arrive in the source's own order, which differs from their names' order.",
+    "implemented": true,
+    "featureIds": [
+      "F108"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T135",
+    "description": "DB: a per-assignment unit pricing revision, and on the Enterprise schema a marketplace pricing policy, refuse the transfer under the area that names them.",
+    "implemented": true,
+    "featureIds": [
+      "F109"
+    ],
+    "commitGroup": "transfer-billing-spec"
   }
 ]

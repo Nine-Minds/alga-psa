@@ -50,7 +50,9 @@ async function seed(tenant: string): Promise<Ids> {
   const insert = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant });
   await db('tenants').insert({ tenant, client_name: 'Billing detail', email: `owner-${tenant}@example.invalid`, product_code: 'psa' });
   await insert('users', { user_id: id.user, username: id.user, email: `${id.user}@example.invalid`, hashed_password: 'not-a-login', user_type: 'internal', is_inactive: false, first_name: 'Robin', last_name: 'Operator' });
-  await insert('tenant_payment_terms', { payment_term_id: id.term, name: 'Mid-month', kind: 'next_month_day', days: 15 });
+  await insert('tenant_payment_terms', { payment_term_id: id.term, name: 'Mid-month', kind: 'next_month_day', days: 15, sort_order: 2 });
+  // Listed first although its name sorts last.
+  await insert('tenant_payment_terms', { payment_term_id: randomUUID(), name: 'Net 75', kind: 'days', days: 75, sort_order: 1 });
   await insert('clients', { client_id: id.client, client_name: 'Customer', default_currency_code: 'USD', payment_terms: id.term,
     tax_id_number: 'TAX-42', tax_exemption_certificate: 'CERT-9', credit_limit: 250000 });
   await insert('client_billing_profiles', { billing_profile_id: id.profile, client_id: id.client, name: 'Head office', is_default: true, payment_terms: id.term });
@@ -249,7 +251,9 @@ describe('billing details of a full transfer', () => {
     for (const [table, column] of [['tickets', 'billing_profile_id'], ['assets', 'billing_profile_id'], ['projects', 'billing_profile_id'], ['client_locations', 'default_billing_profile_id']]) {
       expect((await own(table).first())[column], table).toBe(profile.billing_profile_id);
     }
-    const { findPaymentTerm } = await import('@alga-psa/shared/billingClients/tenantPaymentTerms');
+    const { findPaymentTerm, listPaymentTerms } = await import('@alga-psa/shared/billingClients/tenantPaymentTerms');
+    expect(await listPaymentTerms(db, target)).toEqual(await listPaymentTerms(db, source));
+    expect((await listPaymentTerms(db, target)).slice(-2).map(term => term.name)).toEqual(['Net 75', 'Mid-month']);
     expect(await findPaymentTerm(db, target, client.payment_terms)).toMatchObject({ name: 'Mid-month', rule: { days: 15 } });
     expect(time).toMatchObject({ contract_line_unresolved_reason: 'no_match', catalog_pricing_acknowledged_by: user.user_id });
     expect(service).toMatchObject({ unit_code: 'hour', cost: '4200', cost_currency: 'CAD', sku: 'SKU-Support hour' });
@@ -430,11 +434,17 @@ describe('billing details of a full transfer', () => {
       ['tax_rate_thresholds', () => db('tax_rate_thresholds').insert({ tax_rate_threshold_id: randomUUID(), tax_rate_id: id.rate, min_amount: 0, rate: 2 }), () => db('tax_rate_thresholds').where({ tax_rate_id: id.rate }).delete(), 'special_tax_rules'],
       ['vendor_bills', async () => { await add('vendors', { vendor_id: source, vendor_name: 'Distributor' }); await add('vendor_bills', { vendor_id: source, bill_number: 'B-1', bill_date: '2026-10-01' }); },
         async () => { await db('vendor_bills').where({ tenant: source }).delete(); await db('vendors').where({ tenant: source }).delete(); }, 'purchasing'],
+      ['contract_assignment_unit_pricing_revisions', () => add('contract_assignment_unit_pricing_revisions', { client_contract_id: id.assignment, contract_line_id: id.line, service_id: id.service, config_id: id.config, quantity: 5, effective_period_start: '2026-11-01' }),
+        () => db('contract_assignment_unit_pricing_revisions').where({ tenant: source }).delete(), 'contract_pricing'],
       // A column of a record whose other fields travel.
       ['invoice_charges', () => db('invoice_charges').where({ tenant: source, item_id: id.credit }).update({ adjustment_source_id: randomUUID() }), () => db('invoice_charges').where({ tenant: source }).update({ adjustment_source_id: null })],
       // An identity this build cannot place inside a document.
       ['quote_activities', () => db('quote_activities').where({ tenant: source }).update({ metadata: { shipment: randomUUID() } }), () => db('quote_activities').where({ tenant: source }).update({ metadata: {} })],
     ];
+    // Enterprise schema only.
+    if (await db.schema.hasTable('marketplace_pricing_policies')) {
+      unsupported.push(['marketplace_pricing_policies', () => add('marketplace_pricing_policies', { policy_key: 'margin', policy_name: 'Margin' }), () => db('marketplace_pricing_policies').where({ tenant: source }).delete(), 'marketplace_pricing']);
+    }
     for (const [entity, put, take, named] of unsupported) {
       await put();
       const { path, notes } = await exportPackage(source, `unsupported-${entity}`);

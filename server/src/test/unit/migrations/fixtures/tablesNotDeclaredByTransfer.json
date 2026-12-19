@@ -114,6 +114,7 @@
     "marketplace_stream_checkpoints",
     "marketplace_subject_mappings",
     "marketplace_supplier_offers",
+    "marketplace_workflow_occurrences",
     "tenant_external_entity_mappings",
     "tenant_external_systems"
   ],

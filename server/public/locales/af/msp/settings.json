@@ -2739,6 +2739,7 @@
       },
       "uncarriedAreas": {
         "contract_pricing": "Kontrakbondels, blokskedules en eenheidspryse",
+        "marketplace_pricing": "Marketplace-prysreëls en hoeveelheidskoppelings vir kontrakte",
         "discounts": "Afslag",
         "contract_templates": "Kontraksjablone en voorafinstellings",
         "materials": "Kaartjie- en projekmateriaal",

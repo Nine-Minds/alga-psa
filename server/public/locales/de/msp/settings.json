@@ -2739,6 +2739,7 @@
       },
       "uncarriedAreas": {
         "contract_pricing": "Vertragskontingente, Blockpläne und Stückpreise",
+        "marketplace_pricing": "Marketplace-Preisregeln und Mengenverknüpfungen von Verträgen",
         "discounts": "Rabatte",
         "contract_templates": "Vertragsvorlagen und Voreinstellungen",
         "materials": "Ticket- und Projektmaterial",
