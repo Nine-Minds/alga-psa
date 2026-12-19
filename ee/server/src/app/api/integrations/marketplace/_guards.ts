@@ -171,16 +171,16 @@ export async function requireMarketplaceBillingAccess(
     );
   }
 
-  const [canReadBilling, canReadInvoice, canUpdateBilling, canUpdateContracts] =
+  const [canReadBilling, canReadInvoice, canUpdateBilling, canUpdateInvoice] =
     await Promise.all([
       hasPermission(user, 'billing', 'read'),
       hasPermission(user, 'invoice', 'read'),
       hasPermission(user, 'billing', 'update'),
-      hasPermission(user, 'client_contracts', 'update'),
+      hasPermission(user, 'invoice', 'update'),
     ]);
 
   const canRead = canReadBilling || canReadInvoice;
-  const canMutate = canUpdateBilling || canUpdateContracts;
+  const canMutate = canUpdateBilling || canUpdateInvoice;
 
   if (requiredPermission === 'read' && !canRead) {
     return NextResponse.json(
@@ -198,7 +198,7 @@ export async function requireMarketplaceBillingAccess(
       {
         success: false,
         code: 'forbidden',
-        error: 'Forbidden: insufficient permissions (billing:update or client_contracts:update required)',
+        error: 'Forbidden: insufficient permissions (billing:update or invoice:update required)',
       },
       { status: 403 }
     );

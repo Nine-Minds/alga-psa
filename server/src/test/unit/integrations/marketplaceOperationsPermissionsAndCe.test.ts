@@ -528,4 +528,25 @@ describe('S16 Marketplace API Permissions, Secret Safety, and CE Inertness', () 
     expect(middlewareSrc).toContain("'/api/integrations/marketplace/'");
     expect(middlewareSrc).toContain("'/api/billing/marketplace/'");
   });
+
+  it('permits billing mutations with catalog invoice:update and never checks undeclared client_contracts:update', async () => {
+    getCurrentUserMock.mockResolvedValue(MSP_ADMIN);
+    hasPermissionMock.mockImplementation(async (_u, resource: string, action: string) => {
+      return resource === 'invoice' && action === 'update';
+    });
+
+    opsMocks.acknowledgeMarketplaceBillingIssue.mockResolvedValue({
+      issue: { issue_id: ISSUE_ID, status: 'acknowledged' },
+      historyEntry: { event_type: 'acknowledged' },
+    });
+
+    const res = await acknowledgeIssue(
+      jsonRequest('http://localhost/api/billing/marketplace/issues/i/acknowledge', {
+        reason: 'Invoice update permission is catalog-declared',
+      }),
+      { params: Promise.resolve({ issueId: ISSUE_ID }) }
+    );
+    expect(res.status).toBe(200);
+    expect(hasPermissionMock).not.toHaveBeenCalledWith(expect.anything(), 'client_contracts', expect.anything());
+  });
 });

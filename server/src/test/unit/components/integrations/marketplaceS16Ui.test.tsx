@@ -162,7 +162,7 @@ describe('S16 Feature-Flag & Edition Gating (Integration Settings & Billing Dash
       { resource: 'billing', action: 'read', granted: true },
       { resource: 'invoice', action: 'read', granted: true },
       { resource: 'billing', action: 'update', granted: true },
-      { resource: 'client_contracts', action: 'update', granted: true },
+      { resource: 'invoice', action: 'update', granted: true },
     ]);
   });
 

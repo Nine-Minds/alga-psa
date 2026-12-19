@@ -25,7 +25,7 @@ const MARKETPLACE_BILLING_PERMISSION_CHECKS = [
   { resource: 'billing', action: 'read' },
   { resource: 'invoice', action: 'read' },
   { resource: 'billing', action: 'update' },
-  { resource: 'client_contracts', action: 'update' },
+  { resource: 'invoice', action: 'update' },
 ] as const;
 
 /**
@@ -61,7 +61,7 @@ export function useMarketplaceBillingPermission(
 
         setState({
           canView: has('billing', 'read') || has('invoice', 'read'),
-          canMutate: has('billing', 'update') || has('client_contracts', 'update'),
+          canMutate: has('billing', 'update') || has('invoice', 'update'),
           loaded: true,
         });
       })
