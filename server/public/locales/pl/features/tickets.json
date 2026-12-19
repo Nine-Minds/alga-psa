@@ -2468,7 +2468,11 @@
         "response_state": "status odpowiedzi",
         "closed_at": "data zamknięcia",
         "closed_by": "zamknięte przez",
-        "url": "URL"
+        "url": "URL",
+        "location": "lokalizacja",
+        "itil_impact": "wpływ ITIL",
+        "itil_urgency": "pilność ITIL",
+        "description": "opis"
       },
       "event": {
         "created": "utworzono",
@@ -2496,7 +2500,11 @@
         "close_rules_overridden": "nadpisano reguły zamykania",
         "close_rules_bypassed": "pominięto reguły zamykania",
         "auto_close_warning_sent": "wysłano ostrzeżenie o automatycznym zamknięciu",
-        "bundle_child_added": "dodano zgłoszenie podrzędne do pakietu"
+        "bundle_child_added": "dodano zgłoszenie podrzędne do pakietu",
+        "watcher_added": "dodano obserwującego",
+        "watcher_paused": "wstrzymano obserwującego",
+        "watcher_resumed": "wznowiono obserwującego",
+        "watcher_removed": "usunięto obserwującego"
       },
       "filterEverything": "Wszystko",
       "filterReplies": "Odpowiedzi",
@@ -2543,7 +2551,14 @@
       "showAllActivity": "Pokaż całą aktywność",
       "collapseActivity": "Zwiń starszą aktywność",
       "replyingToComment": "Odpowiedź dla {{name}}",
-      "createdFromTemplate": "{{actor}} utworzył(a) to zgłoszenie z szablonu „{{name}}”"
+      "createdFromTemplate": "{{actor}} utworzył(a) to zgłoszenie z szablonu „{{name}}”",
+      "watcherAdded": "{{actor}} dodał(a) {{watcher}} do listy obserwujących",
+      "watcherPaused": "{{actor}} wstrzymał(a) {{watcher}} na liście obserwujących",
+      "watcherResumed": "{{actor}} wznowił(a) {{watcher}} na liście obserwujących",
+      "watcherRemoved": "{{actor}} usunął(-ęła) {{watcher}} z listy obserwujących",
+      "watcherFallback": "obserwujący",
+      "descriptionEdited": "{{actor}} edytował(a) opis",
+      "fieldChangedPlain": "zmieniono {{field}}"
     },
     "board": {
       "conversation": "Rozmowa",
@@ -3468,7 +3483,11 @@
       "closedAt": "data zamknięcia",
       "closedBy": "osoba zamykająca",
       "title": "tytuł",
-      "url": "URL"
+      "url": "URL",
+      "location": "lokalizacja",
+      "itilImpact": "wpływ ITIL",
+      "itilUrgency": "pilność ITIL",
+      "description": "opis"
     },
     "externalSystemFallback": "systemem zewnętrznym",
     "annotation": {
@@ -3517,7 +3536,13 @@
       "externalLinkAdded": "{{actor}}: dodano powiązanie z {{reference}}",
       "externalLinkUpdated": "{{actor}}: zaktualizowano powiązanie z {{reference}}",
       "externalLinkRemoved": "{{actor}}: usunięto powiązanie z {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} edytował(a) opis",
+      "watcherFallback": "obserwujący",
+      "watcherAdded": "{{actor}} dodał(a) {{watcher}} do listy obserwujących",
+      "watcherPaused": "{{actor}} wstrzymał(a) {{watcher}} na liście obserwujących",
+      "watcherResumed": "{{actor}} wznowił(a) {{watcher}} na liście obserwujących",
+      "watcherRemoved": "{{actor}} usunął(-ęła) {{watcher}} z listy obserwujących"
     },
     "comment": {
       "added": "Dodano komentarz",
@@ -3602,7 +3627,9 @@
     "boardFieldAdjusted": {
       "none": "brak",
       "unknownValue": "wartość, która już nie istnieje"
-    }
+    },
+    "fieldCleared": "wyczyszczono {{field}}",
+    "fieldChangedPlain": "zmieniono {{field}}"
   },
   "bundle": {
     "toggleChildren": "Pokaż lub ukryj zgłoszenia podrzędne pakietu",

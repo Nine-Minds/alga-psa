@@ -260,6 +260,36 @@ describe('auto-close engine', () => {
     expect(await getState(fixture, ticketId)).toBeUndefined();
   });
 
+  it('T030c: watcher events do not push the close back; a description edit does', async () => {
+    await insertAutoCloseRule(fixture);
+    const ticketId = await insertStaleTicket(fixture, 3); // idle 3d of 5d
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    const initial = new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime();
+
+    const audit = (eventType: string, changes: Record<string, unknown> = {}) =>
+      scopedDbFor(fixture.tenantId).table('ticket_audit_logs').insert({
+        tenant: fixture.tenantId,
+        ticket_id: ticketId,
+        event_type: eventType,
+        entity_type: 'ticket',
+        actor_type: 'user',
+        source: 'ui',
+        occurred_at: db.fn.now(),
+        changes: JSON.stringify(changes),
+        details: '{}',
+      });
+
+    for (const eventType of ['TICKET_WATCHER_ADDED', 'TICKET_WATCHER_PAUSED', 'TICKET_WATCHER_RESUMED', 'TICKET_WATCHER_REMOVED']) {
+      await audit(eventType);
+    }
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect(new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime()).toBe(initial);
+
+    await audit('TICKET_UPDATED', { description: { old: null, new: null, redacted: true } });
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect(new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime()).toBeGreaterThan(initial);
+  });
+
   it('T031: the warning sends once inside the window with audit and stamp', async () => {
     await insertAutoCloseRule(fixture, { warning_days_before: 2 });
     const warnTicket = await insertStaleTicket(fixture, 4); // closes in ~1d → inside 2d warning window

@@ -2312,7 +2312,11 @@
         "response_state": "antwortstatus",
         "closed_at": "abschlussdatum",
         "closed_by": "geschlossen von",
-        "url": "URL"
+        "url": "URL",
+        "location": "Standort",
+        "itil_impact": "ITIL-Auswirkung",
+        "itil_urgency": "ITIL-Dringlichkeit",
+        "description": "Beschreibung"
       },
       "event": {
         "created": "erstellt",
@@ -2340,7 +2344,11 @@
         "close_rules_overridden": "schließregeln außer kraft gesetzt",
         "close_rules_bypassed": "schließregeln umgangen",
         "auto_close_warning_sent": "automatische schließwarnung gesendet",
-        "bundle_child_added": "bündel-unterticket hinzugefügt"
+        "bundle_child_added": "bündel-unterticket hinzugefügt",
+        "watcher_added": "Beobachter hinzugefügt",
+        "watcher_paused": "Beobachter pausiert",
+        "watcher_resumed": "Beobachter fortgesetzt",
+        "watcher_removed": "Beobachter entfernt"
       },
       "filterEverything": "Alles",
       "filterReplies": "Antworten",
@@ -2387,7 +2395,14 @@
       "showAllActivity": "Alle Aktivitäten anzeigen",
       "collapseActivity": "Ältere Aktivitäten einklappen",
       "replyingToComment": "Antwort an {{name}}",
-      "createdFromTemplate": "{{actor}} hat dieses Ticket aus der Vorlage „{{name}}“ erstellt"
+      "createdFromTemplate": "{{actor}} hat dieses Ticket aus der Vorlage „{{name}}“ erstellt",
+      "watcherAdded": "{{actor}} hat {{watcher}} zur Beobachterliste hinzugefügt",
+      "watcherPaused": "{{actor}} hat {{watcher}} auf der Beobachterliste pausiert",
+      "watcherResumed": "{{actor}} hat {{watcher}} auf der Beobachterliste fortgesetzt",
+      "watcherRemoved": "{{actor}} hat {{watcher}} von der Beobachterliste entfernt",
+      "watcherFallback": "ein Beobachter",
+      "descriptionEdited": "{{actor}} hat die Beschreibung bearbeitet",
+      "fieldChangedPlain": "{{field}} geändert"
     },
     "board": {
       "conversation": "Unterhaltung",
@@ -3300,7 +3315,11 @@
       "closedAt": "Geschlossen am",
       "closedBy": "Geschlossen von",
       "title": "Titel",
-      "url": "URL"
+      "url": "URL",
+      "location": "Standort",
+      "itilImpact": "ITIL-Auswirkung",
+      "itilUrgency": "ITIL-Dringlichkeit",
+      "description": "Beschreibung"
     },
     "externalSystemFallback": "ein externes System",
     "annotation": {
@@ -3349,7 +3368,13 @@
       "externalLinkAdded": "{{actor}} hat {{reference}} verknüpft",
       "externalLinkUpdated": "{{actor}} hat die Verknüpfung zu {{reference}} aktualisiert",
       "externalLinkRemoved": "{{actor}} hat die Verknüpfung zu {{reference}} entfernt",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} hat die Beschreibung bearbeitet",
+      "watcherFallback": "ein Beobachter",
+      "watcherAdded": "{{actor}} hat {{watcher}} zur Beobachterliste hinzugefügt",
+      "watcherPaused": "{{actor}} hat {{watcher}} auf der Beobachterliste pausiert",
+      "watcherResumed": "{{actor}} hat {{watcher}} auf der Beobachterliste fortgesetzt",
+      "watcherRemoved": "{{actor}} hat {{watcher}} von der Beobachterliste entfernt"
     },
     "comment": {
       "added": "Kommentar hinzugefügt",
@@ -3434,7 +3459,9 @@
     "boardFieldAdjusted": {
       "none": "keiner",
       "unknownValue": "ein Wert, der nicht mehr existiert"
-    }
+    },
+    "fieldCleared": "{{field}} geleert",
+    "fieldChangedPlain": "{{field}} geändert"
   },
   "bundle": {
     "toggleChildren": "Untertickets des Bündels ein-/ausblenden",

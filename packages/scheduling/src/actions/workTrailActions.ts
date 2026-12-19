@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { createTenantKnex, resolveUserTimeZone, tenantDb } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { TICKET_WATCHER_ACTIVITY_EVENTS } from '@alga-psa/shared/lib/ticketActivity';
 import { assertCanActOnBehalf } from './timeEntryDelegationAuth';
 import { timeSheetActionErrorFrom, type TimeSheetActionError } from './timeSheetActionErrors';
 import {
@@ -73,6 +74,8 @@ async function loadSuggestions(
   const touches = await auditQuery
     .where('ticket_audit_logs.actor_type', 'user')
     .where('ticket_audit_logs.actor_user_id', userId)
+    // Managing watchers is not billable work.
+    .whereNotIn('ticket_audit_logs.event_type', [...TICKET_WATCHER_ACTIVITY_EVENTS])
     .where('ticket_audit_logs.occurred_at', '>=', fromInstant)
     .where('ticket_audit_logs.occurred_at', '<', toInstant)
     .orderBy('ticket_audit_logs.occurred_at', 'asc')

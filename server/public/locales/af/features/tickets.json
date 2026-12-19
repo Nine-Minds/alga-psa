@@ -2458,7 +2458,11 @@
         "response_state": "antwoordstatus",
         "closed_at": "sluitingsdatum",
         "closed_by": "gesluit deur",
-        "url": "URL"
+        "url": "URL",
+        "location": "ligging",
+        "itil_impact": "ITIL-impak",
+        "itil_urgency": "ITIL-dringendheid",
+        "description": "beskrywing"
       },
       "event": {
         "created": "geskep",
@@ -2486,7 +2490,11 @@
         "close_rules_overridden": "sluitingsreëls tersyde gestel",
         "close_rules_bypassed": "sluitingsreëls omseil",
         "auto_close_warning_sent": "waarskuwing oor outomatiese sluiting gestuur",
-        "bundle_child_added": "ondergeskikte ondersteuningskaartjie by bundel gevoeg"
+        "bundle_child_added": "ondergeskikte ondersteuningskaartjie by bundel gevoeg",
+        "watcher_added": "dopgehouer bygevoeg",
+        "watcher_paused": "dopgehouer gestaak",
+        "watcher_resumed": "dopgehouer hervat",
+        "watcher_removed": "dopgehouer verwyder"
       },
       "filterEverything": "Alles",
       "filterReplies": "Antwoorde",
@@ -2533,7 +2541,14 @@
       "showAllActivity": "Wys alle aktiwiteit",
       "collapseActivity": "Vou ouer aktiwiteit in",
       "replyingToComment": "Antwoord aan {{name}}",
-      "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{name}}” geskep."
+      "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{name}}” geskep.",
+      "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
+      "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
+      "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
+      "watcherFallback": "'n dopgehouer",
+      "descriptionEdited": "{{actor}} het die beskrywing gewysig",
+      "fieldChangedPlain": "het {{field}} gewysig"
     },
     "board": {
       "conversation": "Gesprek",
@@ -3446,7 +3461,11 @@
       "closedAt": "sluitingstyd",
       "closedBy": "gesluit deur",
       "title": "titel",
-      "url": "URL"
+      "url": "URL",
+      "location": "ligging",
+      "itilImpact": "ITIL-impak",
+      "itilUrgency": "ITIL-dringendheid",
+      "description": "beskrywing"
     },
     "externalSystemFallback": "’n eksterne stelsel",
     "annotation": {
@@ -3495,7 +3514,13 @@
       "externalLinkAdded": "{{actor}} het {{reference}} gekoppel.",
       "externalLinkUpdated": "{{actor}} het die skakel na {{reference}} bygewerk.",
       "externalLinkRemoved": "{{actor}} het {{reference}} ontkoppel.",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} het die beskrywing gewysig",
+      "watcherFallback": "'n dopgehouer",
+      "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
+      "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
+      "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder"
     },
     "comment": {
       "added": "Opmerking bygevoeg",
@@ -3580,7 +3605,9 @@
     "boardFieldAdjusted": {
       "none": "Geen",
       "unknownValue": "’n waarde wat nie meer bestaan nie"
-    }
+    },
+    "fieldCleared": "het {{field}} uitgevee",
+    "fieldChangedPlain": "het {{field}} gewysig"
   },
   "bundle": {
     "toggleChildren": "Wys of versteek ondergeskikte ondersteuningskaartjies",

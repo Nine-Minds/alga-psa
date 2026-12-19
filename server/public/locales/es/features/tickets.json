@@ -2458,7 +2458,11 @@
         "response_state": "estado de respuesta",
         "closed_at": "fecha de cierre",
         "closed_by": "cerrado por",
-        "url": "URL"
+        "url": "URL",
+        "location": "ubicación",
+        "itil_impact": "impacto ITIL",
+        "itil_urgency": "urgencia ITIL",
+        "description": "descripción"
       },
       "event": {
         "created": "creado",
@@ -2486,7 +2490,11 @@
         "close_rules_overridden": "reglas de cierre anuladas",
         "close_rules_bypassed": "reglas de cierre omitidas",
         "auto_close_warning_sent": "aviso de cierre automático enviado",
-        "bundle_child_added": "ticket secundario agregado al paquete"
+        "bundle_child_added": "ticket secundario agregado al paquete",
+        "watcher_added": "seguidor añadido",
+        "watcher_paused": "seguidor en pausa",
+        "watcher_resumed": "seguidor reanudado",
+        "watcher_removed": "seguidor quitado"
       },
       "filterEverything": "Todo",
       "filterReplies": "Respuestas",
@@ -2533,7 +2541,14 @@
       "showAllActivity": "Mostrar toda la actividad",
       "collapseActivity": "Contraer actividad anterior",
       "replyingToComment": "Respondiendo a {{name}}",
-      "createdFromTemplate": "{{actor}} creó este ticket desde la plantilla \"{{name}}\""
+      "createdFromTemplate": "{{actor}} creó este ticket desde la plantilla \"{{name}}\"",
+      "watcherAdded": "{{actor}} añadió a {{watcher}} a la lista de seguimiento",
+      "watcherPaused": "{{actor}} pausó a {{watcher}} en la lista de seguimiento",
+      "watcherResumed": "{{actor}} reanudó a {{watcher}} en la lista de seguimiento",
+      "watcherRemoved": "{{actor}} quitó a {{watcher}} de la lista de seguimiento",
+      "watcherFallback": "un seguidor",
+      "descriptionEdited": "{{actor}} editó la descripción",
+      "fieldChangedPlain": "cambió {{field}}"
     },
     "board": {
       "conversation": "Conversación",
@@ -3446,7 +3461,11 @@
       "closedAt": "fecha de cierre",
       "closedBy": "cerrado por",
       "title": "título",
-      "url": "URL"
+      "url": "URL",
+      "location": "ubicación",
+      "itilImpact": "impacto ITIL",
+      "itilUrgency": "urgencia ITIL",
+      "description": "descripción"
     },
     "externalSystemFallback": "un sistema externo",
     "annotation": {
@@ -3495,7 +3514,13 @@
       "externalLinkAdded": "{{actor}} vinculó {{reference}}",
       "externalLinkUpdated": "{{actor}} actualizó el vínculo de {{reference}}",
       "externalLinkRemoved": "{{actor}} desvinculó {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} editó la descripción",
+      "watcherFallback": "un seguidor",
+      "watcherAdded": "{{actor}} añadió a {{watcher}} a la lista de seguimiento",
+      "watcherPaused": "{{actor}} pausó a {{watcher}} en la lista de seguimiento",
+      "watcherResumed": "{{actor}} reanudó a {{watcher}} en la lista de seguimiento",
+      "watcherRemoved": "{{actor}} quitó a {{watcher}} de la lista de seguimiento"
     },
     "comment": {
       "added": "Comentario agregado",
@@ -3580,7 +3605,9 @@
     "boardFieldAdjusted": {
       "none": "ninguno",
       "unknownValue": "un valor que ya no existe"
-    }
+    },
+    "fieldCleared": "borró {{field}}",
+    "fieldChangedPlain": "cambió {{field}}"
   },
   "bundle": {
     "toggleChildren": "Mostrar u ocultar tickets hijos de la agrupación",

@@ -2458,7 +2458,11 @@
         "response_state": "reactiestatus",
         "closed_at": "afsluitdatum",
         "closed_by": "afgesloten door",
-        "url": "URL"
+        "url": "URL",
+        "location": "locatie",
+        "itil_impact": "ITIL-impact",
+        "itil_urgency": "ITIL-urgentie",
+        "description": "beschrijving"
       },
       "event": {
         "created": "aangemaakt",
@@ -2486,7 +2490,11 @@
         "close_rules_overridden": "afsluitregels overschreven",
         "close_rules_bypassed": "afsluitregels omzeild",
         "auto_close_warning_sent": "waarschuwing voor automatisch afsluiten verzonden",
-        "bundle_child_added": "onderliggend ticket toegevoegd aan bundel"
+        "bundle_child_added": "onderliggend ticket toegevoegd aan bundel",
+        "watcher_added": "volger toegevoegd",
+        "watcher_paused": "volger gepauzeerd",
+        "watcher_resumed": "volger hervat",
+        "watcher_removed": "volger verwijderd"
       },
       "filterEverything": "Alles",
       "filterReplies": "Reacties",
@@ -2533,7 +2541,14 @@
       "showAllActivity": "Alle activiteit tonen",
       "collapseActivity": "Oudere activiteit inklappen",
       "replyingToComment": "Reageren op {{name}}",
-      "createdFromTemplate": "{{actor}} heeft dit ticket gemaakt uit sjabloon \"{{name}}\""
+      "createdFromTemplate": "{{actor}} heeft dit ticket gemaakt uit sjabloon \"{{name}}\"",
+      "watcherAdded": "{{actor}} heeft {{watcher}} toegevoegd aan de volglijst",
+      "watcherPaused": "{{actor}} heeft {{watcher}} op de volglijst gepauzeerd",
+      "watcherResumed": "{{actor}} heeft {{watcher}} op de volglijst hervat",
+      "watcherRemoved": "{{actor}} heeft {{watcher}} van de volglijst verwijderd",
+      "watcherFallback": "een volger",
+      "descriptionEdited": "{{actor}} heeft de beschrijving bewerkt",
+      "fieldChangedPlain": "{{field}} gewijzigd"
     },
     "board": {
       "conversation": "Gesprek",
@@ -3446,7 +3461,11 @@
       "closedAt": "gesloten op",
       "closedBy": "gesloten door",
       "title": "titel",
-      "url": "URL"
+      "url": "URL",
+      "location": "locatie",
+      "itilImpact": "ITIL-impact",
+      "itilUrgency": "ITIL-urgentie",
+      "description": "beschrijving"
     },
     "externalSystemFallback": "een extern systeem",
     "annotation": {
@@ -3495,7 +3514,13 @@
       "externalLinkAdded": "{{actor}} heeft {{reference}} gekoppeld",
       "externalLinkUpdated": "{{actor}} heeft de koppeling met {{reference}} bijgewerkt",
       "externalLinkRemoved": "{{actor}} heeft {{reference}} ontkoppeld",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} heeft de beschrijving bewerkt",
+      "watcherFallback": "een volger",
+      "watcherAdded": "{{actor}} heeft {{watcher}} toegevoegd aan de volglijst",
+      "watcherPaused": "{{actor}} heeft {{watcher}} op de volglijst gepauzeerd",
+      "watcherResumed": "{{actor}} heeft {{watcher}} op de volglijst hervat",
+      "watcherRemoved": "{{actor}} heeft {{watcher}} van de volglijst verwijderd"
     },
     "comment": {
       "added": "Opmerking toegevoegd",
@@ -3580,7 +3605,9 @@
     "boardFieldAdjusted": {
       "none": "geen",
       "unknownValue": "een waarde die niet meer bestaat"
-    }
+    },
+    "fieldCleared": "{{field}} gewist",
+    "fieldChangedPlain": "{{field}} gewijzigd"
   },
   "bundle": {
     "toggleChildren": "Onderliggende tickets van de bundel tonen of verbergen",

@@ -12,6 +12,7 @@ import {
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
+  TICKET_WATCHER_ACTIVITY_EVENTS,
 } from '@alga-psa/shared/lib/ticketActivity';
 
 /**
@@ -45,6 +46,8 @@ const NON_ACTIVITY_AUDIT_EVENTS = [
   TICKET_ACTIVITY_EVENT.AUTO_CLOSE_WARNING_SENT,
   TICKET_ACTIVITY_EVENT.CLOSE_RULES_BYPASSED,
   TICKET_ACTIVITY_EVENT.CLOSE_RULES_OVERRIDDEN,
+  // Managing who is copied on a ticket is not work on it.
+  ...TICKET_WATCHER_ACTIVITY_EVENTS,
 ];
 
 /**

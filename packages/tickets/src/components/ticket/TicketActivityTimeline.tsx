@@ -41,6 +41,7 @@ import type {
 } from '@alga-psa/shared/lib/ticketActivity';
 
 import { useTicketDataSource } from './TicketDataSourceContext';
+import { describeFieldChangeValue, watcherDisplay, type TimelineFieldChange } from './timelineFieldValue';
 
 interface TicketActivityTimelineProps {
   ticketId: string;
@@ -144,15 +145,26 @@ function fieldLabel(field: string, t: TimelineT): string {
       return t('activityTimeline.fields.title', { defaultValue: 'title' });
     case 'url':
       return t('activityTimeline.fields.url', { defaultValue: 'URL' });
+    case 'location_id':
+      return t('activityTimeline.fields.location', { defaultValue: 'location' });
+    case 'itil_impact':
+      return t('activityTimeline.fields.itilImpact', { defaultValue: 'ITIL impact' });
+    case 'itil_urgency':
+      return t('activityTimeline.fields.itilUrgency', { defaultValue: 'ITIL urgency' });
+    case 'description':
+      return t('activityTimeline.fields.description', { defaultValue: 'description' });
     default:
       return field;
   }
 }
 
-function changeLine(field: string, change: { old?: unknown; new?: unknown; oldLabel?: string | null; newLabel?: string | null }, t: TimelineT): string {
-  const oldVal = change.oldLabel ?? (change.old == null ? '∅' : String(change.old));
-  const newVal = change.newLabel ?? (change.new == null ? '∅' : String(change.new));
-  return `${fieldLabel(field, t)}: ${oldVal} → ${newVal}`;
+function changeLine(field: string, change: TimelineFieldChange, t: TimelineT): string {
+  const name = fieldLabel(field, t);
+  if (field === 'description') return name;
+  const text = describeFieldChangeValue(field, change);
+  if (text.kind === 'value') return `${name}: ${text.from ?? '∅'} → ${text.to}`;
+  if (text.kind === 'cleared') return t('activityTimeline.fieldCleared', { defaultValue: 'cleared {{field}}', field: name });
+  return t('activityTimeline.fieldChangedPlain', { defaultValue: 'changed {{field}}', field: name });
 }
 
 function eventIcon(eventType: string): React.ReactElement {
@@ -407,12 +419,32 @@ function describeActivity(
       };
     }
     case 'TICKET_UPDATED': {
-      const fields = Object.keys(activity.changes ?? {});
+      const changes = activity.changes ?? {};
+      const fields = Object.keys(changes);
+      if (fields.length === 1 && fields[0] === 'description') {
+        return { title: t('activityTimeline.events.descriptionEdited', { defaultValue: '{{actor}} edited the description', actor }), annotation };
+      }
       return {
         title: t('activityTimeline.events.updated', { defaultValue: '{{actor}} updated the ticket', actor }),
         annotation,
-        subtitle: fields.length > 0 ? fields.map((field) => fieldLabel(field, t)).join(', ') : undefined,
+        subtitle: fields.length > 0 ? fields.map((field) => changeLine(field, changes[field]!, t)).join(' · ') : undefined,
       };
+    }
+    case 'TICKET_WATCHER_ADDED':
+    case 'TICKET_WATCHER_PAUSED':
+    case 'TICKET_WATCHER_RESUMED':
+    case 'TICKET_WATCHER_REMOVED': {
+      const watcher = watcherDisplay(activity.details) ?? t('activityTimeline.events.watcherFallback', { defaultValue: 'a watcher' });
+      switch (activity.event_type) {
+        case 'TICKET_WATCHER_ADDED':
+          return { title: t('activityTimeline.events.watcherAdded', { defaultValue: '{{actor}} added {{watcher}} to the watch list', actor, watcher }) };
+        case 'TICKET_WATCHER_PAUSED':
+          return { title: t('activityTimeline.events.watcherPaused', { defaultValue: '{{actor}} paused {{watcher}} on the watch list', actor, watcher }) };
+        case 'TICKET_WATCHER_RESUMED':
+          return { title: t('activityTimeline.events.watcherResumed', { defaultValue: '{{actor}} resumed {{watcher}} on the watch list', actor, watcher }) };
+        default:
+          return { title: t('activityTimeline.events.watcherRemoved', { defaultValue: '{{actor}} removed {{watcher}} from the watch list', actor, watcher }) };
+      }
     }
     case 'TICKET_EXTERNAL_LINK_ADDED':
       return { title: t('activityTimeline.events.externalLinkAdded', { defaultValue: '{{actor}} linked {{reference}}', actor, reference: externalLinkReference(activity, t) }) };

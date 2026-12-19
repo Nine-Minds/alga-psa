@@ -2458,7 +2458,11 @@
         "response_state": "〖řḗşƥȯƞşḗ şŧȧŧḗ ······〗",
         "closed_at": "〖ƈŀȯşḗḓ ḓȧŧḗ ·····〗",
         "closed_by": "〖ƈŀȯşḗḓ ƀẏ ····〗",
-        "url": "〖ŬŘĿ ··〗"
+        "url": "〖ŬŘĿ ··〗",
+        "location": "〖ŀȯƈȧŧīȯƞ ····〗",
+        "itil_impact": "〖ĪŦĪĿ īḿƥȧƈŧ ·····〗",
+        "itil_urgency": "〖ĪŦĪĿ ŭřɠḗƞƈẏ ·····〗",
+        "description": "〖ḓḗşƈřīƥŧīȯƞ ·····〗"
       },
       "event": {
         "created": "〖ƈřḗȧŧḗḓ ···〗",
@@ -2486,7 +2490,11 @@
         "close_rules_overridden": "〖ƈŀȯşḗ řŭŀḗş ȯṽḗřřīḓḓḗƞ ·········〗",
         "close_rules_bypassed": "〖ƈŀȯşḗ řŭŀḗş ƀẏƥȧşşḗḓ ········〗",
         "auto_close_warning_sent": "〖ȧŭŧȯ-ƈŀȯşḗ ẇȧřƞīƞɠ şḗƞŧ ··········〗",
-        "bundle_child_added": "〖ƀŭƞḓŀḗ ƈħīŀḓ ȧḓḓḗḓ ········〗"
+        "bundle_child_added": "〖ƀŭƞḓŀḗ ƈħīŀḓ ȧḓḓḗḓ ········〗",
+        "watcher_added": "〖ẇȧŧƈħḗř ȧḓḓḗḓ ······〗",
+        "watcher_paused": "〖ẇȧŧƈħḗř ƥȧŭşḗḓ ······〗",
+        "watcher_resumed": "〖ẇȧŧƈħḗř řḗşŭḿḗḓ ······〗",
+        "watcher_removed": "〖ẇȧŧƈħḗř řḗḿȯṽḗḓ ······〗"
       },
       "filterEverything": "〖Ḗṽḗřẏŧħīƞɠ ····〗",
       "filterReplies": "〖Řḗƥŀīḗş ···〗",
@@ -2533,7 +2541,14 @@
       "showAllActivity": "〖Şħȯẇ ȧŀŀ ȧƈŧīṽīŧẏ ·······〗",
       "collapseActivity": "〖Ƈȯŀŀȧƥşḗ ȯŀḓḗř ȧƈŧīṽīŧẏ ··········〗",
       "replyingToComment": "〖Řḗƥŀẏīƞɠ ŧȯ {{name}} ········〗",
-      "createdFromTemplate": "〖{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ƒřȯḿ ŧḗḿƥŀȧŧḗ \"{{name}}\" ······················〗"
+      "createdFromTemplate": "〖{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ƒřȯḿ ŧḗḿƥŀȧŧḗ \"{{name}}\" ······················〗",
+      "watcherAdded": "〖{{actor}} ȧḓḓḗḓ {{watcher}} ŧȯ ŧħḗ ẇȧŧƈħ ŀīşŧ ··················〗",
+      "watcherPaused": "〖{{actor}} ƥȧŭşḗḓ {{watcher}} ȯƞ ŧħḗ ẇȧŧƈħ ŀīşŧ ···················〗",
+      "watcherResumed": "〖{{actor}} řḗşŭḿḗḓ {{watcher}} ȯƞ ŧħḗ ẇȧŧƈħ ŀīşŧ ···················〗",
+      "watcherRemoved": "〖{{actor}} řḗḿȯṽḗḓ {{watcher}} ƒřȯḿ ŧħḗ ẇȧŧƈħ ŀīşŧ ····················〗",
+      "watcherFallback": "〖ȧ ẇȧŧƈħḗř ····〗",
+      "descriptionEdited": "〖{{actor}} ḗḓīŧḗḓ ŧħḗ ḓḗşƈřīƥŧīȯƞ ·············〗",
+      "fieldChangedPlain": "〖ƈħȧƞɠḗḓ {{field}} ·······〗"
     },
     "board": {
       "conversation": "〖Ƈȯƞṽḗřşȧŧīȯƞ ·····〗",
@@ -3446,7 +3461,11 @@
       "closedAt": "〖ƈŀȯşḗḓ-ȧŧ ····〗",
       "closedBy": "〖ƈŀȯşḗḓ-ƀẏ ····〗",
       "title": "〖ŧīŧŀḗ ··〗",
-      "url": "〖ŬŘĿ ··〗"
+      "url": "〖ŬŘĿ ··〗",
+      "location": "〖ŀȯƈȧŧīȯƞ ····〗",
+      "itilImpact": "〖ĪŦĪĿ īḿƥȧƈŧ ·····〗",
+      "itilUrgency": "〖ĪŦĪĿ ŭřɠḗƞƈẏ ·····〗",
+      "description": "〖ḓḗşƈřīƥŧīȯƞ ·····〗"
     },
     "externalSystemFallback": "〖ȧƞ ḗẋŧḗřƞȧŀ şẏşŧḗḿ ········〗",
     "annotation": {
@@ -3495,7 +3514,13 @@
       "externalLinkAdded": "〖{{actor}} ŀīƞķḗḓ {{reference}} ············〗",
       "externalLinkUpdated": "〖{{actor}} ŭƥḓȧŧḗḓ ŧħḗ {{reference}} ŀīƞķ ················〗",
       "externalLinkRemoved": "〖{{actor}} ŭƞŀīƞķḗḓ {{reference}} ·············〗",
-      "fallback": "〖{{actor}} • {{eventType}} ··········〗"
+      "fallback": "〖{{actor}} • {{eventType}} ··········〗",
+      "descriptionEdited": "〖{{actor}} ḗḓīŧḗḓ ŧħḗ ḓḗşƈřīƥŧīȯƞ ·············〗",
+      "watcherFallback": "〖ȧ ẇȧŧƈħḗř ····〗",
+      "watcherAdded": "〖{{actor}} ȧḓḓḗḓ {{watcher}} ŧȯ ŧħḗ ẇȧŧƈħ ŀīşŧ ··················〗",
+      "watcherPaused": "〖{{actor}} ƥȧŭşḗḓ {{watcher}} ȯƞ ŧħḗ ẇȧŧƈħ ŀīşŧ ···················〗",
+      "watcherResumed": "〖{{actor}} řḗşŭḿḗḓ {{watcher}} ȯƞ ŧħḗ ẇȧŧƈħ ŀīşŧ ···················〗",
+      "watcherRemoved": "〖{{actor}} řḗḿȯṽḗḓ {{watcher}} ƒřȯḿ ŧħḗ ẇȧŧƈħ ŀīşŧ ····················〗"
     },
     "comment": {
       "added": "〖Ƈȯḿḿḗƞŧ ȧḓḓḗḓ ······〗",
@@ -3580,7 +3605,9 @@
     "boardFieldAdjusted": {
       "none": "〖ƞȯƞḗ ··〗",
       "unknownValue": "〖ȧ ṽȧŀŭḗ ŧħȧŧ ƞȯ ŀȯƞɠḗř ḗẋīşŧş ············〗"
-    }
+    },
+    "fieldCleared": "〖ƈŀḗȧřḗḓ {{field}} ·······〗",
+    "fieldChangedPlain": "〖ƈħȧƞɠḗḓ {{field}} ·······〗"
   },
   "bundle": {
     "toggleChildren": "〖Ŧȯɠɠŀḗ ƀŭƞḓŀḗ ƈħīŀḓřḗƞ ·········〗",

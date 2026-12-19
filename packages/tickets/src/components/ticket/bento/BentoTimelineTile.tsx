@@ -74,6 +74,7 @@ import {
   type Lane,
   type LaneFilter,
 } from './timelineHelpers';
+import { describeFieldChangeValue, watcherDisplay } from '../timelineFieldValue';
 
 interface TimelineNode {
   key: string;
@@ -203,6 +204,10 @@ const TIMELINE_FIELD_LABELS: Record<string, string> = {
   closed_at: 'closed date',
   closed_by: 'closed by',
   url: 'URL',
+  location: 'location',
+  itil_impact: 'ITIL impact',
+  itil_urgency: 'ITIL urgency',
+  description: 'description',
 };
 
 // English defaults for the TICKET_* activity event types, keyed by the name
@@ -233,6 +238,10 @@ const TIMELINE_EVENT_LABELS: Record<string, string> = {
   close_rules_overridden: 'close rules overridden',
   close_rules_bypassed: 'close rules bypassed',
   auto_close_warning_sent: 'auto-close warning sent',
+  watcher_added: 'watcher added',
+  watcher_paused: 'watcher paused',
+  watcher_resumed: 'watcher resumed',
+  watcher_removed: 'watcher removed',
 };
 
 /** Localized label for a changed ticket field; humanizes unknown tokens. */
@@ -251,8 +260,15 @@ function eventLabel(eventType: string, t: Translator): string {
   return normalized.replace(/_/g, ' ');
 }
 
+const WATCHER_EVENT_WORDING: Record<string, { key: string; fallback: string }> = {
+  TICKET_WATCHER_ADDED: { key: 'bento.timeline.watcherAdded', fallback: '{{actor}} added {{watcher}} to the watch list' },
+  TICKET_WATCHER_PAUSED: { key: 'bento.timeline.watcherPaused', fallback: '{{actor}} paused {{watcher}} on the watch list' },
+  TICKET_WATCHER_RESUMED: { key: 'bento.timeline.watcherResumed', fallback: '{{actor}} resumed {{watcher}} on the watch list' },
+  TICKET_WATCHER_REMOVED: { key: 'bento.timeline.watcherRemoved', fallback: '{{actor}} removed {{watcher}} from the watch list' },
+};
+
 /** Compact one-line description of a system (activity) entry. */
-export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator): string {
+export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator, formatDate?: FormatDate): string {
   const activity = entry.activity;
   if (!activity) return t('bento.timeline.ticketUpdated', 'Ticket updated');
   const actor = ticketActivityAttribution(activity) || t('bento.timeline.systemActor', 'System');
@@ -327,17 +343,32 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator): 
     }
   }
 
+  // Watcher events name the person as recorded on the row (name, else email), never an ID.
+  const watcherEvent = WATCHER_EVENT_WORDING[activity.event_type];
+  if (watcherEvent) {
+    const watcher = watcherDisplay(activity.details) ?? t('bento.timeline.watcherFallback', 'a watcher');
+    return t(watcherEvent.key, watcherEvent.fallback, { actor, watcher });
+  }
+
   const changes = activity.changes ?? {};
+  const dateFormatter = formatDate
+    ? (date: Date) => formatDate(date, { year: 'numeric', month: 'short', day: 'numeric' })
+    : undefined;
   const changeLines = Object.entries(changes).map(([field, change]) => {
-    const from = change?.oldLabel ?? null;
-    const to = change?.newLabel ?? null;
     const fieldName = fieldLabel(field, t);
-    if (to != null) {
-      return from != null
-        ? t('bento.timeline.fieldChanged', '{{actor}} changed {{field}}: {{from}} → {{to}}', { actor, field: fieldName, from, to })
-        : t('bento.timeline.fieldSet', '{{field}} set to {{to}}', { field: fieldName, to });
+    if (field === 'description') {
+      return t('bento.timeline.descriptionEdited', '{{actor}} edited the description', { actor });
     }
-    return t('bento.timeline.fieldCleared', 'cleared {{field}}', { field: fieldName });
+    const text = describeFieldChangeValue(field, change, dateFormatter);
+    if (text.kind === 'value') {
+      return text.from != null
+        ? t('bento.timeline.fieldChanged', '{{actor}} changed {{field}}: {{from}} → {{to}}', { actor, field: fieldName, from: text.from, to: text.to })
+        : t('bento.timeline.fieldSet', '{{field}} set to {{to}}', { field: fieldName, to: text.to });
+    }
+    if (text.kind === 'cleared') {
+      return t('bento.timeline.fieldCleared', 'cleared {{field}}', { field: fieldName });
+    }
+    return t('bento.timeline.fieldChangedPlain', 'changed {{field}}', { field: fieldName });
   });
   const eventName = eventLabel(activity.event_type, t);
   return changeLines.length > 0
@@ -1497,7 +1528,7 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
   return (
     <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1.5">
       <p className="text-xs text-[rgb(var(--color-text-500))] min-w-0 truncate">
-        {node.entry ? describeSystemEntry(node.entry, t) : t('bento.timeline.ticketUpdated', 'Ticket updated')}
+        {node.entry ? describeSystemEntry(node.entry, t, formatDate) : t('bento.timeline.ticketUpdated', 'Ticket updated')}
       </p>
       <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
         {formatClock(node.occurredAt, formatDate)}

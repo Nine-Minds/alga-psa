@@ -2312,7 +2312,11 @@
         "response_state": "svarsstatus",
         "closed_at": "stängningsdatum",
         "closed_by": "stängt av",
-        "url": "URL"
+        "url": "URL",
+        "location": "plats",
+        "itil_impact": "ITIL-påverkan",
+        "itil_urgency": "ITIL-brådska",
+        "description": "beskrivning"
       },
       "event": {
         "created": "skapat",
@@ -2340,7 +2344,11 @@
         "close_rules_overridden": "stängningsregler åsidosatta",
         "close_rules_bypassed": "stängningsregler kringgångna",
         "auto_close_warning_sent": "varning om automatisk stängning skickad",
-        "bundle_child_added": "underärende tillagt i grupp"
+        "bundle_child_added": "underärende tillagt i grupp",
+        "watcher_added": "bevakare tillagd",
+        "watcher_paused": "bevakare pausad",
+        "watcher_resumed": "bevakare återupptagen",
+        "watcher_removed": "bevakare borttagen"
       },
       "filterEverything": "Allt",
       "filterReplies": "Svar",
@@ -2387,7 +2395,14 @@
       "showAllActivity": "Visa all aktivitet",
       "collapseActivity": "Fäll ihop äldre aktivitet",
       "replyingToComment": "Svarar {{name}}",
-      "createdFromTemplate": "{{actor}} skapade detta ärende från mallen \"{{name}}\""
+      "createdFromTemplate": "{{actor}} skapade detta ärende från mallen \"{{name}}\"",
+      "watcherAdded": "{{actor}} lade till {{watcher}} i bevakningslistan",
+      "watcherPaused": "{{actor}} pausade {{watcher}} i bevakningslistan",
+      "watcherResumed": "{{actor}} återupptog {{watcher}} i bevakningslistan",
+      "watcherRemoved": "{{actor}} tog bort {{watcher}} från bevakningslistan",
+      "watcherFallback": "en bevakare",
+      "descriptionEdited": "{{actor}} redigerade beskrivningen",
+      "fieldChangedPlain": "ändrade {{field}}"
     },
     "board": {
       "conversation": "Konversation",
@@ -3300,7 +3315,11 @@
       "closedAt": "stängningstid",
       "closedBy": "stängt av",
       "title": "titel",
-      "url": "URL"
+      "url": "URL",
+      "location": "plats",
+      "itilImpact": "ITIL-påverkan",
+      "itilUrgency": "ITIL-brådska",
+      "description": "beskrivning"
     },
     "externalSystemFallback": "ett externt system",
     "annotation": {
@@ -3349,7 +3368,13 @@
       "externalLinkAdded": "{{actor}} länkade {{reference}}",
       "externalLinkUpdated": "{{actor}} uppdaterade länken till {{reference}}",
       "externalLinkRemoved": "{{actor}} tog bort länken till {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} redigerade beskrivningen",
+      "watcherFallback": "en bevakare",
+      "watcherAdded": "{{actor}} lade till {{watcher}} i bevakningslistan",
+      "watcherPaused": "{{actor}} pausade {{watcher}} i bevakningslistan",
+      "watcherResumed": "{{actor}} återupptog {{watcher}} i bevakningslistan",
+      "watcherRemoved": "{{actor}} tog bort {{watcher}} från bevakningslistan"
     },
     "comment": {
       "added": "Kommentar tillagd",
@@ -3434,7 +3459,9 @@
     "boardFieldAdjusted": {
       "none": "ingen",
       "unknownValue": "ett värde som inte längre finns"
-    }
+    },
+    "fieldCleared": "rensade {{field}}",
+    "fieldChangedPlain": "ändrade {{field}}"
   },
   "bundle": {
     "toggleChildren": "Visa eller dölj gruppens underärenden",
