@@ -15,6 +15,7 @@ export * from './ghostUsage';
 export * from './integrationTypes';
 export * from './activeClientContracts';
 export * from './materials';
+export * from './productInventorySettings';
 export * from './staging';
 export * from './stagingContainers';
 export * from './availability';

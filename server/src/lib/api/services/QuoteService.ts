@@ -15,6 +15,12 @@ import {
   convertQuoteToDraftContract,
   convertQuoteToDraftInvoice,
   convertQuoteToDraftContractAndInvoice,
+  convertQuoteToDraftSalesOrder,
+  importOrderedQuote,
+  OrderedQuoteImportError,
+  type OrderedQuoteImportAuthorizer,
+  type OrderedQuoteImportInput,
+  type OrderedQuoteImportResult,
 } from '@alga-psa/billing/services';
 
 import type {
@@ -89,12 +95,29 @@ function throwQuoteApiError(error: unknown): never {
     message.startsWith('Quotes must be linked to a client') ||
     message.startsWith('Quote already has a converted invoice') ||
     message.startsWith('Product quote item ') ||
+    message.startsWith('Product "') ||
     message === 'Quote has already started conversion and cannot be converted to both again' ||
     message === 'Quote must contain both recurring and one-time items to convert to both records'
   ) {
     throw new ConflictError(message);
   }
 
+  throw error;
+}
+
+function throwOrderedQuoteImportError(error: unknown): never {
+  if (error instanceof OrderedQuoteImportError) {
+    switch (error.code) {
+      case 'forbidden':
+        throw new ForbiddenError(error.message);
+      case 'not_found':
+        throw new NotFoundError(error.message);
+      case 'conflict':
+        throw new ConflictError(error.message);
+      case 'validation':
+        throw new ValidationError('Validation failed', [{ path: error.path, message: error.message }]);
+    }
+  }
   throw error;
 }
 
@@ -664,7 +687,11 @@ export class QuoteService extends BaseService<IQuote> {
     });
   }
 
-  async convert(quoteId: string, data: ConvertQuoteApi, context: ServiceContext): Promise<{ contract_id?: string; invoice_id?: string }> {
+  async convert(
+    quoteId: string,
+    data: ConvertQuoteApi,
+    context: ServiceContext
+  ): Promise<{ contract_id?: string; invoice_id?: string; sales_order_id?: string; so_number?: string | null }> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
@@ -681,8 +708,26 @@ export class QuoteService extends BaseService<IQuote> {
           const result = await convertQuoteToDraftContractAndInvoice(trx, context.tenant, quoteId, context.userId);
           return { contract_id: result.contract.contract_id, invoice_id: result.invoice.invoice_id };
         }
+        case 'sales_order': {
+          const result = await convertQuoteToDraftSalesOrder(trx, context.tenant, quoteId, context.userId);
+          return { sales_order_id: result.salesOrder.so_id, so_number: result.salesOrder.so_number ?? null };
+        }
       }
     }).catch(throwQuoteApiError);
+  }
+
+  /** A quote already ordered in an outside tool: accept, convert, win. Commits step by step, so no transaction here. */
+  async importOrdered(
+    data: OrderedQuoteImportInput,
+    context: ServiceContext,
+    authorizer: OrderedQuoteImportAuthorizer
+  ): Promise<OrderedQuoteImportResult> {
+    const { knex } = await this.getKnex();
+
+    return importOrderedQuote(
+      { tenant: context.tenant, actingUserId: context.userId, authorizer, knex },
+      data
+    ).catch(throwOrderedQuoteImportError);
   }
 
   // ============================================================================

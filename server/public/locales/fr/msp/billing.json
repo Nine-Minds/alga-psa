@@ -287,7 +287,8 @@
       "fixedAmount": "Montant fixe"
     },
     "errors": {
-      "serviceRequired": "Attribuez un service à cette ligne avant d’enregistrer."
+      "serviceRequired": "Attribuez un service à cette ligne avant d’enregistrer.",
+      "priceRequired": "Cet article n’a pas de prix catalogue. Saisissez un tarif avant d’enregistrer."
     }
   },
   "contractLineServices": {

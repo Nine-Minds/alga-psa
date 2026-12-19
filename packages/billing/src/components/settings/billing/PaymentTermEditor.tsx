@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -12,7 +13,7 @@ import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { dueDateForPaymentTerms } from '@alga-psa/shared/billingClients/paymentDueDate';
 import { isPaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { paymentTermDefinitionSchema, paymentTermRuleSchema, type PaymentTerm, type PaymentTermRule } from '@alga-psa/shared/billingClients/paymentTermRules';
-import { saveBillingPaymentTerm } from '../../../actions/billingSettingsActions';
+import { reorderBillingPaymentTerms, saveBillingPaymentTerm } from '../../../actions/billingSettingsActions';
 
 export function PaymentTermEditor({ catalog, onChange }: {
   catalog: PaymentTerm[];
@@ -33,12 +34,34 @@ export function PaymentTermEditor({ catalog, onChange }: {
   const options = ['days', 'month_day', 'next_month_day', 'month_end', 'next_month_end', 'after_month_end']
     .map(value => ({ value, label: t(`namedTerms.${value}`) }));
 
+  const customTerms = catalog.filter(term => !isPaymentTerms(term.id));
+  const activeCustomTerms = customTerms.filter(term => term.active);
+  const archivedCustomTerms = customTerms.filter(term => !term.active);
+
   const edit = (term?: PaymentTerm) => {
     setEditing(term?.id ?? '');
     setName(term?.name ?? '');
     setKind(term?.rule.kind ?? 'days');
     setAmount(String(term?.rule.days ?? 20));
     setError('');
+  };
+
+  const reorder = async (index: number, delta: -1 | 1) => {
+    const targetIndex = index + delta;
+    if (targetIndex < 0 || targetIndex >= activeCustomTerms.length) return;
+    const nextOrder = activeCustomTerms.map(term => term.id);
+    [nextOrder[index], nextOrder[targetIndex]] = [nextOrder[targetIndex], nextOrder[index]];
+    setBusy(true);
+    try {
+      const result = await reorderBillingPaymentTerms(nextOrder);
+      if (!Array.isArray(result)) return setError(getErrorMessage(result));
+      onChange(result);
+      setError('');
+    } catch {
+      setError(t('namedTerms.failed'));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const save = async (archiveId?: string) => {
@@ -63,13 +86,41 @@ export function PaymentTermEditor({ catalog, onChange }: {
   return <div className="space-y-3 border-t pt-4">
     <h3 className="font-semibold">{t('namedTerms.title')}</h3>
     <p className="text-sm text-muted-foreground">{t('namedTerms.help')}</p>
-    {catalog.filter(term => !isPaymentTerms(term.id)).map(term => (
+    {activeCustomTerms.map((term, index) => (
       <div key={term.id} className="flex items-center gap-2">
         <span className="flex-1 break-words">{term.name}</span>
-        {term.active ? <>
-          <Button id={`edit-term-${term.id}`} variant="outline" disabled={busy} onClick={() => edit(term)}>{t('namedTerms.edit')}</Button>
-          <Button id={`archive-term-${term.id}`} variant="ghost" disabled={busy} onClick={() => save(term.id)}>{t('namedTerms.archive')}</Button>
-        </> : <span>{t('namedTerms.archived')}</span>}
+        {activeCustomTerms.length > 1 && <>
+          <Button
+            id={`move-up-term-${term.id}`}
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy || index === 0}
+            aria-label={t('namedTerms.moveUp', { defaultValue: 'Move up' })}
+            onClick={() => reorder(index, -1)}
+          >
+            <ArrowUp className="h-4 w-4" aria-hidden="true" />
+          </Button>
+          <Button
+            id={`move-down-term-${term.id}`}
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy || index === activeCustomTerms.length - 1}
+            aria-label={t('namedTerms.moveDown', { defaultValue: 'Move down' })}
+            onClick={() => reorder(index, 1)}
+          >
+            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </>}
+        <Button id={`edit-term-${term.id}`} type="button" variant="outline" disabled={busy} onClick={() => edit(term)}>{t('namedTerms.edit')}</Button>
+        <Button id={`archive-term-${term.id}`} type="button" variant="ghost" disabled={busy} onClick={() => save(term.id)}>{t('namedTerms.archive')}</Button>
+      </div>
+    ))}
+    {archivedCustomTerms.map(term => (
+      <div key={term.id} className="flex items-center gap-2">
+        <span className="flex-1 break-words text-muted-foreground">{term.name}</span>
+        <span className="text-sm text-muted-foreground">{t('namedTerms.archived')}</span>
       </div>
     ))}
     {editing === null
