@@ -33,19 +33,19 @@
     "id": "T006",
     "featureIds": ["F010"],
     "description": "Seat authority matrix and role catalog: contact create is granted with own_client and every other contact write stays denied; the role grant list and the migration catalog stay equal.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T007",
     "featureIds": ["F010", "F001", "F002"],
     "description": "DB-backed, with a real seat arrangement and active assignment and only the session mocked: the technician creates a contact for the arrangement's client; is refused for another client and for no client; receives the generic result for an email at another client; and is refused after the assignment is revoked. An MSP user is the control.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T008",
     "featureIds": ["F011"],
     "description": "Migration: a tenant whose Seat Technician role predates the change holds contact:create afterwards; a tenant with no seat role is untouched; a second run changes nothing.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T009",
