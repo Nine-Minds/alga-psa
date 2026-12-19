@@ -26,3 +26,5 @@ export * from './invoiceProtectionContracts';
 export * from './invoiceProtectionService';
 export * from './workflowOccurrenceContracts';
 export * from './workflowOccurrenceService';
+export * from './renewalWindowContracts';
+export * from './renewalWindowService';

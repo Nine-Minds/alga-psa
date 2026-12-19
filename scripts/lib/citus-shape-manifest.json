@@ -418,6 +418,7 @@
     "marketplace_quantity_applications": "distributed",
     "marketplace_reconciliation_issue_history": "distributed",
     "marketplace_reconciliation_issues": "distributed",
+    "marketplace_renewal_window_rules": "distributed",
     "marketplace_scope_coverage": "distributed",
     "marketplace_snapshot_cycle_seen": "distributed",
     "marketplace_sources": "distributed",

@@ -213,6 +213,11 @@ import {
   type MarketplaceReaderIngestJobData,
 } from './handlers/marketplaceReaderIngestHandler';
 import {
+  MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB,
+  marketplaceRenewalWindowScanHandler,
+  type MarketplaceRenewalWindowScanJobData,
+} from './handlers/marketplaceRenewalWindowScanHandler';
+import {
   SEARCH_VISIBLE_USER_REINDEX_JOB_NAME,
   searchVisibleUserReindexHandler,
   SearchVisibleUserReindexJobData,
@@ -822,6 +827,21 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    // Marketplace subscription renewal-window scan (EE-only; runs on the
+    // maintenance-fanout:marketplace-renewal-window-scan schedule across tenants
+    // with active renewal rules or pending renewal-window occurrences).
+    JobHandlerRegistry.register<MarketplaceRenewalWindowScanJobData & BaseJobData>(
+      {
+        name: MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB,
+        handler: async (_jobId, data) => {
+          await marketplaceRenewalWindowScanHandler(data);
+        },
+        retry: { maxAttempts: 1 }, // occurrence persistence & delivery are self-healing on the next tick
+        timeoutMs: 300000, // 5 minutes
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<ExtensionScheduledInvocationJobData & BaseJobData>(
       {
         name: 'extension-scheduled-invocation',
@@ -1322,7 +1342,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['cleanup-ai-session-keys', 'workflow-quota-resume-scan', 'accounting-sync-cycle', MARKETPLACE_READER_INGEST_JOB]
+        ? ['cleanup-ai-session-keys', 'workflow-quota-resume-scan', 'accounting-sync-cycle', MARKETPLACE_READER_INGEST_JOB, MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB]
         : []
     ),
   ];
