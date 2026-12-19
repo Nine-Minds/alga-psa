@@ -14,13 +14,19 @@ result of every row and the reason. An import can be stopped while it runs. "Imp
 - A row with tags the user may not add is now refused. Before, the record was imported and the tags were silently left out.
 - Updating clients from a file without the columns for inactive, tax exempt or auto invoice now leaves those settings alone.
   Before, such a file set all three to "no".
+- A contact row that ends before the column for extra email addresses now keeps the stored ones. Before, an update removed them.
+  A blank cell still clears them. Rows that end early keep their other stored values too, as before, except an address (see
+  "What was not done").
 - A row about a client or contact the user may not see is refused. The answer is the same when that record does not exist.
 - A file can hold at most 100,000 rows.
 - An ordinary migration may now run for 4 hours instead of 1 before it is cut off. That came with the engine in PR 1 and
   applies to every migration, not only to these imports.
 
 **What was not done.** No exports. No other record types: tickets, project tasks and opening stock balances come next and reuse
-this screen. While an import runs the screen shows the counts; the rows are listed when it has ended.
+this screen. While an import runs the screen shows the counts; the rows are listed when it has ended. An import that ends while
+the dialog is closed does not refresh the list behind it; reopening the dialog or the page does. As before, updating a client
+from a row with any contact or address value rewrites its whole default address, so address columns that the file or the row
+lacks are emptied.
 
 **What was checked.** Both dialogs were driven in a real browser, in Community and in Enterprise: bad rows, update on and off,
 closing and coming back, stopping, and a user without the right to update. A file of 20,000 clients went through the dialog in
@@ -68,6 +74,7 @@ the engine as it was. For the column checks, the two sweeps have a test; the mig
 | `finish()` wrote counts before it checked that the import was still its own | State and counts are written in one transaction that checks first |
 | A storage error during preparation ended the import, which the first fix would have made final | The import goes back to waiting and is tried again |
 | Sweeps, the migrations list and the source download named `records_import` before its migration had run | They look for the column first, as for `failure_code`. The download reads the whole row |
+| The import file wrote a missing cell like a blank one, so an update from a row that ends early would have cleared website, notes, client since and phone numbers | A missing cell is written without quotes and read as absent. Tested in the file format, in both dialogs and on a database |
 | `contactActions.tsx` had its own copy of the phone-row rules | It uses `contactPhoneRows.ts` |
 
 Two small moves: the types a screen needs went from `shared` to `@alga-psa/types`, and the file marker from the service to

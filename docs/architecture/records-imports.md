@@ -17,7 +17,9 @@ Migrations screen. Only these points differ from an ordinary migration:
 ## What happens to a file
 
 1. The screen maps and previews the user's file. It then writes a clean CSV with the record type's field names as headers
-   (`serializeRecordsImportFile`) and uploads it with the purpose `records-import`.
+   (`serializeRecordsImportFile`) and uploads it with the purpose `records-import`. A cell that the user's row does not
+   have is written without quotes and reaches the row importer as an absent field, which an update leaves alone. A blank
+   cell is written as `""` and arrives as an empty text. So a dialog passes a missing cell on as `undefined`, never as `''`.
 2. `createRecordsImport` checks the permission, stores the profile on a new job and queues `migration_prepare`. It returns
    at once.
 3. `migration_prepare` streams the file into `migration_staged_records`. It needs no conversion slot, so a large source
