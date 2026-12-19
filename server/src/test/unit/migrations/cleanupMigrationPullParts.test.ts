@@ -67,6 +67,7 @@ vi.mock('@alga-psa/db', () => {
         group.states.push(states);
         return builder;
       },
+      whereNull: () => builder,
       whereRaw: (sql: string) => {
         group.predicates.push(sql);
         return builder;
