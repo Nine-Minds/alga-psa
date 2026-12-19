@@ -8,6 +8,8 @@ import { pipeline } from 'node:stream/promises';
 import { AMP_LIMITS } from '@alga-psa/migration-spec';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+// Reserves the seat role's identity here, so preflight refuses a role the apply would.
+import '@alga-psa/co-managed/seatRole';
 import { assertWorkspaceBillingSupported, supportsFullTransfer } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
 import { createAmpTemporaryDirectory, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { MigrationStager } from '@alga-psa/jobs/lib/migrations/MigrationStager';

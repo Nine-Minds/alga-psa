@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { Knex } from 'knex';
 import { AmpPackageBuilder, sampleManifest } from '@alga-psa/migration-sdk';
 import { AMP_COMPATIBILITY } from '@alga-psa/migration-spec';
+import '@alga-psa/co-managed/seatRole';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from '@alga-psa/jobs/lib/migrations/workspaceProvenance';
 import { exactMinorUnits } from '@alga-psa/jobs/lib/migrations/workspaceExport';

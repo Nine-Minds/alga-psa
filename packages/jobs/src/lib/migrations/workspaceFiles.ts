@@ -1,4 +1,3 @@
-import { listWorkspaceConversationDocumentsForExport, attachmentRedactionPolicy, openAttachmentStream } from '@alga-psa/co-managed/attachmentExport';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { rm } from 'node:fs/promises';
@@ -8,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_LIMITS, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { conversationFileExportSource } from '@alga-psa/shared/lib/conversationFileExport';
 import { createAmpTemporaryDirectory, type AmpAttachmentInput } from '@alga-psa/migration-sdk';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import type { StorageProviderInterface } from '@alga-psa/storage/providers/StorageProvider';
@@ -103,16 +103,19 @@ export async function exportWorkspaceFiles(
     rows.files = (rows.files ?? []).filter(row => successful.has(row.package_record_id));
     // Co-managed conversation uploads use their own native locator and admission rules. Reuse
     // the existing attachment reader/redaction policy rather than treating its keys as file-store paths.
-    if (await trx.schema.hasTable('co_management_conversation_attachments')) {
+    if (await trx.schema.hasTable('co_management_conversation_attachments') &&
+      await own.table('co_management_conversation_attachments').first('attachment_id')) {
+      const source = conversationFileExportSource();
+      if (!source) throw new Error('This workspace stores conversation files, but no reader for them is registered in this process');
       const owners = {
         ticket_comments: new Map((rows.ticket_comments ?? []).map(row => [row.source_record_id, row])),
         work_messages: new Map((rows.work_messages ?? []).map(row => [row.source_record_id, row])),
       };
-      const documents = await listWorkspaceConversationDocumentsForExport(trx, tenant);
+      const documents = await source.list(trx, tenant);
       for (const [index, document] of documents.entries()) {
         await signals?.assertNotCancelled?.();
         await signals?.onProgress?.({ entity: 'conversation_files', files: staged });
-        if (profile.redactPrivateConversationFiles && !attachmentRedactionPolicy(document).export) {
+        if (profile.redactPrivateConversationFiles && document.organizationPrivate) {
           appendRow(rows, 'exclusions', { package_record_id: `private-conversation-file:${index}`, reason: 'msp_private', detail: 'An MSP-private conversation file was excluded.' });
           continue;
         }
@@ -125,7 +128,7 @@ export async function exportWorkspaceFiles(
         const path = join(directory, `conversation-${document.attachmentId}`);
         try {
           if (!document.storagePath || !Number.isSafeInteger(document.size) || document.size < 0 || document.size > AMP_LIMITS.attachmentBytes) throw new Error('Attachment unavailable or exceeds limit');
-          const content = await capture(await openAttachmentStream(document), path, document.size, document.contentHash);
+          const content = await capture(await source.open(document), path, document.size, document.contentHash);
           staged += 1;
           appendRow(rows, 'attachments', { package_record_id: `conversation-file:${document.attachmentId}`, entity_type: messageEntity,
             entity_package_record_id: owner.package_record_id, file_name: document.fileName, media_type: document.mimeType, ...content });

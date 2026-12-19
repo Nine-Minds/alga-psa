@@ -3,8 +3,7 @@ import { creditProvenance } from './workspaceCredit';
 import { migrationTargetPolicies } from './types';
 import { stat } from 'node:fs/promises';
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
-import { CO_MANAGED_SEAT_ROLE } from '@alga-psa/co-managed/seatRole';
+import { registeredManagedRoleIdentities, tenantDb } from '@alga-psa/db';
 import { AMP_COMPATIBILITY, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
 import { AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
@@ -191,12 +190,14 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       }
     }
     if (validation.rowCounts.roles) {
-      // The destination reserves this identity and would refuse the role halfway through the apply.
-      const reserved = (row: Record<string, unknown>) => String(row.name).trim().toLowerCase() === CO_MANAGED_SEAT_ROLE.role_name.toLowerCase()
-        && (row.internal === 1) === CO_MANAGED_SEAT_ROLE.msp && (row.external === 1) === CO_MANAGED_SEAT_ROLE.client;
+      // The destination reserves these identities and would refuse the role halfway through the apply.
+      const identities = registeredManagedRoleIdentities();
+      const reserved = (row: Record<string, unknown>) => identities.find(role => String(row.name).trim().toLowerCase() === role.role_name.trim().toLowerCase()
+        && (row.internal === 1) === role.msp && (row.external === 1) === role.client);
       for (const row of reader.readRows('roles')) {
-        if (!reserved(row)) continue;
-        issue('TRANSFER_ROLE_RESERVED', `The role "${CO_MANAGED_SEAT_ROLE.role_name}" uses a name the destination reserves.`, 'Rename the role at the source, or export again if the system created it.', { entity: 'roles' });
+        const role = reserved(row);
+        if (!role) continue;
+        issue('TRANSFER_ROLE_RESERVED', `The role "${role.role_name}" uses a name the destination reserves.`, 'Rename the role at the source, or export again if the system created it.', { entity: 'roles' });
         break;
       }
     }

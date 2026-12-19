@@ -12,7 +12,6 @@ export {
   nativeFolderRuleKind,
   folderRuleEntityType,
 } from './apply/documentTargetTypes';
-import { readTimeEntryBillingMode } from '@alga-psa/co-managed/timeEntryBillingMode';
 import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymentSources';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -382,10 +381,7 @@ export async function exportWorkspaceRecords(
       native = supported;
     }
     if (entity === 'time_records' && profile.excludeCommercialTime) {
-      const operational: typeof native = [];
-      for (const row of native) {
-        if (await readTimeEntryBillingMode(trx, tenant, String(row[mapping.key])) === 'operational') operational.push(row);
-      }
+      const operational = native.filter(row => row.billing_mode === 'operational');
       if (operational.length !== native.length) exclude('commercial', `${native.length - operational.length} commercial time record(s) excluded by the authoritative per-entry billing-mode reader.`, { code: 'COMMERCIAL_TIME', entity, count: native.length - operational.length });
       native = operational;
     }

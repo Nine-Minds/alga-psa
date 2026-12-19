@@ -38,6 +38,7 @@ import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES } from '@alga-psa/migration-s
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
+import '@alga-psa/co-managed/attachmentExport';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
 
 /** Exports are temp-file artifacts, never buffers: copy the sealed package, then release it. */

@@ -6,7 +6,6 @@ vi.mock('@alga-psa/db', () => ({ tenantDb: () => ({ table: () => {
   const query = { select: () => query, orderBy: () => query, limit: mocked.limit };
   return query;
 } }) }));
-vi.mock('@alga-psa/co-managed/timeEntryBillingMode', () => ({ readTimeEntryBillingMode: vi.fn() }));
 import { exportWorkspaceRecords, WorkspaceExportLimitError } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 
 it('T019 refuses export at 500,001 despite the raised import limit', async () => {

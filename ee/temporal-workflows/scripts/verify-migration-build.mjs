@@ -9,6 +9,7 @@ const entries = {
   'packages/jobs/src/lib/handlers/migrationPullHandler.js': ['handleMigrationPullJob'],
   'packages/jobs/src/lib/handlers/migrationApplyHandler.js': ['handleMigrationApplyJob'],
   'packages/jobs/src/lib/handlers/tenantExportHandler.js': ['handleTenantExportJob'],
+  'packages/co-managed/src/attachmentExport.js': ['listWorkspaceConversationDocumentsForExport', 'openAttachmentStream'],
   'packages/jobs/src/lib/migrations/catalogPricePlan.js': ['planCatalogPrices'],
   'packages/jobs/src/lib/migrations/priceBookJobIdentity.js': ['configurationForPriceBookJob'],
   'packages/jobs/src/lib/migrations/MigrationReportService.js': ['MigrationReportService'],
