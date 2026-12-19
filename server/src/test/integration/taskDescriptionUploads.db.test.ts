@@ -83,6 +83,21 @@ vi.mock('@alga-psa/projects/models/projectTask', () => ({ default: {
   addTask: async (trx: any, tenant: string, phaseId: string, data: any) => (await trx('project_tasks').insert({
     tenant, task_id: randomUUID(), phase_id: phaseId, ...data,
   }).returning('*'))[0],
+  prepareTaskInsert: async (_trx: any, tenant: string, phaseId: string, data: any) => ({
+    ...data,
+    tenant,
+    task_id: randomUUID(),
+    phase_id: phaseId,
+    assigned_to: data.assigned_to === '' || data.assigned_to == null ? undefined : data.assigned_to,
+    service_id: data.service_id === '' ? null : (data.service_id ?? null),
+    task_type_key: data.task_type_key || 'task',
+    actual_hours: 0,
+    created_at: new Date(),
+    updated_at: new Date(),
+  }),
+  insertPreparedTask: async (trx: any, tenant: string, data: any) => (await trx('project_tasks').insert({
+    ...data, tenant,
+  }).returning('*'))[0],
   updateTask: async (trx: any, tenant: string, taskId: string, data: any) => (await trx('project_tasks').where({ tenant, task_id: taskId }).update(data).returning('*'))[0],
   getTaskById: (trx: any, tenant: string, taskId: string) => trx('project_tasks').where({ tenant, task_id: taskId }).first(),
   deleteChecklistItems: async () => undefined,
@@ -92,11 +107,17 @@ vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: (trx: any, tenant: string, projectId: string) => trx('projects').where({ tenant, project_id: projectId }).first(),
   getPhases: (trx: any, tenant: string, projectId: string) => trx('project_phases').where({ tenant, project_id: projectId }),
   getProjectStatusMappings: (trx: any, tenant: string) => trx('project_status_mappings').where({ tenant }),
+  getProjectStatusMapping: (trx: any, tenant: string, mappingId: string) => trx('project_status_mappings').where({ tenant, project_status_mapping_id: mappingId }).first(),
   getPhaseById: async (trx: any, tenant: string, phaseId: string) => auth.lookupPhase ? trx('project_phases').where({ tenant, phase_id: phaseId }).first() : null,
 } }));
 vi.mock('@alga-psa/projects/lib/projectReadAuthorization', () => ({
   assertProjectReadAllowed: async () => { if (!auth.projectAllowed) throw new Error('Permission denied'); },
   assertProjectMutationAllowed: async () => { if (!auth.projectAllowed) throw new Error('Permission denied: Cannot edit this project'); },
+  createProjectReadAuthorizer: async () => async (project: any) => ({
+    allowed: auth.projectAllowed && (!auth.readableProject || auth.readableProject === project.project_id),
+    redactedFields: [],
+    governed: auth.governed,
+  }),
   createProjectReadDecider: async () => async () => ({ allowed: auth.projectAllowed, redactedFields: [], governed: false }),
 }));
 import { createTemplateFromProject, duplicateTemplate, updateTemplateTask } from '@alga-psa/projects/actions/projectTemplateActions';
@@ -839,7 +860,9 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
   it('real create/update actions roll back image commits and save later retry edits', async () => {
     await upload();
     auth.failChecklist = true;
-    await expect(addTaskToPhase(phaseId, { task_name: 'Draft', ...serializeTaskDescriptions(blocks) }, [{}] as any, scope)).rejects.toThrow('checklist write failed');
+    await expect(addTaskToPhase(phaseId, { task_name: 'Draft', ...serializeTaskDescriptions(blocks) }, [{
+      item_name: 'Checklist item', description: null, assigned_to: null, completed: false, due_date: null, order_number: 1,
+    }] as any, scope)).rejects.toThrow('checklist write failed');
     expect(await db('project_tasks')).toHaveLength(0);
     expect(await db('document_associations')).toHaveLength(0);
     expect(publishWorkflowEvent).not.toHaveBeenCalled();
@@ -1435,6 +1458,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     const statusId = randomUUID();
     await db('projects').insert({ tenant: auth.tenant, project_id: destinationProject });
     await db('project_phases').insert({ tenant: auth.tenant, phase_id: destinationPhase, project_id: destinationProject });
+    await db('project_status_mappings').insert({ tenant: auth.tenant, project_id: destinationProject, phase_id: destinationPhase, project_status_mapping_id: statusId });
     await db('project_tasks').where({ task_id: taskId }).update({ task_name: 'Source', project_status_mapping_id: statusId });
     auth.lookupPhase = true;
     if (denied) auth.denied = 'document:update';

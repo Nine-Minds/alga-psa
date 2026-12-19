@@ -336,6 +336,11 @@ describe('maintenance schedule / fan-out registry parity', () => {
     expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName: 'board-unassigned-escalation-sweep', cron: '*/5 * * * *' });
   });
 
+  it('schedules the EE-only marketplace renewal window scan every 15 minutes', () => {
+    expect(SERVER_MAINTENANCE_JOBS.marketplaceRenewalWindowScan).toBe('marketplace-renewal-window-scan');
+    expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName: 'marketplace-renewal-window-scan', cron: '*/15 * * * *' });
+  });
+
   it('schedules each job exactly once', () => {
     expect(new Set(scheduled).size).toBe(scheduled.length);
   });

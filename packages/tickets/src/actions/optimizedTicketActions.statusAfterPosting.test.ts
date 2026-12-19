@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let currentUser: any;
 
@@ -853,5 +853,114 @@ describe('status-after-posting: comment + status in one transaction', () => {
     expect(publishWorkflowEventMock).not.toHaveBeenCalledWith(
       expect.objectContaining({ eventType: 'TICKET_UPDATED' }),
     );
+  });
+});
+
+describe('comment + time entry in one transaction', () => {
+  const writer = vi.fn();
+  const publishEvents = vi.fn();
+  const time = { durationMinutes: 15, serviceId: 'service-1' };
+  const REPLY = '[{"type":"paragraph","content":[{"type":"text","text":"Replaced the fuser","styles":{}}]}]';
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    ticketUpdates.length = 0;
+    afterCommitHooksQueue.length = 0;
+    currentUser = {
+      user_id: 'user-1', username: 'pat.agent', first_name: 'Pat', last_name: 'Agent',
+      tenant: 'tenant-1', user_type: 'internal', seat_reader: false,
+    };
+    hasPermissionMock.mockResolvedValue(true);
+    resolveBundleRulesMock.mockReset().mockResolvedValue([]);
+    createTenantKnexMock.mockResolvedValue({ knex: { any: true } });
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({})));
+    publishEvents.mockReset().mockResolvedValue(undefined);
+    writer.mockReset().mockResolvedValue({ entryIds: ['entry-1'], publishEvents });
+    const { registerCommentTimeEntryWriter } = await import('../lib/commentTimeEntryHooks');
+    registerCommentTimeEntryWriter(writer);
+  });
+
+  afterEach(async () => {
+    const { clearCommentTimeEntryWriterForTest } = await import('../lib/commentTimeEntryHooks');
+    clearCommentTimeEntryWriterForTest();
+  });
+
+  async function post(options: {
+    content?: string; isInternal?: boolean; schedule?: any; statusId?: string; timeEntry?: any;
+  } = {}) {
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+    return addTicketCommentWithCache(
+      'ticket-1', options.content ?? REPLY, options.isInternal ?? false, false, false,
+      undefined, options.schedule, undefined, undefined,
+      options.statusId ? { statusId: options.statusId } : null,
+      'timeEntry' in options ? options.timeEntry : time,
+    );
+  }
+
+  it('hands the writer the comment transaction, after the comment and before the status', async () => {
+    let statusWrittenFirst: boolean | null = null;
+    writer.mockImplementation(async () => {
+      statusWrittenFirst = ticketUpdates.some((update) => 'status_id' in update);
+      expect(publishEvents).not.toHaveBeenCalled();
+      return { entryIds: ['entry-1'], publishEvents };
+    });
+
+    await post({ statusId: 'closed-done' });
+
+    expect(writer).toHaveBeenCalledTimes(1);
+    expect(writer.mock.calls[0][0]).toBe(lastTrx);
+    expect(writer.mock.calls[0][1]).toMatchObject({
+      tenant: 'tenant-1', ticketId: 'ticket-1', commentId: 'comment-1', input: time, notes: 'Replaced the fuser',
+    });
+    expect(statusWrittenFirst).toBe(false);
+    expect(ticketUpdates.some((update) => update.status_id === 'closed-done')).toBe(true);
+    expect(publishEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns the refusal and publishes nothing when the time entry cannot be created', async () => {
+    const { CommentTimeEntryError } = await import('../lib/commentTimeEntryHooks');
+    writer.mockRejectedValue(new CommentTimeEntryError({ actionError: 'The time sheet is locked' } as never));
+
+    await expect(post({ statusId: 'status-open-2' })).resolves.toEqual({ actionError: 'The time sheet is locked' });
+    expect(publishEventMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(ticketUpdates.some((update) => 'status_id' in update)).toBe(false);
+  });
+
+  it('refuses time on a scheduled comment, from a portal user, and with no writer registered', async () => {
+    await expect(post({ schedule: { publishAt: '2099-01-01T00:00:00.000Z', timeZone: 'UTC' } })).rejects.toThrow('scheduled comment');
+
+    currentUser = { ...currentUser, user_type: 'client' };
+    expect(await post()).toHaveProperty('permissionError');
+    currentUser = { ...currentUser, user_type: 'internal' };
+
+    const { clearCommentTimeEntryWriterForTest } = await import('../lib/commentTimeEntryHooks');
+    clearCommentTimeEntryWriterForTest();
+    await expect(post()).rejects.toThrow('No comment time entry writer');
+
+    expect(writer).not.toHaveBeenCalled();
+    expect(publishEventMock).not.toHaveBeenCalled();
+  });
+
+  it('never copies internal text into the notes', async () => {
+    await post({ isInternal: true });
+    expect(writer.mock.calls[0][1].notes).toBeNull();
+
+    await post({ isInternal: true, timeEntry: { ...time, workDescription: 'Printer work' } });
+    expect(writer.mock.calls[1][1].notes).toBe('Printer work');
+  });
+
+  it('notifies exactly as the same comment without time', async () => {
+    const published = () => publishEventMock.mock.calls.map(([event]) => {
+      const { occurredAt: _at, timestamp: _ts, ...payload } = event.payload;
+      return { eventType: event.eventType, payload };
+    });
+    await post({ timeEntry: undefined });
+    const plain = published();
+    expect(writer).not.toHaveBeenCalled();
+    publishEventMock.mockClear();
+    await post();
+    expect(plain.length).toBeGreaterThan(0);
+    expect(published()).toEqual(plain);
   });
 });

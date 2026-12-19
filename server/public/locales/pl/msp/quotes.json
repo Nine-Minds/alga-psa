@@ -933,12 +933,18 @@
     "accepted": {
       "emailLink": "Zaakceptowano przez {{signer}} za pomocą linku w e-mailu, {{date}}",
       "portal": "Zaakceptowano przez {{signer}} w portalu klienta, {{date}}",
-      "mspMarked": "Oznaczone jako zaakceptowane przez MSP w imieniu klienta, {{date}}"
+      "mspMarked": "Oznaczone jako zaakceptowane przez MSP w imieniu klienta, {{date}}",
+      "external": "Zamówiono przez {{signer}} w zewnętrznym narzędziu do ofert, {{date}}"
     },
     "rejected": {
       "emailLink": "Odrzucono przez {{signer}} za pomocą linku w e-mailu, {{date}}",
       "portal": "Odrzucono przez {{signer}} w portalu klienta, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Zamówiono w {{source}}, nr {{number}}",
+    "ordered": "Zamówiono w {{source}}",
+    "open": "Otwórz w {{source}}"
   }
 }

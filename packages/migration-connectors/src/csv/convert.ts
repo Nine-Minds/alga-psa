@@ -68,6 +68,8 @@ export interface RunConversionOptions {
   producerName: string;
   producerVersion: string;
   excludeRecordTypes?: readonly string[];
+  /** Entities whose source ids also travel in `external_identifiers`. None by default. */
+  externalIdentifierTypes?: readonly AmpEntityType[];
   ticketAttachments?: AsyncIterable<{ id: string; ticket: string; name: string; size: string }>;
   inputs: Iterable<StreamingEntityRowsInput> | AsyncIterable<StreamingEntityRowsInput>;
   /**
@@ -178,7 +180,7 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
   let manifest: AmpManifest;
   let rowCounts: Record<string, number>;
   try {
-    rowCounts = await appendEntityRows(builder, options.inputs, options.namespace, diagnostics, options.excludeRecordTypes);
+    rowCounts = await appendEntityRows(builder, options.inputs, options.namespace, diagnostics, options.excludeRecordTypes, options.externalIdentifierTypes);
     if (options.ticketAttachments) {
       const owner = builder.stagingDatabase.prepare('SELECT 1 FROM tickets WHERE package_record_id = ?');
       const batch: Record<string, unknown>[] = [];

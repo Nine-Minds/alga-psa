@@ -165,6 +165,10 @@ import {
   integrationWebhookReceivedEventPayloadSchema,
 } from './integrationEventSchemas';
 import {
+  marketplaceIssueOpenedEventPayloadSchema,
+  marketplaceRenewalWindowDueEventPayloadSchema,
+} from './marketplaceEventSchemas';
+import {
   assetAssignedEventPayloadSchema,
   assetCheckedInEventPayloadSchema,
   assetCheckedOutEventPayloadSchema,
@@ -419,6 +423,8 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.IntegrationTokenExpiring.v1': integrationTokenExpiringEventPayloadSchema,
   'payload.IntegrationTokenRefreshFailed.v1': integrationTokenRefreshFailedEventPayloadSchema,
   'payload.ExternalMappingChanged.v1': externalMappingChangedEventPayloadSchema,
+  'payload.MarketplaceIssueOpened.v1': marketplaceIssueOpenedEventPayloadSchema,
+  'payload.MarketplaceRenewalWindowDue.v1': marketplaceRenewalWindowDueEventPayloadSchema,
 
   // Assets + Media
   'payload.AssetCreated.v1': assetCreatedEventPayloadSchema,

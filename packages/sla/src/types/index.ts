@@ -499,6 +499,7 @@ export interface IBoardEscalationConfig {
  * Filters for SLA reporting queries.
  */
 export interface ISlaReportingFilters {
+  timeZone?: string;
   /** Start date for the reporting period */
   dateFrom?: string;
   /** End date for the reporting period */

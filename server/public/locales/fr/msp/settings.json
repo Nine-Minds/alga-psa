@@ -2328,8 +2328,19 @@
           "sla": "SLA",
           "surveys": "Enquêtes",
           "tickets": "Tickets",
-          "time": "Temps"
+          "time": "Temps",
+          "reports": "Rapports"
         }
+      },
+      "scheduledReport": {
+        "title": "Rapport planifié",
+        "recipientName": "Nom du destinataire",
+        "scheduleName": "Nom de la planification",
+        "reportTitle": "Titre du rapport",
+        "reportWindow": "Période du rapport",
+        "reportLink": "Lien vers le rapport en direct pour les destinataires internes",
+        "companyName": "Nom de l’entreprise",
+        "currentYear": "Année en cours"
       }
     }
   },
@@ -2683,6 +2694,8 @@
         "pricesPermissionDenied": "Vous devez être autorisé à consulter la facturation pour télécharger les prix.",
         "cwFilesInvalid": "Sélectionnez les fichiers CSV ConnectWise correspondant aux types d’enregistrements choisis. Utilisez les noms de fichiers indiqués dans la documentation et vérifiez qu’aucun fichier n’est vide.",
         "cwFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les noms de fichiers CSV ConnectWise indiqués.",
+        "haloFilesInvalid": "Sélectionnez ensemble les fichiers CSV non vides d’une même extraction HaloPSA, avec leurs noms d’origine.",
+        "haloFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les fichiers CSV produits par une extraction HaloPSA.",
         "mspFilesInvalid": "Sélectionnez les fichiers MSP Manager non vides correspondant aux types d’enregistrements choisis, avec leurs noms d’origine, ou un seul classeur XLSX contenant les feuilles requises.",
         "mspFeedMissing": "Flux manquants : {{files}}. Ajoutez ces fichiers et sélectionnez à nouveau l’ensemble complet.",
         "mspFeedDuplicate": "Flux en double : {{files}}. Sélectionnez un seul fichier par flux, même si les formats diffèrent.",
@@ -3102,6 +3115,11 @@
         "accountLabel": "Clé du compte source",
         "accountHelp": "Réutilisez cette clé pour chaque export du même compte MSP Manager, y compris les corrections. Utilisez une autre clé uniquement pour un autre compte. Les enregistrements déjà importés sont ignorés, pas mis à jour."
       },
+      "haloPsa": {
+        "instructions": "Sélectionnez ensemble les fichiers CSV d’une même extraction HaloPSA : Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Conservez leurs noms d’origine. Les dates, les numéros de ticket, les auteurs des commentaires et la visibilité sont conservés. Vous pouvez aussi inclure Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Les opportunités, devis, commandes, niveaux de stock, factures, projets, rendez-vous, articles de la base de connaissances, champs de mot de passe, ainsi que les agents et équipes en tant qu’enregistrements sont exclus. Les clients, sites et contacts inactifs sont importés comme actifs.",
+        "accountHelp": "Réutilisez cette clé pour chaque import depuis le même compte HaloPSA. Utilisez une autre clé uniquement pour un autre compte. Les enregistrements déjà importés sont ignorés, pas mis à jour."
+      },
       "boardMapping": {
         "selectBoard": "Sélectionnez un tableau pour voir ses statuts, priorités et catégories valides.",
         "reset": "Tableau modifié. Sélectionnez à nouveau les correspondances et valeurs par défaut des statuts, priorités et catégories.",
@@ -3158,6 +3176,9 @@
         "unmapped": "La colonne {{column}} a été conservée comme valeur de champ personnalisé.",
         "unresolved": "La référence {{column}} ne correspond à aucun enregistrement exporté. Corrigez-la avant l’importation.",
         "referenceCleared": "La référence {{column}} renvoie à un enregistrement ignoré. La référence a été supprimée.",
+        "referenceMissing": "La référence {{column}} désigne {{value}}, absent des fichiers exportés. La référence a été supprimée.",
+        "inactiveAsActive": "Enregistrements inactifs dans la source : {{count}}. Ils seront importés comme actifs.",
+        "visibilityUnknown": "La source n’indique pas si le client peut voir ce commentaire. Il sera importé comme interne.",
         "referencedRowSkipped": "La référence {{column}} renvoie à un enregistrement ignoré. La ligne a été ignorée.",
         "textTruncated": "Le texte de {{column}} dépassait la taille autorisée pour l’importation et a été raccourci.",
         "rowIds": "Les identifiants source manquaient pour {{count}} lignes. Les numéros de ligne ont été utilisés ; conservez l’export inchangé.",
@@ -3402,7 +3423,8 @@
           "permission": {
             "generic": "Un compte sur la source autorisé à lire ses données via son API.",
             "mspmanager-odata": "Un compte MSP Manager dont le rôle possède l’autorisation « Read data via Public API ».",
-            "connectwise-psa-csv": "Un compte SQL Server autorisé à lire la base ConnectWise, et une règle de pare-feu qui laisse cette installation l’atteindre."
+            "connectwise-psa-csv": "Un compte SQL Server autorisé à lire la base ConnectWise, et une règle de pare-feu qui laisse cette installation l’atteindre.",
+            "halopsa-rest": "Une application API HaloPSA qui utilise un ID client et un secret, dispose uniquement de droits de lecture et est liée à un agent qui voit tous les clients et tickets."
           },
           "addresses": "La source doit accepter les connexions depuis ces adresses :",
           "addressesNote": "Ce sont les adresses d’où partent les imports en ce moment. Elles peuvent changer après une mise à jour de cette installation ; si une copie est refusée, autorisez l’adresse indiquée par l’échec et réessayez.",
@@ -3437,6 +3459,19 @@
             "encryptionMandatory": "Chiffrement négocié",
             "trustServerCertificate": "Accepter un certificat que ce serveur ne peut pas prouver",
             "trustServerCertificateHelp": "Laissez cette option désactivée, sauf si la base utilise un certificat qu’aucune autorité n’a signé. La connexion reste chiffrée dans les deux cas, mais un certificat non vérifié ne prouve pas quel serveur a répondu."
+          },
+          "halopsa": {
+            "baseUrl": "Serveur de ressources",
+            "baseUrlHelp": "Dans HaloPSA, sous Config > Integrations > Halo API. L’adresse se termine généralement par /api.",
+            "authUrl": "Serveur d’autorisation",
+            "authUrlHelp": "Sur la même page de HaloPSA. L’adresse se termine généralement par /auth.",
+            "tenant": "Locataire",
+            "tenantHelp": "Nécessaire pour un compte hébergé par HaloPSA. Laissez ce champ vide pour votre propre serveur.",
+            "clientId": "ID client",
+            "clientIdHelp": "Celui d’une application API de HaloPSA qui se connecte avec un ID client et un secret. Accordez-lui uniquement des droits de lecture.",
+            "clientSecret": "Secret client",
+            "scope": "Portée",
+            "scopeHelp": "Laissez cette valeur telle quelle, sauf si HaloPSA la refuse."
           }
         },
         "section": {

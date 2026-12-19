@@ -104,6 +104,7 @@ function NotificationCategoriesContent({
   initialCategories: NotificationCategory[];
 }) {
   const { t } = useTranslation('msp/settings');
+  const { t: reportText } = useTranslation('msp/reports');
   // Current state (what's displayed)
   const [categories, setCategories] = useState(initialCategories);
   const [subtypesByCategory, setSubtypesByCategory] = useState<Record<number, NotificationSubtype[]>>({});
@@ -373,7 +374,7 @@ function NotificationCategoriesContent({
                 )}
               </div>
               <span className={`font-semibold ${rowHasChanges(record) ? 'text-blue-600' : 'text-gray-700'}`}>
-                {value}
+                {record.name === 'Reports' ? reportText('page.title', { defaultValue: 'Reports' }) : value}
                 {rowHasChanges(record) && <span className="ml-1 text-xs">*</span>}
               </span>
               {record.is_locked && (
@@ -388,7 +389,8 @@ function NotificationCategoriesContent({
             <div className="flex items-center pl-8">
               <CornerDownRight className="h-3 w-3 text-muted-foreground mr-2" />
               <span className={`font-medium ${rowHasChanges(record) ? 'text-blue-600' : 'text-gray-700'}`}>
-                {value}
+                {record.name === 'Scheduled Report Delivery'
+                  ? reportText('scheduledReports.title', { defaultValue: 'Scheduled reports' }) : value}
                 {rowHasChanges(record) && <span className="ml-1 text-xs">*</span>}
               </span>
             </div>
@@ -399,8 +401,10 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.description', 'Description'),
       dataIndex: 'description',
-      render: (value: string | null) => (
-        <span className="text-gray-600">{value || '-'}</span>
+      render: (value: string | null, record: NotificationRow) => (
+        <span className="text-gray-600">{(record.isCategory && record.name === 'Reports') || (!record.isCategory && record.name === 'Scheduled Report Delivery')
+          ? reportText('scheduledReports.description', { defaultValue: 'Reports emailed on a cadence. Each one runs with the access of the person who set it up.' })
+          : value || '-'}</span>
       ),
     },
     {

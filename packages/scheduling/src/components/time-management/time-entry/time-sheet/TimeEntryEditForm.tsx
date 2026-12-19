@@ -8,17 +8,16 @@ import { BillingAttributionInspector } from '@alga-psa/ui/components/BillingAttr
 import { getSchedulingClientById } from '../../../../actions/clientInteractionLookupActions';
 import { formatISO, parseISO, setHours, setMinutes, setSeconds } from 'date-fns';
 import { IService } from '@alga-psa/types';
-import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { MinusCircle, XCircle, Info, AlertTriangle } from 'lucide-react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { TimeEntryFormProps } from './types';
+import { TimeEntryDurationFields, parseDurationInputValue } from './TimeEntryDurationFields';
+import { TimeEntryServiceSelect } from './TimeEntryServiceSelect';
 import { resolvePrefilledServiceSource } from './serviceSourceBadge';
 import { calculateDuration, clampDurationToSameDay, clampDurationToZonedSameDay, formatTimeForInput, parseTimeToDate, getDurationParts, getTimeEntryValidationErrors } from './utils';
 import {
@@ -140,19 +139,6 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
       ? getDurationParts(calculateDuration(parseISO(entry.start_time), parseISO(entry.end_time)))
       : { hours: 0, minutes: 0 },
     [entry?.start_time, entry?.end_time]
-  );
-
-  const serviceOptions = useMemo(() => {
-    if (!services) return [];
-    return services.map((service): { value: string; label: string } => ({
-      value: service.id,
-      label: service.name
-    }))
-  }, [services]);
-
-  const selectedService = useMemo(() =>
-    services.find(s => s.id === entry?.service_id),
-    [services, entry?.service_id] // Added services dependency
   );
 
   const serviceSourceLabel = useMemo(() => {
@@ -524,17 +510,6 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
 
 
 
-  const parseDurationInputValue = useCallback((value: string): number => {
-    if (value.trim() === '') return 0;
-
-    const parsedValue = Number(value);
-    if (!Number.isFinite(parsedValue) || parsedValue < 0) {
-      return 0;
-    }
-
-    return Math.floor(parsedValue);
-  }, []);
-
   const handleDurationChange = useCallback((type: 'hours' | 'minutes', value: string) => {
     if (!isEditable || !entry) return;
     const parsedValue = parseDurationInputValue(value);
@@ -600,7 +575,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
     if (showErrors && !durationError) {
       validateTimes();
     }
-  }, [durationHours, durationMinutes, entry, index, isEditable, markEntryAsDirty, onUpdateEntry, onUpdateTimeInputs, parseDurationInputValue, showErrors, t, validateTimes, useSubjectZone, workTimeZone, formatInputTime]);
+  }, [durationHours, durationMinutes, entry, index, isEditable, markEntryAsDirty, onUpdateEntry, onUpdateTimeInputs, showErrors, t, validateTimes, useSubjectZone, workTimeZone, formatInputTime]);
 
   return (
     <div className="space-y-5">
@@ -649,10 +624,10 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
             </span>
           )}
         </label>
-        <SearchableSelect
+        <TimeEntryServiceSelect
           id={`${id}-service-${index}`}
-          // A saved service missing from the list (e.g. no longer hourly) shows the placeholder, not its raw id.
-          value={selectedService?.id ?? ''}
+          services={services}
+          value={entry?.service_id}
           onChange={(value) => {
             if (entry) {
               const isServiceOverridden = entry._isServicePrefilled && value !== entry._originalServiceId;
@@ -669,11 +644,6 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
             }
           }}
           disabled={!isEditable}
-          options={serviceOptions}
-          placeholder={t('timeEntryForm.placeholders.selectService', { defaultValue: 'Select a service' })}
-          searchPlaceholder={t('timeEntryForm.placeholders.searchServices', { defaultValue: 'Search services...' })}
-          emptyMessage={t('timeEntryForm.options.noServicesFound', { defaultValue: 'No services found' })}
-          dropdownMode="overlay"
         />
         {showErrors && validationErrors.service && (
           <span id={`${id}-service-error`} className="text-sm text-red-500">{validationErrors.service}</span>
@@ -864,69 +834,38 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         <label className="block text-sm font-medium text-gray-700">
           {t('timeEntryForm.labels.duration', { defaultValue: 'Duration' })}
         </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Input
-              id={`${id}-duration-hours-${index}`}
-              type="number"
-              min="0"
-              value={durationHours}
-              onChange={(e) => handleDurationChange('hours', e.target.value)}
-              disabled={!isEditable}
-              containerClassName="w-[5.5rem]"
-              className="text-center"
-            />
-            <span className="text-sm font-medium text-gray-500">
-              {t('common.units.hoursShort', { defaultValue: 'h' })}
-            </span>
-            <Input
-              id={`${id}-duration-minutes-${index}`}
-              type="number"
-              min="0"
-              max="59"
-              value={durationMinutes}
-              onChange={(e) => handleDurationChange('minutes', e.target.value)}
-              disabled={!isEditable}
-              containerClassName="w-[4.5rem]"
-              className="text-center"
-            />
-            <span className="text-sm font-medium text-gray-500">
-              {t('common.units.minutesShort', { defaultValue: 'm' })}
-            </span>
-          </div>
-          {!operationalMode && (
-          <div className="inline-flex h-10 items-center gap-3 px-1">
-            <Switch
-              id={`${id}-billable-duration-${index}`}
-              checked={!isOperational && entry?.billable_duration > 0}
-              disabled={!isEditable || isOperational}
-              onCheckedChange={(checked) => {
-                if (entry?.start_time && entry?.end_time) {
-                  const duration = calculateDuration(
-                    parseISO(entry.start_time),
-                    parseISO(entry.end_time)
-                  );
+        <TimeEntryDurationFields
+          hoursId={`${id}-duration-hours-${index}`}
+          minutesId={`${id}-duration-minutes-${index}`}
+          hours={durationHours}
+          minutes={durationMinutes}
+          onDurationChange={handleDurationChange}
+          disabled={!isEditable}
+          billable={operationalMode ? undefined : {
+            id: `${id}-billable-duration-${index}`,
+            checked: !isOperational && entry?.billable_duration > 0,
+            disabled: !isEditable || isOperational,
+            onCheckedChange: (checked) => {
+              if (entry?.start_time && entry?.end_time) {
+                const duration = calculateDuration(
+                  parseISO(entry.start_time),
+                  parseISO(entry.end_time)
+                );
 
-                  console.log('Toggle billable switch:', { checked, duration });
+                console.log('Toggle billable switch:', { checked, duration });
 
-                  onUpdateEntry(
-                    index,
-                    markEntryAsDirty(
-                      checked
-                        ? { ...entry, billable_duration: duration }
-                        : { ...entry, billable_duration: 0 }
-                    )
-                  );
-                }
-              }}
-              className="data-[state=checked]:bg-primary-500"
-            />
-            <span className="text-sm font-medium text-gray-700">
-              {t('timeEntryForm.labels.billable', { defaultValue: 'Billable' })}
-            </span>
-          </div>
-          )}
-        </div>
+                onUpdateEntry(
+                  index,
+                  markEntryAsDirty(
+                    checked
+                      ? { ...entry, billable_duration: duration }
+                      : { ...entry, billable_duration: 0 }
+                  )
+                );
+              }
+            },
+          }}
+        />
         {(showErrors || Boolean(validationErrors.duration)) && validationErrors.duration && (
           <span className="text-sm text-red-500">
             {validationErrors.duration}

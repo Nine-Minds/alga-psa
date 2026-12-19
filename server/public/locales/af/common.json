@@ -2033,7 +2033,17 @@
       "visibilityLabel": "Wie dit kan sien",
       "privateHint": "Net u kan hierdie aansig sien.",
       "sharedHint": "Almal wat hierdie lys kan oopmaak, kan die aansig sien en toepas.",
-      "sharedDisabledHint": "U het nie toestemming om aansigte te deel nie."
+      "sharedDisabledHint": "U het nie toestemming om aansigte te deel nie.",
+      "keepsTitle": "Hierdie aansig behou",
+      "keeps": {
+        "filters": "Filters",
+        "sort": "Sorteervolgorde",
+        "pageSize": "Bladsygrootte",
+        "columnWidths": "Kolombreedtes",
+        "columns": "Kolomme wat gewys word en hul volgorde",
+        "density": "Rydigtheid"
+      },
+      "searchNotSaved": "U soektog “{{search}}” word nie gestoor nie. Aansigte behou nooit soekteks nie; gebruik ’n filter om hierdie keuse te behou."
     },
     "deleteDialog": {
       "title": "Skrap aansig",
@@ -2063,7 +2073,8 @@
       "deleteFailed": "Die aansig kon nie geskrap word nie.",
       "defaultFailed": "U verstekaansig kon nie verander word nie.",
       "copyFailed": "Die skakel kon nie gekopieer word nie."
-    }
+    },
+    "searchNotSavedNote": "Aansigte behou nie u soekteks nie."
   },
   "unitOfMeasure": {
     "labels": {

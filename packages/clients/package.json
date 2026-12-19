@@ -110,6 +110,10 @@
     "./providers/*": {
       "import": "./src/providers/*.tsx",
       "types": "./src/providers/*.tsx"
+    },
+    "./lib/recordsImport/*": {
+      "types": "./src/lib/recordsImport/*.ts",
+      "import": "./src/lib/recordsImport/*.ts"
     }
   },
   "scripts": {

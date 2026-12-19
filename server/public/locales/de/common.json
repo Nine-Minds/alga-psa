@@ -2031,7 +2031,17 @@
       "visibilityLabel": "Wer sie sehen kann",
       "privateHint": "Nur Sie können diese Ansicht sehen.",
       "sharedHint": "Alle, die diese Liste öffnen können, können sie sehen und anwenden.",
-      "sharedDisabledHint": "Sie haben keine Berechtigung, Ansichten zu teilen."
+      "sharedDisabledHint": "Sie haben keine Berechtigung, Ansichten zu teilen.",
+      "keepsTitle": "Diese Ansicht speichert",
+      "keeps": {
+        "filters": "Filter",
+        "sort": "Sortierreihenfolge",
+        "pageSize": "Seitengröße",
+        "columnWidths": "Spaltenbreiten",
+        "columns": "Angezeigte Spalten und ihre Reihenfolge",
+        "density": "Zeilendichte"
+      },
+      "searchNotSaved": "Ihre Suche „{{search}}“ wird nicht gespeichert. Ansichten speichern nie den Suchtext; verwenden Sie einen Filter, um diese Eingrenzung beizubehalten."
     },
     "deleteDialog": {
       "title": "Ansicht löschen",
@@ -2061,7 +2071,8 @@
       "deleteFailed": "Die Ansicht konnte nicht gelöscht werden.",
       "defaultFailed": "Ihre Standardansicht konnte nicht geändert werden.",
       "copyFailed": "Der Link konnte nicht kopiert werden."
-    }
+    },
+    "searchNotSavedNote": "Ansichten speichern Ihren Suchtext nicht."
   },
   "unitOfMeasure": {
     "labels": {

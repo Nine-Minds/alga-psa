@@ -51,6 +51,8 @@ export interface TicketScreenBootstrap {
   canCreateContact?: boolean | null;
   /** `ticket_settings:update`: shows the checklist's Apply template picker. Absent/null falls back to a client fetch. */
   canApplyChecklistTemplates?: boolean | null;
+  /** `time_entry:create`: shows the comment composer's "Log time". Absent/null falls back to a client fetch. */
+  canCreateTimeEntries?: boolean | null;
   teams: ITeam[] | null;
   displaySettings: { showWeekday?: boolean; responseStateTrackingEnabled?: boolean; defaultReplyInternal?: boolean } | null;
   tags: ITag[] | null;
@@ -80,6 +82,11 @@ export interface TicketScreenBootstrap {
 /** Applying a checklist template by hand (`ticket_settings:update`); the server action re-checks. */
 export function hasChecklistTemplateApplyAccess(permissions: readonly string[]): boolean {
   return permissions.includes('ticket_settings:update');
+}
+
+/** Logging time (`time_entry:create`); the server action re-checks. */
+export function hasTimeEntryCreateAccess(permissions: readonly string[]): boolean {
+  return permissions.includes('time_entry:create');
 }
 
 /** Workflow authoring rights (`workflow:manage` or `workflow:admin`); the server action re-checks. */

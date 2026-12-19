@@ -2033,7 +2033,17 @@
       "visibilityLabel": "Chi può vederla",
       "privateHint": "Solo tu puoi vedere questa vista.",
       "sharedHint": "Chiunque possa aprire questo elenco può vederla e applicarla.",
-      "sharedDisabledHint": "Non hai l'autorizzazione per condividere le viste."
+      "sharedDisabledHint": "Non hai l'autorizzazione per condividere le viste.",
+      "keepsTitle": "Questa vista conserva",
+      "keeps": {
+        "filters": "Filtri",
+        "sort": "Ordinamento",
+        "pageSize": "Dimensione pagina",
+        "columnWidths": "Larghezze delle colonne",
+        "columns": "Colonne visualizzate e relativo ordine",
+        "density": "Densità delle righe"
+      },
+      "searchNotSaved": "La tua ricerca \"{{search}}\" non viene salvata. Le viste non conservano mai il testo di ricerca; usa un filtro per mantenere questa selezione."
     },
     "deleteDialog": {
       "title": "Elimina vista",
@@ -2063,7 +2073,8 @@
       "deleteFailed": "Impossibile eliminare la vista.",
       "defaultFailed": "Impossibile modificare la tua vista predefinita.",
       "copyFailed": "Impossibile copiare il link."
-    }
+    },
+    "searchNotSavedNote": "Le viste non conservano il testo di ricerca."
   },
   "unitOfMeasure": {
     "labels": {
