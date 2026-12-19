@@ -1755,7 +1755,8 @@
       "loading": "Ładowanie transkrypcji…",
       "loadFailed": "Nie udało się załadować transkrypcji.",
       "voicemail": "Wiadomość głosowa",
-      "downloadVoicemail": "Pobierz wiadomość głosową"
+      "downloadVoicemail": "Pobierz wiadomość głosową",
+      "withheld": "To połączenie ma nagrania lub transkrypcje, ale dotyczyło innego klienta niż ta interakcja. Przywróć pierwotnego klienta, aby je wyświetlić."
     },
     "details": {
       "title": "Szczegóły interakcji",

@@ -1695,7 +1695,8 @@
       "loading": "Caricamento della trascrizione…",
       "loadFailed": "Impossibile caricare la trascrizione.",
       "voicemail": "Messaggio vocale",
-      "downloadVoicemail": "Scarica messaggio vocale"
+      "downloadVoicemail": "Scarica messaggio vocale",
+      "withheld": "Questa chiamata ha registrazioni o trascrizioni, ma è avvenuta con un cliente diverso da quello di questa interazione. Reimposti il cliente originale per visualizzarle."
     },
     "details": {
       "title": "Dettagli dell'interazione",

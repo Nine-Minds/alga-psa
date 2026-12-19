@@ -632,6 +632,43 @@ it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('keeps %s media with it
   expect(await client(fixture.contactId)).toEqual([[document_id], [document_id], [document_id]]);
   expect(await media()).toEqual(['recording', 'transcript']);
 
+  // Older calls filed by contact have no client on the ledger.
+  await table('telephony_call_records').where({ call_record_id: callRecordId }).update({ matched_client_id: null });
+  expect(await staff()).toEqual({ tile: [interactionId, note].sort(), ticket: [document_id], direct: true });
+  expect(await client(fixture.contactId)).toEqual([[document_id], [document_id], [document_id]]);
+  expect(await media()).toEqual(['recording', 'transcript']);
+
+  // Merges before November 10 left the merged client there.
+  const before = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
+  const chain = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
+  const merged = { is_inactive: true, merged_at: new Date() };
+  await table('clients').where({ client_id: before.clientId }).update({ ...merged, merged_into_client_id: chain.clientId });
+  await table('clients').where({ client_id: chain.clientId }).update({ ...merged, merged_into_client_id: fixture.clientId });
+  await table('telephony_call_records').where({ call_record_id: callRecordId }).update({ matched_client_id: before.clientId });
+  expect(await staff()).toEqual({ tile: [interactionId, note].sort(), ticket: [document_id], direct: true });
+  expect(await client(fixture.contactId)).toEqual([[document_id], [document_id], [document_id]]);
+  expect(await media()).toEqual(['recording', 'transcript']);
+  // A reader limited to the surviving client takes the SQL document scope.
+  const { resolveDocumentReadScope } = await import('@alga-psa/shared/lib/documentAuthorization');
+  const bundle = await createAuthorizationBundle(ctx.db, { tenant, actorUserId: ctx.userId, name: randomUUID() });
+  const revision = { tenant, actorUserId: ctx.userId, bundleId: bundle.bundleId, revisionId: bundle.revisionId };
+  await upsertBundleRule(ctx.db, {
+    ...revision, resourceType: 'document', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [fixture.clientId] },
+  });
+  await publishBundleRevision(ctx.db as any, revision);
+  await createBundleAssignment(ctx.db, { tenant, actorUserId: ctx.userId, bundleId: bundle.bundleId, targetType: 'user', targetId: ctx.userId });
+  const scoped = async () => {
+    const scope = await resolveDocumentReadScope(ctx.db, tenant, ctx.user);
+    const query = table('documents as d').where('d.document_id', document_id);
+    scope!.apply(query, 'd');
+    return ids(await query.select('d.document_id'));
+  };
+  expect(await scoped()).toEqual([document_id]);
+  await table('clients').where({ client_id: chain.clientId }).update({ merged_into_client_id: null });
+  expect(await scoped()).toEqual([]);
+  await table('authorization_bundle_assignments').where({ bundle_id: bundle.bundleId }).delete();
+  await table('telephony_call_records').where({ call_record_id: callRecordId }).update({ matched_client_id: fixture.clientId });
+
   const other = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
   await table('tickets').where({ ticket_id }).update({ client_id: other.clientId, contact_name_id: other.contactId });
   // Only the call leaves the tile. The original interaction still plays it.
@@ -643,6 +680,12 @@ it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('keeps %s media with it
   await table('interactions').where({ interaction_id: interactionId })
     .update({ client_id: other.clientId, contact_name_id: other.contactId });
   expect(await media()).toEqual([]);
+  // The drawer says why, and setting the client back restores both files.
+  const { getInteractionCallArtifacts } = await import('../../../../packages/clients/src/actions/interactionCallArtifactActions');
+  portal.user = ctx.user;
+  expect(await getInteractionCallArtifacts(interactionId)).toEqual({ artifacts: [], withheld: true });
+  await table('interactions').where({ interaction_id: interactionId }).update({ client_id: fixture.clientId });
+  expect(await getInteractionCallArtifacts(interactionId)).toMatchObject({ artifacts: [{}, {}], withheld: false });
 });
 
 it('withholds voicemail after its interaction is moved to another client', async () => {

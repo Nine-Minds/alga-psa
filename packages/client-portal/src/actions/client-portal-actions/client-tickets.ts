@@ -454,7 +454,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
         'd.file_size', 'd.folder_path', 'd.is_client_visible',
       );
       scopedDb.tenantJoin(documentsQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
-      restrictTicketCallDocuments(documentsQuery, ticketId);
+      await restrictTicketCallDocuments(documentsQuery, scopedDb, ticketId);
       documentsQuery.where({
         'da.entity_id': ticketId,
         'da.entity_type': 'ticket',
@@ -1473,7 +1473,7 @@ export const getClientTicketDocuments = withAuth(async (user, { tenant }, ticket
         'd.file_size', 'd.folder_path', 'd.is_client_visible',
       );
       scopedDb.tenantJoin(documentsQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
-      restrictTicketCallDocuments(documentsQuery, ticketId);
+      await restrictTicketCallDocuments(documentsQuery, scopedDb, ticketId);
 
       const rows = await documentsQuery
         .where({

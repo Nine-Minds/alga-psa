@@ -1712,7 +1712,8 @@
       "loading": "Laai tans transkripsie…",
       "loadFailed": "Die transkripsie kon nie gelaai word nie.",
       "voicemail": "Stemboodskap",
-      "downloadVoicemail": "Laai stemboodskap af"
+      "downloadVoicemail": "Laai stemboodskap af",
+      "withheld": "Hierdie oproep het opnames of transkripsies, maar dit was met ’n ander kliënt as dié van hierdie interaksie. Stel die interaksie terug na die oorspronklike kliënt om dit te sien."
     },
     "details": {
       "title": "Interaksiebesonderhede",

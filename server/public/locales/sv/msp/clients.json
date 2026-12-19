@@ -1713,7 +1713,8 @@
       "loading": "Läser in transkription…",
       "loadFailed": "Det gick inte att läsa in transkriptionen.",
       "voicemail": "Röstmeddelande",
-      "downloadVoicemail": "Ladda ner röstmeddelande"
+      "downloadVoicemail": "Ladda ner röstmeddelande",
+      "withheld": "Samtalet har inspelningar eller transkriptioner, men det var med en annan kund än den här interaktionen. Ställ tillbaka interaktionen till den ursprungliga kunden för att se dem."
     },
     "details": {
       "title": "Interaktionsdetaljer",

@@ -1722,7 +1722,8 @@
       "loading": "Transcript wordt geladen…",
       "loadFailed": "Het transcript kon niet worden geladen.",
       "voicemail": "Voicemailbericht",
-      "downloadVoicemail": "Voicemailbericht downloaden"
+      "downloadVoicemail": "Voicemailbericht downloaden",
+      "withheld": "Dit gesprek heeft opnamen of transcripties, maar was met een andere klant dan die van deze interactie. Stel de oorspronkelijke klant weer in om ze te bekijken."
     },
     "details": {
       "title": "Interactiedetails",

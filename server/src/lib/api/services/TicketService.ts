@@ -1098,7 +1098,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const documentQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(documentQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
-    restrictTicketCallDocuments(documentQuery, ticketId);
+    await restrictTicketCallDocuments(documentQuery, scopedDb, ticketId);
     scopedDb.tenantJoin(documentQuery, 'users as u', 'd.created_by', 'u.user_id', { type: 'left' });
     scopedDb.tenantJoin(documentQuery, 'document_types as dt', 'd.type_id', 'dt.type_id', { type: 'left' });
 
@@ -1631,7 +1631,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
-    restrictTicketCallDocuments(docQuery, ticketId);
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
 
     const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
@@ -1677,7 +1677,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
-    restrictTicketCallDocuments(docQuery, ticketId);
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
 
     const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
@@ -1711,7 +1711,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
-    restrictTicketCallDocuments(docQuery, ticketId);
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
     const doc = await docQuery
       .where({
         'da.entity_id': ticketId,

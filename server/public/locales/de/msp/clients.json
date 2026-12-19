@@ -1722,7 +1722,8 @@
       "loading": "Transkript wird geladen …",
       "loadFailed": "Das Transkript konnte nicht geladen werden.",
       "voicemail": "Sprachnachricht",
-      "downloadVoicemail": "Sprachnachricht herunterladen"
+      "downloadVoicemail": "Sprachnachricht herunterladen",
+      "withheld": "Zu diesem Anruf gibt es Aufzeichnungen oder Transkripte, er wurde aber mit einem anderen Kunden geführt als in dieser Interaktion angegeben. Stellen Sie den ursprünglichen Kunden wieder ein, um sie anzuzeigen."
     },
     "details": {
       "title": "Interaktionsdetails",

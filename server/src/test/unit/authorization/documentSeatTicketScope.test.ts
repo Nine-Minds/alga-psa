@@ -68,7 +68,9 @@ describe('document adapter: tenant pinned in every subquery (Citus single-shard 
     expect(text).toContain(pinOf('scope_media'));
     expect(text).toContain(pinOf('scope_call'));
     expect(text).toContain('"scope_media"."document_id" = "d"."document_id"');
-    expect(text).toContain('"scope_call"."matched_client_id" not in');
+    expect(text).toContain('(coalesce(scope_call.matched_client_id, scope_call_contact.client_id) = any(');
+    expect(text).toContain(pinOf('scope_call_interaction'));
+    expect(text).toContain(pinOf('scope_call_contact'));
     // One pin per resolver kind (client, contact, ticket, asset, contract, ...), each on that kind's record.
     const kinds = text.match(/"scope_da"\."entity_type" = '/g)?.length ?? 0;
     expect(kinds).toBeGreaterThan(5);
@@ -90,7 +92,14 @@ describe('document adapter: tenant pinned in every subquery (Citus single-shard 
     const contact = createDocumentRelationshipSqlAdapter({ documentAlias: 'd', tenant, contactId: 'contact' });
     const text = render(builder => contact.applyOwnerUsers!(builder, ['user']));
     expect(text).toContain(pinOf('owner_contact'));
-    expect(text).toContain('"scope_call"."matched_client_id" not in (select "client_id" from "contacts" as "owner_contact"');
+    expect(text).toContain('(coalesce(scope_call.matched_client_id, scope_call_contact.client_id) in (select "client_id" from "contacts" as "owner_contact"');
+  });
+
+  it('maps a merged client to its survivor before comparing it with the scope', () => {
+    const merged = createDocumentRelationshipSqlAdapter({ documentAlias: 'd', tenant, mergedClients: new Map([['old', 'new']]) });
+    const text = render(builder => merged.applyClients!(builder, ['new']));
+    expect(text).toContain("when 'old'::uuid then 'new'::uuid else");
+    expect(text).toContain("end) = any('{\"new\"}'::uuid[])) is not true");
   });
 
   it('adds no constant when no tenant is given (the correlation alone)', () => {

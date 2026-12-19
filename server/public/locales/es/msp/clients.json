@@ -1695,7 +1695,8 @@
       "loading": "Cargando la transcripción…",
       "loadFailed": "No se pudo cargar la transcripción.",
       "voicemail": "Mensaje de voz",
-      "downloadVoicemail": "Descargar mensaje de voz"
+      "downloadVoicemail": "Descargar mensaje de voz",
+      "withheld": "Esta llamada tiene grabaciones o transcripciones, pero se realizó con un cliente distinto al de esta interacción. Vuelva a asignar el cliente original a la interacción para verlas."
     },
     "details": {
       "title": "Detalles de la interacción",

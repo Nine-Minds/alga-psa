@@ -1722,7 +1722,8 @@
       "loading": "Loading transcript…",
       "loadFailed": "The transcript could not be loaded.",
       "voicemail": "Voicemail",
-      "downloadVoicemail": "Download voicemail"
+      "downloadVoicemail": "Download voicemail",
+      "withheld": "This call has recordings or transcripts, but the call was with a different client than this interaction. Set the interaction back to the original client to see them."
     },
     "details": {
       "title": "Interaction Details",

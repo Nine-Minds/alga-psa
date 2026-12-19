@@ -107,6 +107,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   const [isRefreshingRecordings, setIsRefreshingRecordings] = useState(false);
   const [userFullName, setUserFullName] = useState<string>('');
   const [callArtifacts, setCallArtifacts] = useState<InteractionCallArtifact[]>([]);
+  const [callMediaWithheld, setCallMediaWithheld] = useState(false);
   const onlineMeeting = interaction.online_meeting;
   const showOnlineMeetingRecordingControls = onlineMeetingArtifactsEnabled();
   const onlineMeetingStatusKey = getOnlineMeetingStatusKey(onlineMeeting?.status);
@@ -115,21 +116,27 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   useEffect(() => {
     if (!showOnlineMeetingRecordingControls || !initialInteraction.interaction_id) {
       setCallArtifacts([]);
+      setCallMediaWithheld(false);
       return;
     }
     let cancelled = false;
     getInteractionCallArtifacts(initialInteraction.interaction_id)
       .then((result) => {
-        if (!cancelled) setCallArtifacts(result?.artifacts ?? []);
+        if (cancelled) return;
+        setCallArtifacts(result?.artifacts ?? []);
+        setCallMediaWithheld(result?.withheld ?? false);
       })
       .catch((error) => {
         console.error('Error fetching call artifacts:', error);
-        if (!cancelled) setCallArtifacts([]);
+        if (cancelled) return;
+        setCallArtifacts([]);
+        setCallMediaWithheld(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [initialInteraction.interaction_id, showOnlineMeetingRecordingControls]);
+    // Correcting the client can withhold or restore them.
+  }, [initialInteraction.interaction_id, interaction.client_id, showOnlineMeetingRecordingControls]);
 
   // UI Reflection System Integration
   const { automationIdProps: editButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
@@ -522,7 +529,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
           </div>
         )}
 
-        {callArtifacts.length > 0 && (
+        {(callArtifacts.length > 0 || callMediaWithheld) && (
           <div
             id="interaction-call-artifacts-section"
             className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-4"
@@ -530,6 +537,13 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
             <span className="text-sm font-bold">
               {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call audio and transcripts' })}
             </span>
+            {callMediaWithheld && (
+              <p id="interaction-call-artifacts-withheld" className="text-sm text-[rgb(var(--color-text-500))]">
+                {t('interactions.callArtifacts.withheld', {
+                  defaultValue: 'This call has recordings or transcripts, but the call was with a different client than this interaction. Set the interaction back to the original client to see them.',
+                })}
+              </p>
+            )}
             {callArtifacts.map((artifact) => {
               const createdAt = artifact.createdDateTime
                 ? new Date(artifact.createdDateTime).toLocaleString(locale)

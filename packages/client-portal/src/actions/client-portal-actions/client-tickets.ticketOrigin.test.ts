@@ -131,6 +131,9 @@ function buildTrx(params: { ticket: Record<string, unknown> | undefined }) {
         };
       }
 
+      // No client was merged.
+      if (table === 'clients') return makeChainable();
+
       if (table === 'boards') {
         return { select: vi.fn().mockResolvedValue([]) };
       }

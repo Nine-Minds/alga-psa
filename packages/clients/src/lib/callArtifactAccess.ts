@@ -1,31 +1,16 @@
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
+import { callClient, loadMergedClients } from '@alga-psa/shared/lib/callClients';
 import { hasMspPermission } from './authHelpers';
 
-/**
- * Legacy merges moved interactions without updating the call ledger. Follow
- * the merge chain to its active client; a cycle or archived end returns null.
- * Separate lookups, because Citus refuses a correlated recursive CTE.
- */
-async function currentClientId(trx: Knex.Transaction, tenant: string, matchedClientId: string | null) {
-  const visited = new Set<string>();
-  for (let clientId = matchedClientId; clientId && !visited.has(clientId);) {
-    visited.add(clientId);
-    const client = await tenantDb(trx, tenant).table('clients').where({ client_id: clientId })
-      .first('is_inactive', 'merged_into_client_id');
-    if (!client) return null;
-    if (!client.merged_into_client_id) return client.is_inactive ? null : clientId;
-    if (!client.is_inactive) return null;
-    clientId = client.merged_into_client_id;
-  }
-  return null;
-}
-
-/** Shared by the interaction drawer and the session-authenticated audio route. */
+/** Shared by the interaction drawer and the session-authenticated audio route.
+ * `onOtherClient` reports media withheld because the interaction now names
+ * another client than the call, so the drawer can say why nothing is listed. */
 export async function readableCallArtifacts(
   trx: Knex.Transaction, tenant: string, user: IUserWithRoles,
   filter: { interactionId: string } | { artifactId: string } | { transcriptId: string },
+  onOtherClient?: () => void,
 ) {
   const { resolveNarrowedReadScope, applyReadScope } = await import('@alga-psa/authorization/readScope');
   const scope = await resolveNarrowedReadScope(trx, { tenant, user, resourceType: 'interaction' });
@@ -33,6 +18,7 @@ export async function readableCallArtifacts(
   const query = db.table('telephony_call_artifacts as artifact');
   db.tenantJoin(query, 'telephony_call_records as call', 'artifact.call_record_id', 'call.call_record_id');
   db.tenantJoin(query, 'interactions as i', 'call.interaction_id', 'i.interaction_id');
+  db.tenantJoin(query, 'contacts as party', 'call.matched_contact_id', 'party.contact_name_id', { type: 'left' });
   if (scope) {
     if (scope.bundleRules.some(rule => rule.redactedFields?.length || rule.constraintKey === 'hide_sensitive_fields')) return [];
     const { createInteractionRelationshipSqlAdapter } = await import('@alga-psa/authorization/clientScopeSqlAdapters');
@@ -44,15 +30,19 @@ export async function readableCallArtifacts(
 
   const candidates = await query.orderBy('artifact.created_date_time', 'asc').select(
     'artifact.artifact_id', 'artifact.artifact_type', 'artifact.document_id', 'artifact.file_id', 'artifact.created_date_time',
-    'call.matched_client_id', 'i.client_id',
+    'call.matched_client_id', 'i.client_id', 'party.client_id as contact_client_id',
   );
   const rows: typeof candidates = [];
   const callInteractionClients = new Map<string, string>();
-  for (const { matched_client_id, client_id, ...row } of candidates) {
+  const merged = candidates.some(row => row.matched_client_id !== row.client_id) ? await loadMergedClients(db) : new Map();
+  for (const { matched_client_id, client_id, contact_client_id, ...row } of candidates) {
     // Media stays with the client the call was with, even when a technician
     // moves the interaction to another one.
-    if (!client_id
-      || (matched_client_id !== client_id && await currentClientId(trx, tenant, matched_client_id) !== client_id)) continue;
+    if (!client_id || (matched_client_id !== client_id
+      && callClient({ matched_client_id, contact_client_id, interaction_client_id: client_id }, merged) !== client_id)) {
+      onOtherClient?.();
+      continue;
+    }
     callInteractionClients.set(row.artifact_id, client_id);
     rows.push(row);
   }

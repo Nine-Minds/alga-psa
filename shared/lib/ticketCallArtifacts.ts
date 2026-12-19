@@ -1,11 +1,13 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, type TenantDb } from '@alga-psa/db';
+import { joinCallClient, loadMergedClients } from './callClients';
 
 // A ticket can change clients without changing its document associations.
 // Check the live ticket and call in the same statement as the attachment.
 // Bind the ticket: Citus refuses this subquery in the document list when it
 // takes the ticket from document_associations.
-export function restrictTicketCallDocuments(query: Knex.QueryBuilder, ticketId: string) {
+export async function restrictTicketCallDocuments(query: Knex.QueryBuilder, db: TenantDb, ticketId: string): Promise<void> {
+  const merged = await loadMergedClients(db);
   query.whereNotExists(function () {
     this.select('media.artifact_id').from('telephony_call_artifacts as media')
       .join('telephony_call_records as origin', function () {
@@ -13,10 +15,12 @@ export function restrictTicketCallDocuments(query: Knex.QueryBuilder, ticketId: 
       })
       .leftJoin('tickets as target', function () {
         this.on('target.tenant', 'media.tenant').andOnVal('target.ticket_id', ticketId);
-      })
-      .whereRaw('media.tenant = da.tenant')
+      });
+    const client = joinCallClient(this, 'origin', merged, db.tenant);
+    this.whereRaw('media.tenant = da.tenant')
       .whereRaw('media.document_id = da.document_id')
-      .whereRaw('(origin.matched_client_id IS NULL OR origin.matched_client_id IS DISTINCT FROM target.client_id)');
+      .whereRaw(`(${client.sql} IS NULL OR ${client.sql} IS DISTINCT FROM target.client_id)`,
+        [...client.bindings, ...client.bindings]);
   });
 }
 

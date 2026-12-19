@@ -31,6 +31,7 @@ vi.mock('@alga-psa/db', () => ({
           : table === 'project_template_task_images' ? state.templateImages : (state.rows[table] ?? []).filter((row: any) => !entityTypes || entityTypes.includes(row.entity_type))));
       const query: any = {
         where: (filter: any) => { if (filter?.entity_type) entityTypes = [filter.entity_type]; return query; },
+        whereNotNull: () => query,
         whereNot: (condition: { created_by?: string }) => { excludedCreator = condition.created_by; return query; },
         whereIn: (column: string, values: string[]) => { if (column === 'state') states = values; if (column === 'entity_type') entityTypes = values; return query; },
         orderBy: () => query,

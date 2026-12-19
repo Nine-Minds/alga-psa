@@ -10,6 +10,7 @@ import {
   kbRestrictedArticleDocuments,
 } from '@alga-psa/authorization/knowledgeBaseClientScope';
 import { createAssetReadContext, filterReadableAssets } from '@alga-psa/authorization/assetReadAuthorization';
+import { callClient, joinCallClient, loadMergedClients, type MergedClients } from './callClients';
 import { canReadCommentAttachment, isPublicAttachmentComment } from './ticketCommentAttachments';
 import { deniedTaskDocuments } from './taskDocumentAuthorization';
 import { deniedTaskDescriptionDrafts } from './taskDescriptionDraftAuthorization';
@@ -261,9 +262,12 @@ async function resolveDocumentAuthorizationRecords(
   if (!associationOverrides && (contactIds.size || ticketIds.size)) {
     const media = scopedDb.table('telephony_call_artifacts as a').whereIn('a.document_id', documentIds);
     scopedDb.tenantJoin(media, 'telephony_call_records as c', 'a.call_record_id', 'c.call_record_id');
-    for (const row of await media.select('a.document_id', 'c.matched_client_id')) {
-      callClients.set(row.document_id, row.matched_client_id);
-    }
+    scopedDb.tenantJoin(media, 'interactions as i', 'c.interaction_id', 'i.interaction_id', { type: 'left' });
+    scopedDb.tenantJoin(media, 'contacts as p', 'c.matched_contact_id', 'p.contact_name_id', { type: 'left' });
+    const calls = await media.select('a.document_id', 'c.matched_client_id',
+      'i.client_id as interaction_client_id', 'p.client_id as contact_client_id');
+    const merged = calls.length ? await loadMergedClients(scopedDb) : new Map();
+    for (const row of calls) callClients.set(row.document_id, callClient(row, merged));
   }
 
   const contactClientById = new Map<string, string | null>();
@@ -691,6 +695,8 @@ export interface DocumentSqlAdapterOptions {
    * co-located and joined on their distribution columns".
    */
   tenant?: string;
+  /** From `loadMergedClients`, so calls made before a client merge stay readable after it. */
+  mergedClients?: MergedClients;
 }
 
 export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapterOptions): RelationshipSqlAdapter {
@@ -718,8 +724,11 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
           this.on('scope_call.tenant', 'scope_media.tenant').andOn('scope_call.call_record_id', 'scope_media.call_record_id');
         })
         .whereRaw('?? = ??', ['scope_media.tenant', `${d}.tenant`])
-        .whereRaw('?? = ??', ['scope_media.document_id', `${d}.document_id`])
-        .where(q => q.whereNull('scope_call.matched_client_id').orWhereNotIn('scope_call.matched_client_id', clientIds));
+        .whereRaw('?? = ??', ['scope_media.document_id', `${d}.document_id`]);
+      const client = joinCallClient(this, 'scope_call', options.mergedClients ?? new Map(), tenant);
+      // One raw clause: whereNotIn binds its values before those of a raw column.
+      const inScope = Array.isArray(clientIds) ? '= any(?::uuid[])' : 'in ?';
+      this.whereRaw(`(${client.sql} ${inScope}) is not true`, [...client.bindings, clientIds] as Knex.RawBinding[]);
       pinTenant(this, 'scope_media', 'scope_call');
     });
 
@@ -904,6 +913,7 @@ export async function resolveDocumentReadScope(
   }
 
   const builtinRules = await getDocumentBuiltinRelationshipRules(user, conn);
+  const mergedClients = await loadMergedClients(tenantDb(conn, tenant));
   return {
     apply(query, documentAlias) {
       applyReadScope(query, scope, {
@@ -914,6 +924,7 @@ export async function resolveDocumentReadScope(
           contactId: user.contact_id,
           tenant,
           readerClientIds,
+          mergedClients,
         }),
       });
       excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);

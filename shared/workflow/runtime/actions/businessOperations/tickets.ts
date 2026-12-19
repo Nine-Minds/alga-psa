@@ -1986,7 +1986,7 @@ export function registerTicketActions(): void {
         db.tenantJoin(attachmentQuery, 'documents as d', 'da.document_id', 'd.document_id', {
           rootTenantColumn: 'da.tenant'
         });
-        restrictTicketCallDocuments(attachmentQuery, ticket.ticket_id);
+        await restrictTicketCallDocuments(attachmentQuery, db, ticket.ticket_id);
         const rows = await attachmentQuery
           .where({ 'da.entity_type': 'ticket', 'da.entity_id': ticket.ticket_id })
           .select('d.document_id', 'd.document_name', 'd.file_id', 'd.mime_type', 'da.created_at as associated_at');

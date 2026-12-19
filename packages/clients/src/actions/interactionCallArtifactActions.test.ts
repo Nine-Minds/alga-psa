@@ -19,6 +19,10 @@ const hoisted = vi.hoisted(() => {
     orderBy() {
       return query;
     },
+    whereNotNull() {
+      // No client was merged.
+      return { select: async () => [] };
+    },
     async select(...columns: string[]) {
       state.selects.push(columns);
       return state.rows.map((row) => ({ ...row }));
@@ -83,6 +87,7 @@ describe('getInteractionCallArtifacts', () => {
     const result = await getInteractionCallArtifacts('interaction-1');
 
     expect(result).toEqual({
+      withheld: false,
       artifacts: [
         { artifactId: 'a-1', artifactType: 'transcript', documentId: 'doc-1', fileId: null, createdDateTime: '2026-09-15T10:00:00.000Z' },
         { artifactId: 'a-2', artifactType: 'recording', documentId: null, fileId: 'file-1', createdDateTime: null },
@@ -90,7 +95,7 @@ describe('getInteractionCallArtifacts', () => {
     });
     expect(hoisted.state.wheres[0]).toEqual([{ table: 'telephony_call_artifacts as artifact', tenant: 'tenant-1' }]);
     expect(hoisted.state.wheres).toContainEqual(['call.interaction_id', 'interaction-1']);
-    expect(hoisted.state.joins).toEqual([['telephony_call_records as call', 'artifact.call_record_id', 'call.call_record_id'], ['interactions as i', 'call.interaction_id', 'i.interaction_id']]);
+    expect(hoisted.state.joins).toEqual([['telephony_call_records as call', 'artifact.call_record_id', 'call.call_record_id'], ['interactions as i', 'call.interaction_id', 'i.interaction_id'], ['contacts as party', 'call.matched_contact_id', 'party.contact_name_id']]);
   });
 
   it('withholds media whose call has no matching client', async () => {
@@ -100,18 +105,20 @@ describe('getInteractionCallArtifacts', () => {
       { ...media, artifact_id: 'unattributed', client_id: null },
       { ...media, artifact_id: 'own', matched_client_id: 'client-2', client_id: 'client-2' },
     );
-    const { artifacts } = await getInteractionCallArtifacts('interaction-1');
+    const { artifacts, withheld } = await getInteractionCallArtifacts('interaction-1');
     expect(artifacts.map(row => row.artifactId)).toEqual(['own']);
+    expect(withheld).toBe(true);
   });
 
   it('withholds document metadata, transcript text and voicemail files outside document scope', async () => {
     hoisted.document.mockResolvedValue(null);
+    const client = { matched_client_id: 'client-1', client_id: 'client-1' };
     hoisted.state.rows.push(
-      { artifact_type: 'transcript', document_id: 'doc-1' },
-      { artifact_type: 'voicemail', document_id: 'doc-2', file_id: 'file' },
-      { artifact_type: 'voicemail', document_id: null, file_id: 'orphan' },
+      { ...client, artifact_type: 'transcript', document_id: 'doc-1' },
+      { ...client, artifact_type: 'voicemail', document_id: 'doc-2', file_id: 'file' },
+      { ...client, artifact_type: 'voicemail', document_id: null, file_id: 'orphan' },
     );
-    await expect(getInteractionCallArtifacts('interaction-1')).resolves.toEqual({ artifacts: [] });
+    await expect(getInteractionCallArtifacts('interaction-1')).resolves.toEqual({ artifacts: [], withheld: false });
     await expect(getInteractionTranscript('doc-1')).resolves.toBeNull();
     expect(hoisted.state.wheres).toContainEqual(['artifact.artifact_type', 'transcript']);
   });
@@ -119,11 +126,11 @@ describe('getInteractionCallArtifacts', () => {
   it('withholds even bare recordings for a redacted interaction', async () => {
     hoisted.scope.mockResolvedValue({ bundleRules: [{ constraintKey: 'hide_sensitive_fields' }] });
     hoisted.state.rows.push({ artifact_type: 'recording', file_id: 'file' });
-    await expect(getInteractionCallArtifacts('interaction-1')).resolves.toEqual({ artifacts: [] });
+    await expect(getInteractionCallArtifacts('interaction-1')).resolves.toEqual({ artifacts: [], withheld: false });
   });
 
   it('T173: an interaction without artifacts yields an empty list', async () => {
-    await expect(getInteractionCallArtifacts('interaction-2')).resolves.toEqual({ artifacts: [] });
+    await expect(getInteractionCallArtifacts('interaction-2')).resolves.toEqual({ artifacts: [], withheld: false });
   });
 
   it('rejects missing interaction ids before querying', async () => {

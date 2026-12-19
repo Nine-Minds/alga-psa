@@ -15,6 +15,8 @@ export interface InteractionCallArtifact {
 
 export interface InteractionCallArtifactsResult {
   artifacts: InteractionCallArtifact[];
+  /** Media exists, but belongs to another client than the interaction now names. */
+  withheld: boolean;
 }
 
 /**
@@ -34,9 +36,11 @@ export const getInteractionCallArtifacts = withAuth(async (
   await assertMspPermission(user, 'interaction', 'read', 'Forbidden');
 
   const { knex } = await createTenantKnex(tenant);
-  const rows = await withTransaction(knex, trx => readableCallArtifacts(trx, tenant, user, { interactionId }));
+  let withheld = false;
+  const rows = await withTransaction(knex, trx => readableCallArtifacts(trx, tenant, user, { interactionId }, () => { withheld = true; }));
 
   return {
+    withheld,
     artifacts: rows.map((row) => ({
       artifactId: row.artifact_id,
       artifactType: row.artifact_type,

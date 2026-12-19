@@ -1695,7 +1695,8 @@
       "loading": "Chargement de la transcription…",
       "loadFailed": "La transcription n'a pas pu être chargée.",
       "voicemail": "Message vocal",
-      "downloadVoicemail": "Télécharger le message vocal"
+      "downloadVoicemail": "Télécharger le message vocal",
+      "withheld": "Cet appel comporte des enregistrements ou des transcriptions, mais il concernait un autre client que celui de cette interaction. Rétablissez le client d’origine pour les afficher."
     },
     "details": {
       "title": "Détails de l'interaction",

@@ -235,7 +235,10 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     });
     await db.schema.createTable('tickets', t => { t.uuid('tenant'); t.uuid('ticket_id'); t.uuid('client_id'); t.jsonb('attributes'); });
     // Portal ticket documents exclude call media that belongs to another client.
-    await db.schema.createTable('telephony_call_records', t => { t.uuid('tenant'); t.uuid('call_record_id'); t.text('provider'); t.uuid('matched_client_id'); });
+    await db.schema.createTable('telephony_call_records', t => { t.uuid('tenant'); t.uuid('call_record_id'); t.text('provider'); t.uuid('matched_client_id'); t.uuid('matched_contact_id'); t.uuid('interaction_id'); });
+    await db.schema.createTable('interactions', t => { t.uuid('tenant'); t.uuid('interaction_id'); t.uuid('client_id'); });
+    await db.schema.createTable('contacts', t => { t.uuid('tenant'); t.uuid('contact_name_id'); t.uuid('client_id'); });
+    await db.schema.createTable('clients', t => { t.uuid('tenant'); t.uuid('client_id'); t.uuid('merged_into_client_id'); t.boolean('is_inactive'); });
     await db.schema.createTable('telephony_call_artifacts', t => { t.uuid('tenant'); t.uuid('artifact_id'); t.uuid('call_record_id'); t.uuid('document_id'); });
     await db.schema.createTable('contracts', t => { t.uuid('tenant'); t.uuid('contract_id'); t.uuid('owner_client_id'); t.boolean('is_template'); });
     await db.schema.createTable('document_folders', t => { t.uuid('tenant'); t.uuid('entity_id'); t.text('entity_type'); t.text('folder_path'); t.boolean('is_client_visible'); });
