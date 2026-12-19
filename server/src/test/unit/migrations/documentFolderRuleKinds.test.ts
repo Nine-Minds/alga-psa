@@ -5,6 +5,8 @@ import {
   folderRuleEntityType,
   nativeFolderRuleKind,
 } from '@alga-psa/jobs/lib/migrations/workspaceExport';
+import { TENANT_OWNER_DOCUMENT_TARGET_TYPES, linkedEntityType } from '@alga-psa/jobs/lib/migrations/apply/documentTargetTypes';
+import { AMP_BILLING_TABLES, AMP_LINK_TARGETS } from '@alga-psa/migration-spec';
 
 /**
  * Every tenant is seeded with default folders for `contract` and `quote`,
@@ -43,5 +45,15 @@ describe('a folder rule for content AMP does not classify', () => {
     expect(folderRuleEntityType('organizations')).toBe('client');
     expect(folderRuleEntityType('contract')).toBeNull();
     expect(folderRuleEntityType('')).toBeNull();
+  });
+
+  // Documents are linked to these records even though folder rules stay namespaced.
+  it('links a filed document to the billing record that owns it', () => {
+    for (const kind of seeded) {
+      const entity = TENANT_OWNER_DOCUMENT_TARGET_TYPES[kind];
+      expect(AMP_LINK_TARGETS, kind).toContain(entity);
+      expect(AMP_BILLING_TABLES, kind).toContain(entity);
+      expect(linkedEntityType(entity), kind).toBe(kind);
+    }
   });
 });

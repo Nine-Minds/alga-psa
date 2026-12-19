@@ -5,7 +5,7 @@ import { jsonReferenceDocuments, mapJsonReferences } from './workspaceJsonRefere
 import { creditProvenance } from './workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { readPricing } from './workspacePricing';
-import { DOCUMENT_TARGET_TYPES, NATIVE_FOLDER_RULE_KIND_PREFIX } from './apply/documentTargetTypes';
+import { DOCUMENT_TARGET_TYPES, NATIVE_FOLDER_RULE_KIND_PREFIX, TENANT_OWNER_DOCUMENT_TARGET_TYPES, UNCARRIED_DOCUMENT_OWNERS } from './apply/documentTargetTypes';
 export {
   DOCUMENT_TARGET_TYPES,
   NATIVE_FOLDER_RULE_KIND_PREFIX,
@@ -325,11 +325,14 @@ export async function exportWorkspaceRecords(
 ): Promise<void> {
   const own = tenantDb(trx, tenant);
   const output = rows as Record<string, Record<string, unknown>[]>;
+  // Never derived from the list's length: a statement can be withdrawn below, and these are primary keys.
+  let nextExclusion = rows.exclusions?.length ?? 0;
   const exclude: WorkspaceExclude = (reason, detail, note) => {
+    const position = nextExclusion++;
     const packageRecordId = note.code === 'PRODUCT_ARTIFACTS' ? 'product-artifacts-excluded'
       : note.code === 'MANAGED_ROLES' ? 'managed-roles-excluded'
       : note.code === 'RECORDS_NOT_CARRIED' ? notCarriedId('records', note.entity!)
-      : note.code === 'DETAILS_NOT_CARRIED' ? notCarriedId('details', note.entity!) : `workspace-exclusion-${rows.exclusions?.length ?? 0}`;
+      : note.code === 'DETAILS_NOT_CARRIED' ? notCarriedId('details', note.entity!) : `workspace-exclusion-${position}`;
     appendRow(rows, 'exclusions', { package_record_id: packageRecordId, reason, detail });
     signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
   };
@@ -565,15 +568,15 @@ export async function exportWorkspaceRecords(
   const periods = new Set(output.time_sheets.map(row => row.period_package_record_id));
   output.time_periods = (output.time_periods ?? []).filter(row => periods.has(row.package_record_id));
 
-  // Never export billing-generated documents; the profile decides whether private,
-  // draft and unclassified conversation files travel with them or stay behind.
+  // A filed invoice, quote or contract travels with its record. Without the billing
+  // domain it stays behind, and so do private, draft and unclassified files.
   const documents = await own.table('documents').select('document_id', 'file_id', 'thumbnail_file_id', 'preview_file_id', 'source_template_id');
   const associations = await own.table('document_associations').select('document_id', 'entity_type', 'entity_id');
-  const blocked = new Set(documents.filter(row => row.source_template_id != null).map(row => String(row.document_id)));
+  const blocked = new Set(documents.filter(row => !profile.includeBilling && row.source_template_id != null).map(row => String(row.document_id)));
+  const commercialKinds = ['product', 'products', 'vendor_product', 'vendor_products', 'billing_plan', ...(profile.includeBilling ? [] : ['invoice', 'contract'])];
   for (const link of associations) {
     const kind = String(link.entity_type);
-    const commercial = ['product', 'products', 'vendor_product', 'vendor_products', 'invoice', 'contract', 'billing_plan'].includes(kind);
-    if (commercial || (!DOCUMENT_TARGET_TYPES[kind] && !profile.includeRestrictedDocuments)) blocked.add(String(link.document_id));
+    if (commercialKinds.includes(kind) || (!DOCUMENT_TARGET_TYPES[kind] && !profile.includeRestrictedDocuments)) blocked.add(String(link.document_id));
   }
   if (!profile.includeRestrictedDocuments && await trx.schema.hasTable('ticket_comment_attachments')) {
     const attachments = await own.table('ticket_comment_attachments').select('document_id', 'comment_id', 'state');
@@ -591,16 +594,22 @@ export async function exportWorkspaceRecords(
     else exclude('msp_private', `${blocked.size} private, draft, commercial or unclassified document(s), with dependent content, omitted.`, { code: 'DOCUMENTS_RESTRICTED', count: blocked.size });
   }
   const included = new Map(Object.entries(output).map(([entity, records]) => [entity, new Set(records.map(row => String(row.package_record_id)))]));
+  const linkTargets = profile.includeBilling ? TENANT_OWNER_DOCUMENT_TARGET_TYPES : DOCUMENT_TARGET_TYPES;
   for (const linkEntity of ['document_links', 'asset_links']) {
+    let dangling = 0;
     output[linkEntity] = (output[linkEntity] ?? []).flatMap(row => {
-      const entity = DOCUMENT_TARGET_TYPES[String(row.target_type)];
+      const entity = linkTargets[String(row.target_type)];
       const id = workspaceId(entity, row.target_id);
       if (!entity || !included.get(entity)?.has(id)) {
-        if (profile.includeRestrictedDocuments) exclude('deferred', `${linkEntity}: the linked target is unclassified or absent from this export.`, { code: 'PARENT_UNAVAILABLE', entity: linkEntity });
+        // Every record of a known kind is in the output or declared as withheld, so
+        // a link without one points at a deleted record: nothing is left to carry.
+        if (entity || UNCARRIED_DOCUMENT_OWNERS[String(row.target_type)]) dangling++;
+        else if (profile.includeRestrictedDocuments) exclude('deferred', `${linkEntity}: the linked target is unclassified or absent from this export.`, { code: 'PARENT_UNAVAILABLE', entity: linkEntity });
         return [];
       }
       return [{ ...row, target_type: entity, target_id: id }];
     });
+    if (dangling) logger.info('[tenant_export] links to deleted or declared records were dropped', { entity: linkEntity, count: dangling });
   }
   output.document_folder_rules = (output.document_folder_rules ?? []).flatMap(row => {
     const target = DOCUMENT_TARGET_TYPES[String(row.kind)];
@@ -625,7 +634,11 @@ export async function exportWorkspaceRecords(
     return Boolean(valid);
   });
   reconcileWorkspaceReferences(rows, exclude);
-
+  // A record dropped for a missing parent was declared above; its links go with it.
+  const remaining = new Map(Object.entries(output).map(([entity, records]) => [entity, new Set(records.map(row => String(row.package_record_id)))]));
+  for (const linkEntity of ['document_links', 'asset_links']) {
+    output[linkEntity] = (output[linkEntity] ?? []).filter(row => remaining.get(String(row.target_type))?.has(String(row.target_id)));
+  }
 }
 
 export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: WorkspaceExclude): void {

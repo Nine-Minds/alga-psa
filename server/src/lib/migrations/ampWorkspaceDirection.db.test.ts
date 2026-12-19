@@ -219,6 +219,11 @@ describe('Alga to Alga tenant transfer, both directions', () => {
         expect(response.status).toBe(200);
         const bytes = Buffer.from(await response.arrayBuffer());
         expect(createHash('sha256').update(bytes).digest('hex')).toBe(artifact.sha256);
+        expect(bytes).toHaveLength(artifact.size);
+        expect(response.headers.get('content-length')).toBe(String(artifact.size));
+        expect(response.headers.get('content-disposition')).toContain(artifact.fileName);
+        expect(record).toMatchObject({ packageId: expect.any(String), expiresAt: expect.any(String), rowCounts: { tickets: 1, invoices: 1 } });
+        expect(record!.exclusions.length).toBeGreaterThan(0);
         await writeFile(path, bytes);
         expect(validateAmpPackage(path)).toMatchObject({ valid: true, manifest: { format_version: '2.7.0' } });
         expect(await sourceDb('tenant_export_downloads').where({ tenant: sourceTenant, export_job_id: exportJobId })).toHaveLength(1);

@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 import { AMP_BILLING_TABLES } from '@alga-psa/migration-spec';
+import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 
 let storage: LocalStorageProvider, db: Knex, directory: string;
 vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
@@ -301,6 +302,87 @@ describe('billing details of a full transfer', () => {
     expect((await own('hour_block_audit').where({ type: 'allocation_release' }).first()).metadata).toEqual({ time_entry_ids: [(await own('time_entries').first()).entry_id] });
     expect((await activate()).state).toBe('activated');
   }, 180_000);
+
+  // PDFs are filed by the service that invoice email, quote sending and quote
+  // acceptance call; only the render itself is replaced.
+  it('carries filed invoice and quote PDFs and contract files with their records', async () => {
+    const source = randomUUID(), id = await seed(source);
+    const { PDFGenerationService } = await import('@alga-psa/billing/services/pdfGenerationService');
+    const pdfs = new PDFGenerationService(source);
+    const render = vi.spyOn(pdfs as unknown as { renderPdf: () => Promise<unknown> }, 'renderPdf');
+    const file = async (name: string, options: Omit<Parameters<typeof pdfs.generateAndStore>[0], 'userId'>) => {
+      render.mockResolvedValueOnce({ buffer: Buffer.from(`%PDF ${name}`), templateId: 'standard-default', templateVersion: 1, renderedLocale: 'en' });
+      return pdfs.generateAndStore({ ...options, userId: id.user });
+    };
+    const invoicePdf = await file('invoice', { invoiceId: id.invoice });
+    const sent = await file('sent quote', { quoteId: id.quote });
+    const signed = await file('signed quote', { quoteId: id.quote, quoteVariant: 'signed', acceptance: {} as never });
+    for (const stored of [invoicePdf, sent, signed]) expect(stored.document_id).toBeTruthy();
+    // A contract somebody uploaded, which nothing could render again.
+    const contractBytes = Buffer.from('signed contract'), contractFile = randomUUID(), contractDocument = randomUUID(), contractPath = `${source}/contract.pdf`;
+    await storage.upload(contractBytes, contractPath, { mime_type: 'application/pdf' });
+    await db('external_files').insert({ tenant: source, file_id: contractFile, file_name: 'contract.pdf', original_name: 'contract.pdf', mime_type: 'application/pdf', file_size: contractBytes.length, storage_path: contractPath, uploaded_by_id: id.user });
+    await db('documents').insert({ tenant: source, document_id: contractDocument, document_name: 'Signed contract.pdf', user_id: id.user, created_by: id.user, file_id: contractFile, mime_type: 'application/pdf' });
+    const link = (document_id: string, entity_type: string, entity_id: string) => db('document_associations').insert({ tenant: source, association_id: randomUUID(), document_id, entity_type, entity_id });
+    await link(contractDocument, 'contract', id.contract);
+    // Deleting a draft invoice leaves its PDF's link behind. An opportunity stays at the source and is declared as one.
+    await link(contractDocument, 'invoice', randomUUID());
+    await link(contractDocument, 'opportunity', randomUUID());
+
+    const { path, notes } = await exportPackage(source, 'filed-documents');
+    expect(blocking(notes)).toEqual([]);
+    expect(notes).toContainEqual(expect.objectContaining({ code: 'DETAILS_NOT_CARRIED', entity: 'documents' }));
+    expect(await preflightWorkspaceTransfer(db, path, randomUUID())).toMatchObject({ state: 'ready', issues: [] });
+
+    // The co-managed customer-admin export still carries none of it.
+    const coManaged = await new AmpExportService(db, source).exportWorkspace(), reader = new AmpSqliteReader(coManaged.path);
+    try {
+      expect(reader.allRows('documents')).toEqual([]);
+      expect(reader.allRows('files')).toEqual([]);
+      for (const entity of AMP_BILLING_TABLES) expect(reader.allRows(entity), entity).toEqual([]);
+      expect(reader.allRows('time_records')).toEqual([]);
+      expect(reader.allRows('exclusions')).toContainEqual(expect.objectContaining({ reason: 'commercial', detail: expect.stringContaining('1 commercial time record(s)') }));
+    } finally { reader.close(); await coManaged.dispose(); }
+
+    const { target, activate } = await transfer(path);
+    const own = (table: string) => db(table).where({ tenant: target });
+    const job = await own('migration_jobs').first();
+    expect(job.state, job.error).toBe('completed');
+    /** Every document with its bytes, and what it is linked to by name. */
+    const filed = async (tenant: string) => {
+      const owners = new Map<string, string>();
+      for (const [table, key, name] of [['invoices', 'invoice_id', 'invoice_number'], ['quotes', 'quote_id', 'quote_number'], ['contracts', 'contract_id', 'contract_name'], ['clients', 'client_id', 'client_name']]) {
+        for (const row of await db(table).where({ tenant })) owners.set(row[key], row[name]);
+      }
+      const links = await db('document_associations').where({ tenant });
+      return Promise.all((await db('documents').where({ tenant }).whereNotNull('file_id').orderBy('document_name')).map(async document => {
+        const hash = createHash('sha256');
+        const { storage_path } = await db('external_files').where({ tenant, file_id: document.file_id }).first();
+        for await (const chunk of await storage.getReadStream(storage_path)) hash.update(chunk);
+        return { name: document.document_name, folder: document.folder_path, visible: document.is_client_visible, sha256: hash.digest('hex'),
+          links: links.filter(row => row.document_id === document.document_id && owners.has(row.entity_id)).map(row => `${row.entity_type}:${owners.get(row.entity_id)}`).sort() };
+      }));
+    };
+    const restored = await filed(target);
+    expect(restored).toEqual(await filed(source));
+    expect(restored.map(document => document.links)).toEqual(expect.arrayContaining([['client:Customer', 'invoice:INV-1'], ['quote:Q-1'], ['contract:Support']]));
+    expect(restored).toHaveLength(4);
+    expect(await own('document_associations')).toHaveLength(5);
+    expect((await activate()).state).toBe('activated');
+  }, 180_000);
+
+  it('numbers its declarations uniquely after withdrawing one', async () => {
+    // No products withdraws the catalog statement between the two declared below.
+    const source = randomUUID(), user = randomUUID(), document = randomUUID();
+    await db('tenants').insert({ tenant: source, client_name: 'Small', email: `owner-${source}@example.invalid`, product_code: 'psa' });
+    await db('users').insert({ tenant: source, user_id: user, username: user, email: `${user}@example.invalid`, hashed_password: 'not-a-login', user_type: 'internal' });
+    await db('contract_templates').insert({ tenant: source, template_id: randomUUID(), template_name: 'Standard', currency_code: 'USD' });
+    await db('documents').insert({ tenant: source, document_id: document, document_name: 'Datasheet', user_id: user, created_by: user });
+    await db('document_associations').insert({ tenant: source, association_id: randomUUID(), document_id: document, entity_type: 'product', entity_id: randomUUID() });
+    const { notes } = await exportPackage(source, 'renumbered');
+    expect(blocking(notes)).toEqual(['FINANCIAL_HISTORY_UNSUPPORTED:contract_templates', 'DOCUMENTS_COMMERCIAL:undefined', 'PARENT_UNAVAILABLE:document_links']);
+    expect(new Set(notes.map(note => note.packageRecordId)).size).toBe(notes.length);
+  });
 
   it('names the business data it leaves behind and waits for the operator to accept that', async () => {
     const source = randomUUID(), id = await seed(source);

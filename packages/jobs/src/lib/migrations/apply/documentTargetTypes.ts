@@ -39,3 +39,28 @@ export const DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
   project: 'projects', project_task: 'work_items', document: 'documents', interaction: 'interactions',
   schedule_entry: 'calendar_entries', kb_article: 'knowledge_articles',
 };
+
+/**
+ * Owners of filed billing documents: a sent invoice, a signed quote, an
+ * uploaded contract. Only an export that carries the billing domain links to
+ * them, and only a full transfer restores the link. Folder rules keep their
+ * `native:` spelling for these kinds.
+ */
+const BILLING_DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
+  invoice: 'invoices', quote: 'quotes', contract: 'billing_contracts',
+};
+
+export const TENANT_OWNER_DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
+  ...DOCUMENT_TARGET_TYPES,
+  ...BILLING_DOCUMENT_TARGET_TYPES,
+};
+
+/** The native `entity_type` behind the AMP entity a document or asset is linked to. */
+export function linkedEntityType(entity: string): string | undefined {
+  return Object.entries(TENANT_OWNER_DOCUMENT_TARGET_TYPES).reverse().find(([, target]) => target === entity)?.[0];
+}
+
+/** Linkable records AMP has no entity for, by the area of `uncarriedRecords.ts` that declares them. */
+export const UNCARRIED_DOCUMENT_OWNERS: Readonly<Record<string, string>> = {
+  opportunity: 'opportunities', sales_order: 'sales_orders',
+};

@@ -10,7 +10,7 @@ import { jsonReferenceDocuments } from '../workspaceJsonReferences';
 import { recurringSchedule, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
-import { DOCUMENT_TARGET_TYPES, folderRuleEntityType } from './documentTargetTypes';
+import { folderRuleEntityType, linkedEntityType } from './documentTargetTypes';
 import type { ApplierContext } from './context';
 import type { AppliedTarget, EntityApplier } from './entityAppliers';
 
@@ -120,7 +120,7 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'document_links' || this.entityType === 'asset_links') {
       const targetType = String(payload.target_type) as AmpEntityType;
       const target = await context.resolveReference(trx, targetType, String(payload.target_id));
-      const nativeType = Object.entries(DOCUMENT_TARGET_TYPES).reverse().find(([, entity]) => entity === targetType)?.[0];
+      const nativeType = linkedEntityType(targetType);
       if (!target || !nativeType) throw new Error('Document association has no supported applied owner');
       native.entity_id = target; native.entity_type = nativeType;
     }

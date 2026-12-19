@@ -91,6 +91,8 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   time_change_requests: { table: 'time_entry_change_requests', details: { additional_fields: ['handled_by'] } },
   availability: { table: 'availability_settings', details: { settings: [
     'config_json', 'allow_without_contract', 'max_appointments_per_day', 'advance_booking_days', 'service_id', 'minimum_notice_hours'] } },
+  // How a generated PDF was rendered. The file itself travels.
+  documents: { table: 'documents', details: { additional_fields: ['source_template_id', 'source_template_version', 'rendered_locale'] } },
   document_folders: { table: 'document_folders', details: { additional_fields: ['entity_id', 'entity_type'] } },
   document_links: { table: 'document_associations', details: { settings: ['is_entity_logo', 'entity_logo_variant'] } },
   interaction_kinds: { table: 'interaction_types', details: { settings: ['color', 'display_order', 'is_request'] } },

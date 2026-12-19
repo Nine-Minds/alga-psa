@@ -533,7 +533,8 @@ describe('AMP workspace replacement', () => {
     const reader = new AmpSqliteReader(path);
     try {
       expect(reader.allRows('organizations').map(row => row.name)).toEqual(['Customer organization']);
-      expect(reader.allRows('exclusions').some(row => row.package_record_id === 'files-not-requested')).toBe(true);
+      expect(reader.allRows('exclusions').filter(row => row.package_record_id === 'files-not-requested')).toHaveLength(1);
+      expect(reader.allRows('attachments')).toEqual([]);
     } finally { reader.close(); }
   });
 

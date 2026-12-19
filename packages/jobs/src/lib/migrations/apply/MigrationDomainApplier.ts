@@ -9,7 +9,7 @@ import { assertMigrationActivityActive, isMigrationConnectionInterruption, Migra
 import { finalizeAmpContent } from './contentReferences';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { randomUUID } from 'node:crypto';
-import { DOCUMENT_TARGET_TYPES } from './documentTargetTypes';
+import { linkedEntityType } from './documentTargetTypes';
 import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { applyQuietCore } from './quietCoreApplier';
 import type { Knex } from 'knex';
@@ -580,7 +580,7 @@ export class MigrationDomainApplier {
               if (!comment) throw new Error('Conversation attachment has no applied ticket');
               await own.table('ticket_comment_attachments').insert({ tenant: this.tenant, attachment_id: randomUUID(), ticket_id: comment.ticket_id, comment_id: owner, document_id: documentId, created_by: context.actorUserId, state: 'attached', expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000) });
             }
-            const nativeType = Object.entries(DOCUMENT_TARGET_TYPES).reverse().find(([, entity]) => entity === payload.attachmentOwner.entityType)?.[0] ?? payload.attachmentOwner.entityType;
+            const nativeType = linkedEntityType(payload.attachmentOwner.entityType) ?? payload.attachmentOwner.entityType;
             await own.table('document_associations').insert({ tenant: this.tenant, association_id: randomUUID(), document_id: documentId, entity_type: nativeType, entity_id: owner });
           }
           await context.ledger.recordCreation(trx, key, { migrationJobId: jobId, migrationStagedRecordId: staged.migration_staged_record_id,
