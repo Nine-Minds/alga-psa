@@ -189,6 +189,9 @@ export async function releaseSeatTicketOnMove(
   if (ticket.assigned_to && strangers.includes(ticket.assigned_to)) {
     // Additional agents are keyed to the primary assignee, so they go with it, as on any unassignment.
     const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, null);
+    // Timeline: no entry is written here (@alga-psa/shared depends on this package, so importing the
+    // recorder would be a cycle). Every caller is a ticket save that records one entry from the final
+    // assigned_to / assigned_team_id after this returns `assigneeCleared`.
     // LEVERAGE: friction seat-handoff-assignee — the assignee is set on the ticket row directly; the native assignment writer's side effects (events, notifications) are not reachable from here
     await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, assigned_team_id: null, updated_at: new Date() });
     await finalizeResources();

@@ -665,4 +665,51 @@ describe('TicketModel.updateTicket records its own entry', () => {
     ));
     expect(await auditRows(fx)).toHaveLength(0);
   }, HOOK_TIMEOUT);
+
+  describe('team assignment core', () => {
+    async function seedTeam(fx: Fixture): Promise<string> {
+      const teamId = uuidv4();
+      await db('teams').insert({ tenant: fx.tenantId, team_id: teamId, team_name: 'Night Desk', manager_id: fx.userId });
+      return teamId;
+    }
+
+    it('assigning a team with an activity context leaves one entry whose time matches the stamp', async () => {
+      const { assignTeamToTicketCore } = await import('../../../../shared/services/tickets/teamAssignmentCore');
+      const fx = await createFixture();
+      const teamId = await seedTeam(fx);
+      await db.transaction((trx) => assignTeamToTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, teamId, {
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId },
+        source: TICKET_ACTIVITY_SOURCE.UI,
+      }));
+      const rows = await auditRows(fx);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].event_type).toBe('TICKET_UPDATED');
+      expect(Object.keys(rows[0].changes).sort()).toEqual(['assigned_team_id', 'assigned_to']);
+      expect(rows[0].changes.assigned_team_id.newLabel).toBe('Night Desk');
+      expect(new Date(rows[0].occurred_at).getTime()).toBe(new Date((await ticketRow(fx)).updated_at).getTime());
+    });
+
+    it('without a context (the save paths and create-time routing) it adds no entry of its own', async () => {
+      const { assignTeamToTicketCore } = await import('../../../../shared/services/tickets/teamAssignmentCore');
+      const fx = await createFixture();
+      const teamId = await seedTeam(fx);
+      await db.transaction((trx) => assignTeamToTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, teamId));
+      expect(await auditRows(fx)).toHaveLength(0);
+    });
+
+    it('clearing the team with a context leaves one entry', async () => {
+      const { assignTeamToTicketCore, removeTeamFromTicketCore } = await import('../../../../shared/services/tickets/teamAssignmentCore');
+      const fx = await createFixture();
+      const teamId = await seedTeam(fx);
+      await db.transaction((trx) => assignTeamToTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, teamId));
+      await db.transaction((trx) => removeTeamFromTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, { mode: 'keep_all' }, {
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId },
+        source: TICKET_ACTIVITY_SOURCE.UI,
+      }));
+      const rows = await auditRows(fx);
+      expect(rows).toHaveLength(1);
+      expect(Object.keys(rows[0].changes)).toEqual(['assigned_team_id']);
+      expect(new Date(rows[0].occurred_at).getTime()).toBe(new Date((await ticketRow(fx)).updated_at).getTime());
+    });
+  });
 });

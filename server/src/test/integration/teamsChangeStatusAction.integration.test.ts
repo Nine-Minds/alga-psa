@@ -370,6 +370,7 @@ describe('Teams change_status action (T008 DB integration)', () => {
   afterEach(async () => {
     await t('comments').delete();
     await t('comment_threads').delete();
+    await t('ticket_audit_logs').delete();
     await t('tickets').delete();
   });
 
@@ -391,6 +392,7 @@ describe('Teams change_status action (T008 DB integration)', () => {
       await t('board_close_rules').delete().catch(() => undefined);
       await t('comments').delete().catch(() => undefined);
       await t('comment_threads').delete().catch(() => undefined);
+      await t('ticket_audit_logs').delete().catch(() => undefined);
       await t('tickets').delete().catch(() => undefined);
       await t('statuses').delete().catch(() => undefined);
       await t('boards').delete().catch(() => undefined);

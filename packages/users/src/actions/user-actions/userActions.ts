@@ -1512,7 +1512,12 @@ export const deactivateUserWithDisposition = withAuth(
               .where({ ticket_id: ticket.ticket_id })
               .update(update);
             await finalizeResources();
-            await dropTicketTeamOnUnassignment(trx, tenant, currentUser.user_id, ticket.ticket_id, userId, nextAssignee);
+            // The reassign above writes no stamp; only the team drop does, so it carries the entry.
+            await dropTicketTeamOnUnassignment(trx, tenant, currentUser.user_id, ticket.ticket_id, userId, nextAssignee, false, {
+              actor: { actorType: 'user', userId: currentUser.user_id },
+              source: 'ui',
+              details: { trigger: 'user_deactivation' },
+            });
             // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
             await recordTicketAssigneeChange(trx, tenant, ticket.ticket_id);
           }

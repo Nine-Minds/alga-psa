@@ -1188,7 +1188,12 @@ async function prepareChildResourceReassignments(
   return async () => {
     for (const finalize of finalizers) await finalize();
     for (const child of children) {
-      await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, child.ticket_id as string, child.assigned_to as string | null, written.assigned_to as string | null | undefined);
+      await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, child.ticket_id as string, child.assigned_to as string | null, written.assigned_to as string | null | undefined, false, {
+        // The child's team is dropped because the bundle's principal write unassigned it: one entry saying so.
+        actor: { actorType: 'user', userId: actorUserId },
+        source: 'ui',
+        details: { trigger: 'bundle_propagation' },
+      });
     }
   };
 }

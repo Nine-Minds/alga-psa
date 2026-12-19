@@ -1490,7 +1490,8 @@ export class TicketService extends BaseService<ITicket> {
           context.tenant,
           context.userId,
           ticketId,
-          data.team_id
+          data.team_id,
+          this.watcherActivity(context)
         );
       } catch (error) {
         throw mapTicketTeamAssignmentError(error);
@@ -1529,7 +1530,7 @@ export class TicketService extends BaseService<ITicket> {
 
     return withTransaction(knex, async (trx) => {
       try {
-        await removeTeamFromTicketCore(trx, context.tenant, context.userId, ticketId, options);
+        await removeTeamFromTicketCore(trx, context.tenant, context.userId, ticketId, options, this.watcherActivity(context));
       } catch (error) {
         throw mapTicketTeamAssignmentError(error);
       }

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import { recordTicketUpdateActivity, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 import {
@@ -195,9 +196,21 @@ export async function reassignCoManagedSeatTicketPrincipal(
   if (nextAssignedTo === ticket.assigned_to) return nextAssignedTo;
   const sponsor = tenantDb(trx, tenant);
   const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, nextAssignedTo);
+  const stampedAt = new Date();
   await sponsor.table('tickets').where('ticket_id', ticketId)
-    .update({ assigned_to: nextAssignedTo, updated_by: actorUserId, updated_at: new Date() });
-  await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, ticketId, ticket.assigned_to, nextAssignedTo);
+    .update({ assigned_to: nextAssignedTo, updated_by: actorUserId, updated_at: stampedAt });
+  const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, ticketId, ticket.assigned_to, nextAssignedTo);
+  // One entry for the whole handoff (the team drop above is given no context so it adds none).
+  await recordTicketUpdateActivity(trx, {
+    tenant,
+    ticketId,
+    before: ticket,
+    patch: { assigned_to: nextAssignedTo, ...(teamDropped ? { assigned_team_id: null } : {}) },
+    actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: actorUserId },
+    source: TICKET_ACTIVITY_SOURCE.UI,
+    occurredAt: stampedAt,
+    details: { trigger: 'co_managed_seat_handoff' },
+  });
   await finalizeResources(nextAssignedTo);
   return nextAssignedTo;
 }

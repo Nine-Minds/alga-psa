@@ -135,6 +135,8 @@ describe('ITIL update writers (integration)', () => {
   afterEach(async () => {
     if (!fixture) return;
     await tt('ticket_watchers').del();
+    // Updates now leave timeline entries; they reference the tickets the fixture cleanup deletes.
+    await tt('ticket_audit_logs').del();
     await cleanupItilSecondBoardFixture(db, fixture.tenantId);
     fixture = undefined as unknown as ItilSecondBoardFixture;
   }, HOOK_TIMEOUT);

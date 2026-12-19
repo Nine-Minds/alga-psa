@@ -3,6 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
 import { assertHumanWorkAssignee } from '../../lib/humanWork/assertHumanWorkAssignee';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
+import { recordTicketUpdateActivity, type TicketActivityContext } from '../../lib/ticketActivity/recordTicketUpdateActivity';
 
 export type RemoveTeamFromTicketMode = 'remove_all' | 'keep_all' | 'selective';
 
@@ -44,13 +45,18 @@ function tenantScopedTable(
  *
  * `actorUserId` is null for system-initiated work (e.g. recurring-ticket
  * generation); `tickets.updated_by` is nullable, so no stand-in user is recorded.
+ *
+ * `activity` says who is asking and from where. Pass it when this call is the whole change
+ * (the team assign actions); the ticket save paths and create-time routing omit it because the
+ * save records one entry for the final patch, and a new ticket's creation entry covers it.
  */
 export async function assignTeamToTicketCore(
   trx: Knex.Transaction,
   tenant: string,
   actorUserId: string | null,
   ticketId: string,
-  teamId: string
+  teamId: string,
+  activity?: TicketActivityContext
 ): Promise<string> {
   const ticket = await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
@@ -109,14 +115,25 @@ export async function assignTeamToTicketCore(
     ticketId,
   });
 
+  const stampedAt = new Date();
   await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
     .update({
       assigned_team_id: teamId,
       assigned_to: resolvedAssignedTo,
       updated_by: actorUserId,
-      updated_at: new Date()
+      updated_at: stampedAt
     });
+  if (activity) {
+    await recordTicketUpdateActivity(trx, {
+      tenant,
+      ticketId,
+      before: ticket,
+      patch: { assigned_team_id: teamId, assigned_to: resolvedAssignedTo },
+      occurredAt: stampedAt,
+      ...activity,
+    });
+  }
 
   if (!ticket.assigned_to) {
     // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
@@ -148,7 +165,8 @@ export async function removeTeamFromTicketCore(
   tenant: string,
   actorUserId: string | null,
   ticketId: string,
-  options: RemoveTeamFromTicketOptions
+  options: RemoveTeamFromTicketOptions,
+  activity?: TicketActivityContext
 ): Promise<void> {
   const ticket = await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
@@ -173,13 +191,24 @@ export async function removeTeamFromTicketCore(
       .delete();
   }
 
+  const stampedAt = new Date();
   await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
     .update({
       assigned_team_id: null,
       updated_by: actorUserId,
-      updated_at: new Date()
+      updated_at: stampedAt
     });
+  if (activity) {
+    await recordTicketUpdateActivity(trx, {
+      tenant,
+      ticketId,
+      before: ticket,
+      patch: { assigned_team_id: null },
+      occurredAt: stampedAt,
+      ...activity,
+    });
+  }
 }
 
 /** Apply a ticket column patch using the screen's non-destructive team semantics. */
@@ -189,11 +218,12 @@ export async function applyTicketTeamColumnChange(
   actorUserId: string | null,
   ticketId: string,
   change: { currentTeamId: string | null; nextTeamId: string | null },
+  activity?: TicketActivityContext,
 ): Promise<void> {
   if (change.nextTeamId) {
-    await assignTeamToTicketCore(trx, tenant, actorUserId, ticketId, change.nextTeamId);
+    await assignTeamToTicketCore(trx, tenant, actorUserId, ticketId, change.nextTeamId, activity);
   } else if (change.currentTeamId) {
-    await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'keep_all' });
+    await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'keep_all' }, activity);
   }
 }
 
@@ -211,11 +241,12 @@ export async function dropTicketTeamOnUnassignment(
   previousAssignedTo: string | null | undefined,
   assignedTo: string | null | undefined,
   teamWasSupplied = false,
+  activity?: TicketActivityContext,
 ): Promise<boolean> {
   if (!previousAssignedTo || assignedTo !== null || teamWasSupplied) return false;
   await tenantScopedTable(trx, 'ticket_resources', tenant).where({ ticket_id: ticketId }).delete();
   const ticket = await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: ticketId }).first();
   if (!ticket?.assigned_team_id) return false;
-  await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'remove_all' });
+  await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'remove_all' }, activity);
   return true;
 }

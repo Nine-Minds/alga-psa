@@ -420,7 +420,7 @@ describe('deactivation ticket disposition through the resource and team cores', 
         { ticket_id: 'ticket-1', assigned_to: 'target-1', additional_user_id: 'support-1', role: 'support' },
       ],
       statuses: [{ status_id: 'closed-1', board_id: 'board-1', status_type: 'ticket', is_closed: true }],
-      project_tasks: [], project_status_mappings: [], boards: [],
+      ticket_audit_logs: [], project_tasks: [], project_status_mappings: [], boards: [],
     };
     const beforeResources = structuredClone(rows.ticket_resources);
     // Real helpers run against an immediate resource FK double: a raw principal
@@ -435,12 +435,12 @@ describe('deactivation ticket disposition through the resource and team cores', 
           return builder;
         },
         andWhere: (key: string, value: any) => builder.where(key, value),
-        whereExists: () => builder, whereRaw: () => builder, orderBy: () => builder,
+        whereExists: () => builder, whereRaw: () => builder, whereIn: () => builder, orderBy: () => builder,
         select: () => builder,
         first: async () => selected[0] ? { ...selected[0] } : undefined,
         then: (resolve: any) => Promise.resolve(selected.map(row => ({ ...row }))).then(resolve),
         delete: async () => { rows[table] = rows[table].filter(row => !selected.includes(row)); },
-        insert: async (data: any[]) => { rows[table].push(...data); },
+        insert: async (data: any) => { rows[table].push(...(Array.isArray(data) ? data : [data])); },
         update: async (data: any) => {
           if (table === 'tickets' && 'assigned_to' in data) {
             for (const ticket of selected) {
