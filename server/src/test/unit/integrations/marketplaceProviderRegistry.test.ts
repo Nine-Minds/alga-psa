@@ -512,6 +512,8 @@ describe('Community Edition marketplace stub counterpart', () => {
       'contracts.ts',
       'evidenceRepository.ts',
       'index.ts',
+      'pricingPolicyContracts.ts',
+      'pricingPolicyRepository.ts',
       'registry.ts',
     ]);
     for (const file of files) {
