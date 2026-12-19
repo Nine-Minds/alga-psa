@@ -389,7 +389,9 @@
         "hostRequired": "IMAP-host is vereist",
         "usernameRequired": "IMAP-gebruikersnaam is vereist",
         "oauthInitiateFailed": "Kan IMAP OAuth niet starten",
-        "senderDisplayNameInvalid": "Weergavenaam mag geen aanhalingstekens, punthaken of regeleinden bevatten"
+        "senderDisplayNameInvalid": "Weergavenaam mag geen aanhalingstekens, punthaken of regeleinden bevatten",
+        "trustedAuthservIdsInvalid": "Elke authserv-id moet één token zijn zonder spaties, \";\" of \"=\"",
+        "trustedAuthservIdsTooMany": "Te veel authserv-ids"
       },
       "basic": {
         "title": "Basisinstellingen",
@@ -433,7 +435,10 @@
         "description": "Kies mappen en verwerkingsgedrag.",
         "folderFilters": "Mapfilters",
         "folderFiltersPlaceholder": "Inbox, ondersteuning, tickets",
-        "active": "Actief"
+        "active": "Actief",
+        "trustedAuthservIds": "Vertrouwde Authentication-Results-servers",
+        "trustedAuthservIdsPlaceholder": "mx.example.com",
+        "trustedAuthservIdsHelp": "Door komma's gescheiden authserv-ids, bijvoorbeeld mx.example.com. Laat je het leeg, dan worden Authentication-Results-headers van deze mailbox niet vertrouwd: alleen via DKIM geverifieerde contactreacties tellen mee en toewijzing aan interne gebruikers blijft uit. Vermeld alleen de authserv-id van je eigen ontvangende MTA, en alleen als die MTA binnenkomende Authentication-Results-headers met dezelfde id verwijdert of overschrijft."
       },
       "messages": {
         "reconnectRequired": "De OAuth-instellingen zijn gewijzigd. Verbind de mailbox opnieuw om deze met de nieuwe instellingen te autoriseren."
@@ -564,7 +569,10 @@
       "senderDisplayName": "Weergavenaam afzender",
       "senderDisplayNamePlaceholder": "bv. Acme Support",
       "senderDisplayNameHelp": "Weergavenaam in het Van-veld van uitgaande ticket-e-mails (antwoorden, sluitingen). Alleen toegepast wanneer deze mailbox overeenkomt met het uitgaande ticket-verzendadres van de tenant. Laat leeg om de boardnaam van het ticket te gebruiken.",
-      "oauthClientSecretHelp": "Het clientgeheim wordt veilig opgeslagen en wordt niet getoond. Laat leeg om het bestaande geheim te behouden."
+      "oauthClientSecretHelp": "Het clientgeheim wordt veilig opgeslagen en wordt niet getoond. Laat leeg om het bestaande geheim te behouden.",
+      "trustedAuthservIds": "Vertrouwde Authentication-Results-servers",
+      "trustedAuthservIdsPlaceholder": "mx.example.com",
+      "trustedAuthservIdsHelp": "Door komma's gescheiden authserv-ids, bijvoorbeeld mx.example.com. Laat je het leeg, dan worden Authentication-Results-headers van deze mailbox niet vertrouwd: alleen via DKIM geverifieerde contactreacties tellen mee en toewijzing aan interne gebruikers blijft uit. Vermeld alleen de authserv-id van je eigen ontvangende MTA, en alleen als die MTA binnenkomende Authentication-Results-headers met dezelfde id verwijdert of overschrijft."
     },
     "authOptions": {
       "password": "Wachtwoord",

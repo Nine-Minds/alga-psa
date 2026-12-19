@@ -90,6 +90,12 @@ export interface ImapEmailProviderConfig {
   username: string;
   password?: string;
   folder_filters: string[];
+  /**
+   * authserv-ids whose topmost Authentication-Results block this mailbox trusts. On write:
+   * `undefined` keeps the stored list, `[]`/`null` clears it, an array replaces it. Empty
+   * means the mailbox's Authentication-Results is not trusted at all.
+   */
+  trusted_authserv_ids?: string[] | null;
   auto_process_emails: boolean;
   max_emails_per_sync: number;
   oauth_authorize_url?: string | null;

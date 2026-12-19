@@ -22,11 +22,19 @@ import toast from 'react-hot-toast';
 import type { PublicEmailProvider } from './types';
 import { createEmailProvider, updateEmailProvider } from '@alga-psa/integrations/actions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import {
+  joinTrustedAuthservIds,
+  partitionTrustedAuthservIds,
+  splitTrustedAuthservIdsInput,
+} from '@alga-psa/shared/lib/email/trustedAuthservIds';
 import { getInboundTicketDefaults } from '@alga-psa/integrations/actions';
 import {
   getErrorMessage,
   isActionMessageError,
 } from '@alga-psa/ui/lib/errorHandling';
+
+const TRUSTED_AUTHSERV_IDS_HELP_DEFAULT =
+  'Comma-separated authserv-ids, for example mx.example.com. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA\'s authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id.';
 
 type ImapProviderFormData = {
   providerName: string;
@@ -46,6 +54,7 @@ type ImapProviderFormData = {
   oauthScopes?: string;
   isActive: boolean;
   folderFilters?: string;
+  trustedAuthservIds?: string;
   inboundTicketDefaultsId?: string;
 };
 
@@ -108,6 +117,14 @@ export function ImapProviderForm({
     oauthScopes: z.string().optional(),
     isActive: z.boolean(),
     folderFilters: z.string().optional(),
+    trustedAuthservIds: z
+      .string()
+      .optional()
+      .superRefine((value, ctx) => {
+        const { invalid, overflow } = partitionTrustedAuthservIds(splitTrustedAuthservIdsInput(value));
+        if (invalid.length > 0) ctx.addIssue({ code: 'custom', message: t('forms.imap.validation.trustedAuthservIdsInvalid', { defaultValue: 'Each authserv-id must be a single token with no spaces, ";" or "="' }) });
+        else if (overflow) ctx.addIssue({ code: 'custom', message: t('forms.imap.validation.trustedAuthservIdsTooMany', { defaultValue: 'Too many authserv-ids' }) });
+      }),
     inboundTicketDefaultsId: z.string().guid().optional()
   });
 
@@ -132,6 +149,7 @@ export function ImapProviderForm({
       oauthScopes: provider.imapConfig.oauth_scopes || '',
       isActive: provider.isActive,
       folderFilters: provider.imapConfig.folder_filters?.join(', ') || '',
+      trustedAuthservIds: joinTrustedAuthservIds(provider.imapConfig.trusted_authserv_ids),
       inboundTicketDefaultsId: (provider as any).inboundTicketDefaultsId || undefined
     } : {
       senderDisplayName: '',
@@ -141,6 +159,7 @@ export function ImapProviderForm({
       authType: 'password',
       isActive: true,
       folderFilters: '',
+      trustedAuthservIds: '',
       inboundTicketDefaultsId: undefined
     }
   });
@@ -194,6 +213,8 @@ export function ImapProviderForm({
           oauth_scopes: data.oauthScopes || undefined,
           auto_process_emails: true,
           folder_filters: data.folderFilters ? data.folderFilters.split(',').map(f => f.trim()).filter(Boolean) : [],
+          // Always sent: the saved list round-trips unchanged, and an emptied field clears it.
+          trusted_authserv_ids: splitTrustedAuthservIdsInput(data.trustedAuthservIds),
           // Not exposed in UI (configured via env / defaults)
           max_emails_per_sync: 5,
           connection_timeout_ms: 10_000,
@@ -447,6 +468,18 @@ export function ImapProviderForm({
           <div>
             <Label htmlFor="folderFilters">{t('forms.imap.processing.folderFilters', { defaultValue: 'Folder Filters' })}</Label>
             <Input id="folderFilters" {...form.register('folderFilters')} error={form.formState.errors.folderFilters?.message} placeholder={t('forms.imap.processing.folderFiltersPlaceholder', { defaultValue: 'Inbox, Support, Tickets' })} />
+          </div>
+          <div>
+            <Label htmlFor="trustedAuthservIds">{t('forms.imap.processing.trustedAuthservIds', { defaultValue: 'Trusted Authentication-Results Servers' })}</Label>
+            <Input
+              id="trustedAuthservIds"
+              {...form.register('trustedAuthservIds')}
+              error={form.formState.errors.trustedAuthservIds?.message}
+              placeholder={t('forms.imap.processing.trustedAuthservIdsPlaceholder', { defaultValue: 'mx.example.com' })}
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              {t('forms.imap.processing.trustedAuthservIdsHelp', { defaultValue: TRUSTED_AUTHSERV_IDS_HELP_DEFAULT })}
+            </p>
           </div>
           <div className="flex items-center justify-between">
             <Label htmlFor="isActive">{t('forms.imap.processing.active', { defaultValue: 'Active' })}</Label>

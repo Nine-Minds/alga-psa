@@ -389,7 +389,9 @@
         "hostRequired": "IMAP-värd krävs",
         "usernameRequired": "IMAP-användarnamn krävs",
         "oauthInitiateFailed": "Det gick inte att starta IMAP OAuth",
-        "senderDisplayNameInvalid": "Visningsnamnet får inte innehålla citattecken, vinkelparenteser eller radbrytningar"
+        "senderDisplayNameInvalid": "Visningsnamnet får inte innehålla citattecken, vinkelparenteser eller radbrytningar",
+        "trustedAuthservIdsInvalid": "Varje authserv-id måste vara en enskild token utan mellanslag, \";\" eller \"=\"",
+        "trustedAuthservIdsTooMany": "För många authserv-ids"
       },
       "basic": {
         "title": "Grundinställningar",
@@ -433,7 +435,10 @@
         "description": "Välj mappar och hur meddelanden ska behandlas.",
         "folderFilters": "Mappfilter",
         "folderFiltersPlaceholder": "Inbox, Support, Ärenden",
-        "active": "Aktiv"
+        "active": "Aktiv",
+        "trustedAuthservIds": "Betrodda Authentication-Results-servrar",
+        "trustedAuthservIdsPlaceholder": "mx.example.com",
+        "trustedAuthservIdsHelp": "Kommaseparerade authserv-id, till exempel mx.example.com. Om fältet lämnas tomt är Authentication-Results-huvuden för den här brevlådan inte betrodda: endast DKIM-verifierade kontaktsvar krediteras och tillskrivning till interna användare förblir avstängd. Ange bara authserv-id för din egen mottagande MTA, och bara om den MTA:n tar bort eller skriver över inkommande Authentication-Results-huvuden som uppger samma id."
       },
       "messages": {
         "reconnectRequired": "OAuth-inställningarna har ändrats. Anslut postlådan igen för att auktorisera den med de nya inställningarna."
@@ -564,7 +569,10 @@
       "senderDisplayName": "Avsändarens visningsnamn",
       "senderDisplayNamePlaceholder": "T.ex. Acme Support",
       "senderDisplayNameHelp": "Visningsnamn som visas i From-huvudet i utgående ärendemeddelanden (svar, stängningar). Används endast när den här postlådan matchar organisationens avsändaradress för ärendemeddelanden. Lämna tomt för att använda namnet på ärendets tavla.",
-      "oauthClientSecretHelp": "Klienthemligheten lagras säkert och visas inte. Lämna tomt för att behålla den befintliga hemligheten."
+      "oauthClientSecretHelp": "Klienthemligheten lagras säkert och visas inte. Lämna tomt för att behålla den befintliga hemligheten.",
+      "trustedAuthservIds": "Betrodda Authentication-Results-servrar",
+      "trustedAuthservIdsPlaceholder": "mx.example.com",
+      "trustedAuthservIdsHelp": "Kommaseparerade authserv-id, till exempel mx.example.com. Om fältet lämnas tomt är Authentication-Results-huvuden för den här brevlådan inte betrodda: endast DKIM-verifierade kontaktsvar krediteras och tillskrivning till interna användare förblir avstängd. Ange bara authserv-id för din egen mottagande MTA, och bara om den MTA:n tar bort eller skriver över inkommande Authentication-Results-huvuden som uppger samma id."
     },
     "authOptions": {
       "password": "Lösenord",

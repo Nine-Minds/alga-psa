@@ -389,7 +389,9 @@
         "hostRequired": "IMAP-Host ist erforderlich",
         "usernameRequired": "IMAP-Benutzername ist erforderlich",
         "oauthInitiateFailed": "IMAP-OAuth konnte nicht gestartet werden",
-        "senderDisplayNameInvalid": "Der Anzeigename darf keine Anführungszeichen, spitzen Klammern oder Zeilenumbrüche enthalten"
+        "senderDisplayNameInvalid": "Der Anzeigename darf keine Anführungszeichen, spitzen Klammern oder Zeilenumbrüche enthalten",
+        "trustedAuthservIdsInvalid": "Jede authserv-id muss ein einzelnes Token ohne Leerzeichen, \";\" oder \"=\" sein",
+        "trustedAuthservIdsTooMany": "Zu viele authserv-ids"
       },
       "basic": {
         "title": "Grundeinstellungen",
@@ -433,7 +435,10 @@
         "description": "Wählen Sie Ordner und Verarbeitungsverhalten.",
         "folderFilters": "Ordnerfilter",
         "folderFiltersPlaceholder": "Posteingang, Support, Tickets",
-        "active": "Aktiv"
+        "active": "Aktiv",
+        "trustedAuthservIds": "Vertrauenswürdige Authentication-Results-Server",
+        "trustedAuthservIdsPlaceholder": "mx.example.com",
+        "trustedAuthservIdsHelp": "Kommagetrennte authserv-ids, z. B. mx.example.com. Bleibt das Feld leer, werden Authentication-Results-Header dieses Postfachs nicht als vertrauenswürdig behandelt: Nur per DKIM verifizierte Kontaktantworten werden berücksichtigt, und die Zuordnung zu internen Benutzern bleibt deaktiviert. Tragen Sie nur die authserv-id Ihres eigenen empfangenden MTA ein, und nur wenn dieser MTA eingehende Authentication-Results-Header mit derselben ID entfernt oder überschreibt."
       },
       "messages": {
         "reconnectRequired": "OAuth-Einstellungen wurden geändert. Verbinden Sie das Postfach erneut, um es mit den neuen Einstellungen zu autorisieren."
@@ -564,7 +569,10 @@
       "senderDisplayName": "Anzeigename des Absenders",
       "senderDisplayNamePlaceholder": "z. B. Acme Support",
       "senderDisplayNameHelp": "Anzeigename, der im Absenderfeld ausgehender Ticket-E-Mails (Antworten, Abschlüsse) erscheint. Wird nur angewendet, wenn dieses Postfach der ausgehenden Ticketing-Adresse des Mandanten entspricht. Leer lassen, um den Boardnamen des Tickets zu verwenden.",
-      "oauthClientSecretHelp": "Das Client-Secret wird sicher gespeichert und nicht angezeigt. Lassen Sie das Feld leer, um das vorhandene Secret beizubehalten."
+      "oauthClientSecretHelp": "Das Client-Secret wird sicher gespeichert und nicht angezeigt. Lassen Sie das Feld leer, um das vorhandene Secret beizubehalten.",
+      "trustedAuthservIds": "Vertrauenswürdige Authentication-Results-Server",
+      "trustedAuthservIdsPlaceholder": "mx.example.com",
+      "trustedAuthservIdsHelp": "Kommagetrennte authserv-ids, z. B. mx.example.com. Bleibt das Feld leer, werden Authentication-Results-Header dieses Postfachs nicht als vertrauenswürdig behandelt: Nur per DKIM verifizierte Kontaktantworten werden berücksichtigt, und die Zuordnung zu internen Benutzern bleibt deaktiviert. Tragen Sie nur die authserv-id Ihres eigenen empfangenden MTA ein, und nur wenn dieser MTA eingehende Authentication-Results-Header mit derselben ID entfernt oder überschreibt."
     },
     "authOptions": {
       "password": "Passwort",

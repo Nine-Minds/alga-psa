@@ -16,6 +16,7 @@ import type {
   PublicImapConfig,
   PublicMicrosoftConfig,
 } from '../../components/email/types';
+import { normalizeTrustedAuthservIds } from '@alga-psa/shared/lib/email/trustedAuthservIds';
 
 const present = (value: unknown): boolean =>
   typeof value === 'string' ? value.length > 0 : value !== null && value !== undefined;
@@ -92,6 +93,7 @@ export function toPublicImapConfig(c: ImapEmailProviderConfig): PublicImapConfig
     auth_type: c.auth_type,
     username: c.username,
     folder_filters: c.folder_filters,
+    trusted_authserv_ids: normalizeTrustedAuthservIds(c.trusted_authserv_ids),
     auto_process_emails: c.auto_process_emails,
     max_emails_per_sync: c.max_emails_per_sync,
     oauth_authorize_url: c.oauth_authorize_url,
