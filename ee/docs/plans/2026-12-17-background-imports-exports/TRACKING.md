@@ -1,0 +1,134 @@
+# Background imports and exports: audit and progress
+
+Goal: every import, export and report that can be heavy runs as a durable background job. In Enterprise it runs
+natively in the Temporal worker, never forwarded back to a web server. In Community it runs under pg-boss, which
+shares the web process, so its handlers work in small batches.
+
+The audit was made on 2026-12-17 against `380e64591e`. Line numbers are from that commit. The split into seven cards
+was approved the same day.
+
+## Rules for this document
+
+- Every card updates its rows here before its PR opens: status, PR number and, for an exception, the evidence.
+- No row is removed. A path that is no longer worth converting becomes **dropped**, with the reason.
+- A path found later is added as a new row.
+- Card 7 closes the document: no row may still be **open**.
+
+| Status | Meaning |
+|---|---|
+| open | Not done. The card in the row owns it. |
+| converted | Runs as a durable background job, with the PR that did it. |
+| verified exception | Stays as it is, with evidence that it is light or never runs in a web process. |
+| dropped | Will not be done, with the reason. |
+
+## Cards
+
+One engine for imports and one for exports. Every import runs on the migration engine as a records import
+([docs/architecture/records-imports.md](../../../../docs/architecture/records-imports.md)). Every export runs on the tenant data
+export machinery from `feature/amp_export`: background export jobs, stored files, authorized downloads, expiry and download
+history. Changed on 2026-12-18; before that, cards 1 and 3 each had their own run tables.
+
+| Card | Delivers | Waits for | Status | PR |
+|---|---|---|---|---|
+| 1. Clients and Contacts imports | PR 1: records imports on the migration engine, for any record type. PR 2: both dialogs use it | Nothing | open: PR 1 in review, PR 2 after it merges | Branch `feature/csv_imports_background_jobs` |
+| 2. Tickets, project tasks, stock balances | New record types on the same engine | Card 1 | open | |
+| 3. List and REST CSV exports | All list and REST exports, on the tenant export machinery | Tenant data export card (`feature/amp_export`) | open | |
+| 4. Accounting | Customer and item imports on the migration engine, tax imports as background jobs because they change existing invoices, exports on the tenant export machinery | Cards 1 and 3 | open | |
+| 5. Jobs that still run in the web process | Invoice ZIP and email, Hudu and the co-managed export made native; operator dump streamed; tenant export verified | Card 3, `feature/amp_export` | open | |
+| 6. Migration leftovers | Preflight, price book parsing, migration reports, retention for ordinary migrations; decision on the legacy asset import | `feature/amp_export` | open | |
+| 7. Heavy reports | Measured reports generated in the worker; scheduled delivery made native | `feature/reports_scheduled_delivery` | open | |
+
+Decided for later cards: how REST exports behave is decided in card 3, and the legacy asset import API in card 6.
+
+## Imports
+
+| Path | Limits at audit | Ran in | Disposition | Card | Status | PR |
+|---|---|---|---|---|---|---|
+| Clients CSV (`clientActions.ts:1796`) | 26 MB, no row limit | Web request | Engine ready with PR 1; the dialog still imports in the request until PR 2 | 1 | open | |
+| Contacts CSV (`contactActions.tsx:1313`) | 26 MB, no row limit, one transaction | Web request | Engine ready with PR 1; the dialog still imports in the request until PR 2 | 1 | open | |
+| Tickets CSV (`ticketImportActions.ts:411`) | 26 MB, one transaction, loads every contact in the tenant | Web request | Convert | 2 | open | |
+| Project phases and tasks (`phaseTaskImportActions.ts:691`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
+| Opening stock balances (`openingBalanceActions.ts:74`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
+| CSV tax import, validate and rollback (`ApiCSVAccountingController.ts:265, 384, 481`) | Route limit, one transaction | Web request | Convert | 4 | open | |
+| Xero CSV clients and taxes (`xeroCsvActions.ts:209, 319`) | 26 MB; the client import is one transaction | Web request | Convert | 4 | open | |
+| External tax batch (`externalTaxImportActions.ts:38`) | Every pending invoice, one provider call at a time | Web request | Convert | 4 | open | |
+| QuickBooks item import (`qboItemImportActions.ts:82`) | Whole item list | Web request | Convert | 4 | open | |
+| Stripe customer import (`stripe-import-actions.ts:66`) | About 4 Stripe calls per customer, previews again before running | Web request | Convert | 4 | open | |
+| Hudu "import all" and "sync all" (`huduTenantSyncActions.ts:94`, `huduAssetImportActions.ts:95`) | Every mapped client | Web request | Convert | 5 | open | |
+| Hudu daily sync | Every mapped client | Forwarded to web | Make native | 5 | open | |
+| Migration preflight (`migrationActions.ts:521`) | Up to 5 million rows per entity | Web request, paged | Convert | 6 | open | |
+| Price book inspect and upload (`api/migrations/price-books`) | 64 MB, parses XLSX | Web request | Convert | 6 | open | |
+| Legacy asset import (`api/import/*`) | 100 MB parsed in the preview route | Preview in web; import on pg-boss in web, both editions | No screen uses it. Retire or convert, decided in card 6 | 6 | open | |
+| Migration pull, convert, stage, apply | Bounded batches | Native worker | Already native | – | converted | #4704, #4732 |
+| Contracts and time entries from ConnectWise and MSP Manager | Same engine as the row above | Native worker | Merged 2026-12-17 as part of the migration pull | – | converted | #4848 |
+| KB article import | File and batch limits | Native worker | Already native | – | converted | #3196 |
+| Xcitium devices (`xcitiumActions.ts:166`) | 200 per call | Web request | Bounded at 200 devices | – | verified exception | |
+| Reference data and service type import | Standard lists only | Web request | Small fixed sets shipped with the product | – | verified exception | |
+| Workflow definition import | One definition | Web request | A single document | – | verified exception | |
+| 3CX history and phonebook, RMM inventory | Provider data | Forwarded to web | Integration syncs, not file imports. Follow-up to decide in card 5 | 5 | open | |
+| QuickBooks REST invoice import/export (`QuickBooksService.ts:1106-1144`) | None | Web request | Stubs that return nothing | – | verified exception | |
+
+## Exports and reports
+
+| Path | Limits at audit | Ran in | Disposition | Card | Status | PR |
+|---|---|---|---|---|---|---|
+| Clients CSV (`clientActions.ts:1432`) | Browser posts the selected clients, no row limit | Web request | Convert | 3 | open | |
+| Contacts CSV (`contactListPageActions.ts:88`) | All matching contacts | Web request | Convert | 3 | open | |
+| Tickets CSV (`ticketExportActions.ts:225`) | Cuts off at 10,000 without saying so; a selected ticket past that point is dropped | Web request | Convert and fix | 3 | open | |
+| Project tasks CSV (`projectTaskExportActions.ts:362`) | 10,000 | Web request | Convert | 3 | open | |
+| REST contacts, projects, time entries (`ContactService.ts:694`, `ProjectService.ts:1660`, `TimeEntryService.ts:938`) | None | Web request | Convert | 3 | open | |
+| REST time sheets (`TimeSheetService.ts:1594`) | None; loads entries for every sheet at once | Web request | Convert | 3 | open | |
+| REST assets (`ApiAssetController.ts:928`) | 50,000; loads all, then filters | Web request | Convert | 3 | open | |
+| REST invoices (`ApiInvoiceController.ts:757`) | Calls `list({})`, so it returns one page only | Web request | Fix and convert | 3 | open | |
+| Accounting export run (`accountingExportActions.ts:343`, `ApiAccountingExportController.ts:513`, `ApiCSVAccountingController.ts:94`) | Whole batch; QuickBooks and Xero calls inside a transaction | Web request | Convert | 4 | open | |
+| Accounting sync cycle | Provider data | Forwarded to web | Make native | 4 | open | |
+| Invoice ZIP and invoice email | No limit on invoices; ZIP read fully into memory | Forwarded to web | Make native | 5 | open | |
+| Direct AMP export (`api/migrations/export`) | Whole tenant core records in memory | Web request | Convert after `feature/amp_export` merges | 5 | open | |
+| Co-managed workspace export (`ampExportHandler.ts`) | Whole workspace and files | Web request | Convert | 5 | open | |
+| Tenant data export (`feature/amp_export`) | 1 GB of files | Job exists, forwarded to web on Enterprise for up to 65 minutes | Being moved into the Temporal worker on its own card, on that branch. Card 5 only verifies it | 5 | open | |
+| Operator tenant dump (`tenant-export-activities.ts`) | Every table in memory, then one JSON string | Native worker | Off the web process but unbounded. Stream it | 5 | open | |
+| Migration outcome and preflight CSVs (`migrationActions.ts:898`, `api/migrations/[jobId]/report`) | 100,000 rows; the route has no limit | Web request | Convert. Also check the route's permissions: it asks only for `import_export:read` and has no price book check | 6 | open | |
+| Profitability report (`profitabilityReportActions.ts:1385`) | Loads all facts for the range, once per section | Web request | Measure, then convert | 7 | open | |
+| Deferred revenue, contract reports, spend by profile | Not measured | Web request | Measure | 7 | open | |
+| AR aging, SLA breach rate, inventory value | Not measured | Web request | Merged 2026-12-17 (#4855), after the audit. Measure | 7 | open | |
+| Scheduled reports (`feature/reports_scheduled_delivery`) | One report per send | Job exists, forwarded to web on Enterprise | Make native after that branch merges | 7 | open | |
+| Reports hub CSV buttons | Rows already on screen | Browser | The download costs nothing. The queries behind it are the report rows above | – | verified exception | |
+| Helpdesk, SLA, project hours, warranty, inventory reports | Aggregates, or lists of at most 500 rows | Web request | Exception expected. Card 7 confirms the query time | 7 | open | |
+| Checkout ledger | 5,000 | Web request | Bounded, and says when it cuts off | – | verified exception | |
+| Workflow runs, events, logs, audit | Default 1,000 to 5,000 | Web request | Exception expected. Card 3 confirms a caller cannot raise the limit without bound | 3 | open | |
+| Usage tabs (#4731), client portal reports | Rows already loaded | Browser | Nothing is fetched for the download | – | verified exception | |
+| Co-managed ticket queue CSV | No limit found in the action | Web request | Measure | 3 | open | |
+| Single invoice, quote or label PDF, single document | One item | Web request | Exception expected. Card 5 confirms a size limit for label sheets | 5 | open | |
+| `migration-cli`, `scripts/*`, `import-amp-workspace.ts` | Operator machine | Own process | Never in a web process | – | verified exception | |
+
+## Card 1, PR 1 evidence
+
+PR 1 changes nothing on screen: both dialogs still import inside the web request. It adds the engine part, which nothing starts
+yet. Measured on 2026-12-18 on a laptop that other work kept busy, with containers that belonged to this card alone.
+
+**Enterprise, in the built Temporal worker.** A separate process uploaded 20,000 client rows (2.9 MB) and started the import. The
+upload took 80 ms and the start 45 ms, and then that process exited. The worker was killed with `kill -9` after 5,016 and 12,038
+rows. Each time a new worker continued at the next row, about two and a half and three and a half minutes later, once Temporal
+noticed the missing heartbeat.
+
+| Rows | Created | Skipped | Failed | Clients, locations, billing profiles, tags |
+|---|---|---|---|---|
+| 20,000 | 19,960 | 20 (same name in other capitals) | 20 (no name) | 19,960 of each, one per name |
+
+**Community, pg-boss in the web process.** 20,000 rows took 508 seconds, about 39 rows per second. 100 rows took 6 seconds from
+start to finish. Event-loop delay was sampled every 10 ms, so each figure includes that 10 ms:
+
+| Mean | p50 | p99 | p99.9 | Max |
+|---|---|---|---|---|
+| 10.3 ms | 10.1 ms | 13.8 ms | 23.4 ms | 106.6 ms |
+
+**Not shown by these runs.** Events sent in the moment of a kill: Redis had already trimmed them from the stream. The recovery
+suite checks the same thing with an interruption between two rows: 70 rows, 70 events.
+
+## What PR 2 still does
+
+- An upload purpose for these files, and thin server actions around `recordsImport/service.ts`.
+- Both dialogs and a shared progress view on those actions, with the translations for `common:recordsImport.*` and the two new
+  messages `nameAmbiguous` and `importClientAmbiguous`.
+- Removes `importClientsFromCSV` and `importContactsFromCSV`. Until then their row code exists twice.
+- The earlier version of the dialogs and progress view is in commit `74f4904e11` of this branch.

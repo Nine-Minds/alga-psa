@@ -276,6 +276,8 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'comment_threads', parent: 'project_tasks', column: 'project_task_id', deleteRule: 'CASCADE', name: 'comment_threads_project_task_fk' },
   { child: 'comment_threads', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'comment_threads_tenant_foreign' },
   { child: 'comment_threads', parent: 'tickets', column: 'ticket_id', deleteRule: 'CASCADE', name: 'comment_threads_ticket_fk' },
+  { child: 'comment_time_entries', parent: 'comments', column: 'comment_id', deleteRule: 'CASCADE', name: 'comment_time_entries_comment_fkey' },
+  { child: 'comment_time_entries', parent: 'time_entries', column: 'entry_id', deleteRule: 'CASCADE', name: 'comment_time_entries_entry_fkey' },
   { child: 'comments', parent: 'collaboration_actor_references', column: 'actor_reference_id', deleteRule: 'NO ACTION', name: 'comments_collaboration_actor_fk' },
   { child: 'comments', parent: 'comment_threads', column: 'thread_id', deleteRule: 'CASCADE', name: 'comments_thread_fk' },
   { child: 'comments', parent: 'comments', column: 'parent_comment_id', deleteRule: 'CASCADE', name: 'comments_parent_comment_fk' },

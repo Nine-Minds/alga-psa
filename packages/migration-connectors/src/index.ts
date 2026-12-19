@@ -4,6 +4,9 @@ export { AmpConnectorValidationError } from './validationError';
 
 export { connectwisePsaCsvConnector, connectwisePsaCsvDescriptor } from './connectwise/index';
 export { mspManagerODataConnector, mspManagerODataDescriptor } from './mspmanager/index';
+export { haloPsaConnector, haloPsaDescriptor } from './halopsa/index';
+export { HALOPSA_FILES, HALOPSA_REQUIRED_FILES, HALOPSA_UNCONFIRMED } from './halopsa/feeds';
+export type { HaloPsaFeedName, HaloPsaFile } from './halopsa/feeds';
 export { MspManagerMissingFeedsError } from './mspmanager/read';
 export {
   snipeItConnector,

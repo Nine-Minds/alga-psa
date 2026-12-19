@@ -2913,6 +2913,8 @@
         "pricesPermissionDenied": "Você precisa de permissão para visualizar o faturamento para baixar os preços.",
         "cwFilesInvalid": "Selecione os arquivos CSV do ConnectWise para os tipos de registro escolhidos. Use os nomes indicados na documentação e verifique se nenhum arquivo está vazio.",
         "cwFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os nomes de arquivos CSV do ConnectWise listados.",
+        "haloFilesInvalid": "Selecione juntos os arquivos CSV não vazios de uma mesma extração do HaloPSA, com os nomes originais.",
+        "haloFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os arquivos CSV gerados por uma extração do HaloPSA.",
         "mspFilesInvalid": "Selecione os arquivos não vazios do MSP Manager com os nomes originais para os tipos de registro escolhidos ou uma única pasta de trabalho XLSX com as planilhas necessárias.",
         "mspFeedMissing": "Feeds ausentes: {{files}}. Adicione esses arquivos e selecione novamente o conjunto completo.",
         "mspFeedDuplicate": "Feeds duplicados: {{files}}. Selecione apenas um arquivo por feed, mesmo com formatos diferentes.",
@@ -3333,6 +3335,11 @@
         "accountLabel": "Chave da conta de origem",
         "accountHelp": "Reutilize esta chave em cada exportação da mesma conta do MSP Manager, incluindo correções. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."
       },
+      "haloPsa": {
+        "instructions": "Selecione juntos os arquivos CSV de uma mesma extração do HaloPSA: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Use os nomes originais. As datas, os números dos chamados, os autores dos comentários e a visibilidade são preservados. Você também pode incluir Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Oportunidades, orçamentos, pedidos, níveis de estoque, faturas, projetos, compromissos, artigos da base de conhecimento, campos de senha e agentes e equipes como registros ficam de fora. Clientes, locais e contatos inativos são importados como ativos.",
+        "accountHelp": "Reutilize esta chave em cada importação da mesma conta do HaloPSA. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."
+      },
       "boardMapping": {
         "selectBoard": "Selecione um quadro para ver seus status, prioridades e categorias válidos.",
         "reset": "Quadro alterado. Selecione novamente os mapeamentos e padrões de status, prioridades e categorias.",
@@ -3390,6 +3397,9 @@
         "unmapped": "A coluna {{column}} foi mantida como valor de campo personalizado.",
         "unresolved": "A referência {{column}} não corresponde a um registro exportado. Corrija-a antes de importar.",
         "referenceCleared": "A referência {{column}} aponta para um registro que foi ignorado. A referência foi removida.",
+        "referenceMissing": "A referência {{column}} indica {{value}}, que não está nos arquivos exportados. A referência foi removida.",
+        "inactiveAsActive": "Registros inativos na origem: {{count}}. Eles serão importados como ativos.",
+        "visibilityUnknown": "A origem não informa se o cliente pode ver este comentário. Ele será importado como interno.",
         "referencedRowSkipped": "A referência {{column}} aponta para um registro que foi ignorado. A linha foi ignorada.",
         "textTruncated": "O texto em {{column}} excedia o tamanho permitido para a importação e foi encurtado.",
         "rowIds": "Faltavam IDs de origem para {{count}} linhas. Foram usados números de linha; mantenha a exportação inalterada.",
@@ -3688,7 +3698,8 @@
           "permission": {
             "generic": "Uma conta na origem com permissão para ler os dados pela API dela.",
             "mspmanager-odata": "Uma conta do MSP Manager cujo perfil tenha a permissão «Read data via Public API».",
-            "connectwise-psa-csv": "Um login do SQL Server que possa ler o banco do ConnectWise e uma regra de firewall que permita esta instalação alcançá-lo."
+            "connectwise-psa-csv": "Um login do SQL Server que possa ler o banco do ConnectWise e uma regra de firewall que permita esta instalação alcançá-lo.",
+            "halopsa-rest": "Um aplicativo de API do HaloPSA que use ID do cliente e segredo, tenha somente permissões de leitura e esteja vinculado a um agente que veja todos os clientes e chamados."
           },
           "addresses": "A origem precisa aceitar conexões destes endereços:",
           "addressesNote": "São os endereços de onde as importações saem neste momento. Eles podem mudar depois que esta instalação for atualizada; se uma cópia for recusada, autorize o endereço indicado na falha e tente novamente.",
@@ -3723,6 +3734,19 @@
             "encryptionMandatory": "Negociada",
             "trustServerCertificate": "Aceitar um certificado que este servidor não consegue comprovar",
             "trustServerCertificateHelp": "Deixe desligado, a menos que o banco use um certificado que nenhuma autoridade assinou. A conexão continua criptografada nos dois casos, mas um certificado não verificado não comprova qual servidor respondeu."
+          },
+          "halopsa": {
+            "baseUrl": "Servidor de recursos",
+            "baseUrlHelp": "No HaloPSA, em Config > Integrations > Halo API. Normalmente termina em /api.",
+            "authUrl": "Servidor de autorização",
+            "authUrlHelp": "Na mesma página do HaloPSA. Normalmente termina em /auth.",
+            "tenant": "Locatário",
+            "tenantHelp": "Necessário para uma conta hospedada pelo HaloPSA. Deixe vazio se usar um servidor próprio.",
+            "clientId": "ID do cliente",
+            "clientIdHelp": "De um aplicativo de API do HaloPSA que entra com ID do cliente e segredo. Conceda somente permissões de leitura.",
+            "clientSecret": "Segredo do cliente",
+            "scope": "Escopo",
+            "scopeHelp": "Deixe este valor como está, a menos que o HaloPSA o recuse."
           }
         },
         "section": {

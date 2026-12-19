@@ -224,6 +224,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   contact_phone_type_definitions: { scope: 'tenant' },
   contacts: { scope: 'tenant' },
   comment_threads: { scope: 'tenant' },
+  comment_time_entries: { scope: 'tenant' },
   contracts: { scope: 'tenant' },
   contract_discount_assignments: { scope: 'tenant' },
   contract_template_discount_copies: { scope: 'tenant' },

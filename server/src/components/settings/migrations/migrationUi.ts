@@ -733,6 +733,22 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.cwFeedUnknown',
     defaultValue: 'Unrecognized files: {{files}}. Use only the listed ConnectWise CSV filenames.',
   },
+  AMP_HALO_FILES_INVALID: {
+    key: 'importExport.migration.errors.haloFilesInvalid',
+    defaultValue: 'Select the non-empty CSV files of one HaloPSA pull together, with their original filenames.',
+  },
+  AMP_HALO_FEED_MISSING: {
+    key: 'importExport.migration.errors.mspFeedMissing',
+    defaultValue: 'Missing feeds: {{files}}. Add these files and select the complete set again.',
+  },
+  AMP_HALO_FEED_DUPLICATE: {
+    key: 'importExport.migration.errors.mspFeedDuplicate',
+    defaultValue: 'Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.',
+  },
+  AMP_HALO_FEED_UNKNOWN: {
+    key: 'importExport.migration.errors.haloFeedUnknown',
+    defaultValue: 'Unrecognized files: {{files}}. Use only the CSV files a HaloPSA pull writes.',
+  },
   AMP_MSP_ACCOUNT_INVALID: {
     key: 'importExport.migration.errors.mspAccountInvalid',
     defaultValue: 'Use 1–80 letters, digits, dots, underscores or hyphens for the source account key, starting with a letter or digit.',
@@ -1083,6 +1099,7 @@ export const MIGRATION_SOURCE_PICKER: ReadonlyArray<{
   { sourceType: 'snipeit', brand: 'Snipe-IT' },
   { sourceType: 'mspmanager-odata', brand: 'N-able MSP Manager' },
   { sourceType: 'connectwise-psa-csv', brand: 'ConnectWise PSA (Manage)' },
+  { sourceType: 'halopsa-rest', brand: 'HaloPSA' },
 ];
 
 /** What to call a source on screen; its own name, or the generic label. */

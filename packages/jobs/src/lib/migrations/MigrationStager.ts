@@ -109,6 +109,11 @@ export class MigrationStager {
           || (manifest.source_system === 'nable-msp-manager' && excluded.has('contracts'))) {
           excluded.add('catalog_prices');
         }
+        // HaloPSA items also carry the supplier offers.
+        if (manifest.source_system === 'halopsa' && excluded.has('products')) {
+          excluded.add('catalog_prices');
+          excluded.add('vendor_products');
+        }
         const workspace = AMP_WORKSPACE_TABLES.some(entity => entity !== 'services' && !AMP_BILLING_TABLES.includes(entity) && (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
         if (workspace && !migrationTargetPolicies(job)) {
           throw new Error('Full workspace AMP import requires a fresh installation target with all safety policies');

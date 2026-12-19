@@ -8,6 +8,7 @@ import { expireTenantExports } from '@alga-psa/jobs/lib/migrations/tenantExportJ
 import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
+import { maintainRecordsImports } from '@alga-psa/jobs/lib/migrations/recordsImport/maintenance';
 import { registerMaintenanceJob } from '@alga-psa/jobs/fanout';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
 import { cleanupAiSessionKeysHandler } from './handlers/cleanupAiSessionKeysHandler';
@@ -92,6 +93,7 @@ export function registerServerMaintenanceJobs(): void {
       // nothing re-delivers it: without this the job stays `converting` and the
       // screens poll it forever (FR13).
       await reclaimAbandonedPreparations(knex, tenant);
+      await maintainRecordsImports(knex, tenant);
     },
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.expireDocumentUploadSessions, {

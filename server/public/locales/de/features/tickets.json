@@ -586,6 +586,14 @@
       "attachments_other": "{{count}} Anhänge",
       "show": "Original-E-Mail anzeigen",
       "hide": "Original-E-Mail ausblenden"
+    },
+    "timeLog": {
+      "logTime": "Zeit erfassen",
+      "remove": "Keine Zeit erfassen",
+      "fromStopwatch": "Aus der Stoppuhr. Beim Veröffentlichen wird sie gestoppt.",
+      "fromTicketView": "Zeit auf diesem Ticket. Bei Bedarf anpassen.",
+      "chip": "Mit diesem Kommentar erfasste Zeit",
+      "unavailableScheduled": "Mit einem geplanten Kommentar kann keine Zeit erfasst werden"
     }
   },
   "responseState": {
@@ -1984,7 +1992,8 @@
       "hr": "Std.",
       "hrs": "Std.",
       "min": "Min."
-    }
+    },
+    "fromComment": "Aus Kommentar"
   },
   "liveUpdates": {
     "editing": {
