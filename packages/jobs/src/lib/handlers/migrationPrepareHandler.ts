@@ -33,6 +33,8 @@ import type { Knex } from 'knex';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { RecordsImportFileError } from '@alga-psa/shared/lib/recordsImport/file';
+import type { RecordsImportFailureCode } from '@alga-psa/shared/lib/recordsImport/types';
 import { validateSystemArtifact } from '@alga-psa/storage/config/storage';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
@@ -67,6 +69,8 @@ import { mspManagerImportNamespace, validateMspManagerFiles } from '../migration
 import { validateSnipeItFiles } from '../migrations/snipeItUpload';
 import { packageDigest } from '../migrations/packageFile';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
+import { prepareRecordsImport, RecordsImportRefusedError } from '../migrations/recordsImport/prepare';
+import { parseRecordsImportProfile } from '../migrations/recordsImport/registry';
 import { spreadsheetImportNamespace } from '../migrations/spreadsheetNamespace';
 import { isMigrationSourceType, type MigrationSourceType } from '../migrations/sourceTypes';
 
@@ -94,6 +98,7 @@ const RETRYABLE_FAILURES = new Set<MigrationFailureCode>([
 const PACKAGE_MIME = 'application/vnd.alga.amp+zip';
 
 interface MigrationJobRow {
+  records_import: unknown;
   migration_job_id: string;
   state: string;
   owner_user_id: string;
@@ -112,6 +117,12 @@ export async function handleMigrationPrepareJob(jobId: string, data: MigrationPr
   if (!migrationJobId) throw new Error('migrationJobId is required in job payload');
   if (!userId) throw new Error('userId is required in job payload');
 
+  if (await isRecordsImport(tenantId, migrationJobId)) {
+    // Read in small pieces on this thread, so it needs no conversion slot.
+    await runPreparation(tenantId, userId, migrationJobId);
+    return;
+  }
+
   // One conversion per host (see conversionSlots): a second thread's memory
   // ceiling does not fit beside the first in the worker's 2 GiB. A host that is
   // busy hands the job back for later instead of waiting inside its activity,
@@ -126,6 +137,14 @@ export async function handleMigrationPrepareJob(jobId: string, data: MigrationPr
   } finally {
     slot();
   }
+}
+
+async function isRecordsImport(tenantId: string, migrationJobId: string): Promise<boolean> {
+  return runWithTenant(tenantId, async () => {
+    const { knex } = await createTenantKnex(tenantId);
+    const job = await tenantDb(knex, tenantId).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+    return parseRecordsImportProfile(job) !== null;
+  });
 }
 
 /** Hand the job back to the runner, unclaimed, for a host with a free slot. */
@@ -158,18 +177,22 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
     // refused is not prepared again, however often the job is delivered — and
     // a conversion that is still being stamped belongs to a live attempt, so
     // this delivery is not a second one of it.
-    const claimed = await db()
+    const profile = parseRecordsImportProfile(job);
+    const claim = db()
       .table('migration_jobs')
       .where({ migration_job_id: migrationJobId })
       .whereIn('state', CLAIMABLE_STATES as unknown as string[])
-      .whereRaw("(state NOT IN ('converting', 'inspecting') OR updated_at <= ?)", [new Date(Date.now() - PREPARE_CLAIM_STALE_MS)])
-      .update({
-        state: 'converting',
-        failure_code: null,
-        failure_diagnostics: null,
-        error: null,
-        updated_at: knex.fn.now(),
-      });
+      .whereRaw("(state NOT IN ('converting', 'inspecting') OR updated_at <= ?)", [new Date(Date.now() - PREPARE_CLAIM_STALE_MS)]);
+    // A records import goes on to apply by itself. Once it was queued, a late
+    // delivery must not stage its rows again: they may have been imported.
+    if (profile) claim.whereNull('queued_at');
+    const claimed = await claim.update({
+      state: 'converting',
+      failure_code: null,
+      failure_diagnostics: null,
+      error: null,
+      updated_at: knex.fn.now(),
+    });
     if (!claimed) {
       logger.info('[migration_prepare] nothing to prepare', { tenant: tenantId, migrationJobId, state: job.state });
       return;
@@ -191,6 +214,11 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
     const directory = await mkdtemp(join(tmpdir(), 'amp-prepare-'));
     let staging = false;
     try {
+      if (profile) {
+        staging = true;
+        await prepareRecordsImport(knex, tenantId, job, profile, sourceFileIds(job)[0], directory);
+        return;
+      }
       const prepared = await prepare(knex, tenantId, userId, job, directory);
       // The converter's own notes (a skipped row, an unresolved reference, a
       // column carried as a custom field) are not a refusal, and the operator
@@ -224,6 +252,10 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
         tenant: tenantId, migrationJobId, rejected: staged.rejected, counts: staged.stagedCounts,
       });
     } catch (error) {
+      if (error instanceof RecordsImportRefusedError || error instanceof RecordsImportFileError) {
+        await fail(knex, tenantId, migrationJobId, error.code, error, []);
+        return;
+      }
       const code = staging ? 'staging_failed' : failureCodeOf(error);
       if (code === 'package_rejected') {
         // A connector validates its own output and raises the refusal instead
@@ -512,7 +544,7 @@ async function fail(
   knex: Knex,
   tenant: string,
   migrationJobId: string,
-  code: MigrationFailureCode,
+  code: MigrationFailureCode | RecordsImportFailureCode,
   error: unknown,
   diagnostics: ConversionValidation['diagnostics'],
 ): Promise<void> {
