@@ -5,6 +5,7 @@
  * `describeFieldValidationIssue`.
  */
 import { getFieldType } from './registry';
+import { parseEquipmentRef } from './equipmentRef';
 import type { FieldValidationIssue, FieldValidationRules, FieldTypeKey } from './types';
 
 export interface ValidateFieldValueInput {
@@ -123,6 +124,10 @@ export function validateFieldValue(input: ValidateFieldValueInput): FieldValidat
     return null;
   }
 
+  if (input.type === 'equipment' && !parseEquipmentRef(text)) {
+    return fail('type');
+  }
+
   if (input.type === 'email' && !EMAIL_PATTERN.test(text.trim())) {
     return fail('type');
   }
@@ -152,6 +157,7 @@ export function validateFieldValue(input: ValidateFieldValueInput): FieldValidat
 const DEFAULT_MESSAGES: Record<FieldValidationIssue['rule'], (params: Record<string, string | number>) => string> = {
   required: () => 'is required',
   type: () => 'is not in the expected format',
+  equipment: () => 'is not available to request',
   minLength: (params) => `must be at least ${params.minLength} characters`,
   maxLength: (params) => `must be ${params.maxLength} characters or fewer`,
   pattern: () => 'is not in the expected format',

@@ -1,3 +1,4 @@
+import { isValidInteractionType } from '../../../../lib/interactions/interactionType';
 import { isClientCadenceFrequencyNotAllowedError, clientCadenceFrequencyErrorTranslation } from '../../../../billingClients/clientCadenceFrequencyRule';
 import { z } from 'zod';
 import type { Knex } from 'knex';
@@ -295,6 +296,22 @@ export async function hasPermissionByUserId(
     .first();
 
   return !!row;
+}
+
+export async function validateInteractionTypeId(
+  ctx: ActionContext,
+  tx: TenantTxContext,
+  typeId: string,
+  fieldName: 'type_id' | 'interaction_type_id'
+): Promise<void> {
+  if (await isValidInteractionType(tx.trx, tx.tenantId, typeId)) return;
+
+  throwActionError(ctx, {
+    category: 'ValidationError',
+    code: 'VALIDATION_ERROR',
+    message: 'The selected interaction type is unavailable. Choose another type.',
+    details: { reason: 'INVALID_INTERACTION_TYPE', [fieldName]: typeId },
+  });
 }
 
 export async function requirePermission(

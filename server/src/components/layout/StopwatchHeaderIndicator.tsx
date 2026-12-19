@@ -9,7 +9,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components
 import { useDrawer } from '@alga-psa/ui';
 import { formatStopwatchClock, useStopwatch, useStopwatchElapsedMs } from '@alga-psa/ui/context';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { launchTimeEntryForWorkItem } from '@alga-psa/scheduling/lib/timeEntryLauncher';
 import { createStopwatchLogLauncher } from '@alga-psa/tickets/lib/stopwatchLogLauncher';
 import { createHeaderStopLauncher } from './stopwatchHeaderStop';
 
@@ -29,7 +28,11 @@ export default function StopwatchHeaderIndicator() {
     const drawerLauncher = createStopwatchLogLauncher({
       openDrawer,
       closeDrawer,
-      launchTimeEntry: launchTimeEntryForWorkItem,
+      // The time-entry dialogs load when a stop actually opens a drawer, not with every page.
+      launchTimeEntry: async (...args) => {
+        const { launchTimeEntryForWorkItem } = await import('@alga-psa/scheduling/lib/timeEntryLauncher');
+        return launchTimeEntryForWorkItem(...args);
+      },
       translate: (key, defaultValue, options) => tTimeEntry(key, { defaultValue, ...options }),
       locale,
     });

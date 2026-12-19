@@ -2,6 +2,7 @@ import type { Session } from 'next-auth';
 
 import logger from '@alga-psa/core/logger';
 import { getApiKeyUserOverride } from './apiKeyUserContext';
+import { getAuthRenderScope } from './authRenderScope';
 import { headers } from 'next/headers';
 import { getSessionCookieName } from './session';
 
@@ -133,6 +134,17 @@ async function decodeSession(): Promise<Session | null> {
  * possible, after confirming it has not been revoked.
  */
 export async function getSession(): Promise<Session | null> {
+  const scope = getAuthRenderScope();
+  if (scope) {
+    if (scope.fullSession) return scope.fullSession;
+    if (scope.edgeSession) return scope.edgeSession;
+    const pending = decodeSession().then(requireLiveSession);
+    scope.edgeSession = pending;
+    pending.catch(() => {
+      if (scope.edgeSession === pending) scope.edgeSession = undefined;
+    });
+    return pending;
+  }
   return requireLiveSession(await decodeSession());
 }
 
@@ -144,6 +156,16 @@ export async function getSession(): Promise<Session | null> {
  * Revocation is enforced identically by both helpers.
  */
 export async function getSessionWithRevocationCheck(): Promise<Session | null> {
+  const scope = getAuthRenderScope();
+  if (scope) {
+    if (scope.fullSession) return scope.fullSession;
+    const pending = decodeSessionWithFullAuthFirst().then(requireLiveSession);
+    scope.fullSession = pending;
+    pending.catch(() => {
+      if (scope.fullSession === pending) scope.fullSession = undefined;
+    });
+    return pending;
+  }
   return requireLiveSession(await decodeSessionWithFullAuthFirst());
 }
 

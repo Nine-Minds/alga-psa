@@ -8,11 +8,15 @@
  * expectations change, and it stays free of service imports so it can be
  * imported (and tested) without pulling in the billing action layer.
  */
+export type InvoiceEmailDeliveryMode = 'automatic' | 'local' | 'delegated' | 'nonpayment';
+
 export type InvoiceEmailJobPayload = {
   invoiceIds: string[];
   tenantId: string;
   user_id: string;
   senderId?: string;
+  deliveryMode?: InvoiceEmailDeliveryMode;
+  isResend?: boolean;
   steps: Array<{
     stepName: string;
     type: 'pdf_generation' | 'email_sending';
@@ -26,10 +30,12 @@ export function buildInvoiceEmailJobPayload(options: {
   userId: string;
   invoiceIds: string[];
   senderId?: string;
+  deliveryMode?: InvoiceEmailDeliveryMode;
+  isResend?: boolean;
   /** Human-readable invoice label used in step names; defaults to the invoice id. */
   labelFor?: (invoiceId: string) => string;
 }): InvoiceEmailJobPayload {
-  const { tenant, userId, invoiceIds, senderId, labelFor } = options;
+  const { tenant, userId, invoiceIds, senderId, deliveryMode, isResend, labelFor } = options;
   const steps: InvoiceEmailJobPayload['steps'] = invoiceIds.flatMap((invoiceId) => {
     const label = labelFor ? labelFor(invoiceId) : `Invoice ${invoiceId}`;
     return [
@@ -51,6 +57,8 @@ export function buildInvoiceEmailJobPayload(options: {
     tenantId: tenant,
     user_id: userId,
     ...(senderId ? { senderId } : {}),
+    ...(deliveryMode ? { deliveryMode } : {}),
+    ...(isResend ? { isResend: true } : {}),
     steps,
     metadata: { user_id: userId, invoice_count: invoiceIds.length, tenantId: tenant },
   };

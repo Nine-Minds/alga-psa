@@ -267,7 +267,8 @@
     "readOnlyNotice": "Ce devis est en lecture seule. Pour apporter des modifications, créez une nouvelle révision.",
     "validation": {
       "clientRequired": "Le client est requis",
-      "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle"
+      "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle",
+      "priceRequired": "Saisissez un prix explicite pour {{item}} dans la devise du devis avant l’enregistrement. Saisissez 0 si zéro est intentionnel."
     },
     "header": {
       "editTemplate": "Modifier le modèle de devis",
@@ -921,7 +922,8 @@
       "missingField": "Un champ obligatoire du devis est manquant.",
       "missingFieldNamed": "Un champ obligatoire du devis est manquant : {{field}}.",
       "templateCannotBeAccepted": "Les modèles de devis ne peuvent pas être marqués comme acceptés",
-      "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés"
+      "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés",
+      "priceRequired": "Saisissez un prix explicite pour l’article dans la devise du devis avant l’enregistrement. Saisissez 0 si le zéro est intentionnel."
     },
     "emailLinkReview": {
       "invalidLifetime": "La durée du lien doit être un nombre entier d'heures entre 24 et 2160"
@@ -931,12 +933,18 @@
     "accepted": {
       "emailLink": "Accepté par {{signer}} via le lien e-mail, {{date}}",
       "portal": "Accepté par {{signer}} via le portail client, {{date}}",
-      "mspMarked": "Marqué comme accepté par le MSP au nom du client, {{date}}"
+      "mspMarked": "Marqué comme accepté par le MSP au nom du client, {{date}}",
+      "external": "Commandé par {{signer}} dans un outil de devis externe, {{date}}"
     },
     "rejected": {
       "emailLink": "Refusé par {{signer}} via le lien e-mail, {{date}}",
       "portal": "Refusé par {{signer}} via le portail client, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Commandé dans {{source}}, n° {{number}}",
+    "ordered": "Commandé dans {{source}}",
+    "open": "Ouvrir dans {{source}}"
   }
 }

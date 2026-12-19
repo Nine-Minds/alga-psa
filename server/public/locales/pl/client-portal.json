@@ -3,7 +3,16 @@
     "paymentMethods": "Metody płatności i płatność automatyczna"
   },
   "invoice": {
-    "autopayWillCharge": "Zostanie obciążona {{date}} karta {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Zostanie obciążona {{date}} karta {{brand}} •••• {{last4}}",
+    "algapayApproved": "Zatwierdzono płatność automatyczną dla tej faktury.",
+    "algapayApproveFailed": "Nie udało się zatwierdzić płatności automatycznej. Spróbuj ponownie.",
+    "algapayCapApprovalNeeded": "Przekracza limit płatności automatycznej ({{cap}}) — wymagane zatwierdzenie płatnika",
+    "algapayScheduledNotice": "Płatność automatyczna zaplanowana na {{date}} przez {{method}}",
+    "approvalRequiredBadge": "Wymagane zatwierdzenie",
+    "approvedBadge": "Płatność automatyczna zatwierdzona",
+    "approveAutopayAction": "Zatwierdź płatność automatyczną",
+    "algapayAboveCapDetail": "Ta faktura przekracza limit płatności automatycznej wynoszący {{cap}} ({{method}}). Zatwierdź płatność automatyczną dla tej faktury lub zapłać teraz za pomocą hostowanego linku.",
+    "algapayScheduledDetail": "Zaplanowano do płatności automatycznej w dniu {{date}} przy użyciu {{method}}."
   },
   "nav": {
     "dashboard": "Panel",
@@ -28,6 +37,8 @@
     "newRequest": "Nowe zgłoszenie",
     "schedule": "Harmonogram",
     "myDevices": "Moje urządzenia",
+    "checkouts": "Wypożyczenia",
+    "myEquipment": "Mój sprzęt",
     "helpCenter": "Centrum pomocy",
     "organization": "Organizacja",
     "supportCard": {
@@ -40,7 +51,8 @@
       "more": "Więcej",
       "apps": "Aplikacje"
     },
-    "licenses": "Licencje"
+    "licenses": "Licencje",
+    "reports": "Raporty"
   },
   "sidebar": {
     "goToDashboard": "Przejdź do panelu",
@@ -91,6 +103,116 @@
     "createTicket": "Utwórz zgłoszenie",
     "createTicketForDevice": "Utwórz zgłoszenie dla tego urządzenia",
     "rowActionsLabel": "Akcje wiersza"
+  },
+  "checkouts": {
+    "pageTitle": "Wypożyczenia",
+    "loadError": "Nie udało się wczytać wypożyczeń",
+    "unknownItem": "Nieznany element",
+    "notAvailable": "B/D",
+    "holderProviderStaff": "Pracownik dostawcy",
+    "columns": {
+      "item": "Element",
+      "kind": "Typ",
+      "quantity": "Ilość",
+      "heldBy": "Posiadacz",
+      "checkedOut": "Wydano",
+      "expectedBack": "Oczekiwany zwrot",
+      "checkedIn": "Zwrócono",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Wszystkie statusy",
+      "allKinds": "Wszystkie typy"
+    },
+    "itemKinds": {
+      "asset": "Urządzenie",
+      "license": "Stanowisko licencji",
+      "product": "Produkt"
+    },
+    "status": {
+      "open": "Otwarte",
+      "overdue": "Po terminie",
+      "closed": "Zamknięte"
+    },
+    "acceptance": {
+      "pending": "Oczekuje na akceptację",
+      "accepted": "Zaakceptowano",
+      "declined": "Odrzucono"
+    },
+    "empty": {
+      "title": "Brak wypożyczeń",
+      "filteredTitle": "Żadne wypożyczenia nie pasują do filtrów",
+      "body": "Sprzęt, licencje i produkty wypożyczone Twojej organizacji pojawią się tutaj."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Mój sprzęt",
+    "loading": "Ładowanie sprzętu…",
+    "loadFailed": "Nie udało się wczytać Twojego sprzętu. Spróbuj ponownie za chwilę.",
+    "retry": "Spróbuj ponownie",
+    "empty": {
+      "title": "Brak sprzętu",
+      "body": "Tutaj pojawi się sprzęt, stanowiska licencyjne i akcesoria wydane Tobie."
+    },
+    "pending": {
+      "title": "Czeka na Twoją odpowiedź",
+      "subtitle": "Sprawdź i zaakceptuj wydany Ci sprzęt.",
+      "accept": "Akceptuj",
+      "decline": "Odrzuć",
+      "dueBy": "Zwrot do {{date}}"
+    },
+    "sections": {
+      "assets": "Zasoby",
+      "licenseSeats": "Stanowiska licencyjne",
+      "accessories": "Akcesoria"
+    },
+    "columns": {
+      "name": "Nazwa",
+      "heldBy": "Posiadacz",
+      "dueDate": "Termin zwrotu",
+      "acceptance": "Akceptacja",
+      "quantity": "Ilość"
+    },
+    "heldBy": {
+      "you": "Ty",
+      "via": "Przez {{name}}"
+    },
+    "noDueDate": "Brak terminu zwrotu",
+    "overdue": "Po terminie",
+    "loaner": "Wypożyczenie",
+    "acceptanceStates": {
+      "not_required": "Niewymagana",
+      "pending": "Czeka na Ciebie",
+      "pendingOther": "Oczekuje na akceptację",
+      "accepted": "Zaakceptowano",
+      "declined": "Odrzucono"
+    },
+    "dialog": {
+      "acceptTitle": "Akceptuj: {{item}}",
+      "declineTitle": "Odrzuć: {{item}}",
+      "agreementLabel": "Umowa",
+      "signerLabel": "Wpisz swoje imię i nazwisko, aby podpisać",
+      "signerPlaceholder": "Twoje imię i nazwisko",
+      "commentLabel": "Komentarz",
+      "commentPlaceholder": "Napisz dostawcy, dlaczego odrzucasz (opcjonalnie)",
+      "confirmAccept": "Akceptuj sprzęt",
+      "confirmDecline": "Odrzuć sprzęt",
+      "cancel": "Anuluj",
+      "saving": "Zapisywanie…"
+    },
+    "toast": {
+      "accepted": "Dziękujemy, zaakceptowano ten sprzęt.",
+      "declined": "Odrzucono ten sprzęt. Dostawca został powiadomiony."
+    },
+    "errors": {
+      "portalOnly": "Tylko użytkownicy portalu klienta mogą przeglądać swój sprzęt.",
+      "permissionDenied": "Nie masz uprawnień do wyświetlania sprzętu ani odpowiadania na jego temat.",
+      "notFound": "Nie znaleziono tego żądania.",
+      "agreementChanged": "Umowa się zmieniła. Odśwież stronę i przejrzyj ją ponownie.",
+      "noLongerPending": "To żądanie nie czeka już na decyzję.",
+      "invalidInput": "Sprawdź wprowadzone dane i spróbuj ponownie.",
+      "decisionFailed": "Nie udało się zapisać odpowiedzi. Spróbuj ponownie."
+    }
   },
   "dashboard": {
     "title": "Panel",
@@ -159,7 +281,8 @@
           "_default": "Zgłoszenie serwisowe: {{name}}",
           "pending": "Zgłoszenie serwisowe wysłane: {{name}}",
           "succeeded": "Zgłoszenie serwisowe zrealizowane: {{name}}",
-          "failed": "Zgłoszenie serwisowe nieudane: {{name}}"
+          "failed": "Zgłoszenie serwisowe nieudane: {{name}}",
+          "cancelled": "Zgłoszenie serwisowe anulowane: {{name}}"
         },
         "appointment": {
           "_default": "Wizyta: {{name}}",
@@ -562,6 +685,63 @@
         "expMonth": "Wprowadź poprawny miesiąc (01-12)",
         "expYear": "Wprowadź poprawny rok (2024-2099)",
         "cvv": "Wprowadź poprawny CVV"
+      },
+      "algapay": {
+        "cardTitle": "Zapisane metody i płatność automatyczna · {{profile}}",
+        "hostedNotice": "Dane płatnicze są wprowadzane i przechowywane wyłącznie na bezpiecznej hostowanej stronie AlgaPay.",
+        "invalidNoticeDays": "Wyprzedzenie powiadomienia musi wynosić od 0 do 30 dni.",
+        "loading": "Ładowanie ustawień płatności AlgaPay…",
+        "policyError": "Nie udało się zaktualizować preferencji płatności automatycznej.",
+        "policySaved": "Zaktualizowano preferencje płatności automatycznej dla profilu {{profile}}.",
+        "revokedSuccess": "Cofnięto zgodę na płatność automatyczną dla profilu {{profile}}.",
+        "revokeError": "Nie udało się cofnąć zgody na płatność automatyczną.",
+        "sessionError": "Nie udało się otworzyć hostowanego zarządzania metodami płatności. Spróbuj ponownie.",
+        "actions": {
+          "manageHosted": "Zarządzaj zapisaną metodą w AlgaPay",
+          "revokeConsent": "Cofnij zgodę",
+          "savePolicy": "Zapisz ustawienia płatności automatycznej",
+          "setupHosted": "Skonfiguruj zapisaną metodę i płatność automatyczną"
+        },
+        "controls": {
+          "advanceNotice": "Wyprzedzenie powiadomienia (dni)",
+          "approvalCap": "Limit zatwierdzenia (opcjonalnie)",
+          "approvalCapHelp": "Faktury powyżej tej kwoty wymagają wyraźnego zatwierdzenia przez płatnika.",
+          "scheduleTiming": "Moment obciążenia"
+        },
+        "fields": {
+          "approvalCap": "Limit zatwierdzenia",
+          "nextAttempt": "Następna zaplanowana próba",
+          "noCap": "Brak limitu",
+          "noMethod": "Brak zapisanych",
+          "noScheduledAttempt": "Brak zaplanowanych",
+          "savedMethod": "Zapisana metoda",
+          "schedule": "Harmonogram i powiadomienie"
+        },
+        "hostedDialog": {
+          "body": "Przejdź na hostowaną stronę AlgaPay, aby zarządzać zapisanymi metodami płatności i autoryzacją płatności automatycznej dla profilu {{profile}}.",
+          "open": "Otwórz stronę hostowaną",
+          "title": "Hostowany link konfiguracji AlgaPay"
+        },
+        "method": {
+          "achDebit": "Polecenie zapłaty ACH",
+          "card": "Karta"
+        },
+        "revokeDialog": {
+          "body": "Cofnięcie zgody na płatność automatyczną dla profilu {{profile}} natychmiast wstrzymuje przyszłe obciążenia automatyczne. Nadal możesz opłacać faktury ręcznie za pomocą hostowanego linku do płatności.",
+          "title": "Cofnij zgodę na płatność automatyczną"
+        },
+        "status": {
+          "active": "Aktywna",
+          "none": "Nieaktywowano",
+          "pending": "Oczekuje na autoryzację",
+          "revoked": "Cofnięta"
+        },
+        "timing": {
+          "dueDate": "W terminie płatności faktury",
+          "dueDateSummary": "W terminie płatności (powiadomienie {{days}} dni wcześniej)",
+          "finalization": "Po zatwierdzeniu",
+          "finalizationSummary": "Po zatwierdzeniu (powiadomienie {{days}} dni wcześniej)"
+        }
       }
     }
   },
@@ -717,7 +897,9 @@
       "cropFromWide": "Wycinij z szerokiego logo",
       "recropSuccess": "Znak zaktualizowany.",
       "recropError": "Nie udało się zaktualizować znaku.",
-      "fileNameLabel": "Zapisany plik"
+      "fileNameLabel": "Zapisany plik",
+      "changeLogo": "Zmień logo",
+      "changeAvatar": "Zmień awatar"
     },
     "validation": {
       "clientNameRequired": "Nazwa klienta jest wymagana",
@@ -917,6 +1099,7 @@
     "bellUnreadAria": "Powiadomienia ({{unread}} nieprzeczytanych)",
     "unreadDot": "Nieprzeczytane powiadomienia",
     "reconnecting": "Ponowne łączenie...",
+    "toastOpen": "Otwórz",
     "markAsRead": "Oznacz jako przeczytane",
     "markAllAsRead": "Oznacz wszystkie jako przeczytane",
     "noNotifications": "Brak nowych powiadomień",
@@ -994,6 +1177,13 @@
       "endDate": "Data końcowa",
       "apply": "Zastosuj filtr"
     },
+    "export": {
+      "csv": "Eksportuj CSV",
+      "client": "Klient",
+      "dateRange": "Zakres dat",
+      "period": "Okres",
+      "rangeValue": "{{start}} – {{end}}"
+    },
     "usageMetrics": {
       "title": "Wskaźniki wykorzystania",
       "bucketHistoryTitle": "Historia wykorzystania pakietu godzin",
@@ -1004,9 +1194,19 @@
       "empty": {
         "title": "Brak dostępnych wskaźników wykorzystania",
         "description": "W wybranym zakresie dat nie zarejestrowano wskaźników wykorzystania."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Początek okresu",
+          "periodEnd": "Koniec okresu",
+          "hoursUsed": "Wykorzystane godziny",
+          "hoursTotal": "Łączna liczba godzin",
+          "percentUsed": "% wykorzystania"
+        }
       }
     },
     "hoursByService": {
+      "title": "Godziny według usług",
       "columns": {
         "serviceType": "Typ usługi",
         "hours": "Godziny"
@@ -1089,13 +1289,24 @@
       }
     },
     "segments": {
+      "title": "Rozliczenia według segmentów",
       "allSegments": "Cała organizacja",
       "organizationTotalLabel": "Suma dla Twojej organizacji",
       "periodLabel": "{{start}} – {{end}}",
       "selectorLabel": "Pokaż",
       "empty": "Brak rozliczonych opłat w tym okresie.",
       "chargesTitle": "Opłaty w tym segmencie",
-      "noCharges": "Brak opłat w tym okresie."
+      "noCharges": "Brak opłat w tym okresie.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Razem",
+        "share": "Udział %",
+        "currency": "Waluta",
+        "description": "Opis",
+        "invoiceNumber": "Numer faktury",
+        "invoiceDate": "Data faktury",
+        "amount": "Kwota"
+      }
     }
   },
   "assets": {
@@ -1160,7 +1371,9 @@
       "invoiceData": "Brak uprawnień dostępu do danych faktury",
       "billingData": "Brak uprawnień dostępu do danych rozliczeniowych",
       "settingsUpdate": "Nie masz uprawnień do zmiany tych ustawień.",
-      "billingSegment": "Brak uprawnień dostępu do tego segmentu rozliczeniowego"
+      "billingSegment": "Brak uprawnień dostępu do tego segmentu rozliczeniowego",
+      "warrantyReport": "Brak uprawnień: raport wygaśnięcia gwarancji nie jest włączony dla tego konta",
+      "auditReport": "Brak uprawnień: raport audytów lokalizacji nie jest włączony dla tego konta"
     },
     "billing": {
       "quoteNotFound": "Nie znaleziono oferty lub odmowa dostępu",
@@ -1195,6 +1408,74 @@
     "roles": {
       "lastMspAdmin": "Organizacja musi zachować co najmniej jednego aktywnego użytkownika z rolą MSP Admin.",
       "lastRole": "Użytkownik musi zachować co najmniej jedną rolę. Najpierw przypisz inną rolę, a potem usuń tę."
+    }
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "Eksportuj CSV"
+    },
+    "errors": {
+      "load": "Nie udało się wczytać tego raportu. Spróbuj ponownie."
+    },
+    "warranty": {
+      "title": "Wygaśnięcie gwarancji",
+      "description": "Urządzenia pogrupowane według pozostałego okresu gwarancji.",
+      "asOf": "Pozostała gwarancja na dzień {{date}}",
+      "empty": "Żadne urządzenie nie ma jeszcze zapisanej daty gwarancji.",
+      "truncated": "Pokazano {{count}} urządzeń z najbliższym terminem; liczby powyżej obejmują wszystkie urządzenia.",
+      "buckets": {
+        "expired": "Wygasła",
+        "d30": "W ciągu 30 dni",
+        "d60": "W ciągu 60 dni",
+        "d90": "W ciągu 90 dni",
+        "y1": "W ciągu 1 roku",
+        "m18": "W ciągu 18 miesięcy",
+        "later": "Później"
+      },
+      "columns": {
+        "device": "Urządzenie",
+        "serial": "Numer seryjny / znacznik",
+        "expiry": "Koniec gwarancji",
+        "timeRemaining": "Pozostały czas",
+        "devices": "Urządzenia"
+      },
+      "metrics": {
+        "total": "Urządzenia z gwarancją",
+        "within90": "W ciągu 90 dni",
+        "withoutWarranty": "Brak zapisanej daty gwarancji"
+      },
+      "sections": {
+        "buckets": "Urządzenia według pozostałego czasu",
+        "devices": "Urządzenia według końca gwarancji"
+      }
+    },
+    "audits": {
+      "title": "Audyty lokalizacji",
+      "description": "Co wykazał przegląd lokalizacji, czego nie znaleziono i czego tam nie oczekiwano.",
+      "detailTitle": "Audyt lokalizacji",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Każdy audyt wymienia urządzenia znalezione w lokalizacji oraz te, których nie znaleziono.",
+      "empty": "Dostawca nie udostępnił jeszcze żadnego audytu lokalizacji.",
+      "emptyRestricted": "Audyt lokalizacji obejmuje wszystkie urządzenia w danej lokalizacji, dlatego jest widoczny tylko dla osób, które mają dostęp do wszystkich urządzeń. Twój dostęp jest ograniczony do części z nich.",
+      "truncated": "Wyświetlono {{count}} urządzeń, najpierw brakujące i nieoczekiwane; liczby powyżej obejmują cały audyt.",
+      "noLocation": "Wszystkie lokalizacje",
+      "auditedOn": "Audyt z {{date}}",
+      "backToList": "Powrót do audytów lokalizacji",
+      "unavailable": "Ten audyt lokalizacji nie jest już dostępny.",
+      "sectionEmpty": "Ta lista jest pusta.",
+      "redactedDevice": "Urządzenie, które nie należy do tego inwentarza",
+      "sections": {
+        "present": "Znalezione urządzenia",
+        "missing": "Nieznalezione urządzenia",
+        "unexpected": "Urządzenia nieoczekiwane w tym miejscu"
+      },
+      "metrics": {
+        "expected": "Oczekiwane urządzenia"
+      },
+      "columns": {
+        "result": "Wynik",
+        "audited": "Data audytu"
+      }
     }
   }
 }

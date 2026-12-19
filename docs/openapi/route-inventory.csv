@@ -149,8 +149,7 @@ CE,/api/mcp/oauth/authorize,GET POST,server/src/app/api/mcp/oauth/authorize/rout
 CE,/api/mcp/oauth/revoke,POST,server/src/app/api/mcp/oauth/revoke/route.ts,,,
 CE,/api/mcp/oauth/token,POST,server/src/app/api/mcp/oauth/token/route.ts,,,
 CE,/api/migrations/export,GET,server/src/app/api/migrations/export/route.ts,,,
-CE,/api/migrations/spreadsheet,POST,server/src/app/api/migrations/spreadsheet/route.ts,,,
-CE,/api/migrations/upload,POST,server/src/app/api/migrations/upload/route.ts,,,
+CE,/api/migrations/jobs,POST,server/src/app/api/migrations/jobs/route.ts,,,
 CE,/api/migrations/{jobId}/report,GET,server/src/app/api/migrations/[jobId]/report/route.ts,,,
 CE,/api/notifications/live-token,GET,server/src/app/api/notifications/live-token/route.ts,,,
 CE,/api/online-meetings/artifacts/{artifactId},GET,server/src/app/api/online-meetings/artifacts/[artifactId]/route.ts,,,
@@ -235,6 +234,7 @@ CE,/api/v1/assets/{id},DELETE GET PUT,server/src/app/api/v1/assets/[id]/route.ts
 CE,/api/v1/assets/{id}/assignments,GET,server/src/app/api/v1/assets/[id]/assignments/route.ts,ApiAssetController,@/lib/api/controllers/ApiAssetController,server/src/lib/api/controllers/ApiAssetController.ts
 CE,/api/v1/assets/{id}/custody,GET POST,server/src/app/api/v1/assets/[id]/custody/route.ts,ApiAssetCustodyController,@/lib/api/controllers/ApiAssetCustodyController,server/src/lib/api/controllers/ApiAssetCustodyController.ts
 CE,/api/v1/assets/{id}/custody/events,POST,server/src/app/api/v1/assets/[id]/custody/events/route.ts,ApiAssetCustodyController,@/lib/api/controllers/ApiAssetCustodyController,server/src/lib/api/controllers/ApiAssetCustodyController.ts
+CE,/api/v1/assets/{id}/custody-history,GET,server/src/app/api/v1/assets/[id]/custody-history/route.ts,ApiAssetCustodyController,@/lib/api/controllers/ApiAssetCustodyController,server/src/lib/api/controllers/ApiAssetCustodyController.ts
 CE,/api/v1/assets/{id}/documents,GET POST,server/src/app/api/v1/assets/[id]/documents/route.ts,ApiAssetController,@/lib/api/controllers/ApiAssetController,server/src/lib/api/controllers/ApiAssetController.ts
 CE,/api/v1/assets/{id}/history,GET,server/src/app/api/v1/assets/[id]/history/route.ts,ApiAssetController,@/lib/api/controllers/ApiAssetController,server/src/lib/api/controllers/ApiAssetController.ts
 CE,/api/v1/assets/{id}/maintenance,GET POST,server/src/app/api/v1/assets/[id]/maintenance/route.ts,ApiAssetController,@/lib/api/controllers/ApiAssetController,server/src/lib/api/controllers/ApiAssetController.ts
@@ -614,6 +614,7 @@ CE,/api/v1/quotes/{id}/resend,POST,server/src/app/api/v1/quotes/[id]/resend/rout
 CE,/api/v1/quotes/{id}/revisions,GET POST,server/src/app/api/v1/quotes/[id]/revisions/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/send,POST,server/src/app/api/v1/quotes/[id]/send/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/submit-for-approval,POST,server/src/app/api/v1/quotes/[id]/submit-for-approval/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
+CE,/api/v1/quotes/import-ordered,POST,server/src/app/api/v1/quotes/import-ordered/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/rbac/analytics,GET,server/src/app/api/v1/rbac/analytics/route.ts,ApiRoleController,@/lib/api/controllers/ApiRoleController,server/src/lib/api/controllers/ApiRoleController.ts
 CE,/api/v1/rbac/audit,GET,server/src/app/api/v1/rbac/audit/route.ts,ApiPermissionController,@/lib/api/controllers/ApiPermissionController,server/src/lib/api/controllers/ApiPermissionController.ts
 CE,/api/v1/roles,GET POST,server/src/app/api/v1/roles/route.ts,ApiRoleController,@/lib/api/controllers/ApiRoleController,server/src/lib/api/controllers/ApiRoleController.ts

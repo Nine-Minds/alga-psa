@@ -11,6 +11,10 @@ interface UseUserPreferenceOptions<T> {
   debounceMs?: number;
   /** If provided, skips getCurrentUser() call - use when userId is already known */
   userId?: string;
+  /** A server-loaded value. Null preserves the local fallback when no setting exists. */
+  initialServerValue?: T | null;
+  /** An in-flight preference streamed by the route. */
+  streamedServerValue?: PromiseLike<T | null>;
   /** If true, skips server fetch entirely - uses localStorage/defaults only */
   skipServerFetch?: boolean;
   /**
@@ -49,29 +53,33 @@ export function useUserPreference<T>(
     onError,
     debounceMs = 500,
     userId: providedUserId,
+    initialServerValue,
+    streamedServerValue,
     skipServerFetch = false,
-    initialValue
+    initialValue,
   } = options;
 
   const hasInitialValue = initialValue !== undefined;
+  const hasInitialServerValue = initialServerValue !== undefined;
+  const isSeeded = hasInitialValue || hasInitialServerValue;
 
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(!hasInitialValue);
+  const [isLoading, setIsLoading] = useState(!isSeeded);
   const [error, setError] = useState<Error | null>(null);
   // A server-read initial value could only have been read for a signed-in user,
   // so saving stays available without a round trip to establish that.
-  const [isUserLoggedIn, setIsUserLoggedIn] = useState(hasInitialValue);
+  const [isUserLoggedIn, setIsUserLoggedIn] = useState(hasInitialValue || !!providedUserId);
   const abortControllerRef = useRef<AbortController | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastSavedValueRef = useRef<T | null>(hasInitialValue ? initialValue : null);
+  const lastSavedValueRef = useRef<T | null>(hasInitialValue ? initialValue : (initialServerValue ?? null));
 
   // Start with the server-read value when the caller has one (same on both
   // renders, so no hydration mismatch), otherwise with the default.
-  const [value, setValueState] = useState<T>(hasInitialValue ? initialValue : defaultValue);
+  const [value, setValueState] = useState<T>(hasInitialValue ? initialValue : (initialServerValue ?? defaultValue));
 
   const [isHydrated, setIsHydrated] = useState(false);
   const [hasLoadedInitial, setHasLoadedInitial] = useState(hasInitialValue);
-  const [hasResolved, setHasResolved] = useState(hasInitialValue);
+  const [hasResolved, setHasResolved] = useState(isSeeded);
 
   // Mark as hydrated and load any persisted local value after mount.
   useEffect(() => {
@@ -81,6 +89,8 @@ export function useUserPreference<T>(
           // The server value outranks whatever this browser last stored, exactly
           // as the server read below does; bring localStorage into step with it.
           localStorage.setItem(localStorageKey, JSON.stringify(initialValue));
+        } else if (initialServerValue != null) {
+          localStorage.setItem(localStorageKey, JSON.stringify(initialServerValue));
         } else {
           const stored = localStorage.getItem(localStorageKey);
           if (stored !== null) {
@@ -96,7 +106,7 @@ export function useUserPreference<T>(
     // Run once on mount (key is stable in practice); the caller's initial value
     // is the value this render was built from and must not re-trigger it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localStorageKey]);
+  }, [localStorageKey, initialServerValue]);
 
   // Load preference from server
   useEffect(() => {
@@ -105,7 +115,7 @@ export function useUserPreference<T>(
 
     // The caller already has the stored value from its own server load: there is
     // nothing left to fetch, so this hook costs no server action on mount.
-    if (hasInitialValue) {
+    if (hasInitialValue || hasInitialServerValue) {
       setIsLoading(false);
       setHasResolved(true);
       return;
@@ -123,7 +133,8 @@ export function useUserPreference<T>(
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
-      abortControllerRef.current = new AbortController();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
       try {
         setIsLoading(true);
@@ -131,18 +142,20 @@ export function useUserPreference<T>(
 
         // Use provided userId if available, otherwise fetch current user
         let userId: string | undefined = providedUserId;
-        if (!userId) {
+        if (!userId && !streamedServerValue) {
           const user = await getCurrentUser();
           userId = user?.user_id;
           setIsUserLoggedIn(!!user);
         } else {
-          setIsUserLoggedIn(true);
+          setIsUserLoggedIn(!!userId);
         }
 
-        if (userId && !abortControllerRef.current.signal.aborted) {
-          const serverValue = await getUserPreference(userId, preferenceKey);
+        if ((streamedServerValue || userId) && !controller.signal.aborted) {
+          const serverValue = streamedServerValue
+            ? await streamedServerValue
+            : userId ? await getUserPreference(userId, preferenceKey) : null;
 
-          if (!abortControllerRef.current.signal.aborted) {
+          if (!controller.signal.aborted) {
             if (serverValue !== null) {
               setValueState(serverValue);
               lastSavedValueRef.current = serverValue;
@@ -159,7 +172,7 @@ export function useUserPreference<T>(
           }
         }
       } catch (err) {
-        if (!abortControllerRef.current?.signal.aborted) {
+        if (!controller.signal.aborted) {
           const error = err as Error;
           setError(error);
           if (onError) {
@@ -169,7 +182,7 @@ export function useUserPreference<T>(
           }
         }
       } finally {
-        if (!abortControllerRef.current?.signal.aborted) {
+        if (!controller.signal.aborted) {
           setIsLoading(false);
           // Resolved either way: on failure (or with no user) the state still holds the
           // localStorage/default value, so waiting callers must not be left hanging.
@@ -189,7 +202,7 @@ export function useUserPreference<T>(
         clearTimeout(saveTimeoutRef.current);
       }
     };
-  }, [isHydrated, preferenceKey, localStorageKey, onError, providedUserId, skipServerFetch, hasInitialValue]);
+  }, [isHydrated, preferenceKey, localStorageKey, onError, providedUserId, skipServerFetch, hasInitialValue, hasInitialServerValue, streamedServerValue]);
 
   // Save preference with debouncing
   const savePreference = useCallback(async (newValue: T) => {

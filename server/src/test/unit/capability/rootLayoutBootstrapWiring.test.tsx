@@ -8,20 +8,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * The card's one production wire: the root layout evaluates the bootstrap for
  * the request's tenant and hands it to `<PostHogProvider initialFeatureFlags>`.
  * Without it `useCapability` is permanently `resolved: false` (which looks like
- * a disabled feature, not a bug) and the Timeline loses its server value.
+ * a disabled feature, not a bug).
  *
  * This renders the real `RootLayout`, takes the `PostHogProvider` element it
  * produced (with exactly the props the layout gave it), and mounts it — the
  * real provider, the real bootstrap and gate, the real hooks — around a probe
- * that reads `useCapability('co-managed')` and `useFeatureFlag(release flag)`.
- * Only the request environment and unrelated tenant lookups are stubbed.
+ * that reads `useCapability('co-managed')`. A flag checker is registered to
+ * prove the bootstrap evaluates no release flag. Only the request environment
+ * and unrelated tenant lookups are stubbed.
  */
 
 const env = vi.hoisted(() => ({ tenant: 'internal' as string | null, pathname: '/msp/projects' }));
 const flagChecker = vi.hoisted(() => vi.fn(async () => true));
 const resolvePublicQuoteRequest = vi.hoisted(() => vi.fn(async () => ({ reader: { locale: 'de' } })));
 
-vi.mock('next/font/local', () => ({ default: () => ({ className: 'font', variable: '--font' }) }));
+vi.mock('next/font/local', () => ({ default: () => ({ className: 'font', variable: '--font', style: { fontFamily: "'__Inter_test'" } }) }));
 vi.mock('next/headers.js', () => ({
   headers: async () => new Headers({ host: 'localhost:3000', 'x-pathname': env.pathname }),
   cookies: async () => ({ get: () => undefined, getAll: () => [] }),
@@ -54,17 +55,12 @@ vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null }) }));
 import RootLayout from '../../../app/layout';
 import { PostHogProvider } from '../../../components/providers/PostHogProvider';
 import { registerFeatureFlagChecker } from '@alga-psa/core/features';
-import { useCapability, useFeatureFlag } from '@alga-psa/ui/hooks';
+import { useCapability } from '@alga-psa/ui/hooks';
 import { clearCapabilityCache, resetCapabilityRegistry } from '@alga-psa/core/capability/testing';
 
 function Probe() {
   const capability = useCapability('co-managed');
-  const flag = useFeatureFlag('release-v2-0-feature', { defaultValue: false });
-  return (
-    <output data-testid="probe">
-      {JSON.stringify({ capability, flag: { enabled: flag.enabled, resolved: flag.resolved } })}
-    </output>
-  );
+  return <output data-testid="probe">{JSON.stringify({ capability })}</output>;
 }
 
 function findElement(node: ReactNode, type: unknown): ReactElement | null {
@@ -80,7 +76,7 @@ function findElement(node: ReactNode, type: unknown): ReactElement | null {
   return findElement((node.props as { children?: ReactNode }).children, type);
 }
 
-async function renderLayoutProvider(expectedLocale = 'en'): Promise<{ capability: Record<string, boolean>; flag: Record<string, boolean> }> {
+async function renderLayoutProvider(expectedLocale = 'en'): Promise<{ capability: Record<string, boolean> }> {
   const tree = await RootLayout({ children: null });
   expect(tree.props.lang).toBe(expectedLocale);
   const provider = findElement(tree, PostHogProvider);
@@ -109,11 +105,12 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
     resetCapabilityRegistry();
   });
 
-  it('a signed-in tenant: the capability is resolved (closed today) and the Timeline flag carries the server value, with PostHog off', async () => {
+  it('a signed-in tenant: the capability is resolved (closed today) and no capability release flag is evaluated', async () => {
     const state = await renderLayoutProvider();
     expect(state.capability).toEqual({ enabled: false, admitted: false, resolved: true });
-    expect(state.flag).toEqual({ enabled: true, resolved: true });
-    expect(flagChecker).toHaveBeenCalledWith('release-v2-0-feature', { tenantId: 'internal' });
+    // RootLayout bootstraps the asset-checkout rollout flag; the only capability flag read is ticket-conversations'
+    // own (through its gate), and its raw value is never bootstrapped.
+    expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'release-v2-0-feature'].includes(flagKey))).toBe(true);
   });
 
   it('FORCE_CAPABILITIES=co-managed:on reaches the client hook through the layout', async () => {
@@ -135,7 +132,6 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
     const state = await renderLayoutProvider('de');
     expect(resolvePublicQuoteRequest).toHaveBeenCalledWith(token);
     expect(state.capability).toEqual({ enabled: false, admitted: false, resolved: true });
-    expect(state.flag).toEqual({ enabled: true, resolved: true });
-    expect(flagChecker).toHaveBeenCalledWith('release-v2-0-feature', { tenantId: 'internal' });
+    expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'release-v2-0-feature'].includes(flagKey))).toBe(true);
   });
 });

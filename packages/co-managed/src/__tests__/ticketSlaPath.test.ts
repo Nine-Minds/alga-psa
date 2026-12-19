@@ -152,7 +152,7 @@ describe('organization SLA clock follows responsibility through the real handoff
     expect(events().map(e => e.event_type)).toEqual(['started', 'paused', 'resumed']);
   });
 
-  it('starts nothing when no handler is registered (flag off / no entitlement)', async () => {
+  it('starts nothing when no handler is registered (no participation)', async () => {
     resetTicketLifecycleHandlers();
     await escalateCoManagedTicket(db, customer, resource, req(0, id(0x201)));
     expect(obligations()).toHaveLength(0);

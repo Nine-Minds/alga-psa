@@ -1,3 +1,4 @@
+import { globalSlot } from '@alga-psa/core/globalSlot';
 import type { Knex } from 'knex';
 
 /**
@@ -24,12 +25,10 @@ interface SlaIntegrationHooks {
   cancelSla: CancelTicketSla | null;
 }
 
-const STORE_KEY = Symbol.for('alga.tickets.slaIntegrationHooks');
-
-function hooks(): SlaIntegrationHooks {
-  const host = globalThis as unknown as Record<symbol, SlaIntegrationHooks | undefined>;
-  return (host[STORE_KEY] ??= { configureItilSlaForBoard: null, cancelSla: null });
-}
+const hooks = globalSlot<SlaIntegrationHooks>('alga.tickets.slaIntegrationHooks', () => ({
+  configureItilSlaForBoard: null,
+  cancelSla: null,
+}));
 
 export function registerItilSlaConfigurationHook(fn: ConfigureItilSlaForBoard): void {
   hooks().configureItilSlaForBoard = fn;

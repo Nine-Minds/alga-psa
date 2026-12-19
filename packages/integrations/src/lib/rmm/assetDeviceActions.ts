@@ -5,13 +5,19 @@
  * device-sync and alert-polling jobs resolve their EE strategies.
  */
 
-export type RmmRemoteConnectionType = 'splashtop' | 'teamviewer' | 'vnc' | 'rdp' | 'shell';
+import type { RmmRemoteConnectionType } from './connectionTypes';
+
+export type { RmmRemoteConnectionType, KnownRmmRemoteConnectionType } from './connectionTypes';
 
 export interface RmmAssetDeviceRef {
   tenant: string;
   assetId: string;
   deviceId: string;
   assetName: string;
+  /** Who asked, when a user did. Providers whose own audit trail records the
+   * API credential rather than the technician (Action1) attribute the launch
+   * with this; a scheduled run leaves it unset. */
+  actorUserId?: string | null;
 }
 
 export interface RmmAssetDeviceActions {
@@ -54,6 +60,14 @@ export async function resolveRmmAssetDeviceActions(
       try {
         const mod = await import('@enterprise/lib/integrations/xcitium/assetDeviceActions');
         return (mod.xcitiumAssetDeviceActions as RmmAssetDeviceActions | undefined) ?? null;
+      } catch {
+        return null;
+      }
+    }
+    case 'action1': {
+      try {
+        const mod = await import('@enterprise/lib/integrations/action1/assetDeviceActions');
+        return (mod.action1AssetDeviceActions as RmmAssetDeviceActions | undefined) ?? null;
       } catch {
         return null;
       }

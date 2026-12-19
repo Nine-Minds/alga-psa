@@ -343,11 +343,17 @@ export class StorageService {
      * provider write session, e.g. a resumable chunked upload. The caller owns validation: the size
      * and MIME were checked while the chunks streamed in. No content hash is recorded because the
      * bytes arrived in separate requests.
+     *
+     * `isDerivedArtifact` is for bytes that are deliberately not a document — a
+     * migration source export, say: the file is recorded and FILE_UPLOADED still
+     * fires, but DOCUMENT_UPLOADED does not, because a tenant workflow on
+     * "Document Uploaded" would otherwise run for something no documents row
+     * will ever describe.
      */
     static async recordCommittedUpload(
       tenant: string,
       stored: { storagePath: string; originalName: string; mime: string; size: number },
-      options: { uploaded_by_id: string; metadata?: Record<string, any> }
+      options: { uploaded_by_id: string; metadata?: Record<string, any>; isDerivedArtifact?: boolean }
     ): Promise<FileStore> {
       if (!options.uploaded_by_id) throw new Error('uploaded_by_id is required');
       return StorageService.recordUpload(tenant, {

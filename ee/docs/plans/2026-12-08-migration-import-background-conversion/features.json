@@ -1,0 +1,824 @@
+[
+  {
+    "id": "F001",
+    "area": "Stopgap",
+    "commitGroup": "C02",
+    "description": "In-request conversion refuses inputs above a measured safe size with a size-specific error",
+    "prdRefs": [
+      "FR24"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "area": "Upload",
+    "commitGroup": "C03",
+    "description": "Upload sessions have a purpose column; existing rows backfill to document",
+    "prdRefs": [
+      "FR1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "area": "Upload",
+    "commitGroup": "C03",
+    "description": "Creating a migration-source session requires import_export:manage and skips document authorization",
+    "prdRefs": [
+      "FR1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F004",
+    "area": "Upload",
+    "commitGroup": "C03",
+    "description": "Completing a migration-source session stores a system-artifact file and creates no document record",
+    "prdRefs": [
+      "FR1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F005",
+    "area": "Upload",
+    "commitGroup": "C03",
+    "description": "Migration-source sessions accept CSV, XLSX, OData JSON and .amp regardless of the tenant document type allowlist",
+    "prdRefs": [
+      "FR2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F006",
+    "area": "Upload",
+    "commitGroup": "C06",
+    "description": "Dialog uploads each selected file through the upload-session client and collects file ids",
+    "prdRefs": [
+      "FR3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F007",
+    "area": "Upload",
+    "commitGroup": "C06",
+    "description": "Dialog shows per-file and overall upload progress and supports cancel",
+    "prdRefs": [
+      "FR3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F008",
+    "area": "Upload",
+    "commitGroup": "C06",
+    "description": "Dialog reads the maximum file size from the upload policy, shows it in the hint and enforces it before upload",
+    "prdRefs": [
+      "FR4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F009",
+    "area": "Job creation",
+    "commitGroup": "C04",
+    "description": "Endpoint creates a migration job from file ids, source type, source account key and entity type and returns immediately",
+    "prdRefs": [
+      "FR5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F010",
+    "area": "Job creation",
+    "commitGroup": "C04",
+    "description": "Endpoint applies the existing file-set rules (known names, no duplicates, none missing) per source type",
+    "prdRefs": [
+      "FR5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F011",
+    "area": "Job creation",
+    "commitGroup": "C04",
+    "description": "Endpoint rejects file ids from another tenant or not uploaded as migration sources",
+    "prdRefs": [
+      "FR6"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F012",
+    "area": "Job creation",
+    "commitGroup": "C04",
+    "description": "migration_jobs stores source file ids, source type, source account key and entity type",
+    "prdRefs": [
+      "FR5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F013",
+    "area": "Job creation",
+    "commitGroup": "C06",
+    "description": "Body-carrying modes of the spreadsheet and upload routes are removed",
+    "prdRefs": [
+      "FR7"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F014",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "migration_prepare job type is registered with the job-runner registry and scheduled on job creation",
+    "prdRefs": [
+      "FR8"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F015",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Job downloads source files from storage to temporary storage as streams",
+    "prdRefs": [
+      "FR9"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F016",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Job converts non-.amp sources through the matching connector or spreadsheet converter",
+    "prdRefs": [
+      "FR9"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F017",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Job validates the package and stores it as the migration job's source artifact",
+    "prdRefs": [
+      "FR9"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F018",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Phase 1: server stages the package in batches using the job's validation result bound to the package checksum, without re-validating",
+    "prdRefs": [
+      "FR9a"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F019",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Conversion and validation run in a worker thread so the host event loop stays responsive",
+    "prdRefs": [
+      "FR10",
+      "NFR1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F020",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Worker thread has a configured memory ceiling; exceeding it fails the job with a distinct reason code",
+    "prdRefs": [
+      "FR10",
+      "NFR3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F021",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Job state moves uploaded -> converting -> inspecting -> needs_configuration or rejected, or failed with a reason code",
+    "prdRefs": [
+      "FR11"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F022",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Validator findings from a failed conversion are persisted on the job, bounded in count",
+    "prdRefs": [
+      "FR12"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F023",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Retry of an already-staged job is a no-op; retry after a crash restarts from stored source files",
+    "prdRefs": [
+      "FR13"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F024",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Temporary files are removed on success and on failure",
+    "prdRefs": [
+      "FR14"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F025",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Source files are retained and cleaned up under the existing retention defaults",
+    "prdRefs": [
+      "FR14"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F026",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "Enterprise: conversion and validation run natively in the Temporal worker rather than forwarded to a web pod",
+    "prdRefs": [
+      "FR15",
+      "NFR2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F027",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "Temporal worker image provides a Node runtime with node:sqlite and the connector packages",
+    "prdRefs": [
+      "FR15"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F028",
+    "area": "Execution host",
+    "commitGroup": "C05",
+    "description": "Community: the same job runs in the pg-boss worker",
+    "prdRefs": [
+      "FR16"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F029",
+    "area": "UI",
+    "commitGroup": "C06",
+    "description": "Dialog closes to the job list once the job row exists instead of waiting for conversion",
+    "prdRefs": [
+      "UX"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F030",
+    "area": "UI",
+    "commitGroup": "C06",
+    "description": "Job list and detail show Converting and Failed states and refresh while a job is converting or inspecting",
+    "prdRefs": [
+      "UX",
+      "FR11"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F031",
+    "area": "UI",
+    "commitGroup": "C06",
+    "description": "Job detail lists persisted conversion findings using the existing rejection list",
+    "prdRefs": [
+      "UX",
+      "FR12"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F032",
+    "area": "UI",
+    "commitGroup": "C06",
+    "description": "Failure reasons (size, row limit, memory ceiling, unreadable file) each have translated copy",
+    "prdRefs": [
+      "UX"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F033",
+    "area": "Upload",
+    "commitGroup": "C03",
+    "description": "Document upload code passes the document purpose explicitly when creating a session",
+    "prdRefs": [
+      "FR1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F034",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Staging refuses a validation result whose checksum does not match the stored package",
+    "prdRefs": [
+      "FR9a"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F035",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "Temporal worker depends on the migration connector, SDK and spec packages",
+    "prdRefs": [
+      "FR15"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F036",
+    "area": "Streaming",
+    "commitGroup": "C08",
+    "description": "CSV input is parsed as a stream; no source file is read whole",
+    "prdRefs": [
+      "FR17"
+    ],
+    "implemented": true,
+    "verificationNote": "Review F3: chunk-relative Papa quote errors now include all preceding raw records, including skipped blanks; delimiter detection still uses the original greedy-empty heuristic. Main merge: price-book CSV expansion uses replayable streams, one-row expansion and a bounded header union; no whole-file CSV parse. Review merge-fallout fix: price-book web request routes now use their own explicit 64 MiB MAX_PRICE_BOOK_UPLOAD_BYTES bound; the removed background-conversion stopgap stays removed. XLSX/JSON memory-limit consequences are documented in the worker architecture reference."
+  },
+  {
+    "id": "F037",
+    "area": "Streaming",
+    "commitGroup": "C08",
+    "description": "Rows are written to the package incrementally in bounded batches",
+    "prdRefs": [
+      "FR18"
+    ],
+    "implemented": true,
+    "verificationNote": "Main merge: price-book rows use appendEntityRows with <=500-row SQLite batches and disk-backed duplicate/reference identities."
+  },
+  {
+    "id": "F038",
+    "area": "Streaming",
+    "commitGroup": "C08",
+    "description": "Cross-file references resolve from source-id maps rather than retained rows",
+    "prdRefs": [
+      "FR18"
+    ],
+    "implemented": true,
+    "verificationNote": "Review F4: attachment owner counts use a primary-keyed temporary index; cycle detection uses a batched disk queue with indexed parent probes. Loader regression follow-up: SqliteRecordOrder uses an explicit field assignment compatible with Node strip-only loading; plain-Node source-loader ordering regression passes. Main merge: catalog-price references use the existing indexed row-origin/reference rewrite; main price-book records retain original source IDs."
+  },
+  {
+    "id": "F039",
+    "area": "Streaming",
+    "commitGroup": "C08",
+    "description": "Column duplication for connectors happens per row without copying the sheet",
+    "prdRefs": [
+      "FR18"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F040",
+    "area": "Streaming",
+    "commitGroup": "C08",
+    "description": "Streaming conversion produces the same records, identities and diagnostics as the current converter for existing fixtures",
+    "prdRefs": [
+      "FR19"
+    ],
+    "implemented": true,
+    "verificationNote": "Review F3/F5: three fixture parity cases pass; four multi-chunk quote-error cases match whole-parser positions; missing ZIP digest again emits the exact-index finding. Diagnostics reporting follow-up: CLI package check and benchmark use the true diagnosticCount; CLI reference documents the 500-item sample. Real CLI and benchmark regression packages with 600 findings pass. Main merge: existing connector fixtures and main priceBook.test.ts pass; priceBookStreaming.test.ts adds hash/record/diagnostic parity, batch/sample bounds and duplicate detection."
+  },
+  {
+    "id": "F041",
+    "area": "Apply",
+    "commitGroup": "C10",
+    "description": "Asset creation used by apply is available as a library function, replacing the server-action import",
+    "prdRefs": [
+      "FR20"
+    ],
+    "implemented": true,
+    "verificationNote": "Review F5: extracted asset library remains unchanged; tenant-scope contracts now inspect getAssetWithExtensions separately from relationship actions and cover forbidden helper tables in the library."
+  },
+  {
+    "id": "F042",
+    "area": "Apply",
+    "commitGroup": "C10",
+    "description": "Temporal worker can load every package the apply path imports",
+    "prdRefs": [
+      "FR20"
+    ],
+    "implemented": true,
+    "verificationNote": "Merge repair: reconciliation and reconciliationEnrichment relocated into jobs; jobs typecheck, Temporal build/alias validation and emitted prepare/apply/entity-applier imports passed. Server callers use re-export barrels. Main merge: price-book planning/report/identity modules live in jobs; transitive portability test and verify-migration-build.mjs reject Next/server actions. getUserWithRolesCore preserves the database helper independently of its action wrapper. Review merge-fallout fix: permission/read audits explicitly inspect getUserWithRolesCore public exports and move all four existing S20 pins to the core file. Worker loadability and runtime authorization behavior remain unchanged."
+  },
+  {
+    "id": "F043",
+    "area": "Apply",
+    "commitGroup": "C11",
+    "description": "Enterprise: migration_apply runs natively in the Temporal worker with activity heartbeats",
+    "prdRefs": [
+      "FR21"
+    ],
+    "implemented": true,
+    "verificationNote": "Review F2: self-reference ordering is disk-backed; apply and finalization payloads use 25-row pages, graph construction uses 500-row pages, and reference caching is capped at 1000 entries. Native registration and heartbeat policy unchanged. Merge repair preserves the batched dispatch/interruption path while passing planned reconciliation and enrichment metadata to native domain appliers. Main merge: service/catalog-price appliers and atomic publication are ported into the native apply graph. Existing AMP interruption, ledger and batch checkpoints remain; price-book jobs retain main between-row cancellation."
+  },
+  {
+    "id": "F044",
+    "area": "Apply",
+    "commitGroup": "C11",
+    "description": "migration_apply is removed from the forwarded-job set and the server no longer executes it in Enterprise",
+    "prdRefs": [
+      "FR21"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F045",
+    "area": "Apply",
+    "commitGroup": "C11",
+    "description": "An apply interrupted by an activity timeout or worker restart resumes through the ledger without double-writing",
+    "prdRefs": [
+      "FR22"
+    ],
+    "implemented": true,
+    "verificationNote": "Pipeline evidence at a870fc4b06 (.verification-mc3/revision-a870fc/native-main.log and apply-history.log): SIGKILL after one identity, heartbeat timeout, attempt 2 completed with six identities and no duplicate target writes on alga-jobs / amp-verify-mc3. Prior run read during diagnostics reporting follow-up; not rerun."
+  },
+  {
+    "id": "F046",
+    "area": "Apply",
+    "commitGroup": "C11",
+    "description": "Apply lock session and cancellation checkpoints work from the worker",
+    "prdRefs": [
+      "FR22"
+    ],
+    "implemented": true,
+    "verificationNote": "Review F2: cancellation is checked during graph construction and ordered batch reads; lock/cancellation unit checks pass. UI cancellation remains NOT VERIFIED - missing browser-stage execution. The merge-repair self-check could not launch Chromium: macOS sandbox denied MachPort registration before any page loaded. Deployment blocker follow-up: optional db.adminHost/db.adminPort render direct worker endpoints with no pooled fallback; appliance matches alga-core and its bootstrap application login/password secret. Standalone compose/Kubernetes and chart example/test values updated. Focused Helm/deployment suites: 17 passed. No appliance/hosted runtime or UI cancellation run in this configuration-only round. Main merge: build and both Docker runtime stages check emitted price-book imports. Hosted instructions require DB_HOST_ADMIN/DB_PORT_ADMIN under extraEnv in nm-kube-config/temporal-worker/hosted.values.yaml (StackGres direct 5433, transaction pool 5432), worker before web app."
+  },
+  {
+    "id": "F047",
+    "area": "Apply",
+    "commitGroup": "C11",
+    "description": "Community: apply continues to run in the pg-boss worker unchanged",
+    "prdRefs": [
+      "FR23"
+    ],
+    "implemented": true,
+    "verificationNote": "Review F2: shared apply timeoutMs restored to one hour; only Temporal reads the new 13-hour workflowExecutionTimeoutMs budget. Runner expiry regression tests pass."
+  },
+  {
+    "id": "F048",
+    "area": "Limits",
+    "commitGroup": "C09",
+    "description": "AMP_LIMITS raises rows per entity and rows per package to the confirmed values; package size limit unchanged",
+    "prdRefs": [
+      "FR25"
+    ],
+    "implemented": true,
+    "verificationNote": "Review F1: preflight carried-date checks now keyset-page 500 tickets/comments and resolve at most 500 parent tickets per page. Limits remain 5000000/20000000; full-scale Postgres preflight/apply memory is NOT VERIFIED - missing provisioned slot."
+  },
+  {
+    "id": "F049",
+    "area": "Limits",
+    "commitGroup": "C09",
+    "description": "The 250 MB route package cap is removed; a stored package is bounded by the storage upload limit",
+    "prdRefs": [
+      "FR26"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F050",
+    "area": "Limits",
+    "commitGroup": "C03",
+    "description": "Migration-source upload sessions enforce the storage upload limit, the same one documents use",
+    "prdRefs": [
+      "FR27"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F051",
+    "area": "Limits",
+    "commitGroup": "C05",
+    "description": "A package that converts to more than the storage upload limit fails the job with the size reason",
+    "prdRefs": [
+      "FR27"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F052",
+    "area": "Limits",
+    "commitGroup": "C09",
+    "description": "Workspace export keeps its current per-entity memory bound when the import limit rises",
+    "prdRefs": [
+      "FR28"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F053",
+    "area": "Limits",
+    "commitGroup": "C09",
+    "description": "AMP format reference documents the new row limits",
+    "prdRefs": [
+      "FR25"
+    ],
+    "implemented": true,
+    "verificationNote": "Review follow-up: amp-decision-record.md now agrees with security.md: 5M/entity, 20M/package, unchanged 1 GiB format limit and storage policy gate."
+  },
+  {
+    "id": "F054",
+    "area": "Benchmark",
+    "commitGroup": "C01",
+    "description": "Benchmark script generates synthetic ConnectWise-shaped source sets of a chosen row count",
+    "prdRefs": [
+      "FR29"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F055",
+    "area": "Benchmark",
+    "commitGroup": "C01",
+    "description": "Benchmark reports wall time, event-loop delay and peak memory per stage for in-request, worker-thread and streaming conversion",
+    "prdRefs": [
+      "FR29"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F056",
+    "area": "Benchmark",
+    "commitGroup": "C01",
+    "description": "Benchmark covers validation and staging of the produced package",
+    "prdRefs": [
+      "FR29"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F057",
+    "area": "Benchmark",
+    "commitGroup": "C01",
+    "description": "Benchmark runs in the Temporal worker image under 2 CPU and 2 GiB limits with one documented command",
+    "prdRefs": [
+      "FR30"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F058",
+    "area": "Benchmark",
+    "commitGroup": "C01",
+    "description": "Stopgap size, memory ceiling and limit values are constants set from recorded results with a stated margin",
+    "prdRefs": [
+      "FR31"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F059",
+    "area": "Staging in worker",
+    "commitGroup": "C10",
+    "description": "MigrationStager and its helpers are loadable by the Temporal worker",
+    "prdRefs": [
+      "FR32"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F060",
+    "area": "Staging in worker",
+    "commitGroup": "C10",
+    "description": "Enterprise: the prepare job stages natively in the worker",
+    "prdRefs": [
+      "FR33"
+    ],
+    "implemented": true,
+    "verificationNote": "Prior runtime evidence confirms native worker staging on alga-jobs in amp-verify-mc3; see SCRATCHPAD review follow-up C10."
+  },
+  {
+    "id": "F061",
+    "area": "Staging in worker",
+    "commitGroup": "C10",
+    "description": "The forwarded staging step and validation hand-off are removed once staging is native",
+    "prdRefs": [
+      "FR33"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F062",
+    "area": "Staging in worker",
+    "commitGroup": "C10",
+    "description": "Community: staging runs in the pg-boss worker with unchanged behaviour",
+    "prdRefs": [
+      "FR34"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F063",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Conversion diagnostics from the converter are persisted on the job (bounded, with their true count) and shown in the job detail before apply",
+    "prdRefs": [
+      "FR12",
+      "UX"
+    ],
+    "implemented": true,
+    "verificationNote": "Review F1: conversion, validation and connector-error totals survive both the 500-entry SDK sample and 200-entry worker sample."
+  },
+  {
+    "id": "F064",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "A valid but empty package is refused with no_importable_records on both the uploaded .amp and the converted path",
+    "prdRefs": [
+      "FR11"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F065",
+    "area": "Upload",
+    "commitGroup": "C06",
+    "description": "Completed migration-source uploads that no job claims are swept after the abandoned-package window, bytes and file row together",
+    "prdRefs": [
+      "FR14"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F066",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "Only one prepare attempt converts a job at a time: a converting claim is stamped while it lives and only a stale one may be taken over",
+    "prdRefs": [
+      "FR13"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F067",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "Both runners honour a handler's declared timeoutMs (Temporal workflow execution timeout, pg-boss expiry) and never shorten an existing job",
+    "prdRefs": [
+      "FR15",
+      "FR16"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F068",
+    "area": "Upload dialog",
+    "commitGroup": "C06",
+    "description": "A prebuilt .amp package selected under the combined first source option is created as an `amp` job, derived from the file rather than asked for as a spreadsheet",
+    "prdRefs": [
+      "FR2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F069",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "A package the validator refuses lands in `rejected` with its findings whether the converter returned the refusal or raised it",
+    "prdRefs": [
+      "FR12",
+      "FR22"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F070",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "A prepare failure the handler rethrows fails the Temporal activity, so its declared two attempts apply in Enterprise as they do in CE",
+    "prdRefs": [
+      "FR13",
+      "FR15"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F071",
+    "area": "Prepare job",
+    "commitGroup": "C05",
+    "description": "A conversion whose host died mid-flight is given up by the retention sweep: the job becomes failed with a `preparation_abandoned` reason instead of converting forever",
+    "prdRefs": [
+      "FR13",
+      "FR11"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F072",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "The prepare handler and its conversion helpers live in @alga-psa/jobs, so the Temporal worker runs them natively without importing the Next server tree",
+    "prdRefs": [
+      "FR15"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F073",
+    "area": "Execution host",
+    "commitGroup": "C07",
+    "description": "The Temporal worker resolves the server's file store: the EE stack gives it the provider, the edition the provider factory checks and the shared files volume, it warns at boot when no provider was set, and every storage failure in prepare names the store the host looked in",
+    "prdRefs": [
+      "FR15",
+      "FR12"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F074",
+    "area": "Upload surface",
+    "commitGroup": "C06",
+    "description": "The published REST artifacts stop advertising the two deleted body-carrying migration endpoints and list the job-creation endpoint that replaced them",
+    "prdRefs": [
+      "FR7",
+      "FR5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F075",
+    "area": "Upload surface",
+    "commitGroup": "C06",
+    "description": "One MSP Manager workbook holding every feed as a worksheet is accepted by the job path: the file-set rule stores a lone non-feed .xlsx under a fixed name, the prepare job downloads it under that name for the connector to match its sheets, and the dialog keeps the workbook hint in every locale",
+    "prdRefs": [
+      "FR5",
+      "FR9"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F076",
+    "area": "Upload surface",
+    "commitGroup": "C06",
+    "description": "A selection that has to be converted is bounded by the measured conversion ceiling (MAX_CONVERTIBLE_SOURCE_BYTES, 64 MiB) rather than by the storage upload limit: the dialog states it and refuses before uploading, the job endpoint refuses it before a row exists, and a prebuilt .amp package keeps the storage limit alone",
+    "prdRefs": [
+      "FR24",
+      "FR27",
+      "NFR2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F077",
+    "area": "Execution host",
+    "commitGroup": "C05",
+    "description": "A host runs one conversion at a time (MIGRATION_CONVERSION_CONCURRENCY raises it), because the thread's memory ceiling multiplied by the worker's ten activity slots exceeds its 2 GiB; a busy host reschedules the prepare job instead of waiting inside its activity",
+    "prdRefs": [
+      "FR15",
+      "NFR2",
+      "NFR3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F078",
+    "area": "Job lifecycle",
+    "commitGroup": "C05",
+    "description": "A staging hand-off nothing comes back for is given up on: the stage handler stamps the inspecting row while it writes and the maintenance sweep fails an unstamped inspecting job on the same window as an abandoned conversion",
+    "prdRefs": [
+      "FR13"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F079",
+    "area": "Execution host",
+    "commitGroup": "C05",
+    "description": "A storage failure shows the tenant the provider only; the path or bucket behind it goes to the host's log",
+    "prdRefs": [
+      "FR12",
+      "NFR7"
+    ],
+    "implemented": true
+  }
+]

@@ -71,6 +71,15 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   CURRENCY_OPTIONS: [{ value: 'USD', label: 'USD' }],
   getCurrencySymbol: () => '$',
 }));
+// S41: QuickAddProduct reads the `asset-checkout` flag (Requestable toggle). Off unless a test turns it on.
+const flagState = vi.hoisted(() => ({ assetCheckout: false }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (flag: string) => ({
+    enabled: flag === 'asset-checkout' ? flagState.assetCheckout : false,
+    loading: false,
+    error: null,
+  }),
+}));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   isActionMessageError: (value: any) => Boolean(value && 'actionError' in value),
@@ -188,6 +197,23 @@ describe('QuickAddProduct edit-mode tax selection', () => {
     expect(
       Array.from(taxSelect().options).some((option) => option.value === INHERIT_TAX_RATE_VALUE),
     ).toBe(false);
+  });
+
+  it('opens an unpriced product with an empty price and refuses to save it at 0', async () => {
+    await renderEdit({ ...productFixture(null), default_rate: null, prices: [] });
+    const priceInput = document.getElementById('quick-add-product-price-rate-0') as HTMLInputElement;
+    expect(priceInput.value).toBe('');
+
+    fireEvent.click(document.getElementById('quick-add-product-submit-button')!);
+    await waitFor(() => expect(screen.getByText('At least one non-zero price is required')).toBeTruthy());
+    expect(mocks.updateService).not.toHaveBeenCalled();
+    expect(mocks.setServicePrices).not.toHaveBeenCalled();
+
+    fireEvent.change(priceInput, { target: { value: '25' } });
+    fireEvent.blur(priceInput);
+    fireEvent.click(document.getElementById('quick-add-product-submit-button')!);
+    await waitFor(() => expect(mocks.setServicePrices).toHaveBeenCalledTimes(1));
+    expect(mocks.setServicePrices).toHaveBeenCalledWith('prod-1', [{ currency_code: 'USD', rate: 2500 }]);
   });
 
   it('retains a saved tax rate UUID on update', async () => {

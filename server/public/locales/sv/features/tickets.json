@@ -333,6 +333,7 @@
     "updatedAtBy": "Uppdaterad {{time}} av {{name}}",
     "byName": "av {{name}}",
     "openInNewTab": "Öppna i ny flik",
+    "openFullTicketInNewTab": "Öppna hela ärendet i ny flik",
     "actions": "Åtgärder",
     "linkedAssets": "Kopplade tillgångar",
     "assetName": "Namn",
@@ -609,6 +610,7 @@
     "clientPortal": "Skapat via kundportalen",
     "inboundEmail": "Skapat via inkommande e-post",
     "api": "Skapat via API",
+    "import": "Skapat via import",
     "other": "Skapat via annan källa",
     "recurring": "Skapat av återkommande schema"
   },
@@ -2287,7 +2289,9 @@
       "projectTasks": "Projektuppgifter",
       "timeAndBilling": "Tid och fakturering",
       "useContactLocation": "Använd kontaktens plats",
-      "remote": "Distans"
+      "remote": "Distans",
+      "contactPhone": "Kontaktens telefon",
+      "clientPhone": "Kundens telefon"
     },
     "timeline": {
       "subtitle": "Svar, tid och systemändringar på ett ställe",
@@ -2548,6 +2552,7 @@
       "definitionNotFound": "Det återkommande ärendet hittades inte",
       "unknownTitleTokens": "Okänd(a) titelplatshållare: {{tokens}}. Tillgängliga platshållare: {{available}}",
       "subcategoryNeedsCategory": "En underkategori kräver en kategori",
+      "skipNeedsAssetRule": "Att hoppa över när ingen enhet matchar kräver en tillgångsregel; utan en sådan skulle varje tillfälle hoppas över.",
       "definitionArchived": "Arkiverade återkommande ärenden är skrivskyddade",
       "clientAlreadyAdded": "Den kunden ingår redan i det här återkommande ärendet",
       "invalidReferences": "{{problems}}"
@@ -2584,7 +2589,8 @@
       "schedule": "Schema",
       "behaviour": "Beteende",
       "overrides": "Åsidosättanden för det här schemat",
-      "dispatch": "Tilldelning"
+      "dispatch": "Tilldelning",
+      "assets": "Tillgångar"
     },
     "fields": {
       "board": "Tavla",
@@ -2618,7 +2624,9 @@
       "empty": "Inget har genererats ännu.",
       "reasons": {
         "clientInactive": "Kunden var inaktiv",
-        "previousOpen": "Ärende {{number}} från föregående tillfälle är fortfarande öppet"
+        "previousOpen": "Ärende {{number}} från föregående tillfälle är fortfarande öppet",
+        "noMatchingAssets": "Ingen enhet matchade tillgångsregeln för den här kunden",
+        "invalidAssetRule": "Tillgångsregeln gick inte att läsa; redigera schemats tillgångar: {{detail}}"
       },
       "status": {
         "created": "Skapat",
@@ -2807,6 +2815,61 @@
     },
     "overridesSection": {
       "intro": "Lämna en grupp avstängd för att använda mallen. Varje kund kan åsidosätta dem igen."
+    },
+    "assetRule": {
+      "intro": "Varje kunds egen tillgångslista kopplas alltid. En regel lägger till de enheter som uppfyller den, framräknade för den kunden när ärendet skapas — till exempel enheterna med väntande uppdateringar, för ett månatligt ärende om patchgenomgång. Inaktiva eller utrangerade enheter matchar aldrig.",
+      "enable": "Koppla tillgångar med en regel",
+      "enableHelp": "Utan något villkor påslaget kopplas varje enhet i drift hos kunden (upp till 500).",
+      "allMustHold": "Varje villkor du slår på måste vara uppfyllt för att en enhet ska kopplas. En enhet som inte rapporterar något för ett villkor uppfyller det aldrig.",
+      "skipWhenNone": "Hoppa över tillfället när ingen enhet matchar",
+      "skipWhenNoneHelp": "Tillfället noteras som överhoppat, med skälet, i stället för att skapa ett ärende. Det är regeln som avgör: ett tillfälle hoppas över när regeln inte matchar något, även för en kund vars egen tillgångslista inte är tom.",
+      "antivirusHelp": "Matchningen bryr sig inte om versaler. AlgaPSA lagrar {{known}}, men rapporterar en leverantör sitt eget ord sparas det precis som det kom in.",
+      "conditions": {
+        "pendingPatches": "Väntande patchar, minst",
+        "notSeenForDays": "Inte sedd av RMM på mer än (dagar)",
+        "lastRebootOlderThanDays": "Senaste omstart äldre än (dagar)",
+        "warrantyEndsWithinDays": "Garantin löper ut inom (dagar)",
+        "diskUtilization": "Diskanvändning, minst (%)",
+        "failedPatches": "Misslyckade patchar",
+        "agentStatus": "RMM-agentens status",
+        "antivirusStatus": "Antivirusstatusen är",
+        "assetTypes": "Endast dessa tillgångstyper",
+        "rmmManaged": "Endast enheter med RMM-agent"
+      },
+      "failedPatches": {
+        "some": "Rapporterar misslyckade patchar",
+        "none": "Rapporterar noll misslyckade patchar"
+      },
+      "rmmManaged": {
+        "managed": "Endast RMM-hanterade enheter",
+        "unmanaged": "Endast enheter utan RMM-agent"
+      },
+      "preview": {
+        "heading": "Enheter som matchar tillgångsregeln nu",
+        "note": "Räknas fram på nytt för varje kund när kundens ärende skapas, så det som kopplas då kan skilja sig. Du ser bara enheter du får läsa.",
+        "loading": "Räknar matchande enheter …",
+        "count": "Enheter som matchar nu: {{total}}",
+        "countTruncated": "Enheter som matchar nu: minst {{total}}, och fler matchar än vad den här förhandsgranskningen listar",
+        "everyClientNote": "Räknat över alla kunder, inte bara kunderna i det här schemat. Avsnittet Kunder anger antalet för varje kund som schemat körs för.",
+        "none": "Ingen enhet matchar nu"
+      },
+      "summary": {
+        "pendingPatches": "väntande patchar: {{value}}",
+        "failedPatches": "misslyckade patchar: {{value}}",
+        "agentStatus": "agentstatus: {{status}}",
+        "lastSeen": "senast sedd: {{date}}",
+        "lastReboot": "senaste omstart: {{date}}",
+        "warrantyEnds": "garantin löper ut: {{date}}",
+        "diskUse": "diskanvändning: {{percent}} %",
+        "antivirusStatus": "antivirusstatus: {{status}}"
+      },
+      "comment": {
+        "heading": "Enheter som schemats tillgångsregel valde ut: {{total}}",
+        "moreLines": "och {{total}} till kopplade till det här ärendet",
+        "notLinked": "Matchar men kopplas inte, eftersom kundens egen tillgångslista redan fyller det här ärendets {{cap}} kopplingar: {{total}}",
+        "moreNotLinked": "och {{total}} till som inte kopplas",
+        "truncated": "Fler enheter matchade än ett ärende kopplar ({{cap}}); snäva in regeln om även de övriga behöver åtgärd."
+      }
     }
   },
   "stopwatch": {
@@ -3450,5 +3513,22 @@
     "loading": "Laddar kategorier...",
     "loadError": "Det gick inte att ladda kategorier. Försök igen.",
     "retry": "Försök igen"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Bilagor:",
+    "providerLimit": "Vissa filer kunde inte bifogas på grund av e-postleverantörens gränser. Ladda ner dem inom en timme genom att verifiera den e-postadress som tog emot det här meddelandet. Du behöver inget konto i kundportalen.",
+    "downloadPreamble": "Ladda ner bilagorna inom en timme (verifiera mottagarens e-postadress; du behöver inget konto i kundportalen):",
+    "download": {
+      "title": "Ladda ner bilaga",
+      "verifyIntro": "Verifiera din e-postadress för att ladda ner den här bilagan. Du behöver inget konto i kundportalen.",
+      "codeIntro": "Ange den sexsiffriga koden som skickades till den e-postadress som fick länken till bilagan. Om ingen kod kommer inom en minut öppnar du länken i din e-post igen för att begära en ny.",
+      "emailLabel": "E-postadress",
+      "codeLabel": "Kod från e-postmeddelandet",
+      "sendCode": "Skicka verifieringskod",
+      "submit": "Ladda ner",
+      "unavailable": "Länken till bilagan är ogiltig, har gått ut eller är inte längre tillgänglig.",
+      "codeEmailSubject": "Din kod för att ladda ner bilagan",
+      "codeEmailBody": "Din kod för att ladda ner bilagan är {{code}}. Den gäller i tio minuter. Om du inte har begärt den kan du ignorera det här e-postmeddelandet."
+    }
   }
 }

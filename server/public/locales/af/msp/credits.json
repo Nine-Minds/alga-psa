@@ -1,0 +1,218 @@
+{
+  "page": {
+    "title": "Kredietbestuur"
+  },
+  "columns": {
+    "creditId": "Krediet-ID",
+    "client": "Kliënt",
+    "balance": "Saldo",
+    "balanceOf": "van {{amount}}",
+    "created": "Geskep",
+    "description": "Beskrywing",
+    "context": "Konteks",
+    "originalAmount": "Oorspronklike bedrag",
+    "remaining": "Oorblywend",
+    "expires": "Vervaldatum",
+    "status": "Status",
+    "actions": "Aksies",
+    "amountAvailable": "Beskikbare bedrag",
+    "expiration": "Vervaldatum",
+    "select": "Kies"
+  },
+  "filters": {
+    "allClients": "Alle kliënte",
+    "allStatuses": "Alle statusse"
+  },
+  "status": {
+    "active": "Aktief",
+    "expired": "Verval",
+    "never": "Nooit",
+    "na": "N.v.t.",
+    "depleted": "Opgebruik",
+    "expiringSoonShort": "Verval binnekort",
+    "expiringSoon_one": "Verval oor {{count}} dag",
+    "expiringSoon_other": "Verval oor {{count}} dae"
+  },
+  "actions": {
+    "view": "Bekyk",
+    "edit": "Wysig",
+    "expire": "Laat verval",
+    "addCredit": "Voeg krediet by",
+    "cancel": "Kanselleer",
+    "viewAllCredits": "Bekyk alle krediete",
+    "running": "Word uitgevoer...",
+    "reset": "Stel terug",
+    "applyCredit": "Pas krediet toe",
+    "applying": "Word toegepas...",
+    "select": "Kies",
+    "selected": "Gekies",
+    "saveChanges": "Stoor wysigings",
+    "saving": "Word gestoor...",
+    "transfer": "Dra oor"
+  },
+  "settings": {
+    "loadErrorPrefix": "Kon nie die instellings vir kredietverval laai nie:",
+    "captionEnabled": "Kredietverval (dae): {{days}}",
+    "captionDisabled": "Kredietverval: af",
+    "captionReminders": "herinnerings (dae voor verval): {{reminders}}",
+    "editInSettings": "Wysig in die instellings vir rekeningadministrasie"
+  },
+  "stats": {
+    "totalActiveCredits": "Totaal van aktiewe krediete",
+    "expiringIn30Days": "Verval binne 30 dae",
+    "totalCreditsApplied": "Totaal van toegepaste krediete",
+    "totalCreditsExpired": "Totaal van krediete wat verval het"
+  },
+  "management": {
+    "title": "Kredietbestuur",
+    "noCreditsFound": "Geen krediete gevind nie",
+    "noMatchingCredits": "Geen krediete pas by hierdie filters nie.",
+    "loadFailed": "Kon nie die krediete laai nie. Probeer weer."
+  },
+  "addCredit": {
+    "description": "Die krediet is onmiddellik vir die kliënt beskikbaar.",
+    "fields": {
+      "client": "Kliënt",
+      "amount": "Bedrag",
+      "description": "Beskrywing (opsioneel)",
+      "expirationDate": "Vervaldatum (opsioneel)"
+    },
+    "placeholders": {
+      "amount": "Voer bedrag in",
+      "description": "Rede vir die krediet",
+      "expirationDate": "Kies vervaldatum"
+    },
+    "hints": {
+      "expirationDate": "Laat die veld leeg om die verstekinstelling vir kredietverval te gebruik."
+    },
+    "submitting": "Word bygevoeg...",
+    "success": "Die krediet is suksesvol bygevoeg.",
+    "errors": {
+      "allFieldsRequired": "Kies ’n kliënt en voer ’n bedrag in.",
+      "validAmount": "Voer ’n geldige bedrag in.",
+      "loadClientsFailed": "Kon nie die kliënte laai nie. Probeer weer.",
+      "submitFailed": "Kon nie die krediet byvoeg nie. Probeer weer."
+    }
+  },
+  "application": {
+    "title": "Pas krediet toe",
+    "applyToInvoice": "Pas beskikbare krediete op hierdie faktuur toe.",
+    "applyToBalance": "Pas krediete toe om die kliënt se saldo te verminder.",
+    "totalAvailableCredit": "Totale beskikbare krediet:",
+    "invoiceAmount": "Faktuurbedrag:",
+    "selectCreditToApply": "Kies die krediet wat u wil toepas",
+    "amountToApply": "Bedrag om toe te pas",
+    "creditOrderNoteExpirationFirst": "Krediete met die vroegste vervaldatum word eerste toegepas.",
+    "creditOrderNoteOldestFirst": "Krediete word volgens skeppingsdatum toegepas (die oudste eerste).",
+    "creditOrderNoteNewestFirst": "Krediete word volgens skeppingsdatum toegepas (die nuutste eerste).",
+    "noCreditsAvailable": "Geen krediete is vir hierdie kliënt beskikbaar nie.",
+    "failedToLoadCredits": "Kon nie die beskikbare krediete laai nie.",
+    "selectCreditError": "Kies ’n krediet en voer ’n geldige bedrag in.",
+    "failedToApply": "Kon nie die krediet toepas nie."
+  },
+  "expiration": {
+    "appliedCredits": "Toegepaste krediete",
+    "creditsAppliedToInvoice": "Krediete wat op hierdie faktuur toegepas is: {{amount}}",
+    "creditAmount": "Kredietbedrag:",
+    "created": "Geskep:",
+    "expiration": "Vervaldatum:",
+    "noDetails": "Geen kredietbesonderhede beskikbaar nie.",
+    "failedToLoad": "Kon nie die kredietbesonderhede laai nie.",
+    "never": "Nooit",
+    "creditOrderNote": "Krediete met die vroegste vervaldatum word eerste toegepas."
+  },
+  "expirationDialog": {
+    "title": "Wysig vervaldatum",
+    "creditAmount": "Oorspronklik",
+    "remainingAmount": "Oorblywend",
+    "created": "Geskep:",
+    "currentExpiration": "Huidige vervaldatum",
+    "noExpiration": "Geen vervaldatum",
+    "newExpirationDate": "Nuwe vervaldatum",
+    "pastDateError": "Die vervaldatum mag nie in die verlede wees nie.",
+    "updateError": "Kon nie die vervaldatum bywerk nie.",
+    "updateSuccess": "Die krediet se vervaldatum is bygewerk.",
+    "clearHint": "Vee die datum uit sodat die krediet nie verval nie."
+  },
+  "viewDialog": {
+    "title": "Kredietbesonderhede",
+    "loadFailed": "Kon nie die kredietbesonderhede laai nie.",
+    "invoice": "Faktuur",
+    "transactions": "Verwante transaksies",
+    "transactionType": "Tipe",
+    "date": "Datum",
+    "amount": "Bedrag",
+    "noTransactions": "Geen verwante transaksies gevind nie."
+  },
+  "expireDialog": {
+    "title": "Laat krediet verval",
+    "reasonLabel": "Rede (opsioneel)",
+    "reasonPlaceholder": "Verduidelik waarom u hierdie krediet laat verval...",
+    "success": "Die krediet het verval.",
+    "error": "Kon nie die krediet laat verval nie.",
+    "expiring": "Krediet verval...",
+    "confirm": "Laat krediet verval",
+    "creditAmount": "Oorspronklik",
+    "remainingAmount": "Oorblywend",
+    "warning": "Die kliënt verloor die oorblywende {{amount}}. U kan dit nie ongedaan maak nie."
+  },
+  "transferDialog": {
+    "title": "Dra krediet oor",
+    "description": "Dra krediet van hierdie kliënt na ’n ander kliënt oor.",
+    "fields": {
+      "targetClient": "Ontvangende kliënt",
+      "amount": "Bedrag",
+      "reason": "Rede (opsioneel)"
+    },
+    "placeholders": {
+      "reason": "Waarom word hierdie krediet oorgedra?"
+    },
+    "hints": {
+      "amount": "Tot {{amount}} beskikbaar",
+      "currencyMatch": "Die gekose kliënt gebruik dieselfde geldeenheid.",
+      "currencyMismatch": "Die gekose kliënt gebruik ’n ander geldeenheid. Die bedrag moet dalk omgereken word."
+    },
+    "impact": {
+      "current": "Huidige kredietsaldo",
+      "after": "Kredietsaldo ná oordrag"
+    },
+    "errors": {
+      "selectClient": "Kies die kliënt wat die krediet moet ontvang.",
+      "validAmount": "Voer ’n bedrag groter as nul in.",
+      "exceedsRemaining": "U kan nie meer as die oorblywende {{amount}} oordra nie."
+    },
+    "success": "Die krediet is oorgedra.",
+    "error": "Kon nie die krediet oordra nie.",
+    "transferring": "Word oorgedra...",
+    "confirm": "Dra krediet oor"
+  },
+  "context": {
+    "lineageMissing": "Bronkoppeling ontbreek",
+    "lineageMissingDescription": "Kon nie die bronfaktuur se metadata herwin nie. Gebruik slegs die datum van die finansiële dokument totdat die bronkoppeling herstel is.",
+    "transferredRecurringCredit": "Oorgedraagde krediet uit herhalende fakturering",
+    "recurringSource": "Krediet uit herhalende fakturering",
+    "servicePeriod": "Dienstydperk: {{period}}",
+    "recurringLineagePreserved": "Die krediet bly aan die bronfaktuur se herhalende dienstydperk gekoppel.",
+    "financialOnly": "Slegs finansiële dokumentdatum",
+    "noRecurringServicePeriod": "Geen herhalende dienstydperk"
+  },
+  "errors": {
+    "credit": {
+      "notFoundRefresh": "Krediet nie gevind nie. Die krediet is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
+      "originalTransactionMissing": "Kon nie die oorspronklike krediettransaksie vind nie. Verfris die bladsy en probeer weer.",
+      "sourceNotFound": "Bronkrediet nie gevind nie. Die krediet is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
+      "targetClientNotFound": "Ontvangende kliënt nie gevind nie. Die kliënt se rekord is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
+      "insufficientTransferAmount": "Die oorblywende bedrag is te min vir die oordrag.",
+      "invalidValue": "Een van die gekose kredietwaardes is ongeldig. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Die gekose krediet, kliënt, faktuur of transaksie bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "duplicate": "Daar bestaan reeds ’n krediettransaksie wat met hierdie een bots. Verfris die bladsy en probeer weer.",
+      "notAllowed": "Een van die kredietwaardes word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte kredietveld ontbreek.",
+      "missingFieldNamed": "Die verpligte kredietveld “{{field}}” ontbreek."
+    },
+    "prepaidAlerts": {
+      "settingsInvalid": "Die instellings vir waarskuwings oor die vooruitbetaalde saldo is ongeldig.",
+      "updateFailed": "Kon nie die instellings vir waarskuwings oor die vooruitbetaalde saldo bywerk nie."
+    }
+  }
+}

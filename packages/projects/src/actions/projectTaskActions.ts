@@ -1,5 +1,7 @@
 'use server';
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import type { WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { Knex } from 'knex';
@@ -120,7 +122,8 @@ function projectTaskActionErrorFrom(error: unknown): ProjectTaskActionError | nu
             return actionError('Task not found');
         }
         if (error.message.includes('Permission denied')) {
-            return permissionError(error.message);
+            const descriptionPermission = /description|Description|Cannot edit this (project|task)|Cannot read the saved task/.test(error.message);
+            return permissionError(error.message, descriptionPermission ? 'projects:errors.permissions.descriptionImages' : undefined);
         }
         if (EXPECTED_PROJECT_TASK_ERROR_PREFIXES.some((message) => error.message.startsWith(message))) {
             return actionError(error.message);
@@ -156,6 +159,18 @@ function projectTaskActionErrorFrom(error: unknown): ProjectTaskActionError | nu
     }
 
     return null;
+}
+
+/**
+ * Async wrapper around the classifier above for a caller outside this
+ * 'use server' module -- every export here must be async, but the
+ * classification itself needs no I/O. TicketService's inline ticket-create
+ * link uses it so a create-time refusal from `addTicketLinkInTransaction`
+ * maps to the same 4xx this module's own actions, and the REST link
+ * endpoint, already give the identical refusal.
+ */
+export async function toProjectTaskActionError(error: unknown): Promise<ProjectTaskActionError | null> {
+    return projectTaskActionErrorFrom(error);
 }
 
 async function withProjectTaskActionErrors<T>(work: () => Promise<T>): Promise<T | ProjectTaskActionError> {
@@ -626,7 +641,8 @@ export const updateTaskWithChecklist = withAuth(async (
     user,
     { tenant },
     taskId: string,
-    taskData: Partial<IProjectTask>
+    taskData: Partial<IProjectTask>,
+    descriptionUpload?: TaskDescriptionUploadScope
 ): Promise<IProjectTask | null | ProjectTaskActionError> => {
     try {
         const {knex: db} = await createTenantKnex();
@@ -634,6 +650,9 @@ export const updateTaskWithChecklist = withAuth(async (
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             const { publishWorkflowEvent, publishEvent } = projectEventsAfterCommit(trx);
             await assertTaskWritePermission(trx, tenant, user);
+            const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
+            if (descriptionSession && (descriptionSession.committed_task_id ?? descriptionSession.task_id) !== taskId) throw new Error('Description session task mismatch');
+            if (descriptionSession?.state === 'discarded' && !descriptionSession.committed_task_id) throw new Error('Description session was discarded');
 
             const existingTask = await ProjectTaskModel.getTaskById(trx, tenant, taskId);
             if (!existingTask) {
@@ -656,7 +675,15 @@ export const updateTaskWithChecklist = withAuth(async (
             const { checklist_items, tenant: _, ...taskUpdateData } = taskData;
             const validatedTaskData = validateData(updateTaskSchema, taskUpdateData);
 
+            if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
+                await validateTaskDescriptionImageReferences(trx, tenant, user, { ...existingTask, ...validatedTaskData }, descriptionUpload?.sessionId, existingTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
+            }
             const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, validatedTaskData as Partial<IProjectTask>);
+            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, taskId, updatedTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
+            // Commit pending uploads first, then authorize and associate every copied image.
+            if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
+                await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updatedTask, 'task', existingTask, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
+            }
             const webhookChanges = buildProjectTaskWebhookChanges(
                 existingTask,
                 updatedTask,
@@ -772,7 +799,8 @@ export const addTaskToPhase = withAuth(async (
     { tenant },
     phaseId: string,
     taskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'created_at' | 'updated_at' | 'tenant' | 'actual_hours'>,
-    checklistItems: Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>[]
+    checklistItems: Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>[],
+    descriptionUpload?: TaskDescriptionUploadScope
 ): Promise<IProjectTask | null | ProjectTaskActionError> => {
     try {
         const {knex: db} = await createTenantKnex();
@@ -780,13 +808,21 @@ export const addTaskToPhase = withAuth(async (
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             await checkPermission(user, 'project', 'update', trx);
+            const descriptionSession = descriptionUpload ? await lockTaskDescriptionSession(trx, tenant, user, descriptionUpload) : null;
+            if (descriptionSession && (descriptionSession.task_id || descriptionSession.phase_id !== phaseId)) throw new Error('Description session phase mismatch');
+            if (descriptionSession?.committed_task_id) return ProjectTaskModel.getTaskById(trx, tenant, descriptionSession.committed_task_id);
+            if (descriptionSession && descriptionSession.state !== 'open') throw new Error('Description session was discarded');
             const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
 
+            await validateTaskDescriptionImageReferences(trx, tenant, user, taskData, descriptionUpload?.sessionId, undefined, () => resolveMeetingDocumentBrowserActor(user, tenant));
             const newTask = await ProjectTaskModel.addTask(trx, tenant, phaseId, taskData);
+
+            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, newTask.task_id, newTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
+            await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTask, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
 
             const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
             if (phase) {
@@ -1175,6 +1211,47 @@ export const deleteTask = withAuth(async (
     }
 });
 
+/**
+ * The whole link rule set — project:update, read on the ticket, and a mutation
+ * decision on both the link's project and the task's own project — inside the
+ * caller's transaction. Callers that already own a transaction (the REST ticket
+ * create, which links the task it was given in the same transaction as the
+ * insert) bind the link atomically with their own writes; `addTicketLinkAction`
+ * is the UI's wrapper around it and keeps its behavior exactly.
+ */
+export async function addTicketLinkInTransaction(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    {
+        projectId,
+        taskId,
+        ticketId,
+        phaseId,
+        // Linking a ticket to a task means its time is project work unless the
+        // linker says otherwise (alga-2026-0002622).
+        billUnderProject = true,
+    }: {
+        projectId: string;
+        taskId: string | null;
+        ticketId: string;
+        phaseId: string;
+        billUnderProject?: boolean;
+    }
+): Promise<IProjectTicketLink> {
+    await checkPermission(user, 'project', 'update', trx);
+    await assertTicketReadAllowedById(trx, tenant, user, ticketId);
+    await assertProjectMutationAllowed(trx, tenant, user, projectId, 'update');
+    if (taskId) {
+        const taskProjectId = await resolveProjectIdForTask(trx, tenant, taskId);
+        if (!taskProjectId) {
+            throw new Error('Project not found for task');
+        }
+        await assertProjectMutationAllowed(trx, tenant, user, taskProjectId, 'update');
+    }
+    return await ProjectTaskModel.addTaskTicketLink(trx, tenant, projectId, taskId, ticketId, phaseId, billUnderProject);
+}
+
 export const addTicketLinkAction = withAuth(async (
     user,
     { tenant },
@@ -1182,25 +1259,16 @@ export const addTicketLinkAction = withAuth(async (
     taskId: string | null,
     ticketId: string,
     phaseId: string,
-    // Linking a ticket to a task means its time is project work unless the
-    // linker says otherwise (alga-2026-0002622).
     billUnderProject: boolean = true
 ): Promise<IProjectTicketLink | ProjectTaskActionError> => {
     try {
         const {knex: db} = await createTenantKnex();
-        return await withTransaction(db, async (trx: Knex.Transaction) => {
-            await checkPermission(user, 'project', 'update', trx);
-            await assertTicketReadAllowedById(trx, tenant, user as IUserWithRoles, ticketId);
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
-            if (taskId) {
-                const taskProjectId = await resolveProjectIdForTask(trx, tenant, taskId);
-                if (!taskProjectId) {
-                    throw new Error('Project not found for task');
-                }
-                await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, taskProjectId, 'update');
-            }
-            return await ProjectTaskModel.addTaskTicketLink(trx, tenant, projectId, taskId, ticketId, phaseId, billUnderProject);
-        });
+        return await withTransaction(db, async (trx: Knex.Transaction) => addTicketLinkInTransaction(
+            trx,
+            tenant,
+            user as IUserWithRoles,
+            { projectId, taskId, ticketId, phaseId, billUnderProject },
+        ));
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
         if (expected) {
@@ -2360,6 +2428,7 @@ export const duplicateTaskToPhase = withAuth(async (
 
             // 5. Create the new task
             const newTask = await ProjectTaskModel.addTask(trx, tenant, newPhaseId, newTaskData);
+            await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTaskData, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
 
             // 5. Optionally duplicate related data
             // Duplicate Checklist Items

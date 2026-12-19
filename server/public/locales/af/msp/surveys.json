@@ -1,0 +1,551 @@
+{
+  "common": {
+    "loading": "Laai tans..."
+  },
+  "moduleFrame": {
+    "title": "Opnames oor kliëntetevredenheid",
+    "description": "Monitor die gehalte van antwoorde, ontleed tendense in kliëntetevredenheid en volg terugvoer op.",
+    "badge": "Insig in kliëntetevredenheid",
+    "nav": {
+      "dashboard": "Kontrolepaneel",
+      "responses": "Antwoorde",
+      "analytics": "Ontleding",
+      "setup": "Opstelling"
+    }
+  },
+  "settings": {
+    "tabLabel": "Opnames",
+    "title": "Opnames oor kliëntetevredenheid",
+    "subtitle": "Stel sjablone, snellers en versendingsopsies op om terugvoer in te samel nadat ondersteuningskaartjies gesluit is.",
+    "tabs": {
+      "templates": "Sjablone",
+      "triggers": "Snellers"
+    },
+    "templateList": {
+      "title": "Opnamesjablone",
+      "description": "Bestuur die vrae en graderingskale wat aan u kliënte gestuur word.",
+      "createButton": "Nuwe sjabloon",
+      "emptyTitle": "Nog geen opnamesjablone nie",
+      "emptyDescription": "Skep u eerste sjabloon om die bewoording en graderingskaal van die opname te bepaal.",
+      "defaultBadge": "Verstek",
+      "table": {
+        "name": "Sjabloon",
+        "rating": "Graderingskaal",
+        "status": "Status",
+        "updated": "Bygewerk",
+        "actions": "Aksies"
+      },
+      "status": {
+        "enabled": "Geaktiveer",
+        "disabled": "Gedeaktiveer"
+      },
+      "actions": {
+        "setDefault": "Stel as verstek in"
+      },
+      "toasts": {
+        "created": "Sjabloon geskep",
+        "updated": "Sjabloon bygewerk",
+        "deleted": "Sjabloon geskrap",
+        "error": "Die sjabloon kon nie gestoor word nie.",
+        "setDefault": "Versteksjabloon bygewerk"
+      },
+      "errors": {
+        "load": "Die opnamesjablone kon nie gelaai word nie."
+      },
+      "delete": {
+        "validationFailed": "Ons kon nie vasstel of die sjabloon geskrap kan word nie. Probeer weer.",
+        "error": "Die sjabloon kon nie geskrap word nie.",
+        "entityFallback": "hierdie opnamesjabloon"
+      },
+      "actionsMenuAria": "Maak die aksiekieslys vir {{name}} oop"
+    },
+    "templateForm": {
+      "titleCreate": "Skep opnamesjabloon",
+      "titleEdit": "Wysig opnamesjabloon",
+      "ratingTypes": {
+        "stars": "Sterre",
+        "numbers": "Getalle",
+        "emojis": "Emoji’s"
+      },
+      "defaults": {
+        "promptText": "Opnamevraag",
+        "commentPrompt": "Bykomende opmerkings (opsioneel)",
+        "thankYouText": "Dankie!"
+      },
+      "labels": {
+        "name": "Sjabloonnaam",
+        "ratingType": "Graderingstipe",
+        "ratingScale": "Graderingskaal",
+        "ratingLabels": "Graderingsetikette",
+        "preview": "Voorskou",
+        "promptText": "Opnamevraag",
+        "commentPrompt": "Versoek om opmerkings",
+        "thankYouText": "Dankboodskap",
+        "isDefault": "Stel as versteksjabloon",
+        "enabled": "Sjabloon geaktiveer"
+      },
+      "placeholders": {
+        "ratingLabels": "Voorbeeld:\nBaie swak\nSwak\nGemiddeld\nGoed\nUitstekend"
+      },
+      "help": {
+        "ratingLabels": "Voer een etiket per reël in, van die laagste tot die hoogste gradering."
+      },
+      "actions": {
+        "create": "Skep sjabloon",
+        "save": "Stoor wysigings",
+        "delete": "Skrap sjabloon"
+      },
+      "delete": {
+        "validationFailed": "Ons kon nie vasstel of die sjabloon geskrap kan word nie. Probeer weer.",
+        "error": "Die sjabloon kon nie geskrap word nie.",
+        "entityFallback": "hierdie opnamesjabloon"
+      },
+      "form": {
+        "title": "Antwoordvorm",
+        "description": "Gebruik die vormontwerper om die graderingsvraag, enige opvolgvrae en die bladsy se kleure in te stel.",
+        "design": "Ontwerp vorm",
+        "designDenied": "Slegs ’n administrateur kan hierdie vorm wysig. Vra ’n administrateur om die vormontwerper oop te maak.",
+        "afterCreate": "Stoor eers die sjabloon en ontwerp dan die vorm."
+      }
+    },
+    "triggerList": {
+      "title": "Opnamesnellers",
+      "description": "Stuur outomaties uitnodigings wanneer ondersteuningskaartjies gesluit of projekte voltooi word.",
+      "createButton": "Nuwe sneller",
+      "emptyTitle": "Geen opnamesnellers opgestel nie",
+      "emptyDescription": "Skep ’n sneller om opnames te stuur wanneer ondersteuningskaartjies gesluit of projekte voltooi word.",
+      "table": {
+        "template": "Sjabloon",
+        "type": "Sneller",
+        "conditions": "Voorwaardes",
+        "status": "Status",
+        "updated": "Bygewerk",
+        "actions": "Aksies"
+      },
+      "status": {
+        "enabled": "Geaktiveer",
+        "disabled": "Gedeaktiveer"
+      },
+      "conditions": {
+        "unrestricted": "Geld vir elke ondersteuningskaartjie en projek",
+        "boards": "Borde",
+        "statuses": "Statusse",
+        "priorities": "Prioriteite",
+        "any": "Enige"
+      },
+      "toasts": {
+        "created": "Sneller geskep",
+        "updated": "Sneller bygewerk",
+        "deleted": "Sneller geskrap",
+        "error": "Die sneller kon nie gestoor word nie.",
+        "deleteError": "Die sneller kon nie geskrap word nie."
+      },
+      "errors": {
+        "load": "Die opnamesnellers kon nie gelaai word nie."
+      },
+      "deleteConfirm": "Wil u hierdie sneller skrap? Uitnodigings wat reeds in die tou is, sal steeds gestuur word.",
+      "actionsMenuAria": "Maak die aksiekieslys oop vir die sneller wat aan “{{target}}” gekoppel is"
+    },
+    "triggerForm": {
+      "titleCreate": "Skep opnamesneller",
+      "titleEdit": "Wysig opnamesneller",
+      "triggerTypes": {
+        "ticket_closed": "Ondersteuningskaartjie gesluit",
+        "project_completed": "Projek voltooi"
+      },
+      "labels": {
+        "template": "Opnamesjabloon",
+        "triggerType": "Snellertipe",
+        "boardIds": "Borde",
+        "statusIds": "Statusse",
+        "priorities": "Prioriteite",
+        "enabled": "Sneller geaktiveer"
+      },
+      "placeholders": {
+        "boardIds": "Kies bord",
+        "statusIds": "Voeg status by",
+        "priorities": "Voeg prioriteit by"
+      },
+      "boardFilters": {
+        "active": "Aktiewe borde",
+        "inactive": "Onaktiewe borde",
+        "all": "Alle borde"
+      },
+      "help": {
+        "conditions": "Laat ’n veld leeg om enige waarde te aanvaar."
+      },
+      "actions": {
+        "create": "Skep sneller",
+        "save": "Stoor wysigings",
+        "delete": "Skrap sneller"
+      },
+      "noTemplates": "Skep ’n opnamesjabloon voordat u snellers byvoeg.",
+      "prioritiesMixed": "Die gekose borde gebruik verskillende prioriteitstipes. Alle prioriteite word gewys.",
+      "statusesScoped": "Slegs statusse van die gekose borde word gelys.",
+      "errors": {
+        "reference": "Die snelleropsies kon nie gelaai word nie. Probeer weer."
+      }
+    },
+    "form": {
+      "loading": "Laai tans die antwoordvorm…",
+      "loadFailedTitle": "Die vorm kon nie oopgemaak word nie",
+      "notFound": "Hierdie opnamesjabloon bestaan nie meer nie.",
+      "publishBlocked": "Maak die vrae hieronder reg en publiseer dan die vorm.",
+      "defaults": {
+        "promptText": "Hoe sou u die ondersteuning wat u ontvang het, gradeer?",
+        "commentPrompt": "Bykomende opmerkings (opsioneel)",
+        "thankYouText": "Dankie vir u terugvoer!"
+      }
+    }
+  },
+  "response": {
+    "pageTitle": "Opname oor kliëntetevredenheid",
+    "invalidTitle": "Opname nie beskikbaar nie",
+    "invalidMessage": "Hierdie terugvoerskakel is nie meer geldig nie of is reeds gebruik.",
+    "ratingPrompt": "Hoe was u ervaring?",
+    "ratingAssistive": "Kies ’n punt van 1 tot {{scale}}",
+    "commentLabel": "Bykomende opmerkings (opsioneel)",
+    "submitButton": "Dien terugvoer in",
+    "submitting": "Dien tans terugvoer in...",
+    "submittedTitle": "Dankie vir u antwoord!",
+    "submittedMessage": "{{thankYouText}}",
+    "ratingSubmitted": "Terugvoer ingedien",
+    "retryButton": "Probeer weer",
+    "selectRatingError": "Kies ’n gradering voordat u die vorm indien.",
+    "errorMessage": "Ons kon u terugvoer nie aanteken nie. Probeer weer.",
+    "supportMessage": "Kontak u tegnikus as u vrae het.",
+    "prefillNotice": "U het {{mark}} {{label}} gekies. U gradering is nog nie gestuur nie. Druk “{{submit}}” om dit te stuur.",
+    "validation": {
+      "required": "U moet hierdie vraag beantwoord.",
+      "invalid": "Gaan hierdie antwoord na."
+    },
+    "selectPlaceholder": "Kies ’n opsie",
+    "datePlaceholder": "Kies ’n datum"
+  },
+  "rating": {
+    "buttonAriaWithLabel": "{{rating}} - {{label}}",
+    "buttonAria": "Gradering {{rating}} uit {{scale}}",
+    "defaults": {
+      "3": {
+        "1": "Swak",
+        "2": "Goed",
+        "3": "Uitstekend"
+      },
+      "5": {
+        "1": "Baie swak",
+        "2": "Swak",
+        "3": "Gemiddeld",
+        "4": "Goed",
+        "5": "Uitstekend"
+      },
+      "10": {
+        "1": "Uiters swak",
+        "2": "Baie swak",
+        "3": "Swak",
+        "4": "Ondergemiddeld",
+        "5": "Gemiddeld",
+        "6": "Bogemiddeld",
+        "7": "Goed",
+        "8": "Baie goed",
+        "9": "Uitstekend",
+        "10": "Volmaak"
+      }
+    }
+  },
+  "responses": {
+    "filters": {
+      "labels": {
+        "template": "Sjabloon",
+        "technician": "Tegnikus",
+        "client": "Kliënt",
+        "dateRange": "Datumreeks"
+      },
+      "placeholders": {
+        "allTemplates": "Alle sjablone",
+        "allTechnicians": "Alle tegnici",
+        "allClients": "Alle kliënte"
+      },
+      "actions": {
+        "apply": "Pas toe",
+        "reset": "Stel terug"
+      }
+    },
+    "page": {
+      "filterTitle": "Filtreer antwoorde",
+      "loading": "Verfris tans antwoorde...",
+      "error": "Die opnameantwoorde kon nie gelaai word nie. Probeer weer.",
+      "pageSizeOptions": {
+        "10": "10 per bladsy",
+        "25": "25 per bladsy",
+        "50": "50 per bladsy"
+      },
+      "itemLabel": "antwoorde"
+    },
+    "detail": {
+      "title": "Besonderhede van die opnameantwoord",
+      "empty": "Geen antwoord gekies nie.",
+      "labels": {
+        "submittedAt": "Ingedien op",
+        "client": "Kliënt",
+        "contact": "Kontakpersoon",
+        "technician": "Tegnikus",
+        "ticket": "Ondersteuningskaartjie",
+        "rating": "Gradering",
+        "comment": "Opmerking",
+        "project": "Projek",
+        "answers": "Antwoorde"
+      },
+      "fallbacks": {
+        "unknown": "Onbekend",
+        "unassigned": "Nie toegewys nie",
+        "none": "-",
+        "noComment": "Geen opmerking verskaf nie."
+      }
+    }
+  },
+  "dashboard": {
+    "loadingInsights": "Laai tans die opnamebevindinge...",
+    "printTitle": "Opnamekontrolepaneel",
+    "responseMetrics": {
+      "cards": {
+        "sent": "Uitnodigings gestuur",
+        "responses": "Antwoorde ontvang",
+        "responseRate": "Responskoers",
+        "averageRating": "Gemiddelde gradering",
+        "outstanding": "Onbeantwoorde uitnodigings",
+        "negative": "Negatiewe antwoorde (onderste 40% van die skaal)"
+      },
+      "badges": {
+        "awaitingResponses": "Wag op antwoorde",
+        "needsReview": "Moet nagegaan word"
+      }
+    },
+    "responseTrend": {
+      "title": "Responstendens",
+      "emptyTitle": "Geen antwoorde is vir die gekose tydperk aangeteken nie.",
+      "emptyDescription": "Kyk weer nadat kliënte terugvoer ingedien het.",
+      "tooltip": {
+        "averageRating": "Gemiddelde gradering",
+        "responses": "Antwoorde",
+        "date": "Datum: {{label}}"
+      }
+    },
+    "responsesList": {
+      "title": "Onlangse antwoorde",
+      "emptyTitle": "Daar is nog geen opnameantwoorde beskikbaar nie.",
+      "emptyDescription": "Moedig kliënte aan om terugvoer te gee sodat hul antwoorde hier verskyn.",
+      "table": {
+        "submitted": "Ingedien",
+        "client": "Kliënt",
+        "technician": "Tegnikus",
+        "rating": "Gradering",
+        "comment": "Opmerking",
+        "ticket": "Ondersteuningskaartjie",
+        "subject": "Ondersteuningskaartjie / projek"
+      },
+      "fallbacks": {
+        "unknownClient": "Onbekende kliënt",
+        "unassigned": "Nie toegewys nie",
+        "noComment": "Geen opmerking"
+      }
+    },
+    "satisfactionDistribution": {
+      "title": "Verspreiding van tevredenheidsvlakke",
+      "emptyTitle": "Daar is nog geen graderings in opnames aangeteken nie.",
+      "emptyDescription": "Die verspreiding sal verskyn sodra terugvoer ingesamel is.",
+      "axes": {
+        "rating": "Gradering",
+        "responses": "Antwoorde"
+      },
+      "tooltip": {
+        "percent": "Persentasie",
+        "responses": "Antwoorde",
+        "rating": "Gradering: {{label}}"
+      }
+    },
+    "topIssues": {
+      "title": "Belangrikste probleme",
+      "emptyTitle": "Geen negatiewe terugvoer pas by die gekose filters nie.",
+      "emptyDescription": "Dit is ’n goeie teken! Hou so aan.",
+      "fallbacks": {
+        "unknownClient": "Onbekende kliënt",
+        "ticket": "Ondersteuningskaartjie {{ticket}}",
+        "noComment": "Geen opmerking verskaf nie.",
+        "assignedTo": "Toegewys aan: {{name}}",
+        "project": "Projek {{project}}"
+      }
+    },
+    "questionDistributions": {
+      "title": "Antwoorde per vraag",
+      "empty": "Daar is nog geen antwoorde op vrae met antwoordopsies nie. Voeg so ’n vraag in die vormontwerper by om die aantal antwoorde hier te sien.",
+      "answerCount_one": "{{count}} antwoord",
+      "answerCount_other": "{{count}} antwoorde",
+      "answerCount_few": "{{count}} antwoorde",
+      "answerCount_many": "{{count}} antwoorde"
+    },
+    "loadFailed": "Die opnamedata kon nie gelaai word nie."
+  },
+  "analytics": {
+    "filters": {
+      "labels": {
+        "customerSegment": "Kliëntsegment",
+        "surveyTemplate": "Opnamesjabloon",
+        "timeframe": "Tydperk",
+        "calendarView": "Kalenderaansig"
+      },
+      "defaults": {
+        "segments": {
+          "all": "Alle kliënte",
+          "managed": "Kliënte met bestuurde dienste",
+          "project": "Kliënte met slegs projekte"
+        },
+        "templates": {
+          "all": "Alle sjablone",
+          "default": "CSAT-sjabloon vir fase 1"
+        },
+        "timeframes": {
+          "30d": "Afgelope 30 dae",
+          "90d": "Afgelope 90 dae",
+          "365d": "Jaar tot op hede"
+        }
+      },
+      "actions": {
+        "apply": "Pas filters toe",
+        "reset": "Stel terug",
+        "calendar": "Binnekort beskikbaar"
+      }
+    },
+    "page": {
+      "filtersTitle": "Ontledingsfilters",
+      "overviewTitle": "Oorsig van kliëntetevredenheid",
+      "overviewDescription": "Vergelyk gemiddelde tevredenheid en responskoerse oor tyd. Latere weergawes sal meer opsies vir segmentering bied."
+    },
+    "chart": {
+      "empty": "Kies filters hierbo om gevorderde ontledings te verken. (Binnekort beskikbaar)",
+      "tooltip": {
+        "averageRating": "Gemiddelde gradering",
+        "responseRate": "Responskoers"
+      },
+      "legend": {
+        "averageRating": "Gemiddelde gradering",
+        "responseRate": "Responskoers"
+      }
+    },
+    "export": {
+      "csv": "Voer CSV uit",
+      "shareSnapshot": "Deel momentopname",
+      "emailDigest": "Stuur opsomming per e-pos"
+    }
+  },
+  "clientSummary": {
+    "title": "Tevredenheid",
+    "empty": "Daar is nog geen opnamedata vir hierdie kliënt beskikbaar nie. Resultate van opnames wat ná die sluiting van ondersteuningskaartjies gestuur word, sal hier verskyn.",
+    "labels": {
+      "averageRating": "Gemiddelde gradering",
+      "responseRate": "Responskoers",
+      "totalResponses": "Totale aantal antwoorde",
+      "lastResponse": "Laaste antwoord",
+      "rollingTrend": "Tendens in onlangse graderings"
+    },
+    "fallbacks": {
+      "none": "-",
+      "noResponsesYet": "Nog geen antwoorde nie"
+    }
+  },
+  "ticketSummary": {
+    "title": "Kliënteterugvoer",
+    "empty": "Ons het nog geen antwoorde op die opname vir hierdie ondersteuningskaartjie ontvang nie.",
+    "labels": {
+      "latestRating": "Jongste gradering",
+      "comment": "Opmerking",
+      "totalResponses": "Totale aantal antwoorde"
+    },
+    "fallbacks": {
+      "none": "-"
+    }
+  },
+  "print": {
+    "emptyValue": "—",
+    "columns": {
+      "date": "Datum",
+      "averageRating": "Gemiddelde gradering",
+      "responses": "Antwoorde",
+      "rating": "Gradering",
+      "share": "Persentasie",
+      "ticket": "Ondersteuningskaartjie",
+      "client": "Kliënt",
+      "contact": "Kontakpersoon",
+      "agent": "Agent",
+      "technician": "Tegnikus",
+      "submitted": "Ingedien",
+      "comment": "Opmerking",
+      "subject": "Ondersteuningskaartjie / projek",
+      "answers": "Antwoorde"
+    },
+    "metrics": {
+      "invitations": "Uitnodigings",
+      "responses": "Antwoorde",
+      "responseRate": "Responskoers",
+      "averageRating": "Gemiddelde gradering",
+      "outstanding": "Onbeantwoord",
+      "recentNegative": "Onlangse negatiewe antwoorde"
+    },
+    "sections": {
+      "trend": "Responstendens",
+      "distribution": "Verspreiding van tevredenheidsvlakke",
+      "topIssues": "Belangrikste probleme",
+      "recentResponses": "Onlangse antwoorde"
+    },
+    "empty": {
+      "trend": "Geen antwoorde in hierdie tydperk nie.",
+      "distribution": "Geen antwoorde met graderings in hierdie tydperk nie.",
+      "topIssues": "Geen negatiewe antwoorde in hierdie tydperk nie.",
+      "recentResponses": "Geen antwoorde in hierdie tydperk nie."
+    }
+  },
+  "errors": {
+    "template": {
+      "notFound": "Die opnamesjabloon is nie gevind nie. Dit is moontlik geskrap. Verfris die bladsy en probeer weer."
+    },
+    "trigger": {
+      "notFound": "Die opnamesneller is nie gevind nie. Dit is moontlik geskrap. Verfris die bladsy en probeer weer.",
+      "templateRequired": "Kies ’n bestaande opnamesjabloon voordat u die sneller stoor."
+    },
+    "survey": {
+      "invalidValue": "Een van die gekose opnamewaardes is ongeldig. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Die gekose opnamesjabloon of ’n verwante rekord bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "duplicate": "Daar bestaan reeds ’n opnamerekord met hierdie besonderhede.",
+      "notAllowed": "Een van die opnamewaardes word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte veld in die opname ontbreek.",
+      "missingFieldNamed": "Die verpligte veld “{{field}}” ontbreek in die opname.",
+      "invalidData": "Die opnamedata is ongeldig. Gaan die vorm na en probeer weer."
+    },
+    "options": {
+      "boardsFailed": "Die borde kon nie gelaai word nie.",
+      "statusesFailed": "Die statusse kon nie gelaai word nie.",
+      "prioritiesFailed": "Die prioriteite kon nie gelaai word nie.",
+      "triggerOptionsFailed": "Die opsies vir opnamesnellers kon nie gelaai word nie. Probeer weer."
+    },
+    "response": {
+      "linkInvalidOrUsed": "Hierdie terugvoerskakel is nie meer geldig nie of is reeds gebruik.",
+      "ratingRequired": "Kies ’n gradering uit die beskikbare opsies voordat u die vorm indien.",
+      "linkInvalidOrExpired": "Hierdie terugvoerskakel is ongeldig of het verval.",
+      "ticketInactive": "Hierdie terugvoerskakel is nie meer aan ’n aktiewe ondersteuningskaartjie gekoppel nie. Kontak u tegnikus.",
+      "alreadyCompleted": "Hierdie opname is reeds voltooi.",
+      "missingField": "’n Verpligte terugvoerveld ontbreek.",
+      "missingFieldNamed": "Die verpligte terugvoerveld “{{field}}” ontbreek.",
+      "invalidData": "Die data in u antwoord op die opname is ongeldig. Gaan u terugvoer na en probeer weer.",
+      "answerInvalid": "Gaan u antwoord op “{{field}}” na en probeer weer."
+    },
+    "form": {
+      "ratingMissing": "’n Opnamevorm moet ’n graderingsvraag bevat.",
+      "ratingDuplicated": "’n Opnamevorm mag slegs een graderingsvraag bevat.",
+      "ratingOptional": "Die graderingsvraag word altyd gevra en kan nie opsioneel wees nie.",
+      "ratingConditional": "U kan nie voorwaardes stel vir wanneer die graderingsvraag gewys word nie.",
+      "unsupportedType": "Omdat die antwoordbladsy openbaar is, kan ’n opnamevorm nie ’n vraag van die tipe “{{type}}” bevat nie.",
+      "unsupportedOptionSource": "Omdat die antwoordbladsy openbaar is, kan ’n opnamevorm nie antwoordopsies uit u organisasie se data haal nie.",
+      "permission": "U het nie toestemming om opnamevorms te bestuur nie.",
+      "invalid": "Hierdie opnamevorm is ongeldig. Gaan die vrae na en probeer weer."
+    }
+  }
+}

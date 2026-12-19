@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getAllContactsMock = vi.fn();
 const getAllClientsMock = vi.fn();
+const loadContactsPageMock = vi.fn();
 const loadMspInteractionsPageDataMock = vi.fn();
 
 function ContactsLayoutMock() {
@@ -15,9 +16,22 @@ function InteractionsPageWorkspaceMock() {
   return null;
 }
 
+function DirectoryListProvidersMock({ children }: { children: React.ReactNode }) {
+  return children;
+}
+
 vi.mock('@alga-psa/clients/actions', () => ({
   getAllContacts: getAllContactsMock,
   getAllClients: getAllClientsMock,
+  loadContactsPage: loadContactsPageMock,
+}));
+
+vi.mock('server/src/app/msp/_components/DirectoryListProviders', () => ({
+  default: DirectoryListProvidersMock,
+}));
+
+vi.mock('@alga-psa/msp-composition/tickets/registerSlaIntegration', () => ({
+  registerSlaIntegration: vi.fn(),
 }));
 
 vi.mock('@alga-psa/clients', () => ({
@@ -73,14 +87,22 @@ describe('MSP contacts and interactions page composition', () => {
     });
   });
 
-  it('keeps the contacts route focused on the deduplicated contact list', async () => {
-    const result = await ContactsPage();
+  it('keeps the contacts route on the paged directory read, forwarding the requested view', async () => {
+    const initialPage = { page: { contacts: [contacts[0], contacts[2]] } };
+    loadContactsPageMock.mockResolvedValue(initialPage);
 
-    expect(result.type).toBe(ContactsLayoutMock);
-    expect(result.props).toEqual({
-      uniqueContacts: [contacts[1], contacts[2]],
-    });
-    expect(getAllContactsMock).toHaveBeenCalledWith('all');
+    const page = await ContactsPage({ searchParams: Promise.resolve({ view: ['view-1', 'view-2'] }) });
+    // The route streams the list behind a Suspense boundary; render its async content directly.
+    const content = page.props.children;
+    const providers = await content.type(content.props);
+    const layout = providers.props.children;
+
+    expect(providers.type).toBe(DirectoryListProvidersMock);
+    expect(layout.type).toBe(ContactsLayoutMock);
+    expect(layout.props).toEqual({ uniqueContacts: initialPage.page.contacts, initialPage });
+    expect(loadContactsPageMock).toHaveBeenCalledWith('view-1');
+    // The whole-directory read the route used to make is gone, and the route stays off the interactions data.
+    expect(getAllContactsMock).not.toHaveBeenCalled();
     expect(getAllClientsMock).not.toHaveBeenCalled();
     expect(loadMspInteractionsPageDataMock).not.toHaveBeenCalled();
   });

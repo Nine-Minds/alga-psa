@@ -30,6 +30,7 @@ import { buildQuoteReviewLink, canBuildQuoteReviewLink } from '../lib/quoteRevie
 import { mint as mintQuoteAccessLink, revoke as revokeQuoteAccessLinks } from '../services/quoteAccessLinks';
 import { createQuoteItemSchema, createQuoteSchema, updateQuoteItemSchema, updateQuoteSchema } from '../schemas/quoteSchemas';
 import { buildQuoteConversionPreview, convertQuoteToDraftContract, convertQuoteToDraftContractAndInvoice, convertQuoteToDraftInvoice, convertQuoteToDraftSalesOrder, createPDFGenerationService } from '../services';
+import { loadQuoteExternalSource } from '../services/orderedQuoteImport/mappingRepository';
 import {
   BuiltinAuthorizationKernelProvider,
   BundleAuthorizationKernelProvider,
@@ -86,6 +87,8 @@ export type CreateQuoteFromTemplateItemInput = Partial<
   local_id: string;
   description: string;
   quantity: number;
+  /** Distinguishes a missing applicable catalog rate from an explicit zero. */
+  needs_price?: boolean;
 };
 
 type CreateQuoteFromTemplateInput = Pick<CreateQuoteInput, 'client_id' | 'quote_date' | 'valid_until'>
@@ -239,6 +242,9 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
   }
   if (dbError?.code === '23514') {
     return actionError('One of the quote values is not allowed. Please review the form and try again.', 'msp/quotes:errors.quote.notAllowed');
+  }
+  if (error instanceof Error && error.message.startsWith('Set an explicit ')) {
+    return actionError(error.message, 'msp/quotes:errors.quote.priceRequired');
   }
 
   return null;
@@ -1022,6 +1028,8 @@ export const getQuote = withAuth(async (
     // Non-blocking
   }
 
+  quote.external_source = await loadQuoteExternalSource(knex, tenant, quote.quote_id);
+
   return quote;
 });
 
@@ -1370,6 +1378,10 @@ async function createDraftItemsOnQuote(
     resolveLocationId: (locationId?: string | null) => string | null;
   }
 ): Promise<void> {
+  const unresolved = draftItems.find((item) => item.needs_price === true);
+  if (unresolved) {
+    throw new Error(`Set an explicit ${unresolved.service_name ?? 'item'} price in the quote currency before saving. Enter 0 if zero is intentional.`);
+  }
   const localToNew = new Map<string, string>();
   const displayOrderByLocalId = new Map<string, number>();
   draftItems.forEach((item, index) => displayOrderByLocalId.set(item.local_id, index));
@@ -1437,6 +1449,11 @@ export const createQuoteFromTemplate = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
+
+  const unresolvedPrice = input.items?.find((item) => item.needs_price === true);
+  if (unresolvedPrice) {
+    throw new Error(`Set an explicit ${unresolvedPrice.service_name ?? 'item'} price in the quote currency before saving. Enter 0 if zero is intentional.`);
+  }
 
   return await withTransaction(knex, async (trx) => {
     const template = await assertQuoteReadAllowedForMutation(

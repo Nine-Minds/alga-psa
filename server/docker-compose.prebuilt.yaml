@@ -67,6 +67,16 @@ x-common-config: &common-config
     NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL:?Set NEXT_PUBLIC_BASE_URL to the public application URL}
     NEXTAUTH_SESSION_EXPIRES: ${NEXTAUTH_SESSION_EXPIRES}
 
+    # Secret providers: key-only environment entry passes through a value
+    # injected into the Compose process by the deployment secret manager.
+    SECRET_READ_CHAIN: ${SECRET_READ_CHAIN:-env,filesystem}
+    SECRET_ENV_PREFIX: ${SECRET_ENV_PREFIX:-}
+    VAULT_ADDR: ${VAULT_ADDR:-}
+    VAULT_TOKEN: ${VAULT_TOKEN:-}
+    VAULT_APP_SECRET_PATH: ${VAULT_APP_SECRET_PATH:-}
+    VAULT_TENANT_SECRET_PATH_TEMPLATE: ${VAULT_TENANT_SECRET_PATH_TEMPLATE:-}
+    OAUTH_STATE_SIGNING_KEY:
+
     # ---- DEPLOY INFO  ----
     EXPOSE_SERVER_PORT: ${EXPOSE_SERVER_PORT}
 

@@ -1,0 +1,101 @@
+{
+  "catalog": {
+    "title": "Diensversoeke",
+    "description": "Dien die ingevulde versoekvorm in. Ons sorg vir die res.",
+    "myRequests": "My versoeke",
+    "empty": "Daar is tans geen dienste wat u kan aanvra nie.",
+    "fallbackCategory": "Diens",
+    "noDescription": "Geen beskrywing verskaf nie",
+    "newRequestHeading": "Dien ’n nuwe versoek in"
+  },
+  "detail": {
+    "submitted": "Versoek ingedien",
+    "unableToSubmit": "Die versoek kon nie ingedien word nie.",
+    "formTitle": "Versoekvorm",
+    "noFields": "Geen velde is opgestel nie.",
+    "selectOption": "Kies ’n opsie",
+    "datePlaceholder": "Kies datum",
+    "optionLabel": "Opsie {{index}}",
+    "submit": "Dien versoek in",
+    "requiredField": "Hierdie veld is verpligtend.",
+    "validation": {
+      "type": "Hierdie antwoord is nie in die verwagte formaat nie.",
+      "pattern": "Hierdie antwoord is nie in die verwagte formaat nie.",
+      "minLength": "Die aantal karakters moet minstens {{minLength}} wees.",
+      "maxLength": "Die aantal karakters moet hoogstens {{maxLength}} wees.",
+      "min": "Voer {{min}} of meer in.",
+      "max": "Voer {{max}} of minder in.",
+      "minDate": "Kies {{minDate}} of ’n latere datum.",
+      "maxDate": "Kies {{maxDate}} of ’n vroeëre datum.",
+      "minSelected": "Kies minstens {{minSelected}}.",
+      "maxSelected": "Kies hoogstens {{maxSelected}}.",
+      "equipment": "Hierdie item is nie meer beskikbaar om aan te vra nie."
+    },
+    "unsupportedField": "Hierdie vraag is nie beskikbaar nie.",
+    "equipment": {
+      "none": "Niks is beskikbaar om aan te vra nie.",
+      "available": "Beskikbaar",
+      "unavailable": "Nie beskikbaar nie",
+      "availableCount": "{{quantity}} beskikbaar"
+    }
+  },
+  "myRequests": {
+    "title": "My versoeke",
+    "browseServices": "Blaai deur dienste",
+    "empty": "U het nog geen diensversoeke ingedien nie.",
+    "columns": {
+      "request": "Versoek",
+      "submitted": "Ingedien",
+      "status": "Status",
+      "details": "Besonderhede",
+      "ticket": "Ondersteuningskaartjie"
+    },
+    "view": "Bekyk",
+    "unknownDate": "Onbekend",
+    "statuses": {
+      "pending": "Hangende",
+      "succeeded": "Suksesvol",
+      "failed": "Misluk",
+      "cancelled": "Gekanselleer"
+    },
+    "noTicket": "Geen ondersteuningskaartjie"
+  },
+  "submissionDetail": {
+    "backToMyRequests": "Terug na my versoeke",
+    "statusSection": "Status",
+    "submittedAt": "Ingedien: {{date}}",
+    "submittedAnswersTitle": "Ingediende antwoorde",
+    "noResponse": "Geen antwoord",
+    "attachmentsTitle": "Aanhegsels",
+    "noAttachments": "Geen aanhegsels is ingesluit nie.",
+    "fileTypeLabel": "Tipe: {{mime}}",
+    "historyTitle": "Geskiedenis",
+    "historyEmpty": "Daar is nog geen gebeurtenisse aangeteken nie.",
+    "historyActor": "deur {{actor}}",
+    "historyOperations": {
+      "service_request_submission_created": "Versoek ingedien",
+      "service_request_submission_execution_succeeded": "Versoek suksesvol verwerk",
+      "service_request_submission_execution_failed": "Verwerking van die versoek het misluk",
+      "service_request_submission_cancelled": "Versoek gekanselleer"
+    },
+    "unnamedAttachment": "Aanhegsel",
+    "lookupUnavailable": "(nie meer beskikbaar nie)"
+  },
+  "recent": {
+    "title": "U onlangse versoeke",
+    "viewAll": "Bekyk alles",
+    "empty": "U het nog geen versoeke ingedien nie.",
+    "ticket": "Ondersteuningskaartjie #{{number}}",
+    "noTicket": "Nog geen ondersteuningskaartjie nie"
+  },
+  "myRequestsAll": {
+    "title": "U versoeke"
+  },
+  "submittedBanner": {
+    "summary": "{{requestName}}, op {{date}} ingedien"
+  },
+  "ticketReference": {
+    "label": "Ondersteuningskaartjie",
+    "viewTicket": "Bekyk ondersteuningskaartjie"
+  }
+}

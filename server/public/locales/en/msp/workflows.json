@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "The selected interaction type is unavailable. Choose another type.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "the contract's renewal decision date",
         "contractEnd": "the contract's end date",
         "warrantyEnd": "the asset's warranty end date",
+        "licenseExpiration": "the license's expiration date (or its reminder date)",
         "maintenanceDue": "the asset maintenance due date",
+        "checkinDue": "the asset's expected check-in date",
         "ticketDueDate": "the ticket's due date",
         "ticketStatusAge": "the day the ticket reaches the number of days in status"
       }
@@ -799,7 +802,9 @@
       "dateSourceRenewal": "Contract renewal decision date",
       "dateSourceContractEnd": "Contract end date",
       "dateSourceWarranty": "Asset warranty end",
+      "dateSourceLicenseExpiration": "License expiration",
       "dateSourceMaintenanceDue": "Asset maintenance due",
+      "dateSourceCheckinDue": "Asset check-in due",
       "dateOffset": "Days",
       "dateDirection": "Timing",
       "before": "Before",
@@ -1047,6 +1052,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pause or Resume Asset Maintenance",
         "description": "Pause or resume a maintenance plan."
+      },
+      "assets.find": {
+        "label": "Find Assets",
+        "description": "Select the devices matching a condition — pending patches, failed patches, agent status, stale check-in, reboot age, warranty, disk utilisation or antivirus status."
       }
     },
     "validation": {
@@ -1166,6 +1175,10 @@
           "label": "Ticket",
           "description": "Ticket actions"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Select the devices matching a condition, such as pending patches or a stale check-in."
+        },
         "contact": {
           "label": "Contact",
           "description": "Contact actions"
@@ -1194,6 +1207,10 @@
           "label": "CRM",
           "description": "CRM actions"
         },
+        "activities": {
+          "label": "Activities",
+          "description": "Resolve user activity groups and file activities like tickets into them."
+        },
         "transform": {
           "label": "Transform",
           "description": "Transform actions"
@@ -1209,6 +1226,10 @@
         "maintenance": {
           "label": "Maintenance",
           "description": "Find asset maintenance, create linked tickets, complete or skip occurrences, and pause or resume plans."
+        },
+        "tags": {
+          "label": "Tags",
+          "description": "Add or remove tags on tickets, clients, contacts, and other taggable records."
         }
       },
       "noMatches": {
@@ -1458,7 +1479,6 @@
         "not_contains_ci": "does not contain, ignoring case",
         "starts_with": "starts with",
         "ends_with": "ends with",
-        "not_contains": "does not contain",
         "not_starts_with": "does not start with",
         "not_ends_with": "does not end with",
         "is_empty": "is empty",

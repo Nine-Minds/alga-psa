@@ -365,6 +365,7 @@
     "updatedAtBy": "Aggiornato {{time}} da {{name}}",
     "byName": "da {{name}}",
     "openInNewTab": "Apri in una nuova scheda",
+    "openFullTicketInNewTab": "Apri il ticket completo in una nuova scheda",
     "actions": "Azioni",
     "linkedAssets": "Asset collegati",
     "assetName": "Nome",
@@ -651,6 +652,7 @@
     "clientPortal": "Creato tramite Portale Clienti",
     "inboundEmail": "Creato tramite e-mail in entrata",
     "api": "Creato tramite API",
+    "import": "Creato tramite importazione",
     "other": "Creato tramite altra origine",
     "recurring": "Creato da pianificazione ricorrente"
   },
@@ -2433,7 +2435,9 @@
       "projectTasks": "Attività di progetto",
       "timeAndBilling": "Tempo e fatturazione",
       "useContactLocation": "Usa la sede del contatto",
-      "remote": "Remota"
+      "remote": "Remota",
+      "contactPhone": "Telefono del contatto",
+      "clientPhone": "Telefono del cliente"
     },
     "timeline": {
       "subtitle": "Risposte, tempo e modifiche di sistema in un unico posto",
@@ -2694,6 +2698,7 @@
       "definitionNotFound": "Ticket ricorrente non trovato",
       "unknownTitleTokens": "Token del titolo sconosciuti: {{tokens}}. Token disponibili: {{available}}",
       "subcategoryNeedsCategory": "Una sottocategoria richiede una categoria",
+      "skipNeedsAssetRule": "Saltare quando nessun dispositivo corrisponde richiede una regola degli asset; senza di essa ogni occorrenza verrebbe saltata.",
       "definitionArchived": "I ticket ricorrenti archiviati sono di sola lettura",
       "clientAlreadyAdded": "Questo cliente fa già parte di questo ticket ricorrente",
       "invalidReferences": "{{problems}}"
@@ -2730,7 +2735,8 @@
       "schedule": "Pianificazione",
       "behaviour": "Comportamento",
       "overrides": "Sostituzioni per questa pianificazione",
-      "dispatch": "Assegnazione"
+      "dispatch": "Assegnazione",
+      "assets": "Asset"
     },
     "fields": {
       "board": "Bacheca",
@@ -2764,7 +2770,9 @@
       "empty": "Non è stato ancora generato nulla.",
       "reasons": {
         "clientInactive": "Il cliente era inattivo",
-        "previousOpen": "Il ticket {{number}} dell'occorrenza precedente è ancora aperto"
+        "previousOpen": "Il ticket {{number}} dell'occorrenza precedente è ancora aperto",
+        "noMatchingAssets": "Nessun dispositivo corrispondeva alla regola degli asset di questo cliente",
+        "invalidAssetRule": "Non è stato possibile leggere la regola degli asset; modifica gli asset della pianificazione: {{detail}}"
       },
       "status": {
         "created": "Creato",
@@ -2953,6 +2961,61 @@
     },
     "overridesSection": {
       "intro": "Lascia disattivato un gruppo per usare il modello. Ogni cliente può sostituirli di nuovo."
+    },
+    "assetRule": {
+      "intro": "L'elenco di asset di ogni cliente viene sempre collegato. Una regola aggiunge i dispositivi che la soddisfano, calcolati per quel cliente al momento della creazione del ticket: per esempio i dispositivi con aggiornamenti in attesa, per un ticket mensile di revisione delle patch. I dispositivi inattivi o dismessi non vengono mai selezionati.",
+      "enable": "Collega gli asset con una regola",
+      "enableHelp": "Senza alcuna condizione attiva viene collegato ogni dispositivo in servizio del cliente (fino a 500).",
+      "allMustHold": "Ogni condizione che attivi deve essere soddisfatta perché un dispositivo venga collegato. Un dispositivo che non riporta nulla per una condizione non la soddisfa mai.",
+      "skipWhenNone": "Salta l'occorrenza quando nessun dispositivo corrisponde",
+      "skipWhenNoneHelp": "L'occorrenza viene registrata come saltata, con il motivo, invece di creare un ticket. Decide la regola: un'occorrenza viene saltata quando la regola non trova nulla, anche per un cliente il cui elenco di asset non è vuoto.",
+      "antivirusHelp": "La corrispondenza ignora maiuscole e minuscole. AlgaPSA memorizza {{known}}, ma se un fornitore riporta un proprio termine questo viene memorizzato così com'è arrivato.",
+      "conditions": {
+        "pendingPatches": "Patch in attesa, almeno",
+        "notSeenForDays": "Non visto dall'RMM da più di (giorni)",
+        "lastRebootOlderThanDays": "Ultimo riavvio più vecchio di (giorni)",
+        "warrantyEndsWithinDays": "La garanzia termina entro (giorni)",
+        "diskUtilization": "Utilizzo del disco, almeno (%)",
+        "failedPatches": "Patch non riuscite",
+        "agentStatus": "Stato dell'agente RMM",
+        "antivirusStatus": "Lo stato dell'antivirus è",
+        "assetTypes": "Solo questi tipi di asset",
+        "rmmManaged": "Solo dispositivi con agente RMM"
+      },
+      "failedPatches": {
+        "some": "Riporta patch non riuscite",
+        "none": "Riporta zero patch non riuscite"
+      },
+      "rmmManaged": {
+        "managed": "Solo dispositivi gestiti via RMM",
+        "unmanaged": "Solo dispositivi senza agente RMM"
+      },
+      "preview": {
+        "heading": "Dispositivi che ora soddisfano la regola degli asset",
+        "note": "Viene ricalcolato per ogni cliente quando viene creato il suo ticket, quindi ciò che verrà collegato allora può essere diverso. Vedi solo i dispositivi che puoi leggere.",
+        "loading": "Conteggio dei dispositivi corrispondenti…",
+        "count": "Dispositivi che corrispondono ora: {{total}}",
+        "countTruncated": "Dispositivi che corrispondono ora: almeno {{total}}, e ne corrispondono più di quanti ne elenchi questa anteprima",
+        "everyClientNote": "Conteggiato su tutti i clienti, non solo sui clienti di questa pianificazione. La sezione Clienti indica il numero per ogni cliente per cui la pianificazione viene eseguita.",
+        "none": "Ora non corrisponde nessun dispositivo"
+      },
+      "summary": {
+        "pendingPatches": "patch in attesa: {{value}}",
+        "failedPatches": "patch non riuscite: {{value}}",
+        "agentStatus": "agente: {{status}}",
+        "lastSeen": "visto l'ultima volta: {{date}}",
+        "lastReboot": "ultimo riavvio: {{date}}",
+        "warrantyEnds": "fine garanzia: {{date}}",
+        "diskUse": "utilizzo del disco: {{percent}}%",
+        "antivirusStatus": "stato antivirus: {{status}}"
+      },
+      "comment": {
+        "heading": "Dispositivi selezionati dalla regola degli asset di questa pianificazione: {{total}}",
+        "moreLines": "e altri {{total}} collegati a questo ticket",
+        "notLinked": "Corrispondenti ma non collegati, perché l'elenco di asset del cliente occupa già i {{cap}} collegamenti di questo ticket: {{total}}",
+        "moreNotLinked": "e altri {{total}} non collegati",
+        "truncated": "Hanno corrisposto più dispositivi di quanti un ticket possa collegarne ({{cap}}); restringi la regola se anche gli altri richiedono lavoro."
+      }
     }
   },
   "stopwatch": {
@@ -3596,5 +3659,22 @@
     "loading": "Caricamento delle categorie...",
     "loadError": "Impossibile caricare le categorie. Riprova.",
     "retry": "Riprova"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Allegati:",
+    "providerLimit": "Non è stato possibile allegare alcuni file a causa dei limiti del provider email. Scaricali entro un’ora verificando l’indirizzo email che ha ricevuto questo messaggio. Non serve un account del portale clienti.",
+    "downloadPreamble": "Scarica gli allegati entro un’ora (verifica l’indirizzo email del destinatario; non serve un account del portale clienti):",
+    "download": {
+      "title": "Scarica l’allegato",
+      "verifyIntro": "Verifica il tuo indirizzo email per scaricare questo allegato. Non serve un account del portale clienti.",
+      "codeIntro": "Inserisci il codice a sei cifre inviato all’indirizzo email che ha ricevuto il link dell’allegato. Se il codice non arriva entro un minuto, apri di nuovo il link dalla tua email per richiederne un altro.",
+      "emailLabel": "Indirizzo email",
+      "codeLabel": "Codice ricevuto per email",
+      "sendCode": "Invia codice di verifica",
+      "submit": "Scarica",
+      "unavailable": "Il link dell’allegato non è valido, è scaduto oppure non è più disponibile.",
+      "codeEmailSubject": "Il tuo codice per scaricare l’allegato",
+      "codeEmailBody": "Il tuo codice per scaricare l’allegato è {{code}}. Scade tra dieci minuti. Se non l’hai richiesto, ignora questa email."
+    }
   }
 }

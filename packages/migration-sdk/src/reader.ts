@@ -13,8 +13,11 @@ import { createAmpTemporaryDirectory } from './temporary';
 import { extractZipEntry, readZipDirectory, ZipFormatError, type ZipEntry } from './zip';
 
 export class AmpPackageStructureError extends Error {
-  constructor(message: string, readonly code: 'AMP_INVALID_PACKAGE_STRUCTURE' | 'AMP_LIMIT_EXCEEDED' | 'AMP_HASH_MISMATCH' = 'AMP_INVALID_PACKAGE_STRUCTURE') {
+  readonly code: 'AMP_INVALID_PACKAGE_STRUCTURE' | 'AMP_LIMIT_EXCEEDED' | 'AMP_HASH_MISMATCH';
+
+  constructor(message: string, code: 'AMP_INVALID_PACKAGE_STRUCTURE' | 'AMP_LIMIT_EXCEEDED' | 'AMP_HASH_MISMATCH' = 'AMP_INVALID_PACKAGE_STRUCTURE') {
     super(message);
+    this.code = code;
     this.name = 'AmpPackageStructureError';
   }
 }
@@ -175,19 +178,17 @@ export class AmpSqliteReader {
 
   /** Iterate a table in bounded batches. */
   *readRows(table: AmpTable, batchSize = 1000): Generator<Record<string, unknown>> {
-    let offset = 0;
-    for (;;) {
-      const batch = this.readBatch(table, batchSize, offset);
-      if (batch.length === 0) {
-        return;
-      }
-      yield* batch;
-      if (batch.length < batchSize) {
-        return;
-      }
-      offset += batch.length;
-    }
+    this.assertAllowlisted(table);
+    yield* this.db.prepare(`SELECT * FROM ${table} ORDER BY package_record_id`).iterate();
   }
+
+  *readCanonicalRows(table: AmpTable): Generator<Record<string, unknown>> {
+    this.assertAllowlisted(table);
+    yield* this.db.prepare(`SELECT * FROM ${table} ORDER BY amp_sort_key(package_record_id)`).iterate();
+  }
+
+  /** Internal validation queries use spec-owned identifiers, never package SQL. */
+  get validationDatabase(): SqliteDatabase { return this.db; }
 
   /** All rows of a table. Prefer readRows for large tables. */
   allRows(table: AmpTable): Record<string, unknown>[] {

@@ -2,13 +2,11 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from './billingProfiles';
 import {
-  normalizePaymentTerms,
   normalizePreferredPaymentMethod,
-  type PaymentTerms,
   type PreferredPaymentMethod,
-  DEFAULT_PAYMENT_TERMS,
 } from './paymentPreferences';
-import { readTenantDefaultPaymentTerms } from './tenantPaymentTerms';
+import type { PaymentTerm } from './paymentTermRules';
+import { resolveAssignedTerm } from './tenantPaymentTerms';
 
 /**
  * A billing profile's effective billing settings, with client fallback (F087).
@@ -47,7 +45,8 @@ export interface EffectiveBillingIdentity {
    * default, then `DEFAULT_PAYMENT_TERMS`. Never null. Legacy free-text values
    * count as "not set" rather than as an override.
    */
-  paymentTerms: PaymentTerms;
+  paymentTerms: string;
+  paymentTerm?: PaymentTerm;
   /** Which tier `paymentTerms` came from. 'system' = no tenant default either. */
   paymentTermsSource: PaymentTermsSource;
   /**
@@ -106,13 +105,12 @@ export async function resolveEffectiveBillingIdentity(
   const resolvedProfileId =
     billingProfileId ?? (await ensureClientDefaultBillingProfile(knex, tenant, clientId));
 
-  const [profile, client, tenantDefaultTerms] = await Promise.all([
+  const [profile, client] = await Promise.all([
     db
       .table('client_billing_profiles')
       .where({ billing_profile_id: resolvedProfileId })
       .first(...PROFILE_COLUMNS),
     db.table('clients').where({ client_id: clientId }).first(...CLIENT_COLUMNS),
-    readTenantDefaultPaymentTerms(knex, tenant),
   ]);
 
   if (!profile) {
@@ -131,16 +129,8 @@ export async function resolveEffectiveBillingIdentity(
     return clientValue;
   };
 
-  const profileTerms = normalizePaymentTerms(profile.payment_terms);
-  const clientTerms = normalizePaymentTerms(client.payment_terms);
-  const inheritedTerms: PaymentTerms = clientTerms ?? tenantDefaultTerms ?? DEFAULT_PAYMENT_TERMS;
-  const paymentTermsSource: PaymentTermsSource = profileTerms
-    ? 'profile'
-    : clientTerms
-      ? 'client'
-      : tenantDefaultTerms
-        ? 'tenant'
-        : 'system';
+  const { term, source } = await resolveAssignedTerm(knex, tenant, profile.payment_terms, client.payment_terms);
+  if (source === 'profile') overriddenFields.push('payment_terms');
 
   return {
     billingProfileId: resolvedProfileId,
@@ -175,13 +165,9 @@ export async function resolveEffectiveBillingIdentity(
       client.invoice_template_id ?? null,
     ),
     billingCycle: inherit('billing_cycle', profile.billing_cycle, client.billing_cycle ?? null),
-    // Normalized before inheriting: a profile holding legacy free text must
-    // not count as an override, and neither value may reach due-date
-    // calculation or an invoice snapshot unrecognized.
-    // Profile → client → tenant default → system default. Normalized first: a
-    // profile holding legacy free text must not count as an override.
-    paymentTerms: inherit('payment_terms', profileTerms, inheritedTerms),
-    paymentTermsSource,
+    paymentTerms: term.id,
+    paymentTerm: term,
+    paymentTermsSource: source,
     preferredPaymentMethod: inherit(
       'preferred_payment_method',
       normalizePreferredPaymentMethod(profile.preferred_payment_method),

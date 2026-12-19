@@ -6,6 +6,7 @@
  * Legacy client.ts exports are maintained for backward compatibility.
  */
 
+import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { z } from 'zod';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
 import {
@@ -85,7 +86,7 @@ const clientBodySchema = z.object({
   tax_id_number: z.string().optional(),
   notes: z.string().optional(),
   properties: clientPropertiesInputSchema,
-  payment_terms: z.string().optional(),
+  payment_terms: paymentTermAssignmentSchema,
   billing_cycle: z.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']),
   credit_limit: z.number().min(0).optional(),
   default_currency_code: z.string().trim().min(3).max(3).transform((value) => value.toUpperCase()).optional(),
@@ -119,6 +120,7 @@ function rejectClientLocationFields(data: Record<string, unknown>, ctx: z.Refine
 export const createClientSchema = clientBodySchema;
 export const updateClientSchema = createUpdateSchema(clientBodySchema)
   .extend({
+    payment_terms: storedPaymentTermSchema,
     // With is_inactive=true: also deactivate the client's contacts and portal users (default) or
     // leave them active (false). Ignored otherwise; never written to the clients row.
     deactivate_contacts: z.boolean().optional(),
@@ -269,10 +271,10 @@ export const clientStatsResponseSchema = z.object({
   total_clients: z.number(),
   active_clients: z.number(),
   inactive_clients: z.number(),
-  clients_by_billing_cycle: z.record(z.string(), z.number()),
+  clients_by_billing_cycle: z.record(z.string(), z.number()).optional(),
   clients_by_client_type: z.record(z.string(), z.number()),
-  total_credit_balance: z.number(),
-  average_credit_balance: z.number()
+  total_credit_balance: z.number().optional(),
+  average_credit_balance: z.number().optional()
 });
 
 // Export types for TypeScript

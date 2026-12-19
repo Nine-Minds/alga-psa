@@ -3,8 +3,10 @@ import { countLiveCoManagedSeatArrangementsForClient, countLiveCoManagedWorkspac
 import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
   CLIENT_OWNED_MOVE_TABLES,
+  clientColumnOf,
   PROFILE_HISTORY_TABLES,
   evaluateMergeGuards,
   planBillingProfileMoves,
@@ -299,6 +301,7 @@ async function moveClientOwnedRows(
   movedDefaultProfileId: string | null,
   billingStrategy: ClientMergeBillingStrategy = 'source_profile',
 ): Promise<number> {
+  const clientColumn = clientColumnOf(entry);
   if (entry.editionOptional && !(await tableInstalled(trx, entry.table))) return 0;
 
   // FR-F5: `target_default` deliberately leaves the NULLs alone so they inherit
@@ -308,31 +311,31 @@ async function moveClientOwnedRows(
     // because leaving them NULL would re-attribute them to the parent's default
     // the next time the attribution chain ran.
     await scoped(trx, tenant, entry.table)
-      .where({ client_id: sourceClientId })
+      .where({ [clientColumn]: sourceClientId })
       .whereNull('billing_profile_id')
       .update({ billing_profile_id: movedDefaultProfileId });
   }
 
   if (!entry.conflictKeyColumns) {
     return scoped(trx, tenant, entry.table)
-      .where({ client_id: sourceClientId })
-      .update({ client_id: targetClientId });
+      .where({ [clientColumn]: sourceClientId })
+      .update({ [clientColumn]: targetClientId });
   }
 
   const keyColumns = entry.conflictKeyColumns;
   // With no key columns the client is the whole key, so any row on the target
   // collides with any row on the source; they share the empty key.
-  const selectColumns = keyColumns.length > 0 ? keyColumns : ['client_id'];
+  const selectColumns = keyColumns.length > 0 ? keyColumns : [clientColumn];
   const keyOf = (row: Record<string, unknown>) => keyColumns.map((column) => String(row[column])).join('::');
   const whereRow = (row: Record<string, unknown>) => {
-    const where: Record<string, unknown> = { client_id: sourceClientId };
+    const where: Record<string, unknown> = { [clientColumn]: sourceClientId };
     for (const column of keyColumns) where[column] = row[column];
     return where;
   };
 
   const readKeys = async (clientId: string) =>
     (await scoped(trx, tenant, entry.table)
-      .where({ client_id: clientId })
+      .where({ [clientColumn]: clientId })
       .select(...selectColumns)) as Array<Record<string, unknown>>;
 
   const taken = new Set((await readKeys(targetClientId)).map(keyOf));
@@ -348,7 +351,7 @@ async function moveClientOwnedRows(
       continue;
     }
     taken.add(keyOf(row));
-    moved += await scoped(trx, tenant, entry.table).where(whereRow(row)).update({ client_id: targetClientId });
+    moved += await scoped(trx, tenant, entry.table).where(whereRow(row)).update({ [clientColumn]: targetClientId });
   }
 
   return moved;
@@ -700,7 +703,7 @@ export async function previewClientMerge(
   for (const entry of CLIENT_OWNED_MOVE_TABLES) {
     counts[entry.label] = entry.editionOptional && !(await tableInstalled(trx, entry.table))
       ? 0
-      : await countRows(trx, tenant, entry.table, { client_id: source.clientId });
+      : await countRows(trx, tenant, entry.table, { [clientColumnOf(entry)]: source.clientId });
   }
   for (const entry of PROFILE_HISTORY_TABLES) {
     counts[entry.label] = entry.editionOptional && !(await tableInstalled(trx, entry.table))
@@ -1115,6 +1118,56 @@ export async function executeClientMerge(
       movedDefaultProfileId,
       billingStrategy,
     );
+  }
+
+  // F011: Re-key the checkout ledger after contacts, assets, locations, groups,
+  // and stock_units have moved, and transfer open client-held asset checkouts
+  // through the checkout engine so the ledger records source='merge'.
+  if (await tableInstalled(trx, 'checkouts')) {
+    await scoped(trx, tenant, 'checkouts')
+      .where({ client_id: source.clientId })
+      .update({ client_id: target.clientId });
+
+    const openClientAssetCheckouts = (await scoped(trx, tenant, 'checkouts')
+      .where({
+        item_kind: 'asset',
+        holder_kind: 'client',
+        holder_id: source.clientId,
+        state: 'open',
+      })
+      .whereNull('checked_in_at')
+      .select('checkout_id', 'item_id', 'expected_checkin_at', 'checkout_note')) as Array<{
+        checkout_id: string;
+        item_id: string;
+        expected_checkin_at: string | Date | null;
+        checkout_note: string | null;
+      }>;
+
+    for (const row of openClientAssetCheckouts) {
+      await checkOut(
+        trx,
+        tenant,
+        { kind: 'asset', id: row.item_id },
+        { kind: 'client', id: target.clientId },
+        {
+          actorUserId,
+          source: 'merge',
+          transfer: true,
+          expectedCheckinAt: row.expected_checkin_at ?? null,
+          note: row.checkout_note ?? null,
+        },
+      );
+    }
+
+    await scoped(trx, tenant, 'checkouts')
+      .where({
+        holder_kind: 'client',
+        holder_id: source.clientId,
+        state: 'open',
+      })
+      .whereNot({ item_kind: 'asset' })
+      .whereNull('checked_in_at')
+      .update({ holder_id: target.clientId });
   }
 
   const eventOptions = actorUserId ? { actorUserId } : {};

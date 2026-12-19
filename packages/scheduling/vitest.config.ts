@@ -64,6 +64,7 @@ export default defineConfig({
       { find: /^@alga-psa\/authorization(.*)$/, replacement: path.resolve(__dirname, '../authorization/src$1') },
       { find: /^@alga-psa\/auth(.*)$/, replacement: path.resolve(__dirname, '../auth/src$1') },
       { find: /^@alga-psa\/core$/, replacement: path.resolve(__dirname, '../core/src/index.ts') },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
       // The generic core rule below maps subpaths into src/lib, but the
       // "./server" export lives at src/server.ts (mirrors the package's
       // exports map); without this, suites importing scheduleActions fail
@@ -91,6 +92,9 @@ export default defineConfig({
       { find: /^@alga-psa\/workflow-streams$/, replacement: path.resolve(__dirname, '../workflow-streams/src/streams/index.ts') },
       { find: /^@alga-psa\/workflow-streams\/(.*)$/, replacement: path.resolve(__dirname, '../workflow-streams/src/streams/$1') },
       { find: /^@alga-psa\/workflows(.*)$/, replacement: path.resolve(__dirname, '../../ee/packages/workflows/src$1') },
+      // Vitest does not consult the TypeScript path aliases; mirror the OSS
+      // entry selected by the workspace package export.
+      { find: /^@product\/service-principals\/entry$/, replacement: path.resolve(__dirname, '../product-service-principals/oss/entry.ts') },
     ],
   },
 });

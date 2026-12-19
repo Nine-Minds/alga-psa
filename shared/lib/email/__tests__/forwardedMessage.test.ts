@@ -91,6 +91,34 @@ describe('parseForwardedHeaderBlock', () => {
     expect(parseForwardedHeaderBlock(['From: a@b.example', 'Sent: today', 'Body'])).toBeNull();
   });
 
+  it('joins a Gmail-wrapped Subject that continues unindented', () => {
+    const lines = [
+      'From: Dana Whitfield <dana.whitfield@client-a.example>',
+      'Date: Tue, Nov 18, 2025 at 9:14 AM',
+      'Subject: Feature request: native vendor bill export to the accounting system,',
+      'built into the product (timeline request)',
+      'To: Tom Technician <tom@msp.example>',
+      '',
+      'Hello Tom,',
+    ];
+    const block = parseForwardedHeaderBlock(lines);
+    expect(block?.from?.email).toBe('dana.whitfield@client-a.example');
+    expect(block?.subject).toBe(
+      'Feature request: native vendor bill export to the accounting system, built into the product (timeline request)'
+    );
+  });
+
+  it('does not absorb body text once the envelope is complete', () => {
+    const block = parseForwardedHeaderBlock(OUTLOOK.replace('VPN keeps dropping\n\n', 'VPN keeps dropping\n').split('\n'), 3);
+    expect(block?.subject).toBe('VPN keeps dropping');
+  });
+
+  it('reports where the envelope ends so a body that follows directly is kept', () => {
+    const lines = ['From: A <a@x.example>', 'Sent: d', 'To: b@x.example', 'Subject: s', 'First body line', '', 'More'];
+    expect(parseForwardedHeaderBlock(lines)?.endIndex).toBe(4);
+    expect(parseForwardedHeaderBlock([...lines.slice(0, 4), '', 'Body'])?.endIndex).toBe(4);
+  });
+
   it('is not coherent when the first line is not From', () => {
     expect(parseForwardedHeaderBlock(['Subject: x', 'From: a@b.example'])).toBeNull();
   });

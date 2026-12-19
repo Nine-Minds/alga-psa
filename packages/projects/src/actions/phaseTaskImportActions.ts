@@ -1,9 +1,11 @@
 'use server';
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { Knex } from 'knex';
+import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/shared/db';
-import { withAuth } from '@alga-psa/auth';
+import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { unparseCSV } from '@alga-psa/core';
 import { createTagsForEntityWithTransaction } from '@alga-psa/tags/actions/tagActions';
@@ -985,6 +987,10 @@ export const importPhasesAndTasks = withAuth(async (
               project_status_mapping_id: taskStatusMappingId,
             });
 
+            await associateCopiedTaskDescriptionImages(taskTrx, tenant, user, newTask.task_id, {
+              description: taskData.description,
+            }, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
+
             // Apply tags if present (using transaction for atomicity)
             if (taskData.tags.length > 0) {
               const pendingTags = taskData.tags.map(tagText => ({
@@ -1057,7 +1063,24 @@ export const importPhasesAndTasks = withAuth(async (
         } catch (taskError) {
           const errorMessage = taskError instanceof Error ? taskError.message : 'Unknown error';
           const rowRef = taskData.csvRowNumber ? ` (row ${taskData.csvRowNumber})` : '';
-          errors.push(`Failed to create task "${taskData.task_name}"${rowRef}: ${errorMessage}`);
+          const errorKey = errorMessage.startsWith('Permission denied: Cannot share') && errorMessage.includes('description image')
+            ? 'projects:errors.permissions.descriptionImages'
+            : errorMessage === 'A description image is no longer available'
+              ? 'projects:errors.taskImport.imageUnavailable'
+              : ['Phase not found', 'Task not found'].includes(errorMessage)
+                ? 'projects:errors.task.referenceMissing'
+                : 'projects:errors.taskImport.unexpected';
+          console.error('Failed to import task', taskError);
+          const localized = await localizeActionError({
+            actionError: `Failed to create task "${taskData.task_name}"${rowRef}: The task could not be created. Please try again.`,
+            messageKey: taskData.csvRowNumber ? 'projects:errors.taskImport.rowFailed' : 'projects:errors.taskImport.taskFailed',
+            messageParams: {
+              taskName: taskData.task_name,
+              row: taskData.csvRowNumber ?? '',
+              error: { messageKey: errorKey, defaultValue: 'The task could not be created. Please try again.' },
+            },
+          });
+          errors.push(localized.actionError);
         }
       }
     }

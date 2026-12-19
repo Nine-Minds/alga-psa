@@ -17,6 +17,7 @@ const {
   listAvailableTeamsActionsMock,
   getTeamsRuntimeAvailabilityMock,
   verifyTeamsBotRequestMock,
+  loadChatTicketCardContextMock,
   searchTeamsTicketsMock,
   searchTeamsClientsByNameMock,
   listTeamsActiveClientsMock,
@@ -28,6 +29,7 @@ const {
   sendBotActivityMock,
   updateBotActivityMock,
   isBotConnectorConfiguredMock,
+  isTrustedServiceUrlMock,
 } = vi.hoisted(() => ({
   resolveTeamsTenantContextMock: vi.fn(),
   resolveTeamsLinkedUserMock: vi.fn(),
@@ -39,6 +41,7 @@ const {
   listAvailableTeamsActionsMock: vi.fn(),
   getTeamsRuntimeAvailabilityMock: vi.fn(),
   verifyTeamsBotRequestMock: vi.fn(),
+  loadChatTicketCardContextMock: vi.fn(),
   searchTeamsTicketsMock: vi.fn(),
   searchTeamsClientsByNameMock: vi.fn(),
   listTeamsActiveClientsMock: vi.fn(),
@@ -50,6 +53,7 @@ const {
   sendBotActivityMock: vi.fn(),
   updateBotActivityMock: vi.fn(),
   isBotConnectorConfiguredMock: vi.fn(),
+  isTrustedServiceUrlMock: vi.fn(),
 }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotJwtVerifier', () => ({
@@ -94,6 +98,7 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/getTeamsRuntimeAvailability', ()
 }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/teamsPsaData', () => ({
+  loadChatTicketCardContext: loadChatTicketCardContextMock,
   searchTeamsTickets: searchTeamsTicketsMock,
   searchTeamsClientsByName: searchTeamsClientsByNameMock,
   listTeamsActiveClients: listTeamsActiveClientsMock,
@@ -121,7 +126,7 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotConnector', () => {
   }
   return {
     BotConnectorRequestError,
-    isTrustedServiceUrl: () => true,
+    isTrustedServiceUrl: (...args: unknown[]) => isTrustedServiceUrlMock(...args),
     sendBotActivity: sendBotActivityMock,
     updateBotActivity: updateBotActivityMock,
   };
@@ -282,6 +287,7 @@ describe('teamsBotHandler', () => {
     listAvailableTeamsActionsMock.mockResolvedValue(buildFullAvailability());
     getTeamsRuntimeAvailabilityMock.mockResolvedValue(null);
     verifyTeamsBotRequestMock.mockResolvedValue({ status: 'verified', payload: {} });
+    loadChatTicketCardContextMock.mockResolvedValue(null);
     searchTeamsTicketsMock.mockResolvedValue([]);
     searchTeamsClientsByNameMock.mockResolvedValue([]);
     listTeamsActiveClientsMock.mockResolvedValue([]);
@@ -293,6 +299,7 @@ describe('teamsBotHandler', () => {
     sendBotActivityMock.mockResolvedValue({ status: 'sent' });
     updateBotActivityMock.mockResolvedValue({ status: 'sent' });
     isBotConnectorConfiguredMock.mockResolvedValue(false);
+    isTrustedServiceUrlMock.mockReturnValue(true);
     createTenantKnexMock.mockResolvedValue({
       knex: Object.assign(
         vi.fn(() => ({
@@ -2084,5 +2091,1151 @@ describe('teamsBotHandler', () => {
     expect(helpText).not.toContain('my approvals');
     expect(helpText).not.toContain('approve approval');
     expect(helpText).not.toContain('request changes approval');
+  });
+
+  describe('channel install and lifecycle capture (F014 / T007)', () => {
+    it('persists channel reference on channel conversationUpdate without requiring personal_bot, channel_bot, or linked user', async () => {
+      resolveTeamsTenantContextMock.mockResolvedValue({
+        status: 'resolved',
+        tenantId: 'tenant-1',
+        installStatus: 'active',
+        enabledCapabilities: [],
+        appId: 'teams-app-1',
+        botId: 'teams-app-1',
+        microsoftTenantId: 'entra-tenant-1',
+      });
+
+      const activity: TeamsBotActivity = {
+        type: 'conversationUpdate',
+        serviceUrl: 'https://smba.trafficmanager.net/amer/',
+        recipient: { id: '28:bot-app-1', name: 'AlgaPSA' },
+        membersAdded: [{ id: '28:bot-app-1', name: 'AlgaPSA' }],
+        conversation: {
+          id: '19:chan-triage@thread.tacv2',
+          conversationType: 'channel',
+        },
+        channelData: {
+          tenant: { id: 'entra-tenant-1' },
+          team: { id: '19:team-sd@thread.tacv2', aadGroupId: 'group-sd', name: 'Service Desk' },
+          channel: { id: '19:chan-triage@thread.tacv2', name: 'Customer Triage' },
+          eventType: 'teamMemberAdded',
+        },
+      };
+
+      const response = await handleTeamsBotActivity(activity, { tenantIdHint: 'tenant-1' });
+
+      expect(resolveTeamsTenantContextMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requiredCapability: undefined,
+          verifiedSenderMicrosoftTenantId: undefined,
+        })
+      );
+      expect(upsertTeamsConversationReferenceMock).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        activity,
+        channelInstall: true,
+      });
+      expect(resolveTeamsLinkedUserMock).not.toHaveBeenCalled();
+      expect(response.metadata?.commandId).toBe('channel_install');
+      expect(response.metadata?.suppressOutboundReply).toBe(true);
+      expect(response.text).not.toContain('Sign in');
+      expect(response.text).not.toContain('not enabled');
+    });
+
+    it('persists channel reference on installationUpdate (add / add-upgrade) and suppresses noisy outbound connector replies', async () => {
+      isBotConnectorConfiguredMock.mockResolvedValue(true);
+
+      for (const action of ['add', 'add-upgrade', undefined]) {
+        upsertTeamsConversationReferenceMock.mockClear();
+        sendBotActivityMock.mockClear();
+
+        const request = buildConnectorRequest({
+          type: 'installationUpdate',
+          ...(action ? { action } : {}),
+          id: 'install-activity-1',
+          recipient: { id: '28:bot-app-1', name: 'AlgaPSA' },
+          conversation: { id: '19:team-sd@thread.tacv2', conversationType: 'channel' },
+          channelData: {
+            tenant: { id: 'entra-tenant-1' },
+            team: { id: '19:team-sd@thread.tacv2', name: 'Service Desk' },
+          },
+        });
+
+        const httpResponse = await handleTeamsBotActivityRequest(request);
+        expect(httpResponse.status).toBe(200);
+        expect(await httpResponse.json()).toEqual({ status: 'ok' });
+        expect(upsertTeamsConversationReferenceMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            tenantId: 'tenant-1',
+            channelInstall: true,
+          })
+        );
+        expect(sendBotActivityMock).not.toHaveBeenCalled();
+        expect(resolveTeamsLinkedUserMock).not.toHaveBeenCalled();
+      }
+    });
+
+    it('ignores installationUpdate remove/remove-upgrade and pure member-removal conversationUpdate without upserting', async () => {
+      const removalActivities: TeamsBotActivity[] = [
+        {
+          type: 'installationUpdate',
+          action: 'remove',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          conversation: { id: '19:team-sd@thread.tacv2', conversationType: 'channel' },
+          channelData: { tenant: { id: 'entra-tenant-1' }, team: { id: '19:team-sd@thread.tacv2' } },
+        },
+        {
+          type: 'installationUpdate',
+          action: 'remove-upgrade',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          conversation: { id: '19:team-sd@thread.tacv2', conversationType: 'channel' },
+          channelData: { tenant: { id: 'entra-tenant-1' }, team: { id: '19:team-sd@thread.tacv2' } },
+        },
+        {
+          type: 'conversationUpdate',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          recipient: { id: '28:bot-app-1' },
+          membersRemoved: [{ id: '29:member-1' }],
+          conversation: { id: '19:chan-triage@thread.tacv2', conversationType: 'channel' },
+          channelData: {
+            tenant: { id: 'entra-tenant-1' },
+            team: { id: '19:team-sd@thread.tacv2' },
+            eventType: 'teamMemberRemoved',
+          },
+        },
+      ];
+
+      for (const activity of removalActivities) {
+        const response = await handleTeamsBotActivity(activity, { tenantIdHint: 'tenant-1' });
+        expect(response.metadata?.commandId).toBe('channel_lifecycle_ignored');
+        expect(response.metadata?.suppressOutboundReply).toBe(true);
+      }
+
+      expect(upsertTeamsConversationReferenceMock).not.toHaveBeenCalled();
+      expect(resolveTeamsLinkedUserMock).not.toHaveBeenCalled();
+    });
+
+    it('fails closed on untrusted serviceUrl during channel install without writing a reference', async () => {
+      isTrustedServiceUrlMock.mockReturnValue(false);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        const response = await handleTeamsBotActivity(
+          {
+            type: 'installationUpdate',
+            action: 'add',
+            serviceUrl: 'https://attacker.example.com',
+            conversation: { id: '19:team-sd@thread.tacv2', conversationType: 'channel' },
+            channelData: {
+              tenant: { id: 'entra-tenant-1' },
+              team: { id: '19:team-sd@thread.tacv2', name: 'Service Desk' },
+            },
+          },
+          { tenantIdHint: 'tenant-1' }
+        );
+
+        expect(response.metadata?.commandId).toBe('channel_install_rejected');
+        expect(response.metadata?.suppressOutboundReply).toBe(true);
+        expect(upsertTeamsConversationReferenceMock).not.toHaveBeenCalled();
+        expect(warnSpy).toHaveBeenCalled();
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+  });
+
+  describe('proactive ticket card Claim & Acknowledge and Assign picker actions (S16)', () => {
+    function buildCardContext(overrides: Partial<{
+      assignedTo: string | null;
+      assignedToName: string | null;
+    }> = {}) {
+      const assignedTo = overrides.assignedTo ?? 'user-1';
+      const assignedToName = overrides.assignedToName ?? 'Alex Tech';
+      return {
+        ticket: {
+          ticketId: 'ticket-uuid-1',
+          ticketNumber: 'T-501',
+          title: 'VPN gateway down',
+          description: 'Branch office users cannot connect.',
+          boardId: 'board-1',
+          boardName: 'Service Desk',
+          statusId: 'status-new',
+          statusName: 'New',
+          statusIsClosed: false,
+          statusColor: '#2563eb',
+          priorityId: 'prio-high',
+          priorityName: 'High',
+          priorityColor: '#dc2626',
+          clientId: 'client-1',
+          clientName: 'Northwind Traders',
+          contactId: 'contact-1',
+          contactName: 'Jordan Customer',
+          assignedTo,
+          assignedToName,
+          assignedTeamId: null,
+          ticketOrigin: 'inbound_email',
+          source: 'email',
+          enteredAt: '2026-12-09T10:00:00.000Z',
+          updatedAt: '2026-12-09T10:05:00.000Z',
+          isUnassigned: !assignedTo,
+        },
+        statuses: [
+          {
+            statusId: 'status-new',
+            name: 'New',
+            isClosed: false,
+            isDefault: true,
+            color: '#2563eb',
+            orderNumber: 1,
+          },
+        ],
+        assignableTechnicians: [
+          { userId: 'user-1', displayName: 'Alex Tech', email: 'alex@example.test' },
+          { userId: 'user-2', displayName: 'Ben Baker', email: 'ben@example.test' },
+        ],
+      };
+    }
+
+    it('executes Claim & Acknowledge (including mobile string "true" flags) in channel_bot-only scope and refreshes card in place without actorUser narrowing', async () => {
+      resolveTeamsTenantContextMock.mockResolvedValue({
+        status: 'resolved',
+        tenantId: 'tenant-1',
+        installStatus: 'active',
+        enabledCapabilities: ['channel_bot'],
+        appId: 'teams-app-1',
+        botId: 'teams-app-1',
+        microsoftTenantId: 'entra-tenant-1',
+      });
+      getTeamsIntegrationExecutionStateMock.mockResolvedValue({
+        selectedProfileId: 'profile-1',
+        installStatus: 'active',
+        enabledCapabilities: ['channel_bot'],
+        allowedActions: ['assign_ticket', 'change_status', 'add_note', 'reply_to_contact'],
+        appId: 'teams-app-1',
+        packageMetadata: { baseUrl: 'https://psa.example.test' },
+      });
+      executeTeamsActionMock.mockResolvedValue(
+        buildActionSuccess('assign_ticket', {
+          operation: 'mutation',
+          target: {
+            entityType: 'ticket',
+            id: 'ticket-uuid-1',
+            destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+          },
+          summary: { title: 'Ticket assigned', text: 'Ticket T-501 was reassigned successfully.' },
+        })
+      );
+      loadChatTicketCardContextMock.mockResolvedValue(buildCardContext());
+
+      const response = await handleTeamsBotActivity(
+        {
+          type: 'invoke',
+          id: 'submit-claim-1',
+          replyToId: 'orig-channel-card-1',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          from: { aadObjectId: 'aad-user-1' },
+          conversation: {
+            id: '19:triage-channel@thread.tacv2;messageid=1733610000000',
+            conversationType: 'channel',
+          },
+          channelData: { tenant: { id: 'entra-tenant-1' } },
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            onlyIfUnassigned: 'true',
+            claimSelf: 'true',
+            idempotencyKey: 'dedupe-1:claim',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(resolveTeamsTenantContextMock).toHaveBeenCalledWith(
+        expect.objectContaining({ requiredCapability: undefined })
+      );
+      expect(executeTeamsActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actionId: 'assign_ticket',
+          surface: 'bot',
+          surfaceCapability: 'channel_bot',
+          idempotencyKey: 'dedupe-1:claim',
+          input: {
+            ticketId: 'ticket-uuid-1',
+            assigneeId: 'user-1',
+            onlyIfUnassigned: true,
+          },
+        })
+      );
+      expect(loadChatTicketCardContextMock).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        ticketId: 'ticket-uuid-1',
+      });
+      expect(response.replaceActivityId).toBe('orig-channel-card-1');
+
+      const card = response.adaptiveAttachments?.[0]?.content;
+      expect(card?.version).toBe('1.5');
+      const cardJson = JSON.stringify(card);
+      expect(cardJson).toContain('Assigned & acknowledged by Alex Tech');
+      expect(cardJson).toContain('Claimed & acknowledged by Alex Tech');
+      expect(cardJson).not.toContain('Claim & Acknowledge');
+      expect(cardJson).not.toContain('dedupe-1:claim');
+      expect(cardJson).toContain('https://psa.example.test/msp/tickets/ticket-uuid-1');
+    });
+
+    it('executes Assign picker submit in personal scope, passes actorUser to card context, and rejects blank assigneeId without mutating', async () => {
+      const blankResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-dm-card-1',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            assigneeId: '   ',
+            idempotencyKey: 'dedupe-2:assign',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).not.toHaveBeenCalled();
+      expect(blankResponse.replaceActivityId).toBeUndefined();
+      expect(blankResponse.text).toContain('Select a technician');
+
+      executeTeamsActionMock.mockResolvedValue(
+        buildActionSuccess('assign_ticket', {
+          operation: 'mutation',
+          target: {
+            entityType: 'ticket',
+            id: 'ticket-uuid-1',
+            destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+          },
+          summary: { title: 'Ticket assigned', text: 'Ticket T-501 was reassigned successfully.' },
+        })
+      );
+      loadChatTicketCardContextMock.mockResolvedValue(
+        buildCardContext({ assignedTo: 'user-2', assignedToName: 'Ben Baker' })
+      );
+
+      const response = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-dm-card-1',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            assigneeId: '  user-2  ',
+            idempotencyKey: 'dedupe-2:assign',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actionId: 'assign_ticket',
+          surface: 'bot',
+          idempotencyKey: 'dedupe-2:assign',
+          input: {
+            ticketId: 'ticket-uuid-1',
+            assigneeId: 'user-2',
+          },
+        })
+      );
+      expect(executeTeamsActionMock.mock.calls[0][0].surfaceCapability).toBeUndefined();
+      expect(loadChatTicketCardContextMock).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        ticketId: 'ticket-uuid-1',
+        actorUser: expect.objectContaining({ user_id: 'user-1' }),
+      });
+      expect(response.replaceActivityId).toBe('orig-dm-card-1');
+      const cardJson = JSON.stringify(response.adaptiveAttachments?.[0]?.content);
+      expect(cardJson).toContain('Assigned & acknowledged by Ben Baker');
+      expect(cardJson).toContain('Assigned to Ben Baker by Alex Tech');
+    });
+
+    it('returns non-destructive conflict reply with replaceActivityId unset on already_assigned', async () => {
+      executeTeamsActionMock.mockResolvedValue({
+        success: false,
+        actionId: 'assign_ticket',
+        surface: 'bot',
+        operation: 'mutation',
+        error: {
+          code: 'already_assigned',
+          message: 'Ticket T-501 is already assigned to Ben Baker.',
+          remediation: 'Refresh the card to see the current assignee, or use Assign to reassign the ticket.',
+          retryable: false,
+        },
+        warnings: [],
+        metadata: {
+          surface: 'bot',
+          idempotencyKey: 'dedupe-3:claim',
+          idempotentReplay: false,
+          invokingSurface: 'bot',
+          businessOperations: [],
+        },
+      });
+
+      const response = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-3',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            onlyIfUnassigned: true,
+            claimSelf: true,
+            idempotencyKey: 'dedupe-3:claim',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(response.replaceActivityId).toBeUndefined();
+      expect(response.attachments?.[0]?.content.title).toBe('Ticket already claimed');
+      expect(response.attachments?.[0]?.content.text).toContain('Ticket T-501 is already assigned to Ben Baker.');
+      expect(response.attachments?.[0]?.content.text).toContain('Refresh the card');
+    });
+
+    it('falls back gracefully to acknowledged summary card when loadChatTicketCardContext fails', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        executeTeamsActionMock.mockResolvedValue(
+          buildActionSuccess('assign_ticket', {
+            operation: 'mutation',
+            target: {
+              entityType: 'ticket',
+              id: 'ticket-uuid-1',
+              destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+            },
+            summary: { title: 'Ticket assigned', text: 'Ticket T-501 was reassigned successfully.' },
+          })
+        );
+        loadChatTicketCardContextMock.mockRejectedValueOnce(new Error('db read timeout'));
+
+        const response = await handleTeamsBotActivity(
+          {
+            ...buildPersonalMessageActivity(''),
+            replyToId: 'orig-card-4',
+            value: {
+              command: 'bot_card_action',
+              actionId: 'assign_ticket',
+              ticketId: 'ticket-uuid-1',
+              claimSelf: true,
+              onlyIfUnassigned: true,
+              idempotencyKey: 'dedupe-4:claim',
+            },
+          },
+          { tenantIdHint: 'tenant-1' }
+        );
+
+        expect(response.replaceActivityId).toBe('orig-card-4');
+        expect(response.text).toContain('was claimed & acknowledged by Alex Tech');
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('never routes unlinked or client-portal bot_card_action submits into guest intake even when guest_ticket_submission is enabled', async () => {
+      resolveTeamsTenantContextMock.mockResolvedValue({
+        status: 'resolved',
+        tenantId: 'tenant-1',
+        installStatus: 'active',
+        enabledCapabilities: ['personal_bot', 'guest_ticket_submission'],
+        appId: 'teams-app-1',
+        botId: 'teams-app-1',
+        microsoftTenantId: 'entra-tenant-1',
+      });
+      resolveTeamsLinkedUserMock.mockResolvedValue({
+        status: 'unlinked',
+        message: 'Sign in to link your Microsoft account.',
+      });
+
+      const unlinkedResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-5',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            claimSelf: true,
+            onlyIfUnassigned: true,
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(unlinkedResponse.metadata?.commandId).toBe('sign_in');
+      expect(unlinkedResponse.replaceActivityId).toBeUndefined();
+      expect(executeTeamsActionMock).not.toHaveBeenCalled();
+
+      resolveTeamsLinkedUserMock.mockResolvedValue({
+        status: 'linked',
+        tenantId: 'tenant-1',
+        userId: 'client-user-1',
+        userEmail: 'client@customer.test',
+        username: 'client',
+        providerAccountId: 'aad-client-1',
+        matchedBy: 'provider_account_id',
+      });
+      getUserWithRolesMock.mockResolvedValue(buildUser({ user_id: 'client-user-1', user_type: 'client' }));
+
+      const clientResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-6',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'assign_ticket',
+            ticketId: 'ticket-uuid-1',
+            claimSelf: true,
+            onlyIfUnassigned: true,
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(clientResponse.metadata?.commandId).not.toBe('guest_ticket_intake');
+      expect(clientResponse.replaceActivityId).toBeUndefined();
+      expect(clientResponse.attachments?.[0]?.content.title).toBe('Teams sign-in required');
+      expect(executeTeamsActionMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('proactive ticket card Change Status and Add Note / Reply actions (S17)', () => {
+    function buildStatusCommentCardContext(overrides: Partial<{
+      statusId: string;
+      statusName: string;
+      statusIsClosed: boolean;
+    }> = {}) {
+      return {
+        ticket: {
+          ticketId: 'ticket-uuid-1',
+          ticketNumber: 'T-501',
+          title: 'VPN gateway down',
+          description: 'Branch office users cannot connect.',
+          boardId: 'board-1',
+          boardName: 'Service Desk',
+          statusId: overrides.statusId ?? 'status-in-progress',
+          statusName: overrides.statusName ?? 'In Progress',
+          statusIsClosed: overrides.statusIsClosed ?? false,
+          statusColor: '#f59e0b',
+          priorityId: 'prio-high',
+          priorityName: 'High',
+          priorityColor: '#dc2626',
+          clientId: 'client-1',
+          clientName: 'Northwind Traders',
+          contactId: 'contact-1',
+          contactName: 'Jordan Customer',
+          assignedTo: 'user-1',
+          assignedToName: 'Alex Tech',
+          assignedTeamId: null,
+          ticketOrigin: 'inbound_email',
+          source: 'email',
+          enteredAt: '2026-12-09T10:00:00.000Z',
+          updatedAt: '2026-12-09T10:05:00.000Z',
+          isUnassigned: false,
+        },
+        statuses: [
+          {
+            statusId: 'status-new',
+            name: 'New',
+            isClosed: false,
+            isDefault: true,
+            color: '#2563eb',
+            orderNumber: 1,
+          },
+          {
+            statusId: 'status-in-progress',
+            name: 'In Progress',
+            isClosed: false,
+            isDefault: false,
+            color: '#f59e0b',
+            orderNumber: 2,
+          },
+          {
+            statusId: 'status-closed',
+            name: 'Closed',
+            isClosed: true,
+            isDefault: false,
+            color: '#16a34a',
+            orderNumber: 3,
+          },
+        ],
+        assignableTechnicians: [
+          { userId: 'user-1', displayName: 'Alex Tech', email: 'alex@example.test' },
+        ],
+      };
+    }
+
+    it('executes inline change_status in channel_bot-only and personal DM scopes, refreshing card in place', async () => {
+      // Channel-only scope
+      resolveTeamsTenantContextMock.mockResolvedValue({
+        status: 'resolved',
+        tenantId: 'tenant-1',
+        installStatus: 'active',
+        enabledCapabilities: ['channel_bot'],
+        appId: 'teams-app-1',
+        botId: 'teams-app-1',
+        microsoftTenantId: 'entra-tenant-1',
+      });
+      getTeamsIntegrationExecutionStateMock.mockResolvedValue({
+        selectedProfileId: 'profile-1',
+        installStatus: 'active',
+        enabledCapabilities: ['channel_bot'],
+        allowedActions: ['assign_ticket', 'change_status', 'add_note', 'reply_to_contact'],
+        appId: 'teams-app-1',
+        packageMetadata: { baseUrl: 'https://psa.example.test' },
+      });
+      executeTeamsActionMock.mockResolvedValue(
+        buildActionSuccess('change_status', {
+          operation: 'mutation',
+          target: {
+            entityType: 'ticket',
+            id: 'ticket-uuid-1',
+            destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+          },
+          summary: {
+            title: 'Ticket status updated',
+            text: 'Ticket T-501 status was updated to In Progress.',
+          },
+        })
+      );
+      loadChatTicketCardContextMock.mockResolvedValue(buildStatusCommentCardContext());
+
+      const channelResponse = await handleTeamsBotActivity(
+        {
+          type: 'message',
+          id: 'submit-status-ch-1',
+          replyToId: 'orig-channel-card-status',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          from: { aadObjectId: 'aad-user-1' },
+          conversation: {
+            id: '19:triage-channel@thread.tacv2;messageid=1733610000000',
+            conversationType: 'channel',
+          },
+          channelData: { tenant: { id: 'entra-tenant-1' } },
+          value: {
+            command: 'bot_card_action',
+            actionId: 'change_status',
+            ticketId: 'ticket-uuid-1',
+            statusId: 'status-in-progress',
+            idempotencyKey: 'dedupe-status-1:change_status',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actionId: 'change_status',
+          surface: 'bot',
+          surfaceCapability: 'channel_bot',
+          idempotencyKey: 'dedupe-status-1:change_status',
+          input: { ticketId: 'ticket-uuid-1', statusId: 'status-in-progress' },
+        })
+      );
+      expect(loadChatTicketCardContextMock).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        ticketId: 'ticket-uuid-1',
+      });
+      expect(channelResponse.replaceActivityId).toBe('orig-channel-card-status');
+      expect(channelResponse.followUpActivity).toBeUndefined();
+      const channelCardJson = JSON.stringify(channelResponse.adaptiveAttachments?.[0]?.content);
+      expect(channelCardJson).toContain('In Progress');
+      expect(channelCardJson).toContain('Status updated to In Progress by Alex Tech');
+      expect(channelCardJson).not.toContain('dedupe-status-1:change_status');
+
+      // Personal DM scope passes actorUser and omits surfaceCapability
+      executeTeamsActionMock.mockClear();
+      loadChatTicketCardContextMock.mockClear();
+      resolveTeamsTenantContextMock.mockResolvedValue({
+        status: 'resolved',
+        tenantId: 'tenant-1',
+        installStatus: 'active',
+        enabledCapabilities: ['personal_bot'],
+        appId: 'teams-app-1',
+        botId: 'teams-app-1',
+        microsoftTenantId: 'entra-tenant-1',
+      });
+
+      const dmResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-dm-card-status',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'change_status',
+            ticketId: 'ticket-uuid-1',
+            statusId: 'status-in-progress',
+            idempotencyKey: 'dedupe-status-2:change_status',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock.mock.calls[0][0].surfaceCapability).toBeUndefined();
+      expect(loadChatTicketCardContextMock).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        ticketId: 'ticket-uuid-1',
+        actorUser: expect.objectContaining({ user_id: 'user-1' }),
+      });
+      expect(dmResponse.replaceActivityId).toBe('orig-dm-card-status');
+    });
+
+    it('validates blank statusId and surfaces specific fieldErrors on change_status failure without overwriting the card', async () => {
+      const blankResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-status-blank',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'change_status',
+            ticketId: 'ticket-uuid-1',
+            statusId: '   ',
+            idempotencyKey: 'dedupe-status-blank:change_status',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).not.toHaveBeenCalled();
+      expect(blankResponse.replaceActivityId).toBeUndefined();
+      expect(blankResponse.text).toContain('Select a status');
+
+      // Opaque "Validation failed" message with specific fieldErrors should surface the fieldErrors reason
+      executeTeamsActionMock.mockResolvedValue({
+        success: false,
+        actionId: 'change_status',
+        surface: 'bot',
+        operation: 'mutation',
+        error: {
+          code: 'validation_error',
+          message: 'Validation failed',
+          fieldErrors: {
+            statusId: 'The selected status does not belong to this ticket board.',
+          },
+          remediation: 'Correct the highlighted fields and submit the action again.',
+        },
+        warnings: [],
+        metadata: {
+          surface: 'bot',
+          idempotencyKey: 'dedupe-status-err:change_status',
+          idempotentReplay: false,
+          invokingSurface: 'bot',
+          businessOperations: [],
+        },
+      });
+
+      const failResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-status-err',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'change_status',
+            ticketId: 'ticket-uuid-1',
+            statusId: 'status-other-board',
+            idempotencyKey: 'dedupe-status-err:change_status',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(failResponse.replaceActivityId).toBeUndefined();
+      expect(failResponse.text).toBe('The selected status does not belong to this ticket board.');
+      expect(failResponse.text).not.toBe('Validation failed');
+      expect(failResponse.attachments?.[0]?.content.text).toContain(
+        'The selected status does not belong to this ticket board.'
+      );
+    });
+
+    it('falls back cleanly to renderActionResult with replaceActivityId when loadChatTicketCardContext fails after change_status', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        executeTeamsActionMock.mockResolvedValue(
+          buildActionSuccess('change_status', {
+            operation: 'mutation',
+            target: {
+              entityType: 'ticket',
+              id: 'ticket-uuid-1',
+              destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+            },
+            summary: {
+              title: 'Ticket status updated',
+              text: 'Ticket T-501 status was updated to In Progress.',
+            },
+          })
+        );
+        loadChatTicketCardContextMock.mockRejectedValueOnce(new Error('db read error'));
+
+        const response = await handleTeamsBotActivity(
+          {
+            ...buildPersonalMessageActivity(''),
+            replyToId: 'orig-card-status-fallback',
+            value: {
+              command: 'bot_card_action',
+              actionId: 'change_status',
+              ticketId: 'ticket-uuid-1',
+              statusId: 'status-in-progress',
+              idempotencyKey: 'dedupe-status-fb:change_status',
+            },
+          },
+          { tenantIdHint: 'tenant-1' }
+        );
+
+        expect(response.replaceActivityId).toBe('orig-card-status-fallback');
+        expect(response.text).toContain('Ticket T-501 status was updated to In Progress.');
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('routes inline Add Note (internal) and Reply to Customer (public via add_note or reply_to_contact) directly with card refresh and followUpActivity', async () => {
+      resolveTeamsTenantContextMock.mockResolvedValue({
+        status: 'resolved',
+        tenantId: 'tenant-1',
+        installStatus: 'active',
+        enabledCapabilities: ['channel_bot'],
+        appId: 'teams-app-1',
+        botId: 'teams-app-1',
+        microsoftTenantId: 'entra-tenant-1',
+      });
+      getTeamsIntegrationExecutionStateMock.mockResolvedValue({
+        selectedProfileId: 'profile-1',
+        installStatus: 'active',
+        enabledCapabilities: ['channel_bot'],
+        allowedActions: ['assign_ticket', 'change_status', 'add_note', 'reply_to_contact'],
+        appId: 'teams-app-1',
+        packageMetadata: { baseUrl: 'https://psa.example.test' },
+      });
+      loadChatTicketCardContextMock.mockResolvedValue(buildStatusCommentCardContext());
+
+      // 1. Internal note
+      executeTeamsActionMock.mockResolvedValueOnce(
+        buildActionSuccess('add_note', {
+          operation: 'mutation',
+          target: {
+            entityType: 'ticket',
+            id: 'ticket-uuid-1',
+            destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+          },
+          summary: { title: 'Internal note added', text: 'A new internal note was added to ticket T-501.' },
+        })
+      );
+
+      const noteResponse = await handleTeamsBotActivity(
+        {
+          type: 'message',
+          id: 'submit-note-1',
+          replyToId: 'orig-card-note-1',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          from: { aadObjectId: 'aad-user-1' },
+          conversation: { id: '19:triage@thread.tacv2;messageid=1', conversationType: 'channel' },
+          channelData: { tenant: { id: 'entra-tenant-1' } },
+          value: {
+            command: 'bot_card_action',
+            actionId: 'add_note',
+            ticketId: 'ticket-uuid-1',
+            commentText: 'Restarted IPSec tunnel from firewall console.',
+            commentVisibility: 'internal',
+            idempotencyKey: 'dedupe-note-1:comment',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actionId: 'add_note',
+          surface: 'bot',
+          surfaceCapability: 'channel_bot',
+          idempotencyKey: 'dedupe-note-1:comment',
+          input: { ticketId: 'ticket-uuid-1', note: 'Restarted IPSec tunnel from firewall console.' },
+        })
+      );
+      expect(noteResponse.replaceActivityId).toBe('orig-card-note-1');
+      expect(JSON.stringify(noteResponse.adaptiveAttachments?.[0]?.content)).toContain(
+        'Internal note added by Alex Tech: Restarted IPSec tunnel from firewall console.'
+      );
+      expect(noteResponse.followUpActivity?.text).toContain('Internal note added to ticket T-501 by Alex Tech.');
+
+      // 2. Public reply via actionId: 'add_note' + commentVisibility: 'public'
+      executeTeamsActionMock.mockClear();
+      executeTeamsActionMock.mockResolvedValueOnce(
+        buildActionSuccess('reply_to_contact', {
+          operation: 'mutation',
+          target: {
+            entityType: 'ticket',
+            id: 'ticket-uuid-1',
+            destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+          },
+          summary: { title: 'Reply sent', text: 'A customer-visible reply was added to ticket T-501.' },
+        })
+      );
+
+      const publicViaAddNote = await handleTeamsBotActivity(
+        {
+          type: 'message',
+          id: 'submit-reply-1',
+          replyToId: 'orig-card-reply-1',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          from: { aadObjectId: 'aad-user-1' },
+          conversation: { id: '19:triage@thread.tacv2;messageid=1', conversationType: 'channel' },
+          channelData: { tenant: { id: 'entra-tenant-1' } },
+          value: {
+            command: 'bot_card_action',
+            actionId: 'add_note',
+            ticketId: 'ticket-uuid-1',
+            commentText: 'VPN is restored — please test and confirm.',
+            commentVisibility: 'public',
+            idempotencyKey: 'dedupe-reply-1:comment',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actionId: 'reply_to_contact',
+          surfaceCapability: 'channel_bot',
+          input: { ticketId: 'ticket-uuid-1', reply: 'VPN is restored — please test and confirm.' },
+        })
+      );
+      expect(publicViaAddNote.replaceActivityId).toBe('orig-card-reply-1');
+      expect(JSON.stringify(publicViaAddNote.adaptiveAttachments?.[0]?.content)).toContain(
+        'Customer reply sent by Alex Tech: VPN is restored — please test and confirm.'
+      );
+      expect(publicViaAddNote.followUpActivity?.text).toContain(
+        'Customer reply sent on ticket T-501 by Alex Tech.'
+      );
+
+      // 3. Public reply via explicit actionId: 'reply_to_contact'
+      executeTeamsActionMock.mockClear();
+      executeTeamsActionMock.mockResolvedValueOnce(
+        buildActionSuccess('reply_to_contact', {
+          operation: 'mutation',
+          target: {
+            entityType: 'ticket',
+            id: 'ticket-uuid-1',
+            destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+          },
+          summary: { title: 'Reply sent', text: 'A customer-visible reply was added to ticket T-501.' },
+        })
+      );
+
+      const explicitReply = await handleTeamsBotActivity(
+        {
+          type: 'message',
+          id: 'submit-reply-2',
+          replyToId: 'orig-card-reply-2',
+          serviceUrl: 'https://smba.trafficmanager.net/amer/',
+          from: { aadObjectId: 'aad-user-1' },
+          conversation: { id: '19:triage@thread.tacv2;messageid=1', conversationType: 'channel' },
+          channelData: { tenant: { id: 'entra-tenant-1' } },
+          value: {
+            command: 'bot_card_action',
+            actionId: 'reply_to_contact',
+            ticketId: 'ticket-uuid-1',
+            commentText: 'Following up to confirm VPN connectivity.',
+            commentVisibility: 'public',
+            idempotencyKey: 'dedupe-reply-2:comment',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actionId: 'reply_to_contact',
+          input: { ticketId: 'ticket-uuid-1', reply: 'Following up to confirm VPN connectivity.' },
+        })
+      );
+      expect(explicitReply.replaceActivityId).toBe('orig-card-reply-2');
+      expect(explicitReply.followUpActivity?.text).toContain('Customer reply sent on ticket T-501 by Alex Tech.');
+    });
+
+    it('rejects empty commentText or invalid commentVisibility on inline submits without mutating or sending legacy prompt', async () => {
+      const emptyCommentResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-empty-comment',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'add_note',
+            ticketId: 'ticket-uuid-1',
+            commentText: '   ',
+            commentVisibility: 'internal',
+            idempotencyKey: 'dedupe-empty:comment',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).not.toHaveBeenCalled();
+      expect(emptyCommentResponse.replaceActivityId).toBeUndefined();
+      expect(emptyCommentResponse.followUpActivity).toBeUndefined();
+      expect(emptyCommentResponse.text).toContain('Enter a message');
+      expect(emptyCommentResponse.text).not.toContain('add note ticket-uuid-1:');
+
+      // Missing commentText key on a :comment idempotencyKey also rejects instead of falling back to legacy prompt
+      const missingTextWithSuffix = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-missing-comment',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'add_note',
+            ticketId: 'ticket-uuid-1',
+            idempotencyKey: 'dedupe-missing:comment',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+      expect(executeTeamsActionMock).not.toHaveBeenCalled();
+      expect(missingTextWithSuffix.replaceActivityId).toBeUndefined();
+      expect(missingTextWithSuffix.text).toContain('Enter a message');
+
+      // Invalid visibility
+      const invalidVisibilityResponse = await handleTeamsBotActivity(
+        {
+          ...buildPersonalMessageActivity(''),
+          replyToId: 'orig-card-bad-vis',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'add_note',
+            ticketId: 'ticket-uuid-1',
+            commentText: 'Valid text',
+            commentVisibility: 'external_broadcast',
+            idempotencyKey: 'dedupe-bad-vis:comment',
+          },
+        },
+        { tenantIdHint: 'tenant-1' }
+      );
+
+      expect(executeTeamsActionMock).not.toHaveBeenCalled();
+      expect(invalidVisibilityResponse.replaceActivityId).toBeUndefined();
+      expect(invalidVisibilityResponse.text).toContain('Internal Note or Reply to Customer');
+    });
+
+    it('delivers updateBotActivity before followUpActivity, strips followUpActivity from wire payloads, avoids duplicate on update failure, and swallows followUpActivity errors', async () => {
+      isBotConnectorConfiguredMock.mockResolvedValue(true);
+      loadChatTicketCardContextMock.mockResolvedValue(buildStatusCommentCardContext());
+      executeTeamsActionMock.mockResolvedValue(
+        buildActionSuccess('add_note', {
+          operation: 'mutation',
+          target: {
+            entityType: 'ticket',
+            id: 'ticket-uuid-1',
+            destination: { type: 'ticket', ticketId: 'ticket-uuid-1' },
+          },
+          summary: { title: 'Internal note added', text: 'A new internal note was added to ticket T-501.' },
+        })
+      );
+
+      // 1. Happy path: PUT (updateBotActivity) first, then POST (sendBotActivity) for followUpActivity
+      const callOrder: string[] = [];
+      updateBotActivityMock.mockImplementation(async () => {
+        callOrder.push('update');
+        return { status: 'sent' };
+      });
+      sendBotActivityMock.mockImplementation(async () => {
+        callOrder.push('send');
+        return { status: 'sent' };
+      });
+
+      const okRes = await handleTeamsBotActivityRequest(
+        buildConnectorRequest({
+          ...buildPersonalMessageActivity(''),
+          id: 'submit-comment-wire-1',
+          replyToId: 'orig-card-wire-1',
+          value: {
+            command: 'bot_card_action',
+            actionId: 'add_note',
+            ticketId: 'ticket-uuid-1',
+            commentText: 'Checked routing tables.',
+            commentVisibility: 'internal',
+            idempotencyKey: 'dedupe-wire-1:comment',
+          },
+        })
+      );
+
+      expect(okRes.status).toBe(200);
+      expect(callOrder).toEqual(['update', 'send']);
+      expect(updateBotActivityMock).toHaveBeenCalledTimes(1);
+      expect(sendBotActivityMock).toHaveBeenCalledTimes(1);
+      // Wire activity must NOT leak internal followUpActivity or replaceActivityId fields
+      const updatedWireActivity = updateBotActivityMock.mock.calls[0][0].activity as Record<string, unknown>;
+      expect(updatedWireActivity.followUpActivity).toBeUndefined();
+      expect(updatedWireActivity.replaceActivityId).toBeUndefined();
+      const followUpWireActivity = sendBotActivityMock.mock.calls[0][0].activity as Record<string, unknown>;
+      expect(followUpWireActivity.text).toContain('Internal note added to ticket T-501 by Alex Tech.');
+      expect(followUpWireActivity.followUpActivity).toBeUndefined();
+
+      // 2. When updateBotActivity fails: fallback reply notifies user ONCE (no duplicate followUpActivity)
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        updateBotActivityMock.mockReset();
+        sendBotActivityMock.mockReset();
+        updateBotActivityMock.mockRejectedValueOnce(await connectorError('Activity not found', 404));
+        sendBotActivityMock.mockResolvedValue({ status: 'sent' });
+
+        const fallbackRes = await handleTeamsBotActivityRequest(
+          buildConnectorRequest({
+            ...buildPersonalMessageActivity(''),
+            id: 'submit-comment-wire-2',
+            replyToId: 'deleted-card-wire-2',
+            value: {
+              command: 'bot_card_action',
+              actionId: 'add_note',
+              ticketId: 'ticket-uuid-1',
+              commentText: 'Checked routing tables again.',
+              commentVisibility: 'internal',
+              idempotencyKey: 'dedupe-wire-2:comment',
+            },
+          })
+        );
+
+        expect(fallbackRes.status).toBe(200);
+        expect(updateBotActivityMock).toHaveBeenCalledTimes(1);
+        expect(sendBotActivityMock).toHaveBeenCalledTimes(1);
+
+        // 3. When followUpActivity send throws: log and swallow so webhook still returns 200
+        updateBotActivityMock.mockReset();
+        sendBotActivityMock.mockReset();
+        updateBotActivityMock.mockResolvedValue({ status: 'sent' });
+        sendBotActivityMock.mockRejectedValueOnce(new Error('transient thread reply error'));
+
+        const followUpFailRes = await handleTeamsBotActivityRequest(
+          buildConnectorRequest({
+            ...buildPersonalMessageActivity(''),
+            id: 'submit-comment-wire-3',
+            replyToId: 'orig-card-wire-3',
+            value: {
+              command: 'bot_card_action',
+              actionId: 'add_note',
+              ticketId: 'ticket-uuid-1',
+              commentText: 'Final check complete.',
+              commentVisibility: 'internal',
+              idempotencyKey: 'dedupe-wire-3:comment',
+            },
+          })
+        );
+
+        expect(followUpFailRes.status).toBe(200);
+        expect(updateBotActivityMock).toHaveBeenCalledTimes(1);
+        expect(sendBotActivityMock).toHaveBeenCalledTimes(1);
+        expect(warnSpy).toHaveBeenCalledWith(
+          '[teams-bot] failed to send follow-up confirmation reply',
+          expect.objectContaining({ error: 'transient thread reply error' })
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
   });
 });

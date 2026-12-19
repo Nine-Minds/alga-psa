@@ -16,17 +16,20 @@ describe('conversation reader to Grid timeline', () => {
     const queries: CapturedKnexQuery[] = [];
     // Opposing IDs expose accidental ties caused by the pg Date parser.
     const source = [
-      { comment_id: 'z-earlier', created_at: '2026-06-01T10:00:00.123100Z' },
-      { comment_id: 'a-later', created_at: '2026-06-01T10:00:00.123900Z' },
+      { comment_id: 'z-earlier', created_at: new Date('2026-06-01T10:00:00.123Z'), created_at_iso: '2026-06-01T10:00:00.123100Z' },
+      { comment_id: 'a-later', created_at: new Date('2026-06-01T10:00:00.123Z'), created_at_iso: '2026-06-01T10:00:00.123900Z' },
     ];
     const db = recordingKnex(queries, () => ({ command: 'SELECT', rows: source.map(row => ({ ...row })) }));
     try {
       const comments = await Comment.getAllbyTicketId(db, 'tenant-1', 'ticket-1');
-      expect(comments.map(comment => comment.created_at)).toEqual(source.map(row => row.created_at));
+      expect(comments.map(comment => comment.created_at)).toEqual(source.map(row => row.created_at_iso));
+      expect(comments.every(comment => !('created_at_iso' in comment))).toBe(true);
       // The text projection prevents pg from converting the value to a Date
-      // before it reaches either the initial conversation load or a refresh.
+      // before it reaches either the initial conversation load or a refresh,
+      // using a distinct alias so Citus does not see duplicate `created_at` columns.
       expect(queries).toHaveLength(1);
-      expect(queries[0].sql).toContain(`to_char("comments"."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "created_at"`);
+      expect(queries[0].sql).toContain(`to_char("comments"."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "created_at_iso"`);
+      expect(queries[0].sql).not.toContain('AS "created_at"');
       expect(queries[0].sql).toContain('"comments"."tenant" =');
       expect(queries[0].bindings).toEqual(['tenant-1', 'ticket-1']);
       expect(queries[0].sql).toContain('order by "comments"."created_at" asc');

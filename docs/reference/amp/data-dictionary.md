@@ -51,7 +51,7 @@ accounts, companies, or organizations.
 | `organization_package_record_id` | no | Owning organization; orphans are placed at preflight |
 | `location_package_record_id` | no | Contact's location |
 | `first_name` / `last_name` | no | Name parts; at least one should be present for a useful record |
-| `email` | no | Email address as text; never used for matching |
+| `email` | no | Email address as text; matches an existing contact of the same client at preflight (trimmed, case-insensitive). See [source-keys.md](source-keys.md) |
 | `phone` | no | Phone number as text |
 | `title` | no | Job title |
 
@@ -97,7 +97,28 @@ original order and dates.
 | `manufacturer` / `model` | no | Hardware identity as text |
 | `purchase_date` | no | `YYYY-MM-DD` |
 
-Assets also carry an optional human tag, warranty end date, typed assignee and notes-document references. Declared inventory attributes use `custom_field_values`; type schemas travel in `asset_kinds.fields`.
+Assets also carry an optional human tag (`asset_tag`, preferred, or the legacy `tag`; kept verbatim on apply and used as a match key), warranty end date, typed assignee and notes-document references. Declared inventory attributes use `custom_field_values`; type schemas travel in `asset_kinds.fields`.
+
+## contracts
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `organization_package_record_id` | yes | Owning organization |
+| `name` | yes | Agreement name |
+| `description` / `status` | no | Source details. Imported agreements start as inactive drafts. |
+| `starts_on` / `ends_on` | no | Calendar dates |
+| `billing_frequency` / `currency` | no | Cadence (`weekly`, `monthly`, `quarterly` or `annually`) and ISO currency code. Connectors keep the source wording in `extension_json` as `__billing_frequency_text`. An unsupported cadence becomes `monthly` on the draft, with a warning. Rates and limits stay in `extension_json`. |
+
+## time_entries
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `ticket_package_record_id` | yes | Owning ticket |
+| `technician_email` / `technician_external_identifier` / `technician_name` | no | Identity for explicit MSP user mapping. Unmapped entries are skipped. |
+| `starts_at` | yes | UTC start timestamp |
+| `ends_at` / `duration_minutes` | no | UTC end timestamp or nonnegative whole minutes from the start |
+| `notes` | no | Technician notes |
+| `billable` | no | Source flag (0 or 1). Imported entries always have zero billable minutes. |
 
 ## products
 

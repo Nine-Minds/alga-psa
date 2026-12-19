@@ -1,3 +1,4 @@
+import { descriptionImageIds } from '@shared/lib/taskDescriptionUploadSession';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { IProjectTask } from '@alga-psa/types';
 import type { Knex } from 'knex';
@@ -104,6 +105,10 @@ const createProjectTaskAction: InboundActionDefinition<CreateProjectTaskMappedVa
     { name: 'external_id', type: 'string', required: false, description: 'External task identifier to map' },
   ],
   async handle(ctx, mappedValues) {
+    // Webhooks have no user actor with whom to authorize document sharing.
+    if (descriptionImageIds(mappedValues.description).size) {
+      return inboundFailure('VALIDATION_ERROR', 'Task description images require an authenticated document editor', 'project_task', mappedValues.external_id, { field: 'description' });
+    }
     const { knex } = await createTenantKnex(ctx.tenant);
     let task;
     try {

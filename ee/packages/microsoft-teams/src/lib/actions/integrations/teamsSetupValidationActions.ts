@@ -2,6 +2,7 @@
 
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { withAuth } from '@alga-psa/auth/withAuth';
+import { createTenantKnex, tenantDb } from '@alga-psa/db';
 
 import { resolveTeamsMicrosoftProviderConfigImpl } from '../../auth/teamsMicrosoftProviderResolution';
 import { fetchMicrosoftGraphAppToken } from '../../graphAuth';
@@ -12,8 +13,13 @@ import {
   type BotCredentialSource,
   type ResolvedBotCredentials,
 } from '../../teams/bot/teamsBotCredentials';
+import { listTeamsChannelConversationReferences } from '../../teams/bot/teamsConversationReferences';
 import { getMicrosoftLoginBaseUrl, getMicrosoftTokenUrl } from '../../teams/microsoftEndpoints';
 import { getTeamsAvailability } from '../../teams/teamsAvailability';
+import {
+  TEAMS_CHANNEL_DISCOVERY_GRAPH_PERMISSIONS,
+  deduplicateTrustedChannelReferences,
+} from '../../teams/teamsChannelDiscovery';
 
 // Every Graph application permission the Teams integration actually exercises
 // with app-only tokens:
@@ -56,14 +62,49 @@ export interface TeamsGraphPermissionProbeEntry {
 }
 
 export type TeamsGraphPermissionsProbeResult =
-  | { status: 'ok'; permissions: TeamsGraphPermissionProbeEntry[] }
+  | {
+      status: 'ok';
+      permissions: TeamsGraphPermissionProbeEntry[];
+      channelDiscoveryPermissions?: TeamsGraphPermissionProbeEntry[];
+      missingChannelDiscoveryPermissions?: string[];
+    }
   | {
       status: 'missing_permissions';
       permissions: TeamsGraphPermissionProbeEntry[];
       missingPermissions: string[];
+      channelDiscoveryPermissions?: TeamsGraphPermissionProbeEntry[];
+      missingChannelDiscoveryPermissions?: string[];
       message: string;
     }
   | { status: 'failed'; reason: TeamsGraphCredentialFailureReason; message: string };
+
+export type TeamsChannelBotReadinessStatus = 'ok' | 'setup_required' | 'failed';
+
+export type TeamsChannelBotReadinessReason =
+  | TeamsGraphCredentialFailureReason
+  | 'integration_inactive'
+  | 'channel_bot_disabled'
+  | 'bot_not_configured'
+  | 'missing_permissions';
+
+export interface TeamsChannelBotReadinessChecks {
+  integrationActive: boolean;
+  channelBotEnabled: boolean;
+  botConnectorConfigured: boolean;
+  graphChannelDiscoveryGranted: boolean;
+  hasInstalledChannels: boolean;
+}
+
+export interface TeamsChannelBotReadinessResult {
+  status: TeamsChannelBotReadinessStatus;
+  reason?: TeamsChannelBotReadinessReason;
+  message: string;
+  checks: TeamsChannelBotReadinessChecks;
+  permissions: TeamsGraphPermissionProbeEntry[];
+  missingPermissions: string[];
+  installedChannelCount: number;
+  remediationMessages: string[];
+}
 
 export type TeamsBotConnectorFailureReason =
   | 'feature_disabled'
@@ -91,6 +132,44 @@ async function assertCanManageTeamsSettings(user: any): Promise<void> {
 
 function normalizeString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function parseStringArray(value: unknown): string[] {
+  let parsed: unknown = value;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return [];
+    }
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(parsed)) {
+    return [];
+  }
+  return parsed
+    .filter((entry): entry is string => typeof entry === 'string')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
+function evaluateChannelDiscoveryPermissions(grantedRoles: Set<string>): {
+  permissions: TeamsGraphPermissionProbeEntry[];
+  missingPermissions: string[];
+} {
+  const permissions: TeamsGraphPermissionProbeEntry[] = TEAMS_CHANNEL_DISCOVERY_GRAPH_PERMISSIONS.map(
+    (permission) => ({
+      permission,
+      granted: grantedRoles.has(permission),
+    })
+  );
+  const missingPermissions = permissions
+    .filter((entry) => !entry.granted)
+    .map((entry) => entry.permission);
+  return { permissions, missingPermissions };
 }
 
 function toErrorMessage(error: unknown): string {
@@ -301,15 +380,23 @@ export async function probeTeamsGraphPermissionsImpl(
   const missingPermissions = permissions
     .filter((entry) => !entry.granted)
     .map((entry) => entry.permission);
+  const channelDiscovery = evaluateChannelDiscoveryPermissions(grantedRoles);
 
   if (missingPermissions.length === 0) {
-    return { status: 'ok', permissions };
+    return {
+      status: 'ok',
+      permissions,
+      channelDiscoveryPermissions: channelDiscovery.permissions,
+      missingChannelDiscoveryPermissions: channelDiscovery.missingPermissions,
+    };
   }
 
   return {
     status: 'missing_permissions',
     permissions,
     missingPermissions,
+    channelDiscoveryPermissions: channelDiscovery.permissions,
+    missingChannelDiscoveryPermissions: channelDiscovery.missingPermissions,
     message: `Grant admin consent for ${missingPermissions.join(', ')} in the Azure app registration.`,
   };
 }
@@ -431,6 +518,179 @@ export async function validateTeamsBotConnectorImpl(
   return { status: 'ok', appId: credentials.appId };
 }
 
+interface TeamsIntegrationReadinessRow {
+  install_status?: string | null;
+  enabled_capabilities?: unknown;
+}
+
+export async function validateTeamsChannelBotReadinessImpl(
+  user: unknown,
+  { tenant }: { tenant: string },
+  _input: Record<string, never> = {}
+): Promise<TeamsChannelBotReadinessResult> {
+  await assertCanManageTeamsSettings(user as any);
+
+  const feature = await checkTeamsFeature(user, tenant);
+  if (!feature.enabled) {
+    return {
+      status: 'failed',
+      reason: 'feature_disabled',
+      message: feature.message,
+      checks: {
+        integrationActive: false,
+        channelBotEnabled: false,
+        botConnectorConfigured: false,
+        graphChannelDiscoveryGranted: false,
+        hasInstalledChannels: false,
+      },
+      permissions: TEAMS_CHANNEL_DISCOVERY_GRAPH_PERMISSIONS.map((permission) => ({
+        permission,
+        granted: false,
+      })),
+      missingPermissions: [...TEAMS_CHANNEL_DISCOVERY_GRAPH_PERMISSIONS],
+      installedChannelCount: 0,
+      remediationMessages: [feature.message],
+    };
+  }
+
+  const { knex, tenant: resolvedTenant } = await createTenantKnex(tenant);
+  const scopedTenant = resolvedTenant || tenant;
+
+  const integration = (await tenantDb(knex, scopedTenant)
+    .table<TeamsIntegrationReadinessRow>('teams_integrations')
+    .first(['install_status', 'enabled_capabilities'])) as TeamsIntegrationReadinessRow | undefined;
+
+  const integrationActive = normalizeString(integration?.install_status) === 'active';
+  const enabledCapabilities = parseStringArray(integration?.enabled_capabilities);
+  const channelBotEnabled = enabledCapabilities.includes('channel_bot');
+
+  const botCredentials = await resolveBotCredentials(scopedTenant, {
+    fresh: true,
+    includeUnconfigured: true,
+  });
+  const botConnectorConfigured = Boolean(botCredentials);
+
+  const channelRefs = await listTeamsChannelConversationReferences({ tenantId: scopedTenant });
+  const installedChannelCount = deduplicateTrustedChannelReferences(channelRefs).length;
+  const hasInstalledChannels = installedChannelCount > 0;
+
+  const remediationMessages: string[] = [];
+  if (!integrationActive) {
+    remediationMessages.push(
+      'Connect and activate the Microsoft Teams integration before routing board notifications to Teams channels.'
+    );
+  }
+  if (!channelBotEnabled) {
+    remediationMessages.push(
+      'Enable the Channel Bot capability in Microsoft Teams integration settings to post ticket cards to channels.'
+    );
+  }
+  if (!botConnectorConfigured) {
+    remediationMessages.push(teamsBotCredentialGuidance());
+  }
+
+  let permissions: TeamsGraphPermissionProbeEntry[] = TEAMS_CHANNEL_DISCOVERY_GRAPH_PERMISSIONS.map(
+    (permission) => ({
+      permission,
+      granted: false,
+    })
+  );
+  let missingPermissions: string[] = [...TEAMS_CHANNEL_DISCOVERY_GRAPH_PERMISSIONS];
+  let graphChannelDiscoveryGranted = false;
+  let graphFailureReason: GraphTokenFailureReason | null = null;
+  let graphFailureMessage: string | null = null;
+
+  const acquisition = await acquireTeamsGraphAppToken(scopedTenant);
+  if (acquisition.status === 'failed') {
+    graphFailureReason = acquisition.reason;
+    graphFailureMessage = acquisition.message;
+    remediationMessages.push(acquisition.message);
+  } else {
+    const roles = decodeGraphTokenRoles(acquisition.accessToken);
+    if (roles === null) {
+      graphFailureReason = 'token_failure';
+      graphFailureMessage =
+        'The Microsoft Graph token could not be decoded to read its granted application permissions.';
+      remediationMessages.push(graphFailureMessage);
+    } else {
+      const evaluated = evaluateChannelDiscoveryPermissions(new Set(roles));
+      permissions = evaluated.permissions;
+      missingPermissions = evaluated.missingPermissions;
+      graphChannelDiscoveryGranted = missingPermissions.length === 0;
+      if (!graphChannelDiscoveryGranted) {
+        remediationMessages.push(
+          `Grant admin consent for ${missingPermissions.join(', ')} in the Azure app registration to enable Teams channel discovery.`
+        );
+      }
+    }
+  }
+
+  const checks: TeamsChannelBotReadinessChecks = {
+    integrationActive,
+    channelBotEnabled,
+    botConnectorConfigured,
+    graphChannelDiscoveryGranted,
+    hasInstalledChannels,
+  };
+
+  if (graphFailureReason && graphFailureReason !== 'profile_not_ready') {
+    return {
+      status: 'failed',
+      reason: graphFailureReason,
+      message: graphFailureMessage || 'Failed to validate Microsoft Graph channel discovery permissions.',
+      checks,
+      permissions,
+      missingPermissions,
+      installedChannelCount,
+      remediationMessages,
+    };
+  }
+
+  if (
+    !integrationActive ||
+    !channelBotEnabled ||
+    !botConnectorConfigured ||
+    !graphChannelDiscoveryGranted
+  ) {
+    const reason: TeamsChannelBotReadinessReason = !integrationActive
+      ? 'integration_inactive'
+      : !channelBotEnabled
+        ? 'channel_bot_disabled'
+        : !botConnectorConfigured
+          ? 'bot_not_configured'
+          : graphFailureReason === 'profile_not_ready'
+            ? 'profile_not_ready'
+            : 'missing_permissions';
+
+    return {
+      status: 'setup_required',
+      reason,
+      message: remediationMessages[0] || 'Microsoft Teams channel bot setup is incomplete.',
+      checks,
+      permissions,
+      missingPermissions,
+      installedChannelCount,
+      remediationMessages,
+    };
+  }
+
+  const channelSummary =
+    installedChannelCount === 0
+      ? 'Teams channel bot is configured and Graph channel discovery permissions are granted. Install the AlgaPSA app in at least one team to post channel cards.'
+      : `Teams channel bot is ready (${installedChannelCount} installed ${installedChannelCount === 1 ? 'channel' : 'channels'}).`;
+
+  return {
+    status: 'ok',
+    message: channelSummary,
+    checks,
+    permissions,
+    missingPermissions: [],
+    installedChannelCount,
+    remediationMessages: [],
+  };
+}
+
 export const validateTeamsGraphCredentials = withAuth(validateTeamsGraphCredentialsImpl);
 export const probeTeamsGraphPermissions = withAuth(probeTeamsGraphPermissionsImpl);
 export const validateTeamsBotConnector = withAuth(validateTeamsBotConnectorImpl);
+export const validateTeamsChannelBotReadiness = withAuth(validateTeamsChannelBotReadinessImpl);

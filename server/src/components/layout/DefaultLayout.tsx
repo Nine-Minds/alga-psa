@@ -1,20 +1,22 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { ADD_ONS } from '@alga-psa/types';
 import { type NavMode } from "@/config/menuConfig";
 import SidebarWithFeatureFlags from "./SidebarWithFeatureFlags";
 import Header from "./Header";
 import Body from "./Body";
-import RightSidebar from "./RightSidebar";
 import { DrawerProvider } from "@alga-psa/ui";
 import { StopwatchProvider } from '@alga-psa/scheduling/providers/StopwatchProvider';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { savePreference } from '@alga-psa/ui/lib';
-import QuickAskOverlay from 'server/src/components/chat/QuickAskOverlay';
 import { QuickAskProvider } from './QuickAskContext';
+
+const RightSidebar = dynamic(() => import('./RightSidebar'), { ssr: false });
+const QuickAskOverlay = dynamic(() => import('server/src/components/chat/QuickAskOverlay'), { ssr: false });
 // Mounted at the shell so the ClientPicker tag filter is ambient across every MSP
 // route (AlgaDeskMspShell mounts it for the AlgaDesk shell). The per-route-group
 // workspace provider stack is opt-in and left ~26 groups (inventory, opportunities,
@@ -29,14 +31,21 @@ import { useCatalogShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { StaleActionBanner } from '@alga-psa/ui/components/StaleActionBanner';
 import { armNavigationCommitWatchdog } from './navigationCommitWatchdog';
 
+import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
+
 interface DefaultLayoutProps {
+  directoryShell?: DirectoryShellSeed;
+  selfHostLicensing?: boolean;
+  sessionUser?: { id?: string; user_type?: string | null };
   children: React.ReactNode;
   initialSidebarCollapsed?: boolean;
   /** Rendered across the top of the content column, above the header. */
   topBanner?: React.ReactNode;
 }
 
-export default function DefaultLayout({ children, initialSidebarCollapsed = false, topBanner }: DefaultLayoutProps) {
+export default function DefaultLayout({
+  children, initialSidebarCollapsed = false, topBanner, directoryShell, selfHostLicensing, sessionUser,
+}: DefaultLayoutProps) {
   const { t } = useTranslation('msp/core');
   const { hasAddOn } = useTier();
   const router = useRouter();
@@ -204,7 +213,7 @@ export default function DefaultLayout({ children, initialSidebarCollapsed = fals
   useEffect(() => {
     const loadAiAssistantEnabled = async () => {
       try {
-        const enabled = await isExperimentalFeatureEnabled('aiAssistant');
+        const enabled = await (directoryShell?.aiAssistant ?? isExperimentalFeatureEnabled('aiAssistant'));
         setAiAssistantEnabled(enabled);
       } catch (error) {
         console.error('[DefaultLayout] Failed to check aiAssistant feature flag', error);
@@ -213,7 +222,7 @@ export default function DefaultLayout({ children, initialSidebarCollapsed = fals
     };
 
     void loadAiAssistantEnabled();
-  }, []);
+  }, [directoryShell]);
 
   useEffect(() => {
     if (!aiAssistantAvailable) {
@@ -269,6 +278,12 @@ export default function DefaultLayout({ children, initialSidebarCollapsed = fals
       setSelectedAccount('account123');
       setAuthToken('your_auth_token');
 
+      if (sessionUser) {
+        setUserId(sessionUser.id ?? null);
+        setUserRole(sessionUser.user_type || 'user');
+        return;
+      }
+
       try {
         const response = await fetch('/api/auth/session', { cache: 'no-store' });
         if (response.ok) {
@@ -292,8 +307,7 @@ export default function DefaultLayout({ children, initialSidebarCollapsed = fals
     };
 
     bootstrapChatContext();
-
-  }, []);
+  }, [sessionUser]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -438,9 +452,10 @@ export default function DefaultLayout({ children, initialSidebarCollapsed = fals
     <MspClientTagsProvider>
     <DrawerProvider>
       {/* Mounted in the shell (not the per-route workspace stack): the header indicator sits above it. */}
-      <StopwatchProvider>
+      <StopwatchProvider initialSession={directoryShell?.stopwatch}>
       <div className="fixed inset-0 flex overflow-hidden app-shell-ground">
         <SidebarWithFeatureFlags
+          directoryShell={directoryShell}
           sidebarOpen={sidebarOpen}
           setSidebarOpen={setSidebarOpen}
           disableTransition={disableTransition}
@@ -452,13 +467,15 @@ export default function DefaultLayout({ children, initialSidebarCollapsed = fals
           {topBanner}
           <QuickAskProvider value={quickAskContextValue}>
             <Header
+              directoryShell={directoryShell}
+              selfHostLicensing={selfHostLicensing}
               sidebarOpen={sidebarOpen}
               setSidebarOpen={setSidebarOpen}
               rightSidebarOpen={rightSidebarOpen}
               setRightSidebarOpen={setRightSidebarOpen}
             />
-            <PlatformNotificationBanner />
-            <IntegrationHealthBanner />
+            <PlatformNotificationBanner initialNotices={directoryShell?.platformNotices} />
+            <IntegrationHealthBanner initialAlerts={directoryShell?.integrationHealth} />
             <StaleActionBanner />
             <main className={`flex-1 overflow-hidden flex ${sidebarMode !== 'main' ? 'pt-0 pl-0 pr-3' : 'pt-2 px-3'}`}>
               <Body>{children}</Body>

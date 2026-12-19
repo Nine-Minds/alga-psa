@@ -28,7 +28,13 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { getInvoicePaymentLinkAction } from '../../../actions/invoicePaymentLinkActions';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
+import {
+  getInvoicePaymentLinkAction,
+  retryAlgaPayInvoicePaymentLinkAction,
+} from '../../../actions/invoicePaymentLinkActions';
 import { voidInvoice, voidInvoiceInAlgaOnly } from '../../../actions/voidInvoiceActions';
 import { useAccountingCapabilities } from '@alga-psa/auth/hooks/useAccountingCapabilities';
 import { getEffectiveTaxSourceForClient, updateInvoiceTaxSource } from '@alga-psa/billing/actions/taxSourceActions';
@@ -39,6 +45,8 @@ import { resolveTemplatePrintSettingsFromAst } from '../../../lib/invoice-templa
 import DraftInvoiceDetailsCard, { type DraftInvoiceDetailsSummary } from './DraftInvoiceDetailsCard';
 import DraftInvoiceAdjustmentsCard from './DraftInvoiceAdjustmentsCard';
 import DraftInvoicePaymentsNotice from './DraftInvoicePaymentsNotice';
+import AlgaPayDelegationStatusBanner from './AlgaPayDelegationStatusBanner';
+import AlgaPayInvoiceTimelinePanel from './AlgaPayInvoiceTimelinePanel';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -51,6 +59,7 @@ import {
   getInvoiceSyncOutcome,
   resolveAccountingDriftReExport,
   resolveAccountingDriftAccept,
+  resolveAccountingDriftAcceptTax,
 } from '../../../actions/accountingSyncActions';
 import { isInvoiceSyncBlockedStatus } from '../../../lib/invoiceSyncEligibility';
 
@@ -111,6 +120,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   onInvoiceVoided
 }) => {
   const { t } = useTranslation('msp/invoicing');
+  const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
   const router = useRouter();
   const [detailedInvoiceData, setDetailedInvoiceData] = useState<WasmInvoiceViewModel | null>(null);
   const [poSummary, setPoSummary] = useState<InvoicePurchaseOrderSummary | null>(null);
@@ -128,6 +138,11 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   const [highlightedAnchor, setHighlightedAnchor] = useState<string | null>(null);
   const [syncActionLoading, setSyncActionLoading] = useState(false);
   const [syncActionFeedback, setSyncActionFeedback] = useState<{ type: 'success' | 'error' | 'warning'; message: string } | null>(null);
+  // "Accept <provider> tax" on drift the sync refused because the client already has the invoice.
+  const [acceptTaxDialogOpen, setAcceptTaxDialogOpen] = useState(false);
+  const [acceptTaxLoading, setAcceptTaxLoading] = useState(false);
+  const [externalTaxAccepted, setExternalTaxAccepted] = useState(false);
+  const { money } = useCurrencyFormat();
   const [voidDialogOpen, setVoidDialogOpen] = useState(false);
   const [voidReason, setVoidReason] = useState('');
   const [voidError, setVoidError] = useState<string | null>(null);
@@ -199,6 +214,27 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
     }
   };
 
+  const handlePaymentLinkResult = async (
+    result: Awaited<ReturnType<typeof getInvoicePaymentLinkAction>>,
+  ) => {
+    if (isReturnedActionError(result)) {
+      setPaymentLinkRefusal({ reason: null, message: getErrorMessage(result) });
+      return;
+    }
+    if ('reason' in result) {
+      setPaymentLinkRefusal({ reason: result.reason, message: result.message });
+      return;
+    }
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(result.url);
+    } catch {
+      setPaymentLinkToCopy(result.url);
+      return;
+    }
+    toast.success(t('invoicePreview.paymentLink.copied', { defaultValue: 'Payment link copied' }));
+  };
+
   const handleCopyPaymentLink = async () => {
     if (!invoiceId) return;
     setPaymentLinkBusy(true);
@@ -206,22 +242,22 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
     setPaymentLinkToCopy(null);
     try {
       const result = await getInvoicePaymentLinkAction(invoiceId);
-      if (isReturnedActionError(result)) {
-        setPaymentLinkRefusal({ reason: null, message: getErrorMessage(result) });
-        return;
-      }
-      if ('reason' in result) {
-        setPaymentLinkRefusal({ reason: result.reason, message: result.message });
-        return;
-      }
-      try {
-        if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
-        await navigator.clipboard.writeText(result.url);
-      } catch {
-        setPaymentLinkToCopy(result.url);
-        return;
-      }
-      toast.success(t('invoicePreview.paymentLink.copied', { defaultValue: 'Payment link copied' }));
+      await handlePaymentLinkResult(result);
+    } catch (err) {
+      setPaymentLinkRefusal({ reason: null, message: getErrorMessage(err) });
+    } finally {
+      setPaymentLinkBusy(false);
+    }
+  };
+
+  const handleRetryAlgaPayPaymentLink = async () => {
+    if (!invoiceId) return;
+    setPaymentLinkBusy(true);
+    setPaymentLinkToCopy(null);
+    try {
+      const result = await retryAlgaPayInvoicePaymentLinkAction(invoiceId);
+      setPaymentLinkRefusal(null);
+      await handlePaymentLinkResult(result);
     } catch (err) {
       setPaymentLinkRefusal({ reason: null, message: getErrorMessage(err) });
     } finally {
@@ -594,6 +630,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         {!readOnly && !isFinalized && draftInvoiceSummary && draftInvoiceSummary.status === 'draft' ? (
           <DraftInvoiceAdjustmentsCard
             invoice={draftInvoiceSummary}
+            refreshKey={previewRefreshCounter}
             blockedReason={
               syncStatus?.state === 'synced'
                 ? t('draftInvoiceAdjustments.blocked.exported', {
@@ -670,6 +707,14 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         {syncActionFeedback && (
           <Alert variant={syncActionFeedback.type === 'success' ? 'success' : syncActionFeedback.type === 'warning' ? 'warning' : 'destructive'} className="mb-4">
             <AlertDescription className="text-sm">{syncActionFeedback.message}</AlertDescription>
+          </Alert>
+        )}
+
+        {!syncHidden && syncStatus?.state === 'error' && syncStatus.error && (
+          <Alert id="invoice-sync-failed-alert" variant="destructive" className="mb-4">
+            <AlertDescription className="text-sm">
+              {t('invoicePreview.syncFeedback.failed', { provider: syncProviderLabel, reason: syncStatus.error, defaultValue: '{{provider}} sync failed: {{reason}}' })}
+            </AlertDescription>
           </Alert>
         )}
 
@@ -776,7 +821,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                 }
               }}
             >
-              {t('invoicePreview.actions.syncNow', { defaultValue: `Sync to ${syncProviderLabel}` })}
+              {t('invoicePreview.actions.syncNow', { provider: syncProviderLabel, defaultValue: 'Sync to {{provider}}' })}
             </Button>
 
             {syncStatus.state === 'drift' && (
@@ -792,7 +837,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     setSyncActionFeedback(null);
                     try {
                       await resolveAccountingDriftReExport(invoiceId);
-                      setSyncActionFeedback({ type: 'success', message: `Re-export to ${syncProviderLabel} queued.` });
+                      setSyncActionFeedback({ type: 'success', message: t('invoicePreview.syncFeedback.driftReexportQueued', { provider: syncProviderLabel, defaultValue: 'Re-export to {{provider}} queued.' }) });
                     } catch (err) {
                       setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : 'Re-export failed.' });
                     } finally {
@@ -800,8 +845,20 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     }
                   }}
                 >
-                  {t('invoicePreview.actions.driftReexport', { defaultValue: `Re-export to ${syncProviderLabel}` })}
+                  {t('invoicePreview.actions.driftReexport', { provider: syncProviderLabel, defaultValue: 'Re-export to {{provider}}' })}
                 </Button>
+
+                {syncStatus.pendingExternalTax != null && !externalTaxAccepted && (
+                  <Button
+                    id="invoice-drift-accept-tax-button"
+                    variant="default"
+                    size="sm"
+                    disabled={syncActionLoading || acceptTaxLoading}
+                    onClick={() => setAcceptTaxDialogOpen(true)}
+                  >
+                    {t('invoicePreview.actions.driftAcceptTax', { provider: syncProviderLabel, defaultValue: 'Accept {{provider}} tax' })}
+                  </Button>
+                )}
 
                 <Button
                   id="invoice-drift-accept-button"
@@ -814,7 +871,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     setSyncActionFeedback(null);
                     try {
                       await resolveAccountingDriftAccept(invoiceId);
-                      setSyncActionFeedback({ type: 'success', message: `${syncProviderLabel} version accepted.` });
+                      setSyncActionFeedback({ type: 'success', message: t('invoicePreview.syncFeedback.driftAccepted', { provider: syncProviderLabel, defaultValue: '{{provider}} version accepted.' }) });
                     } catch (err) {
                       setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : 'Accept failed.' });
                     } finally {
@@ -822,8 +879,56 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     }
                   }}
                 >
-                  {t('invoicePreview.actions.driftAccept', { defaultValue: `Accept ${syncProviderLabel} Version` })}
+                  {t('invoicePreview.actions.driftAccept', { provider: syncProviderLabel, defaultValue: 'Accept {{provider}} Version' })}
                 </Button>
+
+                <ConfirmationDialog
+                  id="invoice-drift-accept-tax-dialog"
+                  isOpen={acceptTaxDialogOpen}
+                  onClose={() => setAcceptTaxDialogOpen(false)}
+                  isConfirming={acceptTaxLoading}
+                  title={t('invoicePreview.acceptTaxDialog.title', { provider: syncProviderLabel, defaultValue: 'Accept {{provider}} tax' })}
+                  message={t('invoicePreview.acceptTaxDialog.message', {
+                    provider: syncProviderLabel,
+                    tax: money(syncStatus.pendingExternalTax ?? 0, detailedInvoiceData?.currencyCode || undefined),
+                    defaultValue: '{{provider}} calculated {{tax}} tax for this invoice. The client has already received it, so applying this tax changes the invoice total. The change is recorded in the invoice history.',
+                  })}
+                  confirmLabel={t('invoicePreview.acceptTaxDialog.confirm', { provider: syncProviderLabel, defaultValue: 'Apply {{provider}} tax' })}
+                  onConfirm={async () => {
+                    if (!invoiceId) return;
+                    setAcceptTaxLoading(true);
+                    setSyncActionFeedback(null);
+                    try {
+                      const result = await resolveAccountingDriftAcceptTax(invoiceId);
+                      if (isReturnedActionError(result)) {
+                        setSyncActionFeedback({ type: 'error', message: getErrorMessage(result) });
+                        return;
+                      }
+                      if (!result.applied) {
+                        const refusals: Record<string, string> = {
+                          payments_recorded: t('invoicePreview.syncFeedback.acceptTaxRefusedPayments', { defaultValue: 'Tax was not changed: a payment has been recorded on this invoice.' }),
+                          credit_applied: t('invoicePreview.syncFeedback.acceptTaxRefusedCredit', { defaultValue: 'Tax was not changed: credit has been applied to this invoice.' }),
+                          export_in_progress: t('invoicePreview.syncFeedback.acceptTaxRefusedExport', { defaultValue: 'Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes.' }),
+                        };
+                        setSyncActionFeedback({
+                          type: 'error',
+                          message: (result.reason && refusals[result.reason])
+                            ?? result.error
+                            ?? t('invoicePreview.syncFeedback.acceptTaxRefused', { provider: syncProviderLabel, defaultValue: 'Tax was not changed. Check the invoice in {{provider}} and try again.' }),
+                        });
+                        return;
+                      }
+                      setExternalTaxAccepted(true);
+                      setSyncActionFeedback({ type: 'success', message: t('invoicePreview.syncFeedback.acceptTaxApplied', { provider: syncProviderLabel, defaultValue: '{{provider}} tax applied to this invoice.' }) });
+                      setPreviewRefreshCounter((count) => count + 1);
+                    } catch (err) {
+                      setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+                    } finally {
+                      setAcceptTaxLoading(false);
+                      setAcceptTaxDialogOpen(false);
+                    }
+                  }}
+                />
               </>
             )}
 
@@ -884,12 +989,45 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           <>
             <PurchaseOrderSummaryBanner poSummary={poSummary} currencyCode={detailedInvoiceData.currencyCode} />
 
+            {algaPayEnabled && isFinalized && invoiceId ? (
+              <>
+                <AlgaPayDelegationStatusBanner
+                  invoiceId={invoiceId}
+                  isFinalized={isFinalized}
+                  readOnly={readOnly}
+                  refreshKey={previewRefreshCounter}
+                  onDelegationUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
+                />
+                <AlgaPayInvoiceTimelinePanel
+                  invoiceId={invoiceId}
+                  isFinalized={isFinalized}
+                  readOnly={readOnly}
+                  refreshKey={previewRefreshCounter}
+                  onUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
+                />
+              </>
+            ) : null}
+
             {paymentLinkRefusal ? (
               <Alert variant="info" className="mb-4" id="invoice-payment-link-refusal">
-                <AlertDescription>
-                  {paymentLinkRefusal.reason
-                    ? t(`invoicePreview.paymentLink.reasons.${paymentLinkRefusal.reason}`, { defaultValue: paymentLinkRefusal.message })
-                    : paymentLinkRefusal.message}
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {paymentLinkRefusal.reason
+                      ? t(`invoicePreview.paymentLink.reasons.${paymentLinkRefusal.reason}`, { defaultValue: paymentLinkRefusal.message })
+                      : paymentLinkRefusal.message}
+                  </span>
+                  {algaPayEnabled && paymentLinkRefusal.reason === 'algapay-provisioning-pending' ? (
+                    <Button
+                      id="invoice-payment-link-retry"
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={paymentLinkBusy}
+                      onClick={handleRetryAlgaPayPaymentLink}
+                    >
+                      {t('invoicePreview.paymentLink.retry', { defaultValue: 'Retry' })}
+                    </Button>
+                  ) : null}
                 </AlertDescription>
               </Alert>
             ) : null}

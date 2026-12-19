@@ -69,9 +69,9 @@ export interface TenantTestData {
 // Create a test tenant with admin user
 export async function createTestTenant(
   db: Knex,
-  options: { companyName?: string } = {}
+  options: { companyName?: string; tenantId?: string } = {}
 ): Promise<TenantTestData> {
-  const tenantId = uuidv4();
+  const tenantId = options.tenantId || uuidv4();
   const userId = uuidv4();
   const clientId = uuidv4();
   const companyName = options.companyName || `Test Company ${uuidv4().slice(0, 6)}`;
@@ -294,9 +294,13 @@ export async function createTenantAndLogin(
   options: {
     companyName?: string;
     baseUrl?: string;
+    tenantId?: string;
   } = {}
 ): Promise<TenantTestData> {
-  const tenantData = await createTestTenant(db, { companyName: options.companyName });
+  const tenantData = await createTestTenant(db, {
+    companyName: options.companyName,
+    tenantId: options.tenantId,
+  });
   await setupAuthSession(page, tenantData, options.baseUrl || getBaseUrl(), db);
   return tenantData;
 }

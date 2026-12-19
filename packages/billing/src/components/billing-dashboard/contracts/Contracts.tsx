@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Box, Card, Heading } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -847,13 +847,13 @@ const Contracts: React.FC = () => {
 
   return (
     <>
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <div className="flex justify-between items-center mb-4">
             <div className="space-y-1">
-              <Heading as="h3" size="4">
+              <h3 className="text-lg font-semibold">
                 {t('contractsList.heading.title', { defaultValue: 'Contracts' })}
-              </Heading>
+              </h3>
               <p className="text-sm text-muted-foreground">
                 {t('contractsList.heading.description', {
                   defaultValue: 'Templates are reusable definitions. Client contracts are client-owned instances.',
@@ -892,7 +892,7 @@ const Contracts: React.FC = () => {
               }}
             />
           )}
-        </Box>
+        </div>
       </Card>
       <TemplateWizard
         open={showTemplateWizard}

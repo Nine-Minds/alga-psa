@@ -1,0 +1,17 @@
+Please look at this one today.
+
+Thanks,
+Pat
+--
+Pat Tech | Helpdesk
+
+---------- Forwarded message ---------
+From: Dana Client <dana@client.example>
+Date: Mon, Dec 1, 2025 at 9:00 AM
+Subject: Printer down
+To: Support <help@msp.example>
+
+The printer on floor 2 is offline.
+
+On Sun, Nov 30, 2025 at 5:00 PM Lee wrote:
+> earlier history

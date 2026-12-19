@@ -47,7 +47,7 @@ const READ_ALLOW_LIST = new Map([
   ['ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts', 'seeds custom priorities before invoking the shared board create'],
   ['ee/temporal-workflows/src/db/product-upgrade-operations.ts', 'tops up SLA targets from tenant ITIL priorities during product upgrade'],
   ['server/src/lib/api/services/PriorityService.ts', 'read-only REST priority catalog; no board context (board picker uses the ticket route)'],
-  ['server/src/lib/migrations/MigrationPlanner.ts', 'validates configured migration priority names before import'],
+  ['packages/jobs/src/lib/migrations/apply/MigrationPlanner.ts', 'validates configured migration priority names before import'],
   ['shared/lib/ticketQuery/ticketQuerySchema.ts', 'standard-aware category predicates shared by lists, saved views, checklist rules, Ghost Usage and KB filters (R9)'],
   // The rules themselves, and the seeding that creates the rows they describe.
   ['shared/lib/tickets/boardFieldRules.ts', 'the rules'],
@@ -117,6 +117,7 @@ const READ_ALLOW_LIST = new Map([
   ['packages/ee/src/services/documentAssistContextService.ts', DISPLAY_JOIN],
   ['packages/reporting/src/actions/helpdeskReportActions.ts', DISPLAY_JOIN],
   ['packages/scheduling/src/actions/ticketLookupActions.ts', DISPLAY_JOIN],
+  ['packages/sla/src/actions/slaBreachReportActions.ts', `${DISPLAY_JOIN} (a breached ticket's priority name, left-joined so a ticket with none is still listed)`],
   ['packages/sla/src/actions/slaReportingActions.ts', DISPLAY_JOIN],
   ['packages/sla/src/services/escalationService.ts', DISPLAY_JOIN],
   ['packages/sla/src/services/slaNotificationService.ts', DISPLAY_JOIN],
@@ -128,6 +129,7 @@ const READ_ALLOW_LIST = new Map([
   ['server/src/lib/eventBus/subscribers/slaNotificationSubscriber.ts', DISPLAY_JOIN],
   ['server/src/lib/eventBus/subscribers/webhook/webhookProjectPayload.ts', DISPLAY_JOIN],
   ['server/src/lib/eventBus/subscribers/webhook/webhookTicketPayload.ts', DISPLAY_JOIN],
+  ['server/src/lib/notifications/boardUnassignedEscalationSweep.ts', DISPLAY_JOIN],
 ]);
 
 /** Files that may write a ticket's board-owned fields directly. */
@@ -144,7 +146,7 @@ const WRITE_ALLOW_LIST = new Set([
   // policy (a boardless category does not belong to the ticket's board, R2), losing imported data,
   // and the row keeps its imported identity (AMP number, migration source, closed state) that
   // TicketModel.createTicket does not preserve.
-  'server/src/lib/migrations/appliers/quietCoreApplier.ts',
+  'packages/jobs/src/lib/migrations/apply/quietCoreApplier.ts',
   // Not a production path (see above).
   'shared/services/emailService.ts',
 ]);

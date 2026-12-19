@@ -9,6 +9,7 @@ import { getProjects, getProjectDetails } from '../actions/projectActions';
 import { mapTicketToTaskFields, TaskPrefillFields } from '../lib/taskTicketMapping';
 import { useDrawer } from '@alga-psa/ui';
 import TaskQuickAdd from './TaskQuickAdd';
+import { ProjectDataSourceProvider, useProjectDataSource } from '../context/ProjectDataSourceContext';
 import { useTicketIntegration, TicketIntegrationProvider } from '../context/TicketIntegrationContext';
 import {
   getErrorMessage,
@@ -56,6 +57,7 @@ export default function ConvertAdHocToProjectTaskDialog({
   const [users, setUsers] = useState<IUserWithRoles[]>([]);
   const { openDrawer, closeDrawer } = useDrawer();
   const ticketIntegration = useTicketIntegration();
+  const projectSource = useProjectDataSource();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -148,24 +150,26 @@ export default function ConvertAdHocToProjectTaskDialog({
     onClose();
     openDrawer(
       <TicketIntegrationProvider value={ticketIntegration}>
-        <TaskQuickAdd
-          inDrawer
-          phase={selectedPhase}
-          onClose={closeDrawer}
-          onTaskAdded={(task) => {
-            if (task) {
-              void onConverted();
-            }
-            closeDrawer();
-          }}
-          onTaskUpdated={async () => undefined}
-          projectStatuses={statuses}
-          defaultStatus={defaultStatus}
-          onCancel={() => undefined}
-          users={users}
-          projectTreeData={undefined}
-          prefillData={prefillData}
-        />
+        <ProjectDataSourceProvider dataSource={projectSource}>
+          <TaskQuickAdd
+            inDrawer
+            phase={selectedPhase}
+            onClose={closeDrawer}
+            onTaskAdded={(task) => {
+              if (task) {
+                void onConverted();
+              }
+              closeDrawer();
+            }}
+            onTaskUpdated={async () => undefined}
+            projectStatuses={statuses}
+            defaultStatus={defaultStatus}
+            onCancel={() => undefined}
+            users={users}
+            projectTreeData={undefined}
+            prefillData={prefillData}
+          />
+        </ProjectDataSourceProvider>
       </TicketIntegrationProvider>
     );
   };

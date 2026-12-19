@@ -139,7 +139,8 @@
     "more": "Más",
     "closeDialog": "Cerrar diálogo",
     "insertField": "Insertar campo",
-    "clearSearch": "Borrar búsqueda"
+    "clearSearch": "Borrar búsqueda",
+    "exportCsv": "Exportar CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -669,6 +670,8 @@
     "totalItems": "{{count}} {{itemLabel}} en total",
     "totalRecordsInline": "({{count}} registros en total)",
     "pageOf": "Página {{current}} de {{total}}",
+    "pageNumber": "Página {{current}}",
+    "totalCountIncomplete": "Total incompleto",
     "itemsLabel_one": "elemento",
     "itemsLabel_other": "elementos",
     "itemsLabel_few": "elementos",
@@ -1795,6 +1798,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificaciones ({{unread}} sin leer)",
+    "toastOpen": "Abrir",
+    "unreadDot": "Notificaciones sin leer",
+    "reconnecting": "Reconectando...",
+    "unreadCount_one": "{{count}} notificación sin leer",
+    "unreadCount_other": "{{count}} notificaciones sin leer",
+    "unreadCount_few": "{{count}} notificaciones sin leer",
+    "unreadCount_many": "{{count}} notificaciones sin leer",
     "needsAttention": "Requiere atención ({{count}})",
     "lowPriority": "Prioridad baja ({{count}})",
     "detail": {
@@ -1946,7 +1957,11 @@
     "teamsCall": "Llamar en Microsoft Teams",
     "threecxCall": "Llamar mediante 3CX",
     "threecxDialing": "Marcando desde su extensión de 3CX",
-    "threecxFailed": "La centralita no pudo realizar la llamada"
+    "threecxFailed": "La centralita no pudo realizar la llamada",
+    "yeastarCall": "Llamar mediante Yeastar",
+    "yeastarDialing": "Marcando desde su extensión de Yeastar",
+    "yeastarFailed": "La centralita no pudo realizar la llamada",
+    "callMenu": "Llamar a este número"
   },
   "unsavedChangesGuard": {
     "title": "¿Descartar los cambios sin guardar?",

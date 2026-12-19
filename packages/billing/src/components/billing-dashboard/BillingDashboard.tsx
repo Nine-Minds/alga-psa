@@ -33,10 +33,13 @@ import { CatalogTaxRateBackfill } from '../settings/tax/CatalogTaxRateBackfill';
 import { TaxRegionsAndRates } from '../settings/tax/TaxRegionsAndRates';
 import TaxDelegationBanner from '../tax/TaxDelegationBanner';
 import AccountingExportsTab, { AccountingExportsAccessDenied } from './accounting/AccountingExportsTab';
+import AlgaPayPaymentsTab, { AlgaPayAccessDenied } from './payments/AlgaPayPaymentsTab';
+import { useAlgaPayPermission } from './payments/useAlgaPayPermission';
 import QuotesTab from './quotes/QuotesTab';
 import QuoteDocumentTemplatesPage from './quotes/QuoteDocumentTemplatesPage';
 import QuoteTemplatesList from './quotes/QuoteTemplatesList';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useAccountingCapabilities } from '@alga-psa/auth/hooks/useAccountingCapabilities';
 import { canonicalizeRecurringServicePeriodScheduleKey } from '@alga-psa/shared/billingClients/recurringServicePeriodKeys';
 
@@ -65,6 +68,10 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
   const [isHydrated, setIsHydrated] = useState(false);
   const [error] = useState<string | null>(null);
   const accountingCapabilities = useAccountingCapabilities();
+  const algaPayFlag = useFeatureFlag('alga-pay', { defaultValue: false });
+  const algaPayEnabled =
+    typeof algaPayFlag === 'boolean' ? algaPayFlag : algaPayFlag?.enabled ?? false;
+  const algaPayPermission = useAlgaPayPermission(algaPayEnabled);
 
   // The tax hub's sibling components each fetch their own copy of tax state.
   // This revision counter is the shared invalidation channel: a component that
@@ -77,12 +84,17 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
 
   const tabDefinitions = useMemo(() => {
     return billingTabDefinitions
-      .filter((tab) => !tab.requiredPermission || accountingCapabilities.exportsExecute)
+      .filter((tab) => {
+        if (tab.value === 'payments') {
+          return algaPayEnabled && algaPayPermission.canViewPayments;
+        }
+        return !tab.requiredPermission || accountingCapabilities.exportsExecute;
+      })
       .map((tab) => ({
         ...tab,
         label: t(tab.labelKey, { defaultValue: tab.label }),
       }));
-  }, [accountingCapabilities.exportsExecute, t]);
+  }, [accountingCapabilities.exportsExecute, algaPayEnabled, algaPayPermission.canViewPayments, t]);
 
   const initialSearchParams = useMemo(() => {
     const params = new URLSearchParams();
@@ -137,6 +149,13 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
     && !accountingCapabilities.exportsExecute;
   const accountingExportsCapabilityLoading = requestedTab === 'accounting-exports'
     && !accountingCapabilities.loaded;
+  const paymentsPermissionLoading = requestedTab === 'payments'
+    && algaPayEnabled
+    && !algaPayPermission.loaded;
+  const paymentsBlocked = requestedTab === 'payments'
+    && algaPayEnabled
+    && algaPayPermission.loaded
+    && !algaPayPermission.canViewPayments;
 
   return (
     <div className="h-full overflow-y-auto p-6">
@@ -154,12 +173,14 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
           </AlertDescription>
         </Alert>
       )}
-      {accountingExportsCapabilityLoading ? (
+      {accountingExportsCapabilityLoading || paymentsPermissionLoading ? (
         <div className="text-sm text-muted-foreground" role="status">
           {t('accountingExports.states.checkingAccess', { defaultValue: 'Checking access...' })}
         </div>
       ) : accountingExportsBlocked ? (
         <AccountingExportsAccessDenied />
+      ) : paymentsBlocked ? (
+        <AlgaPayAccessDenied />
       ) : (
         <Tabs.Root
           value={currentTab}
@@ -229,6 +250,17 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
             <InvoiceTemplates />
           )}
         </Tabs.Content>
+
+        {algaPayEnabled && algaPayPermission.canViewPayments && (
+          <Tabs.Content value="payments">
+            <AlgaPayPaymentsTab
+              canManageConnection={algaPayPermission.canManageConnection}
+              canRefund={algaPayPermission.canRefund}
+              canWithdraw={algaPayPermission.canWithdraw}
+              canResolveDiscrepancy={algaPayPermission.canResolveDiscrepancy}
+            />
+          </Tabs.Content>
+        )}
 
         <Tabs.Content value="tax-rates">
           <div className="space-y-6">

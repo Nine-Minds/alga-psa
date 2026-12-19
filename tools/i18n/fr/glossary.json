@@ -2105,6 +2105,7 @@
       "mention",
       ",",
       "3CX",
+      "Yeastar",
       "Acme IT Solutions",
       "Action",
       "Actions",
@@ -2192,6 +2193,7 @@
       "my-project-id",
       "MY_API_KEY",
       "NinjaOne",
+      "NinjaOne Remote",
       "Notes",
       "Notifications",
       "NVMe",
@@ -2227,6 +2229,7 @@
       "SMS",
       "SMTP",
       "smtp.example.com",
+      "mx.example.net",
       "Solo",
       "SSO",
       "Stripe",
@@ -2299,7 +2302,9 @@
       "MacBook Air 13\"",
       "Dell Latitude 5450",
       "Lenovo ThinkPad T14",
-      "Xcitium"
+      "Xcitium",
+      "Segment",
+      "Action1"
     ],
     "caseInsensitive": [
       "api",
@@ -2436,7 +2441,7 @@
       "^[A-Z]{2,8}$",
       "^#[0-9A-Fa-f]{3,8}$",
       "^\\{\\{[^{}]+\\}\\}$",
-      "^[\\s()\\[\\]{},.:;#/+\\-–—·|×=]*\\{\\{[^{}]+\\}\\}(?:[\\s()\\[\\]{},.:;#/+\\-–—·|×=]*\\{\\{[^{}]+\\}\\})*[\\s()\\[\\]{},.:;#/+\\-–—·|×=]*$",
+      "^[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*\\{\\{[^{}]+\\}\\}(?:[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*\\{\\{[^{}]+\\}\\})*[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*$",
       "^v\\{\\{[^{}]+\\}\\}$",
       "^Item \\{\\{[^{}]+\\}\\}$",
       "^Tickets?:?$",

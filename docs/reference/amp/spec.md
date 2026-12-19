@@ -1,4 +1,4 @@
-# AMP format v2.1.0
+# AMP format v2.3.0
 
 ## Container
 
@@ -19,8 +19,9 @@ sizes and digests before writing content to disk.
 ## Tables
 
 The package contains `amp_manifest`, the core entities `organizations`, `locations`,
-`contacts`, `tickets`, `ticket_comments`, `assets`, `products`, `vendor_products`, and the
-workspace entities enumerated in the [data dictionary](data-dictionary.md#workspace-entities-amp-2).
+`contacts`, `tickets`, `ticket_comments`, `assets`, `contracts`, `time_entries`, `products`, `services`, `catalog_prices`,
+`vendor_products`, and the workspace entities enumerated in the
+[data dictionary](data-dictionary.md#workspace-entities-amp-2).
 Workspace entities cover people and authorization assignments, work catalogs, projects/tasks,
 conversations, operational time, calendars/business hours, meetings and appointment requests,
 documents/KB and authored workflow configuration/history. Auxiliary tables are
@@ -31,7 +32,7 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.1.0`, package id, UTC creation time, producer name/version, source system,
+`2.3.0`, package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -80,12 +81,16 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` and `2.1.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.3.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
-A minor version adds optional columns, never changes the meaning of an
-existing one. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
+AMP 2.3 adds two optional core tables. Each `contracts` row requires an
+organization and each `time_entries` row requires a ticket. Producers that
+include these tables, even empty, must declare at least version `2.3.0`.
+
+A minor version can add optional tables or columns while preserving the
+meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
 legitimately absent from a package an older producer wrote, so the exact
 column-set check treats it as optional and readers select only the columns the
 file actually has. The content hash omits null and absent keys, so adding such

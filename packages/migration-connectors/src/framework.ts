@@ -1,12 +1,15 @@
+import type { MigrationRecordType } from './recordTypeSelection';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 import { connectwisePsaCsvConnector } from './connectwise/index';
 import { mspManagerODataConnector } from './mspmanager/index';
+import { snipeItConnector } from './snipeit/index';
 
 /**
  * What a connector is, in one honest record: what it covers, what it knowingly
  * leaves behind, and what the operator must have in hand before running it.
  */
 export interface AmpConnectorDescriptor {
+  recordTypes?: readonly MigrationRecordType[];
   name: string;
   version: string;
   /** AMP format versions the produced packages conform to, e.g. "1.0.x". */
@@ -30,13 +33,15 @@ export interface AmpConnectorDescriptor {
 export interface AmpConnector {
   descriptor: AmpConnectorDescriptor;
   produce(input: {
+    excludeRecordTypes?: readonly string[];
     inputDir: string;
     outputPath: string;
     namespace: string;
-  }): Promise<{ manifest: AmpManifest; rowCounts: Record<string, number>; diagnostics?: Array<{ code: string; message: string }> }>;
+    defaultCurrency?: string;
+  }): Promise<{ manifest: AmpManifest; rowCounts: Record<string, number>; diagnostics?: Array<{ code: string; message: string }>; diagnosticCount?: number }>;
 }
 
 /** Every connector shipped by this package. */
 export function listConnectors(): AmpConnector[] {
-  return [connectwisePsaCsvConnector, mspManagerODataConnector];
+  return [connectwisePsaCsvConnector, mspManagerODataConnector, snipeItConnector];
 }

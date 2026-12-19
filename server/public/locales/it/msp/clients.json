@@ -331,7 +331,8 @@
       "retry": "Riprova"
     },
     "audits": "Audit",
-    "submitServiceRequest": "Invia richiesta di servizio"
+    "submitServiceRequest": "Invia richiesta di servizio",
+    "editDetails": "Modifica dettagli"
   },
   "clientCommandCenter": {
     "cards": {
@@ -449,6 +450,7 @@
     "record": {
       "accountManager": "Responsabile account",
       "additionalInfo": "Informazioni aggiuntive",
+      "clientName": "Nome del cliente",
       "clientSince": "Cliente dal",
       "defaultContact": "Contatto predefinito",
       "edit": "Modifica",
@@ -1043,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Cliente non trovato",
     "loadError": "Impossibile caricare i dettagli del cliente",
+    "contactsLoadError": "Impossibile caricare i contatti del cliente",
     "unknownError": "Qualcosa è andato storto"
   },
   "clientServiceOverlapMatrix": {
@@ -1370,7 +1373,8 @@
         "unnamed": "Posizione senza nome",
         "contactCount_one": "1 contatto",
         "contactCount_other": "{{count}} contatti",
-        "contactPrimary": "Principale"
+        "contactPrimary": "Principale",
+        "equipment": "Dotazione"
       },
       "dialog": {
         "addTitle": "Aggiungi nuova posizione",
@@ -1653,6 +1657,7 @@
         "status": "Stato"
       },
       "empty": "Nessuna interazione corrisponde a questi filtri.",
+      "incompleteEmpty": "Restano altre interazioni da cercare.",
       "loading": "Caricamento delle interazioni…",
       "openClient": "Apri cliente {{name}}",
       "openContact": "Apri contatto {{name}}",
@@ -1746,7 +1751,8 @@
         "agent": "Agente",
         "patching": "Patch",
         "coverage": "Copertura",
-        "assignedTo": "Assegnato a"
+        "assignedTo": "Assegnato a",
+        "heldBy": "In carico a"
       },
       "details": {
         "local": "Locale",
@@ -2087,6 +2093,7 @@
       "otherClient": "Questo profilo di fatturazione appartiene a un altro cliente.",
       "archived": "Questo profilo di fatturazione è archiviato.",
       "selectionNotThisClient": "Uno dei profili di fatturazione selezionati non appartiene a questo cliente.",
+      "ignoredPaymentTerm": "Il termine di pagamento sconosciuto «{{value}}» è stato ignorato.",
       "invalidPaymentTerms": "Scegli uno dei termini di pagamento elencati.",
       "invalidPaymentMethod": "Scegli uno dei metodi di pagamento elencati."
     },
@@ -2227,5 +2234,52 @@
     "loadError": "Impossibile caricare l'inventario software.",
     "moreAssets": "e altri {{count}} (primi {{limit}} per nome)",
     "searchPlaceholder": "Cerca software..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Il preavviso deve essere compreso tra 0 e 30 giorni.",
+    "linkCopied": "Link di configurazione ospitato AlgaPay copiato",
+    "policySaved": "Criterio di pagamento automatico AlgaPay salvato",
+    "revoked": "Consenso al pagamento automatico AlgaPay revocato",
+    "title": "Metodi salvati e pagamento automatico AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Copia link di configurazione ospitato",
+      "revokeConsent": "Revoca consenso",
+      "savePolicy": "Salva criterio"
+    },
+    "controls": {
+      "cap": "Limite di approvazione (opzionale)",
+      "noticeDays": "Preavviso (giorni)",
+      "timing": "Tempistica di addebito"
+    },
+    "fields": {
+      "cap": "Limite di approvazione",
+      "method": "Metodo salvato",
+      "nextAttempt": "Prossimo tentativo",
+      "noAttempt": "Nessuno pianificato",
+      "noCap": "Nessun limite",
+      "noMethod": "Nessuno salvato",
+      "schedule": "Pianificazione e preavviso"
+    },
+    "revokeDialog": {
+      "body": "La revoca del consenso al pagamento automatico per {{profile}} interrompe immediatamente i futuri addebiti automatici.",
+      "title": "Revoca consenso al pagamento automatico AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Condividi questo link ospitato AlgaPay revocabile affinché il tuo cliente possa gestire i metodi salvati e autorizzare il pagamento automatico.",
+      "open": "Apri link",
+      "title": "Link di configurazione ospitato AlgaPay"
+    },
+    "status": {
+      "active": "Attivo",
+      "none": "Non iscritto",
+      "pending": "In attesa di autorizzazione",
+      "revoked": "Revocato"
+    },
+    "timing": {
+      "dueDate": "Alla scadenza",
+      "dueDateSummary": "Alla scadenza (preavviso di {{days}} g)",
+      "finalization": "Alla finalizzazione",
+      "finalizationSummary": "Alla finalizzazione (preavviso di {{days}} g)"
+    }
   }
 }

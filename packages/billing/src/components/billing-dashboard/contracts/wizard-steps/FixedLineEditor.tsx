@@ -13,6 +13,7 @@ import { getCurrencySymbol } from '@alga-psa/core';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getServiceCatalogRatesForCurrency } from '@alga-psa/billing/actions/serviceActions';
 import type { ContractWizardData } from '../ContractWizard';
 import { QuantityInput } from '../QuantityInput';
@@ -139,6 +140,8 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       try {
         const rates = await getServiceCatalogRatesForCurrency(missingRateKey.split(','), contract.currency_code);
         if (cancelled) return;
+        // Denied (or failed) lookups leave the rows unpriced rather than prefilled.
+        if (isActionPermissionError(rates)) return;
         setCatalogRates((prev) => ({ ...prev, ...rates }));
         // Apply against the line as it is now: only a still-unpriced per-unit
         // row on the same service is filled in.
