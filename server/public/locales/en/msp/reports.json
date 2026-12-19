@@ -786,7 +786,6 @@
       "unavailableRecipient": "Unavailable recipient ({{id}}) — uncheck to remove"
     },
     "actions": {
-      "cancel": "Cancel",
       "save": "Save schedule",
       "sendNow": "Send now",
       "pause": "Pause",

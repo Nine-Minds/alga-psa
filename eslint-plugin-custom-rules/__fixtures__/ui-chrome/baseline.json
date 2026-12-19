@@ -1,0 +1,5 @@
+{
+  "eslint-plugin-custom-rules/__fixtures__/ui-chrome/back-nav.fixture.tsx": { "ui-back-nav": 9 },
+  "eslint-plugin-custom-rules/__fixtures__/ui-chrome/page-heading.fixture.tsx": { "ui-page-heading": 2 },
+  "eslint-plugin-custom-rules/__fixtures__/ui-chrome/raw-button.fixture.tsx": { "ui-raw-button": 2 }
+}

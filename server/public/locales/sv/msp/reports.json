@@ -786,7 +786,6 @@
       "unavailableRecipient": "Otillgänglig mottagare ({{id}}) — avmarkera för att ta bort"
     },
     "actions": {
-      "cancel": "Avbryt",
       "save": "Spara schemat",
       "sendNow": "Skicka nu",
       "pause": "Pausa",

@@ -305,7 +305,7 @@ export default function ScheduleReportDialog({
       footer={
         <DialogFooter>
           <Button id="reports-schedule-cancel" variant="outline" onClick={onClose} disabled={saving}>
-            {t('scheduledReports.actions.cancel', { defaultValue: 'Cancel' })}
+            {t('common:actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
           <Button id="reports-schedule-save" onClick={handleSave} disabled={!canSave}>
             {t('scheduledReports.actions.save', { defaultValue: 'Save schedule' })}
