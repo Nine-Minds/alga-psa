@@ -19,6 +19,7 @@ import {
   type InboundActionResult,
 } from '@alga-psa/shared/inboundWebhooks/actions/registry';
 import { lookupAlgaEntityByExternalId, writeEntityMapping } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 
 interface CreateTicketMappedValues extends Record<string, unknown> {
   title: string;
@@ -263,6 +264,11 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
         updateInput,
         ctx.tenant,
         trx,
+        {
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.API },
+          source: TICKET_ACTIVITY_SOURCE.API,
+          details: { inbound_webhook_slug: ctx.webhookSlug, inbound_webhook_delivery_id: ctx.deliveryId },
+        },
         { boardFieldPolicy: 'fallback' },
       );
       await publishTicketTransitionsAfterCommit(trx, {
@@ -416,6 +422,11 @@ const changeTicketStatusByExternalIdAction: InboundActionDefinition<ChangeTicket
         updateInput,
         ctx.tenant,
         trx,
+        {
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.API },
+          source: TICKET_ACTIVITY_SOURCE.API,
+          details: { inbound_webhook_slug: ctx.webhookSlug, inbound_webhook_delivery_id: ctx.deliveryId },
+        },
         { boardFieldPolicy: 'fallback' },
       );
       await publishTicketTransitionsAfterCommit(trx, {

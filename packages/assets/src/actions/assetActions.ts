@@ -87,6 +87,7 @@ import { applyAssetListFilters, applyAssetTypeFilter, joinAssetListRelations, se
 import { localizeActionError, withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import { resolveEffectiveTimeZone } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
@@ -2568,7 +2569,7 @@ export const setOccurrenceTicketAssignee = withAuth(async (user, { tenant }, occ
             await TicketModel.updateTicket(occurrence.ticket_id, {
                 assigned_to: assignee_user_id,
                 updated_by: user.user_id,
-            }, tenant, trx);
+            }, tenant, trx, { actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id }, source: TICKET_ACTIVITY_SOURCE.UI });
         });
         revalidatePath('/msp/assets/maintenance');
     } catch (error) { const expected = expectedAssetActionError(error); if (expected) return expected; throw error; }

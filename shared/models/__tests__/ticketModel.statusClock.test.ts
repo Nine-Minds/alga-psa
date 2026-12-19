@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TicketModel } from '../ticketModel';
 
+vi.mock('../../lib/ticketActivity', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  recordTicketUpdateActivity: vi.fn(async () => null),
+}));
+
+
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => ({
     table: (name: string) => conn(name),
@@ -45,7 +51,7 @@ describe('TicketModel.updateTicket status clock', () => {
   it('adds the status_changed_at CASE patch when status_id is written', async () => {
     const { trx, updates } = buildTrx();
 
-    await TicketModel.updateTicket(TICKET_ID, { status_id: NEW_STATUS }, 'tenant-1', trx);
+    await TicketModel.updateTicket(TICKET_ID, { status_id: NEW_STATUS }, 'tenant-1', trx, TEST_ACTIVITY);
 
     expect(updates).toHaveLength(1);
     expect(trx.raw).toHaveBeenCalledWith(expect.stringContaining('status_changed_at'), [NEW_STATUS, expect.any(String)]);
@@ -59,7 +65,7 @@ describe('TicketModel.updateTicket status clock', () => {
   it('leaves status_changed_at out of updates that do not write status_id', async () => {
     const { trx, updates } = buildTrx();
 
-    await TicketModel.updateTicket(TICKET_ID, { title: 'Renamed' }, 'tenant-1', trx);
+    await TicketModel.updateTicket(TICKET_ID, { title: 'Renamed' }, 'tenant-1', trx, TEST_ACTIVITY);
 
     expect(updates).toHaveLength(1);
     expect(updates[0]).toMatchObject({ title: 'Renamed', updated_at: 'NOW()', updated_by: null });
@@ -67,3 +73,5 @@ describe('TicketModel.updateTicket status clock', () => {
     expect(trx.raw).not.toHaveBeenCalled();
   });
 });
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

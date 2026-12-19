@@ -115,6 +115,7 @@ import {
   TicketWatcherError,
   TicketWatcherService,
   type TicketWatcher,
+  type TicketWatcherActivityContext,
   type TicketWatcherWriteResult,
 } from '@shared/services/tickets/ticketWatcherService';
 import { resolveAssetTicketContactOptions } from '@alga-psa/shared/models/assetTicketContactModel';
@@ -135,8 +136,7 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
-  buildCuratedTicketDiffWithLabels,
-  hasCuratedChanges,
+  recordTicketUpdateActivity,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { ServerAnalyticsTracker } from '@alga-psa/analytics';
@@ -1338,7 +1338,7 @@ export class TicketService extends BaseService<ITicket> {
         name: data.name,
         active: data.active,
         source: 'manual',
-      }, context.userId));
+      }, context.userId, this.watcherActivity(context)));
   }
 
   async setWatcherActive(
@@ -1347,7 +1347,7 @@ export class TicketService extends BaseService<ITicket> {
     context: ServiceContext
   ): Promise<TicketWatcher[]> {
     return this.writeWatchers(ticketId, data.silent, context, (trx) =>
-      TicketWatcherService.setActive(trx, context.tenant, ticketId, data.email, data.active, context.userId));
+      TicketWatcherService.setActive(trx, context.tenant, ticketId, data.email, data.active, context.userId, this.watcherActivity(context)));
   }
 
   async removeWatcher(
@@ -1357,7 +1357,19 @@ export class TicketService extends BaseService<ITicket> {
     context: ServiceContext
   ): Promise<TicketWatcher[]> {
     return this.writeWatchers(ticketId, silent, context, (trx) =>
-      TicketWatcherService.remove(trx, context.tenant, ticketId, email, context.userId));
+      TicketWatcherService.remove(trx, context.tenant, ticketId, email, context.userId, this.watcherActivity(context)));
+  }
+
+  /** Who a watcher change is attributed to: the human (with the act-as principal as via), source api. */
+  private watcherActivity(context: ServiceContext): TicketWatcherActivityContext {
+    return {
+      actor: {
+        actorType: TICKET_ACTIVITY_ACTOR.USER,
+        userId: context.userId,
+        viaPrincipalUserId: context.viaPrincipalUserId ?? null,
+      },
+      source: TICKET_ACTIVITY_SOURCE.API,
+    };
   }
 
   /**
@@ -2778,42 +2790,17 @@ export class TicketService extends BaseService<ITicket> {
       // Activity-timeline row for REST API updates. Uses curated diff so
       // only user-meaningful field changes produce a timeline entry; no-op
       // updates result in no row.
-      const curated = await buildCuratedTicketDiffWithLabels(
-        trx,
-        context.tenant,
-        currentTicket,
-        cleanedData as Record<string, unknown>,
-      );
-      if (hasCuratedChanges(curated)) {
-        const changedKeys = Object.keys(curated);
-        let activityEventType: string = TICKET_ACTIVITY_EVENT.UPDATED;
-        if (changedKeys.length === 1) {
-          const key = changedKeys[0];
-          if (key === 'status_id') activityEventType = TICKET_ACTIVITY_EVENT.STATUS_CHANGED;
-          else if (key === 'priority_id') activityEventType = TICKET_ACTIVITY_EVENT.PRIORITY_CHANGED;
-          else if (key === 'assigned_to') {
-            activityEventType =
-              (cleanedData as Record<string, unknown>).assigned_to == null
-                ? TICKET_ACTIVITY_EVENT.UNASSIGNED
-                : TICKET_ACTIVITY_EVENT.ASSIGNED;
-          } else if (key === 'board_id') activityEventType = TICKET_ACTIVITY_EVENT.BOARD_MOVED;
-          else if (key === 'response_state') activityEventType = TICKET_ACTIVITY_EVENT.RESPONSE_STATE_CHANGED;
-        }
-
-        await writeTicketActivity(trx, {
-          tenant: context.tenant,
-          ticketId: id,
-          eventType: activityEventType,
-          entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-          entityId: id,
-          actor: {
-            actorType: TICKET_ACTIVITY_ACTOR.USER,
-            userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null,
-          },
-          source: TICKET_ACTIVITY_SOURCE.API,
-          changes: curated,
-        });
-      }
+      await recordTicketUpdateActivity(trx, {
+        tenant: context.tenant,
+        ticketId: id,
+        before: currentTicket,
+        patch: cleanedData as Record<string, unknown>,
+        actor: {
+          actorType: TICKET_ACTIVITY_ACTOR.USER,
+          userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null,
+        },
+        source: TICKET_ACTIVITY_SOURCE.API,
+      });
 
       return this.withDescriptionHtml(ticket as ITicket);
     });

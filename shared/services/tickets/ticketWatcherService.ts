@@ -10,6 +10,13 @@ import {
   type TicketWatchListRecipientInput,
 } from '../../lib/tickets/watchList';
 import { ticketUpdateStamp } from '../../lib/tickets/ticketUpdateStamp';
+import { writeTicketActivity } from '../../lib/ticketActivity/writeTicketActivity';
+import {
+  TICKET_ACTIVITY_ENTITY,
+  TICKET_ACTIVITY_EVENT,
+  type TicketActivityActorInfo,
+  type TicketActivitySource,
+} from '../../lib/ticketActivity/types';
 
 /**
  * The only writer of ticket watchers.
@@ -78,6 +85,15 @@ export interface TicketWatcherWriteResult {
   watchers: TicketWatcher[];
   /** False when the write was a no-op (idempotent re-add, same active flag). */
   changed: boolean;
+}
+
+/**
+ * Who changed the watch list and where the request came from. Passing it makes a membership or
+ * active-flag change leave one timeline row per watcher. Omit it (create-time seeding) to write none.
+ */
+export interface TicketWatcherActivityContext {
+  actor: TicketActivityActorInfo;
+  source: TicketActivitySource | string;
 }
 
 type Conn = Knex | Knex.Transaction;
@@ -272,18 +288,68 @@ export async function syncWatchListAttributes(
   return entries;
 }
 
+/**
+ * What changed in who is watching, per email: added, paused, resumed, removed. Filling in a name or
+ * entity on an existing watcher is not a change in whether someone is watching and yields nothing.
+ */
+function diffWatching(before: TicketWatcher[], after: TicketWatcher[]) {
+  const events: Array<{ eventType: string; watcher: TicketWatcher }> = [];
+  const beforeByEmail = new Map(before.map((w) => [w.email.toLowerCase(), w]));
+  const afterByEmail = new Map(after.map((w) => [w.email.toLowerCase(), w]));
+  for (const [email, watcher] of afterByEmail) {
+    const previous = beforeByEmail.get(email);
+    if (!previous) events.push({ eventType: TICKET_ACTIVITY_EVENT.WATCHER_ADDED, watcher });
+    else if (previous.active !== watcher.active) {
+      events.push({
+        eventType: watcher.active ? TICKET_ACTIVITY_EVENT.WATCHER_RESUMED : TICKET_ACTIVITY_EVENT.WATCHER_PAUSED,
+        watcher,
+      });
+    }
+  }
+  for (const [email, watcher] of beforeByEmail) {
+    if (!afterByEmail.has(email)) events.push({ eventType: TICKET_ACTIVITY_EVENT.WATCHER_REMOVED, watcher });
+  }
+  return events;
+}
+
 async function finish(
   trx: Conn,
   tenant: string,
   ticketId: string,
   before: TicketWatcher[],
-  actorUserId: string | null
+  actorUserId: string | null,
+  activity: TicketWatcherActivityContext | null = null
 ): Promise<TicketWatcherWriteResult> {
   const after = (await readRows(trx, tenant, ticketId)).map(toWatcher);
-  const changed = snapshot(before) !== snapshot(after);
-  // Always resync: also repairs a mirror that drifted before this write. Only a
-  // real table change stamps the ticket (with the actor); a repair never does.
+  const events = diffWatching(before, after);
+  // `changed` is about whether someone is watching, not about row contents: a name/entity fill-in
+  // rewrites the table and mirror but neither stamps the ticket nor counts as a change.
+  const changed = events.length > 0;
+  // Always resync: also repairs a mirror that drifted before this write, and mirrors a fill-in.
+  // Only a real watching change stamps the ticket (with the actor).
   await syncWatchListAttributes(trx, tenant, ticketId, actorUserId, changed);
+  if (changed && activity) {
+    // The entry carries the stamp's own timestamp so "last updated" and the timeline agree.
+    const stamped = await tenantDb(trx, tenant).table('tickets').where({ ticket_id: ticketId }).first('updated_at');
+    const occurredAt = stamped?.updated_at ? new Date(stamped.updated_at) : undefined;
+    for (const { eventType, watcher } of events) {
+      await writeTicketActivity(trx, {
+        tenant,
+        ticketId,
+        eventType,
+        entityType: TICKET_ACTIVITY_ENTITY.TICKET,
+        entityId: ticketId,
+        actor: activity.actor,
+        source: activity.source,
+        occurredAt,
+        details: {
+          watcher_name: watcher.name,
+          watcher_email: watcher.email,
+          watcher_entity_type: watcher.entity_type,
+        },
+      });
+    }
+  }
   return { watchers: after, changed };
 }
 
@@ -303,7 +369,8 @@ export async function addTicketWatcher(
   tenant: string,
   ticketId: string,
   input: AddTicketWatcherInput,
-  actorUserId: string | null = null
+  actorUserId: string | null = null,
+  activity: TicketWatcherActivityContext | null = null
 ): Promise<TicketWatcherWriteResult> {
   await lockTicket(trx, tenant, ticketId);
   const target = await resolveTicketWatcherTarget(trx, tenant, input);
@@ -339,7 +406,7 @@ export async function addTicketWatcher(
         .update({ ...values, updated_at: trx.fn.now() });
     }
   }
-  return finish(trx, tenant, ticketId, before, actorUserId);
+  return finish(trx, tenant, ticketId, before, actorUserId, activity);
 }
 
 /**
@@ -352,7 +419,8 @@ export async function addTicketWatcherRecipients(
   tenant: string,
   ticketId: string,
   recipients: TicketWatchListRecipientInput[],
-  actorUserId: string | null = null
+  actorUserId: string | null = null,
+  activity: TicketWatcherActivityContext | null = null
 ): Promise<TicketWatcherWriteResult> {
   await lockTicket(trx, tenant, ticketId);
   const rows = await readRows(trx, tenant, ticketId);
@@ -379,7 +447,7 @@ export async function addTicketWatcherRecipients(
       await watchersTable(trx, tenant).insert({ tenant, ticket_id: ticketId, email: entry.email, ...values });
     }
   }
-  return finish(trx, tenant, ticketId, before, actorUserId);
+  return finish(trx, tenant, ticketId, before, actorUserId, activity);
 }
 
 export async function setTicketWatcherActive(
@@ -388,7 +456,8 @@ export async function setTicketWatcherActive(
   ticketId: string,
   email: string,
   active: boolean,
-  actorUserId: string | null = null
+  actorUserId: string | null = null,
+  activity: TicketWatcherActivityContext | null = null
 ): Promise<TicketWatcherWriteResult> {
   await lockTicket(trx, tenant, ticketId);
   const normalized = normalizeEmailAddress(email);
@@ -400,7 +469,7 @@ export async function setTicketWatcherActive(
   if (rowDiffers(existing, { active })) {
     await matching.clone().update({ active, updated_at: trx.fn.now() });
   }
-  return finish(trx, tenant, ticketId, before, actorUserId);
+  return finish(trx, tenant, ticketId, before, actorUserId, activity);
 }
 
 export async function removeTicketWatcher(
@@ -408,7 +477,8 @@ export async function removeTicketWatcher(
   tenant: string,
   ticketId: string,
   email: string,
-  actorUserId: string | null = null
+  actorUserId: string | null = null,
+  activity: TicketWatcherActivityContext | null = null
 ): Promise<TicketWatcherWriteResult> {
   await lockTicket(trx, tenant, ticketId);
   const normalized = normalizeEmailAddress(email);
@@ -419,7 +489,7 @@ export async function removeTicketWatcher(
     .whereRaw('lower(email) = ?', [normalized])
     .delete();
   if (!deleted) throw new TicketWatcherError('watcher_not_found');
-  return finish(trx, tenant, ticketId, before, actorUserId);
+  return finish(trx, tenant, ticketId, before, actorUserId, activity);
 }
 
 /**
@@ -438,7 +508,8 @@ export async function seedTicketWatchersFromAttributes(
   if (seeded.length === 0) {
     return { watchers: [], changed: false };
   }
-  return addTicketWatcherRecipients(trx, tenant, ticketId, seeded, null);
+  // Part of the ticket's creation: no activity context, so no watcher rows.
+  return addTicketWatcherRecipients(trx, tenant, ticketId, seeded, null, null);
 }
 
 export const TicketWatcherService = {

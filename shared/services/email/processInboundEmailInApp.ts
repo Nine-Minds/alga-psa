@@ -1354,6 +1354,15 @@ export async function processInboundEmailInApp(
     ] as TicketWatchListRecipientInput[];
   };
 
+  // The sender put these people on the watch list by writing in; the timeline says so.
+  const inboundWatcherActivity = () => ({
+    actor: {
+      actorType: 'email_sender' as const,
+      displayName: senderName ?? senderEmail ?? null,
+    },
+    source: 'inbound_email' as const,
+  });
+
   const upsertWatchListBestEffort = async (
     ticketId: string,
     recipients: TicketWatchListRecipientInput[] = inboundWatchListRecipients
@@ -1368,6 +1377,7 @@ export async function processInboundEmailInApp(
           {
             ticketId,
             recipients,
+            activity: inboundWatcherActivity(),
           },
           tenantId,
           durableExecution.trx
@@ -1377,6 +1387,7 @@ export async function processInboundEmailInApp(
           {
             ticketId,
             recipients,
+            activity: inboundWatcherActivity(),
           },
           tenantId
         );

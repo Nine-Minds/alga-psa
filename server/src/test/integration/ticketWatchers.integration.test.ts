@@ -846,4 +846,139 @@ describe('ticket watchers', () => {
     });
   });
 
+  describe('timeline entries for watcher changes (F011-F013)', () => {
+    const PAST = new Date('2020-01-02T03:04:05.000Z');
+    const WATCHER_EVENTS = [
+      'TICKET_WATCHER_ADDED',
+      'TICKET_WATCHER_PAUSED',
+      'TICKET_WATCHER_RESUMED',
+      'TICKET_WATCHER_REMOVED',
+    ];
+    const inTrx = <T,>(fn: (trx: Knex.Transaction) => Promise<T>) => withTransaction(db, fn);
+
+    async function auditRows(ticket: string = ticketId) {
+      return scoped('ticket_audit_logs').where({ ticket_id: ticket }).orderBy('created_at').select('*');
+    }
+    async function watcherRows(ticket: string = ticketId) {
+      return (await auditRows(ticket)).filter((r) => WATCHER_EVENTS.includes(r.event_type));
+    }
+    async function ticketStamp(ticket: string = ticketId) {
+      return scoped('tickets').where({ ticket_id: ticket }).first('updated_at', 'updated_by');
+    }
+    async function pinStamp() {
+      await scoped('tickets').where({ ticket_id: ticketId }).update({ updated_at: PAST, updated_by: actorId });
+    }
+    async function expectStampPinned() {
+      expect(new Date((await ticketStamp()).updated_at).toISOString()).toBe(PAST.toISOString());
+    }
+    async function expectRowMatchesStamp(row: any) {
+      const stamp = await ticketStamp();
+      expect(new Date(row.occurred_at).getTime()).toBe(new Date(stamp.updated_at).getTime());
+    }
+
+    it('T001: UI add, pause, resume and remove each leave one row with the right actor, name and source', async () => {
+      await addTicketWatchers(ticketId, [{ contact_id: contactId }]);
+      let rows = await watcherRows();
+      expect(rows.map((r) => r.event_type)).toEqual(['TICKET_WATCHER_ADDED']);
+      expect(rows[0]).toMatchObject({ actor_type: 'user', actor_user_id: actorId, source: 'ui', entity_type: 'ticket' });
+      const details = typeof rows[0].details === 'string' ? JSON.parse(rows[0].details) : rows[0].details;
+      expect(details).toMatchObject({ watcher_name: 'Dorothy Gale', watcher_email: dorothyEmail.toLowerCase() });
+      await expectRowMatchesStamp(rows[0]);
+
+      const email = dorothyEmail.toLowerCase();
+      const steps: Array<[string, () => Promise<unknown>]> = [
+        ['TICKET_WATCHER_PAUSED', () => setTicketWatcherActive(ticketId, email, false)],
+        ['TICKET_WATCHER_RESUMED', () => setTicketWatcherActive(ticketId, email, true)],
+        ['TICKET_WATCHER_REMOVED', () => removeTicketWatcher(ticketId, email)],
+      ];
+      for (const [eventType, run] of steps) {
+        await pinStamp();
+        const countBefore = (await watcherRows()).length;
+        await run();
+        rows = await watcherRows();
+        expect(rows).toHaveLength(countBefore + 1);
+        const row = rows[rows.length - 1];
+        expect(row).toMatchObject({ event_type: eventType, actor_user_id: actorId, source: 'ui' });
+        const rowDetails = typeof row.details === 'string' ? JSON.parse(row.details) : row.details;
+        expect(rowDetails.watcher_name).toBe('Dorothy Gale');
+        expect(new Date((await ticketStamp()).updated_at).getTime()).toBeGreaterThan(PAST.getTime());
+        await expectRowMatchesStamp(row);
+      }
+    });
+
+    it('T001: REST add, pause, resume and remove leave one row each with source api', async () => {
+      await service.addWatcher(ticketId, { email: 'rest@vendor.example', name: 'Sam Lee' }, ctx());
+      await service.setWatcherActive(ticketId, { email: 'rest@vendor.example', active: false }, ctx());
+      await service.setWatcherActive(ticketId, { email: 'rest@vendor.example', active: true }, ctx());
+      await service.removeWatcher(ticketId, 'rest@vendor.example', undefined, ctx());
+      const rows = await watcherRows();
+      expect(rows.map((r) => r.event_type)).toEqual([
+        'TICKET_WATCHER_ADDED', 'TICKET_WATCHER_PAUSED', 'TICKET_WATCHER_RESUMED', 'TICKET_WATCHER_REMOVED',
+      ]);
+      for (const row of rows) expect(row).toMatchObject({ actor_user_id: actorId, source: 'api' });
+      await expectRowMatchesStamp(rows[3]);
+    });
+
+    it('T002: identical re-add, mirror repair and name fill-in leave no row and no stamp; create seeding leaves no row', async () => {
+      await service.addWatcher(ticketId, { email: 'steady@vendor.example' }, ctx());
+      expect(await watcherRows()).toHaveLength(1);
+      await pinStamp();
+
+      // Identical add.
+      const same = await inTrx((trx) => TicketWatcherService.add(trx, tenantId, ticketId, { email: 'Steady@Vendor.example' }, actorId, {
+        actor: { actorType: 'user', userId: actorId }, source: 'ui',
+      }));
+      expect(same.changed).toBe(false);
+      expect(await watcherRows()).toHaveLength(1);
+      await expectStampPinned();
+
+      // Drifted mirror repaired.
+      await scoped('tickets').where({ ticket_id: ticketId }).update({ attributes: JSON.stringify({ watch_list: [{ email: 'junk@x.example', active: true }] }) });
+      await inTrx((trx) => TicketWatcherService.add(trx, tenantId, ticketId, { email: 'steady@vendor.example' }, actorId, {
+        actor: { actorType: 'user', userId: actorId }, source: 'ui',
+      }));
+      await expectMirrorMatchesTable();
+      expect(await watcherRows()).toHaveLength(1);
+      await expectStampPinned();
+
+      // Missing name filled in on an existing watcher.
+      const filled = await inTrx((trx) => TicketWatcherService.add(trx, tenantId, ticketId, { email: 'steady@vendor.example', name: 'Pat Rivers' }, actorId, {
+        actor: { actorType: 'user', userId: actorId }, source: 'ui',
+      }));
+      expect(filled.changed).toBe(false);
+      expect((await tableRows())[0].name).toBe('Pat Rivers');
+      expect((await mirror())[0].name).toBe('Pat Rivers');
+      expect(await watcherRows()).toHaveLength(1);
+      await expectStampPinned();
+
+      // Seeding while a ticket is created.
+      const seeded = await insertTicket({ watch_list: [{ email: 'seed1@vendor.example', active: true }, { email: 'seed2@vendor.example', active: true }] });
+      await inTrx((trx) => TicketWatcherService.seedFromAttributes(trx, tenantId, seeded));
+      expect(await tableRows(seeded)).toHaveLength(2);
+      expect(await watcherRows(seeded)).toHaveLength(0);
+    });
+
+    it('T003: REST add with act-as records the human as actor and the principal as via; silent still suppresses and still leaves the entry', async () => {
+      // via_principal_user_id exists only on the EE schema; the act-as half runs there.
+      const hasVia = await db.schema.hasColumn('ticket_audit_logs', 'via_principal_user_id');
+      const principal = hasVia
+        ? (await scoped('users').whereNot({ user_id: actorId }).first('user_id'))?.user_id
+        : undefined;
+      await service.addWatcher(
+        ticketId,
+        { email: 'actas@vendor.example', silent: true },
+        (principal ? { ...ctx(), viaPrincipalUserId: principal } : ctx()) as any,
+      );
+      const rows = await watcherRows();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ event_type: 'TICKET_WATCHER_ADDED', actor_type: 'user', actor_user_id: actorId, source: 'api' });
+      if (principal) expect(rows[0].via_principal_user_id).toBe(principal);
+      const [event] = publishWorkflowEventMock.mock.calls.map((c) => c[0] as any).filter((e) => e.eventType === 'TICKET_UPDATED');
+      expect(event.payload.changes).toEqual({});
+      expect(event.payload.suppressContactNotifications).toBe(true);
+      expect(event.payload.suppressInternalNotifications).toBe(true);
+      await expectRowMatchesStamp(rows[0]);
+    });
+  });
+
 });

@@ -65,7 +65,11 @@ vi.mock('../../../lib/tickets/ticketLifecycleEvents', () => ({
   publishTicketTransitionsAfterCommit: async () => [],
 }));
 vi.mock('../../../lib/ticketStatusClock', () => ({ ticketStatusClockPatch: () => ({}) }));
-vi.mock('../../../lib/tickets/ticketUpdateStamp', () => ({ ticketUpdateStamp: () => ({}) }));
+vi.mock('../../../lib/ticketActivity', () => ({
+  TICKET_ACTIVITY_ACTOR: { SYSTEM: 'system' },
+  TICKET_ACTIVITY_SOURCE: { SYSTEM: 'system' },
+  applyTicketPatch: async () => ({ before: {}, after: {}, auditId: null }),
+}));
 
 import { processRmmAlertEvent } from '../processRmmAlertEvent';
 

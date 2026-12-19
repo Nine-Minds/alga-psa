@@ -64,7 +64,7 @@ describe('upsertTicketWatchListRecipients', () => {
     ];
     const result = await upsertTicketWatchListRecipients({ ticketId: 'ticket-1', recipients }, 'tenant-1');
 
-    expect(addRecipientsMock).toHaveBeenCalledWith(trxMock, 'tenant-1', 'ticket-1', recipients, null);
+    expect(addRecipientsMock).toHaveBeenCalledWith(trxMock, 'tenant-1', 'ticket-1', recipients, null, null);
     expect(result.updated).toBe(true);
     expect(result.watchList).toEqual([
       { email: 'existing@example.com', active: true, source: 'manual' },

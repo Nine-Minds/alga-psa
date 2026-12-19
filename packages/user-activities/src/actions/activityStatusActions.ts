@@ -10,12 +10,11 @@ import { revalidatePath } from "next/cache";
 import { withTransaction } from '@alga-psa/db';
 import { prepareTicketAssigneeChange } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
 import {
   captureTicketTransitionSnapshot,
   publishTicketTransitionsAfterCommit,
 } from '@shared/lib/tickets/ticketLifecycleEvents';
-import { ticketUpdateStamp } from '@shared/lib/tickets/ticketUpdateStamp';
+import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@shared/lib/ticketActivity';
 import { prepareTicketFieldPatch } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { publishTicketUpdate } from '@alga-psa/event-bus/ticket-live-updates';
 
@@ -91,14 +90,14 @@ export const updateActivityStatus = withAuth(async (
             throw new Error(`Status '${newStatus}' not found for tickets`);
           }
           
-          await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-            .update({
-              status_id: status.status_id,
-              ...ticketStatusClockPatch(trx, status.status_id),
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
+          // LEVERAGE: pattern ticket-status-write — applyTicketPatch spreads the status clock patch
+          await applyTicketPatch(trx, {
+            tenant,
+            ticketId: activityId,
+            patch: { status_id: status.status_id },
+            actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
           break;
           
         case ActivityType.TIME_ENTRY:
@@ -175,14 +174,15 @@ export const updateActivityStatusById = withAuth(async (
       switch (activityType) {
         case ActivityType.TICKET: {
           const transitionBefore = await captureTicketTransitionSnapshot(trx, tenant, activityId);
-          const updatedRows = await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-            .update({
-              status_id: statusId,
-              ...ticketStatusClockPatch(trx, statusId),
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
+          // LEVERAGE: pattern ticket-status-write — applyTicketPatch spreads the status clock patch
+          const patched = await applyTicketPatch(trx, {
+            tenant,
+            ticketId: activityId,
+            patch: { status_id: statusId },
+            actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
+          const updatedRows = patched ? 1 : 0;
           await publishTicketTransitionsAfterCommit(trx, {
             tenant,
             before: transitionBefore,
@@ -453,12 +453,13 @@ export const updateActivityPriority = withAuth(async (
             throw new Error(`Priority '${newPriority}' not found for tickets`);
           }
 
-          await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            .update({
-              ...(await resolveTicketPriorityWrite(trx, tenant, activityId, ticketPriority.priority_id)),
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
+          await applyTicketPatch(trx, {
+            tenant,
+            ticketId: activityId,
+            patch: { ...(await resolveTicketPriorityWrite(trx, tenant, activityId, ticketPriority.priority_id)) },
+            actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
           break;
 
         case ActivityType.PROJECT_TASK:
@@ -542,12 +543,13 @@ export const updateActivityPriorityById = withAuth(async (
 
       switch (activityType) {
         case ActivityType.TICKET:
-          await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            .update({
-              ...(await resolveTicketPriorityWrite(trx, tenant, activityId, priorityId)),
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
+          await applyTicketPatch(trx, {
+            tenant,
+            ticketId: activityId,
+            patch: { ...(await resolveTicketPriorityWrite(trx, tenant, activityId, priorityId)) },
+            actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
           break;
 
         case ActivityType.PROJECT_TASK:
@@ -639,12 +641,13 @@ export const reassignActivity = withAuth(async (
         case ActivityType.TICKET: {
           // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
           const recordAssigneeChange = await prepareTicketAssigneeChange(trx, tenant, activityId);
-          await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            .update({ 
-              assigned_to: newAssigneeId,
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
+          await applyTicketPatch(trx, {
+            tenant,
+            ticketId: activityId,
+            patch: { assigned_to: newAssigneeId },
+            actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
           await recordAssigneeChange(newAssigneeId);
           break;
         }

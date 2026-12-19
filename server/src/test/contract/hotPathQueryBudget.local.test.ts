@@ -148,7 +148,7 @@ describe.skipIf(!enabled)('hot path query budget', () => {
     const created = await withTransaction(f.admin, (trx) => TicketModel.createTicket({
       title: 'hotpath ticket', client_id: f.clientId, board_id: f.boardId, status_id: f.statusOpen,
       priority_id: f.priorityId, entered_by: f.userId, source: 'web_app', ticket_origin: 'internal',
-    } as any, f.tenant, trx, {}, noopPublisher, undefined, f.userId));
+    } as any, f.tenant, trx, TEST_ACTIVITY, {}, noopPublisher, undefined, f.userId));
     recorder.stop();
     ticketId = created.ticket_id;
     expect(ticketId).toBeTruthy();
@@ -197,3 +197,6 @@ describe.skipIf(!enabled)('hot path query budget', () => {
     })();
   }, 120_000);
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

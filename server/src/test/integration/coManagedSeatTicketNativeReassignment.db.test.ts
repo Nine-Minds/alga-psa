@@ -197,7 +197,7 @@ describe('a native ticket reassignment makes a prepared seat handoff stale', () 
   it('the shared ticket model update that workflows and inbound writers use', async () => {
     const ticketId = await insertTicket(db, fixture, { assigned_to: fixture.userId });
 
-    await db.transaction((trx) => TicketModel.updateTicket(ticketId, { assigned_to: otherStaff } as any, tenant(), trx));
+    await db.transaction((trx) => TicketModel.updateTicket(ticketId, { assigned_to: otherStaff } as any, tenant(), trx, TEST_ACTIVITY));
     expect(await assignee(ticketId)).toBe(otherStaff);
 
     await expectStaleHandoffRefused(ticketId, 0);
@@ -218,7 +218,7 @@ describe('a native ticket reassignment makes a prepared seat handoff stale', () 
     expect(await updateTicketWithCache(ticketId, { title: 'Renamed on the ticket screen' })).toBe('success');
     expect(await updateTicketWithCache(ticketId, { assigned_to: fixture.userId })).toBe('success');
     await new TicketService().update(ticketId, { title: 'Renamed over REST', assigned_to: fixture.userId }, serviceContext());
-    await db.transaction((trx) => TicketModel.updateTicket(ticketId, { title: 'Renamed by a workflow' } as any, tenant(), trx));
+    await db.transaction((trx) => TicketModel.updateTicket(ticketId, { title: 'Renamed by a workflow' } as any, tenant(), trx, TEST_ACTIVITY));
 
     expect(await workRows(ticketId)).toHaveLength(0);
     expect(await toClientIt(ticketId, 0)).toMatchObject({ revision: 1 });
@@ -233,7 +233,7 @@ describe('a native ticket reassignment makes a prepared seat handoff stale', () 
     for (const reassign of [
       (id: string) => updateTicketWithCache(id, { assigned_to: otherStaff }),
       (id: string) => new TicketService().update(id, { assigned_to: otherStaff }, serviceContext()),
-      (id: string) => db.transaction((trx) => TicketModel.updateTicket(id, { assigned_to: otherStaff } as any, tenant(), trx)),
+      (id: string) => db.transaction((trx) => TicketModel.updateTicket(id, { assigned_to: otherStaff } as any, tenant(), trx, TEST_ACTIVITY)),
     ]) {
       const ticketId = await insertTicket(db, fixture, { client_id: clientId, contact_name_id: null, assigned_to: fixture.userId });
       await reassign(ticketId);
@@ -244,3 +244,6 @@ describe('a native ticket reassignment makes a prepared seat handoff stale', () 
     expect(await db('co_managed_seat_ticket_work').where({ tenant: tenant() }).count('* as n').first()).toEqual(before);
   }, HOOK_TIMEOUT);
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

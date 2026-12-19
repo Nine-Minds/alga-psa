@@ -122,7 +122,7 @@ describe('concurrent ticket team assignment and unassignment', () => {
     let pending: Promise<unknown> | undefined;
     try {
       await assignTeamToTicketCore(assigning, tenant, actor, ticketId, teamId);
-      pending = TicketModel.updateTicket(ticketId, { assigned_to: null }, tenant, clearing,
+      pending = TicketModel.updateTicket(ticketId, { assigned_to: null }, tenant, clearing, TEST_ACTIVITY,
         {}, { publishTicketUpdated } as any, undefined, actor);
       // Attach a handler immediately so a failed control run cannot leak a rejection.
       void pending.catch(() => undefined);
@@ -154,7 +154,7 @@ describe('concurrent ticket team assignment and unassignment', () => {
     const { rows: [{ pid }] } = await assigning.raw('SELECT pg_backend_pid() AS pid');
     let pending: Promise<unknown> | undefined;
     try {
-      await TicketModel.updateTicket(ticketId, { assigned_to: null }, tenant, clearing);
+      await TicketModel.updateTicket(ticketId, { assigned_to: null }, tenant, clearing, TEST_ACTIVITY);
       pending = assignTeamToTicketCore(assigning, tenant, actor, ticketId, teamId);
       void pending.catch(() => undefined);
       await waitForLock(pid);
@@ -172,3 +172,6 @@ describe('concurrent ticket team assignment and unassignment', () => {
     }
   });
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

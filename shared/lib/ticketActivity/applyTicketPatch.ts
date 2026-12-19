@@ -65,7 +65,8 @@ export async function applyTicketPatch(
     patch: input.patch,
     actor: input.actor,
     source: input.source,
-    occurredAt: input.occurredAt,
+    // Default to the stamp's own time so `updated_at` and the entry agree.
+    occurredAt: input.occurredAt ?? (after?.updated_at as string | Date | undefined),
     details: input.details,
   });
   return { before, after, auditId };

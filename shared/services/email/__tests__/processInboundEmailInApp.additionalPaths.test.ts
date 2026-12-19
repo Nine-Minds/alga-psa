@@ -592,6 +592,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
     expect(upsertTicketWatchListRecipientsMock).toHaveBeenCalledWith(
       {
         ticketId: 'ticket-oneoff-2',
+        activity: expect.objectContaining({ source: 'inbound_email' }),
         recipients: [
           { email: 'newcomer@example.com', active: true, source: 'inbound_cc', name: 'Newcomer' },
         ],

@@ -770,6 +770,16 @@ describe('contact workflow runtime DB-backed action handlers', () => {
     expect(assigned.previous_contact_id).toBeNull();
     expect(assigned.current_contact_id).toBe(contactA);
 
+    // The stamp and the timeline entry go together: exactly one entry, from the workflow.
+    const auditRows = await tenantTable(db, runtimeState.tenantId, 'ticket_audit_logs')
+      .where({ tenant: runtimeState.tenantId, ticket_id: ticketWithClient });
+    expect(auditRows).toHaveLength(1);
+    expect(auditRows[0]).toMatchObject({ actor_type: 'workflow', source: 'workflow', event_type: 'TICKET_UPDATED' });
+    expect(JSON.parse(JSON.stringify(auditRows[0].changes)).contact_name_id.new).toBe(contactA);
+    const stamped = await tenantTable(db, runtimeState.tenantId, 'tickets')
+      .where({ tenant: runtimeState.tenantId, ticket_id: ticketWithClient }).first('updated_at');
+    expect(Math.abs(new Date(stamped.updated_at).getTime() - new Date(auditRows[0].occurred_at).getTime())).toBeLessThan(5000);
+
     await expect(
       invokeAction('contacts.assign_to_ticket', {
         ticket_id: ticketWithClient,

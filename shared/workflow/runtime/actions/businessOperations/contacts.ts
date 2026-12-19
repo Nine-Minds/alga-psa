@@ -15,7 +15,7 @@ import type {
 import { buildContactArchivedPayload, buildContactCreatedPayload, buildContactUpdatedPayload } from '../../../streams/domainEventBuilders/contactEventBuilders';
 import type { BuiltWorkflowPayload, WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { buildInteractionLoggedPayload, buildNoteCreatedPayload } from '../../../streams/domainEventBuilders/crmInteractionNoteEventBuilders';
-import { ticketUpdateStamp } from '../../../../lib/tickets/ticketUpdateStamp';
+import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import {
   uuidSchema,
   isoDateTimeSchema,
@@ -1502,9 +1502,14 @@ export function registerContactActions(): void {
         }
 
         const previousContactId = ticket.contact_name_id ?? null;
-        await tenantScopedTable(tx, 'tickets')
-          .where({ ticket_id: input.ticket_id })
-          .update({ contact_name_id: input.contact_id, ...ticketUpdateStamp(tx.trx, tx.actorUserId) });
+        await applyTicketPatch(tx.trx, {
+          tenant: tx.tenantId,
+          ticketId: input.ticket_id,
+          patch: { contact_name_id: input.contact_id },
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: tx.actorUserId ?? null },
+          source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
+          stampUserId: tx.actorUserId ?? null,
+        });
 
         const after = await ensureTicketExists(ctx, tx, input.ticket_id);
 

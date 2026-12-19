@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
-import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
-import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
+import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import {
   publishTicketTransitionsAfterCommit,
   type TicketTransitionSnapshot,
@@ -631,8 +630,6 @@ export async function updateTeamsTicketStatus(params: {
       const updateData: Record<string, unknown> = {
         status_id: params.statusId,
         is_closed: nextIsClosed,
-        updated_by: params.user.user_id,
-        updated_at: trx.raw('now()'),
       };
 
       if (nextIsClosed && !previousIsClosed) {
@@ -646,14 +643,14 @@ export async function updateTeamsTicketStatus(params: {
         updateData.closed_by = null;
       }
 
-      // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-      await db
-        .table('tickets')
-        .where({ ticket_id: params.ticketId })
-        .update({
-          ...updateData,
-          ...ticketStatusClockPatch(trx, params.statusId),
-        });
+      // LEVERAGE: pattern ticket-status-write — applyTicketPatch spreads the status clock patch into the UPDATE
+      await applyTicketPatch(trx, {
+        tenant: params.tenantId,
+        ticketId: params.ticketId,
+        patch: updateData,
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: params.user.user_id },
+        source: TICKET_ACTIVITY_SOURCE.API,
+      });
 
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: params.tenantId,
@@ -975,14 +972,13 @@ export async function updateTeamsTicketAssignee(params: {
     );
     // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
     const recordAssigneeChange = await prepareTicketAssigneeChange(trx, params.tenantId, params.ticketId);
-    await db
-      .table('tickets')
-      .where({ ticket_id: params.ticketId })
-      .update({
-        assigned_to: params.assigneeId,
-        updated_by: params.actorUserId,
-        updated_at: trx.raw('now()'),
-      });
+    await applyTicketPatch(trx, {
+      tenant: params.tenantId,
+      ticketId: params.ticketId,
+      patch: { assigned_to: params.assigneeId },
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: params.actorUserId },
+      source: TICKET_ACTIVITY_SOURCE.API,
+    });
     await finalizeResources();
     await recordAssigneeChange(params.assigneeId);
 
@@ -1088,6 +1084,8 @@ export async function addTeamsTicketComment(params: {
       metadata: params.metadata,
     });
 
+    // Not routed through applyTicketPatch: the comment itself is the timeline entry (comments are merged
+    // into the ticket timeline), so this stamp is already explained and adds no curated field change.
     await db.table('tickets')
       .where({ ticket_id: params.ticketId })
       .update({

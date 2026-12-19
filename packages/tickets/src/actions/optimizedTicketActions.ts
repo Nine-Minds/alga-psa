@@ -111,8 +111,7 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
-  buildCuratedTicketDiffWithLabels,
-  hasCuratedChanges,
+  recordTicketUpdateActivity,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { applyMatchingChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -3704,50 +3703,16 @@ export async function updateTicketInTransaction(
           },
         }
       : undefined;
-    const curated = await buildCuratedTicketDiffWithLabels(
-      trx,
+    await recordTicketUpdateActivity(trx, {
       tenant,
-      currentTicket,
-      { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
-    );
-
-    if (hasCuratedChanges(curated)) {
-      const changedKeys = Object.keys(curated);
-      let activityEventType: string = TICKET_ACTIVITY_EVENT.UPDATED;
-      if (newStatus?.is_closed && !oldStatus?.is_closed) {
-        activityEventType = TICKET_ACTIVITY_EVENT.CLOSED;
-      } else if (!newStatus?.is_closed && oldStatus?.is_closed) {
-        activityEventType = TICKET_ACTIVITY_EVENT.REOPENED;
-      } else if (changedKeys.length === 1) {
-        if (changedKeys[0] === 'status_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.STATUS_CHANGED;
-        } else if (changedKeys[0] === 'priority_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.PRIORITY_CHANGED;
-        } else if (changedKeys[0] === 'assigned_to') {
-          activityEventType =
-            updateData.assigned_to == null
-              ? TICKET_ACTIVITY_EVENT.UNASSIGNED
-              : TICKET_ACTIVITY_EVENT.ASSIGNED;
-        } else if (changedKeys[0] === 'board_id') {
-          activityEventType = TICKET_ACTIVITY_EVENT.BOARD_MOVED;
-        } else if (changedKeys[0] === 'response_state') {
-          activityEventType = TICKET_ACTIVITY_EVENT.RESPONSE_STATE_CHANGED;
-        }
-      }
-
-      await writeTicketActivity(trx, {
-        tenant,
-        ticketId: id,
-        eventType: activityEventType,
-        entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-        entityId: id,
-        actor: actorInfo,
-        source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
-        occurredAt,
-        changes: curated,
-        details: notificationSuppressionDetails,
-      });
-    }
+      ticketId: id,
+      before: currentTicket,
+      patch: { ...updateData, closed_at: updatedTicket.closed_at, closed_by: updatedTicket.closed_by },
+      actor: actorInfo,
+      source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
+      occurredAt,
+      details: notificationSuppressionDetails,
+    });
 
     // Publish response state changes from explicit edits and the automatic
     // open-to-closed reset.

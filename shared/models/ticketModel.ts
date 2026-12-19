@@ -52,7 +52,7 @@ import {
   type BoardFieldSelection,
 } from '../lib/tickets/boardFieldFallbackTrace';
 import { buildTicketCommentAddedPayload, buildTicketModelChanges } from '../lib/tickets/ticketWorkflowEventPayloads';
-import { TICKET_ACTIVITY_SOURCE } from '../lib/ticketActivity';
+import { TICKET_ACTIVITY_SOURCE, recordTicketUpdateActivity, type TicketActivityContext } from '../lib/ticketActivity';
 
 // LEVERAGE: pattern ticket-origins-duplicate — copy of TICKET_ORIGINS in @alga-psa/types (shared cannot import types); keep both in sync
 const TICKET_ORIGINS = {
@@ -1499,6 +1499,8 @@ export class TicketModel {
     input: UpdateTicketInput,
     tenant: string,
     trx: Knex.Transaction,
+    /** Who is making the change and where it came from; the model writes the timeline entry itself. */
+    activity: TicketActivityContext,
     validationOptions: ValidationOptions = {},
     eventPublisher?: IEventPublisher,
     analyticsTracker?: IAnalyticsTracker,
@@ -1510,6 +1512,9 @@ export class TicketModel {
     }
     if (!tenant) {
       throw new Error('Tenant is required');
+    }
+    if (!activity?.actor || !activity.source) {
+      throw new Error('An activity context (actor and source) is required to update a ticket');
     }
 
     // Validate input data
@@ -1659,6 +1664,19 @@ export class TicketModel {
       // Settle placement after explicit team resolution and resource finalization.
       await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
     }
+
+    // One timeline entry for the write, in the same transaction (rolls back with it). `updateData`
+    // now carries the final assignment after team drops and seat releases.
+    await recordTicketUpdateActivity(trx, {
+      tenant,
+      ticketId,
+      before: currentTicket,
+      patch: updateData,
+      actor: activity.actor,
+      source: activity.source,
+      occurredAt: activity.occurredAt,
+      details: activity.details,
+    });
 
     const finalChanges = Object.fromEntries(Object.keys(updateData).map((key) => [key, updatedTicket[key]]));
 

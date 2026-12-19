@@ -550,6 +550,10 @@ describe('Teams change_status action (T008 DB integration)', () => {
     expect(publishWorkflowEventMock.mock.calls.map(([arg]) => arg.eventType)).toEqual(
       expect.arrayContaining(['TICKET_STATUS_CHANGED', 'TICKET_REOPENED'])
     );
+    // Every status write stamps the ticket and leaves exactly one timeline entry.
+    const timeline = await t('ticket_audit_logs').where({ ticket_id: ticketId }).orderBy('created_at', 'asc');
+    expect(timeline.map((row: any) => row.event_type)).toEqual(['TICKET_STATUS_CHANGED', 'TICKET_CLOSED', 'TICKET_REOPENED']);
+    expect(timeline.every((row: any) => row.actor_user_id === authorizedUser.user_id)).toBe(true);
   });
 
   it('rejects a cross-board statusId with validation_error, leaves tickets.status_id unchanged, publishes no event, and audits failure', async () => {

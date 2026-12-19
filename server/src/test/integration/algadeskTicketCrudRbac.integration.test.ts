@@ -280,6 +280,7 @@ describe('AlgaDesk ticket create/update integration', () => {
         },
         fixture.tenantId,
         trx,
+        TEST_ACTIVITY,
       );
     });
 
@@ -299,3 +300,6 @@ describe('AlgaDesk ticket create/update integration', () => {
 
   }, HOOK_TIMEOUT);
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

@@ -413,6 +413,12 @@ describe('processIncident (DB integration)', { shuffle: false }, () => {
       .where({ tenant: tenantId, ticket_id: alert.ticket_id })
       .first();
     expect(ticket.status_id).toBe(statusClosedId);
+    // The close stamps the ticket, so it leaves exactly one system-sourced timeline entry.
+    const closeRows = await tenantTable('ticket_audit_logs').where({ tenant: tenantId, ticket_id: alert.ticket_id, event_type: 'TICKET_CLOSED' });
+    expect(closeRows).toHaveLength(1);
+    expect(closeRows[0]).toMatchObject({ actor_type: 'system', source: 'system' });
+    expect(closeRows[0].changes.status_id.new).toBe(statusClosedId);
+
   });
 
   it('routes an unknown org to the fallback client and discovers the mapping row', async () => {

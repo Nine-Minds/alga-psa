@@ -134,4 +134,56 @@ describe('buildCuratedTicketDiff', () => {
     expect(out.due_date?.old).toBe('2026-06-01');
     expect(out.due_date?.new).toBe(newDate.toISOString());
   });
+
+  describe('description, location and ITIL fields', () => {
+    it('records that the description changed without storing either text', () => {
+      const out = buildCuratedTicketDiff(
+        { ...baseTicket, attributes: { description: 'old secret text' } },
+        { attributes: { description: 'new secret text' } },
+      );
+      expect(out.description).toEqual({ old: null, new: null, redacted: true });
+      expect(JSON.stringify(out)).not.toContain('secret');
+    });
+
+    it('reads description from attributes only, parsing a JSON string', () => {
+      const out = buildCuratedTicketDiff(
+        { ...baseTicket, attributes: JSON.stringify({ description: 'same' }) },
+        { attributes: { description: 'same', other: 'x' } },
+      );
+      expect(out).toEqual({});
+    });
+
+    it('ignores the watch_list mirror and other attribute keys', () => {
+      const out = buildCuratedTicketDiff(
+        { ...baseTicket, attributes: { description: 'd', watch_list: [] } },
+        { attributes: { description: 'd', watch_list: [{ email: 'sam@example.com', active: true }], foo: 1 } },
+      );
+      expect(out).toEqual({});
+    });
+
+    it('does not treat an update without attributes as a description change', () => {
+      expect(buildCuratedTicketDiff({ ...baseTicket, attributes: { description: 'd' } }, { title: 'Old title' })).toEqual({});
+    });
+
+    it('diffs location and ITIL impact/urgency, resolving the location label', () => {
+      const labels: LabelResolutionMap = { location: new Map([['loc-2', 'Main Office']]) };
+      const out = buildCuratedTicketDiff(
+        { ...baseTicket, location_id: 'loc-1', itil_impact: 1, itil_urgency: 2 },
+        { location_id: 'loc-2', itil_impact: 3, itil_urgency: 2 },
+        labels,
+      );
+      expect(out.location_id).toEqual({ old: 'loc-1', new: 'loc-2', oldLabel: null, newLabel: 'Main Office' });
+      expect(out.itil_impact).toEqual({ old: 1, new: 3 });
+      expect(out.itil_urgency).toBeUndefined();
+    });
+
+    it('resolves contact labels', () => {
+      const out = buildCuratedTicketDiff(
+        { ...baseTicket, contact_name_id: null },
+        { contact_name_id: 'c-1' },
+        { contact: new Map([['c-1', 'Dana Smith']]) },
+      );
+      expect(out.contact_name_id?.newLabel).toBe('Dana Smith');
+    });
+  });
 });

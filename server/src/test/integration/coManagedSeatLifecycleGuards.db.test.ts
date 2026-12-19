@@ -344,7 +344,7 @@ describe('a ticket that leaves its seat arrangement returns to the MSP (F094)', 
     ['the MSP ticket screen save', (ticketId, patch) => updateTicketWithCache(ticketId, patch as any)],
     ['the REST API update', (ticketId, patch) => new TicketService().update(ticketId, patch as any, serviceContext())],
     ['the shared ticket model update that workflows and inbound writers use',
-      (ticketId, patch) => db.transaction((trx) => TicketModel.updateTicket(ticketId, patch as any, tenant(), trx))],
+      (ticketId, patch) => db.transaction((trx) => TicketModel.updateTicket(ticketId, patch as any, tenant(), trx, TEST_ACTIVITY))],
   ];
 
   describe.each(WRITERS)('%s', (_name, write) => {
@@ -426,7 +426,7 @@ describe('a ticket that leaves its seat arrangement returns to the MSP (F094)', 
     // Legacy team membership is possible in stored data; every ticket writer
     // must still run the human-work guard when defaulting this lead.
     await db('teams').insert({ tenant: tenant(), team_id: teamId, team_name: 'Legacy seat lead', manager_id: technician });
-    await expect(db.transaction(trx => TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, tenant(), trx)))
+    await expect(db.transaction(trx => TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, tenant(), trx, TEST_ACTIVITY)))
       .rejects.toMatchObject({ code: 'HUMAN_WORK_ASSIGNEE_INVALID', reason: 'seat_out_of_scope' });
     expect(await ticket(ticketId)).toMatchObject({ assigned_team_id: null, assigned_to: null });
     expect(await agents(ticketId)).toEqual([]);
@@ -448,7 +448,7 @@ describe('a ticket that leaves its seat arrangement returns to the MSP (F094)', 
     const neighbour = await insertClient('Neighbour');
     const neighbourArrangement = await enableSeats(neighbour, [fixture.boardId]);
 
-    await db.transaction((trx) => TicketModel.updateTicket(ticketId, { client_id: neighbour, contact_name_id: null } as any, tenant(), trx));
+    await db.transaction((trx) => TicketModel.updateTicket(ticketId, { client_id: neighbour, contact_name_id: null } as any, tenant(), trx, TEST_ACTIVITY));
 
     expect((await ticket(ticketId)).assigned_to).toBeNull();
     expect(await work(ticketId)).toEqual({ arrangementId: neighbourArrangement, responsibility: 'msp', revision: 2 });
@@ -459,7 +459,7 @@ describe('a ticket that leaves its seat arrangement returns to the MSP (F094)', 
     process.env.FORCE_CAPABILITIES = 'co-managed-seat:off';
     try {
       const { ticketId } = await ticketWithClientIt();
-      await db.transaction((trx) => TicketModel.updateTicket(ticketId, { board_id: notShared.boardId, status_id: notShared.statusId } as any, tenant(), trx));
+      await db.transaction((trx) => TicketModel.updateTicket(ticketId, { board_id: notShared.boardId, status_id: notShared.statusId } as any, tenant(), trx, TEST_ACTIVITY));
       expect((await ticket(ticketId)).assigned_to).toBe(technician);
       expect(await workRow(ticketId)).toMatchObject({ responsibility: 'client_it', revision: 1 });
     } finally {
@@ -494,3 +494,6 @@ describe('a ticket that leaves its seat arrangement returns to the MSP (F094)', 
     }
   }, HOOK_TIMEOUT);
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

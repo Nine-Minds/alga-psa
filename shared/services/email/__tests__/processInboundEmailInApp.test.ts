@@ -1180,6 +1180,7 @@ describe('processInboundEmailInApp', () => {
     expect(upsertTicketWatchListRecipientsMock).toHaveBeenCalledWith(
       {
         ticketId: 'ticket-reply-123',
+        activity: expect.objectContaining({ source: 'inbound_email' }),
         recipients: [
           {
             email: 'watcher@example.com',
@@ -1286,6 +1287,7 @@ describe('processInboundEmailInApp', () => {
     expect(upsertTicketWatchListRecipientsMock).toHaveBeenCalledWith(
       {
         ticketId: 'ticket-reply-123',
+        activity: expect.objectContaining({ source: 'inbound_email' }),
         recipients: [
           {
             email: 'client@example.com',
