@@ -346,7 +346,8 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `quote_items` | `quote_package_record_id`, `service_package_record_id`, `description`, `quantity`, `unit_price_minor`, `total_minor`, `tax_minor`, `net_minor`, `unit_of_measure`, `position`, `optional`, `selected`, `recurring`, `billing_frequency`, `discount`, `discount_kind`, `discount_percentage`, `taxable`, `tax_region` |
 
 `document_links.target_type` names an AMP entity table and `target_id` must resolve to a record
-in that table. This is a typed polymorphic relationship, not a native entity discriminator.
+in that table. This is a typed polymorphic relationship, not a native entity discriminator. A filed
+PDF or an uploaded contract names `invoices`, `quotes` or `billing_contracts`.
 `document_folder_rules.kind` names an AMP entity table in the same way; a rule that files content
 AMP has no entity for carries the producer's own value under the `native:` namespace
 (`native:contract`), which a consumer either restores natively or reports as unsupported. A bare

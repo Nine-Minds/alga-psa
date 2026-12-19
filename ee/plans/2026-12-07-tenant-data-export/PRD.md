@@ -604,3 +604,12 @@ rates. Purchase orders, vendor bills and stock are refused too. The full list is
 - FR50. Data outside billing does not block a transfer, because tags or ticket due dates would
   refuse almost every tenant. The operator must accept the list before a destination is created,
   and the transfer report keeps it.
+
+## Review round: stored billing documents (2026-12-18)
+
+- FR51. A document filed against an invoice, a quote or a contract travels with its bytes and its
+  link, and does not block a transfer. That covers the PDFs the product files on sending, download
+  and acceptance, and uploaded contract files. Documents linked to a product still block, as the
+  product catalog does. A link to a deleted record is dropped, because nothing is left to carry.
+  The co-managed export still leaves every billing document out.
+- FR52. Each exclusion in a package has its own id, whatever was declared or withdrawn before it.

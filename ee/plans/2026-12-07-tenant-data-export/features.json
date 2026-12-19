@@ -948,5 +948,23 @@
     "prdRefs": [
       "FR50"
     ]
+  },
+  {
+    "id": "F106",
+    "description": "Carry stored invoice and quote PDFs, signed quote copies and contract files with their links in a full transfer; keep them out of the co-managed export",
+    "implemented": true,
+    "commitGroup": "transfer-billing-apply",
+    "prdRefs": [
+      "FR51"
+    ]
+  },
+  {
+    "id": "F107",
+    "description": "Number package exclusions from a counter, so withdrawing one cannot repeat an id and fail the export",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR52"
+    ]
   }
 ]

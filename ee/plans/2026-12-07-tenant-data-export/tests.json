@@ -85,11 +85,12 @@
   {
     "id": "T010",
     "description": "DB: export without files has zero attachments and one files-not-requested exclusion",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-profile",
     "featureIds": [
       "F010"
-    ]
+    ],
+    "note": "ampWorkspace.db.test.ts, records-only package."
   },
   {
     "id": "T011",
@@ -259,12 +260,13 @@
   {
     "id": "T029",
     "description": "Integration: completed job records artifacts with size and sha256 matching stored bytes, counts, exclusions, package id and expires_at",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-runner",
     "featureIds": [
       "F027",
       "F031"
-    ]
+    ],
+    "note": "ampWorkspaceDirection.db.test.ts, for the AMP artifact in both directions."
   },
   {
     "id": "T030",
@@ -398,11 +400,12 @@
   {
     "id": "T044",
     "description": "Integration: download returns the stored bytes with correct length and file name",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-api",
     "featureIds": [
       "F040"
-    ]
+    ],
+    "note": "ampWorkspaceDirection.db.test.ts, with login and permission mocked; tenantExportDownload.test.ts covers the refusals."
   },
   {
     "id": "T045",
@@ -624,11 +627,12 @@
   {
     "id": "T068",
     "description": "DB: exported contract with lines and service configuration matches the seeded contract",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-export",
     "featureIds": [
       "F068"
-    ]
+    ],
+    "note": "ampWorkspaceBillingDetail.db.test.ts and reconcileTransfer compare the restored contract, lines and configuration with the source."
   },
   {
     "id": "T069",
@@ -661,11 +665,12 @@
   {
     "id": "T072",
     "description": "DB: co-managed export of the same tenant contains no billing entity and still excludes commercial time",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-export",
     "featureIds": [
       "F072"
-    ]
+    ],
+    "note": "ampWorkspaceBillingDetail.db.test.ts, on a tenant with filed invoice, quote and contract documents."
   },
   {
     "id": "T073",
@@ -1244,5 +1249,23 @@
       "F105"
     ],
     "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T132",
+    "description": "DB: invoice, sent quote and signed quote PDFs filed by the product's own service, and an uploaded contract, transfer with equal hashes and links and activate; links to a deleted invoice and an opportunity do not block.",
+    "implemented": true,
+    "featureIds": [
+      "F106"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T133",
+    "description": "DB: a tenant without products that declares exclusions before and after the catalog statement is withdrawn exports a package with unique exclusion ids.",
+    "implemented": true,
+    "featureIds": [
+      "F107"
+    ],
+    "commitGroup": "transfer-billing-spec"
   }
 ]

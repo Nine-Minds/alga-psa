@@ -141,10 +141,12 @@ msp_private redaction is applied to conversation attachments — the exporting t
 conversation store it reads, so its own `organization_private` thread files travel, and the package
 says so: the statement about MSP-private stores is replaced by one about the stores, authorizations
 and provider state of *another* tenant, which stay out. The credential vault, provider tokens
-and sessions are excluded by construction and declared as a `secret` exclusion. Billing-generated
-and commercially linked documents (an invoice PDF is regenerated from the invoice record) stay out
-and are declared as a `commercial` exclusion. The co-managed profile keeps its previous behaviour
-exactly.
+and sessions are excluded by construction and declared as a `secret` exclusion. Stored invoice and
+quote PDFs, signed quote copies and contract files travel with their bytes and stay linked to their
+invoice, quote or contract; only the note of which template and language rendered a PDF stays
+behind. Documents linked to a product stay out, as the product catalog does, and are declared as a
+`commercial` exclusion. A document link whose record was deleted at the source is dropped without a
+statement. The co-managed profile still leaves every billing document out.
 
 **Artifacts.** One repeatable-read snapshot feeds every requested format, so the counts in both
 artifacts always agree:
@@ -452,7 +454,7 @@ A role that only shares the reserved name is refused as `TRANSFER_ROLE_RESERVED`
 rename it at the source. Deleted files are omitted.
 Missing bytes for a live reference block transfer. Sessions, secrets, payment provider tokens and accounting
 bindings must be re-established independently. Billing, stock and file exclusions
-block transfer. Besides the product catalog, commercial documents and nonstandard
+block transfer. Besides the product catalog, documents linked to a product and nonstandard
 recurring schedules, the writer declares each of these that holds rows:
 
 - contract line buckets, prepaid block configuration and issuances, unit pricing revisions and their

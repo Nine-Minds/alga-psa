@@ -1613,3 +1613,34 @@ directed; not rerun here: `streamIngest` 256 MiB, `departedClosureVerification`,
 `NODE_ENV=development`.
 
 **Not run:** two separately deployed installations, a live pg-boss runner, Citus, a browser transfer.
+
+## Round: stored invoice, quote and contract documents (2026-12-18)
+
+1. **A stored invoice or quote PDF blocked a transfer: confirmed.** The exporter treated documents
+   with a `source_template_id`, or linked to an invoice or contract, as commercial, and had no
+   target for a quote link. They now travel with bytes and link (FR51). AMP already accepts
+   `invoices`, `quotes` and `billing_contracts` as `document_links.target_type`, so the format
+   version does not change. Folder rules for these kinds keep the `native:` spelling.
+2. **Two neighbours of the same fault.** A link to an opportunity blocked even when the operator
+   accepted leaving opportunities behind. A link to a deleted record blocked too, and deleting a
+   draft invoice leaves such a link behind. Neither blocks now.
+3. **Repeated exclusion id: confirmed.** Ids come from a counter instead of the list's length.
+4. Render provenance (`source_template_id`, version, locale) is declared under the acceptable
+   `documents` details. A request for one specific layout at the destination renders a new PDF.
+
+**Ledger.** T010, T029, T044, T068 and T072 are closed, each naming its test. For T010, T029, T044
+and T072 assertions were added. 26 entries stay open; for 23 of them (all but T063, T086 and T087)
+no test was found that asserts everything they describe, or the entry is superseded.
+
+**Evidence.** Both new database tests fail on `f67e123f8f` with the reported errors
+(`TRANSFER_EXCLUSIONS` statements, `UNIQUE constraint failed`). With the fix, on a private Postgres
+16 with Community migrations: the three transfer suites, 30 tests in one run; export handler,
+artifact exposure, migration re-run and four unit files, 57; `jobs`, 397. Unit migrations: 1,081
+passed and four `*.db.test.ts` files could not log in to Postgres in that lane.
+`server` and `jobs` typecheck.
+
+TCP to published Docker ports stalled on this Mac (45 of 60 connects in one sample), so Postgres was
+reached through a Unix socket bridged by `docker exec`.
+
+**Not run:** Community + Enterprise schema, a browser transfer, Citus, two separately deployed
+installations, a live pg-boss runner.
