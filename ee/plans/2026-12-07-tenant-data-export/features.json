@@ -1014,11 +1014,12 @@
   },
   {
     "id": "F113",
-    "description": "Declare marketplace renewal window rules as an area a transfer may go ahead without",
+    "description": "Declare marketplace renewal window rules, and scheduled reports with their runs, as areas a transfer may go ahead without",
     "implemented": true,
     "commitGroup": "transfer-billing-spec",
     "prdRefs": [
-      "FR58"
+      "FR58",
+      "FR59"
     ]
   }
 ]

@@ -1698,23 +1698,28 @@ Community + Enterprise; export handler 11; unit migrations 1,089 without its `*.
 A full transfer still refuses a tenant with products, contract templates or presets, discounts,
 materials, custom layouts, bucket usage, purchasing or stock. Many MSP tenants have at least one.
 
-## Round: exclusion wording and renewal rules (2026-12-19)
+## Round: exclusion wording and new main tables (2026-12-19)
 
-`origin/main` at `0696347e76` is merged (7 commits). The one conflict was the tenant table count in
-the Temporal manifest test; it is 712 now.
+`origin/main` is merged twice, at `0696347e76` (7 commits) and, after it moved during the round, at
+`d1463821e3` (74 commits). All conflicts were tenant table counts: 714 in the Temporal manifest test,
+684 in the Community one.
 
 1. **Column names inside translated sentences: confirmed.** A cleared link now names the record type
    it pointed at ("the link to “Services” was cleared"). Shortened text drops the field name and is
    one statement per record type, because the screen collapses identical lines (FR57).
 2. **`marketplace_renewal_window_rules` had no decision: confirmed.** It is its own area, declared and
    acceptable (FR58). It holds lead times, no money, so it does not join the pricing area that blocks.
+3. **The second merge added `report_schedules` and `report_schedule_runs`.** They are one acceptable
+   area, "Scheduled reports" (FR59).
 
-**Evidence**, on the merged tree, two private Postgres 16 servers:
+**Evidence**, on the second merge, two private Postgres 16 servers:
 
-- transfer suites: 31 passed on Community and 31 on Community + Enterprise; export handler 11; six
-  `*.db.test.ts` files of the unit migrations folder, on Community + Enterprise
-- unit migrations, settings, jobs and maintenance fan-out: 1,594 passed without those database files
-- Temporal table manifest 13; `test:i18n` exit 0; migration lint clean; `jobs`, `server` and the
+- transfer suites: 31 passed on Community and 31 on Community + Enterprise; export handler 11; the six
+  `*.db.test.ts` files of the unit migrations folder, 21 on Community + Enterprise
+- unit migrations, settings, jobs and maintenance fan-out: 1,668 passed without those database files
+- table manifests 13 and 13; `test:i18n` exit 0; migration lint clean; `jobs`, `server` and the
   Temporal worker typecheck
+- browser, slot dev server after the first merge: an export row holding a cleared link, shortened text
+  and renewal rules showed the three English sentences without a column name. The row was temporary.
 
 **Not run:** Citus, a live pg-boss runner, two separately deployed installations.

@@ -1315,7 +1315,7 @@
   },
   {
     "id": "T139",
-    "description": "DB, Enterprise schema: a tenant with a renewal window rule declares it, and the transfer preflight reports no blocking exclusion.",
+    "description": "DB: a tenant with a scheduled report, and on the Enterprise schema a renewal window rule, declares them, and the transfer preflight reports no blocking exclusion.",
     "implemented": true,
     "featureIds": [
       "F113"

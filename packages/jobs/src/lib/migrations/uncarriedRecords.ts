@@ -94,6 +94,7 @@ export const ACCEPTABLE_AREAS = {
   call_records: { label: 'Phone call and chat records', tables: ['telephony_call_records', 'telephony_call_artifacts', 'telephony_chat_records'] },
   assistant_chats: { label: 'AI assistant conversations', tables: ['chats', 'messages'] },
   saved_views: { label: 'Custom reports and saved views', tables: ['custom_reports', 'list_views'] },
+  report_schedules: { label: 'Scheduled reports', tables: ['report_schedules', 'report_schedule_runs'] },
   email_setup: { label: 'Email templates and inbound email rules', tables: [
     'tenant_email_templates', 'inbound_email_rules', 'inbound_ticket_defaults', 'email_sender_routes', 'email_sender_addresses'] },
   notification_settings: { label: 'Notification settings', tables: [

@@ -485,7 +485,7 @@ For missing references or file bytes, repair the source and export again.
 AMP entity: tags, opportunities, project and ticket templates, recurring tickets,
 watchers, surveys, service requests, canned responses, custom field definitions,
 asset assignments and check-outs, software licenses, vendors, marketplace
-renewal window rules and others. Some
+renewal window rules, scheduled reports and others. Some
 fields of restored records have none either, such as a ticket's due date, a
 client's notes, account manager and automatic invoicing, or a project's number.
 A quote linked to an opportunity travels without that link.

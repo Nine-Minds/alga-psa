@@ -2782,6 +2782,7 @@
         "call_records": "Phone call and chat records",
         "assistant_chats": "AI assistant conversations",
         "saved_views": "Custom reports and saved views",
+        "report_schedules": "Scheduled reports",
         "email_setup": "Email templates and inbound email rules",
         "notification_settings": "Notification settings",
         "document_templates": "Document templates",

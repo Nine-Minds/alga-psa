@@ -641,3 +641,5 @@ rates. Purchase orders, vendor bills and stock are refused too. The full list is
 - FR58. Marketplace renewal window rules are declared as their own area and do not block a transfer.
   They hold lead times for workflow triggers, not money, and refer to marketplace connections that
   are set up again at the destination.
+- FR59. Scheduled reports, with their run history, are declared the same way. Nothing starts emailing
+  reports from the destination until someone there schedules it.
