@@ -360,6 +360,25 @@ it, so turning it on for a tenant affects ticket conversations only.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true, served: false`).
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
 
+### 17. `marketplace-core`
+Controls access to the Enterprise Edition (Pro) Marketplace & Subscription Core operator UI surfaces, including Integration Settings source sync health and the Billing actionable issue queue.
+
+**Affected Areas:**
+- **MSP Portal (Enterprise Edition only):**
+  - **Settings → Integrations → Marketplace category** (`/msp/settings/integrations?category=marketplace`): connection setup against registered marketplace providers (using tenant-scoped secret references only), per-connection and per-source sync health, last successful sync, coverage/period covered, stale-data diagnostics, failed staged pages & row rejections, affected binding counts, retry controls, and authenticated run/page/observation inspection.
+  - **Billing sidebar → Issue Queue link** (`/msp/billing?tab=marketplace-issues`, hidden when disabled, in Community Edition, or when user lacks `billing:read` / `invoice:read`).
+  - **Billing dashboard → Issue Queue tab** (`/msp/billing?tab=marketplace-issues`): reconciliation issues and open unmapped/ambiguous mapping reviews comparing procurement, assignment/usage, contracted, and billed quantities over compatible periods; explicit separation of expected variances / normal unused pool capacity from actionable exceptions; deep links to source evidence, client contracts, and affected draft invoices (including held derived charges); chronological issue history; and operator **Map**, **Retry**, **Acknowledge** (with required reason; preserves billing holds and never supplies cost), and **Resolve** (with required reason) actions.
+- **Enterprise API Endpoints:**
+  - `/api/integrations/marketplace/*` (`system_settings:read` for viewing/inspecting, `system_settings:update` for setup/enable/disable/retry; Enterprise Edition + Pro Integrations tier; rejects unauthenticated and client-portal users).
+  - `/api/billing/marketplace/*` (`billing:read` or `invoice:read` for viewing/inspecting, `billing:update` or `client_contracts:update` for map/retry/acknowledge/resolve; Enterprise Edition + Pro Integrations tier; rejects unauthenticated and client-portal users).
+
+**Behavior:**
+- Default is off (`'marketplace-core': false` in `DEFAULT_BOOLEAN_FLAGS`).
+- Bootstrapped server-side in `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts` via `evaluateFeatureFlag('marketplace-core', { tenantId })` so `FEATURE_FLAG_TENANTS__MARKETPLACE_CORE`, `DISABLE_FEATURE_FLAGS`, and PostHog tenant targeting take effect on first paint while still honoring `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-core:true` in `useFeatureFlag`.
+- **Edition gating:** Enterprise Edition (Pro) only. In Community Edition (CE) builds, all marketplace UI surfaces remain absent/inert by edition regardless of feature flag state, `@enterprise/components/...` resolves to inert CE stubs under `packages/ee/src/`, and EE API routes are unavailable (`edition_unavailable`).
+- **When disabled (default, and while loading):** Integration Settings omits the Marketplace category and falls back direct `?category=marketplace` links to the default category without mounting the panel or firing API calls. Billing omits the Issue Queue tab and sidebar entry, and direct `?tab=marketplace-issues` links fall back to the default Billing tab without mounting any marketplace components or querying marketplace permissions/APIs.
+- **When enabled (Enterprise Edition):** Authorized operators see the Marketplace category in Integration Settings (`system_settings:read` / `system_settings:update`) and the Issue Queue tab/sidebar entry in Billing (`billing:read` / `invoice:read` to view; `billing:update` / `client_contracts:update` to mutate). Read-only users can view and inspect evidence/issues while mutation controls remain disabled and rejected server-side with HTTP `403`.
+
 ## Capabilities
 
 `@alga-psa/core/capability` is a registry of capability gates. `co-managed`,

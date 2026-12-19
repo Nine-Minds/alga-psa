@@ -90,7 +90,8 @@
       "usageTracking": "Usage Tracking",
       "reports": "Reports",
       "accountingExports": "Accounting Exports",
-      "payments": "Payments"
+      "payments": "Payments",
+      "marketplaceIssues": "Issue Queue"
     },
     "schedule": "Schedule",
     "technicianDispatch": "Technician Dispatch",
