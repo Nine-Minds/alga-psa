@@ -303,6 +303,7 @@ async function readContractedQuantityForPeriod(
   conn: Knex | Knex.Transaction,
   tenant: string,
   input: {
+    clientContractId?: string | null;
     contractLineId: string;
     serviceId: string;
     configId: string | null;
@@ -339,7 +340,7 @@ async function readContractedQuantityForPeriod(
   }
 
   const configIds = configRows.map((c) => c.config_id);
-  const revisionRows = (await scoped
+  const templateRevisionRows = (await scoped
     .table('contract_line_unit_pricing_revisions')
     .where({
       contract_line_id: input.contractLineId,
@@ -348,13 +349,78 @@ async function readContractedQuantityForPeriod(
     .whereIn('config_id', configIds)
     .where('effective_period_start', '<=', input.periodStartDate)
     .orderBy('effective_period_start', 'desc')
+    .orderBy('version', 'desc')
     .orderBy('created_at', 'desc')
-    .select('revision_id', 'config_id', 'quantity', 'effective_period_start')) as Array<{
+    .select('revision_id', 'config_id', 'quantity', 'effective_period_start', 'version', 'created_at')) as Array<{
     revision_id: string;
     config_id: string;
     quantity: number | string;
     effective_period_start: Date | string;
+    version: number | string | null;
+    created_at: Date | string | null;
   }>;
+
+  const assignmentRevisionRows =
+    input.clientContractId &&
+    typeof conn.schema?.hasTable === 'function' &&
+    (await conn.schema.hasTable('contract_assignment_unit_pricing_revisions'))
+      ? ((await scoped
+          .table('contract_assignment_unit_pricing_revisions')
+          .where({
+            client_contract_id: input.clientContractId,
+            contract_line_id: input.contractLineId,
+            service_id: input.serviceId,
+          })
+          .whereIn('config_id', configIds)
+          .where('effective_period_start', '<=', input.periodStartDate)
+          .orderBy('effective_period_start', 'desc')
+          .orderBy('version', 'desc')
+          .orderBy('created_at', 'desc')
+          .select(
+            'revision_id',
+            'client_contract_id',
+            'config_id',
+            'quantity',
+            'effective_period_start',
+            'version',
+            'created_at',
+          )) as Array<{
+          revision_id: string;
+          client_contract_id: string;
+          config_id: string;
+          quantity: number | string;
+          effective_period_start: Date | string;
+          version: number | string | null;
+          created_at: Date | string | null;
+        }>)
+      : [];
+
+  const toDay = (val: Date | string): string =>
+    val instanceof Date ? val.toISOString().slice(0, 10) : String(val).slice(0, 10);
+  const toTs = (val: Date | string | null): number => {
+    if (val instanceof Date) return val.getTime();
+    if (typeof val === 'string' && val.length > 0) {
+      const parsed = Date.parse(val);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    }
+    return 0;
+  };
+
+  const revisionRows = [
+    ...templateRevisionRows.map((row) => ({ ...row, client_contract_id: null as string | null })),
+    ...assignmentRevisionRows,
+  ].sort((a, b) => {
+    const startA = toDay(a.effective_period_start);
+    const startB = toDay(b.effective_period_start);
+    if (startA !== startB) return startA > startB ? -1 : 1;
+    const scopeA = a.client_contract_id ? 0 : 1;
+    const scopeB = b.client_contract_id ? 0 : 1;
+    if (scopeA !== scopeB) return scopeA - scopeB;
+    const verA = Number(a.version ?? 1);
+    const verB = Number(b.version ?? 1);
+    if (verA !== verB) return verB - verA;
+    return toTs(b.created_at) - toTs(a.created_at);
+  });
 
   const latestRevisionByConfig = new Map<string, (typeof revisionRows)[number]>();
   for (const rev of revisionRows) {
@@ -1467,6 +1533,7 @@ async function evaluateResolvedBindingForPeriod(
 
   const [contracted, billed, pricing] = await Promise.all([
     readContractedQuantityForPeriod(conn, tenant, {
+      clientContractId: binding.client_contract_id,
       contractLineId: binding.contract_line_id,
       serviceId: binding.service_id,
       configId: binding.config_id,

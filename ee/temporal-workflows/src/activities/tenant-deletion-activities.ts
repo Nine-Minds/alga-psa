@@ -59,6 +59,7 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'marketplace_quantity_applications',
   'marketplace_reconciliation_issue_history',
   'marketplace_reconciliation_issues',
   'marketplace_contract_item_bindings',
@@ -446,7 +447,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'usage_period_totals',
   'usage_measurement_revisions',
   'contract_line_unit_pricing_revision_history',
+  'contract_recurring_unit_adjustment_segments',
   'contract_recurring_unit_adjustments',
+  'contract_assignment_unit_pricing_revisions',
   'contract_line_unit_pricing_revisions',
   'billing_semantics_locks',
   'usage_tracking',
