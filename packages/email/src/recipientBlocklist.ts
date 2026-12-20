@@ -36,7 +36,7 @@ export async function checkOutboundRecipients(
     const key = (address: EmailAddress) => address.email.trim().toLowerCase();
     const addresses = [...new Set([...to, ...cc, ...bcc].map(key))];
     const blocked: string[] = await tenantDb(knex, tenant).table('email_blocked_recipients')
-      .whereIn('email_address', addresses).pluck('email_address');
+      .where({ is_blocked: true }).whereIn('email_address', addresses).pluck('email_address');
     if (!blocked.length) return { allowed: true, recipients, blocked };
 
     const excluded = new Set(blocked);

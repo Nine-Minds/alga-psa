@@ -11,6 +11,7 @@ import type { InboundEmailExecutionOptions } from '../../workflow/actions/emailW
 import { createHash, randomUUID } from 'node:crypto';
 import { ticketStatusClockPatch } from '../../lib/ticketStatusClock';
 import { extractEmailDomain, normalizeEmailAddress } from '../../lib/email/addressUtils';
+import { isNoReplyAddress } from '../../lib/email/noReplyAddress';
 import { analyzeForwardedSender, isForwardedSenderResolutionEnabled } from '../../lib/email/forwardedMessage';
 import {
   detectAutomatedInboundMessage,
@@ -2557,8 +2558,17 @@ export async function processInboundEmailInApp(
   );
   const seededAttributes = setTicketWatchListOnAttributes(undefined, seededWatchList);
 
+  // Only the verified From mailbox can change outbound policy. Neither a
+  // forwarded body, a watcher nor a fallback contact establishes that identity.
+  const from = emailData.from?.email?.trim() ?? '';
+  const mailbox = (from.match(/^[^<>]*<([^<>]+)>$/)?.[1] ?? from).trim().toLowerCase();
+  const autoBlockSender = contactSenderTrusted && !senderIsProviderMailbox && senderEmail === mailbox && isNoReplyAddress(mailbox)
+    ? senderEmail
+    : undefined;
+
   const ticketResult = await createTicketFromEmail(
     {
+      ...(autoBlockSender ? { autoBlockSender } : {}),
       title: emailData.subject || '(no subject)',
       description: serializedBlocks,
       client_id: targetClientId,

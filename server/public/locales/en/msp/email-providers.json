@@ -2,6 +2,7 @@
   "blocklist": {
     "title": "Blocked recipients",
     "description": "Block outgoing email to an exact address across your organization, including ticket replies and account emails. Incoming email is unaffected.",
+    "automatic": "New tickets automatically block verified senders with addresses like no-reply@example.com. If you unblock an address, future tickets will leave it unblocked.",
     "manage": "Manage outbound email",
     "address": "Email address",
     "block": "Block",

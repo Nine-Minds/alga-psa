@@ -2,6 +2,7 @@
   "blocklist": {
     "title": "Zablokowani odbiorcy",
     "description": "Zablokuj wysyłanie wiadomości na konkretny adres w całej organizacji, w tym odpowiedzi na zgłoszenia i wiadomości dotyczących kont. Poczta przychodząca pozostaje bez zmian.",
+    "automatic": "Nowe zgłoszenia automatycznie blokują zweryfikowanych nadawców z adresami takimi jak no-reply@example.com. Po odblokowaniu adresu kolejne zgłoszenia nie zablokują go ponownie.",
     "manage": "Zarządzaj pocztą wychodzącą",
     "address": "Adres e-mail",
     "block": "Zablokuj",

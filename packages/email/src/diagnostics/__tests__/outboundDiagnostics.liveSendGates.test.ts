@@ -25,7 +25,7 @@ vi.mock('@alga-psa/core/rateLimit', () => ({
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),
   isTenantSuspended: mocks.isTenantSuspended,
-  tenantDb: () => ({ table: () => ({ whereIn: () => ({ pluck: mocks.blocked }) }) }),
+  tenantDb: () => ({ table: () => ({ where: vi.fn().mockReturnThis(), whereIn: () => ({ pluck: mocks.blocked }) }) }),
 }));
 
 vi.mock('../../providers/EmailProviderManager', () => ({

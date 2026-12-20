@@ -21,7 +21,7 @@ const { providerHolder } = vi.hoisted(() => ({
 vi.mock('@alga-psa/db', () => ({
   getConnection: async () => ({}),
   isTenantSuspended: async () => false,
-  tenantDb: () => ({ table: () => ({ whereIn: () => ({ pluck: async () => [] }) }) }),
+  tenantDb: () => ({ table: () => ({ where: vi.fn().mockReturnThis(), whereIn: () => ({ pluck: async () => [] }) }) }),
 }));
 
 vi.mock('../../providers/EmailProviderManager', () => ({

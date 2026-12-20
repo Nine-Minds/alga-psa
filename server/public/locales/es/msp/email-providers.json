@@ -2,6 +2,7 @@
   "blocklist": {
     "title": "Destinatarios bloqueados",
     "description": "Bloquea el envío a una dirección exacta en toda la organización, incluidas las respuestas a tickets y los correos de cuenta. El correo entrante no se ve afectado.",
+    "automatic": "Los tickets nuevos bloquean automáticamente a los remitentes verificados con direcciones como no-reply@example.com. Si desbloqueas una dirección, los tickets futuros no volverán a bloquearla.",
     "manage": "Gestionar correo saliente",
     "address": "Dirección de correo electrónico",
     "block": "Bloquear",

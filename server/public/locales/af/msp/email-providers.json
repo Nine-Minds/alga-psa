@@ -2,6 +2,7 @@
   "blocklist": {
     "title": "Geblokkeerde ontvangers",
     "description": "Blokkeer uitgaande e-pos na ’n spesifieke adres vir jou hele organisasie, insluitend kaartjieantwoorde en rekening-e-pos. Inkomende e-pos word nie geraak nie.",
+    "automatic": "Nuwe kaartjies blokkeer outomaties geverifieerde afsenders met adresse soos no-reply@example.com. As jy ’n adres deblokkeer, bly dit gedeblokkeer vir toekomstige kaartjies.",
     "manage": "Bestuur uitgaande e-pos",
     "address": "E-posadres",
     "block": "Blokkeer",

@@ -20,7 +20,7 @@ export async function isSuppressed(
   // Stop a blocked enrollment before claiming a step. A send failure would
   // otherwise rewind the sequence for another attempt every 30 minutes.
   return Boolean(await db.table('email_blocked_recipients')
-    .where({ email_address: normalizeEmail(email) }).first('email_address'));
+    .where({ email_address: normalizeEmail(email), is_blocked: true }).first('email_address'));
 }
 
 /**

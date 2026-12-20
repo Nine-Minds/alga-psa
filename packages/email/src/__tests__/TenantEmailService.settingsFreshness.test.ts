@@ -74,7 +74,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: (table: string) => {
       if (table === 'email_blocked_recipients') return {
-        whereIn: (_column: string, addresses: string[]) => ({
+        where: vi.fn().mockReturnThis(), whereIn: (_column: string, addresses: string[]) => ({
           pluck: async () => addresses.filter(address => runtime.blocked.has(address)),
         }),
       };

@@ -39,7 +39,7 @@ vi.mock('@alga-psa/db', () => ({
           },
         };
         if (table === 'document_associations') return query;
-        if (table === 'email_blocked_recipients') return { whereIn: () => ({ pluck: async () => [] }) };
+        if (table === 'email_blocked_recipients') return { where: vi.fn().mockReturnThis(), whereIn: () => ({ pluck: async () => [] }) };
         if (['tenant_companies as tc', 'tenants', 'tenant_email_settings', 'email_sender_addresses', 'email_sender_routes', 'boards', 'email_sending_logs'].includes(table)) return query;
         throw new Error(`Unexpected table in board-name fallback test: ${table}`);
       },

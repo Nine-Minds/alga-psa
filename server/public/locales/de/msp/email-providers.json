@@ -2,6 +2,7 @@
   "blocklist": {
     "title": "Gesperrte Empfänger",
     "description": "Sperren Sie den Versand an eine bestimmte Adresse für die gesamte Organisation, einschließlich Ticketantworten und Konto-E-Mails. Eingehende E-Mails bleiben davon unberührt.",
+    "automatic": "Neue Tickets sperren verifizierte Absender mit Adressen wie no-reply@example.com automatisch. Wenn Sie eine Adresse entsperren, bleibt sie auch bei neuen Tickets entsperrt.",
     "manage": "Ausgehende E-Mails verwalten",
     "address": "E-Mail-Adresse",
     "block": "Sperren",

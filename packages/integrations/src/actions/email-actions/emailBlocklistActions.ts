@@ -2,6 +2,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { isNoReplyAddress } from '@alga-psa/shared/lib/email/noReplyAddress';
 import { isValidEmail } from '@alga-psa/validation';
 import { requireOutboundEmailAdmin } from './mspOutboundEmailAccess';
 
@@ -12,6 +13,7 @@ export const listBlockedRecipients = withAuth(async (user, { tenant }, addresses
   if (!(await requireOutboundEmailAdmin(user, knex)).allowed) return null;
 
   const query = tenantDb(knex, tenant).table('email_blocked_recipients');
+  query.where({ is_blocked: true });
   if (addresses) query.whereIn('email_address', addresses.map(address => address.trim().toLowerCase()));
   return query.orderBy('email_address').pluck('email_address');
 });
@@ -26,7 +28,10 @@ export const setRecipientBlocked = withAuth(async (user, { tenant }, address: st
   }
   const query = tenantDb(knex, tenant).table('email_blocked_recipients');
   if (blocked) {
-    await query.insert({ tenant, email_address }).onConflict(['tenant', 'email_address']).ignore();
+    await query.insert({ tenant, email_address, is_blocked: true })
+      .onConflict(['tenant', 'email_address']).merge({ is_blocked: true });
+  } else if (isNoReplyAddress(email_address)) {
+    await query.where({ email_address }).update({ is_blocked: false });
   } else {
     await query.where({ email_address }).del();
   }

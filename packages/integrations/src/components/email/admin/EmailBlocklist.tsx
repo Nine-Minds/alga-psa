@@ -46,7 +46,7 @@ export function EmailBlocklist({ id = 'email-blocklist', addresses }: { id?: str
   const warning = error && <p role="alert" className="text-sm text-destructive">{t('blocklist.error')}</p>;
   if (!blocked) return warning || null;
 
-  const description = t('blocklist.description');
+  const description = <>{t('blocklist.description')} {t('blocklist.automatic')}</>;
   const title = t('blocklist.title');
   const rows = contactAddresses ?? blocked;
   const list = (

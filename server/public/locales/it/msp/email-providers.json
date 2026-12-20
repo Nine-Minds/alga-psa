@@ -2,6 +2,7 @@
   "blocklist": {
     "title": "Destinatari bloccati",
     "description": "Blocca l’invio a un indirizzo esatto per tutta l’organizzazione, incluse le risposte ai ticket e le email relative agli account. Le email in arrivo non subiscono modifiche.",
+    "automatic": "I nuovi ticket bloccano automaticamente i mittenti verificati con indirizzi come no-reply@example.com. Se sblocchi un indirizzo, i ticket futuri non lo bloccheranno di nuovo.",
     "manage": "Gestisci email in uscita",
     "address": "Indirizzo email",
     "block": "Blocca",

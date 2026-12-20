@@ -7,7 +7,7 @@ const runtime = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/db', () => ({
   getConnection: async () => ({}),
-  tenantDb: () => ({ table: () => ({ whereIn: () => ({ pluck: async () => ['blocked@example.test'] }) }) }),
+  tenantDb: () => ({ table: () => ({ where: vi.fn().mockReturnThis(), whereIn: () => ({ pluck: async () => ['blocked@example.test'] }) }) }),
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
