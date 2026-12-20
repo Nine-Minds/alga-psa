@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { EmulatorCore, HostEnv } from '@alga-psa/emulator-host';
 import {
   ALGAPAY_DEFAULT_ACCESS_TOKEN_TTL_MS,
@@ -220,6 +220,8 @@ export interface OnboardingRecord {
   expires_at: string;
   created_at: string;
   reauthorizing_connection_id: string | null;
+  exchange_challenge?: string;
+  exchange_receipt?: { connectionId: string; refreshHash: string };
   recovery?: { sourceId: string; writerGeneration: number; browser?: string };
   hosted?: HostedOnboarding;
   approved_merchant: MerchantSummary | null;
@@ -763,7 +765,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       throw this.validationError(parsed.error.issues);
     }
     const input: CreateConnectionRequest = parsed.data;
-    return this.startOnboarding(input.installation_reference, input.tenant_reference, null);
+    return this.startOnboarding(input.installation_reference, input.tenant_reference, null, undefined, input.exchange_challenge);
   }
 
   private startOnboarding(
@@ -771,6 +773,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     tenantReference: string,
     reauthorizingConnectionId: string | null,
     recovery?: OnboardingRecord['recovery'],
+    exchangeChallenge?: string,
   ): CreateConnectionResponse {
     const onboardingId = this.nextId('onb');
     const pollHandle = this.nextId('poll');
@@ -792,6 +795,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       created_at: nowIso,
       reauthorizing_connection_id: reauthorizingConnectionId,
       ...(recovery ? { recovery } : {}),
+      ...(exchangeChallenge ? { exchange_challenge: exchangeChallenge } : {}),
       ...(hosted && !recovery ? { hosted: {
         browser: null, identity: null, identityVerified: false, merchant: null, consent: null,
         verification: 'required' as const, connectionId: null, consoleKey: randomUUID(),
@@ -979,11 +983,39 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     }
     const record = this.resolveOnboarding(undefined, parsed.data.poll_handle);
 
+    const verifier = parsed.data.exchange_verifier;
+    const challenge = record.exchange_challenge;
+    if (challenge && (!verifier || !timingSafeEqual(
+      Buffer.from(challenge, 'hex'), createHash('sha256').update(verifier).digest(),
+    ))) {
+      throw new AlgaPayWireError({ status: 404, code: 'not_found', message: 'Approval unavailable.' });
+    }
+
     if (record.status === 'exchanged') {
+      const receipt = record.exchange_receipt;
+      if (challenge && receipt && this.now().getTime() < Date.parse(record.expires_at)) {
+        const connection = this.getScope(receipt.connectionId).connection;
+        const token = [...this.tokensByRefresh.values()].find(candidate =>
+          candidate.connection_id === receipt.connectionId &&
+          candidate.writer_generation === connection.writer_generation &&
+          !candidate.revoked &&
+          createHash('sha256').update(candidate.refresh_token).digest('hex') === receipt.refreshHash,
+        );
+        if (token && connection.status !== 'revoked') {
+          return {
+            status: 'approved',
+            connection: structuredClone(connection),
+            credentials: {
+              access_token: token.access_token, refresh_token: token.refresh_token, token_type: 'Bearer',
+              expires_at: new Date(token.expires_at_ms).toISOString(),
+            },
+          };
+        }
+      }
       throw new AlgaPayWireError({
         status: 409,
         code: 'approval_already_exchanged',
-        message: `Poll handle ${record.poll_handle} has already been exchanged.`,
+        message: 'Approval has already been exchanged.',
         currentState: { onboarding_id: record.onboarding_id, status: record.status },
       });
     }
@@ -1106,6 +1138,11 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     this.emitConnectionUpdated(scope);
 
     const credentials = this.issueTokenPair(connectionId, connection.writer_generation);
+    if (challenge) {
+      record.exchange_receipt = {
+        connectionId, refreshHash: createHash('sha256').update(credentials.refresh_token).digest('hex'),
+      };
+    }
     return {
       status: 'approved',
       connection: structuredClone(connection),

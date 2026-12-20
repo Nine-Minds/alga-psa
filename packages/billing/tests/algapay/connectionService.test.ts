@@ -65,13 +65,41 @@ function build(opts: { fetch?: typeof fetch } = {}) {
 
 async function handleOf(s: ReturnType<typeof build>, tenant: string) {
   const row = (await s.db.store.latest(tenant))!;
-  return (await s.secrets.secrets.get(tenant, algaPayPollHandleSecretName(row.connection_id)))!;
+  const saved = (await s.secrets.secrets.get(tenant, algaPayPollHandleSecretName(row.connection_id)))!;
+  return saved.startsWith('{') ? (JSON.parse(saved) as { handle: string }).handle : saved;
 }
 
 async function connect(s: ReturnType<typeof build>, tenant = TENANT_A) {
   await s.service.start(tenant);
   await control('algapay/actions/approve-onboarding', { pollHandle: await handleOf(s, tenant) });
   return s.service.poll(tenant);
+}
+
+async function openHostedApproval(approvalUrl: string) {
+  expect(new URL(approvalUrl).origin).toBe('http://127.0.0.1');
+  const entry = new URL(new URL(approvalUrl).pathname, apiBaseUrl);
+  const response = await fetch(entry, { redirect: 'manual' });
+  const cookie = response.headers.get('set-cookie')!.split(';')[0];
+  const location = response.headers.get('location');
+  const url = location ? new URL(location, entry) : entry;
+  const page = (suffix = url.search) => fetch(url.origin + url.pathname + suffix, {
+    headers: { cookie },
+  }).then(r => r.text());
+  const post = async (action: string, fields: Record<string, string> = {}) => {
+    const result = await fetch(url, {
+      method: 'POST', headers: { cookie }, redirect: 'manual',
+      body: new URLSearchParams({ browser: cookie.split('=')[1], action, ...fields }),
+    });
+    expect(result.status).toBe(303);
+  };
+  const session = async () => (await page('?provider=1')).match(/name="providerSession" value="([^"]+)"/)?.[1];
+  const continueToProvider = async () => {
+    const status = await page('');
+    const href = status.match(/id="sandbox-provider"[^>]*href="([^"]+)"/)?.[1];
+    if (!href) throw new Error('Expected a provider retry link.');
+    return fetch(new URL(href, url), { headers: { cookie } }).then(response => response.text());
+  };
+  return { page, post, session, continueToProvider };
 }
 
 beforeAll(async () => {
@@ -110,34 +138,7 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
   it('resumes Billing verification for the same mapping and waits for authoritative readiness', async () => {
     const { service, db } = build();
     const initial = await service.start(TENANT_A);
-    async function open(approvalUrl: string) {
-      expect(new URL(approvalUrl).origin).toBe('http://127.0.0.1');
-      const entry = new URL(new URL(approvalUrl).pathname, apiBaseUrl);
-      const response = await fetch(entry, { redirect: 'manual' });
-      const cookie = response.headers.get('set-cookie')!.split(';')[0];
-      const location = response.headers.get('location');
-      const url = location ? new URL(location, entry) : entry;
-      const page = (suffix = url.search) => fetch(url.origin + url.pathname + suffix, {
-        headers: { cookie },
-      }).then(r => r.text());
-      const post = async (action: string, fields: Record<string, string> = {}) => {
-        const result = await fetch(url, {
-          method: 'POST', headers: { cookie }, redirect: 'manual',
-          body: new URLSearchParams({ browser: cookie.split('=')[1], action, ...fields }),
-        });
-        expect(result.status).toBe(303);
-      };
-      const session = async () => (await page('?provider=1')).match(/name="providerSession" value="([^"]+)"/)?.[1];
-      const continueToProvider = async () => {
-        const status = await page('');
-        const href = status.match(/id="sandbox-provider"[^>]*href="([^"]+)"/)?.[1];
-        if (!href) throw new Error('Expected a provider retry link.');
-        return fetch(new URL(href, url), { headers: { cookie } }).then(response => response.text());
-      };
-      return { page, post, session, continueToProvider };
-    }
-
-    const original = await open(initial.approval!.approvalUrl);
+    const original = await openHostedApproval(initial.approval!.approvalUrl);
     expect((await service.poll(TENANT_A)).status).toBe('pending_authorization');
     await original.post('create-account');
     await original.post('verify-identity');
@@ -160,7 +161,7 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
 
     const recovery = await service.reauthorize(TENANT_A, pending.connectionId);
     expect((await service.poll(TENANT_A)).flow.state).toBe('awaiting_approval');
-    const resumed = await open(recovery.approval.approvalUrl);
+    const resumed = await openHostedApproval(recovery.approval.approvalUrl);
     expect(await resumed.page()).toContain('Verify with the sandbox provider');
     const providerSession = await resumed.session();
     expect(providerSession).toBeTruthy();
@@ -208,6 +209,51 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
         writer_generation: connection.capabilities!.writer_generation } });
     expect(core.scopes.size).toBe(1);
     expect([...core.onboardings.values()].filter(record => record.approved_merchant)).toHaveLength(1);
+  });
+
+  it('recovers the first committed exchange after its response is lost before credentials are saved', async () => {
+    const s = build();
+    const initial = await s.service.start(TENANT_A);
+    const connectionId = initial.view.connectionId;
+    const handle = await handleOf(s, TENANT_A);
+    const browser = await openHostedApproval(initial.approval!.approvalUrl);
+    await browser.post('create-account');
+    await browser.post('verify-identity');
+    await browser.post('confirm-business', { business: 'First Exchange Sandbox' });
+    const merchant = (await browser.page()).match(/name="merchant" value="([^"]+)"/)?.[1];
+    expect(merchant).toBeTruthy();
+    await browser.post('approve', { merchant: merchant!, terms: HOSTED_TERMS.version });
+
+    const unrelatedClient = new AlgaPayClient({ environment: 'sandbox', baseUrl: apiBaseUrl });
+    const unrelated = { poll_handle: handle, exchange_verifier: 'a'.repeat(43) };
+    await expect(unrelatedClient.exchangeConnection(unrelated)).rejects.toMatchObject({ code: 'not_found' });
+    await control('algapay/faults/lost-response/arm', { operation: 'POST /connections/exchange', mode: 'destroy' });
+    await expect(s.service.poll(TENANT_A)).rejects.toBeDefined();
+    const credentialsName = algaPayCredentialsSecretName(connectionId);
+    expect(await s.secrets.secrets.get(TENANT_A, credentialsName)).toBeUndefined();
+    expect(s.db.mappings()).toHaveLength(0);
+
+    const core = host.instance('algapay').core as AlgaPayEmulatorCore;
+    expect(core.scopes.size).toBe(1);
+    const [committed] = [...core.scopes.values()].map(scope => structuredClone(scope.connection));
+    await expect(unrelatedClient.exchangeConnection(unrelated)).rejects.toMatchObject({ code: 'not_found' });
+    await expect(unrelatedClient.exchangeConnection({ poll_handle: handle })).rejects.toMatchObject({ code: 'not_found' });
+
+    expect(await s.service.poll(TENANT_A)).toMatchObject({
+      connectionId, merchant: { displayName: 'First Exchange Sandbox' }, flow: { state: 'none' },
+    });
+    expect(await s.secrets.secrets.get(TENANT_A, credentialsName)).toBeTruthy();
+    expect(await s.secrets.secrets.get(TENANT_A, algaPayPollHandleSecretName(connectionId))).toBeUndefined();
+    expect(s.db.rows()).toHaveLength(1);
+    expect(s.db.rows()[0].capabilities?.remote_connection_id).toBe(committed.connection_id);
+    expect(s.db.mappings()).toHaveLength(1);
+    expect(s.db.mappings()[0].merchant_ref).toBe(committed.merchant.merchant_id);
+    expect(core.scopes.size).toBe(1);
+    expect(core.scopes.get(committed.connection_id)?.connection).toEqual(committed);
+    const [onboarding] = [...core.onboardings.values()];
+    expect(core.onboardings.size).toBe(1);
+    expect(onboarding.hosted?.identityVerified).toBe(true);
+    expect(onboarding.hosted?.consent?.version).toBe(HOSTED_TERMS.version);
   });
 
   it('a pending poll leaves state unchanged', async () => {
