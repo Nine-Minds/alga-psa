@@ -200,7 +200,7 @@ export async function defaultSendLive(input: OutboundLiveSendInput): Promise<Out
   }
 
   const check = await checkOutboundRecipients(knex, input.tenant, { to: input.recipient });
-  if (!check.allowed) return { ...check.result, ...check.result.metadata };
+  if (check.allowed === false) return { ...check.result, ...check.result.metadata };
   if (check.blocked.length) {
     return {
       success: false, error: 'The test address includes a blocked recipient.',

@@ -279,7 +279,7 @@ export class SystemEmailService extends BaseEmailService {
     // Tenant-scoped fallbacks (including invitations) must honor the same policy.
     if (params.tenantId && params.tenantId !== 'system') {
       const check = await checkOutboundRecipients(await getConnection(params.tenantId), params.tenantId, params);
-      if (!check.allowed) return check.result;
+      if (check.allowed === false) return check.result;
       params = { ...params, ...check.recipients };
     }
     const providerSnapshot = await this.refreshProviderState();

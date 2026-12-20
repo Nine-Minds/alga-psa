@@ -153,7 +153,7 @@ export class TenantEmailService extends BaseEmailService {
     }
 
     const check = await checkOutboundRecipients(suspensionKnex, this.tenantId, params);
-    if (!check.allowed) return check.result;
+    if (check.allowed === false) return check.result;
     params = { ...params, ...check.recipients };
 
     // Check rate limits before sending
