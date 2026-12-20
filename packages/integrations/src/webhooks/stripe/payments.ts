@@ -2,11 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { tenantDb } from '@alga-psa/db';
-import type { WebhookProcessingResult } from '@alga-psa/types';
+import { getConnection, tenantDb } from '@alga-psa/db';
+import { stripeWebhookSecretName, type PaymentWebhookEvent, type WebhookProcessingResult } from '@alga-psa/types';
 import {
   extractTenantId,
-  peekTenantId,
   resolveWebhookSecretCandidates,
   verifyStripeSignature,
 } from './paymentsSignature';
@@ -39,24 +38,21 @@ async function loadEnterprisePayments(): Promise<{
  * - payment_intent.payment_failed: Payment failed
  * - checkout.session.expired: Checkout session expired
  *
- * Security:
- * - Verifies the Stripe signature against the tenant's own endpoint secret
- *   (stored when the tenant connected Stripe) and/or the platform secret.
- *   See paymentsSignature.ts for the resolution order.
- * - Uses payment_webhook_events table for idempotency
- *
- * Configuration:
- * - Tenant-connected accounts: the endpoint and its signing secret are created
- *   automatically by the payment settings connect flow (payment-actions.ts).
- * - Platform account: store the endpoint signing secret as the app secret
- *   `stripe_payment_webhook_secret` (or `stripe_webhook_secret`) in the secret
- *   provider (Vault in hosted environments).
+ * Tenant events use the connection's published signing secret. License orders
+ * use the platform payment signing secret. Payment events are deduplicated in
+ * payment_webhook_events.
  */
-
 async function hasPlatformWebhookSecret(): Promise<boolean> {
   const secretProvider = await getSecretProviderInstance();
-  const candidates = await resolveWebhookSecretCandidates(secretProvider, null);
+  const candidates = await resolveWebhookSecretCandidates(secretProvider, { licenseOrder: true });
   return candidates.length > 0;
+}
+
+async function publishedTenantSecretName(tenantId: string): Promise<string | undefined> {
+  const knex = await getConnection(tenantId);
+  const config = await tenantDb(knex, tenantId).table<{ webhook_secret_vault_path: string | null }>('payment_provider_configs')
+    .where({ provider_type: 'stripe', is_enabled: true }).first('webhook_secret_vault_path');
+  return config && stripeWebhookSecretName(config);
 }
 
 export async function POST(req: NextRequest) {
@@ -86,12 +82,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Decide which signing secret(s) apply. The tenant id is peeked from the
-    // unverified payload purely to select the tenant's endpoint secret; the
-    // payload is not trusted until a signature verifies.
-    const tenantHint = peekTenantId(body);
+    // Unverified fields select a credential only. Dispatch uses the verified event.
+    let hint: Stripe.Event;
+    try {
+      hint = JSON.parse(body) as Stripe.Event;
+    } catch {
+      return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
+    }
+    const tenantHint = hint && extractTenantId(hint);
     const secretProvider = await getSecretProviderInstance();
-    const candidates = await resolveWebhookSecretCandidates(secretProvider, tenantHint);
+    const isLicenseOrder = hint && isLicenseOrderEvent(hint);
+    const tenantScope = tenantHint && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(tenantHint)
+      ? { tenantId: tenantHint } : undefined;
+    const scope = isLicenseOrder ? { licenseOrder: true as const } : tenantScope;
+    if (!scope) return NextResponse.json({ error: 'Missing webhook routing metadata' }, { status: 400 });
+    const candidates = await resolveWebhookSecretCandidates(secretProvider, 'tenantId' in scope
+      ? { ...scope, secretName: await publishedTenantSecretName(scope.tenantId) }
+      : scope);
 
     if (candidates.length === 0) {
       logger.error('[Stripe Payment Webhook] Failed to get webhook secret', {
@@ -158,7 +165,20 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const result = await processStripePaymentWebhookPayload(tenantId, body);
+    const enterprise = await loadEnterprisePayments();
+    if (!enterprise) return NextResponse.json({ error: 'Payment integration unavailable' }, { status: 503 });
+    const provider = enterprise.createStripePaymentProvider(tenantId);
+    let accountId: string;
+    try {
+      accountId = await provider.getVerifiedAccountId();
+    } catch {
+      logger.warn('[Stripe Payment Webhook] Active Stripe connection could not be verified', { tenantId });
+      return NextResponse.json({ error: 'Unable to verify the active Stripe connection' }, { status: 503 });
+    }
+    if ((event.account && event.account !== accountId) || !provider.verifyWebhookSignature(body, signature)) {
+      return NextResponse.json({ error: 'Invalid signature for the active Stripe connection' }, { status: 401 });
+    }
+    const result = await processStripePaymentWebhookEvent(enterprise.PaymentService, tenantId, provider.parseWebhookEvent(body));
 
     const processingTime = Date.now() - startTime;
 
@@ -213,25 +233,17 @@ export async function POST(req: NextRequest) {
   }
 }
 
-async function processStripePaymentWebhookPayload(tenantId: string, payload: string): Promise<WebhookProcessingResult> {
-  if (process.env.EDITION !== 'ee' && process.env.NEXT_PUBLIC_EDITION !== 'enterprise') {
-    return { success: false, error: 'Payment integration not available' } as WebhookProcessingResult;
-  }
-
+async function processStripePaymentWebhookEvent(
+  PaymentService: NonNullable<Awaited<ReturnType<typeof loadEnterprisePayments>>>['PaymentService'],
+  tenantId: string,
+  event: PaymentWebhookEvent,
+): Promise<WebhookProcessingResult> {
   try {
-    const ee = await loadEnterprisePayments();
-    if (!ee?.PaymentService || !ee?.createStripePaymentProvider) {
-      return { success: false, error: 'Payment integration not available' } as WebhookProcessingResult;
-    }
-
-    const paymentService = await ee.PaymentService.create(tenantId);
-    const provider = ee.createStripePaymentProvider(tenantId);
-    const webhookEvent = provider.parseWebhookEvent(payload);
-
-    return paymentService.processWebhookEvent(webhookEvent);
+    const service = await PaymentService.create(tenantId);
+    return await service.processWebhookEvent(event);
   } catch (error) {
-    logger.error('[Stripe Payment Webhook] processStripePaymentWebhookPayload failed', { tenantId, error });
-    return { success: false, error: 'Payment webhook processing failed' } as WebhookProcessingResult;
+    logger.error('[Stripe Payment Webhook] Payment processing failed', { tenantId, error });
+    return { success: false, error: 'Payment webhook processing failed' };
   }
 }
 
@@ -239,8 +251,8 @@ async function processStripePaymentWebhookPayload(tenantId: string, payload: str
 
 function isLicenseOrderEvent(event: Stripe.Event): boolean {
   if (event.type !== 'checkout.session.completed') return false;
-  const session = event.data.object as Stripe.Checkout.Session;
-  return session.metadata?.is_license_order === 'true';
+  const session = event.data?.object as Stripe.Checkout.Session;
+  return session?.metadata?.is_license_order === 'true';
 }
 
 async function handleLicenseOrderWebhook(

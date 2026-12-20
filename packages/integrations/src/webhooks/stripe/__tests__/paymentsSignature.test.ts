@@ -44,38 +44,31 @@ describe('peekTenantId', () => {
 });
 
 describe('resolveWebhookSecretCandidates', () => {
-  it('prefers the tenant endpoint secret, then the platform secret', async () => {
-    const candidates = await resolveWebhookSecretCandidates(
-      provider({
-        tenant: { stripe_payment_webhook_secret: TENANT_SECRET },
-        app: { stripe_webhook_secret: PLATFORM_SECRET },
-      }),
-      TENANT
-    );
-    expect(candidates).toEqual([
-      { source: 'tenant', secret: TENANT_SECRET },
-      { source: 'platform', secret: PLATFORM_SECRET },
-    ]);
+  it('uses only the enabled connection’s published versioned secret', async () => {
+    const current = 'stripe_payment_webhook_secret_aa-bb';
+    const body = payload({ tenant_id: TENANT });
+    const candidates = await resolveWebhookSecretCandidates(provider({
+      tenant: { [current]: TENANT_SECRET, stripe_payment_webhook_secret: 'whsec_losing' },
+      app: { stripe_payment_webhook_secret: PLATFORM_SECRET, stripe_webhook_secret: 'whsec_saas' },
+    }), { tenantId: TENANT, secretName: current });
+    expect(candidates).toEqual([{ source: 'tenant', secret: TENANT_SECRET }]);
+    expect(verifyStripeSignature(body, sign(body, TENANT_SECRET), candidates)?.source).toBe('tenant');
+    for (const rejected of ['whsec_losing', PLATFORM_SECRET, 'whsec_saas']) {
+      expect(verifyStripeSignature(body, sign(body, rejected), candidates)).toBeNull();
+    }
   });
 
-  it('falls back to stripe_webhook_secret when the payment-specific app secret is absent', async () => {
-    const candidates = await resolveWebhookSecretCandidates(
-      provider({ app: { stripe_webhook_secret: PLATFORM_SECRET } }),
-      null
-    );
-    expect(candidates).toEqual([{ source: 'platform', secret: PLATFORM_SECRET }]);
+  it('supports the explicitly published legacy tenant secret', async () => {
+    const legacy = 'stripe_payment_webhook_secret';
+    expect(await resolveWebhookSecretCandidates(provider({ tenant: { [legacy]: TENANT_SECRET } }),
+      { tenantId: TENANT, secretName: legacy })).toEqual([{ source: 'tenant', secret: TENANT_SECRET }]);
   });
 
-  it('prefers stripe_payment_webhook_secret over stripe_webhook_secret at app level', async () => {
-    const candidates = await resolveWebhookSecretCandidates(
-      provider({ app: { stripe_payment_webhook_secret: 'whsec_specific', stripe_webhook_secret: PLATFORM_SECRET } }),
-      null
-    );
-    expect(candidates).toEqual([{ source: 'platform', secret: 'whsec_specific' }]);
-  });
-
-  it('returns no candidates when nothing is configured', async () => {
-    expect(await resolveWebhookSecretCandidates(provider({}), TENANT)).toEqual([]);
+  it('requires a dedicated platform payment secret for license orders', async () => {
+    const secrets = provider({ app: { stripe_payment_webhook_secret: PLATFORM_SECRET, stripe_webhook_secret: 'whsec_saas' } });
+    expect(await resolveWebhookSecretCandidates(secrets, { licenseOrder: true })).toEqual([{ source: 'platform', secret: PLATFORM_SECRET }]);
+    expect(await resolveWebhookSecretCandidates(provider({ app: { stripe_webhook_secret: 'whsec_saas' } }), { licenseOrder: true })).toEqual([]);
+    expect(await resolveWebhookSecretCandidates(secrets, { tenantId: TENANT })).toEqual([]);
   });
 });
 

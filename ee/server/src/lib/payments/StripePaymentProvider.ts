@@ -12,17 +12,16 @@
  */
 
 import Stripe from 'stripe';
-import { createHash } from 'crypto';
-import { createStripeClient } from './stripeClient';
-import { stripeTenantSecretName } from './stripeTenantConfig';
-import { Knex } from 'knex';
+import { stripeWebhookSecretName } from '@alga-psa/types';
+import { verifyStripeTenantConfiguration } from './stripeTenantAccount';
+export { StripeTenantAccountMismatchError } from './stripeTenantAccount';
 import { tenantDb } from '@alga-psa/db';
 import { getConnection } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { offSessionEvidence, toCustomerSnapshot } from './stripeImportSnapshot';
-import type { StripeCustomerSnapshot } from './stripeImportClassifier';
+import { ownershipOf, type StripeCustomerSnapshot } from './stripeImportClassifier';
 import { buildAutopayPaymentIntentRequest, mapStripeAutopayError } from './stripeAutopayParams';
 import {
   PaymentProvider,
@@ -45,58 +44,14 @@ import {
  * Configuration for the Stripe payment provider.
  */
 interface StripePaymentConfig {
-  secretKey: string;
   webhookSecret: string;
   publishableKey: string;
   accountId: string;
-  configId: string;
-  credentialsVaultPath: string;
-  credentialFingerprint?: string;
 }
 
 export class StripeTenantAccountUnboundError extends Error {
   readonly code = 'stripe-import/account-unbound';
   constructor() { super('stripe-import/account-unbound'); this.name = 'StripeTenantAccountUnboundError'; }
-}
-
-export class StripeTenantAccountMismatchError extends Error {
-  readonly code = 'stripe-import/account-mismatch';
-  constructor() { super('stripe-import/account-mismatch'); this.name = 'StripeTenantAccountMismatchError'; }
-}
-
-/**
- * Gets Stripe configuration exclusively from this tenant's saved credentials.
- */
-async function getStripePaymentConfig(tenantId: string): Promise<StripePaymentConfig | null> {
-  const knex = await getConnection();
-  const secretProvider = await getSecretProviderInstance();
-
-  // First check for tenant-specific configuration
-  const config = await tenantDb(knex, tenantId).table<IPaymentProviderConfig>('payment_provider_configs')
-    .where({
-      tenant: tenantId,
-      provider_type: 'stripe',
-      is_enabled: true,
-    })
-    .first();
-
-  if (config?.credentials_vault_path) {
-    // Use tenant-specific credentials from vault
-    const secretKey = await secretProvider.getTenantSecret(tenantId, stripeTenantSecretName(config.configuration));
-    const publishableKey = config.configuration?.publishable_key as string;
-
-    const accountId = config.configuration?.stripe_account_id as string | undefined;
-    if (secretKey && publishableKey) {
-      // Webhook secret is optional - only needed for verifying incoming webhooks
-      const webhookSecret = await secretProvider.getTenantSecret(tenantId, 'stripe_payment_webhook_secret') || '';
-      return {
-        secretKey, webhookSecret, publishableKey, accountId: accountId ?? '', configId: config.config_id,
-        credentialsVaultPath: config.credentials_vault_path,
-        credentialFingerprint: config.configuration?.stripe_credential_fingerprint as string | undefined,
-      };
-    }
-  }
-  return null;
 }
 
 export class StripePaymentProvider implements PaymentProvider {
@@ -117,58 +72,16 @@ export class StripePaymentProvider implements PaymentProvider {
   private async initialize(): Promise<void> {
     if (this.stripe) return;
 
-    const config = await getStripePaymentConfig(this.tenantId);
-    this.config = config;
-    if (!config) {
-      throw new Error('stripe-import/no-tenant-stripe-account');
-    }
-    const fingerprint = createHash('sha256').update(config.secretKey).digest('hex');
-    if (config.credentialFingerprint && config.credentialFingerprint !== fingerprint) {
-      throw new Error('Stripe credentials changed during account verification');
-    }
-    this.stripe = createStripeClient(config.secretKey);
-    const account = await this.stripe.accounts.retrieve();
-    if (config.accountId && account.id !== config.accountId) {
-      this.stripe = null;
-      throw new StripeTenantAccountMismatchError();
-    }
-    if (!config.accountId) {
-      // The account lookup is the only Stripe request allowed before binding. Lock
-      // and re-read the row so concurrent reconnects cannot overwrite its binding.
-      const knex = await getConnection();
-      await knex.transaction(async (trx: Knex.Transaction) => {
-        const db = tenantDb(trx, this.tenantId);
-        const row = await db.table<IPaymentProviderConfig>('payment_provider_configs')
-          .where({ tenant: this.tenantId, config_id: config.configId, provider_type: 'stripe', is_enabled: true })
-          .forUpdate().first();
-        if (!row || row.credentials_vault_path !== config.credentialsVaultPath) {
-          throw new Error('Stripe configuration changed during account verification');
-        }
-        const currentId = row.configuration?.stripe_account_id as string | undefined;
-        const currentFingerprint = row.configuration?.stripe_credential_fingerprint as string | undefined;
-        if (currentFingerprint && currentFingerprint !== fingerprint) {
-          throw new Error('Stripe credentials changed during account verification');
-        }
-        // Older rows have no fingerprint. Re-read the selected Vault value while
-        // holding the config lock so an in-place legacy credential replacement
-        // cannot bind the account discovered with a stale key.
-        const secretProvider = await getSecretProviderInstance();
-        const currentSecret = await secretProvider.getTenantSecret(
-          this.tenantId,
-          stripeTenantSecretName(row.configuration),
-        );
-        if (!currentSecret || createHash('sha256').update(currentSecret).digest('hex') !== fingerprint) {
-          throw new Error('Stripe credentials changed during account verification');
-        }
-        if (currentId && currentId !== account.id) throw new StripeTenantAccountMismatchError();
-        if (!currentId) {
-          const updated = await db.table('payment_provider_configs').where({ config_id: row.config_id })
-            .update({ configuration: { ...(row.configuration ?? {}), stripe_account_id: account.id, stripe_credential_fingerprint: fingerprint }, updated_at: trx.fn.now() });
-          if (!updated) throw new Error('Could not persist verified Stripe account binding');
-        }
-      });
-      config.accountId = account.id;
-    }
+    const knex = await getConnection();
+    const row = await tenantDb(knex, this.tenantId).table<IPaymentProviderConfig>('payment_provider_configs')
+      .where({ tenant: this.tenantId, provider_type: 'stripe', is_enabled: true }).first();
+    if (!row) throw new Error('stripe-import/no-tenant-stripe-account');
+    const { stripe, accountId } = await verifyStripeTenantConfiguration(knex, this.tenantId, row);
+    const secretProvider = await getSecretProviderInstance();
+    const webhookSecretName = stripeWebhookSecretName(row);
+    const webhookSecret = webhookSecretName ? await secretProvider.getTenantSecret(this.tenantId, webhookSecretName) : null;
+    this.config = { accountId, publishableKey: String(row.configuration.publishable_key), webhookSecret: webhookSecret || '' };
+    this.stripe = stripe;
   }
 
   /**
@@ -196,17 +109,6 @@ export class StripePaymentProvider implements PaymentProvider {
     await this.ensureInitialized();
     if (!this.config?.accountId) throw new StripeTenantAccountUnboundError();
     return this.config.accountId;
-  }
-
-  /**
-   * Gets the webhook secret, initializing if needed.
-   */
-  private async getWebhookSecret(): Promise<string> {
-    await this.ensureInitialized();
-    if (!this.config?.webhookSecret) {
-      throw new Error('Stripe webhook secret not configured');
-    }
-    return this.config.webhookSecret;
   }
 
   capabilities(): PaymentProviderCapabilities {
@@ -239,6 +141,16 @@ export class StripePaymentProvider implements PaymentProvider {
     if (pm.type !== 'card' || !pm.card || typeof pm.customer !== 'string') throw new Error('Saved payment method is not an attached card');
     return { externalPaymentMethodId: pm.id, externalCustomerId: pm.customer, brand: pm.card.brand, last4: pm.card.last4,
       expMonth: pm.card.exp_month, expYear: pm.card.exp_year, fingerprint: pm.card.fingerprint ?? null };
+  }
+
+  async assertSavedCardOwnership(paymentMethodId: string, customerId: string, clientId: string, billingProfileId: string): Promise<void> {
+    const stripe = await this.getStripe();
+    const accountId = await this.getVerifiedAccountId();
+    const card = await stripe.paymentMethods.retrieve(paymentMethodId);
+    if (card.type !== 'card' || !card.card || card.customer !== customerId ||
+        ownershipOf(card.metadata ?? {}, this.tenantId, accountId, clientId, billingProfileId) === 'claimed-by-other') {
+      throw new Error('Selected card is not chargeable for this billing profile');
+    }
   }
 
   async getSetupIntentFromCheckout(sessionId: string): Promise<Stripe.SetupIntent> {
@@ -568,11 +480,7 @@ export class StripePaymentProvider implements PaymentProvider {
       // Stripe's constructEvent throws if signature is invalid
       Stripe.webhooks.constructEvent(payload, signature, this.config.webhookSecret);
       return true;
-    } catch (error) {
-      logger.warn('[StripePaymentProvider] Webhook signature verification failed', {
-        tenantId: this.tenantId,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      });
+    } catch {
       return false;
     }
   }

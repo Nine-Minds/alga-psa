@@ -140,6 +140,43 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
     } finally { await trx.rollback(); }
   });
 
+  it('leaves conflicting cards untouched even when an active local default already exists', async () => {
+    const trx = await db.transaction();
+    try {
+      const { tenant, clientId, profileId } = await seed(trx);
+      const legacyCard = card('pm_existing', 200);
+      const customer: StripeCustomerSnapshot = {
+        id: 'cus_conflictCards', email: null, name: null, currency: null, defaultPaymentMethodId: legacyCard.id,
+        metadata: {}, paymentMethods: [legacyCard],
+      };
+      const writes: string[] = [];
+      const svc = new StripeCustomerImportService(tenant, trx, fakeStripe({ [customer.id]: customer }, writes), 'acct_test');
+      const input = [{ rowId: 'r1', clientId, billingProfileId: profileId, customerId: customer.id }];
+      expect((await svc.execute(await svc.preview(input)))[0].cardsImported).toBe(1);
+      const defaultRow = await trx('payment_methods').where({ tenant, is_default: true }).first();
+
+      legacyCard.metadata = { tenant_id: 'other' };
+      for (const field of ['client_id', 'billing_profile_id', 'stripe_account_id']) {
+        const conflicting = card(`pm_${field}`, 100);
+        conflicting.metadata[field] = 'other';
+        customer.paymentMethods.push(conflicting);
+      }
+      customer.paymentMethods.push(card('pm_unclaimed', 99));
+
+      writes.length = 0;
+      const reviewed = await svc.preview(input);
+      expect(reviewed.rows[0].cards.filter((method) => method.action === 'conflict')).toHaveLength(4);
+      expect(reviewed.rows[0].enrollable).toBe(false);
+      const enroll = vi.fn();
+      const [result] = await svc.execute(reviewed, { attestedRowIds: ['r1'], enroll });
+      expect(result).toMatchObject({ cardsImported: 1, enrollment: 'not-eligible' });
+      expect(writes).toEqual(['pm:pm_unclaimed']);
+      expect(enroll).not.toHaveBeenCalled();
+      const methods = await trx('payment_methods').where({ tenant }).orderBy('external_payment_method_id');
+      expect(methods).toEqual([defaultRow, expect.objectContaining({ external_payment_method_id: 'pm_unclaimed', is_default: false })]);
+    } finally { await trx.rollback(); }
+  });
+
   it('getOrCreateCustomer reuses an imported cus_ instead of creating or listing customers', async () => {
     const trx = await db.transaction();
     try {

@@ -8,6 +8,7 @@ import { createStripePaymentProvider } from './StripePaymentProvider';
 import {
   classifyImport,
   importMetadata,
+  ownershipOf,
   proposeCustomerMatches,
   type AlgaState,
   type ImportInputRow,
@@ -179,6 +180,7 @@ export class StripeCustomerImportService {
           continue;
         }
         if (row.action === 'adopt') {
+          await this.assertCurrentOwnership(row);
           result.cardsImported = await this.applyRow(row, attemptId);
           result.status = 'imported';
         }
@@ -199,6 +201,24 @@ export class StripeCustomerImportService {
       }
     }
     return results;
+  }
+
+  private async assertCurrentOwnership(row: RowPlan, enrollmentCardId?: string): Promise<void> {
+    const customer = await this.gateway.getCustomerImportSnapshot(row.customerId);
+    const belongsElsewhere = (metadata: Record<string, string>) =>
+      ownershipOf(metadata, this.tenantId, this.accountId, row.clientId, row.billingProfileId) === 'claimed-by-other';
+    if (!customer || customer.deleted || belongsElsewhere(customer.metadata)) {
+      throw new Error('Stripe customer ownership changed. Preview the import again.');
+    }
+    const selectedCards = enrollmentCardId ? [enrollmentCardId] : row.cards
+      .filter((card) => card.action === 'import' || (card.action === 'already-imported' && (card.needsMetadataStamp || card.setAsDefault)))
+      .map((card) => card.externalPaymentMethodId);
+    for (const cardId of selectedCards) {
+      const card = customer.paymentMethods.find((method) => method.id === cardId);
+      if (!card || card.type !== 'card' || !card.card || belongsElsewhere(card.metadata)) {
+        throw new Error('Stripe card ownership or attachment changed. Preview the import again.');
+      }
+    }
   }
 
   private async applyRow(row: RowPlan, attemptId: string): Promise<number> {
@@ -268,8 +288,11 @@ export class StripeCustomerImportService {
     if (row.alreadyEnrolled) return 'already-enrolled';
     if (!row.enrollable || !row.enrollmentExternalPaymentMethodId || (row.action !== 'adopt' && row.action !== 'already-imported')) return 'not-eligible';
     if (!enroll) throw new Error('Enrollment requested but no enrollment handler was provided');
-    const method = await this.table('payment_methods')
-      .where({ provider_type: 'stripe', external_payment_method_id: row.enrollmentExternalPaymentMethodId, billing_profile_id: row.billingProfileId, is_deleted: false }).first();
+    await this.assertCurrentOwnership(row, row.enrollmentExternalPaymentMethodId);
+    const method = await this.table('payment_methods').where({
+      provider_type: 'stripe', external_payment_method_id: row.enrollmentExternalPaymentMethodId,
+      external_customer_id: row.customerId, client_id: row.clientId, billing_profile_id: row.billingProfileId, is_deleted: false,
+    }).first();
     if (!method || method.status !== 'active') return 'not-eligible';
     await enroll(row, String(method.payment_method_id));
     return 'enrolled';

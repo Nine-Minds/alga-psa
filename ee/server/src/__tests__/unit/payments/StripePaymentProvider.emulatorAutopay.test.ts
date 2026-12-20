@@ -57,6 +57,7 @@ function chargeRequest(attempt: string, paymentMethodId = 'pm_autopay_ok') {
 
 describe('autopay through the tenant-bound Stripe account', () => {
   beforeAll(async () => {
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
     host = new EmulatorHost({ emulators: [stripeEmulator], controlPort: 0, ports: { stripe: 0 }, log() {} });
     const addresses = await host.start();
     stripeBase = `http://127.0.0.1:${addresses.ports.stripe}`;
@@ -80,6 +81,7 @@ describe('autopay through the tenant-bound Stripe account', () => {
   });
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await host?.stop();
     if (originalBaseUrl === undefined) delete process.env.STRIPE_API_BASE_URL;
     else process.env.STRIPE_API_BASE_URL = originalBaseUrl;

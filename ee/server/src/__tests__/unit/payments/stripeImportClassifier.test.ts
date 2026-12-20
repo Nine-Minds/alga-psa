@@ -67,8 +67,27 @@ describe('classifyImport', () => {
     const withDefault = alga({ paymentMethods: [{ paymentMethodId: 'x', externalPaymentMethodId: 'pm_existing', clientId: 'c1', billingProfileId: 'p1', isDefault: true, isDeleted: false, status: 'active' }] });
     const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: withDefault }).rows[0];
     expect(plan.cards.some((c) => c.setAsDefault)).toBe(false);
-    expect(plan.enrollmentExternalPaymentMethodId).toBe('pm_existing');
+    expect(plan.enrollmentExternalPaymentMethodId).toBeNull();
+    const attachedDefault = { ...cust, paymentMethods: [...cust.paymentMethods, pm('pm_existing')] };
+    const eligible = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [attachedDefault], alga: withDefault });
+    expect(eligible.rows[0].enrollmentExternalPaymentMethodId).toBe('pm_existing');
   });
+
+  it.each(['tenant_id', 'client_id', 'billing_profile_id', 'stripe_account_id'])(
+    'excludes a card with conflicting %s even when it is the active local default',
+    (field) => {
+      const cust = customer('cus_1', { paymentMethods: [pm('pm_1', { metadata: { [field]: 'other' } }), pm('pm_unclaimed')] });
+      const state = alga({ accountId: 'acct_tenant', paymentMethods: [
+        { paymentMethodId: 'local', externalPaymentMethodId: 'pm_1', clientId: 'c1', billingProfileId: 'p1', isDefault: true, isDeleted: false, status: 'active' },
+      ] });
+      const [plan] = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: state }).rows;
+      expect(plan).toMatchObject({ action: 'adopt', enrollable: false, enrollmentExternalPaymentMethodId: null });
+      expect(plan.cards).toEqual([
+        expect.objectContaining({ externalPaymentMethodId: 'pm_1', action: 'conflict', needsMetadataStamp: false, setAsDefault: false }),
+        expect.objectContaining({ externalPaymentMethodId: 'pm_unclaimed', action: 'import' }),
+      ]);
+    },
+  );
 
   it('classifies a fully imported row as already-imported on re-run', () => {
     const stamped = { tenant_id: T, client_id: 'c1', billing_profile_id: 'p1', stripe_account_id: 'acct_1', source: 'alga_import' };

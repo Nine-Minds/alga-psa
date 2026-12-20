@@ -21,6 +21,7 @@ const originalStripeSecretKey = process.env.STRIPE_SECRET_KEY;
 
 describe('Stripe tenant account binding', () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     if (originalStripeSecretKey === undefined) delete process.env.STRIPE_SECRET_KEY;
     else process.env.STRIPE_SECRET_KEY = originalStripeSecretKey;
   });
@@ -31,7 +32,8 @@ describe('Stripe tenant account binding', () => {
     customerRetrieve.mockReset();
     stripeMock.mockImplementation(function () { return { accounts: { retrieve: vi.fn().mockResolvedValue({ id: 'acct_bound' }) }, customers: { retrieve: customerRetrieve } }; });
     process.env.STRIPE_SECRET_KEY = 'sk_test_platform_env';
-    configRow.configuration.stripe_account_id = 'acct_bound';
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
+    configRow.configuration = { publishable_key: 'pk_test', stripe_account_id: 'acct_bound' };
     configRow.credentials_vault_path = 'tenant/t1/stripe_payment_secret_key';
     persistenceFailure.value = false;
   });
@@ -41,6 +43,24 @@ describe('Stripe tenant account binding', () => {
     await expect((new StripePaymentProvider('t1') as any).getStripe()).rejects.toThrow('stripe-import/no-tenant-stripe-account');
     expect(secretProvider.getAppSecret).not.toHaveBeenCalled();
     expect(stripeMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['', 'acct_platform'])('excludes alternate platform keys with stored binding %j', async (binding) => {
+    configRow.configuration.stripe_account_id = binding;
+    secretProvider.getTenantSecret.mockResolvedValue('rk_test_alternate_platform');
+    stripeMock.mockImplementation(function () {
+      return { accounts: { retrieve: async () => ({ id: 'acct_platform' }) }, customers: { retrieve: customerRetrieve } };
+    });
+    await expect(new StripePaymentProvider('t1').getCustomerImportSnapshot('cus_1')).rejects.toThrow('platform Stripe account');
+    expect(configRow.configuration.stripe_account_id).toBe(binding);
+    expect(customerRetrieve).not.toHaveBeenCalled();
+    expect(secretProvider.getAppSecret).not.toHaveBeenCalled();
+  });
+
+  it('fails closed without a trusted platform identity', async () => {
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', undefined);
+    await expect(new StripePaymentProvider('t1').getCustomerImportSnapshot('cus_1')).rejects.toThrow('platform account identity is unavailable');
+    expect(customerRetrieve).not.toHaveBeenCalled();
   });
 
   it('verifies the durable account binding before returning a usable Stripe client', async () => {

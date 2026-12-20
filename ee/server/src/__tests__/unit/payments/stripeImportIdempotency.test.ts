@@ -17,6 +17,10 @@ function replayingGateway(store: { metadata: Record<string, string> }, opts: { l
   const keys: string[] = [];
   const gateway = {
     capabilities: () => ({ supportedCurrencies: ['USD'] }),
+    getCustomerImportSnapshot: vi.fn(async () => ({
+      id: 'cus_1', metadata: store.metadata,
+      paymentMethods: [{ id: 'pm_1', type: 'card', card: { last4: '4242' }, metadata: {} }],
+    })),
     updateCustomerMetadata: vi.fn(async (_id: string, metadata: Record<string, string>, key: string) => {
       keys.push(key);
       if (cache.has(key)) return cache.get(key)!;
@@ -69,6 +73,33 @@ describe('Stripe customer import stamp idempotency and verification', () => {
     expect(result.status).toBe('failed');
     expect(knex.transaction).not.toHaveBeenCalled();
   });
+
+  it.each(['tenant_id', 'client_id', 'billing_profile_id', 'stripe_account_id'])(
+    'does not stamp, write, or enroll a previewed card after a conflicting %s stamp appears',
+    async (field) => {
+      const { gateway } = replayingGateway({ metadata: {} });
+      vi.mocked(gateway.getCustomerImportSnapshot).mockResolvedValue({
+        id: 'cus_1', metadata: {}, email: null, name: null, currency: null, defaultPaymentMethodId: null,
+        paymentMethods: [{
+          id: 'pm_1', type: 'card', created: 1, offSessionEvidence: true, metadata: { [field]: 'other' },
+          card: { brand: 'visa', last4: '4242', expMonth: 8, expYear: 2030, fingerprint: null },
+        }],
+      });
+      const knex = knexStub();
+      const enroll = vi.fn();
+      const r = row();
+      r.cards = [{ action: 'import', externalPaymentMethodId: 'pm_1', setAsDefault: true }];
+      r.enrollable = true;
+      r.enrollmentExternalPaymentMethodId = 'pm_1';
+      const [result] = await new StripeCustomerImportService('t1', knex, gateway, 'acct_test')
+        .execute({ rows: [r] }, { attestedRowIds: [r.rowId], enroll });
+      expect(result).toMatchObject({ status: 'failed', cardsImported: 0, error: expect.stringContaining('ownership') });
+      expect(gateway.updateCustomerMetadata).not.toHaveBeenCalled();
+      expect(gateway.updateSavedPaymentMethodMetadata).not.toHaveBeenCalled();
+      expect(knex.transaction).not.toHaveBeenCalled();
+      expect(enroll).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps retries within one attempt stable and the key under 255 chars', () => {
     const stamp = { tenant_id: 't', source: 'alga_import' };

@@ -46,6 +46,8 @@ export class AutopayService {
       currentVersion: settings.autopayConsentTextVersion as string | undefined });
     const profile = await this.table('client_billing_profiles').where({ billing_profile_id: billingProfileId }).first();
     if (!profile) throw new Error('Billing profile not found');
+    const provider = createStripePaymentProvider(this.tenantId);
+    await provider.assertSavedCardOwnership(method.external_payment_method_id, method.external_customer_id, profile.client_id, billingProfileId);
     await reconcileStripeWebhookEvents(this.tenantId);
     await this.table('billing_profile_autopay').insert({ tenant: this.tenantId, billing_profile_id: billingProfileId, client_id: profile.client_id,
       is_enabled: true, payment_method_id: paymentMethodId, authorized_at: this.knex.fn.now(), authorized_by_user_id: authorization.userId,

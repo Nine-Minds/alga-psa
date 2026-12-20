@@ -6,6 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 
+let rejectConfigWrite = false;
+const endpoints = { create: vi.fn(), update: vi.fn(), del: vi.fn() };
+
 const store: { row: Record<string, any> | null; accountId: string; stripeOptions: any[] } = { row: null, accountId: 'acct_1', stripeOptions: [] };
 const vault = vi.hoisted(() => ({
   values: new Map<string, string>(),
@@ -32,25 +35,28 @@ vi.mock('@alga-psa/core/secrets', () => ({
     deleteTenantSecret: vi.fn(async (_tenant: string, name: string) => { vault.values.delete(name); }),
   })),
 }));
-vi.mock('../../../lib/payments/stripeWebhookEvents', () => ({
-  STRIPE_WEBHOOK_EVENTS: ['checkout.session.completed'],
-  reconcileStripeWebhookEvents: vi.fn(),
-}));
-vi.mock('stripe', () => ({
-  default: vi.fn().mockImplementation(function (_key: string, options: any) { store.stripeOptions.push(options); return {
-    accounts: { retrieve: vi.fn().mockImplementation(async () => { if (store.accountId === 'error') throw new Error('offline'); return { id: store.accountId }; }) },
-    webhookEndpoints: {
-      list: vi.fn().mockResolvedValue({ data: [] }),
-      create: vi.fn().mockResolvedValue({ id: 'we_1', secret: 'whsec_1' }),
-      update: vi.fn(),
-      del: vi.fn(),
-    },
-  }; }),
-}));
+vi.mock('stripe', async (importOriginal: () => Promise<typeof import('stripe')>) => {
+  const actual = await importOriginal();
+  const StripeMock = Object.assign(vi.fn().mockImplementation(function (key: string, options: unknown) {
+    store.stripeOptions.push(options);
+    return {
+      accounts: { retrieve: async () => {
+        if (store.accountId === 'error') throw new Error('offline');
+        return { id: key === 'sk_test_A' ? 'acct_A' : key === 'sk_test_B' ? 'acct_B' : store.accountId };
+      } },
+      webhookEndpoints: {
+        create: () => endpoints.create(key),
+        update: endpoints.update,
+        del: endpoints.del,
+      },
+    };
+  }), { webhooks: actual.default.webhooks });
+  return { default: StripeMock };
+});
 
 const fakeKnex: any = {
   fn: { now: () => 'NOW' },
-  raw: (sql: string) => ({ __raw: sql }),
+  raw: (sql: string, binding: unknown[]) => ({ __raw: sql, binding }),
   transaction: async (fn: any) => fn(fakeKnex),
 };
 
@@ -58,22 +64,26 @@ vi.mock('@/lib/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: fakeKnex, tenant: 'tenant-1' })),
 }));
 vi.mock('@alga-psa/db', () => ({
+  getConnection: vi.fn(async () => fakeKnex),
   tenantDb: vi.fn(() => ({
     table: () => ({
-      where: () => ({
-        first: async () => (store.row ? { ...store.row } : undefined),
-        forUpdate: () => ({ first: async () => (store.row ? { ...store.row } : undefined) }),
-        update: async (patch: Record<string, any>) => {
-          const next: Record<string, any> = { ...store.row, ...patch };
-          // disconnect strips webhook_endpoint_id with a raw jsonb expression
-          if (patch.configuration && (patch.configuration as any).__raw) {
+      where() { return this; },
+      first: async () => (store.row ? structuredClone(store.row) : undefined),
+      forUpdate() { return this; },
+      update: async (patch: Record<string, any>) => {
+        if (rejectConfigWrite) throw new Error('injected database failure');
+        const next: Record<string, any> = { ...store.row, ...patch };
+        if (patch.configuration?.__raw) {
+          if (patch.configuration.__raw.startsWith('COALESCE')) {
+            next.configuration = { ...store.row!.configuration, ...JSON.parse(patch.configuration.binding[0]) };
+          } else {
             const { webhook_endpoint_id: _drop, ...rest } = store.row!.configuration;
             next.configuration = rest;
           }
-          store.row = next;
-          return 1;
-        },
-      }),
+        }
+        store.row = next;
+        return 1;
+      },
       insert: async (row: Record<string, any>) => {
         store.row = { config_id: 'cfg-1', ...row };
       },
@@ -81,7 +91,9 @@ vi.mock('@alga-psa/db', () => ({
   })),
 }));
 
-import { connectStripeAction, disconnectStripeAction } from '../../../lib/actions/payment-actions';
+import { connectStripeAction, disconnectStripeAction, retryStripeWebhookConfigurationAction } from '../../../lib/actions/payment-actions';
+import { reconcileStripeWebhookEvents } from '../../../lib/payments/stripeWebhookEvents';
+import { StripePaymentProvider } from '../../../lib/payments/StripePaymentProvider';
 import { DEFAULT_PAYMENT_SETTINGS } from '@alga-psa/types';
 
 const credentials = { secretKey: 'sk_test_x', publishableKey: 'pk_test_x' };
@@ -101,6 +113,11 @@ const customised = {
 
 describe('connectStripeAction settings preservation', () => {
   beforeEach(() => {
+    rejectConfigWrite = false;
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
+    endpoints.create.mockReset().mockImplementation(async (key: string) => ({ id: `we_${key}`, secret: `whsec_${key}` }));
+    endpoints.update.mockReset().mockResolvedValue({ enabled_events: ['checkout.session.completed'] });
+    endpoints.del.mockReset().mockResolvedValue({ deleted: true });
     store.accountId = 'acct_1';
     store.stripeOptions = [];
     store.row = {
@@ -109,6 +126,7 @@ describe('connectStripeAction settings preservation', () => {
       provider_type: 'stripe',
       is_enabled: true,
       configuration: { publishable_key: 'pk_old', webhook_endpoint_id: 'we_old' },
+      credentials_vault_path: 'tenant/tenant-1/stripe_payment_secret_key',
       webhook_secret_vault_path: null,
       settings: { ...customised },
     };
@@ -120,6 +138,7 @@ describe('connectStripeAction settings preservation', () => {
     vault.gate = null;
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     if (originalApiBaseUrl === undefined) delete process.env.STRIPE_API_BASE_URL;
     else process.env.STRIPE_API_BASE_URL = originalApiBaseUrl;
   });
@@ -203,26 +222,113 @@ describe('connectStripeAction settings preservation', () => {
     expect(vault.values.get('unrelated_tenant_secret')).toBe('keep-this-value');
   });
 
-  it('keeps interleaved saves paired with their own versioned key and fingerprint', async () => {
+  it.each(['new', 'legacy', 'bound', 'disconnected'])('rejects another key for the platform account during %s connect', async (state) => {
+    if (state === 'new') store.row = null;
+    else if (state !== 'legacy') {
+      store.row!.configuration.stripe_account_id = 'acct_platform';
+      store.row!.is_enabled = state === 'bound';
+    }
+    store.accountId = 'acct_platform';
+    const original = structuredClone(store.row);
+    const result = await connectStripeAction({ secretKey: 'rk_test_platform_alternate', publishableKey: 'pk_test_platform' });
+    expect(result.success).toBe(false);
+    expect(store.row).toEqual(original);
+    expect(endpoints.create).not.toHaveBeenCalled();
+    expect(endpoints.update).not.toHaveBeenCalled();
+    expect(endpoints.del).not.toHaveBeenCalled();
+  });
+
+  it.each(['account', 'fingerprint'])('blocks retry, reconciliation, and remote disconnect on a %s mismatch', async (mismatch) => {
+    expect((await connectStripeAction(credentials)).success).toBe(true);
+    const snapshot = structuredClone(store.row!);
+    if (mismatch === 'account') store.accountId = 'acct_wrong';
+    else vault.values.set(snapshot.configuration.stripe_secret_key_name, 'sk_test_changed');
+    const secrets = new Map(vault.values);
+    endpoints.create.mockClear();
+    expect((await retryStripeWebhookConfigurationAction()).success).toBe(false);
+    await expect(reconcileStripeWebhookEvents('tenant-1')).rejects.toThrow();
+    expect(store.row).toEqual(snapshot);
+    expect(vault.values).toEqual(secrets);
+    expect((await disconnectStripeAction()).success).toBe(true);
+    expect(store.row!.is_enabled).toBe(false);
+    expect(store.row!.configuration.stripe_account_id).toBe('acct_1');
+    expect(store.row!.webhook_secret_vault_path).toBeNull();
+    expect(endpoints.create).not.toHaveBeenCalled();
+    expect(endpoints.update).not.toHaveBeenCalled();
+    expect(endpoints.del).not.toHaveBeenCalled();
+  });
+
+  it('reconciles and replaces only the current verified endpoint', async () => {
+    expect((await connectStripeAction(credentials)).success).toBe(true);
+    await expect(reconcileStripeWebhookEvents('tenant-1')).resolves.toBe(true);
+    expect(endpoints.update).toHaveBeenCalledWith('we_sk_test_x', expect.any(Object));
+    endpoints.create.mockResolvedValueOnce({ id: 'we_recovery', secret: 'whsec_recovery' });
+    expect((await retryStripeWebhookConfigurationAction()).success).toBe(true);
+    expect(store.row!.configuration.webhook_endpoint_id).toBe('we_recovery');
+    expect(vault.values.get(store.row!.webhook_secret_vault_path.split('/').pop())).toBe('whsec_recovery');
+    expect(endpoints.del).toHaveBeenCalledWith('we_sk_test_x');
+    expect((await disconnectStripeAction()).success).toBe(true);
+    expect(endpoints.del).toHaveBeenCalledWith('we_recovery');
+  });
+
+  it('discards an endpoint when staging its signing secret fails and preserves the live secret', async () => {
+    expect((await connectStripeAction(credentials)).success).toBe(true);
+    const original = structuredClone(store.row);
+    const originalSecrets = new Map(vault.values);
+    endpoints.create.mockResolvedValueOnce({ id: 'we_failed', secret: 'whsec_failed' });
+    vault.failValue = 'whsec_failed';
+    expect((await connectStripeAction(credentials)).success).toBe(false);
+    expect(store.row).toEqual(original);
+    expect(vault.values).toEqual(originalSecrets);
+    expect(endpoints.del.mock.calls).toEqual([['we_failed']]);
+  });
+
+  it('discards only staged resources when publishing the connection fails', async () => {
+    expect((await connectStripeAction(credentials)).success).toBe(true);
+    const original = structuredClone(store.row);
+    const originalSecrets = new Map(vault.values);
+    endpoints.create.mockResolvedValueOnce({ id: 'we_unpublished', secret: 'whsec_unpublished' });
+    rejectConfigWrite = true;
+    expect((await connectStripeAction(credentials)).success).toBe(false);
+    expect(store.row).toEqual(original);
+    expect(vault.values).toEqual(originalSecrets);
+    expect(endpoints.del.mock.calls).toEqual([['we_unpublished']]);
+  });
+
+  it('keeps the winning account, API key, endpoint and signing secret paired across competing connects', async () => {
     let releaseA!: () => void;
     let didStageA!: () => void;
     const stagedA = new Promise<void>((resolve) => { didStageA = resolve; });
-    vault.holdValue = 'sk_test_A';
+    vault.holdValue = 'whsec_sk_test_A';
     vault.onHold = () => didStageA();
     vault.gate = new Promise<void>((resolve) => { releaseA = resolve; });
 
-    const saveA = (connectStripeAction as any)({ secretKey: 'sk_test_A', publishableKey: 'pk_test_A' });
+    const saveA = connectStripeAction({ secretKey: 'sk_test_A', publishableKey: 'pk_test_A' });
     await stagedA;
-    const saveB = await (connectStripeAction as any)({ secretKey: 'sk_test_B', publishableKey: 'pk_test_B' });
-    expect(saveB.success).toBe(true);
-    releaseA();
-    expect((await saveA).success).toBe(true);
+    try {
+      expect((await connectStripeAction({ secretKey: 'sk_test_B', publishableKey: 'pk_test_B' })).success).toBe(true);
+    } finally {
+      releaseA();
+    }
+    expect((await saveA).success).toBe(false);
 
-    const publishedName = store.row!.configuration.stripe_secret_key_name;
-    const publishedKey = vault.values.get(publishedName);
-    expect(['sk_test_A', 'sk_test_B']).toContain(publishedKey);
-    expect(store.row!.configuration.stripe_credential_fingerprint).toBe(
-      createHash('sha256').update(publishedKey).digest('hex'),
-    );
+    const config = store.row!.configuration;
+    expect(config).toMatchObject({
+      stripe_account_id: 'acct_B', webhook_endpoint_id: 'we_sk_test_B',
+      stripe_credential_fingerprint: createHash('sha256').update('sk_test_B').digest('hex'),
+    });
+    expect(vault.values.get(config.stripe_secret_key_name)).toBe('sk_test_B');
+    expect(vault.values.get(store.row!.webhook_secret_vault_path.split('/').pop())).toBe('whsec_sk_test_B');
+    expect([...vault.values.values()]).not.toContain('whsec_sk_test_A');
+    expect([...vault.values.values()]).not.toContain('sk_test_A');
+    expect(endpoints.del.mock.calls).toEqual([['we_sk_test_A']]);
+
+    const { default: Stripe } = await vi.importActual<typeof import('stripe')>('stripe');
+    const payload = JSON.stringify({ id: 'evt_payment', type: 'checkout.session.completed' });
+    const signature = (secret: string) => Stripe.webhooks.generateTestHeaderString({ payload, secret });
+    const provider = new StripePaymentProvider('tenant-1');
+    await expect(provider.getVerifiedAccountId()).resolves.toBe('acct_B');
+    expect(provider.verifyWebhookSignature(payload, signature('whsec_sk_test_B'))).toBe(true);
+    expect(provider.verifyWebhookSignature(payload, signature('whsec_sk_test_A'))).toBe(false);
   });
 });

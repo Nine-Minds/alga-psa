@@ -18,8 +18,7 @@ export async function getOperatorStripeConfig(): Promise<OperatorStripeConfig | 
   const secretProvider = await getSecretProviderInstance();
   const secretKey = await secretProvider.getAppSecret('stripe_secret_key') || process.env.STRIPE_SECRET_KEY;
   const webhookSecret = await secretProvider.getAppSecret('stripe_webhook_secret') ||
-    process.env.STRIPE_WEBHOOK_SECRET ||
-    await secretProvider.getAppSecret('stripe_payment_webhook_secret');
+    process.env.STRIPE_WEBHOOK_SECRET;
   const publishableKey = await secretProvider.getAppSecret('stripe_publishable_key') || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
   if (!secretKey || !webhookSecret || !publishableKey) return null;
   return { secretKey, webhookSecret, publishableKey };

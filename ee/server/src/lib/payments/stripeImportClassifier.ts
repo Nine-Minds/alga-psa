@@ -256,7 +256,6 @@ export function classifyImport(input: {
     const methodByExternal = new Map(alga.paymentMethods.map((method) => [method.externalPaymentMethodId, method]));
 
     const cards: CardPlan[] = [];
-    const importable: StripePaymentMethodSnapshot[] = [];
     const sorted = [...customer.paymentMethods].sort((a, b) => b.created - a.created || a.id.localeCompare(b.id));
     for (const method of sorted) {
       const stamped = metadataMatches(method.metadata, alga.tenantId, row.clientId, row.billingProfileId) && method.metadata.stripe_account_id === alga.accountId;
@@ -271,7 +270,7 @@ export function classifyImport(input: {
         cards.push({ ...common, action: 'skip', reason: 'unsupported-method' });
         continue;
       }
-      if (method.metadata.stripe_account_id !== undefined && method.metadata.stripe_account_id !== alga.accountId) {
+      if (ownershipOf(method.metadata, alga.tenantId, alga.accountId ?? '', row.clientId, row.billingProfileId) === 'claimed-by-other') {
         cards.push({ ...common, action: 'conflict', reason: 'card-claimed-elsewhere' });
         continue;
       }
@@ -289,7 +288,6 @@ export function classifyImport(input: {
         cards.push({ ...common, action: 'skip', reason: 'expired-card' });
         continue;
       }
-      importable.push(method);
       cards.push({ ...common, action: 'import', needsMetadataStamp: !stamped, scaRisk: !method.offSessionEvidence });
     }
 
@@ -305,9 +303,9 @@ export function classifyImport(input: {
       }
     }
 
-    const existingDefaultUsable = existingDefault
-      ? alga.paymentMethods.find((method) => method.paymentMethodId === existingDefault.paymentMethodId && method.status === 'active')
-      : undefined;
+    const existingDefaultUsable = existingDefault?.status === 'active' && cards.some((card) =>
+      card.externalPaymentMethodId === existingDefault.externalPaymentMethodId && card.action === 'already-imported')
+      ? existingDefault : undefined;
     const enrollmentExternalPaymentMethodId = defaultExternalId ?? existingDefaultUsable?.externalPaymentMethodId ?? null;
 
     if (customer.paymentMethods.length === 0) warnings.push('no-cards');

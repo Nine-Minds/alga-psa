@@ -4,7 +4,7 @@ import stripeEmulator from '../../../../../../packages/emulators/stripe/src/inde
 
 const state = vi.hoisted(() => ({
   row: null as any,
-  secret: null as string | null,
+  secrets: new Map<string, string>(),
 }));
 
 const fakeKnex: any = {
@@ -16,13 +16,13 @@ const fakeKnex: any = {
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1' }, { tenant: 'tenant-emulator' }, ...args) }));
 vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: vi.fn(async () => ({
-  getTenantSecret: vi.fn(async () => state.secret),
-  setTenantSecret: vi.fn(async (_tenant: string, _name: string, value: string) => { state.secret = value; }),
+  getTenantSecret: vi.fn(async (_tenant: string, name: string) => state.secrets.get(name) ?? null),
+  setTenantSecret: vi.fn(async (_tenant: string, name: string, value: string) => { state.secrets.set(name, value); }),
   deleteTenantSecret: vi.fn(),
 })) }));
 vi.mock('@/lib/db', () => ({ createTenantKnex: vi.fn(async () => ({ knex: fakeKnex, tenant: 'tenant-emulator' })) }));
 vi.mock('@alga-psa/db', () => ({ tenantDb: vi.fn(() => ({ table: () => ({
-  where: () => ({
+  where() { return this; },
     first: async () => state.row && { ...state.row },
     forUpdate: () => ({ first: async () => state.row && { ...state.row } }),
     update: async (patch: any) => {
@@ -33,10 +33,8 @@ vi.mock('@alga-psa/db', () => ({ tenantDb: vi.fn(() => ({ table: () => ({
       } else state.row = { ...state.row, ...patch };
       return 1;
     },
-  }),
   insert: async (row: any) => { state.row = { config_id: 'cfg-emulator', ...row }; return 1; },
 }) })) }));
-vi.mock('../../../lib/payments/stripeWebhookEvents', () => ({ STRIPE_WEBHOOK_EVENTS: ['checkout.session.completed'], reconcileStripeWebhookEvents: vi.fn() }));
 
 import { connectStripeAction, disconnectStripeAction } from '../../../lib/actions/payment-actions';
 
@@ -46,6 +44,7 @@ describe('Stripe credential save through shared SDK transport and emulator', () 
   const previousBase = process.env.STRIPE_API_BASE_URL;
 
   beforeAll(async () => {
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
     host = new EmulatorHost({ emulators: [stripeEmulator], controlPort: 0, ports: { stripe: 0 }, log() {} });
     const addresses = await host.start();
     process.env.STRIPE_API_BASE_URL = `http://127.0.0.1:${addresses.ports.stripe}`;
@@ -57,9 +56,10 @@ describe('Stripe credential save through shared SDK transport and emulator', () 
     expect(response.ok).toBe(true);
   });
 
-  beforeEach(() => { state.row = null; state.secret = null; });
+  beforeEach(() => { state.row = null; state.secrets.clear(); });
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await host?.stop();
     if (previousBase === undefined) delete process.env.STRIPE_API_BASE_URL;
     else process.env.STRIPE_API_BASE_URL = previousBase;
@@ -69,7 +69,8 @@ describe('Stripe credential save through shared SDK transport and emulator', () 
     const credentials = { secretKey: 'sk_test_emulator_save', publishableKey: 'pk_test_emulator_save' };
     expect((await (connectStripeAction as any)(credentials)).success).toBe(true);
     expect(state.row.configuration).toMatchObject({ stripe_account_id: 'acct_emulator_save', stripe_credential_fingerprint: expect.any(String) });
-    expect(state.secret).toBe(credentials.secretKey);
+    expect(state.secrets.get(state.row.configuration.stripe_secret_key_name)).toBe(credentials.secretKey);
+    expect(state.secrets.get(state.row.webhook_secret_vault_path.split('/').pop())).toMatch(/^whsec_/);
 
     expect((await (disconnectStripeAction as any)()).success).toBe(true);
     expect(state.row.configuration.stripe_account_id).toBe('acct_emulator_save');

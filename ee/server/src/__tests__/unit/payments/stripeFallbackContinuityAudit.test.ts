@@ -100,6 +100,40 @@ describe('Stripe fallback continuity audit', () => {
     expect(report.atRisk.map((f) => f.tenant)).toEqual(['a', 'b', 'd']);
   });
 
+  it('distinguishes readable credentials from exclusive, binding-consistent accounts', async () => {
+    const tenants = ['verified', 'platform', 'shared1', 'shared2', 'mismatch', 'denied', 'no-id', 'offline'];
+    const knex = fakeKnex({ payment_provider_configs: tenants.map((tenant) => config(tenant, {
+      configuration: { publishable_key: 'pk', ...(tenant === 'verified' && { stripe_account_id: 'acct_verified' }),
+        ...(tenant === 'mismatch' && { stripe_account_id: 'acct_previous', stripe_credential_fingerprint: 'old' }) },
+    })) });
+    const report = await auditStripeFallbackContinuity(knex as any, { getTenantSecret: async (tenant) => tenant }, NOW, {
+      platformAccountId: 'acct_platform',
+      lookupAccount: async (key) => {
+        if (key === 'denied') throw Object.assign(new Error('denied'), { statusCode: 403 });
+        if (key === 'offline') throw new Error('offline');
+        if (key === 'no-id') return undefined;
+        return key.startsWith('shared') ? 'acct_shared' : `acct_${key}`;
+      },
+    });
+    expect(report.ready).toBe(8);
+    expect(report.accountVerification).toMatchObject({
+      enabled: 8, readable: 8, identitiesRetrieved: 5, distinctAccounts: 4, matchingBindings: 1, verified: 1,
+      issues: { 'platform-account': 1, 'shared-account': 2, 'binding-mismatch': 1, 'credential-fingerprint-mismatch': 1,
+        'account-lookup-denied': 1, 'account-identity-unavailable': 1, 'account-lookup-failed': 1 },
+    });
+    expect(JSON.stringify(report)).not.toContain('acct_');
+  });
+
+  it('reports unresolved platform exclusion even when the tenant account lookup succeeds', async () => {
+    const knex = fakeKnex({ payment_provider_configs: [config('tenant')] });
+    const report = await auditStripeFallbackContinuity(knex as any, { getTenantSecret: async () => 'key' }, NOW, {
+      lookupAccount: async () => 'acct_tenant',
+    });
+    expect(report.accountVerification).toMatchObject({
+      readable: 1, identitiesRetrieved: 1, verified: 0, issues: { 'platform-identity-unavailable': 1 },
+    });
+  });
+
   it('reports a fully ready population as having no tenants at risk', () => {
     expect(classifyStripeContinuity([{ tenant: 'a', activity: { ...none, activeSavedCards: 3 }, credentialState: 'ready' }], NOW))
       .toMatchObject({ tenantsExamined: 1, ready: 1, atRisk: [] });

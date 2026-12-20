@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { stripeTenantSecretName } from './stripeTenantConfig';
@@ -40,10 +41,39 @@ export interface StripeContinuityFinding extends StripeContinuityTenantInput {
   reasons: string[];
 }
 
+export type StripeAccountIssue =
+  | 'account-lookup-denied'
+  | 'account-lookup-failed'
+  | 'account-identity-unavailable'
+  | 'platform-identity-unavailable'
+  | 'platform-account'
+  | 'shared-account'
+  | 'binding-mismatch'
+  | 'credential-fingerprint-mismatch';
+
+export interface StripeAccountVerification {
+  enabled: number;
+  readable: number;
+  identitiesRetrieved: number;
+  distinctAccounts: number;
+  matchingBindings: number;
+  unbound: number;
+  verified: number;
+  issues: Partial<Record<StripeAccountIssue, number>>;
+  exceptions: Array<{ tenant: string; activity: StripePaymentActivity; issues: StripeAccountIssue[] }>;
+}
+
+export interface StripeAccountAuditOptions {
+  platformAccountId?: string;
+  lookupAccount: (secret: string) => Promise<string | undefined>;
+}
+
 export interface StripeContinuityReport {
   generatedAt: string;
   tenantsExamined: number;
+  /** Enabled configurations with readable credentials and a publishable key. */
   ready: number;
+  accountVerification?: StripeAccountVerification;
   atRisk: StripeContinuityFinding[];
 }
 
@@ -81,25 +111,50 @@ export interface TenantSecretReader {
 
 interface StripeConfigRow {
   tenant: string;
+  provider_type: string;
   is_enabled: boolean;
   credentials_vault_path: string | null;
   configuration: Record<string, unknown> | null;
 }
 
-async function resolveCredentialState(rows: StripeConfigRow[], secrets: TenantSecretReader): Promise<StripeCredentialState> {
+async function resolveCredentialState(
+  rows: StripeConfigRow[], secrets: TenantSecretReader,
+): Promise<{ state: StripeCredentialState; enabled?: StripeConfigRow; secret?: string }> {
   const enabled = rows.find((row) => row.is_enabled);
-  if (!enabled) return rows.length > 0 ? 'disabled' : 'no-config';
-  if (!enabled.credentials_vault_path) return 'no-credential-pointer';
+  if (!enabled) return { state: rows.length > 0 ? 'disabled' : 'no-config' };
+  if (!enabled.credentials_vault_path) return { state: 'no-credential-pointer', enabled };
   let secret: string | null | undefined;
   try {
     secret = await secrets.getTenantSecret(enabled.tenant, stripeTenantSecretName(enabled.configuration ?? undefined));
   } catch {
-    return 'secret-read-error';
+    return { state: 'secret-read-error', enabled };
   }
-  if (!secret || !secret.trim()) return 'missing-secret';
+  if (!secret || !secret.trim()) return { state: 'missing-secret', enabled };
   const publishable = enabled.configuration?.publishable_key;
-  if (typeof publishable !== 'string' || !publishable.trim()) return 'missing-publishable-key';
-  return 'ready';
+  const state = typeof publishable === 'string' && publishable.trim() ? 'ready' : 'missing-publishable-key';
+  return { state, enabled, secret };
+}
+
+async function verifyAuditAccount(secret: string, config: StripeConfigRow, options: StripeAccountAuditOptions) {
+  const issues: StripeAccountIssue[] = [];
+  let accountId: string | undefined;
+  try {
+    const id = await options.lookupAccount(secret);
+    if (id && /^acct_[A-Za-z0-9_]+$/.test(id)) accountId = id;
+    else issues.push('account-identity-unavailable');
+  } catch (error) {
+    const status = (error as { statusCode?: number } | null)?.statusCode;
+    issues.push(status === 401 || status === 403 ? 'account-lookup-denied' : 'account-lookup-failed');
+  }
+  if (!options.platformAccountId) issues.push('platform-identity-unavailable');
+  else if (accountId === options.platformAccountId) issues.push('platform-account');
+  const bound = config.configuration?.stripe_account_id;
+  if (bound && accountId && bound !== accountId) issues.push('binding-mismatch');
+  const fingerprint = config.configuration?.stripe_credential_fingerprint;
+  if (fingerprint && fingerprint !== createHash('sha256').update(secret).digest('hex')) {
+    issues.push('credential-fingerprint-mismatch');
+  }
+  return { tenant: config.tenant, accountId, bound, issues };
 }
 
 /** Reads every tenant's Stripe activity and credential availability. Operator-only: cross-tenant by design. */
@@ -107,6 +162,7 @@ export async function auditStripeFallbackContinuity(
   adminKnex: Knex,
   secrets: TenantSecretReader,
   now: Date = new Date(),
+  accountOptions?: StripeAccountAuditOptions,
 ): Promise<StripeContinuityReport> {
   const db = tenantDb(adminKnex, '__stripe_fallback_continuity_audit__');
   const reason = 'operator pre-upgrade audit of Stripe fallback dependence across tenants';
@@ -140,12 +196,41 @@ export async function auditStripeFallbackContinuity(
 
   const tenants = [...new Set([...activity.keys(), ...configsByTenant.keys()])];
   const inputs: StripeContinuityTenantInput[] = [];
+  const accounts: Awaited<ReturnType<typeof verifyAuditAccount>>[] = [];
+  const verification: StripeAccountVerification = {
+    enabled: 0, readable: 0, identitiesRetrieved: 0, distinctAccounts: 0, matchingBindings: 0,
+    unbound: 0, verified: 0, issues: {}, exceptions: [],
+  };
   for (const tenant of tenants) {
-    inputs.push({
-      tenant,
-      activity: activity.get(tenant) ?? { ...EMPTY_ACTIVITY },
-      credentialState: await resolveCredentialState(configsByTenant.get(tenant) ?? [], secrets),
-    });
+    const { state, enabled, secret } = await resolveCredentialState(configsByTenant.get(tenant) ?? [], secrets);
+    inputs.push({ tenant, activity: activity.get(tenant) ?? { ...EMPTY_ACTIVITY }, credentialState: state });
+    if (enabled && accountOptions) {
+      verification.enabled++;
+      if (secret) accounts.push(await verifyAuditAccount(secret, enabled, accountOptions));
+    }
   }
-  return classifyStripeContinuity(inputs, now);
+  const report = classifyStripeContinuity(inputs, now);
+  if (!accountOptions) return report;
+
+  verification.readable = accounts.length;
+  const accountCounts = new Map<string, number>();
+  for (const { accountId } of accounts) {
+    if (accountId) accountCounts.set(accountId, (accountCounts.get(accountId) ?? 0) + 1);
+  }
+  verification.distinctAccounts = accountCounts.size;
+  for (const { tenant, accountId, bound, issues } of accounts) {
+    if (accountId) {
+      verification.identitiesRetrieved++;
+      if (!bound) verification.unbound++;
+      else if (bound === accountId) verification.matchingBindings++;
+      if ((accountCounts.get(accountId) ?? 0) > 1) issues.push('shared-account');
+    }
+    if (issues.length === 0) {
+      verification.verified++;
+    } else {
+      verification.exceptions.push({ tenant, activity: activity.get(tenant) ?? { ...EMPTY_ACTIVITY }, issues });
+      for (const issue of issues) verification.issues[issue] = (verification.issues[issue] ?? 0) + 1;
+    }
+  }
+  return { ...report, accountVerification: verification };
 }
