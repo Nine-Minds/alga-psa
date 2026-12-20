@@ -45,4 +45,4 @@ To check the consent outage paths, arm an `operation-fault` with operation `host
 
 Keep automatic approval disabled when demonstrating the hosted journey. The hosted UI uses synthetic identities, fixture fees and terms, and simulated provider outcomes. It never connects to a payment processor. Start a new approval from Billing → Payments if the original request expires or the browser session is lost before approval.
 
-The HTTP tests run with `npm run test -w @alga-psa/emulator-algapay`. With Playwright Chromium installed, run the keyboard and viewport test too with `ALGASIM_BROWSER_TESTS=1 npm run test -w @alga-psa/emulator-algapay`.
+The HTTP tests run with `npm run test -w @alga-psa/emulator-algapay`. With Playwright Chromium installed, run the separate T006 keyboard, viewport and recovery suite with `npm run test:browser -w @alga-psa/emulator-algapay`.
