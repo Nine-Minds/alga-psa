@@ -137,6 +137,17 @@ export function isEnterpriseMarketplaceBuild(): boolean {
 }
 
 /**
+ * Errors that safely degrade a dark marketplace bridge to its inert fallback:
+ * missing additive EE tables/columns (`42P01`/`42703`) or the CE `@enterprise`
+ * stub raising `edition_unavailable` when `EDITION` is toggled at runtime in a
+ * process wired to CE module aliases (`packages/ee`).
+ */
+function isInertMarketplaceBridgeError(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === '42P01' || code === '42703' || code === 'edition_unavailable';
+}
+
+/**
  * The single guarded dynamic import of `@enterprise/lib/integrations/marketplace`
  * in packages/billing.
  */
@@ -202,8 +213,7 @@ export async function evaluateClientMarketplaceBillingHolds(
     };
   } catch (error) {
     // Additive EE migration: a CE or pre-S8 schema bills identically to before.
-    const pgCode = (error as { code?: string } | null)?.code;
-    if (pgCode === '42P01' || pgCode === '42703') {
+    if (isInertMarketplaceBridgeError(error)) {
       return EMPTY_HOLDS_RESULT;
     }
     throw error;
@@ -248,8 +258,7 @@ export async function readMarketplaceProfitabilityCostsBridge(
     }
     return raw;
   } catch (error) {
-    const pgCode = (error as { code?: string } | null)?.code;
-    if (pgCode === '42P01' || pgCode === '42703') {
+    if (isInertMarketplaceBridgeError(error)) {
       return emptyProfitabilityBridgeResult(tenant, input);
     }
     throw error;
@@ -412,8 +421,7 @@ export async function computeInvoiceMarketplaceVersionStampBridge(
       stamp: raw.stamp ?? null,
     };
   } catch (error) {
-    const pgCode = (error as { code?: string } | null)?.code;
-    if (pgCode === '42P01' || pgCode === '42703') {
+    if (isInertMarketplaceBridgeError(error)) {
       return { hasBoundItems: false, stamp: null };
     }
     throw error;
@@ -477,8 +485,7 @@ export async function verifyInvoiceMarketplaceFinalizationBridge(
     }
     return raw;
   } catch (error) {
-    const pgCode = (error as { code?: string } | null)?.code;
-    if (pgCode === '42P01' || pgCode === '42703') {
+    if (isInertMarketplaceBridgeError(error)) {
       return INERT_FINALIZATION_CHECK_RESULT;
     }
     throw error;
@@ -614,8 +621,7 @@ export async function captureDraftInvoiceMarketplaceEvidenceSnapshotBridge(
     const raw = await fn(conn, tenant, input);
     return raw ?? INERT_CAPTURE_SNAPSHOT_RESULT;
   } catch (error) {
-    const pgCode = (error as { code?: string } | null)?.code;
-    if (pgCode === '42P01' || pgCode === '42703') {
+    if (isInertMarketplaceBridgeError(error)) {
       return INERT_CAPTURE_SNAPSHOT_RESULT;
     }
     throw error;
@@ -672,8 +678,7 @@ export async function finalizeInvoiceMarketplaceEvidenceSnapshotBridge(
     const raw = await fn(conn, tenant, input);
     return raw ?? INERT_FINALIZE_SNAPSHOT_RESULT;
   } catch (error) {
-    const pgCode = (error as { code?: string } | null)?.code;
-    if (pgCode === '42P01' || pgCode === '42703') {
+    if (isInertMarketplaceBridgeError(error)) {
       return INERT_FINALIZE_SNAPSHOT_RESULT;
     }
     throw error;
@@ -726,8 +731,7 @@ export async function unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(
     const raw = await fn(conn, tenant, input);
     return raw ?? INERT_UNFINALIZE_SNAPSHOT_RESULT;
   } catch (error) {
-    const pgCode = (error as { code?: string } | null)?.code;
-    if (pgCode === '42P01' || pgCode === '42703') {
+    if (isInertMarketplaceBridgeError(error)) {
       return INERT_UNFINALIZE_SNAPSHOT_RESULT;
     }
     throw error;
@@ -774,8 +778,7 @@ export async function deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(
     const raw = await fn(conn, tenant, invoiceId);
     return raw ?? { deleted: false };
   } catch (error) {
-    const pgCode = (error as { code?: string } | null)?.code;
-    if (pgCode === '42P01' || pgCode === '42703') {
+    if (isInertMarketplaceBridgeError(error)) {
       return { deleted: false };
     }
     throw error;
@@ -828,8 +831,7 @@ export async function readInternalInvoiceMarketplaceEvidenceSnapshotBridge(
     ) => Promise<Record<string, unknown> | null | undefined>;
     return (await fn(conn, tenant, input)) ?? null;
   } catch (error) {
-    const pgCode = (error as { code?: string } | null)?.code;
-    if (pgCode === '42P01' || pgCode === '42703') {
+    if (isInertMarketplaceBridgeError(error)) {
       return null;
     }
     throw error;
@@ -884,8 +886,7 @@ export async function readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge(
     ) => Promise<MarketplaceClientSafeInvoiceEvidenceSnapshotBridge | null | undefined>;
     return (await fn(conn, tenant, input)) ?? null;
   } catch (error) {
-    const pgCode = (error as { code?: string } | null)?.code;
-    if (pgCode === '42P01' || pgCode === '42703') {
+    if (isInertMarketplaceBridgeError(error)) {
       return null;
     }
     throw error;
