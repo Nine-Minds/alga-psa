@@ -33,6 +33,8 @@ import { assertCanActOnBehalf } from '../actions/timeEntryDelegationAuth';
 import { markTimeEntryChangeRequestsHandled } from '../actions/timeEntryChangeRequestActions';
 import type { SaveTimeEntryParams } from '../actions/timeEntrySchemas';
 
+const EDITABLE_STATUSES = new Set(['DRAFT', 'CHANGES_REQUESTED']);
+
 /**
  * Shared time-entry write core (plan D6).
  *
@@ -415,7 +417,6 @@ export async function persistTimeEntry(
   // concurrent submission cannot slip through and a caller cannot bypass a
   // locked original by pointing the entry at another sheet. Locking in
   // sorted id order keeps the lock order stable against other writers.
-  const editableStatuses = new Set(['DRAFT', 'CHANGES_REQUESTED']);
   const sheetIdsToLock = new Set<string>();
   if (cleanedEntry.time_sheet_id) {
     sheetIdsToLock.add(cleanedEntry.time_sheet_id);
@@ -434,7 +435,7 @@ export async function persistTimeEntry(
     if (!lockedSheet) {
       throw new Error('Time sheet not found');
     }
-    if (!editableStatuses.has(lockedSheet.approval_status)) {
+    if (!EDITABLE_STATUSES.has(lockedSheet.approval_status)) {
       throw new Error(
         sheetId === cleanedEntry.time_sheet_id
           ? 'Time sheet is not editable'
@@ -481,7 +482,7 @@ export async function persistTimeEntry(
   }
   // A sibling request does not reopen every entry on its sheet. Only the reviewed
   // entry (or its sheet) can return an approved entry to an editable lifecycle state.
-  if (originalEntry && !editableStatuses.has(originalEntry.approval_status)) {
+  if (originalEntry && !EDITABLE_STATUSES.has(originalEntry.approval_status)) {
     throw new Error('Validation failed: Time entry is not editable');
   }
   cleanedEntry.approval_status = originalEntry?.approval_status
@@ -749,8 +750,9 @@ export async function deleteTimeEntryCore(
   if (parent && parent.user_id !== timeEntry.user_id) {
     throw new TimeEntryDeleteError('conflict', 'Time entry user does not match time sheet owner');
   }
-  if (timeEntry.approval_status === 'APPROVED' || parent?.approval_status === 'APPROVED') {
-    throw new TimeEntryDeleteError('conflict', 'Cannot delete approved time entries');
+  if (!EDITABLE_STATUSES.has(timeEntry.approval_status)
+    || (parent && !EDITABLE_STATUSES.has(parent.approval_status))) {
+    throw new TimeEntryDeleteError('conflict', 'Cannot delete a time entry when it or its time sheet is locked for review.');
   }
   const invoiceLink = await trxTenantDb.table('invoice_time_entries').where({ entry_id: entryId }).first('entry_id');
   if (timeEntry.invoiced || invoiceLink) {

@@ -18,7 +18,7 @@ import { ConflictError, ValidationError } from '../../../lib/api/middleware/apiM
 import { createTimeEntrySchema, updateTimeEntrySchema } from '../../../lib/api/schemas/timeEntry';
 import { TimeEntryService } from '../../../lib/api/services/TimeEntryService';
 import { createPeriod, createStopwatchUser } from '../stopwatch/stopwatchTestSeed';
-import { approveSubmittedTimeSheet } from '@alga-psa/scheduling/lib/timeSheetApprovalTransition';
+import { runTimeSheetTransition } from '@alga-psa/scheduling/lib/timeSheetApprovalTransition';
 import { registerTimeSource, resetTimeSourcesForTests } from '@alga-psa/scheduling/lib/timeSource';
 
 const TEST_DB = process.env.TIMESHEET_AUTH_TEST_DB || 'alga0002015_time_entry_linkage';
@@ -470,25 +470,30 @@ describe('TimeEntryService create/update contract-line linkage (real DB)', () =>
     expect(await entryRow(first.entry_id)).toBeTruthy();
   });
 
-  it('DELETE queued behind approval preserves the approved sheet and its billing records', async () => {
+  it.each([
+    ['approve', 'APPROVED'],
+    ['submit', 'SUBMITTED'],
+  ] as const)('DELETE queued behind %s preserves the sheet and its billing records', async (operation, status) => {
     const { clientId, ticketId } = await seedClient(['bucket']);
-    const { ctx } = await newUser('delete-race');
-    const { userId: reviewerId } = await newUser('delete-reviewer');
+    const { userId: ownerId, ctx } = await newUser('delete-race');
+    const actorId = operation === 'approve' ? (await newUser('delete-reviewer')).userId : ownerId;
     const entry = await asTenant(() => service.create(body(ticketId, 14), ctx));
     const sibling = await asTenant(() => service.create(body(ticketId, 15), ctx));
     const sheetId = entry.time_sheet_id;
     const blockId = await seedHourBlockAllocation(clientId, entry.entry_id);
     const invoiceId = randomUUID();
     const scoped = tenantDb(db, tenantId);
-    await scoped.table('time_sheets').where({ id: sheetId }).update({ approval_status: 'SUBMITTED' });
-    await scoped.table('time_entries').where({ time_sheet_id: sheetId }).update({ approval_status: 'SUBMITTED' });
-    await scoped.table('invoices').insert({
-      tenant: tenantId, invoice_id: invoiceId, client_id: clientId, invoice_number: 'DELETE-RACE',
-      invoice_date: new Date(), due_date: new Date(), total_amount: 0, status: 'draft',
-    });
-    await scoped.table('invoice_time_entries').insert({
-      tenant: tenantId, invoice_time_entry_id: randomUUID(), invoice_id: invoiceId, entry_id: sibling.entry_id,
-    });
+    if (operation === 'approve') {
+      await scoped.table('time_sheets').where({ id: sheetId }).update({ approval_status: 'SUBMITTED' });
+      await scoped.table('time_entries').where({ time_sheet_id: sheetId }).update({ approval_status: 'SUBMITTED' });
+      await scoped.table('invoices').insert({
+        tenant: tenantId, invoice_id: invoiceId, client_id: clientId, invoice_number: 'DELETE-RACE',
+        invoice_date: new Date(), due_date: new Date(), total_amount: 0, status: 'draft',
+      });
+      await scoped.table('invoice_time_entries').insert({
+        tenant: tenantId, invoice_time_entry_id: randomUUID(), invoice_id: invoiceId, entry_id: sibling.entry_id,
+      });
+    }
 
     const snapshot = async (connection: Knex) => {
       const current = tenantDb(connection, tenantId);
@@ -504,26 +509,30 @@ describe('TimeEntryService create/update contract-line linkage (real DB)', () =>
       };
     };
 
-    const approval = await db.transaction();
+    const transition = await db.transaction();
     let deletion: Promise<unknown> | undefined;
     try {
-      await approveSubmittedTimeSheet({
-        knex: approval, tenant: tenantId, timeSheetId: sheetId,
-        actor: { userId: reviewerId, hasPermission: async () => true, assertSubject: async () => {} },
-        comment: 'winning approval',
+      const comment = `winning ${operation}`;
+      await runTimeSheetTransition({
+        knex: transition, tenant: tenantId, timeSheetId: sheetId, operation,
+        actor: { userId: actorId, hasPermission: async () => true, assertSubject: async () => {} },
+        comment,
       });
-      const expected = await snapshot(approval);
-      expect(expected.sheet).toMatchObject({ approval_status: 'APPROVED', approved_by: reviewerId });
+      const expected = await snapshot(transition);
+      expect(expected.sheet).toMatchObject({ approval_status: status });
+      expect(expected.entries.map((row) => row.approval_status)).toEqual([status, status]);
+      expect(expected.comments).toEqual([expect.objectContaining({ comment, user_id: actorId })]);
+      expect(expected.block).toMatchObject({ remaining_minutes: 60 });
       expect(expected.allocations).toHaveLength(1);
-      expect(expected.links).toHaveLength(1);
+      expect(expected.links).toHaveLength(operation === 'approve' ? 1 : 0);
       expect(await bucketMinutes(clientId)).toBe(120);
-      const { rows: [{ pid }] } = await approval.raw('SELECT pg_backend_pid() AS pid');
+      const { rows: [{ pid }] } = await transition.raw('SELECT pg_backend_pid() AS pid');
       deletion = asTenant(() => service.delete(entry.entry_id, ctx)).then(
         () => ({ deleted: true }),
         (error: unknown) => error,
       );
 
-      // The approval holds both row locks until PostgreSQL reports that delete is waiting on it.
+      // The winning transition holds both row locks until PostgreSQL reports that delete is waiting on it.
       const deadline = Date.now() + 5000;
       let waiting = false;
       while (!waiting && Date.now() < deadline) {
@@ -536,12 +545,12 @@ describe('TimeEntryService create/update contract-line linkage (real DB)', () =>
         waiting = rows[0].waiting;
       }
       expect(waiting).toBe(true);
-      await approval.commit();
+      await transition.commit();
 
-      expect(await deletion).toEqual(new ConflictError('Cannot delete approved time entries'));
+      expect(await deletion).toBeInstanceOf(ConflictError);
       expect(await snapshot(db)).toEqual(expected);
     } finally {
-      if (!approval.isCompleted()) await approval.rollback();
+      if (!transition.isCompleted()) await transition.rollback();
       await deletion;
     }
   });
