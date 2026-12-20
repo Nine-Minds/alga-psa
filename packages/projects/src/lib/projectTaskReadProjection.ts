@@ -65,6 +65,7 @@ export async function loadAuthorizedProjectTasks(
   projectId: string,
   redactedFields: string[],
   taskIds?: string[],
+  phaseId?: string,
 ): Promise<Array<IProjectTask & {
   assigned_to_name: string | null;
   project_id: string;
@@ -109,6 +110,7 @@ export async function loadAuthorizedProjectTasks(
     : trx.raw(`${expression} as ??`, [field]);
   query.where('project_phases.project_id', projectId);
   if (taskIds) query.whereIn('project_tasks.task_id', taskIds);
+  if (phaseId !== undefined) query.where('project_tasks.phase_id', phaseId);
   const rows = await query
     .select(
       ...PROJECT_TASK_SELECTED_FIELDS.filter((field) => field !== 'task_name').map((field) => maskColumn(field, field === 'estimated_hours' || field === 'actual_hours' ? 'numeric' :

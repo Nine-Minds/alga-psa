@@ -1471,10 +1471,9 @@ export const getTasksForPhase = withAuth(async (
             const readDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
             const relatedRead = projectTaskRelatedReadMask(readDecision.redactedFields);
 
-            // Get all tasks for this phase
-            const tasks = (await loadAuthorizedProjectTasks(
-                trx, tenant, projectId, readDecision.redactedFields,
-            )).filter((task) => task.phase_id === phaseId);
+            const tasks = await loadAuthorizedProjectTasks(
+                trx, tenant, projectId, readDecision.redactedFields, undefined, phaseId,
+            );
 
             // Get all related data in parallel
             const taskIds = tasks.map(t => t.task_id);

@@ -470,6 +470,108 @@ describe('project read repair on PostgreSQL', () => {
     expect(await getTaskDependencies(visibleTask)).toEqual({ predecessors: [], successors: [] });
   });
 
+  it('loads only the selected phase from PostgreSQL as other phases grow', async () => {
+    const tenant = state.tenant;
+    const siblingPhase = randomUUID();
+    const siblingTask = randomUUID();
+    const otherSiblingTask = randomUUID();
+    const siblingEdge = randomUUID();
+    await trx()('project_phases').insert([
+      { tenant, project_id: project, phase_id: siblingPhase, order_key: 'a1' },
+      { tenant: otherTenant, project_id: foreignProject, phase_id: phase, order_key: 'a0' },
+    ]);
+    await trx()('project_tasks').where({ tenant, task_id: third }).update({ order_key: 'Zz' });
+    await trx()('project_tasks').insert([
+      { tenant, task_id: siblingTask, phase_id: siblingPhase, task_name: 'Sibling endpoint', order_key: 'a0', project_status_mapping_id: mapping },
+      { tenant, task_id: otherSiblingTask, phase_id: siblingPhase, task_name: 'Other sibling task', order_key: 'a1', project_status_mapping_id: mapping },
+      { tenant: otherTenant, task_id: randomUUID(), phase_id: phase, task_name: 'Foreign task', order_key: 'Zz', project_status_mapping_id: mapping },
+    ]);
+    await trx()('project_task_dependencies').insert({
+      tenant, dependency_id: siblingEdge, predecessor_task_id: task, successor_task_id: siblingTask, dependency_type: 'blocks',
+    });
+    await trx()('task_checklist_items').insert([
+      { tenant, task_id: task, item_name: 'Selected checklist item' },
+      { tenant, task_id: siblingTask, item_name: 'Sibling checklist item' },
+    ]);
+
+    const selectedIds = [third, second, task];
+    const projections: Array<{ sql: string; bindings: unknown[]; rows: Array<{
+      task_id: string; phase_id: string | null; task_name: string; wbs_code: string | null;
+      project_status_mapping_id: string | null; status_name: string | null;
+    }> }> = [];
+    const captureProjection = (rows: (typeof projections)[number]['rows'], query: { sql: string; bindings: unknown[] }) => {
+      // Endpoint projections use task_id IN (...). Capture the phase reader's primary result at the Knex boundary.
+      if (query.sql.includes('from "project_tasks" inner join "project_phases"')
+          && !query.sql.includes('"project_tasks"."task_id" in (')) {
+        projections.push({ ...query, rows });
+      }
+    };
+    const extraIds = Array.from({ length: 24 }, () => randomUUID());
+    trx().on('query-response', captureProjection);
+    try {
+      const initial = await getTasksForPhase(phase);
+      expect(initial).toMatchObject({
+        tasks: [
+          { task_id: third, order_key: 'Zz' }, { task_id: second, order_key: 'a0' }, { task_id: task, order_key: 'a2' },
+        ],
+        checklistItems: { [task]: [{ item_name: 'Selected checklist item' }] },
+        taskDependencies: { [task]: {
+          predecessors: [{ dependency_id: crossEdge }],
+          successors: expect.arrayContaining([
+            expect.objectContaining({ dependency_id: internalEdge }),
+            expect.objectContaining({ dependency_id: siblingEdge, successor_task: { task_id: siblingTask, task_name: 'Sibling endpoint', wbs_code: null, task_type_key: null } }),
+          ]),
+        } },
+      });
+      expect(initial).not.toHaveProperty(['checklistItems', siblingTask]);
+      expect(initial).not.toHaveProperty(['taskDependencies', siblingTask]);
+
+      await trx()('project_tasks').insert(extraIds.map((task_id, index) => ({
+        tenant, task_id, phase_id: siblingPhase, task_name: `Extra sibling task ${index}`, project_status_mapping_id: mapping,
+      })));
+      expect(await getTasksForPhase(phase)).toEqual(initial);
+      expect(projections.map(({ rows }) => rows.length)).toEqual([3, 3]);
+      for (const { sql, bindings, rows } of projections) {
+        expect(sql).toContain('where "project_tasks"."tenant" = $1 and "project_phases"."project_id" = $2 and "project_tasks"."phase_id" = $3');
+        expect(bindings).toEqual([tenant, project, phase]);
+        expect(rows.map(row => row.task_id)).toEqual(selectedIds);
+      }
+
+      mask('project_tasks.phase_id', 'project_tasks.task_name', 'wbs_code', 'selectedStatus');
+      const redactedTasks = selectedIds.map(task_id => ({
+        task_id, phase_id: null, task_name: 'Project task', wbs_code: null, project_status_mapping_id: null, status_name: null,
+      }));
+      expect(await getTasksForPhase(phase)).toMatchObject({ tasks: redactedTasks });
+      expect(projections).toHaveLength(3);
+      expect(projections[2].rows).toMatchObject(redactedTasks);
+    } finally {
+      trx().off('query-response', captureProjection);
+    }
+
+    mask();
+    const allProjectTaskIds = [...selectedIds, siblingTask, otherSiblingTask, ...extraIds.sort()];
+    for (const result of [await getProjectTaskData(project), await getAllProjectTasksForListView(project)]) {
+      expect(result).toMatchObject({ tasks: allProjectTaskIds.map(task_id => ({ task_id })) });
+    }
+  });
+
+  it('keeps empty, denied and mismatched phase reads safe', async () => {
+    const emptyPhase = randomUUID();
+    const foreignPhase = randomUUID();
+    const mismatchedPhase = randomUUID();
+    await trx()('project_phases').insert([
+      { tenant: state.tenant, phase_id: emptyPhase, project_id: project },
+      { tenant: otherTenant, phase_id: foreignPhase, project_id: foreignProject },
+      { tenant: state.tenant, phase_id: mismatchedPhase, project_id: foreignProject },
+    ]);
+    expect(await getTasksForPhase(emptyPhase)).toEqual({
+      tasks: [], ticketLinks: {}, taskResources: {}, taskDependencies: {}, checklistItems: {}, taskTags: {},
+    });
+    expect(await getTasksForPhase(deniedPhase)).toEqual({ actionError: 'Task not found' });
+    expect(await getTasksForPhase(foreignPhase)).toEqual({ actionError: 'Project phase not found' });
+    expect(await getTasksForPhase(mismatchedPhase)).toEqual({ actionError: 'Task not found' });
+  });
+
   it.each([
     { view: 'board', read: () => getProjectTaskData(project) },
     { view: 'list', read: () => getAllProjectTasksForListView(project) },
