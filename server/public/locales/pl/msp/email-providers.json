@@ -458,8 +458,8 @@
         "folderFiltersPlaceholder": "Skrzynka odbiorcza, wsparcie, zgłoszenia",
         "active": "Aktywny",
         "trustedAuthservIds": "Zaufane serwery Authentication-Results",
-        "trustedAuthservIdsPlaceholder": "mx.example.com",
-        "trustedAuthservIdsHelp": "Identyfikatory authserv-id oddzielone przecinkami, np. mx.example.com. Jeśli pole jest puste, nagłówki Authentication-Results tej skrzynki nie są zaufane: uwzględniane są tylko odpowiedzi kontaktów zweryfikowane przez DKIM, a przypisanie do użytkowników wewnętrznych pozostaje wyłączone. Podaj wyłącznie authserv-id własnego przyjmującego MTA, i tylko jeśli ten MTA usuwa lub nadpisuje przychodzące nagłówki Authentication-Results z tym samym id."
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Identyfikatory authserv-id oddzielone przecinkami, np. mx.example.net. Jeśli pole jest puste, nagłówki Authentication-Results tej skrzynki nie są zaufane: uwzględniane są tylko odpowiedzi kontaktów zweryfikowane przez DKIM, a przypisanie do użytkowników wewnętrznych pozostaje wyłączone. Podaj wyłącznie authserv-id własnego przyjmującego MTA, i tylko jeśli ten MTA usuwa lub nadpisuje przychodzące nagłówki Authentication-Results z tym samym id."
       },
       "messages": {
         "reconnectRequired": "Ustawienia połączenia lub uwierzytelniania uległy zmianie. Wprowadź nowe dane logowania lub połącz ponownie OAuth przed przetestowaniem połączenia."
@@ -510,8 +510,8 @@
       "senderDisplayNameHelp": "Wyświetlana nazwa w nagłówku Od w wychodzących wiadomościach zgłoszenia (odpowiedzi, zamknięcia). Stosowana tylko, gdy ta skrzynka odpowiada wychodzącemu adresowi zgłoszeń organizacji. Zostaw puste, aby użyć nazwy tablicy zgłoszenia.",
       "oauthClientSecretHelp": "Klucz tajny klienta jest bezpiecznie przechowywany i nie będzie wyświetlany. Pozostaw puste, aby zachować istniejący klucz.",
       "trustedAuthservIds": "Zaufane serwery Authentication-Results",
-      "trustedAuthservIdsPlaceholder": "mx.example.com",
-      "trustedAuthservIdsHelp": "Identyfikatory authserv-id oddzielone przecinkami, np. mx.example.com. Jeśli pole jest puste, nagłówki Authentication-Results tej skrzynki nie są zaufane: uwzględniane są tylko odpowiedzi kontaktów zweryfikowane przez DKIM, a przypisanie do użytkowników wewnętrznych pozostaje wyłączone. Podaj wyłącznie authserv-id własnego przyjmującego MTA, i tylko jeśli ten MTA usuwa lub nadpisuje przychodzące nagłówki Authentication-Results z tym samym id."
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Identyfikatory authserv-id oddzielone przecinkami, np. mx.example.net. Jeśli pole jest puste, nagłówki Authentication-Results tej skrzynki nie są zaufane: uwzględniane są tylko odpowiedzi kontaktów zweryfikowane przez DKIM, a przypisanie do użytkowników wewnętrznych pozostaje wyłączone. Podaj wyłącznie authserv-id własnego przyjmującego MTA, i tylko jeśli ten MTA usuwa lub nadpisuje przychodzące nagłówki Authentication-Results z tym samym id."
     },
     "authOptions": {
       "password": "Hasło",

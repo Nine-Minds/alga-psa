@@ -458,8 +458,8 @@
         "folderFiltersPlaceholder": "Posteingang, Support, Tickets",
         "active": "Aktiv",
         "trustedAuthservIds": "Vertrauenswürdige Authentication-Results-Server",
-        "trustedAuthservIdsPlaceholder": "mx.example.com",
-        "trustedAuthservIdsHelp": "Kommagetrennte authserv-ids, z. B. mx.example.com. Bleibt das Feld leer, werden Authentication-Results-Header dieses Postfachs nicht als vertrauenswürdig behandelt: Nur per DKIM verifizierte Kontaktantworten werden berücksichtigt, und die Zuordnung zu internen Benutzern bleibt deaktiviert. Tragen Sie nur die authserv-id Ihres eigenen empfangenden MTA ein, und nur wenn dieser MTA eingehende Authentication-Results-Header mit derselben ID entfernt oder überschreibt."
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Kommagetrennte authserv-ids, z. B. mx.example.net. Bleibt das Feld leer, werden Authentication-Results-Header dieses Postfachs nicht als vertrauenswürdig behandelt: Nur per DKIM verifizierte Kontaktantworten werden berücksichtigt, und die Zuordnung zu internen Benutzern bleibt deaktiviert. Tragen Sie nur die authserv-id Ihres eigenen empfangenden MTA ein, und nur wenn dieser MTA eingehende Authentication-Results-Header mit derselben ID entfernt oder überschreibt."
       },
       "messages": {
         "reconnectRequired": "Verbindungs- oder Authentifizierungseinstellungen wurden geändert. Geben Sie Ersatzanmeldedaten ein oder verbinden Sie OAuth erneut, bevor Sie die Verbindung testen."
@@ -592,8 +592,8 @@
       "senderDisplayNameHelp": "Anzeigename, der im Absenderfeld ausgehender Ticket-E-Mails (Antworten, Abschlüsse) erscheint. Wird nur angewendet, wenn dieses Postfach der ausgehenden Ticketing-Adresse des Mandanten entspricht. Leer lassen, um den Boardnamen des Tickets zu verwenden.",
       "oauthClientSecretHelp": "Das Client-Secret wird sicher gespeichert und nicht angezeigt. Lassen Sie das Feld leer, um das vorhandene Secret beizubehalten.",
       "trustedAuthservIds": "Vertrauenswürdige Authentication-Results-Server",
-      "trustedAuthservIdsPlaceholder": "mx.example.com",
-      "trustedAuthservIdsHelp": "Kommagetrennte authserv-ids, z. B. mx.example.com. Bleibt das Feld leer, werden Authentication-Results-Header dieses Postfachs nicht als vertrauenswürdig behandelt: Nur per DKIM verifizierte Kontaktantworten werden berücksichtigt, und die Zuordnung zu internen Benutzern bleibt deaktiviert. Tragen Sie nur die authserv-id Ihres eigenen empfangenden MTA ein, und nur wenn dieser MTA eingehende Authentication-Results-Header mit derselben ID entfernt oder überschreibt."
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Kommagetrennte authserv-ids, z. B. mx.example.net. Bleibt das Feld leer, werden Authentication-Results-Header dieses Postfachs nicht als vertrauenswürdig behandelt: Nur per DKIM verifizierte Kontaktantworten werden berücksichtigt, und die Zuordnung zu internen Benutzern bleibt deaktiviert. Tragen Sie nur die authserv-id Ihres eigenen empfangenden MTA ein, und nur wenn dieser MTA eingehende Authentication-Results-Header mit derselben ID entfernt oder überschreibt."
     },
     "authOptions": {
       "password": "Passwort",

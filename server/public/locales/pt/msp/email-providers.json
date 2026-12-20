@@ -458,8 +458,8 @@
         "folderFiltersPlaceholder": "Caixa de entrada, suporte, tickets",
         "active": "Ativo",
         "trustedAuthservIds": "Servidores Authentication-Results confiáveis",
-        "trustedAuthservIdsPlaceholder": "mx.example.com",
-        "trustedAuthservIdsHelp": "authserv-ids separados por vírgulas, por exemplo mx.example.com. Se ficar vazio, os cabeçalhos Authentication-Results desta caixa não são confiáveis: apenas respostas de contatos verificadas por DKIM são creditadas e a atribuição a usuários internos permanece desativada. Informe somente o authserv-id do seu próprio MTA receptor, e apenas se esse MTA remover ou sobrescrever cabeçalhos Authentication-Results de entrada que declarem o mesmo id."
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "authserv-ids separados por vírgulas, por exemplo mx.example.net. Se ficar vazio, os cabeçalhos Authentication-Results desta caixa não são confiáveis: apenas respostas de contatos verificadas por DKIM são creditadas e a atribuição a usuários internos permanece desativada. Informe somente o authserv-id do seu próprio MTA receptor, e apenas se esse MTA remover ou sobrescrever cabeçalhos Authentication-Results de entrada que declarem o mesmo id."
       },
       "messages": {
         "reconnectRequired": "As configurações de conexão ou autenticação foram alteradas. Insira novas credenciais ou reconecte o OAuth antes de testar a conexão."
@@ -592,8 +592,8 @@
       "senderDisplayNameHelp": "Nome de exibição mostrado no cabeçalho De em e-mails de ticket de saída (respostas, encerramentos). Aplicado somente quando esta caixa de correio corresponde ao endereço emissor de emissão de tickets do locatário. Deixe em branco para retornar ao nome do quadro do ticket.",
       "oauthClientSecretHelp": "O segredo do cliente é armazenado com segurança e não será exibido. Deixe em branco para manter o segredo existente.",
       "trustedAuthservIds": "Servidores Authentication-Results confiáveis",
-      "trustedAuthservIdsPlaceholder": "mx.example.com",
-      "trustedAuthservIdsHelp": "authserv-ids separados por vírgulas, por exemplo mx.example.com. Se ficar vazio, os cabeçalhos Authentication-Results desta caixa não são confiáveis: apenas respostas de contatos verificadas por DKIM são creditadas e a atribuição a usuários internos permanece desativada. Informe somente o authserv-id do seu próprio MTA receptor, e apenas se esse MTA remover ou sobrescrever cabeçalhos Authentication-Results de entrada que declarem o mesmo id."
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "authserv-ids separados por vírgulas, por exemplo mx.example.net. Se ficar vazio, os cabeçalhos Authentication-Results desta caixa não são confiáveis: apenas respostas de contatos verificadas por DKIM são creditadas e a atribuição a usuários internos permanece desativada. Informe somente o authserv-id do seu próprio MTA receptor, e apenas se esse MTA remover ou sobrescrever cabeçalhos Authentication-Results de entrada que declarem o mesmo id."
     },
     "authOptions": {
       "password": "Senha",

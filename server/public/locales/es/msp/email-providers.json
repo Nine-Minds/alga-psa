@@ -458,8 +458,8 @@
         "folderFiltersPlaceholder": "Bandeja de entrada, Soporte, Tickets",
         "active": "Activo",
         "trustedAuthservIds": "Servidores de Authentication-Results de confianza",
-        "trustedAuthservIdsPlaceholder": "mx.example.com",
-        "trustedAuthservIdsHelp": "authserv-ids separados por comas, por ejemplo mx.example.com. Si se deja vacío, los encabezados Authentication-Results de este buzón no son de confianza: solo se acreditan las respuestas de contactos verificadas con DKIM y la atribución a usuarios internos permanece desactivada. Indique únicamente el authserv-id de su propio MTA receptor, y solo si ese MTA elimina o sobrescribe los encabezados Authentication-Results entrantes que declaren el mismo id."
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "authserv-ids separados por comas, por ejemplo mx.example.net. Si se deja vacío, los encabezados Authentication-Results de este buzón no son de confianza: solo se acreditan las respuestas de contactos verificadas con DKIM y la atribución a usuarios internos permanece desactivada. Indique únicamente el authserv-id de su propio MTA receptor, y solo si ese MTA elimina o sobrescribe los encabezados Authentication-Results entrantes que declaren el mismo id."
       },
       "messages": {
         "reconnectRequired": "La configuración de conexión o autenticación ha cambiado. Introduce credenciales nuevas o vuelve a conectar OAuth antes de probar la conexión."
@@ -592,8 +592,8 @@
       "senderDisplayNameHelp": "Nombre que se muestra en el encabezado De de los correos salientes de tickets (respuestas, cierres). Solo se aplica cuando este buzón coincide con la dirección de envío saliente del inquilino. Déjelo en blanco para usar el nombre del tablero del ticket.",
       "oauthClientSecretHelp": "El secreto de cliente se almacena de forma segura y no se mostrará. Déjalo en blanco para conservar el secreto existente.",
       "trustedAuthservIds": "Servidores de Authentication-Results de confianza",
-      "trustedAuthservIdsPlaceholder": "mx.example.com",
-      "trustedAuthservIdsHelp": "authserv-ids separados por comas, por ejemplo mx.example.com. Si se deja vacío, los encabezados Authentication-Results de este buzón no son de confianza: solo se acreditan las respuestas de contactos verificadas con DKIM y la atribución a usuarios internos permanece desactivada. Indique únicamente el authserv-id de su propio MTA receptor, y solo si ese MTA elimina o sobrescribe los encabezados Authentication-Results entrantes que declaren el mismo id."
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "authserv-ids separados por comas, por ejemplo mx.example.net. Si se deja vacío, los encabezados Authentication-Results de este buzón no son de confianza: solo se acreditan las respuestas de contactos verificadas con DKIM y la atribución a usuarios internos permanece desactivada. Indique únicamente el authserv-id de su propio MTA receptor, y solo si ese MTA elimina o sobrescribe los encabezados Authentication-Results entrantes que declaren el mismo id."
     },
     "authOptions": {
       "password": "Contraseña",

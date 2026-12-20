@@ -34,7 +34,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 const TRUSTED_AUTHSERV_IDS_HELP_DEFAULT =
-  'Comma-separated authserv-ids, for example mx.example.com. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA\'s authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id.';
+  'Comma-separated authserv-ids, for example mx.example.net. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA\'s authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id.';
 
 type ImapProviderFormData = {
   providerName: string;
@@ -475,7 +475,7 @@ export function ImapProviderForm({
               id="trustedAuthservIds"
               {...form.register('trustedAuthservIds')}
               error={form.formState.errors.trustedAuthservIds?.message}
-              placeholder={t('forms.imap.processing.trustedAuthservIdsPlaceholder', { defaultValue: 'mx.example.com' })}
+              placeholder={t('forms.imap.processing.trustedAuthservIdsPlaceholder', { defaultValue: 'mx.example.net' })}
             />
             <p className="text-xs text-muted-foreground mt-1">
               {t('forms.imap.processing.trustedAuthservIdsHelp', { defaultValue: TRUSTED_AUTHSERV_IDS_HELP_DEFAULT })}

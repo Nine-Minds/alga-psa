@@ -458,8 +458,8 @@
         "folderFiltersPlaceholder": "Boîte de réception, assistance, tickets",
         "active": "Actif",
         "trustedAuthservIds": "Serveurs Authentication-Results de confiance",
-        "trustedAuthservIdsPlaceholder": "mx.example.com",
-        "trustedAuthservIdsHelp": "authserv-ids séparés par des virgules, par exemple mx.example.com. Laissé vide, les en-têtes Authentication-Results de cette boîte ne sont pas fiables : seules les réponses de contacts vérifiées par DKIM sont créditées et l'attribution aux utilisateurs internes reste désactivée. N'indiquez que l'authserv-id de votre propre MTA de réception, et seulement si ce MTA supprime ou remplace les en-têtes Authentication-Results entrants revendiquant le même id."
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "authserv-ids séparés par des virgules, par exemple mx.example.net. Laissé vide, les en-têtes Authentication-Results de cette boîte ne sont pas fiables : seules les réponses de contacts vérifiées par DKIM sont créditées et l'attribution aux utilisateurs internes reste désactivée. N'indiquez que l'authserv-id de votre propre MTA de réception, et seulement si ce MTA supprime ou remplace les en-têtes Authentication-Results entrants revendiquant le même id."
       },
       "messages": {
         "reconnectRequired": "Les paramètres de connexion ou d’authentification ont changé. Saisissez de nouveaux identifiants ou reconnectez OAuth avant de tester la connexion."
@@ -592,8 +592,8 @@
       "senderDisplayNameHelp": "Nom affiché dans l'en-tête « De » des e-mails de tickets sortants (réponses, clôtures). Appliqué uniquement lorsque cette boîte correspond à l'adresse d'envoi sortante du locataire. Laissez vide pour utiliser le nom du tableau du ticket.",
       "oauthClientSecretHelp": "Le secret client est stocké de manière sécurisée et ne sera pas affiché. Laissez vide pour conserver le secret existant.",
       "trustedAuthservIds": "Serveurs Authentication-Results de confiance",
-      "trustedAuthservIdsPlaceholder": "mx.example.com",
-      "trustedAuthservIdsHelp": "authserv-ids séparés par des virgules, par exemple mx.example.com. Laissé vide, les en-têtes Authentication-Results de cette boîte ne sont pas fiables : seules les réponses de contacts vérifiées par DKIM sont créditées et l'attribution aux utilisateurs internes reste désactivée. N'indiquez que l'authserv-id de votre propre MTA de réception, et seulement si ce MTA supprime ou remplace les en-têtes Authentication-Results entrants revendiquant le même id."
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "authserv-ids séparés par des virgules, par exemple mx.example.net. Laissé vide, les en-têtes Authentication-Results de cette boîte ne sont pas fiables : seules les réponses de contacts vérifiées par DKIM sont créditées et l'attribution aux utilisateurs internes reste désactivée. N'indiquez que l'authserv-id de votre propre MTA de réception, et seulement si ce MTA supprime ou remplace les en-têtes Authentication-Results entrants revendiquant le même id."
     },
     "authOptions": {
       "password": "Mot de passe",

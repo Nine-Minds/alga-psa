@@ -458,8 +458,8 @@
         "folderFiltersPlaceholder": "Inbox, Support, Ärenden",
         "active": "Aktiv",
         "trustedAuthservIds": "Betrodda Authentication-Results-servrar",
-        "trustedAuthservIdsPlaceholder": "mx.example.com",
-        "trustedAuthservIdsHelp": "Kommaseparerade authserv-id, till exempel mx.example.com. Om fältet lämnas tomt är Authentication-Results-huvuden för den här brevlådan inte betrodda: endast DKIM-verifierade kontaktsvar krediteras och tillskrivning till interna användare förblir avstängd. Ange bara authserv-id för din egen mottagande MTA, och bara om den MTA:n tar bort eller skriver över inkommande Authentication-Results-huvuden som uppger samma id."
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Kommaseparerade authserv-id, till exempel mx.example.net. Om fältet lämnas tomt är Authentication-Results-huvuden för den här brevlådan inte betrodda: endast DKIM-verifierade kontaktsvar krediteras och tillskrivning till interna användare förblir avstängd. Ange bara authserv-id för din egen mottagande MTA, och bara om den MTA:n tar bort eller skriver över inkommande Authentication-Results-huvuden som uppger samma id."
       },
       "messages": {
         "reconnectRequired": "Anslutnings- eller autentiseringsinställningarna har ändrats. Ange nya inloggningsuppgifter eller anslut OAuth igen innan du testar anslutningen."
@@ -592,8 +592,8 @@
       "senderDisplayNameHelp": "Visningsnamn som visas i From-huvudet i utgående ärendemeddelanden (svar, stängningar). Används endast när den här postlådan matchar organisationens avsändaradress för ärendemeddelanden. Lämna tomt för att använda namnet på ärendets tavla.",
       "oauthClientSecretHelp": "Klienthemligheten lagras säkert och visas inte. Lämna tomt för att behålla den befintliga hemligheten.",
       "trustedAuthservIds": "Betrodda Authentication-Results-servrar",
-      "trustedAuthservIdsPlaceholder": "mx.example.com",
-      "trustedAuthservIdsHelp": "Kommaseparerade authserv-id, till exempel mx.example.com. Om fältet lämnas tomt är Authentication-Results-huvuden för den här brevlådan inte betrodda: endast DKIM-verifierade kontaktsvar krediteras och tillskrivning till interna användare förblir avstängd. Ange bara authserv-id för din egen mottagande MTA, och bara om den MTA:n tar bort eller skriver över inkommande Authentication-Results-huvuden som uppger samma id."
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Kommaseparerade authserv-id, till exempel mx.example.net. Om fältet lämnas tomt är Authentication-Results-huvuden för den här brevlådan inte betrodda: endast DKIM-verifierade kontaktsvar krediteras och tillskrivning till interna användare förblir avstängd. Ange bara authserv-id för din egen mottagande MTA, och bara om den MTA:n tar bort eller skriver över inkommande Authentication-Results-huvuden som uppger samma id."
     },
     "authOptions": {
       "password": "Lösenord",
