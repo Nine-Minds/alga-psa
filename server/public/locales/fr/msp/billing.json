@@ -924,6 +924,8 @@
       "abandonedBody": "La session d'intégration précédente a été abandonnée avant approbation. Relancez l'intégration dès que vous êtes prêt à vous connecter."
     },
     "pendingRequirements": {
+      "reviewTitle": "Vérification en cours d’examen",
+      "reviewDescription": "AlgaPay examine les informations de vérification transmises. Actualisez le statut pour consulter les dernières informations.",
       "title": "Vérification supplémentaire requise",
       "description": "Complétez les exigences de vérification restantes dans AlgaPay avant le démarrage des encaissements réels."
     },

@@ -924,6 +924,8 @@
       "abandonedBody": "Poprzednia sesja wdrożeniowa została przerwana przed zatwierdzeniem. Uruchom wdrożenie ponownie, gdy będziesz gotowy do połączenia."
     },
     "pendingRequirements": {
+      "reviewTitle": "Weryfikacja w toku",
+      "reviewDescription": "AlgaPay sprawdza przesłane dane weryfikacyjne. Odśwież status, aby sprawdzić, czy są aktualizacje.",
       "title": "Wymagana dodatkowa weryfikacja",
       "description": "Uzupełnij pozostałe wymagania weryfikacyjne w AlgaPay, zanim rozpocznie się pobieranie płatności produkcyjnych."
     },
