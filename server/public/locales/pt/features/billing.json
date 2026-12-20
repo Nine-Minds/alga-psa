@@ -111,7 +111,19 @@
     "arrearsTiming": "Atrasados",
     "paymentSummaryServicePeriods": "O pagamento liquida o saldo da fatura para esses períodos de serviço recorrentes. Abra os detalhes da fatura abaixo para ver o detalhamento completo linha por linha.",
     "creditNote": "Nota de crédito",
-    "prepayment": "Pré-pagamento"
+    "prepayment": "Pré-pagamento",
+    "licenceBreakdown": {
+      "title": "Detalhamento de licenças",
+      "billingPeriod": "Período de cobrança",
+      "product": "Produto",
+      "serviceDates": "Datas do serviço",
+      "quantity": "Quantidade",
+      "unitPrice": "Preço unitário",
+      "total": "Total",
+      "adjustment": "Ajuste",
+      "prorated": "Proporcional",
+      "proratedDays": "Proporcional · {{coveredDays}}/{{periodDays}} dias"
+    }
   },
   "invoices": {
     "locations": {
