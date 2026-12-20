@@ -10,6 +10,12 @@ export type RemoveTeamFromTicketMode = 'remove_all' | 'keep_all' | 'selective';
 export interface RemoveTeamFromTicketOptions {
   mode: RemoveTeamFromTicketMode;
   keepUserIds?: string[];
+  /**
+   * Set false when the caller already stamped `updated_at`/`updated_by` for the same write and
+   * records the one entry itself: only `assigned_team_id` is cleared, no second stamp, no entry.
+   * Defaults to true.
+   */
+  stamp?: boolean;
 }
 
 export type TeamAssignmentErrorKind = 'ticket_not_found' | 'team_not_found' | 'team_lead_missing';
@@ -191,6 +197,13 @@ export async function removeTeamFromTicketCore(
       .delete();
   }
 
+  if (options.stamp === false) {
+    await tenantScopedTable(trx, 'tickets', tenant)
+      .where({ ticket_id: ticketId })
+      .update({ assigned_team_id: null });
+    return;
+  }
+
   const stampedAt = new Date();
   await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
@@ -242,11 +255,13 @@ export async function dropTicketTeamOnUnassignment(
   assignedTo: string | null | undefined,
   teamWasSupplied = false,
   activity?: TicketActivityContext,
+  /** False when the caller owns the stamp and the entry (see `RemoveTeamFromTicketOptions.stamp`). */
+  stamp = true,
 ): Promise<boolean> {
   if (!previousAssignedTo || assignedTo !== null || teamWasSupplied) return false;
   await tenantScopedTable(trx, 'ticket_resources', tenant).where({ ticket_id: ticketId }).delete();
   const ticket = await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: ticketId }).first();
   if (!ticket?.assigned_team_id) return false;
-  await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'remove_all' }, activity);
+  await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'remove_all', stamp }, activity);
   return true;
 }

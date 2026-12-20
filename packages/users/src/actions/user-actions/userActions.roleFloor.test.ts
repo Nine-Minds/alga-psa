@@ -441,7 +441,9 @@ describe('deactivation ticket disposition through the resource and team cores', 
         then: (resolve: any) => Promise.resolve(selected.map(row => ({ ...row }))).then(resolve),
         delete: async () => { rows[table] = rows[table].filter(row => !selected.includes(row)); },
         insert: async (data: any) => { rows[table].push(...(Array.isArray(data) ? data : [data])); },
-        update: async (data: any) => {
+        forUpdate: () => builder,
+        update: (data: any) => {
+          const run = async () => {
           if (table === 'tickets' && 'assigned_to' in data) {
             for (const ticket of selected) {
               if (ticket.assigned_to !== data.assigned_to && rows.ticket_resources.some(resource => resource.ticket_id === ticket.ticket_id)) {
@@ -451,11 +453,18 @@ describe('deactivation ticket disposition through the resource and team cores', 
           }
           selected.forEach(row => Object.assign(row, data));
           return selected.length;
+          };
+          const written = run();
+          return {
+            then: (resolve: any, reject: any) => written.then(resolve, reject),
+            returning: async () => { await written; return selected.map(row => ({ ...row })); },
+          };
         },
       };
       return builder;
     };
     trx.raw = () => 'status-clock';
+    trx.fn = { now: () => 'db-now' };
     withTransactionMock.mockImplementation(async (_db: any, work: any) => work(trx));
     const { deactivateUserWithDisposition } = await import('./userActions');
     const result = await deactivateUserWithDisposition('target-1', {

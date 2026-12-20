@@ -131,6 +131,9 @@ import {
 import { propagateBundleMasterStatus } from '../../../../packages/tickets/src/actions/ticketBundleUtils';
 import { TicketModel } from '../../../../shared/models/ticketModel';
 import { applyTicketPatch } from '../../../../shared/lib/ticketActivity';
+import { registerTicketActions } from '../../../../shared/workflow/runtime/actions/businessOperations/tickets';
+import { reassignCoManagedSeatTicketPrincipal } from '../../../../packages/co-managed/src/seatTicketHandoff';
+import { deactivateUserWithDisposition } from '../../../../packages/users/src/actions/user-actions/userActions';
 import { getActionRegistryV2 } from '../../../../shared/workflow/runtime/registries/actionRegistry';
 import { registerClientActions } from '../../../../shared/workflow/runtime/actions/businessOperations/clients';
 import { registerContactActions } from '../../../../shared/workflow/runtime/actions/businessOperations/contacts';
@@ -228,6 +231,7 @@ beforeAll(async () => {
 
   registerClientActions();
   registerContactActions();
+  registerTicketActions();
 }, HOOK_TIMEOUT);
 
 afterAll(async () => {
@@ -584,5 +588,76 @@ describe('ITIL impact edit and inbound CC watcher: one correct entry each (leave
     expect(rows[0]).toMatchObject({ event_type: 'TICKET_WATCHER_ADDED', actor_type: 'email_sender', actor_contact_id: itil.contactId, source: 'inbound_email' });
     expect(rows[0].details).toMatchObject({ watcher_email: 'cc-person@example.com', watcher_name: 'Casey Copy' });
     expect(instant(rows[0].occurred_at)).toBe(instant(ticket.updated_at));
+  }, HOOK_TIMEOUT);
+});
+
+describe('workflow close, seat handoff and user deactivation leave one entry at the exact stamp (repair round 4)', () => {
+  const insertTeam = async (): Promise<string> => {
+    const teamId = randomUUID();
+    await db('teams').insert({ tenant: tenant(), team_id: teamId, team_name: `Round four desk ${teamId.slice(0, 6)}`, manager_id: fixture.userId });
+    return teamId;
+  };
+
+  it('workflow tickets.close: one entry whose occurred_at is the DB stamp, not the action clock', async () => {
+    const ticketId = await insertTicket(db, fixture, { assigned_to: null });
+
+    // The close action fails closed on co-managed authority; this test is about the stamp, so the
+    // capability is forced off for this one call (the cache key includes the forced state).
+    const forced = process.env.FORCE_CAPABILITIES;
+    process.env.FORCE_CAPABILITIES = 'co-managed:off';
+    try {
+      await invoke('tickets.close', { ticket_id: ticketId, resolution: { code: 'fixed', text: 'Done' } });
+    } finally {
+      if (forced === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = forced;
+    }
+
+    const stored = await ticketRow(ticketId);
+    expect(stored.status_id).toBe(fixture.closedStatusId);
+    const closeEntries = (await auditRows(ticketId));
+    expect(closeEntries).toHaveLength(1);
+    expect(instant(closeEntries[0].occurred_at)).toBe(instant(stored.updated_at));
+  }, HOOK_TIMEOUT);
+
+  it('co-managed seat handoff that drops the team: one stamp, one entry with assignee and team, equal to updated_at', async () => {
+    const teamId = await insertTeam();
+    const ticketId = await insertTicket(db, fixture, { assigned_to: technician, assigned_team_id: teamId });
+    const before = await ticketRow(ticketId);
+
+    await db.transaction((trx) =>
+      reassignCoManagedSeatTicketPrincipal(trx, tenant(), ticketId, fixture.userId, before, null));
+
+    expect(await ticketRow(ticketId)).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    const row = await expectOneEntryAtStamp(ticketId);
+    expect(row.changes.assigned_to).toMatchObject({ old: technician, new: null });
+    expect(row.changes.assigned_team_id).toMatchObject({ old: teamId, new: null });
+  }, HOOK_TIMEOUT);
+
+  it('user deactivation, reassign: one entry with assigned_to old/new at updated_at; the team stays', async () => {
+    const [leaving, successor, teamId] = [await insertUser('leaving'), await insertUser('successor', 'Sam'), await insertTeam()];
+    const ticketId = await insertTicket(db, fixture, { assigned_to: leaving, assigned_team_id: teamId });
+
+    const result: any = await deactivateUserWithDisposition(leaving,
+      { tickets: { action: 'reassign', assigneeId: successor }, projectTasks: { action: 'unassign' } } as any);
+    expect(result.success).not.toBe(false);
+
+    expect(await ticketRow(ticketId)).toMatchObject({ assigned_to: successor, assigned_team_id: teamId, updated_by: fixture.userId });
+    const row = await expectOneEntryAtStamp(ticketId);
+    expect(row.changes.assigned_to).toMatchObject({ old: leaving, new: successor });
+    expect(row.changes.assigned_team_id).toBeUndefined();
+    expect(row.details).toMatchObject({ trigger: 'user_deactivation' });
+  }, HOOK_TIMEOUT);
+
+  it('user deactivation, unassign: one entry with both assigned_to and assigned_team_id at updated_at', async () => {
+    const [leaving, teamId] = [await insertUser('leaving two'), await insertTeam()];
+    const ticketId = await insertTicket(db, fixture, { assigned_to: leaving, assigned_team_id: teamId });
+
+    const result: any = await deactivateUserWithDisposition(leaving,
+      { tickets: { action: 'unassign' }, projectTasks: { action: 'unassign' } } as any);
+    expect(result.success).not.toBe(false);
+
+    expect(await ticketRow(ticketId)).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    const row = await expectOneEntryAtStamp(ticketId);
+    expect(row.changes.assigned_to).toMatchObject({ old: leaving, new: null });
+    expect(row.changes.assigned_team_id).toMatchObject({ old: teamId, new: null });
   }, HOOK_TIMEOUT);
 });

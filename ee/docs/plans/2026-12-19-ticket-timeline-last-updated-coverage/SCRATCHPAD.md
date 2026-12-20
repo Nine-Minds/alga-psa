@@ -27,3 +27,10 @@ The table in the PRD comes from reading the code, not from exercising each path.
 - `TicketModel.updateTicket` now defaults the entry's `occurredAt` to the row's `updated_at`; before, the ITIL/workflow entry was written a few ms after the stamp.
 - The ITIL-enabled board fixture already exists: `server/src/test/integration/fixtures/itilSecondBoardFixture.ts`.
 
+
+## Repair round 4 notes
+
+- F001–F017 and T001–T009 were checked against the code and their tests and are now marked implemented; nothing is left false.
+- `tickets.close` no longer overrides `occurredAt`; the entry takes the DB stamp. The seat handoff stamps once with `ticketUpdateStamp` and records the entry at the returned `updated_at`.
+- `removeTeamFromTicketCore` takes `options.stamp` (default true) and `dropTicketTeamOnUnassignment` a trailing `stamp` parameter; with `false` they clear the team and resources without writing `updated_at`/`updated_by`. The caller owns the stamp and the entry.
+- User deactivation writes each ticket through `applyTicketPatch` with `settle` dropping the team, so assignee, status/closed and team are one entry. Reassign keeps the team (the drop only happens when the new assignee is null); that is unchanged.

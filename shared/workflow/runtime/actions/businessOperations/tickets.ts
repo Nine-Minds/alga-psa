@@ -1371,7 +1371,6 @@ export function registerTicketActions(): void {
         actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: tx.actorUserId ?? null },
         source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
         stampUserId: tx.actorUserId ?? null,
-        occurredAt: nowIso,
       });
 
       await publishTicketTransitionsAfterCommit(tx.trx, {

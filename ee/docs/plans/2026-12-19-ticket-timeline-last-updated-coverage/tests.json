@@ -6,7 +6,7 @@
       "F011",
       "F012"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T002",
@@ -14,7 +14,7 @@
     "featureIds": [
       "F013"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T003",
@@ -22,7 +22,7 @@
     "featureIds": [
       "F012"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T004",
@@ -33,7 +33,7 @@
       "F009",
       "F010"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T005",
@@ -44,7 +44,7 @@
       "F005",
       "F006"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T006",
@@ -52,7 +52,7 @@
     "featureIds": [
       "F007"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T007",
@@ -61,7 +61,7 @@
       "F008",
       "F014"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T008",
@@ -70,7 +70,7 @@
       "F015",
       "F016"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T009",
@@ -78,7 +78,7 @@
     "featureIds": [
       "F017"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T010",
@@ -118,6 +118,14 @@
     "description": "Unit: changedPatchColumns treats equal dates, null/undefined and key-order-different JSON as unchanged",
     "featureIds": [
       "F020"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T015",
+    "description": "DB-backed: workflow tickets.close, a seat handoff that drops the team, and user deactivation (reassign keeps the team; unassign drops it) each leave one entry with occurred_at equal to updated_at",
+    "featureIds": [
+      "F021"
     ],
     "implemented": true
   }

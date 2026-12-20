@@ -5,7 +5,7 @@
     "prdRefs": [
       "Design 1"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F002",
@@ -13,7 +13,7 @@
     "prdRefs": [
       "Design 1"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F003",
@@ -21,7 +21,7 @@
     "prdRefs": [
       "Design 2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F004",
@@ -29,7 +29,7 @@
     "prdRefs": [
       "Design 2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F005",
@@ -37,7 +37,7 @@
     "prdRefs": [
       "Design 2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F006",
@@ -45,7 +45,7 @@
     "prdRefs": [
       "Design 2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F007",
@@ -53,7 +53,7 @@
     "prdRefs": [
       "Design 2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",
@@ -61,7 +61,7 @@
     "prdRefs": [
       "Design 2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F009",
@@ -69,7 +69,7 @@
     "prdRefs": [
       "Design 3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F010",
@@ -77,7 +77,7 @@
     "prdRefs": [
       "Design 3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F011",
@@ -85,7 +85,7 @@
     "prdRefs": [
       "Design 4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F012",
@@ -93,7 +93,7 @@
     "prdRefs": [
       "Design 4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F013",
@@ -101,7 +101,7 @@
     "prdRefs": [
       "Design 4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F014",
@@ -109,7 +109,7 @@
     "prdRefs": [
       "Design 5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F015",
@@ -117,7 +117,7 @@
     "prdRefs": [
       "Design 6"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F016",
@@ -125,7 +125,7 @@
     "prdRefs": [
       "Design 6"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F017",
@@ -133,7 +133,7 @@
     "prdRefs": [
       "Effects on other readers"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F018",
@@ -156,6 +156,14 @@
     "description": "applyTicketPatch writes nothing (no stamp, no entry) when the patch changes no column, and never stamps a bookkeeping-only change",
     "prdRefs": [
       "applyTicketPatch does not stamp a no-op"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F021",
+    "description": "Workflow tickets.close, the co-managed seat handoff and user deactivation each leave exactly one entry at the exact updated_at stamp; the team-drop helpers take a no-stamp option for callers that own the stamp",
+    "prdRefs": [
+      "Seat release and bundle moves"
     ],
     "implemented": true
   }
