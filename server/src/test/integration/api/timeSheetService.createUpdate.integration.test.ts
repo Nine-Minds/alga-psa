@@ -924,6 +924,179 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     const OWNER_GRANTS = ['time_sheet:submit', 'time_sheet:read'];
     const APPROVER_GRANTS = ['time_sheet:approve', 'time_sheet:read_all'];
 
+    const reviewGrants = [...APPROVER_GRANTS, 'time_entry:approve'];
+
+    async function reviewEntry(
+      f: Awaited<ReturnType<typeof seed>>,
+      actorId: string,
+      entryId: string,
+      channel: 'UI' | 'REST',
+      outcome: 'APPROVED' | 'CHANGES_REQUESTED',
+      note: string,
+    ): Promise<{ ok: boolean; error?: unknown }> {
+      if (channel === 'UI') {
+        actAsUiApprover(f, actorId);
+        const result = await uiEntryReview(entryId, outcome, note);
+        return { ok: result === undefined, error: result };
+      }
+      const { TimeEntryService } = await import('@/lib/api/services/TimeEntryService');
+      const service = new TimeEntryService();
+      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant: f.tenantId });
+      const ctx = contextFor(f.tenantId, actorId);
+      return runWithTenant(f.tenantId, async () => {
+        if (outcome === 'APPROVED') {
+          try {
+            const result = await service.approveTimeEntries({ entry_ids: [entryId] }, ctx);
+            return { ok: result.approved_count === 1 };
+          } catch (error) {
+            return { ok: false, error };
+          }
+        }
+        const [result] = await service.requestChanges({ entry_ids: [entryId], change_reason: note }, ctx);
+        return { ok: result.success, error: result.error };
+      });
+    }
+
+    const entryHistory = (tenantId: string, entryId: string) =>
+      tenantTable(tenantId, 'time_entry_change_requests').where({ time_entry_id: entryId }).orderBy('change_request_id').select('*');
+
+    it.each(['whole sheet', 'selected entry'] as const)(
+      'refuses lifecycle approval of a mixed-owner %s without writes', async (scope) => {
+        const f = await seed();
+        const { sheetId, entryId } = await seedUiApprovalSheet(f, 'SUBMITTED');
+        const otherOwner = await seedUser(f.tenantId, 'Other owner');
+        const foreignEntryId = await addSibling(f.tenantId, entryId, { user_id: otherOwner });
+        actAsUiApprover(f);
+        grants.byUser.set(f.actor, new Set(reviewGrants));
+        const before = await snapshot(f.tenantId, sheetId);
+
+        const result = scope === 'whole sheet'
+          ? await approveTimeSheetAction(sheetId, f.actor)
+          : await uiEntryReview(foreignEntryId, 'APPROVED');
+        expect(result).toMatchObject({ actionError: expect.any(String) });
+        expect(await snapshot(f.tenantId, sheetId)).toEqual(before);
+        expect(await entryHistory(f.tenantId, foreignEntryId)).toEqual([]);
+      },
+    );
+
+    it.each([
+      ['UI', 'APPROVED', 'REST', 'APPROVED'],
+      ['REST', 'APPROVED', 'REST', 'APPROVED'],
+      ['UI', 'CHANGES_REQUESTED', 'UI', 'CHANGES_REQUESTED'],
+      ['REST', 'CHANGES_REQUESTED', 'REST', 'CHANGES_REQUESTED'],
+      ['REST', 'APPROVED', 'UI', 'CHANGES_REQUESTED'],
+      ['UI', 'CHANGES_REQUESTED', 'REST', 'APPROVED'],
+    ] as const)(
+      'selected review contention keeps the winning %s %s ahead of %s %s', async (first, win, second, lose) => {
+        const f = await seed();
+        const { sheetId, entryId } = await seedUiApprovalSheet(f, 'SUBMITTED');
+        const siblingId = await addSibling(f.tenantId, entryId, {});
+        const competitor = await seedUser(f.tenantId, 'Second reviewer');
+        for (const reviewer of [f.actor, competitor]) {
+          grants.byUser.set(reviewer, new Set(reviewGrants));
+        }
+        const before = await snapshot(f.tenantId, sheetId);
+        const [winner, loser] = await queueTwoUiApprovalsBehindSheetLock(
+          f.tenantId,
+          sheetId,
+          () => reviewEntry(f, f.actor, entryId, first, win, 'winning note'),
+          () => reviewEntry(f, competitor, entryId, second, lose, 'stale note'),
+        );
+
+        expect(winner).toMatchObject({ ok: true });
+        expect(loser).toMatchObject({ ok: false, error: expect.anything() });
+        const after = await snapshot(f.tenantId, sheetId);
+        const reviewedEntry = after.entries.find((entry) => entry.entry_id === entryId);
+        expect(reviewedEntry).toMatchObject({ approval_status: win, updated_by: f.actor });
+        expect(after.entries.find((entry) => entry.entry_id === siblingId))
+          .toEqual(before.entries.find((entry) => entry.entry_id === siblingId));
+        expect(after.sheet).toEqual({
+          ...before.sheet,
+          approval_status: win === 'CHANGES_REQUESTED' ? 'CHANGES_REQUESTED' : 'SUBMITTED',
+        });
+        expect(after.comments).toEqual(before.comments);
+        const history = await entryHistory(f.tenantId, entryId);
+        expect(history).toEqual(
+          first === 'UI' && win === 'CHANGES_REQUESTED'
+            ? [expect.objectContaining({ comment: 'winning note', created_by: f.actor })]
+            : [],
+        );
+
+        expect(await reviewEntry(f, competitor, siblingId, second, 'APPROVED', 'sibling review'))
+          .toMatchObject({ ok: true });
+        const withSibling = await snapshot(f.tenantId, sheetId);
+        expect(withSibling.entries.find((entry) => entry.entry_id === siblingId))
+          .toMatchObject({ approval_status: 'APPROVED', updated_by: competitor });
+        expect(withSibling.entries.find((entry) => entry.entry_id === entryId)).toEqual(reviewedEntry);
+        expect(await entryHistory(f.tenantId, entryId)).toEqual(history);
+      },
+    );
+
+    it.each([
+      ['UI', 'flag only'], ['REST', 'flag only'],
+      ['UI', 'link only'], ['REST', 'link only'],
+      ['UI', 'uninvoiced'], ['REST', 'uninvoiced'],
+    ] as const)(
+      '%s resubmission checks sibling billing state %s', async (channel, billing) => {
+        const f = await seed();
+        const { sheetId, entryId } = await seedUiApprovalSheet(f, 'SUBMITTED');
+        const siblingId = await addSibling(f.tenantId, entryId, {});
+        grants.byUser.set(f.actor, new Set(reviewGrants));
+        grants.byUser.set(f.subject, new Set(OWNER_GRANTS));
+        expect(await reviewEntry(f, f.actor, entryId, 'UI', 'CHANGES_REQUESTED', 'revise this'))
+          .toMatchObject({ ok: true });
+        expect(await reviewEntry(f, f.actor, siblingId, 'REST', 'APPROVED', 'approve sibling'))
+          .toMatchObject({ ok: true });
+        if (billing === 'flag only') {
+          await tenantTable(f.tenantId, 'time_entries').where({ entry_id: siblingId }).update({ invoiced: true });
+        }
+        if (billing === 'link only') {
+          const clientId = uuidv4();
+          const invoiceId = uuidv4();
+          await tenantTable(f.tenantId, 'clients').insert({
+            tenant: f.tenantId, client_id: clientId, client_name: 'Resubmission fixture', billing_cycle: 'monthly',
+          });
+          await tenantTable(f.tenantId, 'invoices').insert({
+            tenant: f.tenantId, invoice_id: invoiceId, client_id: clientId,
+            invoice_number: 'RESUBMIT-1', invoice_date: new Date(), due_date: new Date(),
+            total_amount: 0, status: 'draft',
+          });
+          await tenantTable(f.tenantId, 'invoice_time_entries').insert({
+            tenant: f.tenantId, invoice_time_entry_id: uuidv4(), invoice_id: invoiceId, entry_id: siblingId,
+          });
+        }
+        const state = async () => ({
+          ...await snapshot(f.tenantId, sheetId),
+          changeRequests: await entryHistory(f.tenantId, entryId),
+          invoices: await tenantTable(f.tenantId, 'invoices').select('*'),
+          links: await tenantTable(f.tenantId, 'invoice_time_entries').select('*'),
+        });
+        const before = await state();
+        expect(before.entries.find((entry) => entry.entry_id === siblingId))
+          .toMatchObject({ approval_status: 'APPROVED', invoiced: billing === 'flag only' });
+
+        actAsUiApprover(f, f.subject);
+        const restSubmit = () => runWithTenant(f.tenantId, () =>
+          serviceFor(f.tenantId).submitTimeSheet(sheetId, {}, contextFor(f.tenantId, f.subject)));
+        if (billing === 'uninvoiced') {
+          const result = channel === 'UI' ? await uiSubmit(sheetId) : await restSubmit();
+          expect(result).toMatchObject({ approval_status: 'SUBMITTED' });
+          const after = await state();
+          expect(after.entries.map((entry) => entry.approval_status)).toEqual(['SUBMITTED', 'SUBMITTED']);
+          expect(after.changeRequests).toEqual(before.changeRequests);
+        } else {
+          if (channel === 'UI') {
+            expect(await uiSubmit(sheetId)).toMatchObject({ actionError: expect.stringContaining('invoiced') });
+          } else {
+            await expect(restSubmit()).rejects.toThrow(new ConflictError(
+              'This time sheet contains invoiced time and cannot be reopened.',
+            ));
+          }
+          expect(await state()).toEqual(before);
+        }
+      },
+    );
+
     // Desk-review probes: an owner submission and a UI request-changes must not reopen approved, invoiced time.
     it.each(['submit', 'requestChanges'] as const)(
       '%s cannot reopen approved invoiced time outside reversal', async (operation) => {

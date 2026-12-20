@@ -14,6 +14,7 @@ import { IWorkItem } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { formatISO } from 'date-fns';
 import { validateData } from '@alga-psa/validation';
+import { actionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   fetchTimeEntriesParamsSchema,
   FetchTimeEntriesParams,
@@ -29,7 +30,7 @@ import {
   createTimeEntryChangeRequestRecord,
   fetchTimeEntryChangeRequestsForEntryIdsFromDb,
 } from './timeEntryChangeRequestActions';
-import { deleteTimeEntryCore, persistTimeEntry, publishPersistedTimeEntryEvents } from '../lib/timeEntryWriteCore';
+import { deleteTimeEntryCore, TimeEntryDeleteError, persistTimeEntry, publishPersistedTimeEntryEvents } from '../lib/timeEntryWriteCore';
 import { logSession } from '../lib/stopwatch/stopwatchCore';
 import { attachTimeEntryChangeRequests } from '../lib/timeEntryChangeRequests';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -592,7 +593,7 @@ export const updateTimeEntryApprovalStatus = withAuth(async (
     }
 
     // The engine locks the parent sheet and its entries, then re-checks the actor, the sheet state
-    // and invoicing before any entry or parent-sheet write.
+    // and entry eligibility before any entry or parent-sheet write.
     await db.transaction(async (trx) => {
       await runTimeSheetTransition({
         knex: trx,
@@ -667,10 +668,6 @@ export const deleteTimeEntry = withAuth(async (
       const { timeEntry, deleteCount } = await deleteTimeEntryCore(trx, tenant, entryId, {
         guard: async (entry) => {
           await assertCanActOnBehalf(user, tenant, entry.user_id, trx);
-
-          if (entry.invoiced) {
-            throw new Error('This time entry has already been invoiced and cannot be deleted.');
-          }
         },
       });
 
@@ -710,6 +707,7 @@ export const deleteTimeEntry = withAuth(async (
     console.error('Error deleting time entry:', error);
     const expected = timeSheetActionErrorFrom(error);
     if (expected) return expected;
+    if (error instanceof TimeEntryDeleteError) return actionError(error.message);
     throw error;
   }
 });

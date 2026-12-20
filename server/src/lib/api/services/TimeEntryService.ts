@@ -44,6 +44,7 @@ import { mapStopwatchError, publishLoggedSessionEvents } from './StopwatchApiSer
 import {
   getWorkItemBillingContext,
   deleteTimeEntryCore,
+  TimeEntryDeleteError,
   persistTimeEntry,
   publishPersistedTimeEntryEvents,
   type PersistedTimeEntry,
@@ -562,26 +563,21 @@ export class TimeEntryService extends BaseService<any> {
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'entries', 'delete', [id, context]);
     if (delegated.handled) return delegated.value;
     const { knex } = await this.getKnex();
-    const existing = await this.getById(id, context);
-    if (!existing) {
-      throw new NotFoundError('Time entry not found');
+    try {
+      await knex.transaction(async (trx) => {
+        await deleteTimeEntryCore(trx, context.tenant, id, {
+          guard: async (entry) => {
+            if (entry.user_id !== context.userId && !await this.canManageTimeEntries(context)) {
+              throw new ForbiddenError('Permission denied: Cannot delete this time entry');
+            }
+          },
+        });
+      });
+    } catch (error) {
+      if (!(error instanceof TimeEntryDeleteError)) throw error;
+      if (error.reason === 'not_found') throw new NotFoundError(error.message);
+      throw new ConflictError(error.message);
     }
-
-    // Check permissions
-    if (existing.user_id !== context.userId && !await this.canManageTimeEntries(context)) {
-      throw new ForbiddenError('Permission denied: Cannot delete this time entry');
-    }
-
-    // Check if entry is approved
-    if (existing.approval_status === 'APPROVED') {
-      throw new ConflictError('Cannot delete approved time entries');
-    }
-
-    await knex.transaction(async (trx) => {
-      // Shared with the UI deleteTimeEntry action: reverses the bucket draw and
-      // hour-block burn, deletes the row and recalculates project-task hours.
-      await deleteTimeEntryCore(trx, context.tenant, id);
-    });
 
     // Publish event
     await publishEvent({
@@ -973,12 +969,6 @@ export class TimeEntryService extends BaseService<any> {
           continue;
         }
         
-        // Check if it's in a valid status for approval
-        if (!['SUBMITTED', 'CHANGES_REQUESTED'].includes(entry.approval_status)) {
-          results.push({ success: false, error: `Time entry is in ${entry.approval_status} status and cannot be approved`, entry_id: entryId });
-          continue;
-        }
-
         await this.reviewEntry(knex, entry, 'approveEntries', context);
 
         results.push({ success: true, entry_id: entryId });

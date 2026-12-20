@@ -14,10 +14,11 @@ import { randomUUID } from 'node:crypto';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { createClient, createTenant } from '../../../../test-utils/testDataFactory';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
-import { ValidationError } from '../../../lib/api/middleware/apiMiddleware';
+import { ConflictError, ValidationError } from '../../../lib/api/middleware/apiMiddleware';
 import { createTimeEntrySchema, updateTimeEntrySchema } from '../../../lib/api/schemas/timeEntry';
 import { TimeEntryService } from '../../../lib/api/services/TimeEntryService';
 import { createPeriod, createStopwatchUser } from '../stopwatch/stopwatchTestSeed';
+import { approveSubmittedTimeSheet } from '@alga-psa/scheduling/lib/timeSheetApprovalTransition';
 import { registerTimeSource, resetTimeSourcesForTests } from '@alga-psa/scheduling/lib/timeSource';
 
 const TEST_DB = process.env.TIMESHEET_AUTH_TEST_DB || 'alga0002015_time_entry_linkage';
@@ -167,6 +168,19 @@ async function bucketMinutes(clientId: string): Promise<number> {
 }
 const bucketRowCount = async (clientId: string) =>
   (await tenantDb(db, tenantId).table('bucket_usage').where({ client_id: clientId })).length;
+
+async function seedHourBlockAllocation(clientId: string, entryId: string) {
+  const scoped = tenantDb(db, tenantId);
+  const blockId = randomUUID();
+  await scoped.table('hour_blocks').insert({
+    tenant: tenantId, block_id: blockId, client_id: clientId, service_id: serviceId,
+    total_minutes: 120, remaining_minutes: 60, hourly_rate: 0, status: 'active',
+  });
+  await scoped.table('hour_block_time_allocations').insert({
+    tenant: tenantId, block_id: blockId, time_entry_id: entryId, minutes: 60,
+  });
+  return blockId;
+}
 
 async function expectValidation(promise: Promise<unknown>): Promise<ValidationError> {
   const error = await promise.then(() => null, (e) => e);
@@ -443,11 +457,93 @@ describe('TimeEntryService create/update contract-line linkage (real DB)', () =>
 
     const second = await asTenant(() => service.create(body(seed.ticketId, 9) as any, ctx));
     expect(await bucketMinutes(seed.clientId)).toBe(before + 60);
+    expect(await entryRow(second.entry_id)).toMatchObject({ approval_status: 'DRAFT' });
+    const blockId = await seedHourBlockAllocation(seed.clientId, second.entry_id);
 
     await asTenant(() => service.delete(second.entry_id, ctx));
+    const scoped = tenantDb(db, tenantId);
+    expect(await scoped.table('hour_block_time_allocations').where({ block_id: blockId })).toEqual([]);
+    expect(await scoped.table('hour_blocks').where({ block_id: blockId }).first())
+      .toMatchObject({ remaining_minutes: 120 });
     expect(await entryRow(second.entry_id)).toBeFalsy();
     expect(await bucketMinutes(seed.clientId)).toBe(before);
     expect(await entryRow(first.entry_id)).toBeTruthy();
+  });
+
+  it('DELETE queued behind approval preserves the approved sheet and its billing records', async () => {
+    const { clientId, ticketId } = await seedClient(['bucket']);
+    const { ctx } = await newUser('delete-race');
+    const { userId: reviewerId } = await newUser('delete-reviewer');
+    const entry = await asTenant(() => service.create(body(ticketId, 14), ctx));
+    const sibling = await asTenant(() => service.create(body(ticketId, 15), ctx));
+    const sheetId = entry.time_sheet_id;
+    const blockId = await seedHourBlockAllocation(clientId, entry.entry_id);
+    const invoiceId = randomUUID();
+    const scoped = tenantDb(db, tenantId);
+    await scoped.table('time_sheets').where({ id: sheetId }).update({ approval_status: 'SUBMITTED' });
+    await scoped.table('time_entries').where({ time_sheet_id: sheetId }).update({ approval_status: 'SUBMITTED' });
+    await scoped.table('invoices').insert({
+      tenant: tenantId, invoice_id: invoiceId, client_id: clientId, invoice_number: 'DELETE-RACE',
+      invoice_date: new Date(), due_date: new Date(), total_amount: 0, status: 'draft',
+    });
+    await scoped.table('invoice_time_entries').insert({
+      tenant: tenantId, invoice_time_entry_id: randomUUID(), invoice_id: invoiceId, entry_id: sibling.entry_id,
+    });
+
+    const snapshot = async (connection: Knex) => {
+      const current = tenantDb(connection, tenantId);
+      return {
+        sheet: await current.table('time_sheets').where({ id: sheetId }).first(),
+        entries: await current.table('time_entries').where({ time_sheet_id: sheetId }).orderBy('entry_id').select('*'),
+        comments: await current.table('time_sheet_comments').where({ time_sheet_id: sheetId }).select('*'),
+        bucket: await current.table('bucket_usage').where({ client_id: clientId }).select('*'),
+        block: await current.table('hour_blocks').where({ block_id: blockId }).first(),
+        allocations: await current.table('hour_block_time_allocations').where({ block_id: blockId }).select('*'),
+        invoice: await current.table('invoices').where({ invoice_id: invoiceId }).first(),
+        links: await current.table('invoice_time_entries').where({ invoice_id: invoiceId }).select('*'),
+      };
+    };
+
+    const approval = await db.transaction();
+    let deletion: Promise<unknown> | undefined;
+    try {
+      await approveSubmittedTimeSheet({
+        knex: approval, tenant: tenantId, timeSheetId: sheetId,
+        actor: { userId: reviewerId, hasPermission: async () => true, assertSubject: async () => {} },
+        comment: 'winning approval',
+      });
+      const expected = await snapshot(approval);
+      expect(expected.sheet).toMatchObject({ approval_status: 'APPROVED', approved_by: reviewerId });
+      expect(expected.allocations).toHaveLength(1);
+      expect(expected.links).toHaveLength(1);
+      expect(await bucketMinutes(clientId)).toBe(120);
+      const { rows: [{ pid }] } = await approval.raw('SELECT pg_backend_pid() AS pid');
+      deletion = asTenant(() => service.delete(entry.entry_id, ctx)).then(
+        () => ({ deleted: true }),
+        (error: unknown) => error,
+      );
+
+      // The approval holds both row locks until PostgreSQL reports that delete is waiting on it.
+      const deadline = Date.now() + 5000;
+      let waiting = false;
+      while (!waiting && Date.now() < deadline) {
+        const { rows } = await db.raw(`
+          SELECT EXISTS (
+            SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND ? = ANY(pg_blocking_pids(pid))
+          ) AS waiting
+        `, [pid]);
+        waiting = rows[0].waiting;
+      }
+      expect(waiting).toBe(true);
+      await approval.commit();
+
+      expect(await deletion).toEqual(new ConflictError('Cannot delete approved time entries'));
+      expect(await snapshot(db)).toEqual(expected);
+    } finally {
+      if (!approval.isCompleted()) await approval.rollback();
+      await deletion;
+    }
   });
 
   it('(h) bulk DELETE reverses the bucket draw for every entry', async () => {

@@ -21,7 +21,7 @@ export type TimeSheetLifecycleOperation =
   | 'approveEntries'
   | 'requestEntryChanges';
 
-export type TimeSheetTransitionFailure = 'not_found' | 'wrong_state' | 'invoiced' | 'forbidden' | 'empty';
+export type TimeSheetTransitionFailure = 'not_found' | 'wrong_state' | 'wrong_owner' | 'invoiced' | 'forbidden' | 'empty';
 
 export class TimeSheetTransitionError extends Error {
   constructor(
@@ -70,10 +70,10 @@ interface TransitionRule {
   humanApprover?: boolean;
   /** Refuse when the sheet has no entries. */
   requireEntries?: boolean;
-  /** Refuse when any entry in the sheet is invoiced: the result makes the time editable again. */
+  /** Refuse when the transition would reopen or resubmit invoiced time. */
   refuseInvoicedSheet?: boolean;
-  /** Which entries the transition rewrites. */
-  entries: 'all' | 'selected';
+  /** Whole-sheet rewrite or allowed source states for selected entries. */
+  entries: 'all' | { from: readonly TimeSheetLifecycleStatus[] };
   entryStatus: TimeSheetLifecycleStatus;
   /** Sheet columns to write, or null to leave the sheet row unchanged. */
   sheetPatch(ctx: TransitionContext): Record<string, unknown> | null;
@@ -96,6 +96,7 @@ const TRANSITIONS: Record<TimeSheetLifecycleOperation, TransitionRule> = {
     permission: 'submit',
     subject: 'actOnBehalf',
     requireEntries: true,
+    refuseInvoicedSheet: true,
     entries: 'all',
     entryStatus: 'SUBMITTED',
     sheetPatch: ({ now }) => ({ approval_status: 'SUBMITTED', submitted_at: now }),
@@ -149,7 +150,7 @@ const TRANSITIONS: Record<TimeSheetLifecycleOperation, TransitionRule> = {
     permission: 'approve',
     subject: 'approveSubject',
     humanApprover: true,
-    entries: 'selected',
+    entries: { from: ['SUBMITTED'] },
     entryStatus: 'APPROVED',
     sheetPatch: () => null,
     approverHistory: true,
@@ -161,7 +162,7 @@ const TRANSITIONS: Record<TimeSheetLifecycleOperation, TransitionRule> = {
     permission: 'approve',
     subject: 'actOnBehalf',
     refuseInvoicedSheet: true,
-    entries: 'selected',
+    entries: { from: ['SUBMITTED'] },
     entryStatus: 'CHANGES_REQUESTED',
     // The first entry sent back returns the submitted sheet to its owner.
     sheetPatch: ({ sheet }) => (sheet.approval_status === 'SUBMITTED' ? reopenPatch() : null),
@@ -209,12 +210,16 @@ export async function runTimeSheetTransition(input: {
 
   await withTransaction(knex as Knex, async (trx) => {
     const scopedDb = tenantDb(trx, tenant);
-    // Lock order shared with invoicing: the sheet row first, then every entry in the sheet.
+    // Lock order shared with entry writes and invoicing: sheet first, then entries.
     const sheet = await scopedDb.table('time_sheets').where({ id: timeSheetId }).forUpdate().first();
     if (!sheet) throw new TimeSheetTransitionError('not_found', 'Time sheet not found', operation);
     const entries = () => scopedDb.table('time_entries').where({ time_sheet_id: timeSheetId });
-    const lockedEntries: Array<{ entry_id: string; invoiced: boolean }> =
-      await entries().forUpdate().select('entry_id', 'invoiced');
+    const lockedEntries: Array<{
+      entry_id: string;
+      user_id: string;
+      approval_status: TimeSheetLifecycleStatus;
+      invoiced: boolean;
+    }> = await entries().forUpdate().select('entry_id', 'user_id', 'approval_status', 'invoiced');
 
     if (!await actor.hasPermission(rule.permission, trx)) {
       throw new TimeSheetTransitionError('forbidden', PERMISSION_DENIED[operation], operation);
@@ -229,20 +234,34 @@ export async function runTimeSheetTransition(input: {
       throw new TimeSheetTransitionError('wrong_state', rule.wrongStateMessage(timeSheetId, current), operation, current);
     }
 
+    if (lockedEntries.some((entry) => entry.user_id !== sheet.user_id)) {
+      throw new TimeSheetTransitionError('wrong_owner', 'Time entry user does not match time sheet owner', operation, current);
+    }
+
+    const entryRule = rule.entries;
     let targetIds: string[];
-    if (rule.entries === 'selected') {
-      const selected = [...new Set(input.entryIds ?? [])];
-      const inSheet = new Map(lockedEntries.map((entry) => [entry.entry_id, entry]));
-      if (selected.length === 0 || selected.some((id) => !inSheet.has(id))) {
+    if (entryRule === 'all') {
+      targetIds = lockedEntries.map((entry) => entry.entry_id);
+    } else {
+      const selected = new Set(input.entryIds);
+      const targets = lockedEntries.filter((entry) => selected.has(entry.entry_id));
+      if (selected.size === 0 || targets.length !== selected.size) {
         throw new TimeSheetTransitionError('not_found', 'Time entry not found', operation, current);
       }
-      const selectedLinked = await scopedDb.table('invoice_time_entries').whereIn('entry_id', selected).first('entry_id');
-      if (selected.some((id) => inSheet.get(id)!.invoiced) || selectedLinked) {
+      const invalid = targets.find((entry) => !entryRule.from.includes(entry.approval_status));
+      if (invalid) {
+        throw new TimeSheetTransitionError(
+          'wrong_state',
+          `Time entry ${invalid.entry_id} cannot be reviewed from its current state (current state: ${invalid.approval_status})`,
+          operation,
+          invalid.approval_status,
+        );
+      }
+      targetIds = targets.map((entry) => entry.entry_id);
+      const selectedLinked = await scopedDb.table('invoice_time_entries').whereIn('entry_id', targetIds).first('entry_id');
+      if (targets.some((entry) => entry.invoiced) || selectedLinked) {
         throw new TimeSheetTransitionError('invoiced', 'This time entry has already been invoiced and cannot be modified.', operation, current);
       }
-      targetIds = selected;
-    } else {
-      targetIds = lockedEntries.map((entry) => entry.entry_id);
     }
 
     if (rule.requireEntries && lockedEntries.length === 0) {
@@ -268,7 +287,7 @@ export async function runTimeSheetTransition(input: {
       await entries().whereIn('entry_id', targetIds).update({
         approval_status: rule.entryStatus,
         updated_at: now,
-        ...(rule.entries === 'selected' ? { updated_by: actor.userId } : {}),
+        ...(entryRule !== 'all' ? { updated_by: actor.userId } : {}),
       });
     }
     const history = rule.requiredHistory?.({ sheet, actorId: actor.userId, now, reason }) ?? comment;

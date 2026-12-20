@@ -9,7 +9,7 @@ function readRepoFile(relativePathFromRepoRoot: string): string {
 
 describe('deleteTimeEntry behavior (static)', () => {
   it('blocks deletes for invoiced time entries', () => {
-    const src = readRepoFile('packages/scheduling/src/actions/timeEntryCrudActions.ts');
+    const src = readRepoFile('packages/scheduling/src/lib/timeEntryWriteCore.ts');
     expect(src).toContain('already been invoiced and cannot be deleted');
   });
 });

@@ -691,14 +691,21 @@ export async function persistTimeEntry(
 }
 
 
+export class TimeEntryDeleteError extends Error {
+  constructor(readonly reason: 'not_found' | 'conflict', message: string) {
+    super(message);
+    this.name = 'TimeEntryDeleteError';
+  }
+}
+
 /**
  * Shared time-entry delete core. Used by the UI `deleteTimeEntry` action and
  * the REST `TimeEntryService.delete` (single and bulk) so the billing
  * reversals cannot drift apart.
  *
  * Runs inside the caller's transaction (the caller commits):
- *  1. load the row (throws 'Time entry not found'),
- *  2. optional caller `guard(entry)` (delegation/invoiced/approval checks),
+ *  1. lock the parent sheet, then lock and re-read the entry,
+ *  2. authorize through the caller's guard and check ownership, approval and billing,
  *  3. reverse the bucket draw (adjustTimeSpanDraw, -1, under the entry's own
  *     client and contract_line_id; only when it has a service and billable
  *     minutes and its work item resolves to a client),
@@ -718,17 +725,36 @@ export async function deleteTimeEntryCore(
   const delegated = await delegateToTimeSource({ tenant }, (source, ctx) =>
     source.entries.removeCore(trx, ctx, tenant, entryId, options));
   if (delegated.handled) return delegated.value;
-  const trxTenantDb = tenantDb(trx, tenant) as any;
-  const timeEntry = await trxTenantDb.table('time_entries')
-    .where({ entry_id: entryId })
-    .first();
-
-  if (!timeEntry) {
-    throw new Error('Time entry not found');
+  const trxTenantDb = tenantDb(trx, tenant);
+  const entry = () => trxTenantDb.table('time_entries').where({ entry_id: entryId });
+  const candidate = await entry().first('time_sheet_id');
+  if (!candidate) {
+    throw new TimeEntryDeleteError('not_found', 'Time entry not found');
   }
 
-  if (options.guard) {
-    await options.guard(timeEntry);
+  // The first read only identifies the sheet to lock. If another writer moves
+  // the entry, abort instead of acquiring its new parent lock out of order.
+  const parent = candidate.time_sheet_id
+    ? await trxTenantDb.table('time_sheets').where({ id: candidate.time_sheet_id })
+      .forUpdate().first('user_id', 'approval_status')
+    : undefined;
+  const timeEntry = await entry().forUpdate().first();
+  if (!timeEntry) {
+    throw new TimeEntryDeleteError('not_found', 'Time entry not found');
+  }
+  await options.guard?.(timeEntry);
+  if (timeEntry.time_sheet_id !== candidate.time_sheet_id || (timeEntry.time_sheet_id && !parent)) {
+    throw new TimeEntryDeleteError('conflict', 'Time entry sheet changed during deletion. Retry the operation.');
+  }
+  if (parent && parent.user_id !== timeEntry.user_id) {
+    throw new TimeEntryDeleteError('conflict', 'Time entry user does not match time sheet owner');
+  }
+  if (timeEntry.approval_status === 'APPROVED' || parent?.approval_status === 'APPROVED') {
+    throw new TimeEntryDeleteError('conflict', 'Cannot delete approved time entries');
+  }
+  const invoiceLink = await trxTenantDb.table('invoice_time_entries').where({ entry_id: entryId }).first('entry_id');
+  if (timeEntry.invoiced || invoiceLink) {
+    throw new TimeEntryDeleteError('conflict', 'This time entry has already been invoiced and cannot be deleted.');
   }
 
   // --- Bucket Usage Update Logic (Before Delete) ---
@@ -782,9 +808,7 @@ export async function deleteTimeEntryCore(
   }
   // --- End Hour-block burn reversal ---
 
-  const deleteCount = await trxTenantDb.table('time_entries')
-    .where({ entry_id: entryId })
-    .delete();
+  const deleteCount = await entry().delete();
 
   await recalculateProjectTaskActualHoursForEntryChange(trx, tenant, timeEntry, null);
 
