@@ -766,7 +766,7 @@ export const getProjectClientLocationEquipment = withAuth(async (
       || !await canReadQuickViewEquipment(trx, user, fields)) return denied();
 
     const location = await tenantDb(trx, tenant).table<IClientLocation>('client_locations')
-      .where({ location_id: locationId, client_id: clientId, is_active: true }).first('location_id');
+      .where({ location_id: locationId, client_id: clientId, is_active: true }).first('location_id', 'location_name');
     if (!location) return denied();
 
     const assetContext = await createAssetReadContext(trx, tenant, user);
@@ -795,7 +795,13 @@ export const getProjectClientLocationEquipment = withAuth(async (
         });
       },
     });
-    const holderName = isClientLocationFieldHidden(fields, 'location_name') ? '' : equipment.holder.holder_name;
+    const addressHidden = isClientQuickViewFieldHidden(fields, 'location_address')
+      || ['address_line1', 'address_line2', 'address_line3', 'city', 'state_province',
+        'postal_code', 'country_name', 'country_code'].some((field) => isClientLocationFieldHidden(fields, field));
+    const locationAddress = addressHidden ? null : equipment.holder.location_address;
+    const locationName = isClientLocationFieldHidden(fields, 'location_name') ? null : location.location_name?.trim();
+    // The shared loader can use the raw address as its holder name. Build this label from visible values.
+    const holderName = locationName || locationAddress || 'Unnamed location';
     const licenseSeats = equipment.license_seats.filter((seat) => seat.client_id === null || seat.client_id === clientId);
     return {
       ...equipment,
@@ -804,13 +810,10 @@ export const getProjectClientLocationEquipment = withAuth(async (
         holder_name: holderName,
         client_name: isClientQuickViewFieldHidden(fields, 'client_name') ? null : equipment.holder.client_name,
         email: isClientLocationFieldHidden(fields, 'email') ? null : equipment.holder.email,
-        location_address: isClientQuickViewFieldHidden(fields, 'location_address')
-          || ['address_line1', 'address_line2', 'address_line3', 'city', 'state_province',
-            'postal_code', 'country_name', 'country_code'].some((field) => isClientLocationFieldHidden(fields, field))
-          ? null : equipment.holder.location_address,
+        location_address: locationAddress,
       },
       assets: equipment.assets.map((asset) => ({
-        ...asset, holder_name: asset.holder_kind === 'location' ? holderName || null : asset.holder_name,
+        ...asset, holder_name: asset.holder_kind === 'location' ? holderName : asset.holder_name,
       })),
       license_seats: licenseSeats,
       summary: { ...equipment.summary, license_seat_count: licenseSeats.length },

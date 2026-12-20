@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -168,6 +170,16 @@ vi.mock('@alga-psa/authorization/assetReadAuthorization', async (importOriginal)
   createAssetReadContext: vi.fn(async () => ({})),
   authorizeReadableAssets: (...args: unknown[]) => state.assetDecisions(...args),
 }));
+vi.mock('../../../assets/src/components/shared/useAssetStatusOptions', () => ({
+  useAssetStatusRegistry: () => ({ statuses: [] }),
+}));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: { defaultValue?: string; name?: string }) =>
+      (options?.defaultValue ?? key).replace('{{name}}', options?.name ?? ''),
+  }),
+}));
+vi.mock('@alga-psa/ui/components/PrintButton', () => ({ PrintButton: () => null }));
 vi.mock('@alga-psa/shared/models/holderEquipmentModel', () => ({
   loadHolderEquipment: (...args: unknown[]) => state.equipment(...args),
 }));
@@ -752,7 +764,7 @@ describe('project action authorization boundaries', () => {
     }));
 
     expect(await getProjectClientLocationEquipment('c1', 'l1')).toMatchObject({
-      holder: { holder_name: '', location_address: null },
+      holder: { holder_name: 'Unnamed location', location_address: null },
       assets: [{ asset_id: 'a1', asset_name: null, asset_tag: 'Visible tag', serial_number: null }],
     });
     expect(state.equipment).toHaveBeenCalledWith(expect.anything(), 't1', 'location', 'l1', expect.anything());
@@ -766,6 +778,45 @@ describe('project action authorization boundaries', () => {
     state.permission.mockImplementation(async (_user, resource) => resource !== 'asset');
     expect(await getProjectClientLocationEquipment('c1', 'l1')).toEqual(denial);
     expect(state.equipment).not.toHaveBeenCalled();
+  });
+
+  it('uses only authorized location fields for unnamed equipment holders and their print sheets', async () => {
+    const { HolderEquipmentSheet } = await import('../../../assets/src/components/equipment/HolderEquipmentSheet');
+    const address = '91 Address Canary Lane';
+    state.clientRows = [{ client_id: 'c1' }];
+    state.locationRows = [{
+      location_id: 'l1', client_id: 'c1', is_active: true, location_name: null, address_line1: address,
+    }];
+    // The shared equipment loader uses the formatted address when the location has no name.
+    state.equipment.mockResolvedValue({
+      holder: {
+        holder_kind: 'location', holder_id: 'l1', holder_name: address, location_address: address,
+        client_id: 'c1', client_name: 'Client', email: null, generated_at: '2026-12-01T00:00:00Z',
+      },
+      assets: [{
+        checkout_id: 'checkout1', asset_id: 'a1', asset_name: 'Held laptop', holder_kind: 'location',
+        holder_id: 'l1', holder_name: address, client_id: 'c1', checked_out_at: '2026-12-01T00:00:00Z',
+      }],
+      license_seats: [], accessories: [], components: [],
+      summary: { asset_count: 1, license_seat_count: 0, accessory_quantity_total: 0, component_quantity_total: 0 },
+    });
+
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['fields.client_locations.address_line1'] });
+    const restricted = await getProjectClientLocationEquipment('c1', 'l1');
+    expect(JSON.stringify(restricted)).not.toContain(address);
+    expect(restricted.holder).toMatchObject({ holder_name: 'Unnamed location', location_address: null });
+    expect(restricted.assets).toMatchObject([{ asset_name: 'Held laptop', holder_name: 'Unnamed location' }]);
+    const restrictedSheet = renderToStaticMarkup(createElement(HolderEquipmentSheet, { equipment: restricted }));
+    expect(restrictedSheet).toContain('Unnamed location');
+    expect(restrictedSheet).toContain('Held laptop');
+    expect(restrictedSheet).not.toContain(address);
+
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
+    const authorized = await getProjectClientLocationEquipment('c1', 'l1');
+    expect(authorized.holder).toMatchObject({ holder_name: address, location_address: address });
+    expect(authorized.assets).toMatchObject([{ holder_name: address }]);
+    const authorizedSheet = renderToStaticMarkup(createElement(HolderEquipmentSheet, { equipment: authorized }));
+    expect(authorizedSheet).toContain(`<h1>Equipment Held — ${address}</h1>`);
   });
 
   it('requires client:update before a quick-view location edit reaches the existing writer', async () => {
