@@ -666,7 +666,7 @@ describe('project read repair on PostgreSQL', () => {
     expect(await trx()('project_tasks').where({ task_id: task }).first()).toMatchObject({ description: null, service_id: null });
   });
 
-  it.each(['same-project', 'cross-project', 'denied destination', 'destination identity masked', 'update-only'])('enforces the destination read decision for a move (%s)', async (kind) => {
+  it.each(['same-project', 'cross-project phase overrides only', 'cross-project phase overrides with defaults', 'cross-project defaults only', 'denied destination', 'destination identity masked', 'update-only'])('enforces the destination read decision for a move (%s)', async (kind) => {
     const destination = kind === 'same-project' ? project : visibleProject;
     const targetPhase = kind === 'same-project' ? randomUUID() : visiblePhase;
     const targetMapping = kind === 'same-project' ? randomUUID() : visibleMapping;
@@ -680,7 +680,15 @@ describe('project read repair on PostgreSQL', () => {
       });
     } else {
       mask('tasks.*.due_date');
-      await trx()('project_status_mappings').where({ project_status_mapping_id: visibleMapping }).update({ phase_id: null });
+      if (kind === 'cross-project defaults only') {
+        await trx()('project_status_mappings').where({ project_status_mapping_id: visibleMapping }).update({ phase_id: null });
+      }
+      if (kind === 'cross-project phase overrides with defaults') {
+        await trx()('project_status_mappings').insert({
+          tenant: state.tenant, project_id: visibleProject, phase_id: null, project_status_mapping_id: randomUUID(),
+          status_id: status, is_standard: false, custom_name: 'Private status label', is_visible: true,
+        });
+      }
     }
     await trx()('project_tasks').where({ task_id: task }).update({ due_date: '2026-03-01', estimated_hours: 120 });
     state.masks.set(destination, ['tasks.*.description', 'wbs_code', 'status_name', 'estimated_hours']);
@@ -712,6 +720,33 @@ describe('project read repair on PostgreSQL', () => {
     state.masks.delete(destination);
     expect(await getTaskById(task)).toMatchObject({
       phase_id: targetPhase, wbs_code: stored.wbs_code, project_status_mapping_id: targetMapping,
+    });
+  });
+
+  it('accepts explicit destination phase mappings and rejects defaults shadowed by phase overrides', async () => {
+    const defaultMapping = randomUUID();
+    const siblingMapping = randomUUID();
+    const siblingPhase = randomUUID();
+    await trx()('project_phases').insert({
+      tenant: state.tenant, project_id: visibleProject, phase_id: siblingPhase, phase_name: 'Sibling phase', wbs_code: '2.2',
+    });
+    await trx()('project_status_mappings').insert([
+      { tenant: state.tenant, project_id: visibleProject, phase_id: null, project_status_mapping_id: defaultMapping,
+        status_id: status, is_standard: false, custom_name: 'Default status', is_visible: true },
+      { tenant: state.tenant, project_id: visibleProject, phase_id: siblingPhase, project_status_mapping_id: siblingMapping,
+        status_id: status, is_standard: false, custom_name: 'Sibling status', is_visible: true },
+    ]);
+    state.masks.set(visibleProject, ['tasks.*.description', 'wbs_code']);
+    const before = await trx()('project_tasks').where({ task_id: task }).first();
+    for (const invalidMapping of [defaultMapping, siblingMapping, mapping, randomUUID()]) {
+      expect(await moveTaskToPhase(task, visiblePhase, invalidMapping)).toMatchObject({ actionError: 'Target status not found' });
+      expect(await trx()('project_tasks').where({ task_id: task }).first()).toEqual(before);
+    }
+    expect(await moveTaskToPhase(task, visiblePhase, visibleMapping)).toMatchObject({
+      task_id: task, phase_id: visiblePhase, project_status_mapping_id: visibleMapping, description: null, wbs_code: null,
+    });
+    expect(await trx()('project_tasks').where({ task_id: task }).first()).toMatchObject({
+      phase_id: visiblePhase, project_status_mapping_id: visibleMapping, description: before.description, wbs_code: '2.1.2',
     });
   });
 
@@ -803,6 +838,44 @@ describe('project read repair on PostgreSQL', () => {
     await assertSuggestions();
     mask();
     expect(await findAllTagsByType(entityType)).toEqual(expect.arrayContaining([expect.objectContaining({ tag_text: 'Redacted only' })]));
+  });
+
+  it.each(['project', 'project_task'] as const)('keeps authorized %s references when inaccessible mappings coexist', async entityType => {
+    const [redacted, visible, denied] = entityType === 'project'
+      ? [project, visibleProject, deniedProject]
+      : [task, visibleTask, deniedTask];
+    const mixedReferences = [];
+    for (const [tagged_id, label] of [[redacted, 'Redacted'], [denied, 'Denied']] as const) {
+      for (const referenced of [false, true]) {
+        const tag_id = randomUUID();
+        const tag_text = `${label} ${referenced ? 'referenced' : 'mapping only'}`;
+        await trx()('tag_definitions').insert({ tenant: state.tenant, tag_id, tag_text, tagged_type: entityType });
+        await trx()('tag_mappings').insert({
+          tenant: state.tenant, tag_id, tagged_id, tagged_type: entityType, mapping_id: randomUUID(),
+        });
+        if (referenced) {
+          await trx()('tag_references').insert({ tenant: state.tenant, tag_id });
+          mixedReferences.push(expect.objectContaining({ tag_id, tag_text, tagged_id: '' }));
+        } else {
+          await trx()('tag_references').insert({ tenant: otherTenant, tag_id });
+        }
+      }
+    }
+
+    const readSuggestions = async () => {
+      const generic = await findAllTagsByType(entityType);
+      expect(Array.isArray(generic)).toBe(true);
+      if (entityType === 'project') expect(await getAuthorizedProjectTagSuggestions()).toEqual(generic);
+      return generic;
+    };
+
+    mask('tags');
+    const unrestrictedTagScope = await readSuggestions();
+    expect(unrestrictedTagScope).toEqual(expect.arrayContaining(mixedReferences));
+    expect(JSON.stringify(unrestrictedTagScope)).not.toMatch(/mapping only/);
+
+    state.seatTagScope = [visible, redacted];
+    expect(JSON.stringify(await readSuggestions())).not.toMatch(/referenced|mapping only/);
   });
 
   it.each([

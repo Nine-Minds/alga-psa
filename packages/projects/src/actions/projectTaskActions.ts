@@ -2130,97 +2130,44 @@ export const moveTaskToPhase = withAuth(async (
                 }
             }
 
-            // Get the current phase to check if this is a cross-project move
-            const currentPhase = await ProjectModel.getPhaseById(trx, tenant, existingTask.phase_id);
-            if (!currentPhase) {
-                throw new Error('Current phase not found');
-            }
-
-            // Always use the provided status mapping ID if it exists
-            let finalStatusMappingId = newStatusMappingId || existingTask.project_status_mapping_id;
-
-            // Preserve the existing cross-project remapping behavior.
-            // Same-project phase-aware remapping is handled in the branch below.
-            if (currentPhase.project_id !== newPhase.project_id && !newStatusMappingId) {
-                // Get current status mapping
-                const currentMapping = await ProjectModel.getProjectStatusMapping(trx, tenant, existingTask.project_status_mapping_id);
-                if (!currentMapping) {
-                    throw new Error('Current status mapping not found');
-                }
-
-                // Get all status mappings for the new project
-                const newProjectMappings = await ProjectModel.getProjectStatusMappings(trx, tenant, newPhase.project_id);
-
-                // If no mappings exist in the target project, create default ones
-                if (!newProjectMappings || newProjectMappings.length === 0) {
-                    const standardStatuses = await ProjectModel.getStandardStatusesByType(trx, tenant, 'project_task');
-                    for (const status of standardStatuses) {
-                        await ProjectModel.addProjectStatusMapping(trx, tenant, newPhase.project_id, {
-                            standard_status_id: status.standard_status_id,
-                            is_standard: true,
-                            custom_name: null,
-                            display_order: status.display_order,
-                            is_visible: true,
-                        });
+            const crossProject = sourceProjectId !== newPhase.project_id;
+            let finalStatusMappingId = existingTask.project_status_mapping_id;
+            if (newStatusMappingId !== undefined || existingTask.phase_id !== newPhaseId) {
+                let targetPhaseMappings = await getEffectiveProjectStatusMappings(trx, tenant, newPhase.project_id, newPhaseId);
+                if (newStatusMappingId !== undefined) {
+                    if (!targetPhaseMappings.some(mapping => mapping.project_status_mapping_id === newStatusMappingId)) {
+                        throw new Error('Target status not found');
                     }
-                    // Fetch the newly created mappings
-                    const updatedMappings = await ProjectModel.getProjectStatusMappings(trx, tenant, newPhase.project_id);
-                    if (!updatedMappings || updatedMappings.length === 0) {
-                        throw new Error('Default project status mapping creation produced no mappings for the target project.');
-                    }
-                    finalStatusMappingId = updatedMappings[0].project_status_mapping_id;
+                    finalStatusMappingId = newStatusMappingId;
                 } else {
-                    let equivalentMapping: IProjectStatusMapping | undefined;
+                    const currentMapping = await getProjectStatusMappingDetails(trx, tenant, existingTask.project_status_mapping_id);
+                    if (!currentMapping) throw new Error('Current status mapping not found');
 
-                    if (currentMapping.is_standard && currentMapping.standard_status_id) {
-                        // If it's a standard status, find mapping with same standard_status_id
-                        equivalentMapping = newProjectMappings.find(m =>
-                            m.is_standard && m.standard_status_id === currentMapping.standard_status_id
-                        );
-                    } else if (currentMapping.status_id) {
-                        // For custom status, try to match by custom name
-                        const currentStatus = await ProjectModel.getCustomStatus(trx, tenant, currentMapping.status_id);
-                        if (currentStatus) {
-                            equivalentMapping = newProjectMappings.find(m =>
-                                !m.is_standard && m.custom_name === currentMapping.custom_name
-                            );
+                    // Bootstrap project defaults only when the destination phase has no effective statuses.
+                    if (crossProject && targetPhaseMappings.length === 0) {
+                        const standardStatuses = await ProjectModel.getStandardStatusesByType(trx, tenant, 'project_task');
+                        for (const status of standardStatuses) {
+                            await ProjectModel.addProjectStatusMapping(trx, tenant, newPhase.project_id, {
+                                standard_status_id: status.standard_status_id,
+                                is_standard: true,
+                                custom_name: null,
+                                display_order: status.display_order,
+                                is_visible: true,
+                            });
                         }
+                        targetPhaseMappings = await getEffectiveProjectStatusMappings(trx, tenant, newPhase.project_id, newPhaseId);
                     }
 
-                    if (!equivalentMapping) {
-                        // If no equivalent found, use first available status
-                        equivalentMapping = newProjectMappings[0];
-                    }
-
-                    if (!equivalentMapping) {
-                        throw new Error('No valid status mapping found in target project');
-                    }
-
-                    finalStatusMappingId = equivalentMapping.project_status_mapping_id;
+                    const resolvedMapping = crossProject
+                        ? targetPhaseMappings.find(mapping => currentMapping.is_standard
+                            ? mapping.is_standard && currentMapping.standard_status_id != null
+                                && mapping.standard_status_id === currentMapping.standard_status_id
+                            : !mapping.is_standard && mapping.status_name === currentMapping.status_name
+                        ) ?? targetPhaseMappings[0]
+                        : resolveSameProjectTargetStatusMapping(currentMapping, targetPhaseMappings);
+                    if (!resolvedMapping) throw new Error('No valid status mappings found in target phase');
+                    finalStatusMappingId = resolvedMapping.project_status_mapping_id;
                 }
-            } else if (currentPhase.project_id === newPhase.project_id && currentPhase.phase_id !== newPhase.phase_id && !newStatusMappingId) {
-                const currentMapping = await getProjectStatusMappingDetails(trx, tenant, existingTask.project_status_mapping_id);
-                if (!currentMapping) {
-                    throw new Error('Current status mapping not found');
-                }
-
-                const targetPhaseMappings = await getEffectiveProjectStatusMappings(
-                    trx,
-                    tenant,
-                    newPhase.project_id,
-                    newPhase.phase_id
-                );
-
-                if (targetPhaseMappings.length === 0) {
-                    throw new Error('No valid status mappings found in target phase');
-                }
-
-                const resolvedMapping = resolveSameProjectTargetStatusMapping(currentMapping, targetPhaseMappings);
-                if (!resolvedMapping) {
-                    throw new Error('No valid status mappings found in target phase');
-                }
-
-                finalStatusMappingId = resolvedMapping.project_status_mapping_id;
             }
 
             // Generate new WBS code for the task
@@ -2285,7 +2232,7 @@ export const moveTaskToPhase = withAuth(async (
                 });
 
             // If this is a cross-project move, update ticket links
-            if (currentPhase.project_id !== newPhase.project_id) {
+            if (crossProject) {
                 const ticketLinks = await ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId);
                 for (const link of ticketLinks) {
                     await ProjectTaskModel.updateTaskTicketLink(trx, tenant, link.link_id, {

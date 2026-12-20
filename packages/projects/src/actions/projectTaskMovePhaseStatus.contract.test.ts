@@ -23,11 +23,9 @@ describe('cross-phase task movement status contracts', () => {
     expect(source).toContain('const firstOpenMapping = targetMappings.find((mapping) => !mapping.is_closed);');
     expect(source).toContain('const firstClosedMapping = targetMappings.find((mapping) => mapping.is_closed);');
     expect(source).toContain('return targetMappings[0] ?? null;');
-    expect(source).toContain('const targetPhaseMappings = await getEffectiveProjectStatusMappings(');
-    expect(source).toContain('newPhase.project_id,');
-    expect(source).toContain('newPhase.phase_id');
+    expect(source).toContain('let targetPhaseMappings = await getEffectiveProjectStatusMappings(trx, tenant, newPhase.project_id, newPhaseId);');
     expect(source).toContain(
-      'const resolvedMapping = resolveSameProjectTargetStatusMapping(currentMapping, targetPhaseMappings);'
+      ': resolveSameProjectTargetStatusMapping(currentMapping, targetPhaseMappings);'
     );
   });
 
@@ -37,16 +35,10 @@ describe('cross-phase task movement status contracts', () => {
     expect(source).toContain('return firstClosedMapping;');
   });
 
-  it('T030/T031: cross-project remapping remains separate from same-project phase remapping', () => {
+  it('validates explicit destination statuses against the same effective mappings used for implicit moves', () => {
     expect(source).toContain(
-      'if (currentPhase.project_id !== newPhase.project_id && !newStatusMappingId) {'
+      'if (!targetPhaseMappings.some(mapping => mapping.project_status_mapping_id === newStatusMappingId)) {'
     );
-    expect(source).toContain('// Preserve the existing cross-project remapping behavior.');
-    expect(source).toContain(
-      '} else if (currentPhase.project_id === newPhase.project_id && currentPhase.phase_id !== newPhase.phase_id && !newStatusMappingId) {'
-    );
-    expect(source).toContain(
-      'const newProjectMappings = await ProjectModel.getProjectStatusMappings(trx, tenant, newPhase.project_id);'
-    );
+    expect(source).toContain('if (crossProject && targetPhaseMappings.length === 0) {');
   });
 });

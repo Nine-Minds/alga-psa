@@ -948,12 +948,18 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
           .filter((mapping) => readableIds.has(mapping.tagged_id))
           .map((mapping) => mapping.tag_id));
 
-        // Unmapped definitions are independently usable by governed seats. For other callers
-        // the existing definition query already requires a readable reference or mapping.
-        const mappedDefinitionIds = new Set(await allMappings.distinct().pluck<string[]>('tm.tag_id'));
+        // References independently qualify definitions for callers with tenant-wide tag read.
+        // A narrowed reader still needs a readable mapping, or the governed unmapped allowance.
+        const referencedDefinitionIds = new Set(readScope ? [] : await scopedDb.table('tag_references')
+          .whereIn('tag_id', definitionIds)
+          .distinct()
+          .pluck<string[]>('tag_id'));
+        const mappedDefinitionIds = new Set(seatChoices ? await allMappings.distinct().pluck<string[]>('tm.tag_id') : []);
         const visibleTexts = new Set<string>();
         visibleDefinitions = definitions.filter((definition: { tag_id: string; tag_text: string }) => {
-          const visible = visibleDefinitionIds.has(definition.tag_id) || !mappedDefinitionIds.has(definition.tag_id);
+          const visible = visibleDefinitionIds.has(definition.tag_id)
+            || referencedDefinitionIds.has(definition.tag_id)
+            || (seatChoices && !mappedDefinitionIds.has(definition.tag_id));
           if (!visible || visibleTexts.has(definition.tag_text)) return false;
           visibleTexts.add(definition.tag_text);
           return true;
