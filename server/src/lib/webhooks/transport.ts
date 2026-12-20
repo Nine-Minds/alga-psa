@@ -29,6 +29,8 @@ export interface TransportRequest {
   headers: Record<string, string>;
   body: string | undefined;
   verifySsl: boolean;
+  /** MCP callbacks must never inherit local development exceptions or follow redirects. */
+  strictCallback?: boolean;
   signal: AbortSignal;
 }
 
@@ -88,10 +90,14 @@ export async function sendWithValidatedRedirects(
   request: TransportRequest,
   isAddressAllowed: AddressPolicy = isGlobalUnicastAddress,
 ): Promise<TransportResponse> {
-  const allowPrivate = isPrivateWebhookTargetAllowed();
+  const allowPrivate = !request.strictCallback && isPrivateWebhookTargetAllowed();
   const policy: AddressPolicy = allowPrivate ? () => true : isAddressAllowed;
 
   let current = new URL(request.url);
+  if (request.strictCallback && (current.protocol !== 'https:' || !request.verifySsl ||
+    current.username || current.password || current.hash)) {
+    throw new UnsafeWebhookTargetError('Invalid HTTPS callback');
+  }
   let method = request.method;
   let body = request.body;
   let headers = { ...request.headers };
@@ -142,6 +148,7 @@ export async function sendWithValidatedRedirects(
 
       await response.body?.cancel().catch(() => undefined);
 
+      if (request.strictCallback) throw new WebhookRedirectError('Callback redirects are forbidden');
       if (hop >= MAX_REDIRECT_HOPS) {
         throw new WebhookRedirectError(`Webhook target exceeded ${MAX_REDIRECT_HOPS} redirects`);
       }

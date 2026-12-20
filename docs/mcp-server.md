@@ -1,14 +1,15 @@
 # AlgaPSA MCP Server
 
 AlgaPSA exposes its functionality to AI agents over the **Model Context Protocol (MCP)**
-through a small, constant **3-tool** surface (progressive disclosure) rather than one tool
-per API endpoint:
+through four general tools. Clients with MCP Events support can also
+[subscribe to ticket events](mcp-events.md).
 
 | Tool | Purpose |
 |------|---------|
 | `search_api_registry` | Find the right API endpoint by natural-language query |
 | `search_business_data` | Find tenant records (tickets, clients, …), ACL-scoped |
 | `call_api_endpoint` | Execute a chosen endpoint |
+| `attach_file` | Attach a file to an Alga record |
 
 There are two delivery forms.
 
@@ -43,16 +44,22 @@ identity, RBAC, and an exportable audit trail. Pro-only.
 
 The admin UI (**Settings → MCP Server**) is available to all Pro tenants. The server endpoints (`POST /api/mcp`, `/.well-known/oauth-protected-resource`, and the `/api/v1/mcp/*` admin APIs) are live for any Pro instance regardless of whether agents have been provisioned.
 
-### Auth model — OAuth 2.1 resource server (IdP delegation)
+### Authentication
 
-AlgaPSA is an OAuth 2.1 **resource server** only; it does **not** issue tokens. Tokens come
+Interactive clients can sign in with Alga's OAuth authorization server and PKCE.
+The endpoint also accepts Alga API keys and JWTs for provisioned agents. Existing
+connections can discover ticket events without reauthorization.
+
+### Provisioned agents and IdP delegation
+
+For agent JWTs, tokens come
 from the **tenant's IdP** (Entra / Google / Keycloak). On an unauthenticated request the
 server returns `401` + `WWW-Authenticate` pointing at the Protected Resource Metadata
 (`/.well-known/oauth-protected-resource`, RFC 9728), which names the trusted IdP(s). The
 server validates the bearer JWT (issuer, audience/resource, signature via JWKS) and maps
 the configured **subject claim** to a provisioned agent.
 
-> **Requirement:** a remote MCP server needs the tenant to have an IdP that can issue tokens
+> Provisioned agents using JWTs need an IdP that can issue tokens
 > to a machine agent (client-credentials / service principal). A bare appliance with no IdP
 > can still run the free local connector.
 

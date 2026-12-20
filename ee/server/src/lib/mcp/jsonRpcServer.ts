@@ -1,3 +1,4 @@
+import type { Owner } from './events/protocol';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   runRegistrySearch,
@@ -198,7 +199,7 @@ async function handleOne(m: JsonRpcMessage, ctx: DispatchCtx): Promise<object | 
     case 'initialize':
       return rpcResult(id, {
         protocolVersion: (m.params?.protocolVersion as string) ?? PROTOCOL_VERSION,
-        capabilities: { tools: {} },
+        capabilities: { tools: {}, events: {} },
         serverInfo: { name: 'alga-psa', version: '0.1.0' },
         instructions: MCP_SERVER_INSTRUCTIONS,
       });
@@ -253,6 +254,7 @@ async function handleOne(m: JsonRpcMessage, ctx: DispatchCtx): Promise<object | 
 }
 
 interface ResolvedAuth {
+  owner: Owner;
   apiKey: string;
   agentId?: string;
   tenant?: string;
@@ -281,6 +283,7 @@ async function resolveAuth(
     if (!(await isGrantActive(claims.grantId))) {
       return { ok: false, status: 401, error: 'Authorization was revoked', wwwAuthenticate: true };
     }
+    const owner: Owner = { tenant: claims.tenant, userId: claims.userId, kind: 'oauth', connectionId: claims.grantId };
     let sessionKey: string;
     try {
       sessionKey = await mintUserSessionKey({ tenant: claims.tenant, userId: claims.userId });
@@ -290,7 +293,7 @@ async function resolveAuth(
       if (isApiCredentialsRefusedError(error)) return { ok: false, status: 403, error: error.message };
       throw error;
     }
-    return { ok: true, auth: { apiKey: sessionKey, tenant: claims.tenant } };
+    return { ok: true, auth: { apiKey: sessionKey, tenant: claims.tenant, owner } };
   }
 
   // (2) IdP-delegated agent JWT (legacy/unattended path — unchanged).
@@ -320,14 +323,19 @@ async function resolveAuth(
       }
       throw error;
     }
-    return { ok: true, auth: { apiKey: sessionKey, agentId: resolved.agent.agent_id, tenant: resolved.tenant } };
+    return { ok: true, auth: {
+      apiKey: sessionKey, agentId: resolved.agent.agent_id, tenant: resolved.tenant,
+      owner: { tenant: resolved.tenant, kind: 'agent', connectionId: resolved.agent.agent_id, userId: resolved.backingUserId! },
+    } };
   }
 
   const apiKey = xApiKey ?? bearer;
   if (!apiKey) return { ok: false, status: 401, error: 'Authentication required', wwwAuthenticate: true };
   const keyRecord = await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
   if (!keyRecord) return { ok: false, status: 401, error: 'Invalid or expired API key' };
-  return { ok: true, auth: { apiKey } };
+  return { ok: true, auth: { apiKey, tenant: keyRecord.tenant, owner: {
+    kind: 'api_key', tenant: keyRecord.tenant, connectionId: keyRecord.api_key_id, userId: keyRecord.user_id,
+  } } };
 }
 
 export async function handleMcpJsonRpc(req: NextRequest): Promise<NextResponse> {
@@ -365,6 +373,21 @@ export async function handleMcpJsonRpc(req: NextRequest): Promise<NextResponse> 
 
   const responses: object[] = [];
   for (const m of messages) {
+    if (typeof m?.method === 'string' && m.method.startsWith('events/')) {
+      const { handleEventRpc } = await import('./events/rpc');
+      const reply = await handleEventRpc(auth.owner, m);
+      responses.push(reply);
+      if (auth.agentId && auth.tenant) {
+        // Never audit callback URLs, signing secrets or client-provided arguments.
+        const ok = !('error' in reply);
+        await writeAgentAudit({
+          tenant: auth.tenant, agentId: auth.agentId, ok,
+          tool: ['events/list', 'events/subscribe', 'events/unsubscribe'].includes(m.method) ? m.method : 'events/unknown',
+          decision: ok ? 'allow' : reply.error.code === -32003 ? 'deny' : 'error',
+        });
+      }
+      continue;
+    }
     const r = await handleOne(m, ctx);
     if (r) responses.push(r);
   }

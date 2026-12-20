@@ -31,3 +31,26 @@ describe('webhook transport address policy', () => {
     },
   );
 });
+
+describe('strict callback delivery', () => {
+  it('rejects redirects without following even the same origin', async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 307, headers: { location: '/redirect' } }));
+    await expect(sendWithValidatedRedirects({ ...request('https://example.org/hook'), strictCallback: true }))
+      .rejects.toThrow('redirects are forbidden');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot use the private-target override or insecure TLS', async () => {
+    vi.stubEnv('WEBHOOK_SSRF_ALLOW_PRIVATE', 'true');
+    fetchMock.mockReset();
+    try {
+      for (const input of [request('https://127.0.0.1'), request('http://example.org'),
+        { ...request('https://example.org'), verifySsl: false }]) {
+        await expect(sendWithValidatedRedirects({ ...input, strictCallback: true }))
+          .rejects.toMatchObject({ name: 'UnsafeWebhookTargetError' });
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
+  });
+});

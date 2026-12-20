@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { ResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { loadConfig } from '../config';
@@ -33,7 +34,16 @@ beforeAll(async () => {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));
     };
-    if (url.pathname === '/api/v1/meta/mcp-registry') {
+    if (url.pathname === '/api/mcp' && req.headers['x-tenant-id'] === 'ee') {
+      let body = '';
+      req.on('data', chunk => { body += chunk; });
+      req.on('end', () => {
+        const { method, params } = JSON.parse(body);
+        const result = method === 'initialize' ? { capabilities: { events: {} } }
+          : { method, params };
+        json(200, { jsonrpc: '2.0', id: 1, result });
+      });
+    } else if (url.pathname === '/api/v1/meta/mcp-registry') {
       // Alga wraps responses in a { data: ... } envelope.
       json(200, { data: { edition: 'ce', count: REGISTRY_ENTRIES.length, entries: REGISTRY_ENTRIES } });
     } else if (url.pathname === '/api/v1/tickets') {
@@ -95,4 +105,23 @@ describe('E2E (T009, T012) — real HTTP instance + MCP protocol', () => {
   it('rejects a bad token at registry fetch with a clear auth error', async () => {
     await expect(connect('wrong-token')).rejects.toThrow(/Authentication failed|Failed to load the API registry/);
   });
+});
+
+it('relays MCP events only when the instance supports them', async () => {
+  const cfg = loadConfig({ ALGA_INSTANCE_URL: baseUrl, ALGA_API_TOKEN: TOKEN } as NodeJS.ProcessEnv);
+  expect(await new InstanceClient(cfg).supportsEvents()).toBe(false);
+  const client = new InstanceClient({ ...cfg, tenantId: 'ee' });
+  const supportsEvents = await client.supportsEvents();
+  const server = createServer({ registry: [], client, supportsEvents });
+  const [local, remote] = InMemoryTransport.createLinkedPair();
+  const sent = vi.spyOn(remote, 'send');
+  const mcp = new Client({ name: 'test', version: '1' }, { capabilities: {} });
+  await Promise.all([server.connect(remote), mcp.connect(local)]);
+  expect(sent.mock.calls[0][0]).toMatchObject({ result: { capabilities: { events: {}, tools: {} } } });
+  expect((await mcp.listTools()).tools.map(t => t.name)).toContain('call_api_endpoint');
+  for (const method of ['events/list', 'events/subscribe', 'events/unsubscribe']) {
+    const result = await mcp.request({ method, params: { name: 'ticket.created' } }, ResultSchema);
+    expect(result).toMatchObject({ method, params: { name: 'ticket.created' } });
+  }
+  await mcp.close();
 });

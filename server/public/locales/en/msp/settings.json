@@ -4858,6 +4858,28 @@
         "blocked": "Blocked"
       }
     },
+    "events": {
+      "title": "MCP event subscriptions",
+      "oauth": "OAuth",
+      "api_key": "API key",
+      "agent": "Agent",
+      "empty": "No subscriptions yet. Ask an event-capable MCP client to watch for customer replies on a support board.",
+      "error": "Could not update event subscriptions. Refresh to try again.",
+      "refresh": "Refresh",
+      "pause": "Pause",
+      "resume": "Resume",
+      "stop": "Stop",
+      "stopTitle": "Stop this subscription?",
+      "stopMessage": "This removes the callback and delivery history. Also stop monitoring in your MCP client to prevent automatic renewal.",
+      "expires": "Expires {{date}}",
+      "paused": "Paused",
+      "expired": "Expired",
+      "active": "Active",
+      "history": "Recent deliveries",
+      "attempts": "Attempts {{count}}",
+      "failed": "Failed",
+      "delivered": "Delivered"
+    },
     "connectedClients": {
       "title": "Connected MCP clients",
       "description": "Apps you've authorized to access AlgaPSA as you over MCP (e.g. Claude). Disconnect any you no longer use.",

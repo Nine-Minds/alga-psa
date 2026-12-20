@@ -1,5 +1,5 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { CallToolRequestSchema, ListToolsRequestSchema, McpError } from '@modelcontextprotocol/sdk/types.js';
 import {
   buildMetaToolDefinitions,
   ATTACH_FILE_TOOL,
@@ -23,6 +23,7 @@ export interface CreateServerOptions {
   client: InstanceClient;
   name?: string;
   version?: string;
+  supportsEvents?: boolean;
 }
 
 /**
@@ -33,10 +34,21 @@ export interface CreateServerOptions {
 export function createServer(opts: CreateServerOptions): Server {
   const server = new Server(
     { name: opts.name ?? 'alga-psa', version: opts.version ?? '0.1.0' },
-    { capabilities: { tools: {} }, instructions: MCP_SERVER_INSTRUCTIONS },
+    { capabilities: { tools: {}, ...(opts.supportsEvents && { events: {} }) }, instructions: MCP_SERVER_INSTRUCTIONS },
   );
 
   const tools = buildMetaToolDefinitions({ edition: 'ce' });
+
+  // The SDK does not yet have built-in request schemas for the draft methods.
+  // The authenticated remote server validates the event-specific parameters.
+  if (opts.supportsEvents) {
+    server.fallbackRequestHandler = async request => {
+      if (!['events/list', 'events/subscribe', 'events/unsubscribe'].includes(request.method)) {
+        throw new McpError(-32601, 'Method not found');
+      }
+      return opts.client.eventRpc(request.method, request.params ?? {});
+    };
+  }
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 

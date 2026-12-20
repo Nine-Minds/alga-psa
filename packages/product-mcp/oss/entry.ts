@@ -148,3 +148,7 @@ export async function listConnectedClients(
 export async function revokeGrant(_params: { tenant: string; userId: string; grantId?: string; clientId?: string }): Promise<number> {
   return 0;
 }
+export async function registerMcpEvents() {}
+export async function unregisterMcpEvents() {}
+export async function listSubscriptions(_tenant: string, _userId: string, _includeServices?: boolean) { return []; }
+export async function manageSubscription(_tenant: string, _userId: string, _id: string, _action: 'pause' | 'resume' | 'stop', _includeServices?: boolean) { return 0; }

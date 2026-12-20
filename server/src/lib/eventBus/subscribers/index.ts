@@ -1,3 +1,4 @@
+import { isEnterpriseEdition } from '../../features';
 import { registerTicketEmailSubscriber, unregisterTicketEmailSubscriber } from './ticketEmailSubscriber';
 import { registerTicketListChangeSubscriber, unregisterTicketListChangeSubscriber } from './ticketListChangeSubscriber';
 import { registerProjectEmailSubscriber, unregisterProjectEmailSubscriber } from './projectEmailSubscriber';
@@ -71,6 +72,9 @@ const REGISTRATIONS: SubscriberRegistration[] = [
   { name: 'hourBlockExpiring', register: registerHourBlockExpiringSubscriber },
   { name: 'ticketAutoCloseWarning', register: registerTicketAutoCloseWarningSubscriber },
   { name: 'webhook', register: registerWebhookSubscriber },
+  { name: 'mcpEvents', register: async () => {
+    if (isEnterpriseEdition()) await (await import('@product/mcp/entry')).registerMcpEvents();
+  } },
   { name: 'searchIndex', register: registerSearchIndexSubscriber },
   { name: 'inventoryNotification', register: registerInventoryNotificationSubscriber },
   { name: 'projectWebhook', register: registerProjectWebhookSubscriber },
@@ -110,6 +114,9 @@ const UNREGISTRATIONS: SubscriberRegistration[] = [
   { name: 'inboundQuarantineNotification', register: unregisterInboundQuarantineNotificationSubscriber },
   { name: 'workflowInAppNotification', register: unregisterWorkflowInAppNotificationSubscriber },
   { name: 'webhook', register: unregisterWebhookSubscriber },
+  { name: 'mcpEvents', register: async () => {
+    if (isEnterpriseEdition()) await (await import('@product/mcp/entry')).unregisterMcpEvents();
+  } },
   { name: 'searchIndex', register: unregisterSearchIndexSubscriber },
   { name: 'inventoryNotification', register: unregisterInventoryNotificationSubscriber },
   { name: 'projectWebhook', register: unregisterProjectWebhookSubscriber },

@@ -16,7 +16,8 @@ async function main(): Promise<void> {
   const registry = await client.fetchRegistry();
   log(`Loaded ${registry.length} endpoints. Starting stdio MCP server.`);
 
-  const server = createServer({ registry, client });
+  const supportsEvents = await client.supportsEvents();
+  const server = createServer({ registry, client, supportsEvents });
   await server.connect(new StdioServerTransport());
   log('Connected. Awaiting MCP requests on stdio.');
 }

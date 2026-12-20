@@ -8,6 +8,8 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { EditionGateError, getEditionGateResponse, isEditionGateError } from '@/lib/editionGating/client';
 import type { EditionGateResponseBody } from '@/lib/editionGating/types';
 
+import EventSubscriptions from './EventSubscriptions';
+
 interface Connection {
   grantId: string;
   clientId: string;
@@ -140,6 +142,7 @@ export default function ConnectedClientsCard({
             ))}
           </ul>
         )}
+        {!loading && !error && <EventSubscriptions />}
       </CardContent>
       <ConfirmationDialog
         id="mcp-disconnect-confirm"

@@ -1,3 +1,4 @@
+import { McpError } from '@modelcontextprotocol/sdk/types.js';
 import {
   buildRequest,
   type BuiltRequest,
@@ -48,6 +49,32 @@ export class InstanceClient {
       return await fetch(url, { ...init, signal: controller.signal });
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  /** Forward event RPCs to the configured instance. */
+  async eventRpc(method: string, params: unknown): Promise<Record<string, unknown>> {
+    const res = await this.fetchWithTimeout(this.config.instanceUrl + '/api/mcp', {
+      method: 'POST', redirect: 'error',
+      headers: { ...this.authHeaders(), 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    if (!res.ok) throw new McpError(-32603, 'MCP Events unavailable (HTTP ' + res.status + ')');
+    const body = await res.json() as { result?: Record<string, unknown>; error?: { code: number; message: string; data?: unknown } };
+    if (body.error) throw new McpError(body.error.code, body.error.message, body.error.data);
+    if (!body.result) throw new McpError(-32603, 'Invalid MCP response');
+    return body.result;
+  }
+
+  /** Older and Community servers still provide the ordinary local tools. */
+  async supportsEvents(): Promise<boolean> {
+    try {
+      const init = await this.eventRpc('initialize', {
+        protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'alga-mcp-connector', version: '0.1.0' },
+      });
+      return Boolean((init.capabilities as { events?: unknown } | undefined)?.events);
+    } catch {
+      return false;
     }
   }
 

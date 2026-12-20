@@ -9,7 +9,7 @@ human-in-the-loop.
 ## How it works — progressive disclosure
 
 Instead of exposing one tool per API endpoint (which would flood the model's
-context), the connector exposes **three constant meta-tools**, regardless of how
+context), the connector exposes **four general tools**, regardless of how
 large the AlgaPSA API is:
 
 | Tool | Purpose |
@@ -17,8 +17,18 @@ large the AlgaPSA API is:
 | `search_api_registry` | Find the right endpoint by natural-language query |
 | `search_business_data` | Find tenant records (tickets, clients, …), ACL-scoped |
 | `call_api_endpoint` | Execute a chosen endpoint by its registry id |
+| `attach_file` | Attach a file to an Alga record |
 
 The agent searches, reads the one schema it needs, then calls it.
+
+## Ticket events
+
+At startup the connector checks the instance's remote MCP capabilities. If the
+server advertises events, the connector forwards event discovery, subscription
+and cancellation over stdio. The remote server verifies and delivers webhooks under
+the configured API key. Clients need MCP Events support to subscribe. Restart
+the connector after upgrading the server. Older servers and CE instances keep
+the general tools. See the [ticket events guide](../../docs/mcp-events.md).
 
 ## Configuration
 
