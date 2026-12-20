@@ -1369,7 +1369,9 @@
       "settingsUpdate": "You do not have permission to update these settings.",
       "billingSegment": "Unauthorized to access that billing segment",
       "warrantyReport": "Permission denied: The warranty report is not enabled for your account",
-      "auditReport": "Permission denied: The site audit report is not enabled for your account"
+      "auditReport": "Permission denied: The site audit report is not enabled for your account",
+      "reports": "Unauthorized to view client portal reports",
+      "reportDisabled": "This report is not available in your portal"
     },
     "billing": {
       "quoteNotFound": "Quote not found or access denied",
@@ -1472,6 +1474,69 @@
         "result": "Result",
         "audited": "Audited"
       }
+    },
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—",
+      "durationMinutes": "{{minutes}}m",
+      "durationHoursMinutes": "{{hours}}h {{minutes}}m",
+      "durationHours": "{{hours}}h"
+    },
+    "range": {
+      "lastDays": "Last {{count}} days",
+      "from": "From date",
+      "to": "To date",
+      "errors": {
+        "malformed": "The custom date range could not be read. Pick both dates again.",
+        "backwards": "The end date is before the start date.",
+        "tooLong": "A custom date range can cover at most {{maxDays}} days.",
+        "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
+      }
+    },
+    "serviceSummary": {
+      "title": "Service summary",
+      "period": "{{start}} to {{end}}",
+      "sections": {
+        "tickets": "Support requests",
+        "sla": "Service levels",
+        "hours": "Hours by service",
+        "buckets": "Prepaid hours",
+        "projects": "Projects",
+        "csat": "Your feedback"
+      },
+      "metrics": {
+        "opened": "Opened",
+        "closed": "Closed",
+        "openAtEnd": "Still open",
+        "responseRate": "Response on time",
+        "resolutionRate": "Resolved on time",
+        "avgResponse": "Average response",
+        "avgResolution": "Average resolution",
+        "totalHours": "Total hours",
+        "billableHours": "Billable hours",
+        "projectsOpen": "Open projects",
+        "projectsCompleted": "Projects completed in period",
+        "csatPeriod": "Average rating",
+        "csatResponses": "Responses",
+        "csatAllTime": "All-time average"
+      },
+      "bucketLine": "{{used}} used of {{purchased}} — {{remaining}} remaining",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "No hours were logged in this period.",
+        "noBuckets": "You have no prepaid hour pools.",
+        "noProjects": "No projects in this period."
+      },
+      "omitted": "{{section}} is not included in this report.",
+      "hours": {
+        "noService": "Other work"
+      },
+      "description": "Support, service levels, hours and projects for your account.",
+      "noStatus": "No status",
+      "rollover": "Rolled over: {{hours}}",
+      "completedInPeriod": "Completed in period",
+      "periodUsageNote": "Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.",
+      "completionHistoryNote": "Completions use recorded status changes; older projects without history are excluded from the completion count."
     }
   }
 }

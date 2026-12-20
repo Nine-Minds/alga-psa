@@ -100,7 +100,7 @@ it('uploads each source file through the session client, then creates the job an
   });
 });
 
-it.each(['connectwise-psa-csv', 'mspmanager-odata'])('keeps %s upload selection when pull discovery fails', async sourceType => {
+it.each(['connectwise-psa-csv', 'mspmanager-odata', 'halopsa-rest'])('keeps %s upload selection when pull discovery fails', async sourceType => {
   uploads.capabilities.mockRejectedValueOnce(new Error('Pull runner unavailable'));
   storingFiles();
   const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'upload', state: 'uploaded' }) });
@@ -110,12 +110,13 @@ it.each(['connectwise-psa-csv', 'mspmanager-odata'])('keeps %s upload selection 
   selectSource(sourceType);
   fireEvent.click(await screen.findByText('Tickets and time entries only'));
   const connectWise = sourceType === 'connectwise-psa-csv';
-  chooseFiles(connectWise ? connectWiseFiles().slice(0, -1) : [new File(['data'], 'export.xlsx')]);
+  const halo = sourceType === 'halopsa-rest';
+  chooseFiles(connectWise ? connectWiseFiles().slice(0, -1) : halo ? [new File(['id'], 'Clients.csv')] : [new File(['data'], 'export.xlsx')]);
   fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
   await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
   const body = JSON.parse(fetch.mock.calls[0][1].body);
   expect(body.sourceType).toBe(sourceType);
-  expect(body.excludeRecordTypes.sort()).toEqual(connectWise
+  expect(body.excludeRecordTypes.sort()).toEqual(connectWise || halo
     ? ['assets', 'attachments', 'contracts', 'products'] : ['assets', 'attachments', 'contracts']);
 });
 
@@ -194,6 +195,43 @@ it('lets a prebuilt package past the conversion ceiling', async () => {
 
   await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-amp'));
   expect(uploads.upload).toHaveBeenCalledTimes(1);
+});
+
+it('uploads the files of a HaloPSA pull under their source account', async () => {
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-halo', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  expect(screen.getByRole('option', { name: 'HaloPSA' })).toBeInTheDocument();
+  selectSource('halopsa-rest');
+  expect(screen.getByText(/CSV files of one HaloPSA pull/)).toBeInTheDocument();
+  expect(screen.getByText(/Opportunities, quotes, orders, stock levels/)).toBeInTheDocument();
+  expect(screen.getByText(/every import from the same HaloPSA account/)).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/MSP Manager feed/);
+  // Stated once: by the selection, no longer by the omissions as well.
+  expect(screen.getAllByText(/inactive drafts\./)).toHaveLength(1);
+  expect(document.body.textContent!.match(/Contracts arrive as inactive drafts/g)).toHaveLength(1);
+  const type = (name: string) => document.getElementById(`amp-record-type-${name}`) as HTMLInputElement;
+  // An action is the comment and its time: comments go only after time does.
+  expect(type('ticket_comments')).toBeDisabled();
+  fireEvent.click(type('time_entries'));
+  expect(type('ticket_comments')).toBeEnabled();
+  fireEvent.click(type('ticket_comments'));
+  fireEvent.click(type('contracts'));
+  expect(document.body.textContent).not.toMatch(/Contracts arrive as inactive drafts|Map technicians to import/);
+  expect(screen.getByText(/omit files for excluded types/)).toBeInTheDocument();
+  expect(document.getElementById('amp-package-file-input')).toHaveAttribute('accept', '.csv');
+
+  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'halo-main' } });
+  chooseFiles(['Clients', 'Tickets'].map((name) => new File(['id'], `${name}.csv`, { type: 'text/csv' })));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-halo'));
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+    fileIds: ['file-1', 'file-2'], sourceType: 'halopsa-rest', sourceAccountKey: 'halo-main',
+    excludeRecordTypes: ['time_entries', 'ticket_comments', 'contracts'],
+  });
 });
 
 it('shows a localized refusal from the job endpoint without opening a job', async () => {

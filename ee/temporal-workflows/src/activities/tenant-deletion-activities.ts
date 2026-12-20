@@ -59,6 +59,11 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'marketplace_quantity_applications',
+  'marketplace_workflow_occurrences',
+  'marketplace_renewal_window_rules',
+  'marketplace_reconciliation_issue_history',
+  'marketplace_reconciliation_issues',
   'marketplace_contract_item_bindings',
   'marketplace_pricing_review_issues',
   'marketplace_pricing_publications',
@@ -229,6 +234,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'contract_line_block_issuances',
   // Time tracking. Notes are children of time_sheets and must be deleted first.
   'time_tracking_session_entries',
+  'comment_time_entries',
   'time_tracking_session_segments',
   'time_tracking_sessions',
   'time_entry_suggestion_dismissals',
@@ -352,6 +358,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'inbound_webhooks',
   'external_entity_mappings',
   'import_sources',
+  'report_schedule_runs',
+  'report_schedules',
   'recurring_ticket_client_assets',
   'recurring_ticket_occurrences',
   'recurring_ticket_definition_clients',
@@ -444,7 +452,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'usage_period_totals',
   'usage_measurement_revisions',
   'contract_line_unit_pricing_revision_history',
+  'contract_recurring_unit_adjustment_segments',
   'contract_recurring_unit_adjustments',
+  'contract_assignment_unit_pricing_revisions',
   'contract_line_unit_pricing_revisions',
   'billing_semantics_locks',
   'usage_tracking',

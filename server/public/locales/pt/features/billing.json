@@ -163,6 +163,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Todos os serviços",
+    "pool": "Pacote de horas",
     "title": "Horário de Atendimento",
     "remaining": "Horas restantes",
     "used": "Horas usadas",

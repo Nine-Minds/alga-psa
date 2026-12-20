@@ -43,7 +43,10 @@
       "openReport": "Bericht öffnen",
       "popOut": "In neuem Fenster öffnen",
       "refresh": "Aktualisieren",
-      "openOwningScreen": "Auf eigener Seite öffnen"
+      "openOwningScreen": "Auf eigener Seite öffnen",
+      "requiresTier": "Erfordert {{tier}}",
+      "comingSoon": "Demnächst",
+      "scheduleReport": "Planen"
     },
     "errors": {
       "loadReport": "Bericht konnte nicht geladen werden."
@@ -53,7 +56,7 @@
       "noOpenTicketsInRange": "Keine offenen Tickets in diesem Zeitraum.",
       "noDate": "Kein Datum",
       "notAvailable": "k. A.",
-      "noEmailChannels": "Es sind keine E-Mail-Kanaele konfiguriert.",
+      "noEmailChannels": "Es sind keine E-Mail-Kanäle konfiguriert.",
       "noCapacity": "nicht verfügbar – keine Kapazität festgelegt",
       "noEstimate": "nicht verfügbar – keine Schätzung festgelegt",
       "noOverruns": "Keine Aufgabe hat ihre Schätzung überschritten.",
@@ -76,7 +79,10 @@
       "warrantyAsOfToday": "Jedes verwaltete Gerät mit Garantiedatum, gemessen ab heute"
     },
     "units": {
-      "daysWithCount": "{{count}} Tage"
+      "daysWithCount": "{{count}} Tage",
+      "durationMinutes": "{{minutes}} Min.",
+      "durationHoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+      "durationHours": "{{hours}} Std."
     },
     "metrics": {
       "created": "Erstellt",
@@ -84,13 +90,14 @@
       "openNow": "Aktuell offen",
       "awaitingCustomer": "Wartet auf Kunde",
       "awaitingInternal": "Wartet intern",
+      "noResponseState": "Kein Antwortstatus",
       "under2Days": "Unter 2 Tage",
       "days2To7": "2 bis 7 Tage",
       "days8To30": "8 bis 30 Tage",
       "over30Days": "Über 30 Tage",
-      "activeChannels": "Aktive Kanaele",
-      "healthyChannels": "Gesunde Kanaele",
-      "problemChannels": "Kanaele mit Problemen",
+      "activeChannels": "Aktive Kanäle",
+      "healthyChannels": "Gesunde Kanäle",
+      "problemChannels": "Kanäle mit Problemen",
       "emailsProcessed": "Verarbeitete E-Mails",
       "ticketsFromEmail": "Tickets aus E-Mail",
       "failedEmails": "Fehlgeschlagene E-Mails",
@@ -100,15 +107,15 @@
       "billableHours": "Abrechenbare Stunden",
       "nonBillableHours": "Nicht abrechenbare Stunden",
       "billablePercent": "Abrechenbar %",
-      "timeEntries": "Zeiteintraege",
-      "activeContracts": "Aktive Vertraege",
+      "timeEntries": "Zeiteinträge",
+      "activeContracts": "Aktive Verträge",
       "monthlyRecurring": "Monatlich wiederkehrend",
-      "renewalsDue": "Faellige Verlaengerungen",
+      "renewalsDue": "Fällige Verlängerungen",
       "bucketUsedHours": "Genutzte Kontingentstunden",
-      "bucketOverageHours": "Kontingentueberziehung",
+      "bucketOverageHours": "Kontingentüberschreitung",
       "openAssigned": "Offen zugewiesen",
       "activeAssignees": "Aktive Bearbeiter",
-      "avgResolutionTime": "Durchschn. Loesungszeit",
+      "avgResolutionTime": "Durchschn. Lösungszeit",
       "workedHours": "Geleistete Stunden",
       "capacityHours": "Kapazitätsstunden",
       "utilization": "Auslastung",
@@ -133,12 +140,12 @@
       "responseOwnership": "Antwortzustand",
       "oldestOpenTickets": "Älteste offene Tickets",
       "emailProcessingStatus": "Verarbeitungsstatus",
-      "emailChannels": "E-Mail-Kanaele",
+      "emailChannels": "E-Mail-Kanäle",
       "timeByUser": "Zeit nach Benutzer",
       "billableHoursByService": "Abrechenbare Stunden nach Service",
-      "entriesByWorkType": "Eintraege nach Arbeitstyp",
-      "contractRevenue": "Vertragserloese",
-      "upcomingRenewals": "Anstehende Verlaengerungen",
+      "entriesByWorkType": "Einträge nach Arbeitstyp",
+      "contractRevenue": "Vertragserlöse",
+      "upcomingRenewals": "Anstehende Verlängerungen",
       "bucketUsage": "Kontingentnutzung",
       "performanceByAssignee": "Leistung nach Bearbeiter",
       "closedByAssignee": "Geschlossen nach Bearbeiter",
@@ -166,7 +173,7 @@
       },
       "emailChannelHealth": {
         "title": "E-Mail-Kanalstatus",
-        "description": "E-Mail-Eingangsvolumen, Geschwindigkeit der Ticketerstellung und Verbindungsstatus der Postfaecher."
+        "description": "E-Mail-Eingangsvolumen, Geschwindigkeit der Ticketerstellung und Verbindungsstatus der Postfächer."
       },
       "timeUtilization": {
         "title": "Zeitauslastung",
@@ -243,6 +250,10 @@
       "warrantyAging": {
         "title": "Garantiealterung",
         "description": "Verwaltete Geräte, gruppiert nach der verbleibenden Garantiedauer — von bereits abgelaufen bis 18 Monate."
+      },
+      "clientServiceSummary": {
+        "title": "Kundenleistungsübersicht",
+        "description": "Ein Kunde, ein Zeitraum: Tickets, Service-Level, Stunden, Guthaben, Projekte und Zufriedenheit – druckfertig für ein Review-Gespräch."
       }
     },
     "table": {
@@ -255,11 +266,11 @@
       "created": "Erstellt",
       "closed": "Geschlossen",
       "open": "Offen",
-      "avgResolution": "Durchschn. Loesung",
+      "avgResolution": "Durchschn. Lösungszeit",
       "user": "Benutzer",
       "totalHours": "Gesamtstunden",
       "billableHours": "Abrechenbare Stunden",
-      "entries": "Eintraege",
+      "entries": "Einträge",
       "ticket": "Ticket",
       "entered": "Eingegeben",
       "age": "Alter",
@@ -322,7 +333,8 @@
       "success": "Erfolg",
       "failed": "Fehlgeschlagen",
       "partial": "Teilweise",
-      "processing": "In Verarbeitung"
+      "processing": "In Verarbeitung",
+      "skipped": "Übersprungen"
     },
     "search": {
       "placeholder": "Berichte suchen",
@@ -339,6 +351,9 @@
       "client": "Kunde",
       "pickClient": "Kunden auswählen",
       "chooseClientHint": "Wählen Sie einen Kunden, um die Ausgaben über seine Abrechnungsprofile zu vergleichen. Nur Kunden, die über mehr als ein Profil abgerechnet werden, haben etwas zu vergleichen."
+    },
+    "badges": {
+      "planned": "Geplant"
     },
     "warrantyAging": {
       "asOf": "Verbleibende Garantie zum {{date}}",
@@ -379,6 +394,81 @@
         "mobile_device": "Mobilgerät",
         "printer": "Drucker"
       }
+    },
+    "serviceSummary": {
+      "printTitle": "Leistungsübersicht – {{client}}",
+      "pickClient": "Kunde auswählen",
+      "pickClientHint": "Wählen Sie einen Kunden, um dessen Leistungsübersicht zu erstellen.",
+      "bucketLine": "{{used}} von {{purchased}} verbraucht, {{remaining}} übrig",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Service-Level",
+        "hours": "Geleistete Arbeit",
+        "buckets": "Vorausbezahlte Stunden",
+        "projects": "Projekte",
+        "csat": "Zufriedenheit"
+      },
+      "metrics": {
+        "ticketsOpened": "Eröffnete Tickets",
+        "ticketsClosed": "Geschlossene Tickets",
+        "ticketsOpenAtEnd": "Am Periodenende offen",
+        "responseMet": "Reaktionszeit erfüllt",
+        "resolutionMet": "Lösungszeit erfüllt",
+        "avgResponse": "Ø Reaktionszeit",
+        "avgResolution": "Ø Lösungszeit",
+        "projectsOpen": "Offene Projekte",
+        "projectsCompleted": "Im Zeitraum abgeschlossene Projekte",
+        "csatPeriod": "Zufriedenheit",
+        "csatResponses": "Antworten",
+        "csatAllTime": "Durchschnitt insgesamt",
+        "responseRate": "Reaktionsziel erfüllt (%)",
+        "resolutionRate": "Lösungsziel erfüllt (%)",
+        "avgResponseMinutes": "Durchschnittliche Reaktionszeit (Minuten)",
+        "avgResolutionMinutes": "Durchschnittliche Lösungszeit (Minuten)",
+        "responseMissed": "Reaktionsziel verfehlt",
+        "resolutionMissed": "Lösungsziel verfehlt",
+        "targetResponseMinutes": "Zielreaktionszeit (Minuten)",
+        "targetResolutionMinutes": "Ziellösungszeit (Minuten)",
+        "csatResponseRate": "Rücklaufquote (%)"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Titel",
+        "priority": "Priorität",
+        "status": "Status",
+        "opened": "Eröffnet",
+        "closed": "Geschlossen",
+        "project": "Projekt",
+        "start": "Beginn",
+        "end": "Frist",
+        "hoursVsBudget": "Stunden / Budget",
+        "pool": "Stundenkontingent",
+        "purchased": "Gekauft",
+        "used": "Verbraucht",
+        "rollover": "Übertragen",
+        "remaining": "Verbleibend",
+        "service": "Leistung",
+        "noService": "Sonstige Arbeiten",
+        "noStatus": "Kein Status",
+        "projectNumber": "Projektnummer",
+        "completedInPeriod": "Im Zeitraum abgeschlossen",
+        "actualHours": "Erfasste Stunden",
+        "budgetedHours": "Geplante Stunden",
+        "yes": "Ja",
+        "no": "Nein"
+      },
+      "empty": {
+        "noBuckets": "Dieser Kunde hat keine vorausbezahlten Stundenkontingente."
+      },
+      "omitted": {
+        "permission": "{{section}} wird nicht angezeigt: Ihre Rolle umfasst diese Daten nicht.",
+        "setting": "{{section}} wird nicht angezeigt: Es ist für diesen Bericht deaktiviert.",
+        "scope": "{{section}} wird nicht angezeigt: Sie sehen nur einen Teil der Datensätze dieses Kunden."
+      },
+      "incompleteUsage": "Ein Strich bedeutet, dass für die Berechnung dieses Werts zu wenige Nutzungsdaten vorliegen.",
+      "periodUsageNote": "Die Nutzung bezieht sich auf den ausgewählten Zeitraum. Kontingente basieren auf der aktuellen Vertragskonfiguration; verbleibende Stunden werden zum Ende des Zeitraums berechnet.",
+      "completionHistoryNote": "Abschlüsse basieren auf erfassten Statusänderungen. Ältere Projekte ohne Verlauf werden bei der Anzahl der Abschlüsse nicht berücksichtigt."
     }
   },
   "contractReports": {
@@ -462,7 +552,10 @@
       "neverExpires": "Nie",
       "adhocBlock": "Ad hoc",
       "remainingValue": "Restwert",
-      "validFrom": "Gültig ab"
+      "validFrom": "Gültig ab",
+      "billingBasis": "Abrechnungsgrundlage",
+      "fixedOnly": "Festpreis",
+      "fixedPlusVariableUsage": "Festpreis + variabler Verbrauch"
     },
     "statusValues": {
       "active": "Aktiv",
@@ -540,10 +633,10 @@
         "uncostedMinutes": "{{hours}} Stunden ohne Kostensatz",
         "unattributedMinutes": "{{hours}} nicht zugeordnete Stunden",
         "unapprovedMinutes": "{{hours}} nicht genehmigte Stunden enthalten",
-        "zeroDuration": "{{count}} Einträge ohne Dauer",
-        "uncostedMaterials": "{{count}} Materialien ohne Kostenangabe",
-        "unconvertedRevenue": "{{count}} nicht umgerechnete Umsatzzeilen",
-        "materialCurrencyMismatch": "{{count}} Währungsabweichungen bei Materialien"
+        "zeroDuration": "{{formattedCount}} Einträge ohne Dauer",
+        "uncostedMaterials": "{{formattedCount}} Materialien ohne Kostenangabe",
+        "unconvertedRevenue": "{{formattedCount}} nicht umgerechnete Umsatzzeilen",
+        "materialCurrencyMismatch": "{{formattedCount}} Währungsabweichungen bei Materialien"
       },
       "summary": {
         "revenue": "Umsatz",
@@ -564,7 +657,12 @@
         "ticketsDescription": "Arbeits- und Materialkosten, zugeordneter Umsatz und Marge auf Ticketebene."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket ohne Titel"
+        "untitledTicket": "Ticket ohne Titel",
+        "noClient": "Kein Kunde",
+        "unknownClient": "Unbekannter Kunde",
+        "adHocAgreement": "Ad hoc / manuell",
+        "unattributedAgreement": "Nicht zugeordnet",
+        "unknownAgreement": "Unbekannte Vereinbarung"
       },
       "print": {
         "dateRange": "{{start}} bis {{end}}",
@@ -680,7 +778,204 @@
         "productUnavailable": "Dieser Bericht ist in diesem Arbeitsbereich nicht verfügbar.",
         "planRequired": "Dieser Bericht ist in Ihrem aktuellen Tarif nicht enthalten.",
         "notPermitted": "Sie haben keine Berechtigung, diesen Bericht anzuzeigen."
-      }
+      },
+      "tierRequired": "Dieser Bericht erfordert den Tarif {{tierLabel}} oder höher."
+    }
+  },
+  "scheduledReports": {
+    "title": "Geplante Berichte",
+    "description": "Berichte, die regelmäßig per E-Mail verschickt werden. Jeder läuft mit den Rechten der Person, die ihn eingerichtet hat.",
+    "timezoneNote": "Die Zeiten des Rhythmus gelten in der Zeitzone des Arbeitsbereichs; Laufzeiten werden in Ihrer Zeitzone angezeigt.",
+    "loading": "Geplante Berichte werden geladen…",
+    "empty": "Noch nichts geplant. Nutzen Sie oben bei einem Bericht „Planen“.",
+    "never": "—",
+    "nextRun": "Nächster Lauf",
+    "lastRun": "Letzter Lauf",
+    "lastError": "Letzter Fehler",
+    "owner": "Eigentümer",
+    "recipientSkipped": "Ein Empfänger wurde übersprungen: {{reason}}",
+    "recipientFailed": "Zustellung an {{email}} fehlgeschlagen: {{reason}}",
+    "sendNowQueued": "Der Bericht wird jetzt verschickt.",
+    "deleteTitle": "Diesen geplanten Bericht löschen?",
+    "deleteMessage": "Er wird nicht mehr per E-Mail verschickt. Sein Ausführungsverlauf wird ebenfalls entfernt.",
+    "defaultName": "Übersicht: {{report}}",
+    "status": {
+      "active": "Aktiv",
+      "paused": "Pausiert"
+    },
+    "cadence": {
+      "weekly": "Wöchentlich",
+      "monthly": "Monatlich"
+    },
+    "cadenceSummary": {
+      "weekly": "Wöchentlich am {{day}} um {{time}}",
+      "monthly": "Monatlich ({{day}}) um {{time}}"
+    },
+    "monthDay": {
+      "last": "Letzter Tag des Monats"
+    },
+    "weekday": {
+      "monday": "Montag",
+      "tuesday": "Dienstag",
+      "wednesday": "Mittwoch",
+      "thursday": "Donnerstag",
+      "friday": "Freitag",
+      "saturday": "Samstag",
+      "sunday": "Sonntag"
+    },
+    "range": {
+      "last7Days": "Letzte 7 Tage",
+      "last30Days": "Letzte 30 Tage",
+      "last90Days": "Letzte 90 Tage",
+      "previousWeek": "Vorwoche",
+      "previousMonth": "Vormonat",
+      "monthToDate": "Laufender Monat"
+    },
+    "window": {
+      "month": "Monat {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Entwicklung ({{currency}})",
+      "closingBalance": "Schlussbestand ({{currency}})",
+      "spanningPeriods": "Bei Stundenkontingentzeiträumen über Monatsgrenzen hinweg wird der Verbrauch dem Monat zugeordnet, in dem der Zeitraum endet.",
+      "missingLinkage": "Guthabenstände, die von Buchungen betroffen sind, die keiner bestimmten Gutschrift zugeordnet werden können (fehlende Gutschriftzuordnung), werden mit ihrem aktuellen Restbetrag ausgewiesen."
+    },
+    "dialog": {
+      "createTitle": "Diesen Bericht planen",
+      "editTitle": "Geplanten Bericht bearbeiten",
+      "description": "Der Bericht wird als Anhang verschickt und mit Ihren eigenen Rechten erzeugt. Zeiten gelten in der Zeitzone des Arbeitsbereichs."
+    },
+    "fields": {
+      "name": "Name des Zeitplans",
+      "cadence": "Rhythmus",
+      "weekday": "Wochentag",
+      "monthDay": "Tag des Monats",
+      "sendTime": "Sendezeit",
+      "range": "Abgedeckter Zeitraum",
+      "noRange": "Dieser Bericht umfasst alle laufenden Arbeiten und hat keinen Zeitraum.",
+      "client": "Kunde",
+      "internalRecipients": "Interne Empfänger",
+      "internalRecipientsHint": "Nur Benutzer, die diesen Bericht selbst sehen dürfen, können hinzugefügt werden.",
+      "noEligibleUsers": "Kein Benutzer in diesem Arbeitsbereich darf diesen Bericht erhalten.",
+      "contactRecipients": "Kundenkontakte",
+      "noContacts": "Wählen Sie einen Kunden, um Kontakte auszuwählen.",
+      "contactsNotAllowed": "Dieser Bericht kann nicht mit Kundenkontakten geteilt werden.",
+      "formats": "Anhänge",
+      "includeLink": "Link zum Live-Bericht einfügen (nur interne Empfänger)",
+      "unavailableRecipient": "Nicht verfügbarer Empfänger ({{id}}) — zum Entfernen abwählen"
+    },
+    "actions": {
+      "save": "Zeitplan speichern",
+      "sendNow": "Jetzt senden",
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "edit": "Bearbeiten",
+      "delete": "Löschen"
+    },
+    "pausedReason": {
+      "manual": "Manuell pausiert",
+      "reportMissing": "Dieser Bericht kann nicht mehr per E-Mail versendet werden.",
+      "ownerMissing": "Der Eigentümer dieses Zeitplans existiert nicht mehr.",
+      "ownerInactive": "Der Eigentümer dieses Zeitplans wurde deaktiviert.",
+      "ownerLostPermission": "Der Eigentümer darf diesen Bericht nicht mehr lesen.",
+      "ownerLostClientAccess": "Der Eigentümer hat keinen Zugriff mehr auf die Kunden dieses Berichts.",
+      "tierNotIncluded": "Dieser Bericht ist im Tarif des Arbeitsbereichs nicht mehr enthalten.",
+      "productNotIncluded": "Dieser Bericht gehört nicht mehr zum Produkt des Arbeitsbereichs.",
+      "ownerRefusedMidRun": "Der Bericht ließ sich für seinen Eigentümer nicht ausführen, daher wurde nichts verschickt.",
+      "tooManyFailures": "Die Zustellung ist zu oft hintereinander fehlgeschlagen."
+    },
+    "errors": {
+      "loadFailed": "Geplante Berichte konnten nicht geladen werden.",
+      "saveFailed": "Der Zeitplan konnte nicht gespeichert werden.",
+      "recipientRefused": "Ein Empfänger kann diesen Bericht nicht erhalten: {{reason}}",
+      "notOwner": "Nur der Eigentümer des Zeitplans oder ein Administrator kann ihn ändern.",
+      "cannotRead": "Sie haben keine Berechtigung, Berichte anzuzeigen.",
+      "cannotCreate": "Sie haben keine Berechtigung, Berichte zu planen.",
+      "cannotUpdate": "Sie haben keine Berechtigung, Zeitpläne für Berichte zu ändern.",
+      "cannotDelete": "Sie haben keine Berechtigung, Zeitpläne für Berichte zu löschen.",
+      "notFound": "Dieser Zeitplan existiert nicht mehr.",
+      "notAvailable": "Dieser Zeitplan ist für Sie nicht verfügbar.",
+      "invalidPayload": "Dieser Zeitplan ist unvollständig: {{detail}}",
+      "unknownReport": "Dieser Bericht kann nicht geplant werden.",
+      "rangeNotOffered": "Für diesen Bericht kann kein Zeitraum angegeben werden.",
+      "rangeNotAccepted": "Dieser Bericht bietet diesen Zeitraum nicht an.",
+      "clientRequired": "Dieser Bericht betrifft einen einzelnen Kunden, daher muss ein Kunde ausgewählt werden.",
+      "clientNotAllowed": "Dieser Bericht umfasst den gesamten Arbeitsbereich; ein Kunde kann nicht ausgewählt werden.",
+      "invalidFields": "Prüfen Sie die Felder des Zeitplans und versuchen Sie es erneut.",
+      "actionFailed": "Die Aktion für den Zeitplan ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+    },
+    "accessRefusal": {
+      "notInternal": "Geplante Berichte sind nur für interne Benutzer.",
+      "inactive": "Dieser Benutzer ist deaktiviert.",
+      "missingPermission": "Dieser Benutzer darf diesen Bericht nicht lesen.",
+      "productNotIncluded": "Dieser Bericht gehört nicht zum Produkt des Arbeitsbereichs.",
+      "tierNotIncluded": "Dieser Bericht ist im Tarif des Arbeitsbereichs nicht enthalten.",
+      "clientNotInScope": "Dieser Kunde liegt außerhalb des Kundenbereichs dieses Benutzers.",
+      "clientNarrowedUser": "Dieser Bericht umfasst den gesamten Arbeitsbereich, der Kundenbereich dieses Benutzers jedoch nicht.",
+      "profilesRequired": "Für diesen Bericht sind zwei aktive Abrechnungsprofile erforderlich."
+    },
+    "recipientRefusal": {
+      "userMissing": "Dieser Benutzer existiert nicht mehr.",
+      "userNoEmail": "Dieser Benutzer hat keine E-Mail-Adresse.",
+      "contactMissing": "Dieser Kontakt existiert nicht mehr.",
+      "contactInactive": "Dieser Kontakt ist inaktiv.",
+      "contactEmailChanged": "Die E-Mail-Adresse des Kontakts hat sich geändert. Wählen Sie den Kontakt erneut aus.",
+      "contactNoEmail": "Dieser Kontakt hat keine E-Mail-Adresse.",
+      "contactOtherClient": "Dieser Kontakt gehört zu einem anderen Kunden als der Bericht.",
+      "notShareable": "Dieser Bericht kann nicht mit Kundenkontakten geteilt werden.",
+      "financialReport": "Ein Finanzbericht wird nie an Kundenkontakte gesendet.",
+      "notificationDisabled": "E-Mails für geplante Berichte sind für diesen Arbeitsbereich deaktiviert.",
+      "notificationOptedOut": "Dieser Empfänger hat E-Mails für geplante Berichte im Profil deaktiviert.",
+      "sendFailed": "Die Nachricht konnte nicht zugestellt werden."
+    },
+    "runError": {
+      "unknownReport": "Dieser Zeitplan verweist auf einen Bericht, der nicht mehr existiert ({{reportId}}).",
+      "ownerMissing": "Der Eigentümer dieses Zeitplans existiert nicht mehr.",
+      "ownerAccess": "Der Eigentümer des Zeitplans kann diesen Bericht nicht mehr ausführen: {{reason}}",
+      "noRunner": "Dieser Bericht kann noch nicht für den E-Mail-Versand erzeugt werden ({{reportId}}).",
+      "reportRefused": "Der Bericht ließ sich für seinen Eigentümer nicht ausführen: {{reason}}",
+      "noRecipients": "Kein Empfänger dieses Zeitplans darf ihn noch erhalten.",
+      "deliveryFailed": "Zustellung fehlgeschlagen: {{reason}}",
+      "unknownCause": "kein Grund angegeben",
+      "executionFailed": "Der geplante Bericht konnte nicht zugestellt werden. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator.",
+      "manualEnqueueFailed": "Der Bericht konnte nicht in die Warteschlange gestellt werden. Versuchen Sie es erneut.",
+      "enqueueFailed": "Der Bericht konnte nicht in die Warteschlange gestellt werden. Die Zustellung wird erneut versucht.",
+      "runMissing": "Die geplante Ausführung wurde nicht abgeschlossen. Möglicherweise haben einige oder alle Empfänger den Bericht nicht erhalten."
+    },
+    "rosterScope": {
+      "self": "Dieser Bericht umfasst nur die Arbeit des Eigentümers des Zeitplans.",
+      "managed": "Dieser Bericht umfasst den Eigentümer des Zeitplans und die von ihm geführten Personen."
+    },
+    "filters": {
+      "technicianId": "Techniker",
+      "templateId": "Umfragevorlage",
+      "compare": "Mit dem vorherigen Zeitraum vergleichen",
+      "boardIds": "Boards",
+      "categoryIds": "Kategorien",
+      "unavailable": "Nicht verfügbare Option ({{id}})"
+    },
+    "amountUnits": "Beträge sind in Währungsuntereinheiten angegeben (zum Beispiel Cent).",
+    "labels": {
+      "unknown": "Unbekannt",
+      "noPriority": "Keine Priorität",
+      "unassigned": "Nicht zugewiesen",
+      "noService": "Kein Dienst",
+      "noWorkType": "Kein Arbeitstyp",
+      "unknownUser": "Unbekannter Benutzer"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Projektaufgabe",
+      "non_billable_category": "Nicht abrechenbare Kategorie",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interaktion",
+      "appointment_request": "Terminanfrage",
+      "opportunity_step": "Verkaufschancen-Schritt",
+      "co_managed": "Co-Managed"
     }
   },
   "arAging": {

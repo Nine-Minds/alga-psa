@@ -289,16 +289,18 @@ export default function ClientCommandCenter({
 
   // Persistent entry points to the focus views customers did not find. Only
   // views that exist for this composition (AlgaDesk drops some) render.
-  const quickLinks = ([
+  const quickLinkCandidates: Array<{ key: string; id?: string; label: string; onClick: (() => void) | null }> = [
     { key: 'contacts', label: t('clientCommandCenter.quickLinks.contacts', { defaultValue: 'Contacts' }), onClick: focusOpener('contacts') },
     { key: 'assets', label: t('clientCommandCenter.quickLinks.assets', { defaultValue: 'Assets' }), onClick: focusOpener('assets') },
     { key: 'software', label: t('clientCommandCenter.quickLinks.software', { defaultValue: 'Software' }), onClick: focusOpener('software') },
-  ] as const).filter((link): link is typeof link & { onClick: () => void } => link.onClick !== null);
+    { key: 'opportunities', id: `${idPrefix}-open-opportunities`, label: t('clientDetails.opportunities', { defaultValue: 'Opportunities' }), onClick: focusOpener('opportunities') },
+  ];
+  const quickLinks = quickLinkCandidates.filter((link): link is typeof link & { onClick: () => void } => link.onClick !== null);
 
   return (
     <div id={`${idPrefix}-command-center`} className="min-w-0">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mb-3 text-sm text-[rgb(var(--color-text-600))]">
-        {identityItems.length > 0 && (
+      {identityItems.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mb-3 text-sm text-[rgb(var(--color-text-600))]">
           <span id={`${idPrefix}-identity`} className="contents">
             {identityItems.map((item) => item.href ? (
               <a
@@ -314,18 +316,8 @@ export default function ClientCommandCenter({
               <span key={item.key}>{item.text}</span>
             ))}
           </span>
-        )}
-        {tabIds.has('opportunities') && (
-          <button
-            id={`${idPrefix}-open-opportunities`}
-            type="button"
-            className="font-semibold text-primary-600 hover:text-primary-800 hover:underline"
-            onClick={() => openFocus('opportunities')}
-          >
-            {t('clientDetails.opportunities', { defaultValue: 'Opportunities' })}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {quickLinks.length > 0 && (
         <nav
@@ -336,7 +328,7 @@ export default function ClientCommandCenter({
           {quickLinks.map((link) => (
             <button
               key={link.key}
-              id={`${idPrefix}-quick-link-${link.key}`}
+              id={link.id ?? `${idPrefix}-quick-link-${link.key}`}
               type="button"
               onClick={link.onClick}
               className="rounded-full border border-[rgb(var(--color-border-200))] px-3 py-1 text-sm font-semibold text-primary-700 hover:bg-primary-50"
@@ -381,6 +373,7 @@ export default function ClientCommandCenter({
               onOpen={focusOpener('tickets')}
               onOpenTicket={(ticketId) => navigateToRef('ticket', ticketId)}
               onNewTicket={onNewTicket}
+              onOpenServiceSummary={tabIds.has('service-summary') ? focusOpener('service-summary') : null}
               className={SPAN_HERO}
               t={t}
             />

@@ -10,6 +10,7 @@ import {
 
 import { PriorityBoardTypeError } from '../lib/ticketFieldReferences';
 import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
+import { isCommentTimeEntryError } from '../lib/commentTimeEntryHooks';
 import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 
 export type TicketActionError = ActionMessageError | ActionPermissionError;
@@ -153,6 +154,10 @@ function ticketErrorCodeOf(error: unknown): TicketErrorCode | undefined {
 }
 
 export function ticketActionErrorFrom(error: unknown): TicketActionError | null {
+  if (isCommentTimeEntryError(error)) {
+    return error.expected;
+  }
+
   if (isAuthorizationThrow(error)) {
     const message = error instanceof Error ? error.message : String(error);
     return permissionError(message, /description.*image|image.*description/i.test(message) ? 'projects:errors.permissions.descriptionImages' : undefined);

@@ -163,6 +163,8 @@
     "status": "Stato"
   },
   "bucket": {
+    "allServices": "Tutti i servizi",
+    "pool": "Pacchetto ore",
     "title": "Banca ore servizio",
     "remaining": "Ore rimanenti",
     "used": "Ore utilizzate",

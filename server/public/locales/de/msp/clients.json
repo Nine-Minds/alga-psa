@@ -332,7 +332,8 @@
     },
     "audits": "Inventuren",
     "submitServiceRequest": "Serviceanfrage einreichen",
-    "editDetails": "Details bearbeiten"
+    "editDetails": "Details bearbeiten",
+    "serviceSummary": "Leistungsübersicht"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +464,8 @@
       "open": "offene Tickets",
       "overdue": "überfällig",
       "overdueTag": "überfällig",
-      "unassigned": "Nicht zugewiesen"
+      "unassigned": "Nicht zugewiesen",
+      "summaryLink": "Leistungsübersicht"
     },
     "sla": {
       "atRisk": "SLA gefährdet",

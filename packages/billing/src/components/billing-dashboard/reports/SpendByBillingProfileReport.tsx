@@ -1,5 +1,8 @@
 'use client';
 
+import { buildSpendByProfileCsv } from '../../../lib/SpendByBillingProfileReportCsv';
+export { buildSpendByProfileCsv } from '../../../lib/SpendByBillingProfileReportCsv';
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, ChevronDown, ChevronRight, Download, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -14,7 +17,7 @@ import { PrintableDocument } from '@alga-psa/ui/components/PrintableDocument';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { csvFilename, downloadCsv, type CsvDocument } from '@alga-psa/ui/lib/csv';
+import { downloadCsv } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -51,58 +54,12 @@ import { billingProfileSourceSentence } from '@alga-psa/ui/lib/billingProfileAtt
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-type Translator = ReturnType<typeof useTranslation>['t'];
-
-/**
- * The spend table as a document: a row per billing profile with its charges, net, tax and total, the
- * part that only landed there because nothing claimed it, and the prior period when the comparison is
- * on. Pure, so the export can be asserted without a browser.
- */
-export function buildSpendByProfileCsv(
-  result: SpendByProfileResult,
-  range: { start: string; end: string },
-  t: Translator,
-): CsvDocument {
-  const priorTotalByProfileId = new Map(
-    (result.comparison?.rows ?? []).map((row) => [row.billingProfileId, row.total] as const),
-  );
-
-  const headers = [
-    t('spendByProfile.columns.profile', { defaultValue: 'Billing profile' }),
-    t('spendByProfile.columns.charges', { defaultValue: 'Charges' }),
-    t('spendByProfile.columns.net', { defaultValue: 'Net' }),
-    t('spendByProfile.columns.tax', { defaultValue: 'Tax' }),
-    t('spendByProfile.columns.total', { defaultValue: 'Total' }),
-    t('spendByProfile.columns.unattributed', { defaultValue: 'Unattributed (fell back to default)' }),
-  ];
-  if (result.comparison) {
-    headers.push(t('spendByProfile.columns.priorTotal', { defaultValue: 'Prior period total' }));
-  }
-
-  const rows = result.rows.map((row) => {
-    const cells = [
-      row.profileName,
-      String(row.chargeCount),
-      (row.netAmount / 100).toFixed(2),
-      (row.taxAmount / 100).toFixed(2),
-      (row.total / 100).toFixed(2),
-      (row.clientDefaultFallbackAmount / 100).toFixed(2),
-    ];
-    if (result.comparison) {
-      cells.push(((priorTotalByProfileId.get(row.billingProfileId) ?? 0) / 100).toFixed(2));
-    }
-    return cells;
-  });
-
-  return {
-    filename: csvFilename(['spend-by-billing-profile', range.start, 'to', range.end]),
-    sections: [{ headers, rows }],
-  };
-}
 
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
 interface SpendByBillingProfileReportProps extends HostedReportProps {
+  initialCompare?: boolean;
+  onCompareChange?: (compare: boolean) => void;
   clientId: string;
 }
 
@@ -136,7 +93,7 @@ function precedingWindow(range: { start: string; end: string }): { start: string
   };
 }
 
-export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBillingProfileReportProps) {
+export function SpendByBillingProfileReport({ clientId, hostedRange, initialCompare = false, onCompareChange }: SpendByBillingProfileReportProps) {
   const { t } = useTranslation('msp/billing');
   const { formatCurrency, formatCalendarDate } = useFormatters();
   const {
@@ -157,7 +114,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
     [hostedRange?.from, hostedRange?.to, ownRange],
   );
   const setRange = setOwnRange;
-  const [compare, setCompare] = useState(false);
+  const [compare, setCompare] = useState(initialCompare);
   const [result, setResult] = useState<SpendByProfileResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -462,9 +419,10 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
           </>
           )}
           <SwitchWithLabel
+            id="spend-by-profile-compare"
             label={t('spendByProfile.comparePrevious', { defaultValue: 'Compare to previous period' })}
             checked={compare}
-            onCheckedChange={setCompare}
+            onCheckedChange={(value) => { setCompare(value); onCompareChange?.(value); }}
           />
           <Button id="refresh-spend-by-profile" variant="outline" onClick={() => void load()}>
             <RefreshCw className="mr-1 h-4 w-4" />

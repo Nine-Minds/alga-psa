@@ -76,6 +76,17 @@ import {
   type PricingPublicationAuthorization,
   type ReviewIssueScopeContext,
 } from './pricingPublicationContracts';
+import type {
+  MarketplaceIssueOpenedTransition,
+  MarketplaceIssueOpenedTransitionHook,
+} from './reconciliationIssueContracts';
+import type { MarketplaceReconciliationIssueRow } from './reconciliationIssueService';
+import {
+  findActiveBindingForContractItemScope,
+  findProtectedInvoicesForBindingPeriod,
+  recordProtectedPeriodCorrectionIssue,
+  type ProtectedInvoicePeriodMatch,
+} from './invoiceProtectionService';
 
 export const MARKETPLACE_PRICING_PUBLICATION_TABLES = {
   publications: 'marketplace_pricing_publications',
@@ -1886,6 +1897,10 @@ export interface ApplyContractItemPricingPublicationInput
   expectedPolicyVersionId?: string | null;
   expectedAssignmentId?: string | null;
   expectedDecisionFingerprint?: string | null;
+  /** Optional timestamp recorded on durable protected-period correction issues. */
+  occurredAt?: Date | string;
+  /** Optional S14 hook invoked inside trx if a protected-period correction issue opens/reopens. */
+  onIssueOpenedTransition?: MarketplaceIssueOpenedTransitionHook;
 }
 
 export interface ApplyContractItemPricingPublicationResult {
@@ -1910,6 +1925,8 @@ export interface ApplyContractItemPricingPublicationResult {
   readonly publication: MarketplacePricingPublicationRow | null;
   readonly revision: IContractLineUnitPricingRevision | null;
   readonly issues: MarketplacePricingReviewIssueRow[];
+  readonly correctionIssue?: MarketplaceReconciliationIssueRow | null;
+  readonly correctionIssueTransitions?: readonly MarketplaceIssueOpenedTransition[];
 }
 
 interface ContractItemTargetInspection {
@@ -3304,8 +3321,164 @@ export async function applyContractItemPricingPublication(
       }
     }
 
+    // Check for any protected (issued, paid, or exported) invoice covering
+    // resolvedEffectiveDate so late pricing/policy changes never mutate
+    // protected history and always record explicit original-charge references.
+    const clientContractRow = await tenantDb(trx, tenant)
+      .table('client_contracts')
+      .where({ client_contract_id: input.clientContractId })
+      .first<{ client_id: string } | undefined>('client_id');
+
+    let protectedMatches: ProtectedInvoicePeriodMatch[] = [];
+    if (clientContractRow && core.resolvedEffectiveDate) {
+      const [y, m, d] = core.resolvedEffectiveDate.split('-').map(Number);
+      const nextDay = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+      protectedMatches = await findProtectedInvoicesForBindingPeriod(trx, tenant, {
+        clientId: clientContractRow.client_id,
+        clientContractId: input.clientContractId,
+        contractLineId: input.contractLineId,
+        serviceId: input.serviceId,
+        configId: core.configId,
+        periodStartDate: core.resolvedEffectiveDate,
+        periodEndDate: nextDay,
+      });
+    }
+
+    if (protectedMatches.length > 0) {
+      const hasProtectedReviewIssue = blockingDrafts.some(
+        (d) => d.issueCode === 'billed_period_protected'
+      );
+      const protectedSummaryRefs = protectedMatches.map((m) => ({
+        invoice: m.invoice,
+        originalCharges: m.originalCharges,
+        settledAdjustmentIds: m.settledAdjustmentIds,
+      }));
+      if (hasProtectedReviewIssue) {
+        for (let i = 0; i < blockingDrafts.length; i += 1) {
+          if (blockingDrafts[i].issueCode === 'billed_period_protected') {
+            blockingDrafts[i] = {
+              ...blockingDrafts[i],
+              details: {
+                ...blockingDrafts[i].details,
+                protectedInvoices: protectedSummaryRefs,
+              },
+            };
+          }
+        }
+      } else {
+        const primary = protectedMatches[0];
+        blockingDrafts.unshift(
+          buildReviewIssueDraft(enrichedContext, {
+            issueCode: 'billed_period_protected',
+            summary: `Effective date ${core.resolvedEffectiveDate} is covered by protected ${primary.invoice.protectionReason} invoice ${primary.invoice.invoiceNumber ?? primary.invoice.invoiceId}.`,
+            remediationGuidance:
+              'Protected invoice history cannot be mutated. Advance the repricing boundary or issue an authorized credit note / separate adjustment referencing the original invoice charges.',
+            conflictingEntityType: 'service_period',
+            conflictingEntityId: primary.invoice.invoiceId,
+            details: {
+              resolvedEffectiveDate: core.resolvedEffectiveDate,
+              contractLineId: input.contractLineId,
+              sellUnitRateMinorUnits: core.sellUnitRateMinorUnits,
+              protectedInvoices: protectedSummaryRefs,
+            },
+          })
+        );
+      }
+    }
+
     if (blockingDrafts.length > 0) {
       const persistedIssues = await persistIssueDrafts(trx, tenant, blockingDrafts);
+      let correctionIssue: MarketplaceReconciliationIssueRow | null = null;
+      const correctionIssueTransitions: MarketplaceIssueOpenedTransition[] = [];
+
+      // When S8/S9 marketplace tables exist and an active binding covers this
+      // item, also record the explicit durable correction issue with original-
+      // charge references in `marketplace_reconciliation_issues`.
+      if (
+        protectedMatches.length > 0 &&
+        clientContractRow &&
+        core.resolvedEffectiveDate &&
+        (await trx.schema.hasTable('marketplace_contract_item_bindings')) &&
+        (await trx.schema.hasTable('marketplace_reconciliation_issues'))
+      ) {
+        const binding = await findActiveBindingForContractItemScope(trx, tenant, {
+          clientContractId: input.clientContractId,
+          contractLineId: input.contractLineId,
+          serviceId: input.serviceId,
+          configId: core.configId,
+          asOfDate: core.resolvedEffectiveDate,
+        });
+        if (binding) {
+          for (const match of protectedMatches) {
+            const pStart =
+              match.invoice.billingPeriodStart ??
+              match.originalCharges[0]?.servicePeriodStart ??
+              core.resolvedEffectiveDate;
+            const rawEnd =
+              match.invoice.billingPeriodEnd ??
+              match.originalCharges[0]?.servicePeriodEnd ??
+              null;
+            let pEnd: string;
+            if (rawEnd && rawEnd > pStart) {
+              pEnd = rawEnd;
+            } else {
+              const [y, m, d] = pStart.split('-').map(Number);
+              pEnd = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+            }
+            const originalRate = match.effectiveBilledUnitRateMinorUnits;
+            const proposedRate = core.sellUnitRateMinorUnits;
+            const rateDelta =
+              originalRate != null && proposedRate != null
+                ? proposedRate - originalRate
+                : null;
+            const billedQty = match.totalBilledQuantity ?? core.standingQuantity;
+            const estimatedAmountDelta =
+              rateDelta != null && billedQty != null ? rateDelta * billedQty : null;
+
+            const recorded = await recordProtectedPeriodCorrectionIssue(trx, tenant, {
+              binding,
+              clientId: clientContractRow.client_id,
+              configId: core.configId,
+              periodStart: `${pStart}T00:00:00.000Z`,
+              periodEnd: `${pEnd}T00:00:00.000Z`,
+              correctionKind: 'late_pricing_change',
+              protectedMatch: match,
+              delta: {
+                originalBilledQuantity: billedQty,
+                proposedQuantity: billedQty,
+                quantityDelta: 0,
+                originalUnitRateMinorUnits: originalRate,
+                proposedUnitRateMinorUnits: proposedRate,
+                unitRateDeltaMinorUnits: rateDelta,
+                estimatedAmountDeltaMinorUnits: estimatedAmountDelta,
+                currencyCode: core.currencyCode ?? match.invoice.currencyCode,
+              },
+              sourceEvidence: {
+                observationIds: core.evaluation.costBasis?.costEntry.observation_id
+                  ? [core.evaluation.costBasis.costEntry.observation_id]
+                  : [],
+                shareIds: [],
+                costEntryId: core.evaluation.costBasis?.costEntry.cost_entry_id ?? null,
+                supplierOfferId: core.evaluation.costBasis?.offer.supplier_offer_id ?? null,
+                policyId: core.evaluation.policy?.policy_id ?? null,
+                policyVersionId: core.evaluation.policyVersion?.policy_version_id ?? null,
+                decisionId: decision.decision_id,
+                evidenceRefs: core.evaluation.costBasis?.costEntry.source_evidence_ref
+                  ? [core.evaluation.costBasis.costEntry.source_evidence_ref]
+                  : [],
+              },
+              occurredAt: input.occurredAt,
+              actor: input.authorization.actorUserId ?? 'marketplace-pricing-publication',
+              onIssueOpenedTransition: input.onIssueOpenedTransition,
+            });
+            if (!correctionIssue) correctionIssue = recorded.issue;
+            if (recorded.openedTransition) {
+              correctionIssueTransitions.push(recorded.openedTransition);
+            }
+          }
+        }
+      }
+
       return {
         status: 'blocked',
         alreadyApplied: false,
@@ -3323,6 +3496,8 @@ export async function applyContractItemPricingPublication(
         publication: null,
         revision: null,
         issues: persistedIssues,
+        correctionIssue,
+        correctionIssueTransitions,
       };
     }
 

@@ -12,6 +12,11 @@ export function normalizeContactCsvEmailValue(value: string | null | undefined):
   return trimmedValue ? trimmedValue : null;
 }
 
+/** The distinct addresses of a list, normalized, without blanks. */
+export function normalizeContactCsvEmailList(values: Array<string | null | undefined>): string[] {
+  return [...new Set(values.map(normalizeContactCsvEmailValue).filter((value): value is string => Boolean(value)))];
+}
+
 export function isValidContactCsvEmailValue(value: string | null | undefined): boolean {
   const normalizedValue = normalizeContactCsvEmailValue(value);
   return Boolean(normalizedValue && EMAIL_REGEX.test(normalizedValue));

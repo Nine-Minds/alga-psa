@@ -360,6 +360,44 @@ it, so turning it on for a tenant affects ticket conversations only.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true, served: false`).
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
 
+### 17. `marketplace-core`
+Controls user-facing discovery and rollout of the Marketplace & Subscription Core capabilities in Enterprise Edition (Pro), covering Workflow Designer and Events Catalog triggers for marketplace reconciliation issues (S14) and subscription renewal/cancellation lead windows (S15).
+
+**Affected Areas:**
+- **Workflow Designer & Events Catalog (`ee/packages/workflows`):**
+  - Event trigger selector (`listEventCatalogOptionsV2Action`, `WorkflowDesigner`, `CreateWorkflowFromTicketDialog`, `/api/workflow/registry/events`)
+  - Events Catalog listing & category filter (`listEventCatalogWithMetricsAction`, `listEventCatalogCategoriesV2Action`, `EventsCatalogV2`)
+  - Schema registry listing & event trigger builder (`listSchemaRegistryRefsAction`, `buildTriggerForCatalogEvent`, `createWorkflowFromEventAction`)
+  - Workflow Run Dialog event selector (`getEventCatalogEntries`, `getEventCatalogEntryById`, `getEventCatalogEntryByEventType`, `WorkflowRunDialog`)
+
+**Behavior:**
+- Default is off (`'marketplace-core': false` in `DEFAULT_BOOLEAN_FLAGS`).
+- Bootstrapped server-side in `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts` via `evaluateFeatureFlag('marketplace-core', { tenantId })` so `FEATURE_FLAG_TENANTS__MARKETPLACE_CORE`, `DISABLE_FEATURE_FLAGS`, and PostHog tenant targeting take effect on first paint without rebuilding the client bundle, while `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-core:true` also works for local development and QA.
+- **When disabled (default):** Both `MARKETPLACE_ISSUE_OPENED` (`payload.MarketplaceIssueOpened.v1`) and `MARKETPLACE_RENEWAL_WINDOW_DUE` (`payload.MarketplaceRenewalWindowDue.v1`) are completely omitted from Workflow Designer trigger selectors, Events Catalog listings and categories, Schema Registry ref listings, and the Workflow Run Dialog event selector; attempting to build or attach a trigger from the catalog for either event rejects it as unknown. Existing workflows and all non-marketplace catalog events behave identically to prior releases.
+- **When enabled:** Both triggers appear in Workflow Designer, Events Catalog, and the Workflow Run Dialog with their full typed payload fields available for conditions and action input mappings:
+  - `MARKETPLACE_ISSUE_OPENED`: `issueCode`, `severity`, `scope`, `transitionKind`, `providerKey`, `clientId`, `bindingId`, `blocksBilling`, `recordReference`, etc.
+  - `MARKETPLACE_RENEWAL_WINDOW_DUE`: `deadlineBasis` (`cancellation_deadline` vs `renewal_date_fallback`), `effectiveDeadlineAt`, `effectiveDeadlineLocalDate`, `cancellationDeadlineAt`, `renewalAt`, `leadWindowDays`, `businessTimezone`, `scheduledFor`, `windowDate`, `isCatchUp`, `providerKey`, `externalSubscriptionId`, `clientId`, `attributionScope`, `termFingerprint`, `recordReference`, etc.
+- **Backend durability:** Additive EE schema (`marketplace_workflow_occurrences`, `marketplace_renewal_window_rules`), transactional issue-opening occurrence persistence, scheduled renewal-window evaluation/invalidation (`marketplace-renewal-window-scan` EE-only maintenance fan-out), and the retry-safe post-commit delivery service remain structurally available regardless of flag state, and only emit when explicitly configured marketplace bindings produce reconciliation issues or active renewal-window rules match stored subscription terms.
+
+### 18. `marketplace-subscriptions`
+Controls access to the Enterprise Marketplace and Subscription Core billing-admin UI surfaces (off by default).
+
+**Affected Areas:**
+- **Product Detail / Edit (`ProductsManager` / `QuickAddProduct`):**
+  - Linked supplier offers, dated wholesale costs, source-of-authority policy selection (`provider_api`, `csv_import`, `statement`, `manual`), attributed dated manual cost entry, active product pricing policy assignment, and catalogue price publication preview/apply.
+- **Billing Settings:**
+  - Reusable MSP pricing policy management (`markup`, `target_margin`, `fixed_rate`, `catalog_price`, append-only versions, archiving).
+  - Price Books tab & extended CSV/XLSX import (`PriceBookImportDialog`, `/api/migrations/price-books*`, `priceBookImportActions`) with explicitly labelled wholesale buy cost, suggested retail (MSRP reference-only), and MSP sell price destinations, plus competing cost source-of-authority resolution.
+- **Client Detail (`ClientDetails`):**
+  - Client-scoped attributed subscriptions and shared-pool allocations view (including held-conflict notices without exposing other clients' shares or attributing pool residual).
+- **Contract Detail / Contract Lines (`ContractDetail` / `ContractLines`):**
+  - Client-contract-scoped quantity authority binding (`cost_only`, `contracted`, `procured`, `assigned`), independent pricing policy controls (inherit product policy, contract-item policy override, or fixed-rate agreement), and first-eligible-period billing impact preview & idempotent apply.
+
+**Behavior:**
+- **When disabled (default):** Existing product catalog, Price Book CSV import, Client Detail, and Contract Detail/Lines screens render and behave identically to before without marketplace panels, tabs, or extra spreadsheet columns.
+- **When enabled (Pro/Enterprise edition only):** Billing admins gain access to the marketplace configuration, extended spreadsheet import, client allocations, and contract-item preview/apply surfaces subject to RBAC and client-scope permissions. Community Edition builds keep all marketplace surfaces inert regardless of flag state.
+- **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-subscriptions:true` / `DISABLE_FEATURE_FLAGS=true`.
+
 ## Capabilities
 
 `@alga-psa/core/capability` is a registry of capability gates. `co-managed`,
@@ -447,25 +485,6 @@ resolvers (and any declared flag) for that capability only, and no feature flag 
 Keys are matched whole: `co-managed-seat:off` closes the seat shape for every tenant
 and leaves `co-managed` as it was, and `co-managed:off` does not close `co-managed-seat`. `NEXT_PUBLIC_FORCE_CAPABILITIES` is a dev/CI fallback for the browser only when
 the bootstrap key is absent, and is ignored in production builds.
-
-### 16. `marketplace-subscriptions`
-Controls access to the Enterprise Marketplace and Subscription Core billing-admin UI surfaces (off by default).
-
-**Affected Areas:**
-- **Product Detail / Edit (`ProductsManager` / `QuickAddProduct`):**
-  - Linked supplier offers, dated wholesale costs, source-of-authority policy selection (`provider_api`, `csv_import`, `statement`, `manual`), attributed dated manual cost entry, active product pricing policy assignment, and catalogue price publication preview/apply.
-- **Billing Settings:**
-  - Reusable MSP pricing policy management (`markup`, `target_margin`, `fixed_rate`, `catalog_price`, append-only versions, archiving).
-  - Price Books tab & extended CSV/XLSX import (`PriceBookImportDialog`, `/api/migrations/price-books*`, `priceBookImportActions`) with explicitly labelled wholesale buy cost, suggested retail (MSRP reference-only), and MSP sell price destinations, plus competing cost source-of-authority resolution.
-- **Client Detail (`ClientDetails`):**
-  - Client-scoped attributed subscriptions and shared-pool allocations view (including held-conflict notices without exposing other clients' shares or attributing pool residual).
-- **Contract Detail / Contract Lines (`ContractDetail` / `ContractLines`):**
-  - Client-contract-scoped quantity authority binding (`cost_only`, `contracted`, `procured`, `assigned`), independent pricing policy controls (inherit product policy, contract-item policy override, or fixed-rate agreement), and first-eligible-period billing impact preview & idempotent apply.
-
-**Behavior:**
-- **When disabled (default):** Existing product catalog, Price Book CSV import, Client Detail, and Contract Detail/Lines screens render and behave identically to before without marketplace panels, tabs, or extra spreadsheet columns.
-- **When enabled (Pro/Enterprise edition only):** Billing admins gain access to the marketplace configuration, extended spreadsheet import, client allocations, and contract-item preview/apply surfaces subject to RBAC and client-scope permissions. Community Edition builds keep all marketplace surfaces inert regardless of flag state.
-- **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-subscriptions:true` / `DISABLE_FEATURE_FLAGS=true`.
 
 ## Implementation Details
 

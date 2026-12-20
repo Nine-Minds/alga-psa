@@ -22,6 +22,7 @@ export default defineConfig({
     'lib/catalog/tenantDefaultCurrency': 'src/lib/catalog/tenantDefaultCurrency.ts',
     'lib/billing/timeEntryWorkContext': 'src/lib/billing/timeEntryWorkContext.ts',
     'lib/billing/seatRevisions': 'src/lib/billing/seatRevisions.ts',
+    'lib/billing/reconcileContractChangeAdjustments': 'src/lib/billing/reconcileContractChangeAdjustments.ts',
     'lib/billing/billingMutationLock': 'src/lib/billing/billingMutationLock.ts',
     'lib/payments/invoicePaymentUrls': 'src/lib/payments/invoicePaymentUrls.ts',
   },

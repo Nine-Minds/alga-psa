@@ -1,5 +1,9 @@
 'use client';
 
+import { profitabilityWarningItems as warningItems } from '../../../lib/profitabilityWarnings';
+import { buildProfitabilityCsv } from '../../../lib/ProfitabilityReportCsv';
+export { buildProfitabilityCsv } from '../../../lib/ProfitabilityReportCsv';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, Info, RefreshCw, Settings } from 'lucide-react';
@@ -17,7 +21,6 @@ import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -72,39 +75,6 @@ function hasWarnings(fields: ProfitabilityMetricFields): boolean {
     || fields.materialCurrencyMismatchCount > 0;
 }
 
-function warningItems(fields: ProfitabilityMetricFields, t: ReturnType<typeof useTranslation>['t']): string[] {
-  return [
-    fields.uncostedMinutes > 0 && t('contractReports.profitability.warnings.uncostedMinutes', {
-      defaultValue: '{{hours}} uncosted hours',
-      hours: (fields.uncostedMinutes / 60).toFixed(1),
-    }),
-    fields.unattributedMinutes > 0 && t('contractReports.profitability.warnings.unattributedMinutes', {
-      defaultValue: '{{hours}} unattributed hours',
-      hours: (fields.unattributedMinutes / 60).toFixed(1),
-    }),
-    fields.unapprovedMinutes > 0 && t('contractReports.profitability.warnings.unapprovedMinutes', {
-      defaultValue: '{{hours}} unapproved hours included',
-      hours: (fields.unapprovedMinutes / 60).toFixed(1),
-    }),
-    fields.zeroDurationEntryCount > 0 && t('contractReports.profitability.warnings.zeroDuration', {
-      defaultValue: '{{count}} zero-duration entries',
-      count: fields.zeroDurationEntryCount,
-    }),
-    fields.uncostedMaterialCount > 0 && t('contractReports.profitability.warnings.uncostedMaterials', {
-      defaultValue: '{{count}} uncosted materials',
-      count: fields.uncostedMaterialCount,
-    }),
-    fields.unconvertedRevenueCount > 0 && t('contractReports.profitability.warnings.unconvertedRevenue', {
-      defaultValue: '{{count}} unconverted revenue rows',
-      count: fields.unconvertedRevenueCount,
-    }),
-    fields.materialCurrencyMismatchCount > 0 && t('contractReports.profitability.warnings.materialCurrencyMismatch', {
-      defaultValue: '{{count}} material currency mismatches',
-      count: fields.materialCurrencyMismatchCount,
-    }),
-  ].filter(Boolean) as string[];
-}
-
 function rowName(row: AgreementProfitabilityRow): string {
   return row.contractName;
 }
@@ -130,7 +100,7 @@ function attributionLabel(value: TicketProfitabilityRow['attribution'], t: Trans
 
 const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const { t } = useTranslation('msp/reports');
-  const { formatCurrency, formatDate } = useFormatters();
+  const { formatCurrency, formatDate, locale } = useFormatters();
   const defaultRange = useMemo(() => getLastCompleteMonthRange(), []);
   // Hosted in the reports hub the window is the hub's, so the Start/End/Apply form steps aside: one
   // range control on screen, and it is the one the URL carries.
@@ -297,7 +267,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
         {hasWarnings(record) && (
           <span
             className="inline-flex"
-            title={warningItems(record, t).join(t('contractReports.profitability.formats.listSeparator', { defaultValue: ', ' }))}
+            title={warningItems(record, t, locale).join(t('contractReports.profitability.formats.listSeparator', { defaultValue: ', ' }))}
           >
             <AlertCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
           </span>
@@ -497,7 +467,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     !selectedAgreementKey || ticket.clientContractId === selectedAgreementKey
   ));
 
-  const summaryWarnings = summary ? warningItems(summary, t) : [];
+  const summaryWarnings = summary ? warningItems(summary, t, locale) : [];
 
   const expandedAgreementRows = agreements.filter(
     (agreement) => expandedAgreements.has(agreement.clientContractId ?? agreement.rowType)
@@ -941,59 +911,5 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     </div>
   );
 };
-
-/** Summary, per-client and per-agreement margin for the loaded range. Money in major units. */
-export function buildProfitabilityCsv(
-  data: {
-    summary: ProfitabilitySummary;
-    clients: ClientProfitabilityRow[];
-    agreements: AgreementProfitabilityRow[];
-    tickets: TicketProfitabilityRow[];
-  },
-  range: DateRange,
-  t: Translator,
-): CsvDocument {
-  const metricHeaders = [
-    t('reportsPage.table.revenue', { defaultValue: 'Revenue' }),
-    t('reportsPage.table.laborCost', { defaultValue: 'Labor cost' }),
-    t('reportsPage.table.materialCost', { defaultValue: 'Material cost' }),
-    t('reportsPage.table.margin', { defaultValue: 'Margin' }),
-    t('reportsPage.table.marginPercent', { defaultValue: 'Margin %' }),
-    t('reportsPage.table.hours', { defaultValue: 'Hours' }),
-  ];
-  const metrics = (row: ProfitabilityMetricFields) => [
-    row.revenue / 100,
-    row.laborCost / 100,
-    row.materialCost / 100,
-    row.margin / 100,
-    row.marginPct ?? '',
-    Math.round((row.totalMinutes / 60) * 10) / 10,
-  ];
-
-  return {
-    filename: csvFilename(['profitability', range.startDate, range.endDate]),
-    sections: [
-      {
-        title: t('reportsPage.reportCatalog.profitability.title', { defaultValue: 'Profitability' }),
-        headers: [t('reportsPage.table.scope', { defaultValue: 'Scope' }), ...metricHeaders],
-        rows: [[t('reportsPage.table.total', { defaultValue: 'Total' }), ...metrics(data.summary)]],
-      },
-      {
-        title: t('reportsPage.sections.profitabilityByClient', { defaultValue: 'Profitability by client' }),
-        headers: [t('reportsPage.table.client', { defaultValue: 'Client' }), ...metricHeaders],
-        rows: data.clients.map((row) => [row.clientName, ...metrics(row)]),
-      },
-      {
-        title: t('reportsPage.sections.profitabilityByAgreement', { defaultValue: 'Profitability by agreement' }),
-        headers: [
-          t('reportsPage.table.client', { defaultValue: 'Client' }),
-          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
-          ...metricHeaders,
-        ],
-        rows: data.agreements.map((row) => [row.clientName, row.contractName, ...metrics(row)]),
-      },
-    ],
-  };
-}
 
 export default ProfitabilityReport;

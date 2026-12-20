@@ -199,6 +199,7 @@
     "serviceHelp": "Wird für Zeiteinträge in diesem Projekt verwendet, wenn weder die Aufgabe noch ihre Phase einen Service festlegt."
   },
   "projectDetail": {
+    "permissionDenied": "Sie haben keine Berechtigung, dieses Projekt anzuzeigen.",
     "allAgents": "Alle Agenten",
     "primaryAssigneeOnly": "Nur Aufgaben anzeigen, bei denen der ausgewählte Agent der Hauptverantwortliche ist",
     "taskType": "Aufgabentyp",

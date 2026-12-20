@@ -416,6 +416,7 @@ export interface TicketClosureCheckResult {
  * require_resolution_comment gate asks for: the comment and the close commit together, so the row
  * the gate looks for does not exist yet and the check must not report a failure the write will not
  * hit (the write path re-evaluates the gate after inserting that comment).
+ * `pendingSubmit.timeEntry` is the same promise for the require_time_entry gate.
  */
 export const checkTicketClosure = withAuth(
   async (
@@ -424,7 +425,7 @@ export const checkTicketClosure = withAuth(
     ticketId: string,
     targetStatusId: string,
     pendingChanges?: Record<string, unknown> | null,
-    pendingSubmit?: { resolutionComment?: boolean } | null
+    pendingSubmit?: { resolutionComment?: boolean; timeEntry?: boolean } | null
   ): Promise<TicketClosureCheckResult> => {
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
@@ -500,11 +501,11 @@ export const checkTicketClosure = withAuth(
         priority_id: effective('priority_id'),
         assigned_to: effective('assigned_to'),
       });
-      // The resolution this submit writes satisfies the gate when the write runs; reporting it
-      // here would push a normal resolve-and-close into the override dialog.
-      const failures = pendingSubmit?.resolutionComment
-        ? evaluated.filter((failure) => failure.rule !== 'resolution_comment')
-        : evaluated;
+      // What this submit writes satisfies its gate when the write runs; reporting it here would
+      // push a normal resolve-and-close into the override dialog.
+      const failures = evaluated.filter((failure) =>
+        !(pendingSubmit?.resolutionComment && failure.rule === 'resolution_comment')
+        && !(pendingSubmit?.timeEntry && failure.rule === 'time_entry'));
 
       const canOverride =
         failures.length > 0 ? await hasPermission(user, 'ticket', 'close_override', trx) : false;

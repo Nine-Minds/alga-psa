@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} dag",
       "invitationValidityOption_other": "{{count}} dagen",
       "invitationValidityUpdated_one": "Nieuwe uitnodigingen blijven {{count}} dag geldig",
-      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig"
+      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig",
+      "reportsLabel": "Rapporten",
+      "reportsHelp": "Toont klanten een sectie Rapporten met de geselecteerde rapporten.",
+      "reportsPermissionHint": "Een portaalrol heeft daarnaast de permissie voor elk rapport nodig (Beveiliging → Permissies, weergave Klantportaal). Voor uren en vooruitbetaald saldo is ook facturatietoegang nodig.",
+      "warrantyReportLabel": "Einde van de garantie",
+      "auditReportLabel": "Controles op locatie",
+      "serviceSummaryLabel": "Serviceoverzicht",
+      "serviceSummarySlaLabel": "Serviceniveaus opnemen",
+      "serviceSummaryHoursLabel": "Uren en vooruitbetaald saldo opnemen",
+      "reportsUpdated": "Rapportinstellingen van het klantportaal bijgewerkt",
+      "serviceSummaryTierHint": "Het serviceoverzichtsrapport hoort bij het abonnement {{tierLabel}}. Upgrade om het in het klantenportaal aan te bieden."
     },
     "branding": {
       "title": "Huisstijl en uiterlijk",
@@ -2328,8 +2338,19 @@
           "sla": "SLA",
           "surveys": "Enquêtes",
           "tickets": "Tickets",
-          "time": "Tijd"
+          "time": "Tijd",
+          "reports": "Rapporten"
         }
+      },
+      "scheduledReport": {
+        "title": "Gepland rapport",
+        "recipientName": "Naam van de ontvanger",
+        "scheduleName": "Naam van de planning",
+        "reportTitle": "Rapporttitel",
+        "reportWindow": "Rapportperiode",
+        "reportLink": "Link naar het actuele rapport voor interne ontvangers",
+        "companyName": "Bedrijfsnaam",
+        "currentYear": "Huidig jaar"
       }
     }
   },
@@ -2683,6 +2704,8 @@
         "pricesPermissionDenied": "U hebt toestemming nodig om facturering te bekijken om prijzen te downloaden.",
         "cwFilesInvalid": "Selecteer de CSV-bestanden van ConnectWise voor de gekozen recordtypen. Gebruik de bestandsnamen uit de documentatie en controleer of geen enkel bestand leeg is.",
         "cwFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de vermelde ConnectWise CSV-bestandsnamen.",
+        "haloFilesInvalid": "Selecteer de niet-lege CSV-bestanden van één HaloPSA-export tegelijk, met hun oorspronkelijke bestandsnamen.",
+        "haloFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de CSV-bestanden van een HaloPSA-export.",
         "mspFilesInvalid": "Selecteer voor de gekozen recordtypen niet-lege MSP Manager-bestanden met hun oorspronkelijke namen of één XLSX-werkmap met de vereiste werkbladen.",
         "mspFeedMissing": "Ontbrekende feeds: {{files}}. Voeg deze bestanden toe en selecteer de volledige set opnieuw.",
         "mspFeedDuplicate": "Dubbele feeds: {{files}}. Selecteer slechts één bestand per feed, ook als de formaten verschillen.",
@@ -3102,6 +3125,11 @@
         "accountLabel": "Sleutel van bronaccount",
         "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde MSP Manager-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
       },
+      "haloPsa": {
+        "instructions": "Selecteer de CSV-bestanden van één HaloPSA-export tegelijk: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Gebruik de oorspronkelijke namen. Datums, ticketnummers, auteurs van reacties en zichtbaarheid blijven behouden. Optionele bestanden zijn Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Verkoopkansen, offertes, orders, voorraadniveaus, facturen, projecten, afspraken, kennisbankartikelen, wachtwoordvelden en agenten en teams als records zijn uitgesloten. Inactieve klanten, locaties en contactpersonen worden als actief geïmporteerd.",
+        "accountHelp": "Gebruik deze sleutel voor elke import uit hetzelfde HaloPSA-account. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
+      },
       "boardMapping": {
         "selectBoard": "Selecteer een bord om de geldige statussen, prioriteiten en categorieën te zien.",
         "reset": "Bord gewijzigd. Selecteer de koppelingen en standaardwaarden voor statussen, prioriteiten en categorieën opnieuw.",
@@ -3158,6 +3186,9 @@
         "unmapped": "Kolom {{column}} is behouden als aangepaste veldwaarde.",
         "unresolved": "Verwijzing {{column}} komt niet overeen met een geëxporteerd record. Los dit op vóór het importeren.",
         "referenceCleared": "Verwijzing {{column}} wijst naar een overgeslagen record. De verwijzing is verwijderd.",
+        "referenceMissing": "Verwijzing {{column}} noemt {{value}}, maar die staat niet in de geëxporteerde bestanden. De verwijzing is verwijderd.",
+        "inactiveAsActive": "Records die in de bron inactief zijn: {{count}}. Ze worden als actief geïmporteerd.",
+        "visibilityUnknown": "De bron geeft niet aan of de klant deze reactie kan zien. De reactie wordt als intern geïmporteerd.",
         "referencedRowSkipped": "Verwijzing {{column}} wijst naar een overgeslagen record. De rij is overgeslagen.",
         "textTruncated": "De tekst in {{column}} was langer dan de import toestaat en is ingekort.",
         "rowIds": "Bron-ID’s ontbraken voor {{count}} rijen. Rijnummers zijn gebruikt; laat de export ongewijzigd.",
@@ -3402,7 +3433,8 @@
           "permission": {
             "generic": "Een account op de bron dat de gegevens via de API mag lezen.",
             "mspmanager-odata": "Een MSP Manager-account met een rol die de rechten „Read data via Public API” heeft.",
-            "connectwise-psa-csv": "Een SQL Server-aanmelding die de ConnectWise-database mag lezen, en een firewallregel die deze installatie erbij laat."
+            "connectwise-psa-csv": "Een SQL Server-aanmelding die de ConnectWise-database mag lezen, en een firewallregel die deze installatie erbij laat.",
+            "halopsa-rest": "Een HaloPSA API-toepassing die client-ID en geheim gebruikt, alleen leesrechten heeft en gekoppeld is aan een agent die alle klanten en tickets ziet."
           },
           "addresses": "De bron moet verbindingen vanaf deze adressen aanvaarden:",
           "addressesNote": "Dit zijn de adressen waarvan imports op dit moment vertrekken. Ze kunnen veranderen nadat deze installatie is bijgewerkt; wordt een kopie geweigerd, sta dan het adres toe dat in de melding staat en probeer het opnieuw.",
@@ -3437,6 +3469,19 @@
             "encryptionMandatory": "Onderhandeld",
             "trustServerCertificate": "Een certificaat aanvaarden dat deze server niet kan aantonen",
             "trustServerCertificateHelp": "Laat dit uit, tenzij de database een certificaat gebruikt dat geen autoriteit heeft ondertekend. De verbinding blijft in beide gevallen versleuteld, maar een niet-gecontroleerd certificaat toont niet aan welke server antwoordde."
+          },
+          "halopsa": {
+            "baseUrl": "Resourceserver",
+            "baseUrlHelp": "In HaloPSA onder Config > Integrations > Halo API. Het adres eindigt meestal op /api.",
+            "authUrl": "Autorisatieserver",
+            "authUrlHelp": "Op dezelfde pagina in HaloPSA. Het adres eindigt meestal op /auth.",
+            "tenant": "Tenant",
+            "tenantHelp": "Nodig voor een account dat HaloPSA host. Laat dit leeg voor een eigen server.",
+            "clientId": "Client-ID",
+            "clientIdHelp": "Van een API-toepassing in HaloPSA die zich aanmeldt met client-ID en geheim. Geef alleen leesrechten.",
+            "clientSecret": "Clientgeheim",
+            "scope": "Bereik",
+            "scopeHelp": "Laat dit staan, tenzij HaloPSA het weigert."
           }
         },
         "section": {
@@ -4181,6 +4226,14 @@
       "fetchRoles": "Rollen konden niet worden opgehaald",
       "fetchRolePermissions": "Rolmachtigingen konden niet worden opgehaald",
       "savePermissions": "Machtigingen konden niet worden opgeslagen"
+    },
+    "resources": {
+      "service_summary_report": "Serviceoverzichtsrapport"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Het serviceoverzichtsrapport in het klantportaal bekijken"
+      }
     }
   },
   "sla": {
