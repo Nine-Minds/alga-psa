@@ -881,6 +881,8 @@ export default function AlgaPayPaymentsTab({
     connection?.status === 'offline' ||
     connection?.health === 'degraded' ||
     connection?.health === 'disconnected';
+  const verificationUnderReview = connection?.status === 'pending_requirements'
+    && connection.verificationState === 'pending' && connection.pendingRequirements.length === 0;
   const safeConsoleUrl = isSafeExternalUrl(connection?.consoleUrl) ? connection.consoleUrl : null;
   const formattedLastSync = formatAlgaPayTimestamp(connection?.lastSyncAt, locale);
   const formattedRevokedAt = formatAlgaPayTimestamp(connection?.revokedAt, locale);
@@ -1327,16 +1329,19 @@ export default function AlgaPayPaymentsTab({
                 {connection.status === 'pending_requirements' && (
                   <Alert id="algapay-pending-requirements-alert" variant="warning">
                     <AlertTitle>
-                      {t('payments.pendingRequirements.title', {
-                        defaultValue: 'Additional verification required',
-                      })}
+                      {verificationUnderReview
+                        ? t('payments.pendingRequirements.reviewTitle', { defaultValue: 'Verification under review' })
+                        : t('payments.pendingRequirements.title', { defaultValue: 'Additional verification required' })}
                     </AlertTitle>
                     <AlertDescription className="mt-2 space-y-2">
                       <p className="text-sm text-[rgb(var(--color-text-700))]">
-                        {t('payments.pendingRequirements.description', {
-                          defaultValue:
-                            'Complete the remaining verification requirements in AlgaPay before live payment collection can begin.',
-                        })}
+                        {verificationUnderReview
+                          ? t('payments.pendingRequirements.reviewDescription', {
+                              defaultValue: 'AlgaPay is reviewing the verification submission. Refresh status to check for an update.',
+                            })
+                          : t('payments.pendingRequirements.description', {
+                              defaultValue: 'Complete the remaining verification requirements in AlgaPay before payment collection can begin.',
+                            })}
                       </p>
                       {connection.pendingRequirements.length > 0 && (
                         <ul
@@ -1348,17 +1353,19 @@ export default function AlgaPayPaymentsTab({
                           ))}
                         </ul>
                       )}
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <Button
-                          id="algapay-resume-verification-btn"
-                          size="sm"
-                          onClick={() => void handleReauthorize()}
-                          disabled={busy}
-                        >
-                          {t('payments.actions.resumeVerification', { defaultValue: 'Resume verification' })}
-                          <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
-                        </Button>
-                      </div>
+                      {!verificationUnderReview && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <Button
+                            id="algapay-resume-verification-btn"
+                            size="sm"
+                            onClick={() => void handleReauthorize()}
+                            disabled={busy}
+                          >
+                            {t('payments.actions.resumeVerification', { defaultValue: 'Resume verification' })}
+                            <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
                     </AlertDescription>
                   </Alert>
                 )}

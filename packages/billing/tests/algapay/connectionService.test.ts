@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmulatorHost } from '../../../emulators/host/src/index';
 import algapay from '../../../emulators/algapay/src/index';
+import { HOSTED_TERMS } from '../../../emulators/algapay/src/core';
 import { ALGAPAY_V1_FIXTURES, AlgaPayClient, AlgaPayNotFoundError, type ConnectionCredentials } from '@alga-psa/shared/lib/algapay';
 import {
   AlgaPayConnectionError,
@@ -75,7 +76,8 @@ async function connect(s: ReturnType<typeof build>, tenant = TENANT_A) {
 
 beforeAll(async () => {
   host = new EmulatorHost({ emulators: [algapay], controlPort: 0, ports: { algapay: 0 }, seed: 7 });
-  const started = await host.start();
+  vi.stubEnv('ALGASIM_ALGAPAY_HOSTED_ORIGIN', 'http://127.0.0.1');
+  const started = await host.start().finally(() => vi.unstubAllEnvs());
   controlUrl = `http://127.0.0.1:${started.controlPort}`;
   apiBaseUrl = `http://127.0.0.1:${started.ports.algapay}/v1`;
 });
@@ -103,6 +105,46 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
     const row = s.db.rows()[0];
     expect(row.tenant_ref).toBe(deriveTenantRef(CONFIG, TENANT_A));
     expect(row.tenant_ref).not.toContain(TENANT_A);
+  });
+
+  it('exchanges hosted approval and refreshes provider readiness for the same new sandbox merchant', async () => {
+    const { service, db } = build();
+    const { approval } = await service.start(TENANT_A);
+    const url = new URL(new URL(approval!.approvalUrl).pathname, apiBaseUrl);
+    const welcome = await fetch(url);
+    const cookie = welcome.headers.get('set-cookie')!.split(';')[0];
+    const browser = cookie.split('=')[1];
+    const post = async (action: string, fields: Record<string, string> = {}) => {
+      const response = await fetch(url, {
+        method: 'POST', headers: { cookie }, redirect: 'manual',
+        body: new URLSearchParams({ browser, action, ...fields }),
+      });
+      expect(response.status).toBe(303);
+    };
+
+    expect((await service.poll(TENANT_A)).status).toBe('pending_authorization');
+    await post('create-account');
+    await post('verify-identity');
+    await post('confirm-business', { business: 'Billing Sandbox IT' });
+    const review = await (await fetch(url, { headers: { cookie } })).text();
+    const merchant = review.match(/name="merchant" value="([^"]+)"/)?.[1];
+    expect(merchant).toBeTruthy();
+    await post('approve', { merchant: merchant!, terms: HOSTED_TERMS.version });
+
+    const pending = await service.poll(TENANT_A);
+    expect(pending).toMatchObject({
+      status: 'pending_requirements', usable: false,
+      merchant: { displayName: 'Billing Sandbox IT' },
+      enabledCapabilities: { card: false, ach_debit: false },
+    });
+    await post('provider-ready');
+    expect(await service.refreshState(TENANT_A)).toMatchObject({
+      connectionId: pending.connectionId, status: 'ready', usable: true, merchant: pending.merchant,
+      enabledCapabilities: { card: true, ach_debit: true },
+    });
+    expect(await service.getStatus(TENANT_A)).toMatchObject({ status: 'ready', merchant: pending.merchant });
+    expect(db.rows()).toHaveLength(1);
+    expect(db.rows()[0].capabilities?.merchant?.merchant_id).toBe(merchant);
   });
 
   it('a pending poll leaves state unchanged', async () => {

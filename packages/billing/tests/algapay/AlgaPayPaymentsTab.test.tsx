@@ -270,6 +270,18 @@ describe('AlgaPayPaymentsTab (S12)', () => {
     });
   });
 
+  it('shows submitted verification under review without prompting for reauthorization', async () => {
+    actionsMock.getAlgaPayConnectionStatusAction.mockResolvedValue(
+      makeConnection({ status: 'pending_requirements', verificationState: 'pending', pendingRequirements: [], usable: false }),
+    );
+
+    render(<AlgaPayPaymentsTab />);
+
+    expect(await screen.findByText('Verification under review')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh status' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Resume verification' })).not.toBeInTheDocument();
+  });
+
   it('renders ready state with non-USD fee schedule (EUR + explicit zero vs null), JPY zero-decimal currency, merchant console link, and disconnect confirmation dialog', async () => {
     const eurConnection = makeConnection();
     actionsMock.getAlgaPayConnectionStatusAction.mockResolvedValue(eurConnection);
