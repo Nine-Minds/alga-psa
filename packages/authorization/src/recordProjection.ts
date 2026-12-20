@@ -1000,7 +1000,8 @@ function sourceAliases(definition: ResourceDefinition, sources: readonly string[
   }))];
 }
 
-function fieldAliases(resource: ProjectableResource, field: string): readonly string[] {
+/** Canonical field paths for consumers that project records directly in SQL. */
+export function recordReadFieldAliases(resource: ProjectableResource, field: string): readonly string[] {
   const definition = DEFINITIONS[resource];
   const dependencies = Object.hasOwn(definition.fields, field) ? definition.fields[field] : [];
   return [...new Set(sourceAliases(definition, [field, ...dependencies]))];
@@ -1067,7 +1068,7 @@ function projectNestedValue(
 
   return Object.fromEntries(Object.entries(value).flatMap(([field, nestedValue]) => {
     const path = `${parentPath}.${field}`;
-    if (isReadFieldHidden(redactedFields, [path, ...fieldAliases(resource, path)])) return [];
+    if (isReadFieldHidden(redactedFields, [path, ...recordReadFieldAliases(resource, path)])) return [];
     return [[field, projectNestedValue(resource, nestedValue, path, redactedFields)]];
   }));
 }

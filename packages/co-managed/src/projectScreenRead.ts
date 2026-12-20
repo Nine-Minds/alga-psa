@@ -1,4 +1,4 @@
-import { PROJECT_TASK_STATUS_ALIASES } from '@alga-psa/types';
+import { projectStatusesHidden } from './projectFieldMask';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { withCoManagedSharedWork, type CoManagedSharedResource } from './sharedWork';
@@ -48,12 +48,13 @@ export const CO_MANAGED_SCREEN_TASK_FIELDS = [
 ] as const;
 
 const fieldAliases = (field: string): string[] =>
-  [field, `values.${field}`, `project_tasks.${field}`, ...(field === 'project_status_mapping_id' ? PROJECT_TASK_STATUS_ALIASES : [])];
+  [field, `values.${field}`, `project_tasks.${field}`];
 
 /** Task fields the reader's redactions hide. A hidden status hides `project_status_mapping_id`. */
 export function coManagedHiddenTaskFields(redactedFields: readonly string[]): string[] {
   if (isCoManagedTaskResourceHidden(redactedFields)) return [...CO_MANAGED_SCREEN_TASK_FIELDS];
-  return CO_MANAGED_SCREEN_TASK_FIELDS.filter(field => isCoManagedReadFieldHidden(redactedFields, fieldAliases(field)));
+  return CO_MANAGED_SCREEN_TASK_FIELDS.filter(field => field === 'project_status_mapping_id'
+    ? projectStatusesHidden(redactedFields) : isCoManagedReadFieldHidden(redactedFields, fieldAliases(field)));
 }
 
 const iso = (value: unknown): string => value instanceof Date ? value.toISOString() : new Date(value as string).toISOString();
@@ -92,7 +93,7 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
 
     // Statuses: the same mappings listCoManagedProjectTaskStatusOptions offers (project-level or phase-level), with the
     // native fallback rule applied for display. Hidden status => no mappings and no task status.
-    const statusHidden = isCoManagedReadFieldHidden(redacted, fieldAliases('project_status_mapping_id'));
+    const statusHidden = projectStatusesHidden(redacted);
     let statuses: CoManagedSharedProjectScreenStatus[] = [];
     const statusesByPhase: Record<string, CoManagedSharedProjectScreenStatus[]> = {};
     if (!statusHidden) {

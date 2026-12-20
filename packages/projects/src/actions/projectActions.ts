@@ -52,7 +52,6 @@ import { actionError, isActionMessageError, isActionPermissionError, permissionE
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ITag } from '@alga-psa/types';
 import { projectIdentityHidden } from '@alga-psa/authorization/recordProjection';
-import { projectStatusesHidden } from '../lib/projectStatusMappingUtils';
 import { isCoManagedReadFieldHidden } from '@alga-psa/co-managed/sharedWorkRedaction';
 import TagMapping from '@alga-psa/tags/models/tagMapping';
 import { filterAuthorizedTicketIds } from './projectTaskActions';
@@ -66,10 +65,10 @@ import { authorizeProjectsByIds } from '../lib/projectReadAuthorization';
 import { loadAuthorizedProjectPhase, loadAuthorizedProjectPhases } from '../lib/projectPhaseReadProjection';
 import {
   coManagedColumnHidden,
-  coManagedHiddenColumns,
   coManagedProjectFamilyMask,
   coManagedProjectTagsHidden,
-  CO_MANAGED_TASK_COLUMNS,
+  projectStatusesHidden,
+  projectTaskCommentBodyHidden,
   CO_MANAGED_PROJECT_COLUMNS,
   projectHiddenEditFields,
 } from '@alga-psa/co-managed/projectFieldMask';
@@ -636,9 +635,7 @@ export const searchProjectListIds = withAuth(async (
         const isComment = kind === 'project_task_comment';
         const mask = coManagedProjectFamilyMask(redactedFields, isComment ? 'project_task' : kind);
         if (mask.dropRow) return [];
-        const hideBody = mask.body || (isComment && isCoManagedReadFieldHidden(redactedFields, [
-          'comments', 'comment_content', 'project_task_comments.content',
-        ]));
+        const hideBody = mask.body || (isComment && projectTaskCommentBodyHidden(redactedFields));
         const hideIdentifier = isCoManagedReadFieldHidden(redactedFields, [
           'identifier', 'metadata.identifier', 'object_id', `${kind}s.wbs_code`, 'wbs_code', 'wbsCode',
         ]);

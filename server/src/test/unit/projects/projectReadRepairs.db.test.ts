@@ -84,6 +84,8 @@ import { fetchUserActivitiesForApi } from '../../../../../packages/user-activiti
 vi.mock('@alga-psa/user-activities/server/workflow-tasks', () => ({ fetchWorkflowTaskActivities: async () => [] }));
 vi.mock('@alga-psa/scheduling/actions/scheduleActivityCore', () => ({ getScheduleActivityEntriesForUser: async () => [] }));
 
+import { projectTaskCommentIndexer } from '../../../../../packages/search/src/indexers/project_task_comment';
+
 const otherTenant = '33333333-3333-4333-8333-333333333333';
 const project = randomUUID();
 const visibleProject = randomUUID();
@@ -129,6 +131,8 @@ async function setupTables() {
       description_rich_text text, assigned_to uuid, assigned_team_id uuid, estimated_hours numeric, actual_hours numeric,
       project_status_mapping_id uuid NOT NULL, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(),
       wbs_code text, order_key text, start_date timestamptz, due_date timestamptz, priority_id uuid, task_type_key text, service_id uuid);
+    CREATE TEMP TABLE project_task_comments (tenant uuid, task_comment_id uuid, task_id uuid, note text, markdown_content text,
+      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), edited_at timestamptz, deleted_at timestamptz);
     CREATE TEMP TABLE project_status_mappings (tenant uuid, project_status_mapping_id uuid, project_id uuid, phase_id uuid,
       status_id uuid, standard_status_id uuid, is_standard boolean, custom_name text, display_order integer, is_visible boolean);
     CREATE TEMP TABLE priorities (tenant uuid, priority_id uuid, priority_name text, color text);
@@ -215,6 +219,26 @@ async function seed() {
   }
 }
 
+async function indexComment(taskId: string, source: 'note' | 'markdown_content', term: string) {
+  const id = randomUUID();
+  await trx()('project_task_comments').insert({
+    tenant: state.tenant, task_comment_id: id, task_id: taskId,
+    [source]: source === 'note'
+      ? JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: term }] }])
+      : term,
+  });
+  const doc = await projectTaskCommentIndexer.loadOne(trx(), state.tenant, id);
+  expect(doc?.body).toContain(term);
+  if (!doc) throw new Error('Expected a comment search document');
+  await trx()('app_search_index').insert({
+    tenant: doc.tenant, object_type: doc.objectType, object_id: doc.objectId, parent_id: doc.parentId,
+    title: doc.title, subtitle: doc.subtitle, body: doc.body,
+    required_permission: doc.acl.requiredPermission, visible_to_user_ids: '{}',
+    search_vector: trx().raw("to_tsvector('english', concat_ws(' ', ?::text, ?::text, ?::text))",
+      [doc.title, doc.subtitle, doc.body]),
+  });
+}
+
 describe('project read repair on PostgreSQL', () => {
   let db: Knex;
   beforeAll(() => {
@@ -238,20 +262,51 @@ describe('project read repair on PostgreSQL', () => {
   afterAll(async () => { await db.destroy(); });
 
   it.each([
-    ['clients.client_name', 'Private client'],
-    ['contacts.full_name', 'Private contact'],
-    ['assigned_user_name', 'Managerxylo'],
-  ])('projects populated joined values consistently for %s', async (alias, secret) => {
-    const surfaces = async () => [
-      (await ProjectModel.getMaskedByIds(trx(), state.tenant, [project], state.masks.get(project) ?? []))[0],
-      await getProjects(), await getProjectDetails(project), await getProjectMetadata(project),
-      await loadProjectListItemsByIds([project]),
-    ];
-    for (const result of await surfaces()) expect(JSON.stringify(result)).toContain(secret);
+    { alias: 'clients.client_name', field: 'client_name', value: 'Private client', editField: 'client_id' },
+    { alias: 'clientName', field: 'client_name', value: 'Private client', editField: 'client_id' },
+    { alias: 'projects.client_id', field: 'client_name', value: 'Private client', editField: 'client_id' },
+    { alias: 'contacts.full_name', field: 'contact_name', value: 'Private contact', editField: 'contact_name_id' },
+    { alias: 'projects.contact_name_id', field: 'contact_name', value: 'Private contact', editField: 'contact_name_id' },
+    { alias: 'assigned_user_name', field: 'assigned_to_last_name', value: 'Managerxylo', editField: 'assigned_to' },
+    { alias: 'assigned_to_name', field: 'assigned_to_last_name', value: 'Managerxylo', editField: 'assigned_to' },
+    { alias: 'projects.assigned_to', field: 'assigned_to_last_name', value: 'Managerxylo', editField: 'assigned_to' },
+    { alias: 'statuses.name', field: 'status_name', value: 'Open status', editField: 'status' },
+    { alias: 'statuses.is_closed', field: 'is_closed', value: false, editField: 'status' },
+    { alias: 'project_tasks.project_name', field: 'project_name', value: 'Projectcryptonium', editField: 'project_name' },
+  ])('projects populated values across reads and updates under $alias', async ({ alias, field, value, editField }) => {
+    const surfaces = async () => {
+      const [model] = await ProjectModel.getMaskedByIds(trx(), state.tenant, [project], state.masks.get(project) ?? []);
+      const list = await getProjects();
+      const detail = await getProjectDetails(project);
+      const metadata = await getProjectMetadata(project);
+      const hydration = await loadProjectListItemsByIds([project]);
+      const update = await updateProject(project, { description: 'Permitted edit' });
+      if (!Array.isArray(list) || !('project' in detail) || !('project' in metadata) || !('projects' in hydration)) {
+        throw new Error('Expected readable project on every surface');
+      }
+      return { model, list: list.find((row) => row.project_id === project), detail: detail.project,
+        metadata: metadata.project, hydration: hydration.projects[0], update, contact: metadata.contact,
+        users: metadata.users, assignedUser: metadata.assignedUser };
+    };
+    const visible = await surfaces();
+    for (const name of ['model', 'list', 'detail', 'metadata', 'hydration', 'update'] as const) {
+      expect(visible[name]).toHaveProperty(field, value);
+    }
     state.logos.mockClear();
     mask(alias);
-    for (const result of await surfaces()) expect(JSON.stringify(result)).not.toContain(secret);
-    if (alias === 'clients.client_name') expect(state.logos).not.toHaveBeenCalled();
+    const masked = await surfaces();
+    for (const name of ['model', 'list', 'detail', 'metadata', 'hydration', 'update'] as const) {
+      expect(masked[name]).toHaveProperty(field, field === 'project_name' ? 'Project' : null);
+      if (name !== 'model') expect(masked[name]).toHaveProperty('hiddenEditFields', expect.arrayContaining([editField]));
+    }
+    expect(masked.update).toHaveProperty('description', 'Permitted edit');
+    if (typeof value === 'string') expect(JSON.stringify(masked)).not.toContain(value);
+    if (field === 'client_name') expect(state.logos).not.toHaveBeenCalled();
+    if (field === 'assigned_to_last_name') {
+      expect(masked.users).toEqual([]);
+      expect(masked.assignedUser).toBeNull();
+    }
+    if (field === 'contact_name') expect(masked.contact).toBeUndefined();
   });
 
   it('searches only visible indexed text, with project and tenant isolation', async () => {
@@ -268,6 +323,38 @@ describe('project read repair on PostgreSQL', () => {
     expect(await authorizeProjectIds([project, deniedProject, foreignProject, visibleProject])).toEqual([visibleProject]);
     mask();
     expect(await searchProjectListIds('Taskxenolith')).toEqual([project]);
+  });
+
+  it.each([
+    ['note', 'note'],
+    ['note', 'project_task_comments.note'],
+    ['markdown_content', 'markdown_content'],
+    ['markdown_content', 'project_task_comments.markdown_content'],
+  ] as const)('excludes hidden-only indexed comment %s matches under %s', async (source, alias) => {
+    await indexComment(task, source, 'commentmolybdenum');
+    await indexComment(visibleTask, source, 'commentzirconium');
+    expect(await searchProjectListIds('commentmolybdenum')).toEqual([project]);
+    expect(await searchProjectListIds('commentzirconium')).toEqual([visibleProject]);
+    mask(alias);
+    expect(await searchProjectListIds('commentmolybdenum')).toEqual([]);
+    expect(await searchProjectListIds('commentzirconium')).toEqual([visibleProject]);
+    expect(await searchProjectListIds('Taskxenolith')).toEqual([project]);
+  });
+
+  it('keeps a visible project title searchable when only the qualified description is hidden', async () => {
+    await trx()('app_search_index').whereNot('object_type', 'project').delete();
+    mask('projects.description');
+    expect(await searchProjectListIds('Projectcryptonium')).toEqual([project]);
+    expect(await searchProjectListIds('visibleorchard')).toEqual([visibleProject]);
+  });
+
+  it('applies the task-sourced project title alias to project titles and child subtitles', async () => {
+    await indexComment(task, 'markdown_content', 'commentbismuth');
+    expect(await searchProjectListIds('Projectcryptonium')).toEqual([project]);
+    mask('project_tasks.project_name');
+    expect(await searchProjectListIds('Projectcryptonium')).toEqual([]);
+    expect(await searchProjectListIds('Phasevanadium')).toEqual([project]);
+    expect(await searchProjectListIds('commentbismuth')).toEqual([project]);
   });
 
   it('suppresses a project across tasks and dependencies without losing visible tasks or edges', async () => {
@@ -352,13 +439,17 @@ describe('project read repair on PostgreSQL', () => {
     expect(await getTaskDependencies(task)).toEqual({ predecessors: [], successors: [] });
   });
 
-  it.each(['selectedStatus', 'custom_name', 'standard_status_id', 'statusMappingId', 'mapping_id', 'project_status_mapping_id'])(
+  it.each([
+    'selectedStatus', 'custom_name', 'standard_status_id', 'statusMappingId', 'mapping_id', 'project_status_mapping_id',
+    'project_tasks.status_name', 'project_tasks.is_closed', 'project_tasks.status_color', 'closed',
+  ])(
     'projects status identifiers and values together under %s', async alias => {
       expect(await getProjectTaskStatuses(project, phase)).toMatchObject([{ project_status_mapping_id: mapping }]);
       expect(await getTaskById(task)).toMatchObject({ status_name: 'Private status label', project_status_mapping_id: mapping });
       mask(alias);
       expect(await getProjectTaskStatuses(project, phase)).toEqual([]);
       expect(await getProjectStatusMappings(project, phase)).toEqual([]);
+      expect(await getProjectStatusesByPhase(project)).toEqual({ [phase]: [] });
       expect(await getProjectMetadata(project)).toMatchObject({ statuses: [] });
       expect(JSON.stringify(await getProjectTreeData(project))).not.toContain(mapping);
       expect(JSON.stringify(await getProjectsWithPhases())).not.toContain(mapping);
@@ -369,6 +460,11 @@ describe('project read repair on PostgreSQL', () => {
       expect(await getAllProjectTasksForListView(project)).toMatchObject({ statuses: [] });
       const [activity] = await loadAuthorizedProjectTaskActivities(trx(), state.tenant, { user_id: state.actor } as never, [{ taskId: task, projectId: project }]);
       expect(activity).toMatchObject({ statusHidden: true, statusName: null, task: { project_status_mapping_id: null } });
+      expect(await addTaskToPhase(phase, {
+        task_name: 'Status protected at creation', wbs_code: '', project_status_mapping_id: visibleMapping,
+      } as never, [])).toMatchObject(hiddenStatus);
+      expect(await trx()('project_tasks').where({ task_name: 'Status protected at creation' }).first())
+        .toMatchObject({ project_status_mapping_id: mapping });
     },
   );
 
@@ -393,16 +489,6 @@ describe('project read repair on PostgreSQL', () => {
       description: null, assigned_to: null, budgeted_hours: null,
     });
   });
-
-  it.each([['clients.client_name', 'Private client'], ['contacts.full_name', 'Private contact'], ['assigned_user_name', 'Managerxylo']])(
-    'masks the actual project update response for %s', async (alias, secret) => {
-      expect(JSON.stringify(await updateProject(project, { description: 'Earlier edit' }))).toContain(secret);
-      mask(alias);
-      const response = await updateProject(project, { description: 'Permitted edit' });
-      expect(response).toMatchObject({ description: 'Permitted edit' });
-      expect(JSON.stringify(response)).not.toContain(secret);
-    },
-  );
 
   it.each([
     { fields: [], hideWbs: false, hideStatus: false },

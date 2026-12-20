@@ -52,7 +52,8 @@ export const PROJECT_TASK_STATUS_ALIASES = [
   'status', 'selectedStatus', 'status_id', 'status_name', 'statusName', 'custom_name', 'customName',
   'standard_status_id', 'project_status_mappings', 'statuses', 'standard_statuses',
   'project_status_mapping_id', 'project_tasks.project_status_mapping_id', 'tasks.project_status_mapping_id',
-  'mapping_id', 'statusMappingId', 'status_color', 'statusColor', 'is_closed', 'isClosed',
+  'mapping_id', 'statusMappingId', 'status_color', 'statusColor', 'is_closed', 'isClosed', 'closed',
+  'project_tasks.status_name', 'project_tasks.status_color', 'project_tasks.is_closed',
 ] as const;
 
 /** Task-tag visibility inherits project tag policy as well as the task collection policy. */

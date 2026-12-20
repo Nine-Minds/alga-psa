@@ -70,8 +70,8 @@ import {
   createProjectReadAuthorizer,
 } from '../lib/projectReadAuthorization';
 import { projectIdentityHidden } from '@alga-psa/authorization/recordProjection';
-import { coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
-import { loadAuthorizedProjectTasks, projectTaskHiddenColumns } from '../lib/projectTaskReadProjection';
+import { coManagedProjectFamilyMask, projectStatusesHidden } from '@alga-psa/co-managed/projectFieldMask';
+import { loadAuthorizedProjectTasks } from '../lib/projectTaskReadProjection';
 import { projectTaskRelatedReadMask } from '../lib/projectTaskRelatedRead';
 import { loadAuthorizedProjectPhase, loadAuthorizedProjectPhases } from '../lib/projectPhaseReadProjection';
 import { projectFamilyRow } from '../lib/projectFamilyProjection';
@@ -883,7 +883,7 @@ export const addTaskToPhase = withAuth(async (
                 throw new Error('Permission denied: Cannot create task in this phase');
             }
             const canRead = await hasPermission(user, 'project', 'read', trx);
-            const statusHidden = !canRead || projectTaskHiddenColumns(decision.redactedFields).has('project_status_mapping_id');
+            const statusHidden = !canRead || projectStatusesHidden(decision.redactedFields);
             const statuses = await ProjectModel.getProjectTaskStatuses(trx, tenant, projectId, phaseId);
             const status = statusHidden || !taskData.project_status_mapping_id
                 ? statuses.find((mapping) => mapping.is_visible && !mapping.is_closed)

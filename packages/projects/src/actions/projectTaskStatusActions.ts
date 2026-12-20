@@ -14,8 +14,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 
-import { coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
-import { projectStatusesHidden } from '../lib/projectStatusMappingUtils';
+import { coManagedProjectFamilyMask, projectStatusesHidden } from '@alga-psa/co-managed/projectFieldMask';
 import { assertProjectMutationAllowed, authorizeProjectsByIds } from '../lib/projectReadAuthorization';
 import { getScopedProjectStatusMappings, ProjectStatusMappingDetails } from '../lib/projectStatusMappingUtils';
 import {
