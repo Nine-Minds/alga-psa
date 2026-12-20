@@ -422,7 +422,9 @@
         "hostRequired": "IMAP host is required",
         "usernameRequired": "IMAP username is required",
         "oauthInitiateFailed": "Failed to initiate IMAP OAuth",
-        "senderDisplayNameInvalid": "Display name cannot contain quotes, angle brackets, or line breaks"
+        "senderDisplayNameInvalid": "Display name cannot contain quotes, angle brackets, or line breaks",
+        "trustedAuthservIdsInvalid": "Each authserv-id must be a single token with no spaces, \";\" or \"=\"",
+        "trustedAuthservIdsTooMany": "Too many authserv-ids"
       },
       "basic": {
         "title": "Basic Settings",
@@ -466,7 +468,10 @@
         "description": "Choose folders and processing behavior.",
         "folderFilters": "Folder Filters",
         "folderFiltersPlaceholder": "Inbox, Support, Tickets",
-        "active": "Active"
+        "active": "Active",
+        "trustedAuthservIds": "Trusted Authentication-Results Servers",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Comma-separated authserv-ids, for example mx.example.net. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA's authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id."
       },
       "messages": {
         "reconnectRequired": "Connection or authentication settings changed. Enter replacement credentials or reconnect OAuth before testing the connection."
@@ -597,7 +602,10 @@
       "senderDisplayName": "Sender Display Name",
       "senderDisplayNamePlaceholder": "e.g., Acme Support",
       "senderDisplayNameHelp": "Display name shown in the From header on outbound ticket emails (replies, closures). Applied only when this mailbox matches the tenant's outbound ticketing-from address. Leave blank to fall back to the ticket's board name.",
-      "oauthClientSecretHelp": "The client secret is stored securely and will not be displayed. Leave blank to keep the existing secret."
+      "oauthClientSecretHelp": "The client secret is stored securely and will not be displayed. Leave blank to keep the existing secret.",
+      "trustedAuthservIds": "Trusted Authentication-Results Servers",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Comma-separated authserv-ids, for example mx.example.net. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA's authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id."
     },
     "authOptions": {
       "password": "Password",

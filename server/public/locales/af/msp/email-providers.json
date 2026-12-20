@@ -422,7 +422,9 @@
         "hostRequired": "’n IMAP-gasheer word vereis.",
         "usernameRequired": "’n IMAP-gebruikersnaam word vereis.",
         "oauthInitiateFailed": "OAuth vir IMAP kon nie begin word nie.",
-        "senderDisplayNameInvalid": "Die vertoonnaam mag nie aanhalingstekens, punthakies of reëlbreuke bevat nie."
+        "senderDisplayNameInvalid": "Die vertoonnaam mag nie aanhalingstekens, punthakies of reëlbreuke bevat nie.",
+        "trustedAuthservIdsInvalid": "Elke authserv-id moet ’n enkele teken sonder spasies, \";\" of \"=\" wees",
+        "trustedAuthservIdsTooMany": "Te veel authserv-ids"
       },
       "basic": {
         "title": "Basiese instellings",
@@ -466,7 +468,10 @@
         "description": "Kies die vouers en bepaal hoe e-pos verwerk moet word.",
         "folderFilters": "Vouerfilters",
         "folderFiltersPlaceholder": "Inbox, Ondersteuning, Ondersteuningskaartjies",
-        "active": "Aktief"
+        "active": "Aktief",
+        "trustedAuthservIds": "Vertroude Authentication-Results-bedieners",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Kommageskeide authserv-ids, byvoorbeeld mx.example.net. As u dit leeg laat, word Authentication-Results-kopskrifte op hierdie inkassie nie vertrou nie: slegs DKIM-geverifieerde antwoorde van kontakpersone word toegeskryf, en toeskrywing aan interne gebruikers bly af. Lys slegs die authserv-id van u eie ontvangende MTA, en slegs as daardie MTA inkomende Authentication-Results-kopskrifte wat dieselfde id beweer, verwyder of oorskryf."
       },
       "messages": {
         "reconnectRequired": "Die OAuth-instellings het verander. Herkoppel die posbus om dit met die nuwe instellings te magtig."
@@ -597,7 +602,10 @@
       "senderDisplayName": "Afsender se vertoonnaam",
       "senderDisplayNamePlaceholder": "bv. Acme-ondersteuning",
       "senderDisplayNameHelp": "Hierdie naam verskyn in die “Van”-veld van uitgaande e-pos oor ondersteuningskaartjies (antwoorde en kennisgewings van sluiting). Dit geld slegs as hierdie posbus met die huurder se afstuuradres vir ondersteuningskaartjies ooreenstem. Laat die veld leeg om die naam van die ondersteuningskaartjie se bord te gebruik.",
-      "oauthClientSecretHelp": "Die kliëntgeheim word veilig gestoor en nie vertoon nie. Laat die veld leeg om die bestaande geheim te behou."
+      "oauthClientSecretHelp": "Die kliëntgeheim word veilig gestoor en nie vertoon nie. Laat die veld leeg om die bestaande geheim te behou.",
+      "trustedAuthservIds": "Vertroude Authentication-Results-bedieners",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Kommageskeide authserv-ids, byvoorbeeld mx.example.net. As u dit leeg laat, word Authentication-Results-kopskrifte op hierdie inkassie nie vertrou nie: slegs DKIM-geverifieerde antwoorde van kontakpersone word toegeskryf, en toeskrywing aan interne gebruikers bly af. Lys slegs die authserv-id van u eie ontvangende MTA, en slegs as daardie MTA inkomende Authentication-Results-kopskrifte wat dieselfde id beweer, verwyder of oorskryf."
     },
     "authOptions": {
       "password": "Wagwoord",

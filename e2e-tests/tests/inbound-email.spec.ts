@@ -134,6 +134,11 @@ test('built email service ingests MIME, preserves inline quotations, threads rep
   await dialog.locator('#secure').click();
   await dialog.locator('#username').fill(mailbox);
   await dialog.locator('#password').fill('synthetic-mailbox-password');
+  // GreenMail does not authenticate senders, so the fixtures model the receiving MTA's
+  // Authentication-Results as "imap-test-server". Generic IMAP trusts no
+  // Authentication-Results unless the mailbox names its receiving MTA's authserv-id, so the
+  // admin configures that here; without it the customer would not be credited as the contact.
+  await dialog.locator('#trustedAuthservIds').fill('imap-test-server');
   await dialog.locator('#imap-defaults-select').click();
   await page.getByRole('option', { name: defaultsName, exact: true }).click();
   await dialog.getByRole('button', { name: 'Create Provider', exact: true }).click();
@@ -142,6 +147,9 @@ test('built email service ingests MIME, preserves inline quotations, threads rep
   expect(providers).toHaveLength(1);
   const provider = providers[0];
   expect(provider).toMatchObject({ provider_type: 'imap', is_active: true, inbound_paused_at: null });
+  const imapConfig = await database('imap_email_provider_config')
+    .where({ tenant: tenant.tenantId, email_provider_id: provider.id }).first();
+  expect(imapConfig?.trusted_authserv_ids).toEqual(['imap-test-server']);
 
   const transport = nodemailer.createTransport({
     host: process.env.E2E_SMTP_HOST || '127.0.0.1', port: Number(process.env.E2E_SMTP_PORT || '3025'),

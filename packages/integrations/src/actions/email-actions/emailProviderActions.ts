@@ -59,6 +59,7 @@ import {
   getImapOauthSecretNames,
   isImapOauthCredentialIssuerBound,
 } from '@alga-psa/shared/services/email/imapOutboundTarget';
+import { parseTrustedAuthservIdsForWrite } from '@alga-psa/shared/lib/email/trustedAuthservIds';
 
 type EmailProviderActionError = ActionMessageError;
 /** Server-internal setup result; sanitized by toPublicProvider() before returning. */
@@ -674,6 +675,18 @@ async function persistImapConfig(
     }
   }
 
+  // undefined = keep the stored list (a stale/older client that does not send the field must
+  // not wipe trust); null or [] = clear it explicitly; otherwise validated + canonicalized.
+  const trustedAuthservIds = config.trusted_authserv_ids === undefined
+    ? undefined
+    : (() => {
+        try {
+          return parseTrustedAuthservIdsForWrite(config.trusted_authserv_ids);
+        } catch (error) {
+          throwExpectedEmailProviderError(error instanceof Error ? error.message : String(error));
+        }
+      })();
+
   try {
     await validateOutboundHost(config.host, Number(config.port));
   } catch (error) {
@@ -798,6 +811,7 @@ async function persistImapConfig(
       auto_process_emails: config.auto_process_emails ?? true,
       max_emails_per_sync: maxEmailsPerSync,
       folder_filters: JSON.stringify(folderFiltersArray),
+      trusted_authserv_ids: trustedAuthservIds?.length ? JSON.stringify(trustedAuthservIds) : null,
       oauth_authorize_url: config.oauth_authorize_url || null,
       oauth_token_url: config.oauth_token_url ?? existing?.oauth_token_url ?? null,
       oauth_credentials_token_url: credentialsTokenUrl,
@@ -835,6 +849,10 @@ async function persistImapConfig(
       auto_process_emails: config.auto_process_emails ?? true,
       max_emails_per_sync: maxEmailsPerSync,
       folder_filters: JSON.stringify(folderFiltersArray),
+      // Conflict/merge: omitted keeps the stored column; an explicit empty list clears it.
+      trusted_authserv_ids: trustedAuthservIds === undefined
+        ? trx.raw('imap_email_provider_config.trusted_authserv_ids')
+        : trustedAuthservIds.length ? JSON.stringify(trustedAuthservIds) : null,
       oauth_authorize_url: config.oauth_authorize_url || null,
       oauth_token_url: config.oauth_token_url ?? existing?.oauth_token_url ?? null,
       oauth_credentials_token_url: credentialsInvalidated
@@ -881,6 +899,7 @@ async function persistImapConfig(
 
   if (imapConfig) {
     imapConfig.folder_filters = imapConfig.folder_filters || [];
+    imapConfig.trusted_authserv_ids = imapConfig.trusted_authserv_ids ?? [];
   }
 
   return {
@@ -1049,6 +1068,7 @@ export const getEmailProviders = withAuth(async (
             'auto_process_emails',
             'max_emails_per_sync',
             'folder_filters',
+            'trusted_authserv_ids',
             'oauth_authorize_url',
             'oauth_token_url',
             'oauth_credentials_token_url',
@@ -1169,6 +1189,7 @@ export const upsertEmailProvider = withAuth(async (
             auth_type: data.imapConfig?.auth_type,
             username: data.imapConfig?.username,
             folder_filters: data.imapConfig?.folder_filters,
+            trusted_authserv_ids: data.imapConfig?.trusted_authserv_ids,
           },
           details: {
             providerId: base.id,
@@ -1352,6 +1373,7 @@ export const updateEmailProvider = withAuth(async (
             auth_type: data.imapConfig?.auth_type,
             username: data.imapConfig?.username,
             folder_filters: data.imapConfig?.folder_filters,
+            trusted_authserv_ids: data.imapConfig?.trusted_authserv_ids,
           },
           details: {
             providerId: base.id,
