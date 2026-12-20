@@ -13,6 +13,8 @@ import {
 // observations -> identities/sources -> connections).
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'service_principals', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_invoice_evidence_snapshot_segments', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_invoice_evidence_snapshots', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_quantity_applications', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_workflow_occurrences', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_renewal_window_rules', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },

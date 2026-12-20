@@ -22,7 +22,8 @@ export const BLOCKING_AREAS = {
     'marketplace_pricing_policies', 'marketplace_pricing_policy_versions', 'marketplace_pricing_policy_assignments',
     'marketplace_pricing_decisions', 'marketplace_pricing_publications', 'marketplace_pricing_review_issues',
     'marketplace_contract_item_bindings', 'marketplace_quantity_applications',
-    'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history'] },
+    'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history',
+    'marketplace_invoice_evidence_snapshots', 'marketplace_invoice_evidence_snapshot_segments'] },
   discounts: { label: 'Discounts', tables: ['discounts', 'contract_line_discounts', 'contract_discount_assignments'] },
   contract_templates: { label: 'Contract templates and presets', tables: [
     'contract_templates', 'contract_template_lines', 'contract_template_line_terms', 'contract_template_line_services',
