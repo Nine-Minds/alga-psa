@@ -12,13 +12,14 @@ import {
   LazySpendByBillingProfileReport as SpendByBillingProfileReport,
   LazyUnresolvedChargeReview as UnresolvedChargeReview,
   LazyMspAssetAudits as MspAssetAudits,
+  LazyClientServiceSummaryTab as ClientServiceSummaryTab,
   LazyHolderEquipmentSection as HolderEquipmentSection,
   LazyMspClientAssets as ClientAssets,
   LazyMspClientTickets as MspClientTickets,
   LazyMspContactTickets as MspContactTickets,
 } from '../lazyClients';
 import { ClientCrossFeatureProvider } from '@alga-psa/clients/context/ClientCrossFeatureContext';
-import type { ClientCrossFeatureCallbacks, QuickAddTicketRenderProps, SurveySummaryRenderProps, ClientAssetsRenderProps, ClientAuditsRenderProps, LocationEquipmentRenderProps, HourBlocksSectionRenderProps, ClientOpportunitiesRenderProps, ClientTicketsRenderProps, ClientRecurringTicketsRenderProps, ContactTicketsRenderProps, ContractWizardRenderProps, ContractQuickAddRenderProps, ClientBillingProfileSpendRenderProps, ClientUnresolvedChargeReviewRenderProps, ScheduleTeamsMeetingFromClientInput, RenderClientCoManagedIntegration } from '@alga-psa/clients/context/ClientCrossFeatureContext';
+import type { ClientCrossFeatureCallbacks, QuickAddTicketRenderProps, SurveySummaryRenderProps, ClientAssetsRenderProps, ClientAuditsRenderProps, ClientServiceSummaryRenderProps, LocationEquipmentRenderProps, HourBlocksSectionRenderProps, ClientOpportunitiesRenderProps, ClientTicketsRenderProps, ClientRecurringTicketsRenderProps, ContactTicketsRenderProps, ContractWizardRenderProps, ContractQuickAddRenderProps, ClientBillingProfileSpendRenderProps, ClientUnresolvedChargeReviewRenderProps, ScheduleTeamsMeetingFromClientInput, RenderClientCoManagedIntegration } from '@alga-psa/clients/context/ClientCrossFeatureContext';
 import type { ClientLifecycleStatus } from '@alga-psa/types';
 import { renderQuickAddAssetPicker } from '../tickets/renderQuickAddAssetPicker';
 import { getTicketFormOptions } from '@alga-psa/tickets/actions/optimizedTicketActions';
@@ -31,6 +32,7 @@ import { scheduleTeamsMeeting as scheduleTeamsMeetingAction } from '@alga-psa/sc
 import { refreshMeetingRecordings } from '@alga-psa/scheduling/actions/onlineMeetingArtifactActions';
 import { getClientSoftwareSummary } from '@alga-psa/assets/actions/softwareActions';
 import { hasAssetAuditReadAccess } from '@alga-psa/assets/actions/assetAuditActions';
+import { hasClientServiceSummaryAccess as hasClientServiceSummaryAccessAction } from '@alga-psa/reporting/actions/clientServiceSummaryActions';
 
 export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegration }: {
   children: ReactNode;
@@ -91,6 +93,21 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
   );
 
   const hasClientAuditsAccess = useCallback(() => hasAssetAuditReadAccess(), []);
+
+  // The client-facing service summary. The probe is per-client because the
+  // report names one client, so a portfolio-restricted user never gets a tab
+  // for a client outside their scope.
+  const renderClientServiceSummary = useCallback(
+    (props: ClientServiceSummaryRenderProps) => (
+      <ClientServiceSummaryTab clientId={props.clientId} clientName={props.clientName} />
+    ),
+    []
+  );
+
+  const hasClientServiceSummaryAccess = useCallback(
+    (clientId: string) => hasClientServiceSummaryAccessAction(clientId),
+    []
+  );
 
   const renderHourBlocksSection = useCallback(
     (props: HourBlocksSectionRenderProps) => (
@@ -229,6 +246,8 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
       renderClientAudits,
       renderLocationEquipment,
       hasClientAuditsAccess,
+      renderClientServiceSummary,
+      hasClientServiceSummaryAccess,
       getClientSoftwareSummary,
       renderHourBlocksSection,
       renderClientOpportunities,
@@ -254,6 +273,8 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
       renderClientAudits,
       renderLocationEquipment,
       hasClientAuditsAccess,
+      renderClientServiceSummary,
+      hasClientServiceSummaryAccess,
       getClientSoftwareSummary,
       renderHourBlocksSection,
       renderClientOpportunities,

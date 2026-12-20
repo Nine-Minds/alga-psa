@@ -184,7 +184,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button id="salesbuildr-save-connection" onClick={() => void saveConnection()} disabled={busy || !host.trim()}>
-              <Save className="mr-2 h-4 w-4" />{t('integrations.salesbuildr.connection.save')}
+              <Save className="mr-2 h-4 w-4" />{t('common:actions.save', { defaultValue: 'Save' })}
             </Button>
             <Button
               id="salesbuildr-test-connection"
@@ -284,7 +284,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
         title={t('integrations.salesbuildr.connection.disconnectTitle')}
         message={t('integrations.salesbuildr.connection.disconnectMessage')}
         confirmLabel={t('integrations.salesbuildr.connection.disconnect')}
-        cancelLabel={t('integrations.salesbuildr.cancel')}
+        cancelLabel={t('common:actions.cancel', { defaultValue: 'Cancel' })}
       />
       <ConfirmationDialog
         id="salesbuildr-finish-dialog"
@@ -300,7 +300,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
           review: (status.counts?.client.review ?? 0) + (status.counts?.service.review ?? 0),
         })}
         confirmLabel={t('integrations.salesbuildr.setup.finish')}
-        cancelLabel={t('integrations.salesbuildr.cancel')}
+        cancelLabel={t('common:actions.cancel', { defaultValue: 'Cancel' })}
       />
     </div>
   );

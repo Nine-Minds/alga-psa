@@ -79,7 +79,10 @@
       "warrantyAsOfToday": "⟦Ḗṽḗřẏ ḿȧƞȧɠḗḓ ḓḗṽīƈḗ ẇīŧħ ȧ ẇȧřřȧƞŧẏ ḓȧŧḗ, ḿḗȧşŭřḗḓ ƒřȯḿ ŧȯḓȧẏ⟧"
     },
     "units": {
-      "daysWithCount": "⟦{{count}} ḓȧẏş⟧"
+      "daysWithCount": "⟦{{count}} ḓȧẏş⟧",
+      "durationMinutes": "⟦{{minutes}}ḿ⟧",
+      "durationHoursMinutes": "⟦{{hours}}ħ {{minutes}}ḿ⟧",
+      "durationHours": "⟦{{hours}}ħ⟧"
     },
     "metrics": {
       "created": "⟦Ƈřḗȧŧḗḓ⟧",
@@ -247,6 +250,10 @@
       "warrantyAging": {
         "title": "⟦Ẇȧřřȧƞŧẏ Ȧɠīƞɠ⟧",
         "description": "⟦Ḿȧƞȧɠḗḓ ḓḗṽīƈḗş ɠřȯŭƥḗḓ ƀẏ ŧħḗ ẇȧřřȧƞŧẏ ƈȯṽḗř ŧħḗẏ ħȧṽḗ ŀḗƒŧ, ƒřȯḿ ȧŀřḗȧḓẏ ḗẋƥīřḗḓ ŧȯ 18 ḿȯƞŧħş ȯŭŧ.⟧"
+      },
+      "clientServiceSummary": {
+        "title": "⟦Ƈŀīḗƞŧ Şḗřṽīƈḗ Şŭḿḿȧřẏ⟧",
+        "description": "⟦Ȯƞḗ ƈŀīḗƞŧ, ȯƞḗ ƥḗřīȯḓ: ŧīƈķḗŧş, şḗřṽīƈḗ ŀḗṽḗŀş, ħȯŭřş, ƥřḗƥȧīḓ ƀȧŀȧƞƈḗ, ƥřȯĵḗƈŧş ȧƞḓ şȧŧīşƒȧƈŧīȯƞ — ƥřīƞŧȧƀŀḗ ƒȯř ȧ řḗṽīḗẇ ḿḗḗŧīƞɠ.⟧"
       }
     },
     "table": {
@@ -387,6 +394,81 @@
         "mobile_device": "⟦Ḿȯƀīŀḗ Ḓḗṽīƈḗ⟧",
         "printer": "⟦Ƥřīƞŧḗř⟧"
       }
+    },
+    "serviceSummary": {
+      "printTitle": "⟦Şḗřṽīƈḗ şŭḿḿȧřẏ — {{client}}⟧",
+      "pickClient": "⟦Şḗŀḗƈŧ ȧ ƈŀīḗƞŧ⟧",
+      "pickClientHint": "⟦Ƈħȯȯşḗ ȧ ƈŀīḗƞŧ ŧȯ ƀŭīŀḓ ŧħḗīř şḗřṽīƈḗ şŭḿḿȧřẏ.⟧",
+      "bucketLine": "⟦{{used}} ȯƒ {{purchased}} ŭşḗḓ, {{remaining}} ŀḗƒŧ⟧",
+      "rating": "⟦{{value}} / 5⟧",
+      "sections": {
+        "tickets": "⟦Ŧīƈķḗŧş⟧",
+        "sla": "⟦Şḗřṽīƈḗ ŀḗṽḗŀş⟧",
+        "hours": "⟦Ẇȯřķ ḓḗŀīṽḗřḗḓ⟧",
+        "buckets": "⟦Ƥřḗƥȧīḓ ħȯŭřş⟧",
+        "projects": "⟦Ƥřȯĵḗƈŧş⟧",
+        "csat": "⟦Şȧŧīşƒȧƈŧīȯƞ⟧"
+      },
+      "metrics": {
+        "ticketsOpened": "⟦Ŧīƈķḗŧş ȯƥḗƞḗḓ⟧",
+        "ticketsClosed": "⟦Ŧīƈķḗŧş ƈŀȯşḗḓ⟧",
+        "ticketsOpenAtEnd": "⟦Ȯƥḗƞ ȧŧ ƥḗřīȯḓ ḗƞḓ⟧",
+        "responseMet": "⟦Řḗşƥȯƞşḗ ḿḗŧ⟧",
+        "resolutionMet": "⟦Řḗşȯŀŭŧīȯƞ ḿḗŧ⟧",
+        "avgResponse": "⟦Ȧṽɠ řḗşƥȯƞşḗ⟧",
+        "avgResolution": "⟦Ȧṽɠ řḗşȯŀŭŧīȯƞ⟧",
+        "projectsOpen": "⟦Ȯƥḗƞ ƥřȯĵḗƈŧş⟧",
+        "projectsCompleted": "⟦Ƥřȯĵḗƈŧş ƈȯḿƥŀḗŧḗḓ īƞ ƥḗřīȯḓ⟧",
+        "csatPeriod": "⟦Şȧŧīşƒȧƈŧīȯƞ⟧",
+        "csatResponses": "⟦Řḗşƥȯƞşḗş⟧",
+        "csatAllTime": "⟦Ȧŀŀ-ŧīḿḗ ȧṽḗřȧɠḗ⟧",
+        "responseRate": "⟦Řḗşƥȯƞşḗ ḿḗŧ (%)⟧",
+        "resolutionRate": "⟦Řḗşȯŀŭŧīȯƞ ḿḗŧ (%)⟧",
+        "avgResponseMinutes": "⟦Ȧṽḗřȧɠḗ řḗşƥȯƞşḗ (ḿīƞŭŧḗş)⟧",
+        "avgResolutionMinutes": "⟦Ȧṽḗřȧɠḗ řḗşȯŀŭŧīȯƞ (ḿīƞŭŧḗş)⟧",
+        "responseMissed": "⟦Řḗşƥȯƞşḗ ḿīşşḗḓ⟧",
+        "resolutionMissed": "⟦Řḗşȯŀŭŧīȯƞ ḿīşşḗḓ⟧",
+        "targetResponseMinutes": "⟦Ŧȧřɠḗŧ řḗşƥȯƞşḗ (ḿīƞŭŧḗş)⟧",
+        "targetResolutionMinutes": "⟦Ŧȧřɠḗŧ řḗşȯŀŭŧīȯƞ (ḿīƞŭŧḗş)⟧",
+        "csatResponseRate": "⟦Řḗşƥȯƞşḗ řȧŧḗ (%)⟧"
+      },
+      "table": {
+        "ticketNumber": "⟦Ŧīƈķḗŧ⟧",
+        "title": "⟦Ŧīŧŀḗ⟧",
+        "priority": "⟦Ƥřīȯřīŧẏ⟧",
+        "status": "⟦Şŧȧŧŭş⟧",
+        "opened": "⟦Ȯƥḗƞḗḓ⟧",
+        "closed": "⟦Ƈŀȯşḗḓ⟧",
+        "project": "⟦Ƥřȯĵḗƈŧ⟧",
+        "start": "⟦Şŧȧřŧ⟧",
+        "end": "⟦Ḓḗȧḓŀīƞḗ⟧",
+        "hoursVsBudget": "⟦Ħȯŭřş / ƀŭḓɠḗŧ⟧",
+        "pool": "⟦Ƥřḗƥȧīḓ ƥȯȯŀ⟧",
+        "purchased": "⟦Ƥŭřƈħȧşḗḓ⟧",
+        "used": "⟦Ŭşḗḓ⟧",
+        "rollover": "⟦Řȯŀŀḗḓ ȯṽḗř⟧",
+        "remaining": "⟦Řḗḿȧīƞīƞɠ⟧",
+        "service": "⟦Şḗřṽīƈḗ⟧",
+        "noService": "⟦Ȯŧħḗř ẇȯřķ⟧",
+        "noStatus": "⟦Ƞȯ şŧȧŧŭş⟧",
+        "projectNumber": "⟦Ƥřȯĵḗƈŧ ƞŭḿƀḗř⟧",
+        "completedInPeriod": "⟦Ƈȯḿƥŀḗŧḗḓ īƞ ƥḗřīȯḓ⟧",
+        "actualHours": "⟦Ħȯŭřş ŀȯɠɠḗḓ⟧",
+        "budgetedHours": "⟦Ɓŭḓɠḗŧḗḓ ħȯŭřş⟧",
+        "yes": "⟦Ẏḗş⟧",
+        "no": "⟦Ƞȯ⟧"
+      },
+      "empty": {
+        "noBuckets": "⟦Ŧħīş ƈŀīḗƞŧ ħȧş ƞȯ ƥřḗƥȧīḓ ħȯŭř ƥȯȯŀş.⟧"
+      },
+      "omitted": {
+        "permission": "⟦{{section}} īş ƞȯŧ şħȯẇƞ: ẏȯŭř řȯŀḗ ḓȯḗş ƞȯŧ īƞƈŀŭḓḗ ŧħīş ḓȧŧȧ.⟧",
+        "setting": "⟦{{section}} īş ƞȯŧ şħȯẇƞ: īŧ īş şẇīŧƈħḗḓ ȯƒƒ ƒȯř ŧħīş řḗƥȯřŧ.⟧",
+        "scope": "⟦{{section}} īş ƞȯŧ şħȯẇƞ: ẏȯŭ ȯƞŀẏ şḗḗ ƥȧřŧ ȯƒ ŧħīş ƈŀīḗƞŧ’ş řḗƈȯřḓş.⟧"
+      },
+      "incompleteUsage": "⟦Ȧ ḓȧşħ ḿḗȧƞş ŧħḗřḗ īş ŧȯȯ ŀīŧŧŀḗ ŭşȧɠḗ ħīşŧȯřẏ ŧȯ ƈȧŀƈŭŀȧŧḗ ŧħīş ṽȧŀŭḗ.⟧",
+      "periodUsageNote": "⟦Ŭşȧɠḗ īş ƒȯř ŧħḗ şḗŀḗƈŧḗḓ ƥḗřīȯḓ. Ȧŀŀȯẇȧƞƈḗş ŭşḗ ƈŭřřḗƞŧ ƈȯƞŧřȧƈŧ ƈȯƞƒīɠŭřȧŧīȯƞ; řḗḿȧīƞīƞɠ ħȯŭřş ȧřḗ ƈȧŀƈŭŀȧŧḗḓ ȧŧ ƥḗřīȯḓ ḗƞḓ.⟧",
+      "completionHistoryNote": "⟦Ƈȯḿƥŀḗŧīȯƞş ŭşḗ řḗƈȯřḓḗḓ şŧȧŧŭş ƈħȧƞɠḗş; ȯŀḓḗř ƥřȯĵḗƈŧş ẇīŧħȯŭŧ ħīşŧȯřẏ ȧřḗ ḗẋƈŀŭḓḗḓ ƒřȯḿ ŧħḗ ƈȯḿƥŀḗŧīȯƞ ƈȯŭƞŧ.⟧"
     }
   },
   "contractReports": {
@@ -696,7 +778,8 @@
         "productUnavailable": "⟦Ŧħīş řḗƥȯřŧ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ īƞ ŧħīş ẇȯřķşƥȧƈḗ.⟧",
         "planRequired": "⟦Ŧħīş řḗƥȯřŧ īş ƞȯŧ īƞƈŀŭḓḗḓ īƞ ẏȯŭř ƈŭřřḗƞŧ ƥŀȧƞ.⟧",
         "notPermitted": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ṽīḗẇ ŧħīş řḗƥȯřŧ.⟧"
-      }
+      },
+      "tierRequired": "⟦Ŧħīş řḗƥȯřŧ řḗʠŭīřḗş ŧħḗ {{tierLabel}} ƥŀȧƞ ȯř ħīɠħḗř.⟧"
     }
   },
   "scheduledReports": {
@@ -786,7 +869,6 @@
       "unavailableRecipient": "⟦Ŭƞȧṽȧīŀȧƀŀḗ řḗƈīƥīḗƞŧ ({{id}}) — ŭƞƈħḗƈķ ŧȯ řḗḿȯṽḗ⟧"
     },
     "actions": {
-      "cancel": "⟦Ƈȧƞƈḗŀ⟧",
       "save": "⟦Şȧṽḗ şƈħḗḓŭŀḗ⟧",
       "sendNow": "⟦Şḗƞḓ ƞȯẇ⟧",
       "pause": "⟦Ƥȧŭşḗ⟧",

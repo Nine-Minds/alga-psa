@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} día",
       "invitationValidityOption_other": "{{count}} días",
       "invitationValidityUpdated_one": "Las nuevas invitaciones serán válidas durante {{count}} día",
-      "invitationValidityUpdated_other": "Las nuevas invitaciones serán válidas durante {{count}} días"
+      "invitationValidityUpdated_other": "Las nuevas invitaciones serán válidas durante {{count}} días",
+      "reportsLabel": "Informes",
+      "reportsHelp": "Muestra a los clientes una sección de Informes con los informes que seleccione.",
+      "reportsPermissionHint": "Un rol del portal también necesita el permiso de cada informe (Seguridad → Permisos, vista Portal de clientes). Las horas y la bolsa de horas requieren además acceso a facturación.",
+      "warrantyReportLabel": "Vencimiento de la garantía",
+      "auditReportLabel": "Auditorías de sitios",
+      "serviceSummaryLabel": "Resumen de servicio",
+      "serviceSummarySlaLabel": "Incluir niveles de servicio",
+      "serviceSummaryHoursLabel": "Incluir horas y bolsa de horas",
+      "reportsUpdated": "Se actualizaron los ajustes de informes del portal de clientes",
+      "serviceSummaryTierHint": "El informe de resumen de servicio forma parte del plan {{tierLabel}}. Cambie de plan para ofrecerlo en el portal de clientes."
     },
     "branding": {
       "title": "Marca y apariencia",
@@ -4225,6 +4235,14 @@
       "fetchRoles": "No se pudieron obtener los roles",
       "fetchRolePermissions": "No se pudieron obtener los permisos del rol",
       "savePermissions": "No se pudieron guardar los permisos"
+    },
+    "resources": {
+      "service_summary_report": "Informe de resumen de servicio"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Ver el informe Resumen de servicio en el portal de clientes"
+      }
     }
   },
   "sla": {

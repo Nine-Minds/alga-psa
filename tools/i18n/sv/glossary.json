@@ -541,6 +541,7 @@
       "Markdown",
       "{{from}} → {{to}}",
       "{{field}}: {{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       "RMA {{number}} · {{status}}",

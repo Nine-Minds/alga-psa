@@ -5142,7 +5142,6 @@
       "title": "Salesbuildr",
       "description": "AlgaPSA skickar kunder, kontakter, produkter med priser och lagernivåer till ditt Salesbuildr-konto. Inget läses tillbaka utom för att matcha poster.",
       "loading": "Läser in Salesbuildr-inställningar...",
-      "cancel": "Avbryt",
       "connection": {
         "active": "Ansluten",
         "inactive": "Inte ansluten",
@@ -5151,7 +5150,6 @@
         "apiKey": "API-nyckel",
         "apiKeyStored": "En nyckel är sparad. Ange en ny för att ersätta den.",
         "apiKeyHelp": "Skapa en nyckel för det offentliga API:et i Salesbuildr. Den sparas som en hemlighet och visas aldrig igen.",
-        "save": "Spara",
         "saved": "Anslutningen har sparats. Testa den för att slå på integrationen.",
         "test": "Testa anslutningen",
         "tested": "Ansluten. AlgaPSA letar nu efter matchande poster.",

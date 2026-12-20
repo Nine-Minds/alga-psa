@@ -15,6 +15,7 @@ const read = (relativePath: string) => readFileSync(resolve(repoRoot, relativePa
  * is the proof: every report names the module whose data action has to assert against its id. A new report added without wiring its action in fails the completeness check below.
  */
 const ENFORCED_IN: Record<ReportId, string> = {
+  'client-service-summary': 'packages/reporting/src/actions/clientServiceSummaryActions.ts',
   'ticket-workload': 'packages/reporting/src/actions/helpdeskReportActions.ts',
   'ticket-aging': 'packages/reporting/src/actions/helpdeskReportActions.ts',
   'email-channel-health': 'packages/reporting/src/actions/helpdeskReportActions.ts',
@@ -75,7 +76,7 @@ describe('the hosted reports cover the last day of the window they name', () => 
    * excluded the last day of the window the header named — on the default preset, today.
    */
   const END_BOUND = [
-    ['packages/sla/src/actions/slaReportingActions.ts', 'filters.dateTo', 2],
+    ['packages/sla/src/actions/slaReportingActions.ts', 'filters.dateTo', 1],
     ['packages/surveys/src/services/SurveyAnalyticsService.ts', 'filters.endDate', 2],
   ] as const;
 

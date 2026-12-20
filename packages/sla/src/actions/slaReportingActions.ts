@@ -27,6 +27,11 @@ import { reportTimeZone, reportMidnight } from '@alga-psa/reporting/lib/reportEx
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import { Knex } from 'knex';
 import {
+  applySlaMetricsFilters,
+  querySlaAverageTimes,
+  querySlaComplianceRate,
+} from '@alga-psa/shared/lib/sla/slaMetricsQueries';
+import {
   ISlaReportingFilters,
   ISlaComplianceRate,
   ISlaAverageTimeMetrics,
@@ -42,7 +47,24 @@ import {
 // ============================================================================
 
 /**
- * Apply common filters to a query builder.
+ * Resolve the window's calendar days to instants in the report's time zone.
+ * Without a zone the bare days pass through: the shared predicate already
+ * treats `dateTo` as an inclusive last day, so advancing it here too would
+ * count an extra day.
+ */
+function zonedFilters(tenant: string, filters: ISlaReportingFilters): ISlaReportingFilters {
+  if (!reportTimeZone(tenant, filters.timeZone)) return filters;
+  return {
+    ...filters,
+    dateFrom: filters.dateFrom && reportMidnight(tenant, filters.dateFrom, filters.timeZone),
+    dateTo: filters.dateTo && reportMidnight(tenant, exclusiveEndBound(filters.dateTo), filters.timeZone),
+  };
+}
+
+/**
+ * Apply common filters to a query builder. The predicate itself is shared with
+ * the client service summary (@alga-psa/shared/lib/sla/slaMetricsQueries), so
+ * both read the same rows for the same filters.
  */
 function applyFilters(
   tenant: string,
@@ -50,32 +72,7 @@ function applyFilters(
   filters: ISlaReportingFilters,
   tableAlias: string = 't'
 ): Knex.QueryBuilder {
-  if (filters.dateFrom) {
-    query.where(`${tableAlias}.entered_at`, '>=', reportMidnight(tenant, filters.dateFrom, filters?.timeZone));
-  }
-  if (filters.dateTo) {
-    // `dateTo` is the window's last calendar day, inclusive. `entered_at` is a timestamptz, so a bare day
-    // compared `<=` would be read as that day's midnight and every ticket entered on it — on the default
-    // window, today's — would fall out of the figures the header says it is showing.
-    query.where(`${tableAlias}.entered_at`, '<', reportMidnight(tenant, exclusiveEndBound(filters.dateTo), filters?.timeZone));
-  }
-  if (filters.boardId) {
-    query.where(`${tableAlias}.board_id`, filters.boardId);
-  }
-  if (filters.clientId) {
-    query.where(`${tableAlias}.client_id`, filters.clientId);
-  }
-  if (filters.priorityId) {
-    query.where(`${tableAlias}.priority_id`, filters.priorityId);
-  }
-  if (filters.technicianId) {
-    query.where(`${tableAlias}.assigned_to`, filters.technicianId);
-  }
-  if (filters.slaPolicyId) {
-    query.where(`${tableAlias}.sla_policy_id`, filters.slaPolicyId);
-  }
-
-  return query;
+  return applySlaMetricsFilters(query, zonedFilters(tenant, filters), tableAlias);
 }
 
 /** The overview composes three of the actions below; none of them can refuse once its own gate passed. */
@@ -103,52 +100,7 @@ export const getSlaComplianceRate = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
-
-    // Get tickets with SLA tracking that have been closed/resolved
-    let query = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id')
-      .where(function() {
-        this.whereNotNull('t.sla_response_met')
-          .orWhereNotNull('t.sla_resolution_met');
-      });
-
-    query = applyFilters(tenant, query, filters);
-
-    const tickets = await query.select(
-      't.sla_response_met',
-      't.sla_resolution_met'
-    );
-
-    const totalTickets = tickets.length;
-    let responseMetCount = 0;
-    let responseBreachedCount = 0;
-    let resolutionMetCount = 0;
-    let resolutionBreachedCount = 0;
-
-    for (const ticket of tickets) {
-      if (ticket.sla_response_met === true) responseMetCount++;
-      if (ticket.sla_response_met === false) responseBreachedCount++;
-      if (ticket.sla_resolution_met === true) resolutionMetCount++;
-      if (ticket.sla_resolution_met === false) resolutionBreachedCount++;
-    }
-
-    const responseTotal = responseMetCount + responseBreachedCount;
-    const resolutionTotal = resolutionMetCount + resolutionBreachedCount;
-
-    const responseRate = responseTotal > 0 ? (responseMetCount / responseTotal) * 100 : 100;
-    const resolutionRate = resolutionTotal > 0 ? (resolutionMetCount / resolutionTotal) * 100 : 100;
-    const overallRate = (responseRate + resolutionRate) / 2;
-
-    return {
-      overallRate: Math.round(overallRate * 10) / 10,
-      responseRate: Math.round(responseRate * 10) / 10,
-      resolutionRate: Math.round(resolutionRate * 10) / 10,
-      totalTickets,
-      responseMetCount,
-      responseBreachedCount,
-      resolutionMetCount,
-      resolutionBreachedCount
-    };
+    return querySlaComplianceRate(trx, tenant, zonedFilters(tenant, filters), scopedDb);
   });
 });
 
@@ -170,48 +122,7 @@ export const getAverageTimesMetrics = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
-
-    // Get average actual times
-    let query = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id');
-
-    query = applyFilters(tenant, query, filters);
-
-    const avgTimes = await query
-      .select(
-        trx.raw(`
-          AVG(EXTRACT(EPOCH FROM (t.sla_response_at - t.sla_started_at)) / 60) as avg_response_minutes,
-          AVG(EXTRACT(EPOCH FROM (t.sla_resolution_at - t.sla_started_at)) / 60) as avg_resolution_minutes
-        `)
-      )
-      .first() as unknown as { avg_response_minutes: number; avg_resolution_minutes: number } | undefined;
-
-    // Get average target times from policy targets
-    let targetQuery = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id');
-    scopedDb.tenantJoin(targetQuery, 'sla_policy_targets as spt', 't.sla_policy_id', 'spt.sla_policy_id', {
-      on: (join) => {
-        join.andOn('t.priority_id', 'spt.priority_id');
-      },
-    });
-
-    targetQuery = applyFilters(tenant, targetQuery, filters);
-
-    const avgTargets = await targetQuery
-      .select(
-        trx.raw(`
-          AVG(spt.response_time_minutes) as avg_target_response_minutes,
-          AVG(spt.resolution_time_minutes) as avg_target_resolution_minutes
-        `)
-      )
-      .first() as unknown as { avg_target_response_minutes: number; avg_target_resolution_minutes: number } | undefined;
-
-    return {
-      avgResponseMinutes: Math.round(avgTimes?.avg_response_minutes || 0),
-      avgResolutionMinutes: Math.round(avgTimes?.avg_resolution_minutes || 0),
-      avgTargetResponseMinutes: Math.round(avgTargets?.avg_target_response_minutes || 0),
-      avgTargetResolutionMinutes: Math.round(avgTargets?.avg_target_resolution_minutes || 0)
-    };
+    return querySlaAverageTimes(trx, tenant, zonedFilters(tenant, filters), scopedDb);
   });
 });
 

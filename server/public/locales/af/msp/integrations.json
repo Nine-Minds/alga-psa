@@ -5142,7 +5142,6 @@
       "title": "Salesbuildr",
       "description": "AlgaPSA stuur kliënte, kontakpersone, produkte met pryse en voorraadvlakke na u Salesbuildr-rekening. Niks word teruggelees nie, behalwe om rekords te pas.",
       "loading": "Laai tans Salesbuildr-instellings...",
-      "cancel": "Kanselleer",
       "connection": {
         "active": "Gekoppel",
         "inactive": "Nie gekoppel nie",
@@ -5151,7 +5150,6 @@
         "apiKey": "API-sleutel",
         "apiKeyStored": "’n Sleutel is gestoor. Voer ’n nuwe een in om dit te vervang.",
         "apiKeyHelp": "Skep ’n sleutel vir die openbare API in Salesbuildr. Dit word as ’n geheim gestoor en nooit weer gewys nie.",
-        "save": "Stoor",
         "saved": "Verbinding gestoor. Toets dit om die integrasie aan te skakel.",
         "test": "Toets verbinding",
         "tested": "Gekoppel. AlgaPSA soek nou na ooreenstemmende rekords.",

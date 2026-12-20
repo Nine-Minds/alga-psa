@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} giorno",
       "invitationValidityOption_other": "{{count}} giorni",
       "invitationValidityUpdated_one": "I nuovi inviti rimarranno validi per {{count}} giorno",
-      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni"
+      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni",
+      "reportsLabel": "Report",
+      "reportsHelp": "Mostra ai clienti una sezione Report con i report selezionati.",
+      "reportsPermissionHint": "Un ruolo del portale deve anche avere l’autorizzazione per ciascun report (Sicurezza → Autorizzazioni, vista Portale clienti). Per ore e saldo prepagato serve anche l’accesso alla fatturazione.",
+      "warrantyReportLabel": "Scadenza della garanzia",
+      "auditReportLabel": "Audit di sede",
+      "serviceSummaryLabel": "Riepilogo servizio",
+      "serviceSummarySlaLabel": "Includi i livelli di servizio",
+      "serviceSummaryHoursLabel": "Includi ore e saldo prepagato",
+      "reportsUpdated": "Impostazioni dei report del portale clienti aggiornate",
+      "serviceSummaryTierHint": "Il report di sintesi del servizio fa parte del piano {{tierLabel}}. Passa a un piano superiore per offrirlo nel portale clienti."
     },
     "branding": {
       "title": "Branding e aspetto",
@@ -4225,6 +4235,14 @@
       "fetchRoles": "Impossibile recuperare i ruoli",
       "fetchRolePermissions": "Impossibile recuperare i permessi del ruolo",
       "savePermissions": "Impossibile salvare i permessi"
+    },
+    "resources": {
+      "service_summary_report": "Report riepilogo servizio"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Visualizzare il report Riepilogo servizio nel portale clienti"
+      }
     }
   },
   "sla": {

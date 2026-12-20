@@ -95,7 +95,7 @@ import { useHuduClientTab } from './useHuduClientTab';
 import { useCredentialsVaultTab } from './useCredentialsVaultTab';
 import { useClientEquipmentTab } from './useClientEquipmentTab';
 import { useClientAuditsTab } from './useClientAuditsTab';
-
+import { useClientServiceSummaryTab } from './useClientServiceSummaryTab';
 
 // Code-split everything that does not render on the command-center landing:
 // focus-view tabs and dialogs load on first use instead of in the initial chunk.
@@ -308,7 +308,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const { t } = useTranslation('msp/clients');
   // Field messages live under common:clients.validation.*, not this page's namespace.
   const { t: tValidation } = useTranslation('common');
-  const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration } = useClientCrossFeature();
+  const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, renderClientServiceSummary, hasClientServiceSummaryAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration } = useClientCrossFeature();
   const { renderDocuments, getDocumentsByEntity } = useDocumentsCrossFeature();
   const [editedClient, setEditedClient] = useState<IClient>(() => ({
     ...client,
@@ -466,6 +466,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const clientEquipmentTab = useClientEquipmentTab(initialHasInventoryRead);
   // Site audits: shown only when the current user has asset:read.
   const clientAuditsTab = useClientAuditsTab(hasClientAuditsAccess, initialHasClientAuditsAccess);
+  // Service summary: internal user with reports:read, on a tier that includes
+  // the report, for a client inside their own client scope.
+  const clientServiceSummaryTab = useClientServiceSummaryTab(client.client_id, hasClientServiceSummaryAccess);
 
   const fetchEntraSyncRunStatus = useCallback(async (runId: string): Promise<string | null> => {
     const response = await fetch(`/api/integrations/entra/sync/runs/${encodeURIComponent(runId)}`, {
@@ -1726,6 +1729,18 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         </div>
       ),
     }] : []),
+    // Service summary focus view: the client-facing report the MSP prints and
+    // hands over. PSA-only, injected by the composition layer (the report lives
+    // in the reporting package), and gated on a per-client server probe.
+    ...((shouldRenderPsaOnlyClientSurfaces && renderClientServiceSummary && clientServiceSummaryTab.visible) ? [{
+      id: 'service-summary',
+      label: t('clientDetails.serviceSummary', { defaultValue: 'Service summary' }),
+      content: (
+        <div className="bg-white p-6 rounded-lg shadow-sm">
+          {renderClientServiceSummary({ clientId: client.client_id, clientName: client.client_name })}
+        </div>
+      ),
+    }] : []),
     // F022/F023: inventory Equipment tab — PSA-only, and only when inventory:read.
     ...((shouldRenderPsaOnlyClientSurfaces && clientEquipmentTab.visible) ? [{
       id: 'equipment',
@@ -2083,7 +2098,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     credentialsVaultTab.visible,
     clientEquipmentTab.visible,
     renderClientAudits,
-    clientAuditsTab.visible
+    clientAuditsTab.visible,
+    renderClientServiceSummary,
+    clientServiceSummaryTab.visible
   ]);
 
   const tabContent = useMemo(() => {

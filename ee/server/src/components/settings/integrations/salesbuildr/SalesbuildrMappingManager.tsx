@@ -329,7 +329,7 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
       isOpen
       onClose={onClose}
       title={t('integrations.salesbuildr.records.dialog.title', { name: row.name })}
-      footer={<Button id="salesbuildr-relink-cancel" variant="outline" onClick={onClose}>{t('integrations.salesbuildr.cancel')}</Button>}
+      footer={<Button id="salesbuildr-relink-cancel" variant="outline" onClick={onClose}>{t('common:actions.cancel', { defaultValue: 'Cancel' })}</Button>}
     >
       <DialogContent>
         <div className="space-y-4">

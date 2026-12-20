@@ -113,6 +113,23 @@ export interface SurveyClientSatisfactionSummary {
   trend: SurveyTrendPoint[];
 }
 
+/**
+ * One client's satisfaction inside a reporting window, with the all-time
+ * average alongside it for context. Period-bounded counterpart of
+ * {@link SurveyClientSatisfactionSummary}.
+ */
+/** Period and all-time ratings are normalized to five points using each response’s stored scale. */
+export interface SurveyClientPeriodSummary {
+  clientId: string;
+  periodAverageRating: number | null;
+  periodResponseCount: number;
+  periodInvitationCount: number;
+  /** Invitations sent in the period that were answered by its end, as a percentage. */
+  periodResponseRate: number | null;
+  allTimeAverageRating: number | null;
+  allTimeResponseCount: number;
+}
+
 export interface SurveyTicketSatisfactionSummary {
   ticketId: string;
   ticketNumber: string | null;

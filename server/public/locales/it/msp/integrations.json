@@ -5142,7 +5142,6 @@
       "title": "Salesbuildr",
       "description": "AlgaPSA invia clienti, contatti, prodotti con i prezzi e giacenze al tuo account Salesbuildr. Non viene riletto nulla, tranne ciò che serve ad abbinare i record.",
       "loading": "Caricamento delle impostazioni di Salesbuildr...",
-      "cancel": "Annulla",
       "connection": {
         "active": "Connesso",
         "inactive": "Non connesso",
@@ -5151,7 +5150,6 @@
         "apiKey": "Chiave API",
         "apiKeyStored": "Una chiave è salvata. Inseriscine una nuova per sostituirla.",
         "apiKeyHelp": "Crea una chiave per l’API pubblica in Salesbuildr. Viene salvata come segreto e non viene più mostrata.",
-        "save": "Salva",
         "saved": "Connessione salvata. Provala per attivare l’integrazione.",
         "test": "Prova connessione",
         "tested": "Connesso. AlgaPSA sta cercando i record corrispondenti.",
