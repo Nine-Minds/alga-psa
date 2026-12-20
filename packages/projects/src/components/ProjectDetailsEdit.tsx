@@ -182,7 +182,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
 
       const updatedProject = await updateProject(project.project_id, changes);
       if (isReturnedActionError(updatedProject)) {
-        handleError(getErrorMessage(updatedProject));
+        handleError(updatedProject);
         return;
       }
 
@@ -245,6 +245,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   };
 
   const handleClientSelect = (clientId: string | null) => {
+    if (!canEditContact) return;
     editFields({ client_id: clientId || '', contact_name_id: null });
   };
 
@@ -322,6 +323,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             <ClientPicker
               id='client-picker'
               selectedClientId={project.client_id}
+              disabled={!canEditContact}
               onSelect={handleClientSelect}
               filterState="all"
               onFilterStateChange={() => {}}
@@ -329,6 +331,11 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               onClientTypeFilterChange={() => {}}
               className={hasAttemptedSubmit && !project.client_id ? 'ring-1 ring-red-500 rounded-md' : ''}
             />
+            {!canEditContact && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t('projectEdit.clientChangeRequiresContactAccess', 'Changing the client requires access to the project contact.')}
+              </p>
+            )}
           </div>}
 
           {canEditContact && <div>

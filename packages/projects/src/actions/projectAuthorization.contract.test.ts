@@ -109,7 +109,7 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
     expect(projectTaskActionsSource).toContain("createProjectMutationAuthorizer(trx, tenant, user as IUserWithRoles, 'update')");
     expect(projectTaskStatusActionsSource).toContain('export const getStatusMappingTaskCount = withAuth(async (');
-    expect(projectTaskStatusActionsSource).toContain('await projectStatusMappingsVisible(trx, tenant, user as IUserWithRoles, mapping.project_id)');
+    expect(projectTaskStatusActionsSource).toContain('await getVisibleProjectStatusRedactions(trx, tenant, user as IUserWithRoles, mapping.project_id)');
   });
 
   it('T023: cross-project move/duplicate/link flows authorize both source and target project contexts', () => {

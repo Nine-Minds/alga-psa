@@ -7,8 +7,14 @@ import { ClientPickerSearchProvider } from '@alga-psa/ui/context/ClientPickerSea
 
 const controls = vi.hoisted(() => ({
   update: vi.fn(),
+  success: vi.fn(),
+  permissionToast: vi.fn(),
+  errorToast: vi.fn(),
   searchClients: vi.fn(async () => ({ clients: [{ client_id: 'client', client_name: 'Restricted client' }], total: 1 })),
-  getUsers: vi.fn(async () => [{ user_id: 'manager', first_name: 'Restricted', last_name: 'manager', user_type: 'internal', tenant: 'tenant' }]),
+  getUsers: vi.fn(async () => [
+    { user_id: 'manager', first_name: 'Restricted', last_name: 'manager', user_type: 'internal', tenant: 'tenant' },
+    { user_id: 'replacement', first_name: 'New', last_name: 'manager', user_type: 'internal', tenant: 'tenant' },
+  ]),
   getContacts: vi.fn(async () => [{ contact_name_id: 'contact', full_name: 'Restricted contact' }]),
 }));
 
@@ -32,7 +38,7 @@ vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: vi.fn() }));
 vi.mock('@alga-psa/tags/actions', () => ({ isTagActionError: () => false }));
 vi.mock('../settings/projects/ProjectTaskStatusSettings', () => ({ ProjectTaskStatusSettings: () => null }));
 vi.mock('../ClientPortalConfigEditor', () => ({ default: () => null }));
-vi.mock('react-hot-toast', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn() }) }));
+vi.mock('react-hot-toast', () => ({ toast: Object.assign(vi.fn(), { success: controls.success, custom: controls.permissionToast, error: controls.errorToast }) }));
 
 import ProjectDetailsEdit from '../ProjectDetailsEdit';
 
@@ -88,4 +94,30 @@ it.each([
   await waitFor(() => expect(screen.getByTestId('current-project').textContent).toContain('Changed description'));
   expect(screen.queryAllByText(secret)).toHaveLength(0);
   expect(screen.getByTestId('current-project').textContent).toContain('"products_moved_to_hold":2');
+});
+
+it('disables the client picker when the contact is protected', async () => {
+  const view = render(<Editor initial={{ ...filled, contact_name_id: null, hiddenEditFields: ['contact_name_id'] }} />);
+  expect(await screen.findAllByText('Restricted client')).toBeTruthy();
+  expect(view.container.querySelector('#client-picker button')).toHaveProperty('disabled', true);
+  expect(screen.queryByText('Restricted contact')).toBeNull();
+  expect(controls.getContacts).not.toHaveBeenCalled();
+});
+
+it('shows a permission message and keeps the editor open when reassignment is rejected', async () => {
+  const permissionError = 'Permission denied: Cannot read updated project';
+  controls.update.mockResolvedValue({ permissionError });
+  const view = render(<Editor initial={filled} />);
+  fireEvent.click(await screen.findByText('Restricted manager'));
+  fireEvent.click(await screen.findByText('New manager'));
+  fireEvent.submit(view.container.querySelector('form')!);
+
+  await waitFor(() => expect(controls.permissionToast).toHaveBeenCalled());
+  expect(controls.update).toHaveBeenCalledWith('project', { assigned_to: 'replacement' });
+  const renderToast = controls.permissionToast.mock.calls[0][0];
+  render(renderToast({ visible: true }));
+  expect(screen.getByText(permissionError)).toBeTruthy();
+  expect(controls.success).not.toHaveBeenCalled();
+  expect(view.container.querySelector('form')).toBeTruthy();
+  expect(screen.getByTestId('current-project').textContent).toContain('"assigned_to":"manager"');
 });

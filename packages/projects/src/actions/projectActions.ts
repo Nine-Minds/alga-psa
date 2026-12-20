@@ -1791,6 +1791,10 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
             if (Object.keys(validatedData).some((field) => hiddenFields.has(field))) {
                 throw new Error('Permission denied: Cannot update hidden project fields');
             }
+            if (hiddenFields.has('contact_name_id') && validatedData.client_id !== undefined
+                && validatedData.client_id !== beforeProject.client_id) {
+                throw new Error('Permission denied: Changing the client requires access to the project contact');
+            }
             const project = Object.keys(validatedData).length
                 ? await ProjectModel.update(trx, tenant, projectId, validatedData)
                 : beforeProject;
@@ -1807,7 +1811,11 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
             const [readable] = await hasPermission(user, 'project', 'read', trx)
                 ? await loadAuthorizedProjectProjections(trx, tenant, user as IUserWithRoles, [projectId])
                 : [];
-            return { beforeProject, updatedProject: project, readableProject: readable?.project, billingCloseResult, activeStagingClaims };
+            if (!readable) {
+                // Reassignment can remove read access. Roll back before publishing update events.
+                throw new Error('Permission denied: Cannot read updated project');
+            }
+            return { beforeProject, updatedProject: project, readableProject: readable.project, billingCloseResult, activeStagingClaims };
         });
 
         if (updatedProject.assigned_to && beforeProject.assigned_to !== updatedProject.assigned_to) {
@@ -1860,7 +1868,6 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
         }
         const depositReconciliationNeeded = billingCloseResult?.depositReconciliationNeeded ?? false;
         const productsMovedToHold = billingCloseResult?.productsMovedToHold ?? 0;
-        if (!readableProject) return permissionError('Permission denied: Cannot read updated project');
         const [responseProject] = withAssignedUsers([readableProject]);
         if (activeStagingClaims > 0) {
             Object.assign(responseProject, { active_staging_claims: activeStagingClaims });

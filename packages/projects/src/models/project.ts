@@ -199,6 +199,8 @@ const ProjectModel = {
     }
 
     const hidden = coManagedHiddenColumns(redactedFields, 'projects', CO_MANAGED_PROJECT_COLUMNS);
+    // The contact identifier can resolve the masked contact name through a lookup.
+    if (hidden.has('contact_name')) hidden.add('contact_name_id');
     // Fail closed: only the columns listed here are ever emitted, each through the hidden check. A column
     // added to `projects` later is not emitted until it is listed (and so given a redaction alias).
     const column = (name: string) => {

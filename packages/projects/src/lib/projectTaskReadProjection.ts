@@ -100,6 +100,8 @@ export async function loadAuthorizedProjectTasks(
       taskName,
       'project_phases.project_id as project_id',
       assignedName,
+      // This flag depends only on policy, including when the stored mapping is absent.
+      ...(hidden.has('project_status_mapping_id') ? [trx.raw('true as status_hidden')] : []),
       maskedDerived('status_name', 'COALESCE(psm.custom_name, cs.name, ss.name)', 'text'),
       maskedDerived('is_closed', 'CASE WHEN psm.project_status_mapping_id IS NULL THEN NULL ELSE COALESCE(cs.is_closed, ss.is_closed, false) END', 'boolean'),
       maskedDerived('status_color', 'cs.color', 'text'),

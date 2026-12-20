@@ -32,7 +32,7 @@ describe('phase-scope status-mapping write+render contracts', () => {
     expect(kanbanSource).toContain("from '../lib/statusScopeUtils';");
     expect(kanbanSource).toContain('partitionStatusScope(scopeStatuses, enrichedPhaseTasks)');
     expect(kanbanSource).toContain('createFallbackStatus()');
-    expect(kanbanSource).toContain('orphanTasks.length > 0 && (');
+    expect(kanbanSource).toContain('status: createFallbackStatus(), tasks: orphanTasks');
   });
 
   it('T004: List surfaces legacy orphans in a labelled fallback group', () => {

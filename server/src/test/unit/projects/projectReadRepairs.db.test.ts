@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto';
 import knex, { type Knex } from 'knex';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { ActivityType } from '@alga-psa/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +10,8 @@ const state = vi.hoisted(() => ({
   tenant: '11111111-1111-4111-8111-111111111111',
   actor: '22222222-2222-4222-8222-222222222222',
   deny: new Set<string>(),
+  assignedOnly: new Set<string>(),
+  useSavepoint: false,
   permissions: { tagRead: true, projectRead: true },
   masks: new Map<string, string[]>(),
   managers: new Map<string, { user_id: string; first_name: string; last_name: string }>(),
@@ -39,7 +42,9 @@ vi.mock('@alga-psa/authorization/readScope', async importOriginal => ({
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   createTenantKnex: async () => ({ knex: state.trx, tenant: state.tenant }),
-  withTransaction: async (_db: unknown, fn: (trx: Knex.Transaction) => unknown) => fn(state.trx!),
+  // A savepoint lets the reassignment test observe rollback within the fixture transaction.
+  withTransaction: async (_db: unknown, fn: (trx: Knex.Transaction) => unknown) =>
+    state.useSavepoint ? state.trx!.transaction(fn) : fn(state.trx!),
   registerAfterCommit: vi.fn(),
 }));
 vi.mock('@alga-psa/authorization/subject', async importOriginal => ({
@@ -49,8 +54,8 @@ vi.mock('@alga-psa/authorization/subject', async importOriginal => ({
 vi.mock('@alga-psa/authorization/kernel', async importOriginal => ({
   ...(await importOriginal<typeof import('@alga-psa/authorization/kernel')>()),
   createAuthorizationKernel: () => ({
-    authorizeResource: async ({ record }: { record: { id: string } }) => ({
-      allowed: !state.deny.has(record.id), redactedFields: state.masks.get(record.id) ?? [],
+    authorizeResource: async ({ record }: { record: { id: string; ownerUserId: string | null } }) => ({
+      allowed: !state.deny.has(record.id) && (!state.assignedOnly.has(record.id) || record.ownerUserId === state.actor), redactedFields: state.masks.get(record.id) ?? [],
     }),
     authorizeMutation: async () => ({ allowed: true }),
   }),
@@ -76,7 +81,7 @@ import {
 import { findAllTagsByType, findTagById, findTagsByEntityIds, getAllTags } from '@alga-psa/tags/actions/tagActions';
 
 
-import { getProjectStatusMappings } from '../../../../../packages/projects/src/actions/projectTaskStatusActions';
+import { getProjectStatusMappings, getStatusMappingTaskCount } from '../../../../../packages/projects/src/actions/projectTaskStatusActions';
 import { loadAuthorizedProjectTaskActivities } from '../../../../../packages/projects/src/lib/projectTaskActivityRead';
 import ProjectModel from '../../../../../packages/projects/src/models/project';
 import { fetchUserActivitiesForApi } from '../../../../../packages/user-activities/src/actions/activityAggregationActions';
@@ -120,7 +125,7 @@ async function setupTables() {
       updated_at timestamptz DEFAULT now(), budgeted_hours integer, client_portal_config jsonb, service_id uuid,
       billing_profile_id uuid, status uuid, client_id uuid, contact_name_id uuid, assigned_to uuid);
     CREATE TEMP TABLE clients (tenant uuid, client_id uuid, client_name text);
-    CREATE TEMP TABLE contacts (tenant uuid, contact_name_id uuid, full_name text);
+    CREATE TEMP TABLE contacts (tenant uuid, contact_name_id uuid, client_id uuid, full_name text);
     CREATE TEMP TABLE users (tenant uuid, user_id uuid, first_name text, last_name text);
     CREATE TEMP TABLE statuses (tenant uuid, status_id uuid, name text, is_closed boolean, color text);
     CREATE TEMP TABLE standard_statuses (standard_status_id uuid, name text, is_closed boolean);
@@ -156,7 +161,7 @@ async function setupTables() {
 async function seed() {
   const tenant = state.tenant;
   await trx()('clients').insert({ tenant, client_id: client, client_name: 'Private client' });
-  await trx()('contacts').insert({ tenant, contact_name_id: contact, full_name: 'Private contact' });
+  await trx()('contacts').insert({ tenant, contact_name_id: contact, client_id: client, full_name: 'Private contact' });
   const manager = { user_id: state.actor, first_name: 'Private', last_name: 'Managerxylo' };
   state.managers.set(state.actor, manager);
   await trx()('users').insert({ tenant, ...manager });
@@ -252,6 +257,9 @@ describe('project read repair on PostgreSQL', () => {
     state.trx = await db.transaction();
     state.masks.clear();
     state.deny.clear();
+    state.assignedOnly.clear();
+    state.useSavepoint = false;
+    vi.mocked(publishWorkflowEvent).mockClear();
     state.deny.add(deniedProject);
     state.permissions = { tagRead: true, projectRead: true };
     state.logos.mockClear();
@@ -260,6 +268,76 @@ describe('project read repair on PostgreSQL', () => {
   });
   afterEach(async () => { await state.trx?.rollback(); });
   afterAll(async () => { await db.destroy(); });
+
+  it('counts only tasks in the mapping’s tenant, project and phase', async () => {
+    const wrongPhase = randomUUID();
+    const foreignMapping = randomUUID();
+    await trx()('project_phases').insert([
+      { tenant: state.tenant, project_id: project, phase_id: wrongPhase },
+      { tenant: otherTenant, project_id: project, phase_id: phase },
+    ]);
+    await trx()('project_status_mappings').insert({
+      tenant: otherTenant, project_id: project, phase_id: phase, project_status_mapping_id: foreignMapping,
+    });
+    await trx()('project_tasks').insert([
+      { tenant: state.tenant, task_id: randomUUID(), phase_id: wrongPhase, project_status_mapping_id: mapping },
+      { tenant: otherTenant, task_id: randomUUID(), phase_id: phase, project_status_mapping_id: mapping },
+    ]);
+    expect(await getStatusMappingTaskCount(mapping)).toBe(3);
+    expect(await getStatusMappingTaskCount(visibleMapping)).toBe(1);
+    expect(await getStatusMappingTaskCount(foreignMapping)).toBe(0);
+    state.deny.add(project);
+    expect(await getStatusMappingTaskCount(mapping)).toHaveProperty('permissionError');
+  });
+
+  it.each(['project_tasks.task_id', 'project_tasks', 'project_phases.phase_id', 'project_tasks.status_name'])(
+    'excludes populated tasks from mapping counts under %s', async field => {
+      mask(field);
+      expect(await getStatusMappingTaskCount(mapping)).toBe(0);
+      expect(await getStatusMappingTaskCount(visibleMapping)).toBe(1);
+    },
+  );
+
+  it('blocks client changes while the contact is protected and preserves visible contact editing', async () => {
+    const nextClient = randomUUID();
+    const nextContact = randomUUID();
+    await trx()('clients').insert({ tenant: state.tenant, client_id: nextClient, client_name: 'Other client' });
+    await trx()('contacts').insert({
+      tenant: state.tenant, contact_name_id: nextContact, client_id: nextClient, full_name: 'Other contact',
+    });
+    const stored = () => trx()('projects').where({ tenant: state.tenant, project_id: project }).first();
+
+    mask('contacts.full_name');
+    expect(await updateProject(project, { client_id: nextClient })).toHaveProperty('permissionError');
+    expect(await stored()).toMatchObject({ client_id: client, contact_name_id: contact });
+    const unrelated = await updateProject(project, { description: 'Unrelated edit' });
+    expect(unrelated).toMatchObject({ description: 'Unrelated edit', contact_name_id: null, contact_name: null });
+    expect(JSON.stringify(unrelated)).not.toContain(contact);
+    expect(JSON.stringify(unrelated)).not.toContain('Private contact');
+    expect(await stored()).toMatchObject({ description: 'Unrelated edit', contact_name_id: contact });
+
+    mask();
+    expect(await updateProject(project, { client_id: nextClient, contact_name_id: nextContact }))
+      .toMatchObject({ client_id: nextClient, contact_name_id: nextContact, contact_name: 'Other contact' });
+    expect(await stored()).toMatchObject({ client_id: nextClient, contact_name_id: nextContact });
+  });
+
+  it('rolls back a reassignment that removes read access before publishing any events', async () => {
+    const replacement = randomUUID();
+    state.assignedOnly.add(project);
+    state.useSavepoint = true;
+    const stored = () => trx()('projects').where({ tenant: state.tenant, project_id: project }).first();
+    const result = await updateProject(project, { assigned_to: replacement });
+    expect(result).toEqual({ permissionError: 'Permission denied: Cannot read updated project' });
+    expect(await stored()).toMatchObject({ assigned_to: state.actor });
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+
+    state.assignedOnly.clear();
+    expect(await updateProject(project, { assigned_to: replacement })).toMatchObject({ assigned_to: replacement });
+    expect(await stored()).toMatchObject({ assigned_to: replacement });
+    expect(publishWorkflowEvent).toHaveBeenCalledWith(expect.objectContaining({ eventType: 'PROJECT_ASSIGNED' }));
+    expect(publishWorkflowEvent).toHaveBeenCalledWith(expect.objectContaining({ eventType: 'PROJECT_UPDATED' }));
+  });
 
   it.each([
     { alias: 'clients.client_name', field: 'client_name', value: 'Private client', editField: 'client_id' },
@@ -453,7 +531,7 @@ describe('project read repair on PostgreSQL', () => {
       expect(await getProjectMetadata(project)).toMatchObject({ statuses: [] });
       expect(JSON.stringify(await getProjectTreeData(project))).not.toContain(mapping);
       expect(JSON.stringify(await getProjectsWithPhases())).not.toContain(mapping);
-      const hiddenStatus = { status_name: null, is_closed: null, status_color: null, project_status_mapping_id: null };
+      const hiddenStatus = { status_hidden: true, status_name: null, is_closed: null, status_color: null, project_status_mapping_id: null };
       expect(await getTaskById(task)).toMatchObject(hiddenStatus);
       expect(await getTaskWithDetails(task)).toMatchObject({ ...hiddenStatus, status_id: null });
       expect(await getProjectTaskData(project)).toMatchObject({ tasks: expect.arrayContaining([expect.objectContaining(hiddenStatus)]) });
@@ -500,12 +578,14 @@ describe('project read repair on PostgreSQL', () => {
       task_name: 'New project task', wbs_code: '', project_status_mapping_id: hideStatus ? undefined : mapping,
     } as never, []);
     expect(response).toMatchObject({
-      task_name: 'New project task', wbs_code: hideWbs ? null : '1.2.4',
+      phase_id: phase, task_name: 'New project task', wbs_code: hideWbs ? null : '1.2.4',
       project_status_mapping_id: hideStatus ? null : mapping,
     });
     const stored = await trx()('project_tasks').where({ task_name: 'New project task' }).first();
-    expect(stored).toMatchObject({ wbs_code: '1.2.4', project_status_mapping_id: mapping });
-    expect(await getProjectTaskData(project)).toMatchObject({ tasks: expect.arrayContaining([expect.objectContaining(response)]) });
+    expect(stored).toMatchObject({ phase_id: phase, wbs_code: '1.2.4', project_status_mapping_id: mapping });
+    if (hideStatus) expect(response).toHaveProperty('status_hidden', true);
+    else expect(response).not.toHaveProperty('status_hidden');
+    expect(await getTasksForPhase(phase)).toMatchObject({ tasks: expect.arrayContaining([expect.objectContaining(response)]) });
   });
 
   it('admits update-only creation without returning task data and handles a missing status', async () => {

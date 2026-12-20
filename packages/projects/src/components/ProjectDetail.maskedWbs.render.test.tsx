@@ -42,7 +42,7 @@ const fixture = vi.hoisted(() => {
     assigned_to: null,
     assigned_team_id: null,
     wbs_code: null,
-    project_status_mapping_id: 'status-1',
+    project_status_mapping_id: 'status-1' as string | null,
     order_key: 'a',
     estimated_hours: 0,
     actual_hours: 0,
@@ -80,6 +80,8 @@ const fixture = vi.hoisted(() => {
   const documents = { getDocumentCountsForEntities: async () => new Map() };
   const phaseStatuses = { 'phase-1': [status], 'phase-2': [status] };
   const getTasksForPhase = vi.fn(async () => data);
+  const getStatuses = vi.fn(async () => [status]);
+  const addTaskToPhase = vi.fn();
   return {
     empty,
     noop,
@@ -92,6 +94,8 @@ const fixture = vi.hoisted(() => {
     status,
     phaseStatuses,
     getTasksForPhase,
+    getStatuses,
+    addTaskToPhase,
     tree,
     viewMode: 'kanban',
   };
@@ -185,12 +189,13 @@ vi.mock('../actions/projectTaskStatusActions', () => ({
 vi.mock('../actions/projectActions', () => ({
   getAuthorizedProjectTags: async () => fixture.empty,
   getAuthorizedProjectTagSuggestions: async () => fixture.empty,
-  getProjectTaskStatuses: async () => [fixture.status],
+  getProjectTaskStatuses: fixture.getStatuses,
   getProjectStatusesByPhase: async () => fixture.phaseStatuses,
   getProjectTreeData: async () => fixture.tree,
   getProjectDetails: async () => fixture.data,
 }));
 vi.mock('../actions/projectTaskActions', () => ({
+  addTaskToPhase: fixture.addTaskToPhase,
   getTaskTypes: async () => fixture.empty,
   getProjectTaskData: async () => fixture.data,
   getTaskDependencies: async () => ({ predecessors: [], successors: [] }),
@@ -212,8 +217,9 @@ vi.mock('./useDependencyGuard', () => ({
 }));
 // Phase navigation is a seam; the parent filtering and the entire board/card stack stay real.
 vi.mock('./ProjectPhases', () => ({
-  default: ({ phases, onPhaseSelect }: any) => (
+  default: ({ phases, onPhaseSelect, onAddTask }: any) => (
     <nav aria-label="Phases">
+      <button onClick={onAddTask}>Add task to phase</button>
       {phases.map((phase: any) => (
         <button key={phase.phase_id} onClick={() => onPhaseSelect(phase)}>
           {phase.phase_name}
@@ -224,7 +230,6 @@ vi.mock('./ProjectPhases', () => ({
 }));
 // Peripheral dialogs, pickers, printing, and cross-feature panels are isolated below.
 // ProjectDetail, KanbanBoard, StatusColumn, TaskCard, TaskListView, TaskEdit, and TaskForm stay real.
-vi.mock('./TaskQuickAdd', () => ({ default: () => null }));
 vi.mock('./PhaseQuickAdd', () => ({ default: () => null }));
 vi.mock('./DuplicateTaskDialog', () => ({ default: () => null }));
 vi.mock('./MoveTaskDialog', () => ({ default: () => null }));
@@ -272,8 +277,8 @@ vi.mock('@alga-psa/ui/components', () => ({
   TagList: () => null,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, onClick, id, disabled }: any) => (
-    <button id={id} disabled={disabled} onClick={onClick}>
+  Button: ({ children, onClick, id, disabled, type }: any) => (
+    <button id={id} disabled={disabled} onClick={onClick} type={type ?? "button"}>
       {children}
     </button>
   ),
@@ -340,8 +345,8 @@ vi.mock('@alga-psa/ui/components/PrintableDetailHeader', () => ({
   PrintableDetailHeader: () => null,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ children, isOpen }: any) =>
-    isOpen ? <div role="dialog">{children}</div> : null,
+  Dialog: ({ children, isOpen, footer }: any) =>
+    isOpen ? <div role="dialog">{children}{footer}</div> : null,
   DialogContent: ({ children }: any) => children,
 }));
 
@@ -399,7 +404,9 @@ const renderWithSource = (node: React.ReactElement) =>
 
 beforeEach(() => {
   fixture.viewMode = 'kanban';
-  fixture.getTasksForPhase.mockClear();
+  fixture.getTasksForPhase.mockReset();
+  fixture.getStatuses.mockReset();
+  fixture.addTaskToPhase.mockReset();
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -479,4 +486,84 @@ it('opens the actual task form from the project list with masked phase and task 
   expect(taskName).toHaveValue('Updated survey task');
   expect(screen.queryByDisplayValue('Delivery task')).not.toBeInTheDocument();
   expect(document.body.textContent).not.toContain('null.');
+});
+
+function renderBoard(statuses: ProjectStatus[]) {
+  return renderWithSource(
+    <ProjectDetail
+      project={{ project_id: 'project-1', project_name: 'Masked project', tenant: 't1' } as IProject}
+      phases={fixture.phases as unknown as IProjectPhase[]}
+      statuses={statuses}
+      users={[]}
+    />,
+  );
+}
+
+function taskColumn(taskName: string) {
+  return within(screen.getByText(taskName).closest('[data-kanban-column-tasks]')!.parentElement!);
+}
+
+it('uses separate columns for a protected status, a missing status and a visible status', async () => {
+  const protectedTask = { ...fixture.tasks[0], project_status_mapping_id: null, status_hidden: true };
+  const unassignedTask = {
+    ...fixture.tasks[0], task_id: 'unassigned', task_name: 'Unassigned task', project_status_mapping_id: null,
+  };
+  const visibleTask = { ...fixture.tasks[0], task_id: 'visible', task_name: 'Visible task' };
+  fixture.getTasksForPhase.mockResolvedValue({
+    ...fixture.data,
+    tasks: [protectedTask, unassignedTask, visibleTask, fixture.tasks[1]],
+  });
+  renderBoard([fixture.status as ProjectStatus]);
+
+  await screen.findByText('Survey task');
+  expect(taskColumn('Survey task').getByText('Status hidden')).toBeInTheDocument();
+  expect(taskColumn('Survey task').queryByText('Needs status assignment')).not.toBeInTheDocument();
+  expect(taskColumn('Unassigned task').getByText('Needs status assignment')).toBeInTheDocument();
+  expect(taskColumn('Visible task').getByText('Open')).toBeInTheDocument();
+  expect(screen.queryByText('Delivery task')).not.toBeInTheDocument();
+});
+
+it.each([false, true])('submits the real task form and inserts into the selected phase (status hidden: %s)', async (restricted) => {
+  const statuses = restricted ? [] : [fixture.status as ProjectStatus];
+  fixture.getStatuses.mockResolvedValue(restricted ? [] : [fixture.status]);
+  const taskName = 'New delivery task';
+  fixture.addTaskToPhase.mockResolvedValue({
+    ...fixture.tasks[1],
+    task_id: 'new-task',
+    task_name: taskName,
+    wbs_code: restricted ? null : '1.2.4',
+    project_status_mapping_id: restricted ? null : fixture.status.project_status_mapping_id,
+    ...(restricted ? { status_hidden: true } : {}),
+  });
+  if (restricted) {
+    fixture.getTasksForPhase.mockResolvedValue({
+      ...fixture.data,
+      tasks: fixture.tasks.map(task => ({ ...task, project_status_mapping_id: null, status_hidden: true })),
+    });
+  }
+
+  renderBoard(statuses);
+  await screen.findByText('Survey task');
+  const phases = within(screen.getByRole('navigation', { name: 'Phases' }));
+  fireEvent.click(phases.getByRole('button', { name: 'Delivery' }));
+  await screen.findByText('Delivery task');
+  fireEvent.click(phases.getByRole('button', { name: 'Add task to phase' }));
+  fireEvent.change(await screen.findByPlaceholderText('Enter task name...'), { target: { value: taskName } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  await screen.findByText(taskName);
+  const [, payload] = fixture.addTaskToPhase.mock.calls[0];
+  expect(fixture.addTaskToPhase).toHaveBeenCalledWith('phase-2', expect.objectContaining({
+    task_name: taskName, phase_id: 'phase-2', wbs_code: '',
+  }), []);
+  if (restricted) {
+    expect(payload).not.toHaveProperty('project_status_mapping_id');
+    expect(taskColumn(taskName).getByText('Status hidden')).toBeInTheDocument();
+    expect(screen.queryByText('Needs status assignment')).not.toBeInTheDocument();
+    expect(document.querySelector('#kanban-scroll-container')).not.toHaveTextContent('1.2.4');
+  } else {
+    expect(payload).toHaveProperty('project_status_mapping_id', fixture.status.project_status_mapping_id);
+    expect(taskColumn(taskName).getByText('Open')).toBeInTheDocument();
+  }
+  expect(screen.queryByText('Survey task')).not.toBeInTheDocument();
 });
