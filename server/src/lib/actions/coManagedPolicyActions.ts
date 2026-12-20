@@ -4,7 +4,7 @@ import { withAuth } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { CapabilityUnavailableError, requireCapabilityEitherMode } from '@alga-psa/core/capability/server';
-import { CoManagedPolicyError, coManagedDisplayName, requireCoManagedPolicyReader, evaluateCoManagedAccess, getCoManagedCollaborationPolicy, hasCoManagedLocalPermission,
+import { CoManagedPolicyError, coManagedDisplayName, requireCoManagedPolicyReader, lockCoManagedSponsorPolicy, evaluateCoManagedAccess, getCoManagedCollaborationPolicy, hasCoManagedLocalPermission,
   loadCoManagedLifecycleFacts, loadCoManagedStaffRoles, replaceCoManagedCustomerScope, replaceCoManagedStaffAssignments,
   type CoManagedCustomerScope, type CoManagedStaffAssignment } from '@alga-psa/co-managed';
 import { coManagedBrowserActor } from '../co-managed/browserActor';
@@ -46,7 +46,7 @@ async function setup(user: { user_id: string; user_type?: string }, tenant: stri
   if (held !== (target.side === 'sponsor' ? 'admits' : 'serves')) throw new CapabilityUnavailableError();
   if (target.side === 'sponsor') await admitCoManagedSponsor(tenant, knex);
   const actor = await coManagedBrowserActor(user, tenant);
-  return { knex, actor: { tenant: actor.tenant, userId: actor.userId }, target };
+  return { knex, actor, target };
 }
 
 /** The effective access view of one relationship: grants, assignments and display names for each. */
@@ -95,7 +95,7 @@ export const replaceCoManagedStaffAssignmentsAction = withCoManagedHeld(async (u
 export const listCoManagedExplanationUsersAction = withCoManagedHeld(async (user, { tenant, held }, relationshipId: string) => {
   const { knex, actor, target } = await setup(user, tenant, held, relationshipId);
   if (target.side !== 'sponsor') return [];
-  await withTransaction(knex, trx => requireCoManagedPolicyReader(trx, actor));
+  await lockCoManagedSponsorPolicy(knex, actor, target, false);
   const rows = await tenantDb(knex, tenant).table('users').where({ user_type: 'internal', is_inactive: false }).orderBy('first_name').orderBy('last_name').limit(500);
   return rows.map((row: any) => ({ userId: row.user_id as string, name: coManagedDisplayName(row, row.username as string) }));
 });
@@ -114,7 +114,8 @@ export const listCoManagedPolicyOptionsAction = withCoManagedHeld(async (user, {
     const customerKind = kind === 'board' || kind === 'project';
     if (!['board', 'project', 'user', 'team'].includes(kind) || target.side !== (customerKind ? 'customer' : 'sponsor') ||
         typeof search !== 'string' || search.length > 100 || !Number.isSafeInteger(page) || page < 0 || page > 10000) throw new CoManagedPolicyError('INVALID_POLICY');
-    await withTransaction(knex, trx => requireCoManagedPolicyReader(trx, actor));
+    if (target.side === 'sponsor') await lockCoManagedSponsorPolicy(knex, actor, target, false);
+    else await withTransaction(knex, trx => requireCoManagedPolicyReader(trx, actor));
     const db = tenantDb(knex, tenant);
     const term = `%${search.trim().replace(/[\\%_]/g, c => `\\${c}`)}%`;
     const query = kind === 'board' ? db.table('boards').select('board_id as id', 'board_name as name').where('board_name', 'ilike', term).orderBy('board_name')
@@ -138,6 +139,7 @@ export const explainCoManagedAccessAction = withCoManagedHeld(async (user, { ten
   try {
     const { knex, actor, target } = await setup(user, tenant, held, relationshipId);
     if (target.side !== 'sponsor') throw new CoManagedPolicyError('FORBIDDEN');
+    await lockCoManagedSponsorPolicy(knex, actor, target, false);
     return await withTransaction(knex, async trx => {
       await requireCoManagedPolicyReader(trx, actor);
       const home = tenantDb(trx, tenant);

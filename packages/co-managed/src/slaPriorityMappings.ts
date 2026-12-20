@@ -2,9 +2,9 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { assertCoManagedOperationalWrite, getCoManagedOperationalState } from '@alga-psa/licensing/lifecycle';
 import { resolveSlaPolicy } from '@alga-psa/shared/lib/sla/slaPolicyResolver';
 import type { Knex } from 'knex';
-import { CoManagedPolicyError, getCoManagedCollaborationPolicy, type CoManagedPolicyTarget } from './policy';
+import { CoManagedPolicyError, lockCoManagedSponsorPolicy, type CoManagedPolicyTarget } from './policy';
 import { hasCoManagedLocalPermission } from './localPermission';
-import type { CoManagedHomeActor } from './sharedWorkIdentity';
+import type { CoManagedSessionActor } from './sharedWorkIdentity';
 
 export interface CoManagedSlaPriorityMapping { customerPriorityId: string; mspPriorityId: string }
 export interface CoManagedSlaPolicyScreen {
@@ -19,17 +19,14 @@ const MAX_MAPPINGS = 200;
 
 /** Mapping is the MSP's own configuration: only the sponsor reads or writes it, and a sponsor is
  * authorised to see the relationship only through the single access evaluator (policy read). */
-async function sponsorContext(db: Knex, actor: CoManagedHomeActor, target: CoManagedPolicyTarget) {
-  if (actor.tenant === target.customerTenant) throw new CoManagedPolicyError('FORBIDDEN');
-  const policy = await getCoManagedCollaborationPolicy(db, actor, target); // throws unless the actor may read
-  if (policy.sponsorTenant !== actor.tenant) throw new CoManagedPolicyError('FORBIDDEN');
-  const relationship = await tenantDb(db, target.customerTenant).table('co_management_relationships')
-    .where('relationship_id', target.relationshipId).first('sponsor_client_id', 'escalation_board_id');
-  if (!relationship) throw new CoManagedPolicyError('RESOURCE_NOT_FOUND');
+async function sponsorContext(db: Knex, actor: CoManagedSessionActor, target: CoManagedPolicyTarget, write = false) {
+  // Throws unless the actor may read (or manage) this relationship, including its bundle and portfolio scope.
+  const relationship = await lockCoManagedSponsorPolicy(db, actor, target, write);
+  if (relationship.sponsor_tenant !== actor.tenant) throw new CoManagedPolicyError('FORBIDDEN');
   return relationship as { sponsor_client_id: string; escalation_board_id: string };
 }
 
-export async function readCoManagedSlaPolicyScreen(db: Knex, actor: CoManagedHomeActor, target: CoManagedPolicyTarget): Promise<CoManagedSlaPolicyScreen> {
+export async function readCoManagedSlaPolicyScreen(db: Knex, actor: CoManagedSessionActor, target: CoManagedPolicyTarget): Promise<CoManagedSlaPolicyScreen> {
   const relationship = await sponsorContext(db, actor, target);
   const lifecycle = await getCoManagedOperationalState(db, target.customerTenant);
   const canManage = await hasCoManagedLocalPermission(db, actor, 'co_management', 'manage');
@@ -48,7 +45,7 @@ export async function readCoManagedSlaPolicyScreen(db: Knex, actor: CoManagedHom
 
 /** Replaces the whole mapping set for one relationship. Open obligations snapshot their target at
  * start, so a change here only affects obligations started afterwards. */
-export async function replaceCoManagedSlaPriorityMappings(db: Knex, actor: CoManagedHomeActor, target: CoManagedPolicyTarget,
+export async function replaceCoManagedSlaPriorityMappings(db: Knex, actor: CoManagedSessionActor, target: CoManagedPolicyTarget,
   mappings: readonly CoManagedSlaPriorityMapping[]): Promise<void> {
   if (!Array.isArray(mappings) || mappings.length > MAX_MAPPINGS) throw new CoManagedPolicyError('INVALID_POLICY');
   const desired = new Map<string, string>();
@@ -58,7 +55,7 @@ export async function replaceCoManagedSlaPriorityMappings(db: Knex, actor: CoMan
     }
     desired.set(row.customerPriorityId, row.mspPriorityId);
   }
-  await sponsorContext(db, actor, target);
+  await sponsorContext(db, actor, target, true);
   if (!(await hasCoManagedLocalPermission(db, actor, 'co_management', 'manage'))) throw new CoManagedPolicyError('PERMISSION_DENIED');
   await withTransaction(db, async trx => {
     await assertCoManagedOperationalWrite(trx, target.customerTenant);

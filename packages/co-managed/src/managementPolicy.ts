@@ -4,6 +4,7 @@ import { resolveBundleNarrowingRulesForEvaluation, type BundleNarrowingRule, typ
 import { changeCoManagedAllocation, countCoManagedCommittedSeats, getCoManagedEntitlementState } from '@alga-psa/licensing';
 import { applyCoManagedQueuePolicy } from './queuePolicy';
 import { lockCoManagedLocalAuthentication } from './localAuthentication';
+import { coManagedSponsorRuleSets } from './sponsorRelationshipAuthorization';
 import { hasCoManagedLocalPermission } from './localPermission';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { authorizeCoManagedLocalRecord, CoManagedSharedWorkError, isCoManagedUuid, snapshotCoManagedSessionActor, type CoManagedSessionActor } from './sharedWorkIdentity';
@@ -35,8 +36,7 @@ async function withManagement<T>(db: Knex, inputActor: CoManagedSessionActor, ac
     // One snapshot of the full assigned rule set (it does not depend on the resource asked about).
     const allRules = await resolveBundleNarrowingRulesForEvaluation(trx,
       { subject: credential.subject, resource: { type: 'co_management', action }, knex: trx }, { lock: true });
-    const rules = (type: string, operation: string) => allRules.filter(rule => rule.resource === type && rule.action === operation);
-    const clientRules = rules('client', 'read'), boardRules = rules('ticket', 'read'), managementRules = rules('co_management', action);
+    const { clientRules, boardRules, managementRules } = coManagedSponsorRuleSets(allRules, action);
     const canManage = await hasCoManagedLocalPermission(trx, actor, 'co_management', 'manage', true);
     const result = await work({ trx, actor, subject: credential.subject, home, owner, action, allRules, clientRules, boardRules, managementRules,
       redactions: [...clientRules, ...boardRules, ...managementRules].flatMap(rule => rule.redactedFields ?? []), canManage });

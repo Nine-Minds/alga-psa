@@ -11,6 +11,10 @@ vi.mock('@alga-psa/licensing/lifecycle', () => ({ getCoManagedOperationalState: 
 vi.mock('../participationEvidence', () => ({ retainCoManagedBeforeAccessReduction: async () => undefined }));
 vi.mock('../localPermission', () => ({ hasCoManagedLocalPermission: async (_db: any, _actor: any, resource: string, action: string) => state.perms.has(`${resource}:${action}`) }));
 
+// Bundle/portfolio scoping of the sponsor list is covered by sponsorRelationshipAuthorization.test.ts.
+vi.mock('../sponsorRelationshipAuthorization', () => ({ filterCoManagedSponsorRelationships: async (_trx: any, _actor: any, _action: string, rows: any[]) => rows,
+  isCoManagedSponsorRelationshipAuthorized: async () => true }));
+
 import { CoManagedPolicyError, listCoManagedLiveCustomerRelationships, listCoManagedLiveSponsoredRelationships } from '../policy';
 
 const CUSTOMER = '11111111-1111-4111-8111-111111111111';
@@ -74,7 +78,7 @@ describe('sponsor path regression', () => {
     store.seed('tenants', { tenant: SPONSOR, product_code: 'psa', suspended_at: null }, { tenant: CUSTOMER, product_code: 'co_managed', suspended_at: null, client_name: 'Oz' });
     store.seed('co_managed_provisioning_operations', { tenant: SPONSOR, operation_id: 'o1', relationship_id: 'r1', customer_tenant: CUSTOMER });
     store.seed('co_management_relationships', { tenant: CUSTOMER, relationship_id: 'r1', sponsor_tenant: SPONSOR, state: 'active', ended_at: null });
-    const sponsorActor = { tenant: SPONSOR, userId: USER } as any;
+    const sponsorActor = { kind: 'session', tenant: SPONSOR, userId: USER, sessionId: USER } as any;
     await expect(listCoManagedLiveSponsoredRelationships(db, sponsorActor)).rejects.toBeInstanceOf(CoManagedPolicyError);
     state.perms.add('co_management:read');
     expect(await listCoManagedLiveSponsoredRelationships(db, sponsorActor)).toEqual([{ relationshipId: 'r1', customerTenant: CUSTOMER, name: 'Oz' }]);

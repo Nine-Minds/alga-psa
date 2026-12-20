@@ -3,7 +3,8 @@ import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { getCoManagedOperationalState, CoManagedLifecycleError } from '@alga-psa/licensing/lifecycle';
 import { hasCoManagedLocalPermission } from './localPermission';
-import { isCoManagedUuid, type CoManagedHomeActor } from './sharedWorkIdentity';
+import { isCoManagedUuid, type CoManagedHomeActor, type CoManagedSessionActor } from './sharedWorkIdentity';
+import { filterCoManagedSponsorRelationships, isCoManagedSponsorRelationshipAuthorized } from './sponsorRelationshipAuthorization';
 import { retainCoManagedBeforeAccessReduction } from './participationEvidence';
 
 export type { CoManagedHomeActor } from './sharedWorkIdentity';
@@ -133,6 +134,7 @@ export class CoManagedPolicyError extends Error {
     this.name = 'CoManagedPolicyError';
   }
 }
+const isSessionActor = (actor: CoManagedHomeActor | CoManagedSessionActor): actor is CoManagedSessionActor => (actor as CoManagedSessionActor).kind === 'session';
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 /** No cached roles or caller-provided user type; retain current permission rows. */
@@ -146,8 +148,10 @@ export async function requireCoManagedPolicyReader(trx: Knex.Transaction, actor:
   await requirePolicyAdministrator(trx, actor);
 }
 
-/** Lock order is fixed everywhere: entitlement -> sponsor -> relationship -> customer. */
-async function lockPolicy(trx: Knex.Transaction, actor: CoManagedHomeActor, target: CoManagedPolicyTarget, write = true) {
+/** Lock order is fixed everywhere: entitlement -> sponsor -> relationship -> customer.
+ * A sponsor actor must also be a session and pass `isCoManagedSponsorRelationshipAuthorized` for this relationship;
+ * out of scope is refused as FORBIDDEN, exactly like a relationship that does not exist. */
+async function lockPolicy(trx: Knex.Transaction, actor: CoManagedHomeActor | CoManagedSessionActor, target: CoManagedPolicyTarget, write = true) {
   if (![actor.tenant, actor.userId, target.customerTenant, target.relationshipId].every(isCoManagedUuid)) throw new CoManagedPolicyError('INVALID_POLICY');
   const customer = tenantDb(trx, target.customerTenant);
   const found = await customer.table('co_management_relationships').where('relationship_id', target.relationshipId).first();
@@ -165,7 +169,18 @@ async function lockPolicy(trx: Knex.Transaction, actor: CoManagedHomeActor, targ
   if (!relationship || relationship.state !== 'active' || relationship.ended_at || relationship.sponsor_tenant !== found.sponsor_tenant ||
       owner?.product_code !== 'co_managed' || owner.suspended_at || sponsor?.product_code !== 'psa' || sponsor.suspended_at) throw new CoManagedPolicyError('FORBIDDEN');
   if (write) await requirePolicyAdministrator(trx, actor); else await requireCoManagedPolicyReader(trx, actor);
+  if (actor.tenant !== target.customerTenant) {
+    const action = write || !await hasCoManagedLocalPermission(trx, actor, 'co_management', 'read', true) ? 'manage' : 'read';
+    if (!isSessionActor(actor) || !await isCoManagedSponsorRelationshipAuthorized(trx, actor, action, relationship)) throw new CoManagedPolicyError('FORBIDDEN');
+  }
   return { customer, relationship, lifecycle };
+}
+
+/** Sponsor-side relationship lock for sibling policy modules: the same checks as a policy read or write, including the
+ * sponsor-relationship authorization. Returns the relationship row. */
+export async function lockCoManagedSponsorPolicy(db: Knex, actor: CoManagedSessionActor, target: CoManagedPolicyTarget, write: boolean) {
+  if (actor.tenant === target.customerTenant) throw new CoManagedPolicyError('FORBIDDEN');
+  return withTransaction(db, async trx => (await lockPolicy(trx, actor, target, write)).relationship);
 }
 
 /** Shared customer-administration boundary for scope changes and object-grant
@@ -220,7 +235,7 @@ export async function recordCoManagedPolicyChange(trx: Knex.Transaction, actor: 
   return revision + 1;
 }
 
-export async function getCoManagedCollaborationPolicy(db: Knex, actor: CoManagedHomeActor, target: CoManagedPolicyTarget): Promise<CoManagedCollaborationPolicy> {
+export async function getCoManagedCollaborationPolicy(db: Knex, actor: CoManagedHomeActor | CoManagedSessionActor, target: CoManagedPolicyTarget): Promise<CoManagedCollaborationPolicy> {
   return withTransaction(db, async trx => {
     const { relationship } = await lockPolicy(trx, actor, target, false);
     const scope = await readCustomerScope(trx, target, relationship.visibility_mode);
@@ -278,7 +293,7 @@ export async function replaceCoManagedCustomerScope(db: Knex, actor: CoManagedHo
   });
 }
 
-export async function replaceCoManagedStaffAssignments(db: Knex, actor: CoManagedHomeActor, target: CoManagedPolicyTarget,
+export async function replaceCoManagedStaffAssignments(db: Knex, actor: CoManagedHomeActor | CoManagedSessionActor, target: CoManagedPolicyTarget,
   expectedRevision: number, assignments: CoManagedStaffAssignment[]): Promise<number> {
   if (!Array.isArray(assignments) || assignments.some(item => !item || !['user', 'team'].includes(item.kind) ||
       !isCoManagedUuid(item.principalId) || !['viewer', 'technician'].includes(item.role))) throw new CoManagedPolicyError('INVALID_POLICY');
@@ -330,24 +345,30 @@ export async function replaceCoManagedRedactedFields(db: Knex, actor: CoManagedH
 /** Every live relationship this sponsor holds, for the Effective access view. Independent of delegated grants:
  * it needs the actor's own `co_management:read` or `:manage` (checked here, against current rows) and nothing else.
  * Each relationship is re-checked in its owning workspace, so an ended or paused one never appears. */
-export async function listCoManagedLiveSponsoredRelationships(db: Knex, actor: CoManagedHomeActor): Promise<{ relationshipId: string; customerTenant: string; name: string }[]> {
-  if (![actor.tenant, actor.userId].every(isCoManagedUuid)) throw new CoManagedPolicyError('INVALID_POLICY');
+export async function listCoManagedLiveSponsoredRelationships(db: Knex, actor: CoManagedSessionActor): Promise<{ relationshipId: string; customerTenant: string; name: string }[]> {
+  if (![actor?.tenant, actor?.userId].every(isCoManagedUuid)) throw new CoManagedPolicyError('INVALID_POLICY');
   return withTransaction(db, async trx => {
     await requireCoManagedPolicyReader(trx, actor);
     const home = tenantDb(trx, actor.tenant);
     if (!await home.table('tenants').where({ product_code: 'psa' }).whereNull('suspended_at').first('tenant')) throw new CoManagedPolicyError('FORBIDDEN');
     const operations = await home.table('co_managed_provisioning_operations').whereNotNull('relationship_id').select('relationship_id', 'customer_tenant');
-    const seen = new Set<string>(), result: { relationshipId: string; customerTenant: string; name: string }[] = [];
+    const seen = new Set<string>(), live: { relationship: any; customerTenant: string; name: string }[] = [];
     for (const operation of operations) {
       if (seen.has(operation.relationship_id) || !isCoManagedUuid(operation.customer_tenant)) continue;
       seen.add(operation.relationship_id);
       const customer = tenantDb(trx, operation.customer_tenant as string);
       const relationship = await customer.table('co_management_relationships')
-        .where({ relationship_id: operation.relationship_id, sponsor_tenant: actor.tenant, state: 'active' }).whereNull('ended_at').first('relationship_id');
+        .where({ relationship_id: operation.relationship_id, sponsor_tenant: actor.tenant, state: 'active' }).whereNull('ended_at')
+        .first('relationship_id', 'sponsor_client_id', 'escalation_board_id');
       const owner = relationship ? await customer.table('tenants').whereNull('suspended_at').where({ product_code: 'co_managed' }).first('client_name') : null;
-      if (owner) result.push({ relationshipId: operation.relationship_id, customerTenant: operation.customer_tenant, name: owner.client_name ?? '' });
+      if (owner) live.push({ relationship, customerTenant: operation.customer_tenant, name: owner.client_name ?? '' });
     }
-    return result.sort((a, b) => a.name.localeCompare(b.name));
+    // Only relationships whose client and board pass the actor's bundles and portfolio are listed or named.
+    const allowed = new Set((await filterCoManagedSponsorRelationships(trx, actor, await hasCoManagedLocalPermission(trx, actor, 'co_management', 'read', true) ? 'read' : 'manage',
+      live.map(item => item.relationship))).map(item => item.relationship_id));
+    return live.filter(item => allowed.has(item.relationship.relationship_id))
+      .map(item => ({ relationshipId: item.relationship.relationship_id as string, customerTenant: item.customerTenant, name: item.name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   });
 }
 
