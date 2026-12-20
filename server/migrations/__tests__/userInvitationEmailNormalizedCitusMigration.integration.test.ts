@@ -1,11 +1,16 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import knex, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import {
+  addPreExistingNormalizedSchema, verifyInvitationMigrationLifecycle, verifyInvitationWriters,
+} from './userInvitationEmailCompatibility.fixture';
 
 const require = createRequire(import.meta.url);
 const migration = require(path.resolve(__dirname, '..', '20261103130000_add_normalized_email_to_user_invitations.cjs'));
+const original = require(path.resolve(__dirname, '..', '20260722130000_create_user_invitations_table.cjs'));
+const compatibility = require(path.resolve(__dirname, '..', '20261103130100_preserve_legacy_user_invitation_writes.cjs'));
 const citusConnectionString = process.env.TEST_CITUS_DATABASE_URL;
 const databaseName = process.env.TEST_CITUS_DATABASE_NAME ?? `user_invite_citus_${randomUUID().replaceAll('-', '')}`;
 if (!/^user_invite_citus_[a-f0-9]{16,32}$/.test(databaseName)) {
@@ -49,13 +54,13 @@ describe.skipIf(!citusConnectionString)('user invitation normalized email migrat
       finally { await workerDb.destroy(); }
       await db.raw('SELECT citus_add_node(?, ?)', [workerHost, workerPort]);
     }
-    await db.schema.createTable('user_invitations', (table) => {
-      table.uuid('tenant').notNullable();
-      table.uuid('invitation_id').notNullable().defaultTo(db!.raw('gen_random_uuid()'));
-      table.text('email').notNullable();
-      table.primary(['tenant', 'invitation_id']);
-    });
-    await db.raw("SELECT create_distributed_table('user_invitations', 'tenant')");
+    await db.schema.createTable('tenants', (table) => table.uuid('tenant').primary());
+    await db.raw("SELECT create_distributed_table('tenants', 'tenant', shard_count => 4)");
+  }, 120_000);
+
+  beforeEach(async () => {
+    await original.down(db!);
+    await original.up(db!);
   }, 120_000);
 
   afterAll(async () => {
@@ -72,27 +77,82 @@ describe.skipIf(!citusConnectionString)('user invitation normalized email migrat
     await workerAdmin?.destroy();
   });
 
-  it('backfills the distributed table and checks every shard result before catalog synchronization', async () => {
+  async function createTenants() {
     const tenant = randomUUID();
-    await db!('user_invitations').insert({ tenant, email: 'Citus.Invite@Example.test' });
+    const otherTenant = randomUUID();
+    await db!('tenants').insert([{ tenant }, { tenant: otherTenant }]);
+    return { tenant, otherTenant };
+  }
+
+  async function verifyShards() {
+    const distribution = await db!.raw(`
+      SELECT distribution_column FROM citus_tables WHERE table_name = 'user_invitations'::regclass
+    `);
+    expect(distribution.rows).toEqual([{ distribution_column: 'tenant' }]);
+    const placements = await db!.raw(`
+      SELECT * FROM run_command_on_placements('user_invitations', $cmd$
+        SELECT attnotnull AND EXISTS (
+          SELECT 1 FROM pg_index
+          WHERE indrelid = attrelid AND pg_get_indexdef(indexrelid) LIKE '%%(tenant, email_normalized)'
+        )
+        FROM pg_attribute WHERE attrelid = '%s'::regclass AND attname = 'email_normalized'
+      $cmd$)
+    `);
+    expect(placements.rows).toHaveLength(4);
+    for (const placement of placements.rows) {
+      expect(placement).toMatchObject({ nodename: process.env.TEST_CITUS_WORKER_HOST, success: true, result: 't' });
+    }
+  }
+
+  it.each([false, true])('keeps both historical writers working through migration and rollback (pre-existing key: %s)', async (preExisting) => {
+    const tenants = await createTenants();
+    await verifyInvitationMigrationLifecycle({ db: db!, migration, compatibility, ...tenants, preExisting, verifyShards });
+  }, 120_000);
+
+  it('repairs writers when the original migration is already recorded on Citus', async () => {
+    await addPreExistingNormalizedSchema(db!);
+    const { tenant, otherTenant } = await createTenants();
+    await compatibility.up(db!);
+    await verifyInvitationWriters(db!, tenant, otherTenant, 'Forward repair', true);
+    await verifyShards();
+  }, 120_000);
+
+  it('reports a failed NOT NULL shard operation and recovers on retry', async () => {
+    const { tenant } = await createTenants();
+    await db!('user_invitations').insert({
+      tenant, email: '  Citus.Retry@Example.test  ', first_name: 'First', last_name: 'Last',
+      token: randomUUID(), expires_at: db!.raw("now() + interval '24 hours'"),
+    });
+    await db!.transaction(async (trx) => {
+      await trx.raw('SET LOCAL citus.enable_unsafe_triggers = on');
+      await trx.raw(`
+        CREATE FUNCTION test_leave_normalized_email_null() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          NEW.email_normalized := NULL;
+          RETURN NEW;
+        END
+        $$
+      `);
+      await trx.raw(`
+        CREATE TRIGGER test_leave_normalized_email_null BEFORE UPDATE ON user_invitations
+        FOR EACH ROW EXECUTE FUNCTION test_leave_normalized_email_null()
+      `);
+    });
+
+    await expect(migration.up(db!)).rejects.toThrow(/Could not enforce.*NOT NULL on all Citus shards/);
+    const column = await db!.raw(`
+      SELECT attnotnull FROM pg_attribute
+      WHERE attrelid = 'user_invitations'::regclass AND attname = 'email_normalized'
+    `);
+    expect(column.rows).toEqual([{ attnotnull: false }]);
+    await db!.transaction(async (trx) => {
+      await trx.raw('SET LOCAL citus.enable_unsafe_triggers = on');
+      await trx.raw('DROP TRIGGER test_leave_normalized_email_null ON user_invitations');
+    });
 
     await migration.up(db!);
-
-    const invitation = await db!('user_invitations').where({ tenant }).first();
-    expect(invitation.email_normalized).toBe('citus.invite@example.test');
-    const column = await db!.raw(`
-      SELECT is_nullable FROM information_schema.columns
-      WHERE table_schema = current_schema() AND table_name = 'user_invitations'
-        AND column_name = 'email_normalized'
-    `);
-    expect(column.rows[0].is_nullable).toBe('NO');
-    const distribution = await db!.raw(`
-      SELECT count(*)::int AS shards FROM pg_dist_shard
-      WHERE logicalrelid = 'user_invitations'::regclass
-    `);
-    expect(distribution.rows[0].shards).toBeGreaterThan(0);
-
-    await expect(db!('user_invitations').insert({ tenant, email: 'citus.second@example.test', email_normalized: 'citus.second@example.test' }))
-      .resolves.toBeDefined();
+    expect(await db!('user_invitations').where({ tenant, email_normalized: 'citus.retry@example.test' }).first())
+      .toMatchObject({ email: '  Citus.Retry@Example.test  ' });
+    await verifyShards();
   }, 120_000);
 });

@@ -302,10 +302,14 @@ export class UserService extends BaseService<IUser> {
     if (admission?.ok && admission.invitation?.initialAdministrator &&
         admission.invitation.invitation_id === invitation.invitation_id) return;
 
-    const inviterId: unknown = invitation.metadata?.created_by;
-    const inviter = isUuidShaped(inviterId)
-      ? await scoped.table<IUser>('users').where({ user_id: inviterId, is_inactive: false }).first()
-      : undefined;
+    // The legacy resend could overwrite role_id without updating created_by.
+    // Issuance records the authenticated sender and the exact role together.
+    const grant = invitation.metadata?.role_grant;
+    if (grant?.role_id !== invitation.role_id || !isUuidShaped(grant.granted_by)) {
+      throw new Error('Permission denied: Ask an authorized administrator to send a new invitation');
+    }
+    const inviter = await scoped.table<IUser>('users')
+      .where({ user_id: grant.granted_by, is_inactive: false }).first();
     if (!inviter) throw new Error('Permission denied: Invitation issuer is no longer authorized');
 
     const permissionDenial = await getInvitationPermissionDenial(inviter, trx);

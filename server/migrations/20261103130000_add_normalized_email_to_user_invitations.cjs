@@ -1,3 +1,5 @@
+const { installUserInvitationEmailCompatibility } = require('./utils/userInvitationEmailCompatibility.cjs');
+
 /**
  * Persist the canonical email key used by invitation lookups. Some shared
  * environments already have this column from an untracked schema change, so
@@ -10,6 +12,10 @@ exports.up = async function up(knex) {
       table.text('email_normalized').nullable();
     });
   }
+
+  // Bridge old inserts before the backfill and NOT NULL enforcement. New
+  // inserts can no longer leave a missing key while the backfill is running.
+  await installUserInvitationEmailCompatibility(knex);
 
   // Compute the canonical key in application code and scope each write to its
   // tenant so this data migration is valid for Citus-distributed tables too.
@@ -72,8 +78,7 @@ exports.up = async function up(knex) {
 exports.config = { transaction: false };
 
 exports.down = async function down(knex) {
-  // Preserve the additive key on rollback: it may have existed before this
-  // migration was recorded in a drifted environment, and its contents are
-  // useful canonical data. Removing it cannot be made safe from this ledger.
-  void knex;
+  // Preserve the required key and any pre-existing index. Keep both old
+  // writers working even if rolling back from a previously applied revision.
+  await installUserInvitationEmailCompatibility(knex);
 };

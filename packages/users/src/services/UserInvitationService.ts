@@ -103,6 +103,7 @@ export class UserInvitationService {
           expires_at: trx.raw("now() + interval '24 hours'"),
           metadata: {
             created_by: user.user_id,
+            role_grant: { granted_by: user.user_id, role_id: params.roleId },
             invited_by_name: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username
           }
         })

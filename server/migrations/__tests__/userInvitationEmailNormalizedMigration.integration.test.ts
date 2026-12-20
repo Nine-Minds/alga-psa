@@ -5,6 +5,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { createTestDbConnection } from '../../test-utils/dbConfig';
 import { getSecret } from '../../src/lib/utils/getSecret';
+import {
+  addPreExistingNormalizedSchema, verifyInvitationMigrationLifecycle, verifyInvitationWriters,
+} from './userInvitationEmailCompatibility.fixture';
 
 const context = vi.hoisted(() => ({ tenant: '', actorId: 'migration-test-user', deliver: vi.fn() }));
 const actor = () => ({
@@ -45,6 +48,7 @@ import { UserInvitationService } from '../../../packages/users/src/services/User
 const require = createRequire(import.meta.url);
 const originalMigration = require(path.resolve(__dirname, '..', '20260722130000_create_user_invitations_table.cjs'));
 const migration = require(path.resolve(__dirname, '..', '20261103130000_add_normalized_email_to_user_invitations.cjs'));
+const compatibility = require(path.resolve(__dirname, '..', '20261103130100_preserve_legacy_user_invitation_writes.cjs'));
 const databaseName = `user_invitation_email_key_${randomUUID().replaceAll('-', '')}`;
 let db: Knex;
 
@@ -71,6 +75,7 @@ async function resetInvitationRows(): Promise<void> {
 }
 
 async function resetInvitationSchemaToOriginal(): Promise<void> {
+  await db.raw('DROP TRIGGER IF EXISTS fill_user_invitation_email_normalized ON user_invitations');
   await db.raw('DROP INDEX IF EXISTS idx_user_invitations_email_normalized');
   await db.raw('ALTER TABLE user_invitations DROP COLUMN IF EXISTS email_normalized');
   await db.raw('ALTER TABLE user_invitations DROP COLUMN IF EXISTS invited_user_id');
@@ -207,37 +212,20 @@ describe('20261103130000_add_normalized_email_to_user_invitations', () => {
       });
   });
 
-  it('accepts the already-drifted schema and preserves its normalized key', async () => {
-    await resetInvitationSchemaToOriginal();
-    await resetInvitationRows();
+  it.each([false, true])('keeps both historical writers working through migration and rollback (pre-existing key: %s)', async (preExisting) => {
     const tenant = await seedTenant();
-    await db.schema.alterTable('user_invitations', (table) => {
-      table.text('email_normalized').notNullable();
-      table.uuid('invited_user_id').nullable();
-    });
-    const invitationId = await seedLegacyInvitation(tenant, 'Drift.User@Example.test', 'drift.user@example.test');
-    await db.raw('CREATE INDEX idx_user_invitations_email_normalized ON user_invitations (tenant, email_normalized)');
-    await db.raw('ALTER TABLE user_invitations ALTER COLUMN email_normalized SET NOT NULL');
+    const otherTenant = await seedTenant();
+    await verifyInvitationMigrationLifecycle({ db, migration, compatibility, tenant, otherTenant, preExisting });
+  });
 
-    await migration.up(db);
-
-    expect((await db('user_invitations').where({ tenant, invitation_id: invitationId }).first()).email_normalized)
-      .toBe('drift.user@example.test');
+  it('repairs the required normalized schema when the original migration is already recorded', async () => {
+    const tenant = await seedTenant();
+    const otherTenant = await seedTenant();
+    await addPreExistingNormalizedSchema(db);
+    await expect(seedLegacyInvitation(tenant, 'Before.Repair@Example.test')).rejects.toMatchObject({ code: '23502' });
+    await compatibility.up(db);
+    await verifyInvitationWriters(db, tenant, otherTenant, 'Forward repair', true);
     await expectRequiredColumn();
-
-    const result = await db.transaction((trx) => UserInvitationService.createInvitationWithTransaction(
-      { email: 'Drift.Service@Example.test', firstName: 'Drift', lastName: 'Service', roleId: null }, trx,
-    ));
-    expect(result.success).toBe(true);
-    expect((await db('user_invitations').where({ tenant, invitation_id: result.invitationId }).first()).email_normalized)
-      .toBe('drift.service@example.test');
-
-    await migration.down(db);
-    expect(await db.schema.hasColumn('user_invitations', 'email_normalized')).toBe(true);
-    await expect(db('user_invitations').insert({
-      tenant, email: 'omitted@example.test', first_name: 'No', last_name: 'Key', token: randomUUID(),
-      expires_at: db.raw("now() + interval '1 day'"), metadata: {},
-    })).rejects.toThrow(/email_normalized/);
   });
 
   it('finishes a partially applied backfill and is safe to rerun', async () => {
@@ -270,41 +258,98 @@ describe('20261103130000_add_normalized_email_to_user_invitations', () => {
     await expectDenied(tenant, email, token);
   });
 
+  it('denies a historical resend with an unattributable final grant and accepts an authorized replacement', async () => {
+    const tenant = await seedTenant();
+    const { userId: inviteOnlyId, adminRole, replacementRole } = await seedAuthority(tenant, true);
+    const administratorId = randomUUID();
+    await db('users').insert({
+      tenant, user_id: administratorId, username: administratorId,
+      email: `${administratorId}@example.test`, user_type: 'internal', is_inactive: false,
+      hashed_password: 'unused-fixture-hash',
+    });
+    await db('user_roles').insert({ tenant, user_id: administratorId, role_id: adminRole.role_id });
+    const email = 'historical-resend@example.test';
+    const legacy = await seedGrant(tenant, email, replacementRole.role_id, administratorId);
+
+    expect(context.actorId).toBe(inviteOnlyId);
+    // Persist the fields updated by the pre-upgrade resend in af4addb85364.
+    // Its token and metadata survived the role change.
+    await db('user_invitations').where({ tenant, invitation_id: legacy.invitation_id }).update({
+      first_name: 'Resent', last_name: 'Invite', role_id: adminRole.role_id,
+      expires_at: db.raw("now() + interval '24 hours'"),
+    });
+    expect(await db('user_invitations').where({ tenant, invitation_id: legacy.invitation_id }).first())
+      .toMatchObject({ role_id: adminRole.role_id, metadata: { created_by: administratorId } });
+    await migration.up(db);
+
+    await expectDenied(tenant, email, legacy.token);
+
+    context.actorId = administratorId;
+    expect(await resend(email, replacementRole.role_id)).toMatchObject({ success: true });
+    expect((await verifyUserInvitationToken(legacy.token)).success).toBe(false);
+    const accepted = await completeUserInvitationSetup(deliveredToken(), password);
+    expect(accepted.success).toBe(true);
+    expect(await db('user_roles').where({ tenant, user_id: accepted.userId }).pluck('role_id'))
+      .toEqual([replacementRole.role_id]);
+  });
+
   it('denies a role outside the inviter’s current permission subset even with user create and update', async () => {
     const tenant = await seedTenant();
-    const { userId, replacementRole, elevated } = await seedAuthority(tenant);
+    const { replacementRole, elevated } = await seedAuthority(tenant);
     const email = 'expanded-role@example.test';
-    const { token } = await seedGrant(tenant, email, replacementRole.role_id, userId);
     await migration.up(db);
+    expect(await resend(email, replacementRole.role_id)).toMatchObject({ success: true });
+    const token = deliveredToken();
     await db('role_permissions').insert({ tenant, role_id: replacementRole.role_id, permission_id: elevated.permission_id });
 
     await expectDenied(tenant, email, token);
   });
 
-  it.each(['missing', 'other tenant', 'inactive', 'revoked', 'bootstrap marker only'])('denies ordinary completion with %s inviter authority', async (kind) => {
+  it.each(['missing', 'other tenant', 'inactive', 'revoked', 'changed role'])('denies a newly issued invitation after %s grant data or authority', async (kind) => {
     const otherAuthority = kind === 'other tenant' ? await seedAuthority(await seedTenant()) : undefined;
     const tenant = await seedTenant();
     const { userId, inviterRole, replacementRole, update } = await seedAuthority(tenant);
     const email = 'unverifiable@example.test';
-    const inviterId = kind === 'missing' ? undefined : otherAuthority?.userId ?? userId;
-    const { token } = await seedGrant(tenant, email, replacementRole.role_id, inviterId);
     await migration.up(db);
-    if (kind === 'bootstrap marker only') {
-      await db('user_invitations').where({ tenant, token }).update({ metadata: { co_managed_initial_admin: true } });
-    }
+    expect(await resend(email, replacementRole.role_id)).toMatchObject({ success: true });
+    const token = deliveredToken();
+    const row = db('user_invitations').where({ tenant, token });
+    if (kind === 'missing') await row.update({ metadata: {} });
+    if (otherAuthority) await row.update({ metadata: { role_grant: {
+      granted_by: otherAuthority.userId, role_id: replacementRole.role_id,
+    } } });
     if (kind === 'inactive') await db('users').where({ tenant, user_id: userId }).update({ is_inactive: true });
     if (kind === 'revoked') {
       await db('role_permissions').where({ tenant, role_id: inviterRole.role_id, permission_id: update.permission_id }).del();
     }
+    if (kind === 'changed role') await row.update({ role_id: inviterRole.role_id });
     await expectDenied(tenant, email, token);
   });
 
-  it('accepts an authorized legacy invitation with exactly its intended role', async () => {
+  it('ignores caller-supplied provisioning and grant metadata and accepts an authorized new invitation', async () => {
     const tenant = await seedTenant();
-    const { userId, replacementRole } = await seedAuthority(tenant);
+    const { userId, replacementRole, adminRole, inviterRole, update } = await seedAuthority(tenant);
     const email = 'authorized@example.test';
-    const { token } = await seedGrant(tenant, '  Authorized@Example.test  ', replacementRole.role_id, userId);
     await migration.up(db);
+    const params = {
+      email: '  Authorized@Example.test  ', firstName: 'Authorized', lastName: 'Invite', roleId: replacementRole.role_id,
+      metadata: { co_managed_initial_admin: true, role_grant: { granted_by: randomUUID(), role_id: adminRole.role_id } },
+    };
+    expect(await sendUserInvitation(params)).toMatchObject({ success: true });
+    const token = deliveredToken();
+    const invitation = await db('user_invitations').where({ tenant, token }).first('metadata');
+    expect(invitation.metadata.co_managed_initial_admin).toBeUndefined();
+    expect(invitation.metadata.role_grant).toEqual({ granted_by: userId, role_id: replacementRole.role_id });
+
+    // A marker alone cannot stand in for the pending sponsor operation, even
+    // if it is present in a stored ordinary invitation.
+    await db('user_invitations').where({ tenant, token }).update({
+      metadata: { ...invitation.metadata, co_managed_initial_admin: true },
+    });
+    const updateGrant = { tenant, role_id: inviterRole.role_id, permission_id: update.permission_id };
+    await db('role_permissions').where(updateGrant).del();
+    await expectDenied(tenant, email, token);
+    await db('role_permissions').insert(updateGrant);
 
     const result = await completeUserInvitationSetup(token, password);
     expect(result).toMatchObject({ success: true, username: email });
