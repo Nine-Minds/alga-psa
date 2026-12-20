@@ -141,7 +141,7 @@
     "prdRefs": [
       "Seat release and bundle moves"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F019",
@@ -149,7 +149,7 @@
     "prdRefs": [
       "Seat release and bundle moves"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F020",
@@ -157,6 +157,6 @@
     "prdRefs": [
       "applyTicketPatch does not stamp a no-op"
     ],
-    "implemented": false
+    "implemented": true
   }
 ]

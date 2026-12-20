@@ -130,6 +130,7 @@ import {
 } from '../../../../packages/tickets/src/actions/ticketBundleActions';
 import { propagateBundleMasterStatus } from '../../../../packages/tickets/src/actions/ticketBundleUtils';
 import { TicketModel } from '../../../../shared/models/ticketModel';
+import { applyTicketPatch } from '../../../../shared/lib/ticketActivity';
 import { getActionRegistryV2 } from '../../../../shared/workflow/runtime/registries/actionRegistry';
 import { registerClientActions } from '../../../../shared/workflow/runtime/actions/businessOperations/clients';
 import { registerContactActions } from '../../../../shared/workflow/runtime/actions/businessOperations/contacts';
@@ -279,6 +280,21 @@ describe('a client move that releases a seat technician leaves one entry (findin
     expectClearedAssigneeInTheEntry(row, elsewhere.client_name);
   }, HOOK_TIMEOUT);
 
+  it('workflow clients.assign_to_ticket: a team assigned alongside the technician is cleared too, and named in the same one entry', async () => {
+    const teamId = randomUUID();
+    await db('teams').insert({ tenant: tenant(), team_id: teamId, team_name: 'Round two desk', manager_id: fixture.userId });
+    const ticketId = await seatTicket();
+    await db('tickets').where({ tenant: tenant(), ticket_id: ticketId }).update({ assigned_team_id: teamId });
+    const elsewhereId = await insertClient('Elsewhere team');
+
+    await invoke('clients.assign_to_ticket', { ticket_id: ticketId, client_id: elsewhereId, contact_id: null });
+
+    expect(await ticketRow(ticketId)).toMatchObject({ client_id: elsewhereId, assigned_to: null, assigned_team_id: null });
+    const row = await expectOneEntryAtStamp(ticketId);
+    expect(row.changes.assigned_to).toMatchObject({ old: technician, new: null, oldLabel: 'Tessa' });
+    expect(row.changes.assigned_team_id).toMatchObject({ old: teamId, new: null, oldLabel: 'Round two desk' });
+  }, HOOK_TIMEOUT);
+
   it('a client move with nobody to release still leaves one entry for the client alone', async () => {
     const ticketId = await insertTicket(db, fixture, { assigned_to: null });
     const elsewhereId = await insertClient('Elsewhere two');
@@ -336,6 +352,58 @@ describe('a write that changes nothing leaves no stamp and no entry (finding 2)'
     expect(instant(after.updated_at)).toBe(instant(before.updated_at));
     expect(after.updated_by).toBe(before.updated_by);
     expect(await auditRows(ticketId)).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('applyTicketPatch with the current status, priority and assignee (the My Activities, Teams, RMM and Huntress patches) writes nothing', async () => {
+    const ticketId = await insertTicket(db, fixture, {
+      updated_at: new Date('2026-01-02T03:04:05.000Z'), updated_by: fixture.userId, assigned_to: fixture.userId,
+    });
+    const before = await ticketRow(ticketId);
+
+    for (const patch of [
+      { status_id: before.status_id }, { priority_id: before.priority_id }, { assigned_to: before.assigned_to },
+      { status_id: before.status_id, priority_id: before.priority_id, assigned_to: before.assigned_to },
+    ]) {
+      const result = await db.transaction((trx) => applyTicketPatch(trx, {
+        tenant: tenant(), ticketId, patch, actor: { actorType: 'system', userId: null }, source: 'system', stampUserId: null,
+      }));
+      expect(result).toMatchObject({ unchanged: true, auditId: null });
+    }
+
+    const after = await ticketRow(ticketId);
+    expect(instant(after.updated_at)).toBe(instant(before.updated_at));
+    expect(after.updated_by).toBe(before.updated_by);
+    expect(await auditRows(ticketId)).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('applyTicketPatch with a bookkeeping-only change writes the column but neither stamp nor entry', async () => {
+    const ticketId = await insertTicket(db, fixture, {
+      updated_at: new Date('2026-01-02T03:04:05.000Z'), updated_by: fixture.userId,
+    });
+    const before = await ticketRow(ticketId);
+
+    const result = await db.transaction((trx) => applyTicketPatch(trx, {
+      tenant: tenant(), ticketId, patch: { email_metadata: { round: 'two' } }, actor: { actorType: 'system', userId: null }, source: 'system',
+    }));
+
+    const after = await ticketRow(ticketId);
+    expect(result).toMatchObject({ unchanged: false, auditId: null });
+    expect(after.email_metadata).toEqual({ round: 'two' });
+    expect(instant(after.updated_at)).toBe(instant(before.updated_at));
+    expect(after.updated_by).toBe(before.updated_by);
+    expect(await auditRows(ticketId)).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('applyTicketPatch with a real status change stamps and records exactly one entry', async () => {
+    const ticketId = await insertTicket(db, fixture);
+
+    await db.transaction((trx) => applyTicketPatch(trx, {
+      tenant: tenant(), ticketId, patch: { status_id: fixture.waitingStatusId },
+      actor: { actorType: 'system', userId: null }, source: 'system', stampUserId: null,
+    }));
+
+    const row = await expectOneEntryAtStamp(ticketId);
+    expect(row.changes.status_id).toMatchObject({ new: fixture.waitingStatusId });
   }, HOOK_TIMEOUT);
 
   it('a real contact change still stamps and records one entry', async () => {
