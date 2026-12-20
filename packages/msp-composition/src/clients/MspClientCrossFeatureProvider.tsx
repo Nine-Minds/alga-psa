@@ -2,6 +2,7 @@
 
 import React, { useMemo, useCallback, type ReactNode } from 'react';
 import {
+  LazyEmailBlocklist,
   LazyClientOpportunitiesTab as ClientOpportunitiesTab,
   LazyQuickAddTicket as QuickAddTicket,
   LazyMspRecurringTicketsClientSection as MspRecurringTicketsClientSection,
@@ -241,6 +242,7 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
     () => ({
       renderQuickAddTicket,
       getTicketFormOptions,
+      renderContactEmailBlocklist: props => <LazyEmailBlocklist {...props} />,
       renderSurveySummaryCard,
       renderClientAssets,
       renderClientAudits,

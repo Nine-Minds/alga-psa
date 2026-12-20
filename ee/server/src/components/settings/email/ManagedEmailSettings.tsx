@@ -32,7 +32,7 @@ import {
   type ManagedDomainActionResult,
   type ManagedDomainActionFailure,
 } from '@ee/lib/actions/email-actions/managedDomainActions';
-import { EmailProviderConfiguration, EmailSenderAddressesCard, EmailSenderCardsProvider, EmailSenderRoutingCard, OutboundEmailDiagnosticsDialog } from '@alga-psa/integrations/components';
+import { EmailBlocklist, EmailProviderConfiguration, EmailSenderAddressesCard, EmailSenderCardsProvider, EmailSenderRoutingCard, OutboundEmailDiagnosticsDialog } from '@alga-psa/integrations/components';
 import type { TenantEmailSettings } from 'server/src/types/email.types';
 import { createDefaultProviderConfig } from '@alga-psa/email/providerConfig';
 import { isValidEmail } from '@alga-psa/validation';
@@ -881,6 +881,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
               microsoftMailboxes={microsoftMailboxes.map((mailbox) => ({ providerId: mailbox.providerId, mailbox: mailbox.mailbox, providerName: mailbox.providerName }))}
             />
             <EmailSenderRoutingCard transport={outboundProvider} />
+            <EmailBlocklist />
           </div>
           </EmailSenderCardsProvider>
         )}

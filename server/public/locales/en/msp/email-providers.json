@@ -1,4 +1,15 @@
 {
+  "blocklist": {
+    "title": "Blocked recipients",
+    "description": "Block outgoing email to an exact address across your organization, including ticket replies and account emails. Incoming email is unaffected.",
+    "manage": "Manage outbound email",
+    "address": "Email address",
+    "block": "Block",
+    "unblock": "Unblock",
+    "duplicate": "This address is already blocked.",
+    "empty": "No addresses are blocked.",
+    "error": "Could not load or update blocked recipients. Please try again."
+  },
   "configuration": {
     "loading": "Loading email providers...",
     "feedback": {

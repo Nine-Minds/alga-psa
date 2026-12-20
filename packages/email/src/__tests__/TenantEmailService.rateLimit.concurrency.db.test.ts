@@ -8,6 +8,7 @@ const controlledProvider = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
+  tenantDb: () => ({ table: () => ({ whereIn: () => ({ pluck: async () => [] }) }) }),
   getConnection: vi.fn(async () => ({})),
   isTenantSuspended: vi.fn(async () => false),
 }));

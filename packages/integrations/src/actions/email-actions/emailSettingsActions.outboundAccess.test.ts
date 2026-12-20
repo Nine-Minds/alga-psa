@@ -58,6 +58,23 @@ beforeEach(() => {
   grant('ticket_settings:update');
 });
 
+describe('outbound recipient blocks', () => {
+  it.each(['client', 'internal'] as const)('hides and protects the list for unauthorized %s users', async userType => {
+    mocks.sessionUser.user_type = userType;
+    if (userType === 'internal') grant('ticket_settings:read');
+    const { listBlockedRecipients, setRecipientBlocked } = await import('./emailBlocklistActions');
+    expect(await listBlockedRecipients()).toBeNull();
+    await expect(setRecipientBlocked('someone@example.com', true)).rejects.toThrow('Permission denied');
+    expect(mocks.tableCalls).toEqual([]);
+  });
+
+  it.each(['', '*@example.com', 'foo', 'one@example.com,two@example.com'])('rejects invalid recipient %s', async value => {
+    const { setRecipientBlocked } = await import('./emailBlocklistActions');
+    await expect(setRecipientBlocked(value, true)).rejects.toThrow('Invalid recipient');
+    expect(mocks.tableCalls).toEqual([]);
+  });
+});
+
 describe('updateEmailSettings authorization', () => {
   it('rejects a client user holding settings:update before any settings read or write', async () => {
     mocks.sessionUser.user_type = 'client';

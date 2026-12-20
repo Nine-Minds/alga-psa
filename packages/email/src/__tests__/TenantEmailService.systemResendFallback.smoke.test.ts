@@ -33,6 +33,7 @@ vi.mock('@alga-psa/db', () => ({
   isTenantSuspended: vi.fn(async () => false),
   tenantDb: () => ({
     table: (table: string) => {
+      if (table === 'email_blocked_recipients') return { whereIn: () => ({ pluck: async () => [] }) };
       if (table === 'tenant_email_settings') return {
         forUpdate: vi.fn().mockReturnThis(),
         first: vi.fn(async () => tenantSettingsRow),

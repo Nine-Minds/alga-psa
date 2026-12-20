@@ -5,6 +5,11 @@ const runtime = vi.hoisted(() => ({
   providerCreations: 0,
 }));
 
+vi.mock('@alga-psa/db', () => ({
+  getConnection: async () => ({}),
+  tenantDb: () => ({ table: () => ({ whereIn: () => ({ pluck: async () => ['blocked@example.test'] }) }) }),
+}));
+
 vi.mock('@alga-psa/core/logger', () => ({
   default: {
     error: vi.fn(),
@@ -76,6 +81,13 @@ describe('SystemEmailService sender identity', () => {
     } else {
       process.env.EMAIL_PASSWORD = originalEmailPassword;
     }
+  });
+
+  it('refuses a blocked tenant recipient even on the system fallback', async () => {
+    const service = await getSystemEmailService();
+    const result = await service.sendEmail({ tenantId: 'tenant-1', to: 'blocked@example.test', subject: 'Invitation' });
+    expect(result.metadata?.errorCode).toBe('RECIPIENT_BLOCKED');
+    expect(runtime.sends).toHaveLength(0);
   });
 
   it('keeps fallback names call-scoped on a long-lived system service', async () => {

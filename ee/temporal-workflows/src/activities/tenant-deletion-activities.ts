@@ -105,6 +105,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'algapay_merchant_mappings',
   'algapay_connections',
   'email_sender_routes',
+  'email_blocked_recipients',
   'email_sender_addresses',
   // rma_cases has a NO ACTION FK to asset_custody (rma_cases_custody_fk) plus FKs to clients/assets/
   // stock_units/tickets deleted later, so rma_events (FK to rma_cases) then rma_cases precede asset_custody.

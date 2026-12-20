@@ -1,4 +1,15 @@
 {
+  "blocklist": {
+    "title": "Gesperrte Empfänger",
+    "description": "Sperren Sie den Versand an eine bestimmte Adresse für die gesamte Organisation, einschließlich Ticketantworten und Konto-E-Mails. Eingehende E-Mails bleiben davon unberührt.",
+    "manage": "Ausgehende E-Mails verwalten",
+    "address": "E-Mail-Adresse",
+    "block": "Sperren",
+    "unblock": "Entsperren",
+    "duplicate": "Diese Adresse ist bereits gesperrt.",
+    "empty": "Keine Adressen gesperrt.",
+    "error": "Gesperrte Empfänger konnten nicht geladen oder aktualisiert werden. Bitte versuchen Sie es erneut."
+  },
   "configuration": {
     "loading": "E-Mail-Anbieter werden geladen...",
     "feedback": {

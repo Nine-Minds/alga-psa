@@ -14,6 +14,14 @@ The Email Settings interface is now available in the main Settings page:
 Alternatively, you can directly access it via:
 - URL: `/msp/settings?tab=email`
 
+## Block outgoing email to an address
+
+An administrator with permission to update ticket settings can open **Settings → Email → Outbound Email → Blocked recipients**. Enter a full address such as `no-reply@accounts.google.com` and select **Block**. You can also open **Reach → Manage outbound email** on a contact and block any of its addresses. Select **Unblock** in either place to allow future messages.
+
+Changes take effect immediately for the organization. Each entry matches one address, ignoring case and surrounding spaces. The block stays in place if a contact is edited or deleted. Incoming mail still follows your usual ticket rules.
+
+The PSA removes blocked addresses from To, Cc and Bcc, including on delivery retries. If no To recipient remains, it skips the entire message so a copy never becomes the primary recipient. The block also applies to account invitations, password resets sent for the organization, invoices and test emails. Use care with addresses that people use to sign in.
+
 ## Inbound vs. Outbound Providers
 
 > **Microsoft 365 / Entra (and Gmail) connectors are inbound-only.** They read a

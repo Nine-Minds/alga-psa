@@ -6,6 +6,7 @@ const mockDb = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/db', () => {
   const query = {
+    whereIn: () => ({ pluck: async () => [] }),
     where: () => query,
     whereNull: () => query,
     select: () => query,

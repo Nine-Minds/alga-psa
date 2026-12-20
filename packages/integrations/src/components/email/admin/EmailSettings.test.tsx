@@ -39,6 +39,8 @@ vi.mock('../EmailProviderConfiguration', () => ({
   EmailProviderConfiguration: () => <div />,
 }));
 
+vi.mock('./EmailBlocklist', () => ({ EmailBlocklist: () => <div data-testid="email-blocklist" /> }));
+
 vi.mock('./EmailSenderRoutingCards', () => ({
   EmailSenderCardsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   EmailSenderAddressesCard: () => <div data-testid="sender-addresses-card" />,
@@ -126,6 +128,7 @@ describe('EmailSettings sender identities', () => {
     render(<EmailSettings />);
     expect(await screen.findByTestId('sender-addresses-card')).toBeInTheDocument();
     expect(screen.getByTestId('sender-routing-card')).toBeInTheDocument();
+    expect(screen.getByTestId('email-blocklist')).toBeInTheDocument();
   });
 
   it('opens the shared outbound diagnostics dialog from the outbound tab', async () => {

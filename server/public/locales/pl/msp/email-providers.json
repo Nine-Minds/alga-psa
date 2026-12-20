@@ -1,4 +1,15 @@
 {
+  "blocklist": {
+    "title": "Zablokowani odbiorcy",
+    "description": "Zablokuj wysyłanie wiadomości na konkretny adres w całej organizacji, w tym odpowiedzi na zgłoszenia i wiadomości dotyczących kont. Poczta przychodząca pozostaje bez zmian.",
+    "manage": "Zarządzaj pocztą wychodzącą",
+    "address": "Adres e-mail",
+    "block": "Zablokuj",
+    "unblock": "Odblokuj",
+    "duplicate": "Ten adres jest już zablokowany.",
+    "empty": "Brak zablokowanych adresów.",
+    "error": "Nie udało się wczytać lub zaktualizować zablokowanych odbiorców. Spróbuj ponownie."
+  },
   "configuration": {
     "loading": "Ładowanie dostawców poczty e-mail...",
     "feedback": {

@@ -1,4 +1,15 @@
 {
+  "blocklist": {
+    "title": "Geblokkeerde ontvangers",
+    "description": "Blokkeer uitgaande e-mail naar een specifiek adres voor de hele organisatie, inclusief ticketantwoorden en accountberichten. Inkomende e-mail blijft ongewijzigd.",
+    "manage": "Uitgaande e-mail beheren",
+    "address": "E-mailadres",
+    "block": "Blokkeren",
+    "unblock": "Deblokkeren",
+    "duplicate": "Dit adres is al geblokkeerd.",
+    "empty": "Er zijn geen adressen geblokkeerd.",
+    "error": "Kan geblokkeerde ontvangers niet laden of bijwerken. Probeer het opnieuw."
+  },
   "configuration": {
     "loading": "E-mailproviders laden...",
     "feedback": {

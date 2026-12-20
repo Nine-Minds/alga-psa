@@ -194,6 +194,7 @@ export type RenderClientCoManagedIntegration = (props: ClientCoManagedIntegratio
 export interface ClientCrossFeatureCallbacks {
   renderQuickAddTicket: (props: QuickAddTicketRenderProps) => ReactNode;
   getTicketFormOptions: () => Promise<TicketFormOptions>;
+  renderContactEmailBlocklist?: (props: { id: string; addresses: string[] }) => ReactNode;
   renderSurveySummaryCard: (props: SurveySummaryRenderProps) => ReactNode;
   renderClientAssets: (props: ClientAssetsRenderProps) => ReactNode;
   /**

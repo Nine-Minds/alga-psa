@@ -1,4 +1,15 @@
 {
+  "blocklist": {
+    "title": "Destinatari bloccati",
+    "description": "Blocca l’invio a un indirizzo esatto per tutta l’organizzazione, incluse le risposte ai ticket e le email relative agli account. Le email in arrivo non subiscono modifiche.",
+    "manage": "Gestisci email in uscita",
+    "address": "Indirizzo email",
+    "block": "Blocca",
+    "unblock": "Sblocca",
+    "duplicate": "Questo indirizzo è già bloccato.",
+    "empty": "Nessun indirizzo bloccato.",
+    "error": "Impossibile caricare o aggiornare i destinatari bloccati. Riprova."
+  },
   "configuration": {
     "loading": "Caricamento provider di posta elettronica...",
     "feedback": {

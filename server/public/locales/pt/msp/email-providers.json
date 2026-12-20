@@ -1,4 +1,15 @@
 {
+  "blocklist": {
+    "title": "Destinatários bloqueados",
+    "description": "Bloqueie o envio para um endereço específico em toda a organização, incluindo respostas a tickets e e-mails de conta. Os e-mails recebidos não são afetados.",
+    "manage": "Gerenciar e-mails de saída",
+    "address": "Endereço de e-mail",
+    "block": "Bloquear",
+    "unblock": "Desbloquear",
+    "duplicate": "Este endereço já está bloqueado.",
+    "empty": "Nenhum endereço bloqueado.",
+    "error": "Não foi possível carregar ou atualizar os destinatários bloqueados. Tente novamente."
+  },
   "configuration": {
     "loading": "Carregando provedores de e-mail...",
     "feedback": {

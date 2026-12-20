@@ -74,6 +74,15 @@ describe('sendEventEmail replyContext.issueReplyToken', () => {
     sendEmail.mockResolvedValue({ success: true, messageId: 'm1', rfcMessageId: '<m1@msp.test>' });
   });
 
+  it('skips a blocked ticket recipient without persisting a token or retrying', async () => {
+    sendEmail.mockResolvedValue({ success: false, metadata: { errorCode: 'RECIPIENT_BLOCKED', retryable: false, definitelyNotSent: true } });
+    await expect(sendEventEmail({ ...baseParams, replyContext })).rejects.toMatchObject({
+      errorCode: 'RECIPIENT_BLOCKED', isRetryable: false,
+    });
+    expect(sendEmail).toHaveBeenCalledOnce();
+    expect(inserts).not.toContain('email_reply_tokens');
+  });
+
   it('mints a token, adds markers and persists it by default', async () => {
     await sendEventEmail({ ...baseParams, replyContext });
 

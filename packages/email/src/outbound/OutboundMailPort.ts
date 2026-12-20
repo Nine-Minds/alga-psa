@@ -14,6 +14,7 @@ export interface OutboundMailMessage {
 
 export type OutboundMailResult =
   | { status: 'sent'; messageId?: string }
+  | { status: 'skipped'; reason: string }
   | { status: 'failed'; reason: string; retryable: boolean };
 
 /** UI-free seam between rendered notifications and their configured transport. */

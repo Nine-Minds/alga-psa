@@ -346,6 +346,23 @@ describe('sendEventEmail quotedComment', () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it('does not mark a filtered copy as sent', async () => {
+    sendEmail.mockResolvedValue({ success: true, messageId: 'm1', blockedRecipients: ['blocked@example.test'] });
+    await sendEventEmail({
+      ...baseParams,
+      cc: [{ email: 'Blocked@Example.test' }],
+      bcc: [{ email: 'blind@example.test' }],
+      delivery: {
+        ledger: 'close-ledger' as never,
+        key: { close_event_id: CLOSE_EVENT, recipient: 'watcher@example.test' },
+        copies: ['Blocked@Example.test', 'blind@example.test'].map(recipient => ({
+          key: { close_event_id: CLOSE_EVENT, recipient },
+        })),
+      },
+    });
+    expect(state.copies.map(copy => copy.key.recipient)).toEqual(['blind@example.test']);
+  });
+
   // A confirmed failure is the one state a claim may take over, so the close can be retried.
   it('marks a confirmed send failure failed for both the recipient and the copies', async () => {
     sendEmail.mockResolvedValue({ success: false, error: 'mailbox unavailable', metadata: { definitelyNotSent: true, errorCode: 'NOT_SENT', retryable: true } });

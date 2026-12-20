@@ -213,6 +213,7 @@ const TENANT_TABLE_METADATA = {
   document_versions: { scope: 'tenant' },
   documents: { scope: 'tenant' },
   email_client_associations: { scope: 'tenant' },
+  email_blocked_recipients: { scope: 'tenant' },
   email_domains: { scope: 'tenant' },
   email_oauth_grants: { scope: 'tenant' },
   email_processed_attachments: { scope: 'tenant' },
