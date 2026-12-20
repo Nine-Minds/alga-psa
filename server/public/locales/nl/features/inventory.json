@@ -1668,6 +1668,7 @@
       "selectedMany": "{{count}} eenheden geselecteerd",
       "selectedOne": "{{count}} eenheid geselecteerd",
       "shortStockNote": "Voorraadtekort geeft een waarschuwing maar blokkeert nooit — consistent met automatische materiaalfacturatie.",
+      "nonStockNote": "Dit artikel houdt geen voorraad bij, dus er wordt geen voorraad verbruikt.",
       "softAllocatedOther": "Zacht toegewezen aan een andere order",
       "sourceLocation": "Bronlocatie",
       "title": "Uitvoeren — {{name}}"
