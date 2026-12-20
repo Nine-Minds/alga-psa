@@ -67,6 +67,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   useTagPermissions(['project']);
   
   const [project, setProject] = useState<IProject>(initialProject);
+  const canSelectClient = Boolean(initialProject.client_id);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
@@ -115,6 +116,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   }, [initialProject.project_id]);
 
   useEffect(() => {
+    if (!canSelectClient) return;
     const fetchContacts = async () => {
       try {
         const contactsData = project.client_id 
@@ -130,7 +132,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
       }
     };
     fetchContacts();
-  }, [project.client_id]);
+  }, [canSelectClient, project.client_id]);
 
   const clearErrorIfSubmitted = () => {
     if (hasAttemptedSubmit) {
@@ -144,13 +146,13 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
 
     // Validate required fields
     const errors: string[] = [];
-    if (!project.project_name?.trim()) {
+    if (project.project_name !== initialProject.project_name && !project.project_name?.trim()) {
       errors.push(t('fields.projectName', 'Project Name'));
     }
-    if (!project.status) {
+    if (project.status !== initialProject.status && !project.status) {
       errors.push(t('fields.status', 'Status'));
     }
-    if (!project.client_id) {
+    if (canSelectClient && !project.client_id) {
       errors.push(t('projectList.columns.client', 'Client'));
     }
 
@@ -170,30 +172,20 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
         return;
       }
 
-      // Convert budgeted_hours to a number or null
-      const budgetedHours = project.budgeted_hours ? Number(project.budgeted_hours) : null;
-      
-      const updatedProject = await updateProject(project.project_id, {
-        project_name: project.project_name,
-        description: project.description,
-        client_id: project.client_id,
-        start_date: project.start_date,
-        end_date: project.end_date,
-        assigned_to: project.assigned_to,
-        contact_name_id: project.contact_name_id,
-        is_inactive: project.is_inactive,
-        status: project.status,
-        budgeted_hours: budgetedHours,
-        client_portal_config: project.client_portal_config,
-        service_id: project.service_id ?? null,
-      });
+      const editableFields = [
+        'project_name', 'description', 'start_date', 'end_date', 'assigned_to',
+        'contact_name_id', 'is_inactive', 'status', 'budgeted_hours',
+        'client_portal_config', 'service_id',
+        ...(canSelectClient ? ['client_id' as const] : []),
+      ] as const;
+      const patch = Object.fromEntries(editableFields
+        .filter((field) => project[field] !== initialProject[field])
+        .map((field) => [field, project[field]]));
+      const updatedProject = await updateProject(project.project_id, patch);
       if (isReturnedActionError(updatedProject)) {
         handleError(getErrorMessage(updatedProject));
         return;
       }
-
-      // Log for debugging
-      console.log('Updated project with budgeted hours:', budgetedHours);
 
       toast.success(t('projectEdit.updatedSuccess', 'Project updated successfully'));
       if ((updatedProject.products_moved_to_hold ?? 0) > 0) {
@@ -331,36 +323,41 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('quickAdd.clientLabel', 'Client *')}
-            </label>
-            <ClientPicker
-              id='client-picker'
-              clients={clients}
-              selectedClientId={project.client_id}
-              onSelect={handleClientSelect}
-              filterState="all"
-              onFilterStateChange={() => {}}
-              clientTypeFilter="all"
-              onClientTypeFilterChange={() => {}}
-              className={hasAttemptedSubmit && !project.client_id ? 'ring-1 ring-red-500 rounded-md' : ''}
-            />
-          </div>
+          {canSelectClient && (
+            <>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  {t('quickAdd.clientLabel', 'Client *')}
+                </label>
+                <ClientPicker
+                  id='client-picker'
+                  clients={clients}
+                  selectedClientId={project.client_id}
+                  onSelect={handleClientSelect}
+                  filterState="all"
+                  onFilterStateChange={() => {}}
+                  clientTypeFilter="all"
+                  onClientTypeFilterChange={() => {}}
+                  className={hasAttemptedSubmit && !project.client_id ? 'ring-1 ring-red-500 rounded-md' : ''}
+                />
+              </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectEdit.contactLabel', 'Contact')}</label>
-            <CustomSelect
-              value={project.contact_name_id || ''}
-              onValueChange={(value) => {
-                setProject(prev => ({ ...prev, contact_name_id: value }));
-                setHasChanges(true);
-                clearErrorIfSubmitted();
-              }}
-              options={contacts}
-              placeholder={t('projectEdit.contactPlaceholder', 'Select Contact')}
-            />
-          </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectEdit.contactLabel', 'Contact')}</label>
+                <CustomSelect
+                  value={project.contact_name_id || ''}
+                  onValueChange={(value) => {
+                    setProject(prev => ({ ...prev, contact_name_id: value }));
+                    setHasChanges(true);
+                    clearErrorIfSubmitted();
+                  }}
+                  options={contacts}
+                  placeholder={t('projectEdit.contactPlaceholder', 'Select Contact')}
+                />
+              </div>
+
+            </>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -644,7 +641,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             type="button"
             onClick={() => setShowSaveConfirm(true)}
             disabled={isSubmitting}
-            className={!project.project_name?.trim() || !project.status || !project.client_id ? 'opacity-50' : ''}
+            className={canSelectClient && !project.client_id ? 'opacity-50' : ''}
           >
             {isSubmitting
               ? t('projectEdit.saving', 'Saving...')

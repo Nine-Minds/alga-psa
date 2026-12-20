@@ -10,6 +10,23 @@ export async function createClientAccessDecider(
   conn: Knex | Knex.Transaction, tenant: string, user: IUserWithRoles,
   action: 'read' | 'update' | 'delete' = 'read',
 ) {
+  const decide = await createClientScopedDecider(conn, tenant, user, 'client', action);
+  return (client: { client_id?: string | null; client_name?: string | null }) =>
+    decide(client.client_id, client.client_id);
+}
+
+export async function createContactReadDecider(
+  conn: Knex | Knex.Transaction, tenant: string, user: IUserWithRoles,
+) {
+  const decide = await createClientScopedDecider(conn, tenant, user, 'contact', 'read');
+  return (contact: { contact_name_id: string; client_id: string }) =>
+    decide(contact.contact_name_id, contact.client_id);
+}
+
+async function createClientScopedDecider(
+  conn: Knex | Knex.Transaction, tenant: string, user: IUserWithRoles,
+  type: 'client' | 'contact', action: 'read' | 'update' | 'delete',
+) {
   const subject = await resolveAuthorizationSubjectForUser(conn, tenant, user);
   const kernel = createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider(),
@@ -19,11 +36,11 @@ export async function createClientAccessDecider(
     rbacEvaluator: async () => true,
   });
   const requestCache = new RequestLocalAuthorizationCache();
-  return async (client: { client_id?: string | null; client_name?: string | null }) => {
-    if (!client.client_id) return { allowed: false, redactedFields: [] as string[] };
+  return async (id?: string | null, clientId?: string | null) => {
+    if (!id || !clientId) return { allowed: false, redactedFields: [] as string[] };
     const decision = await kernel.authorizeResource({ subject,
-      resource: { type: 'client', action, id: client.client_id },
-      record: { id: client.client_id, clientId: client.client_id }, requestCache, knex: conn });
+      resource: { type, action, id },
+      record: { id, clientId }, requestCache, knex: conn });
     return { allowed: decision.allowed, redactedFields: [...(decision.redactedFields ?? [])] };
   };
 }

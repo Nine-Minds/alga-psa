@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   contacts: [] as any[],
   locations: [] as any[],
   filterLocations: [] as any[],
+  savedContact: null as any,
+  contactFields: [] as string[],
   lastClientNarrowing: false,
   lastContactNarrowing: false,
   redactedFieldsOverride: null as string[] | null,
@@ -18,10 +20,17 @@ const contactsByClientMock = vi.fn(async (_trx: any, _tenant: any, _id: any, _st
   scope?.narrowQuery?.({ where: () => { state.lastContactNarrowing = true; return {} as any; } });
   return state.contacts;
 });
-const searchClientsMock = vi.fn(async (_trx: any, _tenant: any, _user: any, _params: any, scope: any) => {
+const searchClientsMock = vi.fn(async (_trx: any, _tenant: any, _user: any, params: any = {}, scope: any) => {
   scope?.narrowQuery?.({ where: () => { state.lastClientNarrowing = true; return {} as any; } });
-  const clients = state.clientRows.filter((client) => state.permittedClientIds.has(client.client_id));
-  return { clients, total: clients.length };
+  let clients = state.clientRows.filter((client) => state.permittedClientIds.has(client.client_id)
+    && client.client_name.includes(params.search ?? ''));
+  if (scope?.filterClientIds) {
+    const ids = await scope.filterClientIds(clients.map(client => client.client_id), {});
+    clients = clients.filter(client => ids.has(client.client_id));
+  }
+  const size = params.pageSize ?? 25;
+  const offset = (params.page ?? 0) * size;
+  return { clients: clients.slice(offset, offset + size), total: clients.length };
 });
 
 vi.mock('@alga-psa/auth', () => ({
@@ -34,8 +43,8 @@ vi.mock('@alga-psa/db', () => ({
   withTransaction: async (_db: any, callback: any) => callback({}),
   tenantDb: () => ({ tenantJoin: vi.fn(), table: (table: string) => {
     const rows = table === 'client_locations as loc' ? state.filterLocations : [];
-    const query: any = { where: () => query, select: () => query, orderBy: () => query,
-      first: async () => undefined,
+    const query: any = { where: () => query, whereRaw: () => query, select: () => query, orderBy: () => query,
+      first: async () => table === 'contacts' ? state.savedContact : undefined,
       then: (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(rows).then(resolve, reject) };
     return query;
   } }),
@@ -45,11 +54,13 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
     narrowing: async (resource: string) => ({ apply: (query: any) => {
       if (resource === 'client') state.lastClientNarrowing = true;
       query.where?.(() => {});
+      return query;
     } }),
     permits: async (_resource: string, id: string) => state.permittedClientIds.has(id),
   }),
 }));
 vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
+  createContactReadDecider: async () => async () => ({ allowed: true, redactedFields: state.contactFields }),
   createClientAccessDecider: async () => async (row: any) => state.redactedFieldsOverride
     ? { allowed: true, redactedFields: state.redactedFieldsOverride }
     : row.client_id === 'client-denied'
@@ -84,6 +95,9 @@ describe('ticket client lookup authorization integration', () => {
     state.contacts = [];
     state.locations = [];
     state.filterLocations = [];
+    state.savedContact = null;
+    state.contactFields = [];
+    permissionMock.mockResolvedValue(true);
     state.lastClientNarrowing = false;
     state.lastContactNarrowing = false;
     state.redactedFieldsOverride = null;
@@ -161,4 +175,45 @@ describe('ticket client lookup authorization integration', () => {
     expect(result.total).toBe(2);
     expect(state.lastClientNarrowing).toBe(true);
   });
+  it.each(['no coarse permission', 'out of scope', 'hidden field', 'authorized'])(
+    'projects saved contact into the ticket preload for %s', async (mode) => {
+      state.client = { client_id: 'client-1', properties: {
+        primary_contact_id: 'contact-canary', primary_contact_name: 'Saved name canary', industry: 'Visible',
+      } };
+      if (mode !== 'out of scope') state.savedContact = { contact_name_id: 'contact-canary', full_name: 'Authorized name', client_id: 'client-1' };
+      if (mode === 'no coarse permission') permissionMock.mockResolvedValue(false);
+      if (mode === 'hidden field') state.contactFields = ['contacts.contact_name_id'];
+      const response = await getClientById('client-1');
+      expect(JSON.stringify(response)).not.toContain('Saved name canary');
+      if (mode === 'authorized') {
+        expect(response?.properties).toMatchObject({ primary_contact_id: 'contact-canary', primary_contact_name: 'Authorized name' });
+      } else {
+        expect(response?.properties).toEqual({ industry: 'Visible' });
+        expect(JSON.stringify(response)).not.toContain('contact-canary');
+      }
+    },
+  );
+
+  it('counts and pages authorized matches even when the first unrestricted page is denied', async () => {
+    state.clientRows = [
+      { client_id: 'client-denied', client_name: 'Match A private', notes: 'Private metadata' },
+      { client_id: 'client-location-id-hidden', client_name: 'Match B private' },
+      { client_id: 'client-1', client_name: 'Match C' },
+      { client_id: 'client-2', client_name: 'Match D' },
+      { client_id: 'client-3', client_name: 'Match E' },
+      { client_id: 'client-out-of-scope', client_name: 'Match F private' },
+    ];
+    state.permittedClientIds = new Set(state.clientRows.slice(0, 5).map(client => client.client_id));
+    const first = await searchClientsForPicker({ search: 'Match', pageSize: 2 });
+    const next = await searchClientsForPicker({ search: 'Match', pageSize: 2, page: 1 });
+    expect(first.clients.map(client => client.client_id)).toEqual(['client-1', 'client-2']);
+    expect(next.clients.map(client => client.client_id)).toEqual(['client-3']);
+    expect([first.total, next.total]).toEqual([3, 3]);
+    expect(JSON.stringify([first, next])).not.toMatch(/private|denied|id-hidden|out-of-scope/i);
+    await expect(searchClientsForPicker({ search: 'Missing' })).resolves.toEqual({ clients: [], total: 0 });
+    await expect(searchClientsForPicker({ search: 'Match A' })).resolves.toEqual({ clients: [], total: 0 });
+    const unrestricted = await searchClientsForPicker({ search: 'Match C' });
+    expect(unrestricted).toMatchObject({ total: 1, clients: [{ client_id: 'client-1', client_name: 'Match C' }] });
+  });
+
 });

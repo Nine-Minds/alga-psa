@@ -30,8 +30,8 @@ import { withAuth, hasPermission, checkMultiplePermissions } from '@alga-psa/aut
 import type { IUserWithRoles } from '@alga-psa/types';
 import { getClientLogoUrl } from '@alga-psa/formatting/avatarUtils';
 import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { createClientAccessDecider } from '@alga-psa/authorization/clientReadAuthorization';
-import { isClientLocationFieldHidden, isClientLocationResourceHidden, isClientQuickViewFieldHidden, isClientQuickViewPropertiesHidden } from '@alga-psa/authorization/clientFieldRedaction';
+import { createClientAccessDecider, createContactReadDecider } from '@alga-psa/authorization/clientReadAuthorization';
+import { isClientLocationFieldHidden, isClientLocationResourceHidden, isClientQuickViewFieldHidden, isClientQuickViewPropertiesHidden, isContactIdentityHidden, isClientPropertyObject, projectClientQuickViewProperties } from '@alga-psa/authorization/clientFieldRedaction';
 import { projectTicketClientOption } from '../lib/ticketClientOptions';
 
 // LEVERAGE: pattern client-scope-per-action — every action here (and the twins in @alga-psa/clients) opens one
@@ -92,13 +92,36 @@ export const getClientById = withAuth(async (user, { tenant }, clientId: string)
   const decision = await decideClientRead(client);
   if (!decision.allowed || isClientQuickViewFieldHidden(decision.redactedFields, 'client_id')) return null;
 
+  const contactId = client.properties?.primary_contact_id;
+  const contactFields = ['properties.primary_contact_id', 'properties.primary_contact_name'];
+  const contact = typeof contactId === 'string' && contactId
+    && !contactFields.some(field => isClientQuickViewFieldHidden(decision.redactedFields, field))
+    && await hasPermission(user, 'contact', 'read', knex)
+    ? await withTransaction(knex, async (trx) => {
+      const scope = await scopeFor(trx, tenant, user);
+      const narrowing = await scope.narrowing('contact', 'contacts');
+      const query = tenantDb(trx, tenant).table('contacts').where({ contact_name_id: contactId, client_id: clientId })
+        .whereRaw('coalesce(is_inactive, false) = false');
+      const row = await narrowing.apply(query).first<{ contact_name_id: string; full_name: string; client_id: string }>(
+        'contact_name_id', 'full_name', 'client_id'
+      );
+      if (!row) return null;
+      const decide = await createContactReadDecider(trx, tenant, user);
+      const result = await decide(row);
+      return result.allowed && !isContactIdentityHidden(result.redactedFields) ? row : null;
+    })
+    : null;
+
   const visibleClient = Object.fromEntries(Object.entries(client).flatMap(([field, value]) => {
     if (field === 'properties' ? isClientQuickViewPropertiesHidden(decision.redactedFields) : isClientQuickViewFieldHidden(decision.redactedFields, field)) return [];
-    if (field === 'properties' && value && typeof value === 'object' && !Array.isArray(value)) {
-      const visibleProperties = Object.fromEntries(Object.entries(value).filter(([property]) =>
-        !isClientQuickViewFieldHidden(decision.redactedFields, `properties.${property}`)
-          && !(property === 'website' && isClientQuickViewFieldHidden(decision.redactedFields, 'url')),
-      ));
+    if (field === 'properties' && isClientPropertyObject(value)) {
+      const visibleProperties = projectClientQuickViewProperties(value, [
+        ...decision.redactedFields, ...contactFields,
+      ]);
+      if (contact) {
+        visibleProperties.primary_contact_id = contact.contact_name_id;
+        visibleProperties.primary_contact_name = contact.full_name;
+      }
       return [[field, visibleProperties]];
     }
     return [[field, value]];
@@ -323,15 +346,28 @@ export const searchClientsForPicker = withAuth(async (
 
   // Resolved before the picker opens its own transaction; the predicate is applied inside its query.
   const narrowing = await (await scopeFor(knex, tenant, user)).narrowing('client', 'c');
+  const redactionsById = new Map<string, string[]>();
   const { clients, total } = await searchClientsForPickerModel(knex, tenant, user, params, {
     narrowQuery: (query) => { narrowing.apply(query); },
+    includeLogos: false,
+    filterClientIds: async (ids, trx) => {
+      const decide = await createClientAccessDecider(trx, tenant, user);
+      const allowed = new Set<string>();
+      // Bound concurrent decisions while evaluating the full matching set.
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        await Promise.all(ids.slice(offset, offset + 100).map(async (client_id) => {
+          const decision = await decide({ client_id });
+          if (!decision.allowed || isClientQuickViewFieldHidden(decision.redactedFields, 'client_id')) return;
+          allowed.add(client_id);
+          redactionsById.set(client_id, decision.redactedFields);
+        }));
+      }
+      return allowed;
+    },
   });
-  const decideClientRead = await createClientAccessDecider(knex, tenant, user);
-  const decisions = await Promise.all(clients.map((client) => decideClientRead(client)));
-  const allowedClients = clients.flatMap((client, index) => {
-    const decision = decisions[index];
-    if (!decision?.allowed || isClientQuickViewFieldHidden(decision.redactedFields, 'client_id')) return [];
-    return [{ client, redactedFields: decision.redactedFields }];
+  const allowedClients = clients.flatMap((client) => {
+    const redactedFields = redactionsById.get(client.client_id);
+    return redactedFields ? [{ client, redactedFields }] : [];
   });
   const tagEligible = allowedClients.filter(({ redactedFields }) => !isClientQuickViewFieldHidden(redactedFields, 'client_name'));
   const tagged = await attachDisplayTags(knex, tenant, user, 'client', tagEligible.map(({ client }) => client), (c) => c.client_id);
@@ -352,6 +388,6 @@ export const searchClientsForPicker = withAuth(async (
 
   return {
     clients: projectedClients as TaggedSearchClientsForPickerResult['clients'],
-    total: Math.max(0, total - (clients.length - projectedClients.length)),
+    total,
   };
 });

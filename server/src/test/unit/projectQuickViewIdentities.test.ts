@@ -1,0 +1,111 @@
+import type { Knex } from 'knex';
+import { describe, expect, it, vi } from 'vitest';
+import { setupQuickViewIdentities } from '../e2e/helpers/projectQuickViewIdentities';
+
+const hashPassword = vi.hoisted(() => vi.fn(async (_password: string) => `fixture-hash-${hashPassword.mock.calls.length}`));
+vi.mock('@alga-psa/core/encryption', () => ({ hashPassword }));
+
+type Row = Record<string, unknown>;
+const tenant = 'fixture-tenant';
+const existingUser = { tenant, user_id: 'human-reviewer', hashed_password: 'existing-hash', two_factor_enabled: true, is_inactive: false };
+const existingMembership = { tenant, user_id: existingUser.user_id, role_id: 'qa-role' };
+const permissionNames = [
+  'project:read', 'project:update', 'client:read', 'client:update', 'client:delete',
+  'contact:read', 'ticket:read', 'ticket:create', 'user:read', 'billing:read',
+];
+
+function database() {
+  let tables: Record<string, Row[]> = {
+    users: [{ ...existingUser }],
+    user_roles: [{ ...existingMembership }],
+    sessions: [{ tenant, user_id: existingUser.user_id }],
+    permissions: permissionNames.map(permission_id => {
+      const [resource, action] = permission_id.split(':');
+      return { tenant, permission_id, resource, action, msp: true };
+    }),
+  };
+  const db = {
+    async transaction<T>(prepare: (trx: (table: string) => unknown) => Promise<T>) {
+      const draft = structuredClone(tables);
+      const result = await prepare(table => {
+        draft[table] ??= [];
+        const rows = draft[table];
+        const matches: Array<(row: Row) => boolean> = [];
+        const selected = (row: Row) => matches.every(match => match(row));
+        const query = {
+          where(fields: Row) {
+            matches.push(row => Object.entries(fields).every(([key, value]) => row[key] === value));
+            return query;
+          },
+          whereIn(key: string, values: unknown[]) {
+            matches.push(row => values.includes(row[key]));
+            return query;
+          },
+          select: async () => rows.filter(selected),
+          insert: async (payload: Row | Row[]) => { rows.push(...structuredClone(Array.isArray(payload) ? payload : [payload])); },
+          update: async (patch: Row) => { rows.filter(selected).forEach(row => Object.assign(row, patch)); },
+          delete: async () => { draft[table] = rows.filter(row => !selected(row)); },
+        };
+        return query;
+      });
+      tables = draft;
+      return result;
+    },
+  };
+  return { db: db as unknown as Knex, rows: (table: string) => tables[table] ?? [] };
+}
+
+describe('quick-view browser fixture identities', () => {
+  it.each(['success', 'assertion failure'])('revokes only run-owned identities after %s', async (outcome) => {
+    hashPassword.mockClear();
+    const { db, rows } = database();
+    const fixture = await setupQuickViewIdentities(db, tenant, async (trx, identities) => {
+      for (const { userId } of Object.values(identities)) {
+        await trx('sessions').insert({ tenant, user_id: userId });
+        await trx('authorization_bundle_assignments').insert({ tenant, target_type: 'user', target_id: userId });
+      }
+    });
+    const grants = (scenario: keyof typeof fixture.identities) => rows('role_permissions')
+      .filter(row => row.role_id === fixture.identities[scenario].roleId).map(row => row.permission_id);
+    try {
+      const credentialInputs = hashPassword.mock.calls.map(([password]) => password);
+      expect(credentialInputs.length).toBe(4);
+      expect(new Set(credentialInputs).size).toBe(4);
+      expect(credentialInputs.every(password => password.length >= 40)).toBe(true);
+      expect(rows('users').slice(1).every(row => row.hashed_password !== existingUser.hashed_password)).toBe(true);
+      expect(grants('authorized')).toEqual(['project:read', 'client:read', 'client:update', 'contact:read', 'ticket:read', 'ticket:create', 'user:read']);
+      expect(grants('redacted')).toEqual(grants('authorized'));
+      expect(grants('readonly')).toEqual(['project:read', 'client:read', 'contact:read']);
+      expect(grants('noclient')).toEqual(['project:read']);
+      const execute = async () => {
+        try {
+          if (outcome === 'assertion failure') throw new Error('Fixture scenario failed');
+        } finally {
+          await fixture.cleanup();
+        }
+      };
+      if (outcome === 'assertion failure') await expect(execute()).rejects.toThrow('Fixture scenario failed');
+      else await execute();
+    } finally {
+      // Idempotent cleanup also covers assertions made before execution.
+      await fixture.cleanup();
+    }
+    expect(rows('users').filter(row => row.is_inactive === false)).toEqual([existingUser]);
+    expect(rows('user_roles')).toEqual([existingMembership]);
+    expect(rows('sessions')).toEqual([{ tenant, user_id: existingUser.user_id }]);
+    expect(rows('authorization_bundle_assignments')).toEqual([]);
+  });
+
+  it('rolls back all identities if preparation fails after the inserts', async () => {
+    const { db, rows } = database();
+    await expect(setupQuickViewIdentities(db, tenant, async (trx, identities) => {
+      await trx('sessions').insert({ tenant, user_id: identities.authorized.userId });
+      throw new Error('Fixture setup failed');
+    })).rejects.toThrow('Fixture setup failed');
+    expect(rows('users')).toEqual([existingUser]);
+    expect(rows('user_roles')).toEqual([existingMembership]);
+    expect(rows('roles')).toEqual([]);
+    expect(rows('role_permissions')).toEqual([]);
+    expect(rows('sessions')).toEqual([{ tenant, user_id: existingUser.user_id }]);
+  });
+});

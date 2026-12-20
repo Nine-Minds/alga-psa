@@ -2,12 +2,22 @@ import { test, expect, type Page, type Response } from '@playwright/test';
 import knex, { type Knex } from 'knex';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { setupAuthSession } from './helpers/testSetup';
+import { setupQuickViewIdentities, type QuickViewScenario } from './helpers/projectQuickViewIdentities';
 
 // Opt in against an owned development tenant. Fixtures touch only this ID namespace.
 const tenant = process.env.PROJECT_SECURITY_TENANT;
 const baseURL = process.env.BASE_URL || 'http://localhost:3859';
-const id = (n: number) => `61713048-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const ids = new Map<number, string>();
+const id = (n: number) => {
+  const value = ids.get(n) ?? randomUUID();
+  ids.set(n, value);
+  return value;
+};
+const fixtureName = `QuickView3048-${randomUUID().slice(0, 8)}`;
+const scenarios: Record<number, QuickViewScenario> = { 101: 'authorized', 102: 'readonly', 103: 'redacted', 104: 'noclient' };
+let fixture: Awaited<ReturnType<typeof setupQuickViewIdentities>> | undefined;
 const evidenceDir = process.env.PROJECT_SECURITY_EVIDENCE_DIR;
 const canaries = ['PRIVATE-CLIENT-NOTES-3048', 'PRIVATE-TAX-3048', 'private3048@example.test', 'PRIVATE-ADDRESS-3048', 'PRIVATE-PROJECT-3048'];
 let db: Knex;
@@ -21,59 +31,51 @@ if (tenant) test.describe('Projects client quick view with real authorization an
     db = knex({ client: 'pg', connection: { host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
       user: process.env.DB_USER_ADMIN || process.env.DB_USER_SERVER, password: process.env.DB_PASSWORD_ADMIN || process.env.DB_PASSWORD_SERVER,
       database: process.env.DB_NAME_SERVER }, pool: { min: 0, max: 3 } });
-    const template = await records('users').where({ email: process.env.PROJECT_SECURITY_TEMPLATE_USER_EMAIL || 'qa@emeraldcity.oz' }).first()
-      ?? await records('users').where({ user_type: 'internal', is_inactive: false }).first();
-    const permissions = await records('permissions').where({ msp: true }).select('permission_id', 'resource', 'action');
-    const status = await records('statuses').where({ status_type: 'project', is_closed: false }).first();
-    if (!template || !status) throw new Error('The test tenant needs an internal user and an open project status');
-    for (const [label, n] of [['authorized', 101], ['readonly', 102], ['redacted', 103], ['noclient', 104]] as const) {
-      await db('roles').insert({ tenant, role_id: id(n + 100), role_name: `QuickView3048 ${label}`, msp: true, client: false }).onConflict(['tenant', 'role_id']).merge();
-      await db('users').insert({ tenant, user_id: id(n), username: `quickview3048-${label}`, email: `quickview3048-${label}@example.test`, first_name: 'QuickView3048', last_name: label,
-        user_type: 'internal', is_inactive: false, auth_method: 'password', hashed_password: template.hashed_password, two_factor_enabled: false }).onConflict(['tenant', 'user_id']).merge();
-      await db('user_preferences').insert({ tenant, user_id: id(n), setting_name: 'locale', setting_value: JSON.stringify('en') }).onConflict(['tenant', 'user_id', 'setting_name']).merge();
-      await records('user_roles').where({ user_id: id(n) }).delete();
-      await db('user_roles').insert({ tenant, user_id: id(n), role_id: id(n + 100) });
-      await records('role_permissions').where({ role_id: id(n + 100) }).delete();
-      const granted = permissions.filter(p => (label !== 'readonly' || p.action === 'read') && (label !== 'noclient' || p.resource !== 'client'));
-      await db('role_permissions').insert(granted.map(p => ({ tenant, role_id: id(n + 100), permission_id: p.permission_id })));
-    }
-    await db('priorities').insert({ tenant, priority_id: id(33), priority_name: 'QuickView3048 Normal', item_type: 'ticket', order_number: 1 })
-      .onConflict(['tenant', 'priority_id']).merge();
-    await db('boards').insert({ tenant, board_id: id(31), board_name: 'QuickView3048 Support', priority_type: 'custom', default_priority_id: id(33), is_inactive: false })
-      .onConflict(['tenant', 'board_id']).merge();
-    await db('statuses').insert({ tenant, status_id: id(32), name: 'QuickView3048 New', status_type: 'ticket', board_id: id(31), order_number: 1, is_default: true, is_closed: false })
-      .onConflict(['tenant', 'status_id']).merge();
-    for (const n of [1, 2]) {
-      await db('clients').insert({ tenant, client_id: id(n), client_name: `QuickView3048 ${n === 1 ? 'Allowed' : 'Excluded'} Client`, client_type: 'company', is_inactive: false,
-        notes: canaries[0], tax_id_number: canaries[1], billing_email: canaries[2] }).onConflict(['tenant', 'client_id']).merge();
-      await db('projects').insert({ tenant, project_id: id(n + 10), project_name: `QuickView3048 ${n === 1 ? 'Allowed' : 'Excluded'} Project`, project_number: `QV3048-${n}`,
-        wbs_code: `QV3048-${n}`, client_id: id(n), status: status.status_id, description: canaries[4], budgeted_hours: 731, is_inactive: false }).onConflict(['tenant', 'project_id']).merge();
-    }
-    await db('client_locations').insert({ tenant, location_id: id(21), client_id: id(1), location_name: 'QuickView3048 HQ', address_line1: canaries[3], city: 'Tampa',
-      country_code: 'US', country_name: 'United States', email: canaries[2], is_active: true, is_default: true }).onConflict(['tenant', 'location_id']).merge();
-    // Actual published bundles run through the production authorization kernel.
-    for (const n of [102, 103]) {
-      const bundle = id(n + 200), revision = id(n + 300);
-      await db('authorization_bundles').insert({ tenant, bundle_id: bundle, name: `QuickView3048 ${n}`, bundle_key: `quickview3048-${n}` }).onConflict(['tenant', 'bundle_id']).ignore();
-      await db('authorization_bundle_revisions').insert({ tenant, bundle_id: bundle, revision_id: revision, revision_number: 1, lifecycle_state: 'published' }).onConflict(['tenant', 'revision_id']).ignore();
-      await records('authorization_bundles').where({ bundle_id: bundle }).update({ published_revision_id: revision });
-      for (const [offset, resource] of [[400, 'project'], [500, 'client']] as const) {
-        await db('authorization_bundle_rules').insert({ tenant, rule_id: id(n + offset), bundle_id: bundle, revision_id: revision, resource_type: resource, action: 'read', template_key: 'selected_clients',
-          constraint_key: resource === 'project' || n === 103 ? 'hide_sensitive_fields' : null,
-          config: { selectedClientIds: [id(1)], redactedFields: resource === 'project' ? ['fields.description', 'fields.budgeted_hours']
-            : n === 103 ? ['fields.notes', 'fields.tax_id_number', 'fields.email', 'fields.billing_email', 'fields.location_email', 'fields.location_address'] : [] } }).onConflict(['tenant', 'rule_id']).merge();
+    fixture = await setupQuickViewIdentities(db, tenant, async (trx, identities) => {
+      const status = await trx('statuses').where({ tenant, status_type: 'project', is_closed: false }).first('status_id');
+      if (!status) throw new Error('The test tenant needs an open project status');
+      await trx('priorities').insert({ tenant, priority_id: id(33), priority_name: `${fixtureName} Normal`, item_type: 'ticket', order_number: 1 });
+      await trx('boards').insert({ tenant, board_id: id(31), board_name: `${fixtureName} Support`, priority_type: 'custom', default_priority_id: id(33), is_inactive: false });
+      await trx('statuses').insert({ tenant, status_id: id(32), name: 'QuickView3048 New', status_type: 'ticket', board_id: id(31), order_number: 1, is_default: true, is_closed: false });
+      for (const n of [1, 2]) {
+        await trx('clients').insert({ tenant, client_id: id(n), client_name: `QuickView3048 ${n === 1 ? 'Allowed' : 'Excluded'} Client`, client_type: 'company', is_inactive: false,
+          notes: canaries[0], tax_id_number: canaries[1], billing_email: canaries[2] });
+        await trx('projects').insert({ tenant, project_id: id(n + 10), project_name: `${fixtureName} ${n === 1 ? 'Allowed' : 'Excluded'} Project`, project_number: `${fixtureName}-${n}`,
+          wbs_code: `${fixtureName}-${n}`, client_id: id(n), status: status.status_id, description: canaries[4], budgeted_hours: 731, is_inactive: false });
       }
-      await db('authorization_bundle_assignments').insert({ tenant, assignment_id: id(n + 600), bundle_id: bundle, target_type: 'user', target_id: id(n) }).onConflict(['tenant', 'assignment_id']).ignore();
-    }
-    if (evidenceDir) { await mkdir(evidenceDir, { recursive: true }); await writeFile(path.join(evidenceDir, 'quick-view-fixtures.json'), JSON.stringify({ tenant, users: [101, 102, 103, 104].map(id), clientId: id(1), projectId: id(11), locationId: id(21) }, null, 2)); }
+      await trx('client_locations').insert({ tenant, location_id: id(21), client_id: id(1), location_name: 'QuickView3048 HQ', address_line1: canaries[3], city: 'Tampa',
+        country_code: 'US', country_name: 'United States', email: canaries[2], is_active: true, is_default: true });
+      // Actual published bundles run through the production authorization kernel.
+      for (const n of [101, 102, 103, 104]) {
+        const bundle = id(n + 200), revision = id(n + 300);
+        await trx('authorization_bundles').insert({ tenant, bundle_id: bundle, name: `${fixtureName} ${n}`, bundle_key: `${fixtureName.toLowerCase()}-${n}` });
+        await trx('authorization_bundle_revisions').insert({ tenant, bundle_id: bundle, revision_id: revision, revision_number: 1, lifecycle_state: 'published' });
+        await trx('authorization_bundles').where({ tenant, bundle_id: bundle }).update({ published_revision_id: revision });
+        for (const [offset, resource] of [[400, 'project'], [500, 'client']] as const) {
+          await trx('authorization_bundle_rules').insert({ tenant, rule_id: id(n + offset), bundle_id: bundle, revision_id: revision, resource_type: resource, action: 'read', template_key: 'selected_clients',
+            constraint_key: (resource === 'project' && (n === 102 || n === 103)) || n === 103 ? 'hide_sensitive_fields' : null,
+            config: { selectedClientIds: [id(1)], redactedFields: resource === 'project' ? (n === 102 || n === 103 ? ['fields.description', 'fields.budgeted_hours'] : [])
+              : n === 103 ? ['fields.notes', 'fields.tax_id_number', 'fields.email', 'fields.billing_email', 'fields.location_email', 'fields.location_address'] : [] } });
+        }
+        await trx('authorization_bundle_assignments').insert({ tenant, assignment_id: id(n + 600), bundle_id: bundle, target_type: 'user', target_id: identities[scenarios[n]].userId });
+      }
+      if (evidenceDir) { await mkdir(evidenceDir, { recursive: true }); await writeFile(path.join(evidenceDir, 'quick-view-fixtures.json'), JSON.stringify({ tenant, users: Object.values(identities).map(({ userId }) => userId), clientId: id(1), projectId: id(11), locationId: id(21) }, null, 2)); }
+    });
   });
-  test.afterAll(async () => { await db?.destroy(); });
+  test.afterAll(async () => {
+    try {
+      await fixture?.cleanup();
+    } finally {
+      await db?.destroy();
+    }
+  });
   async function login(page: Page, n: number) {
     await page.context().clearCookies();
-    const user = await records('users').where({ user_id: id(n) }).first();
-    await setupAuthSession(page, { tenant: { tenantId: tenant!, tenantName: 'QuickView3048' }, adminUser: { userId: user.user_id, email: user.email } }, baseURL, db);
-    await page.goto(`${baseURL}/msp/projects?searchQuery=QuickView3048`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
-    if (page.url().includes('/auth/')) throw new Error(`Fixture session rejected: ${page.url()}; cookies=${(await page.context().cookies()).map(cookie => cookie.name).join(',')}`);
+    const identity = fixture?.identities[scenarios[n]];
+    if (!identity) throw new Error('Quick-view fixture identity was not initialized');
+    await setupAuthSession(page, { tenant: { tenantId: tenant!, tenantName: fixtureName }, adminUser: identity }, baseURL, db);
+    await page.goto(`${baseURL}/msp/projects?searchQuery=${fixtureName}`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    if (page.url().includes('/auth/')) throw new Error('Fixture session was rejected');
     if (n !== 104) await expect(page.locator(`#project-client-summary-${id(11)}`)).toBeVisible({ timeout: 120_000 });
   }
   async function open(page: Page) {

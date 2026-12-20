@@ -76,6 +76,9 @@ export async function searchClientsForPicker(
      * before the count and the page are taken, so `total` and paging come from the narrowed query.
      */
     narrowQuery?: (query: Knex.QueryBuilder) => void;
+    /** Record authorization for callers whose policy cannot be expressed entirely in SQL. */
+    filterClientIds?: (ids: string[], trx: Knex.Transaction) => Promise<ReadonlySet<string>>;
+    includeLogos?: boolean;
   } = {}
 ): Promise<SearchClientsForPickerResult> {
   const {
@@ -120,20 +123,22 @@ export async function searchClientsForPicker(
       query = applyClientListIndexedSearchFilter(trx, query, tenant, user, search, ['client:read']);
     }
 
-    let totalCount: number;
-    if (isLookup) {
-      totalCount = 0; // computed from rows below
-    } else {
+    const ordered = query.clone().orderByRaw('LOWER(c.client_name) asc').orderBy('c.client_id', 'asc');
+    let rowsQuery = ordered.clone()
+      .select('c.client_id', 'c.client_name', 'c.client_type', 'c.is_inactive', 'c.lifecycle_status', 'c.default_currency_code');
+    let totalCount = 0;
+    if (options.filterClientIds) {
+      const matches: Array<{ client_id: string }> = await ordered.select('c.client_id');
+      const ids = matches.map(({ client_id }) => client_id);
+      const allowed = await options.filterClientIds(ids, trx);
+      const authorizedIds = ids.filter((id) => allowed.has(id));
+      totalCount = authorizedIds.length;
+      rowsQuery = rowsQuery.whereIn('c.client_id', isLookup
+        ? authorizedIds
+        : authorizedIds.slice(page * pageSize, (page + 1) * pageSize));
+    } else if (!isLookup) {
       const countRow = await query.clone().count('c.client_id as count').first();
       totalCount = parseInt((countRow?.count as string | undefined) ?? '0', 10);
-    }
-
-    let rowsQuery = query
-      .clone()
-      .select('c.client_id', 'c.client_name', 'c.client_type', 'c.is_inactive', 'c.lifecycle_status', 'c.default_currency_code')
-      .orderByRaw('LOWER(c.client_name) asc')
-      .orderBy('c.client_id', 'asc');
-    if (!isLookup) {
       rowsQuery = rowsQuery.limit(pageSize).offset(page * pageSize);
     }
     const found = await rowsQuery;
@@ -141,7 +146,7 @@ export async function searchClientsForPicker(
   });
 
   // Logos only for the rows on this page.
-  const logoMap = rows.length > 0
+  const logoMap = options.includeLogos !== false && rows.length > 0
     ? await getClientLogoUrlsBatch(rows.map((r: { client_id: string }) => r.client_id), tenant)
     : new Map<string, string | null>();
 
