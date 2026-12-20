@@ -1,11 +1,11 @@
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
-import { assertCoManagedSeatAdmission } from '@alga-psa/licensing';
+import { assertCoManagedSeatAdmission, type CoManagedAdmissionInvitation } from '@alga-psa/licensing';
 
 export type InternalUserLicenseLimitCode = 'SOLO_PLAN_LIMIT' | 'LICENSE_LIMIT_REACHED';
 
 export type InternalUserLicenseLimitResult =
-  | { ok: true; coManaged?: boolean; invitation?: { invitation_id: string; role_id: string; email: string } }
+  | { ok: true; coManaged?: boolean; invitation?: CoManagedAdmissionInvitation }
   | { ok: false; code: InternalUserLicenseLimitCode; error: string };
 
 // ee/server typechecks this package's sources with strictNullChecks off, where
@@ -33,7 +33,7 @@ export async function countPendingInvitationSeats(
   let query = tenantDb(trx, tenant).table('user_invitations')
     .whereNull('used_at')
     .where('expires_at', '>', trx.fn.now());
-  if (options?.excludeEmail !== undefined) query = query.whereNot('email', options.excludeEmail);
+  if (options?.excludeEmail !== undefined) query = query.whereNot('email_normalized', options.excludeEmail.trim().toLowerCase());
   const row = await query.count('* as count').first();
   return parseInt(String(row?.count ?? '0'), 10);
 }

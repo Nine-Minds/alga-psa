@@ -160,6 +160,6 @@ describe('countPendingInvitationSeats', () => {
   it('leaves out the invitee being re-invited when asked to', async () => {
     const { trx, calls } = recordingTrx('0');
     await expect(countPendingInvitationSeats(trx, 'tenant-1', { excludeEmail: 'a@example.test' })).resolves.toBe(0);
-    expect(calls).toContainEqual(['whereNot', 'email', 'a@example.test']);
+    expect(calls).toContainEqual(['whereNot', 'email_normalized', 'a@example.test']);
   });
 });

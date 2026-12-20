@@ -79,33 +79,16 @@ export class UserInvitationService {
       const token = this.generateSecureToken();
       const normalizedEmail = params.email.trim().toLowerCase();
 
-      // Reuse an existing active invitation for the same email to allow
-      // resending without erroring.
-      const existingInvitation = await tenantDb(trx, tenant).table('user_invitations')
-        .where({ email: normalizedEmail, used_at: null })
+      // Supersede every active invitation for this address, including
+      // duplicates from before normalized lookups. Keep their history and
+      // issue a new token so an earlier email cannot redeem a replacement.
+      await tenantDb(trx, tenant).table('user_invitations')
+        .where({ email_normalized: normalizedEmail, used_at: null })
         .where('expires_at', '>', trx.fn.now())
-        .first();
-
-      if (existingInvitation) {
-        // Refresh the pending invitation on resend: the email is rendered
-        // from the latest params, so persist the same name/role for the
-        // account created at acceptance, and restart the 24-hour window the
-        // email promises.
-        await tenantDb(trx, tenant).table('user_invitations')
-          .where({ invitation_id: existingInvitation.invitation_id })
-          .update({
-            first_name: params.firstName,
-            last_name: params.lastName,
-            role_id: params.roleId,
-            expires_at: trx.raw("now() + interval '24 hours'")
-          });
-
-        return {
-          success: true,
-          invitationId: existingInvitation.invitation_id,
-          token: existingInvitation.token
-        };
-      }
+        .update({
+          used_at: trx.fn.now(),
+          metadata: trx.raw('metadata || ?::jsonb', [JSON.stringify({ revoked: true })]),
+        });
 
       const [invitation] = await tenantDb(trx, tenant).table('user_invitations')
         .insert({

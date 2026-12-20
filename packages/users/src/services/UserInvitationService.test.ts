@@ -10,8 +10,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: () => ({
       where: () => ({
-        where: () => ({ first: async () => undefined }),
-        first: async () => undefined,
+        where: () => ({ update: async () => 0 }),
       }),
       insert: (row: Record<string, unknown>) => ({
         returning: async () => fixture.insert(row),

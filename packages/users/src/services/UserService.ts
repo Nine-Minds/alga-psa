@@ -32,6 +32,8 @@ import {
 } from '../schemas/userSchemas';
 import { hashPassword, verifyPassword } from '@alga-psa/core/encryption';
 import { verifyAuthenticator } from '@alga-psa/auth';
+import { isUuidShaped } from '@alga-psa/validation';
+import { getInvitationPermissionDenial } from '../lib/invitationAuthorization';
 import { hasPermission } from '@alga-psa/user-composition/lib/permissions';
 import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { validateSystemContext } from '@alga-psa/db';
@@ -274,6 +276,43 @@ export class UserService extends BaseService<IUser> {
     return { user, coManaged: admission?.coManaged === true };
   }
 
+  private async authorizeInvitation(
+    trx: Knex.Transaction,
+    tenant: string,
+    token: string,
+    data: { email: string; role_ids?: string[] },
+    admission: InternalUserLicenseLimitResult | null,
+  ): Promise<void> {
+    // Read the current grant under the seat lock acquired by admission. A
+    // resend can invalidate the token after the public verification step.
+    const scoped = tenantDb(trx, tenant);
+    const invitation = await scoped.table('user_invitations')
+      .where({ token, used_at: null, email_normalized: data.email.trim().toLowerCase() })
+      .where('expires_at', '>', trx.raw('clock_timestamp()'))
+      .forUpdate().first('invitation_id', 'role_id', 'metadata');
+    if (!invitation?.role_id || data.role_ids?.length !== 1 || data.role_ids[0] !== invitation.role_id) {
+      throw new Error('Invalid or changed invitation');
+    }
+
+    const role = await scoped.table('roles').where({ role_id: invitation.role_id, msp: true }).first('role_id');
+    if (!role) throw new Error('Invalid invitation role');
+
+    // Seat admission binds the initial administrator to the pending sponsor
+    // operation. Ordinary invitations must establish their own inviter's authority.
+    if (admission?.ok && admission.invitation?.initialAdministrator &&
+        admission.invitation.invitation_id === invitation.invitation_id) return;
+
+    const inviterId: unknown = invitation.metadata?.created_by;
+    const inviter = isUuidShaped(inviterId)
+      ? await scoped.table<IUser>('users').where({ user_id: inviterId, is_inactive: false }).first()
+      : undefined;
+    if (!inviter) throw new Error('Permission denied: Invitation issuer is no longer authorized');
+
+    const permissionDenial = await getInvitationPermissionDenial(inviter, trx);
+    if (permissionDenial) throw new Error(permissionDenial);
+    await assertMspRoleGrantsWithinActorPermissions(inviter.user_id, tenant, trx, [invitation.role_id]);
+  }
+
   private async createUsingTransaction(
     data: any,
     context: ServiceContext,
@@ -297,6 +336,10 @@ export class UserService extends BaseService<IUser> {
         if (isInternalUserLicenseLimitRejected(admission)) {
           throw new LicenseLimitError(admission.error, admission.code);
         }
+      }
+
+      if (admissionOptions.invitationToken) {
+        await this.authorizeInvitation(trx, context.tenant, admissionOptions.invitationToken, data, admission);
       }
 
       // Validate email uniqueness per tenant + user_type (allow same email across different types)
@@ -331,9 +374,8 @@ export class UserService extends BaseService<IUser> {
           throw new Error('One or more invalid role IDs provided');
         }
 
-        // Invitation acceptance was authorized by the inviter before the
-        // invitation row was created. All other direct service creation paths
-        // must authorize the actor who is assigning the role.
+        // Invitation acceptance checks its persisted inviter above. Direct
+        // creation checks the actor who is assigning the role.
         if (roles.some((role) => role.msp) && !admissionOptions.invitationToken && context.userId !== '00000000-0000-0000-0000-000000000000') {
           await this.ensurePermission(context, 'user', 'update');
           await assertMspRoleGrantsWithinActorPermissions(context.userId, context.tenant, trx, data.role_ids);

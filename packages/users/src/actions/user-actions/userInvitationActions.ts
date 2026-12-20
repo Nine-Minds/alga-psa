@@ -10,6 +10,7 @@ import { validatePassword } from '@alga-psa/validation';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { checkInternalUserLicenseLimit, countPendingInvitationSeats, isInternalUserLicenseLimitRejected, lockInternalUserSeats } from '../../lib/internalUserLicenseGuard';
 import { assertCoManagedSeatAdmission, CoManagedAdmissionError } from '@alga-psa/licensing';
+import { getInvitationPermissionDenial } from '../../lib/invitationAuthorization';
 import { isCoManagedInvitationServed } from '../../lib/coManagedInvitationCapability';
 import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 
@@ -105,14 +106,9 @@ export const sendUserInvitation = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    if (!await hasPermission(user, 'user', 'invite', knex)) {
-      return { success: false, error: 'Permission denied: Cannot invite users', errorCode: 'PERMISSION_DENIED_INVITE' };
-    }
-    if (!await hasPermission(user, 'user', 'create', knex)) {
-      return { success: false, error: 'Permission denied: Cannot create user accounts', errorCode: 'PERMISSION_DENIED_INVITE' };
-    }
-    if (!await hasPermission(user, 'user', 'update', knex)) {
-      return { success: false, error: 'Permission denied: Cannot assign user roles', errorCode: 'PERMISSION_DENIED_INVITE' };
+    const permissionDenial = await getInvitationPermissionDenial(user, knex);
+    if (permissionDenial) {
+      return { success: false, error: permissionDenial, errorCode: 'PERMISSION_DENIED_INVITE' };
     }
 
     if (!tenant) {
@@ -135,13 +131,6 @@ export const sendUserInvitation = withAuth(async (
       return { success: false, error: 'Invalid role selected', errorCode: 'INVALID_ROLE' };
     }
     await assertMspRoleGrantsWithinActorPermissions(user.user_id, tenant, knex, [params.roleId]);
-
-    const existingUser = await tenantDb(knex, tenant).table('users')
-      .where({ email: normalizedEmail, user_type: 'internal' })
-      .first();
-    if (existingUser) {
-      return { success: false, error: 'A user with this email address already exists', errorCode: 'EMAIL_ALREADY_EXISTS' };
-    }
 
     // Config prerequisites first (no DB seat state involved): never reserve a
     // seat for an invitation that cannot be delivered.
@@ -187,10 +176,17 @@ export const sendUserInvitation = withAuth(async (
     // never be held across a network call. If the send then fails, the
     // reservation is released by deleting the invitation we created.
     type SendRejection = { success: false; error?: string; errorCode: UserInvitationErrorCode };
-    type Reservation = { rejected: SendRejection } | { invitationId?: string; token: string; created: boolean };
+    type Reservation = { rejected: SendRejection } | { invitationId: string; token: string };
     const reservation: Reservation = await knex.transaction(async (trx): Promise<Reservation> => {
       // Lock before counting reserved seats: the count is part of the decision.
       await lockInternalUserSeats(trx, tenant);
+      const existingUser = await tenantDb(trx, tenant).table('users')
+        .where({ email: normalizedEmail, user_type: 'internal' })
+        .first('user_id');
+      if (existingUser) {
+        return { rejected: { success: false, error: 'A user with this email address already exists', errorCode: 'EMAIL_ALREADY_EXISTS' } };
+      }
+
       const reservedSeats = await countPendingInvitationSeats(trx, tenant, { excludeEmail: normalizedEmail });
 
       const licenseCheck = await checkInternalUserLicenseLimit(trx, tenant, { reservedSeats, deferCoManaged: true });
@@ -202,16 +198,11 @@ export const sendUserInvitation = withAuth(async (
       }
       if (licenseCheck.coManaged) await assertCoManagedSeatAdmission(trx, tenant, { email: normalizedEmail, kind: 'invitation' });
 
-      const refreshedExisting = await tenantDb(trx, tenant).table('user_invitations')
-        .where({ email: normalizedEmail, used_at: null })
-        .where('expires_at', '>', trx.fn.now())
-        .first('invitation_id');
-
       const invitationResult = await UserInvitationService.createInvitationWithTransaction(
         { email: normalizedEmail, firstName: params.firstName, lastName: params.lastName, roleId: params.roleId },
         trx
       );
-      if (!invitationResult.success) {
+      if (!invitationResult.success || !invitationResult.invitationId || !invitationResult.token) {
         throw new UserInvitationError(
           invitationResult.error || 'Team invitation could not be created. Please try again.',
           'INVITATION_FAILED'
@@ -219,8 +210,7 @@ export const sendUserInvitation = withAuth(async (
       }
       return {
         invitationId: invitationResult.invitationId,
-        token: invitationResult.token || '',
-        created: !refreshedExisting,
+        token: invitationResult.token,
       };
     }).catch((error) => {
       console.error('Team invitation transaction failed:', error);
@@ -258,13 +248,12 @@ export const sendUserInvitation = withAuth(async (
       });
     } catch (error) {
       console.error('Team invitation delivery failed:', error);
-      if (reservation.created && reservation.invitationId) {
-        // Release the seat reservation made for an invitation nobody received.
-        await tenantDb(knex, tenant).table('user_invitations')
-          .where({ invitation_id: reservation.invitationId, used_at: null })
-          .delete()
-          .catch((cleanupError: unknown) => console.error('Failed to release team invitation reservation:', cleanupError));
-      }
+      // Release only this delivery's reservation. A concurrent resend or
+      // acceptance may already have superseded or consumed the token.
+      await tenantDb(knex, tenant).table('user_invitations')
+        .where({ invitation_id: reservation.invitationId, token: reservation.token, used_at: null })
+        .delete()
+        .catch((cleanupError: unknown) => console.error('Failed to release team invitation reservation:', cleanupError));
       const normalized = normalizeSendUserInvitationError(error);
       return { success: false, error: normalized.message, errorCode: normalized.errorCode };
     }
@@ -350,6 +339,7 @@ export async function completeUserInvitationSetup(
 
     const tenantFromInvitation = verificationResult.tenant;
     const invitee = verificationResult.invitee;
+    const normalizedEmail = invitee.email.trim().toLowerCase();
 
     const result = await runWithTenant(tenantFromInvitation, async () => {
       const { knex, tenant } = await createTenantKnex();
@@ -360,7 +350,7 @@ export async function completeUserInvitationSetup(
       const scopedDb = tenantDb(knex, tenant);
 
       const existingUser = await scopedDb.table('users')
-        .where({ email: invitee.email, user_type: 'internal' })
+        .where({ email: normalizedEmail, user_type: 'internal' })
         .first();
       if (existingUser) {
         return { success: false, error: 'A user account already exists for this email address', errorCode: 'CREATE_USER_FAILED' } as const;
@@ -397,7 +387,7 @@ export async function completeUserInvitationSetup(
             // re-invites with a current role.
             const invitationRoleId = verificationResult.invitation?.role_id;
             const invitationRole = invitationRoleId
-              ? await tenantDb(trx, tenant).table('roles').where({ role_id: invitationRoleId }).first()
+              ? await tenantDb(trx, tenant).table('roles').where({ role_id: invitationRoleId, msp: true }).first()
               : undefined;
             if (!invitationRole) {
               return {
@@ -418,8 +408,8 @@ export async function completeUserInvitationSetup(
             const systemContext = createSystemContext(tenant);
 
             const userData = {
-              username: invitee.email,
-              email: invitee.email,
+              username: normalizedEmail,
+              email: normalizedEmail,
               password,
               first_name: invitee.first_name,
               last_name: invitee.last_name,
@@ -474,7 +464,7 @@ export async function completeUserInvitationSetup(
       return {
         success: true,
         userId: newUser.user_id,
-        username: invitee.email,
+        username: normalizedEmail,
         message: 'Account created successfully'
       } as const;
     });

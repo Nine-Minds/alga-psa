@@ -59,12 +59,19 @@ export async function countCoManagedCommittedSeats(trx: Knex.Transaction, tenant
   return Number(users?.count || 0) + Number(invitations?.count || 0);
 }
 
+export interface CoManagedAdmissionInvitation {
+  invitation_id: string;
+  role_id: string;
+  email: string;
+  initialAdministrator: boolean;
+}
+
 /** Internal admission primitive. Invitation tokens come only from the team
  * setup adapter, not generic user-create payloads. The caller consumes a token
  * in the same transaction as the account/roles after this check succeeds. */
 export async function assertCoManagedSeatAdmission(trx: Knex.Transaction, tenant: string, input: {
   email?: string; kind?: 'user' | 'invitation'; existingUserId?: string; invitationToken?: string;
-} = {}): Promise<{ managed: false } | { managed: true; invitation?: { invitation_id: string; role_id: string; email: string } }> {
+} = {}): Promise<{ managed: false } | { managed: true; invitation?: CoManagedAdmissionInvitation }> {
   const scope = await lockCoManagedSeatScope(trx, tenant);
   if (!scope) return { managed: false };
   const customer = tenantDb(trx, tenant);
@@ -95,7 +102,7 @@ export async function assertCoManagedSeatAdmission(trx: Knex.Transaction, tenant
     throw new CoManagedAdmissionError('CO_MANAGED_SEAT_LIMIT');
   }
   return { managed: true, ...(invitation ? { invitation: { invitation_id: invitation.invitation_id,
-    role_id: invitation.role_id, email: invitation.email } } : {}) };
+    role_id: invitation.role_id, email: invitation.email, initialAdministrator } } : {}) };
 }
 
 /** Sponsor adapter supplies its authenticated home tenant. Allocation changes

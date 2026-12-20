@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -6,23 +6,44 @@ import path from 'node:path';
 import { createTestDbConnection } from '../../test-utils/dbConfig';
 import { getSecret } from '../../src/lib/utils/getSecret';
 
-const context = vi.hoisted(() => ({ tenant: '' }));
-vi.mock('@alga-psa/db', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@alga-psa/db')>(),
-  requireTenantId: async () => context.tenant,
-}));
-vi.mock('@alga-psa/user-composition/actions', () => ({
-  getCurrentUser: async () => ({ user_id: 'migration-test-user', first_name: 'Migration', last_name: 'Test', username: 'migration-test' }),
-}));
-vi.mock('@alga-psa/auth', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@alga-psa/auth')>(),
-  checkPortalInvitationLimit: async () => ({ success: true }),
-  formatRateLimitError: async () => 'rate limited',
+const context = vi.hoisted(() => ({ tenant: '', actorId: 'migration-test-user', deliver: vi.fn() }));
+const actor = () => ({
+  tenant: context.tenant, user_id: context.actorId, user_type: 'internal',
+  first_name: 'Migration', last_name: 'Test', username: 'migration-test',
+});
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    createTenantKnex: async () => ({ knex: db, tenant: actual.getTenantContext() }),
+    requireTenantId: async () => actual.getTenantContext() ?? context.tenant,
+  };
+});
+vi.mock('../../../packages/db/src/lib/admin', () => ({ getAdminConnection: async () => db }));
+vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () => actor() }));
+vi.mock('@alga-psa/auth', async () => {
+  const { runWithTenant } = await import('@alga-psa/db');
+  return {
+    withAuth: (handler: (user: ReturnType<typeof actor>, auth: { tenant: string }, ...args: unknown[]) => unknown) =>
+      (...args: unknown[]) => runWithTenant(context.tenant, () => handler(actor(), { tenant: context.tenant }, ...args)),
+    checkPortalInvitationLimit: async () => ({ success: true }),
+    formatRateLimitError: async () => 'rate limited',
+    verifyAuthenticator: vi.fn(),
+  };
+});
+vi.mock('@alga-psa/email', () => ({
+  TenantEmailService: { getInstance: () => ({ isConfigured: async () => true }) },
+  getSystemEmailService: vi.fn(),
+  sendTeamInvitationEmail: context.deliver,
 }));
 
+import { authenticateUser } from '../../../packages/auth/src/actions/auth';
+import { completeUserInvitationSetup, sendUserInvitation, verifyUserInvitationToken } from '../../../packages/users/src/actions/user-actions/userInvitationActions';
+import { countPendingInvitationSeats } from '../../../packages/users/src/lib/internalUserLicenseGuard';
 import { UserInvitationService } from '../../../packages/users/src/services/UserInvitationService';
 
 const require = createRequire(import.meta.url);
+const originalMigration = require(path.resolve(__dirname, '..', '20260722130000_create_user_invitations_table.cjs'));
 const migration = require(path.resolve(__dirname, '..', '20261103130000_add_normalized_email_to_user_invitations.cjs'));
 const databaseName = `user_invitation_email_key_${randomUUID().replaceAll('-', '')}`;
 let db: Knex;
@@ -64,30 +85,76 @@ async function expectRequiredColumn(): Promise<void> {
   expect(result.rows[0]?.is_nullable).toBe('NO');
 }
 
+const password = `Aa9!${randomUUID()}`;
+
+async function seedAuthority(tenant: string, inviteOnly = false) {
+  const userId = randomUUID();
+  const [inviterRole, adminRole, replacementRole] = ['Project Manager', 'Admin', 'Reader'].map((name) => ({
+    tenant, role_id: randomUUID(), role_name: name, msp: true, client: false,
+  }));
+  await db('roles').insert([inviterRole, adminRole, replacementRole]);
+  const permissions = [
+    ['user', 'invite'], ['user', 'create'], ['user', 'update'], ['ticket', 'read'], ['role', 'delete'],
+  ].map(([resource, action]) => ({ tenant, permission_id: randomUUID(), resource, action, msp: true, client: false }));
+  const [invite, create, update, read, elevated] = permissions;
+  await db('permissions').insert(permissions);
+  await db('role_permissions').insert([
+    ...permissions.map(({ permission_id }) => ({ tenant, role_id: adminRole.role_id, permission_id })),
+    ...(inviteOnly ? [invite, read] : [invite, create, update, read])
+      .map(({ permission_id }) => ({ tenant, role_id: inviterRole.role_id, permission_id })),
+    { tenant, role_id: replacementRole.role_id, permission_id: read.permission_id },
+  ]);
+  await db('users').insert({
+    tenant, user_id: userId, username: userId, email: `${userId}@example.test`,
+    user_type: 'internal', is_inactive: false, hashed_password: 'unused-fixture-hash',
+  });
+  await db('user_roles').insert({ tenant, user_id: userId, role_id: inviterRole.role_id });
+  context.actorId = userId;
+  return { userId, inviterRole, adminRole, replacementRole, update, elevated };
+}
+
+async function seedGrant(tenant: string, email: string, roleId: string, createdBy?: string) {
+  const token = randomUUID();
+  const [{ invitation_id }] = await db('user_invitations').insert({
+    tenant, email, first_name: 'Legacy', last_name: 'Invite', role_id: roleId, token,
+    expires_at: db.raw("now() + interval '1 day'"), metadata: { created_by: createdBy },
+  }).returning('invitation_id');
+  return { token, invitation_id };
+}
+
+async function expectDenied(tenant: string, email: string, token: string) {
+  const assignments = await db('user_roles').where({ tenant }).select('user_id', 'role_id');
+  expect((await verifyUserInvitationToken(token)).success).toBe(true);
+  const result = await completeUserInvitationSetup(token, password);
+  expect.soft(result).toMatchObject({ success: false, errorCode: 'PERMISSION_DENIED_INVITE' });
+  expect.soft(await db('users').where({ tenant, email }).first('user_id')).toBeUndefined();
+  expect.soft(await db('user_roles').where({ tenant }).select('user_id', 'role_id')).toEqual(assignments);
+  expect.soft(Boolean(await authenticateUser(email, password, 'internal', { tenantId: tenant }))).toBe(false);
+  expect.soft((await db('user_invitations').where({ tenant, token }).first('used_at')).used_at).toBeNull();
+}
+
+function resend(email: string, roleId: string) {
+  return sendUserInvitation({ email, roleId, firstName: 'Replacement', lastName: 'Invite' });
+}
+
+function deliveredToken() {
+  const delivery = context.deliver.mock.lastCall?.[0];
+  if (!delivery) throw new Error('Expected one delivery attempt');
+  const token = new URL(delivery.inviteLink).searchParams.get('token');
+  if (!token) throw new Error('Expected a token on the invitation link');
+  return token;
+}
+
+function activeInvitations(tenant: string, email: string) {
+  return db('user_invitations').where({ tenant, email_normalized: email, used_at: null })
+    .where('expires_at', '>', db.fn.now());
+}
+
 describe('20261103130000_add_normalized_email_to_user_invitations', () => {
   beforeAll(async () => {
     db = await createTestDbConnection({ databaseName, runSeeds: false });
-    // Construct the original migration schema directly. Bootstrap templates
-    // may carry columns that do not correspond to their migration ledger.
-    const [{ schema }] = (await db.raw('SELECT current_schema() AS schema')).rows;
-    await db.schema.withSchema(schema).dropTableIfExists('user_invitations');
-    await db.schema.withSchema(schema).createTable('user_invitations', (table) => {
-      table.uuid('tenant').notNullable().references('tenant').inTable('tenants');
-      table.uuid('invitation_id').defaultTo(db!.raw('gen_random_uuid()')).notNullable();
-      table.text('email').notNullable();
-      table.text('first_name').notNullable();
-      table.text('last_name').notNullable();
-      table.uuid('role_id').nullable();
-      table.text('token').notNullable();
-      table.timestamp('expires_at', { useTz: true }).notNullable();
-      table.timestamp('created_at', { useTz: true }).notNullable().defaultTo(db!.fn.now());
-      table.timestamp('used_at', { useTz: true }).nullable();
-      table.jsonb('metadata').notNullable().defaultTo(db!.raw(`'{}'::jsonb`));
-      table.primary(['tenant', 'invitation_id']);
-      table.index(['tenant', 'email'], 'idx_user_invitations_email');
-      table.index(['tenant', 'expires_at'], 'idx_user_invitations_expires');
-      table.unique(['tenant', 'token'], 'unique_user_invitation_tenant_token');
-    });
+    await originalMigration.down(db);
+    await originalMigration.up(db);
     expect(await db.schema.hasColumn('user_invitations', 'email_normalized')).toBe(false);
   }, 600_000);
 
@@ -96,7 +163,12 @@ describe('20261103130000_add_normalized_email_to_user_invitations', () => {
     // so a preceding drifted-schema case cannot affect legacy row seeding.
     await resetInvitationSchemaToOriginal();
     await resetInvitationRows();
+    context.actorId = 'migration-test-user';
+    context.deliver.mockReset().mockResolvedValue(undefined);
+    vi.stubEnv('NEXT_PUBLIC_BASE_URL', 'https://app.example.test');
   });
+
+  afterEach(() => vi.unstubAllEnvs());
 
   afterAll(async () => {
     await db?.destroy();
@@ -186,5 +258,124 @@ describe('20261103130000_add_normalized_email_to_user_invitations', () => {
     expect((await db('user_invitations').where({ tenant, invitation_id: pendingId }).first()).email_normalized)
       .toBe('partial.pending@example.test');
     await expectRequiredColumn();
+  });
+
+  it('denies completion of an unexpired pre-upgrade Admin invitation from an invite-only Project Manager', async () => {
+    const tenant = await seedTenant();
+    const { userId, adminRole } = await seedAuthority(tenant, true);
+    const email = 'unauthorized@example.test';
+    const { token } = await seedGrant(tenant, email, adminRole.role_id, userId);
+    await migration.up(db);
+
+    await expectDenied(tenant, email, token);
+  });
+
+  it('denies a role outside the inviter’s current permission subset even with user create and update', async () => {
+    const tenant = await seedTenant();
+    const { userId, replacementRole, elevated } = await seedAuthority(tenant);
+    const email = 'expanded-role@example.test';
+    const { token } = await seedGrant(tenant, email, replacementRole.role_id, userId);
+    await migration.up(db);
+    await db('role_permissions').insert({ tenant, role_id: replacementRole.role_id, permission_id: elevated.permission_id });
+
+    await expectDenied(tenant, email, token);
+  });
+
+  it.each(['missing', 'other tenant', 'inactive', 'revoked', 'bootstrap marker only'])('denies ordinary completion with %s inviter authority', async (kind) => {
+    const otherAuthority = kind === 'other tenant' ? await seedAuthority(await seedTenant()) : undefined;
+    const tenant = await seedTenant();
+    const { userId, inviterRole, replacementRole, update } = await seedAuthority(tenant);
+    const email = 'unverifiable@example.test';
+    const inviterId = kind === 'missing' ? undefined : otherAuthority?.userId ?? userId;
+    const { token } = await seedGrant(tenant, email, replacementRole.role_id, inviterId);
+    await migration.up(db);
+    if (kind === 'bootstrap marker only') {
+      await db('user_invitations').where({ tenant, token }).update({ metadata: { co_managed_initial_admin: true } });
+    }
+    if (kind === 'inactive') await db('users').where({ tenant, user_id: userId }).update({ is_inactive: true });
+    if (kind === 'revoked') {
+      await db('role_permissions').where({ tenant, role_id: inviterRole.role_id, permission_id: update.permission_id }).del();
+    }
+    await expectDenied(tenant, email, token);
+  });
+
+  it('accepts an authorized legacy invitation with exactly its intended role', async () => {
+    const tenant = await seedTenant();
+    const { userId, replacementRole } = await seedAuthority(tenant);
+    const email = 'authorized@example.test';
+    const { token } = await seedGrant(tenant, '  Authorized@Example.test  ', replacementRole.role_id, userId);
+    await migration.up(db);
+
+    const result = await completeUserInvitationSetup(token, password);
+    expect(result).toMatchObject({ success: true, username: email });
+    const user = await authenticateUser(email, password, 'internal', { tenantId: tenant });
+    expect(user?.user_id).toBe(result.userId);
+    expect(await db('user_roles').where({ tenant, user_id: result.userId }).pluck('role_id'))
+      .toEqual([replacementRole.role_id]);
+    expect((await verifyUserInvitationToken(token)).success).toBe(false);
+  });
+
+  it('rotates a migrated mixed-case invitation and grants only the authorized replacement role', async () => {
+    const otherTenant = await seedTenant();
+    const other = await seedAuthority(otherTenant);
+    const legacyAddress = '  Mixed.User@Example.test  ';
+    const email = legacyAddress.trim().toLowerCase();
+    const sibling = await seedGrant(otherTenant, legacyAddress, other.replacementRole.role_id, other.userId);
+    const tenant = await seedTenant();
+    const { userId, adminRole, replacementRole } = await seedAuthority(tenant);
+    const { userId: legacyInviter } = await seedAuthority(await seedTenant(), true);
+    const legacy = await seedGrant(tenant, legacyAddress, adminRole.role_id, legacyInviter);
+    context.tenant = tenant;
+    context.actorId = userId;
+    await migration.up(db);
+
+    expect(await db('user_invitations').where({ tenant, invitation_id: legacy.invitation_id }).first())
+      .toMatchObject({ email: legacyAddress, email_normalized: email });
+    const result = await resend('  mIXED.user@EXAMPLE.TEST  ', replacementRole.role_id);
+    expect(result.success).toBe(true);
+    expect(await activeInvitations(tenant, email).select('invitation_id', 'role_id')).toEqual([
+      { invitation_id: result.invitationId, role_id: replacementRole.role_id },
+    ]);
+    expect(deliveredToken() === legacy.token).toBe(false);
+    expect(await completeUserInvitationSetup(legacy.token, password))
+      .toMatchObject({ success: false, errorCode: 'INVALID_OR_EXPIRED_TOKEN' });
+    expect(await db('users').where({ tenant, email }).first('user_id')).toBeUndefined();
+
+    const accepted = await completeUserInvitationSetup(deliveredToken(), password);
+    expect(accepted.success).toBe(true);
+    const loggedIn = await authenticateUser(email, password, 'internal', { tenantId: tenant });
+    expect(loggedIn?.user_id).toBe(accepted.userId);
+    expect(await db('user_roles').where({ tenant, user_id: accepted.userId }).pluck('role_id'))
+      .toEqual([replacementRole.role_id]);
+    expect(await countPendingInvitationSeats(db, tenant)).toBe(0);
+    expect((await verifyUserInvitationToken(sibling.token)).success).toBe(true);
+    expect(await activeInvitations(otherTenant, email).pluck('role_id')).toEqual([other.replacementRole.role_id]);
+  });
+
+  it('releases the last reserved seat after a failed resend and invalidates both tokens', async () => {
+    const tenant = await seedTenant();
+    await db('tenants').where({ tenant }).update({ licensed_user_count: 2 });
+    const { userId, adminRole, replacementRole } = await seedAuthority(tenant);
+    const email = 'retry@example.test';
+    const legacy = await seedGrant(tenant, 'Retry@Example.test', adminRole.role_id, userId);
+    const duplicate = await seedGrant(tenant, '  RETRY@example.test ', adminRole.role_id, userId);
+    await migration.up(db);
+    expect(await countPendingInvitationSeats(db, tenant)).toBe(2);
+    context.deliver.mockRejectedValueOnce(new Error('Fixture delivery failure'));
+
+    expect(await resend(email, replacementRole.role_id)).toMatchObject({ success: false, errorCode: 'INVITATION_FAILED' });
+    expect(context.deliver).toHaveBeenCalledTimes(1);
+    for (const older of [legacy, duplicate]) {
+      expect((await verifyUserInvitationToken(older.token)).success).toBe(false);
+      const row = await db('user_invitations').where({ tenant, invitation_id: older.invitation_id }).first();
+      expect(row.metadata.revoked).toBe(true);
+      expect(row.used_at).not.toBeNull();
+    }
+    const replacement = deliveredToken();
+    expect((await verifyUserInvitationToken(replacement)).success).toBe(false);
+    expect(await db('user_invitations').where({ tenant, token: replacement }).first('invitation_id')).toBeUndefined();
+    expect(await activeInvitations(tenant, email).pluck('role_id')).toEqual([]);
+    expect(await countPendingInvitationSeats(db, tenant)).toBe(0);
+    expect(await db('users').where({ tenant, email }).first('user_id')).toBeUndefined();
   });
 });
