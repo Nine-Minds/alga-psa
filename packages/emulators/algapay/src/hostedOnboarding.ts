@@ -48,7 +48,8 @@ function form(browser: string, action: string, label: string, fields = ''): stri
 }
 
 function returnToPsa(): string {
-  return '<p>Return to the original AlgaPSA tab, open Billing → Payments, and select <strong>Check status</strong>.</p>';
+  return '<p>Return to the original AlgaPSA tab, open Billing → Payments, and select <strong>Check status</strong>. '
+    + 'If that action is no longer available, select <strong>Refresh status</strong>.</p>';
 }
 
 function render(
@@ -286,10 +287,11 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
     });
     const provider = req.query.provider === '1';
     const now = core.now().getTime();
-    if (provider && !record.recovery && (!hosted.providerSession || hosted.providerSession.expiresAt <= now)) {
+    let session = hosted.providerSession;
+    if (provider && (!session || session.expiresAt <= now || (isRecoverySession && session.owner !== browser))) {
       core.startHostedProvider(source, browser);
+      session = hosted.providerSession;
     }
-    const session = hosted.providerSession;
     render(res, path, browser, hosted, provider, undefined, undefined, false,
       session?.owner === browser && session.expiresAt > now ? session.id : undefined);
   }

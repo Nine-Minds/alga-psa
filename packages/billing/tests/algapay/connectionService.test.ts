@@ -117,7 +117,7 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
       const cookie = response.headers.get('set-cookie')!.split(';')[0];
       const location = response.headers.get('location');
       const url = location ? new URL(location, entry) : entry;
-      const page = (suffix = '') => fetch(url.origin + url.pathname + (suffix || url.search), {
+      const page = (suffix = url.search) => fetch(url.origin + url.pathname + suffix, {
         headers: { cookie },
       }).then(r => r.text());
       const post = async (action: string, fields: Record<string, string> = {}) => {
@@ -128,7 +128,13 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
         expect(result.status).toBe(303);
       };
       const session = async () => (await page('?provider=1')).match(/name="providerSession" value="([^"]+)"/)?.[1];
-      return { page, post, session };
+      const continueToProvider = async () => {
+        const status = await page('');
+        const href = status.match(/id="sandbox-provider"[^>]*href="([^"]+)"/)?.[1];
+        if (!href) throw new Error('Expected a provider retry link.');
+        return fetch(new URL(href, url), { headers: { cookie } }).then(response => response.text());
+      };
+      return { page, post, session, continueToProvider };
     }
 
     const original = await open(initial.approval!.approvalUrl);
@@ -167,7 +173,7 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
     });
 
     await resumed.post('provider-review', { providerSession: providerSession! });
-    expect(await resumed.page()).toContain('Verification under review');
+    expect(await resumed.page('')).toContain('Verification under review');
     expect(await service.refreshState(TENANT_A)).toMatchObject({
       status: 'pending_requirements', verificationState: 'pending', pendingRequirements: [], usable: false,
     });
@@ -179,15 +185,20 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
       enabledCapabilities: { card: false, ach_debit: false },
     });
 
-    const restricted = await service.reauthorize(TENANT_A, pending.connectionId);
-    const final = await open(restricted.approval.approvalUrl);
-    await final.post('provider-ready', { providerSession: (await final.session())! });
-    expect(await final.page()).toContain('Check status');
-    expect(await service.poll(TENANT_A)).toMatchObject({
+    const retry = await resumed.continueToProvider();
+    expect(retry.includes('Verify with the sandbox provider')).toBe(true);
+    const renewedSession = retry.match(/name="providerSession" value="([^"]+)"/)?.[1];
+    expect(renewedSession).toBeTruthy();
+    expect(renewedSession === providerSession).toBe(false);
+    expect(await service.refreshState(TENANT_A)).toMatchObject({
+      status: 'restricted', usable: false, enabledCapabilities: { card: false, ach_debit: false },
+    });
+    await resumed.post('provider-ready', { providerSession: renewedSession! });
+    expect(await resumed.page('')).toContain('<strong>Refresh status</strong>');
+    expect(await service.refreshState(TENANT_A)).toMatchObject({
       connectionId: pending.connectionId, status: 'ready', usable: true, merchant: pending.merchant,
       enabledCapabilities: { card: true, ach_debit: true, pdf_transfer: false },
     });
-    expect(await service.refreshState(TENANT_A)).toMatchObject({ status: 'ready', merchant: pending.merchant });
     expect(db.mappings()).toHaveLength(1);
     expect(db.mappings()[0]).toMatchObject({ ...mapping, updated_at: expect.any(Date) });
     expect(db.rows()).toHaveLength(1);

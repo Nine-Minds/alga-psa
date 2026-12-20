@@ -188,14 +188,32 @@ it('T005 opens single-use hosted recovery and rejects stale, expired and unautho
     method: 'POST', headers: { cookie }, redirect: 'manual',
     body: new URLSearchParams({ browser: cookie.split('=')[1], action, providerSession }),
   });
+  const timedOut = await submit('provider-ready');
+  expect(timedOut.status).toBe(409);
+  const retryPath = (await timedOut.text()).match(/id="sandbox-provider"[^>]*href="([^"]+)"/)?.[1];
+  if (!retryPath) throw new Error('Expected a provider retry link.');
+  const retryUrl = new URL(retryPath, origin);
+  expect((await fetch(retryUrl)).status).toBe(410);
+  const originalBrowserSession = await flow.providerSession();
+  const retry = await fetch(retryUrl, { headers: { cookie } });
+  const renewedSession = hiddenSession(await retry.text());
+  expect(renewedSession === session || renewedSession === originalBrowserSession).toBe(false);
   expect((await submit('provider-ready')).status).toBe(409);
+  expect((await flow.post('provider-ready', { providerSession: originalBrowserSession })).status).toBe(409);
   expect(await api.getCurrentConnection()).toEqual(before);
   const next = await initiate('after-expiry');
   expect(next.onboarding_id).not.toBe(recovery.onboarding_id);
-  expect((await submit('provider-ready')).status).toBe(410);
+  expect((await submit('provider-ready', renewedSession)).status).toBe(410);
+  expect((await fetch(retryUrl, { headers: { cookie } })).status).toBe(410);
 
+  const nextLink = new URL(new URL(next.approval_url).pathname, origin);
+  const nextOpened = await fetch(nextLink, { redirect: 'manual' });
+  expect(nextOpened.status).toBe(303);
+  const nextCookie = nextOpened.headers.get('set-cookie')!.split(';')[0];
+  const nextTarget = new URL(nextOpened.headers.get('location')!, origin);
   core.revokeConnectionByControl(original.connection.connection_id);
-  expect((await fetch(origin + new URL(next.approval_url).pathname)).status).toBe(410);
+  expect((await fetch(nextLink)).status).toBe(410);
+  expect((await fetch(nextTarget, { headers: { cookie: nextCookie } })).status).toBe(410);
   await expect(initiate('after-expiry')).rejects.toMatchObject({ code: 'connection_revoked' });
   await expect(client().exchangeConnection({ poll_handle: next.poll_handle })).rejects.toMatchObject({ code: 'onboarding_abandoned' });
   expect(core.scopes.size).toBe(1);
@@ -268,10 +286,24 @@ it('T006 exercises keyboard focus, validation and hosted recovery in Chromium', 
     expect(await client().exchangeConnection({ poll_handle: recovery.poll_handle })).toMatchObject({
       status: 'approved', connection: { status: 'pending_verification', merchant: initial.connection.merchant },
     });
+    await page.getByRole('button', { name: 'Simulate a restriction' }).click();
+    await browserExpect(page.getByRole('heading', { name: 'Resolve a verification restriction' })).toBeVisible();
+    const restricted = await api.getCurrentConnection();
+    expect(restricted).toMatchObject({ status: 'restricted', enabled_capabilities: { card: false, ach_debit: false } });
+    await page.getByRole('link', { name: 'Continue to sandbox provider' }).click();
+    await browserExpect(page.getByRole('heading', { name: 'Verify with the sandbox provider' })).toBeVisible({ timeout: 2000 });
+    const providerUrl = page.url();
+    host.clock.advance('11m');
+    await page.getByRole('button', { name: 'Complete sandbox verification' }).click();
+    await browserExpect(page.getByRole('alert')).toContainText('This provider session is unavailable');
+    await page.getByRole('link', { name: 'Continue to sandbox provider' }).click();
     await page.getByRole('button', { name: 'Complete sandbox verification' }).click();
     await browserExpect(page.getByRole('status')).toContainText('Browser Sandbox IT');
+    await browserExpect(page.getByText('Refresh status', { exact: true })).toBeVisible();
     expect(await api.getCurrentConnection()).toMatchObject({
-      status: 'active', merchant: initial.connection.merchant, enabled_capabilities: { card: true, ach_debit: true },
+      status: 'active', connection_id: initial.connection.connection_id, merchant: initial.connection.merchant,
+      grants: initial.connection.grants, active_terms_reference: initial.connection.active_terms_reference,
+      enabled_capabilities: { card: true, ach_debit: true, pdf_transfer: false },
     });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -279,6 +311,8 @@ it('T006 exercises keyboard focus, validation and hosted recovery in Chromium', 
       await page.emulateMedia({ colorScheme });
       expect(await page.getByRole('heading', { name: 'Ready to collect sandbox payments' }).isVisible()).toBe(true);
     }
+    host.clock.advance('20m');
+    expect((await page.goto(providerUrl))?.status()).toBe(410);
   } finally {
     await browser.close();
   }
