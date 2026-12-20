@@ -4896,7 +4896,6 @@
           "scopes": "Vereiste scopes",
           "test": "Testen",
           "connect": "Verbinden",
-          "save": "Opslaan",
           "disconnect": "Verbinding verbreken",
           "passed": "Verbinding met Zoom Phone geslaagd.",
           "voicemail": "Tickets aanmaken voor herkende voicemailberichten",

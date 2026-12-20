@@ -4896,7 +4896,6 @@
           "scopes": "Obligatoriska behörighetsomfång",
           "test": "Testa",
           "connect": "Anslut",
-          "save": "Spara",
           "disconnect": "Koppla från",
           "passed": "Ansluten till Zoom Phone.",
           "voicemail": "Skapa ärenden för matchade röstmeddelanden",

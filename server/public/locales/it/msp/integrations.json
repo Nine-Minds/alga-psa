@@ -4896,7 +4896,6 @@
           "scopes": "Scope richiesti",
           "test": "Verifica",
           "connect": "Connetti",
-          "save": "Salva",
           "disconnect": "Disconnetti",
           "passed": "Connessione a Zoom Phone riuscita.",
           "voicemail": "Crea ticket per i messaggi vocali riconosciuti",

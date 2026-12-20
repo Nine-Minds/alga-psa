@@ -4918,7 +4918,6 @@
           "scopes": "Wymagane zakresy",
           "test": "Testuj",
           "connect": "Połącz",
-          "save": "Zapisz",
           "disconnect": "Rozłącz",
           "passed": "Połączono z Zoom Phone.",
           "voicemail": "Twórz zgłoszenia dla dopasowanych wiadomości głosowych",

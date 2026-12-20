@@ -4896,7 +4896,6 @@
           "scopes": "Permisos necesarios",
           "test": "Probar",
           "connect": "Conectar",
-          "save": "Guardar",
           "disconnect": "Desconectar",
           "passed": "Conexión con Zoom Phone correcta.",
           "voicemail": "Crear tickets para mensajes de voz identificados",

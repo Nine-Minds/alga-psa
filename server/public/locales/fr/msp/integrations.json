@@ -4896,7 +4896,6 @@
           "scopes": "Étendues requises",
           "test": "Tester",
           "connect": "Connecter",
-          "save": "Enregistrer",
           "disconnect": "Déconnecter",
           "passed": "Connexion à Zoom Phone réussie.",
           "voicemail": "Créer des tickets pour les messages vocaux rapprochés",

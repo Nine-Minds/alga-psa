@@ -95,7 +95,7 @@ export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManag
         </div>
         <div className="flex flex-wrap gap-2">
           <Button id="zoom-phone-save" disabled={busy} onClick={() => void run(() => saveZoomPhoneCredentials(input), '', true)}>
-            {label(active ? 'save' : 'connect')}
+            {active ? t('common:actions.save') : label('connect')}
           </Button>
           <Button id="zoom-phone-test" variant="outline" disabled={busy}
             onClick={() => void run(() => testZoomPhoneConnection(input), 'passed')}>{label('test')}</Button>

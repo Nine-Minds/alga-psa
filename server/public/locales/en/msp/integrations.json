@@ -4896,7 +4896,6 @@
           "scopes": "Required scopes",
           "test": "Test",
           "connect": "Connect",
-          "save": "Save",
           "disconnect": "Disconnect",
           "passed": "Connected to Zoom Phone.",
           "voicemail": "Create tickets for matched voicemails",
