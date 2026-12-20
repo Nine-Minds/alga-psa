@@ -1,6 +1,6 @@
 # AlgaPay hosted onboarding review
 
-Use PR #4919's feature branch and record its full head SHA from GitHub before starting. The implementation through `51a41fa7a64c6a088fa0350084ee3f4c19763140` includes the exchange fix, Billing copy and integration fixtures. Pin the private AlgaPay feature branch at `0c05a2cb160360601fcd694412aa52c9f90b4f8a`. Include both full deployment revisions and the environment in the evidence. The earlier served emulator guide is historical fixture evidence.
+Use PR #4919's feature branch and record its full head SHA from GitHub before starting. The implementation through `51a41fa7a64c6a088fa0350084ee3f4c19763140` includes the exchange fix, Billing copy and integration fixtures. Pin the private AlgaPay feature branch at `58a9f8a31045b2d1eaa6f458b9bcf6e70b916461`. Include both full deployment revisions and the environment in the evidence. The earlier served emulator guide is historical fixture evidence.
 
 ## Set up and reset
 
@@ -20,7 +20,7 @@ Use PR #4919's feature branch and record its full head SHA from GitHub before st
 
 - Leave provider verification incomplete after approval and exchange. Open **Resume verification** from the original Billing tab. Show the outstanding requirements and demonstrate that the resumed session still belongs to the original merchant.
 - Observe pending review, a restriction and resolution using the sandbox provider outcomes and service updates. Capture user-facing actions and status after each refresh. Compare sanitized before and after records for the same connection, merchant, mapping, terms, grants and writer generation.
-- Exercise expired, cancelled, consumed and unauthorized attempts with isolated test identities. Verify generic recovery instructions, zero additional grants and no usable connection from those attempts. Start a fresh request and verify the valid path.
+- Exercise expired, cancelled, consumed and unauthorized attempts with isolated test identities. In the original browser, reopen the approval URL after exchange, both before and after its expiry. Expect the Billing recovery instructions and confirm that the canonical status page and Billing-issued verification recovery still work. Verify generic recovery instructions, zero additional grants and no usable connection from those attempts. Start a fresh request and verify the valid path.
 - If a response-loss fault is available safely in the sandbox, interrupt the first exchange after the service commits and before PSA saves credentials. Retry with **Check status** within the original approval window. Compare original and restored connection and merchant using reviewer-local aliases and verify one mapping and one grant.
 
 ## Accessibility and evidence
