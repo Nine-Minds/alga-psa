@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmulatorHost } from '../../../emulators/host/src/index';
 import algapay from '../../../emulators/algapay/src/index';
-import { HOSTED_TERMS } from '../../../emulators/algapay/src/core';
+import { HOSTED_TERMS, type AlgaPayEmulatorCore } from '../../../emulators/algapay/src/core';
 import { ALGAPAY_V1_FIXTURES, AlgaPayClient, AlgaPayNotFoundError, type ConnectionCredentials } from '@alga-psa/shared/lib/algapay';
 import {
   AlgaPayConnectionError,
@@ -107,44 +107,96 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
     expect(row.tenant_ref).not.toContain(TENANT_A);
   });
 
-  it('exchanges hosted approval and refreshes provider readiness for the same new sandbox merchant', async () => {
+  it('resumes Billing verification for the same mapping and waits for authoritative readiness', async () => {
     const { service, db } = build();
-    const { approval } = await service.start(TENANT_A);
-    const url = new URL(new URL(approval!.approvalUrl).pathname, apiBaseUrl);
-    const welcome = await fetch(url);
-    const cookie = welcome.headers.get('set-cookie')!.split(';')[0];
-    const browser = cookie.split('=')[1];
-    const post = async (action: string, fields: Record<string, string> = {}) => {
-      const response = await fetch(url, {
-        method: 'POST', headers: { cookie }, redirect: 'manual',
-        body: new URLSearchParams({ browser, action, ...fields }),
-      });
-      expect(response.status).toBe(303);
-    };
+    const initial = await service.start(TENANT_A);
+    async function open(approvalUrl: string) {
+      expect(new URL(approvalUrl).origin).toBe('http://127.0.0.1');
+      const entry = new URL(new URL(approvalUrl).pathname, apiBaseUrl);
+      const response = await fetch(entry, { redirect: 'manual' });
+      const cookie = response.headers.get('set-cookie')!.split(';')[0];
+      const location = response.headers.get('location');
+      const url = location ? new URL(location, entry) : entry;
+      const page = (suffix = '') => fetch(url.origin + url.pathname + (suffix || url.search), {
+        headers: { cookie },
+      }).then(r => r.text());
+      const post = async (action: string, fields: Record<string, string> = {}) => {
+        const result = await fetch(url, {
+          method: 'POST', headers: { cookie }, redirect: 'manual',
+          body: new URLSearchParams({ browser: cookie.split('=')[1], action, ...fields }),
+        });
+        expect(result.status).toBe(303);
+      };
+      const session = async () => (await page('?provider=1')).match(/name="providerSession" value="([^"]+)"/)?.[1];
+      return { page, post, session };
+    }
 
+    const original = await open(initial.approval!.approvalUrl);
     expect((await service.poll(TENANT_A)).status).toBe('pending_authorization');
-    await post('create-account');
-    await post('verify-identity');
-    await post('confirm-business', { business: 'Billing Sandbox IT' });
-    const review = await (await fetch(url, { headers: { cookie } })).text();
-    const merchant = review.match(/name="merchant" value="([^"]+)"/)?.[1];
+    await original.post('create-account');
+    await original.post('verify-identity');
+    await original.post('confirm-business', { business: 'Billing Sandbox IT' });
+    const merchant = (await original.page()).match(/name="merchant" value="([^"]+)"/)?.[1];
     expect(merchant).toBeTruthy();
-    await post('approve', { merchant: merchant!, terms: HOSTED_TERMS.version });
+    await original.post('approve', { merchant: merchant!, terms: HOSTED_TERMS.version });
+    const interrupted = await original.session();
+    expect(interrupted).toBeTruthy();
 
     const pending = await service.poll(TENANT_A);
     expect(pending).toMatchObject({
-      status: 'pending_requirements', usable: false,
+      status: 'pending_requirements', verificationState: 'unverified', usable: false,
+      pendingRequirements: ['Complete provider verification'],
       merchant: { displayName: 'Billing Sandbox IT' },
+      enabledCapabilities: { card: false, ach_debit: false, pdf_transfer: false },
+    });
+    const [mapping] = db.mappings();
+    const [connection] = db.rows();
+
+    const recovery = await service.reauthorize(TENANT_A, pending.connectionId);
+    expect((await service.poll(TENANT_A)).flow.state).toBe('awaiting_approval');
+    const resumed = await open(recovery.approval.approvalUrl);
+    expect(await resumed.page()).toContain('Verify with the sandbox provider');
+    const providerSession = await resumed.session();
+    expect(providerSession).toBeTruthy();
+    expect(providerSession).not.toBe(interrupted);
+    await control('algapay/faults/lost-response/arm', { operation: 'POST /connections/exchange', mode: 'destroy' });
+    await expect(service.poll(TENANT_A)).rejects.toBeDefined();
+    expect(await service.poll(TENANT_A)).toMatchObject({
+      status: 'pending_requirements', usable: false, flow: { state: 'none' },
       enabledCapabilities: { card: false, ach_debit: false },
     });
-    await post('provider-ready');
+
+    await resumed.post('provider-review', { providerSession: providerSession! });
+    expect(await resumed.page()).toContain('Verification under review');
     expect(await service.refreshState(TENANT_A)).toMatchObject({
-      connectionId: pending.connectionId, status: 'ready', usable: true, merchant: pending.merchant,
-      enabledCapabilities: { card: true, ach_debit: true },
+      status: 'pending_requirements', verificationState: 'pending', pendingRequirements: [], usable: false,
     });
-    expect(await service.getStatus(TENANT_A)).toMatchObject({ status: 'ready', merchant: pending.merchant });
+    const core = host.instance('algapay').core as AlgaPayEmulatorCore;
+    const source = [...core.onboardings.values()].find(record => !!record.hosted)!;
+    await control('algapay/actions/resolve-hosted-verification', { onboardingId: source.onboarding_id, decision: 'restricted' });
+    expect(await service.refreshState(TENANT_A)).toMatchObject({
+      status: 'restricted', verificationState: 'restricted', usable: false,
+      enabledCapabilities: { card: false, ach_debit: false },
+    });
+
+    const restricted = await service.reauthorize(TENANT_A, pending.connectionId);
+    const final = await open(restricted.approval.approvalUrl);
+    await final.post('provider-ready', { providerSession: (await final.session())! });
+    expect(await final.page()).toContain('Check status');
+    expect(await service.poll(TENANT_A)).toMatchObject({
+      connectionId: pending.connectionId, status: 'ready', usable: true, merchant: pending.merchant,
+      enabledCapabilities: { card: true, ach_debit: true, pdf_transfer: false },
+    });
+    expect(await service.refreshState(TENANT_A)).toMatchObject({ status: 'ready', merchant: pending.merchant });
+    expect(db.mappings()).toHaveLength(1);
+    expect(db.mappings()[0]).toMatchObject({ ...mapping, updated_at: expect.any(Date) });
     expect(db.rows()).toHaveLength(1);
-    expect(db.rows()[0].capabilities?.merchant?.merchant_id).toBe(merchant);
+    expect(db.rows()[0]).toMatchObject({ connection_id: connection.connection_id, grants: connection.grants,
+      capabilities: { remote_connection_id: connection.capabilities!.remote_connection_id,
+        merchant: connection.capabilities!.merchant, terms: connection.capabilities!.terms,
+        writer_generation: connection.capabilities!.writer_generation } });
+    expect(core.scopes.size).toBe(1);
+    expect([...core.onboardings.values()].filter(record => record.approved_merchant)).toHaveLength(1);
   });
 
   it('a pending poll leaves state unchanged', async () => {

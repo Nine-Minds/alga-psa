@@ -6,7 +6,6 @@ import { HOSTED_TERMS, type AlgaPayEmulatorCore } from '../src/core';
 
 let host: EmulatorHost;
 let origin: string;
-let controlOrigin: string;
 let core: AlgaPayEmulatorCore;
 
 function client(accessToken?: string) {
@@ -21,7 +20,6 @@ beforeAll(async () => {
   const started = await host.start();
   core = host.instance('algapay').core as AlgaPayEmulatorCore;
   origin = 'http://127.0.0.1:' + started.ports.algapay;
-  controlOrigin = 'http://127.0.0.1:' + started.controlPort;
 });
 
 beforeEach(async () => {
@@ -47,7 +45,14 @@ async function start() {
     body: new URLSearchParams({ browser, action, ...input }),
   });
   const exchange = () => client().exchangeConnection({ poll_handle: started.poll_handle });
-  return { initial, started, url, cookie, get, post, exchange };
+  const providerSession = async () => hiddenSession(await (await get('?provider=1')).text());
+  return { initial, started, url, cookie, get, post, exchange, providerSession };
+}
+
+function hiddenSession(html: string) {
+  const session = html.match(/name="providerSession" value="([^"]+)"/)?.[1];
+  expect(session).toBeTruthy();
+  return session!;
 }
 
 async function review(flow: Awaited<ReturnType<typeof start>>, name?: string) {
@@ -66,7 +71,7 @@ it('T001 fixture journey creates a new merchant and reports provider readiness t
   const approval = await review(flow, 'Fresh Sandbox IT');
   await flow.post('approve', approval);
   expect(await (await flow.get('?provider=1')).text()).toContain('Verify with the sandbox provider');
-  await flow.post('provider-ready');
+  await flow.post('provider-ready', { providerSession: await flow.providerSession() });
   expect(await (await flow.get()).text()).toContain('Ready to collect sandbox payments');
 
   const result = await flow.exchange();
@@ -136,32 +141,94 @@ it('T004 requires current terms and pricing before approval and honors optional 
   expect(await optional.exchange()).toMatchObject({ connection: { enabled_capabilities: { pdf_transfer: true } } });
 });
 
-it('T005 resumes via the merchant console and keeps pending review, restricted and ready distinct', async () => {
+it('T005 opens single-use hosted recovery and rejects stale, expired and unauthorized requests', async () => {
   const flow = await start();
-  await flow.post('approve', await review(flow, 'Recovery Sandbox IT'));
-  const exchanged = await flow.exchange();
-  if (exchanged.status !== 'approved') throw new Error('Expected an approved connection.');
-  const api = client(exchanged.credentials.access_token);
-  expect(await api.getCurrentConnection()).toMatchObject({ verification_state: 'unverified' });
-  const consoleUrl = origin + new URL(exchanged.connection.console_url).pathname;
-  const reopened = await fetch(consoleUrl, { headers: { cookie: flow.cookie } });
-  expect(await reopened.text()).toContain('Continue to sandbox provider');
-  expect((await fetch(consoleUrl)).status).toBe(410);
-  await flow.post('provider-review');
-  expect(await (await flow.get()).text()).toContain('Verification under review');
-  expect(await api.getCurrentConnection()).toMatchObject({ verification_state: 'pending', pending_requirements: [] });
-  const resolved = await fetch(controlOrigin + '/control/algapay/actions/resolve-hosted-verification', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ onboardingId: flow.started.onboarding_id, decision: 'restricted' }),
+  await flow.post('approve', { ...await review(flow, 'Recovery Sandbox IT'), sharePdf: 'yes' });
+  const stale = await flow.providerSession();
+  const original = await flow.exchange();
+  if (original.status !== 'approved') throw new Error('Expected an approved connection.');
+  const api = client(original.credentials.access_token);
+  const before = await api.getCurrentConnection();
+  const input = { installation_reference: original.connection.installation_reference, reason: 'recovery' } as const;
+  await expect(client().reauthorizeConnection(input)).rejects.toMatchObject({ status: 401 });
+  await expect(api.reauthorizeConnection({ ...input, installation_reference: 'different' })).rejects.toMatchObject({ status: 403 });
+
+  const expired = await api.reauthorizeConnection(input);
+  host.clock.advance('31m');
+  expect((await fetch(origin + new URL(expired.approval_url).pathname)).status).toBe(410);
+  await expect(client().exchangeConnection({ poll_handle: expired.poll_handle })).rejects.toMatchObject({ code: 'onboarding_expired' });
+
+  const initiate = (key: string) => api.reauthorizeConnection(input, { idempotencyKey: key });
+  const abandoned = await initiate('abandoned');
+  const recovery = await initiate('recovery');
+  expect(await initiate('recovery')).toEqual(recovery);
+  expect(new URL(recovery.approval_url).origin).toBe('http://127.0.0.1');
+  expect((await fetch(origin + new URL(abandoned.approval_url).pathname)).status).toBe(410);
+  const poll = () => client().exchangeConnection({ poll_handle: recovery.poll_handle });
+  expect((await poll()).status).toBe('pending_approval');
+
+  const link = origin + new URL(recovery.approval_url).pathname;
+  const opened = await fetch(link, { redirect: 'manual' });
+  expect(opened.status).toBe(303);
+  const cookie = opened.headers.get('set-cookie')!.split(';')[0];
+  const target = new URL(opened.headers.get('location')!, origin);
+  const provider = await fetch(target, { headers: { cookie } });
+  const html = await provider.text();
+  expect(html).toContain('Verify with the sandbox provider');
+  const session = hiddenSession(html);
+  expect(session).not.toBe(stale);
+  expect((await fetch(link)).status).toBe(410);
+  expect((await flow.post('provider-ready', { providerSession: stale })).status).toBe(409);
+  expect(await poll()).toMatchObject({ status: 'approved', connection: before });
+  await expect(poll()).rejects.toMatchObject({ code: 'approval_already_exchanged' });
+  expect((await fetch(link, { headers: { cookie } })).status).toBe(410);
+
+  host.clock.advance('11m');
+  const submit = (action: string, providerSession = session) => fetch(origin + target.pathname, {
+    method: 'POST', headers: { cookie }, redirect: 'manual',
+    body: new URLSearchParams({ browser: cookie.split('=')[1], action, providerSession }),
   });
-  expect(resolved.ok).toBe(true);
-  expect((await api.getCurrentConnection()).status).toBe('restricted');
-  await flow.post('provider-ready');
-  const ready = await api.getCurrentConnection();
-  expect(ready).toMatchObject({ status: 'active', merchant: exchanged.connection.merchant });
+  expect((await submit('provider-ready')).status).toBe(409);
+  expect(await api.getCurrentConnection()).toEqual(before);
+  const next = await initiate('after-expiry');
+  expect(next.onboarding_id).not.toBe(recovery.onboarding_id);
+  expect((await submit('provider-ready')).status).toBe(410);
+
+  core.revokeConnectionByControl(original.connection.connection_id);
+  expect((await fetch(origin + new URL(next.approval_url).pathname)).status).toBe(410);
+  await expect(initiate('after-expiry')).rejects.toMatchObject({ code: 'connection_revoked' });
+  await expect(client().exchangeConnection({ poll_handle: next.poll_handle })).rejects.toMatchObject({ code: 'onboarding_abandoned' });
+  expect(core.scopes.size).toBe(1);
 });
 
-it('T006 exercises keyboard focus, validation and narrow viewport in Chromium', {
+it('rotates the writer on transfer and invalidates the old hosted recovery', async () => {
+  const flow = await start();
+  await flow.post('approve', await review(flow, 'Transfer Sandbox IT'));
+  const original = await flow.exchange();
+  if (original.status !== 'approved') throw new Error('Expected an approved connection.');
+  const api = client(original.credentials.access_token);
+  const input = { installation_reference: original.connection.installation_reference, reason: 'recovery' } as const;
+  const recovery = await api.reauthorizeConnection(input);
+  const transfer = await api.reauthorizeConnection(ALGAPAY_V1_FIXTURES.connections.reauthorizeRequest);
+  expect(new URL(transfer.approval_url).hostname).toBe('sandbox.console.algapay.com');
+  core.approveOnboarding({ pollHandle: transfer.poll_handle });
+  const transferred = await api.exchangeConnection({ poll_handle: transfer.poll_handle });
+  if (transferred.status !== 'approved') throw new Error('Expected an approved transfer.');
+  expect(transferred.connection).toMatchObject({
+    writer_generation: original.connection.writer_generation + 1, status: 'pending_verification',
+    enabled_capabilities: { card: false, ach_debit: false }, merchant: original.connection.merchant,
+  });
+  expect((await fetch(origin + new URL(recovery.approval_url).pathname)).status).toBe(410);
+  await expect(api.exchangeConnection({ poll_handle: recovery.poll_handle })).rejects.toMatchObject({ code: 'onboarding_abandoned' });
+  await expect(api.reauthorizeConnection({ ...input, installation_reference: transferred.connection.installation_reference }))
+    .rejects.toMatchObject({ code: 'stale_writer_generation' });
+  const resumed = await client(transferred.credentials.access_token).reauthorizeConnection({
+    ...input, installation_reference: transferred.connection.installation_reference,
+  });
+  expect(new URL(resumed.approval_url).origin).toBe('http://127.0.0.1');
+});
+
+it('T006 exercises keyboard focus, validation and hosted recovery in Chromium', {
   skip: process.env.ALGASIM_BROWSER_TESTS !== '1',
   timeout: 30_000,
 }, async () => {
@@ -188,8 +255,24 @@ it('T006 exercises keyboard focus, validation and narrow viewport in Chromium', 
     await terms.check();
     await page.getByRole('button', { name: 'Approve AlgaPay access' }).click();
     await page.getByRole('link', { name: 'Continue to sandbox provider' }).click();
+    await browserExpect(page.getByRole('heading', { name: 'Verify with the sandbox provider' })).toBeVisible();
+    const initial = await flow.exchange();
+    if (initial.status !== 'approved') throw new Error('Expected an approved connection.');
+    const api = client(initial.credentials.access_token);
+    const recovery = await api.reauthorizeConnection({
+      installation_reference: initial.connection.installation_reference, reason: 'recovery',
+    });
+    await page.goto(origin + new URL(recovery.approval_url).pathname);
+    await browserExpect(page.getByRole('heading', { name: 'Verify with the sandbox provider' })).toBeVisible();
+    await browserExpect(page.getByText('Browser Sandbox IT')).toBeVisible();
+    expect(await client().exchangeConnection({ poll_handle: recovery.poll_handle })).toMatchObject({
+      status: 'approved', connection: { status: 'pending_verification', merchant: initial.connection.merchant },
+    });
     await page.getByRole('button', { name: 'Complete sandbox verification' }).click();
-    expect(await page.getByRole('status').textContent()).toContain('Browser Sandbox IT');
+    await browserExpect(page.getByRole('status')).toContainText('Browser Sandbox IT');
+    expect(await api.getCurrentConnection()).toMatchObject({
+      status: 'active', merchant: initial.connection.merchant, enabled_capabilities: { card: true, ach_debit: true },
+    });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
     await page.setViewportSize({ width: 1280, height: 800 });
     for (const colorScheme of ['light', 'dark'] as const) {

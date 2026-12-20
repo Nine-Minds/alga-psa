@@ -666,8 +666,11 @@ export class AlgaPayConnectionService {
               return toConnectionView(updated);
             }
             const updated = await this.applyRemoteState(tx, tenant, row);
+            const completed = await tx.update(tenant, updated.connection_id, {
+              capabilities: { ...updated.capabilities, flow: { state: 'none', expires_at: null } },
+            });
             await this.deps.secrets.delete(tenant, handleName);
-            return toConnectionView(updated);
+            return toConnectionView(completed);
           }
         }
         throw error;
@@ -695,6 +698,10 @@ export class AlgaPayConnectionService {
       }
 
       this.assertIdentity(row, result.connection);
+      if ((caps.remote_connection_id && caps.remote_connection_id !== result.connection.connection_id) ||
+        (caps.merchant && caps.merchant.merchant_id !== result.connection.merchant.merchant_id)) {
+        throw new AlgaPayConnectionError('identity_mismatch', 'AlgaPay approval returned a different connection or merchant.');
+      }
       await this.deps.secrets.set(
         tenant,
         algaPayCredentialsSecretName(row.connection_id),

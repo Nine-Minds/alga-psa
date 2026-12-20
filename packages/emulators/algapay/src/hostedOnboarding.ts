@@ -6,9 +6,10 @@ import {
 } from './core';
 
 const routePath = '/approve/:token';
+const recoveryPath = '/sandbox/recovery/:token';
 const consolePath = '/sandbox/merchant/:token';
 const uuid = /^[0-9a-f-]{36}$/;
-const recovery = 'Return to Billing → Payments in the original AlgaPSA tab and start a new approval.';
+const recovery = 'Return to Billing → Payments in the original AlgaPSA tab and start a new approval or resume verification.';
 
 function escapeHtml(value: string): string {
   const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -52,16 +53,20 @@ function returnToPsa(): string {
 
 function render(
   res: Response, path: string, browser: string, hosted: HostedOnboarding, provider: boolean,
-  error?: 'business' | 'consent', businessInput = hosted.draftMerchant?.display_name ?? '', sharePdf = false,
+  error?: 'business' | 'consent' | 'provider', businessInput = hosted.draftMerchant?.display_name ?? '', sharePdf = false,
+  providerSession?: string,
 ): void {
   if (hosted.consent) {
-    if (provider && (hosted.verification === 'required' || hosted.verification === 'restricted')) {
+    if (provider && providerSession) {
+      const session = `<input type="hidden" name="providerSession" value="${providerSession}">`;
       page(res, 'Verify with the sandbox provider', 'Verification',
-        '<p>A payment provider may request business, ownership, identity and settlement details. This simulation uses test outcomes and asks for no documents or bank information.</p>'
-        + form(browser, 'provider-ready', 'Complete sandbox verification')
-        + form(browser, 'provider-review', 'Simulate pending review')
-        + form(browser, 'provider-restricted', 'Simulate a restriction')
-        + `<p><a id="sandbox-provider-back" href="${path}">Return to AlgaPay status</a></p>`);
+        `<p><strong>${escapeHtml(hosted.merchant!.display_name)}</strong></p>`
+        + '<p>A payment provider may request business, ownership, identity and settlement details. This simulation uses test outcomes and asks for no documents or bank information.</p>'
+        + form(browser, 'provider-ready', 'Complete sandbox verification', session)
+        + form(browser, 'provider-review', 'Simulate pending review', session)
+        + form(browser, 'provider-restricted', 'Simulate a restriction', session)
+        + `<p><a id="sandbox-provider-back" href="${path}">Return to AlgaPay status</a></p>`
+        + returnToPsa());
       return;
     }
     const status = {
@@ -73,10 +78,12 @@ function render(
     const needsProvider = hosted.verification === 'required' || hosted.verification === 'restricted';
     page(res, status[0], 'Verification',
       `<p role="status"><strong>${escapeHtml(hosted.merchant!.display_name)}</strong> — ${status[1]}</p>`
+      + (error === 'provider' || provider && needsProvider
+        ? '<p role="alert">This provider session is unavailable. Return to Billing → Payments to resume verification.</p>' : '')
       + (needsProvider
         ? `<a id="sandbox-provider" class="action" href="${path}?provider=1">Continue to sandbox provider</a>`
         : `<a id="sandbox-recheck" class="action" href="${path}">Check status</a>`)
-      + returnToPsa());
+      + returnToPsa(), error === 'provider' ? 409 : 200);
     return;
   }
 
@@ -133,13 +140,13 @@ function render(
 
 function apply(
   core: AlgaPayEmulatorCore, record: OnboardingRecord, browser: string, body: Record<string, unknown>,
-): 'business' | 'consent' | undefined {
+): 'business' | 'consent' | 'provider' | undefined {
   const hosted = record.hosted!;
   if (hosted.consent) {
-    if (hosted.verification === 'required' || hosted.verification === 'restricted') {
-      if (body.action === 'provider-ready') core.setHostedVerification(record, 'ready');
-      if (body.action === 'provider-review') core.setHostedVerification(record, 'review');
-      if (body.action === 'provider-restricted') core.setHostedVerification(record, 'restricted');
+    const result = { 'provider-ready': 'ready', 'provider-review': 'review', 'provider-restricted': 'restricted' } as const;
+    const action = body.action;
+    if (action === 'provider-ready' || action === 'provider-review' || action === 'provider-restricted') {
+      if (!core.submitHostedProvider(record, browser, body.providerSession, result[action])) return 'provider';
     }
     return;
   }
@@ -200,16 +207,19 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
     });
     const token = String(req.params.token);
     const isConsole = req.path.startsWith('/sandbox/merchant/');
-    const path = (isConsole ? '/sandbox/merchant/' : '/approve/') + token;
-    const record = core.environment === 'sandbox' && uuid.test(token)
-      ? [...core.onboardings.values()].find(item => isConsole
+    const isRecoverySession = req.path.startsWith('/sandbox/recovery/');
+    const path = (isConsole ? '/sandbox/merchant/' : isRecoverySession ? '/sandbox/recovery/' : '/approve/') + token;
+    const record = core.environment !== 'sandbox' ? undefined : isRecoverySession
+      ? core.onboardings.get(token)
+      : uuid.test(token) ? [...core.onboardings.values()].find(item => isConsole
         ? item.hosted?.consoleKey === token && item.status === 'exchanged'
-        : item.hosted && item.approval_url === origin.origin + path)
-      : undefined;
-    const hosted = record?.hosted;
+        : (item.hosted || item.recovery) && item.approval_url === origin.origin + path) : undefined;
+    const source = record?.recovery ? core.hostedRecoverySource(record) : record;
+    const hosted = source?.hosted;
     const cookieName = 'algapay_sandbox_' + record?.onboarding_id;
     const cookie = browserCookie(req, cookieName);
-    if (!record || !hosted || (hosted.browser && hosted.browser !== cookie)
+    if (!record || !source || !hosted || (isRecoverySession && !record.recovery) ||
+      (!record.recovery && hosted.browser && hosted.browser !== cookie)
       || record.status === 'abandoned'
       || (record.status !== 'pending_approval' && !hosted.consent)
       || (record.status !== 'exchanged' && core.now().getTime() >= Date.parse(record.expires_at))) {
@@ -221,6 +231,31 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
     if (connection?.status === 'revoked') {
       page(res, 'This connection is disconnected', '', `<p>${recovery}</p>`, 410);
       return;
+    }
+    if (record.recovery) {
+      if (!isRecoverySession) {
+        const sessionPath = '/sandbox/recovery/' + record.onboarding_id + '?provider=1';
+        if (req.method === 'GET' && record.status === 'pending_approval' &&
+          (hosted.verification === 'required' || hosted.verification === 'restricted')) {
+          const browser = randomUUID();
+          record.recovery.browser = browser;
+          record.status = 'approved';
+          core.startHostedProvider(source, browser);
+          res.cookie(cookieName, browser, {
+            path: '/', sameSite: 'lax', httpOnly: true, secure: origin.protocol === 'https:',
+          });
+          res.redirect(303, sessionPath);
+        } else if (req.method === 'GET' && cookie && record.recovery.browser === cookie && record.status === 'approved') {
+          res.redirect(303, sessionPath);
+        } else {
+          page(res, 'This recovery link is unavailable', '', `<p>${recovery}</p>`, 410);
+        }
+        return;
+      }
+      if (!cookie || record.recovery.browser !== cookie) {
+        page(res, 'This recovery session is unavailable', '', `<p>${recovery}</p>`, 410);
+        return;
+      }
     }
     if (req.method === 'POST' && (!cookie || req.body?.browser !== cookie)) {
       page(res, 'Reopen this approval', '', '<p>Reload the approval page in the original browser and try again.</p>', 403);
@@ -236,7 +271,7 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
     }
 
     if (req.method === 'POST') {
-      const error = apply(core, record, cookie!, req.body);
+      const error = apply(core, source, cookie!, req.body);
       if (error) {
         render(res, path, cookie!, hosted, false, error,
           typeof req.body.business === 'string' ? req.body.business.slice(0, 100) : '', req.body.sharePdf === 'yes');
@@ -249,9 +284,16 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
     if (!cookie) res.cookie(cookieName, browser, {
       path: '/', sameSite: 'lax', httpOnly: true, secure: origin.protocol === 'https:',
     });
-    render(res, path, browser, hosted, req.query.provider === '1');
+    const provider = req.query.provider === '1';
+    const now = core.now().getTime();
+    if (provider && !record.recovery && (!hosted.providerSession || hosted.providerSession.expiresAt <= now)) {
+      core.startHostedProvider(source, browser);
+    }
+    const session = hosted.providerSession;
+    render(res, path, browser, hosted, provider, undefined, undefined, false,
+      session?.owner === browser && session.expiresAt > now ? session.id : undefined);
   }
 
-  router.get([routePath, consolePath], handle);
-  router.post([routePath, consolePath], express.urlencoded({ extended: false, limit: '4kb' }), handle);
+  router.get([routePath, consolePath, recoveryPath], handle);
+  router.post([routePath, consolePath, recoveryPath], express.urlencoded({ extended: false, limit: '4kb' }), handle);
 }
