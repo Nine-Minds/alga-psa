@@ -165,8 +165,9 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // contract-line alignment setting in the AMP schema and its native mapping.
   'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
   'packages/migration-spec/src/workspace.ts',
-  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application, invoice-protection & workflow-occurrence DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S11/S14)
+  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application, invoice-protection, workflow-occurrence & S17 UI DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S11/S14/S17)
   // seed contract_lines fixtures carrying billing_cycle_alignment after the pass-0 snapshot.
+  'server/src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts',
   'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
   'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
   'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
@@ -508,8 +509,9 @@ const servicePeriodPostInventoryRefs = new Set([
   // Recurring invoice service-principal API integration test (PR #4651) seeds
   // persisted service-period boundaries to verify preview/generation end to end.
   'server/src/test/integration/api/recurringInvoiceApiKey.integration.test.ts',
-  // Marketplace pricing publication, contract-binding, quantity-application & invoice-protection suites/contracts (plan pl-1c2265e9, S7/S8/S10/S11)
+  // Marketplace pricing publication, contract-binding, quantity-application, invoice-protection & S17 action/auth suites/contracts (plan pl-1c2265e9, S7/S8/S10/S11/S17)
   // seed or reference persisted service-period / billing-cycle fixtures to verify billed-period, hold, and closed-invoice protection behavior.
+  'packages/ee/src/lib/actions/marketplace/marketplaceClientAndContractActions.ts',
   'packages/ee/src/lib/integrations/marketplace/invoiceProtectionContracts.ts',
   'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
   'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
@@ -517,6 +519,7 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
   'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
   'server/src/test/unit/integrations/marketplaceInvoiceProtection.test.ts',
+  'server/src/test/unit/integrations/marketplaceS17ActionsAuth.test.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the

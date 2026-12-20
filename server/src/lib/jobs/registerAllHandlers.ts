@@ -845,6 +845,14 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    // Register the EE marketplace spreadsheet applier for pg-boss/server-side
+    // migration apply runs without statically pulling ee/server/src into @alga-psa/jobs.
+    void import('@enterprise/lib/integrations/marketplace/spreadsheetImportWorkerRegistration').catch(
+      (error) => {
+        logger.warn('Failed to register marketplace spreadsheet applier', { error });
+      }
+    );
+
     // Marketplace subscription renewal-window scan (EE-only; runs on the
     // maintenance-fanout:marketplace-renewal-window-scan schedule across tenants
     // with active renewal rules or pending renewal-window occurrences).

@@ -1668,6 +1668,7 @@
       "selectedMany": "{{count}} unità selezionate",
       "selectedOne": "{{count}} unità selezionata",
       "shortStockNote": "La giacenza insufficiente avvisa ma non blocca mai — coerente con la fatturazione automatica dei materiali.",
+      "nonStockNote": "Questo articolo non traccia le giacenze, quindi nessuno stock viene consumato.",
       "softAllocatedOther": "Allocato in modo flessibile a un altro ordine",
       "sourceLocation": "Ubicazione di origine",
       "title": "Evadi — {{name}}"

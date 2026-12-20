@@ -28,7 +28,9 @@ import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly'
 import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { featureFlags } from '@alga-psa/core/server';
+import { applyEnterpriseMarketplaceSpreadsheetRows } from './enterpriseMarketplaceSpreadsheetBridge';
 import { MIGRATION_CREATE_RESOURCES } from '../applyPermissions';
 import { MigrationReportService } from '../MigrationReportService';
 import { catalogImportPolicy, configurationForPriceBookJob } from '../priceBookJobIdentity';
@@ -137,7 +139,12 @@ export class MigrationDomainApplier {
       .filter(([entity]) => stagedTypes.has(entity));
     const checkCatalog = !targetPolicies && hasCatalogImports;
     if (checkCatalog || createResources.length) {
-      if (checkCatalog && requiresPriceBookAccess && !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
+      if (
+        checkCatalog &&
+        requiresPriceBookAccess &&
+        !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant })) &&
+        !(await featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))
+      ) {
         throw new Error('Price books are not enabled for this account.');
       }
       await withTransaction(this.knex, async (trx) => {
@@ -276,6 +283,24 @@ export class MigrationDomainApplier {
           }
         }
 
+        if (
+          context.configuration.marketplaceSpreadsheet &&
+          context.configuration.marketplaceSpreadsheet.rows.some((r) => r.wholesaleCost !== null) &&
+          (await featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { userId: context.actorUserId, tenantId: this.tenant }))
+        ) {
+          await applyEnterpriseMarketplaceSpreadsheetRows(
+            trx,
+            this.tenant,
+            context.actorUserId,
+            context.configuration.marketplaceSpreadsheet
+          );
+          await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+            price_book_published_at: trx.fn.now(),
+            updated_at: trx.fn.now(),
+          });
+          return false;
+        }
+
         await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
           error: itemOnly
             ? 'This file created or matched catalog items but contained no prices. No price revision was published; the active price book is unchanged.'
@@ -290,6 +315,17 @@ export class MigrationDomainApplier {
       const pricedItems = new Set(staged.map((row: any) => String(row.service_id)));
       await markPriceBookApplied(trx, this.tenant, priceBook.priceBookId, context.actorUserId);
       await publishStagedPriceBookRates(trx, this.tenant, migrationJobId, priceBook.priceBookId);
+      if (
+        context.configuration.marketplaceSpreadsheet &&
+        (await featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { userId: context.actorUserId, tenantId: this.tenant }))
+      ) {
+        await applyEnterpriseMarketplaceSpreadsheetRows(
+          trx,
+          this.tenant,
+          context.actorUserId,
+          context.configuration.marketplaceSpreadsheet
+        );
+      }
       const created = await tx.table('migration_record_outcomes as outcome')
         .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
         .where('outcome.migration_job_id', migrationJobId)

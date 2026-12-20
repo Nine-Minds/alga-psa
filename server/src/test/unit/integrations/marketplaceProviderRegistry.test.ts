@@ -539,6 +539,8 @@ describe('Community Edition marketplace stub counterpart', () => {
       'renewalWindowContracts.ts',
       'renewalWindowService.ts',
       'runner.ts',
+      'spreadsheetImportService.ts',
+      'spreadsheetImportWorkerRegistration.ts',
       'workflowOccurrenceContracts.ts',
       'workflowOccurrenceService.ts',
     ]);

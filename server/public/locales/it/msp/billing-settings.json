@@ -6,7 +6,8 @@
     "tax": "Tassare",
     "payments": "Pagamenti",
     "costRates": "Tariffe di costo",
-    "priceBooks": "Listini"
+    "priceBooks": "Listini",
+    "pricingPolicies": "Regole di prezzo"
   },
   "general": {
     "currency": {
@@ -2031,7 +2032,27 @@
         "create": "Crea articolo",
         "match": "Abbina esistente"
       },
-      "resume": "Esamina e riprendi l’importazione salvata"
+      "resume": "Esamina e riprendi l’importazione salvata",
+      "marketplace": {
+        "destWholesale": "Costo all'ingrosso → Costo datato dell'offerta fornitore",
+        "destMsrp": "Prezzo al dettaglio consigliato (MSRP) → Solo riferimento (mai pubblicato come prezzo di vendita MSP)",
+        "destSellCurrency": "Prezzo di vendita MSP ({{currency}}) → Listino prezzi del catalogo",
+        "destSell": "Prezzo di vendita MSP → Listino prezzi del catalogo",
+        "destinationsTitle": "Destinazioni delle colonne monetarie",
+        "columns": {
+          "product": "Prodotto",
+          "offer": "Offerta fornitore",
+          "wholesale": "Costo all'ingrosso (Offerta)",
+          "msrp": "Prezzo consigliato (Solo rif.)",
+          "sell": "Prezzo di vendita MSP (Catalogo)",
+          "authority": "Fonte di autorità"
+        },
+        "competingBadge": "In conflitto: {{sources}}",
+        "chooseAuthority": "Seleziona fonte prevalente",
+        "authorityConflictMessage": "Una o più righe condividono l'identità di un'offerta fornitore con un'osservazione di costo API o estratto conto esistente. Scegli quale fonte prevale prima di applicare; tutte le osservazioni concorrenti restano conservate per la riconciliazione.",
+        "defaultAuthorityLabel": "Applica politica della fonte di autorità alle righe in conflitto",
+        "rowsTitle": "Anteprima costo all'ingrosso e riferimento offerte fornitore ({{count}} righe)"
+      }
     },
     "reactivate": {
       "confirm": "Crea listino",
@@ -2118,6 +2139,169 @@
       "notConfigured": "AlgaPay non è configurato per questa installazione.",
       "remote": "Impossibile contattare AlgaPay oppure la richiesta è stata rifiutata. Nessuna modifica applicata.",
       "failed": "L'azione AlgaPay non è riuscita."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "Il nucleo Marketplace non è abilitato per questo account.",
+      "permissionDenied": "Autorizzazione negata per la configurazione del Marketplace."
+    },
+    "policies": {
+      "title": "Regole di prezzo Marketplace",
+      "description": "Regole di prezzo riutilizzabili con storico append-only per ricarico, margine lordo target, tariffa fissa o pubblicazione a catalogo.",
+      "showArchived": "Mostra regole archiviate",
+      "loading": "Caricamento regole di prezzo...",
+      "autoApply": "Applica automaticamente",
+      "actions": {
+        "new": "Nuova regola di prezzo",
+        "newVersion": "Nuova versione",
+        "archive": "Archivia",
+        "createPolicy": "Crea regola",
+        "saveVersion": "Aggiungi versione"
+      },
+      "errors": {
+        "nameRequired": "Il nome della regola è obbligatorio.",
+        "nonNegativeRate": "Inserisci una percentuale non negativa.",
+        "marginBelow100": "Il margine lordo target deve essere strettamente inferiore al 100%.",
+        "fixedAmountRequired": "Inserisci un prezzo unitario fisso non negativo."
+      },
+      "toast": {
+        "versionCreated": "Nuova versione della regola di prezzo salvata.",
+        "created": "Regola di prezzo creata.",
+        "archived": "Regola di prezzo archiviata."
+      },
+      "columns": {
+        "name": "Regola",
+        "mode": "Criterio",
+        "timing": "Tempistica di aggiornamento prezzo",
+        "authority": "Autorità di costo",
+        "version": "Versione",
+        "status": "Stato",
+        "actions": "Azioni"
+      },
+      "modeSummary": {
+        "markup": "Ricarico {{rate}}",
+        "targetMargin": "Margine target {{rate}}",
+        "fixedRate": "Fisso {{amount}}",
+        "catalogPrice": "Prezzo di catalogo"
+      },
+      "timing": {
+        "renewalOnly": "Solo al rinnovo",
+        "nextBoundary": "Prossima scadenza del periodo di servizio"
+      },
+      "authority": {
+        "inheritOffer": "Dall'offerta"
+      },
+      "dialog": {
+        "versionTitle": "Nuova versione per {{name}}",
+        "createTitle": "Crea regola di prezzo"
+      },
+      "fields": {
+        "name": "Nome regola",
+        "namePlaceholder": "es. Margine target standard 20%",
+        "description": "Descrizione",
+        "mode": "Modalità prezzo",
+        "currency": "Vincolo di valuta",
+        "targetMarginPercent": "Margine lordo target (%) — strettamente sotto il 100%",
+        "markupPercent": "Percentuale di ricarico (%) — non negativa",
+        "fixedPrice": "Prezzo unitario di vendita fisso",
+        "repricingTiming": "Tempistica aggiornamento",
+        "costAuthority": "Politica autorità di costo",
+        "unit": "Vincolo unità (opzionale)",
+        "unitPlaceholder": "es. postazione",
+        "effectiveStart": "Valido da",
+        "autoApply": "Consenti aggiornamento prezzi automatico autorizzato alle scadenze idonee"
+      },
+      "modes": {
+        "markup": "Ricarico sul costo (%)",
+        "targetMargin": "Margine lordo target (%)",
+        "fixedRate": "Tariffa unitaria fissa",
+        "catalogPrice": "Prezzo di catalogo"
+      },
+      "archive": {
+        "title": "Archivia regola di prezzo",
+        "message": "Archiviare \"{{name}}\"? Le decisioni storiche sui prezzi restano conservate."
+      }
+    },
+    "product": {
+      "title": "Offerte fornitori e prezzi Marketplace",
+      "subtitle": "Associa più SKU e termini distributore a questo prodotto, scegli l'autorità di costo in caso di fonti concorrenti e visualizza i prezzi derivati dalle regole.",
+      "loading": "Caricamento offerte fornitori e regole di prezzo...",
+      "actions": {
+        "linkOffer": "Collega offerta fornitore"
+      },
+      "toast": {
+        "authorityUpdated": "Politica della fonte di autorità aggiornata. Tutte le osservazioni di costo concorrenti restano conservate.",
+        "offerLinked": "Offerta fornitore collegata al prodotto.",
+        "manualCostSaved": "Costo manuale attribuito registrato.",
+        "policyRemoved": "Regola di prezzo del prodotto rimossa.",
+        "policyAssigned": "Regola di prezzo del prodotto salvata.",
+        "alreadyPublished": "Il prezzo di catalogo era già pubblicato (operazione idempotente).",
+        "published": "Prezzo di catalogo pubblicato."
+      },
+      "errors": {
+        "invalidCost": "Inserisci un costo unitario non negativo.",
+        "noteRequired": "Fornisci una nota di attribuzione che spieghi il costo all'ingrosso manuale.",
+        "publishBlocked": "Pubblicazione a catalogo bloccata da un conflitto di revisione."
+      },
+      "offers": {
+        "vendor": "Fornitore",
+        "offer": "Offerta / SKU",
+        "term": "Durata",
+        "effectiveCost": "Costo all'ingrosso effettivo",
+        "governing": "Prevalente: {{source}}",
+        "competingSources": "In conflitto: {{sources}}",
+        "msrpRef": "Rif. MSRP: {{amount}}",
+        "authorityPolicy": "Fonte di autorità",
+        "authorityUnset": "Non impostata",
+        "recordManualCost": "Costo manuale",
+        "empty": "Nessuna offerta fornitore Marketplace è ancora collegata a questo prodotto."
+      },
+      "policy": {
+        "title": "Regola di prezzo prodotto",
+        "selectPolicy": "Regola di prezzo",
+        "none": "Nessuna (prezzi di catalogo manuali)",
+        "costBasisOffer": "Offerta base di costo",
+        "autoSingleOffer": "Auto (quando è collegata una sola offerta)",
+        "authorityOverride": "Sovrascrittura autorità di costo",
+        "inheritAuthority": "Usa predefinito offerta / regola",
+        "timingOverride": "Sovrascrittura tempistica",
+        "inheritTiming": "Usa predefinito regola",
+        "effectiveDate": "Data di efficacia pubblicazione",
+        "saveRule": "Salva regola prodotto",
+        "previewPublish": "Anteprima prezzo di catalogo"
+      },
+      "preview": {
+        "title": "Anteprima pubblicazione a catalogo",
+        "proposedPrice": "Prezzo di vendita proposto:",
+        "effectiveDate": "Data di efficacia:",
+        "costBasis": "Costo all'ingrosso: {{cost}} ({{source}})",
+        "apply": "Applica prezzo di catalogo"
+      },
+      "linkDialog": {
+        "title": "Collega offerta fornitore",
+        "save": "Collega offerta",
+        "existingOffer": "Collega un'offerta non mappata (opzionale)",
+        "createNew": "Crea nuova offerta fornitore",
+        "vendor": "Fornitore / distributore",
+        "noVendor": "Non specificato",
+        "offerName": "Nome offerta",
+        "offerCode": "SKU fornitore / codice offerta",
+        "commitmentTerm": "Impegno",
+        "billingTerm": "Ciclo di fatturazione",
+        "currency": "Valuta",
+        "authority": "Politica iniziale autorità di costo"
+      },
+      "manualCost": {
+        "title": "Registra costo all'ingrosso manuale — {{offer}}",
+        "save": "Registra costo manuale",
+        "amount": "Costo unitario all'ingrosso",
+        "currency": "Valuta",
+        "unit": "Unità di misura",
+        "effectiveDate": "Valido da",
+        "note": "Nota di attribuzione (obbligatoria)",
+        "notePlaceholder": "es. Preventivo email distributore rif. #4412"
+      }
     }
   }
 }

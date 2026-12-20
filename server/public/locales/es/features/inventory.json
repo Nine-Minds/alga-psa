@@ -1668,6 +1668,7 @@
       "selectedMany": "{{count}} unidades seleccionadas",
       "selectedOne": "{{count}} unidad seleccionada",
       "shortStockNote": "La escasez de existencias advierte pero nunca bloquea — coherente con la facturación automática de materiales.",
+      "nonStockNote": "Este artículo no controla existencias, por lo que no se consume stock.",
       "softAllocatedOther": "Asignada de forma flexible a otra orden",
       "sourceLocation": "Ubicación de origen",
       "title": "Cumplir — {{name}}"
