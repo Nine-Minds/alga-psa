@@ -54,7 +54,7 @@ function returnToPsa(): string {
 
 function render(
   res: Response, path: string, browser: string, hosted: HostedOnboarding, provider: boolean,
-  error?: 'business' | 'consent' | 'provider', businessInput = hosted.draftMerchant?.display_name ?? '', sharePdf = false,
+  error?: 'business' | 'consent' | 'provider' | 'review', businessInput = hosted.draftMerchant?.display_name ?? '',
   providerSession?: string,
 ): void {
   if (hosted.consent) {
@@ -132,25 +132,37 @@ function render(
   const money = (minor: number) => fees.format(minor / 100);
   page(res, 'Review and authorize', 'Approval',
     requesting + `<p>Business <strong>${escapeHtml(hosted.merchant.display_name)}</strong></p>
+    ${error === 'review' ? '<p role="alert">The business selection changed. Review it again before approving.</p>' : ''}
     <h2>Permissions and sharing</h2><p>Allow AlgaPSA to manage the connection, send minimum invoice summaries and payment requests,
     and access payment, payout, delivery and refund information. Invoice PDF sharing is optional.</p>
     <h2>Sandbox processing fees</h2>
     <p>Card ${DEFAULT_FEE_RATES.card_percentage_basis_points / 100}% + ${money(DEFAULT_FEE_RATES.card_fixed_amount)}. ACH debit ${money(DEFAULT_FEE_RATES.ach_flat_amount)}.
     Returns ${money(DEFAULT_FEE_RATES.return_fee)}. Disputes ${money(DEFAULT_FEE_RATES.dispute_fee)}. Amounts in ${currency}.</p>
     <h2>Sandbox terms</h2><p>Version ${HOSTED_TERMS.version}. Use this connection for simulated payments only.</p>`
-    + form(browser, 'approve', 'Approve AlgaPay access', `<input type="hidden" name="merchant" value="${escapeHtml(hosted.merchant.merchant_id)}"><fieldset><legend>Consent</legend>
-      <label><input type="checkbox" id="sandbox-share" name="sharePdf" value="yes"${sharePdf ? ' checked' : ''}> Allow invoice PDF sharing</label>
+    + form(browser, 'approve', 'Approve AlgaPay access', `<input type="hidden" name="merchant" value="${escapeHtml(hosted.merchant.merchant_id)}">
+      <input type="hidden" name="review" value="${hosted.reviewId}"><fieldset><legend>Consent</legend>
+      <label><input type="checkbox" id="sandbox-share" name="sharePdf" value="yes"${hosted.sharePdfIntent ? ' checked' : ''}> Allow invoice PDF sharing</label>
       <label><input type="checkbox" id="sandbox-terms" name="terms" value="${HOSTED_TERMS.version}"
         ${invalid ? 'aria-invalid="true" aria-describedby="terms-error" autofocus' : ''}> Accept sandbox terms</label>
       ${invalid ? '<p id="terms-error" role="alert">Accept the sandbox terms to approve access.</p>' : ''}
       </fieldset>`)
     + form(browser, 'change-business', 'Change business') + form(browser, 'switch-account', 'Switch account') + cancel,
-    invalid ? 422 : 200);
+    invalid || error === 'review' ? 422 : 200);
+}
+
+function clearReview(hosted: HostedOnboarding): void {
+  hosted.merchant = null;
+  delete hosted.reviewId;
+  delete hosted.sharePdfIntent;
+}
+
+function matchesReview(hosted: HostedOnboarding, body: Record<string, unknown>): boolean {
+  return !!hosted.reviewId && body.review === hosted.reviewId && body.merchant === hosted.merchant?.merchant_id;
 }
 
 function apply(
   core: AlgaPayEmulatorCore, record: OnboardingRecord, browser: string, body: Record<string, unknown>,
-): 'business' | 'consent' | 'provider' | undefined {
+): 'business' | 'consent' | 'provider' | 'review' | undefined {
   const hosted = record.hosted!;
   if (hosted.consent) {
     const result = { 'provider-ready': 'ready', 'provider-review': 'review', 'provider-restricted': 'restricted' } as const;
@@ -174,13 +186,14 @@ function apply(
     case 'switch-account':
       hosted.identity = null;
       hosted.identityVerified = false;
-      hosted.merchant = null;
+      delete hosted.draftMerchant;
+      clearReview(hosted);
       break;
     case 'verify-identity':
       if (hosted.identity) hosted.identityVerified = true;
       break;
     case 'change-business':
-      hosted.merchant = null;
+      clearReview(hosted);
       break;
     case 'confirm-business': {
       if (!hosted.identityVerified || hosted.merchant) break;
@@ -188,11 +201,13 @@ function apply(
         : typeof body.business === 'string' ? body.business.trim() : '';
       if (!name || name.length > 100) return 'business';
       core.selectHostedMerchant(record, name);
+      hosted.reviewId = randomUUID();
       break;
     }
     case 'approve':
       if (hosted.merchant) {
-        if (body.terms !== HOSTED_TERMS.version || body.merchant !== hosted.merchant.merchant_id) return 'consent';
+        if (!matchesReview(hosted, body)) return 'review';
+        if (body.terms !== HOSTED_TERMS.version) return 'consent';
         core.approveHostedOnboarding(record, body.sharePdf === 'yes');
       }
   }
@@ -222,7 +237,7 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
     const record = core.environment !== 'sandbox' ? undefined : isRecoverySession
       ? core.onboardings.get(token)
       : uuid.test(token) ? [...core.onboardings.values()].find(item => isConsole
-        ? item.hosted?.consoleKey === token && item.status === 'exchanged'
+        ? item.hosted?.consoleKey === token && item.hosted.consent
         : (item.hosted || item.recovery) && item.approval_url === origin.origin + path) : undefined;
     const source = record?.recovery ? core.hostedRecoverySource(record) : record;
     const hosted = source?.hosted;
@@ -230,6 +245,7 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
     const cookie = browserCookie(req, cookieName);
     if (!record || !source || !hosted || (isRecoverySession && !record.recovery) ||
       (!record.recovery && hosted.browser && hosted.browser !== cookie)
+      || (!isConsole && !isRecoverySession && record.status === 'exchanged')
       || record.status === 'abandoned'
       || (record.status !== 'pending_approval' && !hosted.consent)
       || (record.status !== 'exchanged' && core.now().getTime() >= Date.parse(record.expires_at))) {
@@ -240,6 +256,11 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
     const connection = hosted.connectionId ? core.scopes.get(hosted.connectionId)?.connection : undefined;
     if (connection?.status === 'revoked') {
       page(res, 'This connection is disconnected', '', `<p>${recovery}</p>`, 410);
+      return;
+    }
+    const statusPath = '/sandbox/merchant/' + hosted.consoleKey;
+    if (hosted.consent && !record.recovery && !isConsole && req.method === 'GET') {
+      res.redirect(303, statusPath);
       return;
     }
     if (record.recovery) {
@@ -271,8 +292,12 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
       page(res, 'Reopen this approval', '', '<p>Reload the approval page in the original browser and try again.</p>', 403);
       return;
     }
+    if (!hosted.consent && req.method === 'POST' && req.body?.action === 'approve' && matchesReview(hosted, req.body)) {
+      hosted.sharePdfIntent = req.body.sharePdf === 'yes';
+    }
     if (!hosted.consent && hosted.merchant && (req.method === 'GET' || req.body?.action === 'approve')
-      && core.consumeOperationFault('hosted-review')) {
+      && (core.consumeOperationFault('hosted-review') || core.consumeOperationFault('hosted-pricing')
+        || core.consumeOperationFault('hosted-terms'))) {
       page(res, 'Review is temporarily unavailable', 'Approval',
         `<p role="alert">AlgaPay could not load the terms or pricing. Your business selection is saved.</p>
         <a id="sandbox-review-retry" class="action" href="${path}">Retry review</a>`
@@ -284,9 +309,10 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
       const error = apply(core, source, cookie!, req.body);
       if (error) {
         render(res, path, cookie!, hosted, false, error,
-          typeof req.body.business === 'string' ? req.body.business.slice(0, 100) : '', req.body.sharePdf === 'yes');
+          typeof req.body.business === 'string' ? req.body.business.slice(0, 100) : '');
       } else {
-        res.redirect(303, path);
+        // Leave the single-use approval URL before Billing can consume it.
+        res.redirect(303, hosted.consent && !record.recovery ? statusPath : path);
       }
       return;
     }
@@ -294,14 +320,14 @@ export function wireHostedOnboarding(router: Router, core: AlgaPayEmulatorCore):
     if (!cookie) res.cookie(cookieName, browser, {
       path: '/', sameSite: 'lax', httpOnly: true, secure: origin.protocol === 'https:',
     });
-    const provider = req.query.provider === '1';
+    const provider = !!hosted.consent && req.query.provider === '1';
     const now = core.now().getTime();
     let session = hosted.providerSession;
     if (provider && (!session || session.expiresAt <= now || (isRecoverySession && session.owner !== browser))) {
       core.startHostedProvider(source, browser);
       session = hosted.providerSession;
     }
-    render(res, path, browser, hosted, provider, undefined, undefined, false,
+    render(res, path, browser, hosted, provider, undefined, undefined,
       session?.owner === browser && session.expiresAt > now ? session.id : undefined);
   }
 

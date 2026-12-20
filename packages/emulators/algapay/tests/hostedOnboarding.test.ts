@@ -39,11 +39,16 @@ async function start() {
   const initial = await fetch(url);
   const cookie = initial.headers.get('set-cookie')!.split(';')[0];
   const browser = cookie.split('=')[1];
-  const get = (suffix = '') => fetch(url + suffix, { headers: { cookie } });
-  const post = (action: string, input: Record<string, string> = {}) => fetch(url, {
-    method: 'POST', headers: { cookie }, redirect: 'manual',
-    body: new URLSearchParams({ browser, action, ...input }),
-  });
+  let current = url;
+  const get = (suffix = '') => fetch(current + suffix, { headers: { cookie } });
+  const post = async (action: string, input: Record<string, string> = {}) => {
+    const response = await fetch(current, {
+      method: 'POST', headers: { cookie }, redirect: 'manual',
+      body: new URLSearchParams({ browser, action, ...input }),
+    });
+    if (response.status === 303) current = new URL(response.headers.get('location')!, current).href;
+    return response;
+  };
   const exchange = () => client().exchangeConnection({ poll_handle: started.poll_handle });
   const providerSession = async () => hiddenSession(await (await get('?provider=1')).text());
   return { initial, started, url, cookie, get, post, exchange, providerSession };
@@ -59,9 +64,15 @@ async function review(flow: Awaited<ReturnType<typeof start>>, name?: string) {
   await flow.post(name ? 'create-account' : 'sign-in');
   await flow.post('verify-identity');
   await flow.post('confirm-business', name ? { business: name } : {});
-  const merchant = (await (await flow.get()).text()).match(/name="merchant" value="([^"]+)"/)?.[1];
+  return selection(await (await flow.get()).text());
+}
+
+function selection(html: string) {
+  const review = html.match(/name="review" value="([^"]+)"/)?.[1];
+  expect(review).toBeTruthy();
+  const merchant = html.match(/name="merchant" value="([^"]+)"/)?.[1];
   expect(merchant).toBeTruthy();
-  return { merchant: merchant!, terms: HOSTED_TERMS.version };
+  return { review: review!, merchant: merchant!, terms: HOSTED_TERMS.version };
 }
 
 it('formats hosted fees in the preferred supported language and keeps the merchant currency', async () => {
@@ -131,8 +142,17 @@ it('T003 rejects expired, cancelled, consumed and mismatched approval attempts',
   expect((await fetch(fresh.url)).status).toBe(410);
   expect((await fresh.exchange()).status).toBe('pending_approval');
   await fresh.post('approve', approval);
-  await fresh.exchange();
+  const linked = await fresh.exchange();
+  if (linked.status !== 'approved') throw new Error('Expected an approved connection.');
   expect((await fetch(fresh.url)).status).toBe(410);
+  const statusUrl = origin + new URL(linked.connection.console_url!).pathname;
+  for (const elapsed of ['1s', '31m']) {
+    host.clock.advance(elapsed);
+    expect((await fetch(fresh.url, { headers: { cookie: fresh.cookie } })).status).toBe(410);
+    expect((await fresh.get()).url).toBe(statusUrl);
+    expect(await (await fresh.get()).text()).toContain('Authorized Sandbox IT');
+    expect((await fetch(statusUrl)).status).toBe(410);
+  }
   expect(core.scopes.size).toBe(1);
 });
 
@@ -140,12 +160,17 @@ it('T004 requires current terms and pricing before approval and honors optional 
   const flow = await start();
   const approval = await review(flow, 'Consent Sandbox IT');
   expect((await flow.post('approve', { ...approval, terms: '' })).status).toBe(422);
-  core.armOperationFault({ operation: 'hosted-review', status: 503, remaining: 1 });
-  const unavailable = await flow.post('approve', approval);
-  expect(unavailable.status).toBe(503);
-  expect(await unavailable.text()).toContain('Your business selection is saved');
-  expect((await flow.exchange()).status).toBe('pending_approval');
-  expect(await (await flow.get()).text()).toContain('Consent Sandbox IT');
+  for (const operation of ['hosted-review', 'hosted-pricing', 'hosted-terms']) {
+    core.armOperationFault({ operation, status: 503, remaining: 1 });
+    const unavailable = await flow.post('approve', { ...approval, sharePdf: 'yes' });
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.text()).toContain('Your business selection is saved');
+    expect((await flow.exchange()).status).toBe('pending_approval');
+    const retry = await (await flow.get()).text();
+    expect(retry).toContain('Consent Sandbox IT');
+    expect(retry).toMatch(/id="sandbox-share"[^>]* checked/);
+    expect(retry).not.toMatch(/id="sandbox-terms"[^>]* checked/);
+  }
   await flow.post('approve', approval);
   expect(await flow.exchange()).toMatchObject({ connection: { enabled_capabilities: { pdf_transfer: false } } });
 
@@ -153,6 +178,36 @@ it('T004 requires current terms and pricing before approval and honors optional 
   const otherApproval = await review(optional, 'PDF Sandbox IT');
   await optional.post('approve', { ...otherApproval, sharePdf: 'yes' });
   expect(await optional.exchange()).toMatchObject({ connection: { enabled_capabilities: { pdf_transfer: true } } });
+});
+
+it('T004 scopes retry input and consent to the current business review', async () => {
+  const flow = await start();
+  const prior = await review(flow, 'First Draft');
+  await flow.post('approve', { ...prior, terms: '', sharePdf: 'yes' });
+  await flow.post('change-business');
+  expect(await (await flow.get()).text()).toContain('First Draft');
+  await flow.post('confirm-business', { business: 'Second Draft' });
+  const revised = selection(await (await flow.get()).text());
+  expect(revised.merchant).toBe(prior.merchant);
+  expect(revised.review).not.toBe(prior.review);
+  const stale = await flow.post('approve', { ...prior, sharePdf: 'yes' });
+  expect(stale.status).toBe(422);
+  expect(await stale.text()).not.toMatch(/id="sandbox-share"[^>]* checked/);
+  expect((await flow.exchange()).status).toBe('pending_approval');
+
+  await flow.post('approve', { ...revised, terms: '', sharePdf: 'yes' });
+  await flow.post('switch-account');
+  await flow.post('create-account');
+  await flow.post('verify-identity');
+  expect(await (await flow.get()).text()).not.toContain('Second Draft');
+  await flow.post('confirm-business', { business: 'Other Business' });
+  const current = await (await flow.get()).text();
+  expect(selection(current).merchant).not.toBe(prior.merchant);
+  expect(current).not.toMatch(/id="sandbox-share"[^>]* checked/);
+  await flow.post('approve', selection(current));
+  expect(await flow.exchange()).toMatchObject({ connection: {
+    merchant: { display_name: 'Other Business' }, enabled_capabilities: { pdf_transfer: false },
+  } });
 });
 
 it('T005 opens single-use hosted recovery and rejects stale, expired and unauthorized requests', async () => {

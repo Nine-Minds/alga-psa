@@ -81,7 +81,7 @@ async function openHostedApproval(approvalUrl: string) {
   const response = await fetch(entry, { redirect: 'manual' });
   const cookie = response.headers.get('set-cookie')!.split(';')[0];
   const location = response.headers.get('location');
-  const url = location ? new URL(location, entry) : entry;
+  let url = location ? new URL(location, entry) : entry;
   const page = (suffix = url.search) => fetch(url.origin + url.pathname + suffix, {
     headers: { cookie },
   }).then(r => r.text());
@@ -91,6 +91,14 @@ async function openHostedApproval(approvalUrl: string) {
       body: new URLSearchParams({ browser: cookie.split('=')[1], action, ...fields }),
     });
     expect(result.status).toBe(303);
+    url = new URL(result.headers.get('location')!, url);
+  };
+  const approve = async () => {
+    const html = await page();
+    const merchant = html.match(/name="merchant" value="([^"]+)"/)?.[1];
+    const review = html.match(/name="review" value="([^"]+)"/)?.[1];
+    if (!merchant || !review) throw new Error('Expected a hosted review.');
+    await post('approve', { merchant, review, terms: HOSTED_TERMS.version });
   };
   const session = async () => (await page('?provider=1')).match(/name="providerSession" value="([^"]+)"/)?.[1];
   const continueToProvider = async () => {
@@ -99,7 +107,7 @@ async function openHostedApproval(approvalUrl: string) {
     if (!href) throw new Error('Expected a provider retry link.');
     return fetch(new URL(href, url), { headers: { cookie } }).then(response => response.text());
   };
-  return { page, post, session, continueToProvider };
+  return { page, post, approve, session, continueToProvider };
 }
 
 beforeAll(async () => {
@@ -143,9 +151,7 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
     await original.post('create-account');
     await original.post('verify-identity');
     await original.post('confirm-business', { business: 'Billing Sandbox IT' });
-    const merchant = (await original.page()).match(/name="merchant" value="([^"]+)"/)?.[1];
-    expect(merchant).toBeTruthy();
-    await original.post('approve', { merchant: merchant!, terms: HOSTED_TERMS.version });
+    await original.approve();
     const interrupted = await original.session();
     expect(interrupted).toBeTruthy();
 
@@ -220,9 +226,7 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
     await browser.post('create-account');
     await browser.post('verify-identity');
     await browser.post('confirm-business', { business: 'First Exchange Sandbox' });
-    const merchant = (await browser.page()).match(/name="merchant" value="([^"]+)"/)?.[1];
-    expect(merchant).toBeTruthy();
-    await browser.post('approve', { merchant: merchant!, terms: HOSTED_TERMS.version });
+    await browser.approve();
 
     const unrelatedClient = new AlgaPayClient({ environment: 'sandbox', baseUrl: apiBaseUrl });
     const unrelated = { poll_handle: handle, exchange_verifier: 'a'.repeat(43) };

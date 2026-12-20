@@ -194,6 +194,8 @@ export interface HostedOnboarding {
   identityVerified: boolean;
   merchant: MerchantSummary | null;
   draftMerchant?: MerchantSummary;
+  reviewId?: string;
+  sharePdfIntent?: boolean;
   consent: ConnectionCurrent['active_terms_reference'] | null;
   verification: HostedVerification;
   connectionId: string | null;
