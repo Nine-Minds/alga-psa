@@ -29,6 +29,7 @@ import { MspAssetAudits } from '../assets/MspAssetAudits';
 import ClientAssets from './MspClientAssets';
 import MspClientTickets from './MspClientTickets';
 import MspContactTickets from './MspContactTickets';
+import QuickViewLocationEquipment from './MspQuickViewLocationEquipment';
 import {
   getProjectClientQuickView,
   getProjectClientQuickViewContacts,
@@ -232,6 +233,7 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
       loadClientQuickViewContacts: getProjectClientQuickViewContacts,
       updateClientQuickView: updateProjectClientQuickView,
       loadClientQuickViewLocations: getProjectClientLocationsQuickView,
+      renderQuickViewLocationEquipment: (props) => <QuickViewLocationEquipment {...props} />,
       updateClientQuickViewLocation: updateProjectClientLocationQuickView,
       mutateClientQuickViewLocation: mutateProjectClientLocationQuickView,
       renderQuickAddTicket,

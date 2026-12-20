@@ -60,6 +60,28 @@ vi.mock('./MspClientAssets', () => ({ default: () => null }));
 vi.mock('./MspClientTickets', () => ({ default: () => null }));
 vi.mock('./MspContactTickets', () => ({ default: () => null }));
 
+// Isolate the server-action and feature boundaries unused by the hour-blocks probe.
+vi.mock('../tickets/renderQuickAddAssetPicker', () => ({ renderQuickAddAssetPicker: () => null }));
+vi.mock('../tickets/MspRecurringTickets', () => ({ MspRecurringTicketsClientSection: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/reports/SpendByBillingProfileReport', () => ({
+  SpendByBillingProfileReport: () => null,
+}));
+vi.mock('@alga-psa/billing/components/billing-dashboard/UnresolvedChargeReview', () => ({
+  UnresolvedChargeReview: () => null,
+}));
+vi.mock('@alga-psa/projects/actions/projectActions', () => ({
+  getProjectClientQuickView: vi.fn(),
+  getProjectClientQuickViewContacts: vi.fn(),
+  getProjectClientLocationsQuickView: vi.fn(),
+  updateProjectClientQuickView: vi.fn(),
+  updateProjectClientLocationQuickView: vi.fn(),
+  mutateProjectClientLocationQuickView: vi.fn(),
+}));
+vi.mock('@alga-psa/assets/actions/softwareActions', () => ({ getClientSoftwareSummary: vi.fn() }));
+vi.mock('@alga-psa/assets/actions/assetAuditActions', () => ({ hasAssetAuditReadAccess: vi.fn() }));
+vi.mock('@alga-psa/assets/components/equipment/HolderEquipmentSection', () => ({ HolderEquipmentSection: () => null }));
+vi.mock('../assets/MspAssetAudits', () => ({ MspAssetAudits: () => null }));
+
 const { MspClientCrossFeatureProvider } = await import('./MspClientCrossFeatureProvider');
 const { useClientCrossFeature } = await import('@alga-psa/clients/context/ClientCrossFeatureContext');
 

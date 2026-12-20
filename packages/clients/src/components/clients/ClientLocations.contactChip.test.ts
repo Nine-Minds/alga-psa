@@ -17,7 +17,7 @@ describe('ClientLocations contact chip', () => {
 
   it('only reads and renders the contacts when the caller asks for them', () => {
     expect(source).toContain('showContacts = true');
-    expect(source).toMatch(/if \(showContacts && !loadAuthorizedLocations\) \{\s*const fetchedContacts = await getClientLocationContacts\(clientId\);/);
+    expect(source).toMatch(/if \(loadAuthorizedLocations\)[\s\S]*?else if \(showContacts\) \{\s*const fetchedContacts = await getClientLocationContacts\(clientId\);/);
     expect(source).toContain('setContactsByLocation({});');
     expect((source.match(/contacts=\{contactsByLocation\[location\.location_id\] \?\? \[\]\}/g) ?? []).length).toBe(2);
     // When contacts are disabled, the guarded load leaves the chip inputs empty.

@@ -9,6 +9,8 @@ import type {
   IClient,
   IClientLocation,
   ClientLocationView,
+  ClientLocationContact,
+  HolderEquipmentResult,
   ClientQuickViewAccess,
   ClientLocationMutation,
   IClientWithLocation,
@@ -38,7 +40,7 @@ import { getClientById } from '@alga-psa/clients/actions/queryActions';
 import { updateClient } from '@alga-psa/clients/actions/clientActions';
 // eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- preserve location write semantics after applying this drawer's source and field authorization
 import { createClientLocation, deleteClientLocation, setDefaultClientLocation, updateClientLocation } from '@alga-psa/clients/actions/clientLocationActions';
-import { withAuth } from '@alga-psa/auth';
+import { withAuth, withOptionalAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { validateArray, validateData } from '@alga-psa/validation';
 import { createTenantKnex, tenantDb, withTransaction, registerAfterCommit } from '@alga-psa/db';
@@ -75,6 +77,9 @@ import { createClientAccessDecider, createContactReadDecider } from '@alga-psa/a
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
 import { isReadFieldHidden, isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
+import { authorizeReadableAssets, createAssetReadContext } from '@alga-psa/authorization/assetReadAuthorization';
+import { isFieldHiddenByRedaction } from '@alga-psa/authorization/redaction';
+import { loadHolderEquipment } from '@alga-psa/shared/models/holderEquipmentModel';
 import { projectFamilyRows } from '../lib/projectFamilyProjection';
 import type { ClientPickerOption } from '@alga-psa/ui/components/ClientPicker';
 
@@ -540,6 +545,8 @@ export const getAllClientsForProjects = withAuth(async (user, { tenant }): Promi
   }));
 });
 
+class QuickViewAccessDenied extends Error {}
+
 /** Detailed client hydration for the Projects quick view. Picker fields are never used as a detail fallback. */
 export const getProjectClientQuickView = withAuth(async (
   user,
@@ -549,10 +556,10 @@ export const getProjectClientQuickView = withAuth(async (
 ): Promise<IClientWithLocation | null> => {
   const { knex } = await createTenantKnex();
   if (!await hasPermission(user, 'client', 'read', knex)) {
-    throw new Error('Permission denied: Cannot read clients');
+    throw new QuickViewAccessDenied('Permission denied: Cannot read clients');
   }
   if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
-    throw new Error('Permission denied: Cannot read project');
+    throw new QuickViewAccessDenied('Permission denied: Cannot read project');
   }
 
   const decision = await withTransaction(knex, (trx: Knex.Transaction) =>
@@ -685,6 +692,132 @@ async function loadQuickViewContacts(
   return options.filter((option) => option !== null);
 }
 
+function isLocationResourceFieldHidden(fields: readonly string[], resource: 'contacts' | 'equipment') {
+  return isFieldHiddenByRedaction(fields, [
+    resource, `client_locations.${resource}`, `location_${resource}`, `clients.location_${resource}`,
+  ], false);
+}
+
+async function loadQuickViewLocationContacts(
+  trx: Knex.Transaction, tenant: string, user: IUserWithRoles, clientId: string,
+  locationIds: string[], fields: readonly string[],
+): Promise<Map<string, ClientLocationContact[]>> {
+  const contacts = new Map<string, ClientLocationContact[]>();
+  if (!locationIds.length || !isMspPrincipalUserType(user.user_type) || isLocationResourceFieldHidden(fields, 'contacts')
+    || !await hasPermission(user, 'contact', 'read', trx)) return contacts;
+
+  const db = tenantDb(trx, tenant);
+  const query = db.table('contact_locations as cl')
+    .where('contacts.client_id', clientId)
+    .whereIn('cl.location_id', locationIds)
+    .select<Array<ClientLocationContact & { location_id: string; client_id: string }>>(
+      'cl.location_id', 'cl.is_primary', 'contacts.contact_name_id', 'contacts.full_name', 'contacts.client_id',
+    )
+    .orderBy('contacts.full_name', 'asc');
+  db.tenantJoin(query, 'contacts', 'contacts.contact_name_id', 'cl.contact_name_id');
+  const scope = await createClientScopeContext(trx, tenant, user);
+  (await scope.narrowing('contact', 'contacts')).apply(query);
+
+  const rows = await query;
+  const decide = await createContactReadDecider(trx, tenant, user);
+  const decisions = await Promise.all(rows.map(decide));
+  rows.forEach((row, index) => {
+    const decision = decisions[index];
+    const redactions = [...fields, ...decision.redactedFields];
+    if (!decision.allowed || isContactIdentityHidden(redactions)
+      || isReadFieldHidden(redactions, [
+        'contact_locations', 'client_locations.contacts', 'contact_locations.location_id', 'contact_locations.contact_name_id',
+        'client_locations.contacts.contact_name_id', 'client_locations.contacts.full_name',
+      ], false)) return;
+    const list = contacts.get(row.location_id) ?? [];
+    list.push({
+      contact_name_id: row.contact_name_id,
+      full_name: row.full_name,
+      is_primary: isReadFieldHidden(redactions, [
+        'is_primary', 'contact_locations.is_primary', 'client_locations.contacts.is_primary',
+      ]) ? null : Boolean(row.is_primary),
+    });
+    contacts.set(row.location_id, list);
+  });
+  return contacts;
+}
+
+async function canReadQuickViewEquipment(trx: Knex.Transaction, user: IUserWithRoles, fields: readonly string[]) {
+  return isMspPrincipalUserType(user.user_type) && !isLocationResourceFieldHidden(fields, 'equipment')
+    && await hasPermission(user, 'asset', 'read', trx);
+}
+
+/** Equipment requests recheck the same source and location used to render the card. */
+export const getProjectClientLocationEquipment = withAuth(async (
+  user, { tenant }, clientId: string, locationId: string, sourceProjectId?: string,
+): Promise<HolderEquipmentResult | ActionPermissionError> => {
+  const { knex } = await createTenantKnex();
+  const denied = () => permissionError('Permission denied: Cannot read location equipment');
+  if (!await hasPermission(user, 'client', 'read', knex)
+    || (sourceProjectId && !await hasPermission(user, 'project', 'read', knex))) return denied();
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const fields = await authorizeProjectClientQuickView(trx, tenant, user, clientId, sourceProjectId)
+      .catch((error: unknown) => {
+        if (error instanceof QuickViewAccessDenied) return null;
+        throw error;
+      });
+    if (!fields || isClientLocationResourceHidden(fields)
+      || !await canReadQuickViewEquipment(trx, user, fields)) return denied();
+
+    const location = await tenantDb(trx, tenant).table<IClientLocation>('client_locations')
+      .where({ location_id: locationId, client_id: clientId, is_active: true }).first('location_id');
+    if (!location) return denied();
+
+    const assetContext = await createAssetReadContext(trx, tenant, user);
+    const equipment = await loadHolderEquipment(trx, tenant, 'location', locationId, {
+      filterReadableAssets: async (candidates) => {
+        const readable = await authorizeReadableAssets(trx, tenant, assetContext,
+          candidates.filter((asset) => asset.client_id === clientId));
+        return readable.flatMap(({ asset, redactedFields }) => {
+          const redactions = [...fields, ...redactedFields];
+          const hidden = (field: string) => isRecordFieldHidden('asset', field, redactions);
+          if (hidden('asset_id') || hidden('client_id')
+            || isRecordFieldHidden('asset', 'holder', redactedFields)
+            || isRecordFieldHidden('asset', 'physical_location', redactedFields)) return [];
+          // Project before traversal, so a parent display value cannot bypass masking via its children.
+          return [{
+            ...asset,
+            ...(hidden('name') || hidden('asset_name') ? { asset_name: null } : {}),
+            ...(hidden('asset_tag') ? { asset_tag: null } : {}),
+            ...(hidden('asset_type') ? { asset_type: null } : {}),
+            ...(hidden('serial_number') ? { serial_number: null } : {}),
+            ...(hidden('status') || hidden('asset_status') ? { asset_status: null } : {}),
+            ...(hidden('client_name') || isClientQuickViewFieldHidden(fields, 'client_name') ? { client_name: null } : {}),
+            ...(hidden('checkout_note') ? { checkout_note: null } : {}),
+            ...(hidden('expected_checkin_at') ? { expected_checkin_at: null } : {}),
+          }];
+        });
+      },
+    });
+    const holderName = isClientLocationFieldHidden(fields, 'location_name') ? '' : equipment.holder.holder_name;
+    const licenseSeats = equipment.license_seats.filter((seat) => seat.client_id === null || seat.client_id === clientId);
+    return {
+      ...equipment,
+      holder: {
+        ...equipment.holder,
+        holder_name: holderName,
+        client_name: isClientQuickViewFieldHidden(fields, 'client_name') ? null : equipment.holder.client_name,
+        email: isClientLocationFieldHidden(fields, 'email') ? null : equipment.holder.email,
+        location_address: isClientQuickViewFieldHidden(fields, 'location_address')
+          || ['address_line1', 'address_line2', 'address_line3', 'city', 'state_province',
+            'postal_code', 'country_name', 'country_code'].some((field) => isClientLocationFieldHidden(fields, field))
+          ? null : equipment.holder.location_address,
+      },
+      assets: equipment.assets.map((asset) => ({
+        ...asset, holder_name: asset.holder_kind === 'location' ? holderName || null : asset.holder_name,
+      })),
+      license_seats: licenseSeats,
+      summary: { ...equipment.summary, license_seat_count: licenseSeats.length },
+    };
+  });
+});
+
 /** Load drawer locations only after rechecking its client and optional project authorization. */
 export const getProjectClientLocationsQuickView = withAuth(async (
   user,
@@ -712,13 +845,22 @@ export const getProjectClientLocationsQuickView = withAuth(async (
       .orderBy('is_default', 'desc')
       .orderBy('location_name', 'asc');
 
+    const [contacts, canReadEquipment] = await Promise.all([
+      loadQuickViewLocationContacts(trx, tenant, user, clientId, locations.map((location) => location.location_id), redactedFields),
+      canReadQuickViewEquipment(trx, user, redactedFields),
+    ]);
+
     return locations.map((location) => {
       const hiddenFields = Object.keys(location).filter((field) => isClientLocationFieldHidden(redactedFields, field));
       const masked: Record<string, unknown> = { ...location };
       for (const field of hiddenFields) {
         masked[field] = null;
       }
-      return { ...masked, redactedFields: hiddenFields } as ClientLocationView;
+      return {
+        ...masked,
+        redactedFields: hiddenFields,
+        quickViewResources: { contacts: contacts.get(location.location_id) ?? [], canReadEquipment },
+      } as ClientLocationView;
     });
   });
 });
@@ -823,22 +965,24 @@ export const mutateProjectClientLocationQuickView = withAuth(async (
 });
 
 /** Save only changed fields, keeping redacted database values server-side and returning a masked row. */
-export const updateProjectClientQuickView = withAuth(async (
+export const updateProjectClientQuickView = withOptionalAuth(async (
   user,
-  { tenant },
+  context,
   clientId: string,
   updateData: Partial<Omit<IClient, 'account_manager_full_name'>>,
   sourceProjectId?: string,
-): Promise<IClientWithLocation | IClient | ActionMessageError | ActionPermissionError | null> => {
+): Promise<IClientWithLocation | ActionMessageError | ActionPermissionError | null> => {
+  if (!user || !context) return permissionError('Sign in to save client details.');
+  const { tenant } = context;
   const { knex } = await createTenantKnex();
   if (!await hasPermission(user, 'client', 'read', knex)) {
-    throw new Error('Permission denied: Cannot read clients');
+    return permissionError('Permission denied: Cannot read clients');
   }
   if (!await hasPermission(user, 'client', 'update', knex)) {
-    throw new Error('Permission denied: Cannot update clients');
+    return permissionError('Permission denied: Cannot update clients');
   }
   if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
-    throw new Error('Permission denied: Cannot read project');
+    return permissionError('Permission denied: Cannot read project');
   }
 
   const authorized = await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -848,7 +992,7 @@ export const updateProjectClientQuickView = withAuth(async (
     if (!redactedFields) return null;
     const canUpdate = await createClientAccessDecider(trx, tenant, user as IUserWithRoles, 'update');
     const update = await canUpdate({ client_id: clientId });
-    if (!update.allowed) throw new Error('Permission denied: Cannot update clients');
+    if (!update.allowed) throw new QuickViewAccessDenied('Permission denied: Cannot update clients');
     const fields = [...redactedFields, ...update.redactedFields];
     const current = await tenantScopedTable(trx, 'clients', tenant)
       .where({ client_id: clientId })
@@ -863,26 +1007,34 @@ export const updateProjectClientQuickView = withAuth(async (
       const stored = current.properties ?? {};
       const properties = filterQuickViewProperties(updateData.properties, stored, fields);
       delete properties.primary_contact_name;
-      const requested = properties.primary_contact_id;
+      const requested = updateData.properties.primary_contact_id;
       delete properties.primary_contact_id;
-      if (typeof requested === 'string') {
-        const saved = typeof stored.primary_contact_id === 'string' ? stored.primary_contact_id : '';
-        const ids = [...new Set([saved, requested].filter(Boolean))];
-        const contacts = await loadQuickViewContacts(trx, tenant, user as IUserWithRoles, clientId, fields, ids);
-        const selected = contacts.find((contact) => contact.contact_name_id === requested);
-        if (await hasPermission(user, 'contact', 'read', trx)
-          && !PRIMARY_CONTACT_FIELDS.some((field) => isClientQuickViewFieldHidden(fields, field))
-          && (!saved || contacts.some((contact) => contact.contact_name_id === saved))
-          && (!requested || selected)) {
-          properties.primary_contact_id = requested;
-          properties.primary_contact_name = selected?.full_name ?? '';
+      // An omitted or unchanged assignment never depends on the old contact still being active.
+      if (Object.hasOwn(updateData.properties, 'primary_contact_id') && requested !== stored.primary_contact_id) {
+        if (typeof requested !== 'string'
+          || PRIMARY_CONTACT_FIELDS.some((field) => isClientQuickViewFieldHidden(fields, field))
+          || !await hasPermission(user, 'contact', 'read', trx)) {
+          return { invalidContact: true } as const;
         }
+        const storedContact = typeof stored.primary_contact_id === 'string' ? stored.primary_contact_id : '';
+        const contactToValidate = requested || storedContact;
+        const [selected] = contactToValidate
+          ? await loadQuickViewContacts(trx, tenant, user, clientId, fields, [contactToValidate])
+          : [];
+        if (contactToValidate && !selected) return { invalidContact: true } as const;
+        properties.primary_contact_id = requested;
+        properties.primary_contact_name = requested ? selected?.full_name ?? '' : '';
       }
       if (Object.keys(properties).length) safePatch.properties = properties;
     }
     return { redactedFields: fields, billingFields: current, safePatch };
+  }).catch((error: unknown) => {
+    if (error instanceof QuickViewAccessDenied) return error;
+    throw error;
   });
   if (!authorized) return null;
+  if (authorized instanceof QuickViewAccessDenied) return permissionError(authorized.message);
+  if ('invalidContact' in authorized) return actionError('Select an active contact you can access for this client.');
 
   const { safePatch } = authorized;
   for (const field of Object.keys(safePatch)) {
@@ -907,7 +1059,10 @@ export const updateProjectClientQuickView = withAuth(async (
 
   // Reload through the read boundary: neither the mutation's full row nor hidden
   // fields from it become part of this browser action response.
-  return getProjectClientQuickView(clientId, sourceProjectId);
+  return getProjectClientQuickView(clientId, sourceProjectId).catch((error: unknown) => {
+    if (error instanceof QuickViewAccessDenied) return permissionError(error.message);
+    throw error;
+  });
 });
 
 async function authorizeProjectClientQuickView(
@@ -923,7 +1078,7 @@ async function authorizeProjectClientQuickView(
   if (sourceProjectId) {
     const project = await loadAuthorizedProjectRow(trx, tenant, user, sourceProjectId);
     if (!project || project.client_id !== clientId || !project.client_name) {
-      throw new Error('Permission denied: Cannot read project client');
+      throw new QuickViewAccessDenied('Permission denied: Cannot read project client');
     }
   }
 
@@ -934,7 +1089,7 @@ async function authorizeProjectClientQuickView(
   const decide = await createClientReadDecider(trx, tenant, user);
   const result = await decide(identity);
   if (!result.allowed || isClientQuickViewFieldHidden(result.redactedFields, 'client_id')) {
-    throw new Error('Permission denied: Cannot read clients');
+    throw new QuickViewAccessDenied('Permission denied: Cannot read clients');
   }
   return result.redactedFields;
 }

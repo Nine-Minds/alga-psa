@@ -37,6 +37,16 @@ vi.mock('../AssetDetailDrawerClient', () => ({
   AssetDetailDrawerClient: ({ isOpen, selectedAssetId }: any) =>
     isOpen ? <div data-testid="asset-drawer">{selectedAssetId}</div> : null,
 }));
+vi.mock('./HolderEquipmentSheet', () => ({
+  HolderEquipmentSheet: ({ equipment }: { equipment: HolderEquipmentResult }) => (
+    <output data-testid="scoped-sheet">{equipment.assets[0]?.asset_name}</output>
+  ),
+}));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  Dialog: ({ children }: { children: React.ReactNode }) => <div role="dialog">{children}</div>,
+  DialogContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }));
@@ -301,6 +311,20 @@ describe('HolderEquipmentSection', () => {
 
     expect(await screen.findByText('You do not have permission to view held equipment.')).toBeInTheDocument();
     expect(document.getElementById('loc-eq-print-sheet-link')).toBeNull();
+  });
+
+  it('renders equipment from a scoped loader without calling the generic holder read', async () => {
+    const load = vi.fn(async () => sampleEquipment());
+    renderFresh(
+      <HolderEquipmentSection holderKind="location" holderId={CONTACT_UUID} variant="embedded"
+        scopedSource={{ key: 'client-1/project-1', load }} />,
+    );
+    expect(await screen.findByText('ThinkPad X1 Carbon')).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(mockGetHolderEquipment).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: 'Print equipment sheet' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Print equipment sheet' }));
+    expect(screen.getByTestId('scoped-sheet')).toHaveTextContent('ThinkPad X1 Carbon');
   });
 
   it('flag on: held-asset rows render the shared holder chip for direct and via-asset holders', async () => {

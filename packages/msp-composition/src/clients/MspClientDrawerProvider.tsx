@@ -2,9 +2,8 @@
 
 import React, { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { useDrawer, ClientDrawerContext, type ClientDrawerOptions } from '@alga-psa/ui';
-import ClientQuickView from '@alga-psa/clients/components/clients/ClientQuickView';
 import { getProjectClientQuickView } from '@alga-psa/projects/actions/projectActions';
-import { MspClientCrossFeatureProvider } from './MspClientCrossFeatureProvider';
+import MspClientDrawerContent from './MspClientDrawerContent';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
@@ -26,7 +25,7 @@ export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
     try {
       const clientData = await getProjectClientQuickView(clientId, options?.projectId);
       if (currentRequestId !== requestId.current) return;
-      if (!clientData) {
+      if (!clientData || clientData.client_id !== clientId) {
         replaceDrawer(
           <div className="p-4 text-sm text-gray-600">{t('clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>,
           undefined,
@@ -35,17 +34,12 @@ export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
         return;
       }
       replaceDrawer(
-        <MspClientCrossFeatureProvider>
-          <ClientQuickView
-            key={clientData.client_id}
-            id="client-drawer-details"
-            client={clientData}
-            isInDrawer={true}
-            quickView={true}
-            sourceProjectId={options?.projectId}
-            initialPanel={options?.initialPanel}
-          />
-        </MspClientCrossFeatureProvider>,
+        <MspClientDrawerContent
+          key={JSON.stringify([clientId, options?.projectId])}
+          client={clientData}
+          sourceProjectId={options?.projectId}
+          initialPanel={options?.initialPanel}
+        />,
         undefined,
         '900px'
       );

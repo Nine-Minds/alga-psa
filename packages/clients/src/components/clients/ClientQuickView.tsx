@@ -105,7 +105,12 @@ interface ClientQuickViewProps {
   initialPanel?: 'locations';
 }
 
-export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
+export const ClientQuickView: React.FC<ClientQuickViewProps> = (props) => {
+  const clientId = props.clientId ?? props.client?.client_id;
+  return <ClientQuickViewContent key={JSON.stringify([clientId, props.sourceProjectId])} {...props} />;
+};
+
+function ClientQuickViewContent({
   clientId,
   client: initialClient,
   id = 'client-quick-view',
@@ -113,7 +118,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   onClose,
   initialPanel,
   sourceProjectId,
-}) => {
+}: ClientQuickViewProps) {
   const { t } = useTranslation('msp/clients');
   const router = useRouter();
   const drawer = useDrawer();
@@ -137,6 +142,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   const access = editedClient?.quickViewAccess;
   const [loading, setLoading] = useState(Boolean(resolvedClientId));
   const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [internalUsers, setInternalUsers] = useState<IUser[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
   const [defaultContactOptions, setDefaultContactOptions] = useState<IContact[]>([]);
@@ -213,7 +219,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         if (!loadClientQuickView) throw new Error('Secure client quick-view actions are unavailable');
         const data = await loadClientQuickView(resolvedClientId, sourceProjectId);
         if (cancelled) return;
-        if (!data) {
+        if (!data || data.client_id !== resolvedClientId) {
           setError(t('clientQuickView.notFound', { defaultValue: 'Client not found' }));
         } else {
           setClient(data);
@@ -257,7 +263,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, [editedClient?.client_id, loadClientQuickViewContacts, sourceProjectId]);
+  }, [client, editedClient?.client_id, loadClientQuickViewContacts, sourceProjectId]);
 
   useEffect(() => {
     const fetchAllUsers = async () => {
@@ -423,11 +429,12 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     try {
       if (!loadClientQuickView) throw new Error('Secure client quick-view actions are unavailable');
       const latestClientData = await loadClientQuickView(client.client_id, sourceProjectId);
-      if (!latestClientData) throw new Error('Client not found');
+      if (!latestClientData || latestClientData.client_id !== client.client_id) throw new Error('Client not found');
       setClient(latestClientData);
       savedClientRef.current = latestClientData;
       setEditedClient(latestClientData);
       setHasUnsavedChanges(false);
+      setLocationsRefreshKey((key) => key + 1);
       setError(null);
     } catch (err) {
       console.error('Error refreshing client data:', err);
@@ -614,10 +621,30 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     });
   }, [clientActiveContacts, updateUnsavedState]);
 
+  const handleQuickViewContactAdded = useCallback(async (contactId: string) => {
+    if (!editedClient?.client_id || !loadClientQuickViewContacts) return;
+    try {
+      const options = await loadClientQuickViewContacts(editedClient.client_id, sourceProjectId);
+      setDefaultContactOptions(options as IContact[]);
+      if (options.some((option) => option.contact_name_id === contactId)) {
+        handleDefaultContactChange(contactId);
+      }
+    } catch (error) {
+      setDefaultContactOptions([]);
+      handleError(error, 'The contact was created. Reopen the drawer to reload the contact list.');
+    }
+  }, [editedClient?.client_id, handleDefaultContactChange, loadClientQuickViewContacts, sourceProjectId]);
+
   const editedClientRef = useRef(editedClient);
   editedClientRef.current = editedClient;
   const isSavingRef = useRef(isSaving);
-  isSavingRef.current = isSaving;
+  const clearClient = useCallback(() => {
+    setClient(null);
+    savedClientRef.current = null;
+    setEditedClient(null);
+    setHasUnsavedChanges(false);
+    setError(t('clientQuickView.loadError', { defaultValue: 'Failed to load client details' }));
+  }, [t]);
 
   const handleSave = useCallback(async () => {
     if (isSavingRef.current || !client?.client_id || !editedClientRef.current
@@ -635,12 +662,17 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     }
 
     setFieldErrors({});
+    setSaveError(null);
+    isSavingRef.current = true;
     setIsSaving(true);
     try {
       if (!savedClientRef.current) return;
       const dataToUpdate = changedClientFields(savedClientRef.current, editedClientRef.current);
-      if (Object.prototype.hasOwnProperty.call(dataToUpdate, 'properties') && dataToUpdate.properties) {
-        dataToUpdate.properties = { ...dataToUpdate.properties };
+      if (dataToUpdate.properties) {
+        const properties = dataToUpdate.properties;
+        dataToUpdate.properties = Object.fromEntries(Object.entries(properties).filter(([key, value]) =>
+          key !== 'primary_contact_name' && JSON.stringify(value) !== JSON.stringify(savedClientRef.current?.properties?.[key]),
+        ));
       }
       if (Object.prototype.hasOwnProperty.call(dataToUpdate, 'account_manager_id')) {
         dataToUpdate.account_manager_id = editedClientRef.current.account_manager_id === ''
@@ -660,39 +692,35 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       }
       if (!updateClientQuickView) throw new Error('Secure client quick-view actions are unavailable');
       const updateResult = await updateClientQuickView(client.client_id, dataToUpdate, sourceProjectId);
-      if (isClientActionError(updateResult)) {
-        const message = getErrorMessage(updateResult);
-        if (message.includes('Cannot read')) {
-          setClient(null);
-          savedClientRef.current = null;
-          setEditedClient(null);
-          setHasUnsavedChanges(false);
-          setError(t('clientQuickView.loadError', { defaultValue: 'Failed to load client details' }));
-          return;
-        }
-        handleError(updateResult);
+      if (!updateResult || isActionPermissionError(updateResult)) {
+        clearClient();
         return;
       }
-      if (!updateResult) throw new Error('Client not found');
+      if (isActionMessageError(updateResult)) {
+        setSaveError(getErrorMessage(updateResult));
+        return;
+      }
+      if (updateResult.client_id !== client.client_id || !updateResult.quickViewAccess) {
+        clearClient();
+        return;
+      }
 
-      const updatedClient = updateResult as IClient;
+      const updatedClient = updateResult;
       savedClientRef.current = updatedClient;
       setClient(updatedClient);
       setEditedClient(updatedClient);
       setHasUnsavedChanges(false);
       setHasAttemptedSubmit(false);
+      setLocationsRefreshKey((key) => key + 1);
       toast.success(t('clientDetails.saveSuccess', { defaultValue: 'Client details saved successfully.' }));
     } catch (err) {
       console.error('Error saving client:', err);
-      setClient(null);
-      savedClientRef.current = null;
-      setEditedClient(null);
-      setHasUnsavedChanges(false);
-      setError(t('clientQuickView.loadError', { defaultValue: 'Failed to load client details' }));
+      setSaveError(t('clientQuickView.saveRetry', { defaultValue: 'Could not save client details. Try saving again.' }));
     } finally {
+      isSavingRef.current = false;
       setIsSaving(false);
     }
-  }, [client?.client_id, updateClientQuickView, sourceProjectId, t]);
+  }, [client?.client_id, clearClient, updateClientQuickView, sourceProjectId, t]);
 
   // Quick views are drawer-hosted, where the panel scope suppresses page.save.
   const insideDrawer = useInsideDrawer();
@@ -1145,6 +1173,11 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       </div>
 
       <div data-print-region data-print-title={editedClient.client_name}>
+        {saveError && (
+          <Alert variant="destructive">
+            <AlertDescription>{saveError}</AlertDescription>
+          </Alert>
+        )}
         <CustomTabs
           tabs={[{
             id: 'details',
@@ -1165,6 +1198,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 isLoadingSlaPolicies={isLoadingSlaPolicies}
                 isInDrawer={isInDrawer}
                 locationsRefreshKey={locationsRefreshKey}
+                sourceProjectId={sourceProjectId}
                 loadQuickViewLocations={loadAuthorizedQuickViewLocations}
                 updateQuickViewLocation={updateAuthorizedQuickViewLocation}
                 surveySummary={null}
@@ -1182,6 +1216,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 isSaving={isSaving}
                 onFieldChange={handleFieldChange}
                 onDefaultContactChange={handleDefaultContactChange}
+                onQuickViewContactAdded={handleQuickViewContactAdded}
                 onAddInboundDomain={handleAddInboundDomain}
                 onRemoveInboundDomain={handleRemoveInboundDomain}
                 onToggleInboundDomainAutoCreate={handleToggleInboundDomainAutoCreate}
@@ -1209,8 +1244,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           },
         })}</ForceModalContext>}
 
-        <Dialog
-          isOpen={isLocationsDialogOpen && access?.canManageLocations === true}
+        {isLocationsDialogOpen && access?.canManageLocations === true && <Dialog
+          isOpen
           onClose={() => {
             setIsLocationsDialogOpen(false);
             setLocationsRefreshKey((prev) => prev + 1);
@@ -1219,16 +1254,16 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         >
           <DialogContent className="max-w-4xl">
             <ClientLocations
+              key={locationsRefreshKey}
               clientId={editedClient.client_id}
               isEditing={true}
               loadLocations={loadAuthorizedQuickViewLocations}
               updateLocation={updateAuthorizedQuickViewLocation}
               mutateLocation={mutateAuthorizedQuickViewLocation}
-              showContacts={false}
-              showEquipment={false}
+              sourceProjectId={sourceProjectId}
             />
           </DialogContent>
-        </Dialog>
+        </Dialog>}
 
         <DeleteEntityDialog
           id="delete-client-dialog"
@@ -1314,6 +1349,6 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       </div>
     </ReflectionContainer>
   );
-};
+}
 
 export default ClientQuickView;

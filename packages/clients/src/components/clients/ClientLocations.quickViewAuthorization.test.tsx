@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientLocationView } from '@alga-psa/types';
 
 const fallbackActions = vi.hoisted(() => ({
+  getClientLocationContacts: vi.fn(),
+  renderEquipment: vi.fn(),
+  renderGenericEquipment: vi.fn(),
   getClientLocations: vi.fn(async () => { throw new Error('unmasked fallback must not be used in a quick view'); }),
   createClientLocation: vi.fn(),
   updateClientLocation: vi.fn(),
@@ -33,6 +36,13 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: fal
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({ useAutomationIdAndRegister: () => ({ automationIdProps: {}, updateMetadata: vi.fn() }) }));
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({ ReflectionContainer: ({ children }: any) => <div>{children}</div> }));
 
+vi.mock('../../context/ClientCrossFeatureContext', () => ({
+  useOptionalClientCrossFeature: () => ({
+    renderQuickViewLocationEquipment: fallbackActions.renderEquipment,
+    renderLocationEquipment: fallbackActions.renderGenericEquipment,
+  }),
+}));
+
 import ClientLocations from './ClientLocations';
 
 const protectedActionRows: ClientLocationView[] = [{
@@ -60,6 +70,37 @@ describe('ClientLocations quick-view authorization boundary', () => {
     expect(document.body.textContent).not.toContain('SECRET-EMAIL');
     expect(document.body.textContent).not.toContain('SECRET-PHONE');
     expect(document.body.textContent).not.toContain('SECRET-ADDRESS');
+  });
+
+  it.each([false, true])('shows the scoped roster and equipment in a location card (editing=%s)', async (isEditing) => {
+    const authorized = [{
+      ...protectedActionRows[0],
+      quickViewResources: {
+        contacts: [{ contact_name_id: 'contact-1', full_name: 'Assigned contact', is_primary: true }],
+        canReadEquipment: true,
+      },
+    }];
+    const load = vi.fn(async () => authorized);
+    fallbackActions.renderEquipment.mockReturnValue(<div>Held equipment</div>);
+    const view = render(<ClientLocations clientId="client-1" sourceProjectId="project-1" isEditing={isEditing} loadLocations={load} />);
+    await screen.findByText('HQ');
+    fireEvent.click(document.getElementById('client-location-contact-count-loc-1')!);
+    expect(screen.getByRole('link', { name: 'Assigned contact' }).getAttribute('href')).toBe('/msp/contacts/contact-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Equipment' }));
+    expect(screen.getByText('Held equipment')).toBeTruthy();
+    expect(fallbackActions.renderEquipment).toHaveBeenCalledWith({
+      clientId: 'client-1', sourceProjectId: 'project-1', locationId: 'loc-1', locationName: 'HQ',
+    });
+
+    const denied = vi.fn(async () => protectedActionRows);
+    view.rerender(<ClientLocations clientId="client-1" sourceProjectId="project-1" isEditing={isEditing} loadLocations={denied} />);
+    await waitFor(() => expect(denied).toHaveBeenCalled());
+    await screen.findByText('HQ');
+    expect(screen.queryByText('Assigned contact')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Equipment' })).toBeNull();
+    expect(screen.queryByText('Held equipment')).toBeNull();
+    expect(fallbackActions.getClientLocationContacts).not.toHaveBeenCalled();
+    expect(fallbackActions.renderGenericEquipment).not.toHaveBeenCalled();
   });
 
   it('opens the manage dialog from protected rows without restoring redacted values', async () => {

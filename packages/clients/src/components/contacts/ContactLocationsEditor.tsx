@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ClientLocationView } from '@alga-psa/types';
 import type {
   ContactLocationInput,
   ContactWorkArrangement,
@@ -35,6 +36,7 @@ export interface ContactLocationsEditorProps {
   value: ContactLocationInput[];
   onChange: (value: ContactLocationInput[]) => void;
   disabled?: boolean;
+  loadLocations?: (clientId: string) => Promise<ClientLocationView[] | null>;
 }
 
 type Option = {
@@ -74,6 +76,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
   value,
   onChange,
   disabled = false,
+  loadLocations,
 }) => {
   const { t } = useTranslation('msp/contacts');
   const [options, setOptions] = useState<Option[]>([]);
@@ -88,7 +91,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
     setIsLoading(true);
     (async () => {
       try {
-        const rows = await getClientLocations(clientId);
+        const rows = loadLocations ? await loadLocations(clientId) : await getClientLocations(clientId);
         if (cancelled) return;
         setOptions(Array.isArray(rows)
           ? rows.map((row) => ({
@@ -110,7 +113,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [clientId]);
+  }, [clientId, loadLocations]);
 
   // A linked location that has since been deactivated stays listed and marked, so saving the form
   // cannot quietly drop it.

@@ -5,15 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
   loadClient: vi.fn(),
+  loadContacts: vi.fn(async () => []),
   updateClient: vi.fn(),
   loadLocations: vi.fn(),
   updateLocation: vi.fn(),
   mutateLocation: vi.fn(),
   routerPush: vi.fn(),
-  translate: (_key: string, options: any) => options?.defaultValue ?? _key,
+  translate: (_key: string, options: any) => typeof options === 'string' ? options : options?.defaultValue ?? _key,
 }));
 
-vi.mock('@alga-psa/projects/actions', () => ({
+vi.mock('@alga-psa/projects/actions/projectActions', () => ({
+  getProjectClientQuickViewContacts: actions.loadContacts,
   getProjectClientQuickView: (...args: any[]) => actions.loadClient(...args),
   getProjectClientLocationsQuickView: (...args: any[]) => actions.loadLocations(...args),
   updateProjectClientQuickView: (...args: any[]) => actions.updateClient(...args),
@@ -51,6 +53,9 @@ vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityId: vi.fn(
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
 vi.mock('../../../clients/src/lib/usersHelpers', () => ({ getAllUsersBasicAsync: vi.fn(async () => []) }));
 vi.mock('@shared/interfaces/user.interfaces', () => ({}));
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
+  checkCurrentUserPermissions: vi.fn(async () => [{ resource: 'contact', action: 'read', granted: true }]),
+}));
 vi.mock('@alga-psa/clients/actions/clientActions', () => ({
   deleteClient: vi.fn(), deleteClientLogo: vi.fn(), markClientActiveWithContacts: vi.fn(),
   markClientInactiveWithContacts: vi.fn(), recropClientLogo: vi.fn(), uploadClientLogo: vi.fn(), validateClientDeletion: vi.fn(),
@@ -88,7 +93,7 @@ vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({ ReflectionCon
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({ useAutomationIdAndRegister: () => ({ automationIdProps: {}, updateMetadata: vi.fn() }) }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
 vi.mock('@radix-ui/themes', () => ({ Heading: ({ children }: any) => <h1>{children}</h1> }));
-vi.mock('./useEntraSyncPermission', () => ({ useEntraSyncPermission: () => ({ canManage: false }) }));
+vi.mock('../../../clients/src/components/clients/useEntraSyncPermission', () => ({ useEntraSyncPermission: () => ({ canManage: false }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: actions.routerPush }) }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() }, toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -118,6 +123,7 @@ describe('MSP tickets client drawer integration', () => {
     expect(client.textContent).toContain('Authorized client');
     expect(document.getElementById('reflection-client-details-open-in-new-tab-button')).not.toBeNull();
     await waitFor(() => expect(actions.loadClient).toHaveBeenCalledWith('client-selected-by-ticket', undefined));
+    await waitFor(() => expect(actions.loadContacts).toHaveBeenCalledWith('client-selected-by-ticket', undefined));
 
     await screen.findByRole('button', { name: 'Save client' });
     fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));

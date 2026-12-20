@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { ClientCrossFeatureProvider } from '@alga-psa/clients/context/ClientCrossFeatureContext';
 import { useOptionalClientCrossFeature } from '@alga-psa/clients/context/ClientCrossFeatureContext';
@@ -32,6 +33,8 @@ import {
 // provider keeps the real survey card.
 // "Add ticket" routes through the shared create-ticket route, exactly like every
 // other create surface, instead of mounting the editor inline.
+
+const QuickViewLocationEquipment = dynamic(() => import('./MspQuickViewLocationEquipment'));
 
 function QuickAddTicketRouteBridge({
   open,
@@ -85,6 +88,7 @@ export function MspClientQuickViewProvider({ children }: { children: ReactNode }
       loadClientQuickViewContacts: getProjectClientQuickViewContacts,
       updateClientQuickView: updateProjectClientQuickView,
       loadClientQuickViewLocations: getProjectClientLocationsQuickView,
+      renderQuickViewLocationEquipment: (props) => <QuickViewLocationEquipment {...props} />,
       updateClientQuickViewLocation: updateProjectClientLocationQuickView,
       mutateClientQuickViewLocation: mutateProjectClientLocationQuickView,
       renderQuickAddTicket,

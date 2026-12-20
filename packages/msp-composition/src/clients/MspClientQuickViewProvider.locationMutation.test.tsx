@@ -9,6 +9,7 @@ const secureActions = vi.hoisted(() => ({
   getProjectClientQuickView: vi.fn(),
   getProjectClientQuickViewContacts: vi.fn(async () => []),
   getProjectClientLocationsQuickView: vi.fn(),
+  getProjectClientLocationEquipment: vi.fn(async () => null),
   updateProjectClientQuickView: vi.fn(),
   updateProjectClientLocationQuickView: vi.fn(),
   mutateProjectClientLocationQuickView: vi.fn(),
@@ -18,6 +19,11 @@ const secureActions = vi.hoisted(() => ({
   translate: (key: string, fallback: any) => typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key,
 }));
 vi.mock('@alga-psa/projects/actions/projectActions', () => secureActions);
+vi.mock('@alga-psa/assets/components/equipment/HolderEquipmentSection', () => ({
+  HolderEquipmentSection: ({ scopedSource }: { scopedSource: { load: () => Promise<unknown> } }) => (
+    <button onClick={() => void scopedSource.load()}>Load scoped equipment</button>
+  ),
+}));
 vi.mock('@alga-psa/sla/actions/slaActions', () => ({ getSlaPolicies: vi.fn(async () => []) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@alga-psa/clients/actions', () => ({
@@ -72,6 +78,7 @@ function DrawerLocationSurface() {
   const mutateLocation = useCallback((mutation: ClientLocationMutation) => callbacks.mutateClientQuickViewLocation!('client-1', mutation, 'project-1'), [callbacks.mutateClientQuickViewLocation]);
   return <ClientLocations
     clientId="client-1"
+    sourceProjectId="project-1"
     isEditing
     loadLocations={loadLocations}
     updateLocation={updateLocation}
@@ -113,6 +120,16 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('tickets quick-view provider location mutations in the drawer UI', () => {
+  it('requests rendered location equipment through the production action with source project context', async () => {
+    secureActions.state.rows[0].quickViewResources = { canReadEquipment: true, contacts: [] };
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Equipment' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Load scoped equipment' }));
+    expect(secureActions.getProjectClientLocationEquipment).toHaveBeenCalledExactlyOnceWith(
+      'client-1', 'location-1', 'project-1',
+    );
+  });
+
   it('creates through the secure action and refreshes the drawer rows', async () => {
     renderDrawer();
     await screen.findByText('Head Office');

@@ -43,6 +43,10 @@ export interface LocationEquipmentRenderProps {
   clientId: string;
 }
 
+export interface QuickViewLocationEquipmentRenderProps extends LocationEquipmentRenderProps {
+  sourceProjectId?: string;
+}
+
 export interface HourBlocksSectionRenderProps {
   clientId: string;
   currencyCode?: string;
@@ -223,6 +227,7 @@ export interface ClientCrossFeatureCallbacks {
    * Owned by `@alga-psa/assets`, which `@alga-psa/clients` must not depend on.
    * Absent in AlgaDesk, quick view, and the client portal.
    */
+  renderQuickViewLocationEquipment?: (props: QuickViewLocationEquipmentRenderProps) => ReactNode;
   renderLocationEquipment?: (props: LocationEquipmentRenderProps) => ReactNode;
   /**
    * asset:read probe for the Audits tab. The tab is gated on the real

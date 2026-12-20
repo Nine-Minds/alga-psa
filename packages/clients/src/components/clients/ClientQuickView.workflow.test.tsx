@@ -71,7 +71,9 @@ vi.mock('@alga-psa/ui', () => ({
   handleError: vi.fn(), useDrawer: () => ({}), DeleteEntityDialog: () => null, useToast: () => ({ toast: actions.toast }),
 }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
-  getErrorMessage: (e: any) => String(e), isActionMessageError: () => false, isActionPermissionError: () => false,
+  getErrorMessage: (e: any) => e?.actionError ?? e?.permissionError ?? String(e),
+  isActionMessageError: (e: any) => typeof e?.actionError === 'string',
+  isActionPermissionError: (e: any) => typeof e?.permissionError === 'string',
   actionError: (message: string) => ({ actionError: message }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: actions.translate }) }));
@@ -154,29 +156,47 @@ describe('ClientQuickView project drawer workflows', () => {
     ];
   });
 
-  it('loads the saved default contact, selects another active contact, and saves through the source-aware action', async () => {
+  it.each(['active', 'inactive', 'denied'])('handles replacement of a %s default contact through the secure action', async (mode) => {
+    if (mode !== 'active') actions.contacts = actions.contacts.slice(1);
+    if (mode === 'denied') actions.updateClient.mockResolvedValueOnce({ actionError: 'Select an active contact you can access for this client.' } as any);
     actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', client_type: 'company',
-      properties: { primary_contact_id: 'contact-1', primary_contact_name: 'Dana Default' },
+      properties: {
+        primary_contact_id: mode === 'active' ? 'contact-1' : null,
+        primary_contact_name: mode === 'active' ? 'Dana Default' : null,
+      },
       quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
     const firstView = render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" />);
 
     await screen.findByRole('option', { name: 'Sam Second' });
     const picker = document.getElementById('client-default-contact-select') as HTMLSelectElement;
-    expect(picker.value).toBe('contact-1');
+    if (mode === 'active') expect(picker.value).toBe('contact-1');
+    else expect(screen.queryByRole('option', { name: 'Dana Default' })).toBeNull();
+    if (mode === 'inactive') {
+      fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+      await waitFor(() => expect(actions.updateClient).toHaveBeenCalledWith(
+        'client-1', { client_name: 'Changed name' }, 'project-1',
+      ));
+    }
     fireEvent.change(picker, { target: { value: 'contact-2' } });
     fireEvent.click(document.getElementById('save-client-changes-btn')!);
 
     await waitFor(() => expect(actions.updateClient).toHaveBeenCalledWith('client-1', expect.objectContaining({
-      properties: expect.objectContaining({ primary_contact_id: 'contact-2', primary_contact_name: 'Sam Second' }),
+      properties: { primary_contact_id: 'contact-2' },
     }), 'project-1'));
 
+    if (mode === 'denied') {
+      expect(await screen.findByText('Select an active contact you can access for this client.')).toBeTruthy();
+      expect(picker.value).toBe('contact-2');
+    }
     firstView.unmount();
     actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', client_type: 'company',
-      properties: { primary_contact_id: 'contact-2', primary_contact_name: 'Sam Second' },
+      properties: mode === 'denied' ? {} : { primary_contact_id: 'contact-2', primary_contact_name: 'Sam Second' },
       quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
     render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" />);
     await screen.findByRole('option', { name: 'Sam Second' });
-    expect((document.getElementById('client-default-contact-select') as HTMLSelectElement).value).toBe('contact-2');
+    const result = JSON.parse(screen.getByTestId('client-data').textContent ?? '{}');
+    expect(result.properties.primary_contact_id).toBe(mode === 'denied' ? undefined : 'contact-2');
   });
 
   it('hydrates picker IDs securely and keeps authorized editing, location management, and ticket creation wired', async () => {
@@ -259,6 +279,7 @@ describe('ClientQuickView project drawer workflows', () => {
       quickViewAccess: { redactedFields: ['properties.website'], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
     actions.updateClient.mockResolvedValueOnce({
       client_id: 'client-1', client_name: 'Changed name', properties: {}, tax_id_number: null,
+      quickViewAccess: { redactedFields: ['properties.website'], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true },
     });
     renderQuickView({ client_id: 'client-1', client_name: 'Acme', properties: {}, tax_id_number: null } as any);
 
@@ -274,6 +295,34 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(screen.getByTestId('client-data').textContent).not.toContain('SECRET-TAX');
   });
 
+  it('keeps a restricted edit after a temporary error and retries with the same permitted patch', async () => {
+    const masked = {
+      client_id: 'client-1', client_name: null, client_type: 'company', properties: {},
+      quickViewAccess: { redactedFields: ['fields.clients.client_name'], canUpdate: true, canManageLocations: false },
+    };
+    actions.loadClient.mockResolvedValue(masked as any);
+    actions.updateClientQuickView.mockRejectedValueOnce(new Error('Temporary failure'))
+      .mockResolvedValueOnce({ ...masked, url: 'https://example.test', properties: { website: 'https://example.test' } });
+    renderQuickView({ client_id: 'client-1' });
+
+    await screen.findByTestId('client-data');
+    const website = document.getElementById('website-field-input') as HTMLInputElement;
+    fireEvent.change(website, { target: { value: 'https://example.test' } });
+    fireEvent.blur(website);
+    fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+    expect(await screen.findByText('Could not save client details. Try saving again.')).toBeTruthy();
+    expect(website.value).toBe('https://example.test');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+    await waitFor(() => expect(actions.updateClientQuickView).toHaveBeenCalledTimes(2));
+    expect(actions.updateClientQuickView.mock.calls).toEqual([
+      ['client-1', { url: 'https://example.test', properties: { website: 'https://example.test' } }, 'project-1'],
+      ['client-1', { url: 'https://example.test', properties: { website: 'https://example.test' } }, 'project-1'],
+    ]);
+    await waitFor(() => expect(screen.queryByText('Could not save client details. Try saving again.')).toBeNull());
+    expect(screen.getByTestId('client-data').textContent).toContain('"client_name":null');
+  });
+
   it('loads details through the authorization boundary when mounted by ID', async () => {
     actions.loadClient.mockImplementation(async () => ({
       client_id: 'client-1', client_name: 'Acme', properties: {}, tax_id_number: null,
@@ -286,7 +335,7 @@ describe('ClientQuickView project drawer workflows', () => {
   });
 
   it('clears cached details when save reauthorization denies the source project', async () => {
-    actions.updateClient.mockRejectedValueOnce(new Error('Permission denied: Cannot read project client'));
+    actions.updateClient.mockResolvedValueOnce({ permissionError: 'Permission denied: Cannot read project client' } as any);
     renderQuickView({ client_id: 'client-1', client_name: 'Acme', properties: {} } as any);
 
     await screen.findByTestId('client-data');

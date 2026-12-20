@@ -22,8 +22,11 @@ vi.mock('@alga-psa/projects/actions/projectActions', () => ({
   getProjectClientQuickView: (...args: any[]) => state.loadClient(...args),
   updateProjectClientQuickView: vi.fn(),
 }));
+vi.mock('@alga-psa/clients/context/ClientCrossFeatureContext', () => ({ useOptionalClientCrossFeature: () => null }));
 vi.mock('@alga-psa/clients/components/clients/ClientQuickView', () => ({
-  default: ({ client }: any) => <article aria-label="Full client quick view">{client.client_name} details</article>,
+  default: ({ client, sourceProjectId }: any) => (
+    <article aria-label="Full client quick view" data-project={sourceProjectId}>{client.client_name} details</article>
+  ),
 }));
 vi.mock('./MspClientCrossFeatureProvider', () => ({ MspClientCrossFeatureProvider: ({ children }: any) => <>{children}</> }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -58,7 +61,9 @@ describe('MspClientDrawerProvider project quick view', () => {
     await waitFor(() => expect(state.loadClient).toHaveBeenCalledWith('client-a', 'project-a'));
 
     render(state.replaceDrawer.mock.calls[0][0]);
-    expect(screen.getByRole('article', { name: 'Full client quick view' }).textContent).toContain('Acme details');
+    const drawer = screen.getByRole('article', { name: 'Full client quick view' });
+    expect(drawer.textContent).toContain('Acme details');
+    expect(drawer.getAttribute('data-project')).toBe('project-a');
   });
 
   it('shows permission denial and does not leave previous client details in the drawer', async () => {

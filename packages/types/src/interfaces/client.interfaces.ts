@@ -136,11 +136,21 @@ export interface IClientLocation extends TenantEntity {
   updated_at?: ISO8601String;
 }
 
+export interface ClientLocationContact {
+  contact_name_id: string;
+  full_name: string;
+  is_primary: boolean | null;
+}
+
 /** A location read projection; hidden values are null and cannot be edited in the form. */
 export type ClientLocationView = {
   [Field in keyof IClientLocation]: IClientLocation[Field] | null;
 } & Pick<IClientLocation, 'location_id' | 'client_id'> & {
   redactedFields?: Array<keyof IClientLocation>;
+  quickViewResources?: {
+    contacts: ClientLocationContact[];
+    canReadEquipment: boolean;
+  };
 };
 
 // Type for client with default location data joined

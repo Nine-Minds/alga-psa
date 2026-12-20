@@ -22,6 +22,9 @@ const state = vi.hoisted(() => ({
   updateQuickViewClient: vi.fn(),
   locationRows: [] as any[],
   contactRows: [] as any[],
+  locationContactRows: [] as any[],
+  equipment: vi.fn(),
+  assetDecisions: vi.fn(),
   updateQuickViewLocation: vi.fn(),
   getPhases: vi.fn(async () => [{ phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', wbs_code: '1' }]),
   phase: { phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', description: 'Secret', status: 'active' } as any,
@@ -32,26 +35,38 @@ const state = vi.hoisted(() => ({
 
 function queryFor(rows: any[], projectSelection = false) {
   let contactIds: string[] | undefined;
+  let activeContactsOnly = false;
+  let locationIds: string[] | undefined;
+  const filters: Record<string, unknown> = {};
   let selected: string[] = [];
+  const matchingRows = () => rows.filter(row =>
+    Object.entries(filters).every(([field, value]) => !Object.hasOwn(row, field) || row[field] === value)
+      && (!locationIds || locationIds.includes(row.location_id))
+      && (!contactIds || contactIds.includes(row.contact_name_id))
+      && (!activeContactsOnly || !row.is_inactive));
   const query: any = {
-    select: (...fields: string[]) => { if (projectSelection) selected = fields; return query; },
+    select: (...fields: string[]) => { if (projectSelection && !Array.isArray(fields[0])) selected = fields; return query; },
     orderBy: () => query,
     whereIn: (field: string, ids: string[]) => {
       if (field === 'contacts.contact_name_id') contactIds = contactIds ? contactIds.filter(id => ids.includes(id)) : ids;
+      if (field === 'cl.location_id') locationIds = ids;
       return query;
     },
     whereNotNull: () => query,
-    where: () => query,
-    whereRaw: () => query,
-    first: async () => rows[0],
+    where: (field: string | object, value: unknown) => {
+      if (typeof field === 'object') Object.assign(filters, field);
+      else if (field === 'contacts.client_id') filters.client_id = value;
+      return query;
+    },
+    whereRaw: (sql: string) => { if (sql.includes('contacts.is_inactive')) activeContactsOnly = true; return query; },
+    first: async () => matchingRows()[0],
     then: (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(
-      projectSelection && selected.length ? rows.filter(row => !contactIds || contactIds.includes(row.contact_name_id)).map((row) => Object.fromEntries(selected.map((field) => [field.replace(/^contacts\./, ''), row[field.replace(/^contacts\./, '')]]))) : rows
+      projectSelection && selected.length ? matchingRows().map((row) => Object.fromEntries(selected.map((field) => [field.replace(/^contacts\./, ''), row[field.replace(/^contacts\./, '')]]))) : matchingRows()
     ).then(resolve, reject),
   };
   return query;
 }
 
-vi.mock('@alga-psa/types', async (importOriginal) => ({ ...await importOriginal(), isMspPrincipalUserType: () => false }));
 vi.mock('../models/project', () => ({ default: {
   getByIds: (...args: any[]) => state.getByIds(...args),
   getMaskedByIds: (...args: any[]) => state.getMaskedByIds(...args),
@@ -72,7 +87,10 @@ vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getAllUs
 vi.mock('@alga-psa/clients/actions/contact-actions/contactActions', () => ({ getContactByContactNameId: vi.fn() }));
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({ getClientById: (...args: any[]) => state.getQuickViewClient(...args) }));
 vi.mock('@alga-psa/clients/actions/clientActions', () => ({ updateClient: (...args: any[]) => state.updateQuickViewClient(...args) }));
-vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: Function) => (...args: any[]) => handler(state.user, { tenant: state.tenant }, ...args) }));
+vi.mock('@alga-psa/auth', () => {
+  const wrap = (handler: Function) => (...args: any[]) => handler(state.user, { tenant: state.tenant }, ...args);
+  return { withAuth: wrap, withOptionalAuth: wrap };
+});
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: (...args: any[]) => state.permission(...args) }));
 vi.mock('@alga-psa/validation', () => ({ validateArray: vi.fn(), validateData: vi.fn() }));
 vi.mock('@alga-psa/clients/actions/clientLocationActions', () => ({
@@ -80,7 +98,19 @@ vi.mock('@alga-psa/clients/actions/clientLocationActions', () => ({
 }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
-  tenantDb: () => ({ tenantJoin: vi.fn(), table: (name: string) => { state.queryTable(name); return queryFor(name === 'projects' ? state.projectRows : name === 'project_phases' ? [state.phase] : name === 'contacts' ? state.contactRows : name.includes('clients') ? state.clientRows : name === 'client_locations' ? state.locationRows : [], name === 'contacts'); } }),
+  tenantDb: () => ({
+    tenantJoin: vi.fn(),
+    table: (name: string) => {
+      state.queryTable(name);
+      if (name === 'projects') return queryFor(state.projectRows);
+      if (name === 'project_phases') return queryFor([state.phase]);
+      if (name === 'contacts') return queryFor(state.contactRows, true);
+      if (name === 'contact_locations as cl') return queryFor(state.locationContactRows);
+      if (name.includes('clients')) return queryFor(state.clientRows);
+      if (name === 'client_locations') return queryFor(state.locationRows);
+      return queryFor([]);
+    },
+  }),
   withTransaction: async (_db: unknown, callback: (trx: unknown) => unknown) => callback({ raw: () => ({}) }),
   registerAfterCommit: vi.fn(),
 }));
@@ -133,6 +163,14 @@ vi.mock('../lib/projectReadAuthorization', async (importOriginal) => {
     createClientReadDecider: async () => async (client: any) => state.clientDecisions.get(client.client_id) ?? { allowed: false, redactedFields: [] },
   };
 });
+vi.mock('@alga-psa/authorization/assetReadAuthorization', async (importOriginal) => ({
+  ...await importOriginal(),
+  createAssetReadContext: vi.fn(async () => ({})),
+  authorizeReadableAssets: (...args: unknown[]) => state.assetDecisions(...args),
+}));
+vi.mock('@alga-psa/shared/models/holderEquipmentModel', () => ({
+  loadHolderEquipment: (...args: unknown[]) => state.equipment(...args),
+}));
 vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
   createContactReadDecider: async () => state.contactDecision,
   createClientAccessDecider: async () => async (client: any) => state.clientDecisions.get(client.client_id) ?? { allowed: false, redactedFields: [] },
@@ -148,7 +186,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 }));
 vi.mock('@alga-psa/inventory/lib/staging', () => ({ countActiveStockClaims: vi.fn() }));
 
-import { getAllClientsForProjects, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
+import { getAllClientsForProjects, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, getProjectClientLocationEquipment, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
 import { coManagedProjectFamilyMask, coManagedHiddenColumns, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 
 describe('project action authorization boundaries', () => {
@@ -169,6 +207,9 @@ describe('project action authorization boundaries', () => {
     state.updateQuickViewClient.mockReset();
     state.locationRows = [];
     state.contactRows = [];
+    state.locationContactRows = [];
+    state.equipment.mockReset();
+    state.assetDecisions.mockReset();
     state.updateQuickViewLocation.mockReset();
     state.phase = { phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', description: 'Secret', status: 'active' };
     state.getPhases.mockClear();
@@ -523,7 +564,7 @@ describe('project action authorization boundaries', () => {
       resource !== 'client' || action !== 'update');
 
     await expect(updateProjectClientQuickView('c1', { client_name: 'Changed name' }))
-      .rejects.toThrow('Permission denied: Cannot update clients');
+      .resolves.toEqual({ permissionError: 'Permission denied: Cannot update clients' });
     expect(state.updateQuickViewClient).not.toHaveBeenCalled();
   });
 
@@ -532,7 +573,7 @@ describe('project action authorization boundaries', () => {
     state.clientDecisions.set('c1', { allowed: false, redactedFields: [] });
 
     await expect(updateProjectClientQuickView('c1', { client_name: 'Changed name' }))
-      .rejects.toThrow('Permission denied: Cannot read clients');
+      .resolves.toEqual({ permissionError: 'Permission denied: Cannot read clients' });
     expect(state.updateQuickViewClient).not.toHaveBeenCalled();
   });
 
@@ -545,7 +586,7 @@ describe('project action authorization boundaries', () => {
     })));
 
     await expect(updateProjectClientQuickView('c1', { client_name: 'Changed name' }, 'p1'))
-      .rejects.toThrow('Permission denied: Cannot read project client');
+      .resolves.toEqual({ permissionError: 'Permission denied: Cannot read project client' });
     expect(state.updateQuickViewClient).not.toHaveBeenCalled();
   });
 
@@ -657,6 +698,74 @@ describe('project action authorization boundaries', () => {
       location_name: 'HQ Updated', email: '', phone: '', address_line1: '', city: '',
     }, 'p1')).resolves.toBeUndefined();
     expect(state.updateQuickViewLocation).toHaveBeenCalledWith('l1', { location_name: 'HQ Updated' });
+  });
+
+  it('projects the location roster through client, contact scope, record and field decisions', async () => {
+    state.clientRows = [{ client_id: 'c1' }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
+    state.locationRows = [{ location_id: 'l1', client_id: 'c1', is_active: true }];
+    state.locationContactRows = [
+      { location_id: 'l1', client_id: 'c1', contact_name_id: 'c-visible', full_name: 'Visible contact', is_primary: true },
+      { location_id: 'l1', client_id: 'c1', contact_name_id: 'c-hidden', full_name: 'Hidden name' },
+      { location_id: 'l1', client_id: 'c1', contact_name_id: 'c-denied', full_name: 'Denied contact' },
+      { location_id: 'l1', client_id: 'c-other', contact_name_id: 'c-other', full_name: 'Other client' },
+      { location_id: 'l2', client_id: 'c1', contact_name_id: 'c-other-location', full_name: 'Other location' },
+    ];
+    state.contactDecision.mockImplementation(async ({ contact_name_id }) => ({
+      allowed: contact_name_id !== 'c-denied',
+      redactedFields: contact_name_id === 'c-hidden' ? ['fields.contacts.full_name'] : ['fields.contact_locations.is_primary'],
+    }));
+    const read = async () => (await getProjectClientLocationsQuickView('c1'))?.[0].quickViewResources;
+    expect(await read()).toEqual({
+      canReadEquipment: true,
+      contacts: [{ contact_name_id: 'c-visible', full_name: 'Visible contact', is_primary: null }],
+    });
+    state.contactScope = false;
+    expect(await read()).toEqual({ canReadEquipment: true, contacts: [] });
+    state.contactScope = true;
+    state.permission.mockImplementation(async (_user, resource) => !['contact', 'asset'].includes(resource));
+    expect(await read()).toEqual({ canReadEquipment: false, contacts: [] });
+    state.permission.mockResolvedValue(true);
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['fields.client_locations.contacts'] });
+    expect(await read()).toEqual({ canReadEquipment: true, contacts: [] });
+  });
+
+  it('reauthorizes location equipment and masks assets before traversing equipment relationships', async () => {
+    state.clientRows = [{ client_id: 'c1' }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['fields.client_locations.location_name', 'fields.client_locations.city'] });
+    state.locationRows = [{ location_id: 'l1', client_id: 'c1', is_active: true }];
+    const candidates = [
+      { asset_id: 'a1', client_id: 'c1', asset_name: 'Private asset name', asset_tag: 'Visible tag', serial_number: 'Private serial' },
+      { asset_id: 'a2', client_id: 'c1', asset_name: 'Denied asset' },
+      { asset_id: 'a3', client_id: 'other-client', asset_name: 'Other client asset' },
+      { asset_id: 'a4', client_id: 'c1', asset_name: 'Hidden asset ID' },
+    ];
+    state.assetDecisions.mockImplementation(async (_trx, _tenant, _context, rows) => rows.flatMap((asset: typeof candidates[number]) =>
+      asset.asset_id === 'a2' ? [] : [{ asset, redactedFields: asset.asset_id === 'a4'
+        ? ['fields.assets.asset_id'] : ['fields.assets.name', 'fields.assets.serial_number'] }],
+    ));
+    state.equipment.mockImplementation(async (_trx, _tenant, _kind, _holder, { filterReadableAssets }) => ({
+      holder: { holder_name: 'Private location', location_address: 'Private address' },
+      assets: await filterReadableAssets(candidates),
+      license_seats: [],
+      summary: { license_seat_count: 0 },
+    }));
+
+    expect(await getProjectClientLocationEquipment('c1', 'l1')).toMatchObject({
+      holder: { holder_name: '', location_address: null },
+      assets: [{ asset_id: 'a1', asset_name: null, asset_tag: 'Visible tag', serial_number: null }],
+    });
+    expect(state.equipment).toHaveBeenCalledWith(expect.anything(), 't1', 'location', 'l1', expect.anything());
+    state.equipment.mockClear();
+    const denial = { permissionError: 'Permission denied: Cannot read location equipment' };
+    expect(await getProjectClientLocationEquipment('c1', 'unknown-location')).toEqual(denial);
+    expect(await getProjectClientLocationEquipment('c1', 'l1', 'denied-project')).toEqual(denial);
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['fields.client_locations.equipment'] });
+    expect(await getProjectClientLocationEquipment('c1', 'l1')).toEqual(denial);
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
+    state.permission.mockImplementation(async (_user, resource) => resource !== 'asset');
+    expect(await getProjectClientLocationEquipment('c1', 'l1')).toEqual(denial);
+    expect(state.equipment).not.toHaveBeenCalled();
   });
 
   it('requires client:update before a quick-view location edit reaches the existing writer', async () => {
@@ -794,13 +903,13 @@ describe('project action authorization boundaries', () => {
     },
   );
 
-  it.each(['permission', 'scope', 'field', 'authorized'])(
+  it.each(['permission', 'scope', 'field', 'authorized', 'inactive'])(
     'hydrates and persists primary contacts under the %s decision', async (mode) => {
       const original = { primary_contact_id: 'contact-secret-id', primary_contact_name: 'Stored contact canary', industry: 'Old' };
       state.clientRows = [{ client_id: 'c1', properties: { ...original } }];
       state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
       state.contactRows = [
-        { contact_name_id: 'contact-secret-id', full_name: 'Saved contact canary', client_id: 'c1' },
+        { contact_name_id: 'contact-secret-id', full_name: 'Saved contact canary', client_id: 'c1', is_inactive: mode === 'inactive' },
         { contact_name_id: 'replacement-contact', full_name: 'Replacement name', client_id: 'c1' },
       ];
       if (mode === 'permission') state.permission.mockImplementation(async (_user, resource) => resource !== 'contact');
@@ -813,18 +922,22 @@ describe('project action authorization boundaries', () => {
       });
 
       const before = await getProjectClientQuickView('c1');
+      await updateProjectClientQuickView('c1', { properties: { industry: 'Unrelated' } });
+      expect(state.clientRows[0].properties).toEqual({ ...original, industry: 'Unrelated' });
       const response = await updateProjectClientQuickView('c1', {
         properties: { industry: 'Updated', primary_contact_id: 'replacement-contact', primary_contact_name: 'Forged label' },
       });
       const reopened = await getProjectClientQuickView('c1');
-      if (mode === 'authorized') {
-        expect(before?.properties?.primary_contact_name).toBe('Saved contact canary');
+      if (mode === 'authorized' || mode === 'inactive') {
+        expect(before?.properties?.primary_contact_name).toBe(mode === 'inactive' ? null : 'Saved contact canary');
         expect(reopened?.properties).toMatchObject({
           industry: 'Updated', primary_contact_id: 'replacement-contact', primary_contact_name: 'Replacement name',
         });
         expect(JSON.stringify(response)).not.toContain('Forged label');
       } else {
-        expect(state.clientRows[0].properties).toEqual({ ...original, industry: 'Updated' });
+        expect(response).toEqual({ actionError: 'Select an active contact you can access for this client.' });
+        expect(state.updateQuickViewClient).toHaveBeenCalledTimes(1);
+        expect(state.clientRows[0].properties).toEqual({ ...original, industry: 'Unrelated' });
         expect(JSON.stringify([before, response, reopened])).not.toMatch(/contact-secret-id|contact canary|replacement-contact|Forged label/);
       }
     },

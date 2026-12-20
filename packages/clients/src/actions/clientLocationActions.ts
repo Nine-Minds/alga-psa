@@ -1,5 +1,6 @@
 'use server';
 
+import type { ClientLocationContact } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { IClientLocation } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
@@ -152,11 +153,7 @@ export const getClientLocations = withAuth(async (user, { tenant }, clientId: st
   }
 });
 
-export interface ClientLocationContact {
-  contact_name_id: string;
-  full_name: string;
-  is_primary: boolean;
-}
+export type { ClientLocationContact } from '@alga-psa/types';
 
 /**
  * Who works at each of a client's locations, in one batched read for the whole Locations tab, so

@@ -11,15 +11,18 @@ import type {
 } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento';
 import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
+  type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getHolderEquipment } from '../../actions/holderEquipmentActions';
+import { HolderEquipmentSheet } from './HolderEquipmentSheet';
 import { AssetDetailDrawerClient } from '../AssetDetailDrawerClient';
 import { useAssetDetailDrawer } from '../shared/useAssetDetailDrawer';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
@@ -38,6 +41,11 @@ export interface HolderEquipmentSectionProps {
   holderId: string;
   id?: string;
   title?: string;
+  /** Source-aware loader for a scoped location drawer. */
+  scopedSource?: {
+    key: string;
+    load: () => Promise<HolderEquipmentResult | ActionPermissionError>;
+  };
   /** Visual container variant matching the host surface. */
   variant?: 'tile' | 'card' | 'embedded';
   /** Show the link to the printable equipment-held sheet (default true). */
@@ -59,6 +67,7 @@ export function HolderEquipmentSection({
   holderId,
   id = `holder-equipment-${holderKind}`,
   title,
+  scopedSource,
   variant = 'tile',
   showPrintAction = true,
   formatAssetStatus,
@@ -73,15 +82,19 @@ export function HolderEquipmentSection({
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
 
-  const { data: result, isLoading } = useSWR(
-    holderId ? ['holder-equipment', holderKind, holderId] : null,
-    async ([, kind, hid]) => getHolderEquipment(kind as EquipmentHolderKind, hid as string),
+  const [isScopedSheetOpen, setScopedSheetOpen] = React.useState(false);
+  const scopeInstance = React.useId();
+  const { data, error, isLoading, isValidating } = useSWR(
+    holderId ? ['holder-equipment', holderKind, holderId, scopedSource ? [scopedSource.key, scopeInstance] : null] : null,
+    () => scopedSource ? scopedSource.load() : getHolderEquipment(holderKind, holderId),
+    scopedSource ? { revalidateOnMount: true, dedupingInterval: 0 } : undefined,
   );
+  // Scoped panels must wait for the current authorization check, even when SWR has a cached result.
+  const result = error || (scopedSource && isValidating) ? undefined : data;
 
   const permissionDenied = result ? isActionPermissionError(result) : false;
-  const actionError = result && !permissionDenied && isActionMessageError(result)
-    ? getErrorMessage(result)
-    : null;
+  const actionError = error ? t('holderEquipment.errors.load', { defaultValue: 'Could not load equipment.' })
+    : result && !permissionDenied && isActionMessageError(result) ? getErrorMessage(result) : null;
   const equipment: HolderEquipmentResult | null =
     result && !permissionDenied && !actionError ? (result as HolderEquipmentResult) : null;
 
@@ -108,24 +121,32 @@ export function HolderEquipmentSection({
   const renderAssetStatus = (row: HolderHeldAsset): string =>
     formatAssetStatus ? formatAssetStatus(row) : assetStatusLabel(t, row.asset_status, assetStatuses);
 
+  const printLabel = t('holderEquipment.actions.printSheet', { defaultValue: 'Print equipment sheet' });
   const printAction = showPrintAction && !permissionDenied && !actionError && holderId ? (
-    <Button
-      id={`${id}-print-sheet`}
-      variant="ghost"
-      size="sm"
-      asChild
-      className="h-7 px-2 text-xs text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
-    >
-      <Link href={sheetHref} id={`${id}-print-sheet-link`}>
+    scopedSource ? equipment && (
+      <Button id={`${id}-print-sheet`} variant="ghost" size="sm" onClick={() => setScopedSheetOpen(true)}>
         <Printer className="h-3.5 w-3.5 mr-1.5" />
-        {t('holderEquipment.actions.printSheet', { defaultValue: 'Print equipment sheet' })}
-      </Link>
-    </Button>
+        {printLabel}
+      </Button>
+    ) : (
+      <Button
+        id={`${id}-print-sheet`}
+        variant="ghost"
+        size="sm"
+        asChild
+        className="h-7 px-2 text-xs text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
+      >
+        <Link href={sheetHref} id={`${id}-print-sheet-link`}>
+          <Printer className="h-3.5 w-3.5 mr-1.5" />
+          {printLabel}
+        </Link>
+      </Button>
+    )
   ) : null;
 
   const content = (
     <>
-      {isLoading ? (
+      {isLoading || (scopedSource && isValidating) ? (
         <p id={`${id}-loading`} className="text-xs text-[rgb(var(--color-text-400))] py-1">
           {t('holderEquipment.loading', { defaultValue: 'Loading equipment...' })}
         </p>
@@ -436,7 +457,16 @@ export function HolderEquipmentSection({
 
       {extraFooter}
 
-      <AssetDetailDrawerClient {...drawerProps} />
+      {(!scopedSource || assets.some((row) => row.asset_id === drawerProps.selectedAssetId)) && (
+        <AssetDetailDrawerClient {...drawerProps} />
+      )}
+      {scopedSource && isScopedSheetOpen && equipment && (
+        <Dialog title={printLabel} isOpen onClose={() => setScopedSheetOpen(false)}>
+          <DialogContent>
+            <HolderEquipmentSheet equipment={equipment} />
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 

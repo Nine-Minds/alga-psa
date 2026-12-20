@@ -61,10 +61,11 @@ function isClientLocationActionError(value: unknown): value is ClientLocationAct
 interface ClientLocationsProps {
   clientId: string;
   isEditing: boolean;
-  /** MSP-only contact directory details; disabled for client quick-view hydration. */
+  /** Show the location contact roster. */
   showContacts?: boolean;
   /** Optional MSP-only held equipment panel. */
   showEquipment?: boolean;
+  sourceProjectId?: string;
   /** Quick-view callers must provide the authorized, field-masked loader. */
   loadLocations?: () => Promise<ClientLocationView[] | null>;
   /** Quick-view caller applies source-project and field-mask checks before a location update. */
@@ -371,7 +372,7 @@ const initialFormData: LocationFormData = {
 
 const loadClientBillingProfiles = (clientId: string) => getClientBillingProfiles(clientId);
 
-export default function ClientLocations({ clientId, isEditing, showContacts = true, showEquipment = true, loadLocations: loadAuthorizedLocations, updateLocation: updateAuthorizedLocation, mutateLocation: mutateAuthorizedLocation }: ClientLocationsProps) {
+export default function ClientLocations({ clientId, isEditing, showContacts = true, showEquipment = true, sourceProjectId, loadLocations: loadAuthorizedLocations, updateLocation: updateAuthorizedLocation, mutateLocation: mutateAuthorizedLocation }: ClientLocationsProps) {
   const { t } = useTranslation('msp/clients');
   const crossFeature = useOptionalClientCrossFeature();
   const renderLocationEquipment = showEquipment ? crossFeature?.renderLocationEquipment : undefined;
@@ -560,12 +561,23 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     }
   };
 
+  const equipmentRendererFor = (location: ClientLocationView) => {
+    const props = { locationId: location.location_id, locationName: location.location_name, clientId };
+    if (loadAuthorizedLocations) {
+      const renderSecure = crossFeature?.renderQuickViewLocationEquipment;
+      return showEquipment && location.quickViewResources?.canReadEquipment && renderSecure
+        ? () => renderSecure({ ...props, sourceProjectId })
+        : undefined;
+    }
+    return renderLocationEquipment ? () => renderLocationEquipment(props) : undefined;
+  };
+
   const loadLocations = useCallback(async () => {
     const requestId = ++loadRequestRef.current;
     setLocations([]);
     setIsLocationsLoading(true);
     try {
-      const fetchedLocations = loadAuthorizedLocations
+      const fetchedLocations: ClientLocationView[] | null = loadAuthorizedLocations
         ? await loadAuthorizedLocations()
         : await getClientLocations(clientId);
       if (requestId !== loadRequestRef.current) return;
@@ -587,7 +599,11 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         });
         return;
       }
-      if (showContacts && !loadAuthorizedLocations) {
+      if (loadAuthorizedLocations) {
+        setContactsByLocation(Object.fromEntries(fetchedLocations.map((location) => [
+          location.location_id, showContacts ? location.quickViewResources?.contacts ?? [] : [],
+        ])));
+      } else if (showContacts) {
         const fetchedContacts = await getClientLocationContacts(clientId);
         if (requestId !== loadRequestRef.current) return;
         setContactsByLocation(isClientLocationActionError(fetchedContacts) ? {} : fetchedContacts);
@@ -720,6 +736,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       };
 
       if (editingLocation) {
+        if (loadAuthorizedLocations && !updateAuthorizedLocation) throw new Error('Secure client location actions are unavailable');
         const updateData = Object.fromEntries(Object.entries(locationData).filter(([field, value]) =>
           field !== 'client_id'
           && !isFieldRedacted(field as keyof LocationFormData)
@@ -921,11 +938,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             formatAddress={formatAddress}
             showActions={false}
             contacts={contactsByLocation[location.location_id] ?? []}
-            renderEquipment={renderLocationEquipment ? () => renderLocationEquipment({
-              locationId: location.location_id,
-              locationName: location.location_name,
-              clientId,
-            }) : undefined}
+            renderEquipment={equipmentRendererFor(location)}
           />
         ))}
       </div>
@@ -1281,12 +1294,8 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 onDelete={handleDeleteLocation}
                 onSetDefault={handleSetDefault}
                 formatAddress={formatAddress}
-            contacts={contactsByLocation[location.location_id] ?? []}
-            renderEquipment={renderLocationEquipment ? () => renderLocationEquipment({
-              locationId: location.location_id,
-              locationName: location.location_name,
-              clientId,
-            }) : undefined}
+                contacts={contactsByLocation[location.location_id] ?? []}
+                renderEquipment={equipmentRendererFor(location)}
               />
             ))}
 

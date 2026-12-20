@@ -9,10 +9,11 @@ const read = (relativePath: string) =>
 
 describe('ClientQuickView call sites', () => {
   it('uses ClientQuickView for client quick-view drawers instead of ClientDetails quickView', () => {
+    expect(read('packages/msp-composition/src/clients/MspClientDrawerProvider.tsx')).toContain('<MspClientDrawerContent');
+
     const migratedFiles = [
       'packages/msp-composition/src/tickets/MspTicketsPageClient.tsx',
       'packages/msp-composition/src/tickets/MspTicketDetailsContainerClient.tsx',
-      'packages/msp-composition/src/clients/MspClientDrawerProvider.tsx',
       'packages/msp-composition/src/clients/MspClientDrawerContent.tsx',
       'packages/msp-composition/src/billing/MspBillingDashboardClient.tsx',
       'packages/msp-composition/src/projects/MspClientIntegrationProvider.tsx',

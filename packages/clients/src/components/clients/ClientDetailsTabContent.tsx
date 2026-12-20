@@ -184,6 +184,7 @@ export interface ClientDetailsTabContentProps {
   isLoadingSlaPolicies: boolean;
   isInDrawer: boolean;
   locationsRefreshKey: number;
+  sourceProjectId?: string;
   loadQuickViewLocations?: () => Promise<ClientLocationView[] | null>;
   updateQuickViewLocation?: (
     locationId: string,
@@ -205,6 +206,7 @@ export interface ClientDetailsTabContentProps {
   isSaving: boolean;
   onFieldChange: (field: string, value: string | boolean | null) => void | Promise<void>;
   onDefaultContactChange: (contactId: string) => void;
+  onQuickViewContactAdded?: (contactId: string) => Promise<void>;
   onAddInboundDomain: () => void | Promise<void>;
   onRemoveInboundDomain: (domainId: string) => void | Promise<void>;
   onToggleInboundDomainAutoCreate: (domainId: string, enabled: boolean) => void | Promise<void>;
@@ -233,6 +235,7 @@ export function ClientDetailsTabContent({
   isLoadingSlaPolicies,
   isInDrawer,
   locationsRefreshKey,
+  sourceProjectId,
   loadQuickViewLocations,
   updateQuickViewLocation,
   surveySummary,
@@ -251,6 +254,7 @@ export function ClientDetailsTabContent({
   isSaving,
   onFieldChange,
   onDefaultContactChange,
+  onQuickViewContactAdded,
   onAddInboundDomain,
   onRemoveInboundDomain,
   onToggleInboundDomainAutoCreate,
@@ -264,12 +268,16 @@ export function ClientDetailsTabContent({
 }: ClientDetailsTabContentProps) {
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
   const { t } = useTranslation('msp/clients');
+  const loadContactEditorLocations = React.useCallback((clientId: string) => {
+    if (clientId !== editedClient.client_id || !loadQuickViewLocations) return Promise.resolve([]);
+    return loadQuickViewLocations();
+  }, [editedClient.client_id, loadQuickViewLocations]);
   const quickViewCanUpdate = !enforceQuickViewAccess || editedClient.quickViewAccess?.canUpdate === true;
 
   return (
     <div className="space-y-6 bg-white p-6 rounded-lg shadow-sm">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <fieldset disabled={!quickViewCanUpdate} className="space-y-6 min-w-0">
+        <fieldset disabled={!quickViewCanUpdate || (enforceQuickViewAccess && isSaving)} className="space-y-6 min-w-0">
           <TextDetailItem
             label={t('clientDetails.clientName', { defaultValue: 'Client name' })}
             value={editedClient.client_name}
@@ -323,12 +331,18 @@ export function ClientDetailsTabContent({
               placeholder={clientActiveContacts.length
                 ? t('clientDetails.selectDefaultContact', { defaultValue: 'Select default contact' })
                 : t('clientDetails.noActiveContacts', { defaultValue: 'No active contacts' })}
-              onAddNew={() => setIsQuickAddContactOpen(true)}
+              onAddNew={enforceQuickViewAccess && (!onQuickViewContactAdded || !loadQuickViewLocations)
+                ? undefined : () => setIsQuickAddContactOpen(true)}
             />
             <QuickAddContact
               isOpen={isQuickAddContactOpen}
               onClose={() => setIsQuickAddContactOpen(false)}
               onContactAdded={(newContact) => {
+                if (enforceQuickViewAccess) {
+                  void onQuickViewContactAdded?.(newContact.contact_name_id);
+                  setIsQuickAddContactOpen(false);
+                  return;
+                }
                 setDefaultContactOptions((prevContacts) => {
                   const existingIndex = prevContacts.findIndex((contact) => contact.contact_name_id === newContact.contact_name_id);
                   if (existingIndex >= 0) {
@@ -342,6 +356,7 @@ export function ClientDetailsTabContent({
                 setIsQuickAddContactOpen(false);
               }}
               selectedClientId={editedClient.client_id}
+              loadClientLocations={loadQuickViewLocations && loadContactEditorLocations}
             />
           </FieldContainer>
 
@@ -704,6 +719,7 @@ export function ClientDetailsTabContent({
               key={locationsRefreshKey}
               clientId={editedClient.client_id}
               isEditing={false}
+              sourceProjectId={sourceProjectId}
               loadLocations={loadQuickViewLocations}
               updateLocation={updateQuickViewLocation}
             />
