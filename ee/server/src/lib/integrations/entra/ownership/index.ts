@@ -1,6 +1,7 @@
 export {
   resolveDirectoryIdentityOwnership,
   resolveDirectoryOwnership,
+  resolveDirectorySnapshotOwnership,
 } from './resolveDirectoryOwnership';
 
 export {
@@ -23,6 +24,7 @@ export type {
   EntraIndeterminateMapping,
   EntraMatchedPartitionCriteria,
   EntraOwnershipDecision,
+  EntraOwnershipDeferralReason,
   EntraOwnershipDirectoryUser,
   EntraOwnershipMatch,
   EntraPartitionCriteria,
@@ -32,4 +34,23 @@ export type {
   ResolveDirectoryIdentityOwnershipInput,
   ResolveDirectoryOwnershipInput,
   ResolveDirectoryOwnershipResult,
+  ResolveDirectorySnapshotOwnershipInput,
+  ResolveDirectorySnapshotOwnershipResult,
 } from './types';
+
+export type {
+  EntraCollectDirectorySnapshotInput,
+  EntraDirectoryGroupCatalogFact,
+  EntraDirectoryGroupKind,
+  EntraDirectoryGroupMetadata,
+  EntraDirectorySharedMailboxFact,
+  EntraDirectorySnapshot,
+  EntraDirectorySnapshotGroupMembership,
+  EntraDirectorySnapshotUser,
+  EntraDirectorySnapshotUsers,
+  EntraSnapshotDirectoryStatus,
+  EntraSnapshotIncompleteReason,
+  EntraSnapshotSiblingRuleInput,
+  EntraSnapshotUserAttributeField,
+  EntraSnapshotUserCompleteness,
+} from '../snapshot/types';

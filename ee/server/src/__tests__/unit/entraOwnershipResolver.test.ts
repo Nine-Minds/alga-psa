@@ -5,6 +5,8 @@ import {
   normalizePartitionCriteria,
   resolveDirectoryIdentityOwnership,
   resolveDirectoryOwnership,
+  resolveDirectorySnapshotOwnership,
+  type EntraDirectorySnapshot,
   type EntraFilterExclusionReason,
   type EntraGroupMembershipFacts,
   type EntraOwnershipDecision,
@@ -497,7 +499,7 @@ describe('Entra directory ownership resolver (S2)', () => {
         reason: 'no_matching_rule',
       });
 
-      // Explicit unknown membership => incomplete (never silently unassigned).
+      // Explicit unknown membership => deferred (never silently unassigned).
       const explicitUnknown = resolveDirectoryIdentityOwnership({
         user,
         mappings,
@@ -506,9 +508,10 @@ describe('Entra directory ownership resolver (S2)', () => {
         },
       });
       expect(explicitUnknown).toEqual({
-        outcome: 'incomplete',
+        outcome: 'deferred',
         identity: { entraTenantId: ENTRA_TENANT_ID, entraObjectId: 'u-check' },
         reason: 'unknown_group_membership',
+        reasons: ['unknown_group_membership'],
         matchedOwners: [],
         indeterminateMappings: [
           {
@@ -517,18 +520,21 @@ describe('Entra directory ownership resolver (S2)', () => {
             unknownGroups: [{ groupId: secGroupId, reason: 'graph_throttled' }],
           },
         ],
+        freshReadRequired: true,
+        missingFacts: [`group:${secGroupId}`],
       });
 
-      // Missing group entry in groupMemberships => incomplete (never treated as empty).
+      // Missing group entry in groupMemberships => deferred (never treated as empty).
       const missingGroupEntry = resolveDirectoryIdentityOwnership({
         user,
         mappings,
         groupMemberships: {},
       });
       expect(missingGroupEntry).toEqual({
-        outcome: 'incomplete',
+        outcome: 'deferred',
         identity: { entraTenantId: ENTRA_TENANT_ID, entraObjectId: 'u-check' },
         reason: 'unknown_group_membership',
+        reasons: ['unknown_group_membership'],
         matchedOwners: [],
         indeterminateMappings: [
           {
@@ -537,6 +543,8 @@ describe('Entra directory ownership resolver (S2)', () => {
             unknownGroups: [{ groupId: secGroupId, reason: 'missing_group_membership' }],
           },
         ],
+        freshReadRequired: true,
+        missingFacts: [`group:${secGroupId}`],
       });
     });
 
@@ -586,7 +594,7 @@ describe('Entra directory ownership resolver (S2)', () => {
         expect(shortCircuited.owner.clientId).toBe('client-acme');
       }
 
-      // 3. When sibling A matches and sibling B's sole group selector is unknown, return incomplete to avoid hiding a conflict.
+      // 3. When sibling A matches and sibling B's sole group selector is unknown, return deferred to avoid hiding a conflict.
       const potentialConflict = resolveDirectoryIdentityOwnership({
         user,
         mappings: [
@@ -598,9 +606,10 @@ describe('Entra directory ownership resolver (S2)', () => {
         },
       });
       expect(potentialConflict).toEqual({
-        outcome: 'incomplete',
+        outcome: 'deferred',
         identity: { entraTenantId: ENTRA_TENANT_ID, entraObjectId: 'u-kleene' },
         reason: 'unknown_group_membership',
+        reasons: ['unknown_group_membership'],
         matchedOwners: [
           {
             clientId: 'client-acme',
@@ -622,6 +631,8 @@ describe('Entra directory ownership resolver (S2)', () => {
             unknownGroups: [{ groupId: m365GroupId, reason: 'graph_503' }],
           },
         ],
+        freshReadRequired: true,
+        missingFacts: [`group:${m365GroupId}`],
       });
     });
   });
@@ -1135,7 +1146,7 @@ describe('Entra directory ownership resolver (S2)', () => {
         'owned',
         'conflict',
         'unassigned',
-        'incomplete',
+        'deferred',
       ]);
     });
   });
@@ -1339,6 +1350,466 @@ describe('Entra directory ownership resolver (S2)', () => {
           normalizePartitionCriteria({ version: 1, mailDomains: ['acme.com'] })
         )
       ).toBe(false);
+    });
+  });
+
+  describe('S3 / F016: deferred outcome on incomplete facts, unavailable attributes, and eligibility groups', () => {
+    it('defers when a user is marked freshReadRequired even if accountEnabled is false or filter exclusions might apply', () => {
+      const decision = resolveDirectoryIdentityOwnership({
+        user: buildUser({
+          entraObjectId: 'u-fresh',
+          accountEnabled: false,
+          userType: 'Guest',
+          completeness: {
+            status: 'incomplete',
+            reasons: ['incomplete_delta', 'missing_prior_facts'],
+            freshReadRequired: true,
+            unavailableFields: ['accountEnabled', 'department'],
+          },
+        }),
+        mappings: [
+          buildMapping('client-acme', 'map-acme', { version: 1, mailDomains: ['acme.com'] }),
+        ],
+        filterOptions: { memberUsersOnly: true },
+      });
+
+      expect(decision.outcome).toBe('deferred');
+      if (decision.outcome === 'deferred') {
+        expect(decision.reason).toBe('incomplete_delta');
+        expect(decision.freshReadRequired).toBe(true);
+        expect(decision.missingFacts).toContain('fresh_read_required');
+        expect(decision.missingFacts).toContain('attribute:accountEnabled');
+      }
+    });
+
+    it('distinguishes absent attribute on complete user (no_match) from unavailable attribute on incomplete user (deferred)', () => {
+      const mappings = [
+        buildMapping('client-eng', 'map-eng', {
+          version: 1,
+          mailDomains: ['acme.com'],
+          departments: ['Engineering'],
+        }),
+        buildMapping('client-beta', 'map-beta', {
+          version: 1,
+          mailDomains: ['beta.com'],
+          departments: ['Finance'],
+        }),
+      ];
+
+      // Complete user with department: null -> confirmed non-match (unassigned)
+      const completeAbsent = resolveDirectoryIdentityOwnership({
+        user: buildUser({
+          entraObjectId: 'u-complete-null-dept',
+          email: 'alice@acme.com',
+          department: null,
+          completeness: { status: 'complete' },
+        }),
+        mappings,
+      });
+      expect(completeAbsent.outcome).toBe('unassigned');
+
+      // User with unavailable department -> deferred for client-eng, while client-beta short-circuits false on mailDomains
+      const unavailableDept = resolveDirectoryIdentityOwnership({
+        user: buildUser({
+          entraObjectId: 'u-unavail-dept',
+          email: 'alice@acme.com',
+          department: null,
+          completeness: {
+            status: 'incomplete',
+            reasons: ['missing_prior_facts'],
+            freshReadRequired: false,
+            unavailableFields: ['department'],
+          },
+        }),
+        mappings,
+      });
+      expect(unavailableDept).toEqual({
+        outcome: 'deferred',
+        identity: { entraTenantId: ENTRA_TENANT_ID, entraObjectId: 'u-unavail-dept' },
+        reason: 'unavailable_attribute',
+        reasons: ['unavailable_attribute'],
+        matchedOwners: [],
+        indeterminateMappings: [
+          {
+            clientId: 'client-eng',
+            mappingId: 'map-eng',
+            unknownGroups: [],
+            unavailableAttributes: ['department'],
+          },
+        ],
+        freshReadRequired: true,
+        missingFacts: ['attribute:department'],
+      });
+
+      // Short-circuit: when email domain does not match client-eng either, unavailable department does not block deterministic unassigned
+      const shortCircuited = resolveDirectoryIdentityOwnership({
+        user: buildUser({
+          entraObjectId: 'u-other-domain',
+          email: 'alice@other.example',
+          department: null,
+          completeness: {
+            status: 'incomplete',
+            reasons: ['missing_prior_facts'],
+            freshReadRequired: false,
+            unavailableFields: ['department'],
+          },
+        }),
+        mappings,
+      });
+      expect(shortCircuited.outcome).toBe('unassigned');
+    });
+
+    it('defers when directory-level includeGroupIds or excludeGroupIds has unknown membership status', () => {
+      const mapping = buildMapping('client-acme', 'map-acme', {
+        version: 1,
+        mailDomains: ['acme.com'],
+      });
+      const user = buildUser({ entraObjectId: 'u-elig', email: 'alice@acme.com' });
+
+      // Unknown includeGroupIds -> deferred (never silently not_in_included_group)
+      const unknownInclude = resolveDirectoryIdentityOwnership({
+        user,
+        mappings: [mapping],
+        filterOptions: { includeGroupIds: ['dir-allow'] },
+        groupMemberships: {
+          'dir-allow': { status: 'unknown', reason: 'group_read_failed' },
+        },
+      });
+      expect(unknownInclude.outcome).toBe('deferred');
+      if (unknownInclude.outcome === 'deferred') {
+        expect(unknownInclude.reason).toBe('unknown_eligibility_group');
+        expect(unknownInclude.freshReadRequired).toBe(true);
+        expect(unknownInclude.missingFacts).toContain('eligibility_include_group:dir-allow');
+      }
+
+      // Unknown excludeGroupIds -> deferred (never admitted past unreadable deny group)
+      const unknownExclude = resolveDirectoryIdentityOwnership({
+        user,
+        mappings: [mapping],
+        filterOptions: { excludeGroupIds: ['dir-deny'] },
+        groupMemberships: {
+          'dir-deny': { status: 'unknown', reason: 'missing_page' },
+        },
+      });
+      expect(unknownExclude.outcome).toBe('deferred');
+      if (unknownExclude.outcome === 'deferred') {
+        expect(unknownExclude.reason).toBe('unknown_eligibility_group');
+        expect(unknownExclude.missingFacts).toContain('eligibility_exclude_group:dir-deny');
+      }
+
+      // Confirmed membership in one alternative includeGroup satisfies Kleene OR even if another includeGroup is unknown
+      const kleeneIncludePass = resolveDirectoryIdentityOwnership({
+        user,
+        mappings: [mapping],
+        filterOptions: { includeGroupIds: ['dir-allow-1', 'dir-allow-2'] },
+        groupMemberships: {
+          'dir-allow-1': { status: 'known', memberObjectIds: ['u-elig'] },
+          'dir-allow-2': { status: 'unknown', reason: 'timeout' },
+        },
+      });
+      expect(kleeneIncludePass.outcome).toBe('owned');
+
+      // Confirmed membership in one excludeGroup excludes even if another excludeGroup is unknown
+      const kleeneExcludeHit = resolveDirectoryIdentityOwnership({
+        user,
+        mappings: [mapping],
+        filterOptions: { excludeGroupIds: ['dir-deny-1', 'dir-deny-2'] },
+        groupMemberships: {
+          'dir-deny-1': { status: 'known', memberObjectIds: ['u-elig'] },
+          'dir-deny-2': { status: 'unknown', reason: 'timeout' },
+        },
+      });
+      expect(kleeneExcludeHit).toEqual({
+        outcome: 'unassigned',
+        identity: { entraTenantId: ENTRA_TENANT_ID, entraObjectId: 'u-elig' },
+        reason: 'excluded',
+        exclusionReason: 'excluded_group',
+      });
+
+      // Confirmed disabled user still resolves to departed even when eligibility group is unknown
+      const disabledWithUnknownElig = resolveDirectoryIdentityOwnership({
+        user: buildUser({ entraObjectId: 'u-disabled-elig', accountEnabled: false }),
+        mappings: [mapping],
+        filterOptions: { includeGroupIds: ['dir-allow'] },
+        groupMemberships: {
+          'dir-allow': { status: 'unknown', reason: 'group_read_failed' },
+        },
+      });
+      expect(disabledWithUnknownElig).toEqual({
+        outcome: 'departed',
+        identity: { entraTenantId: ENTRA_TENANT_ID, entraObjectId: 'u-disabled-elig' },
+        reason: 'disabled',
+      });
+    });
+
+    it('resolveDirectorySnapshotOwnership merges snapshot shared mailboxes without mutating inputs and defers absent known identities on incomplete reads', () => {
+      const snapshot: EntraDirectorySnapshot = {
+        snapshotId: 'snap-1',
+        revision: 'snap_v1_abc',
+        collectedAt: '2026-12-20T00:00:00.000Z',
+        entraTenantId: ENTRA_TENANT_ID,
+        managedTenantId: 'managed-1',
+        connectionType: 'cipp',
+        readMode: 'full',
+        membershipMode: 'transitive',
+        deltaLink: null,
+        priorSnapshotRevision: null,
+        requestedGroupIds: [],
+        users: {
+          status: 'incomplete',
+          pages: 1,
+          reasons: ['missing_page'],
+          items: [
+            {
+              ...buildUser({
+                entraObjectId: 'u-shared',
+                accountEnabled: false,
+                email: 'shared@acme.com',
+                userPrincipalName: 'shared@acme.com',
+              }),
+              department: 'Support',
+              companyName: 'Acme Corp',
+              assignedLicenseSkuIds: [],
+              directoryStatus: 'active',
+              completeness: { status: 'complete' },
+            },
+          ],
+        },
+        groups: { status: 'known', groups: [], pages: 1 },
+        groupMemberships: {},
+        sharedMailboxes: { status: 'known', mailboxObjectIds: ['u-shared'] },
+        complete: false,
+        incompleteReasons: ['missing_page'],
+        freshReadIdentityIds: [],
+      };
+
+      const filterOptions: EntraUserFilterOptions = Object.freeze({
+        importSharedMailboxes: true,
+      });
+
+      const result = resolveDirectorySnapshotOwnership({
+        snapshot,
+        mappings: [buildMapping('client-acme', 'map-acme', { version: 1, mailDomains: ['acme.com'] })],
+        filterOptions,
+        knownIdentityIds: ['u-shared', 'u-missing-page-2'],
+      });
+
+      expect(result.snapshotComplete).toBe(false);
+      expect(result.absentKnownIdentityIds).toEqual(['u-missing-page-2']);
+      expect(result.decisions.filter((d) => d.outcome === 'departed')).toHaveLength(0);
+
+      const sharedDecision = result.decisions.find((d) => d.identity.entraObjectId === 'u-shared');
+      expect(sharedDecision?.outcome).toBe('owned');
+
+      const absentDecision = result.decisions.find(
+        (d) => d.identity.entraObjectId === 'u-missing-page-2'
+      );
+      expect(absentDecision?.outcome).toBe('deferred');
+      if (absentDecision?.outcome === 'deferred') {
+        expect(absentDecision.reason).toBe('incomplete_directory_read');
+        expect(absentDecision.freshReadRequired).toBe(true);
+      }
+    });
+
+    it('defers when unavailableFields marks userType or assignedLicenses unavailable under memberUsersOnly / licensedUsersOnly, while preserving shared-mailbox, departure, and S2 fail-open semantics', () => {
+      const mapping = buildMapping('client-acme', 'map-acme', {
+        version: 1,
+        mailDomains: ['acme.com'],
+      });
+
+      // 1. unavailableFields: ['userType'] with memberUsersOnly: true -> deferred (does NOT fail open into owned)
+      const unavailUserType = resolveDirectoryOwnership({
+        users: [
+          buildUser({
+            entraObjectId: 'u-unavail-type',
+            userType: null,
+            completeness: {
+              status: 'incomplete',
+              reasons: ['missing_prior_facts'],
+              freshReadRequired: false,
+              unavailableFields: ['userType'],
+            },
+          }),
+        ],
+        mappings: [mapping],
+        filterOptions: { memberUsersOnly: true },
+      });
+      expect(unavailUserType.decisions[0]).toEqual({
+        outcome: 'deferred',
+        identity: { entraTenantId: ENTRA_TENANT_ID, entraObjectId: 'u-unavail-type' },
+        reason: 'unavailable_attribute',
+        reasons: ['fresh_read_required', 'incomplete_user_facts', 'unavailable_attribute'],
+        matchedOwners: [],
+        indeterminateMappings: [],
+        freshReadRequired: true,
+        missingFacts: ['attribute:userType'],
+      });
+      expect(unavailUserType.unknownFieldCounts).toEqual({
+        userType: 0,
+        assignedLicenseCount: 0,
+      });
+
+      // 2. unavailableFields: ['assignedLicenses'] with licensedUsersOnly: true -> deferred (does NOT fail open into owned)
+      const unavailLicenses = resolveDirectoryOwnership({
+        users: [
+          buildUser({
+            entraObjectId: 'u-unavail-lic',
+            assignedLicenseCount: null,
+            assignedLicenseSkuIds: null,
+            completeness: {
+              status: 'incomplete',
+              reasons: ['missing_prior_facts'],
+              freshReadRequired: false,
+              unavailableFields: ['assignedLicenses'],
+            },
+          }),
+        ],
+        mappings: [mapping],
+        filterOptions: { licensedUsersOnly: true },
+      });
+      expect(unavailLicenses.decisions[0]).toEqual({
+        outcome: 'deferred',
+        identity: { entraTenantId: ENTRA_TENANT_ID, entraObjectId: 'u-unavail-lic' },
+        reason: 'unavailable_attribute',
+        reasons: ['fresh_read_required', 'incomplete_user_facts', 'unavailable_attribute'],
+        matchedOwners: [],
+        indeterminateMappings: [],
+        freshReadRequired: true,
+        missingFacts: ['attribute:assignedLicenses'],
+      });
+
+      // 3. Protected shared mailbox with importSharedMailboxes=true bypasses memberUsersOnly/licensedUsersOnly cleanly
+      const sharedBypass = resolveDirectoryIdentityOwnership({
+        user: buildUser({
+          entraObjectId: 'u-shared-bypass',
+          mailboxKind: 'shared',
+          accountEnabled: false,
+          userType: null,
+          assignedLicenseCount: null,
+          completeness: {
+            status: 'incomplete',
+            reasons: ['missing_prior_facts'],
+            freshReadRequired: false,
+            unavailableFields: ['userType', 'assignedLicenses'],
+          },
+        }),
+        mappings: [mapping],
+        filterOptions: {
+          importSharedMailboxes: true,
+          memberUsersOnly: true,
+          licensedUsersOnly: true,
+        },
+      });
+      expect(sharedBypass.outcome).toBe('owned');
+
+      // 4. Confirmed disabled user with unavailable userType/assignedLicenses still resolves to departed/disabled
+      const disabledWithUnavailElig = resolveDirectoryIdentityOwnership({
+        user: buildUser({
+          entraObjectId: 'u-disabled-unavail-elig',
+          accountEnabled: false,
+          userType: null,
+          assignedLicenseCount: null,
+          completeness: {
+            status: 'incomplete',
+            reasons: ['missing_prior_facts'],
+            freshReadRequired: false,
+            unavailableFields: ['userType', 'assignedLicenses'],
+          },
+        }),
+        mappings: [mapping],
+        filterOptions: { memberUsersOnly: true, licensedUsersOnly: true },
+      });
+      expect(disabledWithUnavailElig).toEqual({
+        outcome: 'departed',
+        identity: { entraTenantId: ENTRA_TENANT_ID, entraObjectId: 'u-disabled-unavail-elig' },
+        reason: 'disabled',
+      });
+
+      // 5. Complete user with null userType/assignedLicenseCount still uses S2 fail-open + unknownFieldCounts
+      const completeFailOpen = resolveDirectoryOwnership({
+        users: [
+          buildUser({
+            entraObjectId: 'u-complete-nulls',
+            userType: null,
+            assignedLicenseCount: null,
+            completeness: { status: 'complete' },
+          }),
+        ],
+        mappings: [mapping],
+        filterOptions: { memberUsersOnly: true, licensedUsersOnly: true },
+      });
+      expect(completeFailOpen.decisions[0]?.outcome).toBe('owned');
+      expect(completeFailOpen.unknownFieldCounts).toEqual({
+        userType: 1,
+        assignedLicenseCount: 1,
+      });
+    });
+
+    it('applies directoryReadContext.freshReadIdentityIds before filter exclusions and account_disabled (after authoritative deleted only)', () => {
+      const mapping = buildMapping('client-acme', 'map-acme', {
+        version: 1,
+        mailDomains: ['acme.com'],
+      });
+
+      const result = resolveDirectoryOwnership({
+        users: [
+          buildUser({
+            entraObjectId: 'u-fresh-disabled',
+            accountEnabled: false,
+            completeness: { status: 'complete' },
+          }),
+          buildUser({
+            entraObjectId: 'u-fresh-guest',
+            userType: 'Guest',
+            completeness: { status: 'complete' },
+          }),
+          buildUser({
+            entraObjectId: 'u-fresh-svc',
+            userPrincipalName: 'svc-sync@acme.com',
+            email: 'svc-sync@acme.com',
+            completeness: { status: 'complete' },
+          }),
+          buildUser({
+            entraObjectId: 'u-fresh-deleted',
+            directoryStatus: 'deleted',
+            accountEnabled: false,
+            completeness: { status: 'complete' },
+          }),
+        ],
+        mappings: [mapping],
+        filterOptions: { memberUsersOnly: true },
+        directoryReadContext: {
+          entraTenantId: ENTRA_TENANT_ID,
+          readMode: 'delta',
+          usersComplete: false,
+          freshReadIdentityIds: [
+            'u-fresh-disabled',
+            'u-fresh-guest',
+            'u-fresh-svc',
+            'u-fresh-deleted',
+          ],
+        },
+      });
+
+      for (const id of ['u-fresh-disabled', 'u-fresh-guest', 'u-fresh-svc']) {
+        const decision = result.decisions.find((d) => d.identity.entraObjectId === id);
+        expect(decision?.outcome).toBe('deferred');
+        if (decision?.outcome === 'deferred') {
+          expect(decision.reason).toBe('incomplete_delta');
+          expect(decision.freshReadRequired).toBe(true);
+          expect(decision.missingFacts).toContain('fresh_read_required');
+        }
+      }
+
+      // Authoritative deleted still takes precedence over freshReadIdentityIds
+      const deletedDecision = result.decisions.find(
+        (d) => d.identity.entraObjectId === 'u-fresh-deleted'
+      );
+      expect(deletedDecision).toEqual({
+        outcome: 'departed',
+        identity: { entraTenantId: ENTRA_TENANT_ID, entraObjectId: 'u-fresh-deleted' },
+        reason: 'deleted',
+      });
     });
   });
 });
