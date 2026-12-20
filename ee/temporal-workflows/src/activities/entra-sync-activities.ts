@@ -405,7 +405,7 @@ export async function syncTenantUsersActivity(
       userPrincipalName: entry.user.userPrincipalName,
     }));
   const disabledIdentities = filteredUsers.sharedMailboxIds === null
-    ? await excludeSharedMailboxEntraIdentities(input.tenantId, disabledCandidates)
+    ? await excludeSharedMailboxEntraIdentities(input.tenantId, input.mapping.clientId, disabledCandidates)
     : disabledCandidates;
   const excludedIdentities = filteredUsers.deactivateExcludedContacts
     ? filteredUsers.excluded.filter((entry) => DEACTIVATABLE_EXCLUSION_REASONS.includes(entry.reason as typeof DEACTIVATABLE_EXCLUSION_REASONS[number])).map((entry) => ({
@@ -462,6 +462,7 @@ export async function syncTenantUsersActivity(
         const { knex } = await createTenantKnex();
         return tenantDb(knex, input.tenantId).table('entra_contact_links')
           .where({
+            client_id: input.mapping.clientId,
             entra_tenant_id: entry.user.entraTenantId,
             entra_object_id: entry.user.entraObjectId,
           })

@@ -137,4 +137,115 @@ describe('queueAmbiguousEntraMatch', () => {
       candidateCount: 2,
     });
   });
+
+  it('scopes open and dismissed lookups by client_id and managed_tenant_id and records mapping revision when provided', async () => {
+    const whereFilters: Array<Record<string, unknown>> = [];
+    const firstMock = vi.fn(async () => null);
+    const insertMock = vi.fn(async () => 1);
+    const rawMock = vi.fn((sql: string, args: unknown[]) => ({ sql, args }));
+
+    const knexMock = Object.assign(
+      vi.fn(() =>
+        withTenantScope({
+          where: vi.fn((filter: Record<string, unknown>) => {
+            whereFilters.push(filter);
+            return { first: firstMock };
+          }),
+          insert: insertMock,
+        })
+      ),
+      { fn: { now: vi.fn(() => 'db-now') }, raw: rawMock }
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock });
+
+    const { queueAmbiguousEntraMatch } = await import(
+      '@ee/lib/integrations/entra/reconciliationQueueService'
+    );
+
+    await queueAmbiguousEntraMatch({
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      clientId: 'client-a',
+      mappingId: 'mapping-a',
+      mappingRevision: 4,
+      user: {
+        entraTenantId: 'entra-tenant-1',
+        entraObjectId: 'entra-object-1',
+        userPrincipalName: 'dup@example.com',
+        email: 'dup@example.com',
+        displayName: 'Dup User',
+        givenName: null,
+        surname: null,
+        accountEnabled: true,
+        jobTitle: null,
+        mobilePhone: null,
+        businessPhones: [],
+        raw: {},
+      },
+      candidates: [
+        { contactNameId: 'c1', clientId: 'client-a', email: 'dup@example.com', fullName: 'C1', isInactive: false },
+        { contactNameId: 'c2', clientId: 'client-a', email: 'dup@example.com', fullName: 'C2', isInactive: false },
+      ],
+    });
+
+    expect(whereFilters).toEqual([
+      {
+        entra_tenant_id: 'entra-tenant-1',
+        entra_object_id: 'entra-object-1',
+        status: 'open',
+        client_id: 'client-a',
+        managed_tenant_id: 'managed-1',
+      },
+      {
+        entra_tenant_id: 'entra-tenant-1',
+        entra_object_id: 'entra-object-1',
+        status: 'dismissed',
+        client_id: 'client-a',
+        managed_tenant_id: 'managed-1',
+      },
+    ]);
+
+    const insertedRow = insertMock.mock.calls[0][0];
+    const payload = JSON.parse(String((insertedRow.payload as { args: unknown[] }).args[0]));
+    expect(payload).toEqual({
+      reason: 'multiple_email_matches',
+      candidateCount: 2,
+      mappingId: 'mapping-a',
+      mappingRevision: 4,
+    });
+  });
+
+  it('rejects foreign-client candidates when queueing an ambiguous match', async () => {
+    const { queueAmbiguousEntraMatch } = await import(
+      '@ee/lib/integrations/entra/reconciliationQueueService'
+    );
+
+    await expect(
+      queueAmbiguousEntraMatch({
+        tenantId: 'tenant-1',
+        managedTenantId: 'managed-1',
+        clientId: 'client-a',
+        user: {
+          entraTenantId: 'entra-tenant-1',
+          entraObjectId: 'entra-object-1',
+          userPrincipalName: 'dup@example.com',
+          email: 'dup@example.com',
+          displayName: 'Dup User',
+          givenName: null,
+          surname: null,
+          accountEnabled: true,
+          jobTitle: null,
+          mobilePhone: null,
+          businessPhones: [],
+          raw: {},
+        },
+        candidates: [
+          { contactNameId: 'c1', clientId: 'client-a', email: 'dup@example.com', fullName: 'C1', isInactive: false },
+          { contactNameId: 'c2', clientId: 'client-b', email: 'dup@example.com', fullName: 'C2', isInactive: false },
+        ],
+      })
+    ).rejects.toMatchObject({ code: 'FOREIGN_CANDIDATE' });
+
+    expect(createTenantKnexMock).not.toHaveBeenCalled();
+  });
 });

@@ -173,7 +173,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F023",
@@ -181,7 +181,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F024",
@@ -189,7 +189,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F025",
@@ -237,7 +237,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F031",
