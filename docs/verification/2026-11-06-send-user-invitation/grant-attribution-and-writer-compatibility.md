@@ -8,6 +8,49 @@ with implementation `ef790258efc358419d7f1cfc186bbdff1d1a635f` in
 The [earlier acceptance and resend results](acceptance-and-resend-repair.md)
 apply to the earlier revision.
 
+## Role UUID canonicalization follow-up
+
+At `6d8dd44d51bcdfaac18a0ced5bfd49f8a90f92cb`, an authorized sender could
+deliver a replacement by passing an uppercase role UUID. PostgreSQL stored the
+role column in its canonical lowercase form, while the grant JSON retained the
+uppercase spelling. The regression confirmed that strict grant matching returned
+`PERMISSION_DENIED_INVITE` at completion after delivery succeeded.
+
+[The send action](../../../packages/users/src/actions/user-actions/userInvitationActions.ts#L127)
+now uses the role UUID returned by the tenant-scoped role lookup for both the
+permission-subset check and issuance. The PostgreSQL regression sends the
+replacement with an uppercase UUID, verifies that both stored role fields match,
+and requires acceptance to assign exactly Reader. Strict acceptance matching
+still denies a changed role. If an outstanding invitation already has mismatched
+role fields, an authorized sender can issue a fresh replacement.
+
+The follow-up implementation is `14a4a3107621bddcb9b2c9cba1731ba32ac4992c`.
+To reproduce the failure, copy only
+`server/migrations/__tests__/userInvitationEmailNormalizedMigration.integration.test.ts`
+from that revision to a disposable checkout of `6d8dd44d51` and use the
+PostgreSQL environment below.
+
+```bash
+(cd server && npx vitest run --config vitest.workspace-db.config.ts \
+  userInvitationEmailNormalizedMigration.integration.test.ts -t 'uppercase role UUID')
+```
+
+The same filter failed on the baseline and passed on the follow-up, with 15
+tests filtered out in each run. The full focused rerun used the commands below.
+
+| Check | Follow-up result |
+| --- | --- |
+| PostgreSQL and Citus | PostgreSQL 16/16. Citus 13.0.1 and 12.1.6 each 4/4. |
+| Users, authorization, licensing and auth | 42/42, 5/5, 17/17 and 30/30. |
+| Co-managed shared work and provisioning | 15/15 and 24/24. |
+| Package builds, package typechecks and server dependency build | Passed. Nx ran 64 targets with 41 from cache. |
+| Server typecheck and older seat-wiring suite | Same 26 TypeScript diagnostics and nine failing seat-wiring cases as the previously established baseline. The other seven seat-wiring cases passed. |
+
+The full focused rerun passed 157 tests without skips. The targeted replay was
+separate. Only disposable database containers were used, with controlled mail
+delivery and no application server. The disposable containers and network
+were removed after verification.
+
 ## Ordinary invitation acceptance
 
 The resend in [the original merged service](https://github.com/Nine-Minds/alga-psa/blob/af4addb85364903aed93ef144bf2bbec23be1113/packages/users/src/services/UserInvitationService.ts#L82-L123)
