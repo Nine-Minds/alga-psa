@@ -1668,6 +1668,7 @@
       "selectedMany": "{{count}} enheter markerade",
       "selectedOne": "{{count}} enhet markerad",
       "shortStockNote": "Lagerbrist ger en varning men blockerar aldrig – precis som vid automatisk materialfakturering.",
+      "nonStockNote": "Den här artikeln lagerförs inte, så inget lager förbrukas.",
       "softAllocatedOther": "Preliminärt reserverad för en annan order",
       "sourceLocation": "Från plats",
       "title": "Leverera – {{name}}"
