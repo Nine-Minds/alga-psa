@@ -2,11 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Box, Card, Heading } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { MoreVertical, Wand2, Search, Sparkles, Plus } from 'lucide-react';
+import { MoreVertical, Wand2, Sparkles, Plus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +15,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -574,16 +574,12 @@ const Contracts: React.FC = () => {
     <>
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="relative max-w-md w-full">
-          <Search
-            className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="text"
+          <SearchInput
             placeholder={t('contractsList.search.templatesPlaceholder', { defaultValue: 'Search templates...' })}
             value={templateSearchTerm}
             onChange={(event) => setTemplateSearchTerm(event.target.value)}
-            className="pl-10"
+            onClear={() => setTemplateSearchTerm('')}
+            className="w-full h-9 text-sm"
             aria-label={t('contractsList.search.templatesAriaLabel', { defaultValue: 'Search contract templates' })}
           />
         </div>
@@ -624,18 +620,14 @@ const Contracts: React.FC = () => {
     <>
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="relative max-w-md w-full">
-          <Search
-            className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="text"
+          <SearchInput
             placeholder={t('contractsList.search.clientContractsPlaceholder', {
               defaultValue: 'Search by client or contract...',
             })}
             value={clientSearchTerm}
             onChange={(event) => setClientSearchTerm(event.target.value)}
-            className="pl-10"
+            onClear={() => setClientSearchTerm('')}
+            className="w-full h-9 text-sm"
             aria-label={t('contractsList.search.clientContractsAriaLabel', { defaultValue: 'Search client contracts' })}
           />
         </div>
@@ -701,16 +693,12 @@ const Contracts: React.FC = () => {
       <>
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="relative max-w-md w-full">
-          <Search
-            className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="text"
+          <SearchInput
             placeholder={t('contractsList.search.draftsPlaceholder', { defaultValue: 'Search drafts...' })}
             value={draftSearchTerm}
             onChange={(event) => setDraftSearchTerm(event.target.value)}
-            className="pl-10"
+            onClear={() => setDraftSearchTerm('')}
+            className="w-full h-9 text-sm"
             aria-label={t('contractsList.search.draftsAriaLabel', { defaultValue: 'Search draft contracts' })}
           />
         </div>
@@ -859,13 +847,13 @@ const Contracts: React.FC = () => {
 
   return (
     <>
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <div className="flex justify-between items-center mb-4">
             <div className="space-y-1">
-              <Heading as="h3" size="4">
+              <h3 className="text-lg font-semibold">
                 {t('contractsList.heading.title', { defaultValue: 'Contracts' })}
-              </Heading>
+              </h3>
               <p className="text-sm text-muted-foreground">
                 {t('contractsList.heading.description', {
                   defaultValue: 'Templates are reusable definitions. Client contracts are client-owned instances.',
@@ -904,7 +892,7 @@ const Contracts: React.FC = () => {
               }}
             />
           )}
-        </Box>
+        </div>
       </Card>
       <TemplateWizard
         open={showTemplateWizard}

@@ -6,6 +6,7 @@ import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { isoDateTimeSchema } from '../../../../shared/workflow/runtime/actions/businessOperations/shared';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
+import { useNativeCoManagedVerdict } from '../../../../shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
 
 /**
  * The workflow `tickets.create` action against a real, migrated database. The real
@@ -126,6 +127,8 @@ async function runWith(f: Fixture & { runId: string }, input: Record<string, unk
 const byType = (type: string) => published.filter((e) => e.eventType === type);
 
 describe('workflow tickets.create publishes ticket events (integration)', () => {
+  useNativeCoManagedVerdict();
+
   beforeAll(async () => {
     db = await createTestDbConnection();
     const { registerTicketActions } = await import(
@@ -196,6 +199,38 @@ describe('workflow tickets.create publishes ticket events (integration)', () => 
     expect(roles.get(outsider)).toBe('support');
     expect(resources.filter((r) => r.additional_user_id === member)).toHaveLength(1);
     expect(byType('TICKET_ADDITIONAL_AGENT_ASSIGNED').map((e) => e.payload.additionalAgentId)).toEqual([outsider]);
+  });
+
+  it.each(['tickets.assign', 'tickets.update_fields'])('%s converges on one resource set after model enforcement', async actionId => {
+    const f = await createFixture();
+    const scoped = tenantDb(db, f.tenant);
+    const lead = await createUser(db, f.tenant);
+    const member = await createUser(db, f.tenant);
+    const outsider = await createUser(db, f.tenant);
+    const inactive = await createUser(db, f.tenant, { is_inactive: true });
+    const teamId = uuidv4();
+    await scoped.table('teams').insert({ tenant: f.tenant, team_id: teamId, team_name: 'Workflow update team', manager_id: lead });
+    await scoped.table('team_members').insert([lead, member, inactive].map(user_id => ({ tenant: f.tenant, team_id: teamId, user_id })));
+    const created = await run(f, { assignment: { primary: { type: 'user', id: f.actorId } } });
+    const { getActionRegistryV2 } = await import('../../../../shared/workflow/runtime/registries/actionRegistry');
+    const action = getActionRegistryV2().get(actionId, 1)!;
+    const assignment = { primary: { type: 'team', id: teamId }, additional_user_ids: [member, outsider] };
+    const input = { ticket_id: created.ticket_id, ...(actionId === 'tickets.assign' ? { assignment } : { patch: { assignment } }) };
+    published.length = 0;
+    await action.handler(action.inputSchema.parse(input), {
+      runId: f.runId, stepPath: 'steps.assign', idempotencyKey: uuidv4(), attempt: 1,
+      nowIso: () => new Date().toISOString(), env: {}, tenantId: f.tenant, knex: db,
+    } as any);
+    expect(await scoped.table('tickets').where({ ticket_id: created.ticket_id }).first()).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
+    const resources = await scoped.table('ticket_resources').where({ ticket_id: created.ticket_id });
+    expect(resources).toHaveLength(2);
+    expect(resources).toEqual(expect.arrayContaining([
+      expect.objectContaining({ additional_user_id: member, role: 'team_member' }),
+      expect.objectContaining({ additional_user_id: outsider, role: 'support' }),
+    ]));
+    expect(byType('TICKET_CREATED')).toHaveLength(0);
+    // These workflow update actions retain their existing transition-only event policy.
+    expect(byType('TICKET_ASSIGNED')).toHaveLength(0);
   });
 
   it('maps notify to the suppression flags', async () => {

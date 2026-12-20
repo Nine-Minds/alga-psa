@@ -1,0 +1,382 @@
+[
+  {
+    "id": "F001",
+    "slice": "S1",
+    "description": "Register versioned procurement and consumption readers with discoverable capabilities and scoped credential references.",
+    "prdRefs": [
+      "§2",
+      "§6 S1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "slice": "S1",
+    "description": "Persist tenant/connection/account-scoped identities for offers, subscriptions, pools, assignments and statement observations.",
+    "prdRefs": [
+      "§2",
+      "§6 S1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "slice": "S1",
+    "description": "Retain effective and observed time, units, currency, term, evidence identity and source completeness.",
+    "prdRefs": [
+      "§2",
+      "§6 S1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F004",
+    "slice": "S1",
+    "description": "Introduce additive tenant-inclusive migrations and preserve existing installs with no registered reader.",
+    "prdRefs": [
+      "§2",
+      "§6 S1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F005",
+    "slice": "S2",
+    "description": "Ingest bounded snapshot and delta pages through a single tenant-authorized runner.",
+    "prdRefs": [
+      "§2",
+      "§6 S2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F006",
+    "slice": "S2",
+    "description": "Checkpoint atomically, deduplicate revisions and recover from transient/authentication failures and competing runs.",
+    "prdRefs": [
+      "§2",
+      "§6 S2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F007",
+    "slice": "S2",
+    "description": "Distinguish incomplete coverage and explicit complete-scope removals within the source's declared semantics.",
+    "prdRefs": [
+      "§2",
+      "§6 S2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F008",
+    "slice": "S2",
+    "description": "Retain superseded and late observations and distinguish unknown effective dates from observed history.",
+    "prdRefs": [
+      "§2",
+      "§6 S2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F009",
+    "slice": "S2",
+    "description": "Supply deterministic procurement and consumption fixture readers plus reusable conformance assertions.",
+    "prdRefs": [
+      "§2",
+      "§6 S2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F010",
+    "slice": "S3",
+    "description": "Link external offers and term variants to a canonical Alga product without losing legacy preferred-vendor behavior.",
+    "prdRefs": [
+      "§3",
+      "§6 S3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F011",
+    "slice": "S3",
+    "description": "Store dated supplier costs and statement charges with source/finality and a manual evidence option.",
+    "prdRefs": [
+      "§3",
+      "§6 S3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F012",
+    "slice": "S3",
+    "description": "Map procurement subscriptions and directory pools independently and handle unmapped/conflicting products.",
+    "prdRefs": [
+      "§3",
+      "§6 S3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F013",
+    "slice": "S3",
+    "description": "Allocate shared subjects across clients from effective identity partitions, retaining unresolved and residual quantities.",
+    "prdRefs": [
+      "§3",
+      "§6 S3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F014",
+    "slice": "S3",
+    "description": "Resolve multiple procurement subscriptions to one consumption pool and avoid counting the pool once per supplier.",
+    "prdRefs": [
+      "§3",
+      "§6 S3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F015",
+    "slice": "S4",
+    "description": "Evaluate reusable effective markup and target margin rules for a selected cost authority.",
+    "prdRefs": [
+      "§4",
+      "§6 S4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F016",
+    "slice": "S4",
+    "description": "Resolve product policy, contract override and fixed-rate precedence independently of quantity policy.",
+    "prdRefs": [
+      "§4",
+      "§6 S4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F017",
+    "slice": "S4",
+    "description": "Apply catalogue-wide rules through the catalogue price writer and contract-specific rules through dated item pricing.",
+    "prdRefs": [
+      "§4",
+      "§6 S4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F018",
+    "slice": "S4",
+    "description": "Apply authorized repricing on the next eligible boundary or renewal and preserve policy provenance.",
+    "prdRefs": [
+      "§4",
+      "§6 S4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F019",
+    "slice": "S4",
+    "description": "Detect inconsistent units, missing costs, ambiguous authority, invalid margins, currencies and same-boundary conflicts.",
+    "prdRefs": [
+      "§4",
+      "§6 S4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F020",
+    "slice": "S5",
+    "description": "Bind a client contract item to cost-only, contracted, procured or assigned quantity authority with effective scope.",
+    "prdRefs": [
+      "§4",
+      "§6 S5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F021",
+    "slice": "S5",
+    "description": "Compare distributor, consumption and billed evidence by period and classify actionable vs expected variances.",
+    "prdRefs": [
+      "§4",
+      "§6 S5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F022",
+    "slice": "S5",
+    "description": "Manage issue open/acknowledge/resolve/reopen lifecycle and re-evaluate affected bindings after mapping repair.",
+    "prdRefs": [
+      "§4",
+      "§6 S5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F023",
+    "slice": "S5",
+    "description": "Apply idempotent contract quantity changes and settle multiple mid-period transfer intervals through normal Billing.",
+    "prdRefs": [
+      "§4",
+      "§6 S5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F024",
+    "slice": "S5",
+    "description": "Hold affected derived billing when required evidence is missing/stale or authority overlaps and preserve unrelated eligible items.",
+    "prdRefs": [
+      "§4",
+      "§6 S5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F025",
+    "slice": "S5",
+    "description": "Protect closed invoices and resolve concurrent source, policy, draft and contract revision changes safely.",
+    "prdRefs": [
+      "§4",
+      "§6 S5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F026",
+    "slice": "S6",
+    "description": "Persist invoice-linked quantity, price, cost and policy evidence for each effective segment.",
+    "prdRefs": [
+      "§5",
+      "§6 S6"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F027",
+    "slice": "S6",
+    "description": "Expose internal and client-safe projections bound to issued invoice and client authorization.",
+    "prdRefs": [
+      "§5",
+      "§6 S6"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F028",
+    "slice": "S6",
+    "description": "Expose as-of cost/allocation reads for contract profitability with unresolved residual and actual-versus-estimated treatment.",
+    "prdRefs": [
+      "§5",
+      "§6 S6"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F029",
+    "slice": "S7",
+    "description": "Persist one workflow occurrence per issue opening and expose a typed designer trigger.",
+    "prdRefs": [
+      "§5",
+      "§6 S7"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F030",
+    "slice": "S7",
+    "description": "Schedule renewal-window occurrences by term, lead window, deadline precedence and timezone.",
+    "prdRefs": [
+      "§5",
+      "§6 S7"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F031",
+    "slice": "S7",
+    "description": "Deliver occurrences through existing workflow runs with retry-safe identity and filterable authorized record references.",
+    "prdRefs": [
+      "§5",
+      "§6 S7"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F032",
+    "slice": "S8",
+    "description": "Surface connection setup, run coverage, stale data, retry and scoped errors in Integration Settings.",
+    "prdRefs": [
+      "§5",
+      "§6 S8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F033",
+    "slice": "S8",
+    "description": "Expose catalogue supplier mapping and rule editing and extend spreadsheet preview/apply for wholesale and sell columns.",
+    "prdRefs": [
+      "§5",
+      "§6 S8"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F034",
+    "slice": "S8",
+    "description": "Expose client allocations, contract binding/policy controls and billing impact preview.",
+    "prdRefs": [
+      "§5",
+      "§6 S8"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F035",
+    "slice": "S8",
+    "description": "Provide an actionable billing issue queue with links to evidence, resolution and affected drafts.",
+    "prdRefs": [
+      "§5",
+      "§6 S8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F036",
+    "slice": "S8",
+    "description": "Render the optional customer licence breakdown from the saved invoice snapshot in PDF and portal.",
+    "prdRefs": [
+      "§5",
+      "§6 S8"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F037",
+    "slice": "S9",
+    "description": "Publish an adapter author guide with registration example, capability matrix, normalized examples, handling of credentials/errors and runnable conformance command.",
+    "prdRefs": [
+      "§7",
+      "§6 S9"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F038",
+    "slice": "S9",
+    "description": "Complete a shared-pool cutover rehearsal from independent fixture feeds through billing and workflows and record downstream adapter prerequisites.",
+    "prdRefs": [
+      "§7",
+      "§6 S9"
+    ],
+    "implemented": false
+  }
+]

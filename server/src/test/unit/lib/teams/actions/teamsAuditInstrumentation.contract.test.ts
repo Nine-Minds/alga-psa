@@ -13,9 +13,10 @@ describe('Teams action audit instrumentation contract', () => {
   const messageExtensionHandler = readRepoFile('ee/packages/microsoft-teams/src/lib/teams/messageExtension/teamsMessageExtensionHandler.ts');
   const quickActionHandler = readRepoFile('ee/packages/microsoft-teams/src/lib/teams/quickActions/teamsQuickActionHandler.ts');
 
-  it('registers all seven mutation action ids for audit recording', () => {
+  it('registers all eight mutation action ids for audit recording', () => {
     for (const actionId of [
       'assign_ticket',
+      'change_status',
       'add_note',
       'reply_to_contact',
       'log_time',

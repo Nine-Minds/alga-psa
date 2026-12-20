@@ -744,5 +744,146 @@ describe('External Tax Import', () => {
       expect(result.success).toBe(false);
       expect(result.error).toContain('Invoice not found in QuickBooks');
     });
+
+    it('rolls back all local tax writes when blocked by an active AlgaPay attempt reservation and succeeds once released', async () => {
+      // Arrange: Finalized invoice with pending_external tax and an AlgaPay delegation + active reservation
+      const { invoiceId, chargeIds } = await createInvoiceWithPendingExternalTax([10000, 5000]);
+      const now = new Date();
+      await ctx.db('invoices')
+        .where({ tenant: ctx.tenantId, invoice_id: invoiceId })
+        .update({
+          status: 'sent',
+          finalized_at: now.toISOString(),
+        });
+
+      const connectionId = uuidv4();
+      const mappingId = uuidv4();
+      const delegationId = uuidv4();
+      const reservationId = uuidv4();
+
+      await ctx.db('algapay_connections').insert({
+        tenant: ctx.tenantId,
+        connection_id: connectionId,
+        installation_ref: `inst-${connectionId.slice(0, 8)}`,
+        tenant_ref: `ten-${ctx.tenantId.slice(0, 8)}`,
+        status: 'ready',
+        health: 'healthy',
+        grants: JSON.stringify({ granted: ['payment_requests:write'] }),
+        capabilities: JSON.stringify({}),
+        created_at: now,
+        updated_at: now,
+      });
+      await ctx.db('algapay_merchant_mappings').insert({
+        tenant: ctx.tenantId,
+        connection_id: connectionId,
+        mapping_id: mappingId,
+        merchant_ref: `merch-${mappingId.slice(0, 8)}`,
+        provider: 'algapay',
+        is_default: true,
+        writer_generation: 1,
+        status: 'active',
+        created_at: now,
+        updated_at: now,
+      });
+      await ctx.db('algapay_invoice_delegations').insert({
+        tenant: ctx.tenantId,
+        connection_id: connectionId,
+        delegation_id: delegationId,
+        invoice_id: invoiceId,
+        mapping_id: mappingId,
+        merchant_ref: `merch-${mappingId.slice(0, 8)}`,
+        provider: 'algapay',
+        revision: 1,
+        state: 'open',
+        remote_request_id: `pr_${delegationId.slice(0, 12)}`,
+        authority_expires_at: new Date(now.getTime() + 12 * 60 * 60 * 1000),
+        writer_generation: 1,
+        effective_amount_minor: 15000,
+        pending_amount_minor: null,
+        coordination_state: JSON.stringify({}),
+        created_at: now,
+        updated_at: now,
+      });
+      await ctx.db('algapay_attempt_reservations').insert({
+        tenant: ctx.tenantId,
+        connection_id: connectionId,
+        reservation_id: reservationId,
+        delegation_id: delegationId,
+        attempt_ref: `att_${reservationId.slice(0, 8)}`,
+        revision: 1,
+        amount_minor: 15000,
+        currency_code: 'USD',
+        status: 'reserved',
+        expires_at: new Date(now.getTime() + 60 * 60 * 1000),
+        created_at: now,
+        updated_at: now,
+      });
+
+      const externalRef = 'QB-INV-DELEGATED-BLOCKED';
+      await createExternalMapping(invoiceId, externalRef, 'quickbooks_online');
+      mockAdapterFetchInvoice('quickbooks_online', externalRef, [1000, 500], 1500, chargeIds);
+
+      // Act 1: Blocked by active reservation
+      const blockedResult = await service.importTaxForInvoice(invoiceId);
+
+      // Assert 1: Returned blocked error with zero charges updated and full rollback
+      expect(blockedResult.success).toBe(false);
+      expect(blockedResult.chargesUpdated).toBe(0);
+      expect(blockedResult.originalTax).toBe(0);
+      expect(blockedResult.importedTax).toBe(1500);
+      expect(blockedResult.difference).toBe(1500);
+      expect(blockedResult.error).toMatch(/active AlgaPay collection attempt/i);
+
+      const invoiceAfterBlock = await ctx.db('invoices')
+        .where({ tenant: ctx.tenantId, invoice_id: invoiceId })
+        .first();
+      expect(invoiceAfterBlock.tax_source).toBe('pending_external');
+      expect(Number(invoiceAfterBlock.subtotal)).toBe(15000);
+      expect(Number(invoiceAfterBlock.tax)).toBe(0);
+      expect(Number(invoiceAfterBlock.total_amount)).toBe(15000);
+
+      const chargesAfterBlock = await ctx.db('invoice_charges')
+        .where({ tenant: ctx.tenantId, invoice_id: invoiceId })
+        .orderBy('created_at');
+      expect(Number(chargesAfterBlock[0].tax_amount)).toBe(0);
+      expect(chargesAfterBlock[0].external_tax_amount).toBeNull();
+      expect(Number(chargesAfterBlock[0].total_price)).toBe(10000);
+      expect(Number(chargesAfterBlock[1].tax_amount)).toBe(0);
+      expect(chargesAfterBlock[1].external_tax_amount).toBeNull();
+      expect(Number(chargesAfterBlock[1].total_price)).toBe(5000);
+
+      const importsAfterBlock = await ctx.db('external_tax_imports')
+        .where({ tenant: ctx.tenantId, invoice_id: invoiceId });
+      expect(importsAfterBlock).toHaveLength(0);
+
+      const outboxAfterBlock = await ctx.db('algapay_command_outbox')
+        .where({ tenant: ctx.tenantId, delegation_id: delegationId });
+      expect(outboxAfterBlock).toHaveLength(0);
+
+      // Act 2: Release the reservation and retry — must succeed cleanly
+      await ctx.db('algapay_attempt_reservations')
+        .where({ tenant: ctx.tenantId, reservation_id: reservationId })
+        .update({ status: 'released' });
+
+      const retryResult = await service.importTaxForInvoice(invoiceId);
+      expect(retryResult.success).toBe(true);
+      expect(retryResult.chargesUpdated).toBe(2);
+
+      const invoiceAfterRetry = await ctx.db('invoices')
+        .where({ tenant: ctx.tenantId, invoice_id: invoiceId })
+        .first();
+      expect(invoiceAfterRetry.tax_source).toBe('external');
+      expect(Number(invoiceAfterRetry.tax)).toBe(1500);
+      expect(Number(invoiceAfterRetry.total_amount)).toBe(16500);
+
+      const importsAfterRetry = await ctx.db('external_tax_imports')
+        .where({ tenant: ctx.tenantId, invoice_id: invoiceId });
+      expect(importsAfterRetry).toHaveLength(1);
+
+      const outboxAfterRetry = await ctx.db('algapay_command_outbox')
+        .where({ tenant: ctx.tenantId, delegation_id: delegationId, operation: 'payment_request.amend' });
+      expect(outboxAfterRetry).toHaveLength(1);
+      expect(outboxAfterRetry[0].payload.amount).toBe(16500);
+    });
   });
 });

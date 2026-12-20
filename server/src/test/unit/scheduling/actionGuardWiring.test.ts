@@ -48,7 +48,7 @@ describe('delegation guard wiring (static)', () => {
 
   it('reopen/reverse approval transitions timesheet and entries to CHANGES_REQUESTED', () => {
     const engine = readRepoFile('packages/scheduling/src/lib/timeSheetApprovalTransition.ts');
-    expect(engine).toMatch(/reverse: \{[\s\S]*?entries: 'all',\s*entryStatus: 'CHANGES_REQUESTED'/);
+    expect(engine).toMatch(/reverse: \{[\s\S]*?entries: 'all',\s*(?:commercialOnly: true,\s*)?entryStatus: 'CHANGES_REQUESTED'/);
     expect(engine).toMatch(/reopenPatch = [\s\S]*?approval_status: 'CHANGES_REQUESTED'/);
 
     const ui = readRepoFile('packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheet.tsx');

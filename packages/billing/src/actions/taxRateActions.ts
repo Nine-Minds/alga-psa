@@ -3,6 +3,7 @@
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { ITaxRate, DeletionValidationResult } from '@alga-psa/types';
 import { TaxService, normalizeTaxCapAmount } from '../services/taxService';
+import { deleteUnmappedTaxComponents, TaxComponentInUseError } from '../lib/taxComponentDeletion';
 import { v4 as uuid4 } from 'uuid';
 import { createTenantKnex } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -58,6 +59,9 @@ function tenantDefaultDeleteResult(): DeleteTaxRateResult {
 }
 
 function taxRateActionErrorFrom(error: unknown): TaxRateActionError | null {
+  if (error instanceof TaxComponentInUseError) {
+    return actionError(error.message, 'msp/billing-settings:errors.tax.componentInUse');
+  }
   if (error instanceof ProductAccessError) {
     return permissionError('Permission denied: Billing tax rates are not available for this tenant.', 'msp/billing-settings:errors.taxRate.notAvailableForTenant');
   }
@@ -139,7 +143,7 @@ export const getTaxRatePermissions = withAuth(async (user, { tenant }): Promise<
   canCreate: boolean; canUpdate: boolean; canDelete: boolean;
 } | TaxRateActionError> => {
   try {
-    await assertPsaOnlyTenantAccess(tenant, 'billing_actions');
+    await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'billing_actions');
     if (!await hasPermission(user, 'billing', 'read')) {
       return permissionError('Permission denied: Cannot read tax rates', 'msp/billing-settings:errors.permissions.readTaxRates');
     }
@@ -158,7 +162,7 @@ export const getTaxRatePermissions = withAuth(async (user, { tenant }): Promise<
 
 export const getTaxRates = withAuth(async (user, { tenant }): Promise<ITaxRate[] | TaxRateActionError> => {
   try {
-    await assertPsaOnlyTenantAccess(tenant, 'billing_actions');
+    await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'billing_actions');
     if (!await hasPermission(user, 'billing', 'read')) {
       return permissionError('Permission denied: Cannot read tax rates', 'msp/billing-settings:errors.permissions.readTaxRates');
     }
@@ -185,7 +189,7 @@ export const addTaxRate = withAuth(async (
   taxRateData: Omit<ITaxRate, 'tax_rate_id'>
 ): Promise<ITaxRate | TaxRateActionError> => {
   try {
-    await assertPsaOnlyTenantAccess(tenant, 'billing_actions');
+    await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'billing_actions');
     if (!await hasPermission(user, 'billing', 'create')) {
       return permissionError('Permission denied: Cannot create tax rates', 'msp/billing-settings:errors.permissions.createTaxRates');
     }
@@ -237,7 +241,7 @@ export const updateTaxRate = withAuth(async (
   taxRateData: ITaxRate
 ): Promise<ITaxRate | TaxRateActionError> => {
   try {
-    await assertPsaOnlyTenantAccess(tenant, 'billing_actions');
+    await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'billing_actions');
     if (!await hasPermission(user, 'billing', 'update')) {
       return permissionError('Permission denied: Cannot update tax rates', 'msp/billing-settings:errors.permissions.updateTaxRates');
     }
@@ -334,7 +338,7 @@ export const updateTaxRate = withAuth(async (
 
 export const deleteTaxRate = withAuth(async (user, { tenant }, taxRateId: string): Promise<DeleteTaxRateResult> => {
   try {
-    await assertPsaOnlyTenantAccess(tenant, 'billing_actions');
+    await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'billing_actions');
     if (!await hasPermission(user, 'billing', 'delete')) {
       return {
         success: false,
@@ -353,6 +357,7 @@ export const deleteTaxRate = withAuth(async (user, { tenant }, taxRateId: string
       const db = tenantDb(trx, tenantId);
       const exists = await db.table('tax_rates')
         .where({ tax_rate_id: taxRateId })
+        .forUpdate()
         .first('tax_rate_id');
       if (!exists) {
         throw new Error('Tax rate not found or already deleted.');
@@ -369,11 +374,11 @@ export const deleteTaxRate = withAuth(async (user, { tenant }, taxRateId: string
       await db.parentScopedTable('composite_tax_mappings')
         .where({ composite_tax_id: taxRateId })
         .del();
-      await db.table('tax_components').where({ tax_rate_id: taxRateId }).del();
+      await deleteUnmappedTaxComponents(trx, tenantId, { tax_rate_id: taxRateId });
       await db.parentScopedTable('tax_holidays')
         .where({ tax_rate_id: taxRateId })
         .del();
-      await db.parentScopedTable('tax_rate_thresholds')
+      await db.unscoped('tax_rate_thresholds', 'Parent rate locked for this tenant above, Citus requires a separate write')
         .where({ tax_rate_id: taxRateId })
         .del();
 
@@ -414,6 +419,8 @@ export const deleteTaxRate = withAuth(async (user, { tenant }, taxRateId: string
     }
     if (isActionMessageError(expected)) {
       return {
+        // withAuth localizes actionError using the original messageKey.
+        ...expected,
         success: false,
         canDelete: false,
         code: 'VALIDATION_FAILED',

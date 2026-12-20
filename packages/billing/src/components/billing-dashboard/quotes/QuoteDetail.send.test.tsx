@@ -17,6 +17,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({
     formatCurrency: (value: number) => `$${value}`,
     formatDate: (value: string) => value,
+    formatCalendarDate: (value: string) => value,
   }),
 }));
 
@@ -139,6 +140,22 @@ describe('QuoteDetail send dialog', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('shows where an imported quote was ordered, also once it is converted, and nothing for other quotes', async () => {
+    quoteActionMocks.getQuote.mockResolvedValue({
+      ...draftQuote,
+      status: 'converted',
+      external_source: { system: 'salesbuildr', external_quote_id: 'x1', external_number: 'SB-1001', url: 'https://example.test/q/1' },
+    });
+    render(<QuoteDetail quoteId="quote-1" onBack={vi.fn()} onEdit={vi.fn()} />);
+    expect(await screen.findByTestId('quote-external-source')).toBeTruthy();
+    cleanup();
+
+    quoteActionMocks.getQuote.mockResolvedValue(draftQuote);
+    render(<QuoteDetail quoteId="quote-1" onBack={vi.fn()} onEdit={vi.fn()} />);
+    await screen.findAllByText(new RegExp(draftQuote.quote_number));
+    expect(screen.queryByTestId('quote-external-source')).toBeNull();
   });
 
   it('opens the shared dialog with the loaded quote client and forwards its payload to sendQuote', async () => {

@@ -1,15 +1,18 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { displayAddressField, displayCountry } from '@alga-psa/core';
+import React, { useState, useEffect, useRef } from 'react';
+import { displayAddressField, displayCountry } from '@alga-psa/core/formatters';
 import type { IClientLocation } from '@alga-psa/types';
 import { 
   getClientLocations, 
+  getClientLocationContacts,
   createClientLocation, 
   updateClientLocation, 
   deleteClientLocation,
   setDefaultClientLocation 
 } from '@alga-psa/clients/actions';
+import type { ClientLocationContact } from '../../actions/clientLocationActions';
+import Link from 'next/link';
 import { getActiveTaxRegionsAsync } from '../../lib/billingHelpers';
 import { getAllCountries, getTenantDefaultCountry, ICountry } from '@alga-psa/clients/actions';
 import { ITaxRegion } from '@alga-psa/types';
@@ -28,7 +31,8 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import { getClientBillingProfiles } from '../../actions/clientBillingProfileActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Plus, Edit2, Trash2, MapPin, Star } from 'lucide-react';
+import { Plus, Edit2, Trash2, MapPin, Star, ChevronDown, ChevronRight, HardDrive } from 'lucide-react';
+import { useOptionalClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -56,6 +60,16 @@ function isClientLocationActionError(value: unknown): value is ClientLocationAct
 interface ClientLocationsProps {
   clientId: string;
   isEditing: boolean;
+  /**
+   * Show who works at each location, each name linking to its MSP contact page. MSP-only: the
+   * client portal has no such page and its users are not entitled to the client's contact list.
+   */
+  showContacts?: boolean;
+  /**
+   * Show held equipment (assets, license seats, accessories, components) and print-sheet action
+   * for each location via the cross-feature seam. MSP-only: must stay false in the client portal.
+   */
+  showEquipment?: boolean;
 }
 
 /**
@@ -103,6 +117,10 @@ interface LocationCardProps {
   onSetDefault: (locationId: string) => void;
   formatAddress: (location: IClientLocation) => string;
   showActions?: boolean;
+  /** The people who work here. The card shows a count that expands to their names. */
+  contacts?: ClientLocationContact[];
+  /** Optional MSP-only renderer for held equipment at this location. */
+  renderEquipment?: () => React.ReactNode;
 }
 
 // Component for individual location detail fields that registers within the proper parent context
@@ -125,8 +143,10 @@ const LocationDetailField: React.FC<{
   return <div {...automationIdProps}>{children}</div>;
 };
 
-const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete, onSetDefault, formatAddress, showActions = true }) => {
+const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete, onSetDefault, formatAddress, showActions = true, contacts = [], renderEquipment }) => {
   const { t } = useTranslation('msp/clients');
+  const [areContactsExpanded, setAreContactsExpanded] = useState(false);
+  const [isEquipmentExpanded, setIsEquipmentExpanded] = useState(false);
   const locationLabel = location.location_name || t('clients.locations.card.unnamed', 'Unnamed Location');
   const formattedAddress = formatAddress(location);
 
@@ -226,6 +246,41 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
               </LocationDetailField>
             )}
             
+            {contacts.length > 0 && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  id={`client-location-contact-count-${location.location_id}`}
+                  data-automation-id={`client-location-contact-count-${location.location_id}`}
+                  className="text-xs text-[rgb(var(--color-primary-600))] underline"
+                  onClick={() => setAreContactsExpanded((previous) => !previous)}
+                >
+                  {t('clients.locations.card.contactCount', {
+                    defaultValue_one: '1 contact',
+                    defaultValue_other: '{{count}} contacts',
+                    count: contacts.length,
+                  })}
+                </button>
+                {areContactsExpanded && (
+                  <ul className="mt-1 space-y-0.5">
+                    {contacts.map((contact) => (
+                      <li key={contact.contact_name_id} className="text-xs">
+                        <Link
+                          href={`/msp/contacts/${contact.contact_name_id}`}
+                          className="text-[rgb(var(--color-primary-600))] hover:underline"
+                        >
+                          {contact.full_name}
+                        </Link>
+                        {contact.is_primary
+                          ? ` • ${t('clients.locations.card.contactPrimary', { defaultValue: 'Primary' })}`
+                          : ''}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             <div className="flex gap-4 mt-2">
               {location.is_billing_address && (
                 <Badge variant="info" size="sm">
@@ -250,6 +305,28 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                   {location.notes}
                 </div>
               </LocationDetailField>
+            )}
+
+            {renderEquipment && (
+              <div className="mt-3 border-t border-[rgb(var(--color-border-100))] pt-2">
+                <button
+                  type="button"
+                  id={`client-location-equipment-toggle-${location.location_id}`}
+                  data-automation-id={`client-location-equipment-toggle-${location.location_id}`}
+                  aria-expanded={isEquipmentExpanded}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                  onClick={() => setIsEquipmentExpanded((previous) => !previous)}
+                >
+                  {isEquipmentExpanded ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  )}
+                  <HardDrive className="h-3.5 w-3.5" />
+                  <span>{t('clients.locations.card.equipment', 'Equipment')}</span>
+                </button>
+                {isEquipmentExpanded && renderEquipment()}
+              </div>
             )}
           </div>
         </CardContent>
@@ -308,9 +385,12 @@ const initialFormData: LocationFormData = {
 
 const loadClientBillingProfiles = (clientId: string) => getClientBillingProfiles(clientId);
 
-export default function ClientLocations({ clientId, isEditing }: ClientLocationsProps) {
+export default function ClientLocations({ clientId, isEditing, showContacts = true, showEquipment = true }: ClientLocationsProps) {
   const { t } = useTranslation('msp/clients');
+  const crossFeature = useOptionalClientCrossFeature();
+  const renderLocationEquipment = showEquipment ? crossFeature?.renderLocationEquipment : undefined;
   const [locations, setLocations] = useState<IClientLocation[]>([]);
+  const [contactsByLocation, setContactsByLocation] = useState<Record<string, ClientLocationContact[]>>({});
   const [isLocationsLoading, setIsLocationsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState<IClientLocation | null>(null);
@@ -456,9 +536,24 @@ export default function ClientLocations({ clientId, isEditing }: ClientLocations
 
   useEffect(() => {
     loadLocations();
-    loadTaxRegions();
-    loadCountries();
   }, [clientId]);
+
+  // The tax-region / country lists only feed the add/edit dialog (cards render stored
+  // names), so they are fetched the first time the dialog opens.
+  const lookupsRequestedRef = useRef(false);
+  const [areLookupsLoaded, setAreLookupsLoaded] = useState(false);
+
+  const loadDialogLookups = async () => {
+    if (lookupsRequestedRef.current) return;
+    lookupsRequestedRef.current = true;
+    setIsLoadingCountries(true);
+    try {
+      await Promise.all([loadTaxRegions(), loadCountries()]);
+      setAreLookupsLoaded(true);
+    } finally {
+      setIsLoadingCountries(false);
+    }
+  };
 
   const loadTaxRegions = async () => {
     try {
@@ -475,8 +570,6 @@ export default function ClientLocations({ clientId, isEditing }: ClientLocations
   };
 
   const loadCountries = async () => {
-    if (isLoadingCountries || countries.length > 0) return;
-    setIsLoadingCountries(true);
     try {
       // A missing tenant default must not empty the picker, so it fails soft.
       const [countriesData, tenantCountry] = await Promise.all([
@@ -486,14 +579,13 @@ export default function ClientLocations({ clientId, isEditing }: ClientLocations
       setCountries(countriesData);
       setTenantDefaultCountry(tenantCountry);
     } catch (error) {
+      lookupsRequestedRef.current = false;
       console.error('Error loading countries:', error);
       toast({
         title: t('status.error', 'Error'),
         description: t('clients.locations.errors.loadCountries', 'Failed to load countries'),
         variant: 'destructive',
       });
-    } finally {
-      setIsLoadingCountries(false);
     }
   };
 
@@ -511,6 +603,14 @@ export default function ClientLocations({ clientId, isEditing }: ClientLocations
         return;
       }
       setLocations(fetchedLocations);
+
+      // One batched read for the whole tab; a failure leaves the cards without chips rather than
+      // failing the tab, because the chip is informational. Not read at all where the chip is not
+      // shown, so the portal never asks for the client's contact names.
+      if (showContacts) {
+        const fetchedContacts = await getClientLocationContacts(clientId);
+        setContactsByLocation(isClientLocationActionError(fetchedContacts) ? {} : fetchedContacts);
+      }
     } catch (error) {
       console.error('Error loading locations:', error);
       toast({
@@ -535,7 +635,28 @@ export default function ClientLocations({ clientId, isEditing }: ClientLocations
     setIsDialogOpen(true);
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
+    void loadDialogLookups();
   };
+
+  // Lookups arrive after the dialog opened: apply the tenant default country to an untouched
+  // add form, and repair legacy country aliases on an edit form.
+  useEffect(() => {
+    if (!areLookupsLoaded || !isDialogOpen) return;
+    setFormData((prev) => {
+      if (editingLocation) {
+        const fixed = storedCountryForPicker(editingLocation);
+        if (prev.country_code === editingLocation.country_code && prev.country_name === editingLocation.country_name) {
+          return { ...prev, ...fixed };
+        }
+        return prev;
+      }
+      if (!prev.country_code && tenantDefaultCountry) {
+        return { ...prev, country_code: tenantDefaultCountry.code, country_name: tenantDefaultCountry.name };
+      }
+      return prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areLookupsLoaded, isDialogOpen]);
 
   /**
    * The picker is keyed on the ISO code, so a row saved with a legacy alias
@@ -579,6 +700,7 @@ export default function ClientLocations({ clientId, isEditing }: ClientLocations
       is_default: location.is_default || false
     });
     setIsDialogOpen(true);
+    void loadDialogLookups();
   };
 
   const clearErrorIfSubmitted = () => {
@@ -803,6 +925,16 @@ export default function ClientLocations({ clientId, isEditing }: ClientLocations
             onSetDefault={() => {}} // No-op in read-only mode
             formatAddress={formatAddress}
             showActions={false}
+            contacts={showContacts ? contactsByLocation[location.location_id] ?? [] : []}
+            renderEquipment={
+              renderLocationEquipment
+                ? () => renderLocationEquipment({
+                    locationId: location.location_id,
+                    locationName: location.location_name,
+                    clientId,
+                  })
+                : undefined
+            }
           />
         ))}
       </div>
@@ -1026,6 +1158,7 @@ export default function ClientLocations({ clientId, isEditing }: ClientLocations
                   }))
                 ]}
                 placeholder={t('clients.locations.form.placeholder.taxRegion', 'Select a tax region...')}
+                disabled={isLoadingCountries}
               />
             </div>
             
@@ -1143,6 +1276,16 @@ export default function ClientLocations({ clientId, isEditing }: ClientLocations
                 onDelete={handleDeleteLocation}
                 onSetDefault={handleSetDefault}
                 formatAddress={formatAddress}
+                contacts={showContacts ? contactsByLocation[location.location_id] ?? [] : []}
+                renderEquipment={
+                  renderLocationEquipment
+                    ? () => renderLocationEquipment({
+                        locationId: location.location_id,
+                        locationName: location.location_name,
+                        clientId,
+                      })
+                    : undefined
+                }
               />
             ))}
 

@@ -270,4 +270,50 @@ describe('resolveTeamsTenantContext client-tenant fallback', () => {
 
     expect(resolution.status).toBe('not_configured');
   });
+
+  it('T012: never resolves a tenant outside the inbound token audience set', async () => {
+    tables.teams_integrations.push(integrationRow({ tenant: 'tenant-2', microsoft_tenant_id: 'msp-tid-2' }));
+
+    // The token was minted for tenant-1's bot; the activity's Microsoft tenant
+    // resolves to tenant-2, which the audience never covered.
+    await expect(
+      resolveTeamsTenantContext({
+        microsoftTenantId: 'msp-tid-2',
+        requiredCapability: 'personal_bot',
+        allowedPsaTenants: ['tenant-1'],
+      })
+    ).resolves.toMatchObject({ status: 'not_configured' });
+
+    // The same activity resolves normally once its tenant is in the set.
+    await expect(
+      resolveTeamsTenantContext({
+        microsoftTenantId: 'msp-tid-2',
+        requiredCapability: 'personal_bot',
+        allowedPsaTenants: ['tenant-1', 'tenant-2'],
+      })
+    ).resolves.toMatchObject({ status: 'resolved', tenantId: 'tenant-2' });
+
+    // Null (environment-variable mode) applies no restriction at all.
+    await expect(
+      resolveTeamsTenantContext({
+        microsoftTenantId: 'msp-tid-2',
+        requiredCapability: 'personal_bot',
+        allowedPsaTenants: null,
+      })
+    ).resolves.toMatchObject({ status: 'resolved', tenantId: 'tenant-2' });
+  });
+
+  it('T012: the audience set also bounds client-tenant fallback discovery', async () => {
+    tables.teams_integrations.push(integrationRow());
+    tables.clients.push(clientRow());
+
+    await expect(
+      resolveTeamsTenantContext({
+        microsoftTenantId: 'customer-tid',
+        verifiedSenderMicrosoftTenantId: 'customer-tid',
+        requiredCapability: 'personal_bot',
+        allowedPsaTenants: ['tenant-9'],
+      })
+    ).resolves.toMatchObject({ status: 'not_configured' });
+  });
 });

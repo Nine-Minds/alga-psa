@@ -9,6 +9,7 @@ import { getCoManagedSharedTicketDetails, getCoManagedTicketEditor, searchCoMana
 import { isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle';
 import { buildSharedTicketData } from '../co-managed/sharedTicketData';
 import type { SharedTicketDetailsResult, SharedTicketOptionPage } from '../co-managed/sharedTicketDataTypes';
+import { getCoManagedTicketSlaDisplay } from '@alga-psa/co-managed';
 import { getCoManagedSharedWorkSummary, getCoManagedTicketScreen, getCoManagedTicketHandoffHistory, getCoManagedExplicitTicketGrants, escalateCoManagedTicket, handBackCoManagedTicket, revokeCoManagedTicketGrant, CoManagedSharedWorkError, CoManagedTicketHandoffError, isCoManagedSharedWorkError, type CoManagedSharedResource, type CoManagedTicketHandoffRequest, type CoManagedTicketHandoffReceipt, type CoManagedTicketHandoffErrorCode } from '@alga-psa/co-managed';
 
 
@@ -19,10 +20,18 @@ export const getSharedWorkSummaryAction = withAuth(async (user, { tenant }, reso
   return getCoManagedSharedWorkSummary(knex, actor, resource);
 });
 
+/** Timing outcomes only (state, elapsed, due): policy, mapping, calendar and pause reasons stay with their owner. */
+export const getSharedTicketSlaAction = withAuth(async (user, { tenant }, resource: CoManagedSharedResource) => {
+  await requireCapabilityForAction('co-managed', tenant, 'serves');
+  const actor = await browserActor(user, tenant);
+  const { knex } = await createTenantKnex(tenant);
+  return getCoManagedTicketSlaDisplay(knex, actor, resource);
+});
+
 /**
  * Handoff commands are two-sided, so their gate is side-aware (like L2's `withCoManagedHeld`): the customer side
  * (session tenant === resource.tenant) is never entitled and only ever `serves`; the sponsor side must still be
- * `admits`-ted. The side comes from the resource and the session tenant alone, so a forced-off or flag-off tenant
+ * `admits`-ted. The side comes from the resource and the session tenant alone, so a forced-off or unentitled tenant
  * is refused before any co-managed table is read. The adapter is called inline: its tenant must be the session's.
  */
 const isCustomerSide = (tenant: string, resource: CoManagedSharedResource) =>

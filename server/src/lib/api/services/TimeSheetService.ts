@@ -3,14 +3,19 @@
  * Handles all time sheet-related database operations for the REST API
  */
 
+import { commercialTimeEntrySql } from '@alga-psa/types';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { delegateRest } from '@alga-psa/scheduling/lib/timeSource';
 import type { TimeSheetReadScope } from '@alga-psa/scheduling/lib/timeSource';
+import { resolveTimeEntryReadScope } from '@alga-psa/scheduling/lib/timeEntryAuthorizationSql';
+import { subjectFromServiceContext } from './serviceContextSubject';
 import { v4 as uuidv4 } from 'uuid';
 import { assertHumanWorkAssignee, assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
 import { runWithTenant } from '../../db';
-import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb } from '@alga-psa/db';
+import { hasPermission } from '../../auth/rbac';
+import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withViaPrincipal, stampViaPrincipalRow } from '@alga-psa/db';
 import { 
   CreateTimeSheetData,
   UpdateTimeSheetData,
@@ -41,9 +46,10 @@ import { publishUnregisteredEventType } from 'server/src/lib/eventBus/publishers
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildScheduleEntryCreatedPayload, buildScheduleEntryDeletedPayload, buildScheduleEntryUpdatedPayload } from '@alga-psa/workflow-streams';
 import { TimePeriod } from '@alga-psa/scheduling/models/timePeriod';
+import type { ITimePeriodSettings } from '@alga-psa/types';
+import { TimePeriodSettings, TimePeriodSettingsRuleError } from '@alga-psa/scheduling/models/timePeriodSettings';
 import { ensureTimePeriodCoversDate } from '@alga-psa/scheduling/lib/timePeriodMaterialization';
 import { Temporal } from '@js-temporal/polyfill';
-import { hasPermission } from '../../auth/rbac';
 import {
   assertEditableGroupCalendar,
   buildVisibilityFilter,
@@ -106,6 +112,12 @@ function todayUtc(): string {
 const CLOSED_TIME_PERIOD_MESSAGE = 'Time period is closed; reopen it first';
 
 function throwTimePeriodSettingsApiError(error: unknown): never {
+  if (error instanceof TimePeriodSettingsRuleError) {
+    if (error.kind === 'overlap') throw new ConflictError(error.message);
+    if (error.kind === 'not_found') throw new NotFoundError(error.message);
+    throw new BadRequestError(error.message);
+  }
+
   const dbError = error as { code?: string; column?: string };
 
   if (dbError?.code === '22P02') {
@@ -122,6 +134,15 @@ function throwTimePeriodSettingsApiError(error: unknown): never {
   }
 
   throw error;
+}
+
+/** The REST contract carries effective dates as calendar dates (YYYY-MM-DD); the model returns midnight-UTC ISO strings. */
+function toTimePeriodSettingsResponse(settings: ITimePeriodSettings): ITimePeriodSettings {
+  return {
+    ...settings,
+    effective_from: settings.effective_from.slice(0, 10),
+    effective_to: settings.effective_to ? settings.effective_to.slice(0, 10) : undefined,
+  };
 }
 
 type TimeSheetSortSpec = { column: string; nullable?: boolean };
@@ -196,6 +217,21 @@ export class TimeSheetService extends BaseService<any> {
       period_end_from: 'time_periods.end_date',
       period_end_to: 'time_periods.end_date',
     };
+  }
+
+  /**
+   * Shape a time_sheets row (plus the joins list()/getById() add) for the API.
+   * pg hands back numeric aggregates as strings and DATE columns as Date objects.
+   */
+  private toApiTimeSheetRow(row: any): any {
+    if (!row) return row;
+    const out = { ...row };
+    if ('period_start' in out && out.period_start != null) out.period_start = formatDbDate(out.period_start);
+    if ('period_end' in out && out.period_end != null) out.period_end = formatDbDate(out.period_end);
+    for (const key of ['total_hours', 'billable_hours', 'entry_count'] as const) {
+      if (key in out) out[key] = out[key] == null ? 0 : Number(out[key]);
+    }
+    return out;
   }
 
   async list(options: ListOptions, context: ServiceContext, filters?: TimeSheetFilterData): Promise<ListResult<any>> {
@@ -309,6 +345,9 @@ export class TimeSheetService extends BaseService<any> {
       const entriesForSheet = () => tenantDb(knex, context.tenant).table('time_entries')
         .where('time_entries.time_sheet_id', knex.raw(`${this.tableName}.id`))
         .where('time_entries.user_id', knex.raw(`${this.tableName}.user_id`));
+      // A time sheet belongs to its user, not to a client; what a client scope narrows is the entries on it. Every entry the
+      // sheet shows, counts or sums is one the caller may read (the same scope the time sheet actions apply).
+      const entryScope = await resolveTimeEntryReadScope(knex, context.tenant, subjectFromServiceContext(context));
 
       let query = this.buildTenantScopedQuery(knex, context);
       this.applyTimeSheetReadScope(query, readScope);
@@ -332,6 +371,7 @@ export class TimeSheetService extends BaseService<any> {
         }
         if (effectiveFilters.has_entries !== undefined) {
           const subquery = entriesForSheet().select(knex.raw('1'));
+          entryScope.apply(subquery);
           
           if (effectiveFilters.has_entries) {
             query.whereExists(subquery);
@@ -361,10 +401,11 @@ export class TimeSheetService extends BaseService<any> {
   
       // Add computed fields
       // One correlated scalar subquery per aggregate (each selects exactly one column).
-      const entryAggregate = (expression: string) =>
-        entriesForSheet()
-          .select(knex.raw(expression))
-          .toQuery();
+      const entryAggregate = (expression: string) => {
+        const aggregate = entriesForSheet();
+        entryScope.apply(aggregate);
+        return aggregate.select(knex.raw(expression)).toQuery();
+      };
 
       query.select([
         knex.raw(`(${entryAggregate('SUM(billable_duration) / 60.0')}) as total_hours`),
@@ -392,7 +433,7 @@ export class TimeSheetService extends BaseService<any> {
       ]);
   
       return {
-        data,
+        data: data.map((row: any) => this.toApiTimeSheetRow(row)),
         total: parseInt(count as string)
       };
     }
@@ -423,7 +464,7 @@ export class TimeSheetService extends BaseService<any> {
         )
         .first();
   
-      return timeSheet || null;
+      return timeSheet ? this.toApiTimeSheetRow(timeSheet) : null;
     }
 
 
@@ -435,12 +476,13 @@ export class TimeSheetService extends BaseService<any> {
     const timeSheet = await this.getById(id, context);
     if (!timeSheet) return null;
 
-    const [user, approvedByUser, timePeriod, timeEntries, comments, summary] = await Promise.all([
+    const [user, approvedByUser, timePeriod, timeEntries, comments, notes, summary] = await Promise.all([
       this.getTimeSheetUser(timeSheet.user_id, context),
       timeSheet.approved_by ? this.getTimeSheetUser(timeSheet.approved_by, context) : null,
       this.getTimePeriod(timeSheet.period_id, context),
       this.getTimeSheetEntries(id, context),
       this.getTimeSheetComments(id, context),
+      this.getTimeSheetNotes(id, context),
       this.getTimeSheetSummary(id, context)
     ]);
 
@@ -451,6 +493,7 @@ export class TimeSheetService extends BaseService<any> {
       time_period: timePeriod,
       time_entries: timeEntries,
       comments,
+      notes,
       summary
     };
   }
@@ -468,34 +511,22 @@ export class TimeSheetService extends BaseService<any> {
           try {
             await assertCanActOnBehalf(context.user, context.tenant, data.user_id, trx);
           } catch (error) {
-            if (error instanceof Error && error.message.includes('Permission denied:')) {
-              throw new ForbiddenError(error.message);
-            }
+            if (error instanceof Error && error.message.includes('Permission denied:')) throw new ForbiddenError(error.message);
             throw error;
           }
         }
-        // Human-work guard: an explicit owner must be a licensed user; a defaulted owner
-        // (the caller) must be one too.
-        if (data.user_id) {
-          await assertHumanWorkAssignee(trx, context.tenant, [data.user_id]);
-        } else {
-          await assertHumanWorkOwner(trx, context.tenant, context.userId, 'user_id');
-        }
-        // A sheet's identity is (tenant, effective owner, period) in every approval status.
+        if (data.user_id) await assertHumanWorkAssignee(trx, context.tenant, [data.user_id], { kind: 'unscoped', surface: 'time_sheet' });
+        else await assertHumanWorkOwner(trx, context.tenant, context.userId, 'user_id');
+
         const ownerId = data.user_id ?? context.userId;
         const db = tenantDb(trx, context.tenant);
-        const duplicate = () =>
-          new ConflictError('A time sheet already exists for this user and period');
+        const duplicate = () => new ConflictError('A time sheet already exists for this user and period');
+        const existing = await db.table(this.tableName).where({ user_id: ownerId, period_id: data.period_id }).first();
+        if (existing) throw duplicate();
 
-        const existing = await db.table(this.tableName)
-          .where({ user_id: ownerId, period_id: data.period_id })
-          .first();
-        if (existing) {
-          throw duplicate();
-        }
-
+        // time_sheets has exactly the lifecycle columns; caller fields cannot leak into SQL.
         const timeSheetData = {
-          ...data,
+          period_id: data.period_id,
           user_id: ownerId,
           approval_status: 'DRAFT',
           tenant: context.tenant
@@ -544,6 +575,7 @@ export class TimeSheetService extends BaseService<any> {
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'update', [id, data, context]);
     if (delegated.handled) return delegated.value;
+
       const { knex } = await this.getKnex();
       
       await withTransaction(knex, async (trx) => {
@@ -569,7 +601,6 @@ export class TimeSheetService extends BaseService<any> {
             .where({ [this.primaryKey]: id })
             .update(updateData);
         }
-  
       });
 
       // KNOWN DEFECT alga-2026-0002675: TIME_SHEET_UPDATED is not in EVENT_TYPES, so the transport rejects this publish; behaviour kept as-is until the defect is fixed.
@@ -637,6 +668,7 @@ export class TimeSheetService extends BaseService<any> {
   private lifecycleActor(context: ServiceContext): TimeSheetLifecycleActor {
     return {
       userId: context.userId,
+      viaPrincipalUserId: context.viaPrincipalUserId,
       hasPermission: async (permission, trx) => {
         if (permission === 'submit') return this.canSubmitTimeSheets(context, trx);
         if (permission === 'approve') return this.canApproveTimeSheets(context, trx);
@@ -645,9 +677,9 @@ export class TimeSheetService extends BaseService<any> {
       assertSubject: async (rule, subjectUserId, trx) => {
         try {
           if (rule === 'approveSubject') {
-            await assertCanApproveSubject(context.user as any, context.tenant, subjectUserId, trx);
+            await assertCanApproveSubject(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx);
           } else {
-            await assertCanActOnBehalf(context.user as any, context.tenant, subjectUserId, trx);
+            await assertCanActOnBehalf(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx);
           }
         } catch {
           throw new ForbiddenError('Permission denied: Cannot act on this time sheet');
@@ -661,7 +693,7 @@ export class TimeSheetService extends BaseService<any> {
     id: string,
     operation: 'submit' | 'approve' | 'requestChanges' | 'reverse',
     context: ServiceContext,
-    options: { comment?: string; reason?: string } = {},
+    options: { comment?: string; reason?: string; note?: Parameters<typeof runTimeSheetTransition>[0]['note'] } = {},
   ): Promise<void> {
     const { knex } = await this.getKnex();
     try {
@@ -689,7 +721,8 @@ export class TimeSheetService extends BaseService<any> {
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'submitTimeSheet', [id, data, context]);
     if (delegated.handled) return delegated.value;
     await this.transitionTimeSheet(id, 'submit', context, {
-      comment: data.submission_notes ? `Submitted: ${data.submission_notes}` : undefined,
+      comment: data.submission_notes?.trim() ? data.submission_notes : undefined,
+      note: data.submission_notes?.trim() ? { kind: 'submission', note: data.submission_notes } : undefined,
     });
     const result = await this.getById(id, context);
     await publishUnregisteredEventType({ eventType: 'TIME_SHEET_SUBMITTED', payload: { tenantId: context.tenant, timeSheetId: id, userId: context.userId, timestamp: new Date().toISOString() } });
@@ -700,7 +733,10 @@ export class TimeSheetService extends BaseService<any> {
   async approveTimeSheet(id: string, data: ApproveTimeSheetData, context: ServiceContext): Promise<any> {
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'approveTimeSheet', [id, data, context]);
     if (delegated.handled) return delegated.value;
-    await this.transitionTimeSheet(id, 'approve', context, { comment: data.approval_notes || undefined });
+    await this.transitionTimeSheet(id, 'approve', context, {
+      comment: data.approval_notes || undefined,
+      note: data.approval_notes ? { kind: 'approval', note: data.approval_notes } : undefined,
+    });
     const result = await this.getById(id, context);
     await publishUnregisteredEventType({ eventType: 'TIME_SHEET_APPROVED', payload: { tenantId: context.tenant, timeSheetId: id, approvedBy: context.userId, timestamp: new Date().toISOString() } });
     return result;
@@ -712,6 +748,7 @@ export class TimeSheetService extends BaseService<any> {
     if (delegated.handled) return delegated.value;
     await this.transitionTimeSheet(id, 'requestChanges', context, {
       comment: `Changes requested: ${data.change_reason}${data.detailed_feedback ? `\n\nDetails: ${data.detailed_feedback}` : ''}`,
+      note: { kind: 'request_changes', note: data.change_reason, detail: data.detailed_feedback ?? null },
     });
     const result = await this.getById(id, context);
     await publishUnregisteredEventType({ eventType: 'TIME_SHEET_CHANGES_REQUESTED', payload: { tenantId: context.tenant, timeSheetId: id, requestedBy: context.userId, reason: data.change_reason, timestamp: new Date().toISOString() } });
@@ -751,14 +788,76 @@ export class TimeSheetService extends BaseService<any> {
   async reverseApproval(id: string, data: ReverseApprovalData, context: ServiceContext): Promise<any> {
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'reverseApproval', [id, data, context]);
     if (delegated.handled) return delegated.value;
-    await this.transitionTimeSheet(id, 'reverse', context, { reason: data.reversal_reason });
+    await this.transitionTimeSheet(id, 'reverse', context, {
+      reason: data.reversal_reason,
+      note: { kind: 'reverse_approval', note: data.reversal_reason },
+    });
     const result = await this.getById(id, context);
     await publishUnregisteredEventType({ eventType: 'TIME_SHEET_APPROVAL_REVERSED', payload: { tenantId: context.tenant, timeSheetId: id, reversedBy: context.userId, reason: data.reversal_reason, timestamp: new Date().toISOString() } });
     return result;
   }
 
 
+  // Time sheet notes (submission / approval history)
+  private async recordNote(
+    trx: Knex.Transaction,
+    timeSheetId: string,
+    kind: 'submission' | 'approval' | 'request_changes' | 'reverse_approval',
+    body: { note?: string | null; detail?: string | null },
+    context: ServiceContext
+  ): Promise<any> {
+    const [note] = await tenantDb(trx, context.tenant).table('time_sheet_notes')
+      .insert({
+        tenant: context.tenant,
+        time_sheet_id: timeSheetId,
+        kind,
+        note: body.note ?? null,
+        detail: body.detail ?? null,
+        created_by: context.userId,
+        created_at: new Date()
+      })
+      .returning('*');
+    return note;
+  }
+
+  async getTimeSheetNotes(timeSheetId: string, context: ServiceContext): Promise<any[]> {
+    const { knex } = await this.getKnex();
+    const db = tenantDb(knex, context.tenant);
+    const query = db.table('time_sheet_notes');
+
+    db.tenantJoin(query, 'users', 'time_sheet_notes.created_by', 'users.user_id', { type: 'left' });
+
+    return query
+      .where({ 'time_sheet_notes.time_sheet_id': timeSheetId })
+      .select(
+        'time_sheet_notes.*',
+        knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`)
+      )
+      .orderBy('time_sheet_notes.created_at', 'desc')
+      .orderBy('time_sheet_notes.note_id', 'asc');
+  }
+
   // Time sheet comments
+  private async insertComment(
+    trx: Knex | Knex.Transaction,
+    id: string,
+    data: CreateTimeSheetCommentData,
+    context: ServiceContext
+  ): Promise<any> {
+    // time_sheet_comments columns: comment_id, time_sheet_id, user_id, comment, created_at, is_approver, tenant
+    const [comment] = await tenantDb(trx, context.tenant).table('time_sheet_comments')
+      .insert({
+        time_sheet_id: id,
+        comment: data.comment,
+        user_id: context.userId,
+        is_approver: await this.canApproveTimeSheets(context),
+        tenant: context.tenant,
+        created_at: new Date()
+      })
+      .returning('*');
+    return comment;
+  }
+
   async addComment(id: string, data: CreateTimeSheetCommentData, context: ServiceContext): Promise<any> {
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'addComment', [id, data, context]);
@@ -766,18 +865,7 @@ export class TimeSheetService extends BaseService<any> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
-        const commentData = {
-          time_sheet_id: id,
-          comment_text: data.comment_text,
-          user_id: context.userId,
-          user_role: await this.getUserRole(context.userId, context),
-          tenant: context.tenant,
-          created_at: new Date()
-        };
-  
-        const [comment] = await tenantDb(trx, context.tenant).table('time_sheet_comments')
-          .insert(commentData)
-          .returning('*');
+        const comment = await this.insertComment(trx, id, data, context);
   
         return {
           ...comment,
@@ -810,17 +898,9 @@ export class TimeSheetService extends BaseService<any> {
           'time_sheet_comments.*',
           knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`)
         )
-        .orderBy('created_at', 'desc');
+        .orderBy('time_sheet_comments.created_at', 'desc');
   
-      return comments.map(comment => ({
-        ...comment,
-        user: {
-          user_id: comment.user_id,
-          first_name: comment.first_name,
-          last_name: comment.last_name,
-          email: comment.email
-        }
-      }));
+      return comments;
     }
 
 
@@ -1010,104 +1090,63 @@ export class TimeSheetService extends BaseService<any> {
 
 
   // Time period settings
-  async getTimePeriodSettings(context: ServiceContext): Promise<any[]> {
-    // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
+  // Business rules (effective_from default and hand-off, overlap rejection) live in the scheduling
+  // TimePeriodSettings model, shared with the settings UI's server actions.
+  async getTimePeriodSettings(context: ServiceContext): Promise<ITimePeriodSettings[]> {
+    // A registered time source owns delegated calls; native settings use the shared rules model.
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'getTimePeriodSettings', [context]);
     if (delegated.handled) return delegated.value;
-      const { knex } = await this.getKnex();
-      
-      return tenantDb(knex, context.tenant).table('time_period_settings')
-        .orderBy('effective_from', 'desc');
+    const { knex } = await this.getKnex();
+    return (await TimePeriodSettings.list(knex, context.tenant)).map(toTimePeriodSettingsResponse);
+  }
+
+  async getTimePeriodSettingsById(id: string, context: ServiceContext): Promise<ITimePeriodSettings> {
+    // A registered time source owns delegated calls; native settings use the shared rules model.
+    const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'getTimePeriodSettingsById', [id, context]);
+    if (delegated.handled) return delegated.value;
+    const { knex } = await this.getKnex();
+    try {
+      return toTimePeriodSettingsResponse(await TimePeriodSettings.getById(knex, context.tenant, id));
+    } catch (error) {
+      throwTimePeriodSettingsApiError(error);
     }
+  }
 
-
-  async createTimePeriodSettings(data: CreateTimePeriodSettingsData, context: ServiceContext): Promise<any> {
-    // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
+  async createTimePeriodSettings(data: CreateTimePeriodSettingsData, context: ServiceContext): Promise<ITimePeriodSettings> {
+    // A registered time source owns delegated calls; native settings use the shared rules model.
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'createTimePeriodSettings', [data, context]);
     if (delegated.handled) return delegated.value;
-      const { knex } = await this.getKnex();
-
-      try {
-        return await withTransaction(knex, async (trx) => {
-          // Deactivate previous settings if new one is active
-          if (data.is_active) {
-            await tenantDb(trx, context.tenant).table('time_period_settings')
-              .where({ is_active: true })
-              .update({ is_active: false, updated_at: new Date() });
-          }
-
-          const settingsData = {
-            ...data,
-            tenant: context.tenant,
-            created_at: new Date(),
-            updated_at: new Date()
-          };
-
-          const [settings] = await tenantDb(trx, context.tenant).table('time_period_settings')
-            .insert(settingsData)
-            .returning('*');
-
-          return settings;
-        });
-      } catch (error) {
-        throwTimePeriodSettingsApiError(error);
-      }
+    const { knex } = await this.getKnex();
+    try {
+      return toTimePeriodSettingsResponse(await TimePeriodSettings.create(knex, context.tenant, data, { userId: context.userId }));
+    } catch (error) {
+      throwTimePeriodSettingsApiError(error);
     }
+  }
 
-
-  async updateTimePeriodSettings(id: string, data: UpdateTimePeriodSettingsData, context: ServiceContext): Promise<any> {
-    // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
+  async updateTimePeriodSettings(id: string, data: UpdateTimePeriodSettingsData, context: ServiceContext): Promise<ITimePeriodSettings> {
+    // A registered time source owns delegated calls; native settings use the shared rules model.
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'updateTimePeriodSettings', [id, data, context]);
     if (delegated.handled) return delegated.value;
-      const { knex } = await this.getKnex();
-
-      try {
-        return await withTransaction(knex, async (trx) => {
-          const existing = await tenantDb(trx, context.tenant).table('time_period_settings')
-            .where({ time_period_settings_id: id })
-            .first();
-
-          if (!existing) {
-            throw new NotFoundError('Time period settings not found');
-          }
-
-          // Deactivate other settings if this one is being activated
-          if (data.is_active) {
-            await tenantDb(trx, context.tenant).table('time_period_settings')
-              .where({ is_active: true })
-              .whereNot('time_period_settings_id', id)
-              .update({ is_active: false, updated_at: new Date() });
-          }
-
-          const updateData = {
-            ...data,
-            updated_at: new Date()
-          };
-
-          const updatedCount = await tenantDb(trx, context.tenant).table('time_period_settings')
-            .where({ time_period_settings_id: id })
-            .update(updateData);
-
-          if (updatedCount === 0) {
-            throw new NotFoundError('Time period settings not found');
-          }
-
-          const settings = await tenantDb(trx, context.tenant).table('time_period_settings')
-            .where({ time_period_settings_id: id })
-            .first();
-
-          if (!settings) {
-            throw new NotFoundError('Time period settings not found');
-          }
-
-          return settings;
-        });
-      } catch (error) {
-        throwTimePeriodSettingsApiError(error);
-      }
+    const { knex } = await this.getKnex();
+    try {
+      return toTimePeriodSettingsResponse(await TimePeriodSettings.update(knex, context.tenant, id, data));
+    } catch (error) {
+      throwTimePeriodSettingsApiError(error);
     }
+  }
 
-
+  async deleteTimePeriodSettings(id: string, context: ServiceContext): Promise<void> {
+    // A registered time source owns delegated calls; native settings use the shared rules model.
+    const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'deleteTimePeriodSettings', [id, context]);
+    if (delegated.handled) return delegated.value;
+    const { knex } = await this.getKnex();
+    try {
+      await TimePeriodSettings.delete(knex, context.tenant, id);
+    } catch (error) {
+      throwTimePeriodSettingsApiError(error);
+    }
+  }
 
   // Schedule entries
   async getScheduleEntries(context: ServiceContext, filters?: ScheduleEntryFilters): Promise<any[]> {
@@ -1251,6 +1290,13 @@ export class TimeSheetService extends BaseService<any> {
       // Failures throw (404/403); they never fall back to a personal entry.
       const calendarId = data.calendar_id ?? null;
       const assignedUserIds: string[] = data.assigned_user_ids || [];
+      // Human-work guard: an entry with no assignee books the caller, who must be a human;
+      // explicit assignees must be interactive users.
+      if (assignedUserIds.length === 0) {
+        await assertHumanWorkOwner(knex, context.tenant, context.userId, 'assigned_user_ids');
+      } else {
+        await assertHumanWorkAssignee(knex, context.tenant, assignedUserIds, { kind: 'unscoped', surface: 'schedule_entry' });
+      }
       if (calendarId) {
         const access = await this.assertWritableGroupCalendar(knex, calendarId, context);
         if (assignedUserIds.some((userId) => !canAssignUser(userId, access))) {
@@ -1286,6 +1332,8 @@ export class TimeSheetService extends BaseService<any> {
           assignedUserIds,
           assignedByUserId: context.userId
         });
+
+        await stampViaPrincipalRow(trx, context, 'schedule_entries', { entry_id: entry.entry_id }, 'created_via_principal_id');
 
         return entry;
       });
@@ -1376,7 +1424,7 @@ export class TimeSheetService extends BaseService<any> {
         // Update assignees if provided
         if (data.assigned_user_ids !== undefined) {
           // Human-work guard: validate only assignees this write adds (legacy ones are kept).
-          await assertHumanWorkAssignee(trx, context.tenant, addedToEntry);
+          await assertHumanWorkAssignee(trx, context.tenant, addedToEntry, { kind: 'unscoped', surface: 'schedule_entry' });
 
           await tenantDb(trx, context.tenant).table('schedule_entry_assignees')
             .where({ entry_id: id })
@@ -1529,11 +1577,19 @@ export class TimeSheetService extends BaseService<any> {
       const query = this.buildTenantScopedQuery(knex, context);
       this.applyTimeSheetReadScope(query, readScope);
   
-      // Join users first: the name match below references users.*.
-      // `user_name` is the only searchable field; no column name derived from input reaches SQL.
+      const fields = searchData.fields && searchData.fields.length > 0 ? searchData.fields : ['user_name', 'note'];
+      const pattern = `%${searchData.query}%`;
+      const noteMatches = tenantDb(knex, context.tenant).table('time_sheet_notes')
+        .where('time_sheet_notes.time_sheet_id', knex.raw(`${tableName}.id`))
+        .where('time_sheet_notes.note', 'ilike', pattern)
+        .select(knex.raw('1'));
       db.tenantJoin(query, 'users', 'time_sheets.user_id', 'users.user_id', { type: 'left' });
-      query.where(knex.raw(`CONCAT(users.first_name, ' ', users.last_name)`), 'ilike', `%${searchData.query}%`);
-
+      query.where(function() {
+        for (const field of fields) {
+          if (field === 'user_name') this.orWhere(knex.raw(`CONCAT(users.first_name, ' ', users.last_name)`), 'ilike', pattern);
+          else if (field === 'note') this.orWhereExists(noteMatches);
+        }
+      });
       // Apply filters
       if (searchData.approval_statuses && searchData.approval_statuses.length > 0) {
         query.whereIn(`${tableName}.approval_status`, searchData.approval_statuses);
@@ -1556,12 +1612,22 @@ export class TimeSheetService extends BaseService<any> {
       }
   
       query.select(
-          `${tableName}.*`,
+          `${tableName}.tenant`,
+          `${tableName}.id`,
+          `${tableName}.user_id`,
+          `${tableName}.period_id`,
+          `${tableName}.approval_status`,
+          `${tableName}.submitted_at`,
+          `${tableName}.approved_at`,
+          `${tableName}.approved_by`,
+          `${tableName}.reversal_reason`,
+          `${tableName}.reversed_at`,
+          `${tableName}.reversed_by`,
           knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`)
         )
         .limit(searchData.limit || 25);
   
-      const timeSheets = await query;
+      const timeSheets = (await query).map((row: any) => this.toApiTimeSheetRow(row));
   
       // Include entries if requested
       if (searchData.include_entries) {
@@ -1575,6 +1641,102 @@ export class TimeSheetService extends BaseService<any> {
     }
 
 
+
+  /**
+   * Every time sheet matching the export filters — no pagination. Export is an offline dump,
+   * so the caller gets the whole result set rather than page 1 of list().
+   */
+  // LEVERAGE: pattern time-sheet-list-query — list(), search() and exportTimeSheets() each rebuild the same
+  // joins + computed-hours select over time_sheets; a shared query builder is missing below this layer.
+  async exportTimeSheets(params: TimeSheetExportQuery, context: ServiceContext): Promise<any[]> {
+      // Resolve authorization before provider selection; native and registered-source exports share it.
+      const readScope = await this.resolveTimeSheetReadScope(context);
+      const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'sheets', 'exportTimeSheets', [params, context], async () => readScope);
+      if (delegated.handled) {
+        const dateOf = (value: unknown) => (value instanceof Date ? value.toISOString() : String(value ?? '')).slice(0, 10);
+        const rows = (delegated.value as any[]).filter((row) => {
+          if (params.approval_statuses?.length && !params.approval_statuses.includes(row.approval_status)) return false;
+          if (params.user_ids?.length && !params.user_ids.includes(row.user_id)) return false;
+          if (params.period_ids?.length && !params.period_ids.includes(row.period_id)) return false;
+          if (params.date_from && (row.period_start == null || dateOf(row.period_start) < params.date_from.slice(0, 10))) return false;
+          if (params.date_to && (row.period_end == null || dateOf(row.period_end) > params.date_to.slice(0, 10))) return false;
+          return true;
+        }).map((row) => {
+          const { time_entries, comments, ...base } = row;
+          return {
+            ...base,
+            ...(params.include_time_entries ? { time_entries: time_entries ?? [] } : {}),
+            ...(params.include_comments ? { comments: comments ?? [] } : {}),
+          };
+        });
+        return this.projectExportFields(rows, params.fields);
+      }
+      const { knex } = await this.getKnex();
+      const db = tenantDb(knex, context.tenant);
+      const tableName = this.tableName;
+      const entryScope = await resolveTimeEntryReadScope(knex, context.tenant, subjectFromServiceContext(context));
+
+      const query = this.buildTenantScopedQuery(knex, context);
+      this.applyTimeSheetReadScope(query, readScope);
+
+      if (params.approval_statuses && params.approval_statuses.length > 0) {
+        query.whereIn(`${tableName}.approval_status`, params.approval_statuses);
+      }
+      if (params.user_ids && params.user_ids.length > 0) {
+        query.whereIn(`${tableName}.user_id`, params.user_ids);
+      }
+      if (params.period_ids && params.period_ids.length > 0) {
+        query.whereIn(`${tableName}.period_id`, params.period_ids);
+      }
+
+      db.tenantJoin(query, 'users', 'time_sheets.user_id', 'users.user_id', { type: 'left' });
+      db.tenantJoin(query, 'users as approvers', 'time_sheets.approved_by', 'approvers.user_id', { type: 'left' });
+      db.tenantJoin(query, 'time_periods', 'time_sheets.period_id', 'time_periods.period_id', { type: 'left' });
+
+      if (params.date_from) {
+        query.where('time_periods.start_date', '>=', params.date_from);
+      }
+      if (params.date_to) {
+        query.where('time_periods.end_date', '<=', params.date_to);
+      }
+
+      // One correlated scalar subquery per aggregate (each selects exactly one column).
+      const entryAggregate = (expression: string) => {
+        const aggregate = tenantDb(knex, context.tenant).table('time_entries')
+          .where('time_entries.time_sheet_id', knex.raw(`${tableName}.id`));
+        entryScope.apply(aggregate);
+        return aggregate.select(knex.raw(expression)).toQuery();
+      };
+
+      query.select(
+          `${tableName}.*`,
+          knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
+          knex.raw(`CONCAT(approvers.first_name, ' ', approvers.last_name) as approver_name`),
+          'time_periods.start_date as period_start',
+          'time_periods.end_date as period_end',
+          knex.raw(`(${entryAggregate('SUM(billable_duration) / 60.0')}) as total_hours`),
+          knex.raw(`(${entryAggregate('SUM(CASE WHEN billable_duration > 0 THEN billable_duration ELSE 0 END) / 60.0')}) as billable_hours`),
+          knex.raw(`(${entryAggregate('COUNT(*)')}) as entry_count`)
+      );
+      query.orderBy('time_periods.start_date', 'desc').orderBy(`${tableName}.id`, 'asc');
+
+      const rows = (await query).map((row: any) => this.toApiTimeSheetRow(row));
+
+      if (!params.include_time_entries && !params.include_comments) {
+        return this.projectExportFields(rows, params.fields);
+      }
+      const expandedRows = await Promise.all(rows.map(async (row: any) => ({
+        ...row,
+        ...(params.include_time_entries ? { time_entries: await this.getTimeSheetEntries(row.id, context) } : {}),
+        ...(params.include_comments ? { comments: await this.getTimeSheetComments(row.id, context) } : {})
+      })));
+      return this.projectExportFields(expandedRows, params.fields);
+    }
+
+  private projectExportFields(rows: any[], fields?: string[]): any[] {
+    if (!fields?.length) return rows;
+    return rows.map((row) => Object.fromEntries(fields.filter((field) => Object.hasOwn(row, field)).map((field) => [field, row[field]])));
+  }
 
   async getStatistics(context: ServiceContext, filters?: TimeSheetFilterData): Promise<any> {
     // Resolve authorization before provider selection; both read paths use this boundary.
@@ -1629,10 +1791,10 @@ export class TimeSheetService extends BaseService<any> {
     const ownerIds = new Set<string>([context.userId]);
     if (context.user && context.user.user_id === context.userId &&
         await hasPermission(context.user, 'time_sheet', 'approve', knex)) {
-      const managedIds = await runWithTenant(context.tenant, () => resolveManagedSubjectUserIds(knex, context.tenant, context.user as any));
+      const managedIds = await runWithTenant(context.tenant, () => resolveManagedSubjectUserIds(knex, context.tenant, subjectFromServiceContext(context) as any));
       const authorizedManagedIds = await runWithTenant(context.tenant, () => Promise.all(managedIds.map(async (userId) => {
         try {
-          await assertCanActOnBehalf(context.user as any, context.tenant, userId, knex);
+          await assertCanActOnBehalf(subjectFromServiceContext(context) as any, context.tenant, userId, knex);
           return userId;
         } catch {
           return null;
@@ -1665,20 +1827,32 @@ export class TimeSheetService extends BaseService<any> {
     return (await query.first()) ?? null;
   }
 
+  /** REST RBAC for a time_sheet action: the principal's own permission and, when acting through a service principal, the principal's too. */
+  private async hasTimeSheetPermission(
+    context: ServiceContext,
+    action: 'manage' | 'approve' | 'submit' | 'reverse',
+    db?: Knex | Knex.Transaction,
+  ): Promise<boolean> {
+    if (!context.user) return false;
+    return hasApiContextPermission(context, 'time_sheet', action, db ?? (await this.getKnex()).knex);
+  }
+
   private async canManageTimeSheets(context: ServiceContext, db?: Knex | Knex.Transaction): Promise<boolean> {
-    return !!context.user && hasPermission(context.user, 'time_sheet', 'manage', db);
+    // 'manage' ("Administer timesheets on behalf of other users", catalog.cjs) -- NOT 'update', which every default
+    // Technician holds and which only authorises acting on one's own sheet.
+    return this.hasTimeSheetPermission(context, 'manage', db);
   }
 
   private async canApproveTimeSheets(context: ServiceContext, db?: Knex | Knex.Transaction): Promise<boolean> {
-    return !!context.user && hasPermission(context.user, 'time_sheet', 'approve', db);
+    return this.hasTimeSheetPermission(context, 'approve', db);
   }
 
   private async canSubmitTimeSheets(context: ServiceContext, db?: Knex | Knex.Transaction): Promise<boolean> {
-    return !!context.user && hasPermission(context.user, 'time_sheet', 'submit', db);
+    return this.hasTimeSheetPermission(context, 'submit', db);
   }
 
   private async canReverseTimeSheets(context: ServiceContext, db?: Knex | Knex.Transaction): Promise<boolean> {
-    return !!context.user && hasPermission(context.user, 'time_sheet', 'reverse', db);
+    return this.hasTimeSheetPermission(context, 'reverse', db);
   }
 
   /**
@@ -1739,24 +1913,14 @@ export class TimeSheetService extends BaseService<any> {
   private async canViewAllSchedules(context: ServiceContext): Promise<boolean> {
     if (!context.user) return false;
     const { knex } = await this.getKnex();
-    return hasPermission(context.user, 'user_schedule', 'update', knex);
+    return hasApiContextPermission(context, 'user_schedule', 'update', knex);
   }
 
   private async canManageSchedules(context: ServiceContext, action: 'update' | 'delete' = 'update'): Promise<boolean> {
     if (!context.user) return false;
     const { knex } = await this.getKnex();
-    return hasPermission(context.user, 'user_schedule', action, knex);
+    return hasApiContextPermission(context, 'user_schedule', action, knex);
   }
-
-  private async getUserRole(userId: string, context: ServiceContext): Promise<string> {
-      const { knex } = await this.getKnex();
-      
-      const user = await tenantDb(knex, context.tenant).table('users')
-        .where({ user_id: userId })
-        .first();
-      return user?.role || 'user';
-    }
-
 
   private async getTimeSheetUser(userId: string, context: ServiceContext): Promise<any> {
       const { knex } = await this.getKnex();
@@ -1784,8 +1948,10 @@ export class TimeSheetService extends BaseService<any> {
       
       // work_date is a DATE column; node-pg would turn it into a JS Date (serialized as an
       // ISO datetime), so format it in SQL. The later alias overrides the `*` value.
-      return tenantDb(knex, context.tenant).table('time_entries')
-        .where({ time_sheet_id: timeSheetId, user_id: authorizedSheet.user_id })
+      const entriesQuery = tenantDb(knex, context.tenant).table('time_entries')
+        .where({ time_sheet_id: timeSheetId, user_id: authorizedSheet.user_id });
+      (await resolveTimeEntryReadScope(knex, context.tenant, subjectFromServiceContext(context))).apply(entriesQuery);
+      return entriesQuery
         .select('time_entries.*', knex.raw("to_char(work_date, 'YYYY-MM-DD') as work_date"))
         .orderBy('start_time');
     }
@@ -1810,8 +1976,10 @@ export class TimeSheetService extends BaseService<any> {
       // clamped to the entry's worked minutes (an entry with NULL start_time/end_time has 0
       // worked minutes but may still carry a billable_duration), so billable <= total and
       // non-billable >= 0 always hold.
-      const rows = await tenantDb(knex, context.tenant).table('time_entries')
-        .where({ time_sheet_id: timeSheetId, user_id: authorizedSheet.user_id })
+      const summaryQuery = tenantDb(knex, context.tenant).table('time_entries')
+        .where({ time_sheet_id: timeSheetId, user_id: authorizedSheet.user_id });
+      (await resolveTimeEntryReadScope(knex, context.tenant, subjectFromServiceContext(context))).apply(summaryQuery);
+      const rows = await summaryQuery
         .select([
           knex.raw("COALESCE(work_item_type, 'unknown') as work_item_type"),
           knex.raw("to_char(work_date, 'YYYY-MM-DD') as work_date"),

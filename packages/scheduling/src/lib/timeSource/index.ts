@@ -170,7 +170,7 @@ export async function delegateRest(
 
 const TIME_SHEET_READ_METHODS = new Set([
   'list', 'getById', 'getWithDetails', 'search', 'getStatistics',
-  'getTimeSheetComments', 'getTimeSheetEntries', 'getTimeSheetSummary',
+  'getTimeSheetComments', 'getTimeSheetEntries', 'getTimeSheetSummary', 'exportTimeSheets',
 ]);
 
 export type { TimeSourceResult };

@@ -3,6 +3,7 @@ import {
   FilePlus,
   FileMinus,
   FileOutput,
+  CreditCard,
   Percent,
   Layers3,
   FolderTree,
@@ -19,6 +20,7 @@ export interface BillingTabDefinition {
   href: string;
   icon: React.ElementType;
   requiredPermission?: string;
+  requiredAnyPermission?: readonly string[];
 }
 
 export type BillingTabValue =
@@ -31,6 +33,7 @@ export type BillingTabValue =
   | 'contract-lines'
   | 'invoicing'
   | 'invoice-templates'
+  | 'payments'
   | 'billing-cycles'
   | 'service-periods'
   | 'products'
@@ -98,6 +101,20 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     labelKey: 'dashboard.tabs.invoiceLayouts',
     href: '/msp/billing?tab=invoice-templates',
     icon: FileMinus
+  },
+  {
+    value: 'payments',
+    label: 'Payments',
+    labelKey: 'dashboard.tabs.payments',
+    href: '/msp/billing?tab=payments',
+    icon: CreditCard,
+    requiredAnyPermission: [
+      'algapay:manage_connection',
+      'algapay:refund',
+      'algapay:withdraw',
+      'invoice:read',
+      'billing:read',
+    ]
   },
   {
     value: 'tax-rates',

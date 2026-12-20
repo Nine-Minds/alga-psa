@@ -6,6 +6,7 @@
 import { randomUUID } from 'crypto';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
+import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import {
   buildKbArticleContentFromTicket,
   syncKbArticleClientVisibility,
@@ -16,7 +17,16 @@ import {
   type BlockNoteBlock,
 } from '@alga-psa/jobs/handler-utils/kbImportBlocks';
 import { ListOptions } from '../controllers/types';
-import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import {
+  canMutateKnowledgeBaseArticles,
+  resolveKnowledgeBaseReadScope,
+} from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
+import {
+  kbArticleClientScopeViolation,
+  loadKbArticleClientIds,
+} from '@alga-psa/authorization/knowledgeBaseClientScope';
+import { replaceKbArticleClients } from '@alga-psa/shared/models/kbArticleModel';
 import type { CreateKbArticleData, UpdateKbArticleData, UpdateKbArticleContentData } from '../schemas/kbArticle';
 
 const KB_ARTICLE_SELECT_COLUMNS = [
@@ -35,6 +45,7 @@ const KB_ARTICLE_SELECT_COLUMNS = [
   'helpful_count',
   'not_helpful_count',
   'category_id',
+  'client_scope',
   'created_at',
   'updated_at',
   'created_by',
@@ -133,7 +144,22 @@ function convertApiMarkdown(content: string): BlockNoteBlock[] {
 // LEVERAGE: pattern kb-action-vs-rest-service — this service re-implements every KB write (create, update, publish,
 // archive) that kbArticleModel/kbArticleActions already implement; the model should be the single writer and both
 // surfaces thin adapters.
+/** The identity the kernel decides a request by: the user the transport loaded, else the id it authenticated. */
+const subjectOf = (context: ServiceContext) => context.user ?? { user_id: context.userId, user_type: 'internal' };
+
 export class KbArticleService extends BaseService<any> {
+  /** Narrow a query over `kb_articles` (as `alias`) to the articles the caller may read. No clause for an unnarrowed caller. */
+  private async applyReadScope(knex: Knex, context: ServiceContext, query: Knex.QueryBuilder, alias: string): Promise<void> {
+    (await resolveKnowledgeBaseReadScope(knex, context.tenant, subjectOf(context)))?.apply(query, alias);
+  }
+
+  /** Refuses a write by a subject whose rules do not let them change articles (a co-managed seat technician). */
+  private async assertMayWrite(knex: Knex, context: ServiceContext, action: 'create' | 'update' | 'delete'): Promise<void> {
+    if (!(await canMutateKnowledgeBaseArticles(knex, context.tenant, subjectOf(context), action))) {
+      throw new ForbiddenError('Permission denied: Cannot change knowledge base articles');
+    }
+  }
+
   /**
    * Runs a KB write in one transaction. Callers lock the kb_articles row with
    * forUpdate() before changing status/audience, then re-derive visibility.
@@ -143,7 +169,10 @@ export class KbArticleService extends BaseService<any> {
     work: (trx: Knex.Transaction, txContext: ServiceContext) => Promise<T>,
   ): Promise<T> {
     const db = await this.getDbForContext(context);
-    return withTransaction(db, (trx) => work(trx, { ...context, db: trx }));
+    return withTransaction(db, async (trx) => {
+      await this.assertMayWrite(trx, context, 'update');
+      return work(trx, { ...context, db: trx });
+    });
   }
 
   constructor() {
@@ -174,8 +203,11 @@ export class KbArticleService extends BaseService<any> {
         'd.document_name',
       ]);
     db.tenantJoin(dataQuery, 'documents as d', 'd.document_id', 'ka.document_id', { type: 'left' });
+    await this.applyReadScope(knex, context, dataQuery, 'ka');
 
     let countQuery = this.buildTenantScopedQuery(knex, context);
+    // The count query is over the bare table, so its audience column is `kb_articles.audience`.
+    await this.applyReadScope(knex, context, countQuery, 'kb_articles');
 
     // Apply filters
     if (filters.status) {
@@ -191,8 +223,23 @@ export class KbArticleService extends BaseService<any> {
       countQuery = countQuery.where('article_type', filters.article_type);
     }
     if (filters.category_id) {
-      dataQuery = dataQuery.where('ka.category_id', filters.category_id);
-      countQuery = countQuery.where('category_id', filters.category_id);
+      const dataCategory = sameCategoryOrStandardCopy('ka', 'category_id', [filters.category_id], context.tenant);
+      const countCategory = sameCategoryOrStandardCopy('kb_articles', 'category_id', [filters.category_id], context.tenant);
+      dataQuery = dataQuery.whereRaw(dataCategory.sql, dataCategory.bindings);
+      countQuery = countQuery.whereRaw(countCategory.sql, countCategory.bindings);
+    }
+    if (filters.client_id) {
+      // Only the articles restricted to that client; an unrestricted article is not "that client's".
+      const clientId = filters.client_id;
+      const restrictedTo = (idRef: string) =>
+        db.table('kb_article_clients as kac')
+          .select(knex.raw('1'))
+          .whereRaw('kac.article_id = ??', [idRef])
+          .where('kac.client_id', clientId);
+      dataQuery = dataQuery.whereExists(restrictedTo('ka.article_id')).andWhere('ka.client_scope', 'restricted');
+      countQuery = countQuery
+        .whereExists(restrictedTo('kb_articles.article_id'))
+        .andWhere('client_scope', 'restricted');
     }
     if (filters.search) {
       const term = `%${filters.search}%`;
@@ -242,11 +289,17 @@ export class KbArticleService extends BaseService<any> {
     db.tenantJoin(articleQuery, 'documents as d', 'd.document_id', 'ka.document_id', { type: 'left' });
     db.tenantJoin(articleQuery, 'document_block_content as dbc', 'dbc.document_id', 'ka.document_id', { type: 'left' });
 
+    await this.applyReadScope(knex, context, articleQuery, 'ka');
+
     const article = await articleQuery
       .andWhere('ka.article_id', id)
       .first();
 
-    return article || null;
+    if (!article) return null;
+    const client_ids = article.client_scope === 'restricted'
+      ? (await loadKbArticleClientIds(knex, context.tenant, [id])).get(id) ?? []
+      : [];
+    return { ...article, client_ids };
   }
 
   async create(data: CreateKbArticleData, context: ServiceContext): Promise<any> {
@@ -254,6 +307,38 @@ export class KbArticleService extends BaseService<any> {
       this.createInTransaction(data, trx, txContext),
     );
     return this.getById(articleId, context);
+  }
+
+  /**
+   * The restriction the write should store, validated. `undefined` means "leave it alone" (a PUT that
+   * names neither field). The illegal pair (`public` + `restricted`) and a client id outside the tenant
+   * are refused rather than stored: a stale id in a restricted list is an article nobody can read.
+   * Same rule as the server actions — `kbArticleClientScopeViolation` is shared.
+   */
+  private async resolveClientRestriction(
+    knex: Knex | Knex.Transaction,
+    context: ServiceContext,
+    audience: string | null | undefined,
+    data: { client_scope?: string; client_ids?: string[] },
+  ): Promise<{ clientScope: 'all' | 'restricted'; clientIds: string[] } | undefined> {
+    if (data.client_scope === undefined && data.client_ids === undefined) return undefined;
+    const clientScope = (data.client_scope ?? 'restricted') as 'all' | 'restricted';
+
+    const violation = kbArticleClientScopeViolation(audience, clientScope);
+    if (violation) throw new ValidationError(violation);
+
+    if (clientScope === 'all') return { clientScope, clientIds: [] };
+
+    const requested = [...new Set((data.client_ids ?? []).filter(Boolean))];
+    if (requested.length > 0) {
+      const rows = await tenantDb(knex, context.tenant).table('clients')
+        .whereIn('client_id', requested)
+        .select<Array<{ client_id: string }>>('client_id');
+      if (rows.length !== requested.length) {
+        throw new ValidationError('One or more selected clients do not belong to this tenant.');
+      }
+    }
+    return { clientScope, clientIds: requested };
   }
 
   private async createInTransaction(
@@ -333,6 +418,8 @@ export class KbArticleService extends BaseService<any> {
       ? new Date(Date.now() + data.review_cycle_days * 24 * 60 * 60 * 1000)
       : null;
 
+    const restriction = await this.resolveClientRestriction(knex, context, audience, data);
+
     await db.table('kb_articles').insert({
       tenant: context.tenant,
       article_id: articleId,
@@ -341,12 +428,17 @@ export class KbArticleService extends BaseService<any> {
       article_type: articleType,
       audience,
       status: 'draft',
+      client_scope: restriction?.clientScope ?? 'all',
       review_cycle_days: data.review_cycle_days || null,
       next_review_due: nextReviewDue,
       category_id: data.category_id || null,
       created_by: context.userId,
       updated_by: context.userId,
     });
+
+    if (restriction) {
+      await replaceKbArticleClients(knex, context.tenant, articleId, restriction.clientIds, context.userId);
+    }
 
     return articleId;
   }
@@ -397,9 +489,27 @@ export class KbArticleService extends BaseService<any> {
         }
       }
 
+      // Validated against the audience the article ENDS UP with, so one call cannot leave a public
+      // article restricted — in either order.
+      const restriction = await this.resolveClientRestriction(
+        trx,
+        txContext,
+        data.audience ?? existing.audience,
+        data,
+      );
+      if (restriction) {
+        updates.client_scope = restriction.clientScope;
+      } else if (data.audience === 'public' && existing.client_scope === 'restricted') {
+        throw new ValidationError(kbArticleClientScopeViolation('public', 'restricted') as string);
+      }
+
       await this.buildTenantScopedQuery(trx, txContext)
         .where('article_id', id)
         .update(updates);
+
+      if (restriction) {
+        await replaceKbArticleClients(trx, context.tenant, id, restriction.clientIds, context.userId);
+      }
 
       await syncKbArticleClientVisibility(trx, context.tenant, {
         document_id: existing.document_id,
@@ -413,6 +523,7 @@ export class KbArticleService extends BaseService<any> {
 
   async delete(id: string, context: ServiceContext): Promise<void> {
     const { knex } = await this.getKnex();
+    await this.assertMayWrite(knex, context, 'delete');
 
     const article = await this.buildTenantScopedQuery(knex, context)
       .where('article_id', id)
@@ -507,6 +618,7 @@ export class KbArticleService extends BaseService<any> {
     const articleQuery = db.table('kb_articles as ka')
       .select({ block_data: 'dbc.block_data' });
     db.tenantJoin(articleQuery, 'document_block_content as dbc', 'dbc.document_id', 'ka.document_id', { type: 'left' });
+    await this.applyReadScope(knex, context, articleQuery, 'ka');
 
     const article = await articleQuery
       .andWhere('ka.article_id', id)
@@ -532,6 +644,7 @@ export class KbArticleService extends BaseService<any> {
 
   async updateContent(id: string, data: UpdateKbArticleContentData, context: ServiceContext): Promise<any> {
     const { knex } = await this.getKnex();
+    await this.assertMayWrite(knex, context, 'update');
 
     const article = await this.buildTenantScopedQuery(knex, context)
       .where('article_id', id)

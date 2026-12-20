@@ -5,6 +5,7 @@ import {
   defineQuery,
   defineSignal,
   log,
+  patched,
   proxyActivities,
   setHandler,
   sleep,
@@ -14,6 +15,7 @@ import type {
   IBusinessHoursScheduleWithEntries,
   ISlaPolicyTarget,
   SlaPauseReason,
+  SlaRecoveryTiming,
 } from '@alga-psa/sla/types';
 
 export interface SlaTicketWorkflowInput {
@@ -23,6 +25,8 @@ export interface SlaTicketWorkflowInput {
   businessHoursSchedule: IBusinessHoursScheduleWithEntries;
   /** Configured notification thresholds from sla_notification_thresholds table. 100% is always included for breach detection. */
   notificationThresholds?: number[];
+  /** Committed clock for a recovered start; carried state takes precedence on rollover. */
+  recoveryTiming?: SlaRecoveryTiming;
   /**
    * Set only by continueAsNew: progress carried from the previous run so the
    * SLA clock, pause accounting and notified thresholds survive the rollover.
@@ -48,6 +52,10 @@ export interface SlaTicketWorkflowState {
     reason?: SlaPauseReason | null;
   };
   notifiedThresholds: {
+    response: number[];
+    resolution: number[];
+  };
+  evaluatedEscalationThresholds?: {
     response: number[];
     resolution: number[];
   };
@@ -86,6 +94,7 @@ const activities = proxyActivities<{
     ticketId: string;
     phase: 'response' | 'resolution';
     thresholdPercent: number;
+    escalationLevel?: 1 | 2 | 3;
   }): Promise<void>;
   updateSlaStatus(input: {
     tenantId: string;
@@ -149,7 +158,9 @@ export async function slaTicketWorkflow(
 ): Promise<void> {
   const { ticketId, tenantId, policyTargets, businessHoursSchedule, notificationThresholds } = input;
   // The SLA clock starts with the first run; later runs inherit it.
-  const startedAt = input.carried ? new Date(input.carried.startedAt) : new Date();
+  const recovery = input.recoveryTiming;
+  const startedAt = input.carried ? new Date(input.carried.startedAt)
+    : recovery ? new Date(recovery.startedAt) : new Date();
   const continueAsNewAfterEvents =
     input.continueAsNewAfterEvents ?? DEFAULT_CONTINUE_AS_NEW_AFTER_EVENTS;
 
@@ -163,7 +174,11 @@ export async function slaTicketWorkflow(
     return;
   }
 
-  let responseCompleted = input.carried?.responseCompleted ?? false;
+  // Preserve the pre-change activity command sequence and rounded deadlines
+  // when replaying histories created before exact escalation thresholds.
+  const useExactEscalationThresholds = patched('sla-exact-escalation-thresholds-v1');
+
+  let responseCompleted = input.carried?.responseCompleted ?? recovery?.responseCompleted ?? false;
   let resolutionCompleted = false;
   let cancelled = false;
 
@@ -175,22 +190,30 @@ export async function slaTicketWorkflow(
           response: [...input.carried.state.notifiedThresholds.response],
           resolution: [...input.carried.state.notifiedThresholds.resolution],
         },
+        evaluatedEscalationThresholds: {
+          response: [...(input.carried.state.evaluatedEscalationThresholds?.response ?? [])],
+          resolution: [...(input.carried.state.evaluatedEscalationThresholds?.resolution ?? [])],
+        },
       }
     : {
-        currentPhase: 'response',
-        currentStatus: 'active',
+        currentPhase: responseCompleted ? 'resolution' : 'response',
+        currentStatus: recovery?.pausedAt ? 'paused' : 'active',
         pauseState: {
-          isPaused: false,
-          pauseStartedAt: null,
-          totalPauseMinutes: 0,
+          isPaused: Boolean(recovery?.pausedAt),
+          pauseStartedAt: recovery?.pausedAt ?? null,
+          totalPauseMinutes: recovery?.totalPauseMinutes ?? 0,
           reason: null,
         },
         notifiedThresholds: {
           response: [],
           resolution: [],
         },
-        responseDeadline: null,
-        resolutionDeadline: null,
+        evaluatedEscalationThresholds: {
+          response: [],
+          resolution: [],
+        },
+        responseDeadline: recovery?.responseDeadline ?? null,
+        resolutionDeadline: recovery?.resolutionDeadline ?? null,
         nextWakeTime: null,
       };
 
@@ -213,6 +236,15 @@ export async function slaTicketWorkflow(
       (Date.now() - pausedAt.getTime()) / 60000
     );
     state.pauseState.totalPauseMinutes += Math.max(0, pauseMinutes);
+    // Recovered deadlines already include earlier pauses. Shift only by this
+    // resume, exactly as the ticket service does; never add the baseline twice.
+    if (recovery) {
+      for (const key of ['responseDeadline', 'resolutionDeadline'] as const) {
+        if (state[key] && !(key === 'responseDeadline' && responseCompleted)) {
+          state[key] = new Date(new Date(state[key]!).getTime() + Math.max(0, pauseMinutes) * 60_000).toISOString();
+        }
+      }
+    }
     state.pauseState.isPaused = false;
     state.pauseState.pauseStartedAt = null;
     state.pauseState.reason = null;
@@ -222,6 +254,9 @@ export async function slaTicketWorkflow(
 
   setHandler(pauseSignal, (signal: PauseSignal) => {
     if (state.pauseState.isPaused) {
+      // Recovery already restored the original pause timestamp, before the
+      // creation subscriber replays its pause signal with the current reason.
+      if (recovery) state.pauseState.reason = signal.reason;
       return;
     }
     applyPause(signal.reason);
@@ -386,7 +421,8 @@ export async function slaTicketWorkflow(
       break;
     }
 
-    if (!phase.targetMinutes || phase.targetMinutes <= 0) {
+    const committedDeadline = recovery?.[phase.deadlineKey];
+    if (recovery ? !committedDeadline : !phase.targetMinutes || phase.targetMinutes <= 0) {
       if (phase.phase === 'response') {
         responseCompleted = true;
         state.currentPhase = 'resolution';
@@ -396,33 +432,100 @@ export async function slaTicketWorkflow(
 
     state.currentPhase = phase.phase;
 
-    // Use configured thresholds, always ensuring 100% is included for breach detection
+    // Use configured thresholds, always ensuring 100% is included for breach detection.
     const configuredThresholds = notificationThresholds && notificationThresholds.length > 0
       ? notificationThresholds
       : [50, 75, 90];
-    const thresholds = [...new Set([...configuredThresholds, 100])].sort((a, b) => a - b);
+    const notificationWakePoints = [...new Set([...configuredThresholds, 100])].sort((a, b) => a - b);
+    // Histories started before this patch used only notification points and
+    // evaluated escalation at each one. Keep that command path intact on replay.
+    const configuredEscalationThresholds = [
+      target.escalation_1_percent,
+      target.escalation_2_percent,
+      target.escalation_3_percent,
+    ].filter((value): value is number => Number.isFinite(value) && value > 0);
+    // The PR branch and current main introduced the same wake-point behavior
+    // under separate patch markers. Either marker enables it for histories
+    // that recorded that version; retain both markers for deterministic replay.
+    const useConfiguredEscalationWakePoints =
+      patched('sla-escalation-configured-wakepoints-v1') || useExactEscalationThresholds;
+    const escalationWakePoints = [...new Set(configuredEscalationThresholds)].sort((a, b) => a - b);
+    const thresholds = useConfiguredEscalationWakePoints
+      ? [...new Set([...notificationWakePoints, ...escalationWakePoints])].sort((a, b) => a - b)
+      : notificationWakePoints;
+    const phaseThresholds = useConfiguredEscalationWakePoints &&
+      phase.phase === 'response' && target.resolution_time_minutes && target.resolution_time_minutes > 0
+      ? thresholds.filter((threshold) => threshold <= 100)
+      : thresholds;
+    const wakeEvents = phaseThresholds.map((threshold) => ({ phase: phase.phase, threshold }));
+    // Response escalation deadlines remain live while resolution is tracked.
+    // Keep the response clock origin and percentage when carrying them forward.
+    if (
+      useConfiguredEscalationWakePoints &&
+      phase.phase === 'resolution' &&
+      !responseCompleted &&
+      state.notifiedThresholds.response.includes(100) &&
+      target.response_time_minutes && target.response_time_minutes > 0
+    ) {
+      for (const threshold of escalationWakePoints) {
+        if (!(state.evaluatedEscalationThresholds?.response.includes(threshold) ?? false)) {
+          wakeEvents.push({ phase: 'response', threshold });
+        }
+      }
+      wakeEvents.sort((left, right) => {
+        const leftTarget = left.phase === 'response' ? target.response_time_minutes! : phase.targetMinutes!;
+        const rightTarget = right.phase === 'response' ? target.response_time_minutes! : phase.targetMinutes!;
+        return leftTarget * left.threshold - rightTarget * right.threshold;
+      });
+    }
     // Index loop so a pause that interrupts a wait re-enters the same threshold.
     let thresholdIndex = 0;
-    while (thresholdIndex < thresholds.length) {
-      const threshold = thresholds[thresholdIndex];
+    while (thresholdIndex < wakeEvents.length) {
+      const wakeEvent = wakeEvents[thresholdIndex];
+      const actionPhase = wakeEvent.phase;
+      const threshold = wakeEvent.threshold;
       if (isDone(phase.phase)) {
         break;
       }
 
-      // Already handled by an earlier run.
-      if (state.notifiedThresholds[phase.phase].includes(threshold)) {
+      // A response-completion signal ends pending response escalations, even
+      // when it arrives after breach while the resolution phase is running.
+      if (actionPhase === 'response' && responseCompleted) {
         thresholdIndex += 1;
         continue;
       }
 
-      while (state.pauseState.isPaused && !isDone(phase.phase)) {
+      // Legacy runs treated notification state as the whole wake-point state.
+      // New runs track escalation evaluations separately across continue-as-new.
+      const isEventNotification = actionPhase === phase.phase && notificationWakePoints.includes(threshold);
+      const notificationAlreadyHandled = !isEventNotification ||
+        state.notifiedThresholds[actionPhase].includes(threshold);
+      const escalationAlreadyHandledAtWake = !escalationWakePoints.includes(threshold) ||
+        (state.evaluatedEscalationThresholds?.[actionPhase].includes(threshold) ?? false);
+      if (
+        (!useConfiguredEscalationWakePoints && state.notifiedThresholds[phase.phase].includes(threshold)) ||
+        (useConfiguredEscalationWakePoints && notificationAlreadyHandled && escalationAlreadyHandledAtWake)
+      ) {
+        thresholdIndex += 1;
+        continue;
+      }
+
+      while (
+        state.pauseState.isPaused &&
+        !isDone(phase.phase) &&
+        !(actionPhase === 'response' && responseCompleted)
+      ) {
         // Plain race, not condition(pred, timeout): that cancels its timer on
         // resume, and a CancelTimer for a timer that fired in the same workflow
         // task is rejected by the server ("invalid history builder state"),
         // wedging the workflow. A superseded sweep timer just fires unused.
         const resumedOrCompleted = await Promise.race([
           sleep(PAUSED_SWEEP_INTERVAL_MS).then(() => false),
-          condition(() => !state.pauseState.isPaused || isDone(phase.phase)).then(() => true),
+          condition(() =>
+            !state.pauseState.isPaused ||
+            isDone(phase.phase) ||
+            (actionPhase === 'response' && responseCompleted)
+          ).then(() => true),
         ]);
 
         if (!resumedOrCompleted && state.pauseState.isPaused) {
@@ -440,32 +543,53 @@ export async function slaTicketWorkflow(
         break;
       }
 
-      if (shouldRollOver()) {
+      if (actionPhase === 'response' && responseCompleted) {
+        thresholdIndex += 1;
+        continue;
+      }
+
+      // Preserve the old pre-wake rollover point for replay. New runs roll at
+      // the end of each fully evaluated wake point so a low history threshold
+      // cannot repeatedly continue-as-new before making progress.
+      if (!useConfiguredEscalationWakePoints && shouldRollOver()) {
         await rollOver();
       }
 
-      const thresholdMinutes = Math.ceil(
-        (phase.targetMinutes * threshold) / 100
-      );
+      const eventTargetMinutes = (actionPhase === 'response'
+        ? target.response_time_minutes
+        : phase.targetMinutes) ?? 0;
+      const thresholdMinutes = useExactEscalationThresholds
+        ? (eventTargetMinutes * threshold) / 100
+        : Math.ceil((eventTargetMinutes * threshold) / 100);
 
-      const wakeTimeIso = await activities.calculateNextWakeTime({
-        currentTime: startedAt.toISOString(),
-        targetMinutes: thresholdMinutes,
-        schedule: businessHoursSchedule,
-        pauseMinutes: state.pauseState.totalPauseMinutes,
-      });
+      const recoveredDeadline = recovery?.[actionPhase === 'response' ? 'responseDeadline' : 'resolutionDeadline'];
+      // At breach, the committed deadline is authoritative even if the policy's
+      // business-hours schedule has since changed. Only subsequent pauses shift it.
+      const wakeTimeIso = recoveredDeadline && threshold === 100
+        ? new Date(new Date(recoveredDeadline).getTime() +
+            (state.pauseState.totalPauseMinutes - recovery!.totalPauseMinutes) * 60_000).toISOString()
+        : await activities.calculateNextWakeTime({
+            currentTime: startedAt.toISOString(),
+            targetMinutes: thresholdMinutes,
+            schedule: businessHoursSchedule,
+            pauseMinutes: state.pauseState.totalPauseMinutes,
+          });
 
       state.nextWakeTime = wakeTimeIso;
 
       if (threshold === 100) {
-        state[phase.deadlineKey] = wakeTimeIso;
+        state[actionPhase === 'response' ? 'responseDeadline' : phase.deadlineKey] = wakeTimeIso;
       }
 
       const sleepMs = new Date(wakeTimeIso).getTime() - Date.now();
       if (sleepMs > 0) {
         await Promise.race([
           sleep(sleepMs),
-          condition(() => state.pauseState.isPaused || isDone(phase.phase)),
+          condition(() =>
+            state.pauseState.isPaused ||
+            isDone(phase.phase) ||
+            (actionPhase === 'response' && responseCompleted)
+          ),
         ]);
       }
 
@@ -477,17 +601,26 @@ export async function slaTicketWorkflow(
         break;
       }
 
+      if (actionPhase === 'response' && responseCompleted) {
+        thresholdIndex += 1;
+        continue;
+      }
+
       if (await checkClosedAndComplete('wake')) {
         break;
       }
 
-      if (!state.notifiedThresholds[phase.phase].includes(threshold)) {
-        state.notifiedThresholds[phase.phase].push(threshold);
+      const isNotificationThreshold = actionPhase === phase.phase && notificationWakePoints.includes(threshold);
+      const isEscalationThreshold = escalationWakePoints.includes(threshold);
+      const escalationAlreadyEvaluated = state.evaluatedEscalationThresholds?.[actionPhase].includes(threshold) ?? false;
+
+      if (isNotificationThreshold && !state.notifiedThresholds[actionPhase].includes(threshold)) {
+        state.notifiedThresholds[actionPhase].push(threshold);
 
         await activities.sendSlaNotification({
           tenantId,
           ticketId,
-          phase: phase.phase,
+          phase: actionPhase,
           thresholdPercent: threshold,
         });
 
@@ -495,25 +628,46 @@ export async function slaTicketWorkflow(
           await activities.updateSlaStatus({
             tenantId,
             ticketId,
-            phase: phase.phase,
+            phase: actionPhase,
             breached: true,
           });
         }
 
+      }
+
+      // The legacy branch deliberately keeps checking at notification points so
+      // pre-patch histories replay the same activity sequence. New runs check
+      // only at policy-configured escalation points, including values over 100%.
+      if (
+        (!useConfiguredEscalationWakePoints || isEscalationThreshold) &&
+        (!useConfiguredEscalationWakePoints || !escalationAlreadyEvaluated)
+      ) {
         // Escalation failures (after the activity's retries are exhausted) must
-        // never stop SLA tracking: log and carry on with the next threshold.
+        // never stop SLA tracking: log and carry on with the next wake point.
         try {
-          await activities.checkAndEscalate({
-            tenantId,
-            ticketId,
-            phase: phase.phase,
-            thresholdPercent: threshold,
-          });
+          const dueLevels = useConfiguredEscalationWakePoints
+            ? ([1, 2, 3] as const).filter((level) =>
+                target[`escalation_${level}_percent`] === threshold
+              )
+          : [undefined];
+          for (const escalationLevel of dueLevels) {
+            await activities.checkAndEscalate({
+              tenantId,
+              ticketId,
+              phase: actionPhase,
+              thresholdPercent: threshold,
+              escalationLevel,
+            });
+          }
+          if (useConfiguredEscalationWakePoints) {
+            state.evaluatedEscalationThresholds ??= { response: [], resolution: [] };
+            state.evaluatedEscalationThresholds[actionPhase].push(threshold);
+          }
         } catch (error) {
           log.warn('SLA escalation failed; continuing SLA tracking', {
             ticketId,
             tenantId,
-            phase: phase.phase,
+            phase: actionPhase,
             thresholdPercent: threshold,
             error: error instanceof Error ? error.message : String(error),
           });
@@ -521,6 +675,9 @@ export async function slaTicketWorkflow(
       }
 
       thresholdIndex += 1;
+      if (useConfiguredEscalationWakePoints && shouldRollOver()) {
+        await rollOver();
+      }
     }
   }
 }

@@ -3,11 +3,12 @@
 // Auth-owned role management UI.
 
 import { useState, useEffect, useCallback } from 'react';
-import { Flex, Text } from '@radix-ui/themes';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DeleteEntityDialog } from '@alga-psa/ui';
-import { createRole, updateRole, deleteRole, getRoles } from '../../../actions/policyActions';
-import { IRole, DeletionValidationResult } from '@alga-psa/types';
+import { createRole, updateRole, deleteRole, getInspectableRoles, getRolePermissions } from '../../../actions/policyActions';
+import { IRole, IPermission, DeletionValidationResult } from '@alga-psa/types';
+import { isManagedRole } from '../../../lib/managedRoles';
+import { ManagedRoleBadge, ManagedRoleNotice } from './ManagedRoleNotice';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import GenericDialog from '@alga-psa/ui/components/GenericDialog';
@@ -48,6 +49,9 @@ export default function RoleManagement() {
   const [editForm, setEditForm] = useState({ role_name: '', description: '' });
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  // A capability-owned role is inspected read-only; it has no edit or delete path.
+  const [inspectedRole, setInspectedRole] = useState<IRole | null>(null);
+  const [inspectedPermissions, setInspectedPermissions] = useState<IPermission[]>([]);
   const [roleToDelete, setRoleToDelete] = useState<IRole | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteValidation, setDeleteValidation] = useState<DeletionValidationResult | null>(null);
@@ -67,10 +71,21 @@ export default function RoleManagement() {
   }, []);
 
   const fetchRoles = async () => {
-    const fetchedRoles = await getRoles();
+    // Inspectable, not editable: a capability-owned role arrives marked and is shown read-only.
+    const fetchedRoles = await getInspectableRoles();
     // Sort roles alphabetically by role_name
     const sortedRoles = fetchedRoles.sort((a, b) => a.role_name.localeCompare(b.role_name));
     setRoles(sortedRoles);
+  };
+
+  const openInspectDialog = async (role: IRole) => {
+    setInspectedRole(role);
+    setInspectedPermissions([]);
+    try {
+      setInspectedPermissions(await getRolePermissions(role.role_id));
+    } catch (error) {
+      handleError(error, t('roleManagement.errors.updateFailed'));
+    }
   };
 
   const handleCreateRole = async () => {
@@ -183,6 +198,12 @@ export default function RoleManagement() {
     {
       title: t('roleManagement.columns.roleNameRequired'),
       dataIndex: 'role_name',
+      render: (_: unknown, record: IRole) => (
+        <span className="flex items-center gap-2">
+          {record.role_name}
+          <ManagedRoleBadge role={record} />
+        </span>
+      ),
     },
     {
       title: t('roleManagement.fields.description'),
@@ -211,6 +232,13 @@ export default function RoleManagement() {
       width: '64px',
       render: (roleId: string, role: IRole) => {
         const isAdminRole = role.role_name.toLowerCase() === 'admin';
+        if (isManagedRole(role)) {
+          return (
+            <Button id={`view-role-${roleId}`} variant="ghost" size="sm" onClick={() => void openInspectDialog(role)}>
+              {t('managedRole.viewDetails')}
+            </Button>
+          );
+        }
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -220,7 +248,10 @@ export default function RoleManagement() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem id={`edit-role-${roleId}`} onClick={() => openEditDialog(role)}>
+              <DropdownMenuItem
+                id={`edit-role-${roleId}`}
+                onClick={() => openEditDialog(role)}
+              >
                 {t('common:common.edit')}
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -268,6 +299,26 @@ export default function RoleManagement() {
           />
         </CardContent>
       </Card>
+
+      {/* Read-only inspection of a capability-owned role */}
+      <GenericDialog
+        isOpen={inspectedRole !== null}
+        onClose={() => setInspectedRole(null)}
+        title={t('managedRole.detailsTitle', { role: inspectedRole?.role_name ?? '' })}
+        id="inspect-managed-role-dialog"
+      >
+        {inspectedRole && (
+          <div className="space-y-4">
+            <ManagedRoleNotice role={inspectedRole} />
+            <ul className="text-sm columns-2" id="inspect-managed-role-permissions">
+              {inspectedPermissions
+                .map((permission) => `${permission.resource}:${permission.action}`)
+                .sort()
+                .map((key) => <li key={key}>{key}</li>)}
+            </ul>
+          </div>
+        )}
+      </GenericDialog>
 
       {/* Create Role Dialog */}
       <GenericDialog
@@ -329,7 +380,7 @@ export default function RoleManagement() {
                 <span>{t('roleManagement.portal.client')}</span>
               </label>
             </div>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('roleManagement.portal.required')}
             </p>
           </div>
@@ -379,7 +430,7 @@ export default function RoleManagement() {
                 onChange={(e) => setEditForm({ ...editForm, role_name: e.target.value })}
               />
               {isBuiltInRoleName(editingRole.role_name) && (
-                <p className="mt-1 text-sm text-gray-500">{t('roleManagement.editDialog.builtInNameLocked')}</p>
+                <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.builtInNameLocked')}</p>
               )}
             </div>
 
@@ -402,7 +453,7 @@ export default function RoleManagement() {
                   editingRole.client && t('roleManagement.portal.client'),
                 ].filter(Boolean).join(', ') || t('roleManagement.portal.none')}
               </p>
-              <p className="text-sm text-gray-500">{t('roleManagement.editDialog.portalLocked')}</p>
+              <p className="text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.portalLocked')}</p>
             </div>
 
             <div className="flex justify-end gap-2 pt-4">

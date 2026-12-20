@@ -1,6 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { buildMarginCsv } from '../lib/MarginReportCsv';
+export { buildMarginCsv } from '../lib/MarginReportCsv';
+
+import React, { useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -14,8 +17,12 @@ import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { marginReport, type MarginReport as MarginReportData, type MarginReportRow } from '../actions';
 import { CurrencyFormatProvider, useCurrencyFormat } from './dashboard/shared';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
+import InventoryReportNoAccess from './InventoryReportNoAccess';
 
 /**
  * Margin report (F042/F043): per-service revenue, COGS, and margin from sales-driven
@@ -128,22 +135,36 @@ function MarginReportBody({
   );
 }
 
-export function MarginReport() {
+export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   const { t, i18n } = useTranslation('features/inventory');
   const [report, setReport] = useState<MarginReportData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [noAccess, setNoAccess] = useState<string | null>(null);
+  const [ownFrom, setOwnFrom] = useState('');
+  const [ownTo, setOwnTo] = useState('');
+  // The reports hub owns the window (and the heading, and the export buttons) when it hosts this.
+  const hosted = hostedRange !== undefined;
+  const from = hostedRange ? hostedRange.from : ownFrom;
+  const to = hostedRange ? hostedRange.to : ownTo;
 
   const run = async () => {
     setLoading(true);
     try {
-      const result = await marginReport({ from: from || undefined, to: to || undefined });
+      const result = await marginReport({ from: from || undefined, to: to || undefined, timeZone: hostedRange?.timeZone });
+      // A refusal from the report catalog stands in place of the report, with its own sentence, rather
+      // than as a red toast over an empty screen. An ordinary failure — an unparseable window — stays a
+      // toast, so the pickers that caused it are still on screen to correct.
+      if (isReportAccessRefusal(result)) {
+        setReport(null);
+        setNoAccess(getErrorMessage(result));
+        return;
+      }
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setReport(null);
         toast.error(getErrorMessage(result));
         return;
       }
+      setNoAccess(null);
       setReport(result);
     } catch (e: any) {
       toast.error(e?.message || t('margin.runFailed', "Couldn't run the margin report."));
@@ -152,13 +173,31 @@ export function MarginReport() {
     }
   };
 
+  // Mount, then whenever the host changes the window. Standalone the bounds are this screen's own state
+  // and "Run report" applies them, exactly as before.
   useEffect(() => {
     void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hostedRange?.from, hostedRange?.to, hostedRange?.timeZone]);
+
+  useRegisterReportCsv(
+    useMemo(
+      () => (report ? () => buildMarginCsv(report, { from, to }, t) : null),
+      [report, from, to, t],
+    ),
+  );
+
+  if (noAccess) {
+    return (
+      <div className={hosted ? '' : 'p-6'} id="margin-report-page">
+        <InventoryReportNoAccess id="margin-report-no-access" message={noAccess} />
+      </div>
+    );
+  }
 
   return (
-    <div className="p-6 space-y-5" id="margin-report-page">
+    <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="margin-report-page">
+      {hosted ? null : (
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-semibold">{t('margin.title', 'Margin Report')}</h1>
@@ -173,20 +212,23 @@ export function MarginReport() {
           </Button>
         </div>
       </div>
+      )}
 
+      {hosted ? null : (
       <div className="flex items-end gap-3 flex-wrap">
         <div>
           <Label className="block mb-1" htmlFor="margin-report-from">{t('common.from', 'From')}</Label>
-          <DatePicker id="margin-report-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(from)} onChange={(date) => setFrom(dateToString(date))} />
+          <DatePicker id="margin-report-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
         </div>
         <div>
           <Label className="block mb-1" htmlFor="margin-report-to">{t('common.to', 'To')}</Label>
-          <DatePicker id="margin-report-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(to)} onChange={(date) => setTo(dateToString(date))} />
+          <DatePicker id="margin-report-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
         </div>
         <Button id="margin-report-run" onClick={run} disabled={loading}>
           {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}
         </Button>
       </div>
+      )}
 
       {report ? (
         <CurrencyFormatProvider

@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { withTransaction, tenantDb } from '@alga-psa/db';
 import { assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import type { Knex } from 'knex';
+import { commercialEntriesOnly } from './timeApprovalScope';
 
 /**
  * The time-sheet lifecycle engine. Every native change to a sheet's approval state, and every
@@ -48,6 +49,8 @@ export type TimeSheetSubjectRule = 'actOnBehalf' | 'approveSubject';
  */
 export interface TimeSheetLifecycleActor {
   userId: string;
+  /** Set when a service principal acts on behalf of `userId`; approvals record it as `approved_via_principal_id`. */
+  viaPrincipalUserId?: string | null;
   hasPermission(permission: TimeSheetLifecyclePermission, trx: Knex.Transaction): Promise<boolean>;
   assertSubject(rule: TimeSheetSubjectRule, subjectUserId: string, trx: Knex.Transaction): Promise<void>;
 }
@@ -74,11 +77,18 @@ interface TransitionRule {
   refuseInvoicedSheet?: boolean;
   /** Whole-sheet rewrite or allowed source states for selected entries. */
   entries: 'all' | { from: readonly TimeSheetLifecycleStatus[] };
+  /**
+   * Operational (seat-technician) time is never approved, so the operation neither moves it
+   * nor counts it (S28 / F068). Submission still covers every entry.
+   */
+  commercialOnly?: boolean;
   entryStatus: TimeSheetLifecycleStatus;
   /** Sheet columns to write, or null to leave the sheet row unchanged. */
   sheetPatch(ctx: TransitionContext): Record<string, unknown> | null;
   /** Approver-authored history is flagged as such. */
   approverHistory: boolean;
+  /** Sheet column that records the service principal an approval was made through. */
+  viaPrincipalColumn?: string;
   /** History the operation always records, whatever the caller supplies. */
   requiredHistory?(ctx: TransitionContext): string;
   wrongStateMessage(timeSheetId: string, current: string): string;
@@ -109,7 +119,9 @@ const TRANSITIONS: Record<TimeSheetLifecycleOperation, TransitionRule> = {
     permission: 'approve',
     subject: 'approveSubject',
     humanApprover: true,
+    viaPrincipalColumn: 'approved_via_principal_id',
     entries: 'all',
+    commercialOnly: true,
     entryStatus: 'APPROVED',
     sheetPatch: ({ now, actorId }) => ({ approval_status: 'APPROVED', approved_at: now, approved_by: actorId }),
     approverHistory: true,
@@ -119,7 +131,7 @@ const TRANSITIONS: Record<TimeSheetLifecycleOperation, TransitionRule> = {
   requestChanges: {
     from: ['SUBMITTED'],
     permission: 'approve',
-    subject: 'actOnBehalf',
+    subject: 'approveSubject',
     refuseInvoicedSheet: true,
     entries: 'all',
     entryStatus: 'CHANGES_REQUESTED',
@@ -134,6 +146,7 @@ const TRANSITIONS: Record<TimeSheetLifecycleOperation, TransitionRule> = {
     subject: 'actOnBehalf',
     refuseInvoicedSheet: true,
     entries: 'all',
+    commercialOnly: true,
     entryStatus: 'CHANGES_REQUESTED',
     sheetPatch: ({ now, actorId, reason }) => ({
       ...reopenPatch(),
@@ -160,7 +173,7 @@ const TRANSITIONS: Record<TimeSheetLifecycleOperation, TransitionRule> = {
   requestEntryChanges: {
     from: ['SUBMITTED', 'CHANGES_REQUESTED'],
     permission: 'approve',
-    subject: 'actOnBehalf',
+    subject: 'approveSubject',
     refuseInvoicedSheet: true,
     entries: { from: ['SUBMITTED'] },
     entryStatus: 'CHANGES_REQUESTED',
@@ -203,6 +216,20 @@ export async function runTimeSheetTransition(input: {
   reason?: string;
   /** Entries under review (entry operations only). */
   entryIds?: string[];
+  /**
+   * Entry operations: authorize each targeted entry (its work item, bundle rules) after the sheet
+   * and entries are locked and before any write. Throw to refuse.
+   */
+  authorizeEntry?: (
+    trx: Knex.Transaction,
+    entry: { entry_id: string; user_id: string; work_item_type?: string | null; work_item_id?: string | null },
+  ) => Promise<void>;
+  /** Structured submission / approval history row (`time_sheet_notes`), written in the same transaction. */
+  note?: {
+    kind: 'submission' | 'approval' | 'request_changes' | 'reverse_approval';
+    note: string | null;
+    detail?: string | null;
+  };
 }): Promise<TimeSheetTransitionResult> {
   const { knex, tenant, timeSheetId, operation, actor, comment, reason } = input;
   const rule = TRANSITIONS[operation];
@@ -219,15 +246,22 @@ export async function runTimeSheetTransition(input: {
       user_id: string;
       approval_status: TimeSheetLifecycleStatus;
       invoiced: boolean;
-    }> = await entries().forUpdate().select('entry_id', 'user_id', 'approval_status', 'invoiced');
+      billing_mode?: string | null;
+      work_item_type?: string | null;
+      work_item_id?: string | null;
+    }> = await entries().forUpdate().select(
+      'entry_id', 'user_id', 'approval_status', 'invoiced', 'billing_mode', 'work_item_type', 'work_item_id',
+    );
 
+    // The approver is the caller, so naming a non-human principal discloses nothing; it is refused
+    // with its own typed error ahead of the permission and subject checks.
+    if (rule.humanApprover) {
+      await assertHumanWorkOwner(trx, tenant, actor.userId, 'approved_by');
+    }
     if (!await actor.hasPermission(rule.permission, trx)) {
       throw new TimeSheetTransitionError('forbidden', PERMISSION_DENIED[operation], operation);
     }
     await actor.assertSubject(rule.subject, sheet.user_id, trx);
-    if (rule.humanApprover) {
-      await assertHumanWorkOwner(trx, tenant, actor.userId, 'approved_by');
-    }
 
     const current = sheet.approval_status as TimeSheetLifecycleStatus;
     if (!rule.from.includes(current)) {
@@ -241,7 +275,9 @@ export async function runTimeSheetTransition(input: {
     const entryRule = rule.entries;
     let targetIds: string[];
     if (entryRule === 'all') {
-      targetIds = lockedEntries.map((entry) => entry.entry_id);
+      targetIds = lockedEntries
+        .filter((entry) => !rule.commercialOnly || entry.billing_mode !== 'operational')
+        .map((entry) => entry.entry_id);
     } else {
       const selected = new Set(input.entryIds);
       const targets = lockedEntries.filter((entry) => selected.has(entry.entry_id));
@@ -258,6 +294,10 @@ export async function runTimeSheetTransition(input: {
         );
       }
       targetIds = targets.map((entry) => entry.entry_id);
+      if (targets.some((entry) => entry.billing_mode === 'operational')) {
+        throw new TimeSheetTransitionError('wrong_state', 'Operational time entries are not part of approval', operation, current);
+      }
+      for (const target of targets) await input.authorizeEntry?.(trx, target);
       const selectedLinked = await scopedDb.table('invoice_time_entries').whereIn('entry_id', targetIds).first('entry_id');
       if (targets.some((entry) => entry.invoiced) || selectedLinked) {
         throw new TimeSheetTransitionError('invoiced', 'This time entry has already been invoiced and cannot be modified.', operation, current);
@@ -278,7 +318,10 @@ export async function runTimeSheetTransition(input: {
     }
 
     const now = new Date();
-    const patch = rule.sheetPatch({ sheet, actorId: actor.userId, now, reason });
+    const basePatch = rule.sheetPatch({ sheet, actorId: actor.userId, now, reason });
+    const patch = basePatch && rule.viaPrincipalColumn && actor.viaPrincipalUserId
+      ? { ...basePatch, [rule.viaPrincipalColumn]: actor.viaPrincipalUserId }
+      : basePatch;
     let updatedSheet: SheetRow = sheet;
     if (patch) {
       [updatedSheet] = await scopedDb.table('time_sheets').where({ id: timeSheetId }).update(patch).returning('*');
@@ -287,7 +330,23 @@ export async function runTimeSheetTransition(input: {
       await entries().whereIn('entry_id', targetIds).update({
         approval_status: rule.entryStatus,
         updated_at: now,
-        ...(entryRule !== 'all' ? { updated_by: actor.userId } : {}),
+        ...(entryRule !== 'all'
+          ? {
+            updated_by: actor.userId,
+            ...(actor.viaPrincipalUserId ? { updated_via_principal_id: actor.viaPrincipalUserId } : {}),
+          }
+          : {}),
+      });
+    }
+    if (input.note) {
+      await scopedDb.table('time_sheet_notes').insert({
+        tenant,
+        time_sheet_id: timeSheetId,
+        kind: input.note.kind,
+        note: input.note.note,
+        detail: input.note.detail ?? null,
+        created_by: actor.userId,
+        created_at: now,
       });
     }
     const history = rule.requiredHistory?.({ sheet, actorId: actor.userId, now, reason }) ?? comment;
@@ -303,7 +362,9 @@ export async function runTimeSheetTransition(input: {
       });
     }
 
-    const totals = await entries()
+    const totalsQuery = entries();
+    if (rule.commercialOnly) commercialEntriesOnly(totalsQuery);
+    const totals = await totalsQuery
       .select(trx.raw('COUNT(*) as entry_count'), trx.raw('SUM(billable_duration) / 60 as total_hours'))
       .first();
     result = {

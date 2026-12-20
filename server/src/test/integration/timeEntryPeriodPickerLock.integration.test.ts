@@ -563,7 +563,8 @@ describe('time entry period selection against the real database', () => {
       notes: 'unreviewed changed content',
     });
 
-    expect(result.actionError).toContain('Time entry is not editable');
+    // Main maps the editable-state refusals to one user-facing locked-sheet message.
+    expect(result.actionError).toContain('This time sheet is locked');
     expect(await sheetWriteSnapshot(tenantId, sheetId)).toEqual(before);
     expect(await totalBucketMinutes(tenantId, client.clientId, client.pool.bucketId)).toBe(bucketBefore);
   });

@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 const useSearchParamsMock = vi.hoisted(() => vi.fn());
@@ -301,5 +301,68 @@ describe('XeroIntegrationSettings contracts', () => {
     expect(await screen.findByText('Sync and exports are paused. Reconnect once to resume them for all 1 linked organisations.')).toBeInTheDocument();
     expect(screen.getByText('Connection expired')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reconnect Xero' })).toBeInTheDocument();
+  });
+
+  it('waits for status reload before showing the saved confirmation so Connect Xero is enabled immediately', async () => {
+    let resolveReload!: (value: unknown) => void;
+    const reloadPromise = new Promise((resolve) => {
+      resolveReload = resolve;
+    });
+
+    const unconfiguredStatus = {
+      connections: [],
+      connected: false,
+      defaultConnectionId: undefined,
+      defaultConnection: undefined,
+      redirectUri: 'https://example.com/api/integrations/xero/callback',
+      scopes: ['offline_access', 'accounting.settings.read', 'accounting.invoices', 'accounting.payments.read', 'accounting.contacts'],
+      scopeSource: 'default',
+      credentials: {
+        clientIdConfigured: false,
+        clientSecretConfigured: false,
+        ready: false
+      }
+    };
+
+    getXeroConnectionStatusMock
+      .mockResolvedValueOnce(unconfiguredStatus)
+      .mockImplementationOnce(() => reloadPromise);
+
+    const { default: XeroIntegrationSettings } = await import('./XeroIntegrationSettings');
+    render(<XeroIntegrationSettings />);
+
+    const clientIdInput = await screen.findByPlaceholderText('Paste the Client ID from Xero');
+    const clientSecretInput = screen.getByPlaceholderText('Paste the Client Secret from Xero');
+    fireEvent.change(clientIdInput, { target: { value: 'xero-client-id' } });
+    fireEvent.change(clientSecretInput, { target: { value: 'xero-client-secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save credentials' }));
+
+    await waitFor(() => {
+      expect(saveXeroCredentialsMock).toHaveBeenCalledWith({
+        clientId: 'xero-client-id',
+        clientSecret: 'xero-client-secret'
+      });
+      expect(getXeroConnectionStatusMock).toHaveBeenCalledTimes(2);
+    });
+
+    // While the post-save reload is still in flight, Connect Xero cannot start yet,
+    // so the confirmation banner must wait instead of inviting an unclickable action.
+    expect(
+      screen.queryByText('Xero credentials saved. You can now start the live Xero OAuth flow.')
+    ).not.toBeInTheDocument();
+
+    resolveReload({
+      ...unconfiguredStatus,
+      credentials: {
+        clientIdConfigured: true,
+        clientSecretConfigured: true,
+        ready: true
+      }
+    });
+
+    expect(
+      await screen.findByText('Xero credentials saved. You can now start the live Xero OAuth flow.')
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Connect Xero' })[0]).toBeEnabled();
   });
 });

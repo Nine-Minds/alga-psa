@@ -199,6 +199,7 @@
     "serviceHelp": "Usado nas entradas de horas deste projeto quando nem a tarefa nem a sua fase define um serviço."
   },
   "projectDetail": {
+    "permissionDenied": "Você não tem permissão para visualizar este projeto.",
     "allAgents": "Todos os agentes",
     "primaryAssigneeOnly": "Mostrar apenas tarefas em que o agente selecionado é o responsável principal",
     "taskType": "Tipo de tarefa",
@@ -405,6 +406,7 @@
     "editChecklistItem": "Editar item da lista de verificação",
     "removeChecklistItem": "Remover item da lista de verificação",
     "tagsTitle": "Etiquetas",
+    "noTagsAvailable": "Nenhuma etiqueta de tarefa de projeto disponível",
     "checklistTitle": "Lista de verificação",
     "createFromTicket": "Criar a partir do ticket",
     "deletingTitle": "Excluir tarefa",
@@ -2274,5 +2276,6 @@
         "inventoryStock": "Você precisa de acesso ao estoque para ver os níveis de estoque."
       }
     }
-  }
+  },
+  "backToSharedTasks": "← Voltar às tarefas partilhadas"
 }

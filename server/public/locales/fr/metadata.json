@@ -33,11 +33,17 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Prêts"
+    },
     "dashboard": {
       "title": "Tableau de bord"
     },
     "devices": {
       "title": "Mes appareils"
+    },
+    "equipment": {
+      "title": "Mon équipement"
     },
     "licenses": {
       "title": "Licences"
@@ -99,6 +105,20 @@
     "layout": {
       "titleTemplate": "%s | Portail client",
       "defaultTitle": "Tableau de bord | Portail client"
+    },
+    "reports": {
+      "title": "Rapports",
+      "description": "Les rapports que votre prestataire a mis à votre disposition",
+      "warranty": {
+        "title": "Expiration de la garantie"
+      },
+      "audits": {
+        "title": "Audits sur site",
+        "detailTitle": "Audit sur site"
+      },
+      "serviceSummary": {
+        "title": "Synthèse de service"
+      }
     }
   },
   "msp": {
@@ -160,6 +180,9 @@
       "title": "Inventaire",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valeur du stock"
       }
     },
     "jobs": {
@@ -214,6 +237,12 @@
       "title": "Demandes de service",
       "detail": {
         "fallbackTitle": "Demande de service"
+      },
+      "formBuilder": {
+        "title": "Éditeur de formulaire"
+      },
+      "submit": {
+        "title": "Soumettre une demande de service"
       }
     },
     "surveys": {
@@ -232,7 +261,10 @@
       "settings": {
         "title": "Paramètres des enquêtes"
       },
-      "title": "Enquêtes"
+      "title": "Enquêtes",
+      "formBuilder": {
+        "title": "Formulaire de réponse à l'enquête"
+      }
     },
     "technicianDispatch": {
       "title": "Répartition des techniciens"
@@ -349,6 +381,17 @@
       "title": "Actifs",
       "custody": {
         "title": "Matériel sous garde"
+      },
+      "audits": {
+        "title": "Audits de site",
+        "detailTitle": "Audit de site"
+      },
+      "licenses": {
+        "title": "Licences",
+        "detailTitle": "Licence"
+      },
+      "checkouts": {
+        "title": "Attributions"
       }
     },
     "chat": {
@@ -521,7 +564,10 @@
       "defaultTitle": "Tableau de bord | AlgaPSA"
     },
     "coManaged": {
-      "title": "Informatique cogérée"
+      "title": "Informatique cogérée",
+      "archive": {
+        "title": "Archive de la gestion informatique partagée"
+      }
     },
     "coManagement": {
       "title": "Accès cogéré",
@@ -542,8 +588,17 @@
         "taskTitle": "Tâche partagée",
         "projectTitle": "Projet partagé"
       },
+      "departure": {
+        "title": "Mettre fin à la gestion informatique partagée"
+      },
+      "sla": {
+        "title": "Priorités SLA cogérées"
+      },
       "export": {
         "title": "Exporter l'espace de travail"
+      },
+      "upgrade": {
+        "title": "Passer à AlgaPSA"
       }
     }
   },

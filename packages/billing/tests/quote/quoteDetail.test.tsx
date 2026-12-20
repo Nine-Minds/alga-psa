@@ -46,14 +46,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({
     formatCurrency: (amount: number) => `$${Number(amount).toFixed(2)}`,
     formatDate: (date: unknown) => String(date),
+    formatCalendarDate: (date: unknown) => String(date),
     formatNumber: (value: number) => String(value),
   }),
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Box: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

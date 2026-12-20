@@ -21,8 +21,25 @@ const mockListAssets = vi.fn();
 const mockGetClientMaintenanceSummaries = vi.fn();
 const mockGetAssetTypes = vi.fn();
 
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
+// S36: the dashboard imports the checkout actions and dialog; stub them so the server-action graph (next-auth) is not loaded.
+vi.mock('../actions/assetCheckoutActions', () => ({
+  bulkCheckOutAssets: vi.fn(),
+  bulkCheckInAssets: vi.fn(),
+}));
+vi.mock('./checkouts/CheckOutDialog', () => ({ CheckOutDialog: () => null }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
 vi.mock('./warranty/RmaBadge', () => ({ useRmaBadges: () => new Map(), RmaBadge: () => null }));
+vi.mock('../actions/assetNumberingActions', () => ({
+  createMinimalAssetForLabelIntake: vi.fn(),
+  completeScannedAssetReservation: vi.fn(),
+  findAssetByScannedTag: vi.fn(),
+}));
+
 vi.mock('../actions/assetActions', () => ({
   listAssets: (...args: unknown[]) => mockListAssets(...args),
   bulkUpdateAssets: vi.fn(),

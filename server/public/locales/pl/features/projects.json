@@ -199,6 +199,7 @@
     "serviceHelp": "Używana we wpisach czasu tego projektu, gdy ani zadanie, ani jego faza nie ustawia usługi."
   },
   "projectDetail": {
+    "permissionDenied": "Nie masz uprawnień do wyświetlania tego projektu.",
     "allAgents": "Wszyscy agenci",
     "primaryAssigneeOnly": "Wyświetlaj tylko zadania, w przypadku których wybrany agent jest głównym przypisanym",
     "taskType": "Typ zadania",
@@ -413,6 +414,7 @@
     "editChecklistItem": "Edytuj element listy",
     "removeChecklistItem": "Usuń element listy",
     "tagsTitle": "Tagi",
+    "noTagsAvailable": "Brak dostępnych tagów zadań projektu",
     "checklistTitle": "Lista kontrolna",
     "createFromTicket": "Utwórz ze zgłoszenia",
     "deletingTitle": "Usuń zadanie",
@@ -2274,5 +2276,6 @@
         "inventoryStock": "Potrzebujesz dostępu do magazynu, aby zobaczyć stany zapasów."
       }
     }
-  }
+  },
+  "backToSharedTasks": "← Wróć do udostępnionych zadań"
 }

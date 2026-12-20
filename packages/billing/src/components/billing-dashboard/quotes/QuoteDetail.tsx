@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -19,8 +19,11 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DEFAULT_SENDER_SELECTION } from '@alga-psa/email/senderSelection';
 import { listSelectableSenders } from '@alga-psa/email/senderActions';
 import type { IQuoteDocumentTemplate } from '@alga-psa/types';
+import { QuoteDecisionLine, signedDecisionForActivity } from './QuoteDecisionLine';
+import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
 import { approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuoteRevision, deleteQuote, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, listQuoteVersions, markQuoteAccepted, renderQuotePreview, requestQuoteApprovalChanges, resendQuote, saveQuoteAsTemplate, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
+import { PreviewSheetFrame } from '../../invoice-designer/preview/PreviewSheetFrame';
 import { getSalesOrderForQuote, type SalesOrderQuoteLink } from '@alga-psa/inventory/actions/salesOrderLinkActions';
 import { getProductAvailability, type ProductAvailability } from '@alga-psa/inventory/actions/availabilityActions';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
@@ -92,7 +95,7 @@ function renderAvailabilityChip(
       ? 'bg-red-100 text-red-800'
       : availability.reorder_point != null && onHand <= availability.reorder_point
         ? 'bg-amber-100 text-amber-800'
-        : 'bg-gray-100 text-gray-700';
+        : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]';
   return (
     <div className={`mt-2 inline-flex rounded-full px-2 py-1 text-xs font-medium ${tone}`}>
       {t('quoteDetail.availability.onHand', { defaultValue: 'On hand: {{count}}', count: onHand })}
@@ -145,9 +148,25 @@ function renderQuoteDetailRow(
   );
 }
 
+
+/** Recipient email from activity metadata; tolerates missing, null, array or JSON-string metadata. */
+function viewedViaEmailLinkRecipient(metadata: unknown): string | null {
+  let value = metadata;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const email = (value as Record<string, unknown>).recipient_email;
+  return typeof email === 'string' && email.trim() ? email.trim() : null;
+}
+
 const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSelectVersion }) => {
   const { t } = useTranslation('msp/quotes');
-  const { formatCurrency, formatDate } = useFormatters();
+  const { formatCurrency, formatDate, formatCalendarDate } = useFormatters();
   const router = useRouter();
   const [quote, setQuote] = useState<IQuote | null>(null);
   const [clientLocations, setClientLocations] = useState<BillingLocationSummary[]>([]);
@@ -172,7 +191,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
   const [quoteEffectiveSenderAddress, setQuoteEffectiveSenderAddress] = useState('');
   const [quoteSenderId, setQuoteSenderId] = useState(DEFAULT_SENDER_SELECTION);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [previewHtml, setPreviewHtml] = useState<{ html: string; css: string } | null>(null);
+  const [previewHtml, setPreviewHtml] = useState<{ html: string; css: string; documentHtml?: string } | null>(null);
   const [isPreviewLoading2, setIsPreviewLoading2] = useState(false);
   const [documentTemplates, setDocumentTemplates] = useState<IQuoteDocumentTemplate[]>([]);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -793,13 +812,14 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
     try {
       setIsPreviewLoading2(true);
       setError(null);
-      const result = await renderQuotePreview(quote.quote_id);
+      // Drawn as the pages it prints as, so a layout with page breaks is read as sheets.
+      const result = await renderQuotePreview(quote.quote_id, undefined, { paginate: true });
 
       if (isReturnedActionError(result)) {
         throw new Error(getErrorMessage(result));
       }
 
-      setPreviewHtml(result as { html: string; css: string });
+      setPreviewHtml(result as { html: string; css: string; documentHtml?: string });
       setIsPreviewOpen(true);
     } catch (actionError) {
       setError(
@@ -967,8 +987,8 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <LoadingIndicator
             className="py-12 text-muted-foreground"
             layout="stacked"
@@ -976,15 +996,15 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
             text={t('quoteDetail.loading', { defaultValue: 'Loading quote details...' })}
             textClassName="text-muted-foreground"
           />
-        </Box>
+        </div>
       </Card>
     );
   }
 
   if (error || !quote) {
     return (
-      <Card size="2">
-        <Box p="4" className="space-y-4">
+      <Card>
+        <div className="p-4 space-y-4">
           <Button id="quote-detail-back-error" variant="soft" size="sm" onClick={onBack} className="gap-2">
             <ArrowLeft className="h-4 w-4" />
             {t('quoteDetail.actions.back', { defaultValue: 'Back' })}
@@ -993,7 +1013,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
             <AlertTitle>{t('quoteDetail.title', { defaultValue: 'Quote Detail' })}</AlertTitle>
             <AlertDescription>{error || t('quoteDetail.errors.notFound', { defaultValue: 'Quote not found' })}</AlertDescription>
           </Alert>
-        </Box>
+        </div>
       </Card>
     );
   }
@@ -1004,8 +1024,8 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
     formatCurrency((Number(minorUnits) || 0) / 100, quote.currency_code || 'USD');
 
   return (
-    <Card size="2">
-      <Box p="4" className="space-y-6">
+    <Card>
+      <div className="p-4 space-y-6">
         <Button id="quote-detail-back" variant="soft" size="sm" onClick={onBack} className="gap-2">
           <ArrowLeft className="h-4 w-4" />
           {t('quoteDetail.actions.back', { defaultValue: 'Back' })}
@@ -1054,6 +1074,8 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
           </Alert>
         ) : null}
 
+        {quote.external_source ? <QuoteExternalSourceLine source={quote.external_source} /> : null}
+
         {quote.converted_contract_id || quote.converted_invoice_id || convertedSo ? (
           <section className="flex flex-wrap gap-2 rounded-lg border border-border p-4">
             {quote.converted_contract_id ? (
@@ -1100,11 +1122,11 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
           </div>
           <div>
             <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('common.labels.quoteDate', { defaultValue: 'Quote Date' })}</div>
-            <div className="mt-1 font-medium">{quote.quote_date ? formatDate(quote.quote_date) : '—'}</div>
+            <div className="mt-1 font-medium">{quote.quote_date ? formatCalendarDate(quote.quote_date) : '—'}</div>
           </div>
           <div>
             <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('common.labels.validUntil', { defaultValue: 'Valid Until' })}</div>
-            <div className="mt-1 font-medium">{quote.valid_until ? formatDate(quote.valid_until) : '—'}</div>
+            <div className="mt-1 font-medium">{quote.valid_until ? formatCalendarDate(quote.valid_until) : '—'}</div>
           </div>
           <div>
             <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('common.labels.poNumber', { defaultValue: 'PO Number' })}</div>
@@ -1192,7 +1214,9 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
           <section className="space-y-2 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 p-4">
             <h3 className="text-base font-semibold text-emerald-800 dark:text-emerald-300">{t('quoteForm.alerts.accepted', { defaultValue: 'Quote Accepted' })}</h3>
             <div className="text-sm text-emerald-700 dark:text-emerald-400 space-y-1">
-              {quote.accepted_by_name && <p><span className="font-medium">{t('quoteDetail.status.acceptedBy', { defaultValue: 'Accepted by:' })}</span> {quote.accepted_by_name}</p>}
+              {quote.decisions?.[0]?.decision === 'accepted'
+                ? <p data-testid="quote-accepted-by"><QuoteDecisionLine decision={quote.decisions[0]} /></p>
+                : quote.accepted_by_name && <p><span className="font-medium">{t('quoteDetail.status.acceptedBy', { defaultValue: 'Accepted by:' })}</span> {quote.accepted_by_name}</p>}
               {quote.accepted_at && <p><span className="font-medium">{t('quoteDetail.status.acceptedOn', { defaultValue: 'Accepted on:' })}</span> {formatDate(quote.accepted_at)}</p>}
             </div>
           </section>
@@ -1202,6 +1226,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
           <section className="space-y-2 rounded-lg border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950/30 p-4">
             <h3 className="text-base font-semibold text-red-800 dark:text-red-300">{t('quoteForm.alerts.rejected', { defaultValue: 'Quote Rejected' })}</h3>
             <div className="text-sm text-red-700 dark:text-red-400 space-y-1">
+              {quote.decisions?.[0]?.decision === 'rejected' && <p data-testid="quote-rejected-by"><QuoteDecisionLine decision={quote.decisions[0]} /></p>}
               {quote.rejected_at && <p><span className="font-medium">{t('quoteDetail.status.rejectedOn', { defaultValue: 'Rejected on:' })}</span> {formatDate(quote.rejected_at)}</p>}
               {quote.rejection_reason && <p><span className="font-medium">{t('quoteDetail.status.reason', { defaultValue: 'Reason:' })}</span> {quote.rejection_reason}</p>}
             </div>
@@ -1323,11 +1348,28 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
               {quote.quote_activities.map((activity) => (
                 <div key={activity.activity_id} className="rounded-md border border-border p-3">
                   <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
-                    <div className="font-medium text-foreground">{activity.description}</div>
+                    <div className="font-medium text-foreground">
+                      {(() => {
+                        const linked = signedDecisionForActivity(quote.decisions, activity);
+                        if (linked) return <QuoteDecisionLine decision={linked} />;
+                        if (activity.activity_type === 'viewed_via_email_link') {
+                          const recipient = viewedViaEmailLinkRecipient(activity.metadata);
+                          return recipient
+                            ? t('quoteDetail.activity.viewedViaEmailLink.descriptionWithRecipient', {
+                              defaultValue: 'Quote viewed via email link by {{email}}',
+                              email: recipient,
+                            })
+                            : t('quoteDetail.activity.viewedViaEmailLink.description', { defaultValue: 'Quote viewed via email link' });
+                        }
+                        return activity.description;
+                      })()}
+                    </div>
                     <div className="text-xs text-muted-foreground">{activity.created_at ? formatDate(activity.created_at) : '—'}</div>
                   </div>
                   <div className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">
-                    {activity.activity_type.replace(/_/g, ' ')}
+                    {activity.activity_type === 'viewed_via_email_link'
+                      ? t('quoteDetail.activity.viewedViaEmailLink.type', { defaultValue: 'Viewed via email link' })
+                      : activity.activity_type.replace(/_/g, ' ')}
                   </div>
                 </div>
               ))}
@@ -1336,7 +1378,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
             <p className="text-sm text-muted-foreground">{t('quoteDetail.empty.activity', { defaultValue: 'No quote activity recorded yet.' })}</p>
           )}
         </section>
-      </Box>
+      </div>
       <Dialog
         id="quote-conversion-preview"
         isOpen={isConversionDialogOpen}
@@ -1566,7 +1608,15 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
         )}
       >
         <DialogContent>
-          {previewHtml ? (
+          {previewHtml?.documentHtml ? (
+            <PreviewSheetFrame
+              html={previewHtml.documentHtml}
+              title={t('quotePreview.title', { defaultValue: 'Quote Preview' })}
+              zoomMode="fit"
+              automationId="quote-detail-preview-pages"
+            />
+          ) : previewHtml ? (
+            // A single roll beats no preview when the chunking pass could not run.
             <div className="rounded border border-border p-4 bg-white text-black" style={{ colorScheme: 'light' }}>
               <style dangerouslySetInnerHTML={{ __html: previewHtml.css }} />
               <div dangerouslySetInnerHTML={{ __html: previewHtml.html }} />

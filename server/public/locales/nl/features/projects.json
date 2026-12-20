@@ -199,6 +199,7 @@
     "serviceHelp": "Wordt gebruikt voor tijdinvoer op dit project wanneer noch de taak noch de fase een service instelt."
   },
   "projectDetail": {
+    "permissionDenied": "U heeft geen toestemming om dit project te bekijken.",
     "allAgents": "Alle agenten",
     "primaryAssigneeOnly": "Toon alleen taken waarbij de geselecteerde agent de primaire toegewezen persoon is",
     "taskType": "Taaktype",
@@ -405,6 +406,7 @@
     "editChecklistItem": "Item bewerken",
     "removeChecklistItem": "Item verwijderen",
     "tagsTitle": "Labels",
+    "noTagsAvailable": "Geen projecttaaklabels beschikbaar",
     "checklistTitle": "Controlelijst",
     "createFromTicket": "Maken vanaf ticket",
     "deletingTitle": "Taak verwijderen",
@@ -2274,5 +2276,6 @@
         "inventoryStock": "U heeft toegang tot de voorraad nodig om voorraadniveaus te zien."
       }
     }
-  }
+  },
+  "backToSharedTasks": "← Terug naar gedeelde taken"
 }

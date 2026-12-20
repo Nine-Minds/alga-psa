@@ -18,11 +18,9 @@ vi.mock('@alga-psa/auth', async () => {
   const { createAuthModuleMock } = await import('../../../../test-utils/authModuleMock');
   return createAuthModuleMock();
 });
-vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn(() => Promise.resolve(true)),
-}));
-
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
+import { formatLocationAddress } from '@alga-psa/core';
+import { mappedInvoiceTerm } from '@alga-psa/billing/adapters/accounting/invoicePaymentTerm';
 import { InvoiceService } from '@/lib/api/services/InvoiceService';
 import { manualInvoiceRequestSchema } from '@/lib/api/schemas/invoiceSchemas';
 
@@ -39,6 +37,7 @@ const {
 describe('REST manual invoice creation takes terms from the effective billing identity', () => {
   let context: TestContext;
   let serviceId: string;
+  let user: Record<string, unknown>;
 
   beforeAll(async () => {
     context = await setupContext({ runSeeds: false });
@@ -46,7 +45,17 @@ describe('REST manual invoice creation takes terms from the effective billing id
 
   beforeEach(async () => {
     context = await resetContext();
-    setupCommonMocks({ tenantId: context.tenantId, userId: context.userId, permissionCheck: () => true });
+    user = await context.db('users')
+      .where({ tenant: context.tenantId, user_id: context.userId })
+      .first();
+    expect(user).toBeDefined();
+    setupCommonMocks({
+      tenantId: context.tenantId,
+      userId: context.userId,
+      user: user as any,
+      permissionCheck: (actor, resource, action) =>
+        actor.user_id === context.userId && resource === 'invoice' && action === 'create',
+    });
     await ensureDefaultBillingSettings(context);
     serviceId = await createTestService(context, {
       billing_method: 'fixed',
@@ -70,7 +79,7 @@ describe('REST manual invoice creation takes terms from the effective billing id
     return service;
   }
 
-  async function create(extra: Record<string, unknown> = {}) {
+  async function createWithResult(extra: Record<string, unknown> = {}) {
     const request = manualInvoiceRequestSchema.parse({
       clientId: context.clientId,
       items: [{ service_id: serviceId, quantity: 1, description: 'Work', rate: 5000 }],
@@ -79,10 +88,16 @@ describe('REST manual invoice creation takes terms from the effective billing id
     const created = await serviceUnderTest().generateManualInvoice(request, {
       tenant: context.tenantId,
       userId: context.userId,
+      user,
     } as any);
-    return context.db('invoices')
+    const header = await context.db('invoices')
       .where({ tenant: context.tenantId, invoice_id: (created as any).invoice_id })
       .first();
+    return { created, header };
+  }
+
+  async function create(extra: Record<string, unknown> = {}) {
+    return (await createWithResult(extra)).header;
   }
 
   const dateOnly = (v: Date | string) => (v instanceof Date ? v.toISOString() : v).slice(0, 10);
@@ -115,6 +130,34 @@ describe('REST manual invoice creation takes terms from the effective billing id
 
     expect(daysBetween(header.invoice_date, header.due_date)).toBe(0);
     expect(header.payment_method).toBe('bank_transfer');
+    expect(header.billing_profile_id).toBe(defaultProfileId);
+  });
+
+  it('uses the default billing profile net_7 due date when the client is net_30 and billingProfileId is omitted', async () => {
+    await context.db('clients')
+      .where({ tenant: context.tenantId, client_id: context.clientId })
+      .update({ payment_terms: 'net_30' });
+    const defaultProfileId = await ensureDefaultBillingProfile(context, context.clientId);
+    await context.db('client_billing_profiles')
+      .where({ tenant: context.tenantId, billing_profile_id: defaultProfileId })
+      .update({ payment_terms: 'net_7' });
+
+    const header = await create();
+
+    expect(header.billing_profile_id).toBe(defaultProfileId);
+    expect(daysBetween(header.invoice_date, header.due_date)).toBe(7);
+    expect(header.payment_term_source).toBe('profile');
+  });
+
+  it('keeps the client net_30 due date when the default billing profile has no payment_terms override', async () => {
+    await context.db('clients')
+      .where({ tenant: context.tenantId, client_id: context.clientId })
+      .update({ payment_terms: 'net_30' });
+    const defaultProfileId = await ensureDefaultBillingProfile(context, context.clientId);
+
+    const header = await create();
+
+    expect(daysBetween(header.invoice_date, header.due_date)).toBe(30);
     expect(header.billing_profile_id).toBe(defaultProfileId);
   });
 
@@ -187,6 +230,111 @@ describe('REST manual invoice creation takes terms from the effective billing id
     expect(after?.n).toEqual(before?.n);
   });
 
+  it('rejects an inactive billingProfileId with a 400 and leaves invoice count unchanged', async () => {
+    const inactiveId = await createBillingProfile(context, context.clientId, 'Inactive Profile');
+    await context.db('client_billing_profiles')
+      .where({ tenant: context.tenantId, billing_profile_id: inactiveId })
+      .update({ is_active: false });
+
+    const before = await context.db('invoices').where({ tenant: context.tenantId }).count('* as n').first();
+    await expect(create({ billingProfileId: inactiveId })).rejects.toMatchObject({
+      statusCode: 400,
+      details: expect.objectContaining({ code: 'BILLING_PROFILE_NOT_FOUND' }),
+    });
+    const after = await context.db('invoices').where({ tenant: context.tenantId }).count('* as n').first();
+    expect(after?.n).toEqual(before?.n);
+  });
+
+  it('hydrates bill-to identity from the selected billing profile on the POST response', async () => {
+    const { v4: uuidv4 } = await import('uuid');
+    const locationId = uuidv4();
+    const locationAddress = {
+      address_line1: '500 Accounts Payable Blvd',
+      address_line2: 'Suite 400',
+      city: 'Austin',
+      state_province: 'TX',
+      postal_code: '78701',
+      country_name: 'United States',
+    };
+    await context.db('client_locations').insert({
+      tenant: context.tenantId,
+      location_id: locationId,
+      client_id: context.clientId,
+      location_name: 'Acme AP Office',
+      ...locationAddress,
+      country_code: 'US',
+      is_default: false,
+      is_billing_address: false,
+      is_active: true,
+    });
+
+    const profileId = await createBillingProfile(context, context.clientId, 'AP Division');
+    await context.db('client_billing_profiles')
+      .where({ tenant: context.tenantId, billing_profile_id: profileId })
+      .update({
+        bill_to_name: 'Acme AP',
+        bill_to_location_id: locationId,
+      });
+
+    const { created } = await createWithResult({ billingProfileId: profileId });
+
+    expect((created as any).client.name).toBe('Acme AP');
+    expect((created as any).client.address).toBe(formatLocationAddress(locationAddress));
+    expect((created as any).billing_profile_id).toBe(profileId);
+  });
+
+  describe('manual invoice currency resolution', () => {
+    it('uses the client default_currency_code on both the DB row and returned view model', async () => {
+      await context.db('clients')
+        .where({ tenant: context.tenantId, client_id: context.clientId })
+        .update({ default_currency_code: 'AUD' });
+
+      const { created, header } = await createWithResult();
+
+      expect(header.currency_code).toBe('AUD');
+      expect((created as any).currencyCode).toBe('AUD');
+    });
+
+    it('falls back to default_billing_settings.default_currency_code when client currency is blank', async () => {
+      await context.db('clients')
+        .where({ tenant: context.tenantId, client_id: context.clientId })
+        .update({ default_currency_code: '' });
+      await context.db('default_billing_settings')
+        .where({ tenant: context.tenantId })
+        .update({ default_currency_code: 'EUR' });
+
+      const { created, header } = await createWithResult();
+
+      expect(header.currency_code).toBe('EUR');
+      expect((created as any).currencyCode).toBe('EUR');
+    });
+
+    it('rejects with a 400 ValidationError when neither request, client, nor billing settings configure a currency', async () => {
+      await context.db('clients')
+        .where({ tenant: context.tenantId, client_id: context.clientId })
+        .update({ default_currency_code: '' });
+      await context.db('default_billing_settings')
+        .where({ tenant: context.tenantId })
+        .update({ default_currency_code: '' });
+
+      await expect(createWithResult()).rejects.toMatchObject({ statusCode: 400 });
+    });
+
+    it('lets an explicit currency_code in the request override both client and billing settings', async () => {
+      await context.db('clients')
+        .where({ tenant: context.tenantId, client_id: context.clientId })
+        .update({ default_currency_code: 'AUD' });
+      await context.db('default_billing_settings')
+        .where({ tenant: context.tenantId })
+        .update({ default_currency_code: 'EUR' });
+
+      const { created, header } = await createWithResult({ currency_code: ' gbp ' });
+
+      expect(header.currency_code).toBe('GBP');
+      expect((created as any).currencyCode).toBe('GBP');
+    });
+  });
+
   describe('update guards', () => {
     async function updateAs(id: string, data: Record<string, unknown>) {
       return serviceUnderTest().update(id, data as any, {
@@ -212,8 +360,20 @@ describe('REST manual invoice creation takes terms from the effective billing id
       });
     });
 
-    it('rejects a billing_profile_id change once a payment is recorded', async () => {
+    it('allows changing the profile of a sent, unpaid invoice without changing its terms', async () => {
       const header = await create();
+      const where = { tenant: context.tenantId, invoice_id: header.invoice_id };
+      await context.db('invoices').where(where).update({ status: 'sent', finalized_at: new Date() });
+      const otherProfileId = await createBillingProfile(context, context.clientId, 'Second');
+      await updateAs(header.invoice_id, { billing_profile_id: otherProfileId });
+      expect(await context.db('invoices').where(where).first()).toMatchObject({
+        billing_profile_id: otherProfileId, payment_term_id: header.payment_term_id, due_date: header.due_date,
+      });
+    });
+
+    it.each(['draft', 'sent'])('rejects a billing_profile_id change on a %s invoice once a payment is recorded', async status => {
+      const header = await create();
+      await context.db('invoices').where({ tenant: context.tenantId, invoice_id: header.invoice_id }).update({ status });
       const otherProfileId = await createBillingProfile(context, context.clientId, 'Second');
       await context.db('invoice_payments').insert({
         tenant: context.tenantId,
@@ -248,13 +408,10 @@ describe('REST manual invoice creation takes terms from the effective billing id
       return createBillingProfile(context, otherClientId, 'Foreign');
     }
 
-    const ctx = () => ({ tenant: context.tenantId, userId: context.userId } as any);
+    const ctx = () => ({ tenant: context.tenantId, userId: context.userId, user } as any);
     const base = () => ({
       client_id: context.clientId,
       invoice_date: '2026-03-01',
-      subtotal: 0,
-      tax: 0,
-      total_amount: 0,
       status: 'draft',
     });
 
@@ -502,6 +659,25 @@ describe('REST manual invoice creation takes terms from the effective billing id
     function updateAsGeneric(id: string, data: Record<string, unknown>) {
       return serviceUnderTest().update(id, data as any, ctx());
     }
+
+    it.each([['2026-03-31', false], ['2026-04-01', true]] as const)(
+      'only flags a differing REST due date as manual (%s)', async (due_date, overridden) => {
+        const profile = await profileWith('Thirty', 'net_30', 'check');
+        const created = await serviceUnderTest().create({ ...base(), billing_profile_id: profile, due_date } as any, ctx());
+        const id = (created as any).invoice_id;
+        const row = await headerOf(id);
+        expect(row).toMatchObject({ payment_term_source: 'profile', payment_term_id: 'net_30', due_date_overridden: overridden });
+        const term = mappedInvoiceTerm({
+          resolvePaymentTermMapping: async () => ({ external_entity_id: 'Net 30', source: 'payment_term' }),
+        }, { tenantId: context.tenantId, adapterType: 'quickbooks_csv' });
+        expect(await term(row)).toBe(overridden ? '' : 'Net 30');
+
+        await updateAsGeneric(id, { payment_term_id: row.payment_term_id, due_date });
+        expect(await headerOf(id)).toMatchObject({ payment_term_source: 'profile', due_date_overridden: overridden });
+        await updateAsGeneric(id, { invoice_date: '2026-03-03' });
+        expect(dateOnly((await headerOf(id)).due_date)).toBe(overridden ? due_date : '2026-04-02');
+      },
+    );
 
     it('fills profile, method and due_date from the identity when create omits them', async () => {
       await context.db('clients')

@@ -75,6 +75,12 @@ vi.mock('@/lib/auth/rbac', async (importOriginal) => ({
 }));
 // The shared self-approval policy resolves RBAC through @alga-psa/authorization's own
 // copy, so point it at the same fixture.
+// The delegation core reads RBAC through the native-safe '@alga-psa/auth/rbac' entry.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  hasPermission: vi.fn(async (user: { user_id: string }, resource: string, action: string) =>
+    grants.has(user, resource, action)),
+}));
 vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   hasPermission: vi.fn(async (user: { user_id: string }, resource: string, action: string) =>

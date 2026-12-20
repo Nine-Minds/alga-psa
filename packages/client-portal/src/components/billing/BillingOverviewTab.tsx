@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Package, FileText, AlertCircle, ScrollText } from 'lucide-react';
@@ -17,6 +18,7 @@ import CreditsSummaryCard from './CreditsSummaryCard';
 import HourBlocksCard from './HourBlocksCard';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getRecurringServicePeriodSummary } from './recurringServicePeriodSummary';
+import { formatBilledCadence } from './billedCadenceLabel';
 
 // Flag to control visibility of bucket usage metrics
 const SHOW_USAGE_FEATURES = true;
@@ -27,6 +29,8 @@ interface BillingOverviewTabProps {
   quotes: IQuoteWithClient[];
   bucketUsage: ClientBucketUsageResult[];
   isBucketUsageLoading: boolean;
+  /** The viewer may not see client-wide usage, so the card is left out. */
+  isUsageRestricted?: boolean;
   isLoading: boolean;
   formatCurrency: (amount: number, currencyCode?: string) => string;
   formatDate: (date: string | { toString(): string } | undefined | null) => string;
@@ -40,6 +44,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   quotes,
   bucketUsage,
   isBucketUsageLoading,
+  isUsageRestricted = false,
   isLoading,
   formatCurrency,
   formatDate,
@@ -49,6 +54,11 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   const { t } = useTranslation('features/billing');
   // State for plan details dialog
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
+  // What the customer is billed on: a line that follows the client's billing
+  // schedule bills once per client period whatever its own frequency says (the
+  // engine never reads that column), so the stored value is not the period.
+  const billedCadence =
+    effectiveBillingCadence(contractLine ?? {}, contractLine?.client_billing_cycle) ?? 'monthly';
   const cadenceOwnerDescription = contractLine?.cadence_owner === 'contract'
     ? t(
       'contractLine.cadenceOwnerContractDescription',
@@ -68,7 +78,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           {contractLine ? (
             <>
               <p className="mt-2 text-3xl font-semibold">{contractLine.contract_line_name}</p>
-              <p className="mt-1 text-sm text-gray-500">{t(`frequency.${contractLine.billing_frequency?.toLowerCase() || 'monthly'}`)}</p>
+              <p className="mt-1 text-sm text-gray-500">{formatBilledCadence(t, billedCadence)}</p>
               <p className="mt-2 text-sm text-gray-500">{cadenceOwnerDescription}</p>
             </>
           ) : (
@@ -247,7 +257,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
         </div>
 
         {/* Enhanced Bucket Usage Visualization - optionally hidden */}
-        {SHOW_USAGE_FEATURES && (
+        {SHOW_USAGE_FEATURES && !isUsageRestricted && (
         <Card id="bucket-usage-card" className="p-6">
           <h3 className="text-lg font-semibold mb-4">{t('bucket.usage')}</h3>
           {isBucketUsageLoading || isLoading ? (

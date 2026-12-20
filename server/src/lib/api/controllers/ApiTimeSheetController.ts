@@ -32,27 +32,14 @@ import {
 import { 
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
-import { findUserByIdForApi } from '@alga-psa/users/actions';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { 
   runWithTenant 
 } from '../../db';
 import { 
   getConnection 
 } from '../../db/db';
-import { 
-  hasPermission 
-} from '../../auth/rbac';
-import {
-  assertApiPrincipal,
-  AuthenticatedApiRequest,
-  UnauthorizedError,
-  ForbiddenError,
-  NotFoundError,
-  ValidationError,
-  createSuccessResponse,
-  createPaginatedResponse,
-  handleApiError
-} from '../middleware/apiMiddleware';
+import { AuthenticatedApiRequest, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createSuccessResponse, handleApiError } from '../middleware/apiMiddleware';
 import {
   canAssignUser,
   evaluateEntryAccess,
@@ -61,6 +48,33 @@ import {
 import { ZodError } from 'zod';
 import { uuidSchema } from '../schemas/common';
 
+/**
+ * Query keys the search/export schemas type as `z.array(...)`. Both repeated keys
+ * (`?user_ids=a&user_ids=b`) and comma-separated values (`?user_ids=a,b`) are accepted,
+ * matching the documented array encoding for `/api/v1/time-sheets/{search,export}`.
+ */
+const TIME_SHEET_ARRAY_QUERY_KEYS: ReadonlySet<string> = new Set(['approval_statuses', 'user_ids', 'period_ids', 'fields']);
+
+/**
+ * Shape a query string for timeSheetSearchSchema / timeSheetExportQuerySchema.
+ * `Object.fromEntries(searchParams)` yields one string per key and keeps only the last
+ * repeated value, so no `z.array` filter could ever validate. Array keys collect every
+ * occurrence (split on commas, trimmed, blanks dropped); scalars keep their last value;
+ * absent keys stay absent so the schema defaults apply.
+ */
+// LEVERAGE: pattern multi-value-query-params — ApiAssetController.export() hand-rolls the same
+// getAll + split(',') normalization; a shared query normalizer belongs below the controllers.
+function timeSheetQueryParams(searchParams: URLSearchParams): Record<string, string | string[]> {
+  const params: Record<string, string | string[]> = {};
+  for (const key of new Set(searchParams.keys())) {
+    const values = searchParams.getAll(key);
+    params[key] = TIME_SHEET_ARRAY_QUERY_KEYS.has(key)
+      ? values.flatMap((value) => value.split(',')).map((value) => value.trim()).filter(Boolean)
+      : values[values.length - 1];
+  }
+  return params;
+}
+
 export class ApiTimeSheetController extends ApiBaseController {
   private timeSheetService: TimeSheetService;
 
@@ -68,8 +82,9 @@ export class ApiTimeSheetController extends ApiBaseController {
    * Shared-calendar access for the caller, resolved exactly as the schedule server actions do
    * (user_schedule:update is the global escalation, not a prerequisite).
    */
-  private async resolveScheduleAccess(user: any, tenantId: string, db: any) {
-    const canUpdateGlobally = await hasPermission(user, 'user_schedule', 'update', db);
+  private async resolveScheduleAccess(apiAuthContext: any, user: any, tenantId: string, db: any) {
+    const canUpdateGlobally = await hasApiContextPermission(
+          apiAuthContext, 'user_schedule', 'update', db);
     return resolveCalendarAccess(db, tenantId, user, canUpdateGlobally);
   }
 
@@ -77,10 +92,12 @@ export class ApiTimeSheetController extends ApiBaseController {
     req: NextRequest,
     keyRecord: { user_id: string; tenant: string; api_key_id?: string },
     user: AuthenticatedApiRequest['context']['user'],
+    apiAuthContext: { userId: string; viaPrincipalUserId?: string | null },
   ): Promise<AuthenticatedApiRequest> {
     const apiRequest = req as AuthenticatedApiRequest;
     apiRequest.context = {
-      userId: keyRecord.user_id,
+      userId: apiAuthContext.userId,
+          viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null,
       tenant: keyRecord.tenant,
       user,
       apiKeyId: keyRecord.api_key_id,
@@ -140,16 +157,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'read',
           db
@@ -232,14 +248,14 @@ export class ApiTimeSheetController extends ApiBaseController {
           throw new UnauthorizedError('Invalid API key');
         }
 
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+        const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
 
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(user, 'time_sheet', 'read', db);
+        const hasReadPermission = await hasApiContextPermission(apiAuthContext, 'time_sheet', 'read', db);
 
         if (!hasReadPermission) {
           throw new ForbiddenError('Permission denied: Cannot read time sheets');
@@ -252,7 +268,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
         const id = parsedId.data;
 
-        const ctx = { userId: user.user_id, user, tenant: tenantId! };
+        const ctx = { userId: apiAuthContext.userId, viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null, user, tenant: tenantId! };
         const result = await runWithTenant(tenantId!, async () => {
           const timeSheet = await this.timeSheetService.getById(id, ctx);
           if (!timeSheet) {
@@ -303,16 +319,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'update',
           db
@@ -386,16 +401,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasApprovePermission = await hasPermission(
-          user,
+        const hasApprovePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'approve',
           db
@@ -424,11 +438,7 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Approve time sheet within tenant context
         const timeSheet = await runWithTenant(tenantId!, async () => {
-          return await this.timeSheetService.approveTimeSheet(id, approveData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+          return await this.timeSheetService.approveTimeSheet(id, approveData, apiRequest.context);
         });
 
         return createSuccessResponse(timeSheet);
@@ -469,16 +479,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasApprovePermission = await hasPermission(
-          user,
+        const hasApprovePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'approve',
           db
@@ -507,11 +516,7 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Request changes within tenant context
         const timeSheet = await runWithTenant(tenantId!, async () => {
-          return await this.timeSheetService.requestChanges(id, requestChangesData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+          return await this.timeSheetService.requestChanges(id, requestChangesData, apiRequest.context);
         });
 
         return createSuccessResponse(timeSheet);
@@ -552,16 +557,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReversePermission = await hasPermission(
-          user,
+        const hasReversePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'reverse',
           db
@@ -615,11 +619,11 @@ export class ApiTimeSheetController extends ApiBaseController {
           : await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
         if (!keyRecord) throw new UnauthorizedError('Invalid API key');
         tenantId = tenantId ?? keyRecord.tenant;
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId);
-        assertApiPrincipal(user);
-        await this.assertManualProductAccess(req, keyRecord, user);
+        // buildAuthenticatedApiContext asserts the key resolves to an acceptable API principal.
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, apiAuthContext.user, apiAuthContext);
         const db = await getConnection(tenantId);
-        if (!await hasPermission(user, 'time_sheet', 'approve', db)) {
+        if (!await hasApiContextPermission(apiAuthContext, 'time_sheet', 'approve', db)) {
           throw new ForbiddenError('Permission denied: Cannot reject time sheets');
         }
         const id = (req.url.split('/').at(-2) ?? '');
@@ -630,9 +634,7 @@ export class ApiTimeSheetController extends ApiBaseController {
           if (error instanceof SyntaxError) throw new ValidationError('Invalid rejection data: expected a JSON body');
           throw error;
         }
-        const sheet = await runWithTenant(tenantId, () => this.timeSheetService.rejectTimeSheet(id, data.notes, {
-          userId: user.user_id, user, tenant: tenantId!,
-        }));
+        const sheet = await runWithTenant(tenantId, () => this.timeSheetService.rejectTimeSheet(id, data.notes, apiRequest.context));
         return createSuccessResponse(sheet);
       } catch (error) { return handleApiError(error); }
     };
@@ -669,16 +671,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasApprovePermission = await hasPermission(
-          user,
+        const hasApprovePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'approve',
           db
@@ -702,11 +703,7 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Bulk approve within tenant context
         const results = await runWithTenant(tenantId!, async () => {
-          return await this.timeSheetService.bulkApprove(bulkApproveData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+          return await this.timeSheetService.bulkApprove(bulkApproveData, apiRequest.context);
         });
 
         return createSuccessResponse({
@@ -750,16 +747,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'read',
           db
@@ -821,16 +817,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'update',
           db
@@ -904,16 +899,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'read',
           db
@@ -923,16 +917,9 @@ export class ApiTimeSheetController extends ApiBaseController {
           throw new ForbiddenError('Permission denied: Cannot read time sheets');
         }
 
-        // Validate query parameters
+        // Validate query parameters (array filters arrive repeated or comma-separated)
         const url = new URL(req.url);
-        // Repeated array params (?user_ids=a&user_ids=b) collapse under
-        // Object.fromEntries, so collect them explicitly; the schema also
-        // splits comma-separated values.
-        const queryParams: Record<string, string | string[]> = {};
-        for (const key of new Set(url.searchParams.keys())) {
-          const values = url.searchParams.getAll(key);
-          queryParams[key] = values.length > 1 ? values : values[0];
-        }
+        const queryParams = timeSheetQueryParams(url.searchParams);
 
         let searchParams;
         try {
@@ -991,16 +978,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'read',
           db
@@ -1010,10 +996,10 @@ export class ApiTimeSheetController extends ApiBaseController {
           throw new ForbiddenError('Permission denied: Cannot export time sheets');
         }
 
-        // Validate query parameters
+        // Validate query parameters (array filters arrive repeated or comma-separated)
         const url = new URL(req.url);
-        const queryParams = Object.fromEntries(url.searchParams);
-        
+        const queryParams = timeSheetQueryParams(url.searchParams);
+
         let exportParams;
         try {
           exportParams = timeSheetExportQuerySchema.parse(queryParams);
@@ -1024,15 +1010,19 @@ export class ApiTimeSheetController extends ApiBaseController {
           throw error;
         }
 
-        // Export within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
-          const timeSheets = await this.timeSheetService.list({}, {
+        // Export within tenant context: every row matching the filters, not page 1 of list()
+        const rows = await runWithTenant(tenantId!, async () => {
+          return this.timeSheetService.exportTimeSheets(exportParams, {
             userId: user.user_id,
             user,
             tenant: tenantId!,
           });
-          return timeSheets.data;
         });
+
+        const fields = exportParams.fields?.filter((field) => field.length > 0);
+        const result = fields && fields.length > 0
+          ? rows.map((row) => Object.fromEntries(fields.map((field) => [field, row[field]])))
+          : rows;
 
         // Return appropriate response based on format
         if (exportParams.format === 'csv') {
@@ -1083,16 +1073,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_sheet',
           'read',
           db
@@ -1151,16 +1140,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'read',
           db
@@ -1217,16 +1205,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'read',
           db
@@ -1291,16 +1278,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'read',
           db
@@ -1369,16 +1355,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasCreatePermission = await hasPermission(
-          user,
+        const hasCreatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'create',
           db
@@ -1447,16 +1432,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'update',
           db
@@ -1531,16 +1515,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'update',
           db
@@ -1605,16 +1588,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'update',
           db
@@ -1656,7 +1638,7 @@ export class ApiTimeSheetController extends ApiBaseController {
       try {
         // Authenticate
         const apiKey = req.headers.get('x-api-key');
-        
+
         if (!apiKey) {
           throw new UnauthorizedError('API key required');
         }
@@ -1673,22 +1655,21 @@ export class ApiTimeSheetController extends ApiBaseController {
             tenantId = keyRecord.tenant;
           }
         }
-        
+
         if (!keyRecord) {
           throw new UnauthorizedError('Invalid API key');
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasDeletePermission = await hasPermission(
-          user,
+        const hasDeletePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'delete',
           db
@@ -1749,16 +1730,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'read',
           db
@@ -1768,7 +1748,6 @@ export class ApiTimeSheetController extends ApiBaseController {
           throw new ForbiddenError('Permission denied: Cannot read time period settings');
         }
 
-        // Get settings within tenant context
         const settings = await runWithTenant(tenantId!, async () => {
           return await this.timeSheetService.getTimePeriodSettings({
             userId: user.user_id,
@@ -1785,7 +1764,74 @@ export class ApiTimeSheetController extends ApiBaseController {
   }
 
   /**
-   * Create time period settings
+   * Get time period settings by ID
+   */
+  getTimePeriodSettingsById() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        // Authenticate
+        const apiKey = req.headers.get('x-api-key');
+
+        if (!apiKey) {
+          throw new UnauthorizedError('API key required');
+        }
+
+        // Extract tenant ID
+        let tenantId = req.headers.get('x-tenant-id');
+        let keyRecord;
+
+        if (tenantId) {
+          keyRecord = await ApiKeyServiceForApi.validateApiKeyForTenant(apiKey, tenantId);
+        } else {
+          keyRecord = await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
+          if (keyRecord) {
+            tenantId = keyRecord.tenant;
+          }
+        }
+
+        if (!keyRecord) {
+          throw new UnauthorizedError('Invalid API key');
+        }
+
+        // Build the same API context used by the other controller handlers.
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+        const user = apiAuthContext.user;
+
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+
+        // Check permissions
+        const db = await getConnection(tenantId!);
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
+          'time_period',
+          'read',
+          db
+        );
+
+        if (!hasReadPermission) {
+          throw new ForbiddenError('Permission denied: Cannot read time period settings');
+        }
+
+        // Extract ID from path
+        const id = new URL(req.url).pathname.split('/').pop()!;
+
+        const settings = await runWithTenant(tenantId!, async () => {
+          return await this.timeSheetService.getTimePeriodSettingsById(id, {
+            userId: user.user_id,
+            user,
+            tenant: tenantId!,
+          });
+        });
+
+        return createSuccessResponse(settings);
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  /**
+   * Create time period settings (409 when it overlaps an active setting)
    */
   createTimePeriodSettings() {
     return async (req: NextRequest): Promise<NextResponse> => {
@@ -1815,16 +1861,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasManagePermission = await hasPermission(
-          user,
+        const hasManagePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'manage',
           db
@@ -1863,7 +1908,7 @@ export class ApiTimeSheetController extends ApiBaseController {
   }
 
   /**
-   * Update time period settings
+   * Update time period settings (409 when the result overlaps an active setting)
    */
   updateTimePeriodSettings() {
     return async (req: NextRequest): Promise<NextResponse> => {
@@ -1893,16 +1938,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasManagePermission = await hasPermission(
-          user,
+        const hasManagePermission = await hasApiContextPermission(
+          apiAuthContext,
           'time_period',
           'manage',
           db
@@ -1913,8 +1957,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Extract ID from path
-        const pathParts = req.url.split('/');
-        const id = pathParts[pathParts.length - 1];
+        const id = new URL(req.url).pathname.split('/').pop()!;
 
         // Parse and validate request body
         const body = await req.json();
@@ -1944,7 +1987,72 @@ export class ApiTimeSheetController extends ApiBaseController {
     };
   }
 
-  // Schedule Management
+  /**
+   * Delete time period settings
+   */
+  deleteTimePeriodSettings() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        // Authenticate
+        const apiKey = req.headers.get('x-api-key');
+
+        if (!apiKey) {
+          throw new UnauthorizedError('API key required');
+        }
+
+        // Extract tenant ID
+        let tenantId = req.headers.get('x-tenant-id');
+        let keyRecord;
+
+        if (tenantId) {
+          keyRecord = await ApiKeyServiceForApi.validateApiKeyForTenant(apiKey, tenantId);
+        } else {
+          keyRecord = await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
+          if (keyRecord) {
+            tenantId = keyRecord.tenant;
+          }
+        }
+
+        if (!keyRecord) {
+          throw new UnauthorizedError('Invalid API key');
+        }
+
+        // Build the same API context used by the other controller handlers.
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+        const user = apiAuthContext.user;
+
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+
+        // Check permissions
+        const db = await getConnection(tenantId!);
+        const hasManagePermission = await hasApiContextPermission(
+          apiAuthContext,
+          'time_period',
+          'manage',
+          db
+        );
+
+        if (!hasManagePermission) {
+          throw new ForbiddenError('Permission denied: Cannot manage time period settings');
+        }
+
+        // Extract ID from path
+        const id = new URL(req.url).pathname.split('/').pop()!;
+
+        await runWithTenant(tenantId!, async () => {
+          return await this.timeSheetService.deleteTimePeriodSettings(id, {
+            userId: user.user_id,
+            user,
+            tenant: tenantId!,
+          });
+        });
+
+        return new NextResponse(null, { status: 204 });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
 
   /**
    * Search schedule entries (GET /api/v1/schedules/search): same auth,
@@ -1986,16 +2094,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'user_schedule',
           'read',
           db
@@ -2073,12 +2180,13 @@ export class ApiTimeSheetController extends ApiBaseController {
           throw new UnauthorizedError('Invalid API key');
         }
 
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-        assertApiPrincipal(user);
-        await this.assertManualProductAccess(req, keyRecord, user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         const db = await getConnection(tenantId!);
-        const canRead = await hasPermission(user, 'user_schedule', 'read', db);
+        const canRead = await hasApiContextPermission(
+          apiAuthContext, 'user_schedule', 'read', db);
         if (!canRead) {
           throw new ForbiddenError('Permission denied: Cannot read schedules');
         }
@@ -2143,16 +2251,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'user_schedule',
           'read',
           db
@@ -2218,16 +2325,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'user_schedule',
           'read',
           db
@@ -2253,7 +2359,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         // assignee's personal calendar. TimeSheetService re-checks this for group calendars.
         const assignedIds: string[] = scheduleData.assigned_user_ids || [];
         if (assignedIds.length > 0) {
-          const access = await this.resolveScheduleAccess(user, tenantId!, db);
+          const access = await this.resolveScheduleAccess(apiAuthContext, user, tenantId!, db);
           if (assignedIds.some((assignedId) => !canAssignUser(assignedId, access))) {
             throw new ForbiddenError('Permission denied: Cannot assign schedules to other users');
           }
@@ -2306,15 +2412,15 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const canReadSchedule = await hasPermission(user, 'user_schedule', 'read', db);
+        const canReadSchedule = await hasApiContextPermission(
+          apiAuthContext, 'user_schedule', 'read', db);
         if (!canReadSchedule) {
           throw new ForbiddenError('Permission denied: Cannot update schedules');
         }
@@ -2355,7 +2461,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // LEVERAGE: pattern rest-calendar-access — resolve + evaluateEntryAccess block repeated in update/delete (and the service)
-        const access = await this.resolveScheduleAccess(user, tenantId!, db);
+        const access = await this.resolveScheduleAccess(apiAuthContext, user, tenantId!, db);
         const decision = evaluateEntryAccess(existing, access);
         if (decision.access === 'none') {
           throw new NotFoundError('Schedule entry not found');
@@ -2420,17 +2526,17 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
-        assertApiPrincipal(user);
-
-        await this.assertManualProductAccess(req, keyRecord, user);
+        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
 
         // Read is the floor, as in the deleteScheduleEntry server action.
-        if (!await hasPermission(user, 'user_schedule', 'read', db)) {
+        if (!await hasApiContextPermission(
+          apiAuthContext, 'user_schedule', 'read', db)) {
           throw new ForbiddenError('Permission denied: Cannot delete schedules');
         }
 
@@ -2459,7 +2565,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // LEVERAGE: pattern rest-calendar-access — resolve + evaluateEntryAccess block repeated in update/delete (and the service)
-        const access = await this.resolveScheduleAccess(user, tenantId!, db);
+        const access = await this.resolveScheduleAccess(apiAuthContext, user, tenantId!, db);
         const decision = evaluateEntryAccess(existing, access);
         if (decision.access === 'none') {
           throw new NotFoundError('Schedule entry not found');

@@ -2,6 +2,9 @@
 
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createBoardCore } from '@alga-psa/tickets/services/boardLifecycle';
+import { BoardFieldRuleError, findCategoryParentBoardProblem, isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import type { ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { revalidatePath } from 'next/cache';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -15,11 +18,11 @@ import { updateTenantOnboardingStatus, saveTenantOnboardingProgress } from '@alg
 import { persistTenantOnboardingProgress } from '@alga-psa/tenancy/server';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
 import { isLicensedUserType, type IUserWithRoles, type WizardData } from '@alga-psa/types';
-import { getLicenseUsage } from '../../../../licensing/src/lib/get-license-usage';
+import { getLicenseUsage } from '@alga-psa/licensing/server';
 import { countPendingInvitationSeats } from '../../../../users/src/lib/internalUserLicenseGuard';
 import { teamMemberEmailKey, uniqueTeamMemberEmails } from '../../lib/teamMemberEmails';
 
-export interface OnboardingActionResult {
+export interface OnboardingActionResult extends ActionResultMessageKey {
   success: boolean;
   error?: string;
   data?: any;
@@ -40,6 +43,8 @@ export interface ClientInfoData {
   companyPostalCode?: string;
   companyCountryCode?: string;
   companyCountryName?: string;
+  // Read-only: set by getOnboardingInitialData, never saved
+  companyAddressPrefilled?: boolean;
 }
 
 export interface TeamMember {
@@ -222,6 +227,7 @@ export const saveClientInfo = withAuth(async (
         data.companyCountryCode,
       ].some(v => v !== undefined);
 
+      let addressSavedByWizard = false;
       if (hasAddressInput) {
         const mspClient = await tenantDb(trx, tenant).table('clients')
           .where({ is_inactive: false })
@@ -277,6 +283,7 @@ export const saveClientInfo = withAuth(async (
             }).returning('*');
             queueClientLocationCreated(trx, tenant, insertedLocation, { actorUserId: currentUser.user_id });
           }
+          addressSavedByWizard = true;
         }
       }
 
@@ -284,9 +291,12 @@ export const saveClientInfo = withAuth(async (
       // IMPORTANT: Do NOT save user-specific fields (firstName, lastName, email) to tenant-wide storage
       // These fields are specific to the current user and should not be shared across users in the tenant
       // Only save tenant-level data like tenantName
-      const progressData: any = {
+      const progressData: Partial<WizardData> = {
         tenantName: data.tenantName
       };
+      // Server-side record that the stored address is the user's own, so
+      // getOnboardingInitialData stops reporting it as a billing prefill.
+      if (addressSavedByWizard) progressData.companyAddressSavedByWizard = true;
 
       await persistTenantOnboardingProgress(trx, tenant, progressData);
     });
@@ -722,7 +732,8 @@ export const addClientContact = withAuth(async (
       clientId: data.clientId,
       fullName: data.contactName,
       email: data.contactEmail,
-      jobTitle: data.contactRole
+      jobTitle: data.contactRole,
+      setAsClientDefault: true
     });
 
     await saveTenantOnboardingProgress({
@@ -845,6 +856,15 @@ export const configureTicketing = withAuth(async (
 ): Promise<OnboardingActionResult> => {
   if (!await canRunWorkspaceSetup(currentUser)) return SETUP_DENIED;
   try {
+    const manualCategories = (data.categories ?? []).filter(category =>
+      typeof category === 'string' || !category.category_id || category.category_id.startsWith('manual-'));
+    if (manualCategories.length && !await hasPermission(currentUser, 'ticket_settings', 'update')) {
+      return {
+        success: false,
+        error: 'Permission denied: Cannot update ticket settings',
+        messageKey: 'features/tickets:errors.settings.updateDenied',
+      };
+    }
     const { knex } = await createTenantKnex();
 
     const createdIds: Record<string, string[]> = {
@@ -895,6 +915,43 @@ export const configureTicketing = withAuth(async (
         }
       }
 
+      // R7: create manual priorities before the board so its default and BOARD_CREATED payload
+      // are settled by the shared lifecycle. Imported priorities are already in the database.
+      for (let i = 0; i < data.priorities.length; i++) {
+        const priority = data.priorities[i];
+
+        // Skip if already has a real ID (imported priority)
+        if (typeof priority === 'object' && priority.priority_id && !priority.priority_id.startsWith('manual-')) {
+          continue;
+        }
+
+        const priorityName = typeof priority === 'string' ? priority : priority.priority_name;
+
+        // Check if priority already exists (might have been imported)
+        const existingPriority = await tenantScopedTable('priorities')
+          .where({
+            priority_name: priorityName,
+            item_type: 'ticket'
+          })
+          .first();
+
+        if (!existingPriority) {
+          const priorityId = require('crypto').randomUUID();
+          await tenantScopedTable('priorities').insert({
+            priority_id: priorityId,
+            tenant,
+            priority_name: priorityName,
+            color: typeof priority === 'object' && priority.color ? priority.color : ['#ff0000', '#ff8800', '#ffff00', '#00ff00'][i] || '#888888',
+            order_number: typeof priority === 'object' && priority.order_number ? priority.order_number : (i + 1) * 10,
+            item_type: 'ticket',
+            created_by: currentUser.user_id,
+            created_at: new Date(),
+            updated_at: new Date()
+          });
+          createdIds.priorityIds.push(priorityId);
+        }
+      }
+
       // Handle board creation or import
       let boardId: string = '';
       
@@ -922,39 +979,54 @@ export const configureTicketing = withAuth(async (
         createdIds.boardId.push(boardId);
       } else if (data.boardName) {
         // This is a manually created board
-        boardId = require('crypto').randomUUID();
-        const shouldBeDefault = data.isDefaultBoard || false;
-        const boardColumns = await tenantDb(trx, tenant)
-          .unscoped('boards', 'columnInfo reads schema metadata, not tenant rows')
-          .columnInfo();
-        
-        // If setting as default, clear any existing defaults first
-        if (shouldBeDefault) {
-          await tenantScopedTable('boards')
-            .where({ 
-              is_default: true
-            })
-            .update({ is_default: false });
-        }
-        
-        await tenantScopedTable('boards').insert({
-          board_id: boardId,
+        // F111: the wizard's board goes through the one board create, so it gets a default
+        // priority (R7) and its statuses exactly as a board made in settings does. The statuses
+        // the wizard collected are passed in; the loop below then finds them already there.
+        const createdBoard = await createBoardCore(
+          trx,
           tenant,
-          board_name: data.boardName,
-          ...(Object.prototype.hasOwnProperty.call(boardColumns, 'is_active') ? { is_active: true } : {}),
-          ...(Object.prototype.hasOwnProperty.call(boardColumns, 'is_inactive') ? { is_inactive: false } : {}),
-          is_default: shouldBeDefault
-        });
-        
+          { userId: currentUser.user_id },
+          {
+            board_name: data.boardName,
+            is_default: data.isDefaultBoard || false,
+            is_inactive: false,
+            ...(Array.isArray(data.statuses) && data.statuses.length > 0
+              ? {
+                  ticket_statuses: data.statuses
+                    .filter((status: any) => !status.status_id || String(status.status_id).startsWith('manual-'))
+                    .map((status: any) => ({
+                      name: status.name,
+                      is_closed: Boolean(status.is_closed),
+                      is_default: Boolean(status.is_default),
+                      order_number: status.order_number ?? 0,
+                    })),
+                }
+              : {}),
+          }
+        );
+        boardId = createdBoard.board_id as string;
+
         createdIds.boardId.push(boardId);
       }
 
       // Create categories only if we have a board
-      if (boardId && data.categories) {
-        for (const category of data.categories) {
-          // Skip if already has a real ID (imported category)
-          if (typeof category === 'object' && category.category_id && !category.category_id.startsWith('manual-')) {
-            continue;
+      if (boardId && manualCategories.length) {
+        // Serialize against a board type switch, and never trust an imported board id.
+        const board = await tenantScopedTable('boards').where({ board_id: boardId }).forUpdate().first();
+        if (!board) {
+          throw new BoardFieldRuleError({ field: 'category_id',
+            message: 'The selected board or parent category is no longer valid. Please refresh and try again.',
+            messageKey: 'features/tickets:errors.category.referenceInvalid' });
+        }
+        if (board.category_type === 'itil') {
+          throw new BoardFieldRuleError({ field: 'category_id',
+            message: 'Cannot add categories to a board using ITIL standard categories',
+            messageKey: 'features/tickets:errors.category.itilBoardOwnsItsSet' });
+        }
+        for (const category of manualCategories) {
+          if (typeof category === 'object' && category.parent_category) {
+            const problem = await findCategoryParentBoardProblem(trx, tenant, boardId, category.parent_category);
+            if (problem) throw new BoardFieldRuleError({ field: 'category_id', ...problem });
           }
           
           const categoryName = typeof category === 'string' ? category : category.category_name;
@@ -1064,43 +1136,14 @@ export const configureTicketing = withAuth(async (
               status_type: 'ticket',
               created_at: new Date()
             });
+          } else if (status.is_default) {
+            // The board create already wrote this status (F111). The defaults were cleared just
+            // above, so the one the wizard marked has to be named again or the board would end up
+            // with no open default status.
+            await tenantScopedTable('statuses')
+              .where({ status_id: existingStatus.status_id, board_id: boardId })
+              .update({ is_default: true });
           }
-        }
-      }
-
-      // Create priorities - only manual ones, imported ones are already in DB
-      for (let i = 0; i < data.priorities.length; i++) {
-        const priority = data.priorities[i];
-        
-        // Skip if already has a real ID (imported priority)
-        if (typeof priority === 'object' && priority.priority_id && !priority.priority_id.startsWith('manual-')) {
-          continue;
-        }
-        
-        const priorityName = typeof priority === 'string' ? priority : priority.priority_name;
-        
-        // Check if priority already exists (might have been imported)
-        const existingPriority = await tenantScopedTable('priorities')
-          .where({ 
-            priority_name: priorityName,
-            item_type: 'ticket'
-          })
-          .first();
-
-        if (!existingPriority) {
-          const priorityId = require('crypto').randomUUID();
-          await tenantScopedTable('priorities').insert({
-            priority_id: priorityId,
-            tenant,
-            priority_name: priorityName,
-            color: typeof priority === 'object' && priority.color ? priority.color : ['#ff0000', '#ff8800', '#ffff00', '#00ff00'][i] || '#888888',
-            order_number: typeof priority === 'object' && priority.order_number ? priority.order_number : (i + 1) * 10,
-            item_type: 'ticket',
-            created_by: currentUser.user_id,
-            created_at: new Date(),
-            updated_at: new Date()
-          });
-          createdIds.priorityIds.push(priorityId);
         }
       }
 
@@ -1145,6 +1188,9 @@ export const configureTicketing = withAuth(async (
     return { success: true, data: createdIds };
   } catch (error) {
     console.error('Error configuring ticketing:', error);
+    if (isBoardFieldRuleError(error)) {
+      return { success: false, error: error.message, messageKey: error.messageKey, messageParams: error.messageParams };
+    }
     return { success: false, error: onboardingActionErrorMessage(error, 'Failed to configure ticketing') };
   }
 });
@@ -1284,10 +1330,10 @@ export const getAvailableRoles = withAuth(async (
 });
 
 /**
- * License usage for the Team Members onboarding step. Uses the withAuth
- * session tenant directly instead of getLicenseUsageAction's header/async
- * -context lookup, which is unreliable this early in onboarding and left the
- * step's "Users: N" counter stuck at 0.
+ * License usage for the Team Members onboarding step. This action keeps its
+ * own count because onboarding includes pending invitation reservations, while
+ * getLicenseUsageAction reports active internal users only. The tenant is
+ * derived from the authenticated withAuth context.
  *
  * A seat here is an active internal user plus a pending invitation
  * (`used_at IS NULL AND expires_at > now()`, tenant-scoped) — plan §6.2 and
@@ -1346,8 +1392,23 @@ export const getOnboardingInitialData = withAuth(async (
         );
     }
     const blankPlaceholder = (value: string | null | undefined) =>
-      !value || value === 'N/A' ? '' : value;
+      !value || value === 'N/A' || value === 'Unknown' ? '' : value;
     const hasRealCountry = location?.country_code && location.country_code !== 'XX';
+    const addressFields = [
+      location?.address_line1,
+      location?.address_line2,
+      location?.city,
+      location?.state_province,
+      location?.postal_code,
+    ];
+    // Once the wizard has saved the address it is the user's own, not billing's.
+    const settingsRow = await tenantDb(knex, tenant).table('tenant_settings').first('onboarding_data');
+    const rawProgress = settingsRow?.onboarding_data;
+    const savedProgress: Partial<WizardData> =
+      (typeof rawProgress === 'string' ? JSON.parse(rawProgress) : rawProgress) ?? {};
+    const companyAddressPrefilled =
+      savedProgress.companyAddressSavedByWizard !== true &&
+      (!!hasRealCountry || addressFields.some((value) => blankPlaceholder(value) !== ''));
 
     return {
       success: true,
@@ -1363,7 +1424,8 @@ export const getOnboardingInitialData = withAuth(async (
         companyStateProvince: blankPlaceholder(location?.state_province),
         companyPostalCode: blankPlaceholder(location?.postal_code),
         companyCountryCode: hasRealCountry ? location!.country_code : '',
-        companyCountryName: hasRealCountry ? location!.country_name : ''
+        companyCountryName: hasRealCountry ? location!.country_name : '',
+        companyAddressPrefilled
       }
     };
   } catch (error) {

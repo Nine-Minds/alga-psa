@@ -320,6 +320,9 @@ describe('TimeEntryProvider action export boundary', () => {
         if (specifier.endsWith('/contractLineDisambiguation')) {
           return { getClientIdForWorkItem: async () => null };
         }
+        if (specifier.endsWith('/context/TimeEntryModeContext')) {
+          return { useTimeEntryMode: () => 'commercial' };
+        }
         if (specifier.endsWith('/clientInteractionLookupActions')) {
           return { getSchedulingClientById: async () => null };
         }

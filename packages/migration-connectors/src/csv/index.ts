@@ -1,15 +1,47 @@
-export { convertSpreadsheets, convertSpreadsheetsToAmp, runConversion } from './convert';
+export {
+  convertSpreadsheets,
+  convertSpreadsheetsToAmp,
+  convertPriceBookSpreadsheet,
+  extractMarketplaceRowsFromSpreadsheet,
+  inspectSpreadsheet,
+  runConversion,
+} from './convert';
 export type {
   CsvConvertConfig,
   CsvConvertFileEntry,
   CsvConversionResult,
+  PriceBookConvertConfig,
   RunConversionOptions,
+  SpreadsheetInspection,
 } from './convert';
 export { buildEntityRows, CLIENT_NAME_COLUMN, FULL_NAME_COLUMN } from './engine';
-export type { CsvConversionDiagnostic, CsvValueTransform, EntityRowsInput } from './engine';
-export { parseSpreadsheet } from './parse';
-export type { ParsedSheet } from './parse';
-export { inferSpreadsheetMapping } from './mapping';
+export type { CsvConversionDiagnostic, CsvValueTransform, EntityRowsInput, StreamingEntityRowsInput } from './engine';
+export { parseSpreadsheet, streamSpreadsheet, parseXlsxSheets } from './parse';
+export type { ParsedSheet, StreamingSheet, ParsedWorksheet } from './parse';
+export {
+  inferSpreadsheetMapping,
+  inferPriceBookMapping,
+  inferPriceBookMappingFromHeaders,
+  isPriceBookTarget,
+  priceBookTargetForHeader,
+  priceColumnCurrency,
+  describePriceBookMonetaryDestinations,
+  PRICE_BOOK_TARGETS,
+  MARKETPLACE_PRICE_BOOK_TARGETS,
+} from './mapping';
+export type {
+  MarketplacePriceBookTarget,
+  PriceBookMappingOptions,
+  PriceBookMonetaryDestination,
+  PriceBookMonetaryDestinationKind,
+} from './mapping';
+export { expandPriceBookSheet, extractMarketplacePriceBookRows } from './priceBook';
+export type {
+  PriceBookExpandOptions,
+  MarketplaceSpreadsheetExtraction,
+  MarketplaceSpreadsheetRow,
+  MarketplaceSpreadsheetSellPriceCell,
+} from './priceBook';
 export {
   normalizeBooleanFlag,
   normalizeDateOnly,

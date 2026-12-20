@@ -9,8 +9,23 @@ import type { InvoiceViewModel, IInvoiceTemplate, IInvoiceCharge } from '@alga-p
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Download, X, Mail } from 'lucide-react';
-import { getClientInvoiceById, downloadClientInvoicePdf, sendClientInvoiceEmail } from '@alga-psa/client-portal/actions';
+import {
+  getClientInvoiceById,
+  getClientInvoiceLicenceBreakdown,
+  downloadClientInvoicePdf,
+  sendClientInvoiceEmail,
+  type ClientInvoiceLicenceBreakdown,
+} from '@alga-psa/client-portal/actions';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { getActiveClientLocationsForBilling, type BillingLocationSummary } from '@alga-psa/billing/actions/billingClientLocationActions';
+import { buildBundleComponents } from '@alga-psa/billing/lib/invoiceBundleComponents/components';
+import {
+  isBundleParentRoleBlank,
+  resolveBundleRowCells,
+  type BundleCellFormatters,
+  type BundleRowRole,
+  type ResolvedBundleCell,
+} from '@alga-psa/billing/lib/invoiceBundleComponents/layoutCells';
 import { triggerInvoicePdfDownload } from './invoicePdfDownload';
 import {
   LocationAddress,
@@ -35,6 +50,15 @@ const isBillingActionError = (
 ): value is { readonly actionError: string } | { readonly permissionError: string } =>
   isActionMessageError(value) || isActionPermissionError(value);
 
+const formatLicenceQuantity = (quantity: string | number): string => {
+  const trimmed = String(quantity ?? '').trim();
+  if (!trimmed) return '0';
+  if (!/^-?\d+(?:\.\d+)?$/.test(trimmed)) return trimmed;
+  if (!trimmed.includes('.')) return trimmed === '-0' ? '0' : trimmed;
+  const normalized = trimmed.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
+  return normalized === '-0' ? '0' : normalized;
+};
+
 const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
   invoiceId,
   isOpen,
@@ -48,8 +72,16 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
   const [isDownloading, setIsDownloading] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [clientLocations, setClientLocations] = useState<BillingLocationSummary[]>([]);
+  const [licenceBreakdown, setLicenceBreakdown] = useState<ClientInvoiceLicenceBreakdown | null>(null);
   const { t } = useTranslation('features/billing');
   const { t: tCommon } = useTranslation('common');
+  const {
+    enabled: marketplaceCoreFlagEnabled,
+    loading: marketplaceCoreFlagLoading,
+    error: marketplaceCoreFlagError,
+  } = useFeatureFlag('marketplace-core', { defaultValue: false });
+  const licenceBreakdownFeatureEnabled =
+    marketplaceCoreFlagEnabled && !marketplaceCoreFlagLoading && !marketplaceCoreFlagError;
 
   const formatServicePeriodRange = (
     start: string | null | undefined,
@@ -200,6 +232,43 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
     };
   }, [invoice?.client_id]);
 
+  // Load optional customer-safe marketplace licence breakdown strictly from
+  // the saved S12 snapshot when `marketplace-core` is enabled.
+  useEffect(() => {
+    let cancelled = false;
+    const loadLicenceBreakdown = async () => {
+      if (!isOpen || !invoiceId || !invoice || !licenceBreakdownFeatureEnabled) {
+        setLicenceBreakdown(null);
+        return;
+      }
+
+      try {
+        const result = await getClientInvoiceLicenceBreakdown(invoiceId);
+        if (cancelled) return;
+        if (
+          isBillingActionError(result) ||
+          !result ||
+          !Array.isArray(result.segments) ||
+          result.segments.length === 0
+        ) {
+          setLicenceBreakdown(null);
+          return;
+        }
+        setLicenceBreakdown(result);
+      } catch (breakdownError) {
+        console.error('Failed to load invoice licence breakdown:', breakdownError);
+        if (!cancelled) {
+          setLicenceBreakdown(null);
+        }
+      }
+    };
+
+    void loadLicenceBreakdown();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, invoiceId, invoice, licenceBreakdownFeatureEnabled]);
+
   const handleDownloadPdf = async () => {
     if (!invoiceId) return;
 
@@ -264,9 +333,71 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
       ? buildLocationGroups(charges, clientLocations)
       : [];
 
+    // Bundle component rows, drawn the way the client's resolved template draws
+    // them: its childRows cells decide what each column shows, and its
+    // parentBlankColumns decide which bundle-row cells go blank. The server
+    // sends bundle data (and the layout) only when that template renders
+    // component rows, and amounts only when it binds a component price.
+    const layout = invoice.bundle_rows_layout ?? null;
+    const bundleOf = (item: IInvoiceCharge) => {
+      if (!layout) return null;
+      const bundle = buildBundleComponents(item.bundle_presentation ?? null, {
+        includePricing: Boolean(item.bundle_component_amounts),
+        amounts: item.bundle_component_amounts ?? null,
+      });
+      return bundle?.hasComponents ? bundle : null;
+    };
+    const parentBlank = (item: IInvoiceCharge, role: BundleRowRole) =>
+      isBundleParentRoleBlank(layout, role) && Boolean(bundleOf(item));
+    const cellFormatters: BundleCellFormatters = {
+      currency: (amount) => formatCurrency(amount, invoice.currencyCode),
+      number: (value) => String(value),
+      date: (value) => formatDate(value),
+      dateRange: (start, end) => (end ? formatServicePeriodRange(start, end) ?? formatDate(start) : formatDate(start)),
+    };
+    const renderBundleCell = (cell: ResolvedBundleCell | null, lead: boolean) => {
+      if (!cell) return lead ? '\u2022' : null;
+      return (
+        <>
+          {cell.change ? (
+            <span className={cell.change > 0 ? 'mr-1 font-semibold text-green-700' : 'mr-1 font-semibold text-red-700'}>
+              {cell.change > 0 ? '+' : '\u2212'}{Math.abs(cell.change)}
+            </span>
+          ) : null}
+          {cell.lines.length === 0 && lead ? '\u2022' : null}
+          {cell.lines.map((line, lineIdx) => {
+            const text = `${lead && lineIdx === 0 ? '\u2022 ' : ''}${line.text}`;
+            if (cell.change) return <span key={lineIdx} className={lineIdx > 0 ? 'ml-2 text-xs' : undefined}>{text}</span>;
+            return <div key={lineIdx} className={lineIdx > 0 || line.supplemental ? 'text-xs' : undefined}>{text}</div>;
+          })}
+        </>
+      );
+    };
+    const renderBundleRows = (item: IInvoiceCharge, idx: number, keyPrefix: string) => {
+      const bundle = bundleOf(item);
+      if (!bundle || !layout) return null;
+      return bundle.components.map((component, componentIdx) => {
+        const cells = resolveBundleRowCells(layout, component, item as unknown as Record<string, unknown>, cellFormatters);
+        return (
+          <tr
+            key={`${keyPrefix}-${idx}-component-${componentIdx}`}
+            data-automation-id={`invoice-line-item-${keyPrefix}-${idx}-component-${componentIdx}`}
+            className="text-sm text-muted-foreground"
+          >
+            <td className="px-3 py-1 pl-8">{renderBundleCell(cells.description, true)}</td>
+            <td className="px-3 py-1">{renderBundleCell(cells.quantity, false)}</td>
+            <td className="px-3 py-1">{renderBundleCell(cells.unitPrice, false)}</td>
+            <td className="px-3 py-1">{renderBundleCell(cells.total, false)}</td>
+          </tr>
+        );
+      });
+    };
+
     // One consistent row renderer so both the flat layout and the per-location
     // tables agree on column formatting / service-period badging.
-    const renderChargeRow = (item: IInvoiceCharge, idx: number, keyPrefix: string) => (
+    const renderChargeRow = (item: IInvoiceCharge, idx: number, keyPrefix: string) => {
+      const bundle = bundleOf(item);
+      return (
       <tr key={`${keyPrefix}-${idx}`} data-automation-id={`invoice-line-item-${keyPrefix}-${idx}`}>
         <td className="px-3 py-2">
           <div className="space-y-1">
@@ -286,6 +417,9 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
                 <span className="text-xs text-muted-foreground">{item.service_sku}</span>
               ) : null}
             </div>
+            {bundle?.subtitle ? (
+              <div className="text-xs text-muted-foreground">{bundle.subtitle}</div>
+            ) : null}
             {item.recurring_detail_periods && item.recurring_detail_periods.length > 0
               ? renderRecurringDetailPeriods(item.recurring_detail_periods)
               : formatServicePeriodRange(item.service_period_start, item.service_period_end) ? (
@@ -295,11 +429,12 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
                 ) : renderFinancialArtifactNote(item)}
           </div>
         </td>
-        <td className="px-3 py-2">{item.quantity}</td>
-        <td className="px-3 py-2">{formatCurrency(item.unit_price, invoice.currencyCode)}</td>
-        <td className="px-3 py-2">{formatCurrency(item.net_amount ?? item.total_price, invoice.currencyCode)}</td>
+        <td className="px-3 py-2">{parentBlank(item, 'quantity') ? null : item.quantity}</td>
+        <td className="px-3 py-2">{parentBlank(item, 'unitPrice') ? null : formatCurrency(item.unit_price, invoice.currencyCode)}</td>
+        <td className="px-3 py-2">{parentBlank(item, 'total') ? null : formatCurrency(item.net_amount ?? item.total_price, invoice.currencyCode)}</td>
       </tr>
-    );
+      );
+    };
 
     const renderChargesTable = (rows: IInvoiceCharge[], keyPrefix: string) => (
       <table className="min-w-full divide-y divide-gray-200 mt-2">
@@ -313,7 +448,12 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         </thead>
         <tbody className="divide-y divide-gray-200">
           {rows.length > 0
-            ? rows.map((item, idx) => renderChargeRow(item, idx, keyPrefix))
+            ? rows.map((item, idx) => (
+                <React.Fragment key={`${keyPrefix}-${idx}`}>
+                  {renderChargeRow(item, idx, keyPrefix)}
+                  {renderBundleRows(item, idx, keyPrefix)}
+                </React.Fragment>
+              ))
             : (
                 <tr>
                   <td colSpan={4} className="px-3 py-2 text-center text-gray-500">
@@ -426,6 +566,129 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
             )}
           </div>
 
+          {licenceBreakdownFeatureEnabled && licenceBreakdown && licenceBreakdown.segments.length > 0 ? (
+            <div
+              id="client-invoice-licence-breakdown-section"
+              data-automation-id="invoice-licence-breakdown-section"
+              className="mt-4 overflow-hidden rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
+            >
+              <div className="flex flex-col gap-1 border-b border-[rgb(var(--color-border-200))] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <h4 className="font-semibold text-[rgb(var(--color-text-700))]">
+                  {t('invoice.licenceBreakdown.title', 'Licence Breakdown')}
+                </h4>
+                {formatServicePeriodRange(
+                  licenceBreakdown.billingPeriodStart,
+                  licenceBreakdown.billingPeriodEnd
+                ) ? (
+                  <span className="text-xs text-[rgb(var(--color-text-500))]">
+                    {t('invoice.licenceBreakdown.billingPeriod', 'Billing Period')}:{' '}
+                    {formatServicePeriodRange(
+                      licenceBreakdown.billingPeriodStart,
+                      licenceBreakdown.billingPeriodEnd
+                    )}
+                  </span>
+                ) : null}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))]">
+                  <thead>
+                    <tr>
+                      <th className="px-3 py-2 text-left text-xs font-medium uppercase text-[rgb(var(--color-text-500))]">
+                        {t('invoice.licenceBreakdown.product', 'Product')}
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-medium uppercase text-[rgb(var(--color-text-500))]">
+                        {t('invoice.licenceBreakdown.serviceDates', 'Service Dates')}
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-medium uppercase text-[rgb(var(--color-text-500))]">
+                        {t('invoice.licenceBreakdown.quantity', 'Quantity')}
+                      </th>
+                      <th className="px-3 py-2 text-right text-xs font-medium uppercase text-[rgb(var(--color-text-500))]">
+                        {t('invoice.licenceBreakdown.unitPrice', 'Unit Price')}
+                      </th>
+                      <th className="px-3 py-2 text-right text-xs font-medium uppercase text-[rgb(var(--color-text-500))]">
+                        {t('invoice.licenceBreakdown.total', 'Total')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
+                    {licenceBreakdown.segments.map((segment, idx) => {
+                      const segmentCurrency = segment.currencyCode || licenceBreakdown.currencyCode;
+                      const formattedQty = formatLicenceQuantity(segment.quantity);
+                      const quantityLabel = segment.unitOfMeasure
+                        ? `${formattedQty} ${segment.unitOfMeasure}`
+                        : formattedQty;
+                      const showDistinctDescription =
+                        segment.lineDescription.trim().length > 0 &&
+                        segment.lineDescription.trim().toLowerCase() !==
+                          segment.productName.trim().toLowerCase();
+                      const prorationText = segment.isProrated
+                        ? segment.coveredDays != null && segment.periodDays != null
+                          ? t(
+                              'invoice.licenceBreakdown.proratedDays',
+                              `Prorated · ${segment.coveredDays}/${segment.periodDays} days`,
+                              {
+                                coveredDays: segment.coveredDays,
+                                periodDays: segment.periodDays,
+                              }
+                            )
+                          : t('invoice.licenceBreakdown.prorated', 'Prorated')
+                        : null;
+
+                      return (
+                        <tr
+                          key={`${segment.productName}-${segment.segmentStart}-${segment.segmentEnd}-${idx}`}
+                          data-automation-id={`invoice-licence-breakdown-row-${idx}`}
+                          className="text-sm text-[rgb(var(--color-text-700))]"
+                        >
+                          <td className="px-3 py-2">
+                            <div className="space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-medium">{segment.productName}</span>
+                                {segment.productSku ? (
+                                  <span className="text-xs text-[rgb(var(--color-text-500))]">
+                                    {segment.productSku}
+                                  </span>
+                                ) : null}
+                                {segment.segmentKind === 'contract_change' ? (
+                                  <Badge variant="secondary">
+                                    {t('invoice.licenceBreakdown.adjustment', 'Adjustment')}
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              {showDistinctDescription ? (
+                                <div className="text-xs text-[rgb(var(--color-text-500))]">
+                                  {segment.lineDescription}
+                                </div>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap text-xs text-[rgb(var(--color-text-700))]">
+                            {formatServicePeriodRange(segment.segmentStart, segment.segmentEnd) ??
+                              formatDate(segment.segmentStart)}
+                          </td>
+                          <td className="px-3 py-2">
+                            <div>{quantityLabel}</div>
+                            {prorationText ? (
+                              <div className="text-xs text-[rgb(var(--color-text-500))]">
+                                {prorationText}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="px-3 py-2 text-right whitespace-nowrap">
+                            {formatCurrency(segment.sellUnitRateMinorUnits, segmentCurrency)}
+                          </td>
+                          <td className="px-3 py-2 text-right whitespace-nowrap font-medium">
+                            {formatCurrency(segment.sellNetAmountMinorUnits, segmentCurrency)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
           <div>
             <h4 className="font-semibold mt-4">{t('invoice.taxBreakdown', 'Tax Breakdown')}</h4>
             <ul className="mt-2 space-y-1">
@@ -438,7 +701,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         </div>
       </>
     );
-  }, [invoice, clientLocations, formatDate, formatCurrency]);
+  }, [invoice, clientLocations, licenceBreakdown, licenceBreakdownFeatureEnabled, formatDate, formatCurrency, t, tCommon]);
 
   // Loading skeleton for when invoice is being fetched
   const loadingSkeleton = (

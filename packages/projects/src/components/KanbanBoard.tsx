@@ -5,7 +5,6 @@ import { IProjectTask, ProjectStatus, IProjectTicketLinkWithDetails, ITaskType, 
 import { IUserWithRoles } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { IPriority, IStandardPriority } from '@alga-psa/types';
-import { getTaskTypes } from '../actions/projectTaskActions';
 import StatusColumn from './StatusColumn';
 import {
   createFallbackStatus,
@@ -13,8 +12,8 @@ import {
 } from '../lib/statusScopeUtils';
 import { calculateColumnWidth, calculateCardGap } from './KanbanZoomControl';
 import styles from './ProjectDetail.module.css';
-import * as LucideIcons from 'lucide-react';
 import { Circle, Clipboard, PlayCircle, PauseCircle, CheckCircle, XCircle } from 'lucide-react';
+import { getProjectStatusIconComponent } from '../lib/projectStatusIcons';
 
 interface KanbanBoardProps {
   tasks: IProjectTask[];
@@ -66,7 +65,7 @@ interface KanbanBoardProps {
 const getStatusIcon = (status: ProjectStatus): React.ReactNode => {
   // If status has a configured icon, use it
   if (status.icon) {
-    const IconComponent = (LucideIcons as any)[status.icon];
+    const IconComponent = getProjectStatusIconComponent(status.icon);
     if (IconComponent) {
       return <IconComponent className="w-4 h-4" />;
     }

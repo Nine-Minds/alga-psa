@@ -24,8 +24,8 @@
     "redis": "4.7.1"
   },
   "overrides": {
-    "nodemailer": "^10.0.13",
+    "nodemailer": "$nodemailer",
     "deepmerge-ts": ">=8.0.0",
-    "mailparser": ">=3.9.25"
+    "mailparser": "$mailparser"
   }
 }

@@ -43,13 +43,18 @@ function LayoutShell({
 }) {
   const [userData, setUserData] = useState<IUserWithRoles | null>(null);
   const [permissions, setPermissions] = useState({
-    hasClientSettingsAccess: false,
+    hasClientReadAccess: false,
     hasBillingAccess: false,
     hasUserManagementAccess: false,
+    hasVisibilityGroupAccess: false,
     hasAccountAccess: false,
     hasProjectAccess: false,
     hasDocumentAccess: false,
+    hasWarrantyReportAccess: false,
+    hasAuditReportAccess: false,
+    hasServiceSummaryReportAccess: false,
     isLicenseDistributor: false,
+    hasClientAssetScope: false,
   });
   const [permissionsLoaded, setPermissionsLoaded] = useState(false);
   const { branding } = useBranding();
@@ -82,13 +87,18 @@ function LayoutShell({
           const perms = await checkClientPortalPermissions();
           if (!mounted) return;
           setPermissions({
-            hasClientSettingsAccess: perms.hasClientSettingsAccess,
+            hasClientReadAccess: perms.hasClientReadAccess,
             hasBillingAccess: perms.hasBillingAccess,
             hasUserManagementAccess: perms.hasUserManagementAccess,
+            hasVisibilityGroupAccess: perms.hasVisibilityGroupAccess,
             hasAccountAccess: perms.hasAccountAccess,
             hasProjectAccess: perms.hasProjectAccess,
             hasDocumentAccess: perms.hasDocumentAccess,
+            hasWarrantyReportAccess: perms.hasWarrantyReportAccess,
+            hasAuditReportAccess: perms.hasAuditReportAccess,
+            hasServiceSummaryReportAccess: perms.hasServiceSummaryReportAccess,
             isLicenseDistributor: perms.isLicenseDistributor,
+            hasClientAssetScope: perms.hasClientAssetScope,
           });
         }
       } finally {
@@ -114,11 +124,17 @@ function LayoutShell({
       <ClientPortalSidebar
         productCode={productCode}
         permissions={{
-          hasClientSettingsAccess: permissions.hasClientSettingsAccess,
+          hasClientReadAccess: permissions.hasClientReadAccess,
           hasBillingAccess: permissions.hasBillingAccess,
+          hasUserManagementAccess: permissions.hasUserManagementAccess,
+          hasVisibilityGroupAccess: permissions.hasVisibilityGroupAccess,
           hasProjectAccess: permissions.hasProjectAccess,
           hasDocumentAccess: permissions.hasDocumentAccess,
+          hasWarrantyReportAccess: permissions.hasWarrantyReportAccess,
+          hasAuditReportAccess: permissions.hasAuditReportAccess,
+          hasServiceSummaryReportAccess: permissions.hasServiceSummaryReportAccess,
           isLicenseDistributor: permissions.isLicenseDistributor,
+          hasClientAssetScope: permissions.hasClientAssetScope,
         }}
         permissionsLoaded={permissionsLoaded}
         appointmentsEnabled={appointmentsEnabled}

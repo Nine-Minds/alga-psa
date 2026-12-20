@@ -27,14 +27,19 @@ jobs:
         run: npm install -g npm@11
 
       - name: Install dependencies
-        run: |
-          if ! npm ci --legacy-peer-deps; then
-            echo "npm ci failed; attempting npm install fallback to regenerate lock data"
-            npm install --legacy-peer-deps
-          fi
+        # Retry recognized transient downloads once; keep lockfile errors fatal.
+        # legacy-peer-deps is already set in the repository .npmrc.
+        run: node scripts/install-api-test-dependencies.mjs
 
       - name: Run legacy extension grep guard
         run: npm run guard:ext-v2
+
+      # Ratchets for hand-made page chrome: docs/ui/design_guidelines.md#page-chrome
+      - name: Check page-chrome labels
+        run: node tools/i18n/check-chrome-labels.cjs
+
+      - name: Check page-chrome lint baseline
+        run: npm run lint:ui-chrome:check
 
       - name: Run ESLint (errors only)
         env:

@@ -9,7 +9,8 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CreditCard, User, Rocket, MinusCircle, Info, ChevronDown, ChevronUp, DollarSign, Calendar, CheckCircle, Shield, ArrowRightLeft, Clock, Zap } from 'lucide-react';
-import { loadStripe, type Stripe } from '@stripe/stripe-js';
+import type { Stripe } from '@stripe/stripe-js';
+import { loadStripe } from '@stripe/stripe-js/pure';
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from '@stripe/react-stripe-js';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import {
@@ -52,14 +53,18 @@ import AiUsageSection from './AiUsageSection';
 import CoManagedPoolEditor from '@/components/co-managed/CoManagedPoolEditor';
 import { useSession } from 'next-auth/react';
 import { useTier } from 'server/src/context/TierContext';
+import { ServicePrincipalUsageRow } from '../../service-principals/ServicePrincipalUsageRow';
 import { useProduct } from 'server/src/context/ProductContext';
-import { ADD_ONS, ADD_ON_LABELS, TIER_LABELS, TIER_FEATURE_MAP, TIER_FEATURES, type AddOnKey } from '@alga-psa/types';
+import { ADD_ONS, ADD_ON_LABELS, TIER_LABELS, TIER_FEATURE_MAP, TIER_FEATURES, tierHasFeature, type AddOnKey } from '@alga-psa/types';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useFormatAddOnDescription } from '@alga-psa/ui/hooks/useAddOnEnumOptions';
 import type { CancellationReasonCategory } from '../../../lib/cancellationFeedbackValidation';
+import { isBillingCustomerUnverified } from '../../../lib/billingErrorCodes';
+import BillingCustomerUnverifiedNotice, { toastBillingCustomerUnverified } from '@ee/components/licensing/BillingCustomerUnverifiedNotice';
 
 // Keys into msp/account:features — used to look up translated display names
 const FEATURE_TRANSLATION_KEYS: Record<TIER_FEATURES, string> = {
+  [TIER_FEATURES.CLIENT_SERVICE_SUMMARY]: 'features.clientServiceSummary',
   [TIER_FEATURES.INTEGRATIONS]: 'features.integrations',
   [TIER_FEATURES.EXTENSIONS]: 'features.extensions',
   [TIER_FEATURES.SSO]: 'features.sso',
@@ -81,6 +86,7 @@ type AccountManagementProps = {
 
 export default function AccountManagement({ selectedAddOn }: AccountManagementProps) {
   const { t } = useTranslation('msp/account');
+  const { t: tLicensing } = useTranslation('msp/licensing');
   const formatAddOnDescription = useFormatAddOnDescription();
   const [loading, setLoading] = useState(true);
   const [licenseInfo, setLicenseInfo] = useState<ILicenseInfo | null>(null);
@@ -91,6 +97,17 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
   const [showReduceModal, setShowReduceModal] = useState(false);
   const [showCancellationFeedback, setShowCancellationFeedback] = useState(false);
   const [scheduledChanges, setScheduledChanges] = useState<IScheduledLicenseChange | null>(null);
+  const [billingCustomerUnverified, setBillingCustomerUnverified] = useState(false);
+
+  // A refused Stripe customer is named and points at support; any other failure keeps its message.
+  const toastBillingError = (result: { error?: string }, fallback: string) => {
+    if (isBillingCustomerUnverified(result)) {
+      setBillingCustomerUnverified(true);
+      toastBillingCustomerUnverified(tLicensing);
+      return;
+    }
+    toast.error(result.error || fallback);
+  };
   const {
     tier,
     isMisconfigured,
@@ -237,6 +254,9 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         // Set scheduled changes
         if (scheduledChangesResult.success && scheduledChangesResult.data) {
           setScheduledChanges(scheduledChangesResult.data);
+        }
+        if (isBillingCustomerUnverified(scheduledChangesResult)) {
+          setBillingCustomerUnverified(true);
         }
 
       } catch (err) {
@@ -486,7 +506,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const preview = await getIntervalSwitchPreviewAction(targetInterval);
       if (!preview.success) {
-        toast.error(preview.error || t('messages.pricingPreviewFailed'));
+        toastBillingError(preview, t('messages.pricingPreviewFailed'));
         return;
       }
       setIntervalPreview(preview);
@@ -518,7 +538,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           setSubscriptionInfo(subResult.data);
         }
       } else {
-        toast.error(result.error || t('messages.intervalSwitchFailed'));
+        toastBillingError(result, t('messages.intervalSwitchFailed'));
       }
     } catch (error) {
       console.error('Error switching billing interval:', error);
@@ -541,7 +561,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowSoloProTrialConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.soloProTrialStartFailed'));
+        toastBillingError(result, t('messages.soloProTrialStartFailed'));
       }
     } catch (error) {
       console.error('Error starting Solo -> Pro trial:', error);
@@ -570,7 +590,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const preview = await getUpgradePreviewAction(targetTier);
       if (!preview.success) {
-        toast.error(preview.error || t('messages.upgradePricingFailed'));
+        toastBillingError(preview, t('messages.upgradePricingFailed'));
         return;
       }
       setUpgradeTargetTier(targetTier);
@@ -601,7 +621,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       const result = await startIapUpgradeAction(targetTier);
 
       if (!result.success) {
-        toast.error(result.error || t('messages.iapUpgradeStartFailed'));
+        toastBillingError(result, t('messages.iapUpgradeStartFailed'));
         return;
       }
 
@@ -675,7 +695,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowUpgradeConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.upgradeFailed'));
+        toastBillingError(result, t('messages.upgradeFailed'));
       }
     } catch (error) {
       console.error('Error upgrading plan:', error);
@@ -694,7 +714,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowDowngradeConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.downgradeFailed'));
+        toastBillingError(result, t('messages.downgradeFailed'));
       }
     } catch (error) {
       console.error('Error downgrading plan:', error);
@@ -708,7 +728,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const result = await purchaseAddOnAction(addOn);
       if (!result.success || !result.data) {
-        toast.error(result.error || `Failed to start ${ADD_ON_LABELS[addOn]} checkout`);
+        toastBillingError(result, `Failed to start ${ADD_ON_LABELS[addOn]} checkout`);
         return;
       }
 
@@ -786,6 +806,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
 
   return (
     <div className="space-y-6">
+      {billingCustomerUnverified && <BillingCustomerUnverifiedNotice />}
       {/* Apple IAP → Stripe transition banner */}
       {hasPendingIapTransition && iapContext?.iap?.expiresAt && (
         <Alert variant="info">
@@ -1273,7 +1294,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       )}
 
       {/* Co-managed IT sponsor pool. The editor asks the server whether the purchase surface is open
-          (kill switch, release flag, price id) and renders nothing when it is not, so ordinary
+          (kill switch, configured offer) and renders nothing when it is not, so ordinary
           account/subscription controls are unchanged. Not behind `admits`: a purchase is how the
           first entitlement comes to exist. */}
       <section id="account-co-managed" className="space-y-4 empty:hidden">
@@ -1399,6 +1420,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <p className="text-2xl font-bold text-blue-600">{licenseInfo?.available_licenses ?? t('licenseDetails.unlimited')}</p>
               </div>
             </div>
+            <ServicePrincipalUsageRow
+              hasPro={tier ? tierHasFeature(tier, TIER_FEATURES.SERVICE_PRINCIPALS) : false}
+              className="flex items-center justify-between border-t pt-3 text-sm"
+            />
           </div>
 
           {/* Pricing Info */}

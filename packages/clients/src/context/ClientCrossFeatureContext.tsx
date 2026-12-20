@@ -33,6 +33,21 @@ export interface ClientAssetsRenderProps {
   clientId: string;
 }
 
+export interface ClientAuditsRenderProps {
+  clientId: string;
+}
+
+export interface ClientServiceSummaryRenderProps {
+  clientId: string;
+  clientName: string;
+}
+
+export interface LocationEquipmentRenderProps {
+  locationId: string;
+  locationName?: string | null;
+  clientId: string;
+}
+
 export interface HourBlocksSectionRenderProps {
   clientId: string;
   currencyCode?: string;
@@ -61,6 +76,12 @@ export interface ClientTicketsRenderProps {
   initialStatuses?: any[];
   initialPriorities?: any[];
   initialCategories?: ITicketCategory[];
+  /**
+   * R9: the category list shows a standard category once across ITIL boards, so a ticket can carry
+   * another board's copy of a listed row. Maps that copy to the one in `initialCategories` so the
+   * row's label resolves instead of reading "Unknown Category".
+   */
+  initialCategoryAliases?: Readonly<Record<string, string>>;
   initialTags?: ITag[];
   initialUsers?: IUser[];
 }
@@ -78,6 +99,8 @@ export interface ContactTicketsRenderProps {
   initialStatuses?: any[];
   initialPriorities?: any[];
   initialCategories?: ITicketCategory[];
+  /** See `ClientTicketsRenderProps.initialCategoryAliases`. */
+  initialCategoryAliases?: Readonly<Record<string, string>>;
   initialTags?: ITag[];
   initialUsers?: IUser[];
 }
@@ -142,12 +165,11 @@ export interface ScheduleTeamsMeetingFromClientResult {
 
 /**
  * Feature slots the app-owned co-managed integration supplies once it has
- * resolved capability admission and client read authority. A null slots value
- * means "no feature UI" and the ordinary client renders.
+ * resolved capability admission and client read authority. The integration
+ * supplies the tab only; the client header carries no co-managed UI. A null
+ * slots value means "no feature UI" and the ordinary client renders.
  */
 export interface ClientCoManagedSlots {
-  /** Compact relationship state summary for the client header. */
-  summary: ReactNode;
   /** The stable `co-managed` entry registered in the client tab registry. */
   tab: TabContent;
 }
@@ -161,6 +183,8 @@ export interface ClientCoManagedIntegrationProps {
   relationshipId?: string | null;
   /** Opens a registered client tab in place without a server navigation. */
   onOpenTab?: (tabId: string) => void;
+  /** Optional server-seeded seat-trial recovery eligibility (skips mount-time client probe when provided). */
+  initialSeatTrialRecovery?: boolean | PromiseLike<boolean>;
   /** Render the client body with the current feature slots (or none). */
   children: (slots: ClientCoManagedSlots | null) => ReactNode;
 }
@@ -172,6 +196,38 @@ export interface ClientCrossFeatureCallbacks {
   getTicketFormOptions: () => Promise<TicketFormOptions>;
   renderSurveySummaryCard: (props: SurveySummaryRenderProps) => ReactNode;
   renderClientAssets: (props: ClientAssetsRenderProps) => ReactNode;
+  /**
+   * Optional: the client's site audits (the assets-owned list, pre-filtered to
+   * this client). Absent in AlgaDesk and in the quick view.
+   */
+  renderClientAudits?: (props: ClientAuditsRenderProps) => ReactNode;
+  /**
+   * Optional: held equipment for a client location (F060 / F061).
+   * Owned by `@alga-psa/assets`, which `@alga-psa/clients` must not depend on.
+   * Absent in AlgaDesk, quick view, and the client portal.
+   */
+  renderLocationEquipment?: (props: LocationEquipmentRenderProps) => ReactNode;
+  /**
+   * asset:read probe for the Audits tab. The tab is gated on the real
+   * permission, not merely on the callback being supplied, so a user without
+   * asset:read never opens it onto a refusal — and the Install base tile's
+   * "Site audits" link, which keys off the tab existing, hides with it.
+   */
+  hasClientAuditsAccess?: () => Promise<boolean>;
+  /**
+   * Optional: the client service summary report, pre-filtered to this client.
+   * Owned by the reporting package via the composition layer. Absent in
+   * AlgaDesk and in the quick view.
+   */
+  renderClientServiceSummary?: (props: ClientServiceSummaryRenderProps) => ReactNode;
+  /**
+   * Access probe for the Service summary tab: internal user, reports:read,
+   * the tenant's tier, and this client being inside the viewer's client scope.
+   * Asking the server (rather than inferring it from the renderer being
+   * supplied) keeps a portfolio-restricted user from opening a tab onto a
+   * refusal for a client they may not read.
+   */
+  hasClientServiceSummaryAccess?: (clientId: string) => Promise<boolean>;
   /**
    * Optional: client-level software inventory (aggregate across the client's assets).
    * Owned by the assets package, which the clients package must not depend on.
@@ -213,6 +269,11 @@ export interface ClientCrossFeatureCallbacks {
    * ordinary client renders with no feature slots.
    */
   renderClientCoManagedIntegration?: RenderClientCoManagedIntegration;
+  /**
+   * Optional: Enterprise marketplace attributed subscriptions & shared-pool
+   * allocations panel (`marketplace-subscriptions` flag, Pro/EE only). Absent in CE/AlgaDesk.
+   */
+  renderClientMarketplaceAllocations?: (props: { clientId: string }) => ReactNode;
 }
 
 const ClientCrossFeatureContext = createContext<ClientCrossFeatureCallbacks | null>(null);

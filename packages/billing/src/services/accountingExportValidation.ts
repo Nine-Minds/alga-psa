@@ -9,6 +9,11 @@ import type {
   AccountingExportServicePeriodSource
 } from '@alga-psa/types';
 import { normalizeAccountingExportCalendarDate } from './accountingExportDateUtils';
+import {
+  normalizeAndSortAccountingExportRecurringPeriods,
+  projectAccountingExportRecurringPeriods,
+  type AccountingExportRecurringPeriodInput
+} from './accountingExportServicePeriods';
 import { AUTOMATIC_DISCOUNT_MAPPING_ID, DISCOUNT_MAPPING_ENTITY_TYPE } from '@alga-psa/types';
 
 /** Adapter lookup for provider-specific rules; AccountingAdapterRegistry satisfies it. */
@@ -60,7 +65,6 @@ type ClientProjection = {
   tenant: string;
   client_id: string;
   client_name?: string | null;
-  payment_terms?: string | null;
 };
 
 type ServiceProjection = {
@@ -241,15 +245,18 @@ export class AccountingExportValidation {
             .whereIn('item_id', Array.from(chargeIds))
             .orderBy('service_period_start', 'asc')
         : [];
-    const canonicalPeriodsByChargeId = new Map<string, NormalizedRecurringPeriod[]>();
+    const detailRowsByChargeId = new Map<string, Array<(typeof chargeDetailRows)[number]>>();
     for (const detailRow of chargeDetailRows) {
-      const normalized = normalizeRecurringPeriod(detailRow);
-      if (!normalized.service_period_start && !normalized.service_period_end) {
-        continue;
+      const existing = detailRowsByChargeId.get(detailRow.item_id) ?? [];
+      existing.push(detailRow);
+      detailRowsByChargeId.set(detailRow.item_id, existing);
+    }
+    const canonicalPeriodsByChargeId = new Map<string, NormalizedRecurringPeriod[]>();
+    for (const [itemId, detailRows] of detailRowsByChargeId) {
+      const projected = projectAccountingExportRecurringPeriods(detailRows);
+      if (projected.length > 0) {
+        canonicalPeriodsByChargeId.set(itemId, projected);
       }
-      const existing = canonicalPeriodsByChargeId.get(detailRow.item_id) ?? [];
-      existing.push(normalized);
-      canonicalPeriodsByChargeId.set(detailRow.item_id, existing);
     }
 
     const invoices =
@@ -291,7 +298,7 @@ export class AccountingExportValidation {
     const clients =
       clientIds.size > 0
         ? await db.table<ClientProjection>('clients')
-            .select('client_id', 'client_name', 'payment_terms')
+            .select('client_id', 'client_name')
             .whereIn('client_id', Array.from(clientIds))
         : [];
     const clientsById = new Map(clients.map((row) => [row.client_id, row]));
@@ -392,8 +399,6 @@ export class AccountingExportValidation {
     const missingTaxRegions = new Set<string>();
     const invalidTaxRegions = new Set<string>();
     const taxMappingByRegion = new Map<string, MappingResolution | null>();
-    const checkedPaymentTerms = new Set<string>();
-    const missingPaymentTerms = new Set<string>();
     const missingClientRefs = new Set<string>();
     const checkedServiceMappings = new Set<string>();
     const missingServiceMappings = new Set<string>();
@@ -690,38 +695,6 @@ export class AccountingExportValidation {
             });
             missingClientRefs.add(invoice.invoice_id);
           }
-          continue;
-        }
-
-        const client = clientsById.get(clientRef);
-        if (client?.payment_terms) {
-          const paymentKey = `${client.payment_terms}:${batch.target_realm ?? 'default'}`;
-          if (!checkedPaymentTerms.has(paymentKey)) {
-            const termMapping = await resolver.resolvePaymentTermMapping({
-              tenantId: tenant,
-              adapterType,
-              paymentTermId: client.payment_terms,
-              targetRealm: batch.target_realm
-            });
-            if (!termMapping && !missingPaymentTerms.has(paymentKey)) {
-              const lineId = firstLineByInvoice.get(invoice.invoice_id);
-              const line = lineId ? lineById.get(lineId) : null;
-              if (lineId) {
-                await repo.addError({
-                  batch_id: batchId,
-                  line_id: lineId,
-                  code: 'missing_payment_term_mapping',
-                  message: `No payment term mapping for ${client.payment_terms}`,
-                  metadata: mergeErrorMetadata(line, {
-                    client_id: clientRef,
-                    payment_terms: client.payment_terms
-                  })
-                });
-              }
-              missingPaymentTerms.add(paymentKey);
-            }
-            checkedPaymentTerms.add(paymentKey);
-          }
         }
       }
     }
@@ -739,21 +712,6 @@ function normalizeIsoString(value: unknown): string | null {
   return normalizeAccountingExportCalendarDate(value) ?? null;
 }
 
-function normalizeRecurringPeriod(input: {
-  service_period_start?: unknown;
-  service_period_end?: unknown;
-  billing_timing?: unknown;
-}): NormalizedRecurringPeriod {
-  return {
-    service_period_start: normalizeIsoString(input.service_period_start),
-    service_period_end: normalizeIsoString(input.service_period_end),
-    billing_timing:
-      input.billing_timing === 'advance' || input.billing_timing === 'arrears'
-        ? input.billing_timing
-        : null
-  };
-}
-
 function normalizeExportLinePeriods(
   payload: { recurring_detail_periods?: unknown } | null | undefined
 ): NormalizedRecurringPeriod[] {
@@ -761,10 +719,9 @@ function normalizeExportLinePeriods(
     return [];
   }
 
-  return payload.recurring_detail_periods
-    .map((period) => normalizeRecurringPeriod((period ?? {}) as Record<string, unknown>))
-    .filter((period) => period.service_period_start || period.service_period_end)
-    .sort(compareRecurringPeriods);
+  return normalizeAndSortAccountingExportRecurringPeriods(
+    payload.recurring_detail_periods as AccountingExportRecurringPeriodInput[]
+  );
 }
 
 function normalizeExportLineServicePeriodSource(
@@ -800,16 +757,4 @@ function areRecurringPeriodsEqual(
   }
 
   return true;
-}
-
-function compareRecurringPeriods(left: NormalizedRecurringPeriod, right: NormalizedRecurringPeriod): number {
-  if (left.service_period_start !== right.service_period_start) {
-    return String(left.service_period_start ?? '').localeCompare(String(right.service_period_start ?? ''));
-  }
-
-  if (left.service_period_end !== right.service_period_end) {
-    return String(left.service_period_end ?? '').localeCompare(String(right.service_period_end ?? ''));
-  }
-
-  return String(left.billing_timing ?? '').localeCompare(String(right.billing_timing ?? ''));
 }

@@ -8,31 +8,33 @@ import { ITag } from '@alga-psa/types';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import { getProjectTreeData, getProjectDetails } from '../actions/projectActions';
+import { getProjectDetails } from '../actions/projectActions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
-import { getServices } from '@alga-psa/projects/actions/serviceCatalogActions';
-import { timeEntryServiceChoices } from '@alga-psa/core';
+import { loadServiceOptions } from '@alga-psa/projects/lib/serviceOptions';
+import { projectScreenOffers } from '../lib/projectSurface';
+import { generateUUID, timeEntryServiceChoices } from '@alga-psa/core';
 import { IService } from '@alga-psa/types';
 import {
   updateTaskWithChecklist,
   addTaskToPhase,
-  getTaskChecklistItems,
   moveTaskToPhase,
   deleteTask,
   addTaskResourcesAction,
   removeTaskResourceAction,
-  getTaskResourcesAction,
   assignTeamToProjectTask,
   removeTeamFromProjectTask,
   addTicketLinkAction,
+  setTicketLinkBillingAction,
+  deleteTaskTicketLinkAction,
   deleteTaskTicketLinksByTicketIdAction,
   duplicateTaskToPhase,
   getTaskDependencies,
   addTaskDependency,
+  removeTaskDependency,
   getEffectiveTaskService
 } from '../actions/projectTaskActions';
 import { getCurrentUser, getUserAvatarUrlsBatchAction, searchUsersForMentions } from '@alga-psa/user-composition/actions';
-import { findTagsByEntityId, createTagsForEntity, isTagActionError } from '@alga-psa/tags/actions';
+import { findTagsByEntityId, createTagsForEntity, deleteTag, isTagActionError } from '@alga-psa/tags/actions';
 import { QuickAddTagPicker, TagManager } from '@alga-psa/tags/components';
 import type { PendingTag } from '@alga-psa/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -57,7 +59,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { TaskTypeSelector } from './TaskTypeSelector';
-import { getTaskTypes } from '../actions/projectTaskActions';
+import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import { ITaskType } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import TaskTicketLinks, { TaskTicketLinksRef } from './TaskTicketLinks';
@@ -70,6 +72,8 @@ import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import TreeSelect, { TreeSelectOption, TreeSelectPath } from '@alga-psa/ui/components/TreeSelect';
 import { useTicketIntegration } from '../context/TicketIntegrationContext';
 import { useProjectBillingIntegration } from '../context/ProjectBillingIntegrationContext';
+import { useProjectDataSource } from '../context/ProjectDataSourceContext';
+import { computeTaskEditChanges, refusedFieldLabels, taskEditSignature } from '../lib/taskEditChanges';
 import { useProjectEffortIntegration } from '../context/ProjectEffortIntegrationContext';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useDrawer } from '@alga-psa/ui';
@@ -90,6 +94,7 @@ import {
 } from '../lib/taskRichText';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { useTaskDescriptionUploadSession } from './useTaskDescriptionUploadSession';
 import checklistDnd from './ChecklistDragDrop.module.css';
 
 type ProjectTreeTypes = 'project' | 'phase' | 'status';
@@ -128,6 +133,16 @@ interface TaskFormProps {
 // project tree effect that is keyed on this prop.
 const NO_PROJECT_TREE_DATA: any[] = [];
 
+// Set by the frozen branch of fieldGate. Rich/custom controls (which a disabled fieldset cannot
+// stop, e.g. contenteditable) read it via useFieldFrozen() and render themselves non-interactive.
+const FrozenFieldContext = React.createContext(false);
+const useFieldFrozen = (): boolean => React.useContext(FrozenFieldContext);
+
+function GatedTextEditor(props: React.ComponentProps<typeof TextEditor>): React.JSX.Element {
+  const frozenField = useFieldFrozen();
+  return <TextEditor {...props} editable={!frozenField && props.editable !== false} uploadFile={frozenField ? undefined : props.uploadFile} />;
+}
+
 export default function TaskForm({
   task,
   phase,
@@ -153,6 +168,27 @@ export default function TaskForm({
   const { formatDate } = useFormatters();
   const billingIntegration = useProjectBillingIntegration();
   const effortIntegration = useProjectEffortIntegration();
+  const projectSource = useProjectDataSource();
+  const taskTypeLabel = useTaskTypeLabel();
+  const screen = projectSource.screen;
+  // Non-native sources never fall through to the native tenant-bound actions below.
+  const sharedMode = projectSource.kind !== 'native';
+  // The service catalog is commercial data. A screen that closes it (a seat technician's) neither loads it nor asks
+  // for the service a task inherits; the service field is hidden by the same screen, so nothing renders from it.
+  const offersServiceCatalog = projectScreenOffers(screen, 'service_catalog');
+  const frozen = (field: string) => screen.frozenFields.includes(field) || screen.readOnly;
+  const hidden = (field: string) => screen.hiddenFields.includes(field);
+  // Hidden fields render nothing; frozen ones render but cannot be operated (fieldset disables native controls, pointer-events covers editors/pickers).
+  const fieldGate = (field: string, node: React.ReactNode): React.ReactNode =>
+    hidden(field) ? null : frozen(field) ? (
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0 opacity-70 pointer-events-none" data-frozen-field={field}>
+        <FrozenFieldContext.Provider value={true}>{node}</FrozenFieldContext.Provider>
+      </fieldset>
+    ) : node;
+  const [refusedFields, setRefusedFields] = useState<string[] | null>(null);
+  const [conflictTask, setConflictTask] = useState<IProjectTask | null | undefined>(undefined);
+  const [editError, setEditError] = useState<string | null>(null);
+  const editOperationRef = useRef<{ signature: string; operationId: string } | null>(null);
   const { createDocumentAssociations, deleteDocument, removeDocumentAssociations } = useDocumentsCrossFeature();
   const dependenciesRef = useRef<TaskDependenciesRef>(null);
   const ticketLinksRef = useRef<TaskTicketLinksRef>(null);
@@ -171,6 +207,37 @@ export default function TaskForm({
   const [projectTreeOptions, setProjectTreeOptions] = useState<Array<TreeSelectOption<'project' | 'phase' | 'status'>>>([]);
   const [selectedPhaseId, setSelectedPhaseId] = useState<string>(phase.phase_id);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [isFinalizingDelete, setIsFinalizingDelete] = useState(false);
+  const [isFinalizingCancel, setIsFinalizingCancel] = useState(false);
+  const descriptionUploads = useTaskDescriptionUploadSession(
+    phase.phase_id, task?.task_id, currentUserId,
+    !screen.readOnly && !frozen('description') && !screen.hiddenFields.includes('description'),
+    onClose,
+  );
+  const liveDescription = () => serializeTaskDescriptions(
+    (blockNoteEditorRef.current?.document as PartialBlock[] | undefined) ?? descriptionContent,
+  );
+  const committedTaskRef = useRef<IProjectTask | null>(null);
+  // Keep completed post-create work across reconciliation and linking retries.
+  const completedCreateWork = useRef(new Map<string, unknown>());
+  const finishCreateWork = async <T,>(key: string, work: () => Promise<T>): Promise<T> => {
+    if (completedCreateWork.current.has(key)) return completedCreateWork.current.get(key) as T;
+    const result = await work();
+    if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
+    completedCreateWork.current.set(key, result);
+    return result;
+  };
+  const recoverDescriptionSave = async () => {
+    const committedId = committedTaskRef.current?.task_id ?? await descriptionUploads.committedTaskId();
+    if (!committedId) return null;
+    const saved = await projectSource.tasks.get(committedId);
+    if (!saved || isReturnedActionError(saved)) throw new Error('Could not reload the saved task. Please retry.');
+    committedTaskRef.current = saved;
+    // Recovery identifies the task; the normal submission path still saves the
+    // latest fields and completes pending links, resources, dependencies and tags.
+    return saved;
+  };
   const [checklistItems, setChecklistItems] = useState<Omit<ITaskChecklistItem, 'tenant'>[]>(task?.checklist_items || []);
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
   const [assignedUser, setAssignedUser] = useState<string | null>(task?.assigned_to ?? prefillData?.assigned_to ?? null);
@@ -400,6 +467,17 @@ export default function TaskForm({
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
+        if (sharedMode) {
+          // Shared source: only the type list comes through the seam; everything else is tenant-bound.
+          const types = await projectSource.options.types();
+          if (isReturnedActionError(types)) {
+            toast.error(getErrorMessage(types));
+          } else {
+            setTaskTypes(types);
+          }
+          return;
+        }
+
         const user = await getCurrentUser();
         if (user) {
           setCurrentUserId(user.user_id);
@@ -410,7 +488,7 @@ export default function TaskForm({
         setPriorities(allPriorities);
 
         // Fetch task types
-        const types = await getTaskTypes();
+        const types = await projectSource.options.types();
         if (isReturnedActionError(types)) {
           toast.error(getErrorMessage(types));
         } else {
@@ -418,8 +496,7 @@ export default function TaskForm({
         }
 
         // Fetch services for time entry prefill
-        const servicesResponse = await getServices(1, 999);
-        setAvailableServices(servicesResponse.services);
+        if (offersServiceCatalog) setAvailableServices(await loadServiceOptions());
 
         // Fetch all tasks in the project
         if (phase.project_id) {
@@ -438,9 +515,11 @@ export default function TaskForm({
         if (task?.task_id) {
           // Phase/project service default, so the picker can say what a blank
           // task-level service will fall back to.
-          const effectiveService = await getEffectiveTaskService(task.task_id);
-          if (!isReturnedActionError(effectiveService)) {
-            setApplicableInheritedService(applicableServiceDefault(effectiveService.inherited));
+          if (offersServiceCatalog) {
+            const effectiveService = await getEffectiveTaskService(task.task_id);
+            if (!isReturnedActionError(effectiveService)) {
+              setApplicableInheritedService(applicableServiceDefault(effectiveService.inherited));
+            }
           }
 
           // Use checklist items and resources from the task object if they exist
@@ -450,7 +529,7 @@ export default function TaskForm({
           } else {
             // Only fetch if not available on the task object
             console.log('Fetching checklist items from API');
-            const existingChecklistItems = await getTaskChecklistItems(task.task_id);
+            const existingChecklistItems = await projectSource.tasks.checklist(task.task_id);
             if (isReturnedActionError(existingChecklistItems)) {
               toast.error(getErrorMessage(existingChecklistItems));
             } else {
@@ -459,7 +538,7 @@ export default function TaskForm({
           }
 
           // Always fetch resources to ensure we have the latest data
-          const resources = await getTaskResourcesAction(task.task_id);
+          const resources = await projectSource.tasks.resources(task.task_id);
           if (isReturnedActionError(resources)) {
             toast.error(getErrorMessage(resources));
           } else {
@@ -481,9 +560,10 @@ export default function TaskForm({
       }
     };
     fetchInitialData();
-  }, [task?.task_id]);
+  }, [task?.task_id, sharedMode, projectSource, offersServiceCatalog]);
 
   useEffect(() => {
+    if (sharedMode) return;
     const loadTeams = async () => {
       try {
         const fetchedTeams = await getTeams();
@@ -501,6 +581,7 @@ export default function TaskForm({
 
   // Fetch team avatar URL when assigned team changes
   useEffect(() => {
+    if (sharedMode) return;
     if (!assignedTeamId) {
       setTeamAvatarUrl(null);
       return;
@@ -517,7 +598,7 @@ export default function TaskForm({
         }
       })
       .catch(() => setTeamAvatarUrl(null));
-  }, [assignedTeamId, teams]);
+  }, [assignedTeamId, teams, sharedMode]);
 
   const teamMembersOnTask = useMemo(() => {
     return taskResources.filter(r => r.role === 'team_member');
@@ -526,6 +607,7 @@ export default function TaskForm({
   // Separate effect for loading task dependencies
   useEffect(() => {
     const loadDependencies = async () => {
+      if (sharedMode) return;
       if (task?.task_id && mode === 'edit') {
         try {
           console.log('Fetching task dependencies from API');
@@ -545,11 +627,17 @@ export default function TaskForm({
     };
 
     loadDependencies();
-  }, [task?.task_id, mode]);
+  }, [task?.task_id, mode, sharedMode]);
 
   // Use provided projectTreeData if available, otherwise fetch it
   useEffect(() => {
+    // The tree fetch outlives a fast unmount (and, under vitest, the jsdom
+    // window itself), so a late resolution must not reach setState.
+    let cancelled = false;
+
     const fetchProjectsData = async () => {
+      // Shared mode hides Move-to/Duplicate-to, so the tree is never needed (the shared seam has none to give).
+      if (screen.hidePhaseMoves) return;
       if (mode === 'edit') {
         if (projectTreeData && projectTreeData.length > 0) {
           // Use the provided project tree data
@@ -557,7 +645,8 @@ export default function TaskForm({
         } else {
           // Fall back to fetching the data if not provided
           try {
-            const treeData = await getProjectTreeData();
+            const treeData = await projectSource.options.tree();
+            if (cancelled) return;
             if (isActionPermissionError(treeData)) {
               handleError(treeData.permissionError);
               setProjectTreeOptions([]);
@@ -569,6 +658,7 @@ export default function TaskForm({
               setProjectTreeOptions([]);
             }
           } catch (error) {
+            if (cancelled) return;
             handleError(error, t('taskForm.loadProjectDataFailed', 'Error loading project data. Please try again.'));
             setProjectTreeOptions([]);
           }
@@ -577,7 +667,10 @@ export default function TaskForm({
     };
 
     fetchProjectsData();
-  }, [mode, projectTreeData, t]);
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, projectTreeData, t, projectSource, screen.hidePhaseMoves]);
 
   const handleTreeSelectChange = async (
     value: string,
@@ -678,12 +771,15 @@ export default function TaskForm({
   };
 
   const handleMoveConfirm = async () => {
-    if (!task) return;
-
+    if (!task || isFinalizingCancel || isFinalizingDelete || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
+      const recoveredTask = await recoverDescriptionSave();
       // For cross-project moves, let moveTaskToPhase handle status mapping
-      const movedTask = await moveTaskToPhase(
+      const movedTask = recoveredTask?.phase_id === selectedPhaseId && (isCrossProjectMove || recoveredTask.project_status_mapping_id === selectedStatusId)
+        ? recoveredTask
+        : await moveTaskToPhase(
         task.task_id,
         selectedPhaseId,
         isCrossProjectMove ? undefined : selectedStatusId // Only pass status ID for same-project moves
@@ -693,6 +789,7 @@ export default function TaskForm({
         return;
       }
 
+      if (!movedTask) throw new Error('Task move failed. Please retry.');
       if (movedTask) {
         // For cross-project moves, use the status mapping that moveTaskToPhase determined
         // Update our local state to match the new status
@@ -703,7 +800,7 @@ export default function TaskForm({
         // Update task with all fields preserved
         const taskData: Partial<IProjectTask> = {
           task_name: taskName,
-          ...serializeTaskDescriptions(descriptionContent),
+          ...liveDescription(),
           assigned_to: assignedUser || null,
           assigned_team_id: assignedTeamId || null,
           estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
@@ -714,11 +811,14 @@ export default function TaskForm({
           project_status_mapping_id: movedTask.project_status_mapping_id, // Always use the mapping from moveTaskToPhase
           task_type_key: selectedTaskType
         };
-        const updatedTask = await updateTaskWithChecklist(movedTask.task_id, taskData);
+        const updatedTask = await updateTaskWithChecklist(movedTask.task_id, taskData, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(updatedTask)) {
           toast.error(getErrorMessage(updatedTask));
           return;
         }
+        if (!updatedTask) throw new Error('Task save failed. Please retry.');
+        descriptionUploads.recordSavedTask(updatedTask.task_id);
+        await descriptionUploads.reconcileSaved();
         onSubmit(updatedTask);
       }
 
@@ -727,12 +827,14 @@ export default function TaskForm({
     } catch (error) {
       handleError(error, taskFormT('moveFailed', 'Failed to move task'));
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
       setShowMoveConfirmation(false);
     }
   };
 
   const performTeamAssign = async (teamId: string) => {
+    if (sharedMode) return;
     setAssignedTeamId(teamId);
     const team = teams.find(t => t.team_id === teamId);
     const leadId = team?.manager_id || team?.members?.find(member => member.role === 'lead')?.user_id || null;
@@ -749,7 +851,7 @@ export default function TaskForm({
           toast.error(getErrorMessage(assignResult));
           return;
         }
-        const resources = await getTaskResourcesAction(task.task_id);
+        const resources = await projectSource.tasks.resources(task.task_id);
         if (isReturnedActionError(resources)) {
           toast.error(getErrorMessage(resources));
           return;
@@ -801,6 +903,7 @@ export default function TaskForm({
     mode: 'remove_all' | 'keep_all' | 'selective',
     keepUserIds?: string[]
   ) => {
+    if (sharedMode) return;
     // 'remove_all' takes the team's lead off the task too, so mirror the server
     // and clear the primary agent when it's that lead.
     const removedTeam = teams.find(t => t.team_id === assignedTeamId);
@@ -826,7 +929,7 @@ export default function TaskForm({
       }
       setAssignedTeamId(null);
       if (shouldClearPrimary) setAssignedUser(null);
-      const resources = await getTaskResourcesAction(task.task_id);
+      const resources = await projectSource.tasks.resources(task.task_id);
       if (isReturnedActionError(resources)) {
         toast.error(getErrorMessage(resources));
         return;
@@ -890,13 +993,89 @@ export default function TaskForm({
   };
 
   const performSubmit = async () => {
+    // A read-only screen offers no write; Enter in a field must not reach the native submit path either.
+    if (screen.readOnly || isFinalizingCancel || isFinalizingDelete || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
 
     try {
+      const recoveredTask = await recoverDescriptionSave();
       let resultTask: IProjectTask | null = null;
 
       // Convert empty string to null for database
       const finalAssignedTo = !assignedUser || assignedUser === '' ? null : assignedUser;
+
+      if (mode === 'create' && (screen.hideCreate || screen.readOnly)) return;
+
+      if (mode === 'edit' && task?.task_id && screen.admittedTaskEdit) {
+        // Admitted edit: the data source decides what is saved. confirmBeforeSave is a native concern and is skipped.
+        setRefusedFields(null);
+        setConflictTask(undefined);
+        setEditError(null);
+
+        const liveBlocks = (blockNoteEditorRef.current?.document as PartialBlock[] | undefined) ?? descriptionContent;
+        const descriptionSerialized = isTaskRichTextEmpty(liveBlocks) ? '' : serializeTaskRichTextContent(liveBlocks);
+        const loadedDescriptionSerialized = initialDescriptionSerializedRef.current
+          ?? (!(task.description_rich_text ?? task.description)
+            ? ''
+            : serializeTaskRichTextContent(parseTaskRichTextContent(task.description_rich_text ?? task.description)));
+        const checklistModified =
+          checklistItems.length !== (task.checklist_items?.length ?? 0) ||
+          checklistItems.some((item, i) => {
+            const original = task.checklist_items?.[i];
+            return !original || item.item_name !== original.item_name || item.completed !== original.completed;
+          });
+
+        const changes = computeTaskEditChanges(task, {
+          taskName,
+          descriptionSerialized,
+          loadedDescriptionSerialized,
+          statusId: selectedStatusId,
+          phaseId: selectedPhaseId,
+          assignedTo: finalAssignedTo,
+          assignedTeamId,
+          estimatedHours,
+          startDate,
+          dueDate,
+          priorityId: selectedPriorityId,
+          taskTypeKey: selectedTaskType,
+          serviceId: selectedServiceId,
+          checklistItems,
+          checklistModified,
+          // Native-loaded collections are not loaded in an admitted edit; they are only sent when this form loaded them.
+          resources: resourcesLoaded && taskResources.length !== initialTaskResources.length ? taskResources : undefined,
+          tags: undefined,
+          dependencies: undefined,
+          ticketLinks: undefined,
+        });
+
+        const signature = taskEditSignature(task.task_id, changes);
+        if (editOperationRef.current?.signature !== signature) {
+          editOperationRef.current = { signature, operationId: generateUUID() };
+        }
+        const operationId = editOperationRef.current.operationId;
+
+        const result = await projectSource.editTask({ taskId: task.task_id, changes, operationId });
+        if (result.ok) {
+          editOperationRef.current = null;
+          onSubmit(result.task ?? ({ ...task, ...changes } as unknown as IProjectTask));
+          onClose();
+          return;
+        }
+        if (result.code === 'refused') {
+          setRefusedFields(result.refusedFields);
+        } else if (result.code === 'conflict') {
+          setConflictTask(result.task ?? null);
+        } else {
+          const message = result.message
+            ?? (result.code === 'not_found'
+              ? taskFormT('editNotFound', 'This task is no longer available.')
+              : taskFormT('editFailed', 'The task could not be saved. Please try again.'));
+          setEditError(message);
+          toast.error(message);
+        }
+        return;
+      }
 
       if (mode === 'edit' && task?.task_id && confirmBeforeSave) {
         const proceed = await confirmBeforeSave(task.task_id, {
@@ -939,7 +1118,7 @@ export default function TaskForm({
         // Always update the task data (whether moved or not)
         const taskData: Partial<IProjectTask> = {
           task_name: taskName,
-          ...serializeTaskDescriptions(descriptionContent),
+          ...liveDescription(),
           assigned_to: finalAssignedTo,
           assigned_team_id: assignedTeamId || null,
           estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
@@ -952,11 +1131,14 @@ export default function TaskForm({
           order_key: task.order_key, // Always preserve the original order_key
           service_id: selectedServiceId
         };
-        resultTask = await updateTaskWithChecklist(taskToUpdate.task_id, taskData);
+        resultTask = await updateTaskWithChecklist(taskToUpdate.task_id, taskData, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(resultTask)) {
           toast.error(getErrorMessage(resultTask));
           return;
         }
+
+        if (!resultTask) throw new Error('Task save failed. Please retry.');
+        descriptionUploads.recordSavedTask(resultTask.task_id);
 
         // Save any temporarily stored additional agents (added while task had no primary agent)
         if (tempTaskResources.length > 0) {
@@ -970,6 +1152,7 @@ export default function TaskForm({
           }
         }
 
+        await descriptionUploads.reconcileSaved();
         onSubmit(resultTask);
         onClose();
       } else {
@@ -978,7 +1161,7 @@ export default function TaskForm({
           task_name: taskName,
           project_status_mapping_id: selectedStatusId,
           wbs_code: `${phase.wbs_code}.0`,
-          ...serializeTaskDescriptions(descriptionContent),
+          ...liveDescription(),
           assigned_to: finalAssignedTo,
           assigned_team_id: assignedTeamId || null,
           estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
@@ -991,32 +1174,75 @@ export default function TaskForm({
         };
 
         // Create the task first
-        resultTask = await addTaskToPhase(phase.phase_id, taskData, checklistItems);
+        resultTask = recoveredTask
+          ? await updateTaskWithChecklist(recoveredTask.task_id, { ...taskData, wbs_code: recoveredTask.wbs_code, checklist_items: checklistItems }, ...descriptionUploads.saveArgs())
+          : await addTaskToPhase(phase.phase_id, taskData, checklistItems, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(resultTask)) {
           toast.error(getErrorMessage(resultTask));
           return;
         }
 
+        if (!resultTask) throw new Error('Task save failed. Please retry.');
+        descriptionUploads.recordSavedTask(resultTask.task_id);
         if (resultTask) {
+          committedTaskRef.current = resultTask;
+          const createdTaskId = resultTask.task_id;
           let linkingFailed = false;
           try {
-            if (assignedTeamId) {
-              const assignResult = await assignTeamToProjectTask(resultTask.task_id, assignedTeamId);
+            // Reconcile persisted team state, including removal or a response
+            // lost after assignment. The task model does not write this field.
+            if (recoveredTask?.assigned_team_id && recoveredTask.assigned_team_id !== assignedTeamId) {
+              // Keep people here: the latest primary was saved above and the
+              // resource reconciliation below applies the current agent list.
+              const removeResult = await removeTeamFromProjectTask(createdTaskId, { mode: 'keep_all' });
+              if (isReturnedActionError(removeResult)) throw new Error(getErrorMessage(removeResult));
+            }
+            if (assignedTeamId && (!recoveredTask || recoveredTask.assigned_team_id !== assignedTeamId)) {
+              const assignResult = await assignTeamToProjectTask(createdTaskId, assignedTeamId);
               if (isReturnedActionError(assignResult)) {
                 throw new Error(getErrorMessage(assignResult));
               }
             }
-            // Add task resources
-            if (tempTaskResources.length > 0) {
-              const resourceResult = await addTaskResourcesAction(resultTask.task_id, tempTaskResources.map(r => r.additional_user_id));
+            resultTask = { ...resultTask, assigned_team_id: assignedTeamId };
+            committedTaskRef.current = resultTask;
+            // Retry against persisted assignments: an earlier save may have
+            // added agents before reconciliation or its response failed.
+            const savedResources = recoveredTask ? await projectSource.tasks.resources(createdTaskId) : [];
+            if (isReturnedActionError(savedResources)) throw new Error(getErrorMessage(savedResources));
+            const desiredAgentIds = tempTaskResources.map(r => r.additional_user_id);
+            for (const resource of savedResources) {
+              if (!desiredAgentIds.includes(resource.additional_user_id)) {
+                const result = await removeTaskResourceAction(resource.assignment_id);
+                if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
+              }
+            }
+            const missingAgentIds = desiredAgentIds.filter(id => !savedResources.some(r => r.additional_user_id === id));
+            if (missingAgentIds.length > 0) {
+              const resourceResult = await addTaskResourcesAction(createdTaskId, missingAgentIds);
               if (isReturnedActionError(resourceResult)) {
                 throw new Error(getErrorMessage(resourceResult));
               }
             }
 
-            // Add ticket links using the actual task ID and phase ID
+            // A prior attempt may have committed links before a later failure.
+            // Read persisted links on retry so billing edits, removals and lost
+            // action responses are reconciled against the latest form state.
+            const savedLinks = recoveredTask ? await projectSource.tasks.ticketLinks(createdTaskId) : [];
+            if (isReturnedActionError(savedLinks)) throw new Error(getErrorMessage(savedLinks));
+            for (const savedLink of savedLinks) {
+              if (!pendingTicketLinks.some(link => link.ticket_id === savedLink.ticket_id)) {
+                const result = await deleteTaskTicketLinkAction(savedLink.link_id);
+                if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
+              }
+            }
             for (const link of pendingTicketLinks) {
-              const linkResult = await addTicketLinkAction(phase.project_id, resultTask.task_id, link.ticket_id, phase.phase_id, link.bill_under_project ?? true);
+              const savedLink = savedLinks.find(saved => saved.ticket_id === link.ticket_id);
+              const billUnderProject = link.bill_under_project ?? true;
+              const linkResult = savedLink
+                ? (savedLink.bill_under_project ?? true) !== billUnderProject
+                  ? await setTicketLinkBillingAction(savedLink.link_id, billUnderProject)
+                  : undefined
+                : await addTicketLinkAction(phase.project_id, createdTaskId, link.ticket_id, phase.phase_id, billUnderProject);
               if (isReturnedActionError(linkResult)) {
                 throw new Error(getErrorMessage(linkResult));
               }
@@ -1025,15 +1251,31 @@ export default function TaskForm({
             // Create document associations for pending documents
             if (pendingDocuments.length > 0) {
               const documentIds = pendingDocuments.map(d => d.document_id);
-              await createDocumentAssociations(resultTask.task_id, 'project_task', documentIds);
+              await finishCreateWork(`documents:${documentIds.slice().sort().join(',')}`, () => createDocumentAssociations(createdTaskId, 'project_task', documentIds));
+              setPendingDocuments([]);
             }
 
-            // Save pending dependencies
-            // Always pass new task as predecessor — addTaskDependency handles the swap for 'blocked_by'
+            // Reconcile against persisted dependencies on retry, including adds
+            // or removals whose responses were lost after committing.
             if (dependenciesRef.current) {
               const pendingDeps = dependenciesRef.current.getPendingDependencies();
+              const savedDeps = recoveredTask ? await getTaskDependencies(createdTaskId) : { predecessors: [], successors: [] };
+              if (isReturnedActionError(savedDeps)) throw new Error(getErrorMessage(savedDeps));
+              const persistedDeps = [...savedDeps.predecessors, ...savedDeps.successors];
+              const matchesDependency = (saved: IProjectTaskDependency, pending: typeof pendingDeps[number]) =>
+                saved.predecessor_task_id === (pending.dependencyType === 'blocked_by' ? pending.targetTaskId : createdTaskId)
+                && saved.successor_task_id === (pending.dependencyType === 'blocked_by' ? createdTaskId : pending.targetTaskId)
+                && saved.dependency_type === (pending.dependencyType === 'blocked_by' ? 'blocks' : pending.dependencyType);
+              for (const saved of persistedDeps) {
+                if (!pendingDeps.some(dep => matchesDependency(saved, dep))) {
+                  const removalResult = await removeTaskDependency(saved.dependency_id);
+                  if (isReturnedActionError(removalResult)) throw new Error(getErrorMessage(removalResult));
+                }
+              }
               for (const dep of pendingDeps) {
-                const dependencyResult = await addTaskDependency(resultTask.task_id, dep.targetTaskId, dep.dependencyType, 0, undefined);
+                if (persistedDeps.some(saved => matchesDependency(saved, dep))) continue;
+                // The action normalizes 'blocked_by' by swapping the tasks.
+                const dependencyResult = await addTaskDependency(createdTaskId, dep.targetTaskId, dep.dependencyType, 0, undefined);
                 if (isReturnedActionError(dependencyResult)) {
                   throw new Error(getErrorMessage(dependencyResult));
                 }
@@ -1044,21 +1286,38 @@ export default function TaskForm({
             linkingFailed = true;
           }
 
-          // Create tags for the new task (always attempt, even if linking failed)
+          // Reconcile tags even when another linking step failed. Read mappings
+          // on retry instead of trusting cached additions or their responses.
           let createdTags: typeof resultTask.tags = [];
-          if (pendingTags.length > 0) {
+          if (pendingTags.length > 0 || recoveredTask) {
             try {
-              createdTags = await createTagsForEntity(resultTask.task_id, 'project_task', pendingTags);
+              const savedTags = recoveredTask ? await findTagsByEntityId(createdTaskId, 'project_task') : [];
+              if (isTagActionError(savedTags)) throw new Error(getErrorMessage(savedTags));
+              for (const saved of savedTags) {
+                if (!pendingTags.some(tag => tag.tag_text.trim() === saved.tag_text)) {
+                  const removalResult = await deleteTag(saved.tag_id);
+                  if (isTagActionError(removalResult)) throw new Error(getErrorMessage(removalResult));
+                }
+              }
+              const retainedTags = savedTags.filter(saved => pendingTags.some(tag => tag.tag_text.trim() === saved.tag_text));
+              const missingTags = pendingTags.filter(tag => !retainedTags.some(saved => saved.tag_text === tag.tag_text.trim()));
+              createdTags = [...retainedTags, ...(missingTags.length > 0
+                ? await createTagsForEntity(createdTaskId, 'project_task', missingTags)
+                : [])];
               if (createdTags.length < pendingTags.length) {
+                linkingFailed = true;
                 toast.error(taskFormT('tagCreationPartialFailure', '{{count}} tag(s) could not be created', {
                   count: pendingTags.length - createdTags.length,
                 }));
               }
             } catch (tagError) {
-              console.error("Error creating task tags:", tagError);
+              handleError(tagError, taskFormT('linkingPartialFailure', 'Task created but failed to link some items'));
+              linkingFailed = true;
             }
           }
 
+          if (linkingFailed) return;
+          await descriptionUploads.reconcileSaved();
           // Submit task with tags
           onSubmit({ ...resultTask, tags: createdTags });
           onClose();
@@ -1067,6 +1326,7 @@ export default function TaskForm({
     } catch (error) {
       handleError(error, taskFormT('saveFailed', 'Failed to save task'));
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -1179,11 +1439,19 @@ export default function TaskForm({
       e.preventDefault();
     }
 
-    if (hasChanges()) {
+    if (submittingRef.current || descriptionUploads.isDeletingDraftImages) return;
+    if (hasChanges() || descriptionUploads.isUploading || descriptionUploads.saveArgs().length) {
       setShowCancelConfirm(true);
     } else {
       onClose();
     }
+  };
+
+  const finishCancel = async () => {
+    // All continuation decisions are final. Keep cleanup retryable without
+    // returning to an editor whose image session may already be discarded.
+    setIsFinalizingCancel(true);
+    await descriptionUploads.requestDiscard();
   };
 
   const proceedAfterDocumentCleanup = () => {
@@ -1191,11 +1459,16 @@ export default function TaskForm({
     if (sessionCreatedTickets.length > 0) {
       setShowTicketCleanupConfirm(true);
     } else {
-      onClose();
+      void finishCancel();
     }
   };
 
-  const handleCancelConfirm = () => {
+  const handleCancelConfirm = async () => {
+    if (submittingRef.current) return;
+    continueCancel();
+  };
+
+  const continueCancel = () => {
     setShowCancelConfirm(false);
     // Check for NEW documents (uploaded or created) that need cleanup prompt
     // Linked documents already existed in the system, so they don't need cleanup
@@ -1256,7 +1529,7 @@ export default function TaskForm({
   const handleTicketCleanupKeep = () => {
     // Keep tickets in the system, just close the form
     setShowTicketCleanupConfirm(false);
-    onClose();
+    void finishCancel();
   };
 
   const handleTicketCleanupDelete = async () => {
@@ -1285,7 +1558,7 @@ export default function TaskForm({
     } finally {
       setIsDeletingTickets(false);
       setShowTicketCleanupConfirm(false);
-      onClose();
+      await finishCancel();
     }
   };
 
@@ -1401,10 +1674,13 @@ export default function TaskForm({
   };
 
   const handleDeleteConfirm = async () => {
-    if (!task?.task_id) return;
+    if (!task?.task_id || submittingRef.current) return;
 
+    submittingRef.current = true;
+    setIsFinalizingDelete(true);
     setIsSubmitting(true);
     try {
+      if (!await descriptionUploads.prepareForTaskDeletion()) return;
       const result = await deleteTask(task.task_id);
       if (isReturnedActionError(result)) {
         toast.error(getErrorMessage(result));
@@ -1417,11 +1693,13 @@ export default function TaskForm({
       handleError(error, taskFormT('deleteFailed', 'Failed to delete task'));
     } finally {
       setIsSubmitting(false);
-      setShowDeleteConfirm(false);
+      submittingRef.current = false;
     }
   };
 
   const handleDeleteDismiss = () => {
+    if (submittingRef.current) return;
+    if (isFinalizingDelete) { void finishCancel(); return; }
     setShowDeleteConfirm(false);
   };
 
@@ -1433,6 +1711,7 @@ export default function TaskForm({
     serviceName: string | null;
     source: ProjectServiceSource | null;
   }> => {
+    if (!offersServiceCatalog) return { serviceId: null, serviceName: null, source: null };
     const effectiveService = await getEffectiveTaskService(taskId);
     const inherited = isReturnedActionError(effectiveService)
       ? applicableInheritedService
@@ -1659,7 +1938,7 @@ export default function TaskForm({
             {t('common:actions.cancel', 'Cancel')}
           </Button>
         )}
-        {mode === 'edit' && !inDrawer && (
+        {mode === 'edit' && !inDrawer && !sharedMode && (
           <Button
             id='delete-button'
             type="button"
@@ -1672,7 +1951,7 @@ export default function TaskForm({
         )}
       </div>
       <div className="flex gap-2">
-        {mode === 'edit' && (
+        {mode === 'edit' && !sharedMode && (
           <Button
             id='add-time-entry-button'
             type="button"
@@ -1684,10 +1963,11 @@ export default function TaskForm({
             {taskFormT('addTimeEntry', 'Add Time Entry')}
           </Button>
         )}
+        {!screen.readOnly && (
         <Button
           id='save-button'
           type={outsideForm ? "button" : "submit"}
-          disabled={isSubmitting}
+          disabled={isSubmitting || descriptionUploads.isBusy || screen.readOnly}
           className={!taskName.trim() ? 'opacity-50' : ''}
           {...(outsideForm ? { onClick: () => (document.getElementById('task-form') as HTMLFormElement | null)?.requestSubmit() } : {})}
         >
@@ -1699,6 +1979,7 @@ export default function TaskForm({
               ? taskFormT('update', 'Update')
               : taskFormT('save', 'Save'))}
         </Button>
+        )}
       </div>
     </div>
   );
@@ -1726,6 +2007,55 @@ export default function TaskForm({
             </AlertDescription>
           </Alert>
         )}
+        {(screen.readOnly || screen.frozenFields.length > 0) && (
+          <p id="task-form-readonly-note" className="mb-2 text-xs text-[rgb(var(--color-text-500))]">
+            {screen.readOnly
+              ? taskFormT('sharedViewOnlyNote', 'This project is view-only')
+              : taskFormT('sharedReadOnlyNote', 'Some fields are read-only for shared work')}
+          </p>
+        )}
+        {refusedFields && (
+          <Alert id="task-form-refused-fields" variant="destructive" className="mb-4">
+            <AlertDescription>
+              <p className="font-medium mb-2">
+                {taskFormT('refusedTitle', 'These changes could not be saved. Nothing was changed.')}
+              </p>
+              <ul className="list-disc list-inside space-y-1">
+                {refusedFieldLabels(refusedFields, (key, fallback) => taskFormT(key, fallback)).map((label, index) => (
+                  <li key={index}>{label}</li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        )}
+        {conflictTask !== undefined && (
+          <Alert id="task-form-conflict" variant="destructive" className="mb-4">
+            <AlertDescription>
+              <p className="mb-2">
+                {taskFormT('conflictMessage', 'This task was changed by someone else while you were editing.')}
+              </p>
+              <Button
+                id="task-form-reload-latest"
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const latest = conflictTask;
+                  setConflictTask(undefined);
+                  if (latest) onSubmit(latest);
+                }}
+              >
+                {taskFormT('reloadLatest', 'Reload latest')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        {editError && (
+          <Alert id="task-form-edit-error" variant="destructive" className="mb-4">
+            <AlertDescription>{editError}</AlertDescription>
+          </Alert>
+        )}
+        {task && screen.slots.taskAside?.(task)}
         <div
           className="space-y-4 flex-1 overflow-y-auto"
           data-print-region
@@ -1779,7 +2109,7 @@ export default function TaskForm({
                   value={selectedStatusId}
                   statuses={projectStatuses}
                   onValueChange={setSelectedStatusId}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || frozen('project_status_mapping_id')}
                 />
               </div>
             </div>
@@ -1794,25 +2124,28 @@ export default function TaskForm({
                 hasAttemptedSubmit && !taskName.trim() ? 'border-destructive' : 'border-gray-300'
               }`}
               rows={1}
+              disabled={frozen('task_name')}
             />
           </div>
 
           {/* Full width Description */}
-          <div>
+          {fieldGate('description', <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('descriptionLabel', 'Description')}</label>
-            <TextEditor
+            <GatedTextEditor
               key={descriptionEditorKey}
               id={`task-description-${task?.task_id || 'new'}`}
               initialContent={descriptionContent}
               onContentChange={setDescriptionContent}
               editorRef={blockNoteEditorRef}
               searchMentions={searchUsersForMentions}
+              uploadFile={descriptionUploads.uploadFile}
+              editable={!isSubmitting && !isFinalizingDelete && !descriptionUploads.isBusy}
               placeholder={taskFormT('descriptionPlaceholder', 'Add task description...')}
             />
-          </div>
+          </div>)}
 
           {/* Service (for time entry prefill) - right under description */}
-          <div>
+          {!sharedMode && fieldGate('service_id', <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               {taskFormT('serviceLabel', 'Service (for time entries)')}
             </label>
@@ -1845,21 +2178,28 @@ export default function TaskForm({
                     })}
               </p>
             )}
-          </div>
+          </div>)}
 
           {/* 2 Column Grid Section */}
           <div className="grid grid-cols-2 gap-4">
             {/* Row 1: Task Type and Priority */}
-            <div>
+            {fieldGate('task_type_key', <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('taskTypeLabel', 'Task Type')}</label>
-              <TaskTypeSelector
-                value={selectedTaskType}
-                taskTypes={taskTypes}
-                onChange={setSelectedTaskType}
-                disabled={isSubmitting}
-              />
-            </div>
-            <div>
+              {sharedMode && frozen('task_type_key') ? (
+                // Not an admitted field: shown as text, never as a select that looks editable (and never as an empty placeholder).
+                <div id="task-type-readonly" className="p-2 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md text-[rgb(var(--color-text-700))]">
+                  {taskTypeLabel(taskTypes.find(type => type.type_key === selectedTaskType), selectedTaskType)}
+                </div>
+              ) : (
+                <TaskTypeSelector
+                  value={selectedTaskType}
+                  taskTypes={taskTypes}
+                  onChange={setSelectedTaskType}
+                  disabled={isSubmitting}
+                />
+              )}
+            </div>)}
+            {!sharedMode && fieldGate('priority_id', <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('priorityLabel', 'Priority')}</label>
               {renderPrioritySelect({
                 value: selectedPriorityId,
@@ -1874,12 +2214,12 @@ export default function TaskForm({
                 placeholder: taskFormT('selectPriorityPlaceholder', 'Select priority'),
                 className: 'w-full',
               })}
-            </div>
+            </div>)}
 
             {/* Row 2: Move To and Duplicate To (Edit mode only) */}
-            {mode === 'edit' && (
+            {mode === 'edit' && !sharedMode && (
               <>
-                <div>
+                {fieldGate('phase_id', <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('moveToLabel', 'Move to')}</label>
                   {projectTreeOptions.length > 0 ? (
                     <TreeSelect<ProjectTreeTypes>
@@ -1896,7 +2236,7 @@ export default function TaskForm({
                   ) : (
                     <div className="text-sm text-gray-500">{taskFormT('loading', 'Loading...')}</div>
                   )}
-                </div>
+                </div>)}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('duplicateToLabel', 'Duplicate to')}</label>
                   {projectTreeOptions.length > 0 ? (
@@ -1919,7 +2259,7 @@ export default function TaskForm({
             )}
 
             {/* Row 3: Start Date and Due Date */}
-            <div>
+            {fieldGate('start_date', <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('startDateLabel', 'Start Date')}</label>
               <DatePicker
                 value={startDate}
@@ -1929,10 +2269,10 @@ export default function TaskForm({
                 placeholder={taskFormT('startDatePlaceholder', 'Select start date')}
                 maxDate={dueDate}
                 clearable
-                disabled={isSubmitting}
+                disabled={isSubmitting || frozen('start_date')}
               />
-            </div>
-            <div>
+            </div>)}
+            {fieldGate('due_date', <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('dueDateLabel', 'Due Date')}</label>
               <DatePicker
                 value={dueDate}
@@ -1941,12 +2281,12 @@ export default function TaskForm({
                 label={taskFormT('taskDueDateLabel', 'Task Due Date')}
                 placeholder={taskFormT('dueDatePlaceholder', 'Select due date')}
                 required={true}
-                disabled={isSubmitting}
+                disabled={isSubmitting || frozen('due_date')}
               />
-            </div>
+            </div>)}
 
             {/* Row 4: Estimated Hours and Actual Hours */}
-            <div>
+            {fieldGate('estimated_hours', <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 {taskFormT('estimatedHoursLabel', 'Estimated Hours')}
               </label>
@@ -1958,8 +2298,9 @@ export default function TaskForm({
                 value={estimatedHours}
                 onChange={(e) => setEstimatedHours(Number(e.target.value))}
                 className="w-full"
+                disabled={frozen('estimated_hours')}
               />
-            </div>
+            </div>)}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 {taskFormT('actualHoursLabel', 'Actual Hours')}
@@ -1990,7 +2331,8 @@ export default function TaskForm({
             {/* Row 5: Assigned To and Additional Agents in one row */}
             <div className="col-span-2">
               <div className="grid grid-cols-2 gap-4">
-                <div>
+                {/* Shared mode: the assignee is the MSP reference row, shown and changed in the aside. A native picker here would read "Not assigned" beside "Assigned to <name>". */}
+                {!sharedMode && fieldGate('assigned_to', <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('assignedToLabel', 'Assigned To')}</label>
                   <UserAndTeamPicker
                     label=""
@@ -1998,15 +2340,18 @@ export default function TaskForm({
                     onValueChange={(value) => {
                       setAssignedUser(value === '' ? null : value);
                     }}
-                    onTeamSelect={handleAssignTeam}
+                    // A screen may leave the assignee writable and freeze team assignment (a seat technician's):
+                    // the picker then offers people only, rather than freezing the assignee with the team.
+                    onTeamSelect={frozen('assigned_team_id') ? undefined : handleAssignTeam}
                     size="sm"
                     users={users.filter(u =>
                       !([...taskResources, ...tempTaskResources])
                         .some(r => r.additional_user_id === u.user_id)
                     )}
-                    teams={teams}
-                    getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                    getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
+                    teams={frozen('assigned_team_id') ? [] : teams}
+                    getUserAvatarUrlsBatch={sharedMode ? undefined : getUserAvatarUrlsBatchAction}
+                    getTeamAvatarUrlsBatch={sharedMode ? undefined : getTeamAvatarUrlsBatchAction}
+                    disabled={frozen('assigned_to')}
                   />
                   {assignedTeamId && (() => {
                     const assignedTeam = teams.find(t => t.team_id === assignedTeamId);
@@ -2034,8 +2379,8 @@ export default function TaskForm({
                       </div>
                     ) : null;
                   })()}
-                </div>
-                <div>
+                </div>)}
+                {!sharedMode && fieldGate('resources', <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('additionalAgentsLabel', 'Additional Agents')}</label>
                   <MultiUserAndTeamPicker
                     id="task-additional-agents"
@@ -2089,13 +2434,13 @@ export default function TaskForm({
                     size="sm"
                     placeholder={taskFormT('additionalAgentsPlaceholder', 'Select additional agents...')}
                   />
-                </div>
+                </div>)}
               </div>
             </div>
           </div>
 
           {/* Full width Tags section */}
-          {mode === 'edit' && task?.task_id ? (
+          {sharedMode || hidden('tags') ? null : mode === 'edit' && task?.task_id ? fieldGate('tags', (
             <div>
               <h3 className="font-semibold mb-2">{taskFormT('tagsTitle', 'Tags')}</h3>
               <TagManager
@@ -2105,9 +2450,13 @@ export default function TaskForm({
                 initialTags={taskTags}
                 onTagsChange={setTaskTags}
                 useInlineInput={true}
+                // The screen says whether tags are writable (a seat technician applies existing tags; a read-only task
+                // only displays them); the tag actions decide the rest, the same way the server does.
+                readOnly={frozen('tags')}
+                emptyChoicesMessage={taskFormT('noTagsAvailable', 'No project-task tags available')}
               />
             </div>
-          ) : mode === 'create' && (
+          )) : mode === 'create' && (
             <div>
               <h3 className="font-semibold mb-2">{taskFormT('tagsTitle', 'Tags')}</h3>
               <QuickAddTagPicker
@@ -2121,7 +2470,7 @@ export default function TaskForm({
           )}
 
           {/* Full width Checklist section */}
-          <div>
+          {!sharedMode && fieldGate('checklist_items', <div>
             <div className="flex items-center gap-2 mb-2">
               <ListChecks className="h-5 w-5 text-gray-500" />
               <h3 className='font-semibold'>{taskFormT('checklistTitle', 'Checklist')}</h3>
@@ -2293,10 +2642,10 @@ export default function TaskForm({
                   )}
                 </div>
 
-          </div>
+          </div>)}
 
           {/* Full width Dependencies section */}
-          {mode === 'edit' && task ? (
+          {sharedMode ? null : mode === 'edit' && task ? (
             <TaskDependencies
               ref={dependenciesRef}
               task={task}
@@ -2336,7 +2685,7 @@ export default function TaskForm({
           {mode === 'edit' && task?.task_id && effortIntegration && <effortIntegration.TaskEffort taskId={task.task_id} />}
 
           {/* Full width Associated Tickets section */}
-          <TaskTicketLinks
+          {!sharedMode && <TaskTicketLinks
             ref={ticketLinksRef}
             taskId={task?.task_id || undefined}
             phaseId={phase.phase_id}
@@ -2360,27 +2709,35 @@ export default function TaskForm({
                   }
                 : undefined
             }
-          />
+          />}
 
           {/* Full width Attachments section */}
-          <div onClick={(e) => e.stopPropagation()} onSubmit={(e) => e.preventDefault()}>
+          {!sharedMode && <div onClick={(e) => e.stopPropagation()} onSubmit={(e) => e.preventDefault()}>
             <TaskDocumentsSimple
               taskId={mode === 'edit' && task ? task.task_id : undefined}
               pendingDocuments={mode === 'create' ? pendingDocuments : undefined}
               onPendingDocumentsChange={mode === 'create' ? setPendingDocuments : undefined}
               onDocumentAdded={mode === 'edit' ? (doc) => setSessionAddedDocuments(prev => [...prev, doc]) : undefined}
             />
-          </div>
+          </div>}
 
           {/* Full width Passwords section (flag-gated; task attach point) */}
-          {mode === 'edit' && task && (
+          {!sharedMode && mode === 'edit' && task && (
             <div onClick={(e) => e.stopPropagation()} onSubmit={(e) => e.preventDefault()}>
               <TaskCredentialsSection taskId={task.task_id} />
             </div>
           )}
 
+          {/* Shared-work slots: conversations and effort summary live where comments do natively. */}
+          {sharedMode && mode === 'edit' && task && (
+            <>
+              {screen.slots.conversations?.(task)}
+              {screen.slots.timeSummary?.(task)}
+            </>
+          )}
+
           {/* Full width Comments section */}
-          {mode === 'edit' && task && (
+          {!sharedMode && mode === 'edit' && task && (
             <div onClick={(e) => e.stopPropagation()} onSubmit={(e) => e.preventDefault()}>
               <TaskCommentThread
                 key={task.task_id}
@@ -2426,6 +2783,7 @@ export default function TaskForm({
 
       <ConfirmationDialog
         isOpen={showCancelConfirm}
+        isConfirming={descriptionUploads.isDeletingDraftImages}
         onClose={handleCancelDismiss}
         onConfirm={handleCancelConfirm}
         title={mode === 'create'
@@ -2435,6 +2793,21 @@ export default function TaskForm({
         confirmLabel={taskFormT('discardChanges', 'Discard changes')}
         cancelLabel={taskFormT('continueEditing', 'Continue editing')}
       />
+
+      <Dialog
+        isOpen={isFinalizingCancel}
+        onClose={() => {}}
+        hideCloseButton
+        title={taskFormT('discardChanges', 'Discard changes')}
+      >
+        <DialogContent>
+          <Button id="retry-description-discard" onClick={finishCancel} disabled={descriptionUploads.isDeletingDraftImages}>
+            {descriptionUploads.isDeletingDraftImages
+              ? taskFormT('deleting', 'Deleting...')
+              : taskFormT('discardChanges', 'Discard changes')}
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       {/* Document cleanup confirmation - shown when canceling with new documents (uploaded/created) */}
       <ConfirmationDialog
@@ -2525,6 +2898,7 @@ export default function TaskForm({
         isOpen={showDeleteConfirm}
         onClose={handleDeleteDismiss}
         onConfirm={handleDeleteConfirm}
+        isConfirming={isSubmitting || descriptionUploads.isDeletingDraftImages}
         title={taskFormT('deletingTitle', 'Delete Task')}
         message={taskFormT('deleteMessage', 'Are you sure you want to delete task "{{taskName}}"? This action cannot be undone.', {
           taskName,

@@ -1,11 +1,10 @@
 'use server';
 
 import { z } from 'zod';
-import type { Knex } from 'knex';
-import { withAuth, hasPermission } from '@alga-psa/auth';
+import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex } from '@alga-psa/db';
-import type { IUserWithRoles } from '@alga-psa/types';
 
+import { assertReportAccess } from '../../catalog/assertReportAccess';
 import { reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
 import { buildDeferredRevenueReport } from './deferred-revenue/compose';
 import type { DeferredRevenueReport } from './deferred-revenue/types';
@@ -17,6 +16,7 @@ export type {
   CurrencySection,
   CreditDetailRow,
   BucketDetailRow,
+  HourBlockDetailRow,
   MovementColumns,
   FeeSource,
   CreditSourceKind,
@@ -36,21 +36,11 @@ export type GetDeferredRevenueReportInput = z.infer<typeof InputSchema>;
  * prepaid bucket hours. Every number is derived live from the ledgers — no
  * snapshot tables.
  *
- * Enforced independently of the page: internal users with the `reports.read`
- * permission (the same resource the billing report actions use).
+ * Enforced independently of the page, from the one catalog entry: internal users holding both
+ * `reports.read` and `billing.read`, at or above the entry's tier. That entry also declares the report
+ * `unrestricted-only`, so a client-restricted viewer is refused with the catalogued reason rather than
+ * shown a liability total that silently covers only some of the clients it rolls up.
  */
-async function assertCanReadDeferredRevenueReport(
-  user: IUserWithRoles,
-  knex: Knex,
-): Promise<void> {
-  if (user.user_type !== 'internal') {
-    throw new Error('Permission denied: this report is for internal users only');
-  }
-  if (!(await hasPermission(user, 'reports', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read reports');
-  }
-}
-
 export const getDeferredRevenueReport = withAuth(
   async (
     user,
@@ -64,7 +54,7 @@ export const getDeferredRevenueReport = withAuth(
 
     try {
       const { knex } = await createTenantKnex();
-      await assertCanReadDeferredRevenueReport(user, knex);
+      await assertReportAccess(user, tenant, 'deferred-revenue', knex);
       return await buildDeferredRevenueReport(knex, tenant, validationResult.data.month);
     } catch (error) {
       const expected = reportingActionErrorFrom(error);

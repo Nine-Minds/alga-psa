@@ -153,7 +153,9 @@
       "endAfterStartPicker": "End time must be after start time",
       "durationSameDay": "Duration must end on the same day",
       "endSameDay": "End time must be on the same day as start time",
-      "invalidTimeRange": "Enter a valid time range"
+      "invalidTimeRange": "Enter a valid time range",
+      "billableExceedsDuration": "Billable duration cannot exceed total duration",
+      "servicesLoadFailed": "Services could not be loaded. Close this and try again."
     },
     "serviceSource": {
       "task": "Default from task",
@@ -290,7 +292,8 @@
   "comments": {
     "placeholder": "Add a comment...",
     "responsePlaceholder": "Respond to the requested changes...",
-    "respondToChanges": "Respond to Changes"
+    "respondToChanges": "Respond to Changes",
+    "loading": "Loading comments..."
   },
   "feedback": {
     "approverFeedback": "Approver feedback",
@@ -367,7 +370,17 @@
       "title": "No work items on your time sheet",
       "description": "Add a new work item to get started tracking your time for this week.",
       "getStarted": "Get Started"
-    }
+    },
+    "reflectionLabel": "Time Sheet Data Table",
+    "deleteWorkItem": {
+      "title": "Delete Work Item",
+      "message": "This will permanently delete all time entries for this work item. This action cannot be undone."
+    },
+    "bundled": "Bundled",
+    "bundledTo": "Bundled → {{ticketNumber}}",
+    "addEntryForCell": "Add time entry for {{workItem}} on {{date}}",
+    "saveTimeEntry": "Save time entry",
+    "weeklyTotal": "Weekly Total"
   },
   "timeSheetList": {
     "delete": {
@@ -436,7 +449,10 @@
     "saveChangesFailed": "Failed to save changes",
     "changesSaved": "Changes saved successfully",
     "workItemDeleted": "Work item deleted successfully",
-    "submitFailed": "Failed to submit time sheet"
+    "submitFailed": "Failed to submit time sheet",
+    "saveEntryFailed": "Failed to save time entry",
+    "updateTaskFailed": "Failed to update task",
+    "deleteWorkItemFailed": "Failed to delete work item"
   },
   "bundleNotice": {
     "withNumber": "This ticket is bundled under {{number}}. Bundle time is usually logged on the master ticket.",
@@ -458,6 +474,7 @@
     "timeEntry": {
       "notFoundRefresh": "Time entry not found. It may have been deleted. Please refresh and try again.",
       "serviceRequired": "Select a service before saving this time entry.",
+      "operationalNoBilling": "Your time is recorded without a service or billing details. Please refresh the page and try again.",
       "alreadyInvoiced": "This time entry has already been invoiced and cannot be changed.",
       "workItemTypeUnsupported": "The selected work item type is not supported for time entries.",
       "bucketUpdateFailed": "Unable to update bucket usage for this time entry. Please refresh and try again.",
@@ -517,6 +534,12 @@
     "save": {
       "noPeriod": "No time period covers {{date}}. Pick a day inside a time period.",
       "sheetLocked": "The time sheet for {{date}} is {{status}}. Pick a day on a draft sheet or one with changes requested."
+    },
+    "multiDay": {
+      "notice": "This timer ran across {{count}} days, so it will be saved as one time entry per day. Remove a day to leave its time out.",
+      "dayHeading": "Day {{index}} of {{count}} · {{date}}",
+      "remove": "Remove",
+      "total": "Total: {{duration}}"
     }
   },
   "launch": {
@@ -576,5 +599,10 @@
     "ticketFallbackName": "Ticket {{number}}",
     "pausedNotice_few": "Tracked {{active}} across {{count}} segments (paused {{paused}})",
     "pausedNotice_many": "Tracked {{active}} across {{count}} segments (paused {{paused}})"
+  },
+  "timeSheet": {
+    "reflectionLabel": "Time Sheet Management",
+    "delegationDisabledPrefix": "Delegated time entry is currently disabled. Enable the",
+    "delegationDisabledSuffix": "feature flag to edit other users' time sheets."
   }
 }

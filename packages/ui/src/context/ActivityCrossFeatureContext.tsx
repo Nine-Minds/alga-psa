@@ -1,6 +1,10 @@
 'use client';
 
 import { createContext, useContext, type ReactNode } from 'react';
+import type { ITimeEntry } from '@alga-psa/types';
+
+/** A time entry as a client may submit it: lifecycle state (`approval_status`) is server-owned and never sent. */
+export type SaveableTimeEntry = Omit<ITimeEntry, 'tenant' | 'approval_status'>;
 
 export interface ActivityTicketDetailsRenderProps {
   isInDrawer: boolean;
@@ -37,7 +41,7 @@ export interface ActivityTimeEntryDialogRenderProps {
   id: string;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (updatedTimeEntry: any) => Promise<void>;
+  onSave: (updatedTimeEntry: SaveableTimeEntry) => Promise<void>;
   workItem: any;
   date: Date;
   existingEntries: any[];
@@ -76,6 +80,13 @@ export interface ActivityGroupControlRenderProps {
   activityType: 'ticket' | 'projectTask';
   /** Changes whenever the record's saved assignment changes; re-runs the eligibility check. */
   assignmentKey: string;
+  /**
+   * The server's answer to "is this record on my list?" for the saved state the screen loaded with
+   * (e.g. the ticket page bootstrap). When given, the control renders it on first paint instead of
+   * popping in after a client check, which would shift the form below it under the pointer.
+   * null/undefined: unknown, so the control checks on mount.
+   */
+  initialOnMyList?: boolean | null;
 }
 
 export interface ActivityCrossFeatureCallbacks {
@@ -93,12 +104,11 @@ export interface ActivityCrossFeatureCallbacks {
   getTaskWithDetails: (taskId: string) => Promise<any>;
   getScheduleEntries: (start: Date, end: Date) => Promise<any>;
   getTimeEntryById: (entryId: string) => Promise<any>;
-  saveTimeEntry: (data: any) => Promise<any>;
+  saveTimeEntry: (data: SaveableTimeEntry & { stopwatch_session_id?: string | null }) => Promise<any>;
   getBlockContent: (documentId: string) => Promise<any>;
   updateBlockContent: (documentId: string, data: any) => Promise<any>;
   getProjects: () => Promise<any>;
   getProjectsWithPhases: () => Promise<any>;
-  getAllClients: (includeInactive?: boolean) => Promise<any>;
   getAllContacts: (status?: 'active' | 'inactive' | 'all', sortBy?: string, sortDirection?: 'asc' | 'desc') => Promise<any>;
 
   // Workflow tasks are an EE-only activity source. These members are absent in CE and

@@ -96,3 +96,21 @@ describe('template wizard service pickers do not gate on catalog billing method'
     expect(picker!.itemKinds).toEqual(['service']);
   });
 });
+
+describe('template service frequency guidance', () => {
+  afterEach(cleanup);
+
+  it.each([
+    ['fixed', TemplateFixedFeeServicesStep],
+    ['hourly', TemplateHourlyServicesStep],
+    ['usage', TemplateUsageBasedServicesStep],
+  ])('qualifies the recommended frequency on the %s step', (_name, Step) => {
+    const { container, rerender } = render(<Step data={{ ...baseData, billing_frequency: 'quarterly' } as any} updateData={vi.fn()} />);
+    const notice = () => container.querySelector('[data-automation-id="template-frequency-guidance"]')?.textContent;
+    expect(notice()).toContain("Applies when lines bill on the contract's own cadence.");
+    expect(notice()).toContain("follow that client's billing cycle instead");
+    rerender(<Step data={{ ...baseData, cadence_owner: 'contract' } as any} updateData={vi.fn()} />);
+    expect(notice()).toContain("Applies when lines bill on the contract's own cadence.");
+    expect(notice()).not.toContain("follow that client's billing cycle instead");
+  });
+});

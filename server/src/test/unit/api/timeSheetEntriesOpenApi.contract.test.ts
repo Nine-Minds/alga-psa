@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+
+// Client-scope narrowing and the create gate are covered by the S18 integration test; this suite has no subject to resolve.
+vi.mock('@alga-psa/scheduling/lib/timeEntryAuthorizationSql', () => ({ resolveTimeEntryReadScope: async () => ({ narrowed: false, apply: () => undefined, applyWith: () => undefined, subject: null }) }));
 import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
 
@@ -58,6 +61,11 @@ const SPECS = ['alga-openapi.ee.json', 'alga-openapi.ce.json'];
 async function buildRows() {
   const service = new TimeSheetService();
   vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: { raw: (sql: string) => sql }, tenant: pgRow.tenant });
+  // Authorization is covered by the read-scope integration suites: here the caller may read every sheet, and the
+  // visible-sheet lookup that precedes the entry read resolves to this sheet's owner.
+  vi.spyOn(service as any, 'resolveTimeSheetReadScope').mockResolvedValue({ tenant: pgRow.tenant, actorUserId: pgRow.user_id, subjectUserIds: null });
+  const visibleSheet: any = { where: () => visibleSheet, first: async () => ({ user_id: pgRow.user_id }) };
+  vi.spyOn(service as any, 'buildTenantScopedQuery').mockReturnValue(visibleSheet);
   const rows = await service.getTimeSheetEntries(pgRow.time_sheet_id, { tenant: pgRow.tenant } as any);
   return JSON.parse(JSON.stringify(rows));
 }

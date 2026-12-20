@@ -6,6 +6,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import {
   bucketUsageErrorMessage,
+  bucketUsageErrorMessageKey,
   findBucketUsageError,
 } from '@alga-psa/shared/billingClients/bucketUsageErrors';
 
@@ -37,7 +38,7 @@ export function timeSheetActionErrorFrom(error: unknown): TimeSheetActionError |
   // further down is the fallback for any throw not yet converted.
   const bucketError = findBucketUsageError(error);
   if (bucketError) {
-    return actionError(bucketUsageErrorMessage(bucketError));
+    return actionError(bucketUsageErrorMessage(bucketError), bucketUsageErrorMessageKey(bucketError));
   }
 
   if (error instanceof Error) {
@@ -48,11 +49,23 @@ export function timeSheetActionErrorFrom(error: unknown): TimeSheetActionError |
     if (message.includes('Time sheet not found') || message.includes('Time sheet with id')) {
       return actionError('Time sheet not found. It may have been deleted. Please refresh and try again.', 'msp/time-entry:errors.timeSheet.notFoundRefresh');
     }
-    if (message.includes('Time sheet is not editable') || message.includes('Original time sheet is not editable')) {
+    if (
+      message.includes('Time sheet is not editable') ||
+      message.includes('Original time sheet is not editable') ||
+      message.includes('Cannot delete approved time entries') ||
+      message.includes('Time entry is not editable')
+    ) {
       return actionError(
         'This time sheet is locked. Choose a draft sheet or a sheet with changes requested.',
         'msp/time-entry:errors.timeSheet.notEditable',
       );
+    }
+    if (
+      message === 'Ticket not found' ||
+      message === 'Project task not found' ||
+      message === 'Interaction not found'
+    ) {
+      return actionError(message, 'msp/time-entry:errors.stopwatch.workItemNotFound');
     }
     if (message.includes('not in a submitted state')) {
       return actionError('Only submitted time sheets can be approved.', 'msp/time-entry:errors.timeSheet.onlySubmittedApprovable');

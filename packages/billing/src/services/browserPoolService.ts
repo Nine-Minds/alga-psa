@@ -1,4 +1,5 @@
 import puppeteer, { Browser } from 'puppeteer';
+import { ISOLATED_RENDERER_BROWSER_ARGS } from '@alga-psa/core/rendering/isolatedRendering';
 
 const MAX_BROWSERS = 5;
 
@@ -7,6 +8,14 @@ export class BrowserPoolService {
   private activeBrowsers = 0;
 
   constructor(private maxBrowsers: number = MAX_BROWSERS) {}
+
+  private launchBrowser(): Promise<Browser> {
+    return puppeteer.launch({
+      headless: true,
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+      args: ISOLATED_RENDERER_BROWSER_ARGS,
+    });
+  }
 
   async getBrowser(): Promise<Browser> {
     if (this.browserPool.length > 0) {
@@ -18,11 +27,7 @@ export class BrowserPoolService {
     }
 
     if (this.activeBrowsers < this.maxBrowsers) {
-      const browser = await puppeteer.launch({
-        headless: true,
-        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-      });
+      const browser = await this.launchBrowser();
       this.activeBrowsers++;
       return browser;
     }
@@ -44,11 +49,7 @@ export class BrowserPoolService {
           // next tick start a second one and blow past maxBrowsers.
           clearInterval(interval);
           try {
-            const browser = await puppeteer.launch({
-              headless: true,
-              executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
-              args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-            });
+            const browser = await this.launchBrowser();
             this.activeBrowsers++;
             resolve(browser);
           } catch (error) {

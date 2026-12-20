@@ -6,7 +6,7 @@ const readSource = (relativePath: string) =>
   readFileSync(path.resolve(__dirname, relativePath), 'utf8');
 
 describe('time/delegation narrowing sweep contracts', () => {
-  const delegationSource = readSource('../src/actions/timeEntryDelegationAuth.ts');
+  const delegationSource = readSource('../src/lib/timeEntryDelegationCore.ts');
   const timeSheetSource = readSource('../src/actions/timeSheetActions.ts');
 
   it('T024: delegation guards keep time_entry kernel semantics and do not allow approve/read_all bypasses', () => {
@@ -14,7 +14,9 @@ describe('time/delegation narrowing sweep contracts', () => {
     expect(delegationSource).toContain("action: 'read'");
     expect(delegationSource).toContain("action: 'approve'");
     expect(delegationSource).toContain('async function resolveBundleRulesOrThrow(');
-    expect(delegationSource).toContain('new BuiltinAuthorizationKernelProvider()');
+    expect(delegationSource).toContain('new BuiltinAuthorizationKernelProvider(');
+    // Time sheets never permit self-approval, including sole-approver cases.
+    expect(delegationSource).toContain('isSelfApprovalBlocked(input)');
     expect(delegationSource).not.toContain('function buildTimesheetNotSelfApproverGuard(');
     expect(delegationSource).not.toContain("code: 'timesheet_not_self_approver_denied'");
     expect(delegationSource).toContain('const managedUserIds = canReadAll ? [] : await resolveManagedSubjectUserIds(db, tenant, actor);');

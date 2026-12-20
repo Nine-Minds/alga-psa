@@ -1,5 +1,6 @@
 import type { UserAttributeKey, TicketAttributeKey } from '../lib/attributes';
 import type { TenantEntity } from './index';
+import type { SafeApiUser } from '../lib/userResponse';
 import type {
   IUser as BaseIUser,
   IRole as BaseIRole,
@@ -26,9 +27,9 @@ export interface IUserWithRoles extends IUser {
   avatarUrl?: string | null;
 }
 
-export interface ITeamMember extends IUserWithRoles {
+export type ITeamMember = SafeApiUser & {
   role: 'member' | 'lead';
-}
+};
 
 export interface ITeam extends TenantEntity {
   team_id: string;
@@ -72,6 +73,10 @@ export interface IUserRegister {
   password: string;
   clientName: string;
   user_type: string;
+  /** Tenant the token's user belongs to (password-reset tokens). */
+  tenant?: string;
+  /** The token's user (password-reset tokens). */
+  user_id?: string;
 }
 
 export interface IUserAuthenticated {

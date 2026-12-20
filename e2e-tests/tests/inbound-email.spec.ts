@@ -134,6 +134,11 @@ test('built email service ingests MIME, preserves inline quotations, threads rep
   await dialog.locator('#secure').click();
   await dialog.locator('#username').fill(mailbox);
   await dialog.locator('#password').fill('synthetic-mailbox-password');
+  // GreenMail does not authenticate senders, so the fixtures model the receiving MTA's
+  // Authentication-Results as "imap-test-server". Generic IMAP trusts no
+  // Authentication-Results unless the mailbox names its receiving MTA's authserv-id, so the
+  // admin configures that here; without it the customer would not be credited as the contact.
+  await dialog.locator('#trustedAuthservIds').fill('imap-test-server');
   await dialog.locator('#imap-defaults-select').click();
   await page.getByRole('option', { name: defaultsName, exact: true }).click();
   await dialog.getByRole('button', { name: 'Create Provider', exact: true }).click();
@@ -142,6 +147,9 @@ test('built email service ingests MIME, preserves inline quotations, threads rep
   expect(providers).toHaveLength(1);
   const provider = providers[0];
   expect(provider).toMatchObject({ provider_type: 'imap', is_active: true, inbound_paused_at: null });
+  const imapConfig = await database('imap_email_provider_config')
+    .where({ tenant: tenant.tenantId, email_provider_id: provider.id }).first();
+  expect(imapConfig?.trusted_authserv_ids).toEqual(['imap-test-server']);
 
   const transport = nodemailer.createTransport({
     host: process.env.E2E_SMTP_HOST || '127.0.0.1', port: Number(process.env.E2E_SMTP_PORT || '3025'),
@@ -252,8 +260,21 @@ test('built email service ingests MIME, preserves inline quotations, threads rep
     expect(originatingNote).toContain(`/api/documents/view/${imageDocuments[0].file_id}`);
     expect(originatingNote).not.toContain('cid:');
 
-    // The rendered images in both the description and the timeline must have
-    // loaded (naturalWidth > 0), not be broken cid placeholders.
+    // The originating comment duplicates the description, so the timeline shows
+    // it collapsed to a one-line "opened by email" row (alga-2026-0003227). Its
+    // body, and therefore the inline image, only renders once it is expanded.
+    const originatingMetadata = typeof originatingComment?.metadata === 'string'
+      ? JSON.parse(originatingComment.metadata) : originatingComment?.metadata;
+    expect(originatingMetadata?.opensTicket).toBe(true);
+    const openerTimeline = page.locator('#ticket-details-bento-timeline-tile');
+    const showOriginal = openerTimeline.getByRole('button', { name: 'Show original email', exact: true });
+    await expect(showOriginal).toBeVisible();
+    await expect(openerTimeline.locator(`img[src*="/api/documents/view/${imageDocuments[0].file_id}"]`)).toHaveCount(0);
+    await showOriginal.click();
+    await expect(openerTimeline.getByRole('button', { name: 'Hide original email' })).toBeVisible();
+
+    // The rendered images in both the description and the expanded timeline
+    // comment must have loaded (naturalWidth > 0), not be broken cid placeholders.
     const renderedImageWidths = async () => page.evaluate(() => {
       const read = (selector: string) => {
         const root = document.querySelector(selector);
