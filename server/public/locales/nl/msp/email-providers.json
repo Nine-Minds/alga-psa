@@ -2,7 +2,7 @@
   "blocklist": {
     "title": "Geblokkeerde ontvangers",
     "description": "Blokkeer uitgaande e-mail naar een specifiek adres voor de hele organisatie, inclusief ticketantwoorden en accountberichten. Inkomende e-mail blijft ongewijzigd.",
-    "automatic": "Nieuwe tickets blokkeren automatisch geverifieerde afzenders met adressen zoals no-reply@example.com. Als je een adres deblokkeert, blijft het bij toekomstige tickets gedeblokkeerd.",
+    "automatic": "Nieuwe tickets blokkeren automatisch geverifieerde afzenders met adressen zoals no-reply@example.com. Als u een adres deblokkeert, blijft het bij toekomstige tickets gedeblokkeerd.",
     "manage": "Uitgaande e-mail beheren",
     "address": "E-mailadres",
     "block": "Blokkeren",
