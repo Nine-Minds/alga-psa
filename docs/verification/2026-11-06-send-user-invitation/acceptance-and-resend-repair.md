@@ -1,5 +1,8 @@
 # Invitation acceptance and normalized resend
 
+For the later acceptance attribution and migration rollback changes, see
+[Invitation grant attribution and legacy writer compatibility](grant-attribution-and-writer-compatibility.md).
+
 The December 20, 2026 checks cover application revision
 `da889dd6c4ccf6cc50534f56018fb597c661e531` in PR #4224. The
 [November verification](README.md) records separate browser, HTTP, and GreenMail
