@@ -1201,12 +1201,9 @@ async function prepareChildResourceReassignments(
   return async () => {
     for (const finalize of finalizers) await finalize();
     for (const child of children) {
-      await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, child.ticket_id as string, child.assigned_to as string | null, written.assigned_to as string | null | undefined, false, {
-        // The child's team is dropped because the bundle's principal write unassigned it: one entry saying so.
-        actor: { actorType: 'user', userId: actorUserId },
-        source: 'ui',
-        details: { trigger: 'bundle_propagation' },
-      });
+      // The caller owns the stamp (the bulk UPDATE) and the entry (recordPropagatedChildActivities folds
+      // assigned_team_id into the child's propagation entry), so the drop neither stamps nor records.
+      await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, child.ticket_id as string, child.assigned_to as string | null, written.assigned_to as string | null | undefined, false, undefined, false);
     }
   };
 }
@@ -1273,11 +1270,16 @@ async function recordPropagatedChildActivities(
   for (const child of children) {
     const fields = patches.get(child.ticket_id as string);
     if (!fields) continue;
+    // An unassignment drops the child's team too (dropTicketTeamOnUnassignment, without its own entry):
+    // name it in this one entry. Same condition as childPublishes.
+    const patch = fields.assigned_to === null && child.assigned_to && child.assigned_team_id
+      ? { ...fields, assigned_team_id: null }
+      : fields;
     await recordTicketUpdateActivity(trx, {
       tenant: ctx.tenant,
       ticketId: child.ticket_id as string,
       before: child,
-      patch: fields,
+      patch,
       actor,
       source: ctx.source ?? (isSystem ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI),
       occurredAt,

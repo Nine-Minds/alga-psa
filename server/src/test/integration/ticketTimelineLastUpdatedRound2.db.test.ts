@@ -525,6 +525,52 @@ describe('bundle moves leave one entry per stamped ticket (finding 1, bundles)',
   }, HOOK_TIMEOUT);
 });
 
+describe('sync-bundle unassignment drops a child\'s team inside its one propagation entry', () => {
+  const user = { user_id: '', first_name: 'Test', last_name: 'User', username: 'tester' };
+
+  async function bundleWithTeamedChild() {
+    const teamId = randomUUID();
+    await db('teams').insert({ tenant: tenant(), team_id: teamId, team_name: `Bundle desk ${teamId.slice(0, 6)}`, manager_id: fixture.userId });
+    const [master, child] = await Promise.all([insertTicket(db, fixture), insertTicket(db, fixture, { assigned_to: technician, assigned_team_id: teamId })]);
+    await db('ticket_resources').insert({ tenant: tenant(), assignment_id: randomUUID(), ticket_id: child, assigned_to: fixture.userId,
+      additional_user_id: fixture.userId, role: 'support', assigned_by: fixture.userId }).catch(() => undefined);
+    await db('tickets').where({ tenant: tenant(), ticket_id: child }).update({ master_ticket_id: master });
+    await db('ticket_bundle_settings').insert({ tenant: tenant(), master_ticket_id: master, mode: 'sync_updates', reopen_on_child_reply: false });
+    await db('ticket_audit_logs').where({ tenant: tenant() }).whereIn('ticket_id', [master, child]).del();
+    return { master, child, teamId };
+  }
+
+  const expectUnassignedOnce = async (child: string, teamId: string) => {
+    expect(await ticketRow(child)).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    const row = await expectOneEntryAtStamp(child);
+    expect(row.changes.assigned_to).toMatchObject({ old: technician, new: null });
+    expect(row.changes.assigned_team_id).toMatchObject({ old: teamId, new: null });
+    expect(row.details).toMatchObject({ bundle_propagation: true });
+  };
+
+  it('non-boundary master unassignment: one entry with assigned_to and assigned_team_id at updated_at', async () => {
+    const { master, child, teamId } = await bundleWithTeamedChild();
+
+    await db.transaction((trx) => propagateBundleMasterStatus(trx, {
+      tenant: tenant(), user: { ...user, user_id: fixture.userId },
+    } as any, master, { assigned_to: null }, { propagateToChildren: true }));
+
+    await expectUnassignedOnce(child, teamId);
+  }, HOOK_TIMEOUT);
+
+  it('boundary (close) master unassignment: same single entry at updated_at', async () => {
+    const { master, child, teamId } = await bundleWithTeamedChild();
+    await db('tickets').where({ tenant: tenant(), ticket_id: master })
+      .update({ status_id: fixture.closedStatusId, is_closed: true, closed_at: new Date() });
+
+    await db.transaction((trx) => propagateBundleMasterStatus(trx, {
+      tenant: tenant(), user: { ...user, user_id: fixture.userId }, previousMasterStatusId: fixture.openStatusId,
+    } as any, master, { status_id: fixture.closedStatusId, assigned_to: null }, { propagateToChildren: true }));
+
+    await expectUnassignedOnce(child, teamId);
+  }, HOOK_TIMEOUT);
+});
+
 describe('ITIL impact edit and inbound CC watcher: one correct entry each (leave room for finding 3)', () => {
   let itil: ItilSecondBoardFixture;
 
