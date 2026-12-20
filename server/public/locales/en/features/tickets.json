@@ -2462,7 +2462,8 @@
         "location": "location",
         "itil_impact": "ITIL impact",
         "itil_urgency": "ITIL urgency",
-        "description": "description"
+        "description": "description",
+        "master_ticket": "bundle master"
       },
       "event": {
         "created": "created",
@@ -2494,7 +2495,8 @@
         "watcher_added": "watcher added",
         "watcher_paused": "watcher paused",
         "watcher_resumed": "watcher resumed",
-        "watcher_removed": "watcher removed"
+        "watcher_removed": "watcher removed",
+        "bundle_membership_changed": "bundle membership changed"
       },
       "filterEverything": "Everything",
       "filterReplies": "Replies",
@@ -2548,7 +2550,12 @@
       "watcherRemoved": "{{actor}} removed {{watcher}} from the watch list",
       "watcherFallback": "a watcher",
       "descriptionEdited": "{{actor}} edited the description",
-      "fieldChangedPlain": "changed {{field}}"
+      "fieldChangedPlain": "changed {{field}}",
+      "bundleJoined": "{{actor}} added this ticket to the bundle under {{master}}",
+      "bundleLeft": "{{actor}} removed this ticket from the bundle (was under {{master}})",
+      "bundlePromoted": "{{actor}} made this ticket the bundle master (was under {{master}})",
+      "bundleMasterChanged": "{{actor}} changed the bundle master from {{from}} to {{to}}",
+      "bundleMasterFallback": "another ticket"
     },
     "board": {
       "conversation": "Conversation",
@@ -3465,7 +3472,8 @@
       "location": "location",
       "itilImpact": "ITIL impact",
       "itilUrgency": "ITIL urgency",
-      "description": "description"
+      "description": "description",
+      "bundleMaster": "bundle master"
     },
     "externalSystemFallback": "an external system",
     "annotation": {
@@ -3520,7 +3528,12 @@
       "watcherAdded": "{{actor}} added {{watcher}} to the watch list",
       "watcherPaused": "{{actor}} paused {{watcher}} on the watch list",
       "watcherResumed": "{{actor}} resumed {{watcher}} on the watch list",
-      "watcherRemoved": "{{actor}} removed {{watcher}} from the watch list"
+      "watcherRemoved": "{{actor}} removed {{watcher}} from the watch list",
+      "bundleJoined": "{{actor}} added this ticket to the bundle under {{master}}",
+      "bundleLeft": "{{actor}} removed this ticket from the bundle (was under {{master}})",
+      "bundlePromoted": "{{actor}} made this ticket the bundle master (was under {{master}})",
+      "bundleMasterChanged": "{{actor}} changed the bundle master from {{from}} to {{to}}",
+      "bundleMasterFallback": "another ticket"
     },
     "comment": {
       "added": "Comment added",
@@ -3555,7 +3568,8 @@
         "duplicatedFrom": "Duplicated from",
         "duplicatedTo": "Duplicated to",
         "bundleReopened": "Bundle reopened",
-        "bundleStatusPropagated": "Bundle status propagated"
+        "bundleStatusPropagated": "Bundle status propagated",
+        "bundleMembershipChanged": "Bundle membership changed"
       },
       "sources": {
         "all": "All sources",

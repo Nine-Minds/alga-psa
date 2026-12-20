@@ -2316,7 +2316,8 @@
         "location": "Standort",
         "itil_impact": "ITIL-Auswirkung",
         "itil_urgency": "ITIL-Dringlichkeit",
-        "description": "Beschreibung"
+        "description": "Beschreibung",
+        "master_ticket": "bündel-hauptticket"
       },
       "event": {
         "created": "erstellt",
@@ -2348,7 +2349,8 @@
         "watcher_added": "Beobachter hinzugefügt",
         "watcher_paused": "Beobachter pausiert",
         "watcher_resumed": "Beobachter fortgesetzt",
-        "watcher_removed": "Beobachter entfernt"
+        "watcher_removed": "Beobachter entfernt",
+        "bundle_membership_changed": "bündelzugehörigkeit geändert"
       },
       "filterEverything": "Alles",
       "filterReplies": "Antworten",
@@ -2402,7 +2404,12 @@
       "watcherRemoved": "{{actor}} hat {{watcher}} von der Beobachterliste entfernt",
       "watcherFallback": "ein Beobachter",
       "descriptionEdited": "{{actor}} hat die Beschreibung bearbeitet",
-      "fieldChangedPlain": "{{field}} geändert"
+      "fieldChangedPlain": "{{field}} geändert",
+      "bundleJoined": "{{actor}} hat dieses Ticket dem Bündel unter {{master}} hinzugefügt",
+      "bundleLeft": "{{actor}} hat dieses Ticket aus dem Bündel entfernt (war unter {{master}})",
+      "bundlePromoted": "{{actor}} hat dieses Ticket zum Bündel-Hauptticket gemacht (war unter {{master}})",
+      "bundleMasterChanged": "{{actor}} hat das Bündel-Hauptticket von {{from}} auf {{to}} geändert",
+      "bundleMasterFallback": "ein anderes Ticket"
     },
     "board": {
       "conversation": "Unterhaltung",
@@ -3319,7 +3326,8 @@
       "location": "Standort",
       "itilImpact": "ITIL-Auswirkung",
       "itilUrgency": "ITIL-Dringlichkeit",
-      "description": "Beschreibung"
+      "description": "Beschreibung",
+      "bundleMaster": "bündel-hauptticket"
     },
     "externalSystemFallback": "ein externes System",
     "annotation": {
@@ -3374,7 +3382,12 @@
       "watcherAdded": "{{actor}} hat {{watcher}} zur Beobachterliste hinzugefügt",
       "watcherPaused": "{{actor}} hat {{watcher}} auf der Beobachterliste pausiert",
       "watcherResumed": "{{actor}} hat {{watcher}} auf der Beobachterliste fortgesetzt",
-      "watcherRemoved": "{{actor}} hat {{watcher}} von der Beobachterliste entfernt"
+      "watcherRemoved": "{{actor}} hat {{watcher}} von der Beobachterliste entfernt",
+      "bundleJoined": "{{actor}} hat dieses Ticket dem Bündel unter {{master}} hinzugefügt",
+      "bundleLeft": "{{actor}} hat dieses Ticket aus dem Bündel entfernt (war unter {{master}})",
+      "bundlePromoted": "{{actor}} hat dieses Ticket zum Bündel-Hauptticket gemacht (war unter {{master}})",
+      "bundleMasterChanged": "{{actor}} hat das Bündel-Hauptticket von {{from}} auf {{to}} geändert",
+      "bundleMasterFallback": "ein anderes Ticket"
     },
     "comment": {
       "added": "Kommentar hinzugefügt",
@@ -3409,7 +3422,8 @@
         "duplicatedFrom": "Duplikat von",
         "duplicatedTo": "Dupliziert als",
         "bundleReopened": "Bündel wieder geöffnet",
-        "bundleStatusPropagated": "Bündelstatus übertragen"
+        "bundleStatusPropagated": "Bündelstatus übertragen",
+        "bundleMembershipChanged": "Bündelzugehörigkeit geändert"
       },
       "sources": {
         "all": "Alle Quellen",

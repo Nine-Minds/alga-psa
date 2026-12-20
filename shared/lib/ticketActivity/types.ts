@@ -39,6 +39,11 @@ export const TICKET_ACTIVITY_EVENT = {
   BUNDLE_REOPENED: 'TICKET_BUNDLE_REOPENED',
   BUNDLE_STATUS_PROPAGATED: 'TICKET_BUNDLE_STATUS_PROPAGATED',
   BUNDLE_CHILD_ADDED: 'TICKET_BUNDLE_CHILD_ADDED',
+  /**
+   * A ticket joined, left or changed master in a bundle (`master_ticket_id` moved). The entry's
+   * `changes.master_ticket_id` carries the old and new master as ticket numbers (labels).
+   */
+  BUNDLE_MEMBERSHIP_CHANGED: 'TICKET_BUNDLE_MEMBERSHIP_CHANGED',
   CHECKLIST_ITEM_COMPLETED: 'TICKET_CHECKLIST_ITEM_COMPLETED',
   CHECKLIST_ITEM_UNCOMPLETED: 'TICKET_CHECKLIST_ITEM_UNCOMPLETED',
   CHECKLIST_TEMPLATE_APPLIED: 'TICKET_CHECKLIST_TEMPLATE_APPLIED',
@@ -152,6 +157,8 @@ export const CURATED_TICKET_FIELDS = [
   'location_id',
   'itil_impact',
   'itil_urgency',
+  /** The bundle master; labels are ticket numbers. Null means the ticket is not a bundle child. */
+  'master_ticket_id',
   /** Reads `attributes.description` only; the text itself is never stored (see `redacted`). */
   'description',
 ] as const;

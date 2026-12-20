@@ -189,11 +189,14 @@ export async function releaseSeatTicketOnMove(
   if (ticket.assigned_to && strangers.includes(ticket.assigned_to)) {
     // Additional agents are keyed to the primary assignee, so they go with it, as on any unassignment.
     const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, null);
-    // Timeline: no entry is written here (@alga-psa/shared depends on this package, so importing the
-    // recorder would be a cycle). Every caller is a ticket save that records one entry from the final
-    // assigned_to / assigned_team_id after this returns `assigneeCleared`.
+    // Timeline and stamp: neither is written here (@alga-psa/shared depends on this package, so
+    // importing the recorder would be a cycle). The release always runs inside a write that has
+    // already stamped `updated_at` for the move, so it does not stamp again (a second, JS-clock
+    // stamp would drift from the entry). The caller reads `assigneeCleared` and folds the cleared
+    // `assigned_to` / `assigned_team_id` into the one entry for that write: the ticket saves patch
+    // their `updateData`, the workflow client assign passes `settle` to `applyTicketPatch`.
     // LEVERAGE: friction seat-handoff-assignee — the assignee is set on the ticket row directly; the native assignment writer's side effects (events, notifications) are not reachable from here
-    await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, assigned_team_id: null, updated_at: new Date() });
+    await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, assigned_team_id: null });
     await finalizeResources();
     settled.assigneeCleared = true;
   }

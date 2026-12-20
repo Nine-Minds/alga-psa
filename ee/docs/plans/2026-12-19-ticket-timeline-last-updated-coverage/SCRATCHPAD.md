@@ -19,3 +19,11 @@
 ## Not verified by running
 
 The table in the PRD comes from reading the code, not from exercising each path. Check the Teams writes and the `TicketModel.updateTicket` callers before changing them.
+
+## Repair round 2 notes
+
+- `releaseSeatTicketOnMove` used to stamp with a JS-clock `new Date()`, which drifted from the move's own stamp; it now leaves the stamp to the write that moved the ticket.
+- Bundle stamping sites and how each is covered: see the PR description table. Reopen (`ticketBundleUtils` master reopen) and apply-resolution close already write REOPENED/CLOSED at the same stamp.
+- `TicketModel.updateTicket` now defaults the entry's `occurredAt` to the row's `updated_at`; before, the ITIL/workflow entry was written a few ms after the stamp.
+- The ITIL-enabled board fixture already exists: `server/src/test/integration/fixtures/itilSecondBoardFixture.ts`.
+

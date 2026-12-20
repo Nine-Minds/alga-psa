@@ -105,3 +105,15 @@ All of this is core ticketing and stays in CE. Only the existing Huntress and Te
 5. Changing a title, due date or contact no longer reads "cleared".
 6. No path that logged an entry before now logs two.
 7. Adding a watcher does not delay auto-close, reset "in status for N days", or suggest a time entry.
+
+### 6. Seat release and bundle moves (repair round 2)
+
+Two stamping writers were first left as known gaps. Both now follow the rule: every change that moves `tickets.updated_at` leaves exactly one readable, internal-only entry whose `occurred_at` is that stamp.
+
+- **Seat release.** `releaseSeatTicketOnMove` clears `assigned_to` and `assigned_team_id` when a client or board move strands a seat technician. It no longer stamps (the move already did) and the cleared columns join the move's own entry. The three ticket saves and `TicketModel.updateTicket` patch their `updateData` (including after the late release that follows team resolution). The workflow `clients.assign_to_ticket` passes a `settle` hook to `applyTicketPatch`, which runs after the write and returns the cleared columns, so the client change and the cleared technician read as one entry. The entry names the assignee by first name.
+- **Bundle moves.** `master_ticket_id` is a curated field, labelled by ticket number. `recordBundleMembershipChanges` writes one `TICKET_BUNDLE_MEMBERSHIP_CHANGED` entry per stamped ticket: added to the bundle under T…, removed from the bundle (was under T…), made the bundle master (promotion), or bundle master changed from T… to T…. Attaching children keeps `TICKET_BUNDLE_CHILD_ADDED` on the child and adds the same master change to it. Bundle status propagation writes one entry per stamped child (closed, reopened, status changed) and no longer stamps a child it would not change. Writes that stamp only because an entry is already written (master reopen, apply-resolution close) say so in a comment.
+
+### 7. `applyTicketPatch` does not stamp a no-op
+
+It compares the patch with the locked row, using the curated diff's normalization. Nothing changes: no write, no stamp, no entry (`unchanged: true`, `after` is `before`, `auditId` null). Columns change but none is curated (bookkeeping): the columns are written without the stamp and a warning is logged, so Last Updated never moves silently. Otherwise stamp and entry are written together. Callers keep their events; none fires a new one on a no-op.
+

@@ -74,3 +74,35 @@ export function watcherDisplay(details: unknown): string | null {
   const email = typeof d.watcher_email === 'string' ? d.watcher_email.trim() : '';
   return email || null;
 }
+
+export type BundleMembershipWording =
+  | { kind: 'joined'; to: string | null }
+  | { kind: 'left'; from: string | null }
+  | { kind: 'promoted'; from: string | null }
+  | { kind: 'changed'; from: string | null; to: string | null };
+
+/**
+ * A bundle move as the timeline says it: the master is always a ticket number (the label the
+ * writer resolved), never an ID. Null when the entry does not move the ticket in a bundle.
+ */
+export function bundleMembershipWording(
+  changes: unknown,
+  details: unknown,
+): BundleMembershipWording | null {
+  const change = (changes as Record<string, TimelineFieldChange | undefined> | null | undefined)?.master_ticket_id;
+  if (!change) return null;
+  const number = (label: unknown): string | null =>
+    typeof label === 'string' && label.trim() ? label.trim() : null;
+  const from = number(change.oldLabel);
+  const to = number(change.newLabel);
+  const hasOld = !isEmpty(change.old);
+  const hasNew = !isEmpty(change.new);
+  if (!hasOld && hasNew) return { kind: 'joined', to };
+  if (hasOld && !hasNew) {
+    return (details as { bundle_role?: unknown } | null | undefined)?.bundle_role === 'promoted'
+      ? { kind: 'promoted', from }
+      : { kind: 'left', from };
+  }
+  if (hasOld && hasNew) return { kind: 'changed', from, to };
+  return null;
+}

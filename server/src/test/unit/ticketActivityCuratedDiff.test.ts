@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildCuratedTicketDiff,
+  changedPatchColumns,
   hasCuratedChanges,
   type LabelResolutionMap,
 } from '../../../../shared/lib/ticketActivity/curatedTicketDiff';
@@ -185,5 +186,39 @@ describe('buildCuratedTicketDiff', () => {
       );
       expect(out.contact_name_id?.newLabel).toBe('Dana Smith');
     });
+  });
+});
+
+describe('changedPatchColumns', () => {
+  const before = {
+    status_id: 's1',
+    closed_at: new Date('2026-01-01T00:00:00.000Z'),
+    attributes: { a: 1, b: { c: 2 } },
+    assigned_to: null,
+    updated_at: '2026-01-01',
+  };
+
+  it('reports nothing for equal values, equal instants, null vs undefined and reordered json', () => {
+    expect(
+      changedPatchColumns(before, {
+        status_id: 's1',
+        closed_at: '2026-01-01T00:00:00.000Z',
+        attributes: JSON.stringify({ b: { c: 2 }, a: 1 }),
+        assigned_to: undefined,
+      })
+    ).toEqual([]);
+  });
+
+  it('ignores the stamp and reports each column that really differs', () => {
+    expect(
+      changedPatchColumns(before, { status_id: 's2', assigned_to: 'u1', attributes: { a: 1, b: { c: 3 } }, updated_at: 'x', updated_by: 'y' })
+    ).toEqual(['status_id', 'assigned_to', 'attributes']);
+  });
+
+  it('labels a bundle master by ticket number and counts master_ticket_id as curated', () => {
+    const labels: LabelResolutionMap = { ticket: new Map([['m1', 'T-1001']]) };
+    const out = buildCuratedTicketDiff({ master_ticket_id: null }, { master_ticket_id: 'm1' }, labels);
+    expect(hasCuratedChanges(out)).toBe(true);
+    expect(out.master_ticket_id).toMatchObject({ old: null, new: 'm1', newLabel: 'T-1001' });
   });
 });

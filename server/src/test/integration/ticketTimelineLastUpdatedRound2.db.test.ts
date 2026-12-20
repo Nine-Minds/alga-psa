@@ -1,0 +1,520 @@
+/**
+ * Ticket timeline, Last Updated coverage, repair round 2 (real Postgres).
+ *
+ * Every write that moves `tickets.updated_at` leaves exactly one readable, internal-only entry at
+ * that stamp, and a write that changes nothing leaves neither:
+ *  - a seat release that clears the assignee on a client move is part of the move's one entry
+ *    (workflow client assign, and the three ticket saves);
+ *  - bundle moves (REST service and UI actions) leave one entry per stamped ticket, naming the
+ *    master by ticket number, and bundle status propagation leaves one entry per stamped child;
+ *  - `applyTicketPatch` with nothing to change writes no stamp and no entry (workflow contact and
+ *    client assign);
+ *  - an ITIL impact edit and an inbound CC watcher each leave one entry.
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
+import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
+import { coManagedSeatParticipants } from '@alga-psa/co-managed/seatCapability';
+import { registerCapabilityParticipation } from '@alga-psa/core/capability';
+import { createTestDbConnection } from '../../../test-utils/dbConfig';
+
+const dbRef = vi.hoisted(() => ({
+  knex: null as Knex | null,
+  tenant: '',
+}));
+
+const userRef = vi.hoisted(() => ({
+  user: null as any,
+}));
+
+const hasPermissionMock = vi.hoisted(() => vi.fn(async () => true));
+const publishEventMock = vi.hoisted(() => vi.fn(async () => undefined));
+const publishWorkflowEventMock = vi.hoisted(() =>
+  vi.fn<typeof import('server/src/lib/eventBus/publishers').publishWorkflowEvent>(async () => undefined)
+);
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  createTenantKnex: vi.fn(async () => ({ knex: dbRef.knex, tenant: dbRef.tenant })),
+  getConnection: vi.fn(async () => dbRef.knex),
+}));
+
+// BaseService (the service base) imports createTenantKnex from the internal tenant module, not
+// the @alga-psa/db barrel, so the barrel mock above never intercepts it.
+vi.mock('@alga-psa/db/tenant', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db/tenant')>()),
+  createTenantKnex: vi.fn(async () => ({ knex: dbRef.knex, tenant: dbRef.tenant })),
+}));
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: any) => (...args: any[]) =>
+    action(userRef.user, { tenant: dbRef.tenant }, ...args),
+  withOptionalAuth: (action: any) => (...args: any[]) =>
+    action(userRef.user, { tenant: dbRef.tenant }, ...args),
+  hasPermission: hasPermissionMock,
+}));
+
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: hasPermissionMock,
+}));
+
+vi.mock('@alga-psa/auth/actions', () => ({
+  getTicketAttributes: vi.fn(async () => ({})),
+}));
+
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishEvent: publishEventMock,
+  publishWorkflowEvent: publishWorkflowEventMock,
+  publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
+  publishStoredWorkflowEvent: vi.fn(async () => undefined),
+  publishBuiltWorkflowPayload: vi.fn(async () => undefined),
+  publishNonCatalogEventByName: vi.fn(async () => undefined),
+  publishUnregisteredEventType: vi.fn(async () => undefined),
+}));
+
+vi.mock('server/src/lib/eventBus/publishers', () => ({
+  publishWorkflowEvent: publishWorkflowEventMock,
+  publishEvent: vi.fn(async () => undefined),
+  publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
+  publishStoredWorkflowEvent: vi.fn(async () => undefined),
+  publishBuiltWorkflowPayload: vi.fn(async () => undefined),
+  publishNonCatalogEventByName: vi.fn(async () => undefined),
+  publishUnregisteredEventType: vi.fn(async () => undefined),
+}));
+
+vi.mock('@alga-psa/event-bus', () => ({
+  getEventBus: vi.fn(() => ({ publish: vi.fn() })),
+  ServerEventPublisher: class {},
+}));
+
+vi.mock('@alga-psa/analytics', () => ({
+  captureAnalytics: vi.fn(),
+  ServerAnalyticsTracker: class {},
+  analytics: { capture: vi.fn() },
+}));
+
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn(),
+}));
+
+vi.mock('../../../../packages/tickets/src/lib/liveUpdates', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  publishTicketUpdate: vi.fn(),
+}));
+
+const wfRef = vi.hoisted(() => ({ tenantId: '', actorUserId: '' }));
+
+// The workflow action runtime opens its own transaction; run it on the test database instead.
+vi.mock('../../../../shared/workflow/runtime/actions/businessOperations/shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../shared/workflow/runtime/actions/businessOperations/shared')>();
+  return {
+    ...actual,
+    withTenantTransaction: async (_ctx: any, fn: any) =>
+      dbRef.knex!.transaction(async (trx) => {
+        await trx.raw(`select set_config('app.current_tenant', ?, true)`, [wfRef.tenantId]);
+        return fn({ tenantId: wfRef.tenantId, actorUserId: wfRef.actorUserId, trx });
+      }),
+    requirePermission: async () => undefined,
+  };
+});
+
+import {
+  createCoManagedSeatArrangement, handCoManagedSeatTicketToClientIt, setCoManagedSeatBoardScope,
+} from '@alga-psa/co-managed';
+import { tenantDb } from '@alga-psa/db';
+import { updateTicketWithCache } from '../../../../packages/tickets/src/actions/optimizedTicketActions';
+import {
+  addChildrenToBundleAction, promoteBundleMasterAction, removeChildFromBundleAction, unbundleMasterTicketAction,
+} from '../../../../packages/tickets/src/actions/ticketBundleActions';
+import { propagateBundleMasterStatus } from '../../../../packages/tickets/src/actions/ticketBundleUtils';
+import { TicketModel } from '../../../../shared/models/ticketModel';
+import { getActionRegistryV2 } from '../../../../shared/workflow/runtime/registries/actionRegistry';
+import { registerClientActions } from '../../../../shared/workflow/runtime/actions/businessOperations/clients';
+import { registerContactActions } from '../../../../shared/workflow/runtime/actions/businessOperations/contacts';
+import { upsertTicketWatchListRecipients } from '../../../../shared/workflow/actions/emailWorkflowActions';
+import { TicketService } from '../../lib/api/services/TicketService';
+import {
+  cleanupItilSecondBoardFixture, createItilSecondBoardFixture, type ItilSecondBoardFixture,
+} from './fixtures/itilSecondBoardFixture';
+import { createCloseRulesFixture, insertTicket, type CloseRulesFixture } from './helpers/closeRulesFixture';
+
+const HOOK_TIMEOUT = 240_000;
+const DAY = 86_400_000;
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };
+
+let db: Knex;
+let fixture: CloseRulesFixture;
+let arrangementId: string;
+let technician: string;
+let notShared: { boardId: string; statusId: string };
+
+const tenant = () => fixture.tenantId;
+const serviceContext = () => ({ tenant: tenant(), userId: fixture.userId, user: userRef.user }) as any;
+
+async function insertUser(label: string, first = 'Dorothy'): Promise<string> {
+  const userId = randomUUID();
+  await db('users').insert({ tenant: tenant(), user_id: userId, username: `r2-${label}-${userId.slice(0, 8)}`,
+    first_name: first, last_name: 'Gale', hashed_password: 'not-used', user_type: 'internal',
+    email: `r2-${userId.slice(0, 8)}@example.com` });
+  return userId;
+}
+
+async function insertBoard(): Promise<{ boardId: string; statusId: string }> {
+  const [boardId, statusId] = [randomUUID(), randomUUID()];
+  await db('boards').insert({ tenant: tenant(), board_id: boardId, board_name: `R2 board ${boardId.slice(0, 8)}`,
+    is_default: false, is_inactive: false, display_order: 999 });
+  await db('statuses').insert({ tenant: tenant(), status_id: statusId, board_id: boardId, name: 'Open', status_type: 'ticket',
+    is_closed: false, is_default: true, order_number: 10, created_by: fixture.userId });
+  return { boardId, statusId };
+}
+
+async function insertClient(label: string): Promise<string> {
+  const clientId = randomUUID();
+  await db('clients').insert({ ...(await db('clients').where({ tenant: tenant(), client_id: fixture.clientId }).first()),
+    client_id: clientId, client_name: `${label} ${clientId.slice(0, 8)}` });
+  return clientId;
+}
+
+const ticketRow = (ticketId: string) => db('tickets').where({ tenant: tenant(), ticket_id: ticketId }).first();
+const auditRows = (ticketId: string, where: Record<string, unknown> = {}) =>
+  db('ticket_audit_logs').where({ tenant: tenant(), ticket_id: ticketId, ...where }).orderBy('occurred_at', 'asc');
+const instant = (value: unknown) => new Date(value as string).getTime();
+
+/** Exactly one entry, at the ticket's Last Updated stamp. */
+async function expectOneEntryAtStamp(ticketId: string, expectedEvent?: string) {
+  const [ticket, rows] = [await ticketRow(ticketId), await auditRows(ticketId)];
+  expect(rows).toHaveLength(1);
+  expect(instant(rows[0].occurred_at)).toBe(instant(ticket.updated_at));
+  if (expectedEvent) expect(rows[0].event_type).toBe(expectedEvent);
+  return rows[0];
+}
+
+beforeAll(async () => {
+  db = await createTestDbConnection({ databaseName: process.env.TEST_DB_NAME || 'd9461_timeline_round2_test' });
+  dbRef.knex = db;
+  registerCapabilityParticipation('co-managed-seat', ({ tenantIds }) => coManagedSeatParticipants(tenantIds, db));
+  process.env.CAPABILITY_CACHE_TTL_MS = '0';
+
+  const seededUser = await tenantDb(db, '__test_discovery__')
+    .unscoped('users', 'test discovery of seeded internal user for timeline round 2')
+    .where({ user_type: 'internal' })
+    .first();
+  expect(seededUser).toBeTruthy();
+  dbRef.tenant = seededUser.tenant;
+  userRef.user = {
+    user_id: seededUser.user_id, tenant: seededUser.tenant, user_type: 'internal',
+    first_name: seededUser.first_name ?? 'Test', last_name: seededUser.last_name ?? 'User', username: seededUser.username,
+  };
+  fixture = await createCloseRulesFixture(db, seededUser.tenant, seededUser.user_id);
+  wfRef.tenantId = fixture.tenantId;
+  wfRef.actorUserId = fixture.userId;
+
+  technician = await insertUser('tech', 'Tessa');
+  notShared = await insertBoard();
+  await db('co_managed_entitlements').insert({ tenant: tenant(), source: 'hosted', source_reference: `sub_${randomUUID()}`, capacity: 20,
+    verified_at: new Date(Date.now() - 400 * DAY), valid_until: new Date(Date.now() + 365 * DAY) });
+  const arrangement = await createCoManagedSeatArrangement(db, { sponsorTenant: tenant(), clientId: fixture.clientId, operationId: randomUUID(), seats: 2 });
+  arrangementId = arrangement.arrangement_id;
+  await setCoManagedSeatBoardScope(db, { sponsorTenant: tenant(), arrangementId,
+    boards: [{ boardId: fixture.boardId, canCreate: true }] });
+  await db.transaction(async (trx) => {
+    await retainBuiltinResolverSubject(trx, { tenant: tenant(), userId: technician }, CO_MANAGED_SEAT_RESOLVER_ID);
+    await trx('co_managed_seat_assignments').insert({ tenant: tenant(), assignment_id: randomUUID(), arrangement_id: arrangementId,
+      user_id: technician, state: 'active' });
+  });
+
+  registerClientActions();
+  registerContactActions();
+}, HOOK_TIMEOUT);
+
+afterAll(async () => {
+  delete process.env.CAPABILITY_CACHE_TTL_MS;
+  await db?.destroy().catch(() => undefined);
+});
+
+function action(actionId: string) {
+  const found = getActionRegistryV2().get(actionId, 1);
+  if (!found) throw new Error(`Missing action ${actionId}@1`);
+  return found;
+}
+
+async function invoke(actionId: string, input: Record<string, unknown>) {
+  const registered = action(actionId);
+  return registered.handler(registered.inputSchema.parse(input), {
+    runId: randomUUID(), stepPath: 'steps.round2', idempotencyKey: randomUUID(), attempt: 1,
+    nowIso: () => new Date().toISOString(), env: {}, tenantId: tenant(),
+  } as any);
+}
+
+describe('a client move that releases a seat technician leaves one entry (finding 1, seat release)', () => {
+  /** A ticket for the arranged client, on a shared board, assigned to the seat technician. */
+  const seatTicket = async (extra: Record<string, unknown> = {}) => {
+    const ticketId = await insertTicket(db, fixture, { assigned_to: technician, ...extra });
+    await handCoManagedSeatTicketToClientIt(db, { sponsorTenant: tenant(), ticketId, actorUserId: fixture.userId,
+      operationId: randomUUID(), expectedRevision: 0, note: 'Yours from here.', technicianUserId: technician }, async () => {});
+    expect((await ticketRow(ticketId)).assigned_to).toBe(technician);
+    // The setup writes above are not under test; start the ticket with an empty timeline.
+    await db('ticket_audit_logs').where({ tenant: tenant(), ticket_id: ticketId }).del();
+    return ticketId;
+  };
+
+  const expectClearedAssigneeInTheEntry = (row: any, clientName: string) => {
+    expect(row.changes.client_id).toMatchObject({ newLabel: clientName });
+    expect(row.changes.assigned_to).toMatchObject({ old: technician, new: null, oldLabel: 'Tessa' });
+  };
+
+  it('workflow clients.assign_to_ticket: one entry names the client change and the cleared technician, at updated_at', async () => {
+    const ticketId = await seatTicket();
+    const elsewhereId = await insertClient('Elsewhere');
+    const elsewhere = await db('clients').where({ tenant: tenant(), client_id: elsewhereId }).first();
+
+    await invoke('clients.assign_to_ticket', { ticket_id: ticketId, client_id: elsewhereId, contact_id: null });
+
+    const stored = await ticketRow(ticketId);
+    expect(stored).toMatchObject({ client_id: elsewhereId, assigned_to: null, assigned_team_id: null });
+    const row = await expectOneEntryAtStamp(ticketId);
+    expect(row.actor_type).toBe('workflow');
+    expectClearedAssigneeInTheEntry(row, elsewhere.client_name);
+  }, HOOK_TIMEOUT);
+
+  it('a client move with nobody to release still leaves one entry for the client alone', async () => {
+    const ticketId = await insertTicket(db, fixture, { assigned_to: null });
+    const elsewhereId = await insertClient('Elsewhere two');
+
+    await invoke('clients.assign_to_ticket', { ticket_id: ticketId, client_id: elsewhereId, contact_id: null });
+
+    const row = await expectOneEntryAtStamp(ticketId);
+    expect(Object.keys(row.changes)).toEqual(expect.arrayContaining(['client_id']));
+    expect(row.changes.assigned_to).toBeUndefined();
+  }, HOOK_TIMEOUT);
+
+  it.each([
+    ['the MSP ticket screen save', (ticketId: string, patch: Record<string, unknown>) => updateTicketWithCache(ticketId, patch as any)],
+    ['the REST API update', (ticketId: string, patch: Record<string, unknown>) => new TicketService().update(ticketId, patch as any, serviceContext())],
+    ['the shared ticket model update', (ticketId: string, patch: Record<string, unknown>) =>
+      db.transaction((trx) => TicketModel.updateTicket(ticketId, patch as any, tenant(), trx, TEST_ACTIVITY))],
+  ])('%s: the move and the cleared technician are one entry at updated_at', async (_name, write) => {
+    const ticketId = await seatTicket();
+    const elsewhereId = await insertClient('Elsewhere three');
+    const elsewhere = await db('clients').where({ tenant: tenant(), client_id: elsewhereId }).first();
+
+    await write(ticketId, { client_id: elsewhereId, contact_name_id: null });
+
+    expect((await ticketRow(ticketId)).assigned_to).toBeNull();
+    const row = await expectOneEntryAtStamp(ticketId);
+    expectClearedAssigneeInTheEntry(row, elsewhere.client_name);
+  }, HOOK_TIMEOUT);
+});
+
+describe('a write that changes nothing leaves no stamp and no entry (finding 2)', () => {
+  it('contacts.assign_to_ticket with the ticket\'s current contact', async () => {
+    const ticketId = await insertTicket(db, fixture, {
+      updated_at: new Date('2026-01-02T03:04:05.000Z'), updated_by: fixture.userId,
+    });
+    const before = await ticketRow(ticketId);
+
+    const result: any = await invoke('contacts.assign_to_ticket', { ticket_id: ticketId, contact_id: fixture.contactId });
+
+    const after = await ticketRow(ticketId);
+    expect(result.current_contact_id).toBe(fixture.contactId);
+    expect(instant(after.updated_at)).toBe(instant(before.updated_at));
+    expect(after.updated_by).toBe(before.updated_by);
+    expect(await auditRows(ticketId)).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('clients.assign_to_ticket with the ticket\'s current client (and contact)', async () => {
+    const ticketId = await insertTicket(db, fixture, {
+      updated_at: new Date('2026-01-02T03:04:05.000Z'), updated_by: fixture.userId,
+    });
+    const before = await ticketRow(ticketId);
+
+    await invoke('clients.assign_to_ticket', { ticket_id: ticketId, client_id: fixture.clientId });
+
+    const after = await ticketRow(ticketId);
+    expect(instant(after.updated_at)).toBe(instant(before.updated_at));
+    expect(after.updated_by).toBe(before.updated_by);
+    expect(await auditRows(ticketId)).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('a real contact change still stamps and records one entry', async () => {
+    const ticketId = await insertTicket(db, fixture, { contact_name_id: null });
+
+    await invoke('contacts.assign_to_ticket', { ticket_id: ticketId, contact_id: fixture.contactId });
+
+    const row = await expectOneEntryAtStamp(ticketId);
+    expect(row.changes.contact_name_id).toMatchObject({ new: fixture.contactId });
+  }, HOOK_TIMEOUT);
+});
+
+describe('bundle moves leave one entry per stamped ticket (finding 1, bundles)', () => {
+  const mk = async (n: number) => Promise.all(Array.from({ length: n }, () => insertTicket(db, fixture)));
+  const number = async (ticketId: string) => (await ticketRow(ticketId)).ticket_number as string;
+  const clear = async (ids: string[]) => { await db('ticket_audit_logs').where({ tenant: tenant() }).whereIn('ticket_id', ids).del(); };
+  const link = async (masterId: string, childIds: string[], mode: 'link_only' | 'sync_updates' = 'link_only') => {
+    await db('tickets').where({ tenant: tenant() }).whereIn('ticket_id', childIds).update({ master_ticket_id: masterId });
+    await db('ticket_bundle_settings').insert({ tenant: tenant(), master_ticket_id: masterId, mode, reopen_on_child_reply: false });
+  };
+
+  const bundleEntry = async (ticketId: string) => {
+    const row = await expectOneEntryAtStamp(ticketId);
+    expect(row.source).toBeTruthy();
+    return row;
+  };
+
+  describe.each([
+    ['the REST service', {
+      attach: (master: string, kids: string[]) => new TicketService().addBundleChildren(serviceContext(), { masterTicketId: master, childTicketIds: kids }),
+      promote: (oldM: string, newM: string) => new TicketService().promoteBundleMaster(serviceContext(), { oldMasterTicketId: oldM, newMasterTicketId: newM }),
+      removeChild: (child: string) => new TicketService().removeBundleChild(serviceContext(), { childTicketId: child }),
+      unbundle: (master: string) => new TicketService().unbundleMaster(serviceContext(), { masterTicketId: master }),
+      source: 'api',
+    }],
+    ['the UI actions', {
+      attach: (master: string, kids: string[]) => addChildrenToBundleAction({ masterTicketId: master, childTicketIds: kids } as any),
+      promote: (oldM: string, newM: string) => promoteBundleMasterAction({ oldMasterTicketId: oldM, newMasterTicketId: newM }),
+      removeChild: (child: string) => removeChildFromBundleAction({ childTicketId: child }),
+      unbundle: (master: string) => unbundleMasterTicketAction({ masterTicketId: master }),
+      source: 'ui',
+    }],
+  ])('%s', (_name, path) => {
+    it('adding children: each child reads "added to the bundle under" the master\'s ticket number', async () => {
+      const [master, a, b] = await mk(3);
+
+      await path.attach(master, [a, b]);
+
+      for (const child of [a, b]) {
+        const row = await bundleEntry(child);
+        expect(row.source).toBe(path.source);
+        expect(row.changes.master_ticket_id).toMatchObject({ old: null, new: master, newLabel: await number(master) });
+      }
+      expect(await auditRows(master, { event_type: 'TICKET_BUNDLE_CHILD_ADDED' })).toHaveLength(1);
+    }, HOOK_TIMEOUT);
+
+    it('promoting a child: siblings change master, the promoted child and the old master each have one entry', async () => {
+      const [oldMaster, promoted, sibling] = await mk(3);
+      await link(oldMaster, [promoted, sibling]);
+      await clear([oldMaster, promoted, sibling]);
+
+      await path.promote(oldMaster, promoted);
+
+      const siblingRow = await bundleEntry(sibling);
+      expect(siblingRow.changes.master_ticket_id).toMatchObject({ newLabel: await number(promoted), oldLabel: await number(oldMaster) });
+      const promotedRow = await bundleEntry(promoted);
+      expect(promotedRow.changes.master_ticket_id).toMatchObject({ old: oldMaster, new: null, oldLabel: await number(oldMaster) });
+      expect(promotedRow.details).toMatchObject({ bundle_role: 'promoted' });
+      const demotedRow = await bundleEntry(oldMaster);
+      expect(demotedRow.changes.master_ticket_id).toMatchObject({ old: null, new: promoted, newLabel: await number(promoted) });
+    }, HOOK_TIMEOUT);
+
+    it('removing one child, then unbundling the rest: each stamped ticket has one "removed" entry', async () => {
+      const [master, a, b, c] = await mk(4);
+      await link(master, [a, b, c]);
+      await clear([master, a, b, c]);
+
+      await path.removeChild(a);
+      const removed = await bundleEntry(a);
+      expect(removed.changes.master_ticket_id).toMatchObject({ old: master, new: null, oldLabel: await number(master) });
+
+      await path.unbundle(master);
+      for (const child of [b, c]) {
+        const row = await bundleEntry(child);
+        expect(row.changes.master_ticket_id).toMatchObject({ old: master, new: null, oldLabel: await number(master) });
+      }
+      // The master itself is not stamped by either write.
+      expect(await auditRows(master)).toHaveLength(0);
+    }, HOOK_TIMEOUT);
+  });
+
+  it('sync propagation of a master close: each stamped child has one entry at its updated_at; a child already there has none', async () => {
+    const [master, a, b, done] = await mk(4);
+    await link(master, [a, b, done], 'sync_updates');
+    await db('tickets').where({ tenant: tenant(), ticket_id: done })
+      .update({ status_id: fixture.closedStatusId, is_closed: true, closed_at: new Date() });
+    await clear([master, a, b, done]);
+    await db('tickets').where({ tenant: tenant(), ticket_id: master })
+      .update({ status_id: fixture.closedStatusId, is_closed: true, closed_at: new Date() });
+
+    await db.transaction((trx) => propagateBundleMasterStatus(trx, {
+      tenant: tenant(),
+      user: { user_id: fixture.userId, first_name: 'Test', last_name: 'User', username: 'tester' },
+      previousMasterStatusId: fixture.openStatusId,
+    } as any, master, { status_id: fixture.closedStatusId }, { propagateToChildren: true }));
+
+    for (const child of [a, b]) {
+      expect((await ticketRow(child)).status_id).toBe(fixture.closedStatusId);
+      const row = await expectOneEntryAtStamp(child, 'TICKET_CLOSED');
+      expect(row.details).toMatchObject({ bundle_propagation: true, master_ticket_id: master });
+    }
+    // The already-closed child is not among the affected children: not stamped, no entry.
+    expect(await auditRows(done)).toHaveLength(0);
+    expect(await auditRows(master, { event_type: 'TICKET_BUNDLE_STATUS_PROPAGATED' })).toHaveLength(1);
+  }, HOOK_TIMEOUT);
+});
+
+describe('ITIL impact edit and inbound CC watcher: one correct entry each (leave room for finding 3)', () => {
+  let itil: ItilSecondBoardFixture;
+
+  afterAll(async () => {
+    if (!itil) return;
+    await tenantDb(db, itil.tenantId).table('ticket_watchers').del();
+    await tenantDb(db, itil.tenantId).table('ticket_audit_logs').del();
+    await cleanupItilSecondBoardFixture(db, itil.tenantId);
+  }, HOOK_TIMEOUT);
+
+  const itilTicket = async (values: Record<string, unknown> = {}) => {
+    const ticketId = randomUUID();
+    await tenantDb(db, itil.tenantId).table('tickets').insert({
+      tenant: itil.tenantId, ticket_id: ticketId, ticket_number: `IT-${ticketId.slice(0, 8)}`, title: 'ITIL probe',
+      board_id: itil.boards.itilOne, status_id: itil.statuses.itilOne, priority_id: itil.itilPriorityIds[3],
+      itil_impact: 3, itil_urgency: 3, client_id: itil.clientId, entered_by: itil.userId, entered_at: new Date().toISOString(),
+      ...values,
+    });
+    return ticketId;
+  };
+
+  it('an impact-only edit on an ITIL board: one entry, readable values, at updated_at', async () => {
+    itil = itil ?? await createItilSecondBoardFixture(db);
+    const ticketId = await itilTicket();
+
+    await db.transaction((trx) =>
+      TicketModel.updateTicket(ticketId, { itil_impact: 1 } as any, itil.tenantId, trx,
+        { actor: { actorType: 'user' as const, userId: itil.userId }, source: 'ui' as const },
+        {}, undefined, undefined, itil.userId));
+
+    const [ticket, rows] = await Promise.all([
+      tenantDb(db, itil.tenantId).table('tickets').where({ ticket_id: ticketId }).first(),
+      tenantDb(db, itil.tenantId).table('ticket_audit_logs').where({ ticket_id: ticketId }),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(instant(rows[0].occurred_at)).toBe(instant(ticket.updated_at));
+    expect(rows[0].changes.itil_impact).toMatchObject({ old: 3, new: 1 });
+    expect(rows[0].changes.itil_urgency).toBeUndefined();
+    // Impact × urgency drives the priority, so the derived priority is in the same entry, by name.
+    const priorityChange = rows[0].changes.priority_id;
+    if (priorityChange) expect(typeof priorityChange.newLabel).toBe('string');
+    expect(JSON.stringify(rows[0].changes)).not.toMatch(/\bundefined\b/);
+  }, HOOK_TIMEOUT);
+
+  it('an inbound CC watcher: one watcher entry attributed to the sender\'s contact, at updated_at', async () => {
+    itil = itil ?? await createItilSecondBoardFixture(db);
+    const ticketId = await itilTicket();
+
+    await db.transaction((trx) => upsertTicketWatchListRecipients({
+      ticketId,
+      recipients: [{ email: 'cc-person@example.com', active: true, name: 'Casey Copy', source: 'inbound_cc' }],
+      // The activity processInboundEmailInApp builds for a reply from a matched contact.
+      activity: { actor: { actorType: 'email_sender', contactId: itil.contactId, displayName: 'Sender Person' }, source: 'inbound_email' } as any,
+    }, itil.tenantId, trx));
+
+    const [ticket, rows] = await Promise.all([
+      tenantDb(db, itil.tenantId).table('tickets').where({ ticket_id: ticketId }).first(),
+      tenantDb(db, itil.tenantId).table('ticket_audit_logs').where({ ticket_id: ticketId }),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ event_type: 'TICKET_WATCHER_ADDED', actor_type: 'email_sender', actor_contact_id: itil.contactId, source: 'inbound_email' });
+    expect(rows[0].details).toMatchObject({ watcher_email: 'cc-person@example.com', watcher_name: 'Casey Copy' });
+    expect(instant(rows[0].occurred_at)).toBe(instant(ticket.updated_at));
+  }, HOOK_TIMEOUT);
+});

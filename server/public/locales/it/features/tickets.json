@@ -2462,7 +2462,8 @@
         "location": "sede",
         "itil_impact": "impatto ITIL",
         "itil_urgency": "urgenza ITIL",
-        "description": "descrizione"
+        "description": "descrizione",
+        "master_ticket": "ticket principale del bundle"
       },
       "event": {
         "created": "creato",
@@ -2494,7 +2495,8 @@
         "watcher_added": "osservatore aggiunto",
         "watcher_paused": "osservatore in pausa",
         "watcher_resumed": "osservatore ripreso",
-        "watcher_removed": "osservatore rimosso"
+        "watcher_removed": "osservatore rimosso",
+        "bundle_membership_changed": "appartenenza al bundle modificata"
       },
       "filterEverything": "Tutto",
       "filterReplies": "Risposte",
@@ -2548,7 +2550,12 @@
       "watcherRemoved": "{{actor}} ha rimosso {{watcher}} dall'elenco di osservazione",
       "watcherFallback": "un osservatore",
       "descriptionEdited": "{{actor}} ha modificato la descrizione",
-      "fieldChangedPlain": "ha modificato {{field}}"
+      "fieldChangedPlain": "ha modificato {{field}}",
+      "bundleJoined": "{{actor}} ha aggiunto questo ticket al bundle sotto {{master}}",
+      "bundleLeft": "{{actor}} ha rimosso questo ticket dal bundle (era sotto {{master}})",
+      "bundlePromoted": "{{actor}} ha reso questo ticket il principale del bundle (era sotto {{master}})",
+      "bundleMasterChanged": "{{actor}} ha cambiato il ticket principale del bundle da {{from}} a {{to}}",
+      "bundleMasterFallback": "un altro ticket"
     },
     "board": {
       "conversation": "Conversazione",
@@ -3465,7 +3472,8 @@
       "location": "sede",
       "itilImpact": "impatto ITIL",
       "itilUrgency": "urgenza ITIL",
-      "description": "descrizione"
+      "description": "descrizione",
+      "bundleMaster": "ticket principale del bundle"
     },
     "externalSystemFallback": "un sistema esterno",
     "annotation": {
@@ -3520,7 +3528,12 @@
       "watcherAdded": "{{actor}} ha aggiunto {{watcher}} all'elenco di osservazione",
       "watcherPaused": "{{actor}} ha messo in pausa {{watcher}} nell'elenco di osservazione",
       "watcherResumed": "{{actor}} ha ripreso {{watcher}} nell'elenco di osservazione",
-      "watcherRemoved": "{{actor}} ha rimosso {{watcher}} dall'elenco di osservazione"
+      "watcherRemoved": "{{actor}} ha rimosso {{watcher}} dall'elenco di osservazione",
+      "bundleJoined": "{{actor}} ha aggiunto questo ticket al bundle sotto {{master}}",
+      "bundleLeft": "{{actor}} ha rimosso questo ticket dal bundle (era sotto {{master}})",
+      "bundlePromoted": "{{actor}} ha reso questo ticket il principale del bundle (era sotto {{master}})",
+      "bundleMasterChanged": "{{actor}} ha cambiato il ticket principale del bundle da {{from}} a {{to}}",
+      "bundleMasterFallback": "un altro ticket"
     },
     "comment": {
       "added": "Commento aggiunto",
@@ -3555,7 +3568,8 @@
         "duplicatedFrom": "Duplicato da",
         "duplicatedTo": "Duplicato in",
         "bundleReopened": "Gruppo riaperto",
-        "bundleStatusPropagated": "Stato del gruppo propagato"
+        "bundleStatusPropagated": "Stato del gruppo propagato",
+        "bundleMembershipChanged": "Appartenenza al bundle modificata"
       },
       "sources": {
         "all": "Tutte le origini",

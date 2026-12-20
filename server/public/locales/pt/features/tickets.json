@@ -2462,7 +2462,8 @@
         "location": "localização",
         "itil_impact": "impacto ITIL",
         "itil_urgency": "urgência ITIL",
-        "description": "descrição"
+        "description": "descrição",
+        "master_ticket": "ticket principal do pacote"
       },
       "event": {
         "created": "criado",
@@ -2494,7 +2495,8 @@
         "watcher_added": "observador adicionado",
         "watcher_paused": "observador pausado",
         "watcher_resumed": "observador retomado",
-        "watcher_removed": "observador removido"
+        "watcher_removed": "observador removido",
+        "bundle_membership_changed": "associação ao pacote alterada"
       },
       "filterEverything": "Tudo",
       "filterReplies": "Respostas",
@@ -2548,7 +2550,12 @@
       "watcherRemoved": "{{actor}} removeu {{watcher}} da lista de observação",
       "watcherFallback": "um observador",
       "descriptionEdited": "{{actor}} editou a descrição",
-      "fieldChangedPlain": "alterou {{field}}"
+      "fieldChangedPlain": "alterou {{field}}",
+      "bundleJoined": "{{actor}} adicionou este ticket ao pacote sob {{master}}",
+      "bundleLeft": "{{actor}} removeu este ticket do pacote (estava sob {{master}})",
+      "bundlePromoted": "{{actor}} tornou este ticket o principal do pacote (estava sob {{master}})",
+      "bundleMasterChanged": "{{actor}} alterou o ticket principal do pacote de {{from}} para {{to}}",
+      "bundleMasterFallback": "outro ticket"
     },
     "board": {
       "conversation": "Conversa",
@@ -3465,7 +3472,8 @@
       "location": "localização",
       "itilImpact": "impacto ITIL",
       "itilUrgency": "urgência ITIL",
-      "description": "descrição"
+      "description": "descrição",
+      "bundleMaster": "ticket principal do pacote"
     },
     "externalSystemFallback": "um sistema externo",
     "annotation": {
@@ -3520,7 +3528,12 @@
       "watcherAdded": "{{actor}} adicionou {{watcher}} à lista de observação",
       "watcherPaused": "{{actor}} pausou {{watcher}} na lista de observação",
       "watcherResumed": "{{actor}} retomou {{watcher}} na lista de observação",
-      "watcherRemoved": "{{actor}} removeu {{watcher}} da lista de observação"
+      "watcherRemoved": "{{actor}} removeu {{watcher}} da lista de observação",
+      "bundleJoined": "{{actor}} adicionou este ticket ao pacote sob {{master}}",
+      "bundleLeft": "{{actor}} removeu este ticket do pacote (estava sob {{master}})",
+      "bundlePromoted": "{{actor}} tornou este ticket o principal do pacote (estava sob {{master}})",
+      "bundleMasterChanged": "{{actor}} alterou o ticket principal do pacote de {{from}} para {{to}}",
+      "bundleMasterFallback": "outro ticket"
     },
     "comment": {
       "added": "Comentário adicionado",
@@ -3555,7 +3568,8 @@
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado para",
         "bundleReopened": "Pacote reaberto",
-        "bundleStatusPropagated": "Status do pacote propagado"
+        "bundleStatusPropagated": "Status do pacote propagado",
+        "bundleMembershipChanged": "Associação ao pacote alterada"
       },
       "sources": {
         "all": "Todas as origens",

@@ -79,5 +79,46 @@
       "F017"
     ],
     "implemented": false
+  },
+  {
+    "id": "T010",
+    "description": "DB-backed: workflow clients.assign_to_ticket on a seat ticket leaves one entry naming the client change and the cleared technician, at updated_at; the three ticket saves do the same",
+    "featureIds": [
+      "F018"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T011",
+    "description": "DB-backed: bundle attach, promote, remove and unbundle through the REST service and the UI actions leave one entry per stamped ticket at updated_at, with ticket numbers; propagation leaves one per stamped child and none for a child it does not change",
+    "featureIds": [
+      "F019"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T012",
+    "description": "DB-backed: contacts.assign_to_ticket and clients.assign_to_ticket with the current value leave updated_at, updated_by and the audit log unchanged",
+    "featureIds": [
+      "F020"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T013",
+    "description": "DB-backed: an ITIL impact-only edit and an inbound CC watcher add each leave one correct entry at updated_at (sender attributed by contact or user)",
+    "featureIds": [
+      "F009",
+      "F012"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T014",
+    "description": "Unit: changedPatchColumns treats equal dates, null/undefined and key-order-different JSON as unchanged",
+    "featureIds": [
+      "F020"
+    ],
+    "implemented": false
   }
 ]

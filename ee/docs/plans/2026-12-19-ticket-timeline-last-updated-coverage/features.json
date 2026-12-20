@@ -134,5 +134,29 @@
       "Effects on other readers"
     ],
     "implemented": false
+  },
+  {
+    "id": "F018",
+    "description": "Seat release leaves no silent stamp: the cleared assignee and team are part of the move's one entry in the three ticket saves, TicketModel.updateTicket and the workflow client assign (via applyTicketPatch settle)",
+    "prdRefs": [
+      "Seat release and bundle moves"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F019",
+    "description": "Bundle moves (REST service, UI actions, attach, promote, remove, unbundle) and bundle status propagation leave one entry per stamped ticket naming masters by ticket number, in both timelines and every locale",
+    "prdRefs": [
+      "Seat release and bundle moves"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F020",
+    "description": "applyTicketPatch writes nothing (no stamp, no entry) when the patch changes no column, and never stamps a bookkeeping-only change",
+    "prdRefs": [
+      "applyTicketPatch does not stamp a no-op"
+    ],
+    "implemented": false
   }
 ]

@@ -1661,8 +1661,14 @@ export class TicketModel {
     }
     if (finalizeResourceReassignment) {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
-      // Settle placement after explicit team resolution and resource finalization.
-      await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+      // Settle placement after explicit team resolution and resource finalization. If this release
+      // clears the assignee, the one entry below must say so: refresh the final assignment.
+      const lateRelease = await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+      if (lateRelease.assigneeCleared) {
+        Object.assign(updatedTicket, await db.table('tickets').where({ ticket_id: ticketId }).first());
+        updateData.assigned_team_id = updatedTicket.assigned_team_id;
+        updateData.assigned_to = updatedTicket.assigned_to;
+      }
     }
 
     // One timeline entry for the write, in the same transaction (rolls back with it). `updateData`
@@ -1674,7 +1680,8 @@ export class TicketModel {
       patch: updateData,
       actor: activity.actor,
       source: activity.source,
-      occurredAt: activity.occurredAt,
+      // Default to the stamp's own time so `updated_at` and the entry agree.
+      occurredAt: activity.occurredAt ?? updatedTicket.updated_at,
       details: activity.details,
     });
 

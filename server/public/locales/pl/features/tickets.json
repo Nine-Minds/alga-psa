@@ -2472,7 +2472,8 @@
         "location": "lokalizacja",
         "itil_impact": "wpływ ITIL",
         "itil_urgency": "pilność ITIL",
-        "description": "opis"
+        "description": "opis",
+        "master_ticket": "zgłoszenie główne pakietu"
       },
       "event": {
         "created": "utworzono",
@@ -2504,7 +2505,8 @@
         "watcher_added": "dodano obserwującego",
         "watcher_paused": "wstrzymano obserwującego",
         "watcher_resumed": "wznowiono obserwującego",
-        "watcher_removed": "usunięto obserwującego"
+        "watcher_removed": "usunięto obserwującego",
+        "bundle_membership_changed": "zmieniono przynależność do pakietu"
       },
       "filterEverything": "Wszystko",
       "filterReplies": "Odpowiedzi",
@@ -2558,7 +2560,12 @@
       "watcherRemoved": "{{actor}} usunął(-ęła) {{watcher}} z listy obserwujących",
       "watcherFallback": "obserwujący",
       "descriptionEdited": "{{actor}} edytował(a) opis",
-      "fieldChangedPlain": "zmieniono {{field}}"
+      "fieldChangedPlain": "zmieniono {{field}}",
+      "bundleJoined": "{{actor}} dodał(a) to zgłoszenie do pakietu pod {{master}}",
+      "bundleLeft": "{{actor}} usunął(-ęła) to zgłoszenie z pakietu (było pod {{master}})",
+      "bundlePromoted": "{{actor}} ustawił(a) to zgłoszenie jako główne w pakiecie (było pod {{master}})",
+      "bundleMasterChanged": "{{actor}} zmienił(a) zgłoszenie główne pakietu z {{from}} na {{to}}",
+      "bundleMasterFallback": "inne zgłoszenie"
     },
     "board": {
       "conversation": "Rozmowa",
@@ -3487,7 +3494,8 @@
       "location": "lokalizacja",
       "itilImpact": "wpływ ITIL",
       "itilUrgency": "pilność ITIL",
-      "description": "opis"
+      "description": "opis",
+      "bundleMaster": "zgłoszenie główne pakietu"
     },
     "externalSystemFallback": "systemem zewnętrznym",
     "annotation": {
@@ -3542,7 +3550,12 @@
       "watcherAdded": "{{actor}} dodał(a) {{watcher}} do listy obserwujących",
       "watcherPaused": "{{actor}} wstrzymał(a) {{watcher}} na liście obserwujących",
       "watcherResumed": "{{actor}} wznowił(a) {{watcher}} na liście obserwujących",
-      "watcherRemoved": "{{actor}} usunął(-ęła) {{watcher}} z listy obserwujących"
+      "watcherRemoved": "{{actor}} usunął(-ęła) {{watcher}} z listy obserwujących",
+      "bundleJoined": "{{actor}} dodał(a) to zgłoszenie do pakietu pod {{master}}",
+      "bundleLeft": "{{actor}} usunął(-ęła) to zgłoszenie z pakietu (było pod {{master}})",
+      "bundlePromoted": "{{actor}} ustawił(a) to zgłoszenie jako główne w pakiecie (było pod {{master}})",
+      "bundleMasterChanged": "{{actor}} zmienił(a) zgłoszenie główne pakietu z {{from}} na {{to}}",
+      "bundleMasterFallback": "inne zgłoszenie"
     },
     "comment": {
       "added": "Dodano komentarz",
@@ -3577,7 +3590,8 @@
         "duplicatedFrom": "Utworzono jako duplikat",
         "duplicatedTo": "Zduplikowano zgłoszenie",
         "bundleReopened": "Ponownie otwarto pakiet",
-        "bundleStatusPropagated": "Zastosowano status do zgłoszeń w pakiecie"
+        "bundleStatusPropagated": "Zastosowano status do zgłoszeń w pakiecie",
+        "bundleMembershipChanged": "Zmieniono przynależność do pakietu"
       },
       "sources": {
         "all": "Wszystkie źródła",

@@ -3400,8 +3400,15 @@ export async function updateTicketInTransaction(
 
     if (finalizeResourceReassignment) {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
-      // Settle placement after explicit team resolution and resource finalization.
-      await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+      // Settle placement after explicit team resolution and resource finalization. If this release
+      // clears the assignee, the one entry must say so: refresh the final assignment.
+      const lateRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+      if (lateRelease.assigneeCleared) {
+        Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+        updateData.assigned_team_id = updatedTicket.assigned_team_id;
+        updateData.assigned_to = updatedTicket.assigned_to;
+        updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+      }
     }
 
     // Evaluate close rules against the final assignment after team resolution and

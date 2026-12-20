@@ -81,6 +81,8 @@ export async function pickTicketUpdateEventType(
       return TICKET_ACTIVITY_EVENT.BOARD_MOVED;
     case 'response_state':
       return TICKET_ACTIVITY_EVENT.RESPONSE_STATE_CHANGED;
+    case 'master_ticket_id':
+      return TICKET_ACTIVITY_EVENT.BUNDLE_MEMBERSHIP_CHANGED;
     default:
       return TICKET_ACTIVITY_EVENT.UPDATED;
   }

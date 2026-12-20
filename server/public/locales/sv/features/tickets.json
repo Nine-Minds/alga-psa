@@ -2316,7 +2316,8 @@
         "location": "plats",
         "itil_impact": "ITIL-påverkan",
         "itil_urgency": "ITIL-brådska",
-        "description": "beskrivning"
+        "description": "beskrivning",
+        "master_ticket": "gruppens huvudärende"
       },
       "event": {
         "created": "skapat",
@@ -2348,7 +2349,8 @@
         "watcher_added": "bevakare tillagd",
         "watcher_paused": "bevakare pausad",
         "watcher_resumed": "bevakare återupptagen",
-        "watcher_removed": "bevakare borttagen"
+        "watcher_removed": "bevakare borttagen",
+        "bundle_membership_changed": "gruppmedlemskap ändrat"
       },
       "filterEverything": "Allt",
       "filterReplies": "Svar",
@@ -2402,7 +2404,12 @@
       "watcherRemoved": "{{actor}} tog bort {{watcher}} från bevakningslistan",
       "watcherFallback": "en bevakare",
       "descriptionEdited": "{{actor}} redigerade beskrivningen",
-      "fieldChangedPlain": "ändrade {{field}}"
+      "fieldChangedPlain": "ändrade {{field}}",
+      "bundleJoined": "{{actor}} lade till det här ärendet i gruppen under {{master}}",
+      "bundleLeft": "{{actor}} tog bort det här ärendet från gruppen (låg under {{master}})",
+      "bundlePromoted": "{{actor}} gjorde det här ärendet till gruppens huvudärende (låg under {{master}})",
+      "bundleMasterChanged": "{{actor}} ändrade gruppens huvudärende från {{from}} till {{to}}",
+      "bundleMasterFallback": "ett annat ärende"
     },
     "board": {
       "conversation": "Konversation",
@@ -3319,7 +3326,8 @@
       "location": "plats",
       "itilImpact": "ITIL-påverkan",
       "itilUrgency": "ITIL-brådska",
-      "description": "beskrivning"
+      "description": "beskrivning",
+      "bundleMaster": "gruppens huvudärende"
     },
     "externalSystemFallback": "ett externt system",
     "annotation": {
@@ -3374,7 +3382,12 @@
       "watcherAdded": "{{actor}} lade till {{watcher}} i bevakningslistan",
       "watcherPaused": "{{actor}} pausade {{watcher}} i bevakningslistan",
       "watcherResumed": "{{actor}} återupptog {{watcher}} i bevakningslistan",
-      "watcherRemoved": "{{actor}} tog bort {{watcher}} från bevakningslistan"
+      "watcherRemoved": "{{actor}} tog bort {{watcher}} från bevakningslistan",
+      "bundleJoined": "{{actor}} lade till det här ärendet i gruppen under {{master}}",
+      "bundleLeft": "{{actor}} tog bort det här ärendet från gruppen (låg under {{master}})",
+      "bundlePromoted": "{{actor}} gjorde det här ärendet till gruppens huvudärende (låg under {{master}})",
+      "bundleMasterChanged": "{{actor}} ändrade gruppens huvudärende från {{from}} till {{to}}",
+      "bundleMasterFallback": "ett annat ärende"
     },
     "comment": {
       "added": "Kommentar tillagd",
@@ -3409,7 +3422,8 @@
         "duplicatedFrom": "Duplicerat från",
         "duplicatedTo": "Duplicerat till",
         "bundleReopened": "Ärendegrupp öppnad igen",
-        "bundleStatusPropagated": "Gruppstatus överförd till underärenden"
+        "bundleStatusPropagated": "Gruppstatus överförd till underärenden",
+        "bundleMembershipChanged": "Gruppmedlemskap ändrat"
       },
       "sources": {
         "all": "Alla källor",

@@ -2462,7 +2462,8 @@
         "location": "emplacement",
         "itil_impact": "impact ITIL",
         "itil_urgency": "urgence ITIL",
-        "description": "description"
+        "description": "description",
+        "master_ticket": "ticket principal du lot"
       },
       "event": {
         "created": "créé",
@@ -2494,7 +2495,8 @@
         "watcher_added": "observateur ajouté",
         "watcher_paused": "observateur mis en pause",
         "watcher_resumed": "observateur réactivé",
-        "watcher_removed": "observateur retiré"
+        "watcher_removed": "observateur retiré",
+        "bundle_membership_changed": "appartenance au lot modifiée"
       },
       "filterEverything": "Tout",
       "filterReplies": "Réponses",
@@ -2548,7 +2550,12 @@
       "watcherRemoved": "{{actor}} a retiré {{watcher}} de la liste de suivi",
       "watcherFallback": "un observateur",
       "descriptionEdited": "{{actor}} a modifié la description",
-      "fieldChangedPlain": "a modifié {{field}}"
+      "fieldChangedPlain": "a modifié {{field}}",
+      "bundleJoined": "{{actor}} a ajouté ce ticket au lot sous {{master}}",
+      "bundleLeft": "{{actor}} a retiré ce ticket du lot (il était sous {{master}})",
+      "bundlePromoted": "{{actor}} a fait de ce ticket le principal du lot (il était sous {{master}})",
+      "bundleMasterChanged": "{{actor}} a changé le ticket principal du lot de {{from}} à {{to}}",
+      "bundleMasterFallback": "un autre ticket"
     },
     "board": {
       "conversation": "Conversation",
@@ -3465,7 +3472,8 @@
       "location": "emplacement",
       "itilImpact": "impact ITIL",
       "itilUrgency": "urgence ITIL",
-      "description": "description"
+      "description": "description",
+      "bundleMaster": "ticket principal du lot"
     },
     "externalSystemFallback": "un système externe",
     "annotation": {
@@ -3520,7 +3528,12 @@
       "watcherAdded": "{{actor}} a ajouté {{watcher}} à la liste de suivi",
       "watcherPaused": "{{actor}} a mis {{watcher}} en pause dans la liste de suivi",
       "watcherResumed": "{{actor}} a réactivé {{watcher}} dans la liste de suivi",
-      "watcherRemoved": "{{actor}} a retiré {{watcher}} de la liste de suivi"
+      "watcherRemoved": "{{actor}} a retiré {{watcher}} de la liste de suivi",
+      "bundleJoined": "{{actor}} a ajouté ce ticket au lot sous {{master}}",
+      "bundleLeft": "{{actor}} a retiré ce ticket du lot (il était sous {{master}})",
+      "bundlePromoted": "{{actor}} a fait de ce ticket le principal du lot (il était sous {{master}})",
+      "bundleMasterChanged": "{{actor}} a changé le ticket principal du lot de {{from}} à {{to}}",
+      "bundleMasterFallback": "un autre ticket"
     },
     "comment": {
       "added": "Commentaire ajouté",
@@ -3555,7 +3568,8 @@
         "duplicatedFrom": "Créé par duplication",
         "duplicatedTo": "Dupliqué vers un autre ticket",
         "bundleReopened": "Groupe rouvert",
-        "bundleStatusPropagated": "Statut du groupe propagé"
+        "bundleStatusPropagated": "Statut du groupe propagé",
+        "bundleMembershipChanged": "Appartenance au lot modifiée"
       },
       "sources": {
         "all": "Toutes les sources",

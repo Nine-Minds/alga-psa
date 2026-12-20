@@ -74,7 +74,7 @@ import {
   type Lane,
   type LaneFilter,
 } from './timelineHelpers';
-import { describeFieldChangeValue, watcherDisplay } from '../timelineFieldValue';
+import { bundleMembershipWording, describeFieldChangeValue, watcherDisplay } from '../timelineFieldValue';
 
 interface TimelineNode {
   key: string;
@@ -204,6 +204,7 @@ const TIMELINE_FIELD_LABELS: Record<string, string> = {
   closed_at: 'closed date',
   closed_by: 'closed by',
   url: 'URL',
+  master_ticket: 'bundle master',
   location: 'location',
   itil_impact: 'ITIL impact',
   itil_urgency: 'ITIL urgency',
@@ -232,6 +233,7 @@ const TIMELINE_EVENT_LABELS: Record<string, string> = {
   document_removed: 'document removed',
   inbound_email_received: 'inbound email received',
   bundle_reopened: 'bundle reopened',
+  bundle_membership_changed: 'bundle membership changed',
   checklist_item_completed: 'checklist item completed',
   checklist_item_uncompleted: 'checklist item uncompleted',
   checklist_template_applied: 'checklist template applied',
@@ -348,6 +350,22 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator, f
   if (watcherEvent) {
     const watcher = watcherDisplay(activity.details) ?? t('bento.timeline.watcherFallback', 'a watcher');
     return t(watcherEvent.key, watcherEvent.fallback, { actor, watcher });
+  }
+
+  // A bundle move names the master by ticket number ("added to bundle under T-1001").
+  const bundleMove = bundleMembershipWording(activity.changes, activity.details);
+  if (bundleMove) {
+    const other = t('bento.timeline.bundleMasterFallback', 'another ticket');
+    switch (bundleMove.kind) {
+      case 'joined':
+        return t('bento.timeline.bundleJoined', '{{actor}} added this ticket to the bundle under {{master}}', { actor, master: bundleMove.to ?? other });
+      case 'left':
+        return t('bento.timeline.bundleLeft', '{{actor}} removed this ticket from the bundle (was under {{master}})', { actor, master: bundleMove.from ?? other });
+      case 'promoted':
+        return t('bento.timeline.bundlePromoted', '{{actor}} made this ticket the bundle master (was under {{master}})', { actor, master: bundleMove.from ?? other });
+      default:
+        return t('bento.timeline.bundleMasterChanged', '{{actor}} changed the bundle master from {{from}} to {{to}}', { actor, from: bundleMove.from ?? other, to: bundleMove.to ?? other });
+    }
   }
 
   const changes = activity.changes ?? {};

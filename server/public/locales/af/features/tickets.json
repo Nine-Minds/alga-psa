@@ -2462,7 +2462,8 @@
         "location": "ligging",
         "itil_impact": "ITIL-impak",
         "itil_urgency": "ITIL-dringendheid",
-        "description": "beskrywing"
+        "description": "beskrywing",
+        "master_ticket": "bundel-hoofkaartjie"
       },
       "event": {
         "created": "geskep",
@@ -2494,7 +2495,8 @@
         "watcher_added": "dopgehouer bygevoeg",
         "watcher_paused": "dopgehouer gestaak",
         "watcher_resumed": "dopgehouer hervat",
-        "watcher_removed": "dopgehouer verwyder"
+        "watcher_removed": "dopgehouer verwyder",
+        "bundle_membership_changed": "bundellidmaatskap verander"
       },
       "filterEverything": "Alles",
       "filterReplies": "Antwoorde",
@@ -2548,7 +2550,12 @@
       "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
       "watcherFallback": "'n dopgehouer",
       "descriptionEdited": "{{actor}} het die beskrywing gewysig",
-      "fieldChangedPlain": "het {{field}} gewysig"
+      "fieldChangedPlain": "het {{field}} gewysig",
+      "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
+      "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
+      "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",
+      "bundleMasterChanged": "{{actor}} het die bundel se hoofkaartjie van {{from}} na {{to}} verander",
+      "bundleMasterFallback": "nog 'n kaartjie"
     },
     "board": {
       "conversation": "Gesprek",
@@ -3465,7 +3472,8 @@
       "location": "ligging",
       "itilImpact": "ITIL-impak",
       "itilUrgency": "ITIL-dringendheid",
-      "description": "beskrywing"
+      "description": "beskrywing",
+      "bundleMaster": "bundel-hoofkaartjie"
     },
     "externalSystemFallback": "’n eksterne stelsel",
     "annotation": {
@@ -3520,7 +3528,12 @@
       "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
       "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
       "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
-      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder"
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
+      "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
+      "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
+      "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",
+      "bundleMasterChanged": "{{actor}} het die bundel se hoofkaartjie van {{from}} na {{to}} verander",
+      "bundleMasterFallback": "nog 'n kaartjie"
     },
     "comment": {
       "added": "Opmerking bygevoeg",
@@ -3555,7 +3568,8 @@
         "duplicatedFrom": "Gedupliseer vanaf",
         "duplicatedTo": "Gedupliseer na",
         "bundleReopened": "Bundel heropen",
-        "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas"
+        "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas",
+        "bundleMembershipChanged": "Bundellidmaatskap verander"
       },
       "sources": {
         "all": "Alle bronne",
