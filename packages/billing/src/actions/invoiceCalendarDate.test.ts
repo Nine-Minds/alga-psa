@@ -5,6 +5,7 @@ import smtpSink from '../../../emulators/smtp-sink/src/index';
 
 const mocks = vi.hoisted(() => ({
   recipientLocale: { current: 'en-US' },
+  blockedRecipients: new Set<string>(),
   invoiceById: new Map<string, any>(),
   sender: {
     sender_id: 'sender-billing', tenant: 'tenant-test', email_address: 'accounts@billing-profile.test',
@@ -38,6 +39,14 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     tenantJoin: () => undefined,
     table: (tableName: string) => {
+      if (tableName === 'email_blocked_recipients') {
+        return {
+          where: vi.fn().mockReturnThis(),
+          whereIn: (_column: string, addresses: string[]) => ({
+            pluck: async () => addresses.filter(address => mocks.blockedRecipients.has(address)),
+          }),
+        };
+      }
       const query: any = {
         where: () => query,
         whereNull: () => query,
@@ -181,6 +190,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   mocks.recipientLocale.current = 'en-US';
+  mocks.blockedRecipients.clear();
   mocks.invoiceById.clear();
   mocks.invoiceById.set('invoice-check', invoice('invoice-check', 'check'));
   mocks.invoiceById.set('invoice-bank', invoice('invoice-bank', 'bank_transfer'));
@@ -188,6 +198,15 @@ beforeEach(async () => {
 });
 
 describe('invoice email calendar dates and real SMTP delivery', () => {
+  it('does not deliver an invoice to a blocked billing recipient', async () => {
+    mocks.blockedRecipients.add('billing@example.test');
+
+    const sent = await sendInvoiceEmailAction(['invoice-check']);
+
+    expect(sent).toMatchObject({ successCount: 0, failureCount: 1 });
+    expect(await capturedEmails()).toHaveLength(0);
+  });
+
   it.each(['UTC', 'America/New_York', 'America/Los_Angeles', 'Asia/Tokyo'])('%s preserves dates in recipient output and delivered emails', async (timezone) => {
     process.env.TZ = timezone;
     mocks.invoiceById.set('invoice-check', invoice('invoice-check', 'check'));
