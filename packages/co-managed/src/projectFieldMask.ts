@@ -1,3 +1,5 @@
+import { PROJECT_TASK_STATUS_ALIASES } from '@alga-psa/types';
+import { projectIdentityHidden, projectTaskIdentityHidden } from '@alga-psa/authorization/recordProjection';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 export { coManagedProjectTagsHidden } from '@alga-psa/types';
 import {
@@ -29,7 +31,8 @@ export function coManagedProjectFamilyMask(redactedFields: readonly string[], ki
   return {
     source,
     neutralTitle: isTask ? 'Project task' : isPhase ? 'Project phase' : 'Project',
-    dropRow: isCoManagedResourceHidden(redactedFields, fields.resource)
+    dropRow: (isTask ? projectTaskIdentityHidden(redactedFields) : projectIdentityHidden(redactedFields))
+      || isCoManagedResourceHidden(redactedFields, fields.resource)
       || hidden(indexPlumbing ? [...fields.identifier, ...indexPlumbing, `${source}.updated_at`, `${source}.created_at`] : fields.identifier),
     title: hidden(['title', ...fields.title]),
     subtitle: kind === 'project' || hidden(['subtitle', ...CO_MANAGED_PROJECT_NAME_ALIASES]),
@@ -77,7 +80,9 @@ export function coManagedRedactionsWithDependencies(
 /** Joined project task values and the source fields from which they are derived. */
 export const CO_MANAGED_TASK_FIELD_DEPENDENCIES: readonly CoManagedFieldDependency[] = [
   { sourceField: 'project_status_mapping_id', dependentFields: ['status_name', 'is_closed', 'status_color'] },
-  { sourceField: 'status_name', dependentFields: ['status_color'] },
+  { sourceField: 'status_name', dependentFields: ['project_status_mapping_id'] },
+  { sourceField: 'is_closed', dependentFields: ['project_status_mapping_id'] },
+  { sourceField: 'status_color', dependentFields: ['project_status_mapping_id'] },
   { sourceField: 'priority_id', dependentFields: ['priority_name', 'priority_color'] },
   { sourceField: 'priority_name', dependentFields: ['priority_color'] },
 ];
@@ -87,15 +92,17 @@ export const CO_MANAGED_PROJECT_COLUMNS: CoManagedColumnSpec = {
   project_number: [], wbs_code: [], is_inactive: [], start_date: [], end_date: [], created_at: [], updated_at: [],
   budgeted_hours: [], client_portal_config: [], service_id: [], billing_profile_id: [],
   status: [], status_name: ['status'], is_closed: ['status'],
-  client_id: [], client_name: [...CO_MANAGED_ORGANIZATION_NAME_ALIASES, 'client_id'],
-  contact_name_id: [], contact_name: ['contact_name_id'],
-  assigned_to: CO_MANAGED_ASSIGNEE_NAME_ALIASES, manager_name: [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to'],
+  client_id: [], client_name: [...CO_MANAGED_ORGANIZATION_NAME_ALIASES, 'client_id', 'clients.client_id', 'clients.client_name'],
+  contact_name_id: [], contact_name: ['contact_name_id', 'contacts.full_name'],
+  assigned_to: CO_MANAGED_ASSIGNEE_NAME_ALIASES,
+  manager_name: [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to', 'assigned_user_name', 'projects.assigned_user_name', 'assigned_user', 'projects.assigned_user',
+    'assigned_to_first_name', 'assigned_to_last_name', 'projects.assigned_to_first_name', 'projects.assigned_to_last_name'],
 };
 
 /** The non-text `project_tasks` columns (and their joined display values) a candidate carries. */
 export const CO_MANAGED_TASK_COLUMNS: CoManagedColumnSpec = {
   due_date: [], updated_at: [], wbs_code: ['wbsCode'],
-  project_status_mapping_id: ['status', 'status_id', 'status_name', 'statuses', 'standard_statuses', 'project_status_mappings', 'mapping_id', 'statusMappingId'],
+  project_status_mapping_id: PROJECT_TASK_STATUS_ALIASES,
   priority_id: ['priority', 'priorities', 'priority_name', 'priority_color', 'priorityColor', 'priorityId'],
   assigned_to: ['assignee', 'assignee_name', 'assigned_to_name', 'users', 'teams'],
   assigned_team_id: ['assignee', 'assigned_to_name', 'teams'],
@@ -112,4 +119,17 @@ export function coManagedHiddenColumns(redactedFields: readonly string[], table:
   return new Set(Object.entries(spec)
     .filter(([column, aliases]) => coManagedColumnHidden(redactedFields, table, column, aliases))
     .map(([column]) => column));
+}
+
+/** Project fields whose values or lookup labels are withheld from the editor. */
+export function projectHiddenEditFields(redactedFields: readonly string[]): Set<string> {
+  const hidden = coManagedHiddenColumns(redactedFields, 'projects', CO_MANAGED_PROJECT_COLUMNS);
+  const mask = coManagedProjectFamilyMask(redactedFields, 'project');
+  if (mask.title) hidden.add('project_name');
+  if (mask.body) hidden.add('description');
+  if (hidden.has('client_name')) hidden.add('client_id');
+  if (hidden.has('contact_name')) hidden.add('contact_name_id');
+  if (hidden.has('manager_name')) hidden.add('assigned_to');
+  if (hidden.has('status_name') || hidden.has('is_closed')) hidden.add('status');
+  return hidden;
 }

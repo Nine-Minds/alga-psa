@@ -54,7 +54,7 @@ describe('ProjectTaskModel.addTask WBS generation', () => {
   });
 
   it.each(['', '9.9.9'])('persists the phase-generated WBS instead of the caller-supplied %j', async (supplied) => {
-    const task = await ProjectTaskModel.addTask(knexStub, 'tenant-1', 'phase-1', { wbs_code: supplied } as any);
+    const task = await ProjectTaskModel.addTask(knexStub, 'tenant-1', 'phase-1', { wbs_code: supplied, project_status_mapping_id: 'status-mapping' } as any);
 
     const payload = inserts.at(-1)!;
     expect(payload.wbs_code).toBe('1.2.1');

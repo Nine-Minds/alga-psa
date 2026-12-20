@@ -100,10 +100,11 @@ vi.mock('@alga-psa/projects/models/project', () => ({
 }));
 
 vi.mock('../lib/projectReadAuthorization', () => ({
-  assertProjectReadAllowed: async (_conn: unknown, tenant: string, _user: unknown, projectId: string) => {
-    state.authorizedProjects.push({ tenant, projectId });
-    return { project_id: projectId };
-  },
+  authorizeProjectsByIds: async (_conn: unknown, tenant: string, _user: unknown, projectIds: string[]) =>
+    projectIds.map((projectId) => {
+      state.authorizedProjects.push({ tenant, projectId });
+      return { project: { project_id: projectId }, allowed: true, redactedFields: [] };
+    }),
   assertProjectMutationAllowed: async () => ({ project_id: 'P1' }),
 }));
 

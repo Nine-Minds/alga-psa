@@ -1,8 +1,9 @@
 import {
   coManagedColumnHidden,
   coManagedProjectFamilyMask,
-  coManagedProjectTagsHidden,
+  CO_MANAGED_TASK_COLUMNS,
 } from '@alga-psa/co-managed/projectFieldMask';
+import { projectTaskTagsHidden } from '@alga-psa/types';
 import { coManagedHiddenTaskFields } from '@alga-psa/co-managed/projectScreenRead';
 import { CO_MANAGED_ASSIGNEE_NAME_ALIASES } from '@alga-psa/co-managed/sharedWorkProjection';
 import { isCoManagedReadFieldHidden } from '@alga-psa/co-managed/sharedWorkRedaction';
@@ -41,6 +42,7 @@ export interface ProjectTaskRelatedReadMask {
   resourcesHidden: boolean;
   ticketLinksHidden: boolean;
   tagsHidden: boolean;
+  dependenciesHidden: boolean;
 }
 
 /**
@@ -55,7 +57,7 @@ export function projectTaskRelatedReadMask(redactedFields: readonly string[]): P
   const taskDataHidden = taskMask.dropRow || taskMask.title || taskMask.body || TASK_SCALAR_FIELDS.some((field) =>
     hiddenTaskFields.has(field) || coManagedColumnHidden(redactedFields, 'project_tasks', field,
       field === 'assigned_to' || field === 'assigned_team_id' ? [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to_name'] :
-        field === 'project_status_mapping_id' ? ['status', 'statuses', 'project_status_mappings'] : []));
+        CO_MANAGED_TASK_COLUMNS[field] ?? []));
   return {
     taskDataHidden,
     checklistHidden: taskDataHidden || hiddenTaskFields.has('checklist_items')
@@ -64,6 +66,7 @@ export function projectTaskRelatedReadMask(redactedFields: readonly string[]): P
       || relatedCollectionHidden(redactedFields, 'task_resources', RESOURCE_COLUMNS),
     ticketLinksHidden: taskDataHidden || hiddenTaskFields.has('ticket_links')
       || relatedCollectionHidden(redactedFields, 'project_ticket_links', TICKET_LINK_COLUMNS),
-    tagsHidden: hiddenTaskFields.has('tags') || coManagedProjectTagsHidden(redactedFields),
+    tagsHidden: taskMask.dropRow || projectTaskTagsHidden(redactedFields),
+    dependenciesHidden: isCoManagedReadFieldHidden(redactedFields, ['dependencies', 'project_tasks.dependencies', 'tasks.dependencies']),
   };
 }

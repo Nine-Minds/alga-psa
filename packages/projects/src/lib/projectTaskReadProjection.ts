@@ -106,7 +106,10 @@ export async function loadAuthorizedProjectTasks(
       maskedDerived('priority_name', 'priorities.priority_name', 'text'),
       maskedDerived('priority_color', 'priorities.color', 'text'),
     )
-    .orderBy(hidden.has('wbs_code') ? 'project_tasks.task_id' : 'project_tasks.wbs_code') as Array<IProjectTask & {
+    .orderByRaw('?? COLLATE "C"', ['project_phases.order_key'])
+    .orderBy('project_phases.phase_id')
+    .orderByRaw('?? COLLATE "C"', ['project_tasks.order_key'])
+    .orderBy('project_tasks.task_id') as Array<IProjectTask & {
       assigned_to_name: string | null;
       project_id: string;
       status_name: string | null;
@@ -115,15 +118,5 @@ export async function loadAuthorizedProjectTasks(
       priority_name: string | null;
       priority_color: string | null;
     }>;
-  if (!hidden.has('wbs_code')) {
-    rows.sort((a, b) => {
-      const left = a.wbs_code.split('.').map(Number), right = b.wbs_code.split('.').map(Number);
-      for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
-        if ((left[i] ?? 0) !== (right[i] ?? 0)) return (left[i] ?? 0) - (right[i] ?? 0);
-      }
-      return 0;
-    });
-  }
   return rows;
 }
-

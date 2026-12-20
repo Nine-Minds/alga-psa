@@ -1,3 +1,4 @@
+import { PROJECT_TASK_STATUS_ALIASES } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { withCoManagedSharedWork, type CoManagedSharedResource } from './sharedWork';
@@ -46,9 +47,8 @@ export const CO_MANAGED_SCREEN_TASK_FIELDS = [
   'checklist_items', 'tags', 'resources', 'dependencies', 'ticket_links',
 ] as const;
 
-const STATUS_EXTRA_ALIASES = ['status', 'selectedStatus', 'status_id', 'status_name', 'project_status_mappings'];
 const fieldAliases = (field: string): string[] =>
-  [field, `values.${field}`, `project_tasks.${field}`, ...(field === 'project_status_mapping_id' ? STATUS_EXTRA_ALIASES : [])];
+  [field, `values.${field}`, `project_tasks.${field}`, ...(field === 'project_status_mapping_id' ? PROJECT_TASK_STATUS_ALIASES : [])];
 
 /** Task fields the reader's redactions hide. A hidden status hides `project_status_mapping_id`. */
 export function coManagedHiddenTaskFields(redactedFields: readonly string[]): string[] {

@@ -1,3 +1,4 @@
+import { PROJECT_TASK_STATUS_ALIASES } from '@alga-psa/types';
 import {
   PHASE_NAME_ALIASES,
   TASK_RESOURCE_ALIASES,
@@ -18,8 +19,7 @@ export const isCoManagedTaskResourceHidden = (redactedFields: readonly string[])
 /** Canonical sources for task fields, shared by read projection and write admission.
  * Status is derived from a mapping and either a custom or standard status. */
 const TASK_FIELD_DERIVED_SOURCES: Readonly<Record<string, readonly string[]>> = {
-  project_status_mapping_id: ['status', 'selectedStatus', 'status_id', 'status_name', 'custom_name', 'standard_status_id',
-    'project_status_mappings', 'statuses', 'standard_statuses'],
+  project_status_mapping_id: PROJECT_TASK_STATUS_ALIASES,
 };
 export function coManagedEditFieldPaths(field: string): string[] {
   return [field, `values.${field}`, `tasks.${field}`, `project_tasks.${field}`,
@@ -42,7 +42,7 @@ export const CO_MANAGED_ASSIGNEE_NAME_ALIASES = ['assignee_name', 'values.assign
 /** Reader aliases for stored values whose source is represented by a derived display field. */
 export const CO_MANAGED_STORED_FIELD_ALIASES: Record<string, readonly string[]> = {
   msp_assignee: CO_MANAGED_ASSIGNEE_NAME_ALIASES,
-  project_status_mapping_id: ['status', 'status_name', 'status_id', 'selectedStatus', 'statuses', 'standard_statuses', 'custom_name', 'project_status_mappings'],
+  project_status_mapping_id: PROJECT_TASK_STATUS_ALIASES,
 };
 
 export const CO_MANAGED_PHASE_NAME_ALIASES = PHASE_NAME_ALIASES;

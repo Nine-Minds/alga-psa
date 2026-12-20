@@ -6,8 +6,8 @@ import { ITag, TaggedEntityType, PendingTag, IUserWithRoles } from '@alga-psa/ty
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, withOptionalAuth, type AuthContext } from '@alga-psa/auth';
 import { authorizeProjectsByIds } from '@alga-psa/authorization/projectReadAuthorization';
-import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
-import { coManagedProjectTagsHidden } from '@alga-psa/types';
+import { projectIdentityHidden, projectTaskIdentityHidden } from '@alga-psa/authorization/recordProjection';
+import { coManagedProjectTagsHidden, projectTaskTagsHidden } from '@alga-psa/types';
 import { hasPermissionAsync, throwPermissionErrorAsync } from '../lib/authHelpers';
 import { generateEntityColorAsync } from '../lib/uiHelpers';
 import { resolveTagReadScope } from '../lib/tagReadScope';
@@ -68,7 +68,7 @@ async function readableProjectIdsForTags(
     allowed && project.project_id
       // The same identity suppression the shared project loader applies: a project whose identity the
       // redactions hide is dropped, never returned through its tag mappings.
-      && projectReadableRecord('project', project, redactedFields) !== null
+      && !projectIdentityHidden(redactedFields)
       && !coManagedProjectTagsHidden(redactedFields),
   ).map(({ project }) => project.project_id!));
 }
@@ -93,9 +93,10 @@ async function readableProjectTaskIdsForTags(
     .select<Array<{ task_id: string; project_id: string }>>('pt.task_id', 'pp.project_id');
   const projectIdByTask = new Map(rows.filter((row) => row.project_id)
     .map((row) => [row.task_id, row.project_id] as const));
-  const readableProjectIds = await readableProjectIdsForTags(
-    trx, tenant, user, [...new Set(projectIdByTask.values())],
-  );
+  const decisions = await authorizeProjectsByIds(trx, tenant, user, [...new Set(projectIdByTask.values())]);
+  const readableProjectIds = new Set(decisions.filter(({ allowed, redactedFields }) =>
+    allowed && !projectTaskIdentityHidden(redactedFields) && !projectTaskTagsHidden(redactedFields),
+  ).map(({ project }) => project.project_id));
   return new Set([...projectIdByTask]
     .filter(([, projectId]) => readableProjectIds.has(projectId))
     .map(([taskId]) => taskId));
@@ -914,8 +915,9 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
       // A resolver-governed seat is offered every definition it can see, including one whose last use it removed: it
       // cannot recreate a definition, so a tag the MSP defined must stay pickable. Everyone else keeps the list as is.
       const seatChoices = Boolean(readScope) && await isTagWriteGoverned(trx, { tenant, user });
+      const isProjectFamily = entityType === 'project' || entityType === 'project_task';
       const definitions = await scopedDb.table('tag_definitions as td')
-        .distinctOn('td.tag_text')
+        .modify((query) => { if (!isProjectFamily) query.distinctOn('td.tag_text'); })
         .select('td.*')
         .where('td.tagged_type', entityType)
         .modify((query) => {
@@ -930,7 +932,7 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
         .orderBy('td.created_at', 'asc');
 
       let visibleDefinitions = definitions;
-      if ((entityType === 'project' || entityType === 'project_task') && definitions.length > 0) {
+      if (isProjectFamily && definitions.length > 0) {
         const mappings = await scopedDb.table('tag_mappings')
           .whereIn('tag_id', definitions.map((definition: any) => definition.tag_id))
           .where('tagged_type', entityType)
@@ -941,7 +943,12 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
         const visibleDefinitionIds = new Set(mappings
           .filter((mapping) => readableIds.has(mapping.tagged_id))
           .map((mapping) => mapping.tag_id));
-        visibleDefinitions = definitions.filter((definition: any) => visibleDefinitionIds.has(definition.tag_id));
+        const visibleTexts = new Set<string>();
+        visibleDefinitions = definitions.filter((definition: { tag_id: string; tag_text: string }) => {
+          if (!visibleDefinitionIds.has(definition.tag_id) || visibleTexts.has(definition.tag_text)) return false;
+          visibleTexts.add(definition.tag_text);
+          return true;
+        });
       }
 
       // Convert to ITag format (use definition ID as tag_id since these are unique)

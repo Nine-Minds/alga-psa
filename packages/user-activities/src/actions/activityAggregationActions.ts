@@ -688,10 +688,14 @@ export async function fetchProjectActivities(
       scopedDb.tenantJoin(projectTasksQuery, "project_phases", "project_tasks.phase_id", "project_phases.phase_id", { type: "left" });
       const candidates = await projectTasksQuery
         .where(whereProjectTaskOnUsersList(scopedDb, db, userId));
-      return loadAuthorizedProjectTaskActivities(trx, tenant, reader, candidates.map((candidate: any) => ({
+      const projected = await loadAuthorizedProjectTaskActivities(trx, tenant, reader, candidates.map((candidate: any) => ({
         taskId: candidate.task_id,
         projectId: candidate.project_id,
       })));
+      if (filters.projectTaskTagIds?.length && !await hasPermission(reader, 'tag', 'read', trx)) {
+        return projected.map((row) => ({ ...row, taskTagsHidden: true }));
+      }
+      return projected;
     });
 
     // Convert authorized, masked projections to activities.

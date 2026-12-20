@@ -64,6 +64,7 @@ function makeQuery(rootExpression: string, tenant: string) {
     whereIn(field: any, value: any[]) { filters.push({ kind: 'whereIn', field, value }); return builder; },
     select(...values: any[]) { selections = values.flat(); return builder; },
     orderBy() { return builder; },
+    orderByRaw() { return builder; },
     first(...values: any[]) { if (values.length) selections = values.flat(); return Promise.resolve(execute()[0]); },
     then(resolve: (rows: any[]) => unknown, reject?: (error: unknown) => unknown) { return Promise.resolve(execute()).then(resolve, reject); },
   };

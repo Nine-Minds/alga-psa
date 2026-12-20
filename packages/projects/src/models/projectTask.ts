@@ -27,6 +27,9 @@ const ProjectTaskModel = {
       if (!tenant) {
         throw new Error('Tenant context is required');
       }
+      if (!taskData.project_status_mapping_id) {
+        throw new Error('No valid status mapping found for task creation');
+      }
       const phase = await ProjectModel.getPhaseById(knexOrTrx, tenant, phaseId);
 
       if (!phase) {

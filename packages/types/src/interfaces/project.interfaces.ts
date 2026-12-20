@@ -101,6 +101,8 @@ export interface IProject extends TenantEntity, ITaggable {
   client_name?: string;
   /** Logo of the project's client; attached per list by project list actions (D5). */
   client_logo_url?: string | null;
+  /** Effective field restrictions for project edit controls. */
+  hiddenEditFields?: string[];
   wbs_code: string;
   is_inactive: boolean;
   status: string;

@@ -33,8 +33,12 @@ export async function loadAuthorizedProjectPhases(
   const projection = authorizedProjectPhaseQuery(trx, tenant, redactedFields);
   if (!projection) return [];
   const { query, hidden } = projection;
-  query.where({ project_id: projectId })
-    .orderBy(orderBy === 'wbs_code' && hidden.has('wbs_code') ? 'phase_id' : orderBy);
+  query.where({ project_id: projectId });
+  if (orderBy === 'order_key') {
+    query.orderByRaw('?? COLLATE "C"', ['order_key']).orderBy('phase_id');
+  } else {
+    query.orderBy(orderBy === 'wbs_code' && hidden.has('wbs_code') ? 'phase_id' : orderBy);
+  }
   return await query as IProjectPhase[];
 }
 

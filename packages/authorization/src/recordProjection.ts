@@ -1,4 +1,4 @@
-import { EXTENSION_TABLE_BY_ASSET_TYPE } from '@alga-psa/types';
+import { EXTENSION_TABLE_BY_ASSET_TYPE, projectFieldPathsOverlap } from '@alga-psa/types';
 
 /** A redaction entry that cannot be evaluated must fail closed. */
 export class InvalidRedactionError extends Error {
@@ -18,28 +18,11 @@ export function isResourceHidden(redactions: readonly string[], resources: reado
 }
 
 export function isReadFieldHidden(redactions: readonly string[], names: readonly string[]): boolean {
-  const overlaps = (pattern: string, source: string): boolean => {
-    const segments = pattern.split('.');
-    const sourceSegments = source.split('.');
-    // A wildcard spans zero or more whole path segments, including omitted
-    // collection indexes such as tasks.*.due_date -> tasks.0.due_date.
-    let next = Array<boolean>(sourceSegments.length + 1).fill(true);
-    for (let i = segments.length - 1; i >= 0; i--) {
-      const current = Array<boolean>(sourceSegments.length + 1).fill(false);
-      for (let j = sourceSegments.length - 1; j >= 0; j--) {
-        current[j] = segments[i] === '*'
-          ? next[j] || current[j + 1]
-          : segments[i] === sourceSegments[j] && (j + 1 === sourceSegments.length || next[j + 1]);
-      }
-      next = current;
-    }
-    return next[0];
-  };
   return redactions.some(redaction => {
     if (typeof redaction !== 'string') throw new InvalidRedactionError();
     if (redaction === '*' || redaction === 'fields') return true;
     const path = redaction.startsWith('fields.') ? redaction.slice(7) : redaction;
-    return names.some(name => overlaps(path, name));
+    return names.some(name => projectFieldPathsOverlap(path, name));
   });
 }
 
@@ -454,6 +437,20 @@ export const PROJECT_IDENTITY_ALIASES = ids(
   'project_id', 'projectId', 'projects.project_id', 'values.project_id', 'id',
   'project_number', 'projects.project_number',
 );
+export function projectIdentityHidden(redactions: readonly string[]): boolean {
+  return isRecordSuppressed(redactions.map(field =>
+    typeof field === 'string' ? field.replace(/^(?:(?:fields|values)\.)+/, '') : field
+  ), { resource: PROJECT_RESOURCE_ALIASES, identifier: PROJECT_IDENTITY_ALIASES, fields: {}, derived: {} });
+}
+
+export function projectTaskIdentityHidden(redactions: readonly string[]): boolean {
+  const fields = redactions.map(field =>
+    typeof field === 'string' ? field.replace(/^(?:(?:fields|values)\.)+/, '') : field
+  );
+  return projectIdentityHidden(fields) || isResourceHidden(fields, TASK_RESOURCE_ALIASES)
+    || isReadFieldHidden(fields, ['task_id', 'taskId', 'project_tasks.task_id', 'tasks.task_id']);
+}
+
 export const TICKET_IDENTITY_ALIASES = ids(
   'ticket_id', 'tickets.ticket_id', 'values.ticket_id', 'ticket_number', 'tickets.ticket_number', 'ticket', 'ticketId',
 );

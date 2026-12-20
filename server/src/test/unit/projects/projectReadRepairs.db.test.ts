@@ -1,0 +1,446 @@
+// @vitest-environment node
+import { randomUUID } from 'node:crypto';
+import knex, { type Knex } from 'knex';
+import { ActivityType } from '@alga-psa/types';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  trx: null as Knex.Transaction | null,
+  tenant: '11111111-1111-4111-8111-111111111111',
+  actor: '22222222-2222-4222-8222-222222222222',
+  deny: new Set<string>(),
+  permissions: { tagRead: true, projectRead: true },
+  masks: new Map<string, string[]>(),
+  managers: new Map<string, { user_id: string; first_name: string; last_name: string }>(),
+  logos: vi.fn(async (ids: string[]) => new Map(ids.map(id => [id, 'private-logo.svg']))),
+}));
+
+vi.mock('@alga-psa/auth', () => {
+  const withAuth = (fn: Function) => (...args: unknown[]) =>
+    fn({ user_id: state.actor, user_type: 'internal', tenant: state.tenant }, { tenant: state.tenant }, ...args);
+  const hasPermission = async (_user: unknown, resource: string, action: string) =>
+    action !== 'read' || (resource === 'tag' ? state.permissions.tagRead : state.permissions.projectRead);
+  return { withAuth, withOptionalAuth: withAuth, hasPermission };
+});
+vi.mock('@alga-psa/auth/rbac', async () => ({ hasPermission: (await import('@alga-psa/auth')).hasPermission }));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: { getUserRolesWithPermissions: async () => [{
+    msp: true,
+    permissions: [
+      ...(state.permissions.tagRead ? [{ resource: 'tag', action: 'read', msp: true }] : []),
+      ...(state.permissions.projectRead ? [{ resource: 'project', action: 'read', msp: true }] : []),
+    ],
+  }] },
+}));
+vi.mock('@alga-psa/authorization/readScope', async importOriginal => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/readScope')>()),
+  resolveNarrowedReadScope: async () => null,
+}));
+vi.mock('@alga-psa/db', async importOriginal => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  createTenantKnex: async () => ({ knex: state.trx, tenant: state.tenant }),
+  withTransaction: async (_db: unknown, fn: (trx: Knex.Transaction) => unknown) => fn(state.trx!),
+  registerAfterCommit: vi.fn(),
+}));
+vi.mock('@alga-psa/authorization/subject', async importOriginal => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/subject')>()),
+  resolveAuthorizationSubject: async () => ({}),
+}));
+vi.mock('@alga-psa/authorization/kernel', async importOriginal => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/kernel')>()),
+  createAuthorizationKernel: () => ({
+    authorizeResource: async ({ record }: { record: { id: string } }) => ({
+      allowed: !state.deny.has(record.id), redactedFields: state.masks.get(record.id) ?? [],
+    }),
+    authorizeMutation: async () => ({ allowed: true }),
+  }),
+}));
+vi.mock('@alga-psa/authorization/kernel/builtinRuleResolvers', () => ({ resolveAppliedBuiltinResolvers: () => [] }));
+vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
+  getAllUsers: async () => [...state.managers.values()],
+  findUserById: async (id: string) => state.managers.get(id),
+}));
+vi.mock('@alga-psa/formatting/avatarUtils', () => ({ getClientLogoUrlsBatch: state.logos }));
+vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+import {
+  authorizeProjectIds, getProjectDetails, getProjectMetadata, getProjects, getProjectsWithPhases,
+  getProjectStatusesByPhase, getProjectTaskStatuses, getProjectTreeData, loadProjectListItemsByIds,
+  searchProjectListIds, updateProject,
+} from '../../../../../packages/projects/src/actions/projectActions';
+import {
+  addTaskToPhase, getAllProjectTasksForListView, getProjectTaskData, getTaskById,
+  getTaskDependencies, getTasksForPhase, getTaskWithDetails, reorderTask,
+} from '../../../../../packages/projects/src/actions/projectTaskActions';
+import { findAllTagsByType, findTagById, findTagsByEntityIds, getAllTags } from '@alga-psa/tags/actions/tagActions';
+
+
+import { getProjectStatusMappings } from '../../../../../packages/projects/src/actions/projectTaskStatusActions';
+import { loadAuthorizedProjectTaskActivities } from '../../../../../packages/projects/src/lib/projectTaskActivityRead';
+import ProjectModel from '../../../../../packages/projects/src/models/project';
+import { fetchUserActivitiesForApi } from '../../../../../packages/user-activities/src/actions/activityAggregationActions';
+
+vi.mock('@alga-psa/user-activities/server/workflow-tasks', () => ({ fetchWorkflowTaskActivities: async () => [] }));
+vi.mock('@alga-psa/scheduling/actions/scheduleActivityCore', () => ({ getScheduleActivityEntriesForUser: async () => [] }));
+
+const otherTenant = '33333333-3333-4333-8333-333333333333';
+const project = randomUUID();
+const visibleProject = randomUUID();
+const deniedProject = randomUUID();
+const foreignProject = randomUUID();
+const phase = randomUUID();
+const visiblePhase = randomUUID();
+const deniedPhase = randomUUID();
+const client = randomUUID();
+const contact = randomUUID();
+const status = randomUUID();
+const mapping = randomUUID();
+const visibleMapping = randomUUID();
+const task = '00000000-0000-4000-8000-000000000001';
+const second = '00000000-0000-4000-8000-000000000002';
+const third = '00000000-0000-4000-8000-000000000003';
+const visibleTask = randomUUID();
+const deniedTask = randomUUID();
+const internalEdge = randomUUID();
+const crossEdge = randomUUID();
+const tag = randomUUID();
+const tagMapping = randomUUID();
+
+function trx() { return state.trx!; }
+function mask(...fields: string[]) { state.masks.set(project, fields); }
+
+// Transaction-local fixtures keep the database runner and developer data independent.
+async function setupTables() {
+  await trx().raw(`
+    CREATE TEMP TABLE projects (tenant uuid, project_id uuid, project_name text, description text, project_number text,
+      wbs_code text, is_inactive boolean, start_date timestamptz, end_date timestamptz, created_at timestamptz DEFAULT now(),
+      updated_at timestamptz DEFAULT now(), budgeted_hours integer, client_portal_config jsonb, service_id uuid,
+      billing_profile_id uuid, status uuid, client_id uuid, contact_name_id uuid, assigned_to uuid);
+    CREATE TEMP TABLE clients (tenant uuid, client_id uuid, client_name text);
+    CREATE TEMP TABLE contacts (tenant uuid, contact_name_id uuid, full_name text);
+    CREATE TEMP TABLE users (tenant uuid, user_id uuid, first_name text, last_name text);
+    CREATE TEMP TABLE statuses (tenant uuid, status_id uuid, name text, is_closed boolean, color text);
+    CREATE TEMP TABLE standard_statuses (standard_status_id uuid, name text, is_closed boolean);
+    CREATE TEMP TABLE project_phases (tenant uuid, phase_id uuid, project_id uuid, phase_name text, description text,
+      start_date timestamptz, end_date timestamptz, completed_at timestamptz, status text, order_number integer,
+      order_key text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), wbs_code text, service_id uuid);
+    CREATE TEMP TABLE project_tasks (tenant uuid, task_id uuid, phase_id uuid, task_name text, description text,
+      description_rich_text text, assigned_to uuid, assigned_team_id uuid, estimated_hours numeric, actual_hours numeric,
+      project_status_mapping_id uuid NOT NULL, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(),
+      wbs_code text, order_key text, start_date timestamptz, due_date timestamptz, priority_id uuid, task_type_key text, service_id uuid);
+    CREATE TEMP TABLE project_status_mappings (tenant uuid, project_status_mapping_id uuid, project_id uuid, phase_id uuid,
+      status_id uuid, standard_status_id uuid, is_standard boolean, custom_name text, display_order integer, is_visible boolean);
+    CREATE TEMP TABLE priorities (tenant uuid, priority_id uuid, priority_name text, color text);
+    CREATE TEMP TABLE app_search_index (tenant uuid, object_type text, object_id text, parent_id text, title text, subtitle text,
+      body text, metadata jsonb, search_vector tsvector, required_permission text, visible_to_user_ids uuid[],
+      is_internal_only boolean DEFAULT false, is_private boolean DEFAULT false, client_scope_id uuid);
+    CREATE TEMP TABLE project_task_dependencies (tenant uuid, dependency_id uuid, predecessor_task_id uuid, successor_task_id uuid,
+      dependency_type text, lead_lag_days integer, notes text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+    CREATE TEMP TABLE tag_mappings (tenant uuid, mapping_id uuid, tag_id uuid, tagged_id uuid, tagged_type text,
+      created_at timestamptz DEFAULT now(), created_by uuid);
+    CREATE TEMP TABLE tag_definitions (tenant uuid, tag_id uuid, tag_text text, tagged_type text, background_color text, text_color text,
+      board_id uuid, created_at timestamptz DEFAULT now(), created_by uuid);
+    CREATE TEMP TABLE tag_references (tenant uuid, tag_id uuid);
+    CREATE TEMP TABLE task_resources (tenant uuid, task_id uuid, additional_user_id uuid, assigned_to uuid);
+    CREATE TEMP TABLE task_checklist_items (tenant uuid, task_id uuid, order_number integer);
+    CREATE TEMP TABLE project_ticket_links (tenant uuid, task_id uuid, project_id uuid, ticket_id uuid);
+    CREATE TEMP TABLE tickets (tenant uuid, ticket_id uuid, ticket_number text, title text, status_id uuid);
+  `);
+}
+
+async function seed() {
+  const tenant = state.tenant;
+  await trx()('clients').insert({ tenant, client_id: client, client_name: 'Private client' });
+  await trx()('contacts').insert({ tenant, contact_name_id: contact, full_name: 'Private contact' });
+  const manager = { user_id: state.actor, first_name: 'Private', last_name: 'Managerxylo' };
+  state.managers.set(state.actor, manager);
+  await trx()('users').insert({ tenant, ...manager });
+  await trx()('statuses').insert({ tenant, status_id: status, name: 'Open status', is_closed: false, color: '#123456' });
+  await trx()('projects').insert([
+    { tenant, project_id: project, project_name: 'Projectcryptonium', description: 'visibleorchard',
+      project_number: 'PRJ-101', client_id: client, contact_name_id: contact, assigned_to: state.actor, status,
+      wbs_code: '1', budgeted_hours: 240, start_date: '2026-01-01', end_date: '2026-02-01', is_inactive: false },
+    { tenant, project_id: visibleProject, project_name: 'Second project', description: 'visibleorchard',
+      project_number: 'PRJ-102', wbs_code: '2', is_inactive: false },
+    { tenant, project_id: deniedProject, project_name: 'Denied project', description: 'visibleorchard',
+      project_number: 'PRJ-103', wbs_code: '3', is_inactive: false },
+    { tenant: otherTenant, project_id: foreignProject, project_name: 'Foreign project', description: 'visibleorchard',
+      project_number: 'PRJ-104', wbs_code: '4', is_inactive: false },
+  ]);
+  await trx()('project_phases').insert([
+    { tenant, project_id: project, phase_id: phase, phase_name: 'Phasevanadium', wbs_code: '1.2', order_key: 'a0' },
+    { tenant, project_id: visibleProject, phase_id: visiblePhase, phase_name: 'Visible phase', wbs_code: '2.1', order_key: 'a0' },
+    { tenant, project_id: deniedProject, phase_id: deniedPhase, phase_name: 'Denied phase', wbs_code: '3.1', order_key: 'a0' },
+  ]);
+  await trx()('project_status_mappings').insert([
+    { tenant, project_id: project, phase_id: phase, project_status_mapping_id: mapping, status_id: status,
+      is_standard: false, custom_name: 'Private status label', is_visible: true, display_order: 0 },
+    { tenant, project_id: visibleProject, phase_id: visiblePhase, project_status_mapping_id: visibleMapping, status_id: status,
+      is_standard: false, custom_name: 'Visible status label', is_visible: true, display_order: 0 },
+  ]);
+  await trx()('project_tasks').insert([
+    { tenant, task_id: task, phase_id: phase, task_name: 'Taskxenolith', description: 'Taskbodyxylophone', wbs_code: '1.2.1', order_key: 'a2', project_status_mapping_id: mapping },
+    { tenant, task_id: second, phase_id: phase, task_name: 'Second task', wbs_code: '1.2.2', order_key: 'a0', project_status_mapping_id: mapping },
+    { tenant, task_id: third, phase_id: phase, task_name: 'Third task', wbs_code: '1.2.3', order_key: 'a1', project_status_mapping_id: mapping },
+    { tenant, task_id: visibleTask, phase_id: visiblePhase, task_name: 'Visible endpoint', wbs_code: '2.1.1', order_key: 'a0', project_status_mapping_id: visibleMapping },
+    { tenant, task_id: deniedTask, phase_id: deniedPhase, task_name: 'Denied endpoint', wbs_code: '3.1.1', order_key: 'a0', project_status_mapping_id: mapping },
+  ]);
+  await trx()('project_task_dependencies').insert([
+    { tenant, dependency_id: internalEdge, predecessor_task_id: task, successor_task_id: second, notes: 'Private edge notes', lead_lag_days: 3, dependency_type: 'blocks' },
+    { tenant, dependency_id: crossEdge, predecessor_task_id: visibleTask, successor_task_id: task, notes: 'Cross-project notes', lead_lag_days: 6, dependency_type: 'blocks' },
+  ]);
+  for (const [taggedType, taggedId, text] of [
+    ['project', project, 'Project tag'], ['project_task', task, 'Private task tag'],
+    ['project_task', visibleTask, 'Visible task tag'], ['ticket', randomUUID(), 'Ticket tag'],
+  ]) {
+    const tagId = taggedId === task ? tag : randomUUID();
+    await trx()('tag_definitions').insert({ tenant, tag_id: tagId, tagged_type: taggedType, tag_text: text, background_color: '#123456' });
+    await trx()('tag_mappings').insert({ tenant, tag_id: tagId, tagged_type: taggedType, tagged_id: taggedId, mapping_id: taggedId === task ? tagMapping : randomUUID() });
+  }
+  const docs = [
+    [tenant, 'project', project, null, 'Projectcryptonium', null, 'visibleorchard', 'PRJ-101'],
+    [tenant, 'project', visibleProject, null, 'Second project', null, 'visibleorchard', 'PRJ-102'],
+    [tenant, 'project', deniedProject, null, 'Denied project', null, 'visibleorchard', 'PRJ-103'],
+    [otherTenant, 'project', foreignProject, null, 'Foreign project', null, 'visibleorchard', 'PRJ-104'],
+    [tenant, 'project_phase', phase, project, 'Phasevanadium', 'Projectcryptonium', null, '1.2'],
+    [tenant, 'project_task', task, project, 'Taskxenolith', 'Projectcryptonium', 'Taskbodyxylophone', '1.2.1'],
+  ];
+  for (const [docTenant, type, id, parent, title, subtitle, body, identifier] of docs) {
+    await trx()('app_search_index').insert({
+      tenant: docTenant, object_type: type, object_id: id, parent_id: parent, title, subtitle, body,
+      metadata: { identifier }, required_permission: 'project:read', visible_to_user_ids: '{}',
+      search_vector: trx().raw("to_tsvector('english', concat_ws(' ', ?::text, ?::text, ?::text))", [title, subtitle, body]),
+    });
+  }
+}
+
+describe('project read repair on PostgreSQL', () => {
+  let db: Knex;
+  beforeAll(() => {
+    db = knex({ client: 'pg', connection: process.env.PROJECT_REPAIR_TEST_DB_URL || {
+      host: process.env.DB_HOST || '127.0.0.1', port: Number(process.env.DB_PORT || '5432'),
+      user: process.env.DB_USER_SERVER || 'app_user', password: process.env.DB_PASSWORD_SERVER,
+      database: process.env.TEST_DB_NAME || 'test_database',
+    } });
+  });
+  beforeEach(async () => {
+    state.trx = await db.transaction();
+    state.masks.clear();
+    state.deny.clear();
+    state.deny.add(deniedProject);
+    state.permissions = { tagRead: true, projectRead: true };
+    state.logos.mockClear();
+    await setupTables();
+    await seed();
+  });
+  afterEach(async () => { await state.trx?.rollback(); });
+  afterAll(async () => { await db.destroy(); });
+
+  it.each([
+    ['clients.client_name', 'Private client'],
+    ['contacts.full_name', 'Private contact'],
+    ['assigned_user_name', 'Managerxylo'],
+  ])('projects populated joined values consistently for %s', async (alias, secret) => {
+    const surfaces = async () => [
+      (await ProjectModel.getMaskedByIds(trx(), state.tenant, [project], state.masks.get(project) ?? []))[0],
+      await getProjects(), await getProjectDetails(project), await getProjectMetadata(project),
+      await loadProjectListItemsByIds([project]),
+    ];
+    for (const result of await surfaces()) expect(JSON.stringify(result)).toContain(secret);
+    state.logos.mockClear();
+    mask(alias);
+    for (const result of await surfaces()) expect(JSON.stringify(result)).not.toContain(secret);
+    if (alias === 'clients.client_name') expect(state.logos).not.toHaveBeenCalled();
+  });
+
+  it('searches only visible indexed text, with project and tenant isolation', async () => {
+    for (const term of ['Projectcryptonium', 'Phasevanadium', 'Taskxenolith', 'Taskbodyxylophone', '1.2.1']) {
+      expect(await searchProjectListIds(term)).toEqual([project]);
+    }
+    mask('projects.project_name', 'project_phases.phase_name', 'project_tasks.task_name', 'project_tasks.description', 'project_tasks.wbs_code');
+    for (const term of ['Projectcryptonium', 'Phasevanadium', 'Taskxenolith', 'Taskbodyxylophone', '1.2.1']) {
+      expect(await searchProjectListIds(term)).toEqual([]);
+    }
+    expect(await searchProjectListIds('visibleorchard')).toEqual(expect.arrayContaining([project, visibleProject]));
+    mask('projects.project_number');
+    expect(await searchProjectListIds('visibleorchard')).toEqual([visibleProject]);
+    expect(await authorizeProjectIds([project, deniedProject, foreignProject, visibleProject])).toEqual([visibleProject]);
+    mask();
+    expect(await searchProjectListIds('Taskxenolith')).toEqual([project]);
+  });
+
+  it('suppresses a project across tasks and dependencies without losing visible tasks or edges', async () => {
+    expect(await getTaskDependencies(task)).toMatchObject({ predecessors: [{ dependency_id: crossEdge }], successors: [{ dependency_id: internalEdge }] });
+    mask('projects.project_number');
+    expect(await getProjectTaskData(project)).not.toHaveProperty('tasks');
+    expect(await getTaskById(task)).not.toHaveProperty('task_id');
+    expect(await getProjectTaskData(visibleProject)).toMatchObject({ tasks: [{ task_id: visibleTask }], taskDependencies: {} });
+    expect(await getTaskDependencies(visibleTask)).toEqual({ predecessors: [], successors: [] });
+  });
+
+  it.each(['phase_id', 'project_phases.phase_id'])('does not expose %s as a status-map key', async alias => {
+    expect(await getProjectStatusesByPhase(project)).toMatchObject({ [phase]: [{ project_status_mapping_id: mapping }] });
+    mask(alias);
+    expect(await getProjectStatusesByPhase(project)).toEqual({});
+    mask('selectedStatus');
+    expect(await getProjectStatusesByPhase(project)).toEqual({ [phase]: [] });
+  });
+
+  it.each(['project_tasks.tags', 'fields.values.project_tasks.*.tags', 'project_tasks.task_id'])(
+    'filters populated generic tag reads for %s', async alias => {
+      expect(await findTagById(tagMapping)).toMatchObject({ tag_text: 'Private task tag' });
+      mask(alias);
+      expect(await findTagById(tagMapping)).toBeUndefined();
+      const mixed = await findTagsByEntityIds([task, visibleTask], 'project_task');
+      expect(mixed).toMatchObject([{ tag_text: 'Visible task tag' }]);
+      expect(await findAllTagsByType('project_task')).toMatchObject([{ tag_text: 'Visible task tag' }]);
+      const all = JSON.stringify(await getAllTags());
+      expect(all).toContain('Ticket tag');
+      expect(all).not.toContain('Private task tag');
+      const activities = await loadAuthorizedProjectTaskActivities(trx(), state.tenant, { user_id: state.actor } as never, [
+        { taskId: task, projectId: project }, { taskId: visibleTask, projectId: visibleProject },
+      ]);
+      expect(activities.find(({ task: row }) => row.task_id === visibleTask)?.taskTagsHidden).toBe(false);
+      if (alias.endsWith('tags')) expect(activities.find(({ task: row }) => row.task_id === task)?.taskTagsHidden).toBe(true);
+      else expect(activities).toHaveLength(1);
+    },
+  );
+
+  it('filters activity membership before calculating totals and pages', async () => {
+    await trx()('project_tasks').whereIn('task_id', [task, visibleTask, deniedTask]).update({ assigned_to: state.actor });
+    const reader = { user_id: state.actor, user_type: 'internal', tenant: state.tenant };
+    const visibleTagId = await trx()('tag_mappings').where({ tagged_id: visibleTask }).pluck<string[]>('tag_id');
+    const filters = { types: [ActivityType.PROJECT_TASK], projectTaskTagIds: [tag, ...visibleTagId] };
+    expect(await fetchUserActivitiesForApi(reader, state.tenant, filters, 1, 1)).toMatchObject({ totalCount: 2, pageCount: 2 });
+    mask('project_tasks.*.tags');
+    expect(await fetchUserActivitiesForApi(reader, state.tenant, filters, 1, 1)).toMatchObject({
+      totalCount: 1, pageCount: 1, activities: [{ id: visibleTask }],
+    });
+    expect(await fetchUserActivitiesForApi(reader, state.tenant, filters, 2, 1)).toMatchObject({
+      totalCount: 1, pageCount: 1, activities: [],
+    });
+    expect(await fetchUserActivitiesForApi(reader, state.tenant, { ...filters, projectTaskTagIds: [tag] }, 1, 1))
+      .toMatchObject({ totalCount: 0, pageCount: 0, activities: [] });
+    mask('custom_name');
+    expect(await fetchUserActivitiesForApi(reader, state.tenant, filters, 1, 10)).toMatchObject({
+      totalCount: 2,
+      activities: expect.arrayContaining([expect.objectContaining({ id: task, status: 'Hidden', statusMappingId: null })]),
+    });
+  });
+
+  it('does not query project tag mappings when tag read is denied', async () => {
+    const sql: string[] = [];
+    const record = ({ sql: query }: { sql: string }) => sql.push(query);
+    trx().on('query', record);
+    try {
+      state.permissions.tagRead = false;
+      expect(await loadProjectListItemsByIds([project])).toMatchObject({ projects: [{ project_id: project }], metadata: { projectTags: {} } });
+      expect(sql.join(' ')).not.toContain('tag_mappings');
+      state.permissions.tagRead = true;
+      expect(await loadProjectListItemsByIds([project])).toMatchObject({ metadata: { projectTags: { [project]: [{ tag_text: 'Project tag' }] } } });
+    } finally { trx().off('query', record); }
+  });
+
+  it.each(['dependencies', 'project_tasks.dependencies'])('omits populated dependency edges and metadata for %s', async alias => {
+    expect(await getTaskDependencies(task)).toMatchObject({ successors: [{ dependency_id: internalEdge, notes: 'Private edge notes', lead_lag_days: 3 }] });
+    mask(alias);
+    for (const result of [await getProjectTaskData(project), await getTasksForPhase(phase), await getAllProjectTasksForListView(project)]) {
+      expect(result).toMatchObject({ tasks: expect.arrayContaining([expect.objectContaining({ task_id: task })]), taskDependencies: {} });
+      expect(JSON.stringify(result)).not.toContain(internalEdge);
+    }
+    expect(await getTaskDependencies(task)).toEqual({ predecessors: [], successors: [] });
+  });
+
+  it.each(['selectedStatus', 'custom_name', 'standard_status_id', 'statusMappingId', 'mapping_id', 'project_status_mapping_id'])(
+    'projects status identifiers and values together under %s', async alias => {
+      expect(await getProjectTaskStatuses(project, phase)).toMatchObject([{ project_status_mapping_id: mapping }]);
+      expect(await getTaskById(task)).toMatchObject({ status_name: 'Private status label', project_status_mapping_id: mapping });
+      mask(alias);
+      expect(await getProjectTaskStatuses(project, phase)).toEqual([]);
+      expect(await getProjectStatusMappings(project, phase)).toEqual([]);
+      expect(await getProjectMetadata(project)).toMatchObject({ statuses: [] });
+      expect(JSON.stringify(await getProjectTreeData(project))).not.toContain(mapping);
+      expect(JSON.stringify(await getProjectsWithPhases())).not.toContain(mapping);
+      const hiddenStatus = { status_name: null, is_closed: null, status_color: null, project_status_mapping_id: null };
+      expect(await getTaskById(task)).toMatchObject(hiddenStatus);
+      expect(await getTaskWithDetails(task)).toMatchObject({ ...hiddenStatus, status_id: null });
+      expect(await getProjectTaskData(project)).toMatchObject({ tasks: expect.arrayContaining([expect.objectContaining(hiddenStatus)]) });
+      expect(await getAllProjectTasksForListView(project)).toMatchObject({ statuses: [] });
+      const [activity] = await loadAuthorizedProjectTaskActivities(trx(), state.tenant, { user_id: state.actor } as never, [{ taskId: task, projectId: project }]);
+      expect(activity).toMatchObject({ statusHidden: true, statusName: null, task: { project_status_mapping_id: null } });
+    },
+  );
+
+  it.each([
+    ['projects.project_name', 'project_name', 'Project'],
+    ['description', 'description', null],
+    ['start_date', 'start_date', null],
+    ['end_date', 'end_date', null],
+    ['budgeted_hours', 'budgeted_hours', null],
+    ['assigned_user_name', 'assigned_to', null],
+    ['contacts.full_name', 'contact_name_id', null],
+    ['clients.client_name', 'client_id', ''],
+  ])('preserves persisted %s on unrelated edits and rejects explicit writes to it', async (alias, field, value) => {
+    mask(alias);
+    const before = await trx()('projects').where({ project_id: project }).first();
+    expect(await updateProject(project, { [field]: value })).toHaveProperty('permissionError');
+    expect(await updateProject(project, { is_inactive: true })).toMatchObject({ is_inactive: true });
+    const after = await trx()('projects').where({ project_id: project }).first();
+    expect(after[field]).toEqual(before[field]);
+    mask();
+    expect(await updateProject(project, { description: null, assigned_to: null, budgeted_hours: null })).toMatchObject({
+      description: null, assigned_to: null, budgeted_hours: null,
+    });
+  });
+
+  it.each([['clients.client_name', 'Private client'], ['contacts.full_name', 'Private contact'], ['assigned_user_name', 'Managerxylo']])(
+    'masks the actual project update response for %s', async (alias, secret) => {
+      expect(JSON.stringify(await updateProject(project, { description: 'Earlier edit' }))).toContain(secret);
+      mask(alias);
+      const response = await updateProject(project, { description: 'Permitted edit' });
+      expect(response).toMatchObject({ description: 'Permitted edit' });
+      expect(JSON.stringify(response)).not.toContain(secret);
+    },
+  );
+
+  it.each([
+    { fields: [], hideWbs: false, hideStatus: false },
+    { fields: ['wbs_code'], hideWbs: true, hideStatus: false },
+    { fields: ['wbs_code', 'selectedStatus'], hideWbs: true, hideStatus: true },
+  ])('projects the immediate task creation response for $fields', async ({ fields, hideWbs, hideStatus }) => {
+    mask(...fields);
+    const response = await addTaskToPhase(phase, {
+      task_name: 'New project task', wbs_code: '', project_status_mapping_id: hideStatus ? undefined : mapping,
+    } as never, []);
+    expect(response).toMatchObject({
+      task_name: 'New project task', wbs_code: hideWbs ? null : '1.2.4',
+      project_status_mapping_id: hideStatus ? null : mapping,
+    });
+    const stored = await trx()('project_tasks').where({ task_name: 'New project task' }).first();
+    expect(stored).toMatchObject({ wbs_code: '1.2.4', project_status_mapping_id: mapping });
+    expect(await getProjectTaskData(project)).toMatchObject({ tasks: expect.arrayContaining([expect.objectContaining(response)]) });
+  });
+
+  it('admits update-only creation without returning task data and handles a missing status', async () => {
+    state.permissions.projectRead = false;
+    const input = { task_name: 'Update-only task', wbs_code: '' } as never;
+    expect(await addTaskToPhase(phase, input, [])).toBeNull();
+    expect(await trx()('project_tasks').where({ task_name: 'Update-only task' }).first()).toMatchObject({ project_status_mapping_id: mapping });
+    state.permissions.projectRead = true;
+    mask('wbs_code', 'custom_name');
+    await trx()('project_status_mappings').where({ project_status_mapping_id: mapping }).update({ is_visible: false });
+    expect(await addTaskToPhase(phase, { ...input as object, task_name: 'Refused task' } as never, [])).toHaveProperty('permissionError');
+    expect(await trx()('project_tasks').where({ task_name: 'Refused task' }).first()).toBeUndefined();
+  });
+
+  it('re-reads saved phase ordering independently of WBS and UUID order', async () => {
+    const orders = async () => Promise.all([getProjectTaskData(project), getAllProjectTasksForListView(project), getTasksForPhase(phase)])
+      .then(results => results.map(result => 'tasks' in result ? result.tasks.map(row => row.task_id) : result));
+    expect(await orders()).toEqual(Array(3).fill([second, third, task]));
+    expect(await reorderTask(third, null, second)).toBeUndefined();
+    expect(await orders()).toEqual(Array(3).fill([third, second, task]));
+    mask('wbs_code');
+    expect(await orders()).toEqual(Array(3).fill([third, second, task]));
+  });
+});

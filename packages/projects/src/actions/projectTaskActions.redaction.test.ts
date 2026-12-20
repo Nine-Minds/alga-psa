@@ -35,7 +35,8 @@ vi.mock('@alga-psa/db', () => {
         : rows(table, selection, filters, tenant)[0];
       if (prop === 'where') return (field: any, value?: any) => { filters.push({ kind: 'where', field, value }); return q; };
       if (prop === 'whereIn') return (field: any, value: any) => { filters.push({ kind: 'whereIn', field, value }); return q; };
-      if (prop === 'orderBy') return (field: string) => { ordering = field; return q; };
+      if (prop === 'orderByRaw') return (_sql: string, [field]: string[]) => { ordering = field; return q; };
+      if (prop === 'orderBy') return (field: string) => { ordering ??= field; return q; };
       return () => q;
     }});
     return q;

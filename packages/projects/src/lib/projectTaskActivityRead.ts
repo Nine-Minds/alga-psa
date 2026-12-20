@@ -1,9 +1,9 @@
 import type { Knex } from 'knex';
-import type { IUserWithRoles, IProjectTask } from '@alga-psa/types';
+import { projectTaskTagsHidden, type IUserWithRoles, type IProjectTask } from '@alga-psa/types';
 import { loadAuthorizedProjectPhase } from './projectPhaseReadProjection';
 import { loadAuthorizedProjectTasks, projectTaskHiddenColumns } from './projectTaskReadProjection';
 import { loadAuthorizedProjectProjections } from './projectReadProjection';
-import { coManagedColumnHidden, coManagedProjectTagsHidden } from '@alga-psa/co-managed/projectFieldMask';
+import { coManagedColumnHidden } from '@alga-psa/co-managed/projectFieldMask';
 
 export interface ProjectTaskActivityIdentity { taskId: string; projectId: string }
 export interface AuthorizedProjectTaskActivity {
@@ -47,7 +47,7 @@ export async function loadAuthorizedProjectTaskActivities(
     const projectId = project.project_id;
     const taskIds = taskIdsByProject.get(projectId) ?? [];
     const tasks = await loadAuthorizedProjectTasks(trx, tenant, projectId, redactedFields, taskIds);
-    const taskTagsHidden = coManagedProjectTagsHidden(redactedFields);
+    const taskTagsHidden = projectTaskTagsHidden(redactedFields);
     const statusHidden = projectTaskHiddenColumns(redactedFields).has('status_name');
     for (const task of tasks) {
       const phase = task.phase_id

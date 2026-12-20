@@ -1110,7 +1110,7 @@ export default function TaskForm({
         // Create mode
         const taskData = {
           task_name: taskName,
-          project_status_mapping_id: selectedStatusId,
+          ...(projectStatuses.length && selectedStatusId ? { project_status_mapping_id: selectedStatusId } : {}),
           // The server generates the authoritative WBS code; the phase value may be redacted.
           wbs_code: '',
           ...serializeTaskDescriptions(descriptionContent),
@@ -1180,24 +1180,27 @@ export default function TaskForm({
           }
 
           // Create tags for the new task (always attempt, even if linking failed)
-          let createdTags: typeof resultTask.tags = [];
+          let readableTags: typeof resultTask.tags = [];
           if (pendingTags.length > 0) {
             try {
-              createdTags = await createTagsForEntity(resultTask.task_id, 'project_task', pendingTags);
+              const createdTags = await createTagsForEntity(resultTask.task_id, 'project_task', pendingTags);
               if (createdTags.length < pendingTags.length) {
                 toast.error(taskFormT('tagCreationPartialFailure', '{{count}} tag(s) could not be created', {
                   count: pendingTags.length - createdTags.length,
                 }));
+              }
+              if (createdTags.length) {
+                const tags = await findTagsByEntityId(resultTask.task_id, 'project_task');
+                if (Array.isArray(tags)) readableTags = tags;
               }
             } catch (tagError) {
               console.error("Error creating task tags:", tagError);
             }
           }
 
-          // Submit task with tags
-          onSubmit({ ...resultTask, tags: createdTags });
-          onClose();
+          onSubmit({ ...resultTask, tags: readableTags });
         }
+        onClose();
       }
     } catch (error) {
       handleError(error, taskFormT('saveFailed', 'Failed to save task'));
@@ -1961,13 +1964,15 @@ export default function TaskForm({
                     {printButton}
                   </span>
                 )}
-                <TaskStatusSelect
-                  id="task-status-select"
-                  value={selectedStatusId}
-                  statuses={projectStatuses}
-                  onValueChange={setSelectedStatusId}
-                  disabled={isSubmitting || frozen('project_status_mapping_id')}
-                />
+                {projectStatuses.length > 0 && fieldGate('project_status_mapping_id', (
+                  <TaskStatusSelect
+                    id="task-status-select"
+                    value={selectedStatusId}
+                    statuses={projectStatuses}
+                    onValueChange={setSelectedStatusId}
+                    disabled={isSubmitting || frozen('project_status_mapping_id')}
+                  />
+                ))}
               </div>
             </div>
             <TextArea
