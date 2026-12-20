@@ -912,7 +912,7 @@ export function SalesOrderDetail({
                     </p>
                   </>
                 ) : (
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-[rgb(var(--color-text-500))]">
                     {t('salesOrders.fulfillDialog.nonStockNote', 'This item does not track inventory, so no stock is consumed.')}
                   </p>
                 )}
