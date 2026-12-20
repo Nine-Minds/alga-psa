@@ -192,7 +192,7 @@ export default function ClientMarketplaceAllocationsPanel({
           disabled={loading}
         >
           <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-          {t('common.actions.refresh', { defaultValue: 'Refresh' })}
+          {t('common:actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">

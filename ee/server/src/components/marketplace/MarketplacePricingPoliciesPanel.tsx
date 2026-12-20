@@ -395,7 +395,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         variant="outline"
         onClick={() => setDialogMode(null)}
       >
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+        {t('common:actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
       <Button
         id="marketplace-policy-dialog-save"
@@ -406,7 +406,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         }
       >
         {saving
-          ? t('common.actions.saving', { defaultValue: 'Saving...' })
+          ? t('common:actions.saving', { defaultValue: 'Saving...' })
           : dialogMode === 'version'
             ? t('marketplace.policies.actions.saveVersion', { defaultValue: 'Append version' })
             : t('marketplace.policies.actions.createPolicy', { defaultValue: 'Create policy' })}
@@ -436,7 +436,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
             disabled={loading}
           >
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-            {t('common.actions.refresh', { defaultValue: 'Refresh' })}
+            {t('common:actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
           <Button id="marketplace-policies-create" type="button" size="sm" onClick={openCreateDialog}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />

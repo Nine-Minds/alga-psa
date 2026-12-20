@@ -991,7 +991,7 @@ export default function ContractItemMarketplacePanel({
               <div className="flex items-center gap-1.5 text-xs text-[rgb(var(--color-text-600))]">
                 {preview.pricingPreview.status === 'already_applied' ? (
                   <>
-                    <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
+                    <CheckCircle2 className="h-4 w-4 text-success" />
                     <span>Already applied for this eligible period (re-applying is a safe no-op).</span>
                   </>
                 ) : (

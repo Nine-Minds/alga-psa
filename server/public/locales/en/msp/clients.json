@@ -333,7 +333,8 @@
     "audits": "Audits",
     "submitServiceRequest": "Submit service request",
     "editDetails": "Edit details",
-    "serviceSummary": "Service summary"
+    "serviceSummary": "Service summary",
+    "marketplaceAllocations": "Subscriptions & Allocations"
   },
   "clientCommandCenter": {
     "cards": {
@@ -2293,6 +2294,19 @@
     "noPoolAllocations": "No shared-pool allocations are attributed to this client.",
     "noSubscriptions": "No direct supplier subscriptions are mapped to this client.",
     "attributed": "Attributed",
-    "ongoing": "Ongoing"
+    "ongoing": "Ongoing",
+    "columns": {
+      "product": "Product",
+      "pool": "Shared pool",
+      "quantity": "Attributed quantity",
+      "window": "Effective window",
+      "source": "Attribution source",
+      "status": "Status",
+      "subscription": "Subscription",
+      "provider": "Provider",
+      "term": "Term"
+    },
+    "heldConflictsBadge": "{{count}} held conflict(s) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} assignment conflict(s) involving this client are currently held pending identity resolution and are excluded from automatic attribution."
   }
 }

@@ -17,6 +17,8 @@ const mockReconcileContractItemBindingForPeriod = vi.fn();
 const mockPreviewContractItemPricingPublication = vi.fn();
 const mockListContractItemBindings = vi.fn();
 const mockDeactivatePricingPolicyAssignment = vi.fn();
+const mockPreviewCatalogPricingPublication = vi.fn();
+const mockApplyCatalogPricingPublication = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth:
@@ -74,6 +76,10 @@ vi.mock('@ee/lib/integrations/marketplace', async (importOriginal) => {
     listContractItemBindings: (...args: unknown[]) => mockListContractItemBindings(...args),
     deactivatePricingPolicyAssignment: (...args: unknown[]) =>
       mockDeactivatePricingPolicyAssignment(...args),
+    previewCatalogPricingPublication: (...args: unknown[]) =>
+      mockPreviewCatalogPricingPublication(...args),
+    applyCatalogPricingPublication: (...args: unknown[]) =>
+      mockApplyCatalogPricingPublication(...args),
   };
 });
 
@@ -83,6 +89,7 @@ import {
   deactivatePricingPolicyAssignmentAction,
   getProductMarketplaceOverviewAction,
   linkSupplierOfferToProductAction,
+  previewProductCatalogPricingAction,
   recordManualSupplierCostAction,
   setOfferCostAuthorityPolicyAction,
 } from '@ee/lib/actions/marketplace/marketplaceCatalogActions';
@@ -372,5 +379,87 @@ describe('S17 EE server actions RBAC permission & feature-flag enforcement', () 
     expect(isActionPermissionError(wrongScopeRes)).toBe(true);
     expect(getErrorMessage(wrongScopeRes)).toMatch(/client-scoped contract controls/i);
     expect(mockDeactivatePricingPolicyAssignment).not.toHaveBeenCalled();
+  });
+
+  it('narrows previewProductCatalogPricingAction and applyProductCatalogPricingAction impact rows through client scope', async () => {
+    mockHasPermission.mockResolvedValue(true);
+    mockCreateTenantKnex.mockResolvedValue({ knex: {} });
+    mockScopePermits.mockImplementation(
+      async (_resource: string, clientId: string) => clientId === 'client-allowed'
+    );
+
+    const sharedImpact = {
+      effectiveDate: '2026-08-01',
+      period: { start: '2026-08-01', end: '2026-09-01' },
+      willChange: [
+        { contractLineId: 'line-a', clientId: 'client-allowed', clientName: 'Allowed Co' },
+        { contractLineId: 'line-b', clientId: 'client-denied', clientName: 'Secret Co' },
+      ],
+      custom: [{ contractLineId: 'line-c', clientId: 'client-denied', clientName: 'Secret Co' }],
+      unreviewed: [{ contractLineId: 'line-d', clientId: 'client-allowed', clientName: 'Allowed Co' }],
+      excluded: [],
+      totalMonthlyDeltaByCurrency: { CAD: 2500 },
+    };
+
+    mockPreviewCatalogPricingPublication.mockResolvedValue({
+      asOfIso: '2026-08-01T00:00:00.000Z',
+      today: '2026-07-01',
+      status: 'ready',
+      evaluation: null,
+      impact: sharedImpact,
+      resolvedEffectiveDate: '2026-08-01',
+      currencyCode: 'CAD',
+      sellUnitRateMinorUnits: 1200,
+      wouldUpdateDefaultRate: false,
+      autoApplyEligible: false,
+      previewToken: 'tok-1',
+      publicationFingerprint: 'fp-1',
+      existingPublication: null,
+      latestPolicyVersionNumber: 1,
+      inspection: null,
+      issues: [],
+    });
+
+    mockApplyCatalogPricingPublication.mockResolvedValue({
+      status: 'applied',
+      alreadyApplied: false,
+      reusedExisting: false,
+      serviceId: 'svc-1',
+      resolvedEffectiveDate: '2026-08-01',
+      currencyCode: 'CAD',
+      sellUnitRateMinorUnits: 1200,
+      defaultRateUpdated: false,
+      previewToken: 'tok-1',
+      decision: null,
+      publication: null,
+      writtenPrices: [],
+      servicePatch: {},
+      impact: sharedImpact,
+      issues: [],
+    });
+
+    const previewRes = await previewProductCatalogPricingAction({
+      serviceId: 'svc-1',
+      effectiveDate: '2026-08-01',
+    });
+    expect(isActionMessageError(previewRes)).toBe(false);
+    if (!isActionMessageError(previewRes)) {
+      expect(previewRes.impact?.willChange.map((r) => r.clientId)).toEqual(['client-allowed']);
+      expect(previewRes.impact?.custom).toEqual([]);
+      expect(previewRes.impact?.unreviewed.map((r) => r.clientId)).toEqual(['client-allowed']);
+      expect(previewRes.impact?.totalMonthlyDeltaByCurrency).toEqual({});
+    }
+
+    const applyRes = await applyProductCatalogPricingAction({
+      serviceId: 'svc-1',
+      effectiveDate: '2026-08-01',
+      expectedPreviewToken: 'tok-1',
+    });
+    expect(isActionMessageError(applyRes)).toBe(false);
+    if (!isActionMessageError(applyRes)) {
+      expect(applyRes.impact?.willChange.map((r) => r.clientId)).toEqual(['client-allowed']);
+      expect(applyRes.impact?.custom).toEqual([]);
+      expect(applyRes.impact?.totalMonthlyDeltaByCurrency).toEqual({});
+    }
   });
 });

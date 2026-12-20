@@ -780,7 +780,7 @@ export default function ProductMarketplacePanel({
               variant="outline"
               onClick={() => setLinkDialogOpen(false)}
             >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button
               id="product-link-offer-save"
@@ -935,7 +935,7 @@ export default function ProductMarketplacePanel({
               variant="outline"
               onClick={() => setManualCostOffer(null)}
             >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button
               id="product-manual-cost-save"

@@ -2,6 +2,10 @@
 
 import type { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
+import {
+  createClientScopeContext,
+  type ClientScopeContext,
+} from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
 import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
@@ -904,6 +908,45 @@ function resolveCatalogPricingAsOf(
   return new Date().toISOString();
 }
 
+async function filterCatalogPublicationImpactByClientScope(
+  impact: CatalogPricingPublicationPreview['impact'],
+  clientScope: ClientScopeContext
+): Promise<CatalogPricingPublicationPreview['impact']> {
+  if (!impact) return null;
+  const permittedByClient = new Map<string, boolean>();
+  const permitsClient = async (clientId: string | null): Promise<boolean> => {
+    if (!clientId) return true;
+    const cached = permittedByClient.get(clientId);
+    if (cached !== undefined) return cached;
+    const allowed = await clientScope.permits('client', clientId);
+    permittedByClient.set(clientId, allowed);
+    return allowed;
+  };
+  const filterRows = async <T extends { clientId: string | null }>(rows: T[]): Promise<T[]> => {
+    const allowedRows: T[] = [];
+    for (const row of rows) {
+      if (await permitsClient(row.clientId)) allowedRows.push(row);
+    }
+    return allowedRows;
+  };
+  const [willChange, custom, unreviewed, excluded] = await Promise.all([
+    filterRows(impact.willChange),
+    filterRows(impact.custom),
+    filterRows(impact.unreviewed),
+    filterRows(impact.excluded),
+  ]);
+  const totalMonthlyDeltaByCurrency =
+    willChange.length === impact.willChange.length ? impact.totalMonthlyDeltaByCurrency : {};
+  return {
+    ...impact,
+    willChange,
+    custom,
+    unreviewed,
+    excluded,
+    totalMonthlyDeltaByCurrency,
+  };
+}
+
 export const previewProductCatalogPricingAction = withAuth(
   async (
     user,
@@ -918,8 +961,9 @@ export const previewProductCatalogPricingAction = withAuth(
 
     try {
       const { knex } = await createTenantKnex(tenant);
+      const clientScope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
       const schedule = buildCatalogScheduleContext(input.effectiveDate);
-      return await previewCatalogPricingPublication(knex, tenant, {
+      const preview = await previewCatalogPricingPublication(knex, tenant, {
         serviceId: input.serviceId,
         asOf: resolveCatalogPricingAsOf(schedule, input.asOf),
         supplierOfferId: input.supplierOfferId ?? null,
@@ -927,6 +971,10 @@ export const previewProductCatalogPricingAction = withAuth(
         targetCurrencyCode: input.targetCurrencyCode ?? null,
         schedule,
       });
+      return {
+        ...preview,
+        impact: await filterCatalogPublicationImpactByClientScope(preview.impact, clientScope),
+      };
     } catch (error) {
       return handleMarketplaceError(error, 'Failed to preview catalogue price publication.');
     }
@@ -947,8 +995,9 @@ export const applyProductCatalogPricingAction = withAuth(
 
     try {
       const { knex } = await createTenantKnex(tenant);
+      const clientScope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
       const schedule = buildCatalogScheduleContext(input.effectiveDate);
-      return await applyCatalogPricingPublication(knex, tenant, {
+      const result = await applyCatalogPricingPublication(knex, tenant, {
         serviceId: input.serviceId,
         asOf: resolveCatalogPricingAsOf(schedule, input.asOf),
         supplierOfferId: input.supplierOfferId ?? null,
@@ -963,6 +1012,10 @@ export const applyProductCatalogPricingAction = withAuth(
           authorizationReason: 'Billing admin authorized catalogue price publication',
         },
       });
+      return {
+        ...result,
+        impact: await filterCatalogPublicationImpactByClientScope(result.impact, clientScope),
+      };
     } catch (error) {
       return handleMarketplaceError(error, 'Failed to apply catalogue price publication.');
     }
