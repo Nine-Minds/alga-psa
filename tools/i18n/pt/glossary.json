@@ -2763,7 +2763,9 @@
       "Online",
       "Action1",
       "{{kilobytes}} KB",
-      "mx.example.net"
+      "mx.example.net",
+      "{{value}} / 5",
+      "{{value}} h"
     ],
     "caseInsensitive": [
       "api",

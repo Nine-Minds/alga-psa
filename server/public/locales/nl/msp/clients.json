@@ -332,7 +332,8 @@
     },
     "audits": "Audits",
     "submitServiceRequest": "Serviceaanvraag indienen",
-    "editDetails": "Details bewerken"
+    "editDetails": "Details bewerken",
+    "serviceSummary": "Serviceoverzicht"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +464,8 @@
       "open": "openstaande tickets",
       "overdue": "achterstallig",
       "overdueTag": "achterstallig",
-      "unassigned": "Niet toegewezen"
+      "unassigned": "Niet toegewezen",
+      "summaryLink": "Serviceoverzicht"
     },
     "sla": {
       "atRisk": "SLA loopt risico",

@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} Tag",
       "invitationValidityOption_other": "{{count}} Tage",
       "invitationValidityUpdated_one": "Neue Einladungen bleiben {{count}} Tag gültig",
-      "invitationValidityUpdated_other": "Neue Einladungen bleiben {{count}} Tage gültig"
+      "invitationValidityUpdated_other": "Neue Einladungen bleiben {{count}} Tage gültig",
+      "reportsLabel": "Berichte",
+      "reportsHelp": "Zeigt Kunden einen Berichtsbereich mit den ausgewählten Berichten.",
+      "reportsPermissionHint": "Eine Portalrolle benötigt außerdem die Berechtigung für jeden Bericht (Sicherheit → Berechtigungen, Ansicht Kundenportal). Für Stunden und Guthaben ist zusätzlich Abrechnungszugriff nötig.",
+      "warrantyReportLabel": "Garantieablauf",
+      "auditReportLabel": "Standortinventuren",
+      "serviceSummaryLabel": "Leistungsübersicht",
+      "serviceSummarySlaLabel": "Service-Level einbeziehen",
+      "serviceSummaryHoursLabel": "Stunden und Guthaben einbeziehen",
+      "reportsUpdated": "Berichtseinstellungen des Kundenportals aktualisiert",
+      "serviceSummaryTierHint": "Der Servicebericht gehört zum Tarif {{tierLabel}}. Wechseln Sie den Tarif, um ihn im Kundenportal anzubieten."
     },
     "branding": {
       "title": "Branding & Erscheinungsbild",
@@ -4216,6 +4226,14 @@
       "fetchRoles": "Rollen konnten nicht abgerufen werden",
       "fetchRolePermissions": "Rollenberechtigungen konnten nicht abgerufen werden",
       "savePermissions": "Berechtigungen konnten nicht gespeichert werden"
+    },
+    "resources": {
+      "service_summary_report": "Leistungsübersichtsbericht"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Die Leistungsübersicht im Kundenportal anzeigen"
+      }
     }
   },
   "sla": {

@@ -163,6 +163,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alle dienste",
+    "pool": "Urepoel",
     "title": "Diensure",
     "remaining": "Oorblywende ure",
     "used": "Ure gebruik",

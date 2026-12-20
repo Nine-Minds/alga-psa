@@ -79,7 +79,10 @@
       "warrantyAsOfToday": "Elk beheerd apparaat met een garantiedatum, gemeten vanaf vandaag"
     },
     "units": {
-      "daysWithCount": "{{count}} dagen"
+      "daysWithCount": "{{count}} dagen",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} u {{minutes}} min",
+      "durationHours": "{{hours}} u"
     },
     "metrics": {
       "created": "Aangemaakt",
@@ -247,6 +250,10 @@
       "warrantyAging": {
         "title": "Garantieveroudering",
         "description": "Beheerde apparaten gegroepeerd naar de garantie die ze nog hebben, van al verlopen tot 18 maanden."
+      },
+      "clientServiceSummary": {
+        "title": "Serviceoverzicht klant",
+        "description": "Één klant, één periode: tickets, serviceniveaus, uren, vooruitbetaald saldo, projecten en tevredenheid — afdrukbaar voor een evaluatiegesprek."
       }
     },
     "table": {
@@ -387,6 +394,81 @@
         "mobile_device": "Mobiel apparaat",
         "printer": "Printer"
       }
+    },
+    "serviceSummary": {
+      "printTitle": "Serviceoverzicht — {{client}}",
+      "pickClient": "Selecteer een klant",
+      "pickClientHint": "Kies een klant om het serviceoverzicht op te bouwen.",
+      "bucketLine": "{{used}} van {{purchased}} gebruikt, {{remaining}} over",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Serviceniveaus",
+        "hours": "Geleverd werk",
+        "buckets": "Vooruitbetaalde uren",
+        "projects": "Projecten",
+        "csat": "Tevredenheid"
+      },
+      "metrics": {
+        "ticketsOpened": "Geopende tickets",
+        "ticketsClosed": "Gesloten tickets",
+        "ticketsOpenAtEnd": "Open aan het eind van de periode",
+        "responseMet": "Reactietijd gehaald",
+        "resolutionMet": "Oplostijd gehaald",
+        "avgResponse": "Gem. reactietijd",
+        "avgResolution": "Gem. oplostijd",
+        "projectsOpen": "Open projecten",
+        "projectsCompleted": "Projecten voltooid in de periode",
+        "csatPeriod": "Tevredenheid",
+        "csatResponses": "Reacties",
+        "csatAllTime": "Gemiddelde aller tijden",
+        "responseRate": "Reactiedoel gehaald (%)",
+        "resolutionRate": "Oplossingsdoel gehaald (%)",
+        "avgResponseMinutes": "Gemiddelde reactietijd (minuten)",
+        "avgResolutionMinutes": "Gemiddelde oplostijd (minuten)",
+        "responseMissed": "Reactiedoel gemist",
+        "resolutionMissed": "Oplossingsdoel gemist",
+        "targetResponseMinutes": "Reactiedoel (minuten)",
+        "targetResolutionMinutes": "Oplossingsdoel (minuten)",
+        "csatResponseRate": "Responspercentage (%)"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Titel",
+        "priority": "Prioriteit",
+        "status": "Status",
+        "opened": "Geopend",
+        "closed": "Gesloten",
+        "project": "Project",
+        "start": "Start",
+        "end": "Deadline",
+        "hoursVsBudget": "Uren / budget",
+        "pool": "Vooruitbetaalde pool",
+        "purchased": "Gekocht",
+        "used": "Gebruikt",
+        "rollover": "Overgedragen",
+        "remaining": "Resterend",
+        "service": "Dienst",
+        "noService": "Overig werk",
+        "noStatus": "Geen status",
+        "projectNumber": "Projectnummer",
+        "completedInPeriod": "Voltooid in de periode",
+        "actualHours": "Geregistreerde uren",
+        "budgetedHours": "Begrote uren",
+        "yes": "Ja",
+        "no": "Nee"
+      },
+      "empty": {
+        "noBuckets": "Deze klant heeft geen vooruitbetaalde urenpools."
+      },
+      "omitted": {
+        "permission": "{{section}} wordt niet weergegeven: uw rol omvat deze gegevens niet.",
+        "setting": "{{section}} wordt niet weergegeven: het is uitgeschakeld voor dit rapport.",
+        "scope": "{{section}} wordt niet weergegeven: u ziet slechts een deel van de gegevens van deze klant."
+      },
+      "incompleteUsage": "Een streepje betekent dat er te weinig gebruiksgegevens zijn om deze waarde te berekenen.",
+      "periodUsageNote": "Het verbruik betreft de geselecteerde periode. Tegoeden zijn gebaseerd op de huidige contractconfiguratie; resterende uren worden berekend aan het einde van de periode.",
+      "completionHistoryNote": "Voltooiingen zijn gebaseerd op vastgelegde statuswijzigingen. Oudere projecten zonder historie worden niet meegeteld als voltooid."
     }
   },
   "contractReports": {
@@ -696,7 +778,8 @@
         "productUnavailable": "Dit rapport is niet beschikbaar in deze werkruimte.",
         "planRequired": "Dit rapport valt niet onder uw huidige abonnement.",
         "notPermitted": "U hebt geen rechten om dit rapport te bekijken."
-      }
+      },
+      "tierRequired": "Dit rapport vereist het abonnement {{tierLabel}} of hoger."
     }
   },
   "scheduledReports": {

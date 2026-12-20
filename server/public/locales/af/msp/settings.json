@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} dag",
       "invitationValidityOption_other": "{{count}} dae",
       "invitationValidityUpdated_one": "Nuwe uitnodigings bly {{count}} dag geldig.",
-      "invitationValidityUpdated_other": "Nuwe uitnodigings bly {{count}} dae geldig."
+      "invitationValidityUpdated_other": "Nuwe uitnodigings bly {{count}} dae geldig.",
+      "reportsLabel": "Verslae",
+      "reportsHelp": "Wys kliënte ’n Verslae-afdeling met die verslae wat u kies.",
+      "reportsPermissionHint": "’n Portaalrol benodig ook die toestemming vir elke verslag (Sekuriteit → Toestemmings, Kliëntportaal-aansig). Ure en vooruitbetaalde saldo benodig ook faktureringstoegang.",
+      "warrantyReportLabel": "Waarborgverval",
+      "auditReportLabel": "Vestigingsoudits",
+      "serviceSummaryLabel": "Diensopsomming",
+      "serviceSummarySlaLabel": "Sluit diensvlakke in",
+      "serviceSummaryHoursLabel": "Sluit ure en vooruitbetaalde saldo in",
+      "reportsUpdated": "Kliëntportaal se verslaginstellings bygewerk",
+      "serviceSummaryTierHint": "Die diensopsommingsverslag is deel van die {{tierLabel}}-plan. Gradeer op om dit in die kliëntportaal aan te bied."
     },
     "branding": {
       "title": "Handelsmerk en voorkoms",
@@ -4216,6 +4226,14 @@
       "fetchRoles": "Rolle kon nie verkry word nie.",
       "fetchRolePermissions": "Roltoestemmings kon nie verkry word nie.",
       "savePermissions": "Toestemmings kon nie gestoor word nie."
+    },
+    "resources": {
+      "service_summary_report": "Diensopsommingsverslag"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Sien die Diensopsommingsverslag in die kliëntportaal"
+      }
     }
   },
   "sla": {

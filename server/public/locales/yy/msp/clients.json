@@ -332,7 +332,8 @@
     },
     "audits": "〖Ȧŭḓīŧş ···〗",
     "submitServiceRequest": "〖Şŭƀḿīŧ şḗřṽīƈḗ řḗʠŭḗşŧ ·········〗",
-    "editDetails": "〖Ḗḓīŧ ḓḗŧȧīŀş ·····〗"
+    "editDetails": "〖Ḗḓīŧ ḓḗŧȧīŀş ·····〗",
+    "serviceSummary": "〖Şḗřṽīƈḗ şŭḿḿȧřẏ ······〗"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +464,8 @@
       "open": "〖ȯƥḗƞ ŧīƈķḗŧş ·····〗",
       "overdue": "〖ȯṽḗřḓŭḗ ···〗",
       "overdueTag": "〖ȯṽḗřḓŭḗ ···〗",
-      "unassigned": "〖Ŭƞȧşşīɠƞḗḓ ····〗"
+      "unassigned": "〖Ŭƞȧşşīɠƞḗḓ ····〗",
+      "summaryLink": "〖Şḗřṽīƈḗ şŭḿḿȧřẏ ······〗"
     },
     "sla": {
       "atRisk": "〖ŞĿȦ ȧŧ řīşķ ·····〗",

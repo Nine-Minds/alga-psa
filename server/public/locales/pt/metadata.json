@@ -115,6 +115,9 @@
       "audits": {
         "title": "Auditorias no local",
         "detailTitle": "Auditoria no local"
+      },
+      "serviceSummary": {
+        "title": "Resumo de serviço"
       }
     }
   },

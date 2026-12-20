@@ -332,7 +332,8 @@
     },
     "audits": "Audits",
     "submitServiceRequest": "Submit service request",
-    "editDetails": "Edit details"
+    "editDetails": "Edit details",
+    "serviceSummary": "Service summary"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +464,8 @@
       "open": "open tickets",
       "overdue": "overdue",
       "overdueTag": "overdue",
-      "unassigned": "Unassigned"
+      "unassigned": "Unassigned",
+      "summaryLink": "Service summary"
     },
     "sla": {
       "atRisk": "SLA at risk",
