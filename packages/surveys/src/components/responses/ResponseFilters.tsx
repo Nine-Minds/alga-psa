@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
 
 import type { SurveyFilterOptions } from '@alga-psa/surveys/actions/survey-actions/surveyResponseFilterActions';
@@ -40,8 +40,22 @@ export default function ResponseFilters({ options, initialFilters, onApply, onRe
   );
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
+  const lastInitialFiltersRef = useRef<ResponseFilterState | undefined>(initialFilters);
 
   useEffect(() => {
+    const prev = lastInitialFiltersRef.current;
+    // Only resync local draft controls when initialFilters actually changes;
+    // running this on initial mount or reference-only updates can clobber edits
+    // made before passive effects flush or while filter options load.
+    const unchanged =
+      (prev?.templateId ?? '__ALL__') === (initialFilters?.templateId ?? '__ALL__') &&
+      (prev?.technicianId ?? '__ALL__') === (initialFilters?.technicianId ?? '__ALL__') &&
+      (prev?.clientId ?? '__ALL__') === (initialFilters?.clientId ?? '__ALL__') &&
+      (prev?.dateRange?.from?.getTime() ?? null) === (initialFilters?.dateRange?.from?.getTime() ?? null) &&
+      (prev?.dateRange?.to?.getTime() ?? null) === (initialFilters?.dateRange?.to?.getTime() ?? null);
+    if (unchanged) return;
+
+    lastInitialFiltersRef.current = initialFilters;
     setTemplateId(initialFilters?.templateId ?? '__ALL__');
     setTechnicianId(initialFilters?.technicianId ?? '__ALL__');
     setClientId(initialFilters?.clientId ?? '__ALL__');

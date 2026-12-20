@@ -2,6 +2,7 @@ export {
   convertSpreadsheets,
   convertSpreadsheetsToAmp,
   convertPriceBookSpreadsheet,
+  extractMarketplaceRowsFromSpreadsheet,
   inspectSpreadsheet,
   runConversion,
 } from './convert';
@@ -20,12 +21,27 @@ export type { ParsedSheet, StreamingSheet, ParsedWorksheet } from './parse';
 export {
   inferSpreadsheetMapping,
   inferPriceBookMapping,
+  inferPriceBookMappingFromHeaders,
   isPriceBookTarget,
+  priceBookTargetForHeader,
   priceColumnCurrency,
+  describePriceBookMonetaryDestinations,
   PRICE_BOOK_TARGETS,
+  MARKETPLACE_PRICE_BOOK_TARGETS,
 } from './mapping';
-export { expandPriceBookSheet } from './priceBook';
-export type { PriceBookExpandOptions } from './priceBook';
+export type {
+  MarketplacePriceBookTarget,
+  PriceBookMappingOptions,
+  PriceBookMonetaryDestination,
+  PriceBookMonetaryDestinationKind,
+} from './mapping';
+export { expandPriceBookSheet, extractMarketplacePriceBookRows } from './priceBook';
+export type {
+  PriceBookExpandOptions,
+  MarketplaceSpreadsheetExtraction,
+  MarketplaceSpreadsheetRow,
+  MarketplaceSpreadsheetSellPriceCell,
+} from './priceBook';
 export {
   normalizeBooleanFlag,
   normalizeDateOnly,

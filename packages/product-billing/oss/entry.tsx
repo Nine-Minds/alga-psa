@@ -111,6 +111,21 @@ export const PaymentSettingsConfig = () => {
   );
 };
 
+// Community Edition inert stubs for Enterprise marketplace surfaces (never render in CE)
+export const MarketplacePricingPoliciesPanel: React.FC = () => null;
+export const ProductMarketplacePanel: React.FC<{
+  serviceId: string;
+  onCatalogPriceApplied?: () => void;
+}> = () => null;
+export const ContractItemMarketplacePanel: React.FC<{
+  clientContractId: string;
+  contractLineId: string;
+  serviceId: string;
+  configId?: string | null;
+  disabled?: boolean;
+  onApplied?: () => void;
+}> = () => null;
+
 // Default export
 export default {
   BillingDashboard,
@@ -122,4 +137,7 @@ export default {
   ContractSimulator,
   ContractDraftSimulator,
   PaymentSettingsConfig,
+  MarketplacePricingPoliciesPanel,
+  ProductMarketplacePanel,
+  ContractItemMarketplacePanel,
 };

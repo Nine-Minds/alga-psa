@@ -333,7 +333,8 @@
     "audits": "Audit",
     "submitServiceRequest": "Invia richiesta di servizio",
     "editDetails": "Modifica dettagli",
-    "serviceSummary": "Riepilogo servizio"
+    "serviceSummary": "Riepilogo servizio",
+    "marketplaceAllocations": "Abbonamenti e allocazioni"
   },
   "clientCommandCenter": {
     "cards": {
@@ -2283,5 +2284,29 @@
       "finalization": "Alla finalizzazione",
       "finalizationSummary": "Alla finalizzazione (preavviso di {{days}} g)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Abbonamenti e allocazioni da pool condivisi",
+    "description": "Attribuzioni di licenze per cliente e abbonamenti diretti. I residui di pool non allocati restano a livello di pool e non vengono mai attribuiti a un cliente.",
+    "loading": "Caricamento abbonamenti e allocazioni del cliente...",
+    "sharedPoolsHeading": "Allocazioni di pool condivisi",
+    "subscriptionsHeading": "Abbonamenti attribuiti",
+    "noPoolAllocations": "Nessuna allocazione di pool condiviso è attribuita a questo cliente.",
+    "noSubscriptions": "Nessun abbonamento fornitore diretto è associato a questo cliente.",
+    "attributed": "Attribuito",
+    "ongoing": "Continuativo",
+    "columns": {
+      "product": "Prodotto",
+      "pool": "Pool condiviso",
+      "quantity": "Quantità attribuita",
+      "window": "Finestra di validità",
+      "source": "Fonte di attribuzione",
+      "status": "Stato",
+      "subscription": "Abbonamento",
+      "provider": "Fornitore",
+      "term": "Durata"
+    },
+    "heldConflictsBadge": "{{count}} conflitto/i sospeso/i ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} conflitto/i di assegnazione relativi a questo cliente sono attualmente sospesi in attesa di risoluzione dell'identità ed esclusi dall'attribuzione automatica."
   }
 }

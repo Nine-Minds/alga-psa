@@ -808,7 +808,10 @@
     "invoiceText": {
       "subtitleLabel": "Subtítulo da fatura"
     },
-    "frequencyMismatch": "Definida como {{frequency}} — fatura a cada período {{cycle}}"
+    "frequencyMismatch": "Definida como {{frequency}} — fatura a cada período {{cycle}}",
+    "marketplaceBinding": {
+      "openPanel": "Associação de Marketplace, regras de preços e pré-visualização de impacto"
+    }
   },
   "contractLineEdit": {
     "actions": {
@@ -3310,5 +3313,54 @@
     "clientPeriodWithRate": "Faturar o pacote de {{rate}} a cada {{cycle}} (calendário do cliente)",
     "clientPeriod": "Faturar a cada período {{cycle}} (programação do cliente)",
     "bundleRateScope": "As tarifas do pacote excluem serviços com preço por unidade. Esses serviços são cobrados separadamente segundo o calendário selecionado."
+  },
+  "marketplaceBinding": {
+    "title": "Associação de quantidade de Marketplace e regras de preços",
+    "subtitle": "Restrito estritamente a esta atribuição de contrato de cliente ({{currency}}). A autoridade de quantidade e a política de preços são configuradas de forma independente.",
+    "loading": "A carregar associação de Marketplace e controlos de preços...",
+    "errors": {
+      "subjectRequired": "Selecione um mapeamento de pool ou subscrição associado para a autoridade de quantidade adquirida/atribuída.",
+      "policyRequired": "Selecione uma política de preços reutilizável para a substituição do item do contrato.",
+      "fixedPriceRequired": "Introduza um preço unitário fixo não negativo.",
+      "applyBlocked": "A publicação de preço contratual foi bloqueada por um conflito de revisão."
+    },
+    "toast": {
+      "bindingSaved": "Associação de autoridade de quantidade guardada para este item do contrato.",
+      "pricingSaved": "Regra de preço do item do contrato atualizada.",
+      "alreadyApplied": "A alteração de preço do contrato já tinha sido aplicada (operação idempotente).",
+      "applied": "Alteração de preço do contrato agendada para o período de serviço elegível."
+    },
+    "quantitySection": {
+      "title": "1. Associação de autoridade de quantidade",
+      "unbound": "Não associada",
+      "authority": "Autoridade de quantidade",
+      "subject": "Pool / subscrição associada",
+      "offer": "Base de custo da oferta do fornecedor",
+      "measure": "Métrica",
+      "unit": "Unidade de medida",
+      "staleHours": "Limite de obsolescência (horas)",
+      "effectiveStart": "Início de vigência",
+      "effectiveEnd": "Fim de vigência (opcional)",
+      "save": "Guardar associação"
+    },
+    "pricingSection": {
+      "title": "2. Controlo da política de preços (independente da quantidade)",
+      "mode": "Fonte de preço",
+      "policy": "Política de preços",
+      "timing": "Substituição de calendário",
+      "offer": "Base de custo da oferta do fornecedor",
+      "costAuthority": "Substituição de autoridade de custo",
+      "fixedRate": "Preço unitário fixo acordado",
+      "currency": "Moeda do contrato",
+      "save": "Guardar regra de preço"
+    },
+    "previewSection": {
+      "periodStart": "Início do primeiro período elegível",
+      "periodEnd": "Fim do período",
+      "runPreview": "Pré-visualizar impacto no primeiro período elegível",
+      "quantityHeading": "Reconciliação de quantidades",
+      "pricingHeading": "Impacto no preço unitário",
+      "apply": "Ativar e aplicar ao período elegível"
+    }
   }
 }
