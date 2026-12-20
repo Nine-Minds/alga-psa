@@ -9,7 +9,13 @@
  * (enforced by packages/billing/tests/enterpriseMarketplaceBridge.ceContract.test.ts).
  */
 import type { Knex } from 'knex';
-import type { IMarketplaceBillingHold } from '@alga-psa/types';
+import type { IMarketplaceBillingHold, WasmInvoiceLicenseBreakdownSegment } from '@alga-psa/types';
+import type { CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
+import {
+  isFeatureFlagEnabled,
+  resolveFlagTargeting,
+  type FeatureFlagContext,
+} from '@alga-psa/core/features';
 
 export interface EvaluateClientMarketplaceBillingHoldsInput {
   readonly clientId: string;
@@ -888,6 +894,198 @@ export async function readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge(
   } catch (error) {
     if (isInertMarketplaceBridgeError(error)) {
       return null;
+    }
+    throw error;
+  }
+}
+
+// ── Feature Flag Gating & Customer-Safe Licence Breakdown Presentation Bridge (S18 F036) ─
+
+export const MARKETPLACE_CORE_FEATURE_FLAG = 'marketplace-core' as const;
+
+const FLAG_TRUE_VALUES = new Set(['true', '1', 'yes', 'on']);
+const FLAG_FALSE_VALUES = new Set(['false', '0', 'no', 'off']);
+
+function parseForcedMarketplaceFlagBoolean(
+  flagKey: string,
+  env: NodeJS.ProcessEnv = process.env
+): boolean | null {
+  const raw = env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS;
+  if (typeof raw !== 'string' || raw.trim().length === 0) {
+    return null;
+  }
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const idx = trimmed.indexOf(':');
+    if (idx <= 0) continue;
+    const key = trimmed.slice(0, idx).trim();
+    if (key !== flagKey) continue;
+    const value = trimmed.slice(idx + 1).trim().toLowerCase();
+    if (FLAG_TRUE_VALUES.has(value)) return true;
+    if (FLAG_FALSE_VALUES.has(value)) return false;
+  }
+  return null;
+}
+
+function marketplaceFeatureFlagsAreGloballyDisabled(
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  const serverRaw = env.DISABLE_FEATURE_FLAGS;
+  const publicRaw = env.NEXT_PUBLIC_DISABLE_FEATURE_FLAGS;
+  return (
+    (typeof serverRaw === 'string' && FLAG_TRUE_VALUES.has(serverRaw.toLowerCase())) ||
+    (typeof publicRaw === 'string' && FLAG_TRUE_VALUES.has(publicRaw.toLowerCase()))
+  );
+}
+
+/**
+ * Evaluate whether `marketplace-core` is enabled server-side.
+ *
+ * Precedence (matching `ee/packages/workflows/src/lib/featureGatedEvents.ts`):
+ *   1. `FEATURE_FLAG_TENANTS__MARKETPLACE_CORE` (`resolveFlagTargeting`)
+ *   2. `DISABLE_FEATURE_FLAGS` / `NEXT_PUBLIC_DISABLE_FEATURE_FLAGS`
+ *   3. `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-core:true|false`
+ *   4. `isFeatureFlagEnabled('marketplace-core', context)` (fails closed to `false`)
+ */
+export async function isMarketplaceCoreFlagEnabled(
+  context: FeatureFlagContext = {},
+  env: NodeJS.ProcessEnv = process.env
+): Promise<boolean> {
+  try {
+    const targeted = resolveFlagTargeting(
+      MARKETPLACE_CORE_FEATURE_FLAG,
+      context.tenantId,
+      env
+    );
+    if (targeted !== null) {
+      return targeted;
+    }
+
+    if (marketplaceFeatureFlagsAreGloballyDisabled(env)) {
+      return true;
+    }
+
+    const forced = parseForcedMarketplaceFlagBoolean(MARKETPLACE_CORE_FEATURE_FLAG, env);
+    if (forced !== null) {
+      return forced;
+    }
+
+    return await isFeatureFlagEnabled(MARKETPLACE_CORE_FEATURE_FLAG, context);
+  } catch {
+    return false;
+  }
+}
+
+export type InvoiceLicenceBreakdownLabelTranslatorBridge = (
+  key: string,
+  options: { defaultValue: string; [key: string]: unknown }
+) => string;
+
+export interface InvoiceLicenceBreakdownRenderOptionsBridge {
+  readonly locale?: string;
+  readonly dateFormat?: CountryDateFormat;
+  readonly t?: InvoiceLicenceBreakdownLabelTranslatorBridge;
+}
+
+/**
+ * CE-safe bridge to map a saved S12 client-safe invoice evidence snapshot into
+ * customer-safe template rows (`WasmInvoiceViewModel.licenseBreakdown`).
+ * Returns `[]` on CE builds or when the snapshot is empty/unavailable.
+ */
+export async function buildInvoiceLicenceBreakdownTemplateRowsBridge(
+  snapshot: MarketplaceClientSafeInvoiceEvidenceSnapshotBridge | null | undefined,
+  options: InvoiceLicenceBreakdownRenderOptionsBridge = {}
+): Promise<WasmInvoiceLicenseBreakdownSegment[]> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return [];
+  }
+  if (!snapshot || !Array.isArray(snapshot.segments) || snapshot.segments.length === 0) {
+    return [];
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.buildInvoiceLicenceBreakdownTemplateRowsPure !== 'function') {
+    return [];
+  }
+
+  try {
+    const fn = mod.buildInvoiceLicenceBreakdownTemplateRowsPure as (
+      snap: MarketplaceClientSafeInvoiceEvidenceSnapshotBridge,
+      opts: InvoiceLicenceBreakdownRenderOptionsBridge
+    ) => WasmInvoiceLicenseBreakdownSegment[];
+    const rows = fn(snapshot, options);
+    return Array.isArray(rows) ? rows : [];
+  } catch (error) {
+    if (isInertMarketplaceBridgeError(error)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/**
+ * CE-safe bridge to render the localized, print-ready customer-safe Licence
+ * Breakdown HTML appendix from a saved S12 snapshot. Returns `null` on CE
+ * builds or when the snapshot has no segments.
+ */
+export async function renderInvoiceLicenceBreakdownAppendixHtmlBridge(
+  snapshot: MarketplaceClientSafeInvoiceEvidenceSnapshotBridge | null | undefined,
+  options: InvoiceLicenceBreakdownRenderOptionsBridge = {}
+): Promise<string | null> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return null;
+  }
+  if (!snapshot || !Array.isArray(snapshot.segments) || snapshot.segments.length === 0) {
+    return null;
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.renderInvoiceLicenceBreakdownAppendixHtml !== 'function') {
+    return null;
+  }
+
+  try {
+    const fn = mod.renderInvoiceLicenceBreakdownAppendixHtml as (
+      snap: MarketplaceClientSafeInvoiceEvidenceSnapshotBridge,
+      opts: InvoiceLicenceBreakdownRenderOptionsBridge
+    ) => string | null;
+    return fn(snapshot, options) ?? null;
+  } catch (error) {
+    if (isInertMarketplaceBridgeError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * CE-safe bridge to insert the Licence Breakdown appendix HTML before `</body>`
+ * (or append to an HTML fragment). Returns `htmlDocument` unchanged on CE builds
+ * or when `appendixHtml` is empty.
+ */
+export async function appendLicenceBreakdownAppendixToHtmlDocumentBridge(
+  htmlDocument: string,
+  appendixHtml: string | null | undefined
+): Promise<string> {
+  if (!isEnterpriseMarketplaceBuild() || !appendixHtml) {
+    return htmlDocument;
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.appendLicenceBreakdownAppendixToHtmlDocument !== 'function') {
+    return htmlDocument;
+  }
+
+  try {
+    const fn = mod.appendLicenceBreakdownAppendixToHtmlDocument as (
+      doc: string,
+      block: string
+    ) => string;
+    return fn(htmlDocument, appendixHtml);
+  } catch (error) {
+    if (isInertMarketplaceBridgeError(error)) {
+      return htmlDocument;
     }
     throw error;
   }

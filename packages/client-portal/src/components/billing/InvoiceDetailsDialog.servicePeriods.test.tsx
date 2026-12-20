@@ -114,8 +114,13 @@ vi.mock('react-hot-toast', () => ({
 
 vi.mock('@alga-psa/client-portal/actions', () => ({
   getClientInvoiceById: vi.fn(async () => invoiceFixture),
+  getClientInvoiceLicenceBreakdown: vi.fn(async () => null),
   downloadClientInvoicePdf: vi.fn(async () => ({ success: true, fileId: 'file-1' })),
   sendClientInvoiceEmail: vi.fn(async () => ({ success: true })),
+}));
+
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({

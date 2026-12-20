@@ -111,7 +111,19 @@
     "arrearsTiming": "Efterskott",
     "paymentSummaryServicePeriods": "Betalningen reglerar fakturans utestående belopp för dessa återkommande tjänsteperioder. Öppna fakturadetaljerna nedan för en fullständig specifikation rad för rad.",
     "creditNote": "Kreditfaktura",
-    "prepayment": "Förskottsbetalning"
+    "prepayment": "Förskottsbetalning",
+    "licenceBreakdown": {
+      "title": "Licensspecifikation",
+      "billingPeriod": "Faktureringsperiod",
+      "product": "Produkt",
+      "serviceDates": "Tjänstedatum",
+      "quantity": "Antal",
+      "unitPrice": "Enhetspris",
+      "total": "Totalt",
+      "adjustment": "Justering",
+      "prorated": "Proportionellt",
+      "proratedDays": "Proportionellt · {{coveredDays}}/{{periodDays}} dagar"
+    }
   },
   "invoices": {
     "locations": {
