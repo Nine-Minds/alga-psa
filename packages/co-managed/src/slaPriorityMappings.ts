@@ -1,9 +1,8 @@
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { assertCoManagedOperationalWrite, getCoManagedOperationalState } from '@alga-psa/licensing/lifecycle';
+import { assertCoManagedOperationalWrite } from '@alga-psa/licensing/lifecycle';
 import { resolveSlaPolicy } from '@alga-psa/shared/lib/sla/slaPolicyResolver';
 import type { Knex } from 'knex';
-import { CoManagedPolicyError, lockCoManagedSponsorPolicy, type CoManagedPolicyTarget } from './policy';
-import { hasCoManagedLocalPermission } from './localPermission';
+import { CoManagedPolicyError, withCoManagedSponsorPolicy, type CoManagedPolicyTarget } from './policy';
 import type { CoManagedSessionActor } from './sharedWorkIdentity';
 
 export interface CoManagedSlaPriorityMapping { customerPriorityId: string; mspPriorityId: string }
@@ -17,20 +16,11 @@ export interface CoManagedSlaPolicyScreen {
 }
 const MAX_MAPPINGS = 200;
 
-/** Mapping is the MSP's own configuration: only the sponsor reads or writes it, and a sponsor is
- * authorised to see the relationship only through the single access evaluator (policy read). */
-async function sponsorContext(db: Knex, actor: CoManagedSessionActor, target: CoManagedPolicyTarget, write = false) {
-  // Throws unless the actor may read (or manage) this relationship, including its bundle and portfolio scope.
-  const relationship = await lockCoManagedSponsorPolicy(db, actor, target, write);
-  if (relationship.sponsor_tenant !== actor.tenant) throw new CoManagedPolicyError('FORBIDDEN');
-  return relationship as { sponsor_client_id: string; escalation_board_id: string };
-}
-
+/** Mapping is the MSP's own configuration: only the sponsor reads or writes it, and only for a relationship the
+ * sponsor-relationship primitive admits (read: co_management read or manage on its record; write: manage). The
+ * authorization, its locks and the read or write all happen in one transaction. */
 export async function readCoManagedSlaPolicyScreen(db: Knex, actor: CoManagedSessionActor, target: CoManagedPolicyTarget): Promise<CoManagedSlaPolicyScreen> {
-  const relationship = await sponsorContext(db, actor, target);
-  const lifecycle = await getCoManagedOperationalState(db, target.customerTenant);
-  const canManage = await hasCoManagedLocalPermission(db, actor, 'co_management', 'manage');
-  return withTransaction(db, async trx => {
+  return withCoManagedSponsorPolicy(db, actor, target, false, async ({ trx, relationship, lifecycle, canManage }) => {
     const owner = tenantDb(trx, actor.tenant), customer = tenantDb(trx, target.customerTenant);
     const policy = await resolveSlaPolicy(trx, actor.tenant, relationship.sponsor_client_id, relationship.escalation_board_id);
     return {
@@ -55,23 +45,25 @@ export async function replaceCoManagedSlaPriorityMappings(db: Knex, actor: CoMan
     }
     desired.set(row.customerPriorityId, row.mspPriorityId);
   }
-  await sponsorContext(db, actor, target, true);
-  if (!(await hasCoManagedLocalPermission(db, actor, 'co_management', 'manage'))) throw new CoManagedPolicyError('PERMISSION_DENIED');
-  await withTransaction(db, async trx => {
-    await assertCoManagedOperationalWrite(trx, target.customerTenant);
-    const owner = tenantDb(trx, actor.tenant), customer = tenantDb(trx, target.customerTenant);
-    const ids = [...desired.keys()], mspIds = [...new Set(desired.values())];
-    // Both ends must be real ticket priorities in their owning workspace.
-    if (ids.length && (await customer.table('priorities').where('item_type', 'ticket').whereIn('priority_id', ids).count({ n: '*' }).first())?.n != ids.length) {
-      throw new CoManagedPolicyError('RESOURCE_NOT_FOUND');
-    }
-    if (mspIds.length && (await owner.table('priorities').where('item_type', 'ticket').whereIn('priority_id', mspIds).count({ n: '*' }).first())?.n != mspIds.length) {
-      throw new CoManagedPolicyError('RESOURCE_NOT_FOUND');
-    }
-    const scope = { customer_tenant: target.customerTenant, relationship_id: target.relationshipId };
-    // write-admission: exempt — co-managed SLA mapping state; admitted above by assertCoManagedOperationalWrite in this same transaction (delete + insert below)
-    await owner.table('co_managed_sla_priority_mappings').where(scope).delete();
-    if (desired.size) await owner.table('co_managed_sla_priority_mappings').insert([...desired].map(([customer_priority_id, msp_priority_id]) =>
-      ({ tenant: actor.tenant, ...scope, customer_priority_id, msp_priority_id })));
+  await withTransaction(db, async outer => {
+    // Lifecycle admission first (entitlement -> sponsor -> relationship -> customer), then the policy lock and the
+    // sponsor-relationship `manage` decision in the same order, held through the delete and insert below.
+    await assertCoManagedOperationalWrite(outer, target.customerTenant);
+    await withCoManagedSponsorPolicy(outer, actor, target, true, async ({ trx }) => {
+      const owner = tenantDb(trx, actor.tenant), customer = tenantDb(trx, target.customerTenant);
+      const ids = [...desired.keys()], mspIds = [...new Set(desired.values())];
+      // Both ends must be real ticket priorities in their owning workspace.
+      if (ids.length && (await customer.table('priorities').where('item_type', 'ticket').whereIn('priority_id', ids).count({ n: '*' }).first())?.n != ids.length) {
+        throw new CoManagedPolicyError('RESOURCE_NOT_FOUND');
+      }
+      if (mspIds.length && (await owner.table('priorities').where('item_type', 'ticket').whereIn('priority_id', mspIds).count({ n: '*' }).first())?.n != mspIds.length) {
+        throw new CoManagedPolicyError('RESOURCE_NOT_FOUND');
+      }
+      const scope = { customer_tenant: target.customerTenant, relationship_id: target.relationshipId };
+      // write-admission: exempt — co-managed SLA mapping state; admitted above by assertCoManagedOperationalWrite in this same transaction (delete + insert below)
+      await owner.table('co_managed_sla_priority_mappings').where(scope).delete();
+      if (desired.size) await owner.table('co_managed_sla_priority_mappings').insert([...desired].map(([customer_priority_id, msp_priority_id]) =>
+        ({ tenant: actor.tenant, ...scope, customer_priority_id, msp_priority_id })));
+    });
   });
 }

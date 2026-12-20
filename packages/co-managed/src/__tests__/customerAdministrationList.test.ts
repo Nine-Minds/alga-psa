@@ -12,8 +12,9 @@ vi.mock('../participationEvidence', () => ({ retainCoManagedBeforeAccessReductio
 vi.mock('../localPermission', () => ({ hasCoManagedLocalPermission: async (_db: any, _actor: any, resource: string, action: string) => state.perms.has(`${resource}:${action}`) }));
 
 // Bundle/portfolio scoping of the sponsor list is covered by sponsorRelationshipAuthorization.test.ts.
-vi.mock('../sponsorRelationshipAuthorization', () => ({ filterCoManagedSponsorRelationships: async (_trx: any, _actor: any, _action: string, rows: any[]) => rows,
-  isCoManagedSponsorRelationshipAuthorized: async () => true }));
+vi.mock('../sponsorRelationshipAuthorization', () => ({ lockCoManagedSponsorAuthority: async () => ({ assertCurrent: async () => undefined }),
+  projectCoManagedSponsorRelationship: async (_trx: any, _tenant: string, row: any) => ({ id: row.relationship_id }),
+  authorizeCoManagedSponsorRelationship: async () => true }));
 
 import { CoManagedPolicyError, listCoManagedLiveCustomerRelationships, listCoManagedLiveSponsoredRelationships } from '../policy';
 
