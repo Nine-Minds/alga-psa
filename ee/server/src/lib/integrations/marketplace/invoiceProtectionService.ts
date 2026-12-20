@@ -1284,7 +1284,7 @@ function compareMergedRevisionsDesc(
   return (b.created_at ?? '').localeCompare(a.created_at ?? '');
 }
 
-async function loadBoundInvoiceVersionContext(
+export async function loadBoundInvoiceVersionContext(
   conn: Knex | Knex.Transaction,
   tenant: string,
   input: ComputeInvoiceVersionStampInput

@@ -165,6 +165,7 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // seed contract_lines fixtures carrying billing_cycle_alignment after the pass-0 snapshot.
   'server/src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts',
   'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
   'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
   'server/src/test/integration/marketplacePricingPolicy.integration.test.ts',
   'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
@@ -502,6 +503,7 @@ const servicePeriodPostInventoryRefs = new Set([
   'packages/ee/src/lib/actions/marketplace/marketplaceClientAndContractActions.ts',
   'packages/ee/src/lib/integrations/marketplace/invoiceProtectionContracts.ts',
   'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
   'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
   'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
   'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
