@@ -1,5 +1,12 @@
 import type { EntraSyncUser } from '../sync/types';
 import type { EntraFilteredOutUser, EntraUserFilterOptions } from '../sync/userFilterPipeline';
+import type {
+  EntraDirectorySnapshot,
+  EntraSnapshotDirectoryStatus,
+  EntraSnapshotIncompleteReason,
+  EntraSnapshotUserAttributeField,
+  EntraSnapshotUserCompleteness,
+} from '../snapshot/types';
 
 /**
  * External Microsoft Entra directory identity.
@@ -14,17 +21,20 @@ export interface EntraDirectoryIdentityKey {
  * Confirmed directory lifecycle status for an identity.
  * Only set `'deleted'` on authoritative deletion evidence (never on incomplete reads).
  */
-export type EntraDirectoryStatus = 'active' | 'deleted';
+export type EntraDirectoryStatus = EntraSnapshotDirectoryStatus;
 
 /**
  * Directory user facts consumed by the pure ownership resolver.
- * Compatible with `EntraSyncUser`, extended with optional partition attributes
- * and explicit confirmed deletion status.
+ * Compatible with `EntraSyncUser` and `EntraDirectorySnapshotUser`, extended with
+ * optional partition attributes, license SKU IDs, authoritative deletion status,
+ * and per-user completeness metadata.
  */
 export interface EntraOwnershipDirectoryUser extends EntraSyncUser {
   readonly department?: string | null;
   readonly companyName?: string | null;
+  readonly assignedLicenseSkuIds?: readonly string[] | null;
   readonly directoryStatus?: EntraDirectoryStatus;
+  readonly completeness?: EntraSnapshotUserCompleteness;
 }
 
 /**
@@ -110,6 +120,7 @@ export interface EntraIndeterminateMapping {
   readonly mappingId: string;
   readonly clientId: string;
   readonly unknownGroups: readonly EntraIndeterminateGroupRef[];
+  readonly unavailableAttributes?: readonly EntraSnapshotUserAttributeField[];
 }
 
 /**
@@ -120,6 +131,19 @@ export type EntraFilterExclusionReason = Exclude<
   EntraFilteredOutUser['reason'],
   'account_disabled'
 >;
+
+/**
+ * Structured reasons explaining why ownership resolution for an identity was deferred
+ * rather than committing an exclusion, ownership change, or inferred departure.
+ */
+export type EntraOwnershipDeferralReason =
+  | 'unknown_group_membership'
+  | 'incomplete_directory_read'
+  | 'incomplete_delta'
+  | 'incomplete_user_facts'
+  | 'unavailable_attribute'
+  | 'unknown_eligibility_group'
+  | 'fresh_read_required';
 
 export type EntraOwnershipDecision =
   | {
@@ -149,11 +173,14 @@ export type EntraOwnershipDecision =
       readonly reason: 'disabled' | 'deleted';
     }
   | {
-      readonly outcome: 'incomplete';
+      readonly outcome: 'deferred';
       readonly identity: EntraDirectoryIdentityKey;
-      readonly reason: 'unknown_group_membership';
+      readonly reason: EntraOwnershipDeferralReason;
+      readonly reasons: readonly EntraOwnershipDeferralReason[];
       readonly matchedOwners: readonly EntraOwnershipMatch[];
       readonly indeterminateMappings: readonly EntraIndeterminateMapping[];
+      readonly freshReadRequired: boolean;
+      readonly missingFacts: readonly string[];
     };
 
 export interface ResolveDirectoryOwnershipInput {
@@ -161,6 +188,18 @@ export interface ResolveDirectoryOwnershipInput {
   readonly mappings: readonly EntraSiblingMappingRule[];
   readonly groupMemberships?: EntraGroupMembershipFacts;
   readonly filterOptions?: EntraUserFilterOptions;
+  /**
+   * Optional prior/known Entra object IDs alongside an optional directory completeness
+   * signal so incomplete reads explicitly defer absent identities instead of inferring departures.
+   */
+  readonly knownIdentityIds?: readonly string[] | ReadonlySet<string>;
+  readonly directoryReadContext?: {
+    readonly entraTenantId: string;
+    readonly readMode: 'full' | 'delta';
+    readonly usersComplete: boolean;
+    readonly incompleteReasons?: readonly EntraSnapshotIncompleteReason[];
+    readonly freshReadIdentityIds?: readonly string[];
+  };
 }
 
 export interface ResolveDirectoryIdentityOwnershipInput {
@@ -177,4 +216,25 @@ export interface ResolveDirectoryOwnershipResult {
     readonly assignedLicenseCount: number;
   };
   readonly warnings: readonly string[];
+}
+
+export interface ResolveDirectorySnapshotOwnershipInput {
+  readonly snapshot: EntraDirectorySnapshot;
+  readonly mappings: readonly EntraSiblingMappingRule[];
+  readonly filterOptions?: EntraUserFilterOptions;
+  /**
+   * Previously known / prior-linked Entra object IDs (for example active contact links)
+   * so any identity absent from an incomplete directory read or incomplete delta is
+   * explicitly deferred with zero inferred departures.
+   */
+  readonly knownIdentityIds?: readonly string[] | ReadonlySet<string>;
+}
+
+export interface ResolveDirectorySnapshotOwnershipResult
+  extends ResolveDirectoryOwnershipResult {
+  readonly snapshotId: string;
+  readonly snapshotRevision: string;
+  readonly snapshotComplete: boolean;
+  readonly snapshotIncompleteReasons: readonly EntraSnapshotIncompleteReason[];
+  readonly absentKnownIdentityIds: readonly string[];
 }
