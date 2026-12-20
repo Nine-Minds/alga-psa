@@ -532,6 +532,11 @@ export interface FinalizeInvoiceMarketplaceEvidenceSnapshotBridgeResult {
   readonly snapshot: Record<string, unknown> | null;
 }
 
+export interface UnfinalizeInvoiceMarketplaceEvidenceSnapshotBridgeResult {
+  readonly action: 'reopened' | 'already_draft' | 'skipped_unbound';
+  readonly snapshot: Record<string, unknown> | null;
+}
+
 const INERT_CAPTURE_SNAPSHOT_RESULT: CaptureDraftInvoiceMarketplaceEvidenceSnapshotBridgeResult =
   Object.freeze({
     action: 'skipped_unbound',
@@ -539,6 +544,12 @@ const INERT_CAPTURE_SNAPSHOT_RESULT: CaptureDraftInvoiceMarketplaceEvidenceSnaps
   });
 
 const INERT_FINALIZE_SNAPSHOT_RESULT: FinalizeInvoiceMarketplaceEvidenceSnapshotBridgeResult =
+  Object.freeze({
+    action: 'skipped_unbound',
+    snapshot: null,
+  });
+
+const INERT_UNFINALIZE_SNAPSHOT_RESULT: UnfinalizeInvoiceMarketplaceEvidenceSnapshotBridgeResult =
   Object.freeze({
     action: 'skipped_unbound',
     snapshot: null,
@@ -664,6 +675,60 @@ export async function finalizeInvoiceMarketplaceEvidenceSnapshotBridge(
     const pgCode = (error as { code?: string } | null)?.code;
     if (pgCode === '42P01' || pgCode === '42703') {
       return INERT_FINALIZE_SNAPSHOT_RESULT;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Unlock (unseal back to `'draft'`) a saved marketplace invoice licence
+ * evidence snapshot inside `unfinalizeInvoice`'s transaction (`F026`, slice S12).
+ *
+ * Performs 0 SQL statements and 0 locks on CE builds, short-circuits via
+ * `schema.hasTable` on pre-S12 schemas, degrades cleanly on `42P01`/`42703`,
+ * and propagates unexpected errors (`TypeError`, `snapshot_immutable`, etc.)
+ * so failures abort the enclosing transaction.
+ */
+export async function unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(
+  conn: Knex | Knex.Transaction | null | undefined,
+  tenant: string | null | undefined,
+  input: {
+    readonly invoiceId: string;
+  }
+): Promise<UnfinalizeInvoiceMarketplaceEvidenceSnapshotBridgeResult> {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return INERT_UNFINALIZE_SNAPSHOT_RESULT;
+  }
+  if (!tenant || !conn || typeof conn !== 'function') {
+    return INERT_UNFINALIZE_SNAPSHOT_RESULT;
+  }
+
+  const mod = await loadEnterpriseMarketplaceModule();
+  if (!mod || typeof mod.unfinalizeInvoiceEvidenceSnapshot !== 'function') {
+    return INERT_UNFINALIZE_SNAPSHOT_RESULT;
+  }
+
+  if (typeof (conn as Knex).schema?.hasTable === 'function') {
+    const hasSnapshots = await (conn as Knex).schema.hasTable(
+      'marketplace_invoice_evidence_snapshots'
+    );
+    if (!hasSnapshots) {
+      return INERT_UNFINALIZE_SNAPSHOT_RESULT;
+    }
+  }
+
+  try {
+    const fn = mod.unfinalizeInvoiceEvidenceSnapshot as (
+      db: Knex | Knex.Transaction,
+      tenantId: string,
+      params: { invoiceId: string }
+    ) => Promise<UnfinalizeInvoiceMarketplaceEvidenceSnapshotBridgeResult | null | undefined>;
+    const raw = await fn(conn, tenant, input);
+    return raw ?? INERT_UNFINALIZE_SNAPSHOT_RESULT;
+  } catch (error) {
+    const pgCode = (error as { code?: string } | null)?.code;
+    if (pgCode === '42P01' || pgCode === '42703') {
+      return INERT_UNFINALIZE_SNAPSHOT_RESULT;
     }
     throw error;
   }

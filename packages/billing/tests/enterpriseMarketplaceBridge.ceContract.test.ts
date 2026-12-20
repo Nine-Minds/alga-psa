@@ -520,6 +520,12 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
     ).toEqual({ action: 'skipped_unbound', snapshot: null });
 
     expect(
+      await bridge.unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', {
+        invoiceId: 'inv-1',
+      })
+    ).toEqual({ action: 'skipped_unbound', snapshot: null });
+
+    expect(
       await bridge.deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', 'inv-1')
     ).toEqual({ deleted: false });
 
@@ -548,6 +554,9 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
     const finalizeSpy = vi.fn(async () => {
       throw new Error('should not be invoked when snapshot table is absent');
     });
+    const unfinalizeSpy = vi.fn(async () => {
+      throw new Error('should not be invoked when snapshot table is absent');
+    });
     const deleteSpy = vi.fn(async () => {
       throw new Error('should not be invoked when snapshot table is absent');
     });
@@ -560,6 +569,7 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
     vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
       captureDraftInvoiceEvidenceSnapshot: captureSpy,
       finalizeInvoiceEvidenceSnapshot: finalizeSpy,
+      unfinalizeInvoiceEvidenceSnapshot: unfinalizeSpy,
       deleteDraftInvoiceEvidenceSnapshot: deleteSpy,
       readInternalInvoiceEvidenceSnapshot: readInternalSpy,
       readClientSafeInvoiceEvidenceSnapshot: readClientSafeSpy,
@@ -583,6 +593,11 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
       })
     ).toEqual({ action: 'skipped_unbound', snapshot: null });
     expect(
+      await bridge.unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', {
+        invoiceId: 'inv-1',
+      })
+    ).toEqual({ action: 'skipped_unbound', snapshot: null });
+    expect(
       await bridge.deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', 'inv-1')
     ).toEqual({ deleted: false });
     expect(
@@ -601,6 +616,7 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
     expect(hasTable).toHaveBeenCalledWith('marketplace_invoice_evidence_snapshots');
     expect(captureSpy).not.toHaveBeenCalled();
     expect(finalizeSpy).not.toHaveBeenCalled();
+    expect(unfinalizeSpy).not.toHaveBeenCalled();
     expect(deleteSpy).not.toHaveBeenCalled();
     expect(readInternalSpy).not.toHaveBeenCalled();
     expect(readClientSafeSpy).not.toHaveBeenCalled();
@@ -616,6 +632,11 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
           throw err;
         }),
         finalizeInvoiceEvidenceSnapshot: vi.fn(async () => {
+          const err = new Error(`pg ${pgCode}`);
+          (err as { code?: string }).code = pgCode;
+          throw err;
+        }),
+        unfinalizeInvoiceEvidenceSnapshot: vi.fn(async () => {
           const err = new Error(`pg ${pgCode}`);
           (err as { code?: string }).code = pgCode;
           throw err;
@@ -651,6 +672,11 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
         })
       ).toEqual({ action: 'skipped_unbound', snapshot: null });
       expect(
+        await bridge.unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', {
+          invoiceId: 'inv-1',
+        })
+      ).toEqual({ action: 'skipped_unbound', snapshot: null });
+      expect(
         await bridge.deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', 'inv-1')
       ).toEqual({ deleted: false });
       expect(
@@ -667,11 +693,14 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
       ).toBeNull();
     }
 
-    // TypeError and forbidden authorization errors must propagate cleanly
+    // TypeError and forbidden/snapshot_immutable errors must propagate cleanly
     vi.stubEnv('EDITION', 'enterprise');
     vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
       captureDraftInvoiceEvidenceSnapshot: vi.fn(async () => {
         throw new TypeError('snapshot capture bug');
+      }),
+      unfinalizeInvoiceEvidenceSnapshot: vi.fn(async () => {
+        throw new TypeError('snapshot unfinalize bug');
       }),
       readClientSafeInvoiceEvidenceSnapshot: vi.fn(async () => {
         const err = new Error('Permission denied');
@@ -689,6 +718,11 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
       })
     ).rejects.toThrow('snapshot capture bug');
     await expect(
+      bridge.unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', {
+        invoiceId: 'inv-1',
+      })
+    ).rejects.toThrow('snapshot unfinalize bug');
+    await expect(
       bridge.readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', {
         invoiceId: 'inv-1',
         user: ACTOR,
@@ -696,7 +730,7 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
     ).rejects.toThrow('Permission denied');
   });
 
-  it('passes through structured EE snapshot capture, finalize, delete, and read results', async () => {
+  it('passes through structured EE snapshot capture, finalize, unfinalize, delete, and read results', async () => {
     vi.stubEnv('EDITION', 'ee');
     const clientSafePayload = {
       invoiceId: 'inv-1',
@@ -709,6 +743,10 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
     };
     const captureSpy = vi.fn(async () => ({ action: 'captured' as const, snapshot: { snapshotId: 'snap-1' } }));
     const finalizeSpy = vi.fn(async () => ({ action: 'finalized' as const, snapshot: { snapshotId: 'snap-1' } }));
+    const unfinalizeSpy = vi.fn(async () => ({
+      action: 'reopened' as const,
+      snapshot: { snapshotId: 'snap-1', snapshotStatus: 'draft' },
+    }));
     const deleteSpy = vi.fn(async () => ({ deleted: true }));
     const readInternalSpy = vi.fn(async () => ({ snapshotId: 'snap-1', snapshotStatus: 'finalized' }));
     const readClientSafeSpy = vi.fn(async () => clientSafePayload);
@@ -716,6 +754,7 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
     vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
       captureDraftInvoiceEvidenceSnapshot: captureSpy,
       finalizeInvoiceEvidenceSnapshot: finalizeSpy,
+      unfinalizeInvoiceEvidenceSnapshot: unfinalizeSpy,
       deleteDraftInvoiceEvidenceSnapshot: deleteSpy,
       readInternalInvoiceEvidenceSnapshot: readInternalSpy,
       readClientSafeInvoiceEvidenceSnapshot: readClientSafeSpy,
@@ -735,6 +774,11 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
         invoiceId: 'inv-1',
       })
     ).toEqual({ action: 'finalized', snapshot: { snapshotId: 'snap-1' } });
+    expect(
+      await bridge.unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', {
+        invoiceId: 'inv-1',
+      })
+    ).toEqual({ action: 'reopened', snapshot: { snapshotId: 'snap-1', snapshotStatus: 'draft' } });
     expect(
       await bridge.deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', 'inv-1')
     ).toEqual({ deleted: true });

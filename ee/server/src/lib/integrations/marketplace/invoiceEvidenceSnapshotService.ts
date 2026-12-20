@@ -1600,6 +1600,114 @@ export async function finalizeInvoiceEvidenceSnapshot(
   });
 }
 
+export interface UnfinalizeInvoiceEvidenceSnapshotInput {
+  readonly invoiceId: string;
+}
+
+export interface UnfinalizeInvoiceEvidenceSnapshotResult {
+  readonly action: 'reopened' | 'already_draft' | 'skipped_unbound';
+  readonly snapshot: MarketplaceInternalInvoiceEvidenceSnapshot | null;
+}
+
+/**
+ * Atomically unlock (unseal back to `'draft'`) a saved marketplace invoice
+ * licence evidence snapshot when `unfinalizeInvoice` reopens an invoice.
+ *
+ * Guarantees:
+ *   - Preserves Lock DAG order: never acquires `lockTenantBilling`; locks only
+ *     the snapshot row via `FOR UPDATE`, strictly downstream of `invoices FOR UPDATE`.
+ *   - Refuses with `snapshot_immutable` if the live `invoices` row is still
+ *     protected or cancelled, so stray callers cannot unlock finalized snapshots.
+ *   - Produces zero writes for unbound/legacy invoices (`skipped_unbound`).
+ *   - Retains existing segment rows until the reopened draft is edited/recalculated,
+ *     re-finalized, or deleted.
+ */
+export async function unfinalizeInvoiceEvidenceSnapshot(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  input: UnfinalizeInvoiceEvidenceSnapshotInput
+): Promise<UnfinalizeInvoiceEvidenceSnapshotResult> {
+  return runInTransaction(conn, async (trx) => {
+    const tables = marketplaceInvoiceEvidenceSnapshotTables(trx, tenant);
+    const existing = await tables
+      .snapshots()
+      .where({ invoice_id: input.invoiceId })
+      .forUpdate()
+      .first();
+
+    if (!existing) {
+      return { action: 'skipped_unbound', snapshot: null };
+    }
+
+    const db = tenantDb(trx, tenant);
+    const invoiceRow = await db
+      .table('invoices')
+      .where({ invoice_id: input.invoiceId })
+      .first<
+        | {
+            invoice_id: string;
+            status: string | null;
+            finalized_at: Date | string | null;
+          }
+        | undefined
+      >('invoice_id', 'status', 'finalized_at');
+
+    const protection = classifyInvoiceProtectionPure({
+      status: invoiceRow?.status,
+      finalizedAt: invoiceRow?.finalized_at,
+      hasAccountingMapping: false,
+      hasExportInProgress: false,
+    });
+    if (!invoiceRow || protection.isProtected || protection.isCancelled) {
+      throw new MarketplaceInvoiceEvidenceSnapshotError(
+        'snapshot_immutable',
+        `Cannot unlock finalized marketplace evidence snapshot for invoice ${input.invoiceId} while the invoice is still finalized, protected, or cancelled.`
+      );
+    }
+
+    const segments = await tables
+      .segments()
+      .where({ snapshot_id: existing.snapshot_id })
+      .orderBy('segment_ordinal', 'asc');
+
+    if (existing.snapshot_status === 'draft') {
+      let header = existing;
+      if (existing.invoice_status !== 'draft') {
+        const [updated] = await tables
+          .snapshots()
+          .where({ snapshot_id: existing.snapshot_id })
+          .update({
+            invoice_status: 'draft',
+            updated_at: new Date().toISOString(),
+          })
+          .returning('*');
+        header = updated ?? existing;
+      }
+      return {
+        action: 'already_draft',
+        snapshot: projectInternalInvoiceEvidenceSnapshotPure(header, segments),
+      };
+    }
+
+    const [updatedHeader] = await tables
+      .snapshots()
+      .where({ snapshot_id: existing.snapshot_id })
+      .update({
+        snapshot_status: 'draft',
+        invoice_status: 'draft',
+        finalized_at: null,
+        finalized_by: null,
+        updated_at: new Date().toISOString(),
+      })
+      .returning('*');
+
+    return {
+      action: 'reopened',
+      snapshot: projectInternalInvoiceEvidenceSnapshotPure(updatedHeader, segments),
+    };
+  });
+}
+
 /**
  * Clean up draft snapshot rows before deleting an editable draft invoice
  * (`deleteInvoiceWithKnex`), keeping restrictive composite FKs

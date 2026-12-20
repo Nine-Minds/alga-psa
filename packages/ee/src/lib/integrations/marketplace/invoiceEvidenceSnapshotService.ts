@@ -52,6 +52,15 @@ export interface FinalizeInvoiceEvidenceSnapshotResult {
   readonly snapshot: MarketplaceInternalInvoiceEvidenceSnapshot | null;
 }
 
+export interface UnfinalizeInvoiceEvidenceSnapshotInput {
+  readonly invoiceId: string;
+}
+
+export interface UnfinalizeInvoiceEvidenceSnapshotResult {
+  readonly action: 'reopened' | 'already_draft' | 'skipped_unbound';
+  readonly snapshot: MarketplaceInternalInvoiceEvidenceSnapshot | null;
+}
+
 export interface MarketplaceInvoiceEvidenceActor {
   readonly user_id: string;
   readonly tenant?: string | null;
@@ -90,6 +99,17 @@ export async function finalizeInvoiceEvidenceSnapshot(
   throw new MarketplaceInvoiceEvidenceSnapshotError(
     'edition_unavailable',
     'finalizeInvoiceEvidenceSnapshot requires Alga PSA Enterprise Edition.'
+  );
+}
+
+export async function unfinalizeInvoiceEvidenceSnapshot(
+  _conn: Knex | Knex.Transaction,
+  _tenant: string,
+  _input: UnfinalizeInvoiceEvidenceSnapshotInput
+): Promise<UnfinalizeInvoiceEvidenceSnapshotResult> {
+  throw new MarketplaceInvoiceEvidenceSnapshotError(
+    'edition_unavailable',
+    'unfinalizeInvoiceEvidenceSnapshot requires Alga PSA Enterprise Edition.'
   );
 }
 

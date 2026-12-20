@@ -93,6 +93,7 @@ import {
   MarketplaceFinalizationVersionConflictError,
   deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge,
   finalizeInvoiceMarketplaceEvidenceSnapshotBridge,
+  unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge,
   verifyInvoiceMarketplaceFinalizationBridge,
   type MarketplaceFinalizationVersionExpectationBridge,
 } from '../services/enterpriseMarketplaceBridge';
@@ -1906,6 +1907,13 @@ export const unfinalizeInvoice = withAuth(async (
         invoice_id: invoiceId
       })
       .update(updatedFields);
+
+    // Unlock any saved marketplace licence evidence snapshot back to 'draft'
+    // inside this transaction so reopened drafts can be edited, recalculated,
+    // re-finalized, or deleted cleanly (inert on CE builds and unbound invoices).
+    await unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+      invoiceId,
+    });
 
     // Audit row in the same transaction: a failed audit rolls the unfinalize back.
     await writeInvoiceAudit(trx, tenant, 'invoice_unfinalized', {

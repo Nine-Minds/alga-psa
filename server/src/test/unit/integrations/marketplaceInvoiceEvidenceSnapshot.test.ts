@@ -460,6 +460,12 @@ describe('Community Edition inert stubs for invoice evidence snapshots (S12)', (
       })
     ).rejects.toMatchObject({ code: 'edition_unavailable' });
 
+    await expect(
+      ceStubMarketplace.unfinalizeInvoiceEvidenceSnapshot({} as never, 'tenant-1', {
+        invoiceId: 'inv-1',
+      })
+    ).rejects.toMatchObject({ code: 'edition_unavailable' });
+
     expect(
       await ceStubMarketplace.deleteDraftInvoiceEvidenceSnapshot({} as never, 'tenant-1', 'inv-1')
     ).toEqual({ deleted: false });

@@ -56,6 +56,7 @@ import { createInvoiceFromBillingResultImpl } from '../../../../packages/billing
 import {
   deleteInvoiceWithKnex,
   finalizeInvoiceWithKnex,
+  unfinalizeInvoice,
 } from '../../../../packages/billing/src/actions/invoiceModification';
 import {
   readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge,
@@ -76,6 +77,7 @@ import {
   createContractItemBinding,
   createPricingPolicy,
   createPricingPolicyVersion,
+  deleteDraftInvoiceEvidenceSnapshot,
   evaluateMarketplacePricing,
   insertMarketplaceConnection,
   insertMarketplaceObservationDeduplicated,
@@ -85,6 +87,7 @@ import {
   readClientSafeInvoiceEvidenceSnapshot,
   readInternalInvoiceEvidenceSnapshot,
   recordSupplierOfferCost,
+  unfinalizeInvoiceEvidenceSnapshot,
   upsertAccountMapping,
   upsertMarketplaceExternalIdentity,
   upsertPoolMapping,
@@ -284,9 +287,10 @@ async function seedRbacAndPortalUsers(
     is_default: false,
   });
 
-  // Permissions: internal billing:read, internal invoice:create, and client-portal billing:read
+  // Permissions: internal billing:read, internal invoice:create, internal invoice:update, and client-portal billing:read
   const internalBillingReadPermId = randomUUID();
   const internalInvoiceCreatePermId = randomUUID();
+  const internalInvoiceUpdatePermId = randomUUID();
   const clientBillingReadPermId = randomUUID();
   await tdb.table('permissions').insert([
     {
@@ -302,6 +306,14 @@ async function seedRbacAndPortalUsers(
       permission_id: internalInvoiceCreatePermId,
       resource: 'invoice',
       action: 'create',
+      msp: true,
+      client: false,
+    },
+    {
+      tenant: tenantId,
+      permission_id: internalInvoiceUpdatePermId,
+      resource: 'invoice',
+      action: 'update',
       msp: true,
       client: false,
     },
@@ -354,6 +366,7 @@ async function seedRbacAndPortalUsers(
   await tdb.table('role_permissions').insert([
     { tenant: tenantId, role_id: mspBillingRoleId, permission_id: internalBillingReadPermId },
     { tenant: tenantId, role_id: mspBillingRoleId, permission_id: internalInvoiceCreatePermId },
+    { tenant: tenantId, role_id: mspBillingRoleId, permission_id: internalInvoiceUpdatePermId },
     { tenant: tenantId, role_id: clientBillingRoleId, permission_id: clientBillingReadPermId },
   ]);
 
@@ -2577,5 +2590,573 @@ describeDb('T012 — Invoice Licence Evidence Snapshots & Authorized Projections
     expect(unlinkedPeriod?.lifecycle_state).toBe('generated');
     expect(unlinkedPeriod?.invoice_id).toBeNull();
     expect(unlinkedPeriod?.invoice_charge_detail_id).toBeNull();
+  }, 60_000);
+
+  it('unlocks saved snapshot on unfinalizeInvoice so reopened drafts recalculate, re-finalize with updated breakdown, and stay immutable after re-finalization', async () => {
+    const suffix = 'reopen';
+    const scenario = await seedFullMarketplaceScenario(db, {
+      suffix,
+      initialSeatsClientA: 10,
+      initialSeatsClientB: 5,
+      unitRateCents: 10000,
+      withPricingPolicy: false,
+    });
+    const auth = await seedRbacAndPortalUsers(
+      db,
+      scenario.tenantId,
+      scenario.clientAId,
+      scenario.clientBId,
+      suffix
+    );
+
+    // 1. Create draft invoice and finalize it (10 seats @ $100 sell, $80 cost)
+    const { invoiceId } = await createDraftInvoiceWithSnapshot(db, scenario.tenantId, {
+      clientId: scenario.clientAId,
+      clientContractId: scenario.clientContractId,
+      serviceId: scenario.serviceId,
+      configId: scenario.configId,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-02-01',
+      periodEndInclusive: '2026-01-31',
+      baseQuantity: 10,
+      unitRateCents: 10000,
+      billingProfileId: auth.clientAProfile1Id,
+      capturedBy: auth.billingOperator.user_id,
+    });
+
+    const initialStamp = await computeMarketplaceBoundInvoiceVersionStamp(db, scenario.tenantId, {
+      invoiceId,
+    });
+    expect(initialStamp.hasBoundItems).toBe(true);
+    expect(initialStamp.stamp).not.toBeNull();
+
+    const initialFinalizedAt = '2026-02-01T12:00:00.000Z';
+    await finalizeInvoiceWithKnex(invoiceId, db, scenario.tenantId, auth.billingOperator.user_id, {
+      internalValidation: true,
+      finalizedAt: initialFinalizedAt,
+      marketplaceVersionExpectation: {
+        versionToken: initialStamp.stamp!.versionToken,
+      },
+    });
+
+    const initialSealed = await readInternalInvoiceEvidenceSnapshot(db, scenario.tenantId, {
+      invoiceId,
+      user: auth.billingOperator,
+    });
+    expect(initialSealed).not.toBeNull();
+    expect(initialSealed!.snapshotStatus).toBe('finalized');
+    expect(initialSealed!.finalizedAt).toBe(initialFinalizedAt);
+    expect(initialSealed!.totalAmountMinorUnits).toBe(100000);
+    expect(initialSealed!.segments).toHaveLength(1);
+    expect(initialSealed!.segments[0]).toMatchObject({
+      segmentKind: 'recurring',
+      quantity: '10.000000',
+      costUnitRate: '80.000000',
+      costTotalAmount: '800.000000',
+      marginAmountMinorUnits: 20000,
+    });
+
+    // 2. While still finalized, direct unlock and direct draft-delete MUST reject with snapshot_immutable
+    await expect(
+      unfinalizeInvoiceEvidenceSnapshot(db, scenario.tenantId, { invoiceId })
+    ).rejects.toMatchObject({ code: 'snapshot_immutable' });
+
+    await expect(
+      deleteDraftInvoiceEvidenceSnapshot(db, scenario.tenantId, invoiceId)
+    ).rejects.toMatchObject({ code: 'snapshot_immutable' });
+
+    // 3. Reopen the invoice via unfinalizeInvoice -> unlocks snapshot atomically back to 'draft'
+    activeGenerationContext.tenant = scenario.tenantId;
+    activeGenerationContext.user = auth.billingOperator;
+    let reopenRes;
+    try {
+      reopenRes = await unfinalizeInvoice(invoiceId);
+    } finally {
+      activeGenerationContext.tenant = '';
+      activeGenerationContext.user = null;
+    }
+    expect(reopenRes).toEqual({ success: true });
+
+    const reopenedInvoiceRow = await tenantDb(db, scenario.tenantId)
+      .table('invoices')
+      .where({ invoice_id: invoiceId })
+      .first();
+    expect(reopenedInvoiceRow?.status).toBe('draft');
+    expect(reopenedInvoiceRow?.finalized_at).toBeNull();
+
+    const unlockedHeaderRow = await marketplaceInvoiceEvidenceSnapshotTables(db, scenario.tenantId)
+      .snapshots()
+      .where({ invoice_id: invoiceId })
+      .first();
+    expect(unlockedHeaderRow).toMatchObject({
+      snapshot_id: initialSealed!.snapshotId,
+      snapshot_status: 'draft',
+      invoice_status: 'draft',
+      finalized_at: null,
+      finalized_by: null,
+    });
+
+    // Idempotent second call when already draft returns 'already_draft'
+    const idempotentUnlock = await unfinalizeInvoiceEvidenceSnapshot(db, scenario.tenantId, {
+      invoiceId,
+    });
+    expect(idempotentUnlock.action).toBe('already_draft');
+    expect(idempotentUnlock.snapshot?.snapshotStatus).toBe('draft');
+    expect(idempotentUnlock.snapshot?.segments).toHaveLength(1);
+
+    // Client-portal and non-preview internal client-safe reads reject reopened draft with not_finalized
+    await expect(
+      readClientSafeInvoiceEvidenceSnapshot(db, scenario.tenantId, {
+        invoiceId,
+        user: auth.portalClientA,
+      })
+    ).rejects.toMatchObject({ code: 'not_finalized' });
+    await expect(
+      readClientSafeInvoiceEvidenceSnapshot(db, scenario.tenantId, {
+        invoiceId,
+        user: auth.billingOperator,
+      })
+    ).rejects.toMatchObject({ code: 'not_finalized' });
+
+    // 4. Mutate upstream seats (+2 seats mid-period on 2026-01-17) & supplier cost ($80 -> $85) and recalculate draft
+    await applyIdentityPartitionResolver(db, scenario.tenantId, {
+      poolSubjectMappingId: scenario.poolMappingId,
+      effectiveAt: '2026-01-17T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-02-02T00:00:00.000Z',
+      subjects: [
+        {
+          allocationSubjectKey: `clientA-user-${suffix}-11`,
+          quantity: '1.000000',
+          unit: 'seat',
+          sourceEvidenceRef: `assign-a-${suffix}-11`,
+        },
+        {
+          allocationSubjectKey: `clientA-user-${suffix}-12`,
+          quantity: '1.000000',
+          unit: 'seat',
+          sourceEvidenceRef: `assign-a-${suffix}-12`,
+        },
+      ],
+      resolver: makePartitionResolver({
+        [`clientA-user-${suffix}-11`]: { status: 'unique', clientId: scenario.clientAId },
+        [`clientA-user-${suffix}-12`]: { status: 'unique', clientId: scenario.clientAId },
+      }),
+    });
+
+    const qtyApply = await applyMarketplaceContractItemQuantity(db, scenario.tenantId, {
+      bindingId: scenario.bindingId,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-02-01',
+      asOf: '2026-01-31T23:59:59.000Z',
+      asOfNow: '2026-02-02T00:00:00.000Z',
+      recalculateSettledDrafts: false,
+      actorUserId: auth.billingOperator.user_id,
+    });
+    expect(qtyApply.status).toBe('applied');
+
+    await recordSupplierOfferCost(db, scenario.tenantId, {
+      supplierOfferId: scenario.offerId,
+      sourceKind: 'provider_api',
+      finality: 'final',
+      entryKind: 'unit_cost',
+      unitCost: '85.000000',
+      currencyCode: 'USD',
+      unit: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-02-02T01:00:00.000Z',
+      sourceEvidenceRef: `distributor-secret-cost-${suffix}-reopen`,
+      contentFingerprint: `fp-cost-s12-${suffix}-reopen`,
+    });
+
+    await db.transaction(async (trx) => {
+      const engine = BillingEngine.forTransaction(trx, scenario.tenantId);
+      await engine.recalculateInvoice(invoiceId, trx, scenario.tenantId);
+    });
+
+    const refreshedDraft = await readInternalInvoiceEvidenceSnapshot(db, scenario.tenantId, {
+      invoiceId,
+      user: auth.billingOperator,
+    });
+    expect(refreshedDraft).not.toBeNull();
+    expect(refreshedDraft!.snapshotStatus).toBe('draft');
+    expect(refreshedDraft!.finalizedAt).toBeNull();
+    expect(refreshedDraft!.totalAmountMinorUnits).toBeGreaterThan(
+      initialSealed!.totalAmountMinorUnits
+    );
+    expect(refreshedDraft!.segments).toHaveLength(2);
+    expect(refreshedDraft!.segments[0]).toMatchObject({
+      segmentKind: 'recurring',
+      quantity: '10.000000',
+      costUnitRate: '85.000000',
+      costTotalAmount: '850.000000',
+      marginAmountMinorUnits: 15000,
+    });
+    expect(refreshedDraft!.segments[1]).toMatchObject({
+      segmentKind: 'contract_change',
+      segmentStart: '2026-01-17',
+      segmentEnd: '2026-02-01',
+      quantity: '12.000000',
+      priorQuantity: '10.000000',
+      quantityDelta: '2.000000',
+      costUnitRate: '85.000000',
+      isProrated: true,
+      coveredDays: 15,
+      periodDays: 31,
+      marginStatus: 'computed',
+    });
+
+    // 5. Re-finalize -> snapshot re-seals with new breakdown, totals, version_token, and finalized_at
+    const updatedStamp = await computeMarketplaceBoundInvoiceVersionStamp(db, scenario.tenantId, {
+      invoiceId,
+    });
+    expect(updatedStamp.hasBoundItems).toBe(true);
+    expect(updatedStamp.stamp).not.toBeNull();
+    expect(updatedStamp.stamp!.versionToken).not.toBe(initialStamp.stamp!.versionToken);
+
+    const refinalizedAt = '2026-02-02T15:30:00.000Z';
+    await finalizeInvoiceWithKnex(invoiceId, db, scenario.tenantId, auth.billingOperator.user_id, {
+      internalValidation: true,
+      finalizedAt: refinalizedAt,
+      marketplaceVersionExpectation: {
+        versionToken: updatedStamp.stamp!.versionToken,
+      },
+    });
+
+    const refinalizedInternal = await readInternalInvoiceEvidenceSnapshot(db, scenario.tenantId, {
+      invoiceId,
+      user: auth.billingOperator,
+    });
+    expect(refinalizedInternal).not.toBeNull();
+    expect(refinalizedInternal!.snapshotStatus).toBe('finalized');
+    expect(refinalizedInternal!.finalizedAt).toBe(refinalizedAt);
+    expect(refinalizedInternal!.finalizedBy).toBe(auth.billingOperator.user_id);
+    expect(refinalizedInternal!.versionStamp.versionToken).toBe(updatedStamp.stamp!.versionToken);
+    expect(refinalizedInternal!.versionStamp.versionToken).not.toBe(
+      initialSealed!.versionStamp.versionToken
+    );
+    expect(refinalizedInternal!.totalAmountMinorUnits).toBe(
+      refreshedDraft!.totalAmountMinorUnits
+    );
+    expect(refinalizedInternal!.segments).toHaveLength(2);
+    expect(refinalizedInternal!.segments[0].costUnitRate).toBe('85.000000');
+    expect(refinalizedInternal!.segments[1].quantityDelta).toBe('2.000000');
+
+    // Post-re-finalization mutations must NOT alter the newly sealed snapshot
+    await recordSupplierOfferCost(db, scenario.tenantId, {
+      supplierOfferId: scenario.offerId,
+      sourceKind: 'provider_api',
+      finality: 'final',
+      entryKind: 'unit_cost',
+      unitCost: '99.000000',
+      currencyCode: 'USD',
+      unit: 'seat',
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-02-03T00:00:00.000Z',
+      sourceEvidenceRef: `distributor-secret-cost-${suffix}-after-refinalize`,
+      contentFingerprint: `fp-cost-s12-${suffix}-after-refinalize`,
+    });
+    await tenantDb(db, scenario.tenantId)
+      .table('service_catalog')
+      .where({ service_id: scenario.serviceId })
+      .update({ service_name: 'POST-REFINALIZE-MUTATED-NAME' });
+
+    const postRefinalizeCapture = await captureDraftInvoiceEvidenceSnapshot(
+      db,
+      scenario.tenantId,
+      { invoiceId }
+    );
+    expect(postRefinalizeCapture.action).toBe('preserved_finalized');
+    await expect(
+      unfinalizeInvoiceEvidenceSnapshot(db, scenario.tenantId, { invoiceId })
+    ).rejects.toMatchObject({ code: 'snapshot_immutable' });
+
+    const refinalizedInternalAfter = await readInternalInvoiceEvidenceSnapshot(
+      db,
+      scenario.tenantId,
+      { invoiceId, user: auth.billingOperator }
+    );
+    expect(refinalizedInternalAfter).toEqual(refinalizedInternal);
+
+    // 6. Client-portal read returns the updated re-finalized breakdown with zero wholesale leakage
+    const portalAfterRefinalize = await readClientSafeInvoiceEvidenceSnapshot(
+      db,
+      scenario.tenantId,
+      { invoiceId, user: auth.portalClientA }
+    );
+    expect(portalAfterRefinalize).not.toBeNull();
+    expect(portalAfterRefinalize!.finalizedAt).toBe(refinalizedAt);
+    expect(portalAfterRefinalize!.segments).toHaveLength(2);
+    expect(portalAfterRefinalize!.segments[0]).toMatchObject({
+      segmentKind: 'recurring',
+      quantity: '10.000000',
+      productName: `Microsoft 365 Business Premium ${suffix}`,
+    });
+    expect(portalAfterRefinalize!.segments[1]).toMatchObject({
+      segmentKind: 'contract_change',
+      quantity: '12.000000',
+      isProrated: true,
+      coveredDays: 15,
+      periodDays: 31,
+    });
+
+    const portalKeys = Array.from(collectAllKeys(portalAfterRefinalize));
+    const forbiddenKeyPattern =
+      /cost|margin|markup|supplier|offer|vendor|distributor|policy|decision|publication|binding|observation|share|evidence|version|snapshot|tenant|clientId|rateDecimal|residual|authority|^measure$|revision|adjustment/i;
+    for (const key of portalKeys) {
+      expect(key).not.toMatch(forbiddenKeyPattern);
+    }
+    const serializedPortal = JSON.stringify(portalAfterRefinalize);
+    for (const needle of [
+      '85.000000',
+      '850.000000',
+      '15000',
+      '99.000000',
+      'POST-REFINALIZE-MUTATED-NAME',
+      `distributor-secret-cost-${suffix}`,
+      scenario.offerId,
+      scenario.bindingId,
+    ]) {
+      expect(serializedPortal).not.toContain(needle);
+    }
+  }, 60_000);
+
+  it('allows deleting a reopened bound draft cleanly and preserves sealed snapshots on blocked reopens and unbound reopens', async () => {
+    const suffix = 'reopdel';
+    const scenario = await seedFullMarketplaceScenario(db, {
+      suffix,
+      initialSeatsClientA: 10,
+      initialSeatsClientB: 5,
+      unitRateCents: 10000,
+    });
+    const auth = await seedRbacAndPortalUsers(
+      db,
+      scenario.tenantId,
+      scenario.clientAId,
+      scenario.clientBId,
+      suffix
+    );
+
+    // 1. Reopen -> delete reopened draft lifecycle
+    const { invoiceId: deletableInvoiceId } = await createDraftInvoiceWithSnapshot(
+      db,
+      scenario.tenantId,
+      {
+        clientId: scenario.clientAId,
+        clientContractId: scenario.clientContractId,
+        serviceId: scenario.serviceId,
+        configId: scenario.configId,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-02-01',
+        periodEndInclusive: '2026-01-31',
+        baseQuantity: 10,
+        unitRateCents: 10000,
+        billingProfileId: auth.clientAProfile1Id,
+      }
+    );
+
+    await tenantDb(db, scenario.tenantId).table('recurring_service_periods').insert({
+      tenant: scenario.tenantId,
+      record_id: randomUUID(),
+      schedule_key: `client:${scenario.clientAId}:line:${scenario.contractLineId}`,
+      period_key: '2026-01-01..2026-02-01',
+      revision: 1,
+      obligation_id: scenario.contractLineId,
+      charge_family: 'fixed',
+      cadence_owner: 'client',
+      due_position: 'advance',
+      lifecycle_state: 'billed',
+      service_period_start: '2026-01-01',
+      service_period_end: '2026-02-01',
+      invoice_window_start: '2026-01-01',
+      invoice_window_end: '2026-02-01',
+      provenance_kind: 'generated',
+      source_rule_version: 'v1',
+      invoice_id: deletableInvoiceId,
+      invoice_linked_at: '2026-01-01T00:00:00.000Z',
+    });
+
+    await finalizeInvoiceWithKnex(
+      deletableInvoiceId,
+      db,
+      scenario.tenantId,
+      auth.billingOperator.user_id,
+      {
+        internalValidation: true,
+        finalizedAt: '2026-02-01T10:00:00.000Z',
+      }
+    );
+
+    const finalizedRowBeforeReopen = await marketplaceInvoiceEvidenceSnapshotTables(
+      db,
+      scenario.tenantId
+    )
+      .snapshots()
+      .where({ invoice_id: deletableInvoiceId })
+      .first();
+    expect(finalizedRowBeforeReopen?.snapshot_status).toBe('finalized');
+
+    activeGenerationContext.tenant = scenario.tenantId;
+    activeGenerationContext.user = auth.billingOperator;
+    let reopenForDeleteRes;
+    try {
+      reopenForDeleteRes = await unfinalizeInvoice(deletableInvoiceId);
+    } finally {
+      activeGenerationContext.tenant = '';
+      activeGenerationContext.user = null;
+    }
+    expect(reopenForDeleteRes).toEqual({ success: true });
+
+    const unlockedBeforeDelete = await marketplaceInvoiceEvidenceSnapshotTables(
+      db,
+      scenario.tenantId
+    )
+      .snapshots()
+      .where({ invoice_id: deletableInvoiceId })
+      .first();
+    expect(unlockedBeforeDelete?.snapshot_status).toBe('draft');
+
+    const delRes = await deleteInvoiceWithKnex(
+      db,
+      scenario.tenantId,
+      deletableInvoiceId,
+      auth.billingOperator.user_id,
+      { requireDraft: true }
+    );
+    expect(delRes.deleted).toBe(true);
+
+    const remainingInvoice = await tenantDb(db, scenario.tenantId)
+      .table('invoices')
+      .where({ invoice_id: deletableInvoiceId })
+      .first();
+    const remainingSnapshots = await marketplaceInvoiceEvidenceSnapshotTables(db, scenario.tenantId)
+      .snapshots()
+      .where({ invoice_id: deletableInvoiceId });
+    const remainingSegments = await marketplaceInvoiceEvidenceSnapshotTables(db, scenario.tenantId)
+      .segments()
+      .where({ invoice_id: deletableInvoiceId });
+
+    expect(remainingInvoice).toBeUndefined();
+    expect(remainingSnapshots).toHaveLength(0);
+    expect(remainingSegments).toHaveLength(0);
+
+    // 2. Blocked reopen (exported to QuickBooks Online) keeps invoice finalized AND snapshot sealed
+    const { invoiceId: exportedInvoiceId } = await createDraftInvoiceWithSnapshot(
+      db,
+      scenario.tenantId,
+      {
+        clientId: scenario.clientAId,
+        clientContractId: scenario.clientContractId,
+        serviceId: scenario.serviceId,
+        configId: scenario.configId,
+        periodStart: '2026-02-01',
+        periodEnd: '2026-03-01',
+        periodEndInclusive: '2026-02-28',
+        baseQuantity: 10,
+        unitRateCents: 10000,
+        billingProfileId: auth.clientAProfile1Id,
+      }
+    );
+
+    const exportedFinalizedAt = '2026-03-01T11:00:00.000Z';
+    await finalizeInvoiceWithKnex(
+      exportedInvoiceId,
+      db,
+      scenario.tenantId,
+      auth.billingOperator.user_id,
+      {
+        internalValidation: true,
+        finalizedAt: exportedFinalizedAt,
+      }
+    );
+
+    await tenantDb(db, scenario.tenantId).table('tenant_external_entity_mappings').insert({
+      tenant: scenario.tenantId,
+      integration_type: 'quickbooks_online',
+      alga_entity_type: 'invoice',
+      alga_entity_id: exportedInvoiceId,
+      external_entity_id: `QBO-INV-${exportedInvoiceId.slice(0, 8)}`,
+      external_realm_id: 'realm-s12',
+      sync_status: 'synced',
+    });
+
+    activeGenerationContext.tenant = scenario.tenantId;
+    activeGenerationContext.user = auth.billingOperator;
+    let blockedReopenRes;
+    try {
+      blockedReopenRes = await unfinalizeInvoice(exportedInvoiceId);
+    } finally {
+      activeGenerationContext.tenant = '';
+      activeGenerationContext.user = null;
+    }
+    expect(blockedReopenRes).not.toEqual({ success: true });
+    expect((blockedReopenRes as { actionError?: string }).actionError).toMatch(/accounting system/i);
+
+    const stillFinalizedInvoice = await tenantDb(db, scenario.tenantId)
+      .table('invoices')
+      .where({ invoice_id: exportedInvoiceId })
+      .first();
+    expect(stillFinalizedInvoice?.status).not.toBe('draft');
+    expect(stillFinalizedInvoice?.finalized_at).not.toBeNull();
+
+    const stillSealedSnap = await marketplaceInvoiceEvidenceSnapshotTables(db, scenario.tenantId)
+      .snapshots()
+      .where({ invoice_id: exportedInvoiceId })
+      .first();
+    expect(stillSealedSnap?.snapshot_status).toBe('finalized');
+    expect(stillSealedSnap?.finalized_at).not.toBeNull();
+
+    // 3. Unbound invoice reopens cleanly with zero snapshot rows created
+    const { invoiceId: unboundInvoiceId } = await createDraftInvoiceWithSnapshot(
+      db,
+      scenario.tenantId,
+      {
+        clientId: scenario.clientAId,
+        clientContractId: scenario.clientContractId,
+        serviceId: scenario.unboundServiceId,
+        configId: scenario.unboundConfigId,
+        periodStart: '2026-02-01',
+        periodEnd: '2026-03-01',
+        periodEndInclusive: '2026-02-28',
+        baseQuantity: 5,
+        unitRateCents: 5000,
+      }
+    );
+
+    await finalizeInvoiceWithKnex(
+      unboundInvoiceId,
+      db,
+      scenario.tenantId,
+      auth.billingOperator.user_id,
+      {
+        internalValidation: true,
+        finalizedAt: '2026-03-01T11:30:00.000Z',
+      }
+    );
+
+    activeGenerationContext.tenant = scenario.tenantId;
+    activeGenerationContext.user = auth.billingOperator;
+    let unboundReopenRes;
+    try {
+      unboundReopenRes = await unfinalizeInvoice(unboundInvoiceId);
+    } finally {
+      activeGenerationContext.tenant = '';
+      activeGenerationContext.user = null;
+    }
+    expect(unboundReopenRes).toEqual({ success: true });
+
+    const unboundInvoiceRow = await tenantDb(db, scenario.tenantId)
+      .table('invoices')
+      .where({ invoice_id: unboundInvoiceId })
+      .first();
+    expect(unboundInvoiceRow?.status).toBe('draft');
+    expect(unboundInvoiceRow?.finalized_at).toBeNull();
+
+    const unboundSnaps = await marketplaceInvoiceEvidenceSnapshotTables(db, scenario.tenantId)
+      .snapshots()
+      .where({ invoice_id: unboundInvoiceId });
+    expect(unboundSnaps).toHaveLength(0);
   }, 60_000);
 });
