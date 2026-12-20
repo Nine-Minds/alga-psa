@@ -19,6 +19,8 @@ const activities = proxyActivities<{
   }): Promise<{ mappings: Array<{
     managedTenantId: string;
     entraTenantId: string;
+    mappingId?: string | null;
+    expectedMappingRevision?: number;
     clientId?: string | null;
     mappingState?: 'mapped' | 'create_new';
     displayName?: string | null;
@@ -29,6 +31,8 @@ const activities = proxyActivities<{
     mapping: {
       managedTenantId: string;
       entraTenantId: string;
+      mappingId?: string | null;
+      expectedMappingRevision?: number;
       clientId?: string | null;
       mappingState?: 'mapped' | 'create_new';
       displayName?: string | null;
@@ -38,13 +42,15 @@ const activities = proxyActivities<{
   }): Promise<{
     managedTenantId: string;
     entraTenantId: string;
+    mappingId?: string | null;
+    expectedMappingRevision?: number;
     clientId?: string | null;
     mappingState?: 'mapped' | 'create_new';
   }>;
   syncTenantUsersActivity(input: {
     tenantId: string;
     runId: string;
-    mapping: { managedTenantId: string; entraTenantId: string; clientId?: string | null };
+    mapping: { managedTenantId: string; entraTenantId: string; mappingId?: string | null; expectedMappingRevision?: number; clientId?: string | null };
   }): Promise<EntraTenantSyncResult>;
   recordSyncTenantResultActivity(input: {
     tenantId: string;

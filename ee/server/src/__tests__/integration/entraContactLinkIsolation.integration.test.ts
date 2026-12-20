@@ -613,6 +613,28 @@ describe('Entra contact link client isolation & guards (S5 — T010, F022–F024
       )
     ).rejects.toMatchObject({ code: 'CONTACT_CLIENT_MISMATCH' });
 
+    const clientNoMapping = randomUUID();
+    await db('clients').insert({
+      tenant: fx.tenantId,
+      client_id: clientNoMapping,
+      client_name: 'Client Without Mapping',
+    });
+    const contactNoMapping = await seedContact(fx.tenantId, {
+      full_name: 'No Mapping Owner',
+      email: 'owner-no-mapping@sharedcorp.test',
+      client_id: clientNoMapping,
+    });
+    await expect(
+      db.transaction((trx) =>
+        upsertEntraContactLinkActive(trx, {
+          tenantId: fx.tenantId,
+          clientId: clientNoMapping,
+          contactNameId: contactNoMapping.contact_name_id,
+          user: sharedIdentity,
+        })
+      )
+    ).rejects.toMatchObject({ code: 'INACTIVE_MAPPING' });
+
     // 2. Valid guarded write for clientA succeeds at revision 1.
     await db.transaction((trx) =>
       upsertEntraContactLinkActive(trx, {

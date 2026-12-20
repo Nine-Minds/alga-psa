@@ -56,6 +56,7 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
   const updateSpy = vi.fn();
   const onConflictSpy = vi.fn();
   const forUpdateSpy = vi.fn();
+  const mappingForUpdateSpy = vi.fn();
 
   const trxMock = Object.assign(
     vi.fn((table: string) => {
@@ -82,6 +83,10 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
         const query: any = {
           select: vi.fn(() => query),
           join: vi.fn(() => query),
+          forUpdate: vi.fn(() => {
+            mappingForUpdateSpy();
+            return query;
+          }),
           andWhere: vi.fn((col: string, val: unknown) => {
             extraFilters.push([col, val]);
             return query;
@@ -208,13 +213,25 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
     }
   ) as any;
 
-  return { trxMock, rowStore, insertSpy, updateSpy, onConflictSpy, forUpdateSpy };
+  return { trxMock, rowStore, insertSpy, updateSpy, onConflictSpy, forUpdateSpy, mappingForUpdateSpy };
 }
 
 describe('upsertEntraContactLinkActive', () => {
   it('T107: refreshes last_seen_at and active link status on sync upsert', async () => {
     const harness = createLinkRepoTrxHarness({
       contacts: [{ tenant: 'tenant-107', contact_name_id: 'contact-107', client_id: 'client-107' }],
+      mappings: [
+        {
+          tenant: 'tenant-107',
+          mapping_id: 'map-107',
+          managed_tenant_id: 'mt-107',
+          client_id: 'client-107',
+          entra_tenant_id: 'entra-tenant-107',
+          is_active: true,
+          mapping_state: 'mapped',
+          revision: 1,
+        },
+      ],
     });
 
     await upsertEntraContactLinkActive(harness.trxMock, {
@@ -225,6 +242,7 @@ describe('upsertEntraContactLinkActive', () => {
     });
 
     expect(harness.forUpdateSpy).toHaveBeenCalled();
+    expect(harness.mappingForUpdateSpy).toHaveBeenCalled();
     expect(harness.insertSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         tenant: 'tenant-107',
@@ -272,6 +290,28 @@ describe('upsertEntraContactLinkActive', () => {
         { tenant: 'tenant-113', contact_name_id: 'contact-original-113', client_id: 'client-original-113' },
         { tenant: 'tenant-113', contact_name_id: 'contact-updated-113', client_id: 'client-original-113' },
         { tenant: 'tenant-113', contact_name_id: 'contact-remapped-113', client_id: 'client-remapped-113' },
+      ],
+      mappings: [
+        {
+          tenant: 'tenant-113',
+          mapping_id: 'map-original-113',
+          managed_tenant_id: 'mt-113',
+          client_id: 'client-original-113',
+          entra_tenant_id: 'entra-tenant-113',
+          is_active: true,
+          mapping_state: 'mapped',
+          revision: 1,
+        },
+        {
+          tenant: 'tenant-113',
+          mapping_id: 'map-remapped-113',
+          managed_tenant_id: 'mt-113',
+          client_id: 'client-remapped-113',
+          entra_tenant_id: 'entra-tenant-113',
+          is_active: true,
+          mapping_state: 'mapped',
+          revision: 1,
+        },
       ],
     });
 
@@ -356,7 +396,7 @@ describe('upsertEntraContactLinkActive', () => {
     expect(harness.rowStore.size).toBe(0);
   });
 
-  it('rejects inactive/unmapped mappings and stale mapping revisions when guarded', async () => {
+  it('rejects missing/inactive/unconfirmed mappings and stale mapping revisions even without explicit options', async () => {
     const harness = createLinkRepoTrxHarness({
       contacts: [{ tenant: 'tenant-1', contact_name_id: 'contact-a', client_id: 'client-a' }],
       mappings: [
@@ -380,8 +420,47 @@ describe('upsertEntraContactLinkActive', () => {
           mapping_state: 'mapped',
           revision: 1,
         },
+        {
+          tenant: 'tenant-1',
+          mapping_id: 'map-unconfirmed',
+          managed_tenant_id: 'mt-1',
+          client_id: 'client-a',
+          entra_tenant_id: 'entra-tenant-1',
+          is_active: true,
+          mapping_state: 'create_new',
+          revision: 1,
+        },
       ],
     });
+
+    await expect(
+      upsertEntraContactLinkActive(harness.trxMock, {
+        tenantId: 'tenant-1',
+        clientId: 'client-a',
+        contactNameId: 'contact-a',
+        user: buildUser('no-mapping'),
+      })
+    ).rejects.toMatchObject({ code: 'INACTIVE_MAPPING' });
+
+    await expect(
+      upsertEntraContactLinkActive(harness.trxMock, {
+        tenantId: 'tenant-1',
+        clientId: 'client-a',
+        contactNameId: 'contact-a',
+        user: buildUser('1'),
+        mappingId: 'map-unconfirmed',
+      })
+    ).rejects.toMatchObject({ code: 'INACTIVE_MAPPING' });
+
+    await expect(
+      upsertEntraContactLinkActive(harness.trxMock, {
+        tenantId: 'tenant-1',
+        clientId: 'client-a',
+        contactNameId: 'contact-a',
+        user: buildUser('1'),
+        expectedMappingRevision: 2,
+      })
+    ).rejects.toMatchObject({ code: 'STALE_MAPPING_REVISION' });
 
     await expect(
       upsertEntraContactLinkActive(harness.trxMock, {
@@ -421,6 +500,18 @@ describe('upsertEntraContactLinkActive', () => {
       contacts: [
         { tenant: 'tenant-1', contact_name_id: 'contact-a1', client_id: 'client-a' },
         { tenant: 'tenant-1', contact_name_id: 'contact-a2', client_id: 'client-a' },
+      ],
+      mappings: [
+        {
+          tenant: 'tenant-1',
+          mapping_id: 'map-1',
+          managed_tenant_id: 'mt-1',
+          client_id: 'client-a',
+          entra_tenant_id: 'entra-tenant-1',
+          is_active: true,
+          mapping_state: 'mapped',
+          revision: 1,
+        },
       ],
     });
 
@@ -471,6 +562,18 @@ describe('upsertEntraContactLinkActive', () => {
   it('refuses with FOREIGN_OWNER when a concurrent insert wins for another client', async () => {
     const harness = createLinkRepoTrxHarness({
       contacts: [{ tenant: 'tenant-1', contact_name_id: 'contact-b', client_id: 'client-b' }],
+      mappings: [
+        {
+          tenant: 'tenant-1',
+          mapping_id: 'map-1',
+          managed_tenant_id: 'mt-1',
+          client_id: 'client-b',
+          entra_tenant_id: 'entra-tenant-1',
+          is_active: true,
+          mapping_state: 'mapped',
+          revision: 1,
+        },
+      ],
       simulateConcurrentInsertOwner: {
         link_id: 'link-winner',
         tenant: 'tenant-1',

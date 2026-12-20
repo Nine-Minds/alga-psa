@@ -43,6 +43,8 @@ import type {
 type MappingRow = {
   managed_tenant_id: string;
   entra_tenant_id: string;
+  mapping_id: string;
+  revision: number | null;
   client_id: string | null;
   mapping_state: 'mapped' | 'create_new';
   display_name: string | null;
@@ -175,6 +177,8 @@ export async function loadMappedTenantsActivity(
       })
       .select({
         managed_tenant_id: 'm.managed_tenant_id',
+        mapping_id: 'm.mapping_id',
+        revision: 'm.revision',
         client_id: 'm.client_id',
         mapping_state: 'm.mapping_state',
         entra_tenant_id: 't.entra_tenant_id',
@@ -211,10 +215,16 @@ export async function loadMappedTenantsActivity(
   });
 
   return {
-    mappings: (mappings as MappingRow[]).map((row) => ({
-      managedTenantId: String(row.managed_tenant_id),
-      entraTenantId: String(row.entra_tenant_id),
-      clientId: row.client_id ? String(row.client_id) : null,
+    mappings: (mappings as MappingRow[]).map((row) => {
+      const parsedRevision = Number(row.revision ?? 1);
+      const expectedMappingRevision =
+        Number.isInteger(parsedRevision) && parsedRevision >= 1 ? parsedRevision : 1;
+      return {
+        managedTenantId: String(row.managed_tenant_id),
+        entraTenantId: String(row.entra_tenant_id),
+        mappingId: row.mapping_id ? String(row.mapping_id) : null,
+        expectedMappingRevision,
+        clientId: row.client_id ? String(row.client_id) : null,
       mappingState: row.mapping_state,
       displayName: row.display_name ? String(row.display_name) : null,
       primaryDomain: row.primary_domain ? String(row.primary_domain) : null,
@@ -249,7 +259,8 @@ export async function loadMappedTenantsActivity(
         !Array.isArray(row.client_portal_workflow_config)
           ? row.client_portal_workflow_config
           : null,
-    })),
+      };
+    }),
   };
 }
 
@@ -419,6 +430,8 @@ export async function syncTenantUsersActivity(
     tenantId: input.tenantId,
     clientId: input.mapping.clientId,
     managedTenantId: input.mapping.managedTenantId,
+    mappingId: input.mapping.mappingId ?? null,
+    expectedMappingRevision: input.mapping.expectedMappingRevision,
     users: usersWithEntitlement,
     fieldSyncConfig: fieldSyncConfig.fieldSyncConfig,
     dryRun: Boolean(input.dryRun),

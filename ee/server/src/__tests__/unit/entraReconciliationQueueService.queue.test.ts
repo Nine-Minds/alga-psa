@@ -215,6 +215,66 @@ describe('queueAmbiguousEntraMatch', () => {
     });
   });
 
+  it('preserves mappingId and mapping revision when refreshing an open ambiguous queue item', async () => {
+    const updateMock = vi.fn(async () => 1);
+    const firstMock = vi.fn(async () => ({ queue_item_id: 'queue-existing' }));
+    const rawMock = vi.fn((sql: string, args: unknown[]) => ({ sql, args }));
+
+    const knexMock = Object.assign(
+      vi.fn(() =>
+        withTenantScope({
+          where: vi.fn(() => ({
+            first: firstMock,
+            update: updateMock,
+          })),
+        })
+      ),
+      { fn: { now: vi.fn(() => 'db-now') }, raw: rawMock }
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock });
+
+    const { queueAmbiguousEntraMatch } = await import(
+      '@ee/lib/integrations/entra/reconciliationQueueService'
+    );
+
+    const result = await queueAmbiguousEntraMatch({
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      clientId: 'client-a',
+      mappingId: 'mapping-a',
+      mappingRevision: 5,
+      user: {
+        entraTenantId: 'entra-tenant-1',
+        entraObjectId: 'entra-object-1',
+        userPrincipalName: 'dup@example.com',
+        email: 'dup@example.com',
+        displayName: 'Dup User',
+        givenName: null,
+        surname: null,
+        accountEnabled: true,
+        jobTitle: null,
+        mobilePhone: null,
+        businessPhones: [],
+        raw: {},
+      } as any,
+      candidates: [
+        { contactNameId: 'c1', clientId: 'client-a', email: 'dup@example.com', fullName: 'C1', isInactive: false },
+        { contactNameId: 'c2', clientId: 'client-a', email: 'dup@example.com', fullName: 'C2', isInactive: false },
+      ],
+    });
+
+    expect(result).toEqual({ queueItemId: 'queue-existing' });
+    expect(updateMock).toHaveBeenCalledTimes(1);
+    const update = (updateMock.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    const payload = JSON.parse(String((update.payload as { args: unknown[] }).args[0]));
+    expect(payload).toEqual({
+      reason: 'multiple_email_matches',
+      candidateCount: 2,
+      mappingId: 'mapping-a',
+      mappingRevision: 5,
+    });
+  });
+
   it('rejects foreign-client candidates when queueing an ambiguous match', async () => {
     const { queueAmbiguousEntraMatch } = await import(
       '@ee/lib/integrations/entra/reconciliationQueueService'

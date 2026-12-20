@@ -168,64 +168,76 @@ export async function upsertEntraContactLinkActive(
   const hasMappingId = mappingId.length > 0;
   const hasExpectedRevision = input.expectedMappingRevision !== undefined;
 
-  if (hasMappingId || hasExpectedRevision) {
-    const mappingQuery = db
-      .table('entra_client_tenant_mappings as m')
-      .where({
-        'm.client_id': clientId,
-        'm.is_active': true,
-        'm.mapping_state': 'mapped',
-        't.entra_tenant_id': input.user.entraTenantId,
-      })
-      .select({
-        mapping_id: 'm.mapping_id',
-        managed_tenant_id: 'm.managed_tenant_id',
-        client_id: 'm.client_id',
-        revision: 'm.revision',
-      });
-    db.tenantJoin(
-      mappingQuery,
-      'entra_managed_tenants as t',
-      'm.managed_tenant_id',
-      't.managed_tenant_id'
+  const mappingQuery = db
+    .table('entra_client_tenant_mappings as m')
+    .where({
+      'm.client_id': clientId,
+      'm.is_active': true,
+      'm.mapping_state': 'mapped',
+      't.entra_tenant_id': input.user.entraTenantId,
+    })
+    .select({
+      mapping_id: 'm.mapping_id',
+      managed_tenant_id: 'm.managed_tenant_id',
+      client_id: 'm.client_id',
+      revision: 'm.revision',
+    });
+  db.tenantJoin(
+    mappingQuery,
+    'entra_managed_tenants as t',
+    'm.managed_tenant_id',
+    't.managed_tenant_id'
+  );
+
+  if (hasMappingId) {
+    mappingQuery.andWhere('m.mapping_id', mappingId);
+  }
+  if (input.managedTenantId) {
+    mappingQuery.andWhere('m.managed_tenant_id', input.managedTenantId);
+  }
+
+  const lockedMappingQuery =
+    typeof (mappingQuery as { forUpdate?: unknown }).forUpdate === 'function'
+      ? (mappingQuery as Knex.QueryBuilder).forUpdate()
+      : mappingQuery;
+  const mappingRow = await lockedMappingQuery.first();
+  if (!mappingRow?.mapping_id) {
+    throw new EntraContactLinkGuardError(
+      'INACTIVE_MAPPING',
+      'No active confirmed Entra mapping matches this client and directory.',
+      {
+        clientId,
+        managedTenantId: input.managedTenantId ?? null,
+        mappingId: hasMappingId ? mappingId : null,
+        entraTenantId: input.user.entraTenantId,
+      }
     );
+  }
 
-    if (hasMappingId) {
-      mappingQuery.andWhere('m.mapping_id', mappingId);
-    }
-    if (input.managedTenantId) {
-      mappingQuery.andWhere('m.managed_tenant_id', input.managedTenantId);
-    }
-
-    const mappingRow = await mappingQuery.first();
-    if (!mappingRow?.mapping_id) {
+  const actualRevision = Number(mappingRow.revision);
+  if (hasExpectedRevision) {
+    if (!Number.isInteger(actualRevision) || actualRevision !== input.expectedMappingRevision) {
       throw new EntraContactLinkGuardError(
-        'INACTIVE_MAPPING',
-        'No active confirmed Entra mapping matches this client and directory.',
+        'STALE_MAPPING_REVISION',
+        `Entra mapping revision ${actualRevision} does not match expected revision ${input.expectedMappingRevision}.`,
         {
           clientId,
-          managedTenantId: input.managedTenantId ?? null,
-          mappingId: hasMappingId ? mappingId : null,
-          entraTenantId: input.user.entraTenantId,
+          mappingId: String(mappingRow.mapping_id),
+          expectedMappingRevision: input.expectedMappingRevision,
+          actualMappingRevision: actualRevision,
         }
       );
     }
-
-    if (hasExpectedRevision) {
-      const actualRevision = Number(mappingRow.revision);
-      if (!Number.isInteger(actualRevision) || actualRevision !== input.expectedMappingRevision) {
-        throw new EntraContactLinkGuardError(
-          'STALE_MAPPING_REVISION',
-          `Entra mapping revision ${actualRevision} does not match expected revision ${input.expectedMappingRevision}.`,
-          {
-            clientId,
-            mappingId: String(mappingRow.mapping_id),
-            expectedMappingRevision: input.expectedMappingRevision,
-            actualMappingRevision: actualRevision,
-          }
-        );
+  } else if (!Number.isInteger(actualRevision) || actualRevision < 1) {
+    throw new EntraContactLinkGuardError(
+      'INACTIVE_MAPPING',
+      `Entra mapping ${String(mappingRow.mapping_id)} has an invalid revision.`,
+      {
+        clientId,
+        mappingId: String(mappingRow.mapping_id),
+        actualMappingRevision: actualRevision,
       }
-    }
+    );
   }
 
   const now = new Date().toISOString();

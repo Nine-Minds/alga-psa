@@ -628,19 +628,13 @@ export async function reconcileEntraUserToContact(
   }
 
   const scopedClientId = requireClientId(input.clientId, 'reconcile an Entra contact');
-  const linkGuard: EntraContactLinkWriteGuard | undefined =
-    input.mappingId ||
-    input.expectedMappingRevision !== undefined ||
-    input.expectedPriorClientId !== undefined ||
-    input.expectedPriorContactNameId !== undefined
-      ? {
-          managedTenantId: input.managedTenantId,
-          mappingId: input.mappingId,
-          expectedMappingRevision: input.expectedMappingRevision,
-          expectedPriorClientId: input.expectedPriorClientId,
-          expectedPriorContactNameId: input.expectedPriorContactNameId,
-        }
-      : undefined;
+  const linkGuard: EntraContactLinkWriteGuard = {
+    managedTenantId: input.managedTenantId,
+    mappingId: input.mappingId,
+    expectedMappingRevision: input.expectedMappingRevision,
+    expectedPriorClientId: input.expectedPriorClientId,
+    expectedPriorContactNameId: input.expectedPriorContactNameId,
+  };
 
   const existingLinked = await findExistingLinkedContactForClient(
     input.tenantId,

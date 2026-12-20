@@ -166,14 +166,11 @@ async function syncOneEntraUser(
       }
     : user;
   ctx.progress.stage = 'match';
-  const linkGuard: EntraContactLinkWriteGuard | undefined =
-    input.mappingId || input.expectedMappingRevision !== undefined
-      ? {
-          managedTenantId: input.managedTenantId,
-          mappingId: input.mappingId,
-          expectedMappingRevision: input.expectedMappingRevision,
-        }
-      : undefined;
+  const linkGuard: EntraContactLinkWriteGuard = {
+    managedTenantId: input.managedTenantId,
+    mappingId: input.mappingId,
+    expectedMappingRevision: input.expectedMappingRevision,
+  };
   const existingLinked = await findExistingLinkedContactForClient(
     input.tenantId,
     input.clientId,
@@ -194,12 +191,10 @@ async function syncOneEntraUser(
         input.managedTenantId,
         userWithEntitlement,
         candidates,
-        linkGuard
-          ? {
-              mappingId: input.mappingId,
-              mappingRevision: input.expectedMappingRevision,
-            }
-          : undefined
+        {
+          mappingId: input.mappingId,
+          mappingRevision: input.expectedMappingRevision,
+        }
       );
       counters.increment('ambiguous');
     }

@@ -202,7 +202,11 @@ async function validateQueueItemMappingAndOwnership(
     mappingQuery.andWhere('m.mapping_id', payloadExpectations.mappingId);
   }
 
-  const mappingRow = await mappingQuery.first();
+  const lockedMappingQuery =
+    typeof (mappingQuery as { forUpdate?: unknown }).forUpdate === 'function'
+      ? (mappingQuery as Knex.QueryBuilder).forUpdate()
+      : mappingQuery;
+  const mappingRow = await lockedMappingQuery.first();
   if (!mappingRow?.mapping_id) {
     throw new EntraReconciliationQueueError(
       'OBSOLETE_MAPPING',
