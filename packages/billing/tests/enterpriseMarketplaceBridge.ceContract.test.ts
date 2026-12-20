@@ -840,6 +840,144 @@ describe('Invoice licence evidence snapshot bridge (S12 F026/F027) — CE & EE b
   });
 });
 
+describe('Invoice licence breakdown presentation bridge (S18 F036) — CE & EE behavior', () => {
+  const SAMPLE_CLIENT_SAFE_SNAPSHOT = {
+    invoiceId: 'inv-1',
+    invoiceNumber: 'INV-1',
+    currencyCode: 'USD',
+    billingPeriodStart: '2026-01-27',
+    billingPeriodEnd: '2026-02-26',
+    finalizedAt: '2026-02-27T00:00:00.000Z',
+    segments: [
+      {
+        productName: 'M365 E3',
+        productSku: 'M365-E3',
+        unitOfMeasure: 'seat',
+        lineDescription: 'Monthly subscription',
+        segmentStart: '2026-01-27',
+        segmentEnd: '2026-02-26',
+        quantity: '20.000000',
+        isProrated: false,
+        coveredDays: 30,
+        periodDays: 30,
+        segmentKind: 'recurring' as const,
+        sellUnitRateMinorUnits: 10000,
+        sellNetAmountMinorUnits: 200000,
+        currencyCode: 'USD',
+      },
+    ],
+  };
+
+  it('stays completely inert in CE builds even when marketplace-core is forced ON', async () => {
+    for (const edition of ['', 'community']) {
+      vi.stubEnv('EDITION', edition);
+      vi.stubEnv('NEXT_PUBLIC_EDITION', edition);
+      vi.stubEnv('NEXT_PUBLIC_FORCE_FEATURE_FLAGS', 'marketplace-core:true');
+      vi.resetModules();
+
+      const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+      expect(bridge.isEnterpriseMarketplaceBuild()).toBe(false);
+      // Flag evaluates true, yet edition boundary keeps every bridge inert with 0 SQL
+      expect(await bridge.isMarketplaceCoreFlagEnabled({ tenantId: 'tenant-1' })).toBe(true);
+
+      const fakeConn = vi.fn() as never;
+      expect(
+        await bridge.readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge(fakeConn, 'tenant-1', {
+          invoiceId: 'inv-1',
+          user: { user_id: 'user-1', tenant: 'tenant-1', user_type: 'client' },
+        })
+      ).toBeNull();
+      expect(
+        await bridge.buildInvoiceLicenceBreakdownTemplateRowsBridge(SAMPLE_CLIENT_SAFE_SNAPSHOT)
+      ).toEqual([]);
+      expect(
+        await bridge.renderInvoiceLicenceBreakdownAppendixHtmlBridge(SAMPLE_CLIENT_SAFE_SNAPSHOT)
+      ).toBeNull();
+      expect(
+        await bridge.appendLicenceBreakdownAppendixToHtmlDocumentBridge(
+          '<body>doc</body>',
+          '<section>appendix</section>'
+        )
+      ).toBe('<body>doc</body>');
+      expect(fakeConn).not.toHaveBeenCalled();
+    }
+  });
+
+  it('degrades cleanly on 42P01 / edition_unavailable and passes through EE presentation helpers', async () => {
+    for (const errCode of ['42P01', 'edition_unavailable']) {
+      vi.stubEnv('EDITION', 'enterprise');
+      vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
+        buildInvoiceLicenceBreakdownTemplateRowsPure: vi.fn(() => {
+          const err = new Error(`err ${errCode}`);
+          (err as { code?: string }).code = errCode;
+          throw err;
+        }),
+        renderInvoiceLicenceBreakdownAppendixHtml: vi.fn(() => {
+          const err = new Error(`err ${errCode}`);
+          (err as { code?: string }).code = errCode;
+          throw err;
+        }),
+        appendLicenceBreakdownAppendixToHtmlDocument: vi.fn(() => {
+          const err = new Error(`err ${errCode}`);
+          (err as { code?: string }).code = errCode;
+          throw err;
+        }),
+      }));
+      vi.resetModules();
+
+      const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+      expect(
+        await bridge.buildInvoiceLicenceBreakdownTemplateRowsBridge(SAMPLE_CLIENT_SAFE_SNAPSHOT)
+      ).toEqual([]);
+      expect(
+        await bridge.renderInvoiceLicenceBreakdownAppendixHtmlBridge(SAMPLE_CLIENT_SAFE_SNAPSHOT)
+      ).toBeNull();
+      expect(
+        await bridge.appendLicenceBreakdownAppendixToHtmlDocumentBridge(
+          '<body>doc</body>',
+          '<section/>'
+        )
+      ).toBe('<body>doc</body>');
+    }
+
+    // Pass-through when EE presenter is available
+    vi.stubEnv('EDITION', 'ee');
+    const mockRows = [
+      {
+        ...SAMPLE_CLIENT_SAFE_SNAPSHOT.segments[0],
+        dateRangeLabel: '01/27/2026 – 02/26/2026',
+        quantity: '20',
+        prorationLabel: null,
+      },
+    ];
+    vi.doMock('@enterprise/lib/integrations/marketplace', () => ({
+      buildInvoiceLicenceBreakdownTemplateRowsPure: vi.fn(() => mockRows),
+      renderInvoiceLicenceBreakdownAppendixHtml: vi.fn(
+        () => '<section data-invoice-licence-breakdown-appendix="true">OK</section>'
+      ),
+      appendLicenceBreakdownAppendixToHtmlDocument: vi.fn((doc: string, block: string) =>
+        doc.replace('</body>', `${block}</body>`)
+      ),
+    }));
+    vi.resetModules();
+
+    const bridge = await import('../src/services/enterpriseMarketplaceBridge');
+    expect(
+      await bridge.buildInvoiceLicenceBreakdownTemplateRowsBridge(SAMPLE_CLIENT_SAFE_SNAPSHOT)
+    ).toEqual(mockRows);
+    const appendix = await bridge.renderInvoiceLicenceBreakdownAppendixHtmlBridge(
+      SAMPLE_CLIENT_SAFE_SNAPSHOT
+    );
+    expect(appendix).toContain('data-invoice-licence-breakdown-appendix="true"');
+    expect(
+      await bridge.appendLicenceBreakdownAppendixToHtmlDocumentBridge(
+        '<html><body><p>inv</p></body></html>',
+        appendix
+      )
+    ).toContain('data-invoice-licence-breakdown-appendix="true"');
+  });
+});
+
 describe('static: single CE-safe marketplace bridge in packages/billing/src', () => {
   const servicesDir = path.resolve(__dirname, '../src/services');
 

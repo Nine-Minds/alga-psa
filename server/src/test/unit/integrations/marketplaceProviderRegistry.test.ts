@@ -520,6 +520,7 @@ describe('Community Edition marketplace stub counterpart', () => {
       'index.ts',
       'invoiceEvidenceSnapshotContracts.ts',
       'invoiceEvidenceSnapshotService.ts',
+      'invoiceLicenceBreakdownPresenter.ts',
       'invoiceProtectionContracts.ts',
       'invoiceProtectionService.ts',
       'poolAllocationContracts.ts',

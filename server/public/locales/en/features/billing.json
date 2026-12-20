@@ -111,7 +111,19 @@
     "arrearsTiming": "Arrears",
     "paymentSummaryServicePeriods": "Payment settles the invoice balance for these recurring service periods. Open the invoice details below for the full line-by-line breakdown.",
     "creditNote": "Credit Note",
-    "prepayment": "Prepayment"
+    "prepayment": "Prepayment",
+    "licenceBreakdown": {
+      "title": "Licence Breakdown",
+      "billingPeriod": "Billing Period",
+      "product": "Product",
+      "serviceDates": "Service Dates",
+      "quantity": "Quantity",
+      "unitPrice": "Unit Price",
+      "total": "Total",
+      "adjustment": "Adjustment",
+      "prorated": "Prorated",
+      "proratedDays": "Prorated · {{coveredDays}}/{{periodDays}} days"
+    }
   },
   "invoices": {
     "locations": {
