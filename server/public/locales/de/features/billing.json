@@ -163,6 +163,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alle Leistungen",
+    "pool": "Stundenpool",
     "title": "Service-Stunden",
     "remaining": "Verbleibende Stunden",
     "used": "Genutzte Stunden",

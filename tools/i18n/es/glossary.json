@@ -2251,6 +2251,7 @@
       "Actor",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       "API",
@@ -2448,7 +2449,8 @@
       "{{devices}}; {{contacts}}.",
       "Action1",
       "{{kilobytes}} KB",
-      "SHA-256"
+      "SHA-256",
+      "{{value}} h"
     ],
     "caseInsensitive": [
       "api",

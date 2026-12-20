@@ -332,7 +332,8 @@
     },
     "audits": "Audit",
     "submitServiceRequest": "Invia richiesta di servizio",
-    "editDetails": "Modifica dettagli"
+    "editDetails": "Modifica dettagli",
+    "serviceSummary": "Riepilogo servizio"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +464,8 @@
       "open": "ticket aperti",
       "overdue": "scaduti",
       "overdueTag": "scaduto",
-      "unassigned": "Non assegnato"
+      "unassigned": "Non assegnato",
+      "summaryLink": "Riepilogo servizio"
     },
     "sla": {
       "atRisk": "SLA a rischio",

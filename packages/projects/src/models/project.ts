@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { coManagedHiddenColumns, coManagedProjectFamilyMask, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 import { releaseStagingForProject, releaseStagingForTasks } from '@alga-psa/inventory/lib';
+import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 
 /**
  * Every physical `projects` column a masked row emits. `tenant`, `project_id` (identifiers: hiding one drops the
@@ -24,7 +25,7 @@ import { releaseStagingForProject, releaseStagingForTasks } from '@alga-psa/inve
 export const PROJECT_MASKED_ROW_COLUMNS = [
   'tenant', 'project_id', 'project_name', 'description', 'project_number', 'wbs_code', 'is_inactive', 'start_date', 'end_date',
   'created_at', 'updated_at', 'budgeted_hours', 'client_portal_config', 'service_id', 'billing_profile_id', 'status', 'client_id',
-  'contact_name_id', 'assigned_to',
+  'contact_name_id', 'assigned_to', 'completion_timestamps',
 ] as const;
 
 /** Status enriched with mapping metadata as returned by getProjectTaskStatuses. */
@@ -341,7 +342,7 @@ const ProjectModel = {
 
     try {
       // Remove derived fields before insert
-      const { status_name, is_closed, client_portal_config, ...insertData } = projectData as any;
+      const { status_name, is_closed, completion_timestamps, client_portal_config, ...insertData } = projectData as any;
 
       // Build insert data, serializing JSONB fields
       const finalInsertData: Record<string, unknown> = {
@@ -362,7 +363,7 @@ const ProjectModel = {
       }
 
       const [newProject] = await tenantScopedTable<IProject>(knexOrTrx, 'projects', tenant)
-        .insert(finalInsertData)
+        .insert(await projectInsertWithCompletion(knexOrTrx, tenant, finalInsertData))
         .returning('*');
 
       // Fetch the full project details including status info
@@ -392,6 +393,7 @@ const ProjectModel = {
       const {
         status_name,
         is_closed,
+        completion_timestamps,
         client_name,
         assigned_to_first_name,
         assigned_to_last_name,
@@ -412,10 +414,13 @@ const ProjectModel = {
         finalUpdateData.client_portal_config = JSON.stringify(client_portal_config);
       }
 
-      const [updatedProject] = await tenantScopedTable<IProject>(knexOrTrx, 'projects', tenant)
+      const write = async (trx: Knex.Transaction) => tenantScopedTable<IProject>(trx, 'projects', tenant)
         .where('project_id', projectId)
-        .update(finalUpdateData)
+        .update(await projectUpdateWithCompletion(trx, tenant, projectId, finalUpdateData))
         .returning('*');
+      const [updatedProject] = knexOrTrx.isTransaction
+        ? await write(knexOrTrx as Knex.Transaction)
+        : await knexOrTrx.transaction(write);
 
       if (!updatedProject) {
         throw new Error(`Project ${projectId} not found in tenant ${tenant}`);

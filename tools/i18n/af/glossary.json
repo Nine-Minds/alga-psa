@@ -2984,6 +2984,7 @@
       "via {{method}}",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "{{actor}} • {{eventType}}",
       "Alga",
       "AlgaDesk",

@@ -79,7 +79,10 @@
       "warrantyAsOfToday": "Todos os dispositivos gerenciados com data de garantia, contados a partir de hoje"
     },
     "units": {
-      "daysWithCount": "{{count}} dias"
+      "daysWithCount": "{{count}} dias",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Criados",
@@ -247,6 +250,10 @@
       "warrantyAging": {
         "title": "Antiguidade das garantias",
         "description": "Dispositivos gerenciados agrupados pela garantia que ainda têm, de já expirada a 18 meses."
+      },
+      "clientServiceSummary": {
+        "title": "Resumo de serviço do cliente",
+        "description": "Um cliente, um período: tickets, níveis de serviço, horas, saldo pré-pago, projetos e satisfação — pronto para imprimir para uma reunião de revisão."
       }
     },
     "table": {
@@ -387,6 +394,81 @@
         "mobile_device": "Dispositivo móvel",
         "printer": "Impressora"
       }
+    },
+    "serviceSummary": {
+      "printTitle": "Resumo de serviço — {{client}}",
+      "pickClient": "Selecione um cliente",
+      "pickClientHint": "Escolha um cliente para gerar o resumo de serviço.",
+      "bucketLine": "{{used}} de {{purchased}} utilizadas, restam {{remaining}}",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Níveis de serviço",
+        "hours": "Trabalho realizado",
+        "buckets": "Horas pré-pagas",
+        "projects": "Projetos",
+        "csat": "Satisfação"
+      },
+      "metrics": {
+        "ticketsOpened": "Tickets abertos",
+        "ticketsClosed": "Tickets fechados",
+        "ticketsOpenAtEnd": "Abertos no fim do período",
+        "responseMet": "Resposta cumprida",
+        "resolutionMet": "Resolução cumprida",
+        "avgResponse": "Resposta média",
+        "avgResolution": "Resolução média",
+        "projectsOpen": "Projetos abertos",
+        "projectsCompleted": "Projetos concluídos no período",
+        "csatPeriod": "Satisfação",
+        "csatResponses": "Respostas",
+        "csatAllTime": "Média histórica",
+        "responseRate": "Resposta cumprida (%)",
+        "resolutionRate": "Resolução cumprida (%)",
+        "avgResponseMinutes": "Resposta média (minutos)",
+        "avgResolutionMinutes": "Resolução média (minutos)",
+        "responseMissed": "Resposta não cumprida",
+        "resolutionMissed": "Resolução não cumprida",
+        "targetResponseMinutes": "Objetivo de resposta (minutos)",
+        "targetResolutionMinutes": "Objetivo de resolução (minutos)",
+        "csatResponseRate": "Taxa de resposta (%)"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Título",
+        "priority": "Prioridade",
+        "status": "Estado",
+        "opened": "Aberto",
+        "closed": "Fechado",
+        "project": "Projeto",
+        "start": "Início",
+        "end": "Prazo",
+        "hoursVsBudget": "Horas / orçamento",
+        "pool": "Pacote pré-pago",
+        "purchased": "Contratadas",
+        "used": "Utilizadas",
+        "rollover": "Transferidas",
+        "remaining": "Restantes",
+        "service": "Serviço",
+        "noService": "Outros trabalhos",
+        "noStatus": "Sem estado",
+        "projectNumber": "Número do projeto",
+        "completedInPeriod": "Concluído no período",
+        "actualHours": "Horas registadas",
+        "budgetedHours": "Horas orçamentadas",
+        "yes": "Sim",
+        "no": "Não"
+      },
+      "empty": {
+        "noBuckets": "Este cliente não tem pacotes de horas pré-pagas."
+      },
+      "omitted": {
+        "permission": "{{section}} não é exibido: o seu perfil não inclui estes dados.",
+        "setting": "{{section}} não é exibido: está desativado para este relatório.",
+        "scope": "{{section}} não é exibido: vê apenas parte dos registos deste cliente."
+      },
+      "incompleteUsage": "Um traço indica que não há dados de utilização suficientes para calcular este valor.",
+      "periodUsageNote": "O consumo refere-se ao período selecionado. As franquias usam a configuração atual do contrato; as horas restantes são calculadas no final do período.",
+      "completionHistoryNote": "As conclusões são contadas a partir das alterações de status registradas. Projetos antigos sem histórico são excluídos da contagem de conclusões."
     }
   },
   "contractReports": {
@@ -696,7 +778,8 @@
         "productUnavailable": "Este relatório não está disponível neste espaço de trabalho.",
         "planRequired": "Este relatório não está incluído no seu plano atual.",
         "notPermitted": "Não tem permissão para ver este relatório."
-      }
+      },
+      "tierRequired": "Este relatório requer o plano {{tierLabel}} ou superior."
     }
   },
   "scheduledReports": {

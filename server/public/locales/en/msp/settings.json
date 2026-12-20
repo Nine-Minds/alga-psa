@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} day",
       "invitationValidityOption_other": "{{count}} days",
       "invitationValidityUpdated_one": "New invitations will stay valid for {{count}} day",
-      "invitationValidityUpdated_other": "New invitations will stay valid for {{count}} days"
+      "invitationValidityUpdated_other": "New invitations will stay valid for {{count}} days",
+      "reportsLabel": "Reports",
+      "reportsHelp": "Show clients a Reports section with the reports you select.",
+      "reportsPermissionHint": "A portal role also needs the permission for each report (Security → Permissions, Client Portal view). Hours and prepaid balance also need billing access.",
+      "warrantyReportLabel": "Warranty expiry",
+      "auditReportLabel": "Site audits",
+      "serviceSummaryLabel": "Service summary",
+      "serviceSummarySlaLabel": "Include service levels",
+      "serviceSummaryHoursLabel": "Include hours and prepaid balance",
+      "reportsUpdated": "Client portal report settings updated",
+      "serviceSummaryTierHint": "The service summary report is part of the {{tierLabel}} plan. Upgrade to offer it in the client portal."
     },
     "branding": {
       "title": "Branding & Appearance",
@@ -4492,6 +4502,14 @@
       "fetchRoles": "Failed to fetch roles",
       "fetchRolePermissions": "Failed to fetch role permissions",
       "savePermissions": "Failed to save permissions"
+    },
+    "resources": {
+      "service_summary_report": "Service summary report"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "See the Service summary report in the client portal"
+      }
     }
   },
   "sla": {

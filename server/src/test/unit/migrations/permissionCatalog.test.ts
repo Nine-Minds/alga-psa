@@ -315,7 +315,7 @@ describe('permission catalog synchronization', () => {
     expect(statements.filter((statement) => statement.startsWith('insert') || statement.startsWith('update'))).toEqual([]);
   });
 
-  // The two client-portal report permissions are the feature's visibility
+  // The client-portal report permissions are the feature's visibility
   // switch: they are provisioned so an MSP can grant them from the Client
   // Portal permissions matrix, and granted to nobody until one does — not even
   // the client-portal Admin, which no tenant can be without.
@@ -324,9 +324,9 @@ describe('permission catalog synchronization', () => {
     await syncPermissionCatalog(knex, TENANT, 'psa');
 
     const reportPermissions = tables.permissions.filter((row) =>
-      row.resource === 'warranty_report' || row.resource === 'audit_report');
+      ['warranty_report', 'audit_report', 'service_summary_report'].includes(row.resource as string));
     expect(reportPermissions.map((row) => `${row.resource}:${row.action}`).sort())
-      .toEqual(['audit_report:read', 'warranty_report:read']);
+      .toEqual(['audit_report:read', 'service_summary_report:read', 'warranty_report:read']);
     expect(reportPermissions.every((row) => row.msp === false && row.client === true)).toBe(true);
 
     const reportPermissionIds = new Set(reportPermissions.map((row) => row.permission_id));

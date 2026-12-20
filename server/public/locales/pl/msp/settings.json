@@ -1536,7 +1536,17 @@
       "invitationValidityUpdated_one": "Nowe zaproszenia będą ważne {{count}} dzień",
       "invitationValidityUpdated_few": "Nowe zaproszenia będą ważne {{count}} dni",
       "invitationValidityUpdated_many": "Nowe zaproszenia będą ważne {{count}} dni",
-      "invitationValidityUpdated_other": "Nowe zaproszenia będą ważne {{count}} dnia"
+      "invitationValidityUpdated_other": "Nowe zaproszenia będą ważne {{count}} dnia",
+      "reportsLabel": "Raporty",
+      "reportsHelp": "Pokazuje klientom sekcję Raporty z wybranymi raportami.",
+      "reportsPermissionHint": "Rola w portalu musi też mieć uprawnienie do każdego raportu (Bezpieczeństwo → Uprawnienia, widok Portal klienta). Godziny i saldo przedpłat wymagają również dostępu do rozliczeń.",
+      "warrantyReportLabel": "Wygaśnięcie gwarancji",
+      "auditReportLabel": "Audyty lokalizacji",
+      "serviceSummaryLabel": "Podsumowanie usług",
+      "serviceSummarySlaLabel": "Uwzględnij poziomy usług",
+      "serviceSummaryHoursLabel": "Uwzględnij godziny i saldo przedpłat",
+      "reportsUpdated": "Zaktualizowano ustawienia raportów portalu klienta",
+      "serviceSummaryTierHint": "Raport podsumowania usług jest częścią planu {{tierLabel}}. Przejdź na wyższy plan, aby udostępnić go w portalu klienta."
     },
     "branding": {
       "title": "Branding i wygląd",
@@ -4514,6 +4524,14 @@
       "fetchRoles": "Nie udało się pobrać ról",
       "fetchRolePermissions": "Nie udało się pobrać uprawnień roli",
       "savePermissions": "Nie udało się zapisać uprawnień"
+    },
+    "resources": {
+      "service_summary_report": "Raport podsumowania usług"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Wyświetlanie raportu podsumowania usług w portalu klienta"
+      }
     }
   },
   "sla": {

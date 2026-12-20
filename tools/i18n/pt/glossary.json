@@ -2762,7 +2762,9 @@
       "Action1",
       "{{kilobytes}} KB",
       "SHA-256",
-      "mx.example.net"
+      "mx.example.net",
+      "{{value}} / 5",
+      "{{value}} h"
     ],
     "caseInsensitive": [
       "api",

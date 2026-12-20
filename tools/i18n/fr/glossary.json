@@ -2099,6 +2099,7 @@
       "1 contact",
       "Conversation",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       "Datto RMM",
@@ -2306,7 +2307,9 @@
       "Segment",
       "Action1",
       "SHA-256",
-      "Formats"
+      "Formats",
+      "{{value}} h",
+      "Satisfaction"
     ],
     "caseInsensitive": [
       "api",

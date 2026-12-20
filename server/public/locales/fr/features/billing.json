@@ -163,6 +163,8 @@
     "status": "Statut"
   },
   "bucket": {
+    "allServices": "Tous les services",
+    "pool": "Forfait d’heures",
     "title": "Heures de service",
     "remaining": "Heures restantes",
     "used": "Heures utilisées",

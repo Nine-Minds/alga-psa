@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} dag",
       "invitationValidityOption_other": "{{count}} dagar",
       "invitationValidityUpdated_one": "Nya inbjudningar är giltiga i {{count}} dag",
-      "invitationValidityUpdated_other": "Nya inbjudningar är giltiga i {{count}} dagar"
+      "invitationValidityUpdated_other": "Nya inbjudningar är giltiga i {{count}} dagar",
+      "reportsLabel": "Rapporter",
+      "reportsHelp": "Visar kunderna ett avsnitt Rapporter med de rapporter du väljer.",
+      "reportsPermissionHint": "En portalroll behöver även behörigheten för varje rapport (Säkerhet → Behörigheter, vyn Kundportal). Timmar och förbetalt saldo kräver även faktureringsåtkomst.",
+      "warrantyReportLabel": "Garantins slut",
+      "auditReportLabel": "Inventeringar på plats",
+      "serviceSummaryLabel": "Serviceöversikt",
+      "serviceSummarySlaLabel": "Inkludera servicenivåer",
+      "serviceSummaryHoursLabel": "Inkludera timmar och förbetalt saldo",
+      "reportsUpdated": "Rapportinställningarna för kundportalen uppdaterades",
+      "serviceSummaryTierHint": "Rapporten med servicesammanfattning ingår i nivån {{tierLabel}}. Uppgradera för att erbjuda den i kundportalen."
     },
     "branding": {
       "title": "Varumärkesprofil och utseende",
@@ -4492,6 +4502,14 @@
       "fetchRoles": "Det gick inte att hämta rollerna",
       "fetchRolePermissions": "Det gick inte att hämta rollbehörigheterna",
       "savePermissions": "Det gick inte att spara behörigheterna"
+    },
+    "resources": {
+      "service_summary_report": "Rapport med serviceöversikt"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Visa rapporten Serviceöversikt i kundportalen"
+      }
     }
   },
   "sla": {

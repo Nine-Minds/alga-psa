@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} dag",
       "invitationValidityOption_other": "{{count}} dagen",
       "invitationValidityUpdated_one": "Nieuwe uitnodigingen blijven {{count}} dag geldig",
-      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig"
+      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig",
+      "reportsLabel": "Rapporten",
+      "reportsHelp": "Toont klanten een sectie Rapporten met de geselecteerde rapporten.",
+      "reportsPermissionHint": "Een portaalrol heeft daarnaast de permissie voor elk rapport nodig (Beveiliging → Permissies, weergave Klantportaal). Voor uren en vooruitbetaald saldo is ook facturatietoegang nodig.",
+      "warrantyReportLabel": "Einde van de garantie",
+      "auditReportLabel": "Controles op locatie",
+      "serviceSummaryLabel": "Serviceoverzicht",
+      "serviceSummarySlaLabel": "Serviceniveaus opnemen",
+      "serviceSummaryHoursLabel": "Uren en vooruitbetaald saldo opnemen",
+      "reportsUpdated": "Rapportinstellingen van het klantportaal bijgewerkt",
+      "serviceSummaryTierHint": "Het serviceoverzichtsrapport hoort bij het abonnement {{tierLabel}}. Upgrade om het in het klantenportaal aan te bieden."
     },
     "branding": {
       "title": "Huisstijl en uiterlijk",
@@ -4492,6 +4502,14 @@
       "fetchRoles": "Rollen konden niet worden opgehaald",
       "fetchRolePermissions": "Rolmachtigingen konden niet worden opgehaald",
       "savePermissions": "Machtigingen konden niet worden opgeslagen"
+    },
+    "resources": {
+      "service_summary_report": "Serviceoverzichtsrapport"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Het serviceoverzichtsrapport in het klantportaal bekijken"
+      }
     }
   },
   "sla": {

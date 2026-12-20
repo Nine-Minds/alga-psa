@@ -64,6 +64,7 @@ import BillingCustomerUnverifiedNotice, { toastBillingCustomerUnverified } from 
 
 // Keys into msp/account:features — used to look up translated display names
 const FEATURE_TRANSLATION_KEYS: Record<TIER_FEATURES, string> = {
+  [TIER_FEATURES.CLIENT_SERVICE_SUMMARY]: 'features.clientServiceSummary',
   [TIER_FEATURES.INTEGRATIONS]: 'features.integrations',
   [TIER_FEATURES.EXTENSIONS]: 'features.extensions',
   [TIER_FEATURES.SSO]: 'features.sso',
