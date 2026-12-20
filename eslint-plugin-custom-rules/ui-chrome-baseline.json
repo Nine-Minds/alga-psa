@@ -1,0 +1,1459 @@
+{
+  "ee/packages/calendar/src/components/calendar/CalendarSyncStatusDisplay.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/packages/microsoft-teams/src/app/teams/auth/popup-complete/TeamsTabPopupComplete.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/packages/microsoft-teams/src/app/teams/tab/TeamsTabSignInGate.tsx": {
+    "ui-page-heading": 2
+  },
+  "ee/packages/microsoft-teams/src/app/teams/tab/page.tsx": {
+    "ui-page-heading": 3
+  },
+  "ee/packages/workflows/src/components/automation-hub/CreateWorkflowDialog.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/packages/workflows/src/components/automation-hub/Schedules.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/packages/workflows/src/components/automation-hub/WorkflowList.tsx": {
+    "ui-raw-button": 5
+  },
+  "ee/packages/workflows/src/components/automation-hub/WorkflowScheduleDialog.tsx": {
+    "ui-raw-button": 3
+  },
+  "ee/packages/workflows/src/components/workflow/ConditionalFormExample.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/packages/workflows/src/components/workflow/EmbeddedTaskInbox.tsx": {
+    "ui-back-nav": 1
+  },
+  "ee/packages/workflows/src/components/workflow/FormExample.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/packages/workflows/src/components/workflow/TaskInbox.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1
+  },
+  "ee/packages/workflows/src/components/workflow/TaskInboxExample.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/server/src/app/msp/licenses/purchase/page.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1
+  },
+  "ee/server/src/app/msp/licenses/purchase/success/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/server/src/components/ImapProviderForm.tsx": {
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/assets/AssetPatchStatusSection.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/assets/AssetSoftwareInventory.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/billing/simulator/AssumptionsPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/billing/simulator/ContractSimulatorWorkspace.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/billing/simulator/ScenarioPanel.tsx": {
+    "ui-raw-button": 13
+  },
+  "ee/server/src/components/billing/simulator/SimulatedInvoiceDetail.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/billing/simulator/SimulationBlockedCallout.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/billing/simulator/SimulationTimeline.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/chat/Chat.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 3
+  },
+  "ee/server/src/components/chat/ChatMentionChip.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/chat/ChatMentionPopup.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/co-managed/CoManagedPurchaseOverview.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/server/src/components/credentials/CredentialAuditScreen.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/server/src/components/credentials/CredentialsScreen.tsx": {
+    "ui-back-nav": 1
+  },
+  "ee/server/src/components/credentials/EntityCredentialsSection.tsx": {
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/feedback/Feedback.tsx": {
+    "ui-raw-button": 3
+  },
+  "ee/server/src/components/flow/ComboBoxFieldSelector.tsx": {
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/flow/DeleteButton.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/flow/DeleteWorkflowButton.tsx": {
+    "ui-raw-button": 3
+  },
+  "ee/server/src/components/flow/DnDFlow.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/server/src/components/flow/InputFieldSelector.tsx": {
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/flow/Popup.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/flow/TextAreaFieldSelector.tsx": {
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/flow/TopBar.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/flow/WorkflowToggle.tsx": {
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/flow/nodes/ClassifierNode.tsx": {
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/flow/nodes/DecisionNode.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/flow/nodes/SelectorNode.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/integrations/hudu/HuduClientDocumentsSection.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/layout/RightSidebarContent.tsx": {
+    "ui-raw-button": 5
+  },
+  "ee/server/src/components/licensing/LicensePurchaseForm.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/message/Message.tsx": {
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/settings/account/AiUsageSection.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/settings/email/ManagedEmailSettings.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/settings/extensions/ExtensionDetails.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1,
+    "ui-raw-button": 4
+  },
+  "ee/server/src/components/settings/extensions/ExtensionDetailsModal.tsx": {
+    "ui-raw-button": 4
+  },
+  "ee/server/src/components/settings/extensions/ExtensionSettings.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/settings/extensions/Extensions.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/server/src/components/settings/extensions/ExtensionsSimple.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/settings/extensions/InstallExtensionSimple.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/server/src/components/settings/extensions/InstallerPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/settings/integrations/entra/EntraConsole.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/server/src/components/settings/integrations/entra/EntraSetupWizard.tsx": {
+    "ui-page-heading": 1
+  },
+  "ee/server/src/components/settings/integrations/entra/FieldSyncRules.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/settings/policy/PolicyManagement.tsx": {
+    "ui-back-nav": 1,
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/settings/policy/UserClientPortfolioEditor.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/workflow-designer/ActionSchemaReference.tsx": {
+    "ui-raw-button": 7
+  },
+  "ee/server/src/components/workflow-designer/WorkflowActionInputFixedPicker.tsx": {
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/workflow-designer/WorkflowComposeTextSection.tsx": {
+    "ui-raw-button": 4
+  },
+  "ee/server/src/components/workflow-designer/WorkflowConditionBuilder.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/workflow-designer/WorkflowDesigner.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 10
+  },
+  "ee/server/src/components/workflow-designer/WorkflowRecipientEditors.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/workflow-designer/WorkflowRunDialog.tsx": {
+    "ui-raw-button": 4
+  },
+  "ee/server/src/components/workflow-designer/expression-editor/ExpressionEditor.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/workflow-designer/expression-editor/ExpressionSyntaxHelp.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/workflow-designer/mapping/InputMappingEditor.tsx": {
+    "ui-back-nav": 1,
+    "ui-raw-button": 5
+  },
+  "ee/server/src/components/workflow-designer/mapping/MappingEditorSkeleton.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/workflow-designer/mapping/SourceDataTree.tsx": {
+    "ui-raw-button": 2
+  },
+  "ee/server/src/components/workflow-designer/mapping/UpdatePatchSection.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/workflow-designer/mapping/ValidationBadge.tsx": {
+    "ui-raw-button": 3
+  },
+  "ee/server/src/components/workflow-designer/pipeline/PipelineComponents.tsx": {
+    "ui-raw-button": 3
+  },
+  "ee/server/src/components/workflow-graph/WorkflowGraph.tsx": {
+    "ui-raw-button": 1
+  },
+  "ee/server/src/components/workflow-run-studio/RunStudioShell.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "ee/server/src/empty/app/msp/extensions/[id]/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/assets/src/components/AssetAssigneeRow.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/assets/src/components/AssetBentoLayout.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 10
+  },
+  "packages/assets/src/components/AssetDashboardClient.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 2
+  },
+  "packages/assets/src/components/AssetDetailDrawerClient.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 2
+  },
+  "packages/assets/src/components/AssetDetailHeader.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/assets/src/components/AssetForm.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 2
+  },
+  "packages/assets/src/components/AssetTimeline.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/assets/src/components/AssetTypeBreakdownCard.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/assets/src/components/FullAddAssetForm.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/assets/src/components/MaintenanceCommandCenter.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 17
+  },
+  "packages/assets/src/components/audits/AssetAuditDetail.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/assets/src/components/audits/AssetAuditsList.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 2
+  },
+  "packages/assets/src/components/checkouts/AssetCheckoutsPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/assets/src/components/checkouts/CheckoutHolderChip.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/assets/src/components/checkouts/CheckoutLedger.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/assets/src/components/checkouts/HolderPicker.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/assets/src/components/custody/AssetCustodyTimelinePanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/assets/src/components/custody/CustodyCard.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/assets/src/components/custody/CustodyQueue.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "packages/assets/src/components/equipment/HolderEquipmentSection.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/assets/src/components/equipment/HolderEquipmentSheet.tsx": {
+    "ui-back-nav": 1
+  },
+  "packages/assets/src/components/licenses/LicenseDetail.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1
+  },
+  "packages/assets/src/components/licenses/LicensesList.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/assets/src/components/panels/AssetInfoPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/assets/src/components/settings/AssetStatusesManager.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/auth/src/components/Alert.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/auth/src/components/ClientPortalSignIn.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/auth/src/components/MspSignIn.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/auth/src/components/PortalSessionHandoff.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/auth/src/components/RegisterForm.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/auth/src/components/settings/policy/PermissionsMatrix.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/billing/src/components/accounting/QboCustomerMappingPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/accounting/QboOnboardingWizard.tsx": {
+    "ui-back-nav": 1
+  },
+  "packages/billing/src/components/accounting/QboSyncHealthPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/AutomaticInvoices.tsx": {
+    "ui-raw-button": 5
+  },
+  "packages/billing/src/components/billing-dashboard/BillingDashboard.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/billing/src/components/billing-dashboard/ConditionalRuleManager.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/ContractLineDialog.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/InvoiceAnnotations.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/RecurringServicePeriodsTab.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/billing/src/components/billing-dashboard/TaxRateDetailPanel.tsx": {
+    "ui-back-nav": 1
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/BillingTermsSection.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/ClientContractsTab.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/ContractDetail.tsx": {
+    "ui-back-nav": 2,
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/ContractHeader.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/ContractOverview.tsx": {
+    "ui-raw-button": 7
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/ContractTemplateDetail.tsx": {
+    "ui-back-nav": 2
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/ServiceCatalogPicker.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/BucketPoolDraftEditor.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/billing/src/components/billing-dashboard/documents/DocumentTemplatesPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/billing/src/components/billing-dashboard/invoicing/AlgaPayInvoiceTimelinePanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/quotes/QuoteApprovalDashboard.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/billing/src/components/billing-dashboard/quotes/QuoteDetail.tsx": {
+    "ui-back-nav": 2
+  },
+  "packages/billing/src/components/billing-dashboard/quotes/QuoteForm.tsx": {
+    "ui-back-nav": 1,
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/quotes/QuoteLineItemsEditor.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/billing/src/components/billing-dashboard/quotes/QuoteSendRecipientsField.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/billing/src/components/billing-dashboard/reports/ContractReports.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/billing-dashboard/reports/ProfitabilityReport.tsx": {
+    "ui-back-nav": 2
+  },
+  "packages/billing/src/components/billing-dashboard/reports/SpendByBillingProfileReport.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/credits/CreditsPageClient.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/billing/src/components/invoice-designer/DesignerShell.tsx": {
+    "ui-raw-button": 11
+  },
+  "packages/billing/src/components/invoice-designer/inspector/DesignerSchemaInspector.tsx": {
+    "ui-raw-button": 8
+  },
+  "packages/billing/src/components/invoice-designer/inspector/NodeOverridesSummary.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/invoice-designer/inspector/widgets/StandardLabelControl.tsx": {
+    "ui-raw-button": 4
+  },
+  "packages/billing/src/components/invoice-designer/inspector/widgets/TableEditorWidget.tsx": {
+    "ui-raw-button": 6
+  },
+  "packages/billing/src/components/invoice-designer/inspector/widgets/TotalsRowsEditorWidget.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/billing/src/components/invoice-designer/inspector/widgets/ValueLabelsEditor.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/billing/src/components/invoice-designer/palette/ComponentPalette.tsx": {
+    "ui-raw-button": 7
+  },
+  "packages/billing/src/components/invoice-designer/palette/OutlineView.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/project-billing/PhaseRateOverridesEditor.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/project-billing/ProjectMaterialsCard.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/project-billing/ScheduleTable.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/billing/src/components/reports/ArAgingReport.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/settings/billing/BillingSettings.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/settings/billing/PriceChangeRolloutDialog.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/settings/billing/QuickAddProduct.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/billing/src/components/tax/TaxSettingsForm.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/client-portal/src/components/ClientExtensionsMenu.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/account/LicenseManagementPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/client-portal/src/components/appointments/AppointmentRequestDetailsPage.tsx": {
+    "ui-back-nav": 2,
+    "ui-page-heading": 1
+  },
+  "packages/client-portal/src/components/appointments/AppointmentsCalendar.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/client-portal/src/components/appointments/AppointmentsPage.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/appointments/RequestAppointmentModal.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/assets/ClientDevicesPage.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/billing/BillingSegmentsTab.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/billing/PaymentSuccessContent.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 4
+  },
+  "packages/client-portal/src/components/billing/PaymentUnavailable.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1
+  },
+  "packages/client-portal/src/components/billing/QuoteDetailPage.tsx": {
+    "ui-back-nav": 2
+  },
+  "packages/client-portal/src/components/billing/QuoteDocumentView.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/client-portal/src/components/documents/ClientDocumentsPage.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/client-portal/src/components/kb/ClientKBArticleView.tsx": {
+    "ui-back-nav": 2,
+    "ui-page-heading": 1
+  },
+  "packages/client-portal/src/components/kb/ClientKBPage.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/layout/ClientPortalSupportContact.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/layout/ClientPortalTopBar.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/client-portal/src/components/layout/ClientPortalUserMenu.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/licenses/ClientLicensesPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/client-portal/src/components/notifications/ClientNotificationCard.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/projects/ClientKanbanBoard.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/projects/ProjectDetailsContainer.tsx": {
+    "ui-back-nav": 1
+  },
+  "packages/client-portal/src/components/projects/ProjectTasksSection.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/projects/TaskDocumentUpload.tsx": {
+    "ui-raw-button": 7
+  },
+  "packages/client-portal/src/components/reports/ClientAuditReportDetail.tsx": {
+    "ui-back-nav": 1
+  },
+  "packages/client-portal/src/components/reports/reportChrome.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/client-portal/src/components/settings/ClientPasswordChangeForm.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/client-portal/src/components/settings/ClientUserDetails.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/client-portal/src/components/settings/UserManagementSettings.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/tickets/TicketDetails.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/tickets/TicketDetailsContainer.tsx": {
+    "ui-back-nav": 1
+  },
+  "packages/client-portal/src/components/tickets/TicketList.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/clients/src/components/clients/ClientContractAssignment.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/clients/src/components/clients/ClientLocations.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/clients/src/components/clients/MergeClientsDialog.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/clients/src/components/clients/command-center/ClientCommandCenter.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/clients/src/components/clients/command-center/ClientSoftwareView.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/clients/src/components/clients/command-center/ClientTimelinePanel.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/clients/src/components/clients/command-center/ConcernsCard.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/clients/src/components/clients/command-center/FocusViewHost.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/clients/src/components/clients/command-center/PulseCards.tsx": {
+    "ui-raw-button": 9
+  },
+  "packages/clients/src/components/contacts/ClientContactsList.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/clients/src/components/contacts/ContactDetailsView.tsx": {
+    "ui-back-nav": 1,
+    "ui-raw-button": 2
+  },
+  "packages/clients/src/components/contacts/Contacts.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/clients/src/components/contacts/QuickAddContact.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/clients/src/components/contacts/bento/ContactBentoLayout.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 2
+  },
+  "packages/clients/src/components/interactions/InteractionDetails.tsx": {
+    "ui-back-nav": 1,
+    "ui-raw-button": 3
+  },
+  "packages/clients/src/components/interactions/InteractionsWorkspace.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/clients/src/components/interactions/MeetingAttendeesPicker.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/clients/src/components/interactions/OverallInteractionsFeed.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/documents/src/components/DocumentFilters.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/documents/src/components/DocumentListView.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/documents/src/components/Documents.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/documents/src/components/DocumentsPage.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/documents/src/components/EditorToolbar.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/documents/src/components/FolderBreadcrumb.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/documents/src/components/FolderSelectorModal.tsx": {
+    "ui-raw-button": 4
+  },
+  "packages/documents/src/components/FolderTreeView.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/documents/src/components/VisibilityToggle.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/documents/src/components/kb/KBArticleEditor.tsx": {
+    "ui-back-nav": 2
+  },
+  "packages/documents/src/components/kb/KBCategoryTree.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/documents/src/components/kb/KBImportDialog.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/documents/src/components/kb/KnowledgeBasePage.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/documents/src/components/settings/DocumentTemplatesSettings.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/ee/src/app/msp/account/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/ee/src/app/msp/extensions/[id]/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/ee/src/app/msp/licenses/purchase/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/ee/src/app/msp/licenses/purchase/success/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/ee/src/app/teams/auth/popup-complete/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/ee/src/app/teams/tab/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/ee/src/components/licensing/ReduceLicensesModal.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/ee/src/components/settings/extensions/InstallExtensionSimple.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/integrations/src/components/csv/CSVExportPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/integrations/src/components/csv/CSVTaxImportPanel.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/integrations/src/components/csv/UnifiedCsvTaxImportPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/integrations/src/components/csv/XeroCsvTaxImportPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/integrations/src/components/email/ImapProviderForm.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/integrations/src/components/email/MicrosoftProviderForm.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/integrations/src/components/email/admin/EmailSettings.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/integrations/src/components/settings/integrations/IntegrationsSettingsPage.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/integrations/src/components/settings/integrations/MicrosoftEmailSetupDialog.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/integrations/src/components/settings/integrations/ProviderCredentialsWorkbench.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/integrations/src/components/settings/integrations/RmmIntegrationsSetup.tsx": {
+    "ui-back-nav": 1,
+    "ui-raw-button": 1
+  },
+  "packages/integrations/src/components/settings/integrations/teams/TeamsTroubleshootingPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/inventory/src/components/CycleCountsManager.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/GhostUsageReport.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/ImportOpeningBalances.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/inventory/src/components/InventoryDashboard.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/InventoryValueReport.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/KitManager.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "packages/inventory/src/components/LoanersManager.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/MarginReport.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/PurchaseOrdersManager.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/RmaManager.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/SalesOrdersManager.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "packages/inventory/src/components/StockLocationsManager.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "packages/inventory/src/components/StockOverview.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/StockUnitsManager.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/TransfersManager.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/VendorBillsManager.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "packages/inventory/src/components/VendorsManager.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/WriteOffsReport.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/inventory/src/components/dashboard/AttentionStream.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/list-views/src/components/ListViewPicker.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/marketing/src/components/CampaignsList.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/marketing/src/components/CaptureFormsList.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/marketing/src/components/ChannelsList.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/marketing/src/components/ContentLibrary.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/marketing/src/components/MarketingCalendar.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/marketing/src/components/PostsQueue.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/marketing/src/components/SequencesView.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/msp-composition/src/assets/CustodyEventPhotos.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/msp-composition/src/reports/ProjectHoursReport.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/msp-composition/src/reports/ReportsHub.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/msp-composition/src/reports/ReportsHubEmpty.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/msp-composition/src/reports/reportPrimitives.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/notifications/src/components/NotificationDropdown.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/notifications/src/components/NotificationItem.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/notifications/src/components/settings/EmailBrandingPanel.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/notifications/src/components/settings/EmailTemplates.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/notifications/src/components/settings/TemplateVariableReference.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/onboarding/src/components/OnboardingWizard.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/onboarding/src/components/dashboard/DashboardOnboardingSection.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/onboarding/src/components/steps/ClientInfoStep.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/onboarding/src/components/steps/TeamMembersStep.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/onboarding/src/components/steps/TicketingConfigStep.tsx": {
+    "ui-raw-button": 7
+  },
+  "packages/opportunities/src/components/OpportunitiesHub.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/opportunities/src/components/detail/OpportunityDetailHost.tsx": {
+    "ui-back-nav": 1
+  },
+  "packages/opportunities/src/components/detail/OpportunityDetailView.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/opportunities/src/components/detail/OpportunityDocumentsTile.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/opportunities/src/components/detail/OpportunityStepTimeline.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/product-extensions-pages/oss/details.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/product-extensions-pages/oss/list.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/product-extensions-pages/oss/settings.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/product-extensions/pages/details.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/product-extensions/pages/list.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/product-extensions/pages/settings.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/projects/src/components/PhaseListItem.tsx": {
+    "ui-raw-button": 6
+  },
+  "packages/projects/src/components/PhaseTaskImportDialog.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/PrefillFromTicketDialog.tsx": {
+    "ui-raw-button": 6
+  },
+  "packages/projects/src/components/ProjectDetail.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/projects/src/components/ProjectDetailsEdit.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/ProjectGanttView.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/projects/src/components/ProjectInfo.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/projects/src/components/ProjectQuickAdd.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/ProjectTaskExportDialog.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/projects/src/components/ProjectTaskStatusSelector.tsx": {
+    "ui-raw-button": 4
+  },
+  "packages/projects/src/components/Projects.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/TaskCommentThread.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/TaskDependencies.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/TaskDocumentsSimple.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/TaskForm.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/TaskListView.tsx": {
+    "ui-raw-button": 7
+  },
+  "packages/projects/src/components/TaskTicketLinks.tsx": {
+    "ui-raw-button": 6
+  },
+  "packages/projects/src/components/TicketLinkedTasksBadge.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/project-templates/CreateTemplateForm.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/projects/src/components/project-templates/ProjectTemplatesList.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/projects/src/components/project-templates/TemplateEditor.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/project-templates/TemplateTaskForm.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/project-templates/TemplateTaskListView.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/project-templates/wizard-steps/TemplateTasksStep.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/projects/src/components/staging/ProjectStagingPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/projects/src/components/status-columns/StatusColumnsEditor.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/reporting/src/components/deferred-revenue/DeferredRevenueReport.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/scheduling/src/components/schedule/AppointmentRequestsPanel.tsx": {
+    "ui-back-nav": 1,
+    "ui-raw-button": 2
+  },
+  "packages/scheduling/src/components/schedule/SchedulePage.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/scheduling/src/components/technician-dispatch/WorkItemListPanel.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/scheduling/src/components/time-management/approvals/ManagerApprovalDashboard.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetHeader.tsx": {
+    "ui-back-nav": 1,
+    "ui-raw-button": 2
+  },
+  "packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetTable.tsx": {
+    "ui-raw-button": 5
+  },
+  "packages/scheduling/src/components/time-management/time-entry/time-sheet/WorkItemList.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/sla/src/components/SlaPolicyForm.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/sla/src/components/reports/SlaBreachRateReport.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "packages/surveys/src/components/SurveyModuleFrame.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/surveys/src/components/shared/RatingDisplay.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/surveys/src/components/triggers/TriggerForm.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/tags/src/components/QuickAddTagPicker.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/telephony/src/components/IncomingCallCard.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/tickets/src/components/BoardFilterPicker.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/tickets/src/components/QuickAddTicket.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/tickets/src/components/TicketExportDialog.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/tickets/src/components/TicketImportDialog.tsx": {
+    "ui-raw-button": 8
+  },
+  "packages/tickets/src/components/TicketViewMenu.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/tickets/src/components/TicketingDashboard.tsx": {
+    "ui-raw-button": 4
+  },
+  "packages/tickets/src/components/cannedResponses/CannedResponseEditor.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/tickets/src/components/cannedResponses/CannedResponsesPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/tickets/src/components/recurring/RecurringTicketEditor.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/tickets/src/components/recurring/RecurringTicketsPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/tickets/src/components/settings/BoardNotificationRuleCard.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/tickets/src/components/settings/BoardsSettings.tsx": {
+    "ui-back-nav": 1,
+    "ui-raw-button": 4
+  },
+  "packages/tickets/src/components/templates/TicketTemplateEditor.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/tickets/src/components/templates/TicketTemplatesPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/tickets/src/components/ticket/TicketChecklistSection.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/tickets/src/components/ticket/TicketConversation.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/tickets/src/components/ticket/TicketDetails.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 2
+  },
+  "packages/tickets/src/components/ticket/TicketInfo.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 3
+  },
+  "packages/tickets/src/components/ticket/TicketProperties.tsx": {
+    "ui-raw-button": 3
+  },
+  "packages/tickets/src/components/ticket/TicketStopwatchControls.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/tickets/src/components/ticket/TicketTimeEntries.tsx": {
+    "ui-raw-button": 4
+  },
+  "packages/tickets/src/components/ticket/bento/BentoHero.tsx": {
+    "ui-raw-button": 4
+  },
+  "packages/tickets/src/components/ticket/bento/BentoTimelineTile.tsx": {
+    "ui-raw-button": 4
+  },
+  "packages/tickets/src/components/ticket/bento/DocumentsTile.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/tickets/src/components/ticket/bento/SlaClocksTile.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/tickets/src/components/ticket/bento/TicketBentoLayout.tsx": {
+    "ui-raw-button": 6
+  },
+  "packages/tickets/src/components/ticket/bento/dataTiles.tsx": {
+    "ui-raw-button": 5
+  },
+  "packages/tickets/src/lib/ticket-columns.tsx": {
+    "ui-raw-button": 1
+  },
+  "packages/user-activities/src/components/ActivityDetailViewerDrawer.tsx": {
+    "ui-back-nav": 3,
+    "ui-raw-button": 3
+  },
+  "packages/user-activities/src/components/GroupedActivitiesView.tsx": {
+    "ui-raw-button": 5
+  },
+  "packages/user-activities/src/components/InlinePriorityPicker.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/user-activities/src/components/InlineStatusPicker.tsx": {
+    "ui-raw-button": 2
+  },
+  "packages/user-activities/src/components/UserActivitiesDashboard.tsx": {
+    "ui-page-heading": 1
+  },
+  "packages/users/src/components/settings/PasswordChangeForm.tsx": {
+    "ui-raw-button": 3
+  },
+  "server/src/app/accept/[token]/AcceptanceForm.tsx": {
+    "ui-page-heading": 2
+  },
+  "server/src/app/accept/[token]/PublicAcceptanceOutcomeView.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/auth/client-portal/forgot-password/ClientPortalForgotPassword.tsx": {
+    "ui-back-nav": 1
+  },
+  "server/src/app/auth/msp/forgot-password/page.tsx": {
+    "ui-back-nav": 1
+  },
+  "server/src/app/auth/password-reset/set-new-password/SetNewPasswordClient.tsx": {
+    "ui-raw-button": 2
+  },
+  "server/src/app/auth/portal/setup/page.tsx": {
+    "ui-raw-button": 3
+  },
+  "server/src/app/auth/register/page.tsx": {
+    "ui-raw-button": 2
+  },
+  "server/src/app/auth/team/setup/page.tsx": {
+    "ui-raw-button": 3
+  },
+  "server/src/app/auth/verify-email/VerifyEmailRedirect.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/app/auth/verify-email/page.tsx": {
+    "ui-page-heading": 3
+  },
+  "server/src/app/client-portal/profile/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/client-portal/request-services/[definitionId]/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/client-portal/request-services/my-requests/[submissionId]/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/client-portal/request-services/my-requests/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/error.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "server/src/app/global-error.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "server/src/app/msp/MspLayoutClient.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/account/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/add-ons/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/contacts/[id]/activity/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/email-logs/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/extensions/[id]/debug/page.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 3
+  },
+  "server/src/app/msp/jobs/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/licenses/purchase/page.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/licenses/purchase/success/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/profile/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/search/SearchPageClient.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/service-requests/ServiceRequestDefinitionEditorPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/service-requests/ServiceRequestIconPicker.tsx": {
+    "ui-raw-button": 2
+  },
+  "server/src/app/msp/service-requests/ServiceRequestsManagementPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/service-requests/submit/SubmitOnBehalfPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/settings/integrations/entra/EntraIntegrationRouteBody.tsx": {
+    "ui-back-nav": 1
+  },
+  "server/src/app/msp/settings/notifications/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/settings/sla/page.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/test/onboarding/page.tsx": {
+    "ui-page-heading": 2
+  },
+  "server/src/app/msp/test/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/msp/test/ui-kit/page.tsx": {
+    "ui-page-heading": 1,
+    "ui-raw-button": 1
+  },
+  "server/src/app/not-found.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/pay/[token]/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/payment-methods/setup-complete/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/quote/[token]/PublicQuoteOutcomeView.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/static/master_terms/page.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1
+  },
+  "server/src/app/static/privacy_policy/page.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1
+  },
+  "server/src/app/teams/auth/popup-complete/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/app/teams/tab/page.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/co-managed/CoManagedAdministration.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/co-managed/CoManagedArchive.tsx": {
+    "ui-back-nav": 2,
+    "ui-page-heading": 1
+  },
+  "server/src/components/co-managed/CoManagedCustomerShell.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/co-managed/CoManagedCustomerTickets.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/co-managed/CoManagedOverview.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/co-managed/CoManagedPoolEditor.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/co-managed/CoManagedProjectTaskEditor.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/co-managed/CoManagedProjectTaskQueue.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/co-managed/CoManagedProviderSetup.tsx": {
+    "ui-back-nav": 1
+  },
+  "server/src/components/co-managed/CoManagedSeatTrialSection.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/co-managed/CoManagedShapeChooser.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/co-managed/CoManagedSlaPolicyPanel.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1
+  },
+  "server/src/components/co-managed/CustomerTicketsUnavailable.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/forms/builder/FormBuilder.tsx": {
+    "ui-back-nav": 1,
+    "ui-raw-button": 3
+  },
+  "server/src/components/forms/builder/FormBuilderCanvas.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/forms/builder/FormBuilderTemplateGallery.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/keyboard-shortcuts/KeyboardShortcutsPanel.tsx": {
+    "ui-raw-button": 7
+  },
+  "server/src/components/layout/Header.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/layout/PaymentFailedBanner.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/layout/Sidebar.tsx": {
+    "ui-back-nav": 2,
+    "ui-raw-button": 2
+  },
+  "server/src/components/layout/SidebarMenuItem.tsx": {
+    "ui-raw-button": 2
+  },
+  "server/src/components/licenses/ApplianceAiSection.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/licenses/LicenseManagementPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/platform-updates/PlatformUpdateDetail.tsx": {
+    "ui-back-nav": 1,
+    "ui-page-heading": 1
+  },
+  "server/src/components/search/CommandPalette.tsx": {
+    "ui-raw-button": 3
+  },
+  "server/src/components/search/SearchPalette.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/settings/SettingsPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/settings/SettingsTab.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/settings/general/AppearanceSettings.tsx": {
+    "ui-raw-button": 2
+  },
+  "server/src/components/settings/general/ClientPortalSettings.tsx": {
+    "ui-raw-button": 3
+  },
+  "server/src/components/settings/general/CollapsiblePasswordChangeForm.tsx": {
+    "ui-raw-button": 4
+  },
+  "server/src/components/settings/general/CustomThemeEditor.tsx": {
+    "ui-raw-button": 2
+  },
+  "server/src/components/settings/general/TeamDetails.tsx": {
+    "ui-raw-button": 2
+  },
+  "server/src/components/settings/general/TeamList.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/settings/general/TeamManagement.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/settings/general/UserDetails.tsx": {
+    "ui-raw-button": 2
+  },
+  "server/src/components/settings/general/UserList.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/settings/general/UserManagement.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/settings/mcp/McpServerSettings.tsx": {
+    "ui-raw-button": 3
+  },
+  "server/src/components/settings/migrations/MigrationJobDetail.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/settings/secrets/SecretDialog.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/settings/security/AdminWebhooksSetup.tsx": {
+    "ui-back-nav": 2,
+    "ui-raw-button": 3
+  },
+  "server/src/components/settings/security/MspSsoAdvancedSection.tsx": {
+    "ui-raw-button": 1
+  },
+  "server/src/components/settings/security/SecuritySettingsPage.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/surveys/SurveyFormResponse.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/telephony/QuickCallPartyPicker.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/components/telephony/QuickCallTicketForm.tsx": {
+    "ui-page-heading": 1
+  },
+  "server/src/context/DrawerContext.tsx": {
+    "ui-back-nav": 1
+  }
+}

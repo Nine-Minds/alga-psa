@@ -729,6 +729,8 @@
       "notFound": "Leverantören hittades inte"
     },
     "stockPools": {
+      "checkoutNotFound": "Utlåningsbegäran hittades inte. Uppdatera sidan och försök igen.",
+      "checkoutNotRequested": "Den här begäran väntar inte längre på godkännande. Uppdatera sidan och försök igen.",
       "clientNotFound": "Kunden hittades inte. Den kan ha tagits bort. Uppdatera och försök igen.",
       "holderClientMismatch": "Den valda innehavaren tillhör inte den här kunden.",
       "holderNotFound": "Den valda innehavaren hittades inte. Välj en annan innehavare.",
@@ -740,6 +742,7 @@
       "invalidStockLocation": "Lagerplatsen är inte aktiv för den här kunden.",
       "nonMspUser": "Den valda användaren är inte MSP-personal.",
       "productNotFound": "Produkten hittades inte. Uppdatera och försök igen.",
+      "selfApprovalForbidden": "Du kan inte godkänna en begäran som du själv har gjort.",
       "serializedProductNotSupported": "Serienummerhanterade produkter kan inte lånas ut från reservlagerpooler.",
       "sharedMailboxContact": "Kontakter för delade postlådor kan inte inneha utrustning.",
       "unsupportedProductRole": "Den här produkten är inte konfigurerad som tillbehör, förbrukningsvara eller komponent."
@@ -2211,6 +2214,44 @@
       "checkedOut": "Tillbehör utcheckat.",
       "issued": "Förbrukningsvara utlämnad.",
       "installed": "Komponent installerad."
+    },
+    "pending": {
+      "title": "Väntande begäranden",
+      "count": "{{count}} väntande",
+      "summary": "{{product}} × {{quantity}}",
+      "requestedBy": "Begärd av {{name}} den {{date}}",
+      "approve": "Godkänn",
+      "reject": "Avvisa",
+      "approved": "Begäran godkänd.",
+      "rejected": "Begäran avvisad.",
+      "failed": "Det går inte att uppdatera den här begäran just nu."
+    }
+  },
+  "inventoryValue": {
+    "title": "Lagervärde",
+    "subtitle": "Lager i hand värderat till anskaffningsvärde, per produkt och lagerplats.",
+    "empty": "Inget lager i hand.",
+    "loading": "Läser in lagervärde…",
+    "runFailed": "Kunde inte köra lagervärderapporten.",
+    "totalsRow": "Totalt",
+    "perUnitCost": "Per enhet",
+    "unassignedLocation": "Ingen lagerplats",
+    "totalForCurrency": "Lagervärde ({{currency}})",
+    "unitsOnHand": "{{count}} i lager",
+    "serializedYes": "Ja",
+    "serializedNo": "Nej",
+    "actions": {
+      "csv": "Ladda ner CSV"
+    },
+    "columns": {
+      "product": "Produkt",
+      "sku": "SKU",
+      "location": "Lagerplats",
+      "serialized": "Serienummerhanterad",
+      "quantity": "I lager",
+      "unitCost": "Enhetskostnad",
+      "value": "Värde till kostnad",
+      "currency": "Valuta"
     }
   }
 }

@@ -730,6 +730,8 @@
     "totalItems": "Totalt {{count}} {{itemLabel}}",
     "totalRecordsInline": "(totalt {{count}} poster)",
     "pageOf": "Sida {{current}} av {{total}}",
+    "pageNumber": "Sida {{current}}",
+    "totalCountIncomplete": "Totalt antal ofullständigt",
     "itemsLabel_few": "poster",
     "itemsLabel_many": "poster"
   },
@@ -1797,6 +1799,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Aviseringar ({{unread}} olästa)",
+    "toastOpen": "Öppna",
     "unreadDot": "Olästa aviseringar",
     "reconnecting": "Återansluter…",
     "unreadCount_one": "{{count}} oläst avisering",
@@ -1957,7 +1960,8 @@
     "threecxFailed": "Det gick inte att ringa samtalet via telefonväxeln",
     "yeastarCall": "Ring via Yeastar",
     "yeastarDialing": "Ringer från din Yeastar-anknytning",
-    "yeastarFailed": "Det gick inte att ringa samtalet via telefonväxeln"
+    "yeastarFailed": "Det gick inte att ringa samtalet via telefonväxeln",
+    "callMenu": "Ring det här numret"
   },
   "unsavedChangesGuard": {
     "title": "Förkasta osparade ändringar?",
@@ -2015,7 +2019,17 @@
       "visibilityLabel": "Vem kan se vyn",
       "privateHint": "Bara du kan se den här vyn.",
       "sharedHint": "Alla som kan öppna den här listan kan se och använda vyn.",
-      "sharedDisabledHint": "Du har inte behörighet att dela vyer."
+      "sharedDisabledHint": "Du har inte behörighet att dela vyer.",
+      "keepsTitle": "Den här vyn behåller",
+      "keeps": {
+        "filters": "Filter",
+        "sort": "Sorteringsordning",
+        "pageSize": "Sidstorlek",
+        "columnWidths": "Kolumnbredder",
+        "columns": "Kolumner som visas och deras ordning",
+        "density": "Radtäthet"
+      },
+      "searchNotSaved": "Din sökning ”{{search}}” sparas inte. Vyer behåller aldrig söktext; använd ett filter för att behålla urvalet."
     },
     "deleteDialog": {
       "title": "Radera vy",
@@ -2045,7 +2059,8 @@
       "deleteFailed": "Det gick inte att radera vyn.",
       "defaultFailed": "Det gick inte att ändra din standardvy.",
       "copyFailed": "Det gick inte att kopiera länken."
-    }
+    },
+    "searchNotSavedNote": "Vyer behåller inte din söktext."
   },
   "emailPreferences": {
     "loading": "Läser in e-postinställningar…",

@@ -730,6 +730,8 @@
     "totalItems": "⟦{{count}} {{itemLabel}} ŧȯŧȧŀ⟧",
     "totalRecordsInline": "⟦({{count}} ŧȯŧȧŀ řḗƈȯřḓş)⟧",
     "pageOf": "⟦Ƥȧɠḗ {{current}} ȯƒ {{total}}⟧",
+    "pageNumber": "⟦Ƥȧɠḗ {{current}}⟧",
+    "totalCountIncomplete": "⟦Ŧȯŧȧŀ ƈȯŭƞŧ īƞƈȯḿƥŀḗŧḗ⟧",
     "itemsLabel_few": "⟦īŧḗḿş⟧",
     "itemsLabel_many": "⟦īŧḗḿş⟧"
   },
@@ -1797,6 +1799,7 @@
   },
   "notifications": {
     "bellUnreadAria": "⟦Ƞȯŧīƒīƈȧŧīȯƞş ({{unread}} ŭƞřḗȧḓ)⟧",
+    "toastOpen": "⟦Ȯƥḗƞ⟧",
     "unreadDot": "⟦Ŭƞřḗȧḓ ƞȯŧīƒīƈȧŧīȯƞş⟧",
     "reconnecting": "⟦Řḗƈȯƞƞḗƈŧīƞɠ...⟧",
     "unreadCount_one": "⟦{{count}} ŭƞřḗȧḓ ƞȯŧīƒīƈȧŧīȯƞ⟧",
@@ -1957,7 +1960,8 @@
     "threecxFailed": "⟦Ŧħḗ ƤƁẊ ƈȯŭŀḓ ƞȯŧ ƥŀȧƈḗ ŧħḗ ƈȧŀŀ⟧",
     "yeastarCall": "⟦Ƈȧŀŀ ṽīȧ Ẏḗȧşŧȧř⟧",
     "yeastarDialing": "⟦Ḓīȧŀīƞɠ ƒřȯḿ ẏȯŭř Ẏḗȧşŧȧř ḗẋŧḗƞşīȯƞ⟧",
-    "yeastarFailed": "⟦Ŧħḗ ƤƁẊ ƈȯŭŀḓ ƞȯŧ ƥŀȧƈḗ ŧħḗ ƈȧŀŀ⟧"
+    "yeastarFailed": "⟦Ŧħḗ ƤƁẊ ƈȯŭŀḓ ƞȯŧ ƥŀȧƈḗ ŧħḗ ƈȧŀŀ⟧",
+    "callMenu": "⟦Ƈȧŀŀ ŧħīş ƞŭḿƀḗř⟧"
   },
   "unsavedChangesGuard": {
     "title": "⟦Ḓīşƈȧřḓ ŭƞşȧṽḗḓ ƈħȧƞɠḗş?⟧",
@@ -2026,7 +2030,17 @@
       "visibilityLabel": "⟦Ẇħȯ ƈȧƞ şḗḗ īŧ⟧",
       "privateHint": "⟦Ȯƞŀẏ ẏȯŭ ƈȧƞ şḗḗ ŧħīş ṽīḗẇ.⟧",
       "sharedHint": "⟦Ḗṽḗřẏȯƞḗ ẇħȯ ƈȧƞ ȯƥḗƞ ŧħīş ŀīşŧ ƈȧƞ şḗḗ ȧƞḓ ȧƥƥŀẏ īŧ.⟧",
-      "sharedDisabledHint": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ şħȧřḗ ṽīḗẇş.⟧"
+      "sharedDisabledHint": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ şħȧřḗ ṽīḗẇş.⟧",
+      "keepsTitle": "⟦Ŧħīş ṽīḗẇ ķḗḗƥş⟧",
+      "keeps": {
+        "filters": "⟦Ƒīŀŧḗřş⟧",
+        "sort": "⟦Şȯřŧ ȯřḓḗř⟧",
+        "pageSize": "⟦Ƥȧɠḗ şīẑḗ⟧",
+        "columnWidths": "⟦Ƈȯŀŭḿƞ ẇīḓŧħş⟧",
+        "columns": "⟦Ƈȯŀŭḿƞş şħȯẇƞ ȧƞḓ ŧħḗīř ȯřḓḗř⟧",
+        "density": "⟦Řȯẇ ḓḗƞşīŧẏ⟧"
+      },
+      "searchNotSaved": "⟦Ẏȯŭř şḗȧřƈħ \"{{search}}\" īş ƞȯŧ şȧṽḗḓ. Ṽīḗẇş ƞḗṽḗř ķḗḗƥ şḗȧřƈħ ŧḗẋŧ; ŭşḗ ȧ ƒīŀŧḗř ŧȯ ķḗḗƥ ŧħīş ƞȧřřȯẇīƞɠ.⟧"
     },
     "deleteDialog": {
       "title": "⟦Ḓḗŀḗŧḗ ṽīḗẇ⟧",
@@ -2056,7 +2070,8 @@
       "deleteFailed": "⟦Ŧħḗ ṽīḗẇ ƈȯŭŀḓ ƞȯŧ ƀḗ ḓḗŀḗŧḗḓ.⟧",
       "defaultFailed": "⟦Ẏȯŭř ḓḗƒȧŭŀŧ ṽīḗẇ ƈȯŭŀḓ ƞȯŧ ƀḗ ƈħȧƞɠḗḓ.⟧",
       "copyFailed": "⟦Ŧħḗ ŀīƞķ ƈȯŭŀḓ ƞȯŧ ƀḗ ƈȯƥīḗḓ.⟧"
-    }
+    },
+    "searchNotSavedNote": "⟦Ṽīḗẇş ḓȯ ƞȯŧ ķḗḗƥ ẏȯŭř şḗȧřƈħ ŧḗẋŧ.⟧"
   },
   "unitOfMeasure": {
     "labels": {

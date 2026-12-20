@@ -21,6 +21,7 @@ vi.mock('@alga-psa/ui/lib/cookies', () => ({
   getPreferenceWithFallback: (_k: string, d: string) => d,
   savePreference: () => {},
 }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }) }));
 vi.mock('./ClientPortalExtensionsNav', () => ({ ClientPortalExtensionsNav: () => null }));
 
 const base = {
@@ -30,6 +31,7 @@ const base = {
   hasVisibilityGroupAccess: false,
   hasProjectAccess: false,
   hasDocumentAccess: false,
+  hasServiceSummaryReportAccess: false,
   isLicenseDistributor: false,
 };
 const link = (c: HTMLElement) => c.querySelector('a[href="/client-portal/client-settings"]');

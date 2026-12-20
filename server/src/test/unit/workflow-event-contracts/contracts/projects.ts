@@ -97,7 +97,7 @@ export const projectContracts = {
         build: () => buildProjectCreatedPayload({ projectId: project.project_id, createdByUserId: IDS.user, createdAt: new Date(NOW) }),
       },
       {
-        site: 'packages/opportunities/src/actions/opportunityActions.ts#winOpportunity',
+        site: 'packages/opportunities/src/lib/opportunityWinCore.ts#winOpportunityInTransaction',
         build: () => buildProjectCreatedPayload({ projectId: project.project_id, createdByUserId: IDS.user, createdAt: new Date(NOW) }),
       },
       {

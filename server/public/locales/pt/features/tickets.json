@@ -365,6 +365,7 @@
     "updatedAtBy": "Atualizado {{time}} por {{name}}",
     "byName": "por {{name}}",
     "openInNewTab": "Abrir em nova aba",
+    "openFullTicketInNewTab": "Abrir o ticket completo em nova aba",
     "actions": "Ações",
     "linkedAssets": "Ativos vinculados",
     "assetName": "Nome",
@@ -627,6 +628,14 @@
       "attachments_other": "{{count}} anexos",
       "show": "Mostrar e-mail original",
       "hide": "Ocultar e-mail original"
+    },
+    "timeLog": {
+      "logTime": "Registrar tempo",
+      "remove": "Não registrar tempo",
+      "fromStopwatch": "Do cronômetro. A publicação o interrompe.",
+      "fromTicketView": "Tempo neste ticket. Ajuste se necessário.",
+      "chip": "Tempo registrado com este comentário",
+      "unavailableScheduled": "Não é possível registrar tempo com um comentário agendado"
     }
   },
   "responseState": {
@@ -651,6 +660,7 @@
     "clientPortal": "Criado via Portal do Cliente",
     "inboundEmail": "Criado via e-mail de entrada",
     "api": "Criado via API",
+    "import": "Criado via importação",
     "other": "Criado por outro",
     "recurring": "Criado por agendamento recorrente"
   },
@@ -2120,7 +2130,8 @@
       "hr": "horas",
       "hrs": "horas",
       "min": "min"
-    }
+    },
+    "fromComment": "Do comentário"
   },
   "liveUpdates": {
     "editing": {
@@ -2433,7 +2444,9 @@
       "projectTasks": "Tarefas do projeto",
       "timeAndBilling": "Tempo e faturamento",
       "useContactLocation": "Usar a localização do contato",
-      "remote": "Remoto"
+      "remote": "Remoto",
+      "contactPhone": "Telefone do contato",
+      "clientPhone": "Telefone do cliente"
     },
     "timeline": {
       "subtitle": "Respostas, tempo e alterações do sistema em um só lugar",
@@ -2694,6 +2707,7 @@
       "definitionNotFound": "Ticket recorrente não encontrado",
       "unknownTitleTokens": "Token(s) de título desconhecido(s) {{tokens}}. Tokens disponíveis: {{available}}",
       "subcategoryNeedsCategory": "Uma subcategoria exige uma categoria",
+      "skipNeedsAssetRule": "Pular quando nenhum dispositivo corresponder exige uma regra de ativos; sem ela, toda ocorrência seria pulada.",
       "definitionArchived": "Tickets recorrentes arquivados são somente leitura",
       "clientAlreadyAdded": "Esse cliente já faz parte deste ticket recorrente",
       "invalidReferences": "{{problems}}"
@@ -2730,7 +2744,8 @@
       "schedule": "Agendamento",
       "behaviour": "Comportamento",
       "overrides": "Substituições para este agendamento",
-      "dispatch": "Despacho"
+      "dispatch": "Despacho",
+      "assets": "Ativos"
     },
     "fields": {
       "board": "Quadro",
@@ -2764,7 +2779,9 @@
       "empty": "Nada foi gerado ainda.",
       "reasons": {
         "clientInactive": "O cliente estava inativo",
-        "previousOpen": "O ticket {{number}} da ocorrência anterior ainda está aberto"
+        "previousOpen": "O ticket {{number}} da ocorrência anterior ainda está aberto",
+        "noMatchingAssets": "Nenhum dispositivo correspondeu à regra de ativos deste cliente",
+        "invalidAssetRule": "Não foi possível ler a regra de ativos; edite os ativos da agenda: {{detail}}"
       },
       "status": {
         "created": "Criado",
@@ -2953,6 +2970,61 @@
     },
     "overridesSection": {
       "intro": "Deixe um grupo desativado para usar o modelo. Cada cliente pode substituí-los novamente."
+    },
+    "assetRule": {
+      "intro": "A lista de ativos de cada cliente é sempre vinculada. Uma regra acrescenta os dispositivos que a atendem, apurados para aquele cliente quando o ticket é criado — por exemplo, os dispositivos com atualizações pendentes, para um ticket mensal de revisão de patches. Dispositivos inativos ou desativados nunca são selecionados.",
+      "enable": "Vincular ativos por regra",
+      "enableHelp": "Sem nenhuma condição ativada, cada dispositivo em serviço do cliente é vinculado (até 500).",
+      "allMustHold": "Cada condição ativada precisa ser atendida para que um dispositivo seja vinculado. Um dispositivo que nada informa sobre uma condição nunca a atende.",
+      "skipWhenNone": "Pular a ocorrência quando nenhum dispositivo corresponder",
+      "skipWhenNoneHelp": "A ocorrência é registrada como pulada, com o motivo, em vez de criar um ticket. Quem decide é a regra: a ocorrência é pulada quando a regra não encontra nada, mesmo para um cliente cuja própria lista de ativos não está vazia.",
+      "antivirusHelp": "A correspondência ignora maiúsculas e minúsculas. O AlgaPSA armazena {{known}}, mas se um provedor informa o próprio termo, ele é gravado como chegou.",
+      "conditions": {
+        "pendingPatches": "Patches pendentes, no mínimo",
+        "notSeenForDays": "Sem ser visto pelo RMM há mais de (dias)",
+        "lastRebootOlderThanDays": "Última reinicialização anterior a (dias)",
+        "warrantyEndsWithinDays": "A garantia termina em até (dias)",
+        "diskUtilization": "Uso de disco, no mínimo (%)",
+        "failedPatches": "Patches com falha",
+        "agentStatus": "Status do agente RMM",
+        "antivirusStatus": "O status do antivírus é",
+        "assetTypes": "Apenas estes tipos de ativo",
+        "rmmManaged": "Apenas dispositivos com agente RMM"
+      },
+      "failedPatches": {
+        "some": "Informa patches com falha",
+        "none": "Informa zero patches com falha"
+      },
+      "rmmManaged": {
+        "managed": "Apenas dispositivos gerenciados por RMM",
+        "unmanaged": "Apenas dispositivos sem agente RMM"
+      },
+      "preview": {
+        "heading": "Dispositivos que atendem à regra de ativos agora",
+        "note": "Apurado novamente para cada cliente quando o ticket dele é criado, então o que for vinculado na hora pode ser diferente. Você só vê dispositivos que pode ler.",
+        "loading": "Contando dispositivos correspondentes…",
+        "count": "Dispositivos correspondentes agora: {{total}}",
+        "countTruncated": "Dispositivos correspondentes agora: pelo menos {{total}}, e correspondem mais do que esta prévia lista",
+        "everyClientNote": "Contado em todos os clientes, não apenas nos clientes desta agenda. A seção Clientes informa a quantidade de cada cliente para o qual a agenda é executada.",
+        "none": "Nenhum dispositivo corresponde agora"
+      },
+      "summary": {
+        "pendingPatches": "patches pendentes: {{value}}",
+        "failedPatches": "patches com falha: {{value}}",
+        "agentStatus": "agente: {{status}}",
+        "lastSeen": "visto pela última vez: {{date}}",
+        "lastReboot": "última reinicialização: {{date}}",
+        "warrantyEnds": "fim da garantia: {{date}}",
+        "diskUse": "uso de disco: {{percent}}%",
+        "antivirusStatus": "antivírus: {{status}}"
+      },
+      "comment": {
+        "heading": "Dispositivos selecionados pela regra de ativos desta agenda: {{total}}",
+        "moreLines": "e mais {{total}} vinculados a este ticket",
+        "notLinked": "Correspondem, mas não foram vinculados, porque a própria lista de ativos do cliente já ocupa os {{cap}} vínculos deste ticket: {{total}}",
+        "moreNotLinked": "e mais {{total}} não vinculados",
+        "truncated": "Corresponderam mais dispositivos do que um ticket vincula ({{cap}}); restrinja a regra se os demais também precisarem de trabalho."
+      }
     }
   },
   "stopwatch": {
@@ -3596,5 +3668,22 @@
     "loading": "Carregando categorias...",
     "loadError": "Não foi possível carregar as categorias. Tente novamente.",
     "retry": "Tentar novamente"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Anexos:",
+    "providerLimit": "Não foi possível anexar alguns arquivos devido aos limites do provedor de email. Baixe-os em até uma hora verificando o endereço de email que recebeu esta mensagem. Não é necessário ter uma conta no portal do cliente.",
+    "downloadPreamble": "Baixe os anexos em até uma hora (verifique o endereço de email do destinatário; não é necessário ter uma conta no portal do cliente):",
+    "download": {
+      "title": "Baixar anexo",
+      "verifyIntro": "Verifique seu endereço de email para baixar este anexo. Não é necessário ter uma conta no portal do cliente.",
+      "codeIntro": "Digite o código de seis dígitos enviado para o endereço de email que recebeu o link do anexo. Se nenhum código chegar em um minuto, abra o link do seu email novamente para solicitar outro.",
+      "emailLabel": "Endereço de email",
+      "codeLabel": "Código do email",
+      "sendCode": "Enviar código de verificação",
+      "submit": "Baixar",
+      "unavailable": "O link do anexo é inválido, expirou ou não está mais disponível.",
+      "codeEmailSubject": "Seu código para baixar o anexo",
+      "codeEmailBody": "Seu código para baixar o anexo é {{code}}. Ele expira em dez minutos. Se você não o solicitou, ignore este email."
+    }
   }
 }

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   origin: 'https://app.example.test' as string | null,
   allowed: true,
   tenantFilter: vi.fn(),
+  delegation: null as null | Record<string, unknown>,
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -20,6 +21,8 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
+  getConnection: vi.fn(async () => ({})),
+  algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
   tenantDb: (_knex: unknown, tenant: string) => ({
     table: (name: string) => {
       mocks.tenantFilter(tenant, name);
@@ -30,9 +33,13 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('../src/actions/paymentActions', () => ({
   getPaymentService: vi.fn(async () => mocks.paymentService),
 }));
-vi.mock('@alga-psa/shared/billingClients/paymentPreferences', () => ({
-  isOfflinePaymentMethod: (m: string | null | undefined) => m === 'check' || m === 'bank_transfer',
-}));
+vi.mock('@alga-psa/shared/billingClients/paymentPreferences', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/shared/billingClients/paymentPreferences')>();
+  return {
+    ...actual,
+    isOfflinePaymentMethod: (m: string | null | undefined) => m === 'check' || m === 'bank_transfer',
+  };
+});
 vi.mock('@alga-psa/tenancy/lib/tenantPortalUrl', () => ({
   getTenantPortalBaseUrl: vi.fn(async () => mocks.origin),
   buildTenantPortalUrl: vi.fn(),
@@ -56,6 +63,7 @@ describe('getInvoicePaymentLinkAction', () => {
     mocks.invoice = { ...openInvoice };
     mocks.origin = 'https://app.example.test';
     mocks.allowed = true;
+    mocks.delegation = null;
     mocks.tenantFilter.mockClear();
     mocks.paymentService = {
       hasEnabledProvider: vi.fn(async () => true),
@@ -115,5 +123,15 @@ describe('getInvoicePaymentLinkAction', () => {
   it('returns not-found for an invoice outside the tenant', async () => {
     mocks.invoice = undefined;
     expect(await getInvoicePaymentLinkAction('other')).toMatchObject({ reason: 'invoice-not-found' });
+  });
+
+  it('refuses a direct link and never builds a session when the invoice is delegated to AlgaPay', async () => {
+    mocks.delegation = { delegation_id: 'del-1' };
+    const getPaymentSettings = vi.fn();
+    mocks.paymentService = { hasEnabledProvider: vi.fn(async () => true), getPaymentSettings };
+    const result: any = await getInvoicePaymentLinkAction('inv-1');
+    expect(result.url).toBeUndefined();
+    expect(result.reason).toBe('online-payments-off');
+    expect(getPaymentSettings).not.toHaveBeenCalled();
   });
 });

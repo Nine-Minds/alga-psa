@@ -1,5 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { spreadsheetKey as normalizeKey } from '../csv/values';
 import { streamSpreadsheet, parseXlsxSheets, type ParsedSheet, type StreamingSheet, type ParsedWorksheet } from '../csv/index';
 
 /**
@@ -107,6 +108,7 @@ export interface WorkbookFeeds {
 export async function readWorkbookFeeds(
   inputDir: string,
   specs: readonly WorkbookFeedSpec[],
+  ignored: readonly string[] = [],
 ): Promise<WorkbookFeeds> {
   const feedNames = new Set(specs.map((spec) => spec.feed.toLowerCase()));
   const entries = await readdir(inputDir, { withFileTypes: true });
@@ -120,6 +122,8 @@ export async function readWorkbookFeeds(
   }
   const workbook = workbooks[0];
   let unclaimed = await parseXlsxSheets(join(inputDir, workbook));
+  specs = specs.filter(spec => !ignored.includes(spec.feed));
+  unclaimed = unclaimed.filter(sheet => !ignored.some(feed => sheetFeedKey(sheet.name) === normalizeKey(feed)));
   const claim = (spec: WorkbookFeedSpec, sheet: ParsedWorksheet) => {
     found.set(spec.feed, { label: `${workbook} [${sheet.name}]`, ...canonicalizeSheet(sheet, spec.columns) });
     unclaimed = unclaimed.filter((candidate) => candidate !== sheet);
@@ -199,8 +203,9 @@ export function parseODataJson(
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
-  } catch (error) {
-    throw new Error(`MSP Manager feed ${path} is not valid JSON: ${(error as Error).message}`);
+  } catch {
+    // SyntaxError can quote the input, including confidential rates.
+    throw new Error(`MSP Manager feed ${basename(path)} is not valid JSON.`);
   }
   const value = Array.isArray(parsed)
     ? parsed
@@ -263,10 +268,6 @@ function canonicalizeSheet(sheet: { headers: string[]; rows: Iterable<Record<str
 
 function canonicalColumnLookup(expectedColumns: readonly string[]): Map<string, string> {
   return new Map(expectedColumns.map((column) => [normalizeKey(column), column]));
-}
-
-function normalizeKey(key: string): string {
-  return key.trim().toLowerCase().replace(/[\s_-]+/g, '');
 }
 
 function cellText(value: unknown): string {

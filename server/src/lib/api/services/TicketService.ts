@@ -165,7 +165,7 @@ import { renderTicketDescriptionHtml, renderTicketRichTextHtml } from './ticketR
 import { getClientLogoUrl, getContactAvatarUrl, getUserAvatarUrl } from '@alga-psa/formatting/avatarUtils';
 import { aggregateReactions } from '@alga-psa/types';
 import { StorageService } from '@alga-psa/storage/StorageService';
-import { generatePreviewsForDocument } from '@alga-psa/documents/lib/documentPreviewGenerator';
+import { loadDocumentVariant, type DocumentVariant } from './documents/documentVariant';
 import { attachDocument } from './documents/attachDocument';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -446,7 +446,7 @@ export interface BundleView {
   settings: { mode: BundleMode; reopen_on_child_reply: boolean } | null;
 }
 
-export type TicketDocumentVariant = 'thumbnail' | 'preview';
+export type TicketDocumentVariant = DocumentVariant;
 
 // Same job the web composer arms; publishScheduledCommentHandler flips the row
 // to 'published' and dispatches the withheld TICKET_COMMENT_ADDED event.
@@ -476,11 +476,6 @@ function resolveScheduledCommentPublication(
     ]);
   }
   return { publishAt, timeZone: data.scheduled_publish_tz };
-}
-
-function isPreviewableMime(mimeType: string | null | undefined): boolean {
-  const mime = (mimeType ?? '').toLowerCase();
-  return mime.startsWith('image/') || mime === 'application/pdf' || mime.startsWith('video/');
 }
 
 /**
@@ -1698,30 +1693,7 @@ export class TicketService extends BaseService<ITicket> {
       throw new NotFoundError('Document not found');
     }
 
-    const column = variant === 'thumbnail' ? 'thumbnail_file_id' : 'preview_file_id';
-    let fileId = doc[column] ?? null;
-
-    if (!fileId && !doc.preview_generated_at && isPreviewableMime(doc.mime_type)) {
-      // Lazy backfill for documents that predate previews: inline because this response needs the
-      // image. Reads from storage; the request never holds the original in memory.
-      try {
-        const generated = await generatePreviewsForDocument(doc.document_id);
-        fileId = generated[column] ?? null;
-      } catch (error) {
-        console.error(`[TicketService] Preview backfill failed for document ${doc.document_id}:`, error);
-      }
-    }
-
-    if (!fileId) {
-      throw new NotFoundError(`Document ${variant} not available`);
-    }
-
-    const result = await StorageService.downloadFile(fileId);
-    return {
-      buffer: result.buffer,
-      fileId,
-      mimeType: result.metadata.mime_type ?? null,
-    };
+    return loadDocumentVariant(doc, variant);
   }
 
   async deleteTicketDocument(
@@ -1801,7 +1773,7 @@ export class TicketService extends BaseService<ITicket> {
     ticketId: string,
     data: CreateTicketMaterialData,
     context: ServiceContext,
-  ): Promise<ITicketMaterial> {
+  ): Promise<ITicketMaterial & { warnings?: string[] }> {
     const { knex } = await this.getKnex();
     this.assertValidTicketId(ticketId);
 
@@ -1809,6 +1781,9 @@ export class TicketService extends BaseService<ITicket> {
     // full parity with the MSP UI: stock consumption for tracked products, serialized
     // unit delivery + asset creation, and the negative-stock guard.
     let created: { ticket_material_id?: string };
+    // Asset-link refusals of a delivered serialized unit are recorded by an after-commit hook. addMaterial opens its
+    // own transaction on this bare knex and flushes the hooks before it resolves, so the array is complete below.
+    const assetWarnings: string[] = [];
     try {
       created = (await addMaterial(
         knex,
@@ -1828,6 +1803,7 @@ export class TicketService extends BaseService<ITicket> {
           asset_ownership: data.asset_ownership ?? null,
         },
         context.userId ?? null,
+        { assetWarnings },
       )) as { ticket_material_id?: string };
     } catch (error) {
       const name = (error as Error)?.name;
@@ -1860,7 +1836,7 @@ export class TicketService extends BaseService<ITicket> {
       throw new Error('Created material could not be loaded');
     }
 
-    return material;
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   }
 
   private async getDocumentById(documentId: string, context: ServiceContext): Promise<IDocument | null> {

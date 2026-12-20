@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -19,7 +19,8 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DEFAULT_SENDER_SELECTION } from '@alga-psa/email/senderSelection';
 import { listSelectableSenders } from '@alga-psa/email/senderActions';
 import type { IQuoteDocumentTemplate } from '@alga-psa/types';
-import { QuoteDecisionLine, emailLinkDecisionForActivity } from './QuoteDecisionLine';
+import { QuoteDecisionLine, signedDecisionForActivity } from './QuoteDecisionLine';
+import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
 import { approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuoteRevision, deleteQuote, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, listQuoteVersions, markQuoteAccepted, renderQuotePreview, requestQuoteApprovalChanges, resendQuote, saveQuoteAsTemplate, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { PreviewSheetFrame } from '../../invoice-designer/preview/PreviewSheetFrame';
@@ -94,7 +95,7 @@ function renderAvailabilityChip(
       ? 'bg-red-100 text-red-800'
       : availability.reorder_point != null && onHand <= availability.reorder_point
         ? 'bg-amber-100 text-amber-800'
-        : 'bg-gray-100 text-gray-700';
+        : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]';
   return (
     <div className={`mt-2 inline-flex rounded-full px-2 py-1 text-xs font-medium ${tone}`}>
       {t('quoteDetail.availability.onHand', { defaultValue: 'On hand: {{count}}', count: onHand })}
@@ -986,8 +987,8 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <LoadingIndicator
             className="py-12 text-muted-foreground"
             layout="stacked"
@@ -995,15 +996,15 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
             text={t('quoteDetail.loading', { defaultValue: 'Loading quote details...' })}
             textClassName="text-muted-foreground"
           />
-        </Box>
+        </div>
       </Card>
     );
   }
 
   if (error || !quote) {
     return (
-      <Card size="2">
-        <Box p="4" className="space-y-4">
+      <Card>
+        <div className="p-4 space-y-4">
           <Button id="quote-detail-back-error" variant="soft" size="sm" onClick={onBack} className="gap-2">
             <ArrowLeft className="h-4 w-4" />
             {t('quoteDetail.actions.back', { defaultValue: 'Back' })}
@@ -1012,7 +1013,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
             <AlertTitle>{t('quoteDetail.title', { defaultValue: 'Quote Detail' })}</AlertTitle>
             <AlertDescription>{error || t('quoteDetail.errors.notFound', { defaultValue: 'Quote not found' })}</AlertDescription>
           </Alert>
-        </Box>
+        </div>
       </Card>
     );
   }
@@ -1023,8 +1024,8 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
     formatCurrency((Number(minorUnits) || 0) / 100, quote.currency_code || 'USD');
 
   return (
-    <Card size="2">
-      <Box p="4" className="space-y-6">
+    <Card>
+      <div className="p-4 space-y-6">
         <Button id="quote-detail-back" variant="soft" size="sm" onClick={onBack} className="gap-2">
           <ArrowLeft className="h-4 w-4" />
           {t('quoteDetail.actions.back', { defaultValue: 'Back' })}
@@ -1072,6 +1073,8 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
             <AlertDescription>{notice}</AlertDescription>
           </Alert>
         ) : null}
+
+        {quote.external_source ? <QuoteExternalSourceLine source={quote.external_source} /> : null}
 
         {quote.converted_contract_id || quote.converted_invoice_id || convertedSo ? (
           <section className="flex flex-wrap gap-2 rounded-lg border border-border p-4">
@@ -1347,7 +1350,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
                   <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
                     <div className="font-medium text-foreground">
                       {(() => {
-                        const linked = emailLinkDecisionForActivity(quote.decisions, activity);
+                        const linked = signedDecisionForActivity(quote.decisions, activity);
                         if (linked) return <QuoteDecisionLine decision={linked} />;
                         if (activity.activity_type === 'viewed_via_email_link') {
                           const recipient = viewedViaEmailLinkRecipient(activity.metadata);
@@ -1375,7 +1378,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
             <p className="text-sm text-muted-foreground">{t('quoteDetail.empty.activity', { defaultValue: 'No quote activity recorded yet.' })}</p>
           )}
         </section>
-      </Box>
+      </div>
       <Dialog
         id="quote-conversion-preview"
         isOpen={isConversionDialogOpen}

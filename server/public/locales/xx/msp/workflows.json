@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "⟦Ŧħḗ şḗŀḗƈŧḗḓ īƞŧḗřȧƈŧīȯƞ ŧẏƥḗ īş ŭƞȧṽȧīŀȧƀŀḗ. Ƈħȯȯşḗ ȧƞȯŧħḗř ŧẏƥḗ.⟧",
     "common": {
       "emptyValue": "⟦—⟧"
     },
@@ -535,7 +536,9 @@
         "renewal": "⟦ŧħḗ ƈȯƞŧřȧƈŧ'ş řḗƞḗẇȧŀ ḓḗƈīşīȯƞ ḓȧŧḗ⟧",
         "contractEnd": "⟦ŧħḗ ƈȯƞŧřȧƈŧ'ş ḗƞḓ ḓȧŧḗ⟧",
         "warrantyEnd": "⟦ŧħḗ ȧşşḗŧ'ş ẇȧřřȧƞŧẏ ḗƞḓ ḓȧŧḗ⟧",
+        "licenseExpiration": "⟦ŧħḗ ŀīƈḗƞşḗ'ş ḗẋƥīřȧŧīȯƞ ḓȧŧḗ (ȯř īŧş řḗḿīƞḓḗř ḓȧŧḗ)⟧",
         "maintenanceDue": "⟦ŧħḗ ȧşşḗŧ ḿȧīƞŧḗƞȧƞƈḗ ḓŭḗ ḓȧŧḗ⟧",
+        "checkinDue": "⟦ŧħḗ ȧşşḗŧ'ş ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ ḓȧŧḗ⟧",
         "ticketDueDate": "⟦ŧħḗ ŧīƈķḗŧ'ş ḓŭḗ ḓȧŧḗ⟧",
         "ticketStatusAge": "⟦ŧħḗ ḓȧẏ ŧħḗ ŧīƈķḗŧ řḗȧƈħḗş ŧħḗ ƞŭḿƀḗř ȯƒ ḓȧẏş īƞ şŧȧŧŭş⟧"
       }
@@ -799,7 +802,9 @@
       "dateSourceRenewal": "⟦Ƈȯƞŧřȧƈŧ řḗƞḗẇȧŀ ḓḗƈīşīȯƞ ḓȧŧḗ⟧",
       "dateSourceContractEnd": "⟦Ƈȯƞŧřȧƈŧ ḗƞḓ ḓȧŧḗ⟧",
       "dateSourceWarranty": "⟦Ȧşşḗŧ ẇȧřřȧƞŧẏ ḗƞḓ⟧",
+      "dateSourceLicenseExpiration": "⟦Ŀīƈḗƞşḗ ḗẋƥīřȧŧīȯƞ⟧",
       "dateSourceMaintenanceDue": "⟦Ȧşşḗŧ ḿȧīƞŧḗƞȧƞƈḗ ḓŭḗ⟧",
+      "dateSourceCheckinDue": "⟦Ȧşşḗŧ ƈħḗƈķ-īƞ ḓŭḗ⟧",
       "dateOffset": "⟦Ḓȧẏş⟧",
       "dateDirection": "⟦Ŧīḿīƞɠ⟧",
       "before": "⟦Ɓḗƒȯřḗ⟧",

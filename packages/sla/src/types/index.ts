@@ -499,12 +499,20 @@ export interface IBoardEscalationConfig {
  * Filters for SLA reporting queries.
  */
 export interface ISlaReportingFilters {
+  timeZone?: string;
   /** Start date for the reporting period */
   dateFrom?: string;
   /** End date for the reporting period */
   dateTo?: string;
   /** Filter by specific board */
   boardId?: string;
+  /**
+   * Restrict to a set of boards. Separate from `boardId` because the caller is
+   * a visibility rule rather than a chosen filter: the client portal may only
+   * report on the boards a contact's visibility group exposes. An empty array
+   * means "no board is visible" and matches nothing.
+   */
+  boardIds?: string[];
   /** Filter by specific client/company */
   clientId?: string;
   /** Filter by specific priority */

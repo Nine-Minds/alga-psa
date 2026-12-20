@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Button } from '@radix-ui/themes';
+import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition, IService, IServiceCategory } from '@alga-psa/types';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -116,17 +116,17 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
                         <>
                             <Button
                                 id={`save-service-${record.service_id}`}
-                                variant="ghost" 
-                                size="1" 
+                                variant="ghost"
+                                size="xs"
                                 onClick={() => handleSaveEdit(record)}
                                 className="hover:bg-[rgb(var(--color-primary-50))]"
                             >
                                 <Check className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
                             </Button>
-                            <Button 
+                            <Button
                                 id={`cancel-edit-service-${record.service_id}`}
-                                variant="ghost" 
-                                size="1" 
+                                variant="ghost"
+                                size="xs"
                                 onClick={handleCancelEdit}
                                 className="hover:bg-[rgb(var(--color-accent-50))]"
                             >
@@ -135,19 +135,19 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
                         </>
                     ) : (
                         <>
-                            <Button 
+                            <Button
                                 id={`edit-service-${record.service_id}`}
-                                variant="ghost" 
-                                size="1" 
+                                variant="ghost"
+                                size="xs"
                                 onClick={() => handleStartEdit(record)}
                                 className="hover:bg-[rgb(var(--color-border-100))]"
                             >
                                 <Pencil className="h-4 w-4 text-[rgb(var(--color-text-600))]" />
                             </Button>
-                            <Button 
+                            <Button
                                 id={`delete-service-${record.service_id}`}
-                                variant="ghost" 
-                                size="1" 
+                                variant="ghost"
+                                size="xs"
                                 onClick={() => {
                                   setServiceToDelete(value!);
                                   setShowDeleteDialog(true);
@@ -169,10 +169,10 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
                 <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
                     {t('serviceCatalog.title', { defaultValue: 'Service Catalog' })}
                 </h3>
-                <Button 
+                <Button
                     id="add-new-service-button"
-                    onClick={onAdd} 
-                    size="2"
+                    onClick={onAdd}
+                    size="sm"
                     className="bg-[rgb(var(--color-primary-500))] hover:bg-[rgb(var(--color-primary-600))]"
                 >
                     {t('serviceCatalog.addNewService', { defaultValue: 'Add New Service' })}

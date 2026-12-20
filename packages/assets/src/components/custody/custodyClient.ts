@@ -16,7 +16,15 @@ import { useAssetCrossFeature } from '../../context/AssetCrossFeatureContext';
 
 export type CustodyOutcome<T> =
   | { ok: true; data: T }
-  | { ok: false; message: string; denied: boolean; messageKey?: string; messageParams?: Record<string, unknown> };
+  | {
+      ok: false;
+      message: string;
+      denied: boolean;
+      code?: string;
+      details?: Record<string, unknown>;
+      messageKey?: string;
+      messageParams?: Record<string, unknown>;
+    };
 
 /** A structured payload (JSON) must never reach the user; callers fall back to a translated generic message. */
 export function looksLikeRawPayload(message: string | undefined | null): boolean {
@@ -33,7 +41,7 @@ export function custodyOutcome<T>(result: unknown): CustodyOutcome<T> {
   const r = result as {
     success?: boolean;
     data?: T;
-    error?: { message?: string; messageKey?: string; messageParams?: Record<string, unknown> };
+    error?: { code?: string; message?: string; details?: Record<string, unknown>; messageKey?: string; messageParams?: Record<string, unknown> };
   } | null;
   if (r && r.success === true) return { ok: true, data: r.data as T };
   const raw = r?.error?.message;
@@ -44,6 +52,8 @@ export function custodyOutcome<T>(result: unknown): CustodyOutcome<T> {
     ok: false,
     message: raw,
     denied: false,
+    ...(r?.error?.code ? { code: r.error.code } : {}),
+    ...(r?.error?.details ? { details: r.error.details } : {}),
     ...(r?.error?.messageKey ? { messageKey: r.error.messageKey, messageParams: r.error.messageParams } : {}),
   };
 }

@@ -2,6 +2,8 @@ import { AMP_WORKSPACE_TABLES, workspaceFields } from './workspace';
 import { AMP_TABLE_COLUMNS, AMP_ALLOWLISTED_TABLES, type AmpTable } from './tables';
 
 const COLUMN_TYPES: Record<string, string> = {
+  billable: 'INTEGER',
+  duration_minutes: 'INTEGER',
   is_internal: 'INTEGER',
   is_active: 'INTEGER',
   is_preferred: 'INTEGER',
@@ -12,6 +14,10 @@ const COLUMN_TYPES: Record<string, string> = {
   unit_cost_minor: 'INTEGER',
   rate_minor: 'INTEGER',
   lead_time_days: 'INTEGER',
+  seats: 'INTEGER',
+  quantity_on_hand: 'INTEGER',
+  purchase_cost_minor: 'INTEGER',
+  reassignable: 'INTEGER',
   size: 'INTEGER',
 };
 
@@ -45,6 +51,8 @@ const NOT_NULL_COLUMNS: Record<AmpTable, readonly string[]> = {
     'body',
   ],
   assets: ['package_record_id', 'source_record_id', 'external_identifier_namespace', 'name'],
+  contracts: ['package_record_id', 'source_record_id', 'external_identifier_namespace', 'organization_package_record_id', 'name'],
+  time_entries: ['package_record_id', 'source_record_id', 'external_identifier_namespace', 'ticket_package_record_id', 'starts_at'],
   products: ['package_record_id', 'source_record_id', 'external_identifier_namespace', 'name'],
   catalog_prices: ['package_record_id', 'source_record_id', 'external_identifier_namespace'],
   vendor_products: [
@@ -61,6 +69,17 @@ const NOT_NULL_COLUMNS: Record<AmpTable, readonly string[]> = {
     'item_package_record_id',
     'holder_kind',
     'checked_out_at',
+  ],
+  licenses: ['package_record_id', 'source_record_id', 'external_identifier_namespace', 'name'],
+  stock_locations: ['package_record_id', 'source_record_id', 'external_identifier_namespace', 'name'],
+  product_stock: [
+    'package_record_id',
+    'source_record_id',
+    'external_identifier_namespace',
+    'product_package_record_id',
+    'stock_location_package_record_id',
+    'stock_role',
+    'quantity_on_hand',
   ],
   external_identifiers: [
     'package_record_id',

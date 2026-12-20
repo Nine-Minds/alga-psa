@@ -110,7 +110,7 @@ const readModel = (name = 'Patch servers') => ({
   ],
   statusesByPhase: {},
   tasks: [{ taskId: TASK_ID, taskName: name, phaseId: 'ph1', statusMappingId: 'm1', dueDate: null, wbsCode: '1.1', orderKey: 'a',
-    taskCreatedAt: '2026-09-01T08:00:00.000Z', taskUpdatedAt: '2026-10-01T10:00:00.000Z', reference: { revision: 1, assigneeName: 'QA Tester', assignedToMe: false } }],
+    taskCreatedAt: '2026-09-01T08:00:00.000Z', taskUpdatedAt: '2026-10-01T10:00:00.000Z', reference: { revision: 1, isAssigned: true, assigneeName: 'QA Tester', assignedToMe: false } }],
   redactedFields: [], hiddenTaskFields: [],
 });
 

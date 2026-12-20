@@ -365,6 +365,7 @@
     "updatedAtBy": "Bijgewerkt {{time}} door {{name}}",
     "byName": "door {{name}}",
     "openInNewTab": "Openen in nieuw tabblad",
+    "openFullTicketInNewTab": "Volledig ticket openen in nieuw tabblad",
     "actions": "Acties",
     "linkedAssets": "Gekoppelde apparaten",
     "assetName": "Naam",
@@ -627,6 +628,14 @@
       "attachments_other": "{{count}} bijlagen",
       "show": "Originele e-mail tonen",
       "hide": "Originele e-mail verbergen"
+    },
+    "timeLog": {
+      "logTime": "Tijd registreren",
+      "remove": "Geen tijd registreren",
+      "fromStopwatch": "Van de stopwatch. Plaatsen stopt deze.",
+      "fromTicketView": "Tijd op dit ticket. Pas deze zo nodig aan.",
+      "chip": "Tijd geregistreerd bij deze reactie",
+      "unavailableScheduled": "Bij een geplande reactie kan geen tijd worden geregistreerd"
     }
   },
   "responseState": {
@@ -651,6 +660,7 @@
     "clientPortal": "Aangemaakt via Klantenportaal",
     "inboundEmail": "Aangemaakt via inkomende e-mail",
     "api": "Aangemaakt via API",
+    "import": "Aangemaakt via import",
     "other": "Aangemaakt via andere bron",
     "recurring": "Aangemaakt door terugkerend schema"
   },
@@ -2120,7 +2130,8 @@
       "hr": "uur",
       "hrs": "uur",
       "min": "min"
-    }
+    },
+    "fromComment": "Uit reactie"
   },
   "liveUpdates": {
     "editing": {
@@ -2433,7 +2444,9 @@
       "useContactLocation": "Locatie van contactpersoon gebruiken",
       "remote": "Op afstand",
       "acrossEntries_few": "over {{count}} registraties",
-      "acrossEntries_many": "over {{count}} registraties"
+      "acrossEntries_many": "over {{count}} registraties",
+      "contactPhone": "Telefoon contactpersoon",
+      "clientPhone": "Telefoon klant"
     },
     "timeline": {
       "subtitle": "Reacties, tijd en systeemwijzigingen op één plek",
@@ -2694,6 +2707,7 @@
       "definitionNotFound": "Terugkerend ticket niet gevonden",
       "unknownTitleTokens": "Onbekende titeltoken(s) {{tokens}}. Beschikbare tokens: {{available}}",
       "subcategoryNeedsCategory": "Voor een subcategorie is een categorie vereist",
+      "skipNeedsAssetRule": "Overslaan wanneer geen apparaat voldoet vereist een assetregel; zonder regel zou elke ronde worden overgeslagen.",
       "definitionArchived": "Gearchiveerde terugkerende tickets zijn alleen-lezen",
       "clientAlreadyAdded": "Die klant maakt al deel uit van dit terugkerende ticket",
       "invalidReferences": "{{problems}}"
@@ -2730,7 +2744,8 @@
       "schedule": "Planning",
       "behaviour": "Gedrag",
       "overrides": "Overschrijvingen voor dit schema",
-      "dispatch": "Toewijzing"
+      "dispatch": "Toewijzing",
+      "assets": "Assets"
     },
     "fields": {
       "board": "Bord",
@@ -2764,7 +2779,9 @@
       "empty": "Er is nog niets gegenereerd.",
       "reasons": {
         "clientInactive": "De klant was inactief",
-        "previousOpen": "Ticket {{number}} van de vorige keer staat nog open"
+        "previousOpen": "Ticket {{number}} van de vorige keer staat nog open",
+        "noMatchingAssets": "Geen apparaat voldeed aan de assetregel van deze klant",
+        "invalidAssetRule": "De assetregel kon niet worden gelezen; bewerk de assets van de planning: {{detail}}"
       },
       "status": {
         "created": "Aangemaakt",
@@ -2953,6 +2970,61 @@
     },
     "overridesSection": {
       "intro": "Laat een groep uit om de sjabloon te gebruiken. Elke klant kan deze opnieuw overschrijven."
+    },
+    "assetRule": {
+      "intro": "De eigen assetlijst van elke klant wordt altijd gekoppeld. Een regel voegt de apparaten toe die eraan voldoen, bepaald voor die klant op het moment dat het ticket wordt aangemaakt — bijvoorbeeld de apparaten met openstaande updates, voor een maandelijks patchbeoordelingsticket. Inactieve of afgevoerde apparaten voldoen nooit.",
+      "enable": "Assets koppelen via een regel",
+      "enableHelp": "Zonder ingeschakelde voorwaarde wordt elk in gebruik zijnd apparaat van de klant gekoppeld (maximaal 500).",
+      "allMustHold": "Elke voorwaarde die u inschakelt moet gelden voordat een apparaat wordt gekoppeld. Een apparaat dat niets meldt voor een voorwaarde voldoet daar nooit aan.",
+      "skipWhenNone": "Sla de ronde over wanneer geen apparaat voldoet",
+      "skipWhenNoneHelp": "De ronde wordt met reden als overgeslagen vastgelegd in plaats van een ticket aan te maken. De regel beslist: een ronde wordt overgeslagen wanneer de regel niets vindt, ook bij een klant van wie de eigen assetlijst niet leeg is.",
+      "antivirusHelp": "Hoofdletters doen er niet toe. AlgaPSA slaat {{known}} op, maar meldt een leverancier een eigen term, dan wordt die opgeslagen zoals hij binnenkwam.",
+      "conditions": {
+        "pendingPatches": "Openstaande patches, minstens",
+        "notSeenForDays": "Langer dan (dagen) niet gezien door de RMM",
+        "lastRebootOlderThanDays": "Laatste herstart ouder dan (dagen)",
+        "warrantyEndsWithinDays": "Garantie eindigt binnen (dagen)",
+        "diskUtilization": "Schijfgebruik, minstens (%)",
+        "failedPatches": "Mislukte patches",
+        "agentStatus": "Status van de RMM-agent",
+        "antivirusStatus": "Antivirusstatus is",
+        "assetTypes": "Alleen deze assettypen",
+        "rmmManaged": "Alleen apparaten met een RMM-agent"
+      },
+      "failedPatches": {
+        "some": "Meldt mislukte patches",
+        "none": "Meldt nul mislukte patches"
+      },
+      "rmmManaged": {
+        "managed": "Alleen via RMM beheerde apparaten",
+        "unmanaged": "Alleen apparaten zonder RMM-agent"
+      },
+      "preview": {
+        "heading": "Apparaten die nu aan de assetregel voldoen",
+        "note": "Wordt voor elke klant opnieuw bepaald wanneer diens ticket wordt aangemaakt, dus wat dan wordt gekoppeld kan afwijken. U ziet alleen apparaten die u mag lezen.",
+        "loading": "Overeenkomende apparaten tellen…",
+        "count": "Apparaten die nu voldoen: {{total}}",
+        "countTruncated": "Apparaten die nu voldoen: ten minste {{total}}, en er voldoen er meer dan dit voorbeeld toont",
+        "everyClientNote": "Geteld over alle klanten, niet alleen de klanten op deze planning. De sectie Klanten geeft het aantal voor elke klant waarvoor de planning loopt.",
+        "none": "Nu voldoet geen enkel apparaat"
+      },
+      "summary": {
+        "pendingPatches": "openstaande patches: {{value}}",
+        "failedPatches": "mislukte patches: {{value}}",
+        "agentStatus": "agentstatus: {{status}}",
+        "lastSeen": "laatst gezien: {{date}}",
+        "lastReboot": "laatste herstart: {{date}}",
+        "warrantyEnds": "garantie eindigt: {{date}}",
+        "diskUse": "schijfgebruik: {{percent}}%",
+        "antivirusStatus": "antivirusstatus: {{status}}"
+      },
+      "comment": {
+        "heading": "Apparaten die voldoen aan de assetregel van deze planning: {{total}}",
+        "moreLines": "en nog {{total}} gekoppeld aan dit ticket",
+        "notLinked": "Voldoen maar niet gekoppeld, omdat de eigen assetlijst van de klant de {{cap}} koppelingen van dit ticket al vult: {{total}}",
+        "moreNotLinked": "en nog {{total}} niet gekoppeld",
+        "truncated": "Er voldeden meer apparaten dan één ticket kan koppelen ({{cap}}); beperk de regel als de rest ook werk nodig heeft."
+      }
     }
   },
   "stopwatch": {
@@ -3596,5 +3668,22 @@
     "loading": "Categorieën laden...",
     "loadError": "Categorieën konden niet worden geladen. Probeer het opnieuw.",
     "retry": "Opnieuw proberen"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Bijlagen:",
+    "providerLimit": "Sommige bestanden konden niet worden bijgevoegd vanwege de limieten van de e-mailprovider. Download ze binnen een uur door het e-mailadres te verifiëren dat dit bericht heeft ontvangen. U hebt geen account voor het klantenportaal nodig.",
+    "downloadPreamble": "Download de bijlagen binnen een uur (verifieer het e-mailadres van de ontvanger; u hebt geen account voor het klantenportaal nodig):",
+    "download": {
+      "title": "Bijlage downloaden",
+      "verifyIntro": "Verifieer uw e-mailadres om deze bijlage te downloaden. U hebt geen account voor het klantenportaal nodig.",
+      "codeIntro": "Voer de zescijferige code in die is verzonden naar het e-mailadres dat de link naar de bijlage heeft ontvangen. Als er binnen een minuut geen code aankomt, opent u de link in uw e-mail opnieuw om een nieuwe code aan te vragen.",
+      "emailLabel": "E-mailadres",
+      "codeLabel": "Code uit de e-mail",
+      "sendCode": "Verificatiecode verzenden",
+      "submit": "Downloaden",
+      "unavailable": "De link naar de bijlage is ongeldig, verlopen of niet langer beschikbaar.",
+      "codeEmailSubject": "Uw code om de bijlage te downloaden",
+      "codeEmailBody": "Uw code om de bijlage te downloaden is {{code}}. De code verloopt over tien minuten. Als u deze niet hebt aangevraagd, kunt u deze e-mail negeren."
+    }
   }
 }

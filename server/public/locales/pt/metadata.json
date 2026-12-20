@@ -6,6 +6,9 @@
     "devices": {
       "title": "Meus dispositivos"
     },
+    "equipment": {
+      "title": "Meus equipamentos"
+    },
     "documents": {
       "title": "Documentos"
     },
@@ -50,6 +53,9 @@
           "title": "Configuração do cartão"
         }
       }
+    },
+    "checkouts": {
+      "title": "Empréstimos"
     },
     "clientSettings": {
       "description": "Gerencie as configurações da sua empresa",
@@ -99,6 +105,20 @@
     "layout": {
       "titleTemplate": "%s | Portal do cliente",
       "defaultTitle": "Painel | Portal do cliente"
+    },
+    "reports": {
+      "title": "Relatórios",
+      "description": "Relatórios que seu provedor disponibilizou para você",
+      "warranty": {
+        "title": "Vencimento da garantia"
+      },
+      "audits": {
+        "title": "Auditorias no local",
+        "detailTitle": "Auditoria no local"
+      },
+      "serviceSummary": {
+        "title": "Resumo de serviço"
+      }
     }
   },
   "msp": {
@@ -194,6 +214,9 @@
       "title": "Inventário",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valor do estoque"
       }
     },
     "jobs": {
@@ -402,6 +425,13 @@
       "audits": {
         "title": "Auditorias de locais",
         "detailTitle": "Auditoria de local"
+      },
+      "licenses": {
+        "title": "Licenças",
+        "detailTitle": "Licença"
+      },
+      "checkouts": {
+        "title": "Entregas"
       }
     },
     "createContact": {

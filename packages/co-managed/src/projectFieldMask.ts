@@ -54,7 +54,7 @@ export type CoManagedColumnSpec = Readonly<Record<string, readonly string[]>>;
 export const CO_MANAGED_PROJECT_COLUMNS: CoManagedColumnSpec = {
   project_number: [], wbs_code: [], is_inactive: [], start_date: [], end_date: [], created_at: [], updated_at: [],
   budgeted_hours: [], client_portal_config: [], service_id: [], billing_profile_id: [],
-  status: [], status_name: ['status'], is_closed: ['status'],
+  status: [], status_name: ['status'], is_closed: ['status'], completion_timestamps: ['status'],
   client_id: [], client_name: [...CO_MANAGED_ORGANIZATION_NAME_ALIASES, 'client_id'],
   contact_name_id: [], contact_name: ['contact_name_id'],
   assigned_to: CO_MANAGED_ASSIGNEE_NAME_ALIASES, manager_name: [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to'],

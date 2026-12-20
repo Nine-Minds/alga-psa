@@ -245,6 +245,27 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
         t('assetAudits.columns.unexpected', { defaultValue: 'Unexpected' }),
         'warning',
       ),
+      // Which runs the client can see in their portal. Blank rather than "No",
+      // so the column reads as a list of what was published. Sized like the
+      // count columns: the table hides a column it cannot fit rather than
+      // scrolling, so a wide one here would cost "Completed" its place.
+      {
+        title: t('assetAudits.columns.portalShared', { defaultValue: 'Shared' }),
+        dataIndex: 'portal_shared_at',
+        width: '92px',
+        minWidth: '64px',
+        render: (value: unknown) =>
+          value ? (
+            <BentoChip
+              tone="success"
+              title={t('assetAudits.portalShare.shared', { defaultValue: 'Shared to portal' })}
+            >
+              {t('assetAudits.portalShare.listShared', { defaultValue: 'Yes' })}
+            </BentoChip>
+          ) : (
+            <span className="text-[rgb(var(--color-text-400))]">—</span>
+          ),
+      },
     ],
     [t, i18n?.language, clientId, id, router, clientDrawer],
   );

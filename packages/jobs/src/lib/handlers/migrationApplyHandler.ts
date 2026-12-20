@@ -4,6 +4,8 @@ import { tenantDb, runWithTenant, getConnection } from '@alga-psa/db';
 import { MigrationDomainApplier } from '../migrations/apply/MigrationDomainApplier';
 import { MigrationPlanner } from '../migrations/apply/MigrationPlanner';
 import { withMigrationApplyLock } from '../migrations/apply/migrationApplyLock';
+import { applyRecordsImport } from '../migrations/recordsImport/apply';
+import { parseRecordsImportProfile } from '../migrations/recordsImport/registry';
 
 export interface MigrationApplyJobData extends Record<string, unknown> {
   tenantId: string;
@@ -22,6 +24,9 @@ export interface MigrationApplyJobData extends Record<string, unknown> {
  * truthful terminal state. Every mutation-outcome-identity write happens
  * inside MigrationDomainApplier's batch transactions; this handler only
  * transitions job state.
+ *
+ * A records import (a CSV import started from a screen) has no plan to check: it
+ * is matched row by row as it is written, in `recordsImport/apply`.
  */
 export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>, options: { signal?: AbortSignal } = {}): Promise<void> {
   const { tenantId, userId, migrationJobId } = job.data;
@@ -38,6 +43,16 @@ export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>, o
   try {
     await runWithTenant(tenantId, async () => {
       const knex = await getConnection(tenantId);
+      const target = await tenantDb(knex, tenantId).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+      const profile = parseRecordsImportProfile(target);
+      if (profile) {
+        if (!job.data.migrationQueuedAt) return;
+        await applyRecordsImport({
+          knex, tenant: tenantId, migrationJobId, userId: target.owner_user_id, profile,
+          runnerJobId: job.data.jobServiceId ?? job.id, queuedAt: job.data.migrationQueuedAt, signal: options.signal,
+        });
+        return;
+      }
       await withMigrationApplyLock(knex, tenantId, migrationJobId, async (knex) => {
         // All work uses the lock-owning session, never the shared pool. Losing
         // ownership also prevents progress, failure and terminal-state writes.

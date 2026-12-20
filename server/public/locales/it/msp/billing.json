@@ -52,7 +52,8 @@
       "serviceTypes": "Tipi di servizio",
       "serviceCategories": "Categorie di servizio",
       "serviceCatalog": "Servizi",
-      "products": "Prodotti"
+      "products": "Prodotti",
+      "payments": "Pagamenti"
     }
   },
   "overview": {
@@ -253,6 +254,7 @@
       "creditUnit": "Credito per unità ({{currencySymbol}})",
       "taxTreatment": "Trattamento fiscale",
       "nonTaxable": "Non imponibile",
+      "accountingSystemTax": "Impostato dal sistema contabile",
       "location": "Sede",
       "clientDefaultLocation": "Predefinito del cliente",
       "billingProfile": "Profilo di fatturazione",
@@ -285,7 +287,8 @@
       "fixedAmount": "Importo fisso"
     },
     "errors": {
-      "serviceRequired": "Assegna un servizio a questo addebito prima di salvare."
+      "serviceRequired": "Assegna un servizio a questo addebito prima di salvare.",
+      "priceRequired": "Questo articolo non ha un prezzo di listino. Inserisci una tariffa prima di salvare."
     }
   },
   "contractLineServices": {
@@ -826,5 +829,409 @@
     "row": "{{client}} — {{contract}} / {{line}}: impostata su {{frequency}}, fattura per ogni periodo {{cycle}}",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: impostata su {{frequency}}, fatturerebbe per ogni periodo {{cycle}}",
     "more": "e altre {{count}}"
+  },
+  "payments": {
+    "header": {
+      "title": "Pagamenti AlgaPay",
+      "description": "Monitora incassi, accrediti, stato di sincronizzazione e conflitti di revisione, e gestisci la tua connessione esercente AlgaPay.",
+      "staffDescription": "Monitora incassi, accrediti, stato di sincronizzazione e conflitti di riconciliazione AlgaPay."
+    },
+    "tabs": {
+      "collections": "Incassi",
+      "payouts": "Accrediti",
+      "reviewQueue": "Coda di revisione",
+      "connection": "Connessione"
+    },
+    "states": {
+      "accessDeniedTitle": "Accesso negato",
+      "accessDeniedDescription": "Non disponi dell'autorizzazione per accedere ai pagamenti AlgaPay."
+    },
+    "status": {
+      "ready": "Pronto",
+      "pendingAuthorization": "Autorizzazione in sospeso",
+      "pendingRequirements": "Requisiti in sospeso",
+      "restricted": "Limitato",
+      "offline": "Non in linea",
+      "disconnected": "Disconnesso"
+    },
+    "verificationState": {
+      "unverified": "Non verificato",
+      "pending": "Verifica in sospeso",
+      "verified": "Verificato",
+      "restricted": "Limitato",
+      "rejected": "Rifiutato"
+    },
+    "badges": {
+      "stale": "Non aggiornato"
+    },
+    "meta": {
+      "lastSync": "Ultima sincronizzazione: {{date}}",
+      "neverSynced": "Non ancora sincronizzato",
+      "revokedAt": "Disconnesso il {{date}}",
+      "supportedCurrencies": "Valute: {{currencies}}"
+    },
+    "actions": {
+      "startOnboarding": "Avvia attivazione ospitata",
+      "connectAlgaPay": "Connetti AlgaPay",
+      "starting": "Avvio attivazione...",
+      "checkStatus": "Verifica stato",
+      "checkTransferStatus": "Verifica stato trasferimento",
+      "restartOnboarding": "Riavvia attivazione",
+      "startNewOnboardingLink": "Genera nuovo link di approvazione",
+      "refreshStatus": "Aggiorna stato",
+      "openMerchantConsole": "Apri console esercente",
+      "disconnect": "Disconnetti",
+      "resumeVerification": "Riprendi verifica",
+      "resolveRequirements": "Riautorizza e risolvi i requisiti",
+      "reauthorize": "Riautorizza connessione",
+      "startWriterRotation": "Avvia trasferimento / rotazione scrittura",
+      "restartTransfer": "Riavvia trasferimento",
+      "reconcileTransfer": "Riconcilia trasferimento",
+      "reconciling": "Riconciliazione in corso..."
+    },
+    "onboarding": {
+      "title": "Connetti AlgaPay",
+      "reconnectTitle": "Connetti AlgaPay",
+      "subtitle": "Esamina ambito, condivisione dei dati e metodi di pagamento prima di avviare l'attivazione ospitata con AlgaPay.",
+      "terms": {
+        "title": "Termini e ambito",
+        "body": "AlgaPay gestisce l'incasso successivo alla fatturazione mentre AlgaPSA resta l'unico emittente delle fatture. Non sono richieste chiavi del processore né un URL pubblico dell'appliance. L'adesione è facoltativa e senza pubblicazione retroattiva delle fatture."
+      },
+      "dataSharing": {
+        "title": "Condivisione dei dati",
+        "body": "Per impostazione predefinita viene condiviso solo il riepilogo minimo della fattura. I dati di contatto e le descrizioni sono configurati separatamente, il trasferimento dei PDF richiede consenso esplicito e le righe strutturate non vengono mai condivise."
+      },
+      "methods": {
+        "title": "Metodi di pagamento e commissioni",
+        "body": "Supporta addebito ACH online e pagamenti con carta. Le tariffe specifiche dell'esercente e le valute supportate vengono caricate da AlgaPay dopo l'approvazione della connessione."
+      }
+    },
+    "approval": {
+      "onboardingTitle": "Completa l'attivazione ospitata in AlgaPay",
+      "reauthorizeTitle": "Completa l'autorizzazione in AlgaPay",
+      "transferTitle": "Approva il trasferimento di installazione in AlgaPay",
+      "description": "Apri il link di approvazione monouso di AlgaPay in una nuova scheda per approvare questa connessione. Questa schermata verifica automaticamente gli aggiornamenti.",
+      "expiresAt": "Il link scade il {{date}}",
+      "openLink": "Apri approvazione AlgaPay"
+    },
+    "pendingAuthorization": {
+      "title": "Attivazione AlgaPay",
+      "awaitingTitle": "In attesa di approvazione dell'esercente",
+      "awaitingBody": "Completa l'approvazione della connessione in AlgaPay, quindi seleziona Verifica stato per completare la configurazione.",
+      "expiredTitle": "Link di attivazione scaduto",
+      "expiredBody": "Il precedente link di approvazione AlgaPay è scaduto prima del completamento dell'autorizzazione. Riavvia l'attivazione per generare un nuovo link monouso.",
+      "abandonedTitle": "Attivazione annullata",
+      "abandonedBody": "La precedente sessione di attivazione è stata abbandonata prima dell'approvazione. Riavvia l'attivazione quando sei pronto a connetterti."
+    },
+    "pendingRequirements": {
+      "title": "Verifica aggiuntiva richiesta",
+      "description": "Completa i requisiti di verifica rimanenti in AlgaPay prima di poter avviare gli incassi reali."
+    },
+    "restricted": {
+      "title": "Account esercente limitato",
+      "description": "I nuovi tentativi di incasso sono sospesi mentre questa connessione esercente rimane limitata."
+    },
+    "offline": {
+      "title": "La connessione AlgaPay non è in linea",
+      "description": "Questa installazione non riesce attualmente a contattare AlgaPay oppure le credenziali devono essere riautorizzate. Funzionalità e commissioni visualizzate non sono aggiornate.",
+      "writerFencedTitle": "Installazione sostituita da un'istanza di scrittura più recente",
+      "writerFencedBody": "Questa installazione è stata isolata perché è attiva un'istanza di scrittura autorizzata più recente per questo esercente. Avvia la rotazione di scrittura e riconcilia i riferimenti esistenti prima di pubblicare nuove richieste."
+    },
+    "transfer": {
+      "awaitingApprovalTitle": "Trasferimento di installazione in attesa di approvazione",
+      "awaitingApprovalBody": "Approva il trasferimento di installazione in AlgaPay, quindi verifica lo stato del trasferimento per procedere alla riconciliazione.",
+      "reconciliationPendingTitle": "Riconciliazione del trasferimento richiesta",
+      "reconciliationPendingBody": "L'approvazione del trasferimento di installazione è completata. Riconcilia le richieste di pagamento esistenti da AlgaPay prima di consentire le scritture in uscita."
+    },
+    "disconnected": {
+      "title": "Connessione AlgaPay",
+      "historyPreserved": "I nuovi tentativi di incasso AlgaPay sono bloccati. Lo storico finanziario, le fatture e le allocazioni esistenti vengono conservati."
+    },
+    "remoteRevoke": {
+      "pendingTitle": "Disconnessione remota in attesa di conferma",
+      "pendingBody": "L'accesso locale è bloccato in attesa che AlgaPay confermi la revoca. La riconnessione resta bloccata fino al completamento della disconnessione.",
+      "reconciliationTitle": "La disconnessione remota richiede riconciliazione",
+      "reconciliationBody": "L'accesso locale è bloccato, ma la revoca remota su AlgaPay non è confermata. La riconnessione resta bloccata fino alla riconciliazione della disconnessione.",
+      "reconciliationGuidance": "Verifica lo stato della connessione nella console esercente AlgaPay come amministratore autorizzato, quindi riprova la verifica.",
+      "cleanupTitle": "Disconnessione confermata — pulizia credenziali in sospeso",
+      "cleanupBody": "AlgaPay ha confermato che questa connessione è revocata. Completa la rimozione delle credenziali locali prima di riconnetterti.",
+      "retryDisconnect": "Riprova disconnessione",
+      "retryVerification": "Riprova verifica",
+      "finishCleanup": "Completa pulizia"
+    },
+    "revokeDetails": {
+      "remote_not_found": "AlgaPay non ha riconosciuto l'identificatore della connessione durante la verifica della disconnessione.",
+      "remote_refused_connection_revoked": "AlgaPay ha rifiutato l'accesso perché la connessione risulta revocata, ma non ha restituito una conferma firmata.",
+      "credentials_missing": "Le credenziali locali sono mancanti, quindi questa installazione non può verificare automaticamente la revoca remota.",
+      "refresh_failed": "Impossibile aggiornare le credenziali memorizzate per confermare la disconnessione con AlgaPay.",
+      "transport_failure": "Impossibile raggiungere AlgaPay durante la conferma della disconnessione.",
+      "malformed_response": "AlgaPay ha restituito una risposta imprevista durante la verifica della disconnessione.",
+      "identity_mismatch": "La risposta di disconnessione remota non corrisponde a questa installazione e all'identità dell'account.",
+      "not_revoked": "AlgaPay non ha confermato uno stato revocato con un timestamp di revoca valido.",
+      "remote_rejected": "AlgaPay ha rifiutato la richiesta di conferma della disconnessione.",
+      "unknown": "Impossibile confermare automaticamente la disconnessione remota. Riconcilia direttamente nella console esercente prima di riprovare."
+    },
+    "degradedReasons": {
+      "stale_writer_generation": "Questa installazione è stata sostituita da un'istanza di scrittura autorizzata più recente.",
+      "credentials_rejected": "AlgaPay ha rifiutato le credenziali memorizzate. Riautorizza la connessione.",
+      "connection_revoked": "Questa connessione è stata revocata su AlgaPay.",
+      "verification_required": "È richiesta una verifica aggiuntiva dell'esercente.",
+      "account_restricted": "L'account esercente è attualmente limitato.",
+      "compliance_hold": "L'account esercente è in fase di verifica di conformità.",
+      "service_unavailable": "AlgaPay è temporaneamente non disponibile.",
+      "network_error": "Impossibile raggiungere AlgaPay tramite la rete."
+    },
+    "requirements": {
+      "bank_account": "Collega un conto bancario di regolamento",
+      "business_verification": "Completa la verifica aziendale",
+      "tax_id": "Verifica i dati di identificazione fiscale",
+      "beneficial_owners": "Conferma i titolari effettivi",
+      "identity_document": "Fornisci la verifica dell'identità",
+      "terms_acceptance": "Accetta i termini esercente aggiornati"
+    },
+    "capabilities": {
+      "title": "Funzionalità abilitate e termini",
+      "achDebit": "Addebito ACH online",
+      "card": "Pagamenti con carta",
+      "autopay": "Pagamento automatico",
+      "delegatedDelivery": "Invio delegato fatture",
+      "pdfTransfer": "Trasferimento PDF fattura",
+      "refunds": "Rimborsi",
+      "enabled": "Abilitato",
+      "disabled": "Disabilitato"
+    },
+    "terms": {
+      "version": "Termini {{version}}",
+      "acceptedAt": "Accettati il {{date}}"
+    },
+    "fees": {
+      "title": "Piano commissioni",
+      "unavailable": "Commissioni non disponibili. Le tariffe appariranno quando AlgaPay pubblicherà un piano commissioni attivo.",
+      "staleNotice": "Visualizzazione dell'ultimo piano commissioni sincronizzato. Aggiorna quando la connessione torna in linea.",
+      "cardLabel": "Elaborazione carta",
+      "cardRateFormat": "{{percentage}} + {{fixed}}",
+      "achDebitLabel": "Addebito ACH",
+      "returnFeeLabel": "Commissione storno",
+      "disputeFeeLabel": "Commissione contestazione",
+      "zeroFeeFormatted": "{{amount}} (nessuna commissione)",
+      "version": "Piano {{version}}",
+      "effectiveAt": "In vigore dal {{date}}"
+    },
+    "merchants": {
+      "title": "Esercente predefinito",
+      "futureOnlyNote": "La modifica dell'esercente predefinito si applica solo agli obblighi futuri. Le fatture delegate esistenti restano vincolate all'esercente e alla connessione originali.",
+      "unnamedMerchant": "Esercente connesso",
+      "defaultBadge": "Predefinito",
+      "selectorAriaLabel": "Seleziona l'esercente AlgaPay predefinito",
+      "saveDefault": "Imposta come esercente predefinito",
+      "status": {
+        "active": "Attivo",
+        "transferring": "In trasferimento",
+        "retired": "Ritirato",
+        "unavailable": "Non disponibile"
+      }
+    },
+    "console": {
+      "independentNote": "La console esercente indipendente utilizza il proprio accesso e controlli dedicati."
+    },
+    "disconnectDialog": {
+      "title": "Disconnettere AlgaPay?",
+      "description": "La disconnessione blocca immediatamente i nuovi tentativi di incasso AlgaPay da questa installazione.",
+      "descriptionNamed": "La disconnessione di {{merchant}} blocca immediatamente i nuovi tentativi di incasso AlgaPay da questa installazione.",
+      "historyPreserved": "Lo storico finanziario, i record delle fatture e le allocazioni esistenti vengono conservati. Eventuali pagamenti in corso restano disponibili per la riconciliazione.",
+      "cancel": "Annulla",
+      "confirm": "Disconnetti AlgaPay",
+      "disconnecting": "Disconnessione in corso..."
+    },
+    "notices": {
+      "refreshed": "Stato della connessione aggiornato.",
+      "staleSnapshot": "L'ultimo aggiornamento non è riuscito. Funzionalità e piano commissioni sincronizzati per ultimi sono contrassegnati come non aggiornati.",
+      "transferReconciled": "Trasferimento di installazione riconciliato. Gli incassi in uscita sono sbloccati.",
+      "disconnectCompleted": "Disconnessione confermata e credenziali locali rimosse.",
+      "defaultMerchantUpdated": "Esercente predefinito aggiornato per gli obblighi futuri."
+    },
+    "errors": {
+      "title": "Impossibile completare l'azione",
+      "generic": "Impossibile completare l'azione AlgaPay. Riprova."
+    },
+    "alerts": {
+      "openReviewQueue": "Apri coda di revisione",
+      "viewPayouts": "Visualizza accrediti",
+      "viewConnection": "Ispeziona connessione",
+      "viewCollections": "Visualizza incassi"
+    },
+    "syncHealth": {
+      "title": "Stato sincronizzazione AlgaPay",
+      "repairRequired": "Riparazione necessaria",
+      "stale": "Sincronizzazione obsoleta",
+      "healthy": "Integro",
+      "notConnected": "Non connesso",
+      "refresh": "Aggiorna",
+      "refreshing": "Aggiornamento...",
+      "lastSync": "Ultima sincronizzazione / verifica",
+      "never": "Mai",
+      "lastPoll": "Verificato:",
+      "outboxQueue": "Coda in uscita",
+      "queued": "in coda",
+      "parked": "parcheggiati",
+      "oldestPending": "Più vecchio in attesa:",
+      "authorityExpiry": "Autorizzazione all'incasso",
+      "expired": "scaduta",
+      "expiringSoon": "in scadenza",
+      "nearestExpiry": "Prossima scadenza:",
+      "stuckConfirmations": "Conferme bloccate",
+      "oldestStuck": "Età massima:",
+      "discrepancies": "Discrepanze",
+      "openReview": "aperte in revisione",
+      "quarantinedEvents": "eventi in quarantena"
+    },
+    "feeLedger": {
+      "title": "Totali separati commissioni AlgaPay",
+      "description": "Commissioni di elaborazione, storno, contestazione e accredito sono registrate separatamente dai crediti lordi delle fatture.",
+      "processing": "Elaborazione:",
+      "return": "Storno:",
+      "dispute": "Contestazione:",
+      "payout": "Accredito:"
+    },
+    "collections": {
+      "title": "Incassi e stati dei pagamenti",
+      "description": "Monitora gli incassi imminenti, le compensazioni ACH in sospeso, i pagamenti regolati, gli errori, gli storni, le contestazioni e i rimborsi.",
+      "empty": "Nessuna attività di incasso AlgaPay corrisponde a questo filtro.",
+      "autopayScheduled": "Pagamento automatico",
+      "recovered": "Recuperato",
+      "needsRecovery": "Richiede recupero",
+      "achSuppressed": "ACH in sospeso — solleciti e pagamento online sospesi",
+      "evidenceDue": "Prove dovute entro:",
+      "refundedPartial": "Rimborsato:",
+      "withdrawError": "Impossibile ritirare la fattura da AlgaPay.",
+      "withdrawSuccess": "Richiesta di ritiro accodata per AlgaPay.",
+      "withdrawDialogTitle": "Ritira fattura da AlgaPay",
+      "withdrawDialogBody": "Il ritiro interrompe l'incasso online su AlgaPay e registra il motivo nel registro di audit.",
+      "withdrawReasonLabel": "Motivo (auditato)",
+      "withdrawReasonPlaceholder": "es. Il cliente paga direttamente tramite bonifico bancario",
+      "withdrawing": "Ritiro in corso...",
+      "confirmWithdraw": "Conferma ritiro",
+      "filters": {
+        "all": "Tutti",
+        "upcoming": "Imminenti",
+        "processing": "In elaborazione",
+        "settled": "Regolati",
+        "failed": "Non riusciti",
+        "returned": "Stornati",
+        "disputed": "Contestati",
+        "refunded": "Rimborsati"
+      },
+      "status": {
+        "upcoming": "Imminente",
+        "processing": "In elaborazione",
+        "settled": "Regolato",
+        "failed": "Non riuscito",
+        "returned": "Stornato",
+        "disputed": "Contestato",
+        "refunded": "Rimborsato"
+      },
+      "dispute": {
+        "opened": "Contestazione aperta",
+        "won": "Contestazione vinta",
+        "lost": "Contestazione persa"
+      },
+      "columns": {
+        "invoice": "Fattura e cliente",
+        "status": "Stato",
+        "method": "Metodo e rif.",
+        "amount": "Importo",
+        "fees": "Commissioni",
+        "updated": "Data e ora",
+        "actions": "Azioni"
+      },
+      "actions": {
+        "refund": "Rimborsa",
+        "withdraw": "Ritira"
+      }
+    },
+    "payouts": {
+      "title": "Accrediti esercente",
+      "description": "Accrediti di regolamento con dettaglio lordo, commissioni e netto collegati alle fatture regolate.",
+      "refresh": "Aggiorna accrediti",
+      "refreshing": "Aggiornamento...",
+      "empty": "Non sono ancora stati registrati accrediti.",
+      "paidAt": "Pagato:",
+      "arrivalDate": "Data di arrivo:",
+      "viewDetail": "Visualizza dettagli",
+      "drawerTitle": "Dettagli accredito",
+      "close": "Chiudi",
+      "includedPayments": "Fatture e pagamenti inclusi",
+      "noLinkedPayments": "Nessun pagamento di fattura collegato trovato per questo accredito.",
+      "invoiceColumn": "Fattura",
+      "clientColumn": "Cliente",
+      "paymentRefColumn": "Rif. pagamento",
+      "amountColumn": "Importo",
+      "status": {
+        "pending": "In attesa",
+        "inTransit": "In transito",
+        "paid": "Pagato",
+        "failed": "Non riuscito",
+        "canceled": "Annullato"
+      },
+      "columns": {
+        "reference": "Accredito",
+        "status": "Stato",
+        "arrival": "Arrivo / Pagato",
+        "gross": "Lordo",
+        "fees": "Commissioni",
+        "net": "Netto",
+        "payments": "Pagamenti",
+        "details": "Dettagli"
+      }
+    },
+    "reviewQueue": {
+      "title": "Coda di revisione manuale",
+      "description": "Conflitti in quarantena per valuta, identità, saldo, pagamento in eccesso e regolamento con cronologia di risoluzione immutabile.",
+      "empty": "Nessun conflitto di riconciliazione corrisponde ai filtri selezionati.",
+      "resolve": "Risolvi",
+      "expected": "Previsto:",
+      "actual": "Effettivo:",
+      "historyTitle": "Cronologia risoluzioni",
+      "resolveError": "Impossibile risolvere il conflitto di riconciliazione.",
+      "resolveSuccess": "Conflitto risolto e aggiunto alla cronologia di audit.",
+      "resolveDialogTitle": "Risolvi conflitto di riconciliazione",
+      "resolveDialogBody": "Registra come questo conflitto è stato esaminato e risolto. La cronologia precedente e le registrazioni contabili restano immutabili.",
+      "resolveNoteLabel": "Nota di risoluzione",
+      "resolveNotePlaceholder": "es. Verificato rimborso del pagamento in valuta errata nella console esercente",
+      "resolving": "Salvataggio...",
+      "confirmResolve": "Segna come risolto",
+      "filters": {
+        "open": "Aperti",
+        "resolved": "Risolti",
+        "all": "Tutti"
+      },
+      "status": {
+        "open": "Aperto",
+        "resolved": "Risolto"
+      },
+      "kinds": {
+        "all": "Tutti i tipi di conflitto"
+      }
+    },
+    "refund": {
+      "title": "Emetti rimborso AlgaPay",
+      "cancel": "Annulla",
+      "confirm": "Conferma rimborso",
+      "submitting": "Invio rimborso...",
+      "remainingLabel": "Residuo rimborsabile:",
+      "originalGross": "Pagamento originale:",
+      "alreadyRefunded": "Già rimborsato/stornato:",
+      "pendingRefund": "Rimborso in sospeso:",
+      "paymentRef": "Riferimento:",
+      "paymentSelectLabel": "Pagamento regolato",
+      "amountLabel": "Importo rimborso ({{currency}})",
+      "fullAmount": "Intero residuo",
+      "exceedsRemaining": "L'importo supera il saldo rimborsabile residuo.",
+      "reasonLabel": "Motivo (auditato)",
+      "reasonPlaceholder": "es. Credito SLA parziale approvato per il cliente",
+      "ledgerNotice": "I record del pagamento originale vengono conservati. Una registrazione di rimborso compensativa verrà contabilizzata alla conferma del regolamento da AlgaPay.",
+      "queued": "Richiesta di rimborso inviata ad AlgaPay.",
+      "error": "Impossibile inviare la richiesta di rimborso."
+    }
   }
 }

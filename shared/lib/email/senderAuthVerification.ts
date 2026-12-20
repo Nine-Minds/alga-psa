@@ -1,64 +1,23 @@
 import { extractEmailDomain } from './addressUtils';
+import { parseAuthenticationResults, stripComments, unfoldHeader } from './authResultsChain';
+import type { AuthServBlock, SenderAuthResults } from './authResultsChain';
+import {
+  GOOGLE_TRUSTED_AUTHSERV_IDS,
+  MICROSOFT_TRUSTED_AUTHSERV_IDS,
+  MICROSOFT_TRUSTS_OMITTED_AUTHSERV_ID,
+} from './trustedAuthservIds';
+import type { SenderAuthEvidence, UnifiedInboundEmailProvider } from '../../interfaces/inbound-email.interfaces';
 
-import type {
-  SenderAuthEvidence,
-  SenderAuthResults,
-  UnifiedInboundEmailProvider,
-} from '../../interfaces/inbound-email.interfaces';
-
-export type { SenderAuthEvidence, SenderAuthResults };
-
-const RESULT = /\b(spf|dkim|dmarc)\s*=\s*(pass|fail|neutral|none|temperror|permerror)\b([^;]*)/gi;
-
-/**
- * Unfolds RFC 5322 continuation lines (a CRLF followed by whitespace continues
- * the previous header line) so a folded Authentication-Results header is parsed
- * as a single authserv block.
- */
-function unfoldHeader(value: string): string {
-  return value.replace(/\r?\n[ \t]+/g, ' ');
-}
+// The comment-stripping and domain-alignment helpers live with the chain parser
+// (authResultsChain.ts) and are re-exported so existing imports keep working.
+export type { SenderAuthResults } from './authResultsChain';
+export type { SenderAuthEvidence };
+export { stripComments, unfoldHeader, extractDomain, domainAligned, allowsContactSenderAttribution } from './authResultsChain';
 
 /**
- * Strips RFC 8601 parenthesized comments from a header block. Comment text must
- * not feed mechanism/property matching (e.g. the `spf=pass dmarc=pass` tokens
- * Google nests inside `arc=pass (...)` or its free-text SPF comment).
- * Repeatedly removes innermost `(…)` spans until none remain, which handles
- * balanced nesting without a full recursive parser.
- */
-function stripComments(value: string): string {
-  let current = value;
-  let previous: string;
-  do {
-    previous = current;
-    current = current.replace(/\([^()]*\)/g, ' ');
-  } while (current !== previous);
-  return current;
-}
-
-/**
- * Reduces a domain-bearing property value to its bare domain: a value may be a
- * plain domain (`example.com`), an address (`munjal@example.com`), or Google's
- * DKIM signer `header.i` shape (`@example.com` / `user@example.com`). In every
- * case only the text after the last `@` matters for alignment.
- */
-function extractDomain(value: string | undefined): string {
-  if (!value) return '';
-  const atIndex = value.lastIndexOf('@');
-  const withoutLocalPart = atIndex >= 0 ? value.slice(atIndex + 1) : value;
-  return withoutLocalPart.trim().replace(/[>;,)]+$/, '').toLowerCase();
-}
-
-function domainAligned(candidate: string | undefined, fromDomain: string | null): boolean {
-  if (!candidate || !fromDomain) return false;
-  const domain = extractDomain(candidate);
-  return domain === fromDomain || domain.endsWith(`.${fromDomain}`);
-}
-
-/**
- * INGESTION-SIDE ONLY. Parses one Authentication-Results block. The authorization layer
- * never calls this: it consumes the provider-stamped `SenderAuthEvidence` instead
- * (see `buildSenderAuthEvidence` / `senderAuthResultsFromEvidence`).
+ * INGESTION-SIDE ONLY. The authorization layer never calls this: it consumes the
+ * provider-stamped `SenderAuthEvidence` instead (see `buildSenderAuthEvidence` /
+ * `senderAuthResultsFromEvidence`).
  * Parses the Authentication-Results header added by the receiving MTA. Missing or
  * malformed headers deliberately return null: sender attribution must fail closed.
  * A single header is one authserv block; when callers supply multiple values, the
@@ -68,47 +27,7 @@ export function verifySenderAuthentication(
   authenticationResults: string | string[] | null | undefined,
   fromEmail: string | null | undefined
 ): SenderAuthResults | null {
-  // Multiple values are multiple authserv blocks; a single string may still fold
-  // across physical lines, so unfold continuation lines first, then split on
-  // remaining newlines and keep only the topmost block (RFC 8601 handling).
-  const rawBlocks = Array.isArray(authenticationResults)
-    ? authenticationResults
-    : typeof authenticationResults === 'string' && authenticationResults.trim()
-      ? unfoldHeader(authenticationResults).split(/\r?\n/)
-      : [];
-  const blocks = rawBlocks
-    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
-    .map(unfoldHeader);
-  const block = blocks[0];
-  const fromDomain = extractEmailDomain(fromEmail ?? '')?.toLowerCase() ?? null;
-  if (!block || !fromDomain) return null;
-
-  // Drop parenthesized comments before mechanism matching so comment text
-  // (e.g. the `spf=pass dmarc=pass` tokens inside Google's `arc=pass (...)` or
-  // its free-text SPF comment) cannot fabricate results.
-  const commentFree = stripComments(block);
-
-  const results: SenderAuthResults = {
-    spf: null, dkim: null, dmarc: null,
-    aligned: { spf: false, dkim: false, dmarc: false },
-  };
-  let match: RegExpExecArray | null;
-  let found = false;
-  while ((match = RESULT.exec(commentFree))) {
-    found = true;
-    const mechanism = match[1].toLowerCase() as 'spf' | 'dkim' | 'dmarc';
-    const verdict = match[2].toLowerCase() as NonNullable<SenderAuthResults[typeof mechanism]>;
-    const properties = match[3] ?? '';
-    results[mechanism] = verdict;
-    const domain = mechanism === 'spf'
-      ? properties.match(/\bsmtp\.mailfrom\s*=\s*([^\s;]+)/i)?.[1]
-      : mechanism === 'dkim'
-        ? properties.match(/\bheader\.d\s*=\s*([^\s;]+)/i)?.[1]
-          ?? properties.match(/\bheader\.i\s*=\s*([^\s;]+)/i)?.[1]
-        : properties.match(/\bheader\.from\s*=\s*([^\s;]+)/i)?.[1];
-    results.aligned[mechanism] = verdict === 'pass' && domainAligned(domain, fromDomain);
-  }
-  return found ? results : null;
+  return parseAuthenticationResults(authenticationResults, fromEmail)[0]?.results ?? null;
 }
 
 /**
@@ -120,6 +39,45 @@ export function extractAuthservId(block: string): string | null {
   const head = stripComments(unfoldHeader(block)).split(';')[0]?.trim() ?? '';
   if (!head || head.includes('=')) return null;
   return head.split(/\s+/)[0].toLowerCase();
+}
+
+/**
+ * Every Authentication-Results value of a mailparser `ParsedMail` in wire order (index 0 =
+ * topmost). `headerLines` preserves wire order and duplicates; the `headers` Map is the
+ * fallback (duplicates arrive as an array in encounter order).
+ */
+export function extractAuthenticationResultsInWireOrder(parsed: any): string[] {
+  const lines = parsed?.headerLines;
+  if (Array.isArray(lines) && lines.length) {
+    return lines
+      .filter((line: any) => String(line?.key || '').toLowerCase() === 'authentication-results')
+      .map((line: any) => String(line?.line ?? '').replace(/^[^:]*:\s*/, ''));
+  }
+  const value = parsed?.headers?.get?.('authentication-results');
+  if (typeof value === 'string') return [value];
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+/**
+ * Evidence for a parsed MIME message under the provider's trust rules: Google and Microsoft
+ * use their fixed authserv-ids; IMAP trusts only what the mailbox configured (empty = nothing).
+ */
+export function buildSenderAuthEvidenceFromParsedMime(input: {
+  provider: UnifiedInboundEmailProvider;
+  parsed: any;
+  fromEmail: string | null | undefined;
+  imapTrustedAuthservIds?: ReadonlyArray<string>;
+}): SenderAuthEvidence {
+  const base = { provider: input.provider, fromEmail: input.fromEmail,
+    authenticationResults: extractAuthenticationResultsInWireOrder(input.parsed) };
+  if (input.provider === 'microsoft') {
+    return buildSenderAuthEvidence({ ...base, trustedAuthservIds: MICROSOFT_TRUSTED_AUTHSERV_IDS,
+      trustOmittedAuthservId: MICROSOFT_TRUSTS_OMITTED_AUTHSERV_ID });
+  }
+  if (input.provider === 'google') {
+    return buildSenderAuthEvidence({ ...base, trustedAuthservIds: GOOGLE_TRUSTED_AUTHSERV_IDS });
+  }
+  return buildSenderAuthEvidence({ ...base, trustedAuthservIds: input.imapTrustedAuthservIds ?? [] });
 }
 
 export interface BuildSenderAuthEvidenceInput {
@@ -149,12 +107,18 @@ export function buildSenderAuthEvidence(input: BuildSenderAuthEvidenceInput): Se
     ? Boolean(input.trustOmittedAuthservId)
     : trustedIds.includes(authservId);
   const results = topmost && idTrusted && fromDomain ? verifySenderAuthentication([topmost], input.fromEmail) : null;
+  // The block's own `arc=` verdict is only meaningful when this path vouches for the block
+  // that wrote it (trusted-gateway `mta-arc-pass` mode); never stamped from an untrusted block.
+  const arc = topmost && idTrusted && fromDomain
+    ? parseAuthenticationResults([topmost], input.fromEmail)[0]?.arc ?? null
+    : null;
   return {
     provider: input.provider,
     authservId,
     trusted: Boolean(topmost && idTrusted && results),
     fromDomain,
     results: topmost && idTrusted ? results : null,
+    arc,
   };
 }
 
@@ -170,6 +134,23 @@ export function senderAuthResultsFromEvidence(
   const senderDomain = extractEmailDomain(senderEmail ?? '')?.toLowerCase() ?? null;
   if (!senderDomain || evidence.fromDomain !== senderDomain) return null;
   return evidence.results;
+}
+
+/**
+ * The topmost-block view the contact gate (`evaluateContactAttribution`) needs, derived
+ * from ingestion evidence only. Returns [] for missing, untrusted or stale evidence so a
+ * forged or unvouched header can never be the receiving MTA's block.
+ */
+export function trustedAuthBlocksFromEvidence(
+  evidence: SenderAuthEvidence | null | undefined,
+  senderEmail: string | null | undefined
+): AuthServBlock[] {
+  const senderDomain = extractEmailDomain(senderEmail ?? '')?.toLowerCase() ?? null;
+  if (!evidence || !senderDomain || evidence.fromDomain !== senderDomain) return [];
+  const results = senderAuthResultsFromEvidence(evidence, senderEmail);
+  const arc = evidence.arc ?? null;
+  if (!results && !arc) return [];
+  return [{ authservId: evidence.authservId, raw: '', results, arc }];
 }
 
 /**
@@ -191,10 +172,6 @@ export function contactDkimAlignedFromEvidence(
 
 export function allowsInternalSenderAttribution(results: SenderAuthResults | null): boolean {
   return Boolean(results?.aligned.dmarc || (results?.aligned.spf && results?.aligned.dkim));
-}
-
-export function allowsContactSenderAttribution(results: SenderAuthResults | null): boolean {
-  return Boolean(results?.aligned.spf || results?.aligned.dkim);
 }
 
 /**

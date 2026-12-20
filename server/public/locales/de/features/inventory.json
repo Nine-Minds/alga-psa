@@ -729,6 +729,8 @@
       "notFound": "Lieferant nicht gefunden"
     },
     "stockPools": {
+      "checkoutNotFound": "Ausleihanfrage nicht gefunden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "checkoutNotRequested": "Diese Anfrage wartet nicht mehr auf Genehmigung. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "clientNotFound": "Kunde nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite.",
       "holderClientMismatch": "Der ausgewählte Inhaber gehört nicht zu diesem Kunden.",
       "holderNotFound": "Der ausgewählte Inhaber wurde nicht gefunden. Bitte wählen Sie einen anderen Inhaber.",
@@ -740,6 +742,7 @@
       "invalidStockLocation": "Der Lagerort ist für diesen Kunden nicht aktiv.",
       "nonMspUser": "Der ausgewählte Benutzer ist kein MSP-Mitarbeiter.",
       "productNotFound": "Produkt nicht gefunden. Bitte aktualisieren und erneut versuchen.",
+      "selfApprovalForbidden": "Sie können keine Anfrage genehmigen, die Sie selbst gestellt haben.",
       "serializedProductNotSupported": "Seriennummernpflichtige Produkte können nicht aus Ersatzteilpools ausgegeben werden.",
       "sharedMailboxContact": "Freigegebene Postfächer können keine Geräte halten.",
       "unsupportedProductRole": "Dieses Produkt ist nicht als Zubehör, Verbrauchsmaterial oder Komponente konfiguriert."
@@ -2211,6 +2214,44 @@
       "checkedOut": "Zubehör ausgegeben.",
       "issued": "Verbrauchsmaterial ausgehändigt.",
       "installed": "Komponente eingebaut."
+    },
+    "pending": {
+      "title": "Offene Anfragen",
+      "count": "{{count}} offen",
+      "summary": "{{product}} × {{quantity}}",
+      "requestedBy": "Angefordert von {{name}} am {{date}}",
+      "approve": "Genehmigen",
+      "reject": "Ablehnen",
+      "approved": "Anfrage genehmigt.",
+      "rejected": "Anfrage abgelehnt.",
+      "failed": "Diese Anfrage kann gerade nicht aktualisiert werden."
+    }
+  },
+  "inventoryValue": {
+    "title": "Lagerwert",
+    "subtitle": "Lagerbestand zu Kosten bewertet, nach Produkt und Standort.",
+    "empty": "Kein Lagerbestand vorhanden.",
+    "loading": "Lagerwert wird geladen…",
+    "runFailed": "Der Lagerwertbericht konnte nicht ausgeführt werden.",
+    "totalsRow": "Summe",
+    "perUnitCost": "Pro Einheit",
+    "unassignedLocation": "Kein Standort",
+    "totalForCurrency": "Lagerwert ({{currency}})",
+    "unitsOnHand": "{{count}} auf Lager",
+    "serializedYes": "Ja",
+    "serializedNo": "Nein",
+    "actions": {
+      "csv": "CSV herunterladen"
+    },
+    "columns": {
+      "product": "Produkt",
+      "sku": "SKU",
+      "location": "Standort",
+      "serialized": "Serialisiert",
+      "quantity": "Auf Lager",
+      "unitCost": "Stückkosten",
+      "value": "Wert zu Kosten",
+      "currency": "Währung"
     }
   }
 }

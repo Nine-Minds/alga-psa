@@ -3,6 +3,8 @@
  * Business logic for client-related operations
  */
 
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import {
   CLIENT_BILLING_COLUMNS,
   CLIENT_BILLING_PERMISSION,
@@ -93,6 +95,7 @@ function maybeUserActorFromContext(context: ServiceContext) {
 
 /** The unique index on (tenant, client_name) surfaces as a 409 with the web's wording. */
 function throwClientWriteApiError(error: unknown, clientName?: string | null): never {
+  if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
   const dbError = error as { code?: string; constraint?: string };
   if (dbError?.code === '23505') {
     if (dbError.constraint?.includes('clients_tenant_client_name_unique')) {
@@ -553,7 +556,7 @@ export class ClientService extends BaseService<IClient> {
       );
     }
 
-    const result = await deleteEntityWithValidation('client', id, knex, context.tenant, async (trx, tenantId) => {
+    const removeClient = async (trx: Knex.Transaction, tenantId: string) => {
       await this.cleanupClientDeleteArtifacts(trx, tenantId, id);
       await this.cleanupClientNotesDocument(trx, tenantId, id);
       await cleanupEntraReferencesBeforeClientDelete(trx, tenantId, id);
@@ -564,6 +567,12 @@ export class ClientService extends BaseService<IClient> {
       if (!deleted) {
         throw new NotFoundError('Client not found');
       }
+    };
+    const result = await withTransaction(knex, async (trx) => {
+      // Deletion locks the client row. Billing writers lock billing before they
+      // reference the client, so take the locks in that order too.
+      await lockTenantBilling(trx, context.tenant);
+      return deleteEntityWithValidation('client', id, trx, context.tenant, removeClient);
     });
 
     if (!result.deleted) {
@@ -778,6 +787,8 @@ export class ClientService extends BaseService<IClient> {
       if (normalized.properties === null) {
         delete updateData.properties;
       }
+      await assertPaymentTermAssignment(trx, context.tenant, updateData.payment_terms, before.payment_terms)
+        .catch((error: unknown) => throwClientWriteApiError(error));
       const updatedFieldKeys = Object.keys(updateData);
 
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction

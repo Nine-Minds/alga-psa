@@ -730,6 +730,8 @@
     "totalItems": "{{count}} {{itemLabel}} total",
     "totalRecordsInline": "({{count}} total records)",
     "pageOf": "Page {{current}} of {{total}}",
+    "pageNumber": "Page {{current}}",
+    "totalCountIncomplete": "Total count incomplete",
     "itemsLabel_few": "items",
     "itemsLabel_many": "items"
   },
@@ -1797,6 +1799,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Notifications ({{unread}} unread)",
+    "toastOpen": "Open",
     "unreadDot": "Unread notifications",
     "reconnecting": "Reconnecting...",
     "unreadCount_one": "{{count}} unread notification",
@@ -1957,7 +1960,8 @@
     "threecxFailed": "The PBX could not place the call",
     "yeastarCall": "Call via Yeastar",
     "yeastarDialing": "Dialing from your Yeastar extension",
-    "yeastarFailed": "The PBX could not place the call"
+    "yeastarFailed": "The PBX could not place the call",
+    "callMenu": "Call this number"
   },
   "unsavedChangesGuard": {
     "title": "Discard unsaved changes?",
@@ -2026,7 +2030,17 @@
       "visibilityLabel": "Who can see it",
       "privateHint": "Only you can see this view.",
       "sharedHint": "Everyone who can open this list can see and apply it.",
-      "sharedDisabledHint": "You do not have permission to share views."
+      "sharedDisabledHint": "You do not have permission to share views.",
+      "keepsTitle": "This view keeps",
+      "keeps": {
+        "filters": "Filters",
+        "sort": "Sort order",
+        "pageSize": "Page size",
+        "columnWidths": "Column widths",
+        "columns": "Columns shown and their order",
+        "density": "Row density"
+      },
+      "searchNotSaved": "Your search \"{{search}}\" is not saved. Views never keep search text; use a filter to keep this narrowing."
     },
     "deleteDialog": {
       "title": "Delete view",
@@ -2056,7 +2070,8 @@
       "deleteFailed": "The view could not be deleted.",
       "defaultFailed": "Your default view could not be changed.",
       "copyFailed": "The link could not be copied."
-    }
+    },
+    "searchNotSavedNote": "Views do not keep your search text."
   },
   "unitOfMeasure": {
     "labels": {

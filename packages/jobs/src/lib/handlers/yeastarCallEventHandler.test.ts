@@ -137,7 +137,7 @@ describe('processYeastarCallEvent', () => {
       expect(mocks.broadcast).toHaveBeenCalledTimes(1);
       expect(mocks.broadcast.mock.calls[0][2]).toEqual({
         event: kind,
-        call: { callId: 'call-9001', participantId: 'call-9001', dn: '1000' },
+        call: { callId: 'call-9001', participantId: 'call-9001', dn: '1000', provider: 'yeastar' },
       });
       expect(mocks.matchCallParty).not.toHaveBeenCalled();
       expect(mocks.resolveCountry).not.toHaveBeenCalled();

@@ -48,6 +48,7 @@ import {
   IRecurringServicePeriod,
   IRecurringServicePeriodRecord,
   IUsageServicePeriodStatus,
+  IMarketplaceBillingHold,
   FixedLineBlockerCode,
   BillingCycleType,
   DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES,
@@ -190,6 +191,12 @@ import {
 } from "./reconcileContractChangeAdjustments";
 import { describeContractChange } from "./contractChangeDescription";
 import { reconcileAutomaticInvoiceAdjustments } from "./reconcileAutomaticInvoiceDiscounts";
+import { lockTenantBilling } from "./billingMutationLock";
+import {
+  findInvoiceAccountingMapping,
+  findInvoiceExportInProgress,
+} from "../../services/accountingSync/invoiceExportGuards";
+import { evaluateClientMarketplaceBillingHolds } from "../../services/enterpriseMarketplaceBridge";
 // Workflow imports removed as event emission is moved back to the calling action
 
 type ResolvedRecurringChargeTiming = {
@@ -951,6 +958,11 @@ export class BillingEngine {
    * Determines the tax region and taxability based on a service's tax_rate_id.
    * @param service - The service object, expected to have service_id and tax_rate_id.
    * @returns An object containing the taxRegion (string | null) and isTaxable (boolean).
+   *
+   * `isTaxable: false` here means "no usable internal rate", which covers an
+   * unconfigured service as well as a stale rate id. It is NOT evidence of a
+   * deliberate exemption, so callers must never set `non_taxable_explicit` from
+   * it (see compute/explicitTaxExemption.ts for the signal that is).
    */
   private async getTaxInfoFromService(
     service: any,
@@ -2070,9 +2082,30 @@ export class BillingEngine {
       totalCharges = totalCharges.concat(contractChangeCharges);
     }
 
+    // Dependent-only marketplace billing holds (EE): withhold only explicitly
+    // bound items whose required quantity or derived-price evidence failed;
+    // `cost_only` bundles, unbound items, and unrelated lines pass through untouched.
+    const marketplaceHoldFilter =
+      !options.projectTarget && clientContractLines.length > 0
+        ? await this.filterHeldMarketplaceObligationsAndCharges(
+            clientId,
+            billingPeriod,
+            billingCurrency,
+            contractObligations,
+            totalCharges,
+          )
+        : {
+            obligations: contractObligations,
+            supplementalCharges: totalCharges,
+            activeDerivedHolds: [] as IMarketplaceBillingHold[],
+          };
+    const eligibleContractObligations = marketplaceHoldFilter.obligations;
+    const eligibleSupplementalCharges = marketplaceHoldFilter.supplementalCharges;
+    const activeMarketplaceDerivedHolds = marketplaceHoldFilter.activeDerivedHolds;
+
     // Resolve discount rows without pricing the obligations. Service-period
     // facts are enough for the existing effective-window query.
-    const obligationWindows: IBillingCharge[] = contractObligations.flatMap(
+    const obligationWindows: IBillingCharge[] = eligibleContractObligations.flatMap(
       (obligation) => {
         const timing = obligation.facts.timing;
         if (!timing) return [];
@@ -2096,7 +2129,7 @@ export class BillingEngine {
     const discountCandidates = await this.fetchDiscounts(
       clientId,
       billingPeriod,
-      [...totalCharges, ...obligationWindows],
+      [...eligibleSupplementalCharges, ...obligationWindows],
     );
 
     // Exactly one document calculation owns contract-family dispatch, pricing,
@@ -2118,9 +2151,9 @@ export class BillingEngine {
           endExclusive: billingPeriod.endDate,
         },
       },
-      obligations: contractObligations,
+      obligations: eligibleContractObligations,
       taxContexts: contractTaxContexts,
-      supplementalCharges: totalCharges,
+      supplementalCharges: eligibleSupplementalCharges,
       projectCaps: projectBillingContext
         ? { ...projectBillingContext, invoiceCurrency: billingCurrency }
         : undefined,
@@ -2173,6 +2206,9 @@ export class BillingEngine {
         ? { usageServicePeriodStatuses }
         : {}),
       ...(fixedLineBlockers.length > 0 ? { fixedLineBlockers } : {}),
+      ...(activeMarketplaceDerivedHolds.length > 0
+        ? { marketplaceBillingHolds: activeMarketplaceDerivedHolds }
+        : {}),
     };
 
     return projectBillingContext
@@ -2183,6 +2219,196 @@ export class BillingEngine {
           warnings: runWarnings,
         }
       : { ...canonicalFinalCharges, ...usageStatusField };
+  }
+
+  /**
+   * Dependent-only marketplace billing hold filter (EE). In CE or when a client
+   * has zero active derived holds, returns inputs untouched with zero overhead.
+   */
+  private async filterHeldMarketplaceObligationsAndCharges(
+    clientId: string,
+    billingPeriod: IBillingPeriod,
+    billingCurrency: string,
+    obligations: UnpricedContractBillingObligation[],
+    supplementalCharges: IBillingCharge[],
+  ): Promise<{
+    obligations: UnpricedContractBillingObligation[];
+    supplementalCharges: IBillingCharge[];
+    activeDerivedHolds: IMarketplaceBillingHold[];
+  }> {
+    const normalizeBillingBoundaryIso = (value: string): string => {
+      const trimmed = value.trim();
+      if (trimmed.includes("T")) {
+        const parsed = new Date(trimmed);
+        if (!Number.isNaN(parsed.getTime())) {
+          return parsed.toISOString();
+        }
+      }
+      return `${toISODate(toPlainDate(trimmed))}T00:00:00.000Z`;
+    };
+
+    const holdResult = await evaluateClientMarketplaceBillingHolds(
+      this.knex,
+      this.tenant,
+      {
+        clientId,
+        periodStart: normalizeBillingBoundaryIso(billingPeriod.startDate),
+        periodEnd: normalizeBillingBoundaryIso(billingPeriod.endDate),
+        targetCurrencyCode: billingCurrency,
+      },
+    );
+    const activeDerivedHolds = holdResult.holds.filter(
+      (hold) => hold.derivedChargeHeld,
+    );
+    if (activeDerivedHolds.length === 0) {
+      return {
+        obligations,
+        supplementalCharges,
+        activeDerivedHolds: [],
+      };
+    }
+
+    const isHeldItem = (
+      clientContractId: string | null | undefined,
+      contractLineId: string | null | undefined,
+      serviceId: string | null | undefined,
+      configId: string | null | undefined,
+    ): boolean => {
+      if (!contractLineId || !serviceId) return false;
+      return activeDerivedHolds.some(
+        (hold) =>
+          hold.contractLineId === contractLineId &&
+          hold.serviceId === serviceId &&
+          (!clientContractId || hold.clientContractId === clientContractId) &&
+          (hold.configId === null ||
+            (Boolean(configId) && hold.configId === configId)),
+      );
+    };
+
+    const filteredObligations: UnpricedContractBillingObligation[] = [];
+    for (const obligation of obligations) {
+      const facts = obligation.facts;
+      const lineClientContractId = facts.line.clientContractId ?? null;
+      const lineId =
+        facts.line.contractLineId ??
+        facts.line.clientContractLineId ??
+        obligation.contractLineId ??
+        null;
+
+      if (facts.kind === "product" || facts.kind === "license") {
+        const remainingServices = facts.services.filter(
+          (svc) =>
+            !isHeldItem(
+              lineClientContractId,
+              lineId,
+              svc.serviceId,
+              svc.configurationId ?? null,
+            ),
+        );
+        if (remainingServices.length === 0) continue;
+        filteredObligations.push(
+          remainingServices.length === facts.services.length
+            ? obligation
+            : {
+                ...obligation,
+                facts: {
+                  ...facts,
+                  services: remainingServices,
+                },
+              },
+        );
+      } else if (facts.kind === "fixed") {
+        if (facts.services.length > 0) {
+          const remainingServices = facts.services.filter(
+            (svc) =>
+              !isHeldItem(
+                lineClientContractId,
+                lineId,
+                svc.serviceId,
+                svc.configurationId ?? null,
+              ),
+          );
+          if (remainingServices.length === 0) continue;
+          filteredObligations.push(
+            remainingServices.length === facts.services.length
+              ? obligation
+              : {
+                  ...obligation,
+                  facts: {
+                    ...facts,
+                    services: remainingServices,
+                  },
+                },
+          );
+        } else if (
+          facts.fallbackService &&
+          isHeldItem(
+            lineClientContractId,
+            lineId,
+            facts.fallbackService.serviceId,
+            facts.fallbackService.configurationId ?? null,
+          )
+        ) {
+          continue;
+        } else {
+          filteredObligations.push(obligation);
+        }
+      } else if (facts.kind === "usage") {
+        const remainingActivity = facts.activity.filter(
+          (act) => !isHeldItem(lineClientContractId, lineId, act.serviceId, null),
+        );
+        const remainingConfigs = facts.serviceConfigurations.filter(
+          (cfg) =>
+            !isHeldItem(
+              lineClientContractId,
+              lineId,
+              cfg.serviceId,
+              cfg.configurationId ?? null,
+            ),
+        );
+        if (
+          remainingActivity.length === 0 &&
+          facts.activity.length > 0
+        ) {
+          continue;
+        }
+        filteredObligations.push(
+          remainingActivity.length === facts.activity.length &&
+            remainingConfigs.length === facts.serviceConfigurations.length
+            ? obligation
+            : {
+                ...obligation,
+                facts: {
+                  ...facts,
+                  activity: remainingActivity,
+                  serviceConfigurations: remainingConfigs,
+                },
+              },
+        );
+      } else {
+        filteredObligations.push(obligation);
+      }
+    }
+
+    const filteredSupplementalCharges = supplementalCharges.filter((charge) => {
+      const chargeRecord = charge as IBillingCharge & {
+        serviceId?: string;
+        config_id?: string;
+        client_contract_id?: string;
+      };
+      return !isHeldItem(
+        chargeRecord.client_contract_id ?? null,
+        chargeRecord.client_contract_line_id ?? null,
+        chargeRecord.serviceId ?? null,
+        chargeRecord.config_id ?? null,
+      );
+    });
+
+    return {
+      obligations: filteredObligations,
+      supplementalCharges: filteredSupplementalCharges,
+      activeDerivedHolds,
+    };
   }
 
   /**
@@ -2492,6 +2718,7 @@ export class BillingEngine {
           tax_rate: taxRate,
           tax_region: effectiveTaxRegion,
           is_taxable: config.is_taxable,
+          non_taxable_explicit: config.is_taxable === false,
           billing_profile_id: scheduleChargeProfile.billingProfileId,
           billing_profile_source: scheduleChargeProfile.source,
         } as ProjectScheduleCharge);
@@ -3075,8 +3302,10 @@ export class BillingEngine {
         "usage_tracking.*",
         "service_catalog.service_name",
         "service_catalog.default_rate",
+        "service_catalog.item_kind",
         "service_catalog.tax_rate_id",
       );
+    const unpricedProductUsage: typeof blockedFromCatalogPricing = [];
 
     for (const record of usageRecords) {
       if (
@@ -3155,6 +3384,21 @@ export class BillingEngine {
             : undefined,
       });
 
+      if (
+        requireCatalogPricingDecision &&
+        record.item_kind === "product" &&
+        (record.custom_rate ?? record.default_rate) == null
+      ) {
+        // A product without a catalog price (an imported order created it). 0 would be a price,
+        // so generation refuses; the listing still shows the record.
+        unpricedProductUsage.push({
+          kind: "usage_record",
+          id: record.usage_id,
+          label: record.service_name ?? record.usage_id,
+        });
+        continue;
+      }
+
       const quantity = Math.max(0, Number(record.quantity ?? 0));
       const rate = Math.ceil(record.custom_rate ?? record.default_rate ?? 0);
       const total = Math.ceil(quantity * rate);
@@ -3209,6 +3453,14 @@ export class BillingEngine {
         unresolved_reason:
           unresolvedReasonByRecordId.get(record.usage_id) ?? null,
       } satisfies IUsageBasedCharge);
+    }
+
+    if (unpricedProductUsage.length > 0) {
+      const names = [...new Set(unpricedProductUsage.map((item) => item.label))].join(", ");
+      throw new UnresolvedCatalogPricingError(
+        `Usage was recorded for products that have no catalog price (${names}). Set their price, then bill again.`,
+        unpricedProductUsage,
+      );
     }
 
     if (blockedFromCatalogPricing.length > 0) {
@@ -5167,30 +5419,19 @@ export class BillingEngine {
       planServices.length > 0 &&
       hasUnitPricedFixedMembers(planServices)
     ) {
-      const revisionRows = (await db
-        .table("contract_line_unit_pricing_revisions")
-        .where({
-          tenant: this.tenant,
-          contract_line_id: clientContractLine.contract_line_id,
-        })
-        .where("effective_period_start", "<=", servicePeriodStart)
-        .orderBy("effective_period_start", "desc")
-        .orderBy("created_at", "desc")) as Array<{
-        revision_id: string;
-        service_id: string;
-        config_id: string;
-        quantity: number | string;
-        unit_rate_cents: number | string | null;
-        price_policy: string | null;
-        version: number | string | null;
-        effective_period_start: string | Date;
-        created_at?: string | Date | null;
-      }>;
+      const revisionRows = await this.loadMergedUnitPricingRevisions(
+        db,
+        this.tenant,
+        clientContractLine.contract_line_id,
+        servicePeriodStart,
+        clientContractLine.client_contract_id ?? null,
+      );
       if (revisionRows.length > 0) {
         const tenantDefaultCurrency = await this.getTenantDefaultCurrency();
         const contractCurrency = clientContractLine.currency_code || tenantDefaultCurrency;
         const revisionCandidates = revisionRows.map((revision) => ({
           revision_id: revision.revision_id,
+          client_contract_id: revision.client_contract_id ?? null,
           service_id: revision.service_id,
           config_id: revision.config_id,
           effective_period_start: revision.effective_period_start,
@@ -5238,6 +5479,7 @@ export class BillingEngine {
               currency: contractCurrency,
               revisions: revisionCandidates,
               tenantDefaultCurrency,
+              clientContractId: clientContractLine.client_contract_id ?? null,
               catalogPrices:
                 catalogRate === null
                   ? []
@@ -5370,12 +5612,19 @@ export class BillingEngine {
         })),
     } as const;
     if (clientContractLine.billing_timing === "advance") {
-      const existingAdvance = await this.hasExistingServicePeriodCharge(
-        clientContractLine.client_contract_line_id,
-        servicePeriodStart,
-        servicePeriodEnd,
-        "advance",
-      );
+      const previousClientContractId = this.activeFixedChargeClientContractId;
+      this.activeFixedChargeClientContractId = clientContractLine.client_contract_id ?? null;
+      let existingAdvance: boolean;
+      try {
+        existingAdvance = await this.hasExistingServicePeriodCharge(
+          clientContractLine.client_contract_line_id,
+          servicePeriodStart,
+          servicePeriodEnd,
+          "advance",
+        );
+      } finally {
+        this.activeFixedChargeClientContractId = previousClientContractId;
+      }
       if (existingAdvance) return;
     }
     this.addContractObligation(obligationSink, {
@@ -7354,26 +7603,13 @@ export class BillingEngine {
     // (including its historical zero/null quantity coercion). The configuration
     // columns are never rewritten here — the effective copy only feeds this
     // obligation's charge math, so earlier periods stay historical.
-    const recurringUnitRevisionRows = (await db
-      .table("contract_line_unit_pricing_revisions")
-      .where({
-        tenant,
-        contract_line_id: clientContractLine.client_contract_line_id,
-      })
-      .where("effective_period_start", "<=", timingResolution.servicePeriodStart)
-      .orderBy("effective_period_start", "desc")
-      .orderBy("created_at", "desc")) as Array<{
-      revision_id: string;
-      service_id: string;
-      config_id: string;
-      quantity: number | string;
-      unit_rate_cents: number | string | null;
-      price_policy?: string | null;
-      version?: number | string | null;
-      effective_period_start: string | Date;
-      created_at?: string | Date | null;
-      updated_at?: string | Date | null;
-    }>;
+    const recurringUnitRevisionRows = await this.loadMergedUnitPricingRevisions(
+      db,
+      tenant,
+      clientContractLine.client_contract_line_id,
+      timingResolution.servicePeriodStart,
+      clientContractLine.client_contract_id ?? null,
+    );
 
     const revisionsByConfig = new Map<
       string,
@@ -7411,6 +7647,7 @@ export class BillingEngine {
               boundary: timingResolution.servicePeriodStart,
               baseline,
               revisions: candidates,
+              clientContractId: clientContractLine.client_contract_id ?? null,
             });
             if (
               effective.source !== "revision" ||
@@ -7911,6 +8148,7 @@ export class BillingEngine {
           adjustment_period_start: row.adjustment_period_start,
           adjustment_period_end: row.adjustment_period_end,
           mid_period_effective_date: row.mid_period_effective_date,
+          segment_end_date: row.segment_end_date ?? null,
           quantity_delta: row.quantity_delta,
           unit_rate_cents: row.unit_rate_cents,
           covered_days: row.covered_days,
@@ -7924,7 +8162,7 @@ export class BillingEngine {
         tax_rate: taxRate,
         tax_region: effectiveTaxRegion,
         is_taxable: Boolean(isTaxable),
-        client_contract_id: line?.client_contract_id || undefined,
+        client_contract_id: row.client_contract_id ?? line?.client_contract_id ?? undefined,
         contract_name: line?.contract_name || undefined,
         servicePeriodStart: normalizeRecurringBoundary(row.adjustment_period_start),
         servicePeriodEnd: Temporal.PlainDate.from(normalizeRecurringBoundary(row.adjustment_period_end)).subtract({ days: 1 }).toString(),
@@ -7950,12 +8188,103 @@ export class BillingEngine {
     return charges;
   }
 
+  private activeFixedChargeClientContractId: string | null = null;
+
+  private async loadMergedUnitPricingRevisions(
+    db: ReturnType<typeof tenantDb>,
+    tenant: string,
+    contractLineId: string,
+    effectiveOnOrBefore: string,
+    clientContractId: string | null,
+  ): Promise<
+    Array<{
+      revision_id: string;
+      client_contract_id: string | null;
+      service_id: string;
+      config_id: string;
+      quantity: number | string;
+      unit_rate_cents: number | string | null;
+      price_policy: string | null;
+      version: number | string | null;
+      effective_period_start: string | Date;
+      created_at?: string | Date | null;
+      updated_at?: string | Date | null;
+    }>
+  > {
+    const baseRowsRaw = await db
+      .table("contract_line_unit_pricing_revisions")
+      .where({
+        tenant,
+        contract_line_id: contractLineId,
+      })
+      .where("effective_period_start", "<=", effectiveOnOrBefore)
+      .orderBy("effective_period_start", "desc")
+      .orderBy("created_at", "desc");
+    const baseRows = Array.isArray(baseRowsRaw)
+      ? baseRowsRaw.map((row: any) => ({
+          ...row,
+          client_contract_id: null as string | null,
+        }))
+      : [];
+
+    let assignmentRows: any[] = [];
+    if (
+      clientContractId &&
+      this.knex &&
+      typeof this.knex.schema?.hasTable === "function" &&
+      (await this.knex.schema.hasTable("contract_assignment_unit_pricing_revisions"))
+    ) {
+      const assignmentRowsRaw = await db
+        .table("contract_assignment_unit_pricing_revisions")
+        .where({
+          tenant,
+          client_contract_id: clientContractId,
+          contract_line_id: contractLineId,
+        })
+        .where("effective_period_start", "<=", effectiveOnOrBefore)
+        .orderBy("effective_period_start", "desc")
+        .orderBy("version", "desc")
+        .orderBy("created_at", "desc");
+      if (Array.isArray(assignmentRowsRaw)) {
+        assignmentRows = assignmentRowsRaw;
+      }
+    }
+
+    if (assignmentRows.length === 0) {
+      return baseRows;
+    }
+
+    const toTimestampMs = (value: unknown): number => {
+      if (value instanceof Date) return value.getTime();
+      if (typeof value === "string" && value.length > 0) {
+        const parsed = Date.parse(value);
+        return Number.isNaN(parsed) ? 0 : parsed;
+      }
+      return 0;
+    };
+
+    return [...baseRows, ...assignmentRows].sort((a, b) => {
+      const startA = normalizeRecurringBoundary(a.effective_period_start);
+      const startB = normalizeRecurringBoundary(b.effective_period_start);
+      if (startA !== startB) return startA > startB ? -1 : 1;
+      const scopeA = a.client_contract_id ? 0 : 1;
+      const scopeB = b.client_contract_id ? 0 : 1;
+      if (scopeA !== scopeB) return scopeA - scopeB;
+      const verA = Number(a.version ?? 1);
+      const verB = Number(b.version ?? 1);
+      if (verA !== verB) return verB - verA;
+      return toTimestampMs(b.created_at) - toTimestampMs(a.created_at);
+    });
+  }
+
   private async hasExistingServicePeriodCharge(
     clientContractLineId: string,
     servicePeriodStart: ISO8601String,
     servicePeriodEnd: ISO8601String,
     billingTiming: "arrears" | "advance",
+    clientContractId?: string | null,
   ): Promise<boolean> {
+    const effectiveClientContractId = clientContractId ?? this.activeFixedChargeClientContractId;
     await this.initKnex();
     if (!this.knex || !this.tenant) {
       throw new Error("Database connection not initialized");
@@ -7970,6 +8299,17 @@ export class BillingEngine {
       "iid.config_id",
       "clsc.config_id",
     );
+    if (effectiveClientContractId) {
+      db.tenantJoin(
+        existingChargeQuery,
+        "invoice_charges as ic",
+        "ic.item_id",
+        "iid.item_id",
+      );
+      existingChargeQuery.where((qb) => {
+        qb.where("ic.client_contract_id", effectiveClientContractId).orWhereNull("ic.client_contract_id");
+      });
+    }
 
     const existing = await existingChargeQuery
       .where("clsc.contract_line_id", clientContractLineId)
@@ -7985,21 +8325,31 @@ export class BillingEngine {
     const servicePeriodEndExclusive = toISODate(
       toPlainDate(servicePeriodEnd).add({ days: 1 }),
     );
-    const recurringLinkedCharge = await db
-      .table("recurring_service_periods")
+    const recurringQuery = db
+      .table("recurring_service_periods as rsp")
       // A cadence prepaid block fee is the other advance stream a line can bill.
-      .whereIn("charge_family", ["fixed", "prepaid_block"])
-      .where("due_position", billingTiming)
-      .whereNotNull("invoice_id")
-      .where("obligation_id", clientContractLineId)
-      .where("service_period_start", servicePeriodStart)
-      .where(function matchServicePeriodEnd() {
-        this.where("service_period_end", servicePeriodEnd).orWhere(
-          "service_period_end",
+      .whereIn("rsp.charge_family", ["fixed", "prepaid_block"])
+      .where("rsp.due_position", billingTiming)
+      .whereNotNull("rsp.invoice_id")
+      .where("rsp.obligation_id", clientContractLineId)
+      .where("rsp.service_period_start", servicePeriodStart)
+      .where((qb) => {
+        qb.where("rsp.service_period_end", servicePeriodEnd).orWhere(
+          "rsp.service_period_end",
           servicePeriodEndExclusive,
         );
-      })
-      .first("record_id");
+      });
+    if (effectiveClientContractId) {
+      const assignment = await db
+        .table("client_contracts")
+        .where({ client_contract_id: effectiveClientContractId })
+        .first<{ client_id: string } | undefined>("client_id");
+      if (assignment?.client_id) {
+        db.tenantJoin(recurringQuery, "invoices as inv", "inv.invoice_id", "rsp.invoice_id");
+        recurringQuery.where("inv.client_id", assignment.client_id);
+      }
+    }
+    const recurringLinkedCharge = await recurringQuery.first("rsp.record_id");
 
     return Boolean(recurringLinkedCharge);
   }
@@ -8082,6 +8432,13 @@ export class BillingEngine {
 
       console.log(`Recalculating invoice ${invoiceId}`);
 
+      // Consistent lock order across billing mutations: acquire tenant billing
+      // lock before taking row locks on `invoices` or adjustment ledgers.
+      const hasRealSqlTrx = typeof trx.raw === "function";
+      if (hasRealSqlTrx) {
+        await lockTenantBilling(trx, tenant);
+      }
+
       const invoice = await db
         .table("invoices")
         .where({
@@ -8093,6 +8450,25 @@ export class BillingEngine {
 
       if (!invoice) {
         throw new Error(`Invoice ${invoiceId} not found in tenant ${tenant}`);
+      }
+
+      // Protected-snapshot immutability: finalized, paid, cancelled, exporting,
+      // or exported invoices must never be recalculated or mutated under races.
+      const normalizedStatus =
+        typeof invoice.status === "string" ? invoice.status.trim().toLowerCase() : "";
+      if (
+        invoice.finalized_at != null ||
+        (normalizedStatus.length > 0 && normalizedStatus !== "draft")
+      ) {
+        return;
+      }
+      if (hasRealSqlTrx) {
+        if (
+          (await findInvoiceExportInProgress(trx as unknown as Knex, tenant, invoiceId)) ||
+          (await findInvoiceAccountingMapping(trx as unknown as Knex, tenant, invoiceId))
+        ) {
+          return;
+        }
       }
 
       const client = await db
@@ -8126,7 +8502,12 @@ export class BillingEngine {
       // true-up onto this editable draft, then re-derive automatic discounts
       // from the reconciled rows through the shared evaluator, before tax.
       await releaseOrphanedContractAdjustments({ trx, tenant });
-      await reconcileContractChangeAdjustmentsForInvoice({ trx, tenant, invoiceId });
+      await reconcileContractChangeAdjustmentsForInvoice({
+        trx,
+        tenant,
+        invoiceId,
+        billingLockHeld: hasRealSqlTrx,
+      });
       await reconcileAutomaticInvoiceAdjustments({ trx, tenant, invoiceId });
       // Step 1: Recalculate and distribute tax across all items using the service function
       console.log(

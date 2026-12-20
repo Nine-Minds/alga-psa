@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Le type d’interaction sélectionné est indisponible. Choisissez un autre type.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "la date de décision de renouvellement du contrat",
         "contractEnd": "la date de fin du contrat",
         "warrantyEnd": "la date de fin de garantie de l’actif",
+        "licenseExpiration": "la date d’expiration de la licence (ou sa date de rappel)",
         "maintenanceDue": "la date d’échéance de maintenance de l’actif",
+        "checkinDue": "la date de retour prévue de l’actif",
         "ticketDueDate": "la date d'échéance du ticket",
         "ticketStatusAge": "le jour où le ticket atteint le nombre de jours dans le statut"
       }
@@ -799,7 +802,9 @@
       "dateSourceRenewal": "Date de décision de renouvellement du contrat",
       "dateSourceContractEnd": "Date de fin du contrat",
       "dateSourceWarranty": "Fin de garantie de l’actif",
+      "dateSourceLicenseExpiration": "Expiration de la licence",
       "dateSourceMaintenanceDue": "Maintenance de l’actif due",
+      "dateSourceCheckinDue": "Retour de l’actif dû",
       "dateOffset": "Jours",
       "dateDirection": "Moment",
       "before": "Avant",

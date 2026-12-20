@@ -729,6 +729,8 @@
       "notFound": "Fornecedor não encontrado"
     },
     "stockPools": {
+      "checkoutNotFound": "Pedido de empréstimo não encontrado. Atualize a página e tente novamente.",
+      "checkoutNotRequested": "Este pedido já não está a aguardar aprovação. Atualize a página e tente novamente.",
       "clientNotFound": "Cliente não encontrado. Pode ter sido excluído. Atualize e tente novamente.",
       "holderClientMismatch": "O portador selecionado não pertence a este cliente.",
       "holderNotFound": "O portador selecionado não foi encontrado. Escolha outro portador.",
@@ -740,6 +742,7 @@
       "invalidStockLocation": "O local de estoque não está ativo para este cliente.",
       "nonMspUser": "O usuário selecionado não é membro da equipe MSP.",
       "productNotFound": "Produto não encontrado. Atualize e tente novamente.",
+      "selfApprovalForbidden": "Não pode aprovar um pedido feito por si.",
       "serializedProductNotSupported": "Produtos serializados não podem ser retirados das reservas de estoque.",
       "sharedMailboxContact": "Contatos de caixa de correio compartilhada não podem manter equipamentos.",
       "unsupportedProductRole": "Este produto não está configurado como acessório, consumível ou componente."
@@ -2211,6 +2214,44 @@
       "checkedOut": "Acessório emprestado.",
       "issued": "Consumível entregue.",
       "installed": "Componente instalado."
+    },
+    "pending": {
+      "title": "Pedidos pendentes",
+      "count": "{{count}} pendentes",
+      "summary": "{{product}} × {{quantity}}",
+      "requestedBy": "Pedido por {{name}} em {{date}}",
+      "approve": "Aprovar",
+      "reject": "Rejeitar",
+      "approved": "Pedido aprovado.",
+      "rejected": "Pedido rejeitado.",
+      "failed": "Não é possível atualizar este pedido neste momento."
+    }
+  },
+  "inventoryValue": {
+    "title": "Valor do estoque",
+    "subtitle": "Estoque disponível valorizado ao custo, por produto e local.",
+    "empty": "Nenhum estoque disponível.",
+    "loading": "Carregando o valor do estoque…",
+    "runFailed": "Não foi possível executar o relatório de valor do estoque.",
+    "totalsRow": "Total",
+    "perUnitCost": "Por unidade",
+    "unassignedLocation": "Sem local",
+    "totalForCurrency": "Valor do estoque ({{currency}})",
+    "unitsOnHand": "{{count}} em estoque",
+    "serializedYes": "Sim",
+    "serializedNo": "Não",
+    "actions": {
+      "csv": "Baixar CSV"
+    },
+    "columns": {
+      "product": "Produto",
+      "sku": "SKU",
+      "location": "Local",
+      "serialized": "Serializado",
+      "quantity": "Em estoque",
+      "unitCost": "Custo unitário",
+      "value": "Valor ao custo",
+      "currency": "Moeda"
     }
   }
 }

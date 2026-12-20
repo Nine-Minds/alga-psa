@@ -1217,7 +1217,8 @@
         "assetRoleAccessory": "Accessory",
         "assetRoleConsumable": "Consumable",
         "assetRoleComponent": "Component",
-        "assetRoleSerializedHint": "Product checkouts from client stock pools are only supported for non-serialized products."
+        "assetRoleSerializedHint": "Product checkouts from client stock pools are only supported for non-serialized products.",
+        "requestable": "Requestable through service requests"
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"
@@ -1438,6 +1439,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure at least one active tax rate before creating default tax settings.",
+      "componentInUse": "Remove this component from composite tax rates before deleting it.",
       "componentNotFound": "Tax component not found. It may have been updated or deleted. Please refresh and try again.",
       "bracketNotFound": "Tax bracket not found. It may have been updated or deleted. Please refresh and try again.",
       "holidayNotFound": "Tax holiday not found. It may have been updated or deleted. Please refresh and try again.",
@@ -2090,6 +2092,32 @@
       "discarded": "Draft discarded.",
       "reactivated": "Price book created.",
       "withdrawn": "Price book withdrawn."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "permissionDenied": "Permission denied: algapay:manage_connection is required.",
+      "invalidInput": "Invalid request.",
+      "not_found": "AlgaPay connection not found.",
+      "no_credentials": "The AlgaPay connection has no credentials. Start or reauthorize the connection.",
+      "credentials_rejected": "AlgaPay rejected the stored credentials. Reauthorize the connection.",
+      "invalid_state": "This action is not allowed in the current connection state.",
+      "identity_mismatch": "The AlgaPay connection does not match this installation.",
+      "not_connected": "AlgaPay is not connected.",
+      "connection_unusable": "The AlgaPay connection is not usable for this operation.",
+      "remote_revoke_pending": "The previous AlgaPay connection still has a pending remote disconnect.",
+      "no_default_merchant": "No active default AlgaPay merchant is configured for this account.",
+      "mapping_not_active": "This merchant mapping is not active.",
+      "transfer_reconciliation_pending": "An installation transfer is pending reconciliation.",
+      "immutable_routing": "Existing delegated invoices cannot be re-routed to another merchant or connection.",
+      "missing_grant": "The AlgaPay connection does not hold the required permission grant.",
+      "capability_disabled": "The requested AlgaPay capability is not enabled for this merchant.",
+      "stale_writer_generation": "This installation has been superseded by a newer authorized writer. Complete installation transfer and reconciliation.",
+      "connection_revoked": "This AlgaPay connection has been revoked.",
+      "notConfigured": "AlgaPay is not configured for this installation.",
+      "remote": "AlgaPay could not be reached or refused the request. No changes were made.",
+      "failed": "The AlgaPay action failed."
     }
   }
 }

@@ -24,10 +24,10 @@ import { findRecurringInvoiceBillingCycle } from '../lib/billing/recurringInvoic
 import { paymentMethodDisplayLabel } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { prepaidBlockFeeDescription } from '../lib/billing/compute/prepaidBlockDescriptions';
 import { claimTicketChargeSources } from '../lib/billing/ticketChargeClaims';
-import { dueDateForPaymentTerms } from '../lib/billing/invoiceDueDate';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { invoiceTermsFromIdentity } from '../lib/billing/invoiceDueDate';
 import ProjectBillingCapUsage from '../models/projectBillingCapUsage';
 import ProjectBillingConfig from '../models/projectBillingConfig';
-import ProjectBillingScheduleEntry from '../models/projectBillingScheduleEntry';
 import {
   capAppliesToInvoiceCurrency,
   computeCapWriteDown,
@@ -51,6 +51,7 @@ import { IBillingResult, IBillingCharge, IBucketCharge, IUsageBasedCharge, ITime
 import { IClient, IClientWithLocation } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import { applyInvoiceDiscountSummary, attachInvoiceTimeCollections } from '../lib/adapters/invoiceAdapters';
+import { roundInvoiceQuantity } from '../lib/invoiceQuantity';
 import { buildBundleComponents, buildPreviewFixedBundles } from '../lib/invoiceBundleComponents';
 import { createTenantKnex } from '@alga-psa/db';
 import { Temporal } from '@js-temporal/polyfill';
@@ -84,7 +85,9 @@ import {
 } from '@alga-psa/shared/billingClients/billingSettingsDefaults';
 import { applyCreditToInvoice } from './creditActions';
 import { getCurrencySymbol } from '@alga-psa/core';
-import { getInitialInvoiceTaxSource, shouldUseTaxDelegation } from './taxSourceActions';
+import { enqueueInvoiceAutoExport } from '../services/accountingSync/syncProducers';
+import { persistProjectScheduleCharges } from '../services/projectScheduleChargePersistence';
+import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
 import {
@@ -384,7 +387,7 @@ function buildPreviewViewModelItem(item: IInvoiceCharge) {
     ...(bundle ? { subtitle: bundle.subtitle, hasComponents: bundle.hasComponents, components: bundle.components } : {}),
     id: item.item_id,
     description: item.description,
-    quantity: item.quantity,
+    quantity: roundInvoiceQuantity(Number(item.quantity ?? 0)),
     unitPrice: item.unit_price,
     total: item.total_price,
     servicePeriodStart: recurringSummary.servicePeriodStart,
@@ -530,141 +533,6 @@ async function prepareProjectCapChargesForPersistence(
   }
 
   return deltas;
-}
-
-async function persistProjectScheduleCharges(
-  trx: Knex.Transaction,
-  invoiceId: string,
-  charges: IBillingCharge[],
-  client: IClient,
-  tenant: string,
-  userId: string,
-): Promise<number> {
-  if (charges.length === 0) {
-    return 0;
-  }
-
-  let subtotal = 0;
-  const now = Temporal.Now.instant().toString();
-  let exportServiceIds: Awaited<ReturnType<typeof ensureProjectScheduleExportServices>> | null = null;
-
-  for (const charge of charges) {
-    const projectCharge = charge as IBillingCharge & {
-      schedule_entry_id: string;
-    };
-    let itemId: string | null = null;
-    if (charge.total !== 0 || (charge.tax_amount || 0) !== 0) {
-      exportServiceIds ??= await ensureProjectScheduleExportServices(trx, tenant);
-      itemId = uuidv4();
-      const unit = resolveUnitOfMeasure({
-        catalog: charge.unit_code ? { code: charge.unit_code, label: charge.unit_label } : null,
-        fallback: charge.type === 'time' ? 'HUR' : 'C62',
-      });
-      await tenantDb(trx, tenant).table('invoice_charges').insert({
-        item_id: itemId,
-        invoice_id: invoiceId,
-        service_id: charge.serviceId ?? exportServiceIds[charge.type as 'project_milestone' | 'project_deposit'],
-        unit_code: unit.code,
-        unit_label: unit.label,
-        description: charge.serviceName,
-        quantity: charge.quantity ?? 1,
-        unit_price: charge.rate,
-        net_amount: charge.total,
-        tax_amount: charge.tax_amount || 0,
-        tax_region: charge.tax_region || client.tax_region,
-        tax_rate: charge.tax_rate || 0,
-        total_price: charge.total + (charge.tax_amount || 0),
-        is_manual: false,
-        is_discount: false,
-        is_taxable: charge.is_taxable ?? false,
-        billing_profile_id: charge.billing_profile_id ?? null,
-        billing_profile_source: charge.billing_profile_source ?? null,
-        created_by: userId,
-        created_at: now,
-        tenant,
-      });
-    }
-
-    const transitioned = await ProjectBillingScheduleEntry.transitionStatus(
-      projectCharge.schedule_entry_id,
-      'approved',
-      'invoiced',
-      {
-        invoice_id: invoiceId,
-        invoice_charge_id: itemId,
-      },
-      trx,
-    );
-    if (!transitioned) {
-      throw new Error(
-        `Project billing schedule entry ${projectCharge.schedule_entry_id} is no longer approved`,
-      );
-    }
-    subtotal += charge.total;
-  }
-
-  return subtotal;
-}
-
-async function ensureProjectScheduleExportServices(
-  trx: Knex.Transaction,
-  tenant: string,
-): Promise<Record<'project_milestone' | 'project_deposit', string>> {
-  await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`project-billing-export-services:${tenant}`]);
-  const db = tenantDb(trx, tenant);
-  let serviceType = await db.table('service_types')
-    .where({ name: 'Project Billing' })
-    .first('id');
-  if (!serviceType) {
-    const maxOrder = await db.table('service_types').max({ max_order: 'order_number' }).first();
-    [serviceType] = await db.table('service_types').insert({
-      id: uuidv4(),
-      tenant,
-      name: 'Project Billing',
-      description: 'System services used to map project billing charges to accounting items',
-      is_active: true,
-      order_number: Number(maxOrder?.max_order ?? 0) + 1,
-    }).returning('id');
-  }
-
-  const definitions = [
-    {
-      chargeType: 'project_milestone' as const,
-      serviceName: 'Project Milestone',
-      description: 'Project milestone billing charge',
-    },
-    {
-      chargeType: 'project_deposit' as const,
-      serviceName: 'Project Deposit',
-      description: 'Project deposit billing charge',
-    },
-  ];
-  const result = {} as Record<'project_milestone' | 'project_deposit', string>;
-  for (const definition of definitions) {
-    let service = await db.table('service_catalog')
-      .where({
-        service_name: definition.serviceName,
-        item_kind: 'service',
-        custom_service_type_id: serviceType.id,
-      })
-      .first('service_id');
-    if (!service) {
-      [service] = await db.table('service_catalog').insert({
-        service_id: uuidv4(),
-        tenant,
-        service_name: definition.serviceName,
-        description: definition.description,
-        custom_service_type_id: serviceType.id,
-        billing_method: 'fixed',
-        default_rate: 0,
-        unit_of_measure: 'Each',
-        item_kind: 'service',
-        is_active: true,
-      }).returning('service_id');
-    }
-    result[definition.chargeType] = String(service.service_id);
-  }
-  return result;
 }
 
 type RecurringBridgeMetadata = {
@@ -1955,6 +1823,8 @@ async function calculateBillingWithReconciledAttribution(params: {
 
   try {
     return await withTransaction(params.knex, async (trx: Knex.Transaction) => {
+      // Attribution writes usage rows, which have no billing trigger on Citus.
+      await lockTenantBilling(trx, params.tenant);
       await reconcileWindowAttribution({
         trx,
         tenant: params.tenant,
@@ -1963,7 +1833,6 @@ async function calculateBillingWithReconciledAttribution(params: {
         windowEnd: reconcileWindowEnd,
       });
 
-      await lockTenantBilling(trx, params.tenant);
       const billingResult = await calculateBillingForSelectionInputs({
         billingEngine: BillingEngine.forTransaction(trx, params.tenant),
         selectorInputs: params.selectorInputs,
@@ -2492,7 +2361,7 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     client_id,
     selectedProfileId,
   );
-  const due_date = dueDateForPaymentTerms(previewInvoiceDate, previewBillingIdentity.paymentTerms);
+  const previewTerms = invoiceTermSnapshot(invoiceTermsFromIdentity(previewBillingIdentity, previewInvoiceDate));
   const previewProfileScope = await resolveInvoiceProfileScope(
     knex,
     tenant,
@@ -2756,10 +2625,11 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     },
     client,
     invoiceItems,
-    due_date,
+    previewTerms.due_date,
     previewTax,
     tenant,
   );
+  Object.assign(viewModel, previewTerms);
   viewModel.paymentMethod = paymentMethodDisplayLabel(previewBillingIdentity.preferredPaymentMethod);
 
   const usageServicePeriodStatuses = billingResult.usageServicePeriodStatuses;
@@ -3784,6 +3654,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
         invoiceDate: params.options?.invoiceDate,
         recurringSelectorInputs: params.normalizedSelectorInputs,
         billingProfileId: intendedBillingProfileId,
+        billingLockHeld: true,
       },
     );
     if (zeroDollarInvoiceHandling === 'finalized') {
@@ -3818,6 +3689,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
       invoiceDate: params.options?.invoiceDate,
       recurringSelectorInputs: params.normalizedSelectorInputs,
       billingProfileId: intendedBillingProfileId,
+      billingLockHeld: true,
     },
   );
 
@@ -4003,6 +3875,11 @@ export async function createInvoiceFromBillingResultImpl(
     recurringSelectorInputs?: IRecurringDueSelectionInput[];
     /** Resolved from the selected recurring execution window. */
     billingProfileId?: string | null;
+    /**
+     * True when the caller already acquired `lockTenantBilling(trx, tenant)`
+     * in the active transaction (e.g., `generateInvoiceForNormalizedSelectionInputs`).
+     */
+    billingLockHeld?: boolean;
   } = {},
 ): Promise<IInvoice> {
   // Verify that the userId matches the current user
@@ -4040,8 +3917,11 @@ export async function createInvoiceFromBillingResultImpl(
   // let subtotal = 0; // Subtotal will be calculated by persistInvoiceCharges
 
   // Determine tax source for this invoice based on client/tenant settings
-  const taxSource = await getInitialInvoiceTaxSource(clientId);
-  const useTaxDelegation = await shouldUseTaxDelegation(clientId);
+  // using the active transaction/connection (avoiding a nested `billing:read`
+  // action check that would reject invoice:create/generate-only principals).
+  const effectiveTaxSource = await resolveEffectiveTaxSourceForClientInternal(knex, tenant, clientId);
+  const useTaxDelegation = effectiveTaxSource.taxSource === 'external';
+  const taxSource: TaxSource = useTaxDelegation ? 'pending_external' : 'internal';
 
   const clientContractId = getSingleClientContractIdFromCharges(billingResult.charges);
 
@@ -4075,7 +3955,7 @@ export async function createInvoiceFromBillingResultImpl(
   // Terms and payment method come from the invoice's profile too. The method
   // is snapshotted so a later profile edit never changes an issued invoice,
   // including whether it offers online payment.
-  const due_date = dueDateForPaymentTerms(currentDate, billingIdentity.paymentTerms);
+  const billingTerms = invoiceTermsFromIdentity(billingIdentity, currentDate);
 
   // Create base invoice object
   const invoiceData = {
@@ -4086,7 +3966,7 @@ export async function createInvoiceFromBillingResultImpl(
     payment_method: billingIdentity.preferredPaymentMethod,
     po_number: invoicePoNumber,
     invoice_date: toISODate(Temporal.PlainDate.from(currentDate)),
-    due_date,
+    ...invoiceTermSnapshot(billingTerms),
     subtotal: 0,
     tax: 0,
     total_amount: 0,
@@ -4109,6 +3989,10 @@ export async function createInvoiceFromBillingResultImpl(
   const persistInvoice = async (trx: Knex.Transaction) => {
     if (!await hasPermission(user, 'invoice', 'create', trx) && !await hasPermission(user, 'invoice', 'generate', trx)) {
       throw new Error('Permission denied: Cannot create invoices');
+    }
+    const hasRealSqlTrx = typeof trx.raw === 'function';
+    if (!options.billingLockHeld && hasRealSqlTrx) {
+      await lockTenantBilling(trx, tenant);
     }
     const [invoice] = await tenantDb(trx, tenant).table('invoices').insert(invoiceData).returning('*');
     if (!invoice) {
@@ -4182,6 +4066,7 @@ export async function createInvoiceFromBillingResultImpl(
       trx,
       tenant,
       invoiceId: invoice.invoice_id,
+      billingLockHeld: Boolean(options.billingLockHeld || hasRealSqlTrx),
     });
     const calculatedSubtotal =
       standardSubtotal + projectScheduleSubtotal + reconciledAdjustments.amountCents;
@@ -4376,6 +4261,12 @@ export async function createInvoiceFromBillingResultImpl(
 
   if (!newInvoice) {
     throw new Error('Invoice creation completed without returning an invoice.');
+  }
+
+  // A delegated-tax draft is ready as soon as it is generated: queue it so the
+  // next scheduled cycle exports it for tax calculation without Sync Now.
+  if (taxSource === 'pending_external') {
+    await enqueueInvoiceAutoExport(knex, tenant, newInvoice.invoice_id, { trigger: 'tax_pending' });
   }
 
   const invoicedScheduleRows = await knex('project_billing_schedule_entries as entry')

@@ -2,6 +2,7 @@ import { predicateReferencesValue, type PredicateNode } from '@alga-psa/predicat
 import type { EntityDeletionConfig } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { isCapabilityServed } from '../../lib/capability';
+import { releaseClientMemberships } from './clientDeletionGuard';
 import { countLiveCoManagedSeatArrangementsForClient } from './seatArrangementClientGuard';
 
 export {
@@ -546,6 +547,7 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
     supportsInactive: true,
     supportsArchive: false,
     tagEntityType: 'client',
+    beforeDelete: releaseClientMemberships,
     dependencies: [
       { type: 'contact', table: 'contacts', foreignKey: 'client_id', label: 'contact' },
       {

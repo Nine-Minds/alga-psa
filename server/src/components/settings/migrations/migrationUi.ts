@@ -17,7 +17,10 @@ import type {
   MigrationMatchKey,
   MigrationOutcomeClaim,
   MigrationPlannedOutcome,
+  MigrationPullSourceDescriptor,
   MigrationSkipProvenance,
+  MigrationSourceOrigin,
+  MigrationSourceType,
 } from '@/lib/migrations/types';
 
 /** Visual tone + label for every migration job state. */
@@ -27,6 +30,9 @@ export interface MigrationStateBadge {
 }
 
 export const MIGRATION_STATE_BADGES: Record<MigrationJobState, MigrationStateBadge> = {
+  connecting: { label: 'Connecting', variant: 'info' },
+  pull_review: { label: 'Ready to pull', variant: 'warning' },
+  pulling: { label: 'Pulling', variant: 'info' },
   uploaded: { label: 'Uploaded', variant: 'default-muted' },
   converting: { label: 'Converting', variant: 'info' },
   inspecting: { label: 'Inspecting', variant: 'info' },
@@ -107,9 +113,8 @@ type MigrationTranslate = (
 
 /**
  * How to describe this job's skipped records. Only claims "same package" when
- * the claiming mappings actually came from this package; otherwise names the
- * prior migration (or says the rows matched existing entities). Returns null
- * when there are no skips or provenance is not yet loaded.
+ * the claiming mappings came from this package. Unclaimed rows can include
+ * deferred prices, unmapped time and explicit operator skips.
  */
 export function migrationSkipSentence(
   provenance: MigrationSkipProvenance | null,
@@ -123,14 +128,14 @@ export function migrationSkipSentence(
       defaultValue: 'Skipped records were already migrated by an earlier run of the same package.',
     });
   }
-  const packageNames = provenance.entries
-    .map((entry) => entry.sourceFileName)
-    .filter((name): name is string => Boolean(name));
-  if (packageNames.length === 0) {
-    return translate('importExport.migration.results.skippedExistingEntity', {
-      defaultValue: 'Skipped records were matched to existing entities.',
+  if (!provenance.entries.length || provenance.entries.some(entry =>
+    !entry.migrationJobId || !entry.sourceFileName || entry.samePackage
+  )) {
+    return translate('importExport.migration.results.skippedDetails', {
+      defaultValue: 'Review skipped records in the results table.',
     });
   }
+  const packageNames = provenance.entries.map(entry => entry.sourceFileName);
   return translate('importExport.migration.results.skippedOtherPackage', {
     defaultValue:
       'Skipped records were matched to entities created by an earlier migration of a different package: {{packages}}.',
@@ -174,10 +179,15 @@ export const MIGRATION_ENTITY_LABELS = {
   tickets: 'Tickets',
   ticket_comments: 'Ticket comments',
   assets: 'Assets',
+  contracts: 'Contracts',
+  time_entries: 'Ticket time entries',
   products: 'Products',
   catalog_prices: 'Catalog prices',
   vendor_products: 'Vendor price list',
   checkouts: 'Checkouts',
+  licenses: 'Licenses',
+  stock_locations: 'Stock locations',
+  product_stock: 'Product stock',
   people: 'People',
   work_boards: 'Boards',
   work_statuses: 'Statuses',
@@ -286,6 +296,12 @@ export const MIGRATION_ENTITY_LABELS = {
   document_folder_rules: 'Document folder rules',
 } satisfies Record<AmpEntityType, string>;
 
+export function recordTypeLabel(type: string, t: MigrationTranslate): string {
+  return type === 'attachments'
+    ? t('importExport.migration.selection.attachments', { defaultValue: 'Attachments' })
+    : migrationEntityLabel(type, t);
+}
+
 export function migrationEntityLabel(entityType: string, translate: MigrationTranslate): string {
   const label = Object.hasOwn(MIGRATION_ENTITY_LABELS, entityType) ? MIGRATION_ENTITY_LABELS[entityType as AmpEntityType] : undefined;
   return label ? translate(`importExport.migration.entities.${entityType}`, { defaultValue: label }) : entityType;
@@ -309,6 +325,12 @@ export const MIGRATION_STEP_LABELS: Record<MigrationStep, string> = {
  */
 export function migrationStepForState(state: MigrationJobState): MigrationStep | null {
   switch (state) {
+    // A pull precedes the package the stepper describes: the job page shows the
+    // pull section instead, as it does for a rejection.
+    case 'connecting':
+    case 'pull_review':
+    case 'pulling':
+      return null;
     case 'uploaded':
     case 'converting':
     case 'inspecting':
@@ -335,6 +357,10 @@ export function migrationStepForState(state: MigrationJobState): MigrationStep |
 /** Steps the operator may open for a job in the given state. */
 export function migrationStepsAvailable(state: MigrationJobState): MigrationStep[] {
   switch (state) {
+    case 'connecting':
+    case 'pull_review':
+    case 'pulling':
+      return [];
     case 'uploaded':
     case 'converting':
     case 'inspecting':
@@ -358,9 +384,32 @@ export function migrationStepsAvailable(state: MigrationJobState): MigrationStep
   }
 }
 
+/**
+ * Does the job page belong to the pull rather than to the package?
+ *
+ * The three states before `uploaded` are the pull's, and so is a pull that
+ * failed or was cancelled *before it finished* — the cause and **Try again**
+ * are what the operator came for. What decides the last case is the pull's own
+ * phase and not the job's state: the pull leaves its record behind for good, so
+ * a conversion that failed afterwards is `failed` with a pull record too, and
+ * belongs to the panels that can explain it.
+ */
+export function isMigrationPullStage(details: {
+  sourceOrigin?: MigrationSourceOrigin | null;
+  state: MigrationJobState;
+  pullProgress?: { phase?: string } | null;
+}): boolean {
+  if (details.sourceOrigin !== 'pull') return false;
+  if (['connecting', 'pull_review', 'pulling'].includes(details.state)) return true;
+  if (details.state !== 'failed' && details.state !== 'cancelled') return false;
+  return Boolean(details.pullProgress) && details.pullProgress?.phase !== 'stored';
+}
+
 /** States that change on their own and therefore warrant polling. */
 export function isMigrationStateTransient(state: MigrationJobState): boolean {
-  return ['uploaded', 'converting', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
+  // `pull_review` is not here: it waits for the operator, like
+  // `needs_configuration`, and polling it would refresh a form being filled in.
+  return ['connecting', 'pulling', 'uploaded', 'converting', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
 }
 
 /** Trigger a browser download of in-memory text (CSV/JSON report exports). */
@@ -376,13 +425,38 @@ export function downloadTextFile(fileName: string, contents: string, mimeType: s
   URL.revokeObjectURL(url);
 }
 
+function migrationIntlLocale(locale: string): string {
+  return ({ es: 'es-419', pt: 'pt-BR', xx: 'en', yy: 'en' } as Record<string, string>)[locale] ?? locale;
+}
+
 export function formatMigrationTimestamp(value: string | null | undefined, locale: string): string {
   if (!value) {
     return '—';
   }
   const parsed = new Date(value);
-  const intlLocale = ({ es: 'es-419', pt: 'pt-BR', xx: 'en', yy: 'en' } as Record<string, string>)[locale] ?? locale;
-  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString(intlLocale);
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString(migrationIntlLocale(locale));
+}
+
+const DATE_ONLY_SINCE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A `since` option is either the calendar date the operator picked in the date
+ * input or a timestamp (the CLI accepts one). A calendar date is shown as that
+ * date and nothing else: `new Date('2025-01-01')` is UTC midnight, so handing
+ * it to `formatMigrationTimestamp` in a browser behind UTC names the day
+ * before — the review step's input said January 1 and the summary of the very
+ * same pull said December 31, 7:00 PM. The date is read back in UTC, which is
+ * the zone it was written in, so the summary repeats the operator's choice.
+ */
+export function formatMigrationSince(value: string | null | undefined, locale: string): string {
+  if (!value) {
+    return '—';
+  }
+  if (!DATE_ONLY_SINCE.test(value)) {
+    return formatMigrationTimestamp(value, locale);
+  }
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString(migrationIntlLocale(locale), { timeZone: 'UTC' });
 }
 
 const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: string }> = {
@@ -393,6 +467,18 @@ const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: strin
   'Permission denied for imports & exports': {
     key: 'importExport.migration.errors.permissionDenied',
     defaultValue: 'You do not have permission to import or export data.',
+  },
+  'Permission denied: service:create is required for new catalog items.': {
+    key: 'importExport.migration.errors.catalogCreatePermissionDenied',
+    defaultValue: 'You need permission to create catalog items to run this import.',
+  },
+  'Permission denied: billing:read is required to download prices.': {
+    key: 'importExport.migration.errors.pricesPermissionDenied',
+    defaultValue: 'You need permission to view billing to download prices.',
+  },
+  'Missing attachment exclusion report page.': {
+    key: 'importExport.migration.preflight.errors.downloadExclusions',
+    defaultValue: 'Failed to download the excluded files CSV.',
   },
   'No tenant found': {
     key: 'importExport.migration.errors.noTenant',
@@ -433,7 +519,10 @@ export interface MigrationDisplayError {
 }
 
 export function migrationDisplayErrorMessage(error: MigrationDisplayError, translate: MigrationTranslate): string {
-  return migrationErrorMessage(error.error, translate(error.key, { defaultValue: error.defaultValue, ...error.values }), translate);
+  const fallback = translate(error.key, { defaultValue: error.defaultValue, ...error.values });
+  const reportDownload = error.key === 'importExport.migration.preflight.errors.downloadPrices'
+    || error.key === 'importExport.migration.preflight.errors.downloadExclusions';
+  return migrationErrorMessage(error.error, fallback, translate, !reportDownload);
 }
 
 const MASKED_SERVER_ERROR = /^(Minified React error #\d+|An error occurred in the Server Components render)/;
@@ -448,8 +537,8 @@ function maskedServerErrorReference(error: Error): string | null | undefined {
   return MASKED_SERVER_ERROR.test(error.message) ? null : undefined;
 }
 
-/** Known action failures are localized; unknown server diagnostics stay intact. */
-export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate): string {
+/** Preserve unknown diagnostics by default. Report downloads can surface raw parser errors. */
+export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate, showUnknown = true): string {
   if (!(error instanceof Error) || !error.message) return fallback;
   const reference = maskedServerErrorReference(error);
   if (reference !== undefined) {
@@ -463,6 +552,7 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
         });
     return `${fallback} ${detail}`;
   }
+  if (error.message.startsWith('AMP_PERMISSION_DENIED:')) return translateMigrationMessage(error.message, translate);
   const copy = Object.hasOwn(MIGRATION_ACTION_ERRORS, error.message) ? MIGRATION_ACTION_ERRORS[error.message] : undefined;
   if (copy) return translate(copy.key, { defaultValue: copy.defaultValue });
   const stateErrors = [
@@ -478,7 +568,7 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
       return translate(`importExport.migration.errors.${entry.key}`, { defaultValue: entry.defaultValue, state: migrationStateBadge(match[1] as MigrationJobState, translate).label });
     }
   }
-  return error.message;
+  return showUnknown ? error.message : fallback;
 }
 
 const BUILTIN_ASSET_TYPE_NAMES: Record<string, string> = {
@@ -514,7 +604,7 @@ export interface MigrationUploadErrorCopy {
 const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUploadErrorCopy> = {
   AMP_CW_FILES_INVALID: {
     key: 'importExport.migration.errors.cwFilesInvalid',
-    defaultValue: 'Select all six non-empty ConnectWise CSV files with their documented filenames.',
+    defaultValue: 'Select the ConnectWise CSV files for the selected record types. Use the documented filenames and check that no file is empty.',
   },
   AMP_CW_FEED_MISSING: {
     key: 'importExport.migration.errors.mspFeedMissing',
@@ -526,7 +616,23 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   AMP_CW_FEED_UNKNOWN: {
     key: 'importExport.migration.errors.cwFeedUnknown',
-    defaultValue: 'Unrecognized files: {{files}}. Use only the six listed ConnectWise CSV filenames.',
+    defaultValue: 'Unrecognized files: {{files}}. Use only the listed ConnectWise CSV filenames.',
+  },
+  AMP_HALO_FILES_INVALID: {
+    key: 'importExport.migration.errors.haloFilesInvalid',
+    defaultValue: 'Select the non-empty CSV files of one HaloPSA pull together, with their original filenames.',
+  },
+  AMP_HALO_FEED_MISSING: {
+    key: 'importExport.migration.errors.mspFeedMissing',
+    defaultValue: 'Missing feeds: {{files}}. Add these files and select the complete set again.',
+  },
+  AMP_HALO_FEED_DUPLICATE: {
+    key: 'importExport.migration.errors.mspFeedDuplicate',
+    defaultValue: 'Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.',
+  },
+  AMP_HALO_FEED_UNKNOWN: {
+    key: 'importExport.migration.errors.haloFeedUnknown',
+    defaultValue: 'Unrecognized files: {{files}}. Use only the CSV files a HaloPSA pull writes.',
   },
   AMP_MSP_ACCOUNT_INVALID: {
     key: 'importExport.migration.errors.mspAccountInvalid',
@@ -534,7 +640,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   AMP_MSP_FILES_INVALID: {
     key: 'importExport.migration.errors.mspFilesInvalid',
-    defaultValue: "Select the eight non-empty feed files with their original filenames.",
+    defaultValue: 'Select non-empty MSP Manager files with their original names for the selected record types, or one XLSX workbook with the required sheets.',
   },
   AMP_MSP_FEED_MISSING: {
     key: 'importExport.migration.errors.mspFeedMissing',
@@ -546,7 +652,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   AMP_MSP_FEED_UNKNOWN: {
     key: 'importExport.migration.errors.mspFeedUnknown',
-    defaultValue: "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames.",
+    defaultValue: "Unrecognized files: {{files}}. Use only the listed feeds with their original filenames.",
   },
   AMP_SNIPEIT_FILES_INVALID: {
     key: 'importExport.migration.errors.snipeItFilesInvalid',
@@ -660,6 +766,54 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.uploadInterrupted',
     defaultValue: 'The upload was interrupted before it finished. Select the files again and retry.',
   },
+  AMP_PULL_SOURCE_UNSUPPORTED: {
+    key: 'importExport.migration.errors.pullSourceUnsupported',
+    defaultValue: 'This source cannot be connected to yet. Export its data and upload the files instead.',
+  },
+  AMP_PULL_CONNECTION_INVALID: {
+    key: 'importExport.migration.errors.pullConnectionInvalid',
+    defaultValue: 'Check the connection details: something is missing or not in the form this source expects.',
+  },
+  AMP_PULL_CONNECTION_WITH_FILES: {
+    key: 'importExport.migration.errors.pullConnectionWithFiles',
+    defaultValue: 'An import starts either from uploaded files or from a connection, not both.',
+  },
+  AMP_PULL_CONNECTION_UNKNOWN: {
+    key: 'importExport.migration.errors.pullConnectionUnknown',
+    defaultValue: 'That saved connection no longer exists. Save the connection again.',
+  },
+  AMP_PULL_CONNECTION_IN_USE: {
+    key: 'importExport.migration.errors.pullConnectionInUse',
+    defaultValue: 'This connection is being used by an import that is still running. Wait for it to finish or cancel it, then remove the connection.',
+  },
+  AMP_PULL_CONNECTION_LIMIT: {
+    key: 'importExport.migration.errors.pullConnectionLimit',
+    defaultValue: 'This account already keeps as many saved connections as it may. Remove one you no longer need.',
+  },
+  AMP_PULL_RECORD_TYPE_INVALID: {
+    key: 'importExport.migration.errors.recordTypeInvalid',
+    defaultValue: 'Choose record types available for this source.',
+  },
+  AMP_PULL_RECORD_TYPE_REQUIRED: {
+    key: 'importExport.migration.errors.recordTypeRequired',
+    defaultValue: 'A required record type cannot be excluded.',
+  },
+  AMP_PULL_OPTION_UNSUPPORTED: {
+    key: 'importExport.migration.errors.pullOptionUnsupported',
+    defaultValue: 'This source cannot narrow the data that way. Choose different options.',
+  },
+  AMP_PULL_STATE_INVALID: {
+    key: 'importExport.migration.errors.pullStateInvalid',
+    defaultValue: 'This import has moved on, so that action no longer applies. Refresh the page.',
+  },
+  AMP_PULL_OVER_LIMIT: {
+    key: 'importExport.migration.errors.pullOverLimit',
+    defaultValue: 'The selection is larger than one import can convert. Narrow it with a later date or by leaving boards out.',
+  },
+  AMP_PULL_ALREADY_RUNNING: {
+    key: 'importExport.migration.errors.pullAlreadyRunning',
+    defaultValue: 'Another import for this account is already pulling. It will start when that one finishes.',
+  },
 };
 
 const MIGRATION_UPLOAD_ERROR_FALLBACK: MigrationUploadErrorCopy = {
@@ -744,6 +898,56 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.stagingFailed',
     defaultValue: 'The validated package could not be staged. Please try again.',
   },
+  // Pulling from the source system. Each one names the thing to change: the
+  // credential, the source account's permission, the firewall, the connection.
+  source_auth_failed: {
+    key: 'importExport.migration.failures.sourceAuthFailed',
+    defaultValue: 'The source system refused these credentials. Check them in the source, then save the connection again.',
+  },
+  source_permission_missing: {
+    key: 'importExport.migration.failures.sourcePermissionMissing',
+    defaultValue: 'The source accepted the credentials but will not return data. Give that account permission to read the data through the API, then try again.',
+  },
+  source_unreachable: {
+    key: 'importExport.migration.failures.sourceUnreachable',
+    defaultValue: 'The source system did not answer. Check the address and that it accepts connections from this installation, then try again.',
+  },
+  source_address_refused: {
+    key: 'importExport.migration.failures.sourceAddressRefused',
+    defaultValue: 'That address is not one a migration may connect to. A pull reaches public addresses only; a source on a private network needs your administrator to allow it.',
+  },
+  source_tls_failed: {
+    key: 'importExport.migration.failures.sourceTlsFailed',
+    defaultValue: 'The encrypted connection to the source could not be established. Check the certificate, or allow an untrusted certificate on the connection.',
+  },
+  source_feed_missing: {
+    key: 'importExport.migration.failures.sourceFeedMissing',
+    defaultValue: 'Part of the data this import needs is not available in the source. The pull section lists what could not be read.',
+  },
+  source_connection_removed: {
+    key: 'importExport.migration.failures.sourceConnectionRemoved',
+    defaultValue: 'The saved connection this import pulls from was removed. Save it again to continue.',
+  },
+  source_pull_stalled: {
+    key: 'importExport.migration.failures.sourcePullStalled',
+    defaultValue: 'The source stopped sending data, so the pull was stopped. Try again: it continues from where it left off.',
+  },
+  source_pull_failed: {
+    key: 'importExport.migration.failures.sourcePullFailed',
+    defaultValue: 'The pull could not be completed. Try again: it continues from where it left off.',
+  },
+  source_pull_incomplete: {
+    key: 'importExport.migration.failures.sourcePullIncomplete',
+    defaultValue: 'Part of the copied data could no longer be found, so it was not imported. Try again to copy it from the start.',
+  },
+  pull_proxy_unavailable: {
+    key: 'importExport.migration.failures.pullProxyUnavailable',
+    defaultValue: 'This installation sends migration traffic through a proxy that could not be reached. Ask your administrator to check it; the source system is not at fault.',
+  },
+  pull_proxy_refused: {
+    key: 'importExport.migration.failures.pullProxyRefused',
+    defaultValue: 'This installation\'s outbound proxy refused the connection. Ask your administrator to check its credentials and the destinations it allows; the source credentials were not rejected.',
+  },
 };
 
 /** The translated reason a job failed, or null when it carries no code. */
@@ -759,8 +963,74 @@ export function migrationFailureMessage(
 /** Every failure code, exposed so a test can assert copy coverage. */
 export const MIGRATION_FAILURE_CODE_LIST: readonly MigrationFailureCode[] = MIGRATION_FAILURE_CODES;
 
+/**
+ * The sources the migration dialog offers, in the order it offers them, with
+ * the name each goes by.
+ *
+ * These are product names and not copy, so they are not translated — and they
+ * live here rather than inside the dialog because the saved-connections list
+ * has to call the same source by the same name. A new source is one entry.
+ */
+export const MIGRATION_SOURCE_PICKER: ReadonlyArray<{
+  sourceType: MigrationSourceType;
+  /** null means "there is no brand name"; the copy below supplies one. */
+  brand: string | null;
+}> = [
+  { sourceType: 'generic', brand: null },
+  { sourceType: 'snipeit', brand: 'Snipe-IT' },
+  { sourceType: 'mspmanager-odata', brand: 'N-able MSP Manager' },
+  { sourceType: 'connectwise-psa-csv', brand: 'ConnectWise PSA (Manage)' },
+  { sourceType: 'halopsa-rest', brand: 'HaloPSA' },
+];
+
+/** What to call a source on screen; its own name, or the generic label. */
+export function migrationSourceTypeLabel(sourceType: string, translate: MigrationTranslate): string {
+  const entry = MIGRATION_SOURCE_PICKER.find((candidate) => candidate.sourceType === sourceType);
+  if (entry?.brand) return entry.brand;
+  if (entry?.sourceType === 'generic') {
+    return translate('importExport.migration.mspManager.generic', { defaultValue: 'AMP package or generic CSV/XLSX' });
+  }
+  // A source whose entry is gone is still named, by the only name there is.
+  return sourceType;
+}
+
+/**
+ * A saved connection's non-secret summary, in the operator's own language.
+ *
+ * The stored summary is keyed by the puller's field names — `baseUrl`,
+ * `trustServerCertificate` — which are code, not copy. The descriptors that
+ * built the form carry the label for each one, and a select's choices carry
+ * theirs, so the same words appear in the list as in the form that made it.
+ * A field no descriptor knows (a source whose puller is gone) falls back to its
+ * own name rather than disappearing.
+ */
+export function migrationConnectionSummary(
+  connection: { sourceType: string; summary: Record<string, string | number | boolean> },
+  sources: readonly MigrationPullSourceDescriptor[],
+  translate: MigrationTranslate,
+): string {
+  const fields = sources.find((source) => source.sourceType === connection.sourceType)?.fields ?? [];
+  const described = new Map(fields.map((field) => [field.name, field] as const));
+  return Object.entries(connection.summary ?? {})
+    .map(([name, value]) => {
+      const field = described.get(name);
+      const label = field ? translate(field.labelKey, { defaultValue: name }) : name;
+      if (typeof value === 'boolean') {
+        return `${label}: ${translate(
+          `importExport.migration.pull.connections.${value ? 'on' : 'off'}`,
+          { defaultValue: value ? 'On' : 'Off' },
+        )}`;
+      }
+      const choice = field?.choices?.find((candidate) => candidate.value === String(value));
+      return `${label}: ${choice ? translate(choice.labelKey, { defaultValue: choice.value }) : String(value)}`;
+    })
+    .join(' · ');
+}
+
 /** Native target names differ from AMP entity names. Only translate display labels. */
 export const MIGRATION_TARGET_ENTITIES = {
+  contract: 'contracts',
+  time_entry: 'time_entries',
   users: 'people',
   boards: 'work_boards',
   statuses: 'work_statuses',
@@ -898,9 +1168,16 @@ export function migrationStepLabel(step: MigrationStep, translate: MigrationTran
   return translate(`importExport.migration.steps.${step}`, { defaultValue: MIGRATION_STEP_LABELS[step] });
 }
 
+/** A per-entity phase's badge: the job states' tones, plus a neutral one for a phase not started. */
+export function migrationProgressStateBadge(state: string, translate: MigrationTranslate): MigrationStateBadge {
+  if (state === 'pending') {
+    return { label: translate('importExport.migration.states.pending', { defaultValue: 'Pending' }), variant: 'default-muted' };
+  }
+  return migrationStateBadge(state as MigrationJobState, translate);
+}
+
 export function migrationProgressStateLabel(state: string, translate: MigrationTranslate): string {
-  if (state === 'pending') return translate('importExport.migration.states.pending', { defaultValue: 'Pending' });
-  return migrationStateBadge(state as MigrationJobState, translate).label;
+  return migrationProgressStateBadge(state, translate).label;
 }
 
 export const MIGRATION_FIELD_KINDS = {
@@ -917,6 +1194,17 @@ export function migrationFieldKindLabel(kind: AssetTypeFieldKind, translate: Mig
 }
 
 const MIGRATION_DIAGNOSTIC_COPY = {
+  AMP_23_REQUIRED: 'This table requires AMP 2.3.0 or later.',
+  CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
+  CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
+  TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
+  TIME_ENTRY_INTERVAL_INVALID: 'Use valid UTC timestamps for the time entry. The end cannot precede the start.',
+  CONTRACT_OWNER_UNAVAILABLE: 'Resolve the organization for each contract before applying the import.',
+  TIME_ENTRY_TICKET_UNAVAILABLE: 'Resolve the ticket for each time entry before applying the import.',
+  CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
+  ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
+  TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
+  CONTRACTS_IMPORTED_AS_DRAFTS: 'Contracts arrive as inactive drafts and require manual activation.',
   CONFIG_TICKETS_MISSING: 'Tickets are staged but no ticket configuration (board, status and priority mappings, default requester client) has been provided.',
   CONFIG_BOARD_NOT_FOUND: 'The configured target board does not exist in this tenant.',
   CONFIG_DEFAULT_REQUESTER_NOT_FOUND: 'The configured default requester client does not exist in this tenant.',
@@ -927,13 +1215,14 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   CONFIG_TENANT_CURRENCY_MISSING: 'Some product amounts have no currency and this tenant has no default billing currency; set one in billing settings or add a currency column.',
   CONFIG_DEFAULT_CLIENT_NOT_FOUND: 'The configured default client does not exist in this tenant.',
   PRODUCT_SKU_MATCHES_EXISTING: 'Products matching an existing SKU: {{count}}. They will be matched and left unchanged, not created.',
+  PRODUCT_INVENTORY_SETTINGS_CHANGE: "Existing products that will become stock-tracked with the Snipe-IT role: {{count}}. Their on-hand stock at the matched location is set to Snipe-IT's quantity.",
   VENDOR_PRODUCT_UNRESOLVED: 'Vendor price-list rows with no existing or staged product matching their SKU: {{count}}.',
   ORPHAN_NO_DEFAULT_CLIENT: 'Records without an organization ({{entity}}): {{count}}. Configure a default client for them.',
   LOCATION_REQUIRED_ADDRESS_MISSING: 'Locations left out because they have no address line, city or two-letter country: {{count}}. Their clients, contacts, tickets and assets are still imported.',
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
   RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.',
   ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',
-  AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not part of AMP 2.0.',
+  AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not a recognized AMP table.',
 };
 
 export const MIGRATION_MATCH_KEY_LABELS: Record<MigrationMatchKey, string> = {
@@ -1048,6 +1337,7 @@ export function migrationDiffFieldLabel(field: string, translate: MigrationTrans
 }
 const COUNTED_DIAGNOSTICS = new Set([
   'PRODUCT_SKU_MATCHES_EXISTING',
+  'PRODUCT_INVENTORY_SETTINGS_CHANGE',
   'VENDOR_PRODUCT_UNRESOLVED',
   'ORPHAN_NO_DEFAULT_CLIENT',
   'LOCATION_REQUIRED_ADDRESS_MISSING',
@@ -1058,20 +1348,21 @@ const COUNTED_DIAGNOSTICS = new Set([
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
 export function migrationDiagnosticMessage(
-  diagnostic: { code: string; message: string; recordCount?: number; entityType?: string; table?: string },
+  diagnostic: { code: string; messageCode?: string; message: string; recordCount?: number; entityType?: string; table?: string },
   translate: MigrationTranslate
 ): string {
-  if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
-      (COUNTED_DIAGNOSTICS.has(diagnostic.code) && diagnostic.recordCount === undefined) ||
-      ((diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' || diagnostic.code === 'RECONCILIATION_CONFLICT' || diagnostic.code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
-      (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
+  const code = diagnostic.messageCode ?? diagnostic.code;
+  if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, code) ||
+      (COUNTED_DIAGNOSTICS.has(code) && diagnostic.recordCount === undefined) ||
+      ((code === 'ORPHAN_NO_DEFAULT_CLIENT' || code === 'RECONCILIATION_CONFLICT' || code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
+      (code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
     // A diagnostic without copy of its own may still carry a message code of
     // its own (CONFIG_TICKET_BOARD_MISMATCH carries BOARD_STATUS_INVALID and
     // friends); anything else is prose and passes through unchanged.
     return translateMigrationMessage(diagnostic.message, translate);
   }
-  return translate(`importExport.migration.diagnostics.${diagnostic.code}`, {
-    defaultValue: MIGRATION_DIAGNOSTIC_COPY[diagnostic.code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
+  return translate(`importExport.migration.diagnostics.${code}`, {
+    defaultValue: MIGRATION_DIAGNOSTIC_COPY[code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
     count: diagnostic.recordCount,
     entity: diagnostic.entityType ? migrationEntityLabel(diagnostic.entityType, translate) : undefined,
     table: diagnostic.table,

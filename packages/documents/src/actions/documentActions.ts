@@ -1,5 +1,6 @@
 'use server'
 
+import { lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import {
   applyAssociationTargetSearchScope,
   assertAuthorizedAssociationTarget,
@@ -158,6 +159,18 @@ function tenantScopedTable(
   tenant: string,
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
+}
+
+// PostgreSQL clears these with ON DELETE SET NULL. On Citus import_jobs is
+// local and its parents are distributed, so the key never fires.
+async function clearImportJobReferences(
+  trx: Knex.Transaction,
+  tenant: string,
+  column: 'source_document_id' | 'source_document_association_id',
+  deletedIds: string[],
+): Promise<void> {
+  if (!deletedIds.length) return;
+  await tenantScopedTable(trx, 'import_jobs', tenant).whereIn(column, deletedIds).update({ [column]: null });
 }
 
 export const getDocumentAssociationContactsForPicker = withAuth(async (
@@ -782,7 +795,7 @@ export const deleteDocument = withAuth(async (
 
       const document = await tenantScopedTable(trx, 'documents', tenantId)
         .where({ document_id: documentId })
-        .first();
+        .forUpdate().first();
       if (!document) {
         throw new Error('Document not found');
       }
@@ -818,6 +831,9 @@ export const deleteDocument = withAuth(async (
         entityType: row.entity_type,
       }));
 
+      await clearImportJobReferences(trx, tenantId, 'source_document_association_id',
+        detachedAssociations.map(row => row.associationId));
+      await clearImportJobReferences(trx, tenantId, 'source_document_id', [document.document_id]);
       await DocumentAssociation.deleteByDocument(trx, document.document_id);
       // Inline images point back at the document they were pasted into, so
       // deleting an article has to take those links with it or they outlive
@@ -2535,6 +2551,11 @@ export const removeDocumentAssociations = withAuth(async (
         if (associationIds.length > 0) {
           await tenantScopedTable(trx, 'document_associations', tenant).whereIn('association_id', associationIds).delete();
         }
+      } else if (entity_type === 'client') {
+        // Only detach the client links locked and authorized above.
+        const ids = rows.map((row: { association_id: string }) => row.association_id);
+        await clearImportJobReferences(trx, tenant, 'source_document_association_id', ids);
+        await query.whereIn('association_id', ids).delete();
       } else {
         await query.delete();
       }
@@ -2610,6 +2631,7 @@ export const uploadDocument = withAuth(async (
     /** The document this upload is embedded in — inline editor images point at their article. */
     parentDocumentId?: string;
     commentAttachmentDraft?: boolean;
+    taskDescriptionUpload?: TaskDescriptionUploadScope;
     /** Forces client visibility — used for images embedded in client-facing content. */
     isClientVisible?: boolean;
   }
@@ -2625,6 +2647,19 @@ export const uploadDocument = withAuth(async (
     const { knex } = await createTenantKnex();
     const uploadDenied = await assertDocumentUploadAllowed(user, tenant, knex, options);
     if (uploadDenied) return uploadDenied;
+    if (options.taskDescriptionUpload) {
+      await withTransaction(knex, async trx => {
+        const session = await lockTaskDescriptionSession(trx, tenant, user, options.taskDescriptionUpload!);
+        if (session.state !== 'open') throw new Error('Description upload session is closed');
+      });
+      const image = file.get('file') as File | null;
+      if (!image?.type.startsWith('image/') || image.size > 10 * 1024 * 1024) {
+        throw new Error('Description uploads must be images smaller than 10 MB');
+      }
+      if (options.commentAttachmentDraft || options.projectTaskId || options.ticketId) {
+        throw new Error('Description uploads cannot use comment or task attachment targets');
+      }
+    }
 
       const authenticatedUserId = user.user_id;
       if (!authenticatedUserId) {

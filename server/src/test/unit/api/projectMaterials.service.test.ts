@@ -66,6 +66,20 @@ describe('ProjectService.getProjectMaterials', () => {
 });
 
 describe('ProjectService.addProjectMaterial', () => {
+  it('S44: returns the asset-link warnings the core recorded, and no warnings key when there are none', async () => {
+    core.addMaterial.mockImplementationOnce(async (_k: unknown, _t: string, _i: unknown, _u: unknown, internal: { assetWarnings: string[] }) => {
+      internal.assetWarnings.push('serial belongs to a different client');
+      return { project_material_id: MATERIAL };
+    });
+    const service = serviceWith({});
+    vi.spyOn(service as any, 'getProjectMaterialById').mockResolvedValue(loaded);
+    const withWarning = await service.addProjectMaterial(PROJECT, { ...input, billing_destination: 'separate' } as any, context);
+    expect(withWarning.warnings).toEqual(['serial belongs to a different client']);
+
+    core.addMaterial.mockResolvedValueOnce({ project_material_id: MATERIAL });
+    expect(await service.addProjectMaterial(PROJECT, { ...input, billing_destination: 'separate' } as any, context)).not.toHaveProperty('warnings');
+  });
+
   it('F002/F003/F009: calls addMaterial for the project with no client_id and no allow_reserved_override', async () => {
     core.addMaterial.mockResolvedValue({ project_material_id: MATERIAL });
     const service = serviceWith({});

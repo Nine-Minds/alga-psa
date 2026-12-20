@@ -362,7 +362,8 @@
     },
     "audits": "Audyty",
     "submitServiceRequest": "Prześlij zgłoszenie usługi",
-    "editDetails": "Edytuj szczegóły"
+    "editDetails": "Edytuj szczegóły",
+    "serviceSummary": "Podsumowanie usług"
   },
   "clientCommandCenter": {
     "cards": {
@@ -517,7 +518,8 @@
       "open": "otwarte zgłoszenia",
       "overdue": "zaległe",
       "overdueTag": "zaległe",
-      "unassigned": "Nieprzypisane"
+      "unassigned": "Nieprzypisane",
+      "summaryLink": "Podsumowanie usług"
     },
     "sla": {
       "atRisk": "SLA zagrożone",
@@ -1717,6 +1719,7 @@
         "status": "Status"
       },
       "empty": "Brak interakcji pasujących do tych filtrów.",
+      "incompleteEmpty": "Pozostały kolejne interakcje do przeszukania.",
       "loading": "Ładowanie interakcji…",
       "openClient": "Otwórz klienta {{name}}",
       "openContact": "Otwórz kontakt {{name}}",
@@ -1810,7 +1813,8 @@
         "agent": "Agent",
         "patching": "Poprawki",
         "coverage": "Zakres",
-        "assignedTo": "Przypisano do"
+        "assignedTo": "Przypisano do",
+        "heldBy": "Posiadacz"
       },
       "details": {
         "local": "Lokalny",
@@ -2151,6 +2155,7 @@
       "otherClient": "Ten profil rozliczeniowy należy do innego klienta.",
       "archived": "Ten profil rozliczeniowy jest zarchiwizowany.",
       "selectionNotThisClient": "Jeden z wybranych profili rozliczeniowych nie należy do tego klienta.",
+      "ignoredPaymentTerm": "Pominięto nieznany termin płatności „{{value}}”.",
       "invalidPaymentTerms": "Wybierz jeden z wymienionych terminów płatności.",
       "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności."
     },
@@ -2291,5 +2296,52 @@
     "loadError": "Nie udało się wczytać inwentarza oprogramowania.",
     "moreAssets": "i {{count}} więcej (pierwsze {{limit}} według nazwy)",
     "searchPlaceholder": "Szukaj oprogramowania..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Wyprzedzenie powiadomienia musi wynosić od 0 do 30 dni.",
+    "linkCopied": "Skopiowano hostowany link konfiguracji AlgaPay",
+    "policySaved": "Zapisano zasady płatności automatycznej AlgaPay",
+    "revoked": "Cofnięto zgodę na płatność automatyczną AlgaPay",
+    "title": "Zapisane metody i płatność automatyczna AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Kopiuj hostowany link konfiguracji",
+      "revokeConsent": "Cofnij zgodę",
+      "savePolicy": "Zapisz zasady"
+    },
+    "controls": {
+      "cap": "Limit zatwierdzenia (opcjonalnie)",
+      "noticeDays": "Wyprzedzenie powiadomienia (dni)",
+      "timing": "Moment obciążenia"
+    },
+    "fields": {
+      "cap": "Limit zatwierdzenia",
+      "method": "Zapisana metoda",
+      "nextAttempt": "Następna próba",
+      "noAttempt": "Brak zaplanowanych",
+      "noCap": "Brak limitu",
+      "noMethod": "Brak zapisanych",
+      "schedule": "Harmonogram i powiadomienie"
+    },
+    "revokeDialog": {
+      "body": "Cofnięcie zgody na płatność automatyczną dla profilu {{profile}} natychmiast wstrzymuje przyszłe obciążenia automatyczne.",
+      "title": "Cofnij zgodę na płatność automatyczną AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Udostępnij ten odwoływalny hostowany link AlgaPay, aby klient mógł zarządzać zapisanymi metodami i autoryzować płatność automatyczną.",
+      "open": "Otwórz link",
+      "title": "Hostowany link konfiguracji AlgaPay"
+    },
+    "status": {
+      "active": "Aktywna",
+      "none": "Nieaktywowano",
+      "pending": "Oczekuje na autoryzację",
+      "revoked": "Cofnięta"
+    },
+    "timing": {
+      "dueDate": "W terminie płatności",
+      "dueDateSummary": "W terminie płatności (powiadomienie {{days}} dni wcześniej)",
+      "finalization": "Po zatwierdzeniu",
+      "finalizationSummary": "Po zatwierdzeniu (powiadomienie {{days}} dni wcześniej)"
+    }
   }
 }

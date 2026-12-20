@@ -632,6 +632,7 @@ Twelve events cover the lifecycle of clients, contacts, and client locations. Th
 | Client location | `client_location.created`, `client_location.updated`, `client_location.deactivated`, `client_location.deleted` |
 | Quote | `quote.sent`, `quote.viewed`, `quote.approved`, `quote.accepted`, `quote.rejected`, `quote.expired`, `quote.converted`, `quote.conversion_reverted`, `quote.superseded`, `quote.cancelled` |
 | Asset | `asset.created`, `asset.updated`, `asset.deleted`, `asset.checked_out`, `asset.checked_in` |
+| Checkout | `checkout.requested`, `checkout.approved`, `checkout.rejected`, `checkout.accepted`, `checkout.declined`, `checkout.checkin_requested`, `checkout.overdue` |
 
 ### What Triggers Each Event
 
@@ -785,9 +786,55 @@ Use `event_filter.entity_ids` to match either the `asset_id` or its owning `clie
 
 Pre-existing webhook rows created before `asset.*` events entered the registry remain non-delivering for those legacy `asset.*` names until an admin explicitly re-saves the webhook's `event_types`.
 
+### Checkout Events
+
+| Event | Fires when | Sources |
+| --- | --- | --- |
+| `checkout.overdue` | An open checkout becomes overdue. A checkout with an expected check-in date is due for that whole day in the tenant's timezone and becomes overdue at the next tenant-local midnight; one with an explicit check-in time becomes overdue at that time. Fires once per expected check-in, and only if the checkout is still open (a checkout returned on time never fires it). Changing the expected check-in on an open checkout re-arms it. | Hourly date-trigger scan (delivered within about an hour of the checkout becoming overdue) |
+
+The payload carries `checkout_id` (always) plus `asset_id`, `client_id`, `item_kind`, `item_id`, `holder_kind`, `holder_id`, `holder_name` (the holder's display name), and `expected_checkin_at`. Use `event_filter.entity_ids` to match the `checkout_id`, `asset_id`, or `client_id`. The reminder sent ahead of the due date (the tenant's reminder lead time) and the due date itself are not webhook events.
+
+## Checkout Request and Approval Webhooks
+
+Checkouts of assets, software license seats, and accessory products can be requested and then approved or rejected by a second person. `checkout.*` events follow that approval flow. They use the `checkout` payload entity and publish after the transaction commits.
+
+| Event | Fires when |
+| --- | --- |
+| `checkout.requested` | A checkout is recorded as `requested` instead of opening. This happens when a user explicitly requests an item, or, when the tenant's strict custody setting is on, when a user checks an MSP-owned item out to themselves. The item is not checked out yet. |
+| `checkout.approved` | A user holding `asset_checkout:approve` approves a requested checkout and it opens. The approver cannot be the requester or the holder. The normal `asset.checked_out` event (and, for a transfer, the check-in events of the prior checkout) also fires. |
+| `checkout.rejected` | A user holding `asset_checkout:approve` rejects a requested checkout. A note is required and is delivered as `rejection_note`. Reject has no requester restriction, so a requester with the approve permission can withdraw their own request. |
+| `checkout.checkin_requested` | With strict custody on, the user holding an open checkout asks for it to be checked in. A repeat request changes nothing and does not fire again. |
+
+**Strict custody.** The tenant setting `asset_checkout_settings.strict_custody` is off by default. With it off, check-in and transfer behave as before and `checkout.checkin_requested` never fires. With it on, the holder can never check in or transfer their own checkout (Admins and `asset_checkout:approve` holders included). The rule applies on every close path: asset, license seat, and product (accessory, consumable, component) check-in, loaner check-in, asset transfer, and holder reassignment from the asset edit form. While a check-in request is pending, only a different user who holds `asset_checkout:approve` can check the item in or transfer it; anyone else is refused with `checkin_approver_required`. A refused close writes nothing and publishes no event.
+
+`checkout_id` is always included in delivered payloads, and `event_filter.entity_ids` matches the `checkout_id`, the `asset_id`, or the `client_id`. `payload_fields.checkout` accepts the asset and holder fields of the asset payload plus the request fields `requested_by_user_id`, `requested_at`, `approved_by_user_id`, `approved_at`, `rejected_by_user_id`, `rejected_at`, `rejection_note`, `checkin_requested_by_user_id`, and `checkin_requested_at`, and the acceptance fields `method`, `signer_name`, `accepted_at`, and `declined_at` (see below). Commercial fields follow the same opt-in-only rule as asset events.
+
+### Checkout Acceptance Webhooks
+
+A checkout can be marked as requiring acceptance, meaning the holder must acknowledge receipt of the item against the tenant's checkout agreement. Only checkouts of an asset or a software license seat to a contact or an MSP user can require acceptance; for other holder kinds the option is ignored. The tenant must have checkout agreement text set and the holder must have an email address, or the checkout is refused (`acceptance_agreement_missing`, `acceptance_recipient_email_missing`). The checkout still opens right away, with `acceptance_state` `pending`, and an acceptance request is created for the holder. Two events report the decision:
+
+| Event | Fires when |
+| --- | --- |
+| `checkout.accepted` | The acceptance request on an open checkout is accepted. The checkout's `acceptance_state` becomes `accepted`. |
+| `checkout.declined` | The acceptance request is declined. The checkout's `acceptance_state` becomes `declined`, but the checkout **stays open**: a decline does not check the item back in. |
+
+Each decision fires once. A repeated decision on the same request changes nothing and publishes nothing. Requests that are already decided are never changed. Resending the acceptance link or marking the checkout accepted after a decline starts a new request, so a later `checkout.accepted` can follow an earlier `checkout.declined` for the same `checkout_id`. Checking the item in while acceptance is still pending cancels the request, and no event fires.
+
+The payload sets `acceptance_state` to `accepted` or `declined` and adds:
+
+| Field | Meaning |
+| --- | --- |
+| `method` | How the decision was recorded: `msp_marked` (an MSP user used **Mark accepted** and entered a required note), `email_link`, or `portal`. |
+| `signer_name` | Who accepted or declined. For `msp_marked` this is the MSP user who marked it. An acceptance with no signer name falls back to the holder's display name. |
+| `accepted_at` / `declined_at` | When the decision was recorded. |
+
+The signer's email address, the agreement hash, and any free-text comment from the holder are never included in webhook payloads.
+
+Holder-facing accept and decline pages (email link and client portal) are not available yet. Until they ship, `checkout.accepted` comes from **Mark accepted**, and `checkout.declined` has no trigger in the product. The events and payloads are delivered whether or not the `asset-checkout` feature flag is on, but the UI for requiring, resending, and marking acceptance appears only when the flag is on.
+
 ## Shared Webhook Mechanics
 
-Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location, quote, asset).
+Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location, quote, asset, checkout).
 
 ### Event Filters
 
@@ -795,7 +842,7 @@ Signature, verification, delivery semantics, retry, and outbound rate limits app
 
 | Part | Meaning |
 | --- | --- |
-| `entity_types` | Deliver only for these payload entities (`ticket`, `project`, `client`, `contact`, `client_location`, `quote`). |
+| `entity_types` | Deliver only for these payload entities (`ticket`, `project`, `client`, `contact`, `client_location`, `quote`, `asset`, `checkout`). |
 | `entity_ids` | Deliver only when the event names one of these ids (the record itself or, where the event declares one, its parent). |
 | `conditions` | Deliver only when **every** condition holds. |
 | `tags` | Deliver only when the entity carries **at least one** of these tags. |

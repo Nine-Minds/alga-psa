@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "The selected interaction type is unavailable. Choose another type.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "the contract's renewal decision date",
         "contractEnd": "the contract's end date",
         "warrantyEnd": "the asset's warranty end date",
+        "licenseExpiration": "the license's expiration date (or its reminder date)",
         "maintenanceDue": "the asset maintenance due date",
+        "checkinDue": "the asset's expected check-in date",
         "ticketDueDate": "the ticket's due date",
         "ticketStatusAge": "the day the ticket reaches the number of days in status"
       }
@@ -799,7 +802,9 @@
       "dateSourceRenewal": "Contract renewal decision date",
       "dateSourceContractEnd": "Contract end date",
       "dateSourceWarranty": "Asset warranty end",
+      "dateSourceLicenseExpiration": "License expiration",
       "dateSourceMaintenanceDue": "Asset maintenance due",
+      "dateSourceCheckinDue": "Asset check-in due",
       "dateOffset": "Days",
       "dateDirection": "Timing",
       "before": "Before",

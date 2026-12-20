@@ -25,6 +25,9 @@ type ServerAction = (...args: unknown[]) => unknown;
 
 vi.mock('@alga-psa/auth', () => ({
   preCheckDeletion: vi.fn(),
+  localizeActionError: async (error: { messageKey?: string }) =>
+    error.messageKey === 'msp/clients:errors.billingProfile.invalidPaymentTerms'
+      ? { actionError: 'Choisissez l’une des conditions de paiement proposées.' } : error,
   withAuth: (fn: ServerAction) => (...args: unknown[]) =>
     fn(authUserRef.value, { tenant: 'tenant-1' }, ...args),
   withOptionalAuth: (fn: ServerAction) => (...args: unknown[]) =>
@@ -165,15 +168,17 @@ const TABLE_COLUMNS: Record<string, Set<string>> = {
     'is_shipping_address', 'is_default', 'phone', 'fax', 'email', 'notes',
     'phone_extension', 'fax_extension', 'is_active', 'created_at', 'updated_at',
   ]),
+  tenant_payment_terms: new Set(['payment_term_id', 'name', 'is_active', 'kind', 'days', 'sort_order']),
   default_billing_settings: new Set(['tenant', 'default_currency_code']),
   tenants: new Set(['tenant', 'product_code']),
   countries: new Set(['code', 'name', 'is_active', 'created_at', 'updated_at']),
   tenant_companies: new Set(['tenant', 'client_id', 'is_default', 'deleted_at', 'created_at', 'updated_at']),
 };
 
-type FakeTable = 'clients' | 'client_locations' | 'default_billing_settings' | 'countries' | 'tenant_companies' | 'tenants';
+type FakeTable = 'tenant_payment_terms' | 'clients' | 'client_locations' | 'default_billing_settings' | 'countries' | 'tenant_companies' | 'tenants';
 
 interface FakeState {
+  tenant_payment_terms: Record<string, any>[];
   clients: Record<string, any>[];
   client_locations: Record<string, any>[];
   default_billing_settings: Record<string, any>[];
@@ -213,8 +218,21 @@ function fakeConn(table: string) {
   const matching = (criteria: Record<string, any>) =>
     rows().filter(row => Object.entries(criteria).every(([key, value]) => (row[key] ?? null) === value));
 
+  let filters = {};
+  const listQuery = () => {
+    const chain: any = {
+      orderBy: () => chain,
+      orderByRaw: () => chain,
+      then: (resolve: (value: any) => any, reject?: (reason: any) => any) =>
+        Promise.resolve(matching(filters)).then(resolve, reject),
+    };
+    return chain;
+  };
   return {
+    orderBy: () => listQuery(),
+    orderByRaw: () => listQuery(),
     where(criteria: Record<string, any>) {
+      filters = criteria;
       const orderings: Array<{ column: string; direction: 'asc' | 'desc' }> = [];
       // Every ordered column reached through this fake is a boolean flag.
       const ordered = () => matching(criteria).sort((left, right) => {
@@ -320,6 +338,7 @@ async function importClients(rows: Record<string, any>[], updateExisting = false
     client?: Record<string, any>;
     originalData: Record<string, any>;
     skipped?: boolean;
+    warnings?: string[];
   }>>;
 }
 
@@ -328,6 +347,7 @@ describe('importClientsFromCSV', () => {
     vi.clearAllMocks();
     idCounter = 0;
     state = {
+      tenant_payment_terms: [],
       clients: [],
       client_locations: [],
       default_billing_settings: [],
@@ -549,6 +569,40 @@ describe('importClientsFromCSV', () => {
       address_line1: '1201 Alaskan Way',
       is_default: true,
     });
+  });
+
+  it('matches built-in and active custom terms by key, id or name', async () => {
+    const id = '5af55ee8-717a-466d-a1e6-d9be5f712fd6';
+    state.tenant_payment_terms.push({
+      payment_term_id: id, name: 'Next First', is_active: true, kind: 'next_month_day', days: 1,
+    });
+    const results = await importClients(
+      ['Net 30', '  due ON receipt ', 'NET_7', ' next FIRST ', id.toUpperCase()].map((payment_terms, index) =>
+        csvRow({ client_name: `Client ${index}`, payment_terms })),
+    );
+    expect(results.every(row => row.success && !row.warnings)).toBe(true);
+    expect(state.clients.map(client => client.payment_terms)).toEqual(['net_30', 'due_on_receipt', 'net_7', id, id]);
+  });
+
+  it.each(['Net 45', 'Archived'])('creates the client and warns about ignored term %s', async payment_terms => {
+    state.tenant_payment_terms.push({
+      payment_term_id: '5af55ee8-717a-466d-a1e6-d9be5f712fd6', name: 'Archived', is_active: false, kind: 'days', days: 10,
+    });
+    const [result] = await importClients([csvRow({ payment_terms })]);
+    expect(result).toMatchObject({ success: true, warnings: [expect.stringContaining(payment_terms)] });
+    expect(state.clients[0].payment_terms).toBe('');
+  });
+
+  it.each([
+    ['', 'net_14'], ['net_7', 'net_7'], ['Net 45', 'net_14'],
+  ])('only replaces an existing assignment for a recognized CSV term (%s)', async (payment_terms, expected) => {
+    state.clients.push({
+      tenant: 'tenant-1', client_id: 'client-existing', client_name: 'Harborview Dental Group', payment_terms: 'net_14',
+    });
+    const [result] = await importClients([csvRow({ payment_terms })], true);
+    expect(result.success).toBe(true);
+    if (payment_terms === 'Net 45') expect(result.warnings).toEqual([expect.stringContaining('Net 45')]);
+    expect(state.clients[0]).toMatchObject({ payment_terms: expected, notes: 'Imported from CSV' });
   });
 
   it('normalizes case-variant client types on create and update', async () => {

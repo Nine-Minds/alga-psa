@@ -107,7 +107,7 @@
   {
     "id": "T012",
     "description": "Playwright: asset list Held by/Due columns and overdue filter show a past-due checkout; bulk check out to a location and bulk check in update all selected",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F022",
       "F023",
@@ -117,7 +117,7 @@
   {
     "id": "T013",
     "description": "Playwright: asset form and quick-add holder field checks out to an asset holder; drawer, client tab and contact page show the chip",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F024",
       "F025"
@@ -126,7 +126,7 @@
   {
     "id": "T014",
     "description": "Integration: settings defaults (checkout period, requires-acceptance) apply in the dialog and engine; settings tab saves them",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F016",
       "F017",
@@ -136,7 +136,7 @@
   {
     "id": "T015",
     "description": "Integration: asset.checkin_due emits once at lead time and once at due date for a checkout, not again on rescan, re-arms after the expected date changes, and loaner checkouts appear overdue",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F028",
       "F029"
@@ -154,7 +154,7 @@
   {
     "id": "T017",
     "description": "Playwright: checkout with requires-acceptance sends an email (MailHog/emulator) whose link opens /accept/[token]; accepting sets accepted, stores the receipt document on asset and contact, and publishes CHECKOUT_ACCEPTED",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F033",
       "F034",
@@ -166,7 +166,7 @@
   {
     "id": "T018",
     "description": "Integration: decline keeps checkout open as declined, notifies the MSP user in-app; MSP mark-accepted and resend work",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F035",
       "F037",
@@ -176,7 +176,7 @@
   {
     "id": "T019",
     "description": "Integration: receipt emails go to contact and user holders only when tenant-enabled and requested, use tenant override templates when present, and are not sent to location/asset holders",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F038",
       "F039",
@@ -186,7 +186,7 @@
   {
     "id": "T020",
     "description": "Integration: reminder and overdue emails are sent from asset.checkin_due emissions; template seed exists for every supported locale",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F038",
       "F041"
@@ -214,7 +214,7 @@
   {
     "id": "T023",
     "description": "Playwright: create a license, check seats out from the detail screen, see used/total and seat on the contact Equipment section",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F048",
       "F049",
@@ -224,7 +224,7 @@
   {
     "id": "T024",
     "description": "Integration: license.expiration emits at lead time and expiration",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F050"
     ]
@@ -269,7 +269,7 @@
   {
     "id": "T029",
     "description": "Playwright (portal): contact sees My equipment with an effectively held asset, an MSP-owned loaner checked out to them and a pending acceptance, accepts inline; a contact-scope peer cannot see it; a client-scope user also sees location-held items",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F062",
       "F063"
@@ -278,7 +278,7 @@
   {
     "id": "T030",
     "description": "Playwright (portal + MSP): requestable asset offered in an Equipment service-request field; submitting creates a requested checkout that the MSP approves, opening it for the requester with source request",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F064",
       "F065",
@@ -289,7 +289,7 @@
   {
     "id": "T031",
     "description": "Integration (portal): client-scope user sees the read-only checkout ledger without commercial fields",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F067"
     ]
@@ -297,7 +297,7 @@
   {
     "id": "T032",
     "description": "Playwright: Checkouts ledger filters to overdue and exports CSV with display names only",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F068",
       "F069"
@@ -306,7 +306,7 @@
   {
     "id": "T033",
     "description": "API contract: checkouts REST endpoints check out, patch due date, check in and list with filters; assignments endpoint keeps its response shape from the ledger",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F070",
       "F071"
@@ -315,7 +315,7 @@
   {
     "id": "T034",
     "description": "Mobile: asset detail shows holder/due/acceptance and scan check-in closes the checkout",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F073",
       "F074"
@@ -324,7 +324,7 @@
   {
     "id": "T035",
     "description": "Integration: CSV import with holder email/location columns checks assets out; export includes holder and due columns",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F075",
       "F076"
@@ -333,7 +333,7 @@
   {
     "id": "T036",
     "description": "Integration: Snipe-IT connector against a recorded API fixture (emulator) previews mappings and applies hardware, users, locations, statuses, licenses, stock and open checkouts with dates preserved",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F077",
       "F078",
@@ -346,7 +346,7 @@
   {
     "id": "T037",
     "description": "Integration: Snipe-IT history imports as closed ledger rows and a second apply creates no duplicates",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F083",
       "F084"
@@ -379,8 +379,8 @@
   },
   {
     "id": "T041",
-    "description": "DB integration: requested checkout holds nothing until approved; reject closes with note; requester cannot approve; MSP-owned self-checkout by the actor becomes requested; holder cannot mark-accept or approve their own",
-    "implemented": false,
+    "description": "DB integration: requested checkout holds nothing until approved; reject closes with note; requester cannot approve; holder cannot mark-accept or approve their own. Strict custody off (default): self check-out opens, the holder checks in and transfers (engine and edit-form path), requestCheckin fails and changes nothing. On, for asset, license seat and product: self check-out is recorded as requested with no holder or stock movement; the holder and an Admin holder are refused check-in, transfer and edit-form transfer; a non-approver with update permission is refused on a pending request; spoofed actor, requester or approval flags have no effect; a distinct approver succeeds; the request is recorded once and cleared on close; every refusal leaves state unchanged with no events; checkout.checkin_requested is delivered. S27 strict_custody defaults false for existing and new tenants, is tenant-isolated, and survives saving other settings",
+    "implemented": true,
     "featureIds": [
       "F089",
       "F090",
@@ -390,7 +390,7 @@
   {
     "id": "T042",
     "description": "Playwright: technician requests an MSP laptop for themselves, a manager approves from the Requested badge; admin checks a laptop out to a contractor contact of the MSP's own company from the Internal group",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F092",
       "F093"
@@ -399,7 +399,7 @@
   {
     "id": "T043",
     "description": "Integration: physical location follows an open custody episode then reverts; custody intake leaves the checkout open; API returns owner, holder and physical location",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F094",
       "F098"
@@ -408,7 +408,7 @@
   {
     "id": "T044",
     "description": "Integration + Playwright: custody-history API orders checkouts, approvals, acceptance, custody events, receiving, delivery and staging for one asset, and the timeline renders them",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F095",
       "F096"
@@ -417,7 +417,7 @@
   {
     "id": "T045",
     "description": "DB integration: receiving, delivery and staging reuse an existing asset matched by serial then tag; deployment checks it out with source staging/delivery",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F097",
       "F098"

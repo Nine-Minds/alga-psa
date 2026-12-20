@@ -40,6 +40,7 @@ import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorizatio
 import { assetClosedFields, assetColumnsOpenTo, resolveAuthorizationSubjectForUser } from '@alga-psa/authorization/assetReadAuthorization';
 import { isAssetAssigneeError, setAssetAssignee } from '@alga-psa/assets/lib/assetAssignment';
 import { getAuthorizedAssetGroupSummary, removeAssetFromAnyGroup } from '@alga-psa/assets/lib/assetGroups';
+import { hydrateAssetIdentityDetails } from '@alga-psa/assets/lib/assetIdentityDerivation';
 import type { AssetAuthUser } from '@alga-psa/assets/lib/assetReadAuthorization';
 import { authorizeApiResource, createPredicateGuard } from '../controllers/authorizationKernel';
 import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
@@ -300,16 +301,38 @@ export class AssetService extends BaseService<any> {
       countQuery.count('* as count')
     ]);
 
+    const identityByAsset = await hydrateAssetIdentityDetails(knex, context.tenant, data, {
+      authUser: this.toAssetAuthUser(context),
+      closedFields,
+    });
+    const hydratedData = data.map((row: any) => ({
+      ...row,
+      ...(identityByAsset.get(row.asset_id) ?? {}),
+    }));
+
     return {
-      data,
+      data: hydratedData,
       total: parseInt(count as string)
+    };
+  }
+
+  private toAssetAuthUser(context: ServiceContext): AssetAuthUser | null {
+    const requestUser = context.user as (AssetAuthUser & { clientId?: string | null }) | undefined;
+    if (!requestUser?.user_id) return null;
+    return {
+      user_id: requestUser.user_id,
+      user_type: requestUser.user_type === 'client' ? 'client' : requestUser.user_type === 'service' ? 'service' : 'internal',
+      clientId: requestUser.clientId,
+      apiKeyId: context.apiKeyId ?? null,
+      roles: requestUser.roles,
     };
   }
 
   async getById(id: string, context: ServiceContext): Promise<any | null> {
     const knex = await this.getDbForContext(context);
     return withTransaction(knex, async (trx) => {
-      const columns = await assetColumnsOpenTo(trx, await this.closedFieldsFor(trx, context), this.tableName) ?? [`${this.tableName}.*`];
+      const closedFields = await this.closedFieldsFor(trx, context);
+      const columns = await assetColumnsOpenTo(trx, closedFields, this.tableName) ?? [`${this.tableName}.*`];
       const query = scopedTable(trx, context.tenant, this.tableName)
         .where({ [`${this.tableName}.${this.primaryKey}`]: id });
       tenantDb(trx, context.tenant).tenantJoin(query, 'clients', 'assets.client_id', 'clients.client_id', { type: 'left' });
@@ -334,19 +357,15 @@ export class AssetService extends BaseService<any> {
 
       if (!asset) return null;
 
-      const requestUser = context.user as (AssetAuthUser & { clientId?: string | null }) | undefined;
-      const groupUser: AssetAuthUser | null = requestUser?.user_id
-        ? {
-            user_id: requestUser.user_id,
-            user_type: requestUser.user_type === 'client' ? 'client' : requestUser.user_type === 'service' ? 'service' : 'internal',
-            clientId: requestUser.clientId,
-            apiKeyId: context.apiKeyId ?? null,
-            roles: requestUser.roles,
-          }
-        : null;
+      const groupUser = this.toAssetAuthUser(context);
       asset.group = groupUser
         ? await getAuthorizedAssetGroupSummary(trx, context.tenant, groupUser, id)
         : null;
+      const identityByAsset = await hydrateAssetIdentityDetails(trx, context.tenant, [asset], {
+        authUser: groupUser,
+        closedFields,
+      });
+      Object.assign(asset, identityByAsset.get(asset.asset_id) ?? {});
       return asset;
     });
   }
@@ -1695,28 +1714,35 @@ export class AssetService extends BaseService<any> {
     return assets;
   }
 
-  /** FR-C8: the asset's assignment history, newest first. */
+  /**
+   * FR-C8 / F071: the asset's assignment history, newest first, served from the `checkouts` ledger
+   * (contact holders only; `requested` and `rejected` checkouts were never assignments). The keys are the legacy
+   * `asset_assignments` keys: `assignment_id` is `checkouts.legacy_assignment_id` (the original
+   * `asset_assignments.assignment_id`, durable across retirement of that table), falling back to `checkout_id` for
+   * ledger-only assignments that never had a legacy row.
+   */
   async getAssetAssignments(assetId: string, context: ServiceContext): Promise<any[]> {
     const knex = await this.getDbForContext(context);
-    const query = scopedTable(knex, context.tenant, 'asset_assignments as aa')
-      .where({ 'aa.asset_id': assetId })
+    const query = scopedTable(knex, context.tenant, 'checkouts as co')
+      .where({ 'co.item_kind': 'asset', 'co.item_id': assetId, 'co.holder_kind': 'contact' })
+      .whereIn('co.state', ['open', 'closed'])
       .select(
-        'aa.assignment_id',
-        'aa.asset_id',
-        'aa.contact_name_id',
-        'aa.assigned_at',
-        'aa.assigned_by_user_id',
-        'aa.unassigned_at',
-        'aa.unassigned_by_user_id',
-        'aa.source',
-        'aa.note',
+        knex.raw('COALESCE(co.legacy_assignment_id, co.checkout_id) as assignment_id'),
+        'co.item_id as asset_id',
+        'co.holder_id as contact_name_id',
+        'co.checked_out_at as assigned_at',
+        'co.checked_out_by as assigned_by_user_id',
+        'co.checked_in_at as unassigned_at',
+        'co.checked_in_by as unassigned_by_user_id',
+        'co.source',
+        'co.checkout_note as note',
         'contacts.full_name as contact_name',
       );
-    tenantDb(knex, context.tenant).tenantJoin(query, 'contacts', 'contacts.contact_name_id', 'aa.contact_name_id', {
+    tenantDb(knex, context.tenant).tenantJoin(query, 'contacts', 'contacts.contact_name_id', 'co.holder_id', {
       type: 'left',
     });
 
-    return query.orderBy('aa.assigned_at', 'desc');
+    return query.orderBy('co.checked_out_at', 'desc').orderBy('co.checkout_id', 'desc');
   }
 
   /** FR-B4: the tenant's asset statuses, in display order. */

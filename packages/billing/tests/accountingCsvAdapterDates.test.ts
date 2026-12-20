@@ -8,11 +8,6 @@ const { resolver } = vi.hoisted(() => ({ resolver: {
   resolveClientMapping: vi.fn(async () => null)
 } }));
 
-const { tenantDefault } = vi.hoisted(() => ({ tenantDefault: { current: 'net_30' as string } }));
-
-vi.mock('@alga-psa/shared/billingClients/tenantPaymentTerms', () => ({
-  resolveTenantDefaultPaymentTerms: vi.fn(async () => tenantDefault.current)
-}));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   tenantDb: vi.fn(),
@@ -47,7 +42,7 @@ async function exportBytes(adapter: QuickBooksCSVAdapter | XeroCsvAdapter, dates
     quantity: 1, unit_price: 1250, total_price: 1250, net_amount: 1250, tax_amount: 0
   }]]));
   source.loadClients = vi.fn(async () => adapter instanceof QuickBooksCSVAdapter
-    ? new Map([['client-1', { client_id: 'client-1', client_name: 'Customer', payment_terms: 'net_30' }]])
+    ? new Map([['client-1', { client_id: 'client-1', client_name: 'Customer', payment_terms: 'net_15' }]])
     : { clients: new Map([['client-1', { client_id: 'client-1', client_name: 'Customer', billing_email: '' }]]), mappings: new Map() });
 
   const transformed = await adapter.transform(ctx);
@@ -58,7 +53,7 @@ async function exportBytes(adapter: QuickBooksCSVAdapter | XeroCsvAdapter, dates
   return (delivered.artifacts as any).file.content as string;
 }
 
-beforeEach(() => { vi.clearAllMocks(); tenantDefault.current = 'net_30'; });
+beforeEach(() => { vi.clearAllMocks(); });
 
 describe('accounting CSV adapter date artifacts', () => {
   it.each([
@@ -88,29 +83,25 @@ describe('accounting CSV adapter date artifacts', () => {
   });
 });
 
-describe('QuickBooks CSV payment term fallback', () => {
-  async function termIdFor(clientTerms: string | null | undefined, tenantTerms: string) {
-    tenantDefault.current = tenantTerms;
-    const adapter = new QuickBooksCSVAdapter() as any;
-    adapter.loadInvoices = vi.fn(async () => new Map([['invoice-1', invoice('2026-09-22', '2026-10-06')]]));
-    adapter.loadCharges = vi.fn(async () => new Map([['charge-1', {
-      item_id: 'charge-1', invoice_id: 'invoice-1', service_id: 'service-1', description: 'Support',
-      quantity: 1, unit_price: 1250, total_price: 1250, net_amount: 1250, tax_amount: 0
-    }]]));
-    adapter.loadClients = vi.fn(async () => new Map([['client-1', { client_id: 'client-1', client_name: 'Customer', payment_terms: clientTerms }]]));
-    await adapter.transform(context('quickbooks_csv'));
-    return (resolver.resolvePaymentTermMapping.mock.calls as any[][])[0][0].paymentTermId;
-  }
-
-  it('uses the tenant default for unset, empty, or legacy free-text client terms', async () => {
-    expect(await termIdFor(null, 'net_14')).toBe('net_14');
-    resolver.resolvePaymentTermMapping.mockClear();
-    expect(await termIdFor('', 'net_14')).toBe('net_14');
-    resolver.resolvePaymentTermMapping.mockClear();
-    expect(await termIdFor('30 days', 'net_14')).toBe('net_14');
+describe('QuickBooks CSV payment terms', () => {
+  it.each(['15 Days', null])('exports the legacy client mapping (%s) or its key with the stored date', async label => {
+    if (label) resolver.resolvePaymentTermMapping.mockResolvedValueOnce({ external_entity_id: label } as any);
+    const dates = { ...invoice('2026-09-22', '2026-10-06'), payment_term_id: null };
+    const csv = await exportBytes(new QuickBooksCSVAdapter(), dates, context('quickbooks_csv'));
+    expect(csv).toContain('09/22/2026,10/06/2026,');
+    expect(csv).toContain(label ?? 'net_15');
+    expect(resolver.resolvePaymentTermMapping).toHaveBeenCalledWith(expect.objectContaining({ paymentTermId: 'net_15' }));
   });
 
-  it('keeps a recognized client term over the tenant default', async () => {
-    expect(await termIdFor('net_7', 'net_14')).toBe('net_7');
+  it.each(['Net 14', '14 Days'])('exports the pre-rule mapping "%s" for the profile snapshot', async label => {
+    const dates = {
+      ...invoice('2026-09-22', '2026-10-06'),
+      payment_term_id: 'net_14', payment_term_name: 'Net 14', payment_term_source: 'profile',
+      payment_term_rule: { kind: 'days', days: 14 }, due_date_overridden: false,
+    };
+    resolver.resolvePaymentTermMapping.mockResolvedValueOnce({ external_entity_id: label } as any);
+    const csv = await exportBytes(new QuickBooksCSVAdapter(), dates, context('quickbooks_csv'));
+    expect(resolver.resolvePaymentTermMapping).toHaveBeenCalledWith(expect.objectContaining({ paymentTermId: 'net_14' }));
+    expect(csv).toContain(label);
   });
 });

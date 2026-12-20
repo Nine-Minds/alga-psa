@@ -551,6 +551,8 @@
     "totalItems": "{{count}} {{itemLabel}} insgesamt",
     "totalRecordsInline": "({{count}} Gesamteinträge)",
     "pageOf": "Seite {{current}} von {{total}}",
+    "pageNumber": "Seite {{current}}",
+    "totalCountIncomplete": "Gesamtzahl unvollständig",
     "itemsLabel_one": "Eintrag",
     "itemsLabel_other": "Einträge",
     "itemsLabel_few": "Einträge",
@@ -1797,6 +1799,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Benachrichtigungen ({{unread}} ungelesen)",
+    "toastOpen": "Öffnen",
     "unreadDot": "Ungelesene Benachrichtigungen",
     "reconnecting": "Verbindung wird wiederhergestellt...",
     "unreadCount_one": "{{count}} ungelesene Benachrichtigung",
@@ -1955,7 +1958,8 @@
     "threecxFailed": "Die PBX konnte den Anruf nicht aufbauen",
     "yeastarCall": "Über Yeastar anrufen",
     "yeastarDialing": "Wählvorgang von Ihrer Yeastar-Nebenstelle",
-    "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen"
+    "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen",
+    "callMenu": "Diese Nummer anrufen"
   },
   "unsavedChangesGuard": {
     "title": "Nicht gespeicherte Änderungen verwerfen?",
@@ -2024,7 +2028,17 @@
       "visibilityLabel": "Wer sie sehen kann",
       "privateHint": "Nur Sie können diese Ansicht sehen.",
       "sharedHint": "Alle, die diese Liste öffnen können, können sie sehen und anwenden.",
-      "sharedDisabledHint": "Sie haben keine Berechtigung, Ansichten zu teilen."
+      "sharedDisabledHint": "Sie haben keine Berechtigung, Ansichten zu teilen.",
+      "keepsTitle": "Diese Ansicht speichert",
+      "keeps": {
+        "filters": "Filter",
+        "sort": "Sortierreihenfolge",
+        "pageSize": "Seitengröße",
+        "columnWidths": "Spaltenbreiten",
+        "columns": "Angezeigte Spalten und ihre Reihenfolge",
+        "density": "Zeilendichte"
+      },
+      "searchNotSaved": "Ihre Suche „{{search}}“ wird nicht gespeichert. Ansichten speichern nie den Suchtext; verwenden Sie einen Filter, um diese Eingrenzung beizubehalten."
     },
     "deleteDialog": {
       "title": "Ansicht löschen",
@@ -2054,7 +2068,8 @@
       "deleteFailed": "Die Ansicht konnte nicht gelöscht werden.",
       "defaultFailed": "Ihre Standardansicht konnte nicht geändert werden.",
       "copyFailed": "Der Link konnte nicht kopiert werden."
-    }
+    },
+    "searchNotSavedNote": "Ansichten speichern Ihren Suchtext nicht."
   },
   "unitOfMeasure": {
     "labels": {

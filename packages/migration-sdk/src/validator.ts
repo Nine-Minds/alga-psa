@@ -19,6 +19,7 @@ import {
   AMP_LIMITS,
   AMP_TABLE_COLUMNS,
   isSupportedFormatVersion,
+  tablesRequiringAmp23,
   unsupportedVersionReason,
   type AmpEntityType,
   type AmpErrorCode,
@@ -31,6 +32,8 @@ import { streamingContentSha256 } from './hash';
 
 export interface AmpDiagnostic {
   code: AmpErrorCode;
+  /** Specific rule for localized clients. Keep message readable for CLI consumers. */
+  messageCode?: string;
   message: string;
   table?: string;
   recordId?: string;
@@ -50,6 +53,17 @@ const AMP_ZIP_HEADER = '504b0304';
 const RFC3339_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+// PostgreSQL rejects impossible dates that JavaScript rolls into the next month.
+function isCalendarDate(value: string): boolean {
+  const date = new Date(value);
+  return date.getUTCFullYear() > 0 && date.toISOString().slice(0, 10) === value;
+}
+
+function isTimeEntryTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && RFC3339_UTC.test(value) && isCalendarDate(value.slice(0, 10))
+    && value.slice(11, 13) <= '23' && Number.isFinite(Date.parse(value));
+}
+
 const ENTITY_TIMESTAMP_COLUMNS = [
   'created_at',
   'updated_at',
@@ -60,7 +74,11 @@ const ENTITY_TIMESTAMP_COLUMNS = [
   'expected_checkin_at',
   'checked_in_at',
 ];
-const ENTITY_DATE_COLUMNS = ['purchase_date', 'warranty_ends_on'];
+// Workspace schedules also use starts_at and ends_at for local clock times.
+const TIME_ENTRY_TIMESTAMP_COLUMNS = [...ENTITY_TIMESTAMP_COLUMNS, 'starts_at', 'ends_at'];
+const ENTITY_DATE_COLUMNS = ['purchase_date', 'warranty_ends_on', 'expiration_date', 'termination_date'];
+// Workspace tables also have starts_on and ends_on, but workspaceFields already validates them.
+const CONTRACT_DATE_COLUMNS = [...ENTITY_DATE_COLUMNS, 'starts_on', 'ends_on'];
 const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
   organizations: ['name'],
@@ -69,15 +87,21 @@ const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   tickets: ['title'],
   ticket_comments: ['ticket_package_record_id', 'body'],
   assets: ['name'],
+  contracts: ['organization_package_record_id', 'name'],
+  time_entries: ['ticket_package_record_id', 'starts_at'],
   products: ['name'],
   services: ['name'],
   catalog_prices: [],
   vendor_products: ['vendor_name'],
   checkouts: ['item_kind', 'item_package_record_id', 'holder_kind', 'checked_out_at'],
+  licenses: ['name'],
+  stock_locations: ['name'],
+  product_stock: ['product_package_record_id', 'stock_location_package_record_id', 'stock_role'],
 };
 
 /** Integer columns: value must be a safe integer within [min, max] (or null). */
 const ENTITY_INTEGER_COLUMNS: Record<string, { min: number; max: number }> = {
+  billable: { min: 0, max: 1 },
   price_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   unit_cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
@@ -88,8 +112,12 @@ const ENTITY_INTEGER_COLUMNS: Record<string, { min: number; max: number }> = {
   is_preferred: { min: 0, max: 1 },
   is_internal: { min: 0, max: 1 },
   is_open: { min: 0, max: 1 },
+  seats: { min: 1, max: 1_000_000 },
+  purchase_cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
+  quantity_on_hand: { min: 0, max: 1_000_000_000 },
+  reassignable: { min: 0, max: 1 },
 };
-const ENTITY_CURRENCY_COLUMNS = ['price_currency', 'cost_currency', 'currency'];
+const ENTITY_CURRENCY_COLUMNS = ['price_currency', 'cost_currency', 'currency', 'purchase_cost_currency'];
 const CURRENCY_CODE = /^[A-Z]{3}$/;
 
 function readHeader(path: string): string {
@@ -178,19 +206,6 @@ export function validateAmpPackage(
   try {
     const presentTables = reader.tableNames();
 
-    for (const table of presentTables) {
-      if (table.startsWith('sqlite_')) {
-        continue;
-      }
-      if (!(AMP_ALLOWLISTED_TABLES as readonly string[]).includes(table)) {
-        diagnostics.push({
-          code: 'AMP_UNKNOWN_TABLE',
-          message: `Table "${table}" is not part of AMP 2.0.`,
-          table,
-        });
-      }
-    }
-
     for (const object of reader.forbiddenObjects()) {
       diagnostics.push({
         code: 'AMP_FORBIDDEN_SQLITE_OBJECT',
@@ -218,14 +233,12 @@ export function validateAmpPackage(
       }
     }
 
-    const schemaBroken = diagnostics.some(
-      (diagnostic) => diagnostic.code === 'AMP_UNKNOWN_TABLE' || diagnostic.code === 'AMP_SCHEMA_MISMATCH'
-    );
-
+    // Check the manifest before reporting unknown tables so a newer minor
+    // version explains why this consumer cannot read an additive table.
     let manifest: AmpManifest | undefined;
     if (!presentTables.includes('amp_manifest')) {
       diagnostics.push({ code: 'AMP_INVALID_MANIFEST', message: 'amp_manifest table is missing.' });
-    } else if (!schemaBroken) {
+    } else if (!diagnostics.some(d => d.code === 'AMP_SCHEMA_MISMATCH' && d.table === 'amp_manifest')) {
       const manifestRows = reader.manifestRows();
       if (manifestRows.length !== 1) {
         diagnostics.push({
@@ -262,10 +275,36 @@ export function validateAmpPackage(
             message: unsupportedVersionReason(manifest.format_version),
             field: 'format_version',
           });
+        } else if (typeof manifest.format_version === 'string') {
+          for (const table of tablesRequiringAmp23(manifest.format_version)) {
+            if (presentTables.includes(table)) diagnostics.push({
+              code: 'AMP_INVALID_MANIFEST',
+              messageCode: 'AMP_23_REQUIRED',
+              message: `Table "${table}" requires AMP 2.3.0 or later.`,
+              field: 'format_version',
+              table,
+            });
+          }
         }
       }
     }
 
+    for (const table of presentTables) {
+      if (table.startsWith('sqlite_')) {
+        continue;
+      }
+      if (!(AMP_ALLOWLISTED_TABLES as readonly string[]).includes(table)) {
+        diagnostics.push({
+          code: 'AMP_UNKNOWN_TABLE',
+          message: `Table "${table}" is not a recognized AMP table.`,
+          table,
+        });
+      }
+    }
+
+    const schemaBroken = diagnostics.some(
+      (diagnostic) => diagnostic.code === 'AMP_UNKNOWN_TABLE' || diagnostic.code === 'AMP_SCHEMA_MISMATCH'
+    );
     if (schemaBroken) {
       return { valid: false, diagnostics, diagnosticCount, manifest, rowCounts };
     }
@@ -326,7 +365,10 @@ export function validateAmpPackage(
       if (selfColumns.length && hasReferenceCycle(reader, table, selfColumns)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table });
       // LEFT JOINs use the disk-backed identity index even for untrusted files
       // whose producer omitted indexes. Order findings as the old row scan did.
-      const references = AMP_ENTITY_REFERENCES[table];
+      // An additive column absent from an older package carries no references.
+      const actualColumns = new Set(reader.columnNames(table));
+      const additiveColumns = new Set(AMP_ADDITIVE_COLUMNS[table] ?? []);
+      const references = AMP_ENTITY_REFERENCES[table].filter(ref => !additiveColumns.has(ref.column) || actualColumns.has(ref.column));
       if (!references.length) continue;
       const queries = references.map((ref, index) => `SELECT r.package_record_id, r."${ref.column}" AS value, ${index} AS ref_index
         FROM ${table} r LEFT JOIN amp_ids target ON target.table_name = '${ref.targetTable}' AND target.id = CAST(r."${ref.column}" AS TEXT)
@@ -351,7 +393,9 @@ export function validateAmpPackage(
     validateAuxiliaryTables(reader, presentTables, idsByTable, limits, diagnostics);
 
     for (const [table, reference] of Object.entries(AMP_POLYMORPHIC_REFERENCES)) for (const row of entityRows[table] ?? []) {
-      if (!reference.targetTables.includes(row[reference.typeColumn] as AmpEntityType) || !idsByTable[String(row[reference.typeColumn]) as AmpEntityType]?.has(String(row[reference.idColumn]))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Link target must resolve to an included AMP entity.', table, recordId: String(row.package_record_id) });
+      const rawType = String(row[reference.typeColumn]);
+      const targetTable = (reference.typeToTable?.[rawType] ?? rawType) as AmpEntityType;
+      if (!reference.targetTables.includes(targetTable) || !idsByTable[targetTable]?.has(String(row[reference.idColumn]))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: reference.typeToTable ? `"${reference.idColumn}" must resolve to an included ${rawType} record.` : 'Link target must resolve to an included AMP entity.', table, recordId: String(row.package_record_id), ...(reference.typeToTable ? { field: reference.idColumn } : {}) });
     }
 
     for (const row of entityRows.conversation_threads ?? []) {
@@ -512,11 +556,14 @@ function validateEntityRow(
     }
   }
 
-  for (const field of ENTITY_TIMESTAMP_COLUMNS) {
+  const timestampColumns = table === 'time_entries' ? TIME_ENTRY_TIMESTAMP_COLUMNS : ENTITY_TIMESTAMP_COLUMNS;
+  for (const field of timestampColumns) {
     const value = row[field];
-    if (value !== null && value !== undefined && (typeof value !== 'string' || !RFC3339_UTC.test(value))) {
+    if (value == null) continue;
+    if (table === 'time_entries' ? !isTimeEntryTimestamp(value) : typeof value !== 'string' || !RFC3339_UTC.test(value)) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
+        ...(table === 'time_entries' ? { messageCode: 'TIME_ENTRY_INTERVAL_INVALID' } : {}),
         message: `"${field}" must be an RFC 3339 UTC timestamp (e.g. 2026-01-31T12:00:00Z).`,
         table,
         recordId,
@@ -557,6 +604,23 @@ function validateEntityRow(
         recordId,
         field,
       });
+    }
+  }
+
+  // Only compare usable dates; an unusable one already has its own finding.
+  if (table === 'contracts' && typeof row.starts_on === 'string' && typeof row.ends_on === 'string'
+    && isCalendarDate(row.starts_on) && isCalendarDate(row.ends_on) && row.ends_on < row.starts_on) {
+    diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'CONTRACT_DATE_ORDER', message: 'Contract ends before it starts.', table, recordId, field: 'ends_on' });
+  }
+
+  if (table === 'time_entries') {
+    const minutes = row.duration_minutes;
+    if (minutes != null && (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes > 2147483647)) {
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_DURATION_INVALID', message: 'Invalid time entry duration.', table, recordId, field: 'duration_minutes' });
+    }
+    if (isTimeEntryTimestamp(row.starts_at) && isTimeEntryTimestamp(row.ends_at)
+      && Date.parse(row.ends_at) < Date.parse(row.starts_at)) {
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.', table, recordId, field: 'ends_at' });
     }
   }
 
@@ -603,6 +667,15 @@ function validateEntityRow(
         field: 'item_kind',
       });
     }
+    if (itemKind === 'product' && !(typeof row.stock_location_package_record_id === 'string' && row.stock_location_package_record_id.length > 0)) {
+      diagnostics.push({
+        code: 'AMP_INVALID_VALUE',
+        message: 'A product checkout must name the stock location it draws from.',
+        table,
+        recordId,
+        field: 'stock_location_package_record_id',
+      });
+    }
     const holderKind = typeof row.holder_kind === 'string' ? row.holder_kind : '';
     if (!(AMP_CHECKOUT_HOLDER_KINDS as readonly string[]).includes(holderKind)) {
       diagnostics.push({
@@ -642,14 +715,16 @@ function validateEntityRow(
     }
   }
 
-  for (const field of ENTITY_DATE_COLUMNS) {
+  for (const field of table === 'contracts' ? CONTRACT_DATE_COLUMNS : ENTITY_DATE_COLUMNS) {
     if (!(field in row)) {
       continue;
     }
     const value = row[field];
-    if (value !== null && value !== undefined && (typeof value !== 'string' || !DATE_ONLY.test(value))) {
+    if (value == null) continue;
+    if (typeof value !== 'string' || !DATE_ONLY.test(value) || (table === 'contracts' && !isCalendarDate(value))) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
+        ...(table === 'contracts' ? { messageCode: 'CONTRACT_DATE_INVALID' } : {}),
         message: `"${field}" must be a YYYY-MM-DD date.`,
         table,
         recordId,

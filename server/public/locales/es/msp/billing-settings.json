@@ -1217,7 +1217,8 @@
         "assetRoleAccessory": "Accesorio",
         "assetRoleConsumable": "Consumible",
         "assetRoleComponent": "Componente",
-        "assetRoleSerializedHint": "Las entregas de productos desde fondos de stock de cliente solo se admiten para productos no serializados."
+        "assetRoleSerializedHint": "Las entregas de productos desde fondos de stock de cliente solo se admiten para productos no serializados.",
+        "requestable": "Solicitable mediante solicitudes de servicio"
       },
       "barcode": {
         "label": "Código de barras (UPC/EAN)"
@@ -1438,6 +1439,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure al menos una tasa de impuesto activa antes de crear los ajustes fiscales predeterminados.",
+      "componentInUse": "Quite este componente de los tipos impositivos compuestos antes de eliminarlo.",
       "componentNotFound": "No se encontró el componente fiscal. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "bracketNotFound": "No se encontró el tramo impositivo. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "holidayNotFound": "No se encontró la exención fiscal. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
@@ -2090,6 +2092,32 @@
       "discarded": "Borrador descartado.",
       "reactivated": "Lista de precios creada.",
       "withdrawn": "Lista de precios retirada."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay no está habilitado para esta cuenta.",
+      "permissionDenied": "Permiso denegado: se requiere algapay:manage_connection.",
+      "invalidInput": "Solicitud no válida.",
+      "not_found": "No se encontró la conexión de AlgaPay.",
+      "no_credentials": "La conexión de AlgaPay no tiene credenciales. Inicie o vuelva a autorizar la conexión.",
+      "credentials_rejected": "AlgaPay rechazó las credenciales almacenadas. Vuelva a autorizar la conexión.",
+      "invalid_state": "Esta acción no está permitida en el estado actual de la conexión.",
+      "identity_mismatch": "La conexión de AlgaPay no coincide con esta instalación.",
+      "not_connected": "AlgaPay no está conectado.",
+      "connection_unusable": "La conexión de AlgaPay no se puede utilizar para esta operación.",
+      "remote_revoke_pending": "La conexión anterior de AlgaPay aún tiene una desconexión remota pendiente.",
+      "no_default_merchant": "No hay ningún comercio predeterminado de AlgaPay activo configurado para esta cuenta.",
+      "mapping_not_active": "Esta asignación de comercio no está activa.",
+      "transfer_reconciliation_pending": "Una transferencia de instalación está pendiente de conciliación.",
+      "immutable_routing": "Las facturas delegadas existentes no pueden redirigirse a otro comercio ni a otra conexión.",
+      "missing_grant": "La conexión de AlgaPay no dispone de la autorización de permiso requerida.",
+      "capability_disabled": "La capacidad de AlgaPay solicitada no está habilitada para este comercio.",
+      "stale_writer_generation": "Esta instalación ha sido reemplazada por un escritor autorizado más reciente. Complete la transferencia de instalación y la conciliación.",
+      "connection_revoked": "Esta conexión de AlgaPay ha sido revocada.",
+      "notConfigured": "AlgaPay no está configurado para esta instalación.",
+      "remote": "No se pudo contactar con AlgaPay o se rechazó la solicitud. No se realizaron cambios.",
+      "failed": "No se pudo completar la acción de AlgaPay."
     }
   }
 }

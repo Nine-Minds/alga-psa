@@ -121,7 +121,7 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Prepaid balance alert subscriber integration test (feature/low-balance-alerts)
   // seeds billing_cycle_alignment in fixtures; landed after the pass-0 snapshot.
   'server/src/lib/eventBus/subscribers/prepaidBalanceAlertSubscriber.integration.test.ts',
-  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReport.db.test.ts',
+  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReportFixtures.ts',
   'server/src/lib/api/openapi/routes/contractLines.ts',
   'server/src/lib/mcp/registry.generated.ts',
   'server/src/test/integration/contractLineBucketsMigration.integration.test.ts',
@@ -154,6 +154,22 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   'packages/billing/tests/renewalDraftClone.db.test.ts',
   'packages/jobs/tests/autoRenewalExtension.db.test.ts',
   'server/src/test/unit/billing/autoRenewedTermBilling.db.test.ts',
+  // Contract template line API/editor alignment (PR #4651) persists and exposes
+  // billing_cycle_alignment through the canonical template-line repository and REST API.
+  'packages/billing/src/components/billing-dashboard/contracts/ContractTemplateDetail.tsx',
+  'packages/billing/src/lib/billing/contractLineUpdate.ts',
+  'packages/billing/src/repositories/contractTemplateLineRepository.ts',
+  'server/src/lib/api/openapi/routes/quotesContractsV1.ts',
+  'server/src/test/integration/api/contractTemplateLines.integration.test.ts',
+  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application, invoice-protection & workflow-occurrence DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S11/S14)
+  // seed contract_lines fixtures carrying billing_cycle_alignment after the pass-0 snapshot.
+  'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
+  'server/src/test/integration/marketplacePricingPolicy.integration.test.ts',
+  'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
+  'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
+  'server/src/test/integration/marketplaceReconciliationIssues.integration.test.ts',
+  'server/src/test/integration/marketplaceWorkflowOccurrences.integration.test.ts',
 ]);
 
 // Files whose billing_cycle_alignment references were removed after the pass-0
@@ -263,7 +279,7 @@ const servicePeriodPostInventoryRefs = new Set([
   // Deferred-revenue reporting reads persisted service-period boundaries to
   // value prepaid bucket liability; it landed after the pass-0 snapshot.
   'packages/reporting/src/actions/report-actions/deferred-revenue/compose.test.ts',
-  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReport.db.test.ts',
+  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReportFixtures.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/fee.test.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/fee.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/loaders.ts',
@@ -477,6 +493,17 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/integration/billing/pricebookCatalogPricing.integration.test.ts',
   'server/src/test/unit/PriceBooksTab.i18n.test.tsx',
   'server/src/test/unit/PriceBooksTab.reactivationImpact.test.tsx',
+  // Recurring invoice service-principal API integration test (PR #4651) seeds
+  // persisted service-period boundaries to verify preview/generation end to end.
+  'server/src/test/integration/api/recurringInvoiceApiKey.integration.test.ts',
+  // Marketplace pricing publication, contract-binding, quantity-application & invoice-protection suites/contracts (plan pl-1c2265e9, S7/S8/S10/S11)
+  // seed or reference persisted service-period / billing-cycle fixtures to verify billed-period, hold, and closed-invoice protection behavior.
+  'packages/ee/src/lib/integrations/marketplace/invoiceProtectionContracts.ts',
+  'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
+  'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
+  'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
+  'server/src/test/unit/integrations/marketplaceInvoiceProtection.test.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the

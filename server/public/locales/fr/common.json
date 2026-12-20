@@ -551,6 +551,8 @@
     "totalItems": "{{count}} {{itemLabel}} au total",
     "totalRecordsInline": "({{count}} enregistrements au total)",
     "pageOf": "Page {{current}} sur {{total}}",
+    "pageNumber": "Page n° {{current}}",
+    "totalCountIncomplete": "Nombre total incomplet",
     "itemsLabel_one": "élément",
     "itemsLabel_other": "éléments",
     "itemsLabel_few": "éléments",
@@ -1797,6 +1799,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Notifications ({{unread}} non lues)",
+    "toastOpen": "Ouvrir",
     "unreadDot": "Notifications non lues",
     "reconnecting": "Reconnexion...",
     "unreadCount_one": "{{count}} notification non lue",
@@ -1957,7 +1960,8 @@
     "threecxFailed": "Le PBX n'a pas pu passer l'appel",
     "yeastarCall": "Appeler via Yeastar",
     "yeastarDialing": "Numérotation depuis votre extension Yeastar",
-    "yeastarFailed": "Le PBX n'a pas pu passer l'appel"
+    "yeastarFailed": "Le PBX n'a pas pu passer l'appel",
+    "callMenu": "Appeler ce numéro"
   },
   "unsavedChangesGuard": {
     "title": "Abandonner les modifications non enregistrées ?",
@@ -2026,7 +2030,17 @@
       "visibilityLabel": "Qui peut la voir",
       "privateHint": "Vous seul pouvez voir cette vue.",
       "sharedHint": "Toutes les personnes qui peuvent ouvrir cette liste peuvent la voir et l’appliquer.",
-      "sharedDisabledHint": "Vous n’avez pas l’autorisation de partager des vues."
+      "sharedDisabledHint": "Vous n’avez pas l’autorisation de partager des vues.",
+      "keepsTitle": "Cette vue conserve",
+      "keeps": {
+        "filters": "Filtres",
+        "sort": "Ordre de tri",
+        "pageSize": "Taille de page",
+        "columnWidths": "Largeurs de colonnes",
+        "columns": "Colonnes affichées et leur ordre",
+        "density": "Densité des lignes"
+      },
+      "searchNotSaved": "Votre recherche « {{search}} » n’est pas enregistrée. Les vues ne conservent jamais le texte de recherche ; utilisez un filtre pour garder cette sélection."
     },
     "deleteDialog": {
       "title": "Supprimer la vue",
@@ -2056,7 +2070,8 @@
       "deleteFailed": "La vue n’a pas pu être supprimée.",
       "defaultFailed": "Votre vue par défaut n’a pas pu être modifiée.",
       "copyFailed": "Le lien n’a pas pu être copié."
-    }
+    },
+    "searchNotSavedNote": "Les vues ne conservent pas votre texte de recherche."
   },
   "unitOfMeasure": {
     "labels": {

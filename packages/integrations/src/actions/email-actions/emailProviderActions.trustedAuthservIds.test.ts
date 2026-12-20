@@ -38,6 +38,7 @@ function makeTable(name: string) {
   };
   const chain: any = {
     where: () => chain,
+    forUpdate: () => chain,
     orderBy: () => chain,
     // IMAP config reads honour the explicit column list, so a column the loader forgets to
     // select is missing from the result exactly as it would be against Postgres.

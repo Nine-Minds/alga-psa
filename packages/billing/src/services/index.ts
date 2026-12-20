@@ -33,6 +33,7 @@ export {
   PDFGenerationService,
   createPDFGenerationService,
   publishGeneratedDocumentsToClient,
+  publishGeneratedDocumentsToClientWithDb,
   type StoredPdfResult,
 } from './pdfGenerationService';
 export {
@@ -70,6 +71,8 @@ export {
 export {
   ContractLineServiceConfigurationService,
   MidPeriodTrueUpError,
+  RecurringUnitRevisionError,
+  isRecurringUnitRevisionError,
   type MidPeriodTrueUpRequest,
   type UpdateConfigurationResult,
 } from './contractLineServiceConfigurationService';
@@ -230,3 +233,29 @@ export {
   type CommittedQuoteLinkDecision,
   type QuoteLinkDecisionHooks,
 } from './quoteLinkDecisionService';
+
+export {
+  ContractTemplateLineNotFoundError,
+  ContractTemplateLineValidationError,
+  fetchContractTemplates,
+  fetchContractTemplateById,
+  fetchContractTemplateLines,
+  fetchContractTemplateLineById,
+  updateContractTemplateLineInTransaction,
+  type ContractTemplateRecord,
+  type ContractTemplateWithLines,
+  type CanonicalContractTemplateLine,
+  type ListContractTemplatesOptions,
+  type UpdateContractTemplateLineInput,
+  type UpdateContractTemplateLineResult,
+} from '../repositories/contractTemplateLineRepository';
+
+// Stamped receipt for an accepted asset checkout (S33 F036; S39 reuses it for portal acceptance).
+export {
+  storeCheckoutAcceptanceReceipt,
+  buildCheckoutAcceptanceReceiptHtml,
+  type StoreReceiptResult,
+} from './checkoutAcceptanceReceiptService';
+
+// Quotes already ordered in an outside quoting tool: accept, convert, win the opportunity.
+export * from './orderedQuoteImport';

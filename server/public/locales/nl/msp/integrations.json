@@ -2810,6 +2810,32 @@
           },
           "noData": "Geen nalevingsgegevens beschikbaar",
           "summaryError": "Kan nalevingsoverzicht niet laden",
+          "sync": {
+            "details": "Details",
+            "endedWithoutResult": "De synchronisatie is beëindigd zonder een resultaat te melden.",
+            "failed": {
+              "patches": "Patch-synchronisatie mislukt: {{reason}}",
+              "software": "Software-synchronisatie mislukt: {{reason}}"
+            },
+            "failedCount": "Apparaten mislukt: {{value}}",
+            "partial": {
+              "patches": "Patchstatus gesynchroniseerd met fouten",
+              "software": "Software-inventaris gesynchroniseerd met fouten"
+            },
+            "progress": "{{done}} / {{total}} apparaten",
+            "retry": "Opnieuw proberen",
+            "running": {
+              "patches": "Patchstatus synchroniseren…",
+              "software": "Software-inventaris synchroniseren…"
+            },
+            "startFailed": "De synchronisatie kon niet worden gestart.",
+            "succeeded": {
+              "patches": "Patchstatus gesynchroniseerd",
+              "software": "Software-inventaris gesynchroniseerd"
+            },
+            "truncated": "De eerste {{shown}} van {{total}} fouten worden getoond",
+            "updated": "Apparaten bijgewerkt: {{value}}"
+          },
           "title": "Fleet-naleving"
         }
       },
@@ -5040,6 +5066,20 @@
           "queue": "Een wachtrij voor niet-herkende en meerduidige nummers, zodat geen gesprek op gevoel wordt toegewezen.",
           "providers": "Vandaag Teams Phone; dezelfde gesprekskern draagt toekomstige aanbieders."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-link",
+        "description": "Plak dit in de instelling „URL openen bij opnemen” van uw telefooncentrale. De link opent een kant-en-klaar ticketscherm waarin de beller al is opgezocht. Werkt met elke telefooncentrale, of die hier nu verbonden is of niet.",
+        "copy": "Kopiëren",
+        "copied": "Gekopieerd",
+        "hint": "Vervang {number} door de aanduiding die uw telefooncentrale voor het nummer van de beller gebruikt. U kunt ook &callId= en &direction=inbound toevoegen."
+      },
+      "autoTicketKinds": {
+        "legend": "Welke gesprekken",
+        "answered_incoming": "Aangenomen inkomende gesprekken",
+        "missed": "Gemiste gesprekken",
+        "outgoing": "Uitgaande gesprekken",
+        "none": "Zolang geen van de vakjes is aangevinkt, wordt er voor geen enkel gesprek automatisch een ticket aangemaakt."
       }
     },
     "qbd": {

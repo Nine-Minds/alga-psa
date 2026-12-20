@@ -14,6 +14,7 @@ import { CurrencyFormatProvider, useCurrencyFormat } from './dashboard/shared';
 interface InventoryDashboardProps {
   data: InventoryDashboardData;
   loadError?: boolean;
+  canOpenValueReport?: boolean;
 }
 
 const EMPTY: InventoryDashboardData = {
@@ -68,17 +69,17 @@ function pluralUnit(count: number, singular: string, plural: string): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 }
 
-export function InventoryDashboard({ data, loadError }: InventoryDashboardProps) {
+export function InventoryDashboard({ data, loadError, canOpenValueReport }: InventoryDashboardProps) {
   const { i18n } = useTranslation('features/inventory');
   const d = data ?? EMPTY;
   return (
     <CurrencyFormatProvider currencyCode={d.currency_code ?? 'USD'} locale={i18n.language || 'en'}>
-      <InventoryDashboardBody data={d} loadError={loadError} />
+      <InventoryDashboardBody data={d} loadError={loadError} canOpenValueReport={canOpenValueReport} />
     </CurrencyFormatProvider>
   );
 }
 
-function InventoryDashboardBody({ data: d, loadError }: InventoryDashboardProps) {
+function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: InventoryDashboardProps) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const header = d.header ?? EMPTY.header;
@@ -156,7 +157,7 @@ function InventoryDashboardBody({ data: d, loadError }: InventoryDashboardProps)
         </div>
       </div>
 
-      <FooterStrip footer={d.footer} />
+      <FooterStrip footer={d.footer} canOpenValueReport={canOpenValueReport} />
     </div>
   );
 }

@@ -69,6 +69,7 @@ export interface EmailProviderConfig {
     allow_starttls?: boolean;
     auth_type?: 'password' | 'oauth2';
     username?: string;
+    credential_generation?: string | null;
     password?: string;
     folder_filters?: string[];
     oauth_authorize_url?: string;
@@ -174,6 +175,11 @@ export interface SenderAuthEvidence {
   /** Lower-cased From domain the alignment in `results` was evaluated against. */
   fromDomain: string | null;
   results: SenderAuthResults | null;
+  /**
+   * The trusted topmost block's own `arc=` verdict (set by an MTA that validated an ARC
+   * chain). Populated only when the block's authserv-id is vouched for; otherwise null.
+   */
+  arc?: SenderAuthVerdict | null;
   /**
    * Independent DKIM verification over the original raw MIME (IMAP only). Deliberately NOT
    * part of `results` / SenderAuthResults: it may widen CONTACT attribution only, through

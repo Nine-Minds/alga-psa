@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
+import { canOpenReportOutsideHub } from '@/lib/reportsHubAccess';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -89,7 +90,9 @@ export default async function InventoryDashboardPage() {
     console.error('inventory dashboard: getInventoryDashboardData failed', err);
   }
 
-  return <InventoryDashboard data={data} loadError={loadError} />;
+  const canOpenValueReport = await canOpenReportOutsideHub('inventory-value');
+
+  return <InventoryDashboard data={data} loadError={loadError} canOpenValueReport={canOpenValueReport} />;
 }
 
 export const dynamic = 'force-dynamic';

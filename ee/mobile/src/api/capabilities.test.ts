@@ -43,6 +43,12 @@ describe("capabilities api", () => {
     expect(withTheme.theme?.pairId).toBe("forest");
   });
 
+  it("S42 defaults assetsUpdate to false on an older server and ignores non-booleans", () => {
+    expect(parseFeatureCapabilities({ assets: true }).assetsUpdate).toBe(false);
+    expect(parseFeatureCapabilities({ assetsUpdate: "yes" }).assetsUpdate).toBe(false);
+    expect(parseFeatureCapabilities({ assetsUpdate: true }).assetsUpdate).toBe(true);
+  });
+
   it("turns on only the flags the server sent as true", () => {
     expect(parseFeatureCapabilities({ inventory: true, clientsCreate: true, contactsUpdate: "yes" })).toEqual({
       ...EMPTY_FEATURE_CAPABILITIES,

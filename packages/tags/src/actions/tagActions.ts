@@ -17,6 +17,7 @@ import {
   applyUsableDefinitionScope,
 } from '../lib/tagWriteScope';
 import { isTagTextValidationFailure, validateTagText } from '../lib/tagTextValidation';
+import { applyTagsToEntity } from '../lib/tagWriteCore';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -283,7 +284,12 @@ export const findTagsByEntityId = withAuth(async (user: IUserWithRoles, { tenant
       if (!await hasPermissionAsync(user, 'tag', 'read', trx)) {
         return permissionError('Permission denied: Cannot read tags');
       }
-      const tagsWithDefinitions = await TagMapping.getByEntity(trx, tenant, entityId, entityType as TaggedEntityType);
+      // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
+      const readScope = await resolveTagReadScope(trx, tenant, user);
+      const tagsWithDefinitions = await TagMapping.getByEntity(
+        trx, tenant, entityId, entityType as TaggedEntityType,
+        (q) => readScope?.applyToMappings(q, 'tm')
+      );
       return tagsWithDefinitions.map(tag => ({
         tag_id: tag.mapping_id,
         tenant,
@@ -744,7 +750,12 @@ export const findTagsByEntityIds = withAuth(async (user: IUserWithRoles, { tenan
       if (!await hasPermissionAsync(user, 'tag', 'read', trx)) {
         return permissionError('Permission denied: Cannot read tags');
       }
-      const tagsWithDefinitions = await TagMapping.getByEntities(trx, tenant, entityIds, entityType);
+      // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
+      const readScope = await resolveTagReadScope(trx, tenant, user);
+      const tagsWithDefinitions = await TagMapping.getByEntities(
+        trx, tenant, entityIds, entityType,
+        (q) => readScope?.applyToMappings(q, 'tm')
+      );
       return tagsWithDefinitions.map(tag => ({
         tag_id: tag.mapping_id,
         tenant,
@@ -926,137 +937,7 @@ export const createTagsForEntityWithTransaction = withAuth(async (
   entityId: string,
   entityType: TaggedEntityType,
   pendingTags: PendingTag[]
-): Promise<ITag[]> => {
-  const userId = currentUser.user_id;
-
-  // Mirror createTag's gate: minting a brand-new tag definition requires
-  // tag:create permission. Resolved once per call since pendingTags is small.
-  const userHasTagCreate = await hasPermissionAsync(currentUser, 'tag', 'create', trx)
-    && !await isTagCreationRestricted(trx, { tenant, user: currentUser });
-
-  // A caller a resolver governs (a seat technician) writes only a record in its scope, and uses only a tag it can see:
-  // the same guard as createTag, for every import and quick-add that tags inside its own transaction.
-  if (pendingTags.some(tag => tag.tag_text?.trim())) {
-    await assertTagTargetWritable(trx, tenant, currentUser, entityType, entityId);
-  }
-
-  const createdTags: ITag[] = [];
-
-  for (const tag of pendingTags) {
-    try {
-      if (!tag.tag_text?.trim()) continue;
-
-      // Same rules as createTag: an invalid tag is skipped, not fatal.
-      const validation = validateTagText(tag.tag_text);
-      if (isTagTextValidationFailure(validation)) {
-        console.warn(`Skipping tag "${tag.tag_text}": ${validation.message}`);
-        continue;
-      }
-      const tagText = validation.text;
-
-      if (!userHasTagCreate) {
-        const existingDefinition = await TagDefinition.findByTextAndType(
-          trx,
-          tenant,
-          tagText,
-          entityType,
-        );
-        if (!existingDefinition) {
-          throw new Error(`Permission denied: cannot create new tag "${tagText}"`);
-        }
-        if (!await isTagTextUsable(trx, tenant, currentUser, tagText, entityType)) {
-          throw new Error(`Permission denied: cannot use tag "${tagText}"`);
-        }
-      }
-
-      // Determine colors
-      let backgroundColor = tag.background_color;
-      let textColor = tag.text_color;
-
-      if (!backgroundColor || !textColor) {
-        const colors = await generateEntityColorAsync(tagText);
-        backgroundColor = backgroundColor || colors.backgroundColor;
-        textColor = textColor || colors.textColor;
-      }
-
-      // Get or create tag definition
-      const { definition, created: createdDefinition } = await TagDefinition.getOrCreateWithStatus(
-        trx,
-        tenant,
-        tagText,
-        entityType,
-        {
-          background_color: backgroundColor,
-          text_color: textColor
-        }
-      );
-      
-      // Create mapping
-      const mapping = await TagMapping.insert(trx, tenant, {
-        tag_id: definition.tag_id,
-        tagged_id: entityId,
-        tagged_type: entityType
-      }, userId);
-
-      // Events are deferred until the owning transaction commits. registerAfterCommit
-      // keeps them on this transactor's savepoint, so they are dropped if that
-      // savepoint (or the outer transaction) rolls back and emitted only if both commit.
-      const occurredAt = new Date().toISOString();
-      if (createdDefinition) {
-        registerAfterCommit(trx, () => publishWorkflowEvent({
-          eventType: 'TAG_DEFINITION_CREATED',
-          payload: buildTagDefinitionCreatedPayload({
-            tagId: definition.tag_id,
-            tagName: definition.tag_text,
-            createdByUserId: userId,
-            createdAt: definition.created_at ?? occurredAt,
-          }),
-          ctx: {
-            tenantId: tenant,
-            occurredAt,
-            actor: { actorType: 'USER', actorUserId: userId },
-          },
-        }), `TAG_DEFINITION_CREATED tag=${definition.tag_id}`);
-      }
-
-      registerAfterCommit(trx, () => publishWorkflowEvent({
-        eventType: 'TAG_APPLIED',
-        payload: buildTagAppliedPayload({
-          tagId: definition.tag_id,
-          entityType,
-          entityId,
-          appliedByUserId: userId,
-          appliedAt: mapping.created_at ?? occurredAt,
-        }),
-        ctx: {
-          tenantId: tenant,
-          occurredAt,
-          actor: { actorType: 'USER', actorUserId: userId },
-        },
-      }), `TAG_APPLIED tag=${definition.tag_id} entity=${entityId}`);
-
-      createdTags.push({
-        tag_id: mapping.mapping_id,
-        tenant,
-        tag_text: tagText,
-        tagged_id: entityId,
-        tagged_type: entityType,
-        background_color: backgroundColor,
-        text_color: textColor
-      });
-    } catch (error) {
-      console.error(`Failed to create tag "${tag.tag_text}" for ${entityType}:`, error);
-      // Re-throw permission errors so the caller can attribute the failure
-      // to the right cause; other errors are swallowed so a single bad tag
-      // doesn't drop the rest.
-      if (error instanceof Error && error.message.includes('Permission denied')) {
-        throw error;
-      }
-    }
-  }
-
-  return createdTags;
-});
+): Promise<ITag[]> => applyTagsToEntity(trx, { tenant, user: currentUser, entityId, entityType }, pendingTags));
 
 /**
  * Apply a set of tag texts to many entities of one type in a single pass.

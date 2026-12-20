@@ -18,6 +18,7 @@ export default defineConfig({
       { find: /^@alga-psa\/billing$/, replacement: path.resolve(__dirname, '../billing/src/index.ts') },
       { find: /^@alga-psa\/billing\/(.*)$/, replacement: path.resolve(__dirname, '../billing/src/$1') },
       { find: /^@alga-psa\/core$/, replacement: path.resolve(__dirname, '../core/src/index.ts') },
+      { find: /^@alga-psa\/core\/globalSlot$/, replacement: path.resolve(__dirname, '../core/src/lib/globalSlot.ts') },
       { find: /^@alga-psa\/db$/, replacement: path.resolve(__dirname, '../db/src/index.ts') },
       { find: /^@alga-psa\/types$/, replacement: path.resolve(__dirname, '../types/src/index.ts') },
       { find: /^@alga-psa\/event-bus$/, replacement: path.resolve(__dirname, '../event-bus/src/index.ts') },
@@ -29,6 +30,9 @@ export default defineConfig({
       { find: /^@alga-psa\/shared\/(.*)$/, replacement: path.resolve(__dirname, '../../shared/$1') },
       { find: /^@shared\/(.*)$/, replacement: path.resolve(__dirname, '../../shared/$1') },
       { find: /^@alga-psa\/workflow-streams$/, replacement: path.resolve(__dirname, '../workflow-streams/src/index.ts') },
+      // The storage package publishes its subpaths through dist; the migration
+      // suites import StorageService by subpath, so resolve it to source too.
+      { find: /^@alga-psa\/storage\/(.*)$/, replacement: path.resolve(__dirname, '../storage/src/$1') },
     ],
   },
 });

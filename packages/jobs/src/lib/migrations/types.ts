@@ -1,11 +1,20 @@
 import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES } from '@alga-psa/migration-spec';
+import type { MigrationRecordType } from '@alga-psa/migration-connectors/recordTypeSelection';
 import type { MigrationFailureCode } from './migrationFailure';
 import { type MigrationSourceType } from './sourceTypes';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 
+export const EXCLUSION_REPORT_PREFIX = 'inspection:exclusions:';
+
 /** Lifecycle states of a migration job (mirrors the migration_job_state enum). */
 export type MigrationJobState =
+  // Three states precede `uploaded` on a job that pulls its own records:
+  // authenticating and counting, waiting for the operator to choose what to
+  // copy, and copying. An uploaded job never enters them.
+  | 'connecting'
+  | 'pull_review'
+  | 'pulling'
   | 'uploaded'
   | 'converting'
   | 'inspecting'
@@ -55,6 +64,232 @@ export function migrationSourceTypeForSelection(
 ): MigrationSourceType {
   if (selected !== 'generic') return selected;
   return fileNames.length === 1 && /\.amp$/i.test(fileNames[0]) ? 'amp' : 'generic';
+}
+
+// ---------------------------------------------------------------------------
+// Pulling from the source system
+// ---------------------------------------------------------------------------
+
+/**
+ * Where a job's source files came from. `upload` is every job that exists
+ * today and the default for a row that does not say.
+ */
+export type MigrationSourceOrigin = 'upload' | 'pull';
+
+export function isMigrationSourceOrigin(value: unknown): value is MigrationSourceOrigin {
+  return value === 'upload' || value === 'pull';
+}
+
+/** The pull options as they ran, stored on the job and shown with it (FR12). */
+export interface MigrationPullOptionsRecord {
+  /** ISO date; tickets created or updated on or after it, with their comments. */
+  since: string | null;
+  /** Board ids left out, with their tickets' comments. */
+  excludeBoards: string[];
+  excludeRecordTypes: string[];
+}
+
+/** Both origins use this column. Older jobs predate record selection. */
+export function parsePullOptionsRecord(raw: unknown): MigrationPullOptionsRecord | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return {
+    since: typeof value.since === 'string' ? value.since : null,
+    excludeBoards: Array.isArray(value.excludeBoards) ? value.excludeBoards.map(String) : [],
+    excludeRecordTypes: Array.isArray(value.excludeRecordTypes) ? value.excludeRecordTypes.map(String) : [],
+  };
+}
+
+export type MigrationPullFeedState = 'excluded' | 'pending' | 'pulling' | 'stored' | 'failed';
+
+export interface MigrationPullFeedStatus {
+  projectedRows?: Record<string, number | null>;
+  recordType?: string;
+  feed: string;
+  fileName: string;
+  /** What the source holds; null when it cannot say. */
+  atSource: number | null;
+  /** What the options select; null when it is not knowable before the pull. */
+  selected: number | null;
+  received: number;
+  parts: number;
+  state: MigrationPullFeedState;
+  /** Why a feed is unreachable or failed, already scrubbed of credentials. */
+  message?: string;
+}
+
+/** One board the operator may leave out, with its ticket count. */
+export interface MigrationPullBoardChoice {
+  id: string;
+  name: string;
+  tickets: number;
+}
+
+/** Which of the review step's options can make a selection smaller. */
+export type MigrationPullNarrowing = 'since' | 'excludeBoards' | 'excludeRecordTypes';
+
+/** A selection the pipeline cannot convert yet (FR26). */
+export interface MigrationPullLimitBreach {
+  scope: 'entity' | 'package';
+  /** The feed whose selection is too large; absent for the package total. */
+  feed?: string;
+  selected: number;
+  limit: number;
+  /**
+   * `selected` counts confirmed AMP rows. `atSource` includes potential
+   * rows whose selection or projection cannot be counted before copying.
+   * Only confirmed breaches block a start. Legacy rows default to selected.
+   */
+  basis?: 'selected' | 'atSource';
+  /**
+   * The options that can reduce this number, from the puller's own feed
+   * descriptors. Empty means nothing on the review step can: these records
+   * always come across in full. Absent on a row an older build wrote.
+   */
+  narrowedBy?: MigrationPullNarrowing[];
+}
+
+/**
+ * One part object a pull stored. The job row keeps the series so a resumed
+ * attempt never stores a part twice and the hand-off to conversion can name
+ * the files; `migration_prepare` assembles them per feed.
+ */
+export interface MigrationPullStoredPart {
+  feed: string;
+  /** The file the connector reads once the parts are assembled. */
+  fileName: string;
+  part: number;
+  fileId: string;
+  records: number;
+  bytes: number;
+}
+
+/** Where a pull continues from; the job's copy of the puller's checkpoint. */
+export interface MigrationPullCheckpoint {
+  completedFeeds: string[];
+  feed?: string;
+  nextPart?: number;
+  position?: string | null;
+  records?: number;
+  address?: string | null;
+}
+
+/**
+ * `migration_jobs.pull_progress` — what the job page shows while a pull runs
+ * and keeps afterwards as the record of what was copied (FR27).
+ */
+export interface MigrationPullProgress {
+  phase: 'connecting' | 'review' | 'pulling' | 'stored' | 'failed';
+  feeds: MigrationPullFeedStatus[];
+  /** Choices for `excludeBoards`; absent for a source without boards. */
+  boards?: MigrationPullBoardChoice[];
+  /** Feeds or tables the login cannot read, by name (FR48). */
+  unreadable?: string[];
+  /** Addresses the runner's traffic leaves from, as the attempt saw them. */
+  addresses?: string[];
+  /** The address a refused attempt came from, so it can be allowed (FR34c). */
+  failedFromAddress?: string | null;
+  /** The conversion limits the selection was compared with. */
+  limits?: {
+    rowsPerEntity: number;
+    rowsPerPackage: number;
+    breaches: MigrationPullLimitBreach[];
+  };
+  /**
+   * The failure recorded here is one another attempt could get further with,
+   * so the job stays claimable by the retry the runner was asked for (FR24).
+   * Never set on a refused credential or an option the source will not take.
+   */
+  retryable?: boolean;
+  /**
+   * When the attempt that holds this pull claimed it; cleared the moment the
+   * attempt ends. The one-pull-per-tenant guard (NFR5) reads this and not the
+   * job's state: a job the operator has started is `pulling` before any
+   * attempt exists, so a guard that read the state alone made two pulls
+   * started together wait for each other for ever.
+   *
+   * Live means claimed *and* stamped: `updated_at` is the attempt's heartbeat,
+   * so a runner that died holding the claim stops counting as one.
+   */
+  claimedAt?: string | null;
+  /**
+   * The attempt that owns this row, and the condition of every write it makes.
+   * A claim says a pull is being copied; this says *by which attempt*, so one
+   * that stalled past being given up on cannot wake and overwrite a newer
+   * attempt's checkpoint and parts with its own.
+   */
+  attemptId?: string | null;
+  /**
+   * Where a resumed pull continues from — written in the same update as
+   * `storedParts`, always. The two are one fact: a position past part four is
+   * only true if the row also names parts one to four, and `pullPartLedger`
+   * is what checks that before a resume or a hand-off is allowed.
+   */
+  checkpoint?: MigrationPullCheckpoint | null;
+  /** The part objects stored so far, so a retry never stores one twice. */
+  storedParts?: MigrationPullStoredPart[];
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  /** The connection opted into an unverified certificate (FR35). */
+  trustServerCertificate?: boolean;
+}
+
+/**
+ * One connection input, as the dialog renders it. A copy of the puller's own
+ * field descriptor, carried to the browser as data: the form has no per-source
+ * code, and the browser never loads the puller package (which holds an HTTP
+ * client and has no business in a bundle).
+ */
+export interface MigrationPullFieldDescriptor {
+  name: string;
+  kind: 'text' | 'secret' | 'host' | 'port' | 'select' | 'toggle';
+  labelKey: string;
+  helpKey?: string;
+  required: boolean;
+  choices?: Array<{ value: string; labelKey: string }>;
+  defaultValue?: string | number | boolean;
+  maxLength?: number;
+  requiredUnless?: string[];
+}
+
+/** What a source with a puller offers the dialog. */
+export interface MigrationPullSourceDescriptor {
+  sourceType: MigrationSourceType;
+  fields: MigrationPullFieldDescriptor[];
+  recordTypes?: readonly MigrationRecordType[];
+  options: { since: boolean; excludeBoards: boolean; excludeRecordTypes?: boolean };
+  /** True when the operator has to allow the runner's address at the source. */
+  needsOutboundAddresses: boolean;
+  feeds: Array<{ feed: string; fileName: string }>;
+}
+
+/** Everything the Connect tab needs, in one read. */
+export interface MigrationPullCapabilities {
+  sources: MigrationPullSourceDescriptor[];
+  /** Addresses the pull runners alive right now leave from (FR34a). */
+  outboundAddresses: string[];
+  /** True when this installation permits a private destination (FR33). */
+  allowPrivateAddresses: boolean;
+}
+
+/** A saved connection as the browser may see it: no secret, ever. */
+export interface MigrationSourceConnectionSummary {
+  connectionId: string;
+  sourceType: MigrationSourceType;
+  name: string;
+  /** Host, port, database, base URL, account name, encryption mode. */
+  summary: Record<string, string | number | boolean>;
+  createdBy: string;
+  /** The creator's name, for the list; null when that user is gone. */
+  createdByName?: string | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+  /** The previous pull's start, which **Pull again** defaults `since` to (FR30). */
+  lastPullStartedAt: string | null;
+  /** The source-account namespace key the previous job used. */
+  sourceAccountKey: string | null;
+  /** True while a job using it is connecting or pulling, so Remove is refused. */
+  inUse: boolean;
 }
 
 /** Operator-supplied ticket reference data. Required when tickets are staged. */
@@ -130,6 +365,7 @@ export interface MigrationJobConfiguration {
   tickets?: TicketMigrationConfiguration;
   assets?: AssetMigrationConfiguration;
   checkouts?: CheckoutMigrationConfiguration;
+  technicians?: { userMapping?: Record<string, string> };
   products?: ProductMigrationConfiguration;
   services?: ServiceMigrationConfiguration;
   priceBook?: PriceBookMigrationConfiguration;
@@ -149,6 +385,8 @@ export interface MigrationJobSummary {
   completedAt: string | null;
   ownerUserId: string;
   entityCounts: Partial<Record<AmpEntityType, MigrationEntityProgress>>;
+  /** `pull` for a job that downloaded its own sources; `upload` otherwise. */
+  sourceOrigin: MigrationSourceOrigin;
 }
 
 export interface MigrationEntityProgress {
@@ -175,6 +413,9 @@ export interface MigrationConversionNote {
 }
 
 export interface MigrationJobDetails extends MigrationJobSummary {
+  sourceType?: MigrationSourceType;
+  recordTypes?: readonly MigrationRecordType[];
+  excludedRecordTypes?: Array<{ type: string; atSource: number | null }>;
   /** The converter's notes about this job's source, as persisted (bounded). */
   conversionNotes: MigrationConversionNote[];
   /** Notes before bounding, so a truncated list can say how many it left out. */
@@ -186,6 +427,21 @@ export interface MigrationJobDetails extends MigrationJobSummary {
   error: string | null;
   preflightedAt: string | null;
   startedAt: string | null;
+  /** The saved connection this job pulls from; null for an upload. */
+  sourceConnectionId: string | null;
+  /** The options the pull ran with, or null before they were chosen. */
+  pullOptions: MigrationPullOptionsRecord | null;
+  /** Per-feed counts and state; kept after the pull as its record. */
+  pullProgress: MigrationPullProgress | null;
+  /** The pulled or uploaded files, listed on the job and downloadable (F051). */
+  sourceFiles: MigrationJobSourceFile[];
+}
+
+/** One file the job's conversion reads, as the job page lists it. */
+export interface MigrationJobSourceFile {
+  fileId: string;
+  name: string;
+  size: number;
 }
 
 /** One blocking or advisory issue surfaced by preflight. */
@@ -340,6 +596,7 @@ export interface PreflightCarriedSummary {
 }
 
 export interface PreflightResult {
+  excludedRecordTypes?: MigrationJobDetails['excludedRecordTypes'];
   state: Extract<MigrationJobState, 'ready' | 'blocked'>;
   issues: PreflightIssue[];
   plan: PreflightEntityPlan[];
@@ -446,6 +703,11 @@ export const SKU_MATCH_WARNING_CODE = 'PRODUCT_SKU_MATCHED';
 
 export function skuMatchWarning(productName: string, sku: string): string {
   return JSON.stringify({ code: SKU_MATCH_WARNING_CODE, context: { productName, sku } });
+}
+
+/** An imported contract whose source cadence has no Alga equivalent. */
+export function billingFrequencyDefaultedWarning(frequency: string): string {
+  return JSON.stringify({ code: 'CONTRACT_BILLING_FREQUENCY_DEFAULTED', context: { frequency } });
 }
 
 /** True for both the code form and the warnings written before it. */

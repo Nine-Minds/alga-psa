@@ -1,7 +1,8 @@
 import { dkimVerify, type DKIMVerifyOptions } from 'mailauth';
 import { extractEmailDomain } from './addressUtils';
 
-import type { ContactDkimEvidence } from '../../interfaces/inbound-email.interfaces';
+import { allowsContactSenderAttribution } from './authResultsChain';
+import type { ContactDkimEvidence, EmailMessageDetails } from '../../interfaces/inbound-email.interfaces';
 
 /** Upper bound for the whole verification, DNS lookups included. */
 export const CONTACT_DKIM_TIMEOUT_MS = 5_000;
@@ -75,4 +76,25 @@ export async function verifyContactDkim(input: VerifyContactDkimInput): Promise<
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/**
+ * Adds contact-only DKIM evidence to a message whose provider-stamped results do not already
+ * credit the contact (so a mailbox with trusted authserv-ids pays no DNS cost). Shared by the
+ * V1 IMAP mapper and the durable (V2) core processor so both paths behave identically.
+ */
+export async function withContactDkimEvidence(
+  details: EmailMessageDetails,
+  rawMime: Buffer,
+  options: { resolver?: DKIMVerifyOptions['resolver']; timeoutMs?: number } = {}
+): Promise<EmailMessageDetails> {
+  const evidence = details.senderAuth;
+  if (!evidence || allowsContactSenderAttribution(evidence.results)) return details;
+  const contactDkim = await verifyContactDkim({
+    rawMime,
+    fromEmail: details.from?.email,
+    resolver: options.resolver,
+    timeoutMs: options.timeoutMs,
+  });
+  return { ...details, senderAuth: { ...evidence, contactDkim } };
 }

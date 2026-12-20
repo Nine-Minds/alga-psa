@@ -1,3 +1,6 @@
+import { associateCopiedTaskDescriptionImages, TaskDescriptionImageError } from '@shared/lib/taskDescriptionUploadSession';
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 /**
  * Project API Service
  * Handles all project-related database operations for the REST API
@@ -25,7 +28,7 @@ import {
   IProjectTicketLink,
   ProjectStatus
 } from 'server/src/interfaces/project.interfaces';
-import type { IProjectMaterial, ProjectServiceSource } from '@alga-psa/types';
+import type { IUser, IProjectMaterial, ProjectServiceSource } from '@alga-psa/types';
 import {
   effectiveServiceIdSql,
   effectiveServiceNameSql,
@@ -46,7 +49,7 @@ import {
   ProjectSearchData,
   ProjectExportQuery
 } from '../schemas/project';
-import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 import { createPredicateGuard } from '../controllers/authorizationKernel';
 import { ProjectModel, ProjectTaskModel } from '@alga-psa/projects/models';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
@@ -55,6 +58,7 @@ import type { BuiltWorkflowPayload } from '@alga-psa/event-schemas';
 import { publishEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { OrderingService } from 'server/src/lib/services/orderingService';
 import { SharedNumberingService } from '@shared/services/numberingService';
+import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import {
   buildProjectCreatedPayload,
   buildProjectStatusChangedPayload,
@@ -196,6 +200,30 @@ async function resolveProjectStatusInfo(
 }
 
 export class ProjectService extends BaseService<IProject> {
+  private async associateTaskDescriptionImages(
+    trx: Knex.Transaction, context: ServiceContext, task: IProjectTask, previous?: IProjectTask,
+  ): Promise<void> {
+    const loaded = await tenantDb(trx, context.tenant).table('users')
+      .where({ user_id: context.userId }).first<IUser>();
+    // Subject resolution reads apiKeyId from the actor for document rules and
+    // destination association rules. Verified transport identity takes priority.
+    const actor = loaded ? { ...loaded, user_id: context.userId, tenant: context.tenant, apiKeyId: context.apiKeyId } : undefined;
+    try {
+      await associateCopiedTaskDescriptionImages(trx, context.tenant, actor, task.task_id, task, 'task', previous, {
+        hasPermission: (resource, action) => hasApiContextPermission({ ...context, user: actor }, resource, action, trx),
+        identify: async () => context.apiKeyId
+          ? { kind: 'api_key', tenant: context.tenant, userId: context.userId, apiKeyId: context.apiKeyId }
+          : resolveMeetingDocumentBrowserActor(actor!, context.tenant),
+      });
+    } catch (error) {
+      if (error instanceof TaskDescriptionImageError) {
+        if (error.kind === 'forbidden') throw new ForbiddenError(error.message);
+        throw new ValidationError(error.message);
+      }
+      throw error;
+    }
+  }
+
   constructor() {
     super({
       tableName: 'projects',
@@ -404,7 +432,9 @@ export class ProjectService extends BaseService<IProject> {
         updated_at: new Date()
       };
 
-      const [project] = await db.table(this.tableName).insert(projectData).returning('*');
+      const [project] = await db.table(this.tableName)
+        .insert(await projectInsertWithCompletion(trx, context.tenant, projectData))
+        .returning('*');
       // Runs in this transaction so a project is never persisted without the
       // task-status mappings its board depends on.
       await this.setupDefaultStatusMappings(project.project_id, context, trx);
@@ -485,7 +515,7 @@ export class ProjectService extends BaseService<IProject> {
   
         const [project] = await db.table(this.tableName)
           .where({ [this.primaryKey]: id })
-          .update(updateData)
+          .update(await projectUpdateWithCompletion(trx, context.tenant, id, updateData))
           .returning('*');
   
         if (!project) {
@@ -723,10 +753,12 @@ export class ProjectService extends BaseService<IProject> {
     projectId: string,
     data: CreateProjectMaterialData,
     context: ServiceContext,
-  ): Promise<IProjectMaterial> {
+  ): Promise<IProjectMaterial & { warnings?: string[] }> {
     const knex = await this.getDbForContext(context);
 
     let created: { project_material_id?: string };
+    // Filled by addMaterial's after-commit asset hook, which has flushed before addMaterial resolves on a bare knex.
+    const assetWarnings: string[] = [];
     try {
       created = (await addMaterial(
         knex,
@@ -744,6 +776,7 @@ export class ProjectService extends BaseService<IProject> {
           billing_schedule_entry_id: data.billing_schedule_entry_id ?? null,
         },
         context.userId ?? null,
+        { assetWarnings },
       )) as { project_material_id?: string };
     } catch (error) {
       const name = (error as Error)?.name;
@@ -765,7 +798,7 @@ export class ProjectService extends BaseService<IProject> {
     if (!material) {
       throw new Error('Created material could not be loaded');
     }
-    return material;
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   }
 
   /**
@@ -937,6 +970,8 @@ export class ProjectService extends BaseService<IProject> {
 
         const statusInfo = await resolveProjectStatusInfo(trx, context.tenant, task.project_status_mapping_id);
 
+        await this.associateTaskDescriptionImages(trx, context, task);
+
         const workflowEvents: DeferredWorkflowEvent[] = [
           {
             eventType: 'PROJECT_TASK_CREATED',
@@ -999,6 +1034,11 @@ export class ProjectService extends BaseService<IProject> {
           ...writableData,
           updated_at: new Date()
         };
+        // REST supplies Markdown and clears the internal editor field. Preserve
+        // the richer representation when the projection itself did not change.
+        if (writableData.description !== undefined && writableData.description === beforeTask.description) {
+          updateData.description_rich_text = beforeTask.description_rich_text;
+        }
   
         // Human-work guard: only when this write changes assigned_to (legacy references untouched).
         const requestedAssignee = (updateData as { assigned_to?: string | null }).assigned_to;
@@ -1013,6 +1053,10 @@ export class ProjectService extends BaseService<IProject> {
   
         if (!task) {
           throw new NotFoundError('Project task not found');
+        }
+
+        if (writableData.description !== undefined || writableData.description_rich_text !== undefined) {
+          await this.associateTaskDescriptionImages(trx, context, task, beforeTask);
         }
 
         const phase = await db.table('project_phases')
