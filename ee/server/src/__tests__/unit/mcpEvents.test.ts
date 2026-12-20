@@ -3,8 +3,8 @@ import { randomUUID, createHmac } from 'node:crypto';
 import { definitions, parseSubscription, signedRequest, verify } from '../../lib/mcp/events/protocol';
 import { sendWithValidatedRedirects } from '@/lib/webhooks/transport';
 
-vi.mock('@/lib/webhooks/transport', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/webhooks/transport')>(),
+vi.mock('@/lib/webhooks/transport', async (importOriginal: () => Promise<typeof import('@/lib/webhooks/transport')>) => ({
+  ...await importOriginal(),
   sendWithValidatedRedirects: vi.fn(),
 }));
 const owner = { tenant: randomUUID(), userId: randomUUID(), kind: 'oauth' as const, connectionId: randomUUID() };

@@ -90,7 +90,7 @@ export default function EventSubscriptions() {
         );
       })}
       <ConfirmationDialog id="mcp-events-stop-confirm" isOpen={!!stop} onClose={() => setStop(null)}
-        onConfirm={() => stop && load({ id: stop, action: 'stop' })} isConfirming={busy}
+        onConfirm={() => stop ? load({ id: stop, action: 'stop' }) : undefined} isConfirming={busy}
         title={t('mcpServer.events.stopTitle')} message={t('mcpServer.events.stopMessage')}
         confirmLabel={t('mcpServer.events.stop')} cancelLabel={t('mcpServer.connectedClients.dialog.cancel')} />
     </section>
