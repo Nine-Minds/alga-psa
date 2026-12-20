@@ -196,7 +196,10 @@ import {
   findInvoiceAccountingMapping,
   findInvoiceExportInProgress,
 } from "../../services/accountingSync/invoiceExportGuards";
-import { evaluateClientMarketplaceBillingHolds } from "../../services/enterpriseMarketplaceBridge";
+import {
+  captureDraftInvoiceMarketplaceEvidenceSnapshotBridge,
+  evaluateClientMarketplaceBillingHolds,
+} from "../../services/enterpriseMarketplaceBridge";
 // Workflow imports removed as event emission is moved back to the calling action
 
 type ResolvedRecurringChargeTiming = {
@@ -8549,6 +8552,19 @@ export class BillingEngine {
         });
 
       await reconcileInvoiceAdjustmentTransaction(trx, tenant, invoice, Math.round(subtotal + tax));
+
+      // Refresh draft marketplace licence evidence snapshot while this invoice
+      // remains an editable draft (zero queries/locks on CE or unbound invoices;
+      // finalized/protected snapshots are never mutated).
+      await captureDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+        invoiceId,
+        invoice: {
+          ...invoice,
+          subtotal: Math.round(subtotal),
+          tax: Math.round(tax),
+          total_amount: Math.round(subtotal + tax),
+        },
+      });
     };
 
     if (existingTransaction) {
