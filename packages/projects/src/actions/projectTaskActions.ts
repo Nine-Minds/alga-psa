@@ -573,16 +573,23 @@ async function projectAuthorizedTaskDependencies(
     const endpointIds = Array.from(new Set(dependencies.flatMap((dependency) => [
         dependency.predecessor_task_id, dependency.successor_task_id,
     ])));
-    const projectByTaskId = new Map<string, string>();
-    for (const endpointId of endpointIds) {
-        const projectId = await resolveProjectIdForTask(trx, tenant, endpointId);
-        if (projectId) projectByTaskId.set(endpointId, projectId);
+    const db = tenantDb(trx, tenant);
+    const query = db.table('project_tasks as pt');
+    db.tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
+    const identities = await query.whereIn('pt.task_id', endpointIds)
+        .select<Array<{ task_id: string; project_id: string | null }>>('pt.task_id', 'pp.project_id');
+    const taskIdsByProject = new Map<string, string[]>();
+    for (const { task_id, project_id } of identities) {
+        if (!project_id) continue;
+        const taskIds = taskIdsByProject.get(project_id) ?? [];
+        taskIds.push(task_id);
+        taskIdsByProject.set(project_id, taskIds);
     }
 
     // One non-throwing batch decision: a denied or unreadable endpoint project contributes no edge, but
     // must never abort the permitted project's response.
     const decisions = await authorizeProjectsByIds(
-        trx, tenant, user, [...new Set(projectByTaskId.values())],
+        trx, tenant, user, [...taskIdsByProject.keys()],
     );
     const redactionsByProject = new Map<string, string[]>();
     for (const { project, allowed, redactedFields } of decisions) {
@@ -594,7 +601,7 @@ async function projectAuthorizedTaskDependencies(
 
     const taskProjectionById = new Map<string, IProjectTask>();
     for (const [projectId, redactedFields] of redactionsByProject) {
-        const taskIds = endpointIds.filter((id) => projectByTaskId.get(id) === projectId);
+        const taskIds = taskIdsByProject.get(projectId) ?? [];
         const tasks = await loadAuthorizedProjectTasks(trx, tenant, projectId, redactedFields, taskIds);
         for (const task of tasks) taskProjectionById.set(task.task_id, task);
     }

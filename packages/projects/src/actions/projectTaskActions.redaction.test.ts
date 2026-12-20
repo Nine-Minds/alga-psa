@@ -48,6 +48,11 @@ vi.mock('@alga-psa/db', () => {
     }
     if (table === 'project_tasks as pt') {
       const taskId = filters.find((filter) => filter.kind === 'where' && typeof filter.field === 'object')?.field?.['pt.task_id'];
+      const taskIds: string[] | undefined = filters.find((filter) => filter.kind === 'whereIn' && filter.field === 'pt.task_id')?.value;
+      if (taskIds) {
+        return Object.entries({ task1: 'project1', pred: 'project2', succ: 'project3' })
+          .flatMap(([id, projectId]) => taskIds.includes(id) ? [{ task_id: id, project_id: projectId }] : []);
+      }
       return [{ project_id: ({ task1: 'project1', pred: 'project2', succ: 'project3' } as any)[taskId] ?? 'project1' }];
     }
     if (table === 'project_phases') {

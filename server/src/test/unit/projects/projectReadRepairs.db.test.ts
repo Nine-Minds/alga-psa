@@ -470,6 +470,149 @@ describe('project read repair on PostgreSQL', () => {
     expect(await getTaskDependencies(visibleTask)).toEqual({ predecessors: [], successors: [] });
   });
 
+  it.each([
+    { view: 'board', read: () => getProjectTaskData(project) },
+    { view: 'list', read: () => getAllProjectTasksForListView(project) },
+    { view: 'phase', read: () => getTasksForPhase(phase) },
+  ])('executes one endpoint identity query for populated $view dependencies regardless of endpoint count', async ({ read }) => {
+    // Tag read authorization has its own task-to-project identity query.
+    mask('project_tasks.tags');
+    const identityQueries: Array<{ sql: string; bindings: unknown[] }> = [];
+    // Count successful identity statements on the transaction, excluding the masked task projections.
+    const countIdentityQuery = (_response: unknown, query: (typeof identityQueries)[number]) => {
+      if (query.sql.includes('from "project_tasks" as "pt" inner join "project_phases" as "pp"')
+          && query.sql.split(' from ', 1)[0].includes('"pp"."project_id"')) {
+        identityQueries.push(query);
+      }
+    };
+    trx().on('query-response', countIdentityQuery);
+    try {
+      const small = await read();
+      expect(small).toMatchObject({
+        taskDependencies: { [task]: {
+          predecessors: [{ dependency_id: crossEdge }],
+          successors: [{ dependency_id: internalEdge }],
+        } },
+      });
+      const smallCount = identityQueries.length;
+      identityQueries.length = 0;
+
+      const linkedTaskIds = Array.from({ length: 32 }, () => randomUUID());
+      await trx()('project_tasks').insert(linkedTaskIds.map((task_id, index) => ({
+        tenant: state.tenant, task_id, phase_id: phase, task_name: `Linked task ${index}`,
+        project_status_mapping_id: mapping,
+      })));
+      const linkedEdges = linkedTaskIds.map((successor_task_id) => ({
+        tenant: state.tenant, dependency_id: randomUUID(), predecessor_task_id: task, successor_task_id,
+        dependency_type: 'blocks',
+      }));
+      await trx()('project_task_dependencies').insert(linkedEdges);
+
+      const large = await read();
+      expect(large).toHaveProperty(['taskDependencies', task, 'successors']);
+      if (!('taskDependencies' in large)) throw new Error('Expected populated task dependencies');
+      expect(large.taskDependencies[task].successors.map((edge) => edge.dependency_id).sort())
+        .toEqual([internalEdge, ...linkedEdges.map((edge) => edge.dependency_id)].sort());
+      const largeQueries = identityQueries.splice(0);
+
+      await trx()('project_task_dependencies').delete();
+      expect(await read()).toMatchObject({ taskDependencies: {} });
+
+      expect([smallCount, largeQueries.length, identityQueries.length]).toEqual([1, 1, 0]);
+      // The shared endpoint and edges present in both directions bind each task ID only once.
+      expect(largeQueries[0].bindings.filter((value) => value !== state.tenant).sort())
+        .toEqual([task, second, visibleTask, ...linkedTaskIds].sort());
+    } finally {
+      trx().off('query-response', countIdentityQuery);
+    }
+  });
+
+  it('applies each endpoint project policy in both directions and omits unresolved endpoints', async () => {
+    const tenant = state.tenant;
+    const crossSuccessorEdge = randomUUID();
+    const foreignTask = randomUUID();
+    const foreignPhase = randomUUID();
+    const taskWithForeignPhase = randomUUID();
+    const phaseWithForeignProject = randomUUID();
+    const taskWithForeignProject = randomUUID();
+    await trx()('project_phases').insert([
+      { tenant: otherTenant, phase_id: foreignPhase, project_id: visibleProject },
+      { tenant, phase_id: phaseWithForeignProject, project_id: foreignProject },
+    ]);
+    await trx()('project_tasks').insert([
+      { tenant: otherTenant, task_id: foreignTask, phase_id: visiblePhase, project_status_mapping_id: visibleMapping },
+      { tenant, task_id: taskWithForeignPhase, phase_id: foreignPhase, project_status_mapping_id: visibleMapping },
+      { tenant, task_id: taskWithForeignProject, phase_id: phaseWithForeignProject, project_status_mapping_id: visibleMapping },
+    ]);
+    await trx()('project_task_dependencies').insert([
+      { tenant, dependency_id: crossSuccessorEdge, predecessor_task_id: second, successor_task_id: visibleTask, dependency_type: 'blocks' },
+      ...[deniedTask, foreignTask, taskWithForeignPhase, taskWithForeignProject, randomUUID()].flatMap((endpoint) => [
+        { tenant, dependency_id: randomUUID(), predecessor_task_id: endpoint, successor_task_id: task, dependency_type: 'blocks' },
+        { tenant, dependency_id: randomUUID(), predecessor_task_id: second, successor_task_id: endpoint, dependency_type: 'blocks' },
+      ]),
+      { tenant: otherTenant, dependency_id: randomUUID(), predecessor_task_id: task, successor_task_id: second, dependency_type: 'blocks' },
+    ]);
+
+    const endpoint = (direction: 'predecessor' | 'successor', id: string, name: unknown, wbs: string | null) => ({
+      [`${direction}_task_name`]: name,
+      [`${direction}_wbs_code`]: wbs,
+      [`${direction}_task_wbs_code`]: wbs,
+      [`${direction}_task`]: { task_id: id, task_name: name, wbs_code: wbs },
+    });
+    const readDependencies = async () => {
+      const result = await getProjectTaskData(project);
+      if (!('taskDependencies' in result)) throw new Error('Expected populated task dependencies');
+      return result.taskDependencies;
+    };
+    const unrestricted = await readDependencies();
+    expect(unrestricted).toMatchObject({
+      [task]: {
+        predecessors: [{
+          dependency_id: crossEdge, notes: 'Cross-project notes', lead_lag_days: 6,
+          ...endpoint('predecessor', visibleTask, 'Visible endpoint', '2.1.1'),
+          ...endpoint('successor', task, 'Taskxenolith', '1.2.1'),
+        }],
+        successors: [{ dependency_id: internalEdge }],
+      },
+      [second]: {
+        predecessors: [{ dependency_id: internalEdge }],
+        successors: [{
+          dependency_id: crossSuccessorEdge,
+          ...endpoint('predecessor', second, 'Second task', '1.2.2'),
+          ...endpoint('successor', visibleTask, 'Visible endpoint', '2.1.1'),
+        }],
+      },
+    });
+    expect(Object.keys(unrestricted).sort()).toEqual([task, second].sort());
+
+    mask('project_tasks.task_name');
+    state.masks.set(visibleProject, ['project_tasks.wbs_code']);
+    const restricted = await readDependencies();
+    expect(restricted).toMatchObject({
+      [task]: { predecessors: [{
+        dependency_id: crossEdge,
+        ...endpoint('predecessor', visibleTask, 'Visible endpoint', null),
+        ...endpoint('successor', task, expect.any(String), '1.2.1'),
+      }] },
+      [second]: { successors: [{
+        dependency_id: crossSuccessorEdge,
+        ...endpoint('predecessor', second, expect.any(String), '1.2.2'),
+        ...endpoint('successor', visibleTask, 'Visible endpoint', null),
+      }] },
+    });
+    expect(JSON.stringify(restricted)).not.toMatch(/Taskxenolith|Second task|2\.1\.1/);
+
+    state.deny.add(visibleProject);
+    const denied = await readDependencies();
+    expect(denied[task].predecessors).toEqual([]);
+    expect(denied[second].successors).toEqual([]);
+    expect(denied[task].successors).toMatchObject([{ dependency_id: internalEdge }]);
+
+    state.deny.delete(visibleProject);
+    state.masks.clear();
+    expect(await readDependencies()).toEqual(unrestricted);
+  });
+
   it.each(['phase_id', 'project_phases.phase_id'])('does not expose %s as a status-map key', async alias => {
     expect(await getProjectStatusesByPhase(project)).toMatchObject({ [phase]: [{ project_status_mapping_id: mapping }] });
     mask(alias);
