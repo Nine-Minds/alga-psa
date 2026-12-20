@@ -11,6 +11,7 @@ export default defineConfig({
     'services/index': 'src/services/index.ts',
     'lib/catalog/serviceCatalogPricing': 'src/lib/catalog/serviceCatalogPricing.ts',
     'lib/catalog/priceBookFlag': 'src/lib/catalog/priceBookFlag.ts',
+    'lib/catalog/marketplaceFlag': 'src/lib/catalog/marketplaceFlag.ts',
     'lib/catalog/productCatalogCore': 'src/lib/catalog/productCatalogCore.ts',
     'lib/catalog/serviceCatalogCore': 'src/lib/catalog/serviceCatalogCore.ts',
     'lib/catalog/catalogItemKey': 'src/lib/catalog/catalogItemKey.ts',

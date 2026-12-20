@@ -333,7 +333,8 @@
     "audits": "Oudits",
     "submitServiceRequest": "Dien diensversoek in",
     "editDetails": "Wysig besonderhede",
-    "serviceSummary": "Diensopsomming"
+    "serviceSummary": "Diensopsomming",
+    "marketplaceAllocations": "Intekeninge en toekennings"
   },
   "clientCommandCenter": {
     "cards": {
@@ -2283,5 +2284,29 @@
       "finalization": "Met finalisering",
       "finalizationSummary": "Met finalisering ({{days}} d. kennisgewing)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Intekeninge en gedeelde poel-toekennings",
+    "description": "Kliënt-spesifieke lisensietoekennings en direkte intekeninge. Onopgeloste poel-oorblyfsels bly op poelvlak en word nooit aan 'n kliënt toegeskryf nie.",
+    "loading": "Laai kliënt-intekeninge en -toekennings...",
+    "sharedPoolsHeading": "Gedeelde poel-toekennings",
+    "subscriptionsHeading": "Toegeskrewe intekeninge",
+    "noPoolAllocations": "Geen gedeelde poel-toekennings word aan hierdie kliënt toegeskryf nie.",
+    "noSubscriptions": "Geen direkte verskaffer-intekeninge is aan hierdie kliënt gekoppel nie.",
+    "attributed": "Toegeskryf",
+    "ongoing": "Deurlopend",
+    "columns": {
+      "product": "Produk",
+      "pool": "Gedeelde poel",
+      "quantity": "Toegeskrewe hoeveelheid",
+      "window": "Geldige tydvenster",
+      "source": "Toeskrywingsbron",
+      "status": "Status",
+      "subscription": "Intekening",
+      "provider": "Verskaffer",
+      "term": "Termyn"
+    },
+    "heldConflictsBadge": "{{count}} teruggehoue konflik(te) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} toewysingskonflik(te) waarby hierdie kliënt betrokke is, word tans teruggehou hangende identiteitsopklaring en word van outomatiese toeskrywing uitgesluit."
   }
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 const { query, options, t } = vi.hoisted(() => ({
   query: vi.fn(async () => ({ trend: [], metrics: {} })),
   options: vi.fn(async () => ({ templates: [{ value: 'template-1', label: 'Customer survey' }], technicians: [{ value: 'tech-1', label: 'Alex' }] })),
@@ -54,4 +54,36 @@ it('keeps a linked selection visible when its picker option no longer exists', a
   expect((document.getElementById('survey-response-technician-filter') as HTMLSelectElement).value).toBe('former-technician');
   fireEvent.click(screen.getByText('Reset'));
   await waitFor(() => expect(query).toHaveBeenLastCalledWith({ startDate: '2026-11-01', endDate: '2026-11-30' }));
+});
+
+it('preserves pending filter edits when async filter options arrive afterward', async () => {
+  let resolveOptions!: (value: { templates: Array<{ value: string; label: string }>; technicians: Array<{ value: string; label: string }> }) => void;
+  options.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveOptions = resolve;
+      }),
+  );
+
+  render(
+    <SurveyAnalyticsView
+      hostedRange={{ from: '2026-11-01', to: '2026-11-30' }}
+      filters={{ templateId: 'template-1', technicianId: 'tech-1' }}
+    />,
+  );
+
+  const template = () => document.getElementById('survey-response-template-filter') as HTMLSelectElement;
+  await waitFor(() => expect(template()?.value).toBe('template-1'));
+
+  fireEvent.change(template(), { target: { value: '__ALL__' } });
+  await act(async () => {
+    resolveOptions({
+      templates: [{ value: 'template-1', label: 'Customer survey' }],
+      technicians: [{ value: 'tech-1', label: 'Alex' }],
+    });
+  });
+
+  expect(template().value).toBe('__ALL__');
+  fireEvent.click(screen.getByText('Apply'));
+  await waitFor(() => expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ templateId: undefined, technicianId: 'tech-1' })));
 });
