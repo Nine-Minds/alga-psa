@@ -1,5 +1,8 @@
 # Invitation authorization verification
 
+For the later repair and its isolated database evidence, see
+[Invitation acceptance and normalized resend](acceptance-and-resend-repair.md).
+
 Application revision: `ef5f216168bd8bfedeec1834e7e1464829995c71`.
 Date: 2026-11-06.
 
