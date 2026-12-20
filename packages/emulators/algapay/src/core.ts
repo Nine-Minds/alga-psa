@@ -81,6 +81,22 @@ export const ALGAPAY_DEFAULT_PORT = 4130;
 
 export const ALL_ALGAPAY_GRANTS: AlgaPayGrant[] = [...AlgaPayGrantSchema.options];
 
+const HOSTED_ONBOARDING_GRANTS: AlgaPayGrant[] = [
+  // Manage the connection.
+  'connections:read',
+  'connections:write',
+  // Send invoice summaries and manage payment requests.
+  'customers:write',
+  'payment_requests:read',
+  'payment_requests:write',
+  // Read delivery and financial activity, including refund information in v1 events and snapshots.
+  'deliveries:read',
+  'events:read',
+  'snapshot:read',
+  'payments:read',
+  'payouts:read',
+];
+
 export const DEFAULT_CAPABILITIES: EnabledCapabilities = {
   ach_debit: true,
   card: true,
@@ -837,6 +853,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     this.approveOnboarding({
       onboardingId: record.onboarding_id,
       merchant: hosted.merchant!,
+      grants: HOSTED_ONBOARDING_GRANTS,
       enabledCapabilities: { pdf_transfer: sharePdf },
     });
     hosted.consent = { ...HOSTED_TERMS, accepted_at: this.nowIso() };

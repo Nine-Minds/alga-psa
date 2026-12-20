@@ -4,6 +4,19 @@ import { ALGAPAY_V1_FIXTURES, AlgaPayClient } from '@alga-psa/shared/lib/algapay
 import algapay from '../src/index';
 import { HOSTED_TERMS, type AlgaPayEmulatorCore } from '../src/core';
 
+const expectedHostedGrants = [
+  'connections:read',
+  'connections:write',
+  'customers:write',
+  'deliveries:read',
+  'events:read',
+  'payment_requests:read',
+  'payment_requests:write',
+  'payments:read',
+  'payouts:read',
+  'snapshot:read',
+];
+
 let host: EmulatorHost;
 let origin: string;
 let core: AlgaPayEmulatorCore;
@@ -156,28 +169,45 @@ it('T003 rejects expired, cancelled, consumed and mismatched approval attempts',
   expect(core.scopes.size).toBe(1);
 });
 
-it('T004 requires current terms and pricing before approval and honors optional PDF consent', async () => {
+it.each([
+  { scenario: 'direct approval', retry: false, sharePdf: false },
+  { scenario: 'direct approval', retry: false, sharePdf: true },
+  { scenario: 'approval after retry', retry: true, sharePdf: false },
+  { scenario: 'approval after retry', retry: true, sharePdf: true },
+])('T004 exchanges only disclosed grants on $scenario with PDF sharing $sharePdf', async ({ retry, sharePdf }) => {
   const flow = await start();
   const approval = await review(flow, 'Consent Sandbox IT');
-  expect((await flow.post('approve', { ...approval, terms: '' })).status).toBe(422);
-  for (const operation of ['hosted-review', 'hosted-pricing', 'hosted-terms']) {
-    core.armOperationFault({ operation, status: 503, remaining: 1 });
-    const unavailable = await flow.post('approve', { ...approval, sharePdf: 'yes' });
-    expect(unavailable.status).toBe(503);
-    expect(await unavailable.text()).toContain('Your business selection is saved');
-    expect((await flow.exchange()).status).toBe('pending_approval');
-    const retry = await (await flow.get()).text();
-    expect(retry).toContain('Consent Sandbox IT');
-    expect(retry).toMatch(/id="sandbox-share"[^>]* checked/);
-    expect(retry).not.toMatch(/id="sandbox-terms"[^>]* checked/);
-  }
-  await flow.post('approve', approval);
-  expect(await flow.exchange()).toMatchObject({ connection: { enabled_capabilities: { pdf_transfer: false } } });
+  const consent = { ...approval, ...(sharePdf ? { sharePdf: 'yes' } : {}) };
 
-  const optional = await start();
-  const otherApproval = await review(optional, 'PDF Sandbox IT');
-  await optional.post('approve', { ...otherApproval, sharePdf: 'yes' });
-  expect(await optional.exchange()).toMatchObject({ connection: { enabled_capabilities: { pdf_transfer: true } } });
+  if (retry) {
+    for (const operation of ['hosted-review', 'hosted-pricing', 'hosted-terms']) {
+      core.armOperationFault({ operation, status: 503, remaining: 1 });
+      const unavailable = await flow.post('approve', consent);
+      expect(unavailable.status).toBe(503);
+      const outagePage = await unavailable.text();
+      expect(outagePage.includes('Your business selection is saved')).toBe(true);
+      expect(outagePage.includes('Approve AlgaPay access')).toBe(false);
+      expect((await flow.exchange()).status).toBe('pending_approval');
+
+      const retryResponse = await flow.get();
+      expect(retryResponse.status).toBe(200);
+      const retryPage = await retryResponse.text();
+      expect(retryPage.includes('Consent Sandbox IT')).toBe(true);
+      expect(selection(retryPage)).toEqual(approval);
+      expect(/id="sandbox-share"[^>]* checked/.test(retryPage)).toBe(sharePdf);
+      expect(/id="sandbox-terms"[^>]* checked/.test(retryPage)).toBe(false);
+    }
+  }
+
+  expect((await flow.post('approve', { ...consent, terms: '' })).status).toBe(422);
+  expect((await flow.exchange()).status).toBe('pending_approval');
+  expect((await flow.post('approve', consent)).status).toBe(303);
+  const result = await flow.exchange();
+  if (result.status !== 'approved') throw new Error('Expected an approved connection.');
+  expect([...result.connection.grants].sort()).toEqual(expectedHostedGrants);
+  expect(result.connection.enabled_capabilities.pdf_transfer).toBe(sharePdf);
+  expect(result.connection.active_terms_reference.version).toBe(HOSTED_TERMS.version);
+  expect(result.connection.merchant.merchant_id).toBe(approval.merchant);
 });
 
 it('T004 scopes retry input and consent to the current business review', async () => {
@@ -218,6 +248,7 @@ it('T005 opens single-use hosted recovery and rejects stale, expired and unautho
   if (original.status !== 'approved') throw new Error('Expected an approved connection.');
   const api = client(original.credentials.access_token);
   const before = await api.getCurrentConnection();
+  expect([...before.grants].sort()).toEqual(expectedHostedGrants);
   const input = { installation_reference: original.connection.installation_reference, reason: 'recovery' } as const;
   await expect(client().reauthorizeConnection(input)).rejects.toMatchObject({ status: 401 });
   await expect(api.reauthorizeConnection({ ...input, installation_reference: 'different' })).rejects.toMatchObject({ status: 403 });
