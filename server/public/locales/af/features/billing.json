@@ -111,7 +111,19 @@
     "arrearsTiming": "Agterna",
     "paymentSummaryServicePeriods": "Die betaling vereffen die faktuursaldo vir hierdie herhalende dienstydperke. Maak die faktuurbesonderhede hieronder oop vir ’n volledige uiteensetting van elke reëlitem.",
     "creditNote": "Kredietnota",
-    "prepayment": "Vooruitbetaling"
+    "prepayment": "Vooruitbetaling",
+    "licenceBreakdown": {
+      "title": "Lisensie-uiteensetting",
+      "billingPeriod": "Faktureringstydperk",
+      "product": "Produk",
+      "serviceDates": "Diensdatums",
+      "quantity": "Hoeveelheid",
+      "unitPrice": "Eenheidsprys",
+      "total": "Totaal",
+      "adjustment": "Aanpassing",
+      "prorated": "Proporsioneel",
+      "proratedDays": "Proporsioneel · {{coveredDays}}/{{periodDays}} dae"
+    }
   },
   "invoices": {
     "locations": {
