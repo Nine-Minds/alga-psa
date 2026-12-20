@@ -808,7 +808,10 @@
     "invoiceText": {
       "subtitleLabel": "Factuurondertitel"
     },
-    "frequencyMismatch": "Ingevoerd als {{frequency}} — factureert per {{cycle}} periode"
+    "frequencyMismatch": "Ingevoerd als {{frequency}} — factureert per {{cycle}} periode",
+    "marketplaceBinding": {
+      "openPanel": "Marketplace-koppeling, prijsregels & impactvoorbeeld"
+    }
   },
   "contractLineEdit": {
     "actions": {
@@ -3310,5 +3313,54 @@
     "clientPeriodWithRate": "Factureer het pakket van {{rate}} elke {{cycle}} (klantschema)",
     "clientPeriod": "Per {{cycle}} periode factureren (klantschema)",
     "bundleRateScope": "Pakkettarieven zijn exclusief diensten met een eenheidsprijs. Deze diensten worden afzonderlijk gefactureerd volgens het gekozen schema."
+  },
+  "marketplaceBinding": {
+    "title": "Marketplace-hoeveelheidskoppeling & prijsregels",
+    "subtitle": "Strikt beperkt tot deze klantcontracttoewijzing ({{currency}}). Hoeveelheidsautoriteit en prijsbeleid worden onafhankelijk ingesteld.",
+    "loading": "Marketplace-koppeling en prijsinstellingen laden...",
+    "errors": {
+      "subjectRequired": "Selecteer een gekoppelde pool- of abonnementstoewijzing voor ingekochte/toegewezen hoeveelheidsautoriteit.",
+      "policyRequired": "Selecteer een herbruikbaar prijsbeleid voor de afwijking op het contractitem.",
+      "fixedPriceRequired": "Voer een niet-negatieve vaste eenheidsprijs in.",
+      "applyBlocked": "Contractprijs-publicatie geblokkeerd door een beoordelingsconflict."
+    },
+    "toast": {
+      "bindingSaved": "Koppeling voor hoeveelheidsautoriteit opgeslagen voor dit klantcontractitem.",
+      "pricingSaved": "Prijsregel voor contractitem bijgewerkt.",
+      "alreadyApplied": "Contractprijswijziging was al toegepast (idempotente no-op).",
+      "applied": "Contractprijswijziging ingepland voor de in aanmerking komende serviceperiode."
+    },
+    "quantitySection": {
+      "title": "1. Koppeling hoeveelheidsautoriteit",
+      "unbound": "Niet gekoppeld",
+      "authority": "Hoeveelheidsautoriteit",
+      "subject": "Gekoppelde pool / abonnement",
+      "offer": "Kostenbasis leveranciersaanbieding",
+      "measure": "Meetgrootheid",
+      "unit": "Meeteenheid",
+      "staleHours": "Verouderingsdrempel (uur)",
+      "effectiveStart": "Ingangsdatum",
+      "effectiveEnd": "Einddatum (optioneel)",
+      "save": "Koppeling opslaan"
+    },
+    "pricingSection": {
+      "title": "2. Prijsbeleidsbeheer (onafhankelijk van hoeveelheid)",
+      "mode": "Prijsbron",
+      "policy": "Prijsbeleid",
+      "timing": "Herprijzingstiming overschrijven",
+      "offer": "Kostenbasis leveranciersaanbieding",
+      "costAuthority": "Kostenautoriteit overschrijven",
+      "fixedRate": "Afgesproken vaste eenheidsprijs",
+      "currency": "Contractvaluta",
+      "save": "Prijsregel opslaan"
+    },
+    "previewSection": {
+      "periodStart": "Begin eerste in aanmerking komende periode",
+      "periodEnd": "Einde periode",
+      "runPreview": "Impact voor eerste geldige periode bekijken",
+      "quantityHeading": "Hoeveelheidsreconciliatie",
+      "pricingHeading": "Impact op eenheidsprijs",
+      "apply": "Activeren en toepassen op geldige periode"
+    }
   }
 }

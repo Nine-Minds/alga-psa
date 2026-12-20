@@ -406,6 +406,8 @@
     "marketplace_ingestion_row_rejections": "distributed",
     "marketplace_ingestion_runs": "distributed",
     "marketplace_ingestion_staged_pages": "distributed",
+    "marketplace_invoice_evidence_snapshot_segments": "distributed",
+    "marketplace_invoice_evidence_snapshots": "distributed",
     "marketplace_mapping_reviews": "distributed",
     "marketplace_observations": "distributed",
     "marketplace_offer_costs": "distributed",

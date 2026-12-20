@@ -21,7 +21,18 @@ import CostRatesSettings from './CostRatesSettings';
 import QuoteSettings from './QuoteSettings';
 import DefaultPaymentTermsSettings from './DefaultPaymentTermsSettings';
 import { PRICE_BOOK_FEATURE_FLAG } from '../../../lib/catalog/priceBookFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
 import { DefaultBillingSettingsProvider } from './DefaultBillingSettingsProvider';
+
+const MarketplacePricingPoliciesPanel = dynamic(
+  () =>
+    import('@product/billing/entry').then(
+      (mod) =>
+        (mod as unknown as { MarketplacePricingPoliciesPanel: React.ComponentType })
+          .MarketplacePricingPoliciesPanel
+    ),
+  { ssr: false }
+);
 
 // Payment Settings Skeleton Component
 const PaymentSettingsSkeleton: React.FC = () => {
@@ -88,7 +99,7 @@ const PaymentSettingsConfig = dynamic(
 );
 
 const DEFAULT_BILLING_SECTION = 'general';
-const billingSectionIds: readonly string[] = ['general', 'cost-rates', 'numbering', 'payments', 'price-books'];
+const BASE_BILLING_SECTION_IDS: readonly string[] = ['general', 'cost-rates', 'numbering', 'payments'];
 
 // Numbering cards start collapsed (and remember the user's choice) so the
 // Numbering tab reads as a compact list of document types.
@@ -134,28 +145,45 @@ interface BillingSettingsProps {
 const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
   const { t } = useTranslation('msp/billing-settings');
   const priceBooksFlag = useFeatureFlag(PRICE_BOOK_FEATURE_FLAG);
-  const priceBooksEnabled = Boolean(priceBooksTab) && (typeof priceBooksFlag === 'boolean' ? priceBooksFlag : Boolean(priceBooksFlag?.enabled));
+  const marketplaceSubscriptionsFlag = useFeatureFlag(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { defaultValue: false });
+  const marketplaceSubscriptionsEnabled =
+    typeof marketplaceSubscriptionsFlag === 'boolean'
+      ? marketplaceSubscriptionsFlag
+      : !marketplaceSubscriptionsFlag?.loading && !marketplaceSubscriptionsFlag?.error && Boolean(marketplaceSubscriptionsFlag?.enabled);
+  const priceBooksEnabled =
+    Boolean(priceBooksTab) &&
+    ((typeof priceBooksFlag === 'boolean' ? priceBooksFlag : Boolean(priceBooksFlag?.enabled)) ||
+      marketplaceSubscriptionsEnabled);
   const searchParams = useSearchParams();
   const sectionParam = searchParams?.get('section');
 
-  // Determine initial active tab based on URL parameter
+  const enabledSectionIds = React.useMemo(
+    () => [
+      ...BASE_BILLING_SECTION_IDS,
+      ...(priceBooksEnabled ? ['price-books'] : []),
+      ...(marketplaceSubscriptionsEnabled ? ['pricing-policies'] : []),
+    ],
+    [priceBooksEnabled, marketplaceSubscriptionsEnabled]
+  );
+
+  // Determine initial active tab based on URL parameter and currently enabled flags
   const [activeTab, setActiveTab] = useState<string>(() => {
     const requestedTab = sectionParam?.toLowerCase();
-    return requestedTab && billingSectionIds.includes(requestedTab)
+    return requestedTab && enabledSectionIds.includes(requestedTab)
       ? requestedTab
       : DEFAULT_BILLING_SECTION;
   });
 
-  // Follow the URL when it changes (back/forward, deep links). A click sets the
-  // tab first and the router reports the new URL later, so this must not run on
-  // tab changes: it would put the old tab back and load both tabs again.
+  // Follow the URL when it changes (back/forward, deep links) or when flag state
+  // enables/disables a section. A click sets the tab first and the router reports
+  // the new URL later, so this must not run on tab changes.
   useEffect(() => {
     const requestedTab = sectionParam?.toLowerCase();
-    const targetTab = requestedTab && billingSectionIds.includes(requestedTab)
+    const targetTab = requestedTab && enabledSectionIds.includes(requestedTab)
       ? requestedTab
       : DEFAULT_BILLING_SECTION;
     setActiveTab((currentTab) => (currentTab === targetTab ? currentTab : targetTab));
-  }, [sectionParam]);
+  }, [sectionParam, enabledSectionIds]);
 
   const updateURL = (tabId: string) => {
     // Build new URL with tab and section parameters
@@ -389,6 +417,13 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
           id: 'price-books',
           label: t('tabs.priceBooks', { defaultValue: 'Price books' }),
           content: priceBooksTab,
+        }]
+      : []),
+    ...(marketplaceSubscriptionsEnabled
+      ? [{
+          id: 'pricing-policies',
+          label: t('tabs.pricingPolicies', { defaultValue: 'Pricing policies' }),
+          content: <MarketplacePricingPoliciesPanel />,
         }]
       : []),
   ];

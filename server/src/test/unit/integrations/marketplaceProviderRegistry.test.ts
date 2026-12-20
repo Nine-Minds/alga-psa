@@ -518,6 +518,9 @@ describe('Community Edition marketplace stub counterpart', () => {
       'fingerprint.ts',
       'fixtures.ts',
       'index.ts',
+      'invoiceEvidenceSnapshotContracts.ts',
+      'invoiceEvidenceSnapshotService.ts',
+      'invoiceLicenceBreakdownPresenter.ts',
       'invoiceProtectionContracts.ts',
       'invoiceProtectionService.ts',
       'poolAllocationContracts.ts',
@@ -537,6 +540,8 @@ describe('Community Edition marketplace stub counterpart', () => {
       'renewalWindowContracts.ts',
       'renewalWindowService.ts',
       'runner.ts',
+      'spreadsheetImportService.ts',
+      'spreadsheetImportWorkerRegistration.ts',
       'workflowOccurrenceContracts.ts',
       'workflowOccurrenceService.ts',
     ]);

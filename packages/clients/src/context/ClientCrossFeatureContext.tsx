@@ -270,6 +270,11 @@ export interface ClientCrossFeatureCallbacks {
    * ordinary client renders with no feature slots.
    */
   renderClientCoManagedIntegration?: RenderClientCoManagedIntegration;
+  /**
+   * Optional: Enterprise marketplace attributed subscriptions & shared-pool
+   * allocations panel (`marketplace-subscriptions` flag, Pro/EE only). Absent in CE/AlgaDesk.
+   */
+  renderClientMarketplaceAllocations?: (props: { clientId: string }) => ReactNode;
 }
 
 const ClientCrossFeatureContext = createContext<ClientCrossFeatureCallbacks | null>(null);

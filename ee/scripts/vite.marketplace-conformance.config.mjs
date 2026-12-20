@@ -14,6 +14,8 @@ export default {
       { find: /^@alga-psa\/db$/, replacement: path.resolve(repoRoot, 'packages/db/src/index.ts') },
       { find: /^@alga-psa\/db\/admin$/, replacement: path.resolve(repoRoot, 'packages/db/src/lib/admin.ts') },
       { find: /^@alga-psa\/db\/tenantDb$/, replacement: path.resolve(repoRoot, 'packages/db/src/lib/tenantDb.ts') },
+      { find: /^@alga-psa\/db\/tenantTableManifest$/, replacement: path.resolve(repoRoot, 'packages/db/src/lib/tenantTableManifest.ts') },
+      { find: /^@alga-psa\/db\/tenantTableMetadata$/, replacement: path.resolve(repoRoot, 'packages/db/src/lib/tenantTableMetadata.ts') },
       { find: /^@alga-psa\/db\/(.*)$/, replacement: path.resolve(repoRoot, 'packages/db/src/$1') },
       { find: /^@alga-psa\/core\/secrets$/, replacement: path.resolve(repoRoot, 'packages/core/src/lib/secrets/index.ts') },
       { find: /^@alga-psa\/core\/logger$/, replacement: path.resolve(repoRoot, 'packages/core/src/lib/logger.ts') },
@@ -28,6 +30,8 @@ export default {
       { find: /^@alga-psa\/ee-stubs\/(.*)$/, replacement: path.resolve(repoRoot, 'packages/ee/src/$1') },
       { find: /^@alga-psa\/billing$/, replacement: path.resolve(repoRoot, 'packages/billing/src/index.ts') },
       { find: /^@alga-psa\/billing\/(.*)$/, replacement: path.resolve(repoRoot, 'packages/billing/src/$1') },
+      { find: /^@alga-psa\/authorization$/, replacement: path.resolve(repoRoot, 'packages/authorization/src/index.ts') },
+      { find: /^@alga-psa\/authorization\/(.*)$/, replacement: path.resolve(repoRoot, 'packages/authorization/src/$1') },
     ],
   },
 };
