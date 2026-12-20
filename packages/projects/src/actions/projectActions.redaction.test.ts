@@ -111,6 +111,11 @@ vi.mock('../models/projectTask', () => ({ default: {
 } }));
 vi.mock('@alga-psa/formatting/avatarUtils', () => ({ getClientLogoUrlsBatch: mocks.getClientLogoUrlsBatch }));
 vi.mock('@alga-psa/tags/models/tagMapping', () => ({ default: { getByEntities: mocks.getProjectTags } }));
+vi.mock('@alga-psa/tags/actions/tagActions', () => ({
+  findAllTagsByType: vi.fn(async () => []),
+  findTagsByEntityIds: vi.fn(async () => []),
+}));
+import { findAllTagsByType } from '@alga-psa/tags/actions/tagActions';
 import { getProject, getProjects, getProjectsWithPhases, getProjectTreeData, getProjectMetadata, getProjectDetails, getProjectTaskStatuses, getProjectStatusesByPhase, getAuthorizedProjectTags, getAuthorizedProjectTagSuggestions, loadProjectListItemsByIds } from './projectActions';
 import { getAllProjectTasksForListView } from './projectTaskActions';
 
@@ -180,7 +185,9 @@ describe('ordinary project action field redaction', () => {
   it('returns populated project tags when the effective read permits them', async () => {
     mocks.authorizeResource.mockResolvedValue({ allowed: true, redactedFields: [] });
     await expect(getAuthorizedProjectTags(['redacted-project'])).resolves.toMatchObject([{ tag_text: 'Confidential tag' }]);
+    vi.mocked(findAllTagsByType).mockResolvedValueOnce([{ tag_text: 'Confidential tag' } as any]);
     await expect(getAuthorizedProjectTagSuggestions()).resolves.toMatchObject([{ tag_text: 'Confidential tag' }]);
+    expect(findAllTagsByType).toHaveBeenCalledWith('project');
     await expect(loadProjectListItemsByIds(['redacted-project'])).resolves.toMatchObject({
       metadata: { projectTags: { 'redacted-project': [{ tag_text: 'Confidential tag' }] } },
     });

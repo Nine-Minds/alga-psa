@@ -54,13 +54,15 @@ export function projectTaskRelatedReadMask(redactedFields: readonly string[]): P
   // The canonical task aliases (`checklist_items`, `resources`, `ticket_links`, `tags`, and their
   // `values.`/`project_tasks.` forms) come from the same screen-field projection the task drawer uses.
   const hiddenTaskFields = new Set(coManagedHiddenTaskFields(redactedFields));
-  const taskDataHidden = taskMask.dropRow || taskMask.title || taskMask.body || TASK_SCALAR_FIELDS.some((field) =>
-    hiddenTaskFields.has(field) || coManagedColumnHidden(redactedFields, 'project_tasks', field,
+  const scalarHidden = (field: string) => hiddenTaskFields.has(field) || coManagedColumnHidden(redactedFields, 'project_tasks', field,
       field === 'assigned_to' || field === 'assigned_team_id' ? [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to_name'] :
-        CO_MANAGED_TASK_COLUMNS[field] ?? []));
+        CO_MANAGED_TASK_COLUMNS[field] ?? []);
+  const taskContentHidden = taskMask.dropRow || taskMask.title || taskMask.body;
+  const taskDataHidden = taskContentHidden || TASK_SCALAR_FIELDS.some(scalarHidden);
   return {
     taskDataHidden,
-    checklistHidden: taskDataHidden || hiddenTaskFields.has('checklist_items')
+    checklistHidden: taskContentHidden || TASK_SCALAR_FIELDS.some((field) =>
+      field !== 'wbs_code' && scalarHidden(field)) || hiddenTaskFields.has('checklist_items')
       || relatedCollectionHidden(redactedFields, 'task_checklist_items', CHECKLIST_COLUMNS),
     resourcesHidden: taskDataHidden || hiddenTaskFields.has('resources')
       || relatedCollectionHidden(redactedFields, 'task_resources', RESOURCE_COLUMNS),

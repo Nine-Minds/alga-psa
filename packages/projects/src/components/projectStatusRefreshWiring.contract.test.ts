@@ -63,7 +63,7 @@ describe('status column edits in the edit drawer refresh the board', () => {
   it('the project-wide task data re-reads on the same version', () => {
     // The list view does not use the board's per-phase state: it buckets
     // `allProjectTasks` with `statusesByPhase`, and its row status picker only
-    // offers the columns those groups carry. Both come from this one fetch, so
+    // offers real phase statuses. Both come from this one fetch, so
     // it has to watch the version as well or the list keeps a deleted column
     // (with its tasks still in it) and misses a newly added one.
     const fetchAll = detailSource.indexOf('const fetchAllTaskData = async () => {');
@@ -73,6 +73,6 @@ describe('status column edits in the edit drawer refresh the board', () => {
     expect(fetchAllBlock).toMatch(/\}, \[project\.project_id, statusVersion\]\);/);
     // Pin the coupling the assertion above relies on.
     expect(listSource).toContain('const phaseStatuses = statusesByPhase[phase.phase_id] ?? statuses;');
-    expect(listSource).toContain('const phaseStatusOptions = phaseGroup.statusGroups.map(sg => sg.status);');
+    expect(listSource).toContain('const phaseStatusOptions = statusesByPhase[phaseGroup.phase.phase_id] ?? statuses;');
   });
 });

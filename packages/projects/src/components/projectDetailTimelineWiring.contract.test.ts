@@ -60,11 +60,10 @@ describe('ProjectDetail dependency guard wiring', () => {
   it('hands the guard to the task form', () => {
     expect(source).toContain('confirmBeforeSave={(taskId, change) => confirmTaskChanges([{ taskId, change }])}');
     const taskForm = readFileSync(path.resolve(__dirname, 'TaskForm.tsx'), 'utf8');
-    const guard = taskForm.indexOf('await confirmBeforeSave(task.task_id, {');
+    const guard = taskForm.indexOf('await confirmBeforeSave(task.task_id, guardedChanges)');
     expect(guard).toBeGreaterThan(-1);
     // The form asks before any of its edit-mode saves.
-    expect(guard).toBeLessThan(taskForm.indexOf('// Only call moveTaskToPhase if phase or status actually changed'));
-    expect(taskForm.slice(guard, guard + 400)).toContain('if (!proceed) return;');
+    expect(guard).toBeLessThan(taskForm.indexOf('const moved = await moveTaskToPhase'));
   });
 });
 

@@ -750,8 +750,8 @@ export async function fetchProjectActivities(
           { id: 'edit', label: 'Edit' }
         ],
         tenant: task.tenant,
-        createdAt: toIsoOrNull(task.created_at) ?? new Date().toISOString(),
-        updatedAt: toIsoOrNull(task.updated_at) ?? new Date().toISOString()
+        createdAt: toIsoOrNull(task.created_at),
+        updatedAt: toIsoOrNull(task.updated_at)
       };
     });
 
@@ -761,8 +761,7 @@ export async function fetchProjectActivities(
       const activityDate = activity.dueDate ? activity.dueDate.slice(0, 10) : null;
       if (filters.dueDateStart && (!activityDate || activityDate < toPlainDate(filters.dueDateStart))) return false;
       if (filters.dueDateEnd && (!activityDate || activityDate > toPlainDate(filters.dueDateEnd))) return false;
-      if (filters.createdAtStart && (!activity.createdAt || activity.createdAt < filters.createdAtStart)) return false;
-      if (filters.createdAtEnd && (!activity.createdAt || activity.createdAt > filters.createdAtEnd)) return false;
+      if (!withinCreationWindow(activity, filters)) return false;
       if (filters.isClosed === false && activity.isClosed) return false;
       if (filters.clientId && clientIdsByTask.get(activity.id) !== filters.clientId) return false;
       const hasProjectIds = Boolean(filters.projectIds?.length);
@@ -1189,27 +1188,8 @@ export function processActivities(
     });
   }
   
-  // Apply created-date ("date entered") range filter if provided. createdAt is present on
-  // every activity type, so this covers the types not filtered at the SQL level above
-  // (schedule, workflow tasks, time entries, notifications, ad-hoc, documents).
   if (filters.createdAtStart || filters.createdAtEnd) {
-    filteredActivities = filteredActivities.filter(activity => {
-      if (!activity.createdAt) return false;
-
-      const createdAt = new Date(activity.createdAt).getTime();
-
-      if (filters.createdAtStart) {
-        const startDate = new Date(filters.createdAtStart).getTime();
-        if (createdAt < startDate) return false;
-      }
-
-      if (filters.createdAtEnd) {
-        const endDate = new Date(filters.createdAtEnd).getTime();
-        if (createdAt > endDate) return false;
-      }
-
-      return true;
-    });
+    filteredActivities = filteredActivities.filter(activity => withinCreationWindow(activity, filters));
   }
 
   // Apply assigned to filter if provided
@@ -1234,6 +1214,14 @@ export function processActivities(
   }
 
   return filteredActivities;
+}
+
+function withinCreationWindow(activity: Activity, filters: ActivityFilters): boolean {
+  if (!filters.createdAtStart && !filters.createdAtEnd) return true;
+  const created = activity.createdAt ? Date.parse(activity.createdAt) : NaN;
+  return Number.isFinite(created)
+    && (!filters.createdAtStart || created >= Date.parse(filters.createdAtStart))
+    && (!filters.createdAtEnd || created <= Date.parse(filters.createdAtEnd));
 }
 
 /**
@@ -1265,7 +1253,7 @@ function sortActivities(
       } else if (b.dueDate) {
         return 1;
       }
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return (b.createdAt ? Date.parse(b.createdAt) : -Infinity) - (a.createdAt ? Date.parse(a.createdAt) : -Infinity);
     });
     return;
   }

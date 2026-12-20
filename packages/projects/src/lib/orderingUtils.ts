@@ -56,3 +56,14 @@ export const OrderingService = {
   generateInitialKeys,
   generateKeyForPosition,
 };
+
+/** Compare each visible segment of a hierarchical WBS code numerically. */
+export function compareWbsCodes(a: string, b: string): number {
+    const left = a.split('.');
+    const right = b.split('.');
+    for (let index = 0; index < Math.max(left.length, right.length); index++) {
+        const difference = (Number.parseInt(left[index], 10) || 0) - (Number.parseInt(right[index], 10) || 0);
+        if (difference) return difference;
+    }
+    return 0;
+}

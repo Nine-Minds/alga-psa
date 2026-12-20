@@ -41,7 +41,7 @@ const fixture = vi.hoisted(() => {
     description_rich_text: null,
     assigned_to: null,
     assigned_team_id: null,
-    wbs_code: null,
+    wbs_code: null as string | null,
     project_status_mapping_id: 'status-1' as string | null,
     order_key: 'a',
     estimated_hours: 0,
@@ -82,6 +82,10 @@ const fixture = vi.hoisted(() => {
   const getTasksForPhase = vi.fn(async () => data);
   const getStatuses = vi.fn(async () => [status]);
   const addTaskToPhase = vi.fn();
+  const updateTaskWithChecklist = vi.fn();
+  const moveTaskToPhase = vi.fn();
+  const getProjectTaskData = vi.fn(async () => data);
+  const getTaskChecklistItems = vi.fn(async () => empty);
   return {
     empty,
     noop,
@@ -96,6 +100,10 @@ const fixture = vi.hoisted(() => {
     getTasksForPhase,
     getStatuses,
     addTaskToPhase,
+    updateTaskWithChecklist,
+    moveTaskToPhase,
+    getProjectTaskData,
+    getTaskChecklistItems,
     tree,
     viewMode: 'kanban',
   };
@@ -197,10 +205,12 @@ vi.mock('../actions/projectActions', () => ({
 vi.mock('../actions/projectTaskActions', () => ({
   addTaskToPhase: fixture.addTaskToPhase,
   getTaskTypes: async () => fixture.empty,
-  getProjectTaskData: async () => fixture.data,
+  getProjectTaskData: fixture.getProjectTaskData,
+  updateTaskWithChecklist: fixture.updateTaskWithChecklist,
+  moveTaskToPhase: fixture.moveTaskToPhase,
   getTaskDependencies: async () => ({ predecessors: [], successors: [] }),
   getEffectiveTaskService: async () => ({ inherited: null }),
-  getTaskChecklistItems: async () => fixture.empty,
+  getTaskChecklistItems: fixture.getTaskChecklistItems,
   getTaskResourcesAction: async () => fixture.empty,
   getTasksForPhase: fixture.getTasksForPhase,
   getTaskById: async (id: string) =>
@@ -262,7 +272,8 @@ vi.mock('@alga-psa/ui/components/ViewDensityControl', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Checkbox', () => ({ Checkbox: () => null }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
-  ConfirmationDialog: () => null,
+  ConfirmationDialog: ({ isOpen, title, confirmLabel, onConfirm }: any) =>
+    isOpen ? <div role="alertdialog" aria-label={title}><button onClick={onConfirm}>{confirmLabel}</button></div> : null,
 }));
 vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
   default: () => null,
@@ -277,8 +288,8 @@ vi.mock('@alga-psa/ui/components', () => ({
   TagList: () => null,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, onClick, id, disabled, type }: any) => (
-    <button id={id} disabled={disabled} onClick={onClick} type={type ?? "button"}>
+  Button: ({ children, onClick, onMouseDown, id, disabled, type }: any) => (
+    <button id={id} disabled={disabled} onClick={onClick} onMouseDown={onMouseDown} type={type ?? "button"}>
       {children}
     </button>
   ),
@@ -327,13 +338,26 @@ vi.mock('./TaskCommentThread', () => ({ default: () => null }));
 vi.mock('./PrefillFromTicketDialog', () => ({ default: () => null }));
 vi.mock('./TaskTypeSelector', () => ({ TaskTypeSelector: () => null }));
 vi.mock('./TaskStatusSelect', () => ({
-  default: () => null,
-  TaskStatusSelect: () => null,
+  default: ({ id, value, statuses, onValueChange }: any) => (
+    <select aria-label="Task status" id={id} value={value} onChange={event => onValueChange(event.target.value)}>
+      {statuses.map((status: ProjectStatus) =>
+        <option key={status.project_status_mapping_id} value={status.project_status_mapping_id}>{status.name}</option>)}
+    </select>
+  ),
 }));
 vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
   SearchableSelect: () => null,
 }));
-vi.mock('@alga-psa/ui/components/TreeSelect', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/TreeSelect', () => ({
+  default: ({ placeholder, options, onValueChange }: any) => {
+    const phases = options.flatMap((project: any) => project.children ?? []);
+    return <select aria-label={placeholder} defaultValue="" onChange={event =>
+      onValueChange(event.target.value, 'phase', false, { phase: event.target.value })}>
+      <option value="" />
+      {phases.map((phase: any) => <option key={phase.value} value={phase.value}>{phase.label}</option>)}
+    </select>;
+  },
+}));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({
   DatePicker: () => null,
 }));
@@ -384,7 +408,7 @@ const dataSource = {
     forPhase: projectTaskActions.getTasksForPhase,
     get: projectTaskActions.getTaskById,
     commentCounts: async () => ({}),
-    updateStatus: unused, reorder: unused, reorderInStatus: unused, moveToPhase: unused, update: unused,
+    updateStatus: unused, reorder: unused, reorderInStatus: unused, moveToPhase: projectTaskActions.moveTaskToPhase, update: projectTaskActions.updateTaskWithChecklist,
     checklist: projectTaskActions.getTaskChecklistItems,
     resources: projectTaskActions.getTaskResourcesAction,
     ticketLinks: async () => [],
@@ -407,6 +431,11 @@ beforeEach(() => {
   fixture.getTasksForPhase.mockReset();
   fixture.getStatuses.mockReset();
   fixture.addTaskToPhase.mockReset();
+  fixture.updateTaskWithChecklist.mockReset();
+  fixture.moveTaskToPhase.mockReset();
+  fixture.getProjectTaskData.mockReset();
+  fixture.getTaskChecklistItems.mockReset();
+  fixture.tree[0].children = [];
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -566,4 +595,149 @@ it.each([false, true])('submits the real task form and inserts into the selected
     expect(taskColumn(taskName).getByText('Open')).toBeInTheDocument();
   }
   expect(screen.queryByText('Survey task')).not.toBeInTheDocument();
+});
+
+
+it('renders protected, unassigned, and visible tasks in separate list status groups', async () => {
+  fixture.viewMode = 'list';
+  const base = fixture.tasks[0];
+  fixture.getProjectTaskData.mockResolvedValue({
+    ...fixture.data,
+    tasks: [
+      { ...base, status_hidden: true, project_status_mapping_id: null } as typeof base,
+      { ...base, task_id: 'unassigned', task_name: 'Unassigned task', project_status_mapping_id: null },
+      { ...base, task_id: 'visible', task_name: 'Visible task' },
+    ],
+  });
+  renderBoard([fixture.status as ProjectStatus]);
+  await screen.findByRole('button', { name: 'Survey task' });
+  for (const [label, taskName] of [
+    ['Status hidden', 'Survey task'],
+    ['Needs status assignment', 'Unassigned task'],
+    ['Open', 'Visible task'],
+  ]) {
+    const heading = screen.getAllByText(label).find(element => element.closest('tbody > tr'))!.closest('tr')!;
+    expect(within(heading.nextElementSibling as HTMLElement).getByRole('button', { name: taskName })).toBeInTheDocument();
+  }
+});
+
+const checklist = [{
+  task_id: 'task-1', checklist_item_id: 'check-1', item_name: 'Existing checklist item', completed: false, order_number: 1,
+}];
+
+it.each([
+  ['WBS only', ['wbs_code'], false, true],
+  ['checklist only', ['checklist_items'], false, false],
+  ['scalar and status', ['estimated_hours', 'due_date', 'project_status_mapping_id', 'checklist_items'], true, false],
+] as const)('submits only the edited name through the native form with %s masked', async (_case, hiddenFields, statusHidden, checklistVisible) => {
+  const task = {
+    ...fixture.tasks[0], hidden_fields: hiddenFields,
+    estimated_hours: statusHidden ? null : 120,
+    due_date: statusHidden ? null : new Date('2026-03-01'),
+    ...(statusHidden ? { status_hidden: true, project_status_mapping_id: null } : {}),
+  } as typeof fixture.tasks[number];
+  fixture.getTasksForPhase.mockResolvedValue({
+    ...fixture.data, tasks: [task],
+    checklistItems: checklistVisible ? { [task.task_id]: checklist } : {},
+  });
+  if (statusHidden) fixture.getStatuses.mockResolvedValue([]);
+  const name = 'Edited survey task';
+  fixture.updateTaskWithChecklist.mockResolvedValue({ ...task, task_name: name });
+  renderBoard(statusHidden ? [] : [fixture.status as ProjectStatus]);
+  fireEvent.click(await screen.findByText('Survey task'));
+  const input = await screen.findByDisplayValue('Survey task');
+  expect(Boolean(screen.queryByText('Existing checklist item'))).toBe(checklistVisible);
+  fireEvent.change(input, { target: { value: name } });
+  fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+  await screen.findByText(name);
+
+  expect(fixture.updateTaskWithChecklist).toHaveBeenCalledExactlyOnceWith(task.task_id, { task_name: name });
+  expect(fixture.moveTaskToPhase).not.toHaveBeenCalled();
+  expect(screen.queryByDisplayValue(name)).not.toBeInTheDocument();
+  if (statusHidden) expect(taskColumn(name).getByText('Status hidden')).toBeInTheDocument();
+});
+
+it('sends an explicit empty checklist after deleting the last visible item', async () => {
+  const task = fixture.tasks[0];
+  fixture.getTasksForPhase.mockResolvedValue({
+    ...fixture.data, tasks: [task], checklistItems: { [task.task_id]: checklist },
+  });
+  fixture.updateTaskWithChecklist.mockResolvedValue(task);
+  renderBoard([fixture.status as ProjectStatus]);
+  fireEvent.click(await screen.findByText('Survey task'));
+  await screen.findByText('Existing checklist item');
+  fireEvent.mouseDown(document.getElementById('remove-checklist-check-1')!);
+  fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+  await waitFor(() => expect(screen.queryByDisplayValue('Survey task')).not.toBeInTheDocument());
+  expect(fixture.updateTaskWithChecklist).toHaveBeenCalledExactlyOnceWith(task.task_id, { checklist_items: [] });
+});
+
+it('applies a permitted status change without sending the original order or checklist', async () => {
+  const next = { ...fixture.status, project_status_mapping_id: 'next-status', name: 'Review' };
+  fixture.getStatuses.mockResolvedValue([fixture.status, next]);
+  const task = fixture.tasks[0];
+  const moved = { ...task, project_status_mapping_id: next.project_status_mapping_id, order_key: 'a3' };
+  fixture.moveTaskToPhase.mockImplementation(async () => {
+    fixture.getTasksForPhase.mockResolvedValue({ ...fixture.data, tasks: [moved] });
+    return moved;
+  });
+  renderBoard([fixture.status as ProjectStatus, next as ProjectStatus]);
+  fireEvent.click(await screen.findByText('Survey task'));
+  fireEvent.change(await screen.findByLabelText('Task status'), { target: { value: next.project_status_mapping_id } });
+  fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+  await waitFor(() => expect(taskColumn('Survey task').getByText('Review')).toBeInTheDocument());
+  expect(fixture.moveTaskToPhase).toHaveBeenCalledExactlyOnceWith(task.task_id, task.phase_id, next.project_status_mapping_id);
+  expect(fixture.updateTaskWithChecklist).not.toHaveBeenCalled();
+});
+
+it('uses the destination task projection when the native phase move completes', async () => {
+  fixture.viewMode = 'list';
+  const task = { ...fixture.tasks[0], wbs_code: '1.1.1' };
+  const moved = { ...task, phase_id: 'phase-2', project_status_mapping_id: null, status_hidden: true,
+    wbs_code: null, hidden_fields: ['wbs_code', 'project_status_mapping_id'], order_key: 'a3' };
+  fixture.getProjectTaskData.mockResolvedValue({ ...fixture.data, tasks: [task, fixture.tasks[1]] });
+  fixture.moveTaskToPhase.mockImplementation(async () => {
+    // Keep subsequent reloads pending so the assertion observes the action result applied by the parent.
+    fixture.getProjectTaskData.mockImplementation(() => new Promise(() => {}));
+    return moved;
+  });
+  fixture.tree[0].children = [{ value: 'phase-2', type: 'phase', label: 'Delivery', children: [] }] as never[];
+  renderBoard([fixture.status as ProjectStatus]);
+  fireEvent.click(await screen.findByRole('button', { name: /Survey task/ }));
+  fireEvent.change(await screen.findByLabelText('Select move destination...'), { target: { value: 'phase-2' } });
+  fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Move Task' })).getByRole('button', { name: 'Move' }));
+  await waitFor(() => expect(screen.queryByDisplayValue('Survey task')).not.toBeInTheDocument());
+  expect(fixture.moveTaskToPhase).toHaveBeenCalledExactlyOnceWith(task.task_id, 'phase-2', undefined);
+  expect(fixture.updateTaskWithChecklist).not.toHaveBeenCalled();
+  expect(screen.queryByText('1.1.1')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Delivery'));
+  const hiddenHeading = await screen.findByText('Status hidden');
+  if (!screen.queryByRole('button', { name: /Survey task/ })) fireEvent.click(hiddenHeading);
+  expect(await screen.findByRole('button', { name: /Survey task/ })).toBeInTheDocument();
+});
+
+
+it.each([true, false])('removes the source card after a cross-project editor move (destination readable: %s)', async readable => {
+  const task = fixture.tasks[0];
+  const otherProject = {
+    value: 'project-2', label: 'Destination project', type: 'project',
+    children: [{ value: 'phase-3', type: 'phase', label: 'Destination phase', children: [] }],
+  };
+  fixture.tree.push(otherProject as (typeof fixture.tree)[number]);
+  fixture.moveTaskToPhase.mockImplementation(async () => {
+    fixture.getTasksForPhase.mockImplementation(() => new Promise(() => {}));
+    return readable ? { ...task, phase_id: 'phase-3', hidden_fields: ['description'], description: null } : null;
+  });
+  try {
+    renderBoard([fixture.status as ProjectStatus]);
+    fireEvent.click(await screen.findByText('Survey task'));
+    fireEvent.change(await screen.findByLabelText('Select move destination...'), { target: { value: 'phase-3' } });
+    fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Move Task' })).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(screen.queryByText('Survey task')).not.toBeInTheDocument());
+    expect(screen.queryByDisplayValue('Survey task')).not.toBeInTheDocument();
+    expect(fixture.moveTaskToPhase).toHaveBeenCalledExactlyOnceWith(task.task_id, 'phase-3', undefined);
+    expect(fixture.updateTaskWithChecklist).not.toHaveBeenCalled();
+  } finally {
+    fixture.tree.pop();
+  }
 });

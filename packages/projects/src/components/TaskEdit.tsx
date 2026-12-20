@@ -23,7 +23,7 @@ interface TaskEditProps {
   phase: IProjectPhase;
   phases?: IProjectPhase[];
   onClose: () => void;
-  onTaskUpdated: (updatedTask: IProjectTask | null) => void;
+  onTaskUpdated: (updatedTask: IProjectTask | null, reason?: 'moved') => void;
   projectStatuses?: ProjectStatus[];
   users: IUser[];
   inDrawer?: boolean;
@@ -54,7 +54,7 @@ export default function TaskEdit({
   // If caller didn't provide statuses (e.g., opened from user activities drawer),
   // load them from the task's phase/project so the status dropdown is populated.
   useEffect(() => {
-    if (initialStatuses && initialStatuses.length > 0) return;
+    if (task.status_hidden || initialStatuses?.length) return;
     if (!phase?.project_id) return;
     let cancelled = false;
     projectSource.options.taskStatuses(phase.project_id, phase.phase_id)
@@ -67,7 +67,7 @@ export default function TaskEdit({
     return () => {
       cancelled = true;
     };
-  }, [initialStatuses, phase?.project_id, phase?.phase_id, projectSource]);
+  }, [initialStatuses, phase?.project_id, phase?.phase_id, projectSource, task.status_hidden]);
 
   const handlePhaseChange = async (newPhaseId: string) => {
     if (!phases) return;
@@ -91,8 +91,8 @@ export default function TaskEdit({
   }, [task.assigned_to, users]);
 
   const status = useMemo(() => {
-    return selectedPhaseStatuses.find((s) => s.project_status_mapping_id === task.project_status_mapping_id);
-  }, [selectedPhaseStatuses, task.project_status_mapping_id]);
+    return task.status_hidden ? undefined : selectedPhaseStatuses.find((s) => s.project_status_mapping_id === task.project_status_mapping_id);
+  }, [selectedPhaseStatuses, task.project_status_mapping_id, task.status_hidden]);
 
   const descriptionText = useMemo(() => {
     return extractTaskDescriptionText(task.description_rich_text ?? task.description);

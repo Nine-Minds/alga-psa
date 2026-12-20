@@ -9,6 +9,7 @@ import {
   CO_MANAGED_TASK_FIELD_DEPENDENCIES,
   coManagedRedactionsWithDependencies,
 } from '@alga-psa/co-managed/projectFieldMask';
+import { projectTaskRelatedReadMask } from './projectTaskRelatedRead';
 import { CO_MANAGED_ASSIGNEE_NAME_ALIASES } from '@alga-psa/co-managed/sharedWorkProjection';
 
 function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenant: string): Knex.QueryBuilder {
@@ -36,7 +37,26 @@ export function projectTaskHiddenColumns(redactedFields: readonly string[]): Set
   const effectiveRedactions = coManagedRedactionsWithDependencies(
     redactedFields, 'project_tasks', CO_MANAGED_TASK_FIELD_DEPENDENCIES, PROJECT_TASK_MASK_COLUMNS,
   );
-  return coManagedHiddenColumns(effectiveRedactions, 'project_tasks', PROJECT_TASK_MASK_COLUMNS);
+  const hidden = coManagedHiddenColumns(effectiveRedactions, 'project_tasks', PROJECT_TASK_MASK_COLUMNS);
+  const mask = coManagedProjectFamilyMask(effectiveRedactions, 'project_task');
+  if (mask.title) hidden.add('task_name');
+  if (mask.body) {
+    hidden.add('description');
+    hidden.add('description_rich_text');
+  }
+  return hidden;
+}
+
+/** Field names are policy metadata and contain no stored task values. */
+export function projectTaskHiddenFields(redactedFields: readonly string[]): Set<string> {
+  const fields = projectTaskHiddenColumns(redactedFields);
+  const related = projectTaskRelatedReadMask(redactedFields);
+  if (related.checklistHidden) fields.add('checklist_items');
+  if (related.resourcesHidden) fields.add('resources');
+  if (related.ticketLinksHidden) fields.add('ticket_links');
+  if (related.tagsHidden) fields.add('tags');
+  if (related.dependenciesHidden) fields.add('dependencies');
+  return fields;
 }
 
 export async function loadAuthorizedProjectTasks(
@@ -59,11 +79,7 @@ export async function loadAuthorizedProjectTasks(
   );
   const mask = coManagedProjectFamilyMask(effectiveRedactions, 'project_task');
   if (mask.dropRow) return [];
-  const hidden = projectTaskHiddenColumns(redactedFields);
-  if (mask.body) {
-    hidden.add('description');
-    hidden.add('description_rich_text');
-  }
+  const hidden = projectTaskHiddenFields(redactedFields);
   const maskColumn = (field: string, type: string) => hidden.has(field)
     ? trx.raw(`NULL::${type} as ??`, [field])
     : `project_tasks.${field}`;
@@ -120,5 +136,6 @@ export async function loadAuthorizedProjectTasks(
       priority_name: string | null;
       priority_color: string | null;
     }>;
-  return rows;
+  const hiddenFields = [...hidden];
+  return hiddenFields.length ? rows.map((row) => ({ ...row, hidden_fields: hiddenFields })) : rows;
 }

@@ -9,6 +9,7 @@ import { IPriority, IStandardPriority } from '@alga-psa/types';
 import StatusColumn from './StatusColumn';
 import {
   createFallbackStatus,
+  createHiddenStatus,
   partitionStatusScope,
 } from '../lib/statusScopeUtils';
 import { calculateColumnWidth, calculateCardGap } from './KanbanZoomControl';
@@ -192,14 +193,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const hiddenStatusTasks = enrichedPhaseTasks.filter((task) => task.status_hidden);
   const orphanTasks = partitionStatusScope(scopeStatuses, enrichedPhaseTasks).orphanTasks
     .filter((task) => !task.status_hidden);
-  const hiddenStatusLabel = t('projectDetail.statusHidden', 'Status hidden');
-  const hiddenStatus: ProjectStatus = {
-    ...createFallbackStatus(),
-    project_status_mapping_id: '__status_hidden__',
-    status_id: '__status_hidden__',
-    name: hiddenStatusLabel,
-    custom_name: hiddenStatusLabel,
-  };
+  const hiddenStatus = createHiddenStatus(t('projectDetail.statusHidden', 'Status hidden'));
   const unclassifiedColumns = [
     { status: hiddenStatus, tasks: hiddenStatusTasks, statusHidden: true },
     { status: createFallbackStatus(), tasks: orphanTasks, statusHidden: false },

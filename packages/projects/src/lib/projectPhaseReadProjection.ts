@@ -3,6 +3,8 @@ import type { IProjectPhase } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { coManagedColumnHidden, coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
 
+import { compareWbsCodes } from './orderingUtils';
+
 const PHASE_FIELDS = [
   'tenant', 'phase_id', 'project_id', 'phase_name', 'description', 'start_date', 'end_date', 'completed_at',
   'status', 'order_number', 'order_key', 'created_at', 'updated_at', 'wbs_code', 'service_id',
@@ -34,12 +36,14 @@ export async function loadAuthorizedProjectPhases(
   if (!projection) return [];
   const { query, hidden } = projection;
   query.where({ project_id: projectId });
-  if (orderBy === 'order_key') {
-    query.orderByRaw('?? COLLATE "C"', ['order_key']).orderBy('phase_id');
-  } else {
-    query.orderBy(orderBy === 'wbs_code' && hidden.has('wbs_code') ? 'phase_id' : orderBy);
+  if (orderBy === 'order_key' && !hidden.has('order_key')) {
+    query.orderByRaw('?? COLLATE "C"', ['order_key']);
   }
-  return await query as IProjectPhase[];
+  const phases = await query.orderBy('phase_id') as IProjectPhase[];
+  if (orderBy === 'wbs_code' && !hidden.has('wbs_code')) {
+    phases.sort((a, b) => compareWbsCodes(a.wbs_code ?? '', b.wbs_code ?? ''));
+  }
+  return phases;
 }
 
 export async function loadAuthorizedProjectPhase(

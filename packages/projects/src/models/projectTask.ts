@@ -109,6 +109,7 @@ const ProjectTaskModel = {
         if (validColumns.includes(key)) {
           const typedKey = key as keyof IProjectTask;
           const value = taskData[typedKey];
+          if (value === undefined) continue;
           
           switch(typedKey) {
             case 'assigned_to':
@@ -149,7 +150,7 @@ const ProjectTaskModel = {
               }
               break;
             case 'service_id':
-              finalTaskData[typedKey] = (value === '' || value === undefined) ? null : value as string | null;
+              finalTaskData[typedKey] = value === '' ? null : value as string | null;
               break;
           }
         }

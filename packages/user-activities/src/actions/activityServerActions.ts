@@ -343,7 +343,7 @@ export const fetchDashboardActivities = withAuth(async (
       }
 
       // Finally sort by creation date (newest first)
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return (b.createdAt ? Date.parse(b.createdAt) : -Infinity) - (a.createdAt ? Date.parse(a.createdAt) : -Infinity);
     };
 
     return {

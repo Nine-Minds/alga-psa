@@ -916,6 +916,8 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
       // cannot recreate a definition, so a tag the MSP defined must stay pickable. Everyone else keeps the list as is.
       const seatChoices = Boolean(readScope) && await isTagWriteGoverned(trx, { tenant, user });
       const isProjectFamily = entityType === 'project' || entityType === 'project_task';
+      if (isProjectFamily && (!await hasPermissionAsync(user, 'tag', 'read', trx)
+        || !await hasPermissionAsync(user, 'project', 'read', trx))) return [];
       const definitions = await scopedDb.table('tag_definitions as td')
         .modify((query) => { if (!isProjectFamily) query.distinctOn('td.tag_text'); })
         .select('td.*')
@@ -933,19 +935,26 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
 
       let visibleDefinitions = definitions;
       if (isProjectFamily && definitions.length > 0) {
-        const mappings = await scopedDb.table('tag_mappings')
-          .whereIn('tag_id', definitions.map((definition: any) => definition.tag_id))
-          .where('tagged_type', entityType)
-          .select<Array<{ tag_id: string; tagged_id: string }>>('tag_id', 'tagged_id');
+        const definitionIds = definitions.map((definition: { tag_id: string }) => definition.tag_id);
+        const allMappings = scopedDb.table('tag_mappings as tm').whereIn('tm.tag_id', definitionIds);
+        const mappings = await allMappings.clone()
+          .where('tm.tagged_type', entityType)
+          .modify((query) => readScope?.applyToMappings(query, 'tm'))
+          .select<Array<{ tag_id: string; tagged_id: string }>>('tm.tag_id', 'tm.tagged_id');
         const readableIds = entityType === 'project'
           ? await readableProjectIdsForTags(trx, tenant, user, mappings.map((mapping) => mapping.tagged_id))
           : await readableProjectTaskIdsForTags(trx, tenant, user, mappings.map((mapping) => mapping.tagged_id));
         const visibleDefinitionIds = new Set(mappings
           .filter((mapping) => readableIds.has(mapping.tagged_id))
           .map((mapping) => mapping.tag_id));
+
+        // Unmapped definitions are independently usable by governed seats. For other callers
+        // the existing definition query already requires a readable reference or mapping.
+        const mappedDefinitionIds = new Set(await allMappings.distinct().pluck<string[]>('tm.tag_id'));
         const visibleTexts = new Set<string>();
         visibleDefinitions = definitions.filter((definition: { tag_id: string; tag_text: string }) => {
-          if (!visibleDefinitionIds.has(definition.tag_id) || visibleTexts.has(definition.tag_text)) return false;
+          const visible = visibleDefinitionIds.has(definition.tag_id) || !mappedDefinitionIds.has(definition.tag_id);
+          if (!visible || visibleTexts.has(definition.tag_text)) return false;
           visibleTexts.add(definition.tag_text);
           return true;
         });

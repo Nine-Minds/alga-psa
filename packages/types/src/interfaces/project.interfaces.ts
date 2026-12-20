@@ -150,6 +150,8 @@ export interface IProjectTask extends TenantEntity, ITaggable {
   project_status_mapping_id: string;
   /** The reader's authorization masks status information. */
   status_hidden?: true;
+  /** Projected fields and collections the native editor must omit. */
+  hidden_fields?: readonly string[];
   created_at: Date;
   updated_at: Date;
   wbs_code: string;

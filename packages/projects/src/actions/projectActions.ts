@@ -33,7 +33,7 @@ import { createTenantKnex, tenantDb, withTransaction, registerAfterCommit } from
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { createProjectSchema, updateProjectSchema, projectPhaseSchema } from '../schemas/project.schemas';
-import { OrderingService } from '../lib/orderingUtils';
+import { OrderingService, compareWbsCodes } from '../lib/orderingUtils';
 import { regeneratePhaseOrderKeys } from '../services/projectOrderingService';
 import { projectKanbanHiddenStatusesKey } from '../lib/kanbanPreferences';
 import { SharedNumberingService } from '@shared/services/numberingService';
@@ -54,6 +54,7 @@ import type { ITag } from '@alga-psa/types';
 import { projectIdentityHidden } from '@alga-psa/authorization/recordProjection';
 import { isCoManagedReadFieldHidden } from '@alga-psa/co-managed/sharedWorkRedaction';
 import TagMapping from '@alga-psa/tags/models/tagMapping';
+import { findAllTagsByType } from '@alga-psa/tags/actions/tagActions';
 import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
@@ -404,24 +405,12 @@ export const getAuthorizedProjectTags = withAuth(async (user, { tenant }, projec
     });
 });
 
-/** Suggestions are limited to tags attached to projects visible without a tags redaction. */
 export const getAuthorizedProjectTagSuggestions = withAuth(async (user, { tenant }): Promise<ITag[]> => {
     const { knex } = await createTenantKnex();
     const denied = await checkPermission(user, 'project', 'read', knex);
     if (denied || !(await hasPermission(user, 'tag', 'read', knex))) return [];
-    const ids = await withTransaction(knex, async (trx: Knex.Transaction) => {
-        const rows = await tenantScopedTable(trx, 'projects', tenant).select<{ project_id: string }[]>('project_id');
-        const authorized = await loadAuthorizedProjectProjections(trx, tenant, user as IUserWithRoles, rows.map(({ project_id }) => project_id));
-        return authorized.filter(({ redactedFields }) => !coManagedProjectTagsHidden(redactedFields))
-            .map(({ project }) => project.project_id!).filter(Boolean);
-    });
-    const mappings = await withTransaction(knex, (trx: Knex.Transaction) => TagMapping.getByEntities(trx, tenant, ids, 'project'));
-    const unique = new Map<string, ITag>();
-    for (const tag of mappings) if (!unique.has(tag.tag_text)) unique.set(tag.tag_text, {
-        tag_id: tag.tag_id, tenant, board_id: tag.board_id || undefined, tag_text: tag.tag_text,
-        tagged_id: '', tagged_type: 'project', background_color: tag.background_color, text_color: tag.text_color,
-    });
-    return [...unique.values()];
+    const tags = await findAllTagsByType('project');
+    return Array.isArray(tags) ? tags : [];
 });
 
 /**
@@ -796,8 +785,10 @@ export const getProjectsWithPhases = withAuth(async (
             mask.title ? trx.raw('?::text as phase_name', [mask.neutralTitle]) : 'phase_name',
             wbsHidden ? trx.raw('NULL::text as wbs_code') : 'wbs_code'
           )
-          .orderBy(wbsHidden ? 'phase_id' : 'wbs_code');
-        phases.push(...await query as typeof phases);
+          .orderBy('phase_id');
+        const rows = await query as typeof phases;
+        if (!wbsHidden) rows.sort((a, b) => compareWbsCodes(a.wbs_code ?? '', b.wbs_code ?? ''));
+        phases.push(...rows);
       }
       let statusMappings: Array<{ mapping_id: string; project_id: string; phase_id: string | null; name: string; is_closed: boolean; display_order: number }> = [];
       if (statusProjectIds.length > 0) {

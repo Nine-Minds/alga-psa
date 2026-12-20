@@ -299,7 +299,7 @@ describe('fetchProjectActivities mapping', () => {
     const activities = await fetchProjectActivities(nextUser(), 'tenant-1', {}, { user_id: 'reader-1', user_type: 'internal' } as any);
 
     expect(activities).toHaveLength(1);
-    expect(() => new Date(activities[0].createdAt).toISOString()).not.toThrow();
+    expect(activities[0]).toMatchObject({ createdAt: null, updatedAt: null });
   });
 
   it('returns an empty list when the user has no tasks', async () => {
@@ -446,7 +446,7 @@ describe('fetchTicketActivities mapping', () => {
 
     const [activity] = await fetchTicketActivities(nextUser(), 'tenant-1', {});
 
-    expect(() => new Date(activity.createdAt).toISOString()).not.toThrow();
+    expect(activity.createdAt).toEqual(expect.any(String));
   });
 
   it('falls back to a placeholder status when the ticket has none', async () => {

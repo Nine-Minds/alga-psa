@@ -37,10 +37,10 @@ describe('phase-scope status-mapping write+render contracts', () => {
 
   it('T004: List surfaces legacy orphans in a labelled fallback group', () => {
     expect(listSource).toContain("from '../lib/statusScopeUtils';");
-    expect(listSource).toContain('partitionStatusScope(phaseStatuses, phaseTasks)');
+    expect(listSource).toContain('partitionStatusScope(phaseStatuses, phaseTasks.filter(task => !task.status_hidden))');
     expect(listSource).toContain('statusGroups.push({ status: createFallbackStatus(), tasks: orphanTasks })');
     // The fallback group is never a drop target.
-    expect(listSource).toContain('if (statusId === FALLBACK_STATUS_MAPPING_ID)');
+    expect(listSource).toContain('if (statusId === FALLBACK_STATUS_MAPPING_ID || statusId === HIDDEN_STATUS_MAPPING_ID)');
   });
 
   it('T005: Kanban computes orphans against the phase effective scope, not the display-filtered subset', () => {

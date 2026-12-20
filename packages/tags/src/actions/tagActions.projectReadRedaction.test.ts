@@ -41,13 +41,15 @@ const fixture = vi.hoisted(() => {
   };
 });
 
-function query(table: string): any {
-  let whereInValues: unknown[] | undefined;
+function query(table: string, ids?: unknown[]): any {
+  let whereInValues = ids;
   let taggedType: unknown;
   let mappingId: unknown;
   const taskIdFilter = () => whereInValues as string[] | undefined;
   const rows = () => {
-    if (table === 'tag_mappings as tm') return fixture.allMappings().filter((row) => !mappingId || row.mapping_id === mappingId);
+    if (table === 'tag_mappings as tm') return fixture.allMappings().filter((row) =>
+      (!mappingId || row.mapping_id === mappingId) && (!whereInValues || whereInValues.includes(row.tag_id))
+        && (!taggedType || row.tagged_type === taggedType));
     if (table === 'tag_definitions as td') return fixture.definitions().filter((row) => !taggedType || row.tagged_type === taggedType);
     if (table === 'tag_mappings') return fixture.allMappings().filter((row) =>
       (!whereInValues || whereInValues.includes(row.tag_id)) && (!taggedType || row.tagged_type === taggedType));
@@ -62,6 +64,8 @@ function query(table: string): any {
   const builder: any = new Proxy({}, {
     get(_target, key) {
       if (key === 'then') return (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(rows()).then(resolve, reject);
+      if (key === 'clone') return () => query(table, whereInValues);
+      if (key === 'pluck') return async () => rows().map(row => 'tag_id' in row ? row.tag_id : undefined);
       if (key === 'select') return () => builder;
       if (key === 'whereIn') return (_column: string, values: unknown[]) => { whereInValues = values; return builder; };
       if (key === 'where') return (column: unknown, value: unknown) => {

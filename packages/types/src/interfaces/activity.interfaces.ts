@@ -69,7 +69,7 @@ export interface ActivityAction {
  * Base interface for all activity types
  * This provides a common structure for displaying activities in the dashboard
  */
-export interface ActivityBase extends TenantEntity {
+export interface ActivityBase<Timestamp = ISO8601String> extends TenantEntity {
   id: string;
   title: string;
   description?: string;
@@ -91,8 +91,8 @@ export interface ActivityBase extends TenantEntity {
   sourceType: ActivityType;
   actions: ActivityAction[];
   isClosed?: boolean;
-  createdAt: ISO8601String;
-  updatedAt: ISO8601String;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
 /**
@@ -108,7 +108,7 @@ export interface ScheduleActivity extends ActivityBase {
 /**
  * Project task-specific activity interface
  */
-export interface ProjectTaskActivity extends ActivityBase {
+export interface ProjectTaskActivity extends ActivityBase<ISO8601String | null> {
   sourceType: ActivityType.PROJECT_TASK;
   projectId: string;
   projectName?: string;
