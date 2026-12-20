@@ -4858,6 +4858,28 @@
         "blocked": "Geblokkeerd"
       }
     },
+    "events": {
+      "title": "MCP-gebeurtenisabonnementen",
+      "oauth": "OAuth",
+      "api_key": "API-sleutel",
+      "agent": "MCP-agent",
+      "empty": "Nog geen abonnementen. Vraag een MCP-client met ondersteuning voor gebeurtenissen om reacties van klanten op een supportbord te volgen.",
+      "error": "Kan de gebeurtenisabonnementen niet bijwerken. Vernieuw de lijst om het opnieuw te proberen.",
+      "refresh": "Vernieuwen",
+      "pause": "Pauzeren",
+      "resume": "Hervatten",
+      "stop": "Stoppen",
+      "stopTitle": "Dit abonnement stoppen?",
+      "stopMessage": "Het callbackadres en de aflevergeschiedenis worden verwijderd. Stop ook de bewaking in uw MCP-client om automatische verlenging te voorkomen.",
+      "expires": "Verloopt op {{date}}",
+      "paused": "Gepauzeerd",
+      "expired": "Verlopen",
+      "active": "Actief",
+      "history": "Recente afleveringen",
+      "attempts": "Pogingen {{count}}",
+      "failed": "Mislukt",
+      "delivered": "Afgeleverd"
+    },
     "connectedClients": {
       "title": "Verbonden MCP-clients",
       "description": "Apps die u hebt gemachtigd om namens u via MCP toegang tot AlgaPSA te krijgen (bijv. Claude). Verbreek de verbinding met apps die u niet meer gebruikt.",

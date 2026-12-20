@@ -4880,6 +4880,28 @@
         "blocked": "Zablokowane"
       }
     },
+    "events": {
+      "title": "Subskrypcje zdarzeń MCP",
+      "oauth": "OAuth",
+      "api_key": "Klucz API",
+      "agent": "Agent",
+      "empty": "Brak subskrypcji. Poproś klienta MCP obsługującego zdarzenia o monitorowanie odpowiedzi klientów na tablicy pomocy technicznej.",
+      "error": "Nie udało się zaktualizować subskrypcji zdarzeń. Odśwież listę, aby spróbować ponownie.",
+      "refresh": "Odśwież",
+      "pause": "Wstrzymaj",
+      "resume": "Wznów",
+      "stop": "Zatrzymaj",
+      "stopTitle": "Zatrzymać tę subskrypcję?",
+      "stopMessage": "Adres wywołania zwrotnego i historia dostarczeń zostaną usunięte. Zatrzymaj też monitorowanie w kliencie MCP, aby zapobiec automatycznemu odnowieniu.",
+      "expires": "Wygasa {{date}}",
+      "paused": "Wstrzymana",
+      "expired": "Wygasła",
+      "active": "Aktywna",
+      "history": "Ostatnie dostarczenia",
+      "attempts": "Liczba prób {{count}}",
+      "failed": "Niepowodzenie",
+      "delivered": "Dostarczono"
+    },
     "connectedClients": {
       "title": "Połączone klienty MCP",
       "description": "Aplikacje, którym udzielono dostępu do AlgaPSA w Twoim imieniu przez MCP (np. Claude). Odłącz aplikacje, których już nie używasz.",

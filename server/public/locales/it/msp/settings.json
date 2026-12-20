@@ -4858,6 +4858,28 @@
         "blocked": "Bloccata"
       }
     },
+    "events": {
+      "title": "Sottoscrizioni agli eventi MCP",
+      "oauth": "OAuth",
+      "api_key": "Chiave API",
+      "agent": "Agente",
+      "empty": "Nessuna sottoscrizione. Chiedi a un client MCP che supporta gli eventi di monitorare le risposte dei clienti su una bacheca di assistenza.",
+      "error": "Impossibile aggiornare le sottoscrizioni agli eventi. Aggiorna la lista per riprovare.",
+      "refresh": "Aggiorna",
+      "pause": "Sospendi",
+      "resume": "Riprendi",
+      "stop": "Interrompi",
+      "stopTitle": "Interrompere questa sottoscrizione?",
+      "stopMessage": "Verranno eliminati l’indirizzo di callback e la cronologia delle consegne. Interrompi il monitoraggio anche nel client MCP per evitare il rinnovo automatico.",
+      "expires": "Scade il {{date}}",
+      "paused": "Sospesa",
+      "expired": "Scaduta",
+      "active": "Attiva",
+      "history": "Consegne recenti",
+      "attempts": "Tentativi {{count}}",
+      "failed": "Non riuscita",
+      "delivered": "Consegnata"
+    },
     "connectedClients": {
       "title": "Client MCP connessi",
       "description": "App che hai autorizzato ad accedere ad AlgaPSA per tuo conto tramite MCP (ad es. Claude). Disconnetti quelle che non usi più.",

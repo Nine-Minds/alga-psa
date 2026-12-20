@@ -4858,6 +4858,28 @@
         "blocked": "Blockiert"
       }
     },
+    "events": {
+      "title": "MCP-Ereignisabonnements",
+      "oauth": "OAuth",
+      "api_key": "API-Schlüssel",
+      "agent": "Agent",
+      "empty": "Noch keine Abonnements. Bitten Sie einen MCP-Client mit Ereignisunterstützung, ein Support-Board auf Kundenantworten zu überwachen.",
+      "error": "Die Ereignisabonnements konnten nicht aktualisiert werden. Laden Sie die Liste erneut.",
+      "refresh": "Aktualisieren",
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "stop": "Beenden",
+      "stopTitle": "Dieses Abonnement beenden?",
+      "stopMessage": "Die Callback-Adresse und der Zustellverlauf werden gelöscht. Beenden Sie die Überwachung auch im MCP-Client, um eine automatische Verlängerung zu verhindern.",
+      "expires": "Läuft am {{date}} ab",
+      "paused": "Pausiert",
+      "expired": "Abgelaufen",
+      "active": "Aktiv",
+      "history": "Letzte Zustellungen",
+      "attempts": "Versuche {{count}}",
+      "failed": "Fehlgeschlagen",
+      "delivered": "Zugestellt"
+    },
     "connectedClients": {
       "title": "Verbundene MCP-Clients",
       "description": "Apps, die Sie für den Zugriff auf AlgaPSA in Ihrem Namen über MCP autorisiert haben (z. B. Claude). Trennen Sie alle Apps, die Sie nicht mehr verwenden.",

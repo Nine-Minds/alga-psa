@@ -4858,6 +4858,28 @@
         "blocked": "Bloqueado"
       }
     },
+    "events": {
+      "title": "Assinaturas de eventos do MCP",
+      "oauth": "OAuth",
+      "api_key": "Chave de API",
+      "agent": "Agente",
+      "empty": "Ainda não há assinaturas. Peça a um cliente MCP compatível com eventos que monitore as respostas dos clientes em um quadro de suporte.",
+      "error": "Não foi possível atualizar as assinaturas de eventos. Atualize a lista para tentar novamente.",
+      "refresh": "Atualizar",
+      "pause": "Pausar",
+      "resume": "Retomar",
+      "stop": "Parar",
+      "stopTitle": "Parar esta assinatura?",
+      "stopMessage": "O endereço de retorno e o histórico de entregas serão excluídos. Pare também o monitoramento no cliente MCP para evitar a renovação automática.",
+      "expires": "Expira em {{date}}",
+      "paused": "Pausada",
+      "expired": "Expirada",
+      "active": "Ativa",
+      "history": "Entregas recentes",
+      "attempts": "Tentativas {{count}}",
+      "failed": "Falha",
+      "delivered": "Entregue"
+    },
     "connectedClients": {
       "title": "Clientes MCP conectados",
       "description": "Aplicativos que você autorizou a acessar o AlgaPSA em seu nome por meio do MCP (por exemplo, Claude). Desconecte os que você não usa mais.",

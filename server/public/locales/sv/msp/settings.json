@@ -4858,6 +4858,28 @@
         "blocked": "Blockerad"
       }
     },
+    "events": {
+      "title": "Prenumerationer på MCP-händelser",
+      "oauth": "OAuth",
+      "api_key": "API-nyckel",
+      "agent": "Agent",
+      "empty": "Inga prenumerationer ännu. Be en MCP-klient med stöd för händelser att bevaka kundsvar på en supporttavla.",
+      "error": "Det gick inte att uppdatera händelseprenumerationerna. Uppdatera listan för att försöka igen.",
+      "refresh": "Uppdatera",
+      "pause": "Pausa",
+      "resume": "Återuppta",
+      "stop": "Avsluta",
+      "stopTitle": "Avsluta prenumerationen?",
+      "stopMessage": "Återanropsadressen och leveranshistoriken tas bort. Avsluta även bevakningen i din MCP-klient för att förhindra automatisk förnyelse.",
+      "expires": "Går ut {{date}}",
+      "paused": "Pausad",
+      "expired": "Utgången",
+      "active": "Aktiv",
+      "history": "Senaste leveranserna",
+      "attempts": "Försök {{count}}",
+      "failed": "Misslyckades",
+      "delivered": "Levererad"
+    },
     "connectedClients": {
       "title": "Anslutna MCP-klienter",
       "description": "Appar som du har godkänt för åtkomst till AlgaPSA som dig via MCP (t.ex. Claude). Koppla från dem du inte längre använder.",

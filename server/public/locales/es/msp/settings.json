@@ -4858,6 +4858,28 @@
         "blocked": "Bloqueada"
       }
     },
+    "events": {
+      "title": "Suscripciones a eventos de MCP",
+      "oauth": "OAuth",
+      "api_key": "Clave de API",
+      "agent": "Agente",
+      "empty": "Aún no hay suscripciones. Pida a un cliente MCP compatible con eventos que detecte respuestas de clientes en un tablero de soporte.",
+      "error": "No se pudieron actualizar las suscripciones a eventos. Actualice la lista para volver a intentarlo.",
+      "refresh": "Actualizar",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "stop": "Detener",
+      "stopTitle": "¿Detener esta suscripción?",
+      "stopMessage": "Se eliminarán la URL de devolución de llamada y el historial de entregas. Detenga también la supervisión en su cliente MCP para evitar la renovación automática.",
+      "expires": "Caduca el {{date}}",
+      "paused": "En pausa",
+      "expired": "Caducada",
+      "active": "Activa",
+      "history": "Entregas recientes",
+      "attempts": "Intentos {{count}}",
+      "failed": "Fallida",
+      "delivered": "Entregada"
+    },
     "connectedClients": {
       "title": "Clientes MCP conectados",
       "description": "Aplicaciones a las que ha autorizado a acceder a AlgaPSA en su nombre mediante MCP (por ejemplo, Claude). Desconecte las que ya no use.",

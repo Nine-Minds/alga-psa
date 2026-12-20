@@ -4858,6 +4858,28 @@
         "blocked": "Geblokkeer"
       }
     },
+    "events": {
+      "title": "MCP-gebeurtenisintekeninge",
+      "oauth": "OAuth",
+      "api_key": "API-sleutel",
+      "agent": "Agent",
+      "empty": "Nog geen intekeninge nie. Vra ’n MCP-kliënt wat gebeurtenisse ondersteun om vir kliënte se antwoorde op ’n ondersteuningsbord te kyk.",
+      "error": "Kon nie gebeurtenisintekeninge bywerk nie. Verfris om weer te probeer.",
+      "refresh": "Verfris",
+      "pause": "Onderbreek",
+      "resume": "Hervat",
+      "stop": "Staak",
+      "stopTitle": "Staak hierdie intekening?",
+      "stopMessage": "Dit verwyder die terugroepadres en afleweringsgeskiedenis. Staak ook monitering in u MCP-kliënt om outomatiese hernuwing te voorkom.",
+      "expires": "Verval op {{date}}",
+      "paused": "Onderbreek",
+      "expired": "Verval",
+      "active": "Aktief",
+      "history": "Onlangse aflewerings",
+      "attempts": "Pogings {{count}}",
+      "failed": "Misluk",
+      "delivered": "Afgelewer"
+    },
     "connectedClients": {
       "title": "Gekoppelde MCP-kliënte",
       "description": "Toepassings wat u gemagtig het om namens u via MCP toegang tot AlgaPSA te kry (bv. Claude). Ontkoppel dié wat u nie meer gebruik nie.",
