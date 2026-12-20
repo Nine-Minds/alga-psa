@@ -1251,7 +1251,7 @@ export default function AlgaPayPaymentsTab({
                     <div className="flex flex-wrap items-center gap-2">
                       <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
                         <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
-                        <span className="truncate">
+                        <span className="min-w-0 break-words">
                           {connection.merchant?.displayName ||
                             t('payments.merchants.unnamedMerchant', { defaultValue: 'Connected merchant' })}
                         </span>
@@ -1559,13 +1559,13 @@ export default function AlgaPayPaymentsTab({
             </Card>
 
             {/* Details grid: Capabilities + Terms & Fee schedule */}
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Card id="algapay-capabilities-card">
                 <CardHeader className="p-4 pb-2">
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
                       <ShieldCheck className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
-                      <span className="truncate">
+                      <span className="break-words">
                         {t('payments.capabilities.title', { defaultValue: 'Enabled capabilities and terms' })}
                       </span>
                     </CardTitle>
@@ -1583,7 +1583,7 @@ export default function AlgaPayPaymentsTab({
                       const enabled = Boolean(connection.enabledCapabilities[key]);
                       return (
                         <div key={key} className="flex items-center justify-between gap-2">
-                          <span className="text-[rgb(var(--color-text-700))] truncate">
+                          <span className="min-w-0 break-words text-[rgb(var(--color-text-700))]">
                             {translateCapability(key)}
                           </span>
                           <Badge
@@ -1769,6 +1769,7 @@ export default function AlgaPayPaymentsTab({
       {showOperationsTabs && subTabs.length > 1 ? (
         <CustomTabs
           idPrefix="algapay-payments-subtabs"
+          tabStyles={{ list: 'flex-wrap' }}
           value={subTabs.some((tab) => tab.id === activeSection) ? activeSection : subTabs[0]?.id}
           onTabChange={(next) => setActiveSection(next as AlgaPayPaymentsSection)}
           tabs={subTabs}
