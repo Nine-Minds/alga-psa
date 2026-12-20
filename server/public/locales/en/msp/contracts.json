@@ -808,7 +808,10 @@
     "invoiceText": {
       "subtitleLabel": "Invoice subtitle"
     },
-    "frequencyMismatch": "Authored {{frequency}} — bills once per {{cycle}} period"
+    "frequencyMismatch": "Authored {{frequency}} — bills once per {{cycle}} period",
+    "marketplaceBinding": {
+      "openPanel": "Marketplace binding, pricing rules & impact preview"
+    }
   },
   "contractLineEdit": {
     "actions": {
@@ -3310,5 +3313,54 @@
     "clientPeriodWithRate": "Bill bundle {{rate}} every {{cycle}} (client schedule)",
     "clientPeriod": "Bill every {{cycle}} (client schedule)",
     "bundleRateScope": "Bundle rates exclude unit-priced services. Those services are charged separately on the selected schedule."
+  },
+  "marketplaceBinding": {
+    "title": "Marketplace Quantity Binding & Pricing Rules",
+    "subtitle": "Scoped strictly to this client contract assignment ({{currency}}). Quantity authority and pricing policy are configured independently.",
+    "loading": "Loading marketplace binding & pricing controls...",
+    "errors": {
+      "subjectRequired": "Select a linked pool or subscription mapping for procured/assigned quantity authority.",
+      "policyRequired": "Select a reusable pricing policy for the contract-item override.",
+      "fixedPriceRequired": "Enter a non-negative fixed unit price.",
+      "applyBlocked": "Contract pricing publication was blocked by a review conflict."
+    },
+    "toast": {
+      "bindingSaved": "Quantity authority binding saved for this client contract item.",
+      "pricingSaved": "Contract item pricing rule updated.",
+      "alreadyApplied": "Contract pricing change was already applied (idempotent no-op).",
+      "applied": "Contract pricing change scheduled for the eligible service period."
+    },
+    "quantitySection": {
+      "title": "1. Quantity Authority Binding",
+      "unbound": "Not bound",
+      "authority": "Quantity authority",
+      "subject": "Linked pool / subscription",
+      "offer": "Supplier offer cost basis",
+      "measure": "Measure",
+      "unit": "Unit of measure",
+      "staleHours": "Stale threshold (hours)",
+      "effectiveStart": "Effective start",
+      "effectiveEnd": "Effective end (optional)",
+      "save": "Save binding"
+    },
+    "pricingSection": {
+      "title": "2. Pricing Policy Control (Independent of Quantity)",
+      "mode": "Pricing source",
+      "policy": "Pricing policy",
+      "timing": "Repricing timing override",
+      "offer": "Supplier offer cost basis",
+      "costAuthority": "Cost authority override",
+      "fixedRate": "Agreed fixed unit price",
+      "currency": "Contract currency",
+      "save": "Save pricing rule"
+    },
+    "previewSection": {
+      "periodStart": "First eligible period start",
+      "periodEnd": "Period end",
+      "runPreview": "Preview first-eligible-period impact",
+      "quantityHeading": "Quantity Reconciliation",
+      "pricingHeading": "Unit Price Impact",
+      "apply": "Activate & Apply to Eligible Period"
+    }
   }
 }

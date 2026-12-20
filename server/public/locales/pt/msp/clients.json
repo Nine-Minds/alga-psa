@@ -333,7 +333,8 @@
     "audits": "Auditorias",
     "submitServiceRequest": "Enviar solicitação de serviço",
     "editDetails": "Editar detalhes",
-    "serviceSummary": "Resumo de serviço"
+    "serviceSummary": "Resumo de serviço",
+    "marketplaceAllocations": "Subscrições e alocações"
   },
   "clientCommandCenter": {
     "cards": {
@@ -2283,5 +2284,29 @@
       "finalization": "Na finalização",
       "finalizationSummary": "Na finalização (aviso de {{days}} d)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Subscrições e alocações de pools partilhados",
+    "description": "Atribuições de licenças por cliente e subscrições diretas. Os remanescentes de pool não alocados permanecem ao nível do pool e nunca são atribuídos a um cliente.",
+    "loading": "A carregar subscrições e alocações do cliente...",
+    "sharedPoolsHeading": "Alocações de pools partilhados",
+    "subscriptionsHeading": "Subscrições atribuídas",
+    "noPoolAllocations": "Não existem alocações de pools partilhados atribuídas a este cliente.",
+    "noSubscriptions": "Não existem subscrições diretas de fornecedores associadas a este cliente.",
+    "attributed": "Atribuída",
+    "ongoing": "Contínuo",
+    "columns": {
+      "product": "Produto",
+      "pool": "Pool partilhado",
+      "quantity": "Quantidade atribuída",
+      "window": "Janela de vigência",
+      "source": "Fonte de atribuição",
+      "status": "Estado",
+      "subscription": "Subscrição",
+      "provider": "Fornecedor",
+      "term": "Prazo"
+    },
+    "heldConflictsBadge": "{{count}} conflito(s) retido(s) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} conflito(s) de atribuição envolvendo este cliente encontram-se retidos a aguardar resolução de identidade e excluídos da atribuição automática."
   }
 }

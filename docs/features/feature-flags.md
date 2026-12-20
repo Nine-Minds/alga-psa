@@ -393,6 +393,25 @@ Controls user-facing discovery and rollout of the Marketplace & Subscription Cor
   - Client Portal `InvoiceDetailsDialog` loads and renders the customer-safe **Licence Breakdown** section (product, SKU, distinct description, service dates, quantity/unit, proration ratio, sell unit price, and sell total in the snapshot's currency) strictly for the portal user's own finalized invoices. Wholesale costs, margins, supplier offers, pricing policies, version tokens, internal UUIDs, and pool residuals are structurally excluded from both PDF and portal payloads.
 - **Backend durability:** Additive EE schema (`marketplace_workflow_occurrences`, `marketplace_renewal_window_rules`, `marketplace_invoice_evidence_snapshots`, `marketplace_invoice_evidence_snapshot_segments`), transactional issue-opening occurrence persistence, scheduled renewal-window evaluation/invalidation (`marketplace-renewal-window-scan` EE-only maintenance fan-out), S12 invoice evidence snapshot capture/finalization, and the retry-safe post-commit delivery service remain structurally available regardless of flag state, and only activate when explicitly configured marketplace bindings or renewal-window rules exist.
 
+### 18. `marketplace-subscriptions`
+Controls access to the Enterprise Marketplace and Subscription Core billing-admin UI surfaces (off by default).
+
+**Affected Areas:**
+- **Product Detail / Edit (`ProductsManager` / `QuickAddProduct`):**
+  - Linked supplier offers, dated wholesale costs, source-of-authority policy selection (`provider_api`, `csv_import`, `statement`, `manual`), attributed dated manual cost entry, active product pricing policy assignment, and catalogue price publication preview/apply.
+- **Billing Settings:**
+  - Reusable MSP pricing policy management (`markup`, `target_margin`, `fixed_rate`, `catalog_price`, append-only versions, archiving).
+  - Price Books tab & extended CSV/XLSX import (`PriceBookImportDialog`, `/api/migrations/price-books*`, `priceBookImportActions`) with explicitly labelled wholesale buy cost, suggested retail (MSRP reference-only), and MSP sell price destinations, plus competing cost source-of-authority resolution.
+- **Client Detail (`ClientDetails`):**
+  - Client-scoped attributed subscriptions and shared-pool allocations view (including held-conflict notices without exposing other clients' shares or attributing pool residual).
+- **Contract Detail / Contract Lines (`ContractDetail` / `ContractLines`):**
+  - Client-contract-scoped quantity authority binding (`cost_only`, `contracted`, `procured`, `assigned`), independent pricing policy controls (inherit product policy, contract-item policy override, or fixed-rate agreement), and first-eligible-period billing impact preview & idempotent apply.
+
+**Behavior:**
+- **When disabled (default):** Existing product catalog, Price Book CSV import, Client Detail, and Contract Detail/Lines screens render and behave identically to before without marketplace panels, tabs, or extra spreadsheet columns.
+- **When enabled (Pro/Enterprise edition only):** Billing admins gain access to the marketplace configuration, extended spreadsheet import, client allocations, and contract-item preview/apply surfaces subject to RBAC and client-scope permissions. Community Edition builds keep all marketplace surfaces inert regardless of flag state.
+- **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-subscriptions:true` / `DISABLE_FEATURE_FLAGS=true`.
+
 ## Capabilities
 
 `@alga-psa/core/capability` is a registry of capability gates. `co-managed`,

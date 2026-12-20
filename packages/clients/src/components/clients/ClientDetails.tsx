@@ -308,7 +308,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const { t } = useTranslation('msp/clients');
   // Field messages live under common:clients.validation.*, not this page's namespace.
   const { t: tValidation } = useTranslation('common');
-  const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, renderClientServiceSummary, hasClientServiceSummaryAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration } = useClientCrossFeature();
+  const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, renderClientServiceSummary, hasClientServiceSummaryAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration, renderClientMarketplaceAllocations } = useClientCrossFeature();
+  const marketplaceSubscriptionsFlag = useFeatureFlag('marketplace-subscriptions', { defaultValue: false });
+  const marketplaceSubscriptionsEnabled =
+    typeof marketplaceSubscriptionsFlag === 'boolean'
+      ? marketplaceSubscriptionsFlag
+      : !marketplaceSubscriptionsFlag?.loading && !marketplaceSubscriptionsFlag?.error && Boolean(marketplaceSubscriptionsFlag?.enabled);
   const { renderDocuments, getDocumentsByEntity } = useDocumentsCrossFeature();
   const [editedClient, setEditedClient] = useState<IClient>(() => ({
     ...client,
@@ -1793,6 +1798,17 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         </div>
       )
     },
+    ...(marketplaceSubscriptionsEnabled && shouldRenderPsaOnlyClientSurfaces && renderClientMarketplaceAllocations
+      ? [{
+          id: 'marketplace-allocations',
+          label: t('clientDetails.marketplaceAllocations', { defaultValue: 'Subscriptions & Allocations' }),
+          content: (
+            <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+              {renderClientMarketplaceAllocations({ clientId: client.client_id })}
+            </div>
+          ),
+        }]
+      : []),
     {
       id: 'contacts',
       label: t('clientDetails.contacts', { defaultValue: 'Contacts' }),

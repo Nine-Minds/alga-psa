@@ -333,7 +333,8 @@
     "audits": "Auditorías",
     "submitServiceRequest": "Enviar solicitud de servicio",
     "editDetails": "Editar detalles",
-    "serviceSummary": "Resumen de servicio"
+    "serviceSummary": "Resumen de servicio",
+    "marketplaceAllocations": "Suscripciones y asignaciones"
   },
   "clientCommandCenter": {
     "cards": {
@@ -2283,5 +2284,29 @@
       "finalization": "Al finalizar",
       "finalizationSummary": "Al finalizar (aviso de {{days}} d)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Suscripciones y asignaciones de grupos compartidos",
+    "description": "Atribuciones de licencias por cliente y suscripciones directas. Los remanentes de grupos no asignados permanecen a nivel de grupo y nunca se atribuyen a un cliente.",
+    "loading": "Cargando suscripciones y asignaciones del cliente...",
+    "sharedPoolsHeading": "Asignaciones de grupos compartidos",
+    "subscriptionsHeading": "Suscripciones atribuidas",
+    "noPoolAllocations": "No hay asignaciones de grupos compartidos atribuidas a este cliente.",
+    "noSubscriptions": "No hay suscripciones directas de proveedores asociadas a este cliente.",
+    "attributed": "Atribuida",
+    "ongoing": "En curso",
+    "columns": {
+      "product": "Producto",
+      "pool": "Grupo compartido",
+      "quantity": "Cantidad atribuida",
+      "window": "Ventana de vigencia",
+      "source": "Fuente de atribución",
+      "status": "Estado",
+      "subscription": "Suscripción",
+      "provider": "Proveedor",
+      "term": "Plazo"
+    },
+    "heldConflictsBadge": "{{count}} conflicto(s) retenido(s) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} conflicto(s) de asignación relacionados con este cliente permanecen retenidos pendientes de resolución de identidad y quedan excluidos de la atribución automática."
   }
 }

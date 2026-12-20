@@ -267,6 +267,8 @@ async function allocateLine(
   line: ISalesOrderLine,
   meta: ProductMeta,
 ): Promise<StockUnitSearchTouch[]> {
+  // Non-stock lines (no inventory settings, or track_stock off) never claim units or counters.
+  if (!meta.track_stock) return [];
   const remaining = Number(line.quantity_ordered) - Number(line.quantity_fulfilled ?? 0);
   if (remaining <= 0) return [];
 
@@ -910,6 +912,7 @@ export const computeBackorder = withAuth(
           if (line.fulfillment_type === 'drop_ship') continue;
           const meta = await getProductMeta(trx, tenant, line.service_id);
           if (meta.is_kit) continue;
+          if (!meta.track_stock) continue; // non-stock line: never backordered
           const outstanding = Number(line.quantity_ordered) - Number(line.quantity_fulfilled ?? 0);
           const secured = await lineSecuredQuantity(trx, tenant, line, meta);
           const available = await totalAvailable(trx, tenant, line.service_id);
@@ -1004,6 +1007,7 @@ export const suggestPoFromBackorder = withAuth(
           if (line.fulfillment_type === 'drop_ship') continue;
           const meta = await getProductMeta(trx, tenant, line.service_id);
           if (meta.is_kit) continue;
+          if (!meta.track_stock) continue; // non-stock line: never backordered
           const outstanding = Number(line.quantity_ordered) - Number(line.quantity_fulfilled ?? 0);
           const secured = await lineSecuredQuantity(trx, tenant, line, meta);
           const available = await totalAvailable(trx, tenant, line.service_id);
