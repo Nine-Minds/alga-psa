@@ -15,6 +15,7 @@ export {
   TICKET_ACTIVITY_SOURCE,
   CURATED_TICKET_FIELDS,
   TICKET_WATCHER_ACTIVITY_EVENTS,
+  automatedTicketActivitySql,
 } from './types';
 export type {
   TicketActivityEvent,

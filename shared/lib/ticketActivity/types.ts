@@ -84,6 +84,24 @@ export const TICKET_WATCHER_ACTIVITY_EVENTS: readonly string[] = [
   TICKET_ACTIVITY_EVENT.WATCHER_REMOVED,
 ];
 
+/**
+ * SQL predicate (over a `ticket_audit_logs` row aliased `alias`) that is true for automated
+ * changes. Auto-close does not treat these as activity, so busy integrations cannot hold a
+ * ticket open. People and contacts count; the rule is:
+ *  - actor system or workflow, or source workflow (what the "in status for N days" timer drops);
+ *  - inbound webhook updates (`details.inbound_webhook_slug`; REST/MCP edits by people do not carry it);
+ *  - bundle propagation to children (`details.bundle_propagation = true`);
+ *  - time-entry auto-assign (`details.trigger = 'time_entry_auto_assign'`).
+ * Every term is NULL-safe, so `NOT (predicate)` is safe on rows with NULL `details`/`source`.
+ */
+export const automatedTicketActivitySql = (alias = 'a'): string => `(
+  COALESCE(${alias}.actor_type IN ('system', 'workflow'), false)
+  OR ${alias}.source IS NOT DISTINCT FROM 'workflow'
+  OR ${alias}.details->>'inbound_webhook_slug' IS NOT NULL
+  OR ${alias}.details->>'bundle_propagation' IS NOT DISTINCT FROM 'true'
+  OR ${alias}.details->>'trigger' IS NOT DISTINCT FROM 'time_entry_auto_assign'
+)`;
+
 export type TicketActivityEvent =
   (typeof TICKET_ACTIVITY_EVENT)[keyof typeof TICKET_ACTIVITY_EVENT];
 

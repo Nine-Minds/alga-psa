@@ -166,5 +166,13 @@
       "Seat release and bundle moves"
     ],
     "implemented": true
+  },
+  {
+    "id": "F022",
+    "description": "Auto-close ignores automated timeline entries (system/workflow actors, workflow source, inbound webhook, bundle propagation, time-entry auto-assign) through one predicate; people and contacts still count",
+    "prdRefs": [
+      "Effects on other readers"
+    ],
+    "implemented": true
   }
 ]

@@ -79,7 +79,7 @@ Both timelines (`BentoTimelineTile` and `TicketActivityTimeline`) get wording fo
 
 | Reader | Decision |
 | --- | --- |
-| Auto-close inactivity clock | Watcher events do not count, so adding a watcher cannot keep a ticket open. Add them to `NON_ACTIVITY_AUDIT_EVENTS`. Real field edits count, as other field edits already do |
+| Auto-close inactivity clock | Watcher events do not count (`NON_ACTIVITY_AUDIT_EVENTS`). **Decision (2026-12-20): automated changes do not delay auto-close** either, so busy integrations cannot hold tickets open. They keep their timeline entries but are skipped by the inactivity max: actor `system` or `workflow` or source `workflow` (Huntress, RMM, workflow actions, system bundle propagation), inbound webhook updates (`details.inbound_webhook_slug`), bundle propagation to children (`details.bundle_propagation`), and time-entry auto-assign (`details.trigger = 'time_entry_auto_assign'`). People and contacts count, including REST/MCP edits by people. One predicate, `automatedTicketActivitySql` in `shared/lib/ticketActivity/types.ts`. Comments are unchanged |
 | Workflow "ticket in status for N days" | Same: exclude watcher events |
 | Suggested time entries | Same: managing watchers is not billable work |
 | Co-managed trial milestone | No change needed. Its function has a fixed list that leaves watcher events out |

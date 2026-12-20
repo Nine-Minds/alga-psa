@@ -290,6 +290,85 @@ describe('auto-close engine', () => {
     expect(new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime()).toBeGreaterThan(initial);
   });
 
+  describe('automated timeline entries are not inactivity-clock activity', () => {
+    type Row = { actor: string; source: string; details?: Record<string, unknown> };
+    const writeRow = (ticketId: string, row: Row) =>
+      scopedDbFor(fixture.tenantId).table('ticket_audit_logs').insert({
+        tenant: fixture.tenantId,
+        ticket_id: ticketId,
+        event_type: 'TICKET_UPDATED',
+        entity_type: 'ticket',
+        actor_type: row.actor,
+        source: row.source,
+        occurred_at: db.fn.now(),
+        changes: JSON.stringify({ description: { old: null, new: null, redacted: true } }),
+        details: JSON.stringify(row.details ?? {}),
+      });
+    const scheduledAt = async (ticketId: string) =>
+      new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime();
+
+    const automated: Array<[string, Row]> = [
+      ['system actor', { actor: 'system', source: 'system' }],
+      ['workflow actor', { actor: 'workflow', source: 'workflow' }],
+      ['workflow source', { actor: 'user', source: 'workflow' }],
+      ['inbound webhook', { actor: 'api', source: 'api', details: { inbound_webhook_slug: 'crm' } }],
+      ['bundle propagation', { actor: 'user', source: 'ui', details: { bundle_propagation: true } }],
+      ['time-entry auto-assign', { actor: 'user', source: 'ui', details: { trigger: 'time_entry_auto_assign' } }],
+    ];
+    const human: Array<[string, Row]> = [
+      ['UI edit by a person', { actor: 'user', source: 'ui' }],
+      ['REST edit by a person', { actor: 'api', source: 'api' }],
+      ['other trigger tag', { actor: 'user', source: 'ui', details: { trigger: 'something_else' } }],
+    ];
+
+    it.each(automated)('%s does not move scheduled_close_at', async (_name, row) => {
+      await insertAutoCloseRule(fixture);
+      const ticketId = await insertStaleTicket(fixture, 3);
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      const initial = await scheduledAt(ticketId);
+      await writeRow(ticketId, row);
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      expect(await scheduledAt(ticketId)).toBe(initial);
+    });
+
+    it.each(human)('%s still pushes the clock back', async (_name, row) => {
+      await insertAutoCloseRule(fixture);
+      const ticketId = await insertStaleTicket(fixture, 3);
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      const initial = await scheduledAt(ticketId);
+      await writeRow(ticketId, row);
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      expect(await scheduledAt(ticketId)).toBeGreaterThan(initial);
+    });
+
+    it.each(automated)('a due close still happens after a %s row', async (_name, row) => {
+      await insertAutoCloseRule(fixture);
+      const ticketId = await insertStaleTicket(fixture, 10);
+      await writeRow(ticketId, row);
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      const ticket = await scopedDbFor(fixture.tenantId).table('tickets').where({ ticket_id: ticketId }).first();
+      expect(ticket.is_closed).toBe(true);
+    });
+
+    it('the in-transaction recheck ignores an automated row written after the scan, but a person row cancels', async () => {
+      const ruleId = await insertAutoCloseRule(fixture);
+      const autoTicket = await insertStaleTicket(fixture, 10);
+      const personTicket = await insertStaleTicket(fixture, 10);
+      // Snapshot rows claiming both are overdue, then fresh activity lands.
+      for (const id of [autoTicket, personTicket]) {
+        await scopedDbFor(fixture.tenantId).table('ticket_auto_close_state').insert({
+          tenant: fixture.tenantId, ticket_id: id, rule_id: ruleId, scheduled_close_at: daysAgo(1),
+        });
+      }
+      await writeRow(autoTicket, { actor: 'api', source: 'api', details: { inbound_webhook_slug: 'crm' } });
+      await writeRow(personTicket, { actor: 'api', source: 'api' });
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      const tickets = scopedDbFor(fixture.tenantId).table('tickets');
+      expect((await tickets.where({ ticket_id: autoTicket }).first()).is_closed).toBe(true);
+      expect((await scopedDbFor(fixture.tenantId).table('tickets').where({ ticket_id: personTicket }).first()).is_closed).toBe(false);
+    });
+  });
+
   it('T031: the warning sends once inside the window with audit and stamp', async () => {
     await insertAutoCloseRule(fixture, { warning_days_before: 2 });
     const warnTicket = await insertStaleTicket(fixture, 4); // closes in ~1d → inside 2d warning window

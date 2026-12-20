@@ -128,5 +128,13 @@
       "F021"
     ],
     "implemented": true
+  },
+  {
+    "id": "T016",
+    "description": "DB-backed: automated rows (system, workflow, workflow source, webhook, bundle propagation, auto-assign) do not move auto-close or stop a due close, including in the in-transaction recheck; UI and REST edits by people still do",
+    "featureIds": [
+      "F022"
+    ],
+    "implemented": true
   }
 ]
