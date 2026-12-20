@@ -1,6 +1,6 @@
 # AlgaPay hosted onboarding review
 
-Use PR #4919's feature branch and record its full head SHA from GitHub before starting. The implementation through `51a41fa7a64c6a088fa0350084ee3f4c19763140` includes the exchange fix, Billing copy and integration fixtures. Pin the private AlgaPay feature branch at `e4829af4f5cb1fc1766bb10674c22d94d2eb69dd`. Include both full deployment revisions and the environment in the evidence. The earlier served emulator guide is historical fixture evidence.
+Use PR #4919's feature branch and record its full head SHA from GitHub before starting. The implementation through `51a41fa7a64c6a088fa0350084ee3f4c19763140` includes the exchange fix, Billing copy and integration fixtures. Pin the private AlgaPay feature branch at `0c05a2cb160360601fcd694412aa52c9f90b4f8a`. Include both full deployment revisions and the environment in the evidence. The earlier served emulator guide is historical fixture evidence.
 
 ## Set up and reset
 
@@ -24,6 +24,8 @@ Use PR #4919's feature branch and record its full head SHA from GitHub before st
 - If a response-loss fault is available safely in the sandbox, interrupt the first exchange after the service commits and before PSA saves credentials. Retry with **Check status** within the original approval window. Compare original and restored connection and merchant using reviewer-local aliases and verify one mapping and one grant.
 
 ## Accessibility and evidence
+
+First, select PDF sharing with pricing unavailable. Retry the same review and check that the choice is retained. Repeat the outage, switch accounts and confirm the existing business. Check that the previous draft is gone and the PDF checkbox is clear. Repeat with **Change business** and check that the editable draft is retained and the new review starts with PDF sharing unchecked.
 
 Capture the journeys at desktop and phone widths, including 360 px. Use keyboard-only navigation through account access, business confirmation, consent, provider handoff and exit. Trigger empty or invalid business data and missing terms acceptance. Check inline messages, first-error focus and status announcements. Trigger separate pricing and terms failures, then retry and confirm that safe business and sharing choices are retained. In the private fixture, the independent switches are `ALGAPAY_SANDBOX_PRICING_UNAVAILABLE=1` and `ALGAPAY_SANDBOX_TERMS_UNAVAILABLE=1`.
 
