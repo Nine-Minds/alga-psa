@@ -483,6 +483,7 @@ jobs:
             suites: teams microsoft
     env:
       COMPOSE_FILE: docker-compose.base.yaml:docker-compose.ce.yaml:docker-compose.prod.yaml:docker-compose.setup-ubuntu.override.yaml:docker-compose.imap-test.yaml:docker-compose.e2e-emulators.yaml${{ matrix.compose_suffix }}
+      ALGASIM_CALLBACK_BASE_URL: http://server:3000
       IMAGE_TRANSPORT: ${{ needs.changes.outputs.image_transport }}
       # Pulls are refused outside this namespace, whatever a build record says.
       E2E_REGISTRY_NAMESPACE: ${{ needs.changes.outputs.registry_namespace }}
@@ -1287,7 +1288,6 @@ jobs:
           E2E_REDIS_PASSWORD: placeholder-password
           ALGASIM_CONTROL_URL: http://127.0.0.1:9500
           ALGASIM_PUBLIC_STRIPE_URL: http://localhost:4050
-          ALGASIM_CALLBACK_BASE_URL: http://server:3000
           E2E_DB_HOST: 127.0.0.1
           E2E_DB_PORT: '5432'
           E2E_DB_NAME: server

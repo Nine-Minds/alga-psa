@@ -7,6 +7,7 @@ import { EmulatorHost } from '@alga-psa/emulator-host';
 import stripeEmulator from '../../../../../../packages/emulators/stripe/src/index';
 import { createProviderIngressServer } from '../../../../../../e2e-tests/harness/provider-ingress.mjs';
 import { createStripeClient } from '../../../lib/payments/stripeClient';
+import { verifyNonPlatformStripeAccount } from '../../../lib/payments/stripeTenantAccount';
 
 // Interpret Compose's collection tags without needing to start the app stack.
 const schema = yaml.DEFAULT_SCHEMA.extend(['!reset', '!override'].flatMap(tag =>
@@ -48,6 +49,7 @@ describe('production Stripe SDK through the E2E loopback transport', () => {
     vi.stubEnv('NODE_ENV', production.services.server.environment.NODE_ENV);
     vi.stubEnv('ALGA_STRIPE_LOCAL_REVIEW', compose.services.server.environment.ALGA_STRIPE_LOCAL_REVIEW);
     vi.stubEnv('STRIPE_API_BASE_URL', baseUrl);
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', compose.services.server.environment.STRIPE_PLATFORM_ACCOUNT_ID);
     destinations.length = 0;
   });
 
@@ -60,11 +62,11 @@ describe('production Stripe SDK through the E2E loopback transport', () => {
   it('verifies the tenant account and creates a customer through the production-configured SDK', async () => {
     const seeded = await fetch(`${controlBase}/control/stripe/seed/config`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ secretKey: 'sk_test_algasim', accountId: 'acct_production_transport' }),
+      body: JSON.stringify({ secretKey: 'sk_test_algasim', accountId: 'acct_algasim' }),
     });
     expect(seeded.ok).toBe(true);
     const stripe = createStripeClient('sk_test_algasim');
-    await expect(stripe.accounts.retrieve()).resolves.toMatchObject({ id: 'acct_production_transport' });
+    await expect(verifyNonPlatformStripeAccount(stripe)).resolves.toBe('acct_algasim');
     await expect(stripe.customers.create({ name: 'Production transport regression', email: 'transport@example.test' })).resolves.toMatchObject({ name: 'Production transport regression' });
     expect(destinations.length).toBeGreaterThan(0);
     expect(destinations.every(destination => 'host' in destination && destination.host === 'algasim' && 'port' in destination && destination.port === 4050)).toBe(true);

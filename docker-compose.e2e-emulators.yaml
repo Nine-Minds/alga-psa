@@ -20,6 +20,9 @@ x-provider-environment: &provider-environment
   XERO_CONNECTIONS_URL: http://algasim:4060/connections
   XERO_API_BASE_URL: http://algasim:4060/api.xro/2.0
   STRIPE_API_BASE_URL: http://algasim:4050
+  # The isolated platform identity is distinct from the tenant emulator account.
+  STRIPE_PLATFORM_ACCOUNT_ID: acct_algasim_platform
+  STRIPE_WEBHOOK_BASE_URL: ${ALGASIM_CALLBACK_BASE_URL:-http://server:3000}
   STRIPE_SECRET_KEY: sk_test_algasim
   # EnvSecretProvider reads app-secret names verbatim. The payment provider
   # requests this lowercase name and has no uppercase webhook fallback.

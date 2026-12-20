@@ -243,7 +243,7 @@ export class StripeEmulatorCore implements EmulatorCore {
   accountId = DEFAULT_ACCOUNT_ID;
   webhookSecret = DEFAULT_WEBHOOK_SECRET;
   publishableKey = DEFAULT_PUBLISHABLE_KEY;
-  webhookTargets: string[] = [];
+  private configuredWebhookTargets = new Set<string>();
   hostedBaseUrl: string | null = null;
 
   readonly customers = new Map<string, StripeCustomer>();
@@ -288,7 +288,7 @@ export class StripeEmulatorCore implements EmulatorCore {
     this.accountId = DEFAULT_ACCOUNT_ID;
     this.webhookSecret = DEFAULT_WEBHOOK_SECRET;
     this.publishableKey = DEFAULT_PUBLISHABLE_KEY;
-    this.webhookTargets = [];
+    this.configuredWebhookTargets.clear();
     this.hostedBaseUrl = null;
     this.idCounter = 0;
   }
@@ -299,7 +299,7 @@ export class StripeEmulatorCore implements EmulatorCore {
       accountId: this.accountId,
       webhookSecret: this.webhookSecret,
       publishableKey: this.publishableKey,
-      webhookTargets: [...this.webhookTargets],
+      webhookTargets: this.webhookTargets,
       hostedBaseUrl: this.hostedBaseUrl,
     };
   }
@@ -309,7 +309,7 @@ export class StripeEmulatorCore implements EmulatorCore {
     if (config.accountId !== undefined) this.accountId = config.accountId;
     if (config.webhookSecret !== undefined) this.webhookSecret = config.webhookSecret;
     if (config.publishableKey !== undefined) this.publishableKey = config.publishableKey;
-    if (config.webhookTargets !== undefined) this.webhookTargets = [...config.webhookTargets];
+    if (config.webhookTargets !== undefined) this.configuredWebhookTargets = new Set(config.webhookTargets);
     if (config.hostedBaseUrl !== undefined) this.hostedBaseUrl = config.hostedBaseUrl;
     return this.config();
   }
@@ -490,6 +490,18 @@ export class StripeEmulatorCore implements EmulatorCore {
 
   // ── Webhook endpoints ─────────────────────────────────────────────────────
 
+  get webhookTargets(): string[] {
+    const targets = new Set(this.configuredWebhookTargets);
+    for (const endpoint of this.webhookEndpoints.values()) {
+      if (endpoint.status === 'enabled') targets.add(endpoint.url);
+    }
+    return [...targets];
+  }
+
+  addWebhookTarget(url: string): void {
+    this.configuredWebhookTargets.add(url);
+  }
+
   /**
    * Registers a webhook endpoint. Its URL joins the delivery targets, and the create response
    * carries the emulator's signing secret, which is the secret deliveries are actually signed with.
@@ -501,7 +513,6 @@ export class StripeEmulatorCore implements EmulatorCore {
       status: 'enabled', description: input.description ?? null, metadata: input.metadata ?? {}, created: this.nowUnix(), livemode: false,
     };
     this.webhookEndpoints.set(endpoint.id, endpoint);
-    if (!this.webhookTargets.includes(endpoint.url)) this.webhookTargets.push(endpoint.url);
     return { ...endpoint, secret: this.webhookSecret };
   }
 
@@ -513,20 +524,15 @@ export class StripeEmulatorCore implements EmulatorCore {
 
   updateWebhookEndpoint(id: string, input: { url?: string; enabled_events?: string[]; disabled?: boolean }): StripeWebhookEndpoint {
     const endpoint = this.getWebhookEndpoint(id);
-    if (input.url && input.url !== endpoint.url) {
-      this.webhookTargets = this.webhookTargets.filter((target) => target !== endpoint.url);
-      endpoint.url = input.url;
-      this.webhookTargets.push(input.url);
-    }
+    if (input.url) endpoint.url = input.url;
     if (input.enabled_events) endpoint.enabled_events = input.enabled_events;
     if (input.disabled !== undefined) endpoint.status = input.disabled ? 'disabled' : 'enabled';
     return { ...endpoint };
   }
 
   deleteWebhookEndpoint(id: string): { id: string; object: 'webhook_endpoint'; deleted: true } {
-    const endpoint = this.getWebhookEndpoint(id);
+    this.getWebhookEndpoint(id);
     this.webhookEndpoints.delete(id);
-    this.webhookTargets = this.webhookTargets.filter((target) => target !== endpoint.url);
     return { id, object: 'webhook_endpoint', deleted: true };
   }
 

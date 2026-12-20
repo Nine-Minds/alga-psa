@@ -13,9 +13,7 @@ const test = providerTest.extend<{ payment: PaymentFixture }>({
     const publicURL = process.env.ALGASIM_PUBLIC_STRIPE_URL;
     const callbackBase = process.env.ALGASIM_CALLBACK_BASE_URL;
     if (!publicURL || !callbackBase) throw new Error('Set the public Stripe URL and container-reachable Alga callback base');
-    await emulators.seed('stripe', 'config', { hostedBaseUrl: publicURL,
-      webhookTarget: `${callbackBase}/api/webhooks/stripe/payments`, webhookSecret: 'whsec_algasim',
-    });
+    await emulators.seed('stripe', 'config', { hostedBaseUrl: publicURL, webhookSecret: 'whsec_algasim' });
     const fixture = await createPaymentFixture(database, credentials.email);
     // Configure this disposable tenant through the shipped connection action.
     // A publishable-only DB row used to make the UI look connected while the
@@ -33,6 +31,8 @@ const test = providerTest.extend<{ payment: PaymentFixture }>({
         .where({ tenant: fixture.tenant.tenantId, provider_type: 'stripe' }).first();
       return savedConfig?.configuration?.stripe_account_id;
     }, { timeout: 15_000 }).toBe('acct_algasim');
+    const stripeConfig = await emulators.state<{ webhookTargets: string[] }>('stripe', 'config');
+    expect(stripeConfig.webhookTargets).toEqual([`${callbackBase}/api/webhooks/stripe/payments`]);
     // Portal tests reuse this page, so leave the admin session through the
     // supported portal-switch flow before yielding it to them.
     await page.goto(`/auth/client-portal/signin?tenant=${buildTenantPortalSlug(fixture.tenant.tenantId)}`);

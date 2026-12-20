@@ -47,10 +47,7 @@ export function register(reg: ControlRegistry, core: StripeEmulatorCore): void {
       hostedBaseUrl: z.string().optional(),
     }),
     run: ({ secretKey, accountId, webhookSecret, publishableKey, webhookTarget, hostedBaseUrl }) => {
-      if (webhookTarget !== undefined) {
-        const targets = core.webhookTargets;
-        if (!targets.includes(webhookTarget)) targets.push(webhookTarget);
-      }
+      if (webhookTarget !== undefined) core.addWebhookTarget(webhookTarget);
       return redactedConfig(
         core.configure({
           secretKey,
