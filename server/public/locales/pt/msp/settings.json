@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} dia",
       "invitationValidityOption_other": "{{count}} dias",
       "invitationValidityUpdated_one": "Os novos convites serão válidos durante {{count}} dia",
-      "invitationValidityUpdated_other": "Os novos convites serão válidos durante {{count}} dias"
+      "invitationValidityUpdated_other": "Os novos convites serão válidos durante {{count}} dias",
+      "reportsLabel": "Relatórios",
+      "reportsHelp": "Mostra aos clientes uma seção Relatórios com os relatórios selecionados.",
+      "reportsPermissionHint": "Um perfil do portal também precisa da permissão de cada relatório (Segurança → Permissões, visualização Portal do cliente). Horas e saldo pré-pago também exigem acesso ao faturamento.",
+      "warrantyReportLabel": "Vencimento da garantia",
+      "auditReportLabel": "Auditorias no local",
+      "serviceSummaryLabel": "Resumo de serviço",
+      "serviceSummarySlaLabel": "Incluir níveis de serviço",
+      "serviceSummaryHoursLabel": "Incluir horas e saldo pré-pago",
+      "reportsUpdated": "Configurações de relatórios do portal do cliente atualizadas",
+      "serviceSummaryTierHint": "O relatório de resumo de serviço faz parte do plano {{tierLabel}}. Faça upgrade para oferecê-lo no portal do cliente."
     },
     "branding": {
       "title": "Marca e aparência",
@@ -4216,6 +4226,14 @@
       "fetchRoles": "Não foi possível carregar as funções",
       "fetchRolePermissions": "Não foi possível carregar as permissões da função",
       "savePermissions": "Não foi possível salvar as permissões"
+    },
+    "resources": {
+      "service_summary_report": "Relatório de resumo de serviço"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Ver o relatório Resumo de serviço no portal do cliente"
+      }
     }
   },
   "sla": {

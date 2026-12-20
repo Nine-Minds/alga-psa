@@ -362,7 +362,8 @@
     },
     "audits": "Audyty",
     "submitServiceRequest": "Prześlij zgłoszenie usługi",
-    "editDetails": "Edytuj szczegóły"
+    "editDetails": "Edytuj szczegóły",
+    "serviceSummary": "Podsumowanie usług"
   },
   "clientCommandCenter": {
     "cards": {
@@ -517,7 +518,8 @@
       "open": "otwarte zgłoszenia",
       "overdue": "zaległe",
       "overdueTag": "zaległe",
-      "unassigned": "Nieprzypisane"
+      "unassigned": "Nieprzypisane",
+      "summaryLink": "Podsumowanie usług"
     },
     "sla": {
       "atRisk": "SLA zagrożone",

@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import UsageMetricsTab from './UsageMetricsTab';
 import { formatPortalCalendarDate } from './formatPortalCalendarDate';
 
+// Pool names come from features/billing; tagging them shows they are translated.
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
+  useTranslation: (namespace: string) => ({
     t: (key: string, options?: { defaultValue?: string } & Record<string, string>) => {
+      if (namespace === 'features/billing') return `[${key}]`;
       const text = options?.defaultValue ?? key;
       return text.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? ''));
     },
@@ -40,7 +42,7 @@ vi.mock('@alga-psa/ui/components/PrintButton', () => ({
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data }: any) => <table><tbody>{(Array.isArray(data) ? data : []).map((record: any) => <tr key={record.service_id} />)}</tbody></table>,
 }));
-vi.mock('./BucketUsageHistoryChart', () => ({ default: () => <div>chart</div> }));
+vi.mock('./BucketUsageHistoryChart', () => ({ default: ({ serviceName }: any) => <div data-testid="history-chart">{serviceName}</div> }));
 
 const usageMetrics = [
   { service_id: 's1', service_name: 'Backup storage', unit_of_measure: 'GB', total_quantity: 12.5 },
@@ -184,6 +186,20 @@ describe('UsageMetricsTab export', () => {
       'Support block,2026-01-01,2026-01-31,8.00,10.00,80',
       'Support block,2026-02-01,2026-02-28,5.00,10.00,50',
     ]);
+  });
+
+  it('gives an unnamed catch-all pool one translated name in the chart, print table and CSV', () => {
+    const { container } = renderTab({
+      bucketUsageHistory: [{
+        ...bucketUsageHistory[0], service_name: '', contract_line_name: 'Managed Support', covers_all_services: true,
+      }],
+    });
+    const name = 'Managed Support - [bucket.allServices]';
+
+    expect(screen.getByTestId('history-chart')).toHaveTextContent(name);
+    expect(container.querySelector('.app-print-root')).toHaveTextContent(name);
+    fireEvent.click(screen.getByText('Export CSV'));
+    expect(downloads[0].body).toContain(`${name},2026-01-01`);
   });
 
   it('waits for the rows a new range describes before exporting', () => {

@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { generateKeyBetween } from 'fractional-indexing';
 import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
 import { tenantDb } from '@alga-psa/db';
+import { projectUpdateWithCompletion } from '../../../../lib/projects/projectCompletion';
 import {
   BuiltinAuthorizationKernelProvider,
   BundleAuthorizationKernelProvider,
@@ -1965,7 +1966,7 @@ export function registerProjectActions(): void {
         if (changedFields.length > 0) {
           await tenantScopedTable(tx, 'projects')
             .where('project_id', input.project_id)
-            .update({ ...patch, updated_at: nowIso });
+            .update(await projectUpdateWithCompletion(tx.trx, tx.tenantId, input.project_id, { ...patch, updated_at: nowIso }));
 
           await writeRunAudit(ctx, tx, {
             operation: 'workflow_action:projects.update',

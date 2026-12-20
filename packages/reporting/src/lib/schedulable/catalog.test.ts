@@ -9,7 +9,7 @@ import { findReport, REPORT_CATALOG } from '../../catalog/reportCatalog';
 import { RELATIVE_RANGE_TOKENS } from '../../actions/relativeRange';
 
 /** Hub reports with no delivery runner yet; the hub offers no Schedule button for these. */
-const NOT_YET_SCHEDULABLE = ['sla-breach', 'ar-aging', 'inventory-value', 'warranty-aging'];
+const NOT_YET_SCHEDULABLE = ['client-service-summary', 'sla-breach', 'ar-aging', 'inventory-value', 'warranty-aging'];
 
 describe('schedulable report catalog', () => {
   it('covers every report in the current hub except those without a delivery runner', () => {

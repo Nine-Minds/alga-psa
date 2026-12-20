@@ -14,19 +14,19 @@ function readRepoFile(...segments: string[]): string {
 }
 
 /**
- * The client-portal report permissions are the visibility switch for the two
- * portal reports (warranty expiry, site audit result): the MSP turns a report
+ * The client-portal report permissions are the visibility switch for the
+ * portal reports (warranty expiry, site audit result, service summary): the MSP turns a report
  * on for a portal role, and until it does, the portal shows nothing.
  *
  * That only holds while the catalog grants them to NOBODY. A default grant —
- * client:Admin above all — would publish both reports to every tenant's portal
+ * client:Admin above all — would publish the reports to every tenant's portal
  * admins on deploy, which is exactly the opposite of "off by default". This
  * file is the regression guard: the permissions are defined (so they appear in
  * the Client Portal permissions matrix and can be granted), with no role behind
  * them anywhere, on a fresh install as much as on an upgrade.
  */
 describe('client portal report permissions seed gap', () => {
-  const PORTAL_REPORT_RESOURCES = ['warranty_report', 'audit_report'];
+  const PORTAL_REPORT_RESOURCES = ['warranty_report', 'audit_report', 'service_summary_report'];
 
   const reconcileMigration = readRepoFile(
     'server',

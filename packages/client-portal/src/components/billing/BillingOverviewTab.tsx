@@ -29,6 +29,8 @@ interface BillingOverviewTabProps {
   quotes: IQuoteWithClient[];
   bucketUsage: ClientBucketUsageResult[];
   isBucketUsageLoading: boolean;
+  /** The viewer may not see client-wide usage, so the card is left out. */
+  isUsageRestricted?: boolean;
   isLoading: boolean;
   formatCurrency: (amount: number, currencyCode?: string) => string;
   formatDate: (date: string | { toString(): string } | undefined | null) => string;
@@ -42,6 +44,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   quotes,
   bucketUsage,
   isBucketUsageLoading,
+  isUsageRestricted = false,
   isLoading,
   formatCurrency,
   formatDate,
@@ -254,7 +257,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
         </div>
 
         {/* Enhanced Bucket Usage Visualization - optionally hidden */}
-        {SHOW_USAGE_FEATURES && (
+        {SHOW_USAGE_FEATURES && !isUsageRestricted && (
         <Card id="bucket-usage-card" className="p-6">
           <h3 className="text-lg font-semibold mb-4">{t('bucket.usage')}</h3>
           {isBucketUsageLoading || isLoading ? (

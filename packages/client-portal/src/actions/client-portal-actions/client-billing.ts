@@ -3,8 +3,8 @@
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal billing actions intentionally compose billing feature APIs for end-user self-service flows. */
 
 import { recordQuoteLifecycleTransition } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
-import { getConnection, createTenantKnex, withTransaction, tenantDb, resolveEffectiveTimeZone } from '@alga-psa/db';
-import { enqueueImmediateJob, toCalendarDateString, toCalendarDateStringInTimeZone } from '@alga-psa/core';
+import { getConnection, createTenantKnex, withTransaction, tenantDb, resolveTenantToday } from '@alga-psa/db';
+import { enqueueImmediateJob, toCalendarDateString } from '@alga-psa/core';
 import { buildDocumentFileName } from '@alga-psa/core/fileNames';
 import { Knex } from 'knex';
 import {
@@ -33,6 +33,7 @@ import { withAuth } from '@alga-psa/auth';
 import { buildInvoiceEmailJobPayload } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { isClientUserType, JobStatus } from '@alga-psa/types';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
+import { queryClientHourBlockBalances } from '@alga-psa/shared/billingClients/hourBlockReadQueries';
 import { blockOwnerAtDate, computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
 import { getAvailableCredit } from '@alga-psa/billing/lib/creditBalance';
 import {
@@ -48,6 +49,7 @@ import {
   getClientIdFromPortalUser as getClientIdFromUser,
   hasClientBillingReadPermission as hasBillingPermission,
 } from './clientBillingPermissions';
+import { getPermittedBillingProfileIds } from './clientBillingProfileAccess';
 import { selectJobArtifactFileId } from './jobArtifact';
 
 export type ClientBillingActionError =
@@ -1169,6 +1171,11 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
         return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
       }
 
+      if (!(await hasBillingPermission(trx, user, tenant)) ||
+          (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
+        return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
+      }
+
       const currentDate = new Date().toISOString().slice(0, 10);
       const scopedDb = tenantDb(trx, tenant);
 
@@ -1421,41 +1428,16 @@ export const getClientHourBlocks = withAuth(async (user, { tenant }): Promise<Cl
       }
 
       const hasAccess = await hasBillingPermission(trx, user, tenant);
-      if (!hasAccess) {
+      if (!hasAccess || (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
-      const db = tenantDb(trx, tenant);
       // "Today" for the expiring-soon badge is the TENANT's calendar date (same
       // invariant as auto-expiration / the burn engine): the badge must be
       // worker-independent, so a UTC server cannot shift a Berlin tenant's
-      // "expires in N days". resolveEffectiveTimeZone falls back to UTC.
-      const timeZone = await resolveEffectiveTimeZone(trx, tenant);
-      const today = toCalendarDateStringInTimeZone(new Date(), timeZone);
-      const query = db.table('hour_blocks as hb');
-      db.tenantJoin(query, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
-      query.leftJoin('contract_lines as cl', function () {
-        this.on('cl.tenant', '=', 'hb.tenant')
-          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, today, 'contract_line_id'));
-      });
-      db.tenantJoin(query, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
-      const rows = await query
-        .where({ 'hb.client_id': clientId, 'hb.status': 'active' })
-        .where('hb.remaining_minutes', '>', 0)
-        .select(
-          'hb.block_id',
-          'hb.total_minutes',
-          'hb.remaining_minutes',
-          'hb.expiration_date',
-          'hb.valid_from',
-          'hb.hourly_rate',
-          'hb.status',
-          'hb.currency_code',
-          { service_name: 'sc.service_name' },
-          { contract_name: 'ct.contract_name' },
-        )
-        .orderBy('hb.purchased_at', 'asc')
-        .orderBy('hb.created_at', 'asc');
+      // "expires in N days". The report and bucket card share this resolution.
+      const today = (await resolveTenantToday(trx, tenant)).toString();
+      const rows = await queryClientHourBlockBalances(trx, tenant, clientId, today);
 
       return rows.map((row: Record<string, unknown>) => {
         const remaining = Number(row.remaining_minutes ?? 0);
@@ -1477,7 +1459,7 @@ export const getClientHourBlocks = withAuth(async (user, { tenant }): Promise<Cl
         }
         return {
           block_id: String(row.block_id),
-          service_name: (row.service_name as string) ?? 'Prepaid hours',
+          service_name: (row.service_name as string) ?? '',
           total_minutes: total,
           remaining_minutes: remaining,
           hours_remaining: Math.round((remaining / 60) * 10) / 10,
@@ -1521,7 +1503,7 @@ export const getClientHourBlockBurnHistory = withAuth(async (user, { tenant }): 
       }
 
       const hasAccess = await hasBillingPermission(trx, user, tenant);
-      if (!hasAccess) {
+      if (!hasAccess || (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
