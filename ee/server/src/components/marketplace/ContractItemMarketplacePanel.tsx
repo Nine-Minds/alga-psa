@@ -794,9 +794,9 @@ export default function ContractItemMarketplacePanel({
 
         {preview && (
           <div id={`contract-marketplace-preview-result-${idScope}`} className="space-y-3 pt-2">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {/* Quantity Impact Card */}
-              <div className="space-y-2 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-xs">
+              <div className="min-w-0 space-y-2 overflow-hidden rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[rgb(var(--color-text-900))]">
                     {t('marketplaceBinding.previewSection.quantityHeading', {
@@ -844,15 +844,17 @@ export default function ContractItemMarketplacePanel({
                       )}
                     </div>
                     {preview.reconciliation.holdDecision.isHeld && (
-                      <Alert variant="warning" className="mt-2">
-                        <AlertDescription className="space-y-1 text-xs">
+                      <Alert variant="warning" className="mt-2 min-w-0 overflow-hidden">
+                        <AlertDescription className="min-w-0 space-y-1 break-words text-xs">
                           <div className="flex items-center gap-1 font-medium">
-                            <AlertTriangle className="h-3.5 w-3.5" />
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                             <span>Billing hold active for this item</span>
                           </div>
-                          <ul className="list-disc pl-4">
+                          <ul className="list-disc space-y-0.5 pl-4">
                             {preview.reconciliation.holdDecision.holdReasons.map((r, i) => (
-                              <li key={`${r.code}-${i}`}>{r.message}</li>
+                              <li key={`${r.code}-${i}`} className="break-words [overflow-wrap:anywhere]">
+                                {r.message}
+                              </li>
                             ))}
                           </ul>
                           {preview.reconciliation.lastGoodEvidence.quantity && (
@@ -898,7 +900,7 @@ export default function ContractItemMarketplacePanel({
               </div>
 
               {/* Price Impact Card */}
-              <div className="space-y-2 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-xs">
+              <div className="min-w-0 space-y-2 overflow-hidden rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[rgb(var(--color-text-900))]">
                     {t('marketplaceBinding.previewSection.pricingHeading', {
@@ -952,7 +954,7 @@ export default function ContractItemMarketplacePanel({
                     </strong>
                   </div>
                   {preview.pricingPreview.evaluation && (
-                    <div className="text-[rgb(var(--color-text-600))]">
+                    <div className="break-words text-[rgb(var(--color-text-600))]">
                       Precedence: {preview.pricingPreview.evaluation.precedenceSource}
                       {preview.pricingPreview.evaluation.costBasis && (
                         <>

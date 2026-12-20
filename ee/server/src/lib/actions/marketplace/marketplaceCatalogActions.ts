@@ -892,6 +892,18 @@ function buildCatalogScheduleContext(effectiveDate?: string): RepricingScheduleC
   };
 }
 
+function resolveCatalogPricingAsOf(
+  schedule: RepricingScheduleContext,
+  explicitAsOf?: string
+): string {
+  if (explicitAsOf) return explicitAsOf;
+  const boundary = schedule.earliestEligibleBoundary;
+  if (boundary && boundary > todayCalendarDate()) {
+    return `${boundary}T00:00:00.000Z`;
+  }
+  return new Date().toISOString();
+}
+
 export const previewProductCatalogPricingAction = withAuth(
   async (
     user,
@@ -906,13 +918,14 @@ export const previewProductCatalogPricingAction = withAuth(
 
     try {
       const { knex } = await createTenantKnex(tenant);
+      const schedule = buildCatalogScheduleContext(input.effectiveDate);
       return await previewCatalogPricingPublication(knex, tenant, {
         serviceId: input.serviceId,
-        asOf: input.asOf ?? new Date().toISOString(),
+        asOf: resolveCatalogPricingAsOf(schedule, input.asOf),
         supplierOfferId: input.supplierOfferId ?? null,
         costAuthorityOverride: input.costAuthorityOverride ?? null,
         targetCurrencyCode: input.targetCurrencyCode ?? null,
-        schedule: buildCatalogScheduleContext(input.effectiveDate),
+        schedule,
       });
     } catch (error) {
       return handleMarketplaceError(error, 'Failed to preview catalogue price publication.');
@@ -934,13 +947,14 @@ export const applyProductCatalogPricingAction = withAuth(
 
     try {
       const { knex } = await createTenantKnex(tenant);
+      const schedule = buildCatalogScheduleContext(input.effectiveDate);
       return await applyCatalogPricingPublication(knex, tenant, {
         serviceId: input.serviceId,
-        asOf: input.asOf ?? new Date().toISOString(),
+        asOf: resolveCatalogPricingAsOf(schedule, input.asOf),
         supplierOfferId: input.supplierOfferId ?? null,
         costAuthorityOverride: input.costAuthorityOverride ?? null,
         targetCurrencyCode: input.targetCurrencyCode ?? null,
-        schedule: buildCatalogScheduleContext(input.effectiveDate),
+        schedule,
         expectedPreviewToken: input.expectedPreviewToken ?? null,
         authorization: {
           mode: 'manual_authorized',
