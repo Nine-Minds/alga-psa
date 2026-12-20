@@ -34,6 +34,9 @@ vi.mock('@/lib/api/controllers/authorizationKernel', () => ({
 }));
 vi.mock('@/lib/api/middleware/apiContextPermission', () => ({ hasApiContextPermission: mocks.permission }));
 vi.mock('@/lib/webhooks/transport', () => ({ sendWithValidatedRedirects: mocks.send }));
+import {
+  issueRefreshToken, revokeByRefreshToken, revokeGrant, rotateRefreshToken, upsertGrant,
+} from '../../lib/mcp/oauth/grants';
 import { handleEventRpc } from '../../lib/mcp/events/rpc';
 import { catalog } from '../../lib/mcp/events/protocol';
 import { enqueue, drain } from '../../lib/mcp/events/worker';
@@ -88,6 +91,7 @@ describe('MCP event subscriptions and delivery on PostgreSQL', () => {
     await db('users').insert({ tenant, user_id: userId, user_type: 'internal' });
     await db('agents').del();
     await db('api_keys').del();
+    await db('mcp_oauth_refresh_tokens').del();
     await db('mcp_oauth_grants').del();
     await db('mcp_oauth_grants').insert({ tenant, user_id: userId, grant_id: grantId, client_id: 'test-client' });
     await db('comments').update({ author_type: 'contact', is_internal: false });
@@ -110,10 +114,44 @@ describe('MCP event subscriptions and delivery on PostgreSQL', () => {
     }
   });
 
+  it('can run the migration again without losing subscriptions or queued deliveries', async () => {
+    await subscribe();
+    await enqueue(event());
+    await migration.up(db);
+    expect(await db('mcp_event_subscriptions')).toHaveLength(1);
+    expect(await db('mcp_event_deliveries')).toHaveLength(1);
+  });
+
+  it.each(['revocation', 'replay'])('cleans up after refresh token %s even after re-consent', async reason => {
+    const token = await issueRefreshToken(grantId, tenant);
+    await subscribe();
+    await enqueue(event());
+    if (reason === 'replay') {
+      await rotateRefreshToken(token);
+      await expect(rotateRefreshToken(token)).rejects.toMatchObject({ code: 'invalid_grant' });
+    } else {
+      await revokeByRefreshToken(token);
+    }
+    expect((await rpc('events/list')).error.code).toBe(-32003);
+    await upsertGrant({ tenant, userId, clientId: 'test-client' });
+    expect(await db('mcp_event_subscriptions')).toHaveLength(0);
+    expect(await db('mcp_event_deliveries')).toHaveLength(0);
+  });
+
+  it('preserves other connections on disconnect', async () => {
+    await subscribe();
+    const other = await upsertGrant({ tenant, userId, clientId: 'other' });
+    await handleEventRpc({ ...owner, connectionId: other }, { id: 2, method: 'events/subscribe', params });
+    await enqueue(event());
+    expect(await revokeGrant({ tenant, userId, grantId })).toBe(1);
+    expect(await db('mcp_event_subscriptions').select('connection_id')).toEqual([{ connection_id: other }]);
+    expect(await db('mcp_event_deliveries')).toHaveLength(1);
+  });
+
   it('removes callbacks and queued deliveries when the grant is revoked', async () => {
     await subscribe();
     await enqueue(event());
-    await db('mcp_oauth_grants').where({ grant_id: grantId }).update({ revoked_at: new Date() });
+    expect(await revokeGrant({ tenant, userId, grantId })).toBe(1);
     expect(await db('mcp_event_subscriptions')).toHaveLength(0);
     expect(await db('mcp_event_deliveries')).toHaveLength(0);
     expect((await rpc('events/list')).error.code).toBe(-32003);
@@ -204,7 +242,7 @@ describe('MCP event subscriptions and delivery on PostgreSQL', () => {
     const id = await subscribe();
     await enqueue(event());
     if (reason === 'pause') await manageSubscription(tenant, userId, id, 'pause');
-    if (reason === 'revoke') await db('mcp_oauth_grants').update({ revoked_at: new Date() });
+    if (reason === 'revoke') await revokeGrant({ tenant, userId, grantId });
     if (reason === 'expire') await db('mcp_event_subscriptions').update({ expires_at: new Date(0) });
     if (reason === 'move') await db('tickets').update({ board_id: randomUUID() });
     if (reason === 'internal') await db('comments').update({ is_internal: true });
@@ -250,7 +288,7 @@ describe('MCP event subscriptions and delivery on PostgreSQL', () => {
     await enqueue(event());
     if (kind === 'agent') await db('agents').update({ active: false });
     if (kind === 'api_key') await db('api_keys').update({ expires_at: new Date(0) });
-    if (kind === 'oauth') await db('mcp_oauth_grants').update({ revoked_at: new Date() });
+    if (kind === 'oauth') await revokeGrant({ tenant, userId, grantId });
     await drain(db);
     expect(mocks.send).toHaveBeenCalledTimes(2);
     expect(await handleEventRpc(identity, request)).toHaveProperty('error.code', -32003);

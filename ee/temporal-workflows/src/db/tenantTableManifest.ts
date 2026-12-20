@@ -42,5 +42,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'marketplace_external_identities', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_sources', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_connections', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'mcp_event_deliveries', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'local' },
+  { table: 'mcp_event_subscriptions', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'local' },
   ...SHARED_TENANT_TABLE_MANIFEST,
 ];

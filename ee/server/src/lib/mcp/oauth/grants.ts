@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { Knex } from 'knex';
 import { getConnection } from '@/lib/db/db';
 import { AUTH_CODE_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from './tokens';
 
@@ -138,7 +139,7 @@ export async function consumeAuthCode(params: {
 
   // Replay of a consumed code → revoke the grant defensively.
   if (row.consumed_at) {
-    await revokeGrantById(knex, row.grant_id);
+    await knex.transaction(trx => revokeGrantById(trx, row.tenant, row.grant_id));
     throw new OAuthGrantError('invalid_grant', 'Authorization code already used.');
   }
   if (new Date(row.expires_at).getTime() < Date.now()) {
@@ -188,7 +189,7 @@ export async function rotateRefreshToken(refreshToken: string): Promise<{ grant:
       .first();
     if (!row) throw new OAuthGrantError('invalid_grant', 'Unknown refresh token.');
     if (row.consumed_at) {
-      await revokeGrantById(trx, row.grant_id);
+      await revokeGrantById(trx, row.tenant, row.grant_id);
       return { kind: 'replay' as const };
     }
     if (new Date(row.expires_at).getTime() < Date.now()) {
@@ -205,7 +206,7 @@ export async function rotateRefreshToken(refreshToken: string): Promise<{ grant:
       .whereNull('consumed_at')
       .update({ consumed_at: trx.fn.now(), rotated_to: sha256(next) });
     if (claimed !== 1) {
-      await revokeGrantById(trx, row.grant_id);
+      await revokeGrantById(trx, row.tenant, row.grant_id);
       return { kind: 'replay' as const };
     }
 
@@ -238,17 +239,21 @@ export async function rotateRefreshToken(refreshToken: string): Promise<{ grant:
   return { grant: outcome.grant, refreshToken: outcome.refreshToken };
 }
 
-async function revokeGrantById(knex: Awaited<ReturnType<typeof getConnection>>, grantId: string): Promise<void> {
-  await knex('mcp_oauth_grants').where({ grant_id: grantId }).update({ revoked_at: knex.fn.now() });
-  await knex('mcp_oauth_refresh_tokens').where({ grant_id: grantId }).del();
-  await knex('mcp_oauth_auth_codes').where({ grant_id: grantId }).whereNull('consumed_at').del();
+// Lock the grant before removing subscriptions, matching the subscription writer.
+// Re-consent may reuse this grant ID and must never resume the old callbacks.
+async function revokeGrantById(trx: Knex.Transaction, tenant: string, grantId: string): Promise<void> {
+  const grant = { tenant, grant_id: grantId };
+  await trx('mcp_oauth_grants').where(grant).update({ revoked_at: trx.fn.now() });
+  await trx('mcp_event_subscriptions').where({ tenant, owner_kind: 'oauth', connection_id: grantId }).del();
+  await trx('mcp_oauth_refresh_tokens').where(grant).del();
+  await trx('mcp_oauth_auth_codes').where(grant).whereNull('consumed_at').del();
 }
 
 /** RFC 7009: revoke the grant behind a presented refresh token (idempotent). */
 export async function revokeByRefreshToken(refreshToken: string): Promise<void> {
   const knex = await getConnection(null);
   const row = await knex('mcp_oauth_refresh_tokens').where({ token_hash: sha256(refreshToken) }).first();
-  if (row) await revokeGrantById(knex, row.grant_id);
+  if (row) await knex.transaction(trx => revokeGrantById(trx, row.tenant, row.grant_id));
 }
 
 /** Revoke a grant the caller owns (RFC 7009 / disconnect). Tenant+user scoped. */
@@ -258,6 +263,8 @@ export async function revokeGrant(params: { tenant: string; userId: string; gran
   if (params.grantId) q.andWhere({ grant_id: params.grantId });
   if (params.clientId) q.andWhere({ client_id: params.clientId });
   const grants = await q.select('grant_id');
-  for (const g of grants) await revokeGrantById(knex, g.grant_id);
+  await knex.transaction(async trx => {
+    for (const g of grants) await revokeGrantById(trx, params.tenant, g.grant_id);
+  });
   return grants.length;
 }

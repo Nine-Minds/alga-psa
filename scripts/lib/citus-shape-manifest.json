@@ -428,6 +428,8 @@
     "marketplace_supplier_offers": "distributed",
     "marketplace_workflow_occurrences": "distributed",
     "mcp_agent_audit": "local",
+    "mcp_event_deliveries": "local",
+    "mcp_event_subscriptions": "local",
     "mcp_oauth_auth_codes": "local",
     "mcp_oauth_clients": "local",
     "mcp_oauth_grants": "local",
