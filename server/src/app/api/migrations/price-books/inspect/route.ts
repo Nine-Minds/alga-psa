@@ -10,7 +10,7 @@ import { featureFlags } from '@alga-psa/core/server';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
-import { MARKETPLACE_CORE_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
 
 export const runtime = 'nodejs';
@@ -25,11 +25,11 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user?.tenant || !(await hasPermission(user, 'import_export', 'manage'))) return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
   const flagContext = { userId: user.user_id, tenantId: user.tenant };
-  const [priceBookEnabled, marketplaceCoreEnabled] = await Promise.all([
+  const [priceBookEnabled, marketplaceSubscriptionsEnabled] = await Promise.all([
     featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, flagContext),
-    featureFlags.isEnabled(MARKETPLACE_CORE_FEATURE_FLAG, flagContext),
+    featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, flagContext),
   ]);
-  if (!priceBookEnabled && !marketplaceCoreEnabled) {
+  if (!priceBookEnabled && !marketplaceSubscriptionsEnabled) {
     return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
   }
   if (!(await hasPermission(user, 'billing', 'read'))) return NextResponse.json({ error: 'PRICE_BOOK_PERMISSION_DENIED' }, { status: 403 });
@@ -48,12 +48,12 @@ export async function POST(request: Request) {
       const { inspectSpreadsheet } = await import('@alga-psa/migration-connectors/csv');
       const inspection = await inspectSpreadsheet(inputPath, {
         sampleRows: 5,
-        includeMarketplace: marketplaceCoreEnabled,
+        includeMarketplace: marketplaceSubscriptionsEnabled,
       });
       return NextResponse.json(
         {
           ...inspection,
-          ...(marketplaceCoreEnabled ? { marketplaceEnabled: true } : {}),
+          ...(marketplaceSubscriptionsEnabled ? { marketplaceEnabled: true } : {}),
         },
         { status: 200 }
       );

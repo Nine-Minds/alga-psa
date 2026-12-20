@@ -5,7 +5,7 @@ import { resolveCapabilityBootstrap } from '@/lib/capability/bootstrap';
 import {
   ALGA_PAY_FEATURE_FLAG,
   ASSET_CHECKOUT_FEATURE_FLAG,
-  MARKETPLACE_CORE_FEATURE_FLAG,
+  MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG,
   resolveRootFeatureFlagBootstrap,
 } from './rootFeatureFlagBootstrap';
 
@@ -49,11 +49,11 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
       ...capabilityOnly,
       [ASSET_CHECKOUT_FEATURE_FLAG]: false,
       [ALGA_PAY_FEATURE_FLAG]: false,
-      [MARKETPLACE_CORE_FEATURE_FLAG]: false,
+      [MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG]: false,
     });
     expect(checker).toHaveBeenCalledWith(ASSET_CHECKOUT_FEATURE_FLAG, { tenantId: TENANT_A });
     expect(checker).toHaveBeenCalledWith(ALGA_PAY_FEATURE_FLAG, { tenantId: TENANT_A });
-    expect(checker).toHaveBeenCalledWith(MARKETPLACE_CORE_FEATURE_FLAG, { tenantId: TENANT_A });
+    expect(checker).toHaveBeenCalledWith(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { tenantId: TENANT_A });
   });
 
   it('omits asset-checkout and alga-pay when flag evaluation is unavailable so the browser falls back to default-off', async () => {
@@ -71,7 +71,7 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
     });
     expect(Object.prototype.hasOwnProperty.call(combined, ASSET_CHECKOUT_FEATURE_FLAG)).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(combined, ALGA_PAY_FEATURE_FLAG)).toBe(false);
-    expect(Object.prototype.hasOwnProperty.call(combined, MARKETPLACE_CORE_FEATURE_FLAG)).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(combined, MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG)).toBe(false);
   });
 
   it('respects FEATURE_FLAG_TENANTS__ASSET_CHECKOUT without altering resolveCapabilityBootstrap', async () => {
@@ -138,8 +138,8 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
     expect(checker).not.toHaveBeenCalledWith(ALGA_PAY_FEATURE_FLAG, expect.anything());
   });
 
-  it('respects FEATURE_FLAG_TENANTS__MARKETPLACE_CORE without altering resolveCapabilityBootstrap', async () => {
-    vi.stubEnv('FEATURE_FLAG_TENANTS__MARKETPLACE_CORE', TENANT_A);
+  it('respects FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS without altering resolveCapabilityBootstrap', async () => {
+    vi.stubEnv('FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS', TENANT_A);
     checker.mockResolvedValue({ status: 'evaluated', enabled: false });
     registerFeatureFlagChecker(checker);
 
@@ -152,14 +152,14 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
       'capability:ticket-conversations:admit': false,
       [ASSET_CHECKOUT_FEATURE_FLAG]: false,
       [ALGA_PAY_FEATURE_FLAG]: false,
-      [MARKETPLACE_CORE_FEATURE_FLAG]: true,
+      [MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG]: true,
     });
 
     expect(await resolveRootFeatureFlagBootstrap(TENANT_B)).toMatchObject({
-      [MARKETPLACE_CORE_FEATURE_FLAG]: false,
+      [MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG]: false,
     });
 
-    expect(checker).not.toHaveBeenCalledWith(MARKETPLACE_CORE_FEATURE_FLAG, expect.anything());
+    expect(checker).not.toHaveBeenCalledWith(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, expect.anything());
   });
 
   it('bootstraps nothing for anonymous requests (tenantId = null)', async () => {

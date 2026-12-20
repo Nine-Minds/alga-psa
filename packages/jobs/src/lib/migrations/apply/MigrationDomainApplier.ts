@@ -24,7 +24,7 @@ import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly'
 import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
-import { MARKETPLACE_CORE_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { featureFlags } from '@alga-psa/core/server';
 import { applyEnterpriseMarketplaceSpreadsheetRows } from './enterpriseMarketplaceSpreadsheetBridge';
 import { MIGRATION_CREATE_RESOURCES } from '../applyPermissions';
@@ -96,7 +96,7 @@ export class MigrationDomainApplier {
         checkCatalog &&
         requiresPriceBookAccess &&
         !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant })) &&
-        !(await featureFlags.isEnabled(MARKETPLACE_CORE_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))
+        !(await featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))
       ) {
         throw new Error('Price books are not enabled for this account.');
       }
@@ -234,7 +234,7 @@ export class MigrationDomainApplier {
         if (
           context.configuration.marketplaceSpreadsheet &&
           context.configuration.marketplaceSpreadsheet.rows.some((r) => r.wholesaleCost !== null) &&
-          (await featureFlags.isEnabled(MARKETPLACE_CORE_FEATURE_FLAG, { userId: context.actorUserId, tenantId: this.tenant }))
+          (await featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { userId: context.actorUserId, tenantId: this.tenant }))
         ) {
           await applyEnterpriseMarketplaceSpreadsheetRows(
             trx,
@@ -265,7 +265,7 @@ export class MigrationDomainApplier {
       await publishStagedPriceBookRates(trx, this.tenant, migrationJobId, priceBook.priceBookId);
       if (
         context.configuration.marketplaceSpreadsheet &&
-        (await featureFlags.isEnabled(MARKETPLACE_CORE_FEATURE_FLAG, { userId: context.actorUserId, tenantId: this.tenant }))
+        (await featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { userId: context.actorUserId, tenantId: this.tenant }))
       ) {
         await applyEnterpriseMarketplaceSpreadsheetRows(
           trx,

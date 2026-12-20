@@ -448,7 +448,7 @@ Keys are matched whole: `co-managed-seat:off` closes the seat shape for every te
 and leaves `co-managed` as it was, and `co-managed:off` does not close `co-managed-seat`. `NEXT_PUBLIC_FORCE_CAPABILITIES` is a dev/CI fallback for the browser only when
 the bootstrap key is absent, and is ignored in production builds.
 
-### 16. `marketplace-core`
+### 16. `marketplace-subscriptions`
 Controls access to the Enterprise Marketplace and Subscription Core billing-admin UI surfaces (off by default).
 
 **Affected Areas:**
@@ -465,7 +465,7 @@ Controls access to the Enterprise Marketplace and Subscription Core billing-admi
 **Behavior:**
 - **When disabled (default):** Existing product catalog, Price Book CSV import, Client Detail, and Contract Detail/Lines screens render and behave identically to before without marketplace panels, tabs, or extra spreadsheet columns.
 - **When enabled (Pro/Enterprise edition only):** Billing admins gain access to the marketplace configuration, extended spreadsheet import, client allocations, and contract-item preview/apply surfaces subject to RBAC and client-scope permissions. Community Edition builds keep all marketplace surfaces inert regardless of flag state.
-- **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_CORE=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-core:true` / `DISABLE_FEATURE_FLAGS=true`.
+- **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-subscriptions:true` / `DISABLE_FEATURE_FLAGS=true`.
 
 ## Implementation Details
 

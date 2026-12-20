@@ -21,7 +21,7 @@ import CostRatesSettings from './CostRatesSettings';
 import QuoteSettings from './QuoteSettings';
 import DefaultPaymentTermsSettings from './DefaultPaymentTermsSettings';
 import { PRICE_BOOK_FEATURE_FLAG } from '../../../lib/catalog/priceBookFlag';
-import { MARKETPLACE_CORE_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
 import { DefaultBillingSettingsProvider } from './DefaultBillingSettingsProvider';
 
 const MarketplacePricingPoliciesPanel = dynamic(
@@ -145,15 +145,15 @@ interface BillingSettingsProps {
 const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
   const { t } = useTranslation('msp/billing-settings');
   const priceBooksFlag = useFeatureFlag(PRICE_BOOK_FEATURE_FLAG);
-  const marketplaceCoreFlag = useFeatureFlag(MARKETPLACE_CORE_FEATURE_FLAG, { defaultValue: false });
-  const marketplaceCoreEnabled =
-    typeof marketplaceCoreFlag === 'boolean'
-      ? marketplaceCoreFlag
-      : !marketplaceCoreFlag?.loading && !marketplaceCoreFlag?.error && Boolean(marketplaceCoreFlag?.enabled);
+  const marketplaceSubscriptionsFlag = useFeatureFlag(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { defaultValue: false });
+  const marketplaceSubscriptionsEnabled =
+    typeof marketplaceSubscriptionsFlag === 'boolean'
+      ? marketplaceSubscriptionsFlag
+      : !marketplaceSubscriptionsFlag?.loading && !marketplaceSubscriptionsFlag?.error && Boolean(marketplaceSubscriptionsFlag?.enabled);
   const priceBooksEnabled =
     Boolean(priceBooksTab) &&
     ((typeof priceBooksFlag === 'boolean' ? priceBooksFlag : Boolean(priceBooksFlag?.enabled)) ||
-      marketplaceCoreEnabled);
+      marketplaceSubscriptionsEnabled);
   const searchParams = useSearchParams();
   const sectionParam = searchParams?.get('section');
 
@@ -161,9 +161,9 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
     () => [
       ...BASE_BILLING_SECTION_IDS,
       ...(priceBooksEnabled ? ['price-books'] : []),
-      ...(marketplaceCoreEnabled ? ['pricing-policies'] : []),
+      ...(marketplaceSubscriptionsEnabled ? ['pricing-policies'] : []),
     ],
-    [priceBooksEnabled, marketplaceCoreEnabled]
+    [priceBooksEnabled, marketplaceSubscriptionsEnabled]
   );
 
   // Determine initial active tab based on URL parameter and currently enabled flags
@@ -419,7 +419,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
           content: priceBooksTab,
         }]
       : []),
-    ...(marketplaceCoreEnabled
+    ...(marketplaceSubscriptionsEnabled
       ? [{
           id: 'pricing-policies',
           label: t('tabs.pricingPolicies', { defaultValue: 'Pricing policies' }),

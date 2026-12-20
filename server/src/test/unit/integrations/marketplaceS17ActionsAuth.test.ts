@@ -105,7 +105,7 @@ describe('S17 EE server actions RBAC permission & feature-flag enforcement', () 
     mockCreateTenantKnex.mockRejectedValue(new Error('DB must not be opened when unauthorized'));
   });
 
-  it('denies callers when marketplace-core feature flag is disabled', async () => {
+  it('denies callers when marketplace-subscriptions feature flag is disabled', async () => {
     mockFlagIsEnabled.mockResolvedValue(false);
     mockHasPermission.mockResolvedValue(true);
 

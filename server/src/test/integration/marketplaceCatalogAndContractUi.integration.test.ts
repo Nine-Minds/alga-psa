@@ -58,7 +58,7 @@ import { getSecret } from '../../lib/utils/getSecret';
  *  4. Client-scoped shared-pool allocation reads (no cross-client leak, no residual attribution).
  *  5. Idempotent double-apply asserting zero duplicates and exact equality
  *     between previewed and persisted catalogue & contract prices.
- *  6. Manual dated cost attribution, fixed-rate immunity, and default-off `marketplace-core` flag.
+ *  6. Manual dated cost attribution, fixed-rate immunity, and default-off `marketplace-subscriptions` flag.
  */
 
 if (!process.env.CI && !process.env.TEST_DB_PORT) {
@@ -781,15 +781,15 @@ describeDb('Slice S17 — Marketplace Catalog, Spreadsheet Import, Client Alloca
     expect(pubs).toHaveLength(1);
   });
 
-  it('supports attributed manual dated costs, fixed-rate independence, and defaults marketplace-core flag off', async () => {
+  it('supports attributed manual dated costs, fixed-rate independence, and defaults marketplace-subscriptions flag off', async () => {
     const tenantId = await createTenant(db, 'S17 Manual Cost MSP');
     const actorUserId = randomUUID();
     const { vendorId, product } = await seedTenantEnvironment(db, tenantId, 'EUR');
 
     // Flag defaults to false when untargeted
-    featureFlags.clearOverride('marketplace-core');
+    featureFlags.clearOverride('marketplace-subscriptions');
     featureFlags.clearCache();
-    expect(await featureFlags.isEnabled('marketplace-core', { tenantId })).toBe(false);
+    expect(await featureFlags.isEnabled('marketplace-subscriptions', { tenantId })).toBe(false);
 
     // Flag-off CSV inference keeps legacy mapping untouched
     const legacyCsv = path.join(tempCsvDir, 'legacy-check.csv');

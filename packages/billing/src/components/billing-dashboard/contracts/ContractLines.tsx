@@ -128,8 +128,8 @@ interface ContractLinesProps {
    * and pricing overrides never mutate a shared template across clients.
    */
   clientContractId?: string | null;
-  /** Enabled when `marketplace-core` feature flag is active (off by default). */
-  marketplaceCoreEnabled?: boolean;
+  /** Enabled when `marketplace-subscriptions` feature flag is active (off by default). */
+  marketplaceSubscriptionsEnabled?: boolean;
   /**
    * The contract's start date (`YYYY-MM-DD`) for the client this tab is scoped to.
    * With `clientId`, lets Fixed lines say when their first partial period will invoice.
@@ -243,7 +243,7 @@ const hourlyServiceMinutes = (
 
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
-const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null, clientContractId = null, marketplaceCoreEnabled = false, startDate = null, onContractLinesChanged, isReadOnly = false, focusContractLineId = null, editIntentLineId = null, onEditIntentConsumed }) => {
+const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null, clientContractId = null, marketplaceSubscriptionsEnabled = false, startDate = null, onContractLinesChanged, isReadOnly = false, focusContractLineId = null, editIntentLineId = null, onEditIntentConsumed }) => {
   // One schedule fetch for the whole tab; every Fixed row's first-invoice hint reads it.
   // Always loaded (not just for the first-invoice hint): a client-cadence line
   // bills once per CLIENT billing period, so the cycle is what its Frequency
@@ -2675,7 +2675,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                         </details>
                                       )}
 
-                                      {marketplaceCoreEnabled && clientContractId && (
+                                      {marketplaceSubscriptionsEnabled && clientContractId && (
                                         <details className="pt-2">
                                           <summary className="cursor-pointer text-sm font-medium text-[rgb(var(--color-primary-700))]">
                                             {t('contractLines.marketplaceBinding.openPanel', {

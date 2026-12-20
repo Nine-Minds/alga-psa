@@ -299,7 +299,7 @@ export const PRICE_BOOK_TARGETS = [
 ] as const;
 
 /**
- * Extended targets enabled when the `marketplace-core` feature flag is active:
+ * Extended targets enabled when the `marketplace-subscriptions` feature flag is active:
  * separates distributor wholesale/buy costs, suggested retail (MSRP reference
  * only, never published as MSP sell price), and supplier offer identity/terms.
  */

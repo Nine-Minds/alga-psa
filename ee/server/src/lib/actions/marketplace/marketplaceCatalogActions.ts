@@ -4,7 +4,7 @@ import type { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
-import { MARKETPLACE_CORE_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import {
   actionError,
@@ -59,7 +59,7 @@ async function authorizeMarketplace(
   tenant: string,
   requirements: Array<[string, string]>
 ): Promise<MarketplaceActionError | null> {
-  const enabled = await featureFlags.isEnabled(MARKETPLACE_CORE_FEATURE_FLAG, {
+  const enabled = await featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, {
     userId: user.user_id,
     tenantId: tenant,
   });

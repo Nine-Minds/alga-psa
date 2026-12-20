@@ -252,7 +252,7 @@ export interface ClientCrossFeatureCallbacks {
   renderClientCoManagedIntegration?: RenderClientCoManagedIntegration;
   /**
    * Optional: Enterprise marketplace attributed subscriptions & shared-pool
-   * allocations panel (`marketplace-core` flag, Pro/EE only). Absent in CE/AlgaDesk.
+   * allocations panel (`marketplace-subscriptions` flag, Pro/EE only). Absent in CE/AlgaDesk.
    */
   renderClientMarketplaceAllocations?: (props: { clientId: string }) => ReactNode;
 }

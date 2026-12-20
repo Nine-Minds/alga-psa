@@ -309,11 +309,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   // Field messages live under common:clients.validation.*, not this page's namespace.
   const { t: tValidation } = useTranslation('common');
   const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration, renderClientMarketplaceAllocations } = useClientCrossFeature();
-  const marketplaceCoreFlag = useFeatureFlag('marketplace-core', { defaultValue: false });
-  const marketplaceCoreEnabled =
-    typeof marketplaceCoreFlag === 'boolean'
-      ? marketplaceCoreFlag
-      : !marketplaceCoreFlag?.loading && !marketplaceCoreFlag?.error && Boolean(marketplaceCoreFlag?.enabled);
+  const marketplaceSubscriptionsFlag = useFeatureFlag('marketplace-subscriptions', { defaultValue: false });
+  const marketplaceSubscriptionsEnabled =
+    typeof marketplaceSubscriptionsFlag === 'boolean'
+      ? marketplaceSubscriptionsFlag
+      : !marketplaceSubscriptionsFlag?.loading && !marketplaceSubscriptionsFlag?.error && Boolean(marketplaceSubscriptionsFlag?.enabled);
   const { renderDocuments, getDocumentsByEntity } = useDocumentsCrossFeature();
   const [editedClient, setEditedClient] = useState<IClient>(() => ({
     ...client,
@@ -1783,7 +1783,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         </div>
       )
     },
-    ...(marketplaceCoreEnabled && shouldRenderPsaOnlyClientSurfaces && renderClientMarketplaceAllocations
+    ...(marketplaceSubscriptionsEnabled && shouldRenderPsaOnlyClientSurfaces && renderClientMarketplaceAllocations
       ? [{
           id: 'marketplace-allocations',
           label: t('clientDetails.marketplaceAllocations', { defaultValue: 'Subscriptions & Allocations' }),

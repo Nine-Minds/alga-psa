@@ -9,7 +9,7 @@ import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { AMP_ASSUMED_CURRENCY_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
 import { unparseCSV } from '../utils/csvParser';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
-import { MARKETPLACE_CORE_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { catalogImportPolicy, configurationForPriceBookJob } from './priceBookJobIdentity';
 import { isOrphanedQueuedJob, ORPHANED_QUEUED_DISPATCH_STALE_MS } from './queuedDispatchGuard';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
@@ -109,7 +109,7 @@ async function requirePriceBookJobAccess(tenant: string, migrationJobId: string,
   if (requiresPriceBookAccess) {
     if (
       !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant })) &&
-      !(await featureFlags.isEnabled(MARKETPLACE_CORE_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))
+      !(await featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))
     ) {
       throw new Error('Price books are not enabled for this account.');
     }

@@ -17,7 +17,7 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useDrawer } from '@alga-psa/ui';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
-import { MARKETPLACE_CORE_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type {
@@ -237,15 +237,15 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   } = useFeatureFlag('contract-simulator', {
     defaultValue: false,
   });
-  const marketplaceCoreFlag = useFeatureFlag(MARKETPLACE_CORE_FEATURE_FLAG, {
+  const marketplaceSubscriptionsFlag = useFeatureFlag(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, {
     defaultValue: false,
   });
-  const marketplaceCoreEnabled =
-    typeof marketplaceCoreFlag === 'boolean'
-      ? marketplaceCoreFlag
-      : !marketplaceCoreFlag?.loading &&
-        !marketplaceCoreFlag?.error &&
-        Boolean(marketplaceCoreFlag?.enabled);
+  const marketplaceSubscriptionsEnabled =
+    typeof marketplaceSubscriptionsFlag === 'boolean'
+      ? marketplaceSubscriptionsFlag
+      : !marketplaceSubscriptionsFlag?.loading &&
+        !marketplaceSubscriptionsFlag?.error &&
+        Boolean(marketplaceSubscriptionsFlag?.enabled);
   const contractId = (searchParams?.get('contractId') ?? resolvedContractId ?? null) as string | null;
   const clientContractId = searchParams?.get('clientContractId') ?? resolvedClientContractId ?? null;
   const urlFocusedContractLineId = searchParams?.get('contractLineId') ?? null;
@@ -2819,7 +2819,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
               clientContractId ??
               (assignments.length === 1 ? assignments[0].client_contract_id : null)
             }
-            marketplaceCoreEnabled={marketplaceCoreEnabled}
+            marketplaceSubscriptionsEnabled={marketplaceSubscriptionsEnabled}
             startDate={primaryAssignment?.start_date ? toISODate(toPlainDate(primaryAssignment.start_date)) : null}
             focusContractLineId={focusedContractLineId}
             editIntentLineId={lineFocusRequest?.edit ? lineFocusRequest.lineId : null}

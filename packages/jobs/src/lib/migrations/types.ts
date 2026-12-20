@@ -359,7 +359,7 @@ export interface MigrationTargetPolicies {
   requireReauthForConnections: true;
   pauseDispatch: true;
 }
-/** Optional marketplace wholesale/MSRP spreadsheet payload stored when `marketplace-core` is enabled. */
+/** Optional marketplace wholesale/MSRP spreadsheet payload stored when `marketplace-subscriptions` is enabled. */
 export interface MarketplaceSpreadsheetMigrationConfiguration {
   sourceDigest: string;
   fileName?: string | null;

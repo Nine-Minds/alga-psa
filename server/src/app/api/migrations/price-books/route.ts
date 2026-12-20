@@ -10,7 +10,7 @@ import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alg
 import { featureFlags } from '@alga-psa/core/server';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
-import { MARKETPLACE_CORE_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { discardDraftPriceBook, findOrCreateDraftPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { lockTenantBilling } from '@alga-psa/billing/lib/billing/billingMutationLock';
 import { isServiceCatalogPricingError, ServiceCatalogPricingError, todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
@@ -54,11 +54,11 @@ export async function POST(request: Request) {
   }
   // Flagged off: price book import does not exist for this account.
   const flagContext = { userId: user.user_id, tenantId: user.tenant };
-  const [priceBookEnabled, marketplaceCoreEnabled] = await Promise.all([
+  const [priceBookEnabled, marketplaceSubscriptionsEnabled] = await Promise.all([
     featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, flagContext),
-    featureFlags.isEnabled(MARKETPLACE_CORE_FEATURE_FLAG, flagContext),
+    featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, flagContext),
   ]);
-  if (!priceBookEnabled && !marketplaceCoreEnabled) {
+  if (!priceBookEnabled && !marketplaceSubscriptionsEnabled) {
     return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
   }
   // The preview reveals contract rates, so the upload also needs billing:read (docs/plans/2026-11-18 §7).
@@ -134,7 +134,7 @@ export async function POST(request: Request) {
       const csvModule = await import('@alga-psa/migration-connectors/csv');
       const { convertPriceBookSpreadsheet, inferPriceBookMapping } = csvModule;
       // A confirmed mapping (the operator's corrections) replaces the inferred one; inference is only the default.
-      const mapping = confirmedMapping ?? await inferPriceBookMapping(inputPath, { includeMarketplace: marketplaceCoreEnabled });
+      const mapping = confirmedMapping ?? await inferPriceBookMapping(inputPath, { includeMarketplace: marketplaceSubscriptionsEnabled });
       if (Object.keys(mapping).length === 0) throw new Error('AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS');
       // Money cells are parsed to minor units with the exponent of the row's currency;
       // a blank currency cell uses the job/tenant currency (never a hardcoded default), and
@@ -146,7 +146,7 @@ export async function POST(request: Request) {
       const rawSourceDigest = sourceDigest.digest('hex');
 
       const marketplaceExtraction =
-        marketplaceCoreEnabled && typeof csvModule.extractMarketplaceRowsFromSpreadsheet === 'function'
+        marketplaceSubscriptionsEnabled && typeof csvModule.extractMarketplaceRowsFromSpreadsheet === 'function'
           ? await csvModule.extractMarketplaceRowsFromSpreadsheet(inputPath, mapping, {
               defaultCurrency,
               defaultEffectiveDate: priceBookDate,
@@ -303,7 +303,7 @@ export async function POST(request: Request) {
           defaultCurrency,
           path: inputPath,
           mapping,
-          includeMarketplace: marketplaceCoreEnabled,
+          includeMarketplace: marketplaceSubscriptionsEnabled,
         },
         directory,
       );

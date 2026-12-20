@@ -63,8 +63,8 @@ interface Props {
   /** Called after an apply so the list of price books refreshes. */
   onApplied: () => void;
   savedJobId?: string | null;
-  /** Enabled when `marketplace-core` feature flag is active (off by default). */
-  marketplaceCoreEnabled?: boolean;
+  /** Enabled when `marketplace-subscriptions` feature flag is active (off by default). */
+  marketplaceSubscriptionsEnabled?: boolean;
 }
 
 const TARGET_KEYS = ['item_kind', 'item_ref', 'sku', 'name', 'service_type', 'price', 'currency', 'cost', 'cost_currency', 'unit_of_measure', 'description', 'category', 'is_active'] as const;
@@ -92,11 +92,11 @@ const nextMonthBoundary = (): Date => {
   return new Date(now.getFullYear(), now.getMonth() + 1, 1);
 };
 
-export default function PriceBookImportDialog({ isOpen, onClose, onApplied, savedJobId = null, marketplaceCoreEnabled: marketplaceCoreEnabledProp = false }: Props): React.JSX.Element {
+export default function PriceBookImportDialog({ isOpen, onClose, onApplied, savedJobId = null, marketplaceSubscriptionsEnabled: marketplaceSubscriptionsEnabledProp = false }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const format = useCurrencyFormat();
   const [serverMarketplaceEnabled, setServerMarketplaceEnabled] = React.useState(false);
-  const marketplaceCoreEnabled = marketplaceCoreEnabledProp || serverMarketplaceEnabled;
+  const marketplaceSubscriptionsEnabled = marketplaceSubscriptionsEnabledProp || serverMarketplaceEnabled;
 
   const [step, setStep] = React.useState<Step>('upload');
   const [file, setFile] = React.useState<File | null>(null);
@@ -146,7 +146,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
 
   const targets = React.useMemo(() => [
     ...TARGET_KEYS.map((key) => ({ value: key, label: t(`priceBooks.import.targets.${key}`, { defaultValue: key }) })),
-    ...(marketplaceCoreEnabled
+    ...(marketplaceSubscriptionsEnabled
       ? MARKETPLACE_TARGET_KEYS.map((key) => ({
           value: key,
           label: t(`priceBooks.import.targets.${key}`, {
@@ -171,7 +171,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       value: `price:${value}`,
       label: t('priceBooks.import.targets.priceIn', { defaultValue: 'Price in {{currency}}', currency: value }),
     })),
-  ], [marketplaceCoreEnabled, t]);
+  ], [marketplaceSubscriptionsEnabled, t]);
 
   const inspect = async () => {
     if (!file) return;
@@ -383,11 +383,11 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
   const hasName = name.trim().length > 0;
   const mappedTargets = new Set(Object.values(mapping));
   const hasPriceColumn = [...mappedTargets].some((value) => value === 'price' || value.startsWith('price:'));
-  const hasWholesaleColumn = marketplaceCoreEnabled && (mappedTargets.has('wholesale_cost') || mappedTargets.has('cost'));
+  const hasWholesaleColumn = marketplaceSubscriptionsEnabled && (mappedTargets.has('wholesale_cost') || mappedTargets.has('cost'));
   const hasMonetaryColumn = hasPriceColumn || hasWholesaleColumn;
   const hasKeyColumn = ['item_ref', 'sku', 'name'].some((value) => mappedTargets.has(value));
   const mappedMonetaryDestinations = React.useMemo<MarketplaceSpreadsheetMonetaryDestination[]>(() => {
-    if (!marketplaceCoreEnabled) return [];
+    if (!marketplaceSubscriptionsEnabled) return [];
     const results: MarketplaceSpreadsheetMonetaryDestination[] = [];
     for (const [header, target] of Object.entries(mapping)) {
       if (target === 'price' || target.startsWith('price:')) {
@@ -420,7 +420,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       }
     }
     return results;
-  }, [mapping, marketplaceCoreEnabled]);
+  }, [mapping, marketplaceSubscriptionsEnabled]);
 
   const rowColumns: ColumnDefinition<PriceBookPreviewRow>[] = [
     // Explicit widths (with minWidth on the wide columns) so every column, Outcome included,
@@ -538,7 +538,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
                 ignoreColumn: t('priceBooks.import.map.ignore', { defaultValue: 'Ignore' }),
               }}
             />
-            {marketplaceCoreEnabled && mappedMonetaryDestinations.length > 0 && (
+            {marketplaceSubscriptionsEnabled && mappedMonetaryDestinations.length > 0 && (
               <MarketplaceMonetaryDestinationsBanner destinations={mappedMonetaryDestinations} />
             )}
             {(!hasMonetaryColumn || !hasKeyColumn) && (
@@ -606,7 +606,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
               ))}
             </div>
 
-            {marketplaceCoreEnabled && preview.marketplacePreview && (
+            {marketplaceSubscriptionsEnabled && preview.marketplacePreview && (
               <MarketplacePriceBookPreviewPanel
                 preview={preview.marketplacePreview}
                 busy={busy}
@@ -629,7 +629,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
                 disabled={
                   busy ||
                   jobBlockers.length > 0 ||
-                  Boolean(marketplaceCoreEnabled && preview.marketplacePreview?.hasUnresolvedAuthorityConflicts)
+                  Boolean(marketplaceSubscriptionsEnabled && preview.marketplacePreview?.hasUnresolvedAuthorityConflicts)
                 }
               >
                 {t('priceBooks.import.apply', { defaultValue: 'Apply price book' })}

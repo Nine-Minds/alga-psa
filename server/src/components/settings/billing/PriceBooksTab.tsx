@@ -41,9 +41,9 @@ const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1)
  * No ids are shown: a price book is identified by its name and date.
  */
 export default function PriceBooksTab({
-  marketplaceCoreEnabled = false,
+  marketplaceSubscriptionsEnabled = false,
 }: {
-  marketplaceCoreEnabled?: boolean;
+  marketplaceSubscriptionsEnabled?: boolean;
 } = {}): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const { formatDate } = useFormatters();
@@ -203,7 +203,7 @@ export default function PriceBooksTab({
       </div>
       <DataTable id="price-books-table" data={books} columns={columns} pagination pageSize={10} />
       {/* Reload on close too: the upload creates the draft, so a dialog closed before Apply leaves one to list. */}
-      <PriceBookImportDialog isOpen={importOpen} savedJobId={savedJobId} marketplaceCoreEnabled={marketplaceCoreEnabled} onClose={() => { setImportOpen(false); setSavedJobId(null); void load(); }} onApplied={() => void load()} />
+      <PriceBookImportDialog isOpen={importOpen} savedJobId={savedJobId} marketplaceSubscriptionsEnabled={marketplaceSubscriptionsEnabled} onClose={() => { setImportOpen(false); setSavedJobId(null); void load(); }} onApplied={() => void load()} />
 
       <ConfirmationDialog
         id="price-book-confirm-dialog"
