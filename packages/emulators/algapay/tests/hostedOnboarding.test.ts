@@ -64,6 +64,20 @@ async function review(flow: Awaited<ReturnType<typeof start>>, name?: string) {
   return { merchant: merchant!, terms: HOSTED_TERMS.version };
 }
 
+it('formats hosted fees in the preferred supported language and keeps the merchant currency', async () => {
+  const flow = await start();
+  await review(flow, 'Localized fees');
+  const response = await fetch(flow.url, {
+    headers: { cookie: flow.cookie, 'Accept-Language': 'bad_tag, de-DE;q=0.9, en;q=0.5' },
+  });
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).toContain('0,30');
+  expect(html).toContain('Amounts in USD');
+  const fallback = await fetch(flow.url, { headers: { cookie: flow.cookie, 'Accept-Language': '*' } });
+  expect(await fallback.text()).toContain('Sandbox processing fees');
+});
+
 it('T001 fixture journey creates a new merchant and reports provider readiness through v1 after reload', async () => {
   const flow = await start();
   expect(await flow.initial.text()).toContain('Create sandbox account');

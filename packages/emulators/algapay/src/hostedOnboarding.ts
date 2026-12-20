@@ -120,7 +120,16 @@ function render(
 
   const invalid = error === 'consent';
   const currency = DEFAULT_MERCHANT.supported_currencies[0];
-  const money = (minor: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(minor / 100);
+  const locale = res.req.acceptsLanguages().find(language => {
+    try {
+      return Intl.NumberFormat.supportedLocalesOf(language).length > 0;
+    } catch {
+      // Accept-Language can include wildcards and malformed tags.
+      return false;
+    }
+  });
+  const fees = new Intl.NumberFormat(locale, { style: 'currency', currency });
+  const money = (minor: number) => fees.format(minor / 100);
   page(res, 'Review and authorize', 'Approval',
     requesting + `<p>Business <strong>${escapeHtml(hosted.merchant.display_name)}</strong></p>
     <h2>Permissions and sharing</h2><p>Allow AlgaPSA to manage the connection, send minimum invoice summaries and payment requests,
