@@ -28,6 +28,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { FileSystemSecretProvider } from '@alga-psa/core/secrets';
+import { resetStripeEmulator, storeStripeEmulatorCredentials, stripeEmulatorCredentials } from './helpers/stripeEmulatorFixture';
 import {
   createTestDbConnection,
   createTestTenant,
@@ -44,9 +45,6 @@ const EMULATOR_BASE = process.env.STRIPE_API_BASE_URL || 'http://127.0.0.1:4050'
 const CONTROL_URL = process.env.ALGASIM_CONTROL_URL || 'http://127.0.0.1:9500';
 const CALLBACK_BASE_URL = process.env.STRIPE_WEBHOOK_BASE_URL || process.env.ALGASIM_CALLBACK_BASE_URL || BASE_URL;
 const WEBHOOK_TARGET = `${CALLBACK_BASE_URL}/api/webhooks/stripe/payments`;
-const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || 'sk_test_algasim';
-const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || 'pk_test_algasim';
-const STRIPE_SIGNING_SECRET = process.env.STRIPE_PAYMENT_WEBHOOK_SECRET || 'whsec_algasim';
 
 applyTestEnvDefaults();
 
@@ -115,8 +113,7 @@ test.describe('client portal invoice payment links', () => {
     process.env.SECRET_FS_BASE_PATH ||= 'secrets-playwright';
     secrets = new FileSystemSecretProvider();
     const tenantId = tenantData.tenant.tenantId;
-    await secrets.setTenantSecret(tenantId, 'stripe_payment_secret_key', STRIPE_KEY);
-    await secrets.setTenantSecret(tenantId, 'stripe_payment_webhook_secret', STRIPE_SIGNING_SECRET);
+    await storeStripeEmulatorCredentials(secrets, tenantId);
     await tenantTable(db, tenantId, 'payment_provider_configs')
       .insert({
         config_id: uuidv4(),
@@ -124,7 +121,7 @@ test.describe('client portal invoice payment links', () => {
         provider_type: 'stripe',
         is_enabled: true,
         is_default: true,
-        configuration: JSON.stringify({ publishable_key: STRIPE_PUBLISHABLE_KEY }),
+        configuration: JSON.stringify({ publishable_key: stripeEmulatorCredentials.publishableKey }),
         credentials_vault_path: `tenant/${tenantId}/stripe_payment_secret_key`,
         webhook_secret_vault_path: `tenant/${tenantId}/stripe_payment_webhook_secret`,
         settings: JSON.stringify({
@@ -179,13 +176,7 @@ test.describe('client portal invoice payment links', () => {
   // A reset returns the emulator to its just-started state, which clears the
   // configured webhook target, so re-apply the config after every reset.
   async function resetEmulatorWithConfig(): Promise<void> {
-    await emulatorControl('reset', {});
-    await emulatorControl('seed/config', {
-      secretKey: STRIPE_KEY,
-      publishableKey: STRIPE_PUBLISHABLE_KEY,
-      webhookTarget: WEBHOOK_TARGET,
-      webhookSecret: STRIPE_SIGNING_SECRET,
-    });
+    await resetStripeEmulator(emulatorControl, WEBHOOK_TARGET);
   }
 
   test('Pay Now opens hosted Checkout, hosted Pay settles the invoice through the signed webhook, and the success page renders', async ({ page }) => {
