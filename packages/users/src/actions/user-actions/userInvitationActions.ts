@@ -130,7 +130,8 @@ export const sendUserInvitation = withAuth(async (
     if (!role) {
       return { success: false, error: 'Invalid role selected', errorCode: 'INVALID_ROLE' };
     }
-    await assertMspRoleGrantsWithinActorPermissions(user.user_id, tenant, knex, [params.roleId]);
+    // Use the stored UUID so the grant metadata matches the persisted role ID.
+    await assertMspRoleGrantsWithinActorPermissions(user.user_id, tenant, knex, [role.role_id]);
 
     // Config prerequisites first (no DB seat state involved): never reserve a
     // seat for an invitation that cannot be delivered.
@@ -199,7 +200,7 @@ export const sendUserInvitation = withAuth(async (
       if (licenseCheck.coManaged) await assertCoManagedSeatAdmission(trx, tenant, { email: normalizedEmail, kind: 'invitation' });
 
       const invitationResult = await UserInvitationService.createInvitationWithTransaction(
-        { email: normalizedEmail, firstName: params.firstName, lastName: params.lastName, roleId: params.roleId },
+        { email: normalizedEmail, firstName: params.firstName, lastName: params.lastName, roleId: role.role_id },
         trx
       );
       if (!invitationResult.success || !invitationResult.invitationId || !invitationResult.token) {

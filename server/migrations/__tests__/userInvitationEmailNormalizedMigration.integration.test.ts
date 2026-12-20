@@ -258,7 +258,7 @@ describe('20261103130000_add_normalized_email_to_user_invitations', () => {
     await expectDenied(tenant, email, token);
   });
 
-  it('denies a historical resend with an unattributable final grant and accepts an authorized replacement', async () => {
+  it('denies an unattributable historical resend and accepts an authorized replacement sent with an uppercase role UUID', async () => {
     const tenant = await seedTenant();
     const { userId: inviteOnlyId, adminRole, replacementRole } = await seedAuthority(tenant, true);
     const administratorId = randomUUID();
@@ -285,10 +285,16 @@ describe('20261103130000_add_normalized_email_to_user_invitations', () => {
     await expectDenied(tenant, email, legacy.token);
 
     context.actorId = administratorId;
-    expect(await resend(email, replacementRole.role_id)).toMatchObject({ success: true });
+    const replacement = await resend(email, replacementRole.role_id.toUpperCase());
+    expect(replacement).toMatchObject({ success: true });
     expect((await verifyUserInvitationToken(legacy.token)).success).toBe(false);
     const accepted = await completeUserInvitationSetup(deliveredToken(), password);
-    expect(accepted.success).toBe(true);
+    expect.soft(accepted).toMatchObject({ success: true });
+    expect(await db('user_invitations').where({ tenant, invitation_id: replacement.invitationId }).first())
+      .toMatchObject({
+        role_id: replacementRole.role_id,
+        metadata: { role_grant: { granted_by: administratorId, role_id: replacementRole.role_id } },
+      });
     expect(await db('user_roles').where({ tenant, user_id: accepted.userId }).pluck('role_id'))
       .toEqual([replacementRole.role_id]);
   });
