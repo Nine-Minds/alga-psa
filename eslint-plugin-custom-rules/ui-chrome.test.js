@@ -1,0 +1,72 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import tsParser from '@typescript-eslint/parser';
+import { RuleTester } from 'eslint';
+import uiBackNav from './ui-back-nav.js';
+import uiPageHeading from './ui-page-heading.js';
+import uiRawButton from './ui-raw-button.js';
+
+RuleTester.describe = describe;
+RuleTester.it = it;
+
+const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), '__fixtures__/ui-chrome');
+const options = [{ baselineFile: path.join(FIXTURES, 'baseline.json') }];
+
+const ruleTester = new RuleTester({
+  languageOptions: {
+    parser: tsParser,
+    parserOptions: { ecmaFeatures: { jsx: true } },
+  },
+});
+
+for (const { name, rule, fixture, count, occurrence } of [
+  { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 9, occurrence: '<a href="/msp">← Home</a>' },
+  { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
+  { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
+]) {
+  const filename = path.join(FIXTURES, `${fixture}.fixture.tsx`);
+  const code = fs.readFileSync(filename, 'utf8');
+  const cleanFile = path.join(FIXTURES, 'clean.fixture.tsx');
+  const clean = fs.readFileSync(cleanFile, 'utf8');
+  const extra = `const extra = ${occurrence};\n`;
+  const lineCount = code.split('\n').length;
+
+  ruleTester.run(name, rule, {
+    valid: [
+      { name: 'shared controls and look-alikes are not counted', code: clean, filename: cleanFile, options },
+      { name: 'count equals the ceiling', code, filename, options },
+    ],
+    invalid: [
+      {
+        name: 'one more than the ceiling is reported on the surplus element',
+        code: `${code}${extra}`,
+        filename,
+        options,
+        errors: [{ messageId: 'overCeiling', data: { count: count + 1, ceiling: count }, line: lineCount }],
+      },
+      {
+        name: 'fewer than the ceiling asks to lower the baseline',
+        code: 'export {};',
+        filename,
+        options,
+        errors: [{ messageId: 'staleBaseline', data: { count: 0, ceiling: count }, line: 1 }],
+      },
+      {
+        name: 'a file outside the baseline has a ceiling of zero',
+        code: `${clean}${extra}`,
+        filename: cleanFile,
+        options,
+        errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }],
+      },
+      {
+        name: 'collect mode reports every occurrence',
+        code,
+        filename,
+        options: [{ collect: true }],
+        errors: Array.from({ length: count }, () => ({ messageId: 'found' })),
+      },
+    ],
+  });
+}

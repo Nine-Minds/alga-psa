@@ -786,7 +786,6 @@
       "unavailableRecipient": "Destinataire indisponible ({{id}}) — décochez pour le retirer"
     },
     "actions": {
-      "cancel": "Annuler",
       "save": "Enregistrer la planification",
       "sendNow": "Envoyer maintenant",
       "pause": "Mettre en pause",
