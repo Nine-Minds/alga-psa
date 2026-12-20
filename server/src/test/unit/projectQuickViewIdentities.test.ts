@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { describe, expect, it, vi } from 'vitest';
-import { setupQuickViewIdentities } from '../e2e/helpers/projectQuickViewIdentities';
+import { createQuickViewFixtureNames, setupQuickViewIdentities } from '../e2e/helpers/projectQuickViewIdentities';
 
 const hashPassword = vi.hoisted(() => vi.fn(async (_password: string) => `fixture-hash-${hashPassword.mock.calls.length}`));
 vi.mock('@alga-psa/core/encryption', () => ({ hashPassword }));
@@ -8,6 +8,12 @@ vi.mock('@alga-psa/core/encryption', () => ({ hashPassword }));
 type Row = Record<string, unknown>;
 const tenant = 'fixture-tenant';
 const existingUser = { tenant, user_id: 'human-reviewer', hashed_password: 'existing-hash', two_factor_enabled: true, is_inactive: false };
+const existingReviewClients = [
+  { tenant, client_id: 'review-allowed', client_name: 'QuickView3048 Allowed Client' },
+  { tenant, client_id: 'review-excluded', client_name: 'QuickView3048 Excluded Client' },
+  { tenant, client_id: 'review-saved', client_name: 'QuickView3048 Saved Client' },
+  { tenant, client_id: 'review-redacted', client_name: 'QuickView3048 Redacted Saved Client' },
+];
 const existingMembership = { tenant, user_id: existingUser.user_id, role_id: 'qa-role' };
 const permissionNames = [
   'project:read', 'project:update', 'client:read', 'client:update', 'client:delete',
@@ -17,6 +23,7 @@ const permissionNames = [
 function database() {
   let tables: Record<string, Row[]> = {
     users: [{ ...existingUser }],
+    clients: structuredClone(existingReviewClients),
     user_roles: [{ ...existingMembership }],
     sessions: [{ tenant, user_id: existingUser.user_id }],
     permissions: permissionNames.map(permission_id => {
@@ -48,6 +55,9 @@ function database() {
         };
         return query;
       });
+      // Match the clients UNIQUE (tenant, client_name) constraint at commit.
+      const clientNames = draft.clients.map(row => JSON.stringify([row.tenant, row.client_name]));
+      if (new Set(clientNames).size !== clientNames.length) throw new Error('Duplicate client name in tenant');
       tables = draft;
       return result;
     },
@@ -94,6 +104,43 @@ describe('quick-view browser fixture identities', () => {
     expect(rows('user_roles')).toEqual([existingMembership]);
     expect(rows('sessions')).toEqual([{ tenant, user_id: existingUser.user_id }]);
     expect(rows('authorization_bundle_assignments')).toEqual([]);
+  });
+
+  it('can seed and rename clients in successive runs while preserving the review fixtures', async () => {
+    const { db, rows } = database();
+
+    async function runFixture(run: number) {
+      const names = createQuickViewFixtureNames();
+      const clientId = `allowed-${run}`;
+      const fixture = await setupQuickViewIdentities(db, tenant, async (trx) => {
+        await trx('clients').insert([
+          { tenant, client_id: clientId, client_name: names.allowedClient },
+          { tenant, client_id: `excluded-${run}`, client_name: names.excludedClient },
+        ]);
+      });
+      try {
+        for (const client_name of [names.savedClient, names.redactedSavedClient]) {
+          await db.transaction(async (trx) => {
+            await trx('clients').where({ tenant, client_id: clientId }).update({ client_name });
+          });
+          expect(rows('clients').find(row => row.client_id === clientId)?.client_name).toBe(client_name);
+        }
+      } finally {
+        await fixture.cleanup();
+      }
+      return names;
+    }
+
+    const first = await runFixture(1);
+    const second = await runFixture(2);
+    expect(rows('clients')).toEqual([
+      ...existingReviewClients,
+      { tenant, client_id: 'allowed-1', client_name: first.redactedSavedClient },
+      { tenant, client_id: 'excluded-1', client_name: first.excludedClient },
+      { tenant, client_id: 'allowed-2', client_name: second.redactedSavedClient },
+      { tenant, client_id: 'excluded-2', client_name: second.excludedClient },
+    ]);
+    expect(rows('users').filter(row => row.is_inactive === false)).toEqual([existingUser]);
   });
 
   it('rolls back all identities if preparation fails after the inserts', async () => {

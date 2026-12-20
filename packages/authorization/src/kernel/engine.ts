@@ -199,8 +199,13 @@ function combineMutationDecisions(
   primaryUserId: string,
   jointUserId: string
 ): AuthorizationMutationDecision {
+  const allowed = primary.allowed && joint.allowed;
+  const redactedFields = allowed
+    ? [...new Set([...(primary.redactedFields ?? []), ...(joint.redactedFields ?? [])])]
+    : [];
   return {
-    allowed: primary.allowed && joint.allowed,
+    allowed,
+    ...(redactedFields.length > 0 ? { redactedFields } : {}),
     reasons: [...tagReasons(primary.reasons, primaryUserId), ...tagReasons(joint.reasons, jointUserId)],
   };
 }
@@ -295,6 +300,7 @@ class DefaultAuthorizationKernel implements AuthorizationKernel {
 
     return {
       allowed: true,
+      ...(resourceDecision.redactedFields.length > 0 ? { redactedFields: resourceDecision.redactedFields } : {}),
       reasons: [...resourceDecision.reasons, ...mutationDecision.reasons],
     };
   }

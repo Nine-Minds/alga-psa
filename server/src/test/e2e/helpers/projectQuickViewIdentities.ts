@@ -12,6 +12,17 @@ const permissionSets = {
 export type QuickViewScenario = keyof typeof permissionSets;
 type Identity = { userId: string; roleId: string; email: string };
 
+export function createQuickViewFixtureNames() {
+  const runName = `QuickView3048-${randomUUID().replaceAll('-', '')}`;
+  return {
+    runName,
+    allowedClient: `${runName} Allowed Client`,
+    excludedClient: `${runName} Excluded Client`,
+    savedClient: `${runName} Saved Client`,
+    redactedSavedClient: `${runName} Redacted Saved Client`,
+  };
+}
+
 export async function setupQuickViewIdentities(
   db: Knex,
   tenant: string,

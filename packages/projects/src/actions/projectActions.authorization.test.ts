@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   projectRows: [] as any[],
   clientRows: [] as any[],
   quickViewClient: null as any,
+  projectBundleRules: null as import('@alga-psa/authorization/kernel').BundleNarrowingRule[] | null,
   projectDecisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
   clientDecisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
   clientScopePermitted: true,
@@ -106,17 +107,32 @@ vi.mock('@alga-psa/tags/models/tagMapping', () => ({ default: { getByEntities: a
 vi.mock('./projectTaskActions', () => ({ filterAuthorizedTicketIds: vi.fn(async () => []) }));
 vi.mock('../lib/taskTicketMapping', () => ({ applyTicketLinkRestriction: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  assertProjectMutationAllowed: async (_trx: unknown, _tenant: string, _user: unknown, id: string) => {
-    if (!state.projectDecisions.get(id)?.allowed) throw new Error('Permission denied: Cannot read project');
-    return state.getById();
-  },
-  createProjectActionDecider: async () => async (project: any) =>
-    state.projectDecisions.get(project.project_id) ?? { allowed: false, redactedFields: [] },
-  createProjectReadAuthorizer: async () => async (project: any) => state.projectDecisions.get(project.project_id)?.allowed ?? false,
-  createProjectReadDecider: async () => async (project: any) => state.projectDecisions.get(project.project_id) ?? { allowed: false, redactedFields: [] },
-  createClientReadDecider: async () => async (client: any) => state.clientDecisions.get(client.client_id) ?? { allowed: false, redactedFields: [] },
+// The bundle-backed cases stub policy storage and subject loading, keeping the
+// production project decider, bundle provider, mutation gate and projector in the save path.
+vi.mock('../../../authorization/src/subject/index', () => ({
+  resolveAuthorizationSubject: async () => ({ tenant: state.tenant, userId: state.user.user_id, userType: 'internal' }),
 }));
+vi.mock('../../../authorization/src/bundles/service', () => ({
+  resolveBundleNarrowingRulesForEvaluation: async () => state.projectBundleRules ?? [],
+}));
+vi.mock('../lib/projectReadAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/projectReadAuthorization')>();
+  return {
+    assertProjectMutationAllowed: async (...args: Parameters<typeof actual.assertProjectMutationAllowed>) => {
+      if (state.projectBundleRules) return actual.assertProjectMutationAllowed(...args);
+      if (!state.projectDecisions.get(args[3])?.allowed) throw new Error('Permission denied: Cannot read project');
+      return state.getById();
+    },
+    createProjectActionDecider: async (...args: Parameters<typeof actual.createProjectActionDecider>) =>
+      state.projectBundleRules ? actual.createProjectActionDecider(...args) : async (project: { project_id?: string | null }) =>
+        state.projectDecisions.get(project.project_id ?? '') ?? { allowed: false, redactedFields: [], governed: false },
+    createProjectReadAuthorizer: async () => async (project: any) => state.projectDecisions.get(project.project_id)?.allowed ?? false,
+    createProjectReadDecider: async (...args: Parameters<typeof actual.createProjectReadDecider>) =>
+      state.projectBundleRules ? actual.createProjectReadDecider(...args) : async (project: { project_id?: string | null }) =>
+        state.projectDecisions.get(project.project_id ?? '') ?? { allowed: false, redactedFields: [], governed: false },
+    createClientReadDecider: async () => async (client: any) => state.clientDecisions.get(client.client_id) ?? { allowed: false, redactedFields: [] },
+  };
+});
 vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
   createContactReadDecider: async () => state.contactDecision,
   createClientAccessDecider: async () => async (client: any) => state.clientDecisions.get(client.client_id) ?? { allowed: false, redactedFields: [] },
@@ -140,6 +156,7 @@ describe('project action authorization boundaries', () => {
     state.projectRows = [];
     state.clientRows = [];
     state.projectDecisions.clear();
+    state.projectBundleRules = null;
     state.updateProject.mockReset();
     state.contactScope = true;
     state.contactDecision.mockReset().mockResolvedValue({ allowed: true, redactedFields: [] });
@@ -679,6 +696,38 @@ describe('project action authorization boundaries', () => {
       expect(JSON.stringify(response)).not.toMatch(/client-canary|Private Client Canary/);
     }
     await expect(getProjectClientQuickView('client-canary', 'p1')).rejects.toThrow('Cannot read project client');
+  });
+
+  it('enforces distinct read and update field restrictions from the project mutation kernel', async () => {
+    const original = { project_id: 'p1', client_id: 'c1', project_name: 'Visible', status: 'open',
+      description: 'read-only-canary', budgeted_hours: 81374 };
+    let stored = { ...original };
+    state.projectBundleRules = [
+      { id: 'read-rule', resource: 'project', action: 'read', redactedFields: ['fields.description'] },
+      { id: 'update-rule', resource: 'project', action: 'update', templateKey: 'selected_clients',
+        selectedClientIds: ['c1'], redactedFields: ['fields.budgeted_hours'] },
+    ];
+    state.projectRows = [original];
+    state.getById.mockImplementation(async () => stored);
+    state.getMaskedByIds.mockImplementation(async () => [stored]);
+    state.updateProject.mockImplementation(async (_trx, _tenant, _id, patch) => {
+      stored = { ...stored, ...patch };
+      return stored;
+    });
+
+    expect(await getProject('p1')).toMatchObject({ budgeted_hours: 81374, description: null });
+    const response = await updateProject('p1', {
+      description: 'replace description', budgeted_hours: 19283, status: 'in-progress',
+    });
+    expect(stored).toEqual({ ...original, status: 'in-progress' });
+    expect(state.updateProject).toHaveBeenCalledExactlyOnceWith(expect.anything(), 't1', 'p1', { status: 'in-progress' });
+    expect(response).toMatchObject({ status: 'in-progress' });
+    expect(JSON.stringify(response)).not.toMatch(/81374|19283|read-only-canary|replace description/);
+
+    state.projectBundleRules[1].selectedClientIds = ['other-client'];
+    expect(await updateProject('p1', { status: 'closed' })).toHaveProperty('permissionError');
+    expect(state.updateProject).toHaveBeenCalledTimes(1);
+    expect(stored.status).toBe('in-progress');
   });
 
   it.each([false, true])('preserves hidden project fields on status edits with placeholders=%s', async (placeholders) => {

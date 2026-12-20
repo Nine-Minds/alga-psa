@@ -120,13 +120,17 @@ describe('authorization kernel: joint (two-subject) evaluation', () => {
 
   it('unions field redactions from both subjects', async () => {
     const { kernel } = buildKernel(['user-a', 'user-b']);
-    const redacted = await kernel.resolveFieldRedactions({
+    const input = {
       subject: subject('user-a'),
       jointSubject: subject('user-b'),
       resource,
       record: sharedRecord,
+    };
+    await expect(kernel.resolveFieldRedactions(input)).resolves.toEqual(['secret']);
+    await expect(kernel.authorizeMutation({ ...input, mutation: { kind: 'update' } })).resolves.toMatchObject({
+      allowed: true,
+      redactedFields: ['secret'],
     });
-    expect(redacted).toEqual(['secret']);
   });
 
   it('applies mutation guards for both subjects', async () => {

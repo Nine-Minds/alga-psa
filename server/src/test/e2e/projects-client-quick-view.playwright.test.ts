@@ -4,7 +4,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setupAuthSession } from './helpers/testSetup';
-import { setupQuickViewIdentities, type QuickViewScenario } from './helpers/projectQuickViewIdentities';
+import { createQuickViewFixtureNames, setupQuickViewIdentities, type QuickViewScenario } from './helpers/projectQuickViewIdentities';
 
 // Opt in against an owned development tenant. Fixtures touch only this ID namespace.
 const tenant = process.env.PROJECT_SECURITY_TENANT;
@@ -15,7 +15,8 @@ const id = (n: number) => {
   ids.set(n, value);
   return value;
 };
-const fixtureName = `QuickView3048-${randomUUID().slice(0, 8)}`;
+const clientNames = createQuickViewFixtureNames();
+const fixtureName = clientNames.runName;
 const scenarios: Record<number, QuickViewScenario> = { 101: 'authorized', 102: 'readonly', 103: 'redacted', 104: 'noclient' };
 let fixture: Awaited<ReturnType<typeof setupQuickViewIdentities>> | undefined;
 const evidenceDir = process.env.PROJECT_SECURITY_EVIDENCE_DIR;
@@ -38,7 +39,7 @@ if (tenant) test.describe('Projects client quick view with real authorization an
       await trx('boards').insert({ tenant, board_id: id(31), board_name: `${fixtureName} Support`, priority_type: 'custom', default_priority_id: id(33), is_inactive: false });
       await trx('statuses').insert({ tenant, status_id: id(32), name: 'QuickView3048 New', status_type: 'ticket', board_id: id(31), order_number: 1, is_default: true, is_closed: false });
       for (const n of [1, 2]) {
-        await trx('clients').insert({ tenant, client_id: id(n), client_name: `QuickView3048 ${n === 1 ? 'Allowed' : 'Excluded'} Client`, client_type: 'company', is_inactive: false,
+        await trx('clients').insert({ tenant, client_id: id(n), client_name: n === 1 ? clientNames.allowedClient : clientNames.excludedClient, client_type: 'company', is_inactive: false,
           notes: canaries[0], tax_id_number: canaries[1], billing_email: canaries[2] });
         await trx('projects').insert({ tenant, project_id: id(n + 10), project_name: `${fixtureName} ${n === 1 ? 'Allowed' : 'Excluded'} Project`, project_number: `${fixtureName}-${n}`,
           wbs_code: `${fixtureName}-${n}`, client_id: id(n), status: status.status_id, description: canaries[4], budgeted_hours: 731, is_inactive: false });
@@ -97,9 +98,9 @@ if (tenant) test.describe('Projects client quick view with real authorization an
     await login(page, 101); await open(page);
     for (const selector of ['#save-client-changes-btn', '#locations-button', '#add-ticket-btn']) await expect(page.locator(selector)).toBeEnabled();
     await capture(page, '11-authorized-full-quick-view');
-    await page.locator('#client-name-field-input').fill('QuickView3048 Saved Client'); await page.locator('#client-name-field-input').press('Tab');
+    await page.locator('#client-name-field-input').fill(clientNames.savedClient); await page.locator('#client-name-field-input').press('Tab');
     await page.locator('#save-client-changes-btn').click();
-    await expect.poll(async () => (await records('clients').where({ client_id: id(1) }).first()).client_name).toBe('QuickView3048 Saved Client');
+    await expect.poll(async () => (await records('clients').where({ client_id: id(1) }).first()).client_name).toBe(clientNames.savedClient);
     await page.locator('#locations-button').click(); await page.locator(`#edit-location-${id(21)}-button`).click();
     await page.locator('#location-name-input').fill('QuickView3048 Saved HQ'); await page.locator('#save-location-button').click();
     await expect.poll(async () => (await records('client_locations').where({ location_id: id(21) }).first()).location_name).toBe('QuickView3048 Saved HQ');
@@ -114,19 +115,20 @@ if (tenant) test.describe('Projects client quick view with real authorization an
     await page.locator('#client-drawer-details-quick-add-ticket-submit-btn').click();
     await expect.poll(async () => (await records('tickets').where({ title, client_id: id(1) }).first())?.ticket_id, { timeout: 60_000 }).toBeTruthy();
     await capture(page, '13-authorized-created-ticket'); await page.reload(); await open(page);
-    await expect(page.locator('#client-name-field-input')).toHaveValue('QuickView3048 Saved Client');
+    await expect(page.locator('#client-name-field-input')).toHaveValue(clientNames.savedClient);
   });
   test('reader without mutation capabilities is denied by both controls and server actions', async ({ page }) => {
     await login(page, 102); await open(page); await expect(page.locator('#client-name-field-input')).toBeDisabled();
     for (const selector of ['#save-client-changes-btn', '#locations-button', '#add-ticket-btn']) await expect(page.locator(selector)).toBeDisabled();
     await capture(page, '14-readonly-capabilities-denied');
+    const forbiddenClientName = `${fixtureName} Forbidden Client`;
     for (const [name, args] of [
-      ['updateProjectClientQuickView', [id(1), { client_name: 'FORBIDDEN' }, id(11)]],
+      ['updateProjectClientQuickView', [id(1), { client_name: forbiddenClientName }, id(11)]],
       ['updateProjectClientLocationQuickView', [id(1), id(21), { location_name: 'FORBIDDEN' }, id(11)]],
       ['mutateProjectClientLocationQuickView', [id(1), { kind: 'delete', locationId: id(21) }, id(11)]],
       ['addTicket', [{ title: 'FORBIDDEN', client_id: id(1) }]],
     ] as const) expect(await action(page, name, [...args])).toContain('Permission denied');
-    expect((await records('clients').where({ client_id: id(1) }).first()).client_name).not.toBe('FORBIDDEN');
+    expect((await records('clients').where({ client_id: id(1) }).first()).client_name).not.toBe(forbiddenClientName);
     expect((await records('client_locations').where({ location_id: id(21) }).first()).location_name).not.toBe('FORBIDDEN');
   });
   test('redacted client fields stay out of every drawer, location, save and ticket-form response', async ({ page }) => {
@@ -142,8 +144,8 @@ if (tenant) test.describe('Projects client quick view with real authorization an
     await expect.poll(async () => (await records('client_locations').where({ location_id: id(21) }).first()).location_name).toBe('QuickView3048 Redacted Saved HQ');
     await expect(page.getByRole('dialog', { name: 'Edit Location', exact: true })).toBeHidden();
     await capture(page, '16-redacted-location-edit'); await page.getByRole('dialog', { name: 'Manage Locations', exact: true }).locator('[data-dialog-close-button]').click();
-    await page.locator('#client-name-field-input').fill('QuickView3048 Redacted Saved Client'); await page.locator('#client-name-field-input').press('Tab'); await page.locator('#save-client-changes-btn').click();
-    await expect.poll(async () => (await records('clients').where({ client_id: id(1) }).first()).client_name).toBe('QuickView3048 Redacted Saved Client');
+    await page.locator('#client-name-field-input').fill(clientNames.redactedSavedClient); await page.locator('#client-name-field-input').press('Tab'); await page.locator('#save-client-changes-btn').click();
+    await expect.poll(async () => (await records('clients').where({ client_id: id(1) }).first()).client_name).toBe(clientNames.redactedSavedClient);
     await page.locator('#add-ticket-btn').click(); await expect(page.locator('#client-drawer-details-quick-add-ticket-title')).toBeVisible(); await capture(page, '17-redacted-ticket-form');
     await page.locator('#client-drawer-details-quick-add-ticket-location').click();
     await expect(page.getByRole('option', { name: /QuickView3048 Redacted Saved HQ/ })).toBeVisible();
