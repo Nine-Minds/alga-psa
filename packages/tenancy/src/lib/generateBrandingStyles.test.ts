@@ -104,10 +104,22 @@ describe('generateBrandingStyles portal theme opt-in', () => {
 });
 
 describe('scopeBrandingToEdition', () => {
-  it('preserves Enterprise theme-follow branding unchanged', () => {
+  it('preserves Enterprise theme-follow branding', () => {
     const branding = { ...baseBranding, portalFollowsTheme: true };
 
-    expect(scopeBrandingToEdition(branding, true)).toBe(branding);
+    expect(scopeBrandingToEdition(branding, true)).toEqual({ ...branding, computedStyles: '' });
+  });
+
+  it('rebuilds Enterprise CSS cached by an older build so new variables apply without a re-save', () => {
+    const staleCss = ':root { --color-primary-500: 139 92 246 !important; }';
+    const branding: TenantBranding = { ...baseBranding, computedStyles: staleCss };
+
+    const scoped = scopeBrandingToEdition(branding, true);
+
+    expect(scoped?.computedStyles).not.toBe(staleCss);
+    expect(scoped?.computedStyles).toBe(generateBrandingStyles(branding));
+    expect(scoped?.computedStyles).toContain('--color-alert-info-bg');
+    expect(scoped?.primaryColor).toBe('#8B5CF6');
   });
 
   it('keeps CE sidebar branding but removes organization-theme access', () => {
@@ -148,7 +160,11 @@ describe('scopeBrandingToEdition', () => {
     expect(scoped?.logoWideDarkUrl).toBeUndefined();
     expect(scoped?.faviconUrl).toBeUndefined();
     // Enterprise keeps everything it uploaded.
-    expect(scopeBrandingToEdition(branding, true)).toBe(branding);
+    expect(scopeBrandingToEdition(branding, true)).toMatchObject({
+      logoWideUrl: '/wide.png',
+      logoWideDarkUrl: '/wide-dark.png',
+      faviconUrl: '/favicon.png',
+    });
   });
 });
 
