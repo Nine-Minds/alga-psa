@@ -1102,6 +1102,7 @@
       "summary": "Please fix the following errors:",
       "serviceNameRequired": "Service name is required",
       "serviceTypeRequired": "Service type is required",
+      "currencyRequired": "Select a currency or wait for the default currency to load.",
       "priceRequired": "At least one price is required",
       "billingMethodRequired": "Billing method is required",
       "skuRequiredForHardware": "SKU is required for Hardware",

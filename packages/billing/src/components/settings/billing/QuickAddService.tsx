@@ -1,5 +1,5 @@
 'use client'
-import React, { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog'
 import { Button } from '@alga-psa/ui/components/Button'
 import { Input } from '@alga-psa/ui/components/Input'
@@ -50,8 +50,6 @@ interface ServiceFormData {
   service_name: string;
   custom_service_type_id: string; // Required for form state
   billing_method: 'fixed' | 'hourly' | 'usage' | '';
-  default_rate: number;
-  currency_code: string; // Currency of the default_rate (ISO 4217 code)
   unit_of_measure: string;
   unit_code: string;
   tax_rate_id?: string | null;
@@ -76,39 +74,34 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
   // Support both controlled (isOpen/onClose) and uncontrolled (internal state) modes
   const isControlled = isOpen !== undefined;
   const [internalOpen, setInternalOpen] = useState(false)
-  const [defaultCurrency, setDefaultCurrency] = useState('USD');
+  const [defaultCurrency, setDefaultCurrency] = useState('');
 
   // In controlled mode, use external state; in uncontrolled mode, use internal state
   const dialogOpen = isControlled ? isOpen : internalOpen;
   const [hasLoadedDialogLookups, setHasLoadedDialogLookups] = useState(false);
-  const hasLoadedDefaultCurrencyRef = useRef(false);
-  const hasEditedPricesRef = useRef(false);
 
   useEffect(() => {
-    if (!dialogOpen || hasLoadedDefaultCurrencyRef.current) return;
+    if (!dialogOpen || defaultCurrency) return;
     let cancelled = false;
     getDefaultBillingSettings()
       .then((settings) => {
-        if (cancelled) return;
-        hasLoadedDefaultCurrencyRef.current = true;
-        const currency = settings.defaultCurrencyCode || 'USD';
+        if (cancelled || isActionMessageError(settings) || isActionPermissionError(settings)) return;
+        const currency = settings.defaultCurrencyCode;
+        if (!currency) return;
+
         setDefaultCurrency(currency);
-        setPrices((prev) =>
-          !hasEditedPricesRef.current && prev.length === 1 && prev[0].rate === 0
-            ? [{ currency_code: currency, rate: 0 }]
-            : prev
-        );
-        setServiceData((prev) => ({ ...prev, currency_code: currency }));
+        setPrices((prev) => prev.map((price) =>
+          price.currency_code ? price : { ...price, currency_code: currency }
+        ));
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [dialogOpen]);
+  }, [dialogOpen, defaultCurrency]);
 
   // Handler for closing the dialog - resets form state and calls appropriate close handler
   const handleDialogClose = () => {
-    hasEditedPricesRef.current = false;
     setPrices([{ currency_code: defaultCurrency, rate: 0 }]);
     setPriceInputs(['']);
     setHasAttemptedSubmit(false);
@@ -166,8 +159,6 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     service_name: '',
     custom_service_type_id: '',
     billing_method: '',
-    default_rate: 0,
-    currency_code: defaultCurrency,
     unit_of_measure: '',
     unit_code: '',
     // is_taxable and region_code removed
@@ -267,19 +258,6 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     const errors: string[] = []
     
     try {
-      const normalizedPrices = prices
-        .map((price, index) => {
-          const rawInput = (priceInputs[index] ?? '').trim()
-          if (rawInput === '') {
-            return null
-          }
-
-          // Minor units are the currency's own, so a rate typed as 50 on a JPY price is
-          // ¥50 — a fixed ×100 stored 5000 and the invoice billed ¥5,000.
-          return { ...price, rate: rateTextToMinorUnits(rawInput, price.currency_code) }
-        })
-        .filter((p): p is { currency_code: string; rate: number } => p !== null)
-
       // Validate required fields
       if (!serviceData.service_name.trim()) {
         errors.push(t('quickAddService.validation.serviceNameRequired', {
@@ -290,6 +268,11 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
         errors.push(t('quickAddService.validation.serviceTypeRequired', {
           defaultValue: 'Service type is required'
         })) // Updated label
+      }
+      if (!prices[0].currency_code) {
+        errors.push(t('quickAddService.validation.currencyRequired', {
+          defaultValue: 'Select a currency or wait for the default currency to load.'
+        }))
       }
       // Allow $0.00 services, but require the user to enter a price (including "0").
       if ((priceInputs[0] ?? '').trim() === '') {
@@ -312,6 +295,19 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
       }
       
       setValidationErrors([])
+      const normalizedPrices = prices
+        .map((price, index) => {
+          const rawInput = (priceInputs[index] ?? '').trim()
+          if (rawInput === '') {
+            return null
+          }
+
+          // Minor units are the currency's own, so a rate typed as 50 on a JPY price is
+          // ¥50 — a fixed ×100 stored 5000 and the invoice billed ¥5,000.
+          return { ...price, rate: rateTextToMinorUnits(rawInput, price.currency_code) }
+        })
+        .filter((p): p is { currency_code: string; rate: number } => p !== null)
+
       // Removed category_id validation
 
       // Find the selected service type name for conditional checks
@@ -396,8 +392,6 @@ if (isActionMessageError(createdService)) {
         service_name: '',
         custom_service_type_id: '',
         billing_method: '',
-        default_rate: 0,
-        currency_code: defaultCurrency,
         unit_of_measure: '',
         unit_code: '',
         description: '',
@@ -410,7 +404,6 @@ if (isActionMessageError(createdService)) {
         seat_limit: 0,
         license_term: 'monthly'
       })
-      hasEditedPricesRef.current = false
       setPrices([{ currency_code: defaultCurrency, rate: 0 }])
       setPriceInputs([''])
       setError(null)
@@ -455,6 +448,7 @@ if (isActionMessageError(createdService)) {
               className={
                 !serviceData.service_name ||
                 !serviceData.custom_service_type_id ||
+                !prices[0].currency_code ||
                 (priceInputs[0] ?? '').trim() === '' ||
                 !serviceData.billing_method
                   ? 'opacity-50'
@@ -599,12 +593,11 @@ if (isActionMessageError(createdService)) {
                     const usedCurrencies = prices.map(p => p.currency_code);
                     const availableCurrency = CURRENCY_OPTIONS.find(c => !usedCurrencies.includes(c.value));
                     if (availableCurrency) {
-                      hasEditedPricesRef.current = true;
                       setPrices([...prices, { currency_code: availableCurrency.value, rate: 0 }]);
                       setPriceInputs([...priceInputs, '']);
                     }
                   }}
-                  disabled={prices.length >= CURRENCY_OPTIONS.length}
+                  disabled={!prices[0].currency_code || prices.length >= CURRENCY_OPTIONS.length}
                 >
                   {t('quickAddService.actions.addCurrency', { defaultValue: '+ Add Currency' })}
                 </Button>
@@ -622,7 +615,6 @@ if (isActionMessageError(createdService)) {
                         ).map(c => ({ value: c.value, label: c.label }))}
                         value={price.currency_code}
                         onValueChange={(value) => {
-                          hasEditedPricesRef.current = true;
                           const newPrices = [...prices];
                           newPrices[index] = { ...newPrices[index], currency_code: value };
                           setPrices(newPrices);
@@ -646,14 +638,13 @@ if (isActionMessageError(createdService)) {
                           const value = e.target.value.replace(/[^0-9.]/g, '');
                           const decimalCount = (value.match(/\./g) || []).length;
                           if (decimalCount <= 1) {
-                            hasEditedPricesRef.current = true;
                             const newInputs = [...priceInputs];
                             newInputs[index] = value;
                             setPriceInputs(newInputs);
                           }
                         }}
                         onBlur={() => {
-                          hasEditedPricesRef.current = true;
+                          if (!price.currency_code) return;
                           // Convert to the currency's minor units and update prices on blur
                           const inputValue = priceInputs[index] ?? '';
                           const minorUnits = rateTextToMinorUnits(inputValue, price.currency_code);
