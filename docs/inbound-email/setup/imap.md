@@ -42,6 +42,46 @@ The IMAP-specific flags are OR-ed with the shared in-app flags:
 
 The IMAP webhook enforces these caps before in-app persistence and records structured `ingressSkipReasons` for over-limit artifacts.
 
+## Sender authentication on IMAP mailboxes
+
+Inbound processing decides whether a message really comes from the address in
+its `From` header before it attributes the message to a known contact or an
+internal user. It reads only the topmost `Authentication-Results` header block,
+and only when that block was written by a receiving server it trusts. Gmail
+mailboxes trust `mx.google.com`; Microsoft 365 mailboxes trust
+`mx.microsoft.com` (or a topmost block with no authserv-id). IMAP mailboxes
+trust **no** `Authentication-Results` header by default, because a generic IMAP
+server may deliver headers that the sender wrote.
+
+To trust your own receiving MTA, open the IMAP mailbox in **Inbound Email**
+settings and fill in **Trusted Authentication-Results Servers** in the
+**Processing Settings** card. The value is stored per mailbox in
+`imap_email_provider_config.trusted_authserv_ids`.
+
+- Enter comma-separated authserv-ids, for example `mx.example.net`. Entries
+  are trimmed, lower-cased and de-duplicated. Each must be a single token with
+  no spaces, `;` or `=`, at most 253 characters, and a mailbox can list at most
+  20. Invalid input is rejected and nothing is saved.
+- A topmost block matches only on an exact, case-insensitive authserv-id after
+  the header is unfolded and comments are stripped. Lower blocks are ignored.
+- List an id only if that MTA strips or overrides inbound
+  `Authentication-Results` headers that claim the same id. Otherwise a sender
+  can forge a passing result.
+- Clearing the field removes the trust.
+
+When no trusted result is present on an IMAP mailbox:
+
+- Internal-user attribution stays off. A message from an internal user's
+  address is not attributed to that user, and co-managed internal replies are
+  quarantined as **Co-managed sender not verified**
+  (`co_managed_sender_unauthenticated`).
+- A message from a known contact can also be credited to that contact if the
+  raw MIME carries a DKIM signature that verifies and aligns with the `From`
+  domain. This check runs for IMAP mailboxes only. It uses strict verification,
+  rejects RSA-SHA1 signatures, times out after 5 seconds, and fails closed on
+  DNS or parse errors. DKIM evidence is never used for internal-user
+  attribution.
+
 ## Private mail servers
 
 IMAP connections are checked against an outbound-target policy before any
