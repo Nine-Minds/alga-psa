@@ -1729,6 +1729,20 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await expectCheckoutLedger(tenant, invoiceId, [15_000, 30_000]);
     });
 
+    it('T022 observes the winning attempt when another worker posts during preflight', async () => {
+      const { tenant, invoiceId, autopay } = await seedHeldDirectInvoice();
+      await makeEngine().runTenantSync(tenant);
+      const attempt = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in attempt)) throw new Error(attempt.reason);
+      directPayment.prepareCharge.mockImplementationOnce(async () => {
+        expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'succeeded' });
+      });
+
+      expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'succeeded' });
+      expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 45_000 }));
+      await expectCheckoutLedger(tenant, invoiceId, [45_000]);
+    });
+
     it.each([false, true])('T022 keeps a newer payable Checkout after an older completion (payment already posted %s)', async (paymentAlreadyPosted) => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       const { tenant, invoiceId, autopay, remoteConnectionId } = await seedHeldDirectInvoice();

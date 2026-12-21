@@ -296,6 +296,11 @@ export class AutopayService {
           // Serialize the final balance check with payment posting. An expired
           // session can't pay, and a paid session must be accounted for here.
           if (await this.readRecoveredCollectionBalance(attempt.invoice_id, trx) !== amount) {
+            // The balance may reflect this same attempt settling in another worker.
+            const stillScheduled = await tenantDb(trx, this.tenantId).table('invoice_autopay_attempts')
+              .where({ attempt_id: attemptId, status: 'scheduled', payment_intent_id: null })
+              .first('attempt_id');
+            if (!stillScheduled) return 0;
             throw new Error('Invoice balance changed during recovered autopay preparation');
           }
           return claim(trx);
