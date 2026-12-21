@@ -425,7 +425,7 @@ export class AutopayService {
 
   private invoicesWithEligibleReconcileEnrollment({ profileId, asOf }: { profileId?: string; asOf?: Date } = {}) {
     return this.table('invoices').whereExists((enrollment) => enrollment
-      .select(1).from('billing_profile_autopay as ba')
+      .select(this.knex.raw('1')).from('billing_profile_autopay as ba')
       .whereRaw('ba.tenant = invoices.tenant')
       .whereRaw(`ba.billing_profile_id = COALESCE(invoices.billing_profile_id, (
         SELECT cbp.billing_profile_id FROM client_billing_profiles cbp
@@ -438,7 +438,7 @@ export class AutopayService {
       .where((eligible) => eligible
         .where((ordinary) => ordinary.whereRaw("invoices.finalized_at >= COALESCE(?::timestamptz, now()) - interval '7 days'", [asOf ?? null])
           .whereRaw('ba.authorized_at <= invoices.finalized_at'))
-        .orWhereExists((release) => release.select(1).from('algapay_invoice_delegations as d')
+        .orWhereExists((release) => release.select(this.knex.raw('1')).from('algapay_invoice_delegations as d')
           .whereRaw('d.tenant = invoices.tenant')
           .whereRaw('d.invoice_id = invoices.invoice_id')
           .whereRaw(`d.coordination_state @> jsonb_build_object(
@@ -449,7 +449,7 @@ export class AutopayService {
               'authorized_at_epoch', extract(epoch from ba.authorized_at)::text
             )
           )`)
-          .whereExists((method) => method.select(1).from('payment_methods as pm')
+          .whereExists((method) => method.select(this.knex.raw('1')).from('payment_methods as pm')
             .whereRaw('pm.tenant = ba.tenant')
             .whereRaw('pm.billing_profile_id = ba.billing_profile_id')
             .whereRaw('pm.payment_method_id = ba.payment_method_id')

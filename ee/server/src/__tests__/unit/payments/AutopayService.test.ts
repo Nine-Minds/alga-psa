@@ -16,6 +16,10 @@ vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(),
   tenantDb: vi.fn((knex: any) => ({ table: (name: string) => knex.table(name) })),
 }));
+vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
+  resolveInvoiceCollectionOwner: vi.fn(async () => ({ owner: 'direct', reason: 'direct-assumed' })),
+  ownerPermitsDirectAutopay: (owner: string) => owner === 'direct',
+}));
 vi.mock('../../../lib/payments/PaymentService', () => ({ PaymentService: { create: vi.fn(async () => ({ recordAutoPaySuccess, expireActiveLinksForInvoice, getOrCreatePaymentLink, getPaymentSettings })) } }));
 vi.mock('../../../lib/payments/StripePaymentProvider', () => ({ createStripePaymentProvider: vi.fn(() => ({ chargeSavedPaymentMethod: stripeCharge, retrieveAttemptPaymentIntent })) }));
 vi.mock('../../../lib/temporal/invoiceAutopay', () => ({ startInvoiceAutopay: vi.fn(), signalInvoiceAutopay: vi.fn(), signalProfileAutopayChanged: vi.fn() }));
