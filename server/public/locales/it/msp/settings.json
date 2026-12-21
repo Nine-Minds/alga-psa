@@ -4991,6 +4991,43 @@
         "load": "Impossibile caricare gli host di download consentiti.",
         "save": "Impossibile salvare la modifica."
       }
+    },
+    "events": {
+      "title": "Notifiche di eventi",
+      "description": "Attiva questa opzione per consentire ai client MCP di ricevere notifiche di eventi dei ticket al proprio URL di callback. Quell'indirizzo si trova al di fuori di AlgaPSA.",
+      "switch": "Consenti notifiche di eventi",
+      "active": "Sottoscrizioni attive: {{total}}",
+      "view": "Visualizza sottoscrizioni",
+      "errors": {
+        "load": "Impossibile caricare l'impostazione delle notifiche di eventi.",
+        "save": "Impossibile modificare l'impostazione delle notifiche di eventi."
+      },
+      "disableDialog": {
+        "title": "Disattiva notifiche di eventi",
+        "message": "Tutte le sottoscrizioni MCP di questo spazio di lavoro verranno sospese. Riattivare le notifiche non le riprende, e nemmeno un rinnovo da parte del client. Un amministratore deve riprenderle una per una, oppure il client deve annullare la sottoscrizione ed effettuarla di nuovo.",
+        "confirm": "Disattiva"
+      }
+    },
+    "subscriptions": {
+      "title": "Le tue sottoscrizioni agli eventi",
+      "description": "Eventi dei ticket che i tuoi client MCP ricevono per tuo conto. Per riavviare una sottoscrizione sospesa, annullala nel client ed effettuala di nuovo.",
+      "expires": "Scade il {{date}}",
+      "pause": "Sospendi",
+      "stop": "Interrompi",
+      "status": {
+        "active": "Attiva",
+        "paused": "Sospesa",
+        "expired": "Scaduta"
+      },
+      "errors": {
+        "load": "Impossibile caricare le tue sottoscrizioni agli eventi.",
+        "change": "Impossibile modificare la sottoscrizione."
+      },
+      "stopDialog": {
+        "title": "Interrompi sottoscrizione",
+        "message": "Vuoi interrompere \"{{event}}\"? Il client non riceverà più eventi finché non effettuerà di nuovo la sottoscrizione.",
+        "confirm": "Interrompi"
+      }
     }
   },
   "errors": {

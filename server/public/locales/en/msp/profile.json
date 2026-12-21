@@ -723,7 +723,27 @@
         "noResponseBody": "No response body captured.",
         "retry": "Retry",
         "previous": "Previous",
-        "next": "Next"
+        "next": "Next",
+        "skipReasons": {
+          "connection_inactive": "The client was disconnected or its key is no longer valid.",
+          "user_inactive": "The owner's account is inactive.",
+          "user_type_refused": "This type of user cannot receive events.",
+          "principal_tier": "The current plan does not cover this service principal.",
+          "principal_archived": "The service principal is archived.",
+          "credentials_refused": "The owner can no longer use API credentials.",
+          "ticket_read_refused": "The owner can no longer read tickets.",
+          "edition_unavailable": "MCP is not available in this edition.",
+          "events_disabled": "MCP event notifications were turned off.",
+          "tenant_suspended": "The workspace is suspended.",
+          "tenant_awaiting_acceptance": "The co-managed workspace has not been accepted yet.",
+          "product_unavailable": "Tickets are not available in this product.",
+          "unsupported_event": "MCP subscriptions do not support this event type.",
+          "ticket_missing": "The ticket no longer exists.",
+          "board_refused": "The owner cannot read this ticket's board.",
+          "ticket_refused": "The owner cannot read this ticket.",
+          "comment_refused": "The owner cannot read this comment.",
+          "subscription_expired": "The subscription had expired."
+        }
       },
       "messages": {
         "loadFailed": "Failed to load webhook settings.",
@@ -762,7 +782,37 @@
         "delivered": "delivered",
         "retrying": "retrying",
         "abandoned": "abandoned",
-        "pending": "pending"
+        "pending": "pending",
+        "failed": "failed",
+        "rejected": "rejected",
+        "skipped_access": "skipped, no access"
+      },
+      "mcp": {
+        "title": "MCP subscriptions",
+        "description": "Ticket event notifications that MCP clients asked for. AlgaPSA sends them to the address shown with each subscription, which is outside your workspace.",
+        "total": "Total subscriptions",
+        "empty": "No MCP subscriptions.",
+        "ownerFilter": "Owner",
+        "allOwners": "All owners",
+        "unknownOwner": "Unknown owner",
+        "expired": "Expired {{date}}",
+        "readOnly": "An MCP client manages this subscription. You can pause, resume or delete it, but not change it.",
+        "accessPaused": "Paused on {{date}} because the owner lost access. Restore the access before you resume it.",
+        "scope": {
+          "label": "Webhook type",
+          "webhooks": "Webhooks",
+          "subscriptions": "MCP subscriptions"
+        },
+        "columns": {
+          "owner": "Owner",
+          "connection": "Client connection",
+          "expires": "Expires"
+        },
+        "ownerKind": {
+          "mcp_user": "User",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "API key"
+        }
       }
     },
     "apiKeys": {

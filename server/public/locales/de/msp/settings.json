@@ -4991,6 +4991,43 @@
         "load": "Zulässige Download-Hosts konnten nicht geladen werden.",
         "save": "Die Änderung konnte nicht gespeichert werden."
       }
+    },
+    "events": {
+      "title": "Ereignisbenachrichtigungen",
+      "description": "Aktivieren Sie diese Option, damit MCP-Clients Benachrichtigungen zu Ticketereignissen unter ihrer eigenen Callback-URL empfangen können. Diese Adresse liegt außerhalb von AlgaPSA.",
+      "switch": "Ereignisbenachrichtigungen zulassen",
+      "active": "Aktive Abonnements: {{total}}",
+      "view": "Abonnements anzeigen",
+      "errors": {
+        "load": "Die Einstellung für Ereignisbenachrichtigungen konnte nicht geladen werden.",
+        "save": "Die Einstellung für Ereignisbenachrichtigungen konnte nicht geändert werden."
+      },
+      "disableDialog": {
+        "title": "Ereignisbenachrichtigungen deaktivieren",
+        "message": "Alle MCP-Abonnements in diesem Arbeitsbereich werden pausiert. Weder das erneute Aktivieren der Benachrichtigungen noch eine Verlängerung durch den Client setzt sie fort. Ein Administrator muss jedes Abonnement einzeln fortsetzen, oder der Client muss es kündigen und neu abonnieren.",
+        "confirm": "Deaktivieren"
+      }
+    },
+    "subscriptions": {
+      "title": "Ihre Ereignisabonnements",
+      "description": "Ticketereignisse, die Ihre MCP-Clients in Ihrem Namen empfangen. Um ein pausiertes Abonnement neu zu starten, kündigen Sie es im Client und abonnieren Sie es erneut.",
+      "expires": "Läuft am {{date}} ab",
+      "pause": "Pausieren",
+      "stop": "Beenden",
+      "status": {
+        "active": "Aktiv",
+        "paused": "Pausiert",
+        "expired": "Abgelaufen"
+      },
+      "errors": {
+        "load": "Ihre Ereignisabonnements konnten nicht geladen werden.",
+        "change": "Das Abonnement konnte nicht geändert werden."
+      },
+      "stopDialog": {
+        "title": "Abonnement beenden",
+        "message": "\"{{event}}\" beenden? Der Client empfängt keine Ereignisse mehr, bis er sie erneut abonniert.",
+        "confirm": "Beenden"
+      }
     }
   },
   "errors": {

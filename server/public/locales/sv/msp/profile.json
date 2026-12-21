@@ -723,7 +723,27 @@
         "noResponseBody": "Ingen svarskropp har fångats.",
         "retry": "Försök igen",
         "previous": "Föregående",
-        "next": "Nästa"
+        "next": "Nästa",
+        "skipReasons": {
+          "connection_inactive": "Klienten har kopplats från eller så är dess nyckel inte längre giltig.",
+          "user_inactive": "Ägarens konto är inaktivt.",
+          "user_type_refused": "Den här typen av användare kan inte ta emot händelser.",
+          "principal_tier": "Den nuvarande planen omfattar inte den här tjänstehuvudmannen.",
+          "principal_archived": "Tjänstehuvudmannen är arkiverad.",
+          "credentials_refused": "Ägaren får inte längre använda API-uppgifter.",
+          "ticket_read_refused": "Ägaren får inte längre läsa ärenden.",
+          "edition_unavailable": "MCP är inte tillgängligt i den här utgåvan.",
+          "events_disabled": "MCP-händelseaviseringar har stängts av.",
+          "tenant_suspended": "Arbetsytan är avstängd.",
+          "tenant_awaiting_acceptance": "Den samförvaltade arbetsytan har inte godkänts ännu.",
+          "product_unavailable": "Ärenden är inte tillgängliga i den här produkten.",
+          "unsupported_event": "MCP-prenumerationer stöder inte den här händelsetypen.",
+          "ticket_missing": "Ärendet finns inte längre.",
+          "board_refused": "Ägaren får inte läsa tavlan för det här ärendet.",
+          "ticket_refused": "Ägaren får inte läsa det här ärendet.",
+          "comment_refused": "Ägaren får inte läsa den här kommentaren.",
+          "subscription_expired": "Prenumerationen hade gått ut."
+        }
       },
       "messages": {
         "loadFailed": "Det gick inte att läsa in webhookinställningarna.",
@@ -762,7 +782,37 @@
         "delivered": "Levererad",
         "retrying": "Försöker igen",
         "abandoned": "Övergiven",
-        "pending": "Väntande"
+        "pending": "Väntande",
+        "failed": "Misslyckad",
+        "rejected": "Avvisad",
+        "skipped_access": "Överhoppad, ingen åtkomst"
+      },
+      "mcp": {
+        "title": "MCP-prenumerationer",
+        "description": "Aviseringar om ärendehändelser som MCP-klienter har begärt. AlgaPSA skickar dem till adressen som visas för varje prenumeration, utanför din arbetsyta.",
+        "total": "Totalt antal prenumerationer",
+        "empty": "Inga MCP-prenumerationer.",
+        "ownerFilter": "Ägare",
+        "allOwners": "Alla ägare",
+        "unknownOwner": "Okänd ägare",
+        "expired": "Gick ut {{date}}",
+        "readOnly": "En MCP-klient hanterar den här prenumerationen. Du kan pausa, återuppta eller radera den, men inte ändra den.",
+        "accessPaused": "Pausades {{date}} eftersom ägaren förlorade åtkomsten. Återställ åtkomsten innan du återupptar prenumerationen.",
+        "scope": {
+          "label": "Typ av webhook",
+          "webhooks": "Webhookar",
+          "subscriptions": "MCP-prenumerationer"
+        },
+        "columns": {
+          "owner": "Ägare",
+          "connection": "Klientanslutning",
+          "expires": "Går ut"
+        },
+        "ownerKind": {
+          "mcp_user": "Användare",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "API-nyckel"
+        }
       }
     },
     "apiKeys": {

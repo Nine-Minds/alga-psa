@@ -5013,6 +5013,43 @@
         "load": "Nie udało się wczytać dozwolonych hostów pobierania.",
         "save": "Nie udało się zapisać zmiany."
       }
+    },
+    "events": {
+      "title": "Powiadomienia o zdarzeniach",
+      "description": "Włącz tę opcję, aby klienty MCP mogły otrzymywać powiadomienia o zdarzeniach zgłoszeń pod własnym adresem URL wywołania zwrotnego. Ten adres znajduje się poza AlgaPSA.",
+      "switch": "Zezwalaj na powiadomienia o zdarzeniach",
+      "active": "Aktywne subskrypcje: {{total}}",
+      "view": "Wyświetl subskrypcje",
+      "errors": {
+        "load": "Nie udało się załadować ustawienia powiadomień o zdarzeniach.",
+        "save": "Nie udało się zmienić ustawienia powiadomień o zdarzeniach."
+      },
+      "disableDialog": {
+        "title": "Wyłącz powiadomienia o zdarzeniach",
+        "message": "Wszystkie subskrypcje MCP w tym obszarze roboczym zostaną wstrzymane. Ponowne włączenie powiadomień ich nie wznowi, podobnie jak odnowienie przez klienta. Administrator musi wznowić każdą z nich albo klient musi anulować subskrypcję i zasubskrybować ponownie.",
+        "confirm": "Wyłącz"
+      }
+    },
+    "subscriptions": {
+      "title": "Twoje subskrypcje zdarzeń",
+      "description": "Zdarzenia zgłoszeń, które Twoje klienty MCP otrzymują w Twoim imieniu. Aby ponownie uruchomić wstrzymaną subskrypcję, anuluj ją w kliencie i zasubskrybuj ponownie.",
+      "expires": "Wygasa {{date}}",
+      "pause": "Wstrzymaj",
+      "stop": "Zatrzymaj",
+      "status": {
+        "active": "Aktywna",
+        "paused": "Wstrzymana",
+        "expired": "Wygasła"
+      },
+      "errors": {
+        "load": "Nie udało się załadować Twoich subskrypcji zdarzeń.",
+        "change": "Nie udało się zmienić subskrypcji."
+      },
+      "stopDialog": {
+        "title": "Zatrzymaj subskrypcję",
+        "message": "Czy zatrzymać „{{event}}”? Klient nie będzie otrzymywać zdarzeń, dopóki nie zasubskrybuje ich ponownie.",
+        "confirm": "Zatrzymaj"
+      }
     }
   },
   "errors": {

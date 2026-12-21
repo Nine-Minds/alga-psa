@@ -650,7 +650,27 @@
         "noResponseBody": "Keine Antwortdaten erfasst.",
         "retry": "Wiederholen",
         "previous": "Zurück",
-        "next": "Weiter"
+        "next": "Weiter",
+        "skipReasons": {
+          "connection_inactive": "Der Client wurde getrennt oder sein Schlüssel ist nicht mehr gültig.",
+          "user_inactive": "Das Konto des Inhabers ist inaktiv.",
+          "user_type_refused": "Diese Art von Benutzer kann keine Ereignisse empfangen.",
+          "principal_tier": "Der aktuelle Plan umfasst diesen Dienstprinzipal nicht.",
+          "principal_archived": "Der Dienstprinzipal ist archiviert.",
+          "credentials_refused": "Der Inhaber darf keine API-Zugangsdaten mehr verwenden.",
+          "ticket_read_refused": "Der Inhaber darf keine Tickets mehr lesen.",
+          "edition_unavailable": "MCP ist in dieser Edition nicht verfügbar.",
+          "events_disabled": "MCP-Ereignisbenachrichtigungen wurden deaktiviert.",
+          "tenant_suspended": "Der Arbeitsbereich ist gesperrt.",
+          "tenant_awaiting_acceptance": "Der gemeinsam verwaltete Arbeitsbereich wurde noch nicht angenommen.",
+          "product_unavailable": "Tickets sind in diesem Produkt nicht verfügbar.",
+          "unsupported_event": "MCP-Abonnements unterstützen diesen Ereignistyp nicht.",
+          "ticket_missing": "Das Ticket existiert nicht mehr.",
+          "board_refused": "Der Inhaber darf das Board dieses Tickets nicht lesen.",
+          "ticket_refused": "Der Inhaber darf dieses Ticket nicht lesen.",
+          "comment_refused": "Der Inhaber darf diesen Kommentar nicht lesen.",
+          "subscription_expired": "Das Abonnement war abgelaufen."
+        }
       },
       "messages": {
         "loadFailed": "Webhook-Einstellungen konnten nicht geladen werden.",
@@ -689,7 +709,37 @@
         "delivered": "zugestellt",
         "retrying": "wiederholt",
         "abandoned": "abgebrochen",
-        "pending": "ausstehend"
+        "pending": "ausstehend",
+        "failed": "fehlgeschlagen",
+        "rejected": "abgelehnt",
+        "skipped_access": "übersprungen, kein Zugriff"
+      },
+      "mcp": {
+        "title": "MCP-Abonnements",
+        "description": "Benachrichtigungen zu Ticketereignissen, die MCP-Clients angefordert haben. AlgaPSA sendet sie an die beim jeweiligen Abonnement angezeigte Adresse außerhalb Ihres Arbeitsbereichs.",
+        "total": "Abonnements gesamt",
+        "empty": "Keine MCP-Abonnements.",
+        "ownerFilter": "Inhaber",
+        "allOwners": "Alle Inhaber",
+        "unknownOwner": "Unbekannter Inhaber",
+        "expired": "Abgelaufen am {{date}}",
+        "readOnly": "Dieses Abonnement wird von einem MCP-Client verwaltet. Sie können es pausieren, fortsetzen oder löschen, aber nicht ändern.",
+        "accessPaused": "Am {{date}} pausiert, weil der Inhaber den Zugriff verloren hat. Stellen Sie den Zugriff wieder her, bevor Sie das Abonnement fortsetzen.",
+        "scope": {
+          "label": "Webhook-Typ",
+          "webhooks": "Webhooks",
+          "subscriptions": "MCP-Abonnements"
+        },
+        "columns": {
+          "owner": "Inhaber",
+          "connection": "Client-Verbindung",
+          "expires": "Läuft ab"
+        },
+        "ownerKind": {
+          "mcp_user": "Benutzer",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "API-Schlüssel"
+        }
       }
     },
     "apiKeys": {
