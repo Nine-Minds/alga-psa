@@ -963,12 +963,25 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
     });
     const workflowId = randomUUID();
     const trigger = { type: 'event', eventName: MARKETPLACE_ISSUE_OPENED_EVENT_TYPE };
+    // Both bindings are reconciled with the same occurrence time for this directory claim.
+    // A later opening in the same period gets a different action key.
+    const ticketKey = {
+      $expr: [
+        '"s20-pool-conflict"',
+        'payload.subjectMappingId',
+        'payload.issueCode',
+        'payload.periodStart',
+        'payload.periodEnd',
+        'payload.occurredAt',
+      ].join(' & ":" & '),
+    };
     const step = {
       id: 'create_ticket',
       type: 'action.call' as const,
       config: {
         actionId: 'tickets.create',
         version: 1,
+        idempotencyKey: ticketKey,
         inputMapping: {
           client_id: { $expr: 'payload.clientId' },
           title: 'S20 overlapping directory attribution',
@@ -1062,7 +1075,27 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
     const conflicts = opened
       .flatMap((result) => result.committedOccurrences)
       .filter((row) => (row.payload_snapshot as { issueCode?: string }).issueCode === conflictCode);
-    expect(conflicts.length).toBeGreaterThan(0);
+    const payloads = conflicts.map((row) => row.payload_snapshot as MarketplaceIssueOpenedEventPayload);
+    expect(payloads.map((payload) => payload.bindingId).sort()).toEqual(
+      [bindings.get(alpha), bindings.get(beta)].sort(),
+    );
+    const { evaluateExpressionSource } = await import('../../../../shared/workflow/runtime/expressionEngine');
+    const sharedKey = [
+      's20-pool-conflict',
+      poolSubjectMappingId,
+      conflictCode,
+      end,
+      followingBoundary,
+      conflictAt,
+    ].join(':');
+    for (const payload of payloads) {
+      expect(await evaluateExpressionSource(ticketKey.$expr, { payload })).toBe(sharedKey);
+    }
+    expect(
+      await evaluateExpressionSource(ticketKey.$expr, {
+        payload: { ...payloads[0], occurredAt: '2026-12-30T00:00:00.000Z' },
+      }),
+    ).not.toBe(sharedKey);
 
     const deliverConflicts = async (forceRedeliver: boolean) => {
       const offset = context.delivered.length;
@@ -1079,7 +1112,7 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
     await deliverConflicts(false);
     const initialRuns = await runs();
     const initialTickets = await tickets();
-    expect(initialRuns.length).toBeGreaterThan(0);
+    expect(initialRuns).toHaveLength(conflicts.length);
     expect(initialRuns.map((run) => run.status)).toEqual(initialRuns.map(() => 'SUCCEEDED'));
 
     expect(await sync(usage, conflictAt, 10)).toMatchObject({ status: 'completed', recordsAccepted: 0 });
@@ -1111,6 +1144,9 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
     expect(await readIssued(alphaInvoice, alphaPortal)).toEqual(alphaBefore);
     expect(await readIssued(betaInvoice, betaPortal)).toEqual(betaBefore);
 
+    expect(
+      await scoped.table('workflow_action_invocations').where({ action_id: 'tickets.create' }),
+    ).toMatchObject([{ status: 'SUCCEEDED', idempotency_key: `${tenant}:${sharedKey}` }]);
     const created = await tickets();
     expect(created.map((ticket) => ticket.title)).toEqual(['S20 overlapping directory attribution']);
   }, 60_000);
