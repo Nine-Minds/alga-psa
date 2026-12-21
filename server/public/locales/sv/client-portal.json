@@ -1067,7 +1067,7 @@
       "scopeContact": "Endast egna ärenden",
       "scopeClientDescription": "Medlemmar ser alla den här kundens ärenden på de valda tavlorna.",
       "scopeContactDescription": "Medlemmar ser ärenden där de är kontakt, ärenden för personer som rapporterar till dem och ärenden de bevakar. Kundadministratörer ser alltid allt på de valda tavlorna, även ärenden utan kontakt.",
-      "assignmentHelp": "Tilldela en grupp för att begränsa tavlor och vad personen ser av ärenden, enheter och projekt, eller behåll full kundåtkomst.",
+      "assignmentHelp": "Assign a group to limit boards and what this person sees of tickets, devices, projects and service requests, or keep full client access.",
       "boardHiddenFromPortal": "Dold i kundportalen",
       "assetScopeLabel": "Synlighet för enheter",
       "assetScopeClient": "Alla den här kundens enheter",
@@ -1079,9 +1079,17 @@
       "projectScopeContact": "Endast egna projekt",
       "projectScopeClientDescription": "Medlemmar ser alla projekt för den här kunden.",
       "projectScopeContactDescription": "Medlemmar ser bara projekt där kontakten är de själva eller någon som rapporterar till dem. Projekt utan kontakt är dolda. Kundadministratörer ser alltid allt.",
-      "scopeSummary": "Ärenden: {{tickets}} · Enheter: {{devices}} · Projekt: {{projects}}",
+      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}",
       "scopeSummaryAll": "Alla",
-      "scopeSummaryOwn": "Egna"
+      "scopeSummaryOwn": "Egna",
+      "serviceRequestScopeLabel": "Service request visibility",
+      "serviceRequestScopeClient": "All of this client’s service requests",
+      "serviceRequestScopeContact": "Only their own and their reports’ service requests",
+      "serviceRequestScopeGroup": "Their visibility group’s service requests",
+      "serviceRequestScopeClientDescription": "Members see every service request submitted for this client. Client admins always see everything.",
+      "serviceRequestScopeContactDescription": "Members see service requests submitted by them or by people who report to them. Client admins always see everything.",
+      "serviceRequestScopeGroupDescription": "Members see service requests from contacts in the same visibility group, plus people who report to them. Client admins always see everything.",
+      "scopeSummaryGroup": "Group"
     },
     "domain": {
       "title": "Anpassad domän",

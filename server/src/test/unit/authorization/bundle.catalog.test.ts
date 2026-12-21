@@ -13,6 +13,7 @@ describe('authorization bundle catalog', () => {
     expect(AUTHORIZATION_TEMPLATE_CATALOG.has('own_or_managed')).toBe(true);
     expect(AUTHORIZATION_TEMPLATE_CATALOG.has('selected_clients')).toBe(true);
     expect(AUTHORIZATION_TEMPLATE_CATALOG.has('selected_boards')).toBe(true);
+    expect(AUTHORIZATION_TEMPLATE_CATALOG.has('same_visibility_group')).toBe(true);
   });
 
   it('supports high-value guard/redaction constraint templates', () => {

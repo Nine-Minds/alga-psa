@@ -224,10 +224,15 @@ export async function getClientContactVisibilityContext(
   }
 
   if (!contact.portal_visibility_group_id) {
+    const isClientAdmin = contact.is_client_admin ?? false;
+    const effectiveServiceRequestScope = isClientAdmin ? 'client' : 'contact';
+    const visibleContactIds = effectiveServiceRequestScope === 'contact'
+      ? await resolveVisibleContactIds(trx, tenant, contactId, contact.client_id)
+      : undefined;
     return {
       ticketScope: 'client',
       effectiveTicketScope: 'client',
-      isClientAdmin: contact.is_client_admin ?? false,
+      isClientAdmin,
       contactId,
       clientId: contact.client_id,
       visibilityGroupId: null,
@@ -240,6 +245,9 @@ export async function getClientContactVisibilityContext(
       effectiveAssetScope: 'client',
       projectScope: 'client',
       effectiveProjectScope: 'client',
+      serviceRequestScope: 'contact',
+      effectiveServiceRequestScope,
+      ...(visibleContactIds ? { visibleContactIds } : {}),
     };
   }
 
@@ -249,11 +257,19 @@ export async function getClientContactVisibilityContext(
     ticket_scope: 'client' | 'contact';
     asset_scope: 'client' | 'contact' | null;
     project_scope: 'client' | 'contact' | null;
+    service_request_scope: 'client' | 'contact' | 'group' | null;
   }>(trx, 'client_portal_visibility_groups', tenant)
     .where({
       group_id: contact.portal_visibility_group_id
     })
-    .first('group_id', 'client_id', 'ticket_scope', 'asset_scope', 'project_scope');
+    .first(
+      'group_id',
+      'client_id',
+      'ticket_scope',
+      'asset_scope',
+      'project_scope',
+      'service_request_scope'
+    );
 
   if (!group) {
     throw new Error(VISIBILITY_GROUP_MISSING_ERROR);
@@ -273,6 +289,18 @@ export async function getClientContactVisibilityContext(
   const projectScope = group.project_scope ?? 'client';
   if ((assetScope !== 'client' && assetScope !== 'contact') || (projectScope !== 'client' && projectScope !== 'contact')) {
     throw new Error('Assigned visibility group has an invalid asset or project scope');
+  }
+
+  // Pre-migration reads (and old unit fixtures) fall back to ticket_scope, then
+  // the narrow 'contact' default; never widen to 'client' through a missing value.
+  const serviceRequestScope =
+    group.service_request_scope ?? group.ticket_scope ?? 'contact';
+  if (
+    serviceRequestScope !== 'client' &&
+    serviceRequestScope !== 'contact' &&
+    serviceRequestScope !== 'group'
+  ) {
+    throw new Error('Assigned visibility group has an invalid service request scope');
   }
 
   const boardIds = await tenantDb(trx, tenant)
@@ -295,6 +323,7 @@ export async function getClientContactVisibilityContext(
   const effectiveTicketScope = contact.is_client_admin ? 'client' : group.ticket_scope;
   const effectiveAssetScope = contact.is_client_admin ? 'client' : assetScope;
   const effectiveProjectScope = contact.is_client_admin ? 'client' : projectScope;
+  const effectiveServiceRequestScope = contact.is_client_admin ? 'client' : serviceRequestScope;
   // Profile and watcher grants only exist under contact ticket scope. A
   // client-scoped user (and a client admin, whose scope is forced to 'client')
   // already sees every ticket of the client.
@@ -304,13 +333,41 @@ export async function getClientContactVisibilityContext(
         watchGrant: true,
       }
     : { grantedTicketProfileIds: [], defaultBillingProfileId: null };
-  // The reports-to subtree serves tickets, devices and projects alike, so it is
-  // resolved when any one of them is contact-scoped.
+  // The reports-to subtree serves tickets, devices, projects and service
+  // requests alike, so it is resolved when any one of them is contact/group scoped.
   const needsSubtree =
-    effectiveTicketScope === 'contact' || effectiveAssetScope === 'contact' || effectiveProjectScope === 'contact';
+    effectiveTicketScope === 'contact' ||
+    effectiveAssetScope === 'contact' ||
+    effectiveProjectScope === 'contact' ||
+    effectiveServiceRequestScope === 'contact' ||
+    effectiveServiceRequestScope === 'group';
   const visibleContactIds = needsSubtree
     ? await resolveVisibleContactIds(trx, tenant, contactId, contact.client_id)
     : undefined;
+
+  // Group-scoped service requests see contacts in the same visibility group plus
+  // the viewer's reporting tree. Resolved once, with a simple indexed query —
+  // never a correlated subquery inside the visibility predicate.
+  let groupContactIds: string[] | undefined;
+  if (effectiveServiceRequestScope === 'group') {
+    const memberRows = await tenantScopedTable<{ contact_name_id: string }>(
+      trx,
+      'contacts',
+      tenant
+    )
+      .where('client_id', contact.client_id)
+      .where('portal_visibility_group_id', contact.portal_visibility_group_id as string)
+      .select('contact_name_id');
+    groupContactIds = Array.from(
+      new Set([
+        ...(visibleContactIds ?? [contactId]),
+        ...memberRows
+          .map((row) => row.contact_name_id)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0),
+      ])
+    );
+  }
+
   const contactGrants = visibleContactIds ? { ...contactTicketGrants, visibleContactIds } : contactTicketGrants;
   // The shared-workspace grants (FR-E7 / FR-E7b) are resolved to id lists here
   // so the predicates stay plain `IN (...)` restrictions; see
@@ -337,6 +394,9 @@ export async function getClientContactVisibilityContext(
     effectiveAssetScope,
     projectScope,
     effectiveProjectScope,
+    serviceRequestScope,
+    effectiveServiceRequestScope,
+    ...(groupContactIds ? { groupContactIds } : {}),
     ...contactGrants,
     ...workspaceGrants,
   };

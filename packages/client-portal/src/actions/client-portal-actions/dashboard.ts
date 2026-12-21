@@ -12,7 +12,11 @@ import {
   applyTicketVisibilityFilter,
 } from '@alga-psa/tickets/lib';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
-import { applyAssetVisibilityFilter, applyProjectVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
+import {
+  applyAssetVisibilityFilter,
+  applyProjectVisibilityFilter,
+  applyServiceRequestVisibilityFilter,
+} from '@alga-psa/authorization/portal/visibility';
 import { listDeployableStatusSlugs } from '@alga-psa/assets/lib/assetStatusRegistry';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 import { hasClientProjectReadPermission } from './clientProjectPermissions';
@@ -283,12 +287,18 @@ export const getDashboardMetrics = withAuth(async (
             .count('* as count') as unknown as Promise<Array<{ count: string }>>;
         })(),
 
-        // Total service request submissions for this client (any status).
-        scopedDb.table('service_request_submissions')
-          .where({
-            'client_id': clientId,
-          })
-          .count('* as count') as unknown as Promise<Array<{ count: string }>>,
+        // Total visible service request submissions for this client (any status).
+        (() => {
+          const query = scopedDb.table('service_request_submissions')
+            .where({
+              'client_id': clientId,
+            });
+          applyServiceRequestVisibilityFilter(query, visibility, {
+            clientColumn: 'service_request_submissions.client_id',
+            contactColumn: 'service_request_submissions.contact_id',
+          });
+          return query.count('* as count') as unknown as Promise<Array<{ count: string }>>;
+        })(),
       ]);
 
       return {
@@ -467,9 +477,14 @@ export const getRecentActivity = withAuth(async (
             .limit(3)
         : [];
 
-      // Recent service request submissions.
-      const serviceRequests = await scopedDb.table('service_request_submissions')
-        .where({ client_id: clientId })
+      // Recent visible service request submissions.
+      const serviceRequestQuery = scopedDb.table('service_request_submissions')
+        .where({ client_id: clientId });
+      applyServiceRequestVisibilityFilter(serviceRequestQuery, visibility, {
+        clientColumn: 'service_request_submissions.client_id',
+        contactColumn: 'service_request_submissions.contact_id',
+      });
+      const serviceRequests = await serviceRequestQuery
         .select([
           'request_name as name',
           'execution_status as status',

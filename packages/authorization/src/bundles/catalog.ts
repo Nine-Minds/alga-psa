@@ -12,6 +12,7 @@ export const AUTHORIZATION_TEMPLATE_CATALOG: ReadonlySet<RelationshipTemplateKey
   'same_team',
   'selected_boards',
   'contact_visibility',
+  'same_visibility_group',
 ]);
 
 /**
@@ -75,6 +76,7 @@ export const BUNDLE_RULE_RESOURCE_TYPES = [
   'contact',
   'interaction',
   'schedule_entry',
+  'service_request_submission',
 ] as const;
 
 export type BundleRuleResourceType = (typeof BUNDLE_RULE_RESOURCE_TYPES)[number];

@@ -19,6 +19,7 @@ const visibilityGroupSchema = z.object({
   ticketScope: z.enum(['client', 'contact']).default('client'),
   assetScope: z.enum(['client', 'contact']).default('client'),
   projectScope: z.enum(['client', 'contact']).default('client'),
+  serviceRequestScope: z.enum(['client', 'contact', 'group']).default('contact'),
   boardIds: z.array(z.string().guid()).default([]),
   clientId: z.string().guid().optional(),
   contactId: z.string().guid().optional()
@@ -45,6 +46,7 @@ type VisibilityGroup = {
   ticket_scope: 'client' | 'contact';
   asset_scope: 'client' | 'contact';
   project_scope: 'client' | 'contact';
+  service_request_scope: 'client' | 'contact' | 'group';
   board_ids: string[];
   board_count: number;
   assigned_contact_count: number;
@@ -281,7 +283,7 @@ export const getClientPortalVisibilityGroups = withAuth(async (
         .where({
           client_id: clientId
         })
-        .select('group_id', 'client_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope')
+        .select('group_id', 'client_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope', 'service_request_scope')
         .orderBy('name');
 
       const boardCounts = groups.length
@@ -482,7 +484,8 @@ export const createClientPortalVisibilityGroup = withAuth(async (
           description: payload.description,
           ticket_scope: payload.ticketScope,
           asset_scope: payload.assetScope,
-          project_scope: payload.projectScope
+          project_scope: payload.projectScope,
+          service_request_scope: payload.serviceRequestScope
         })
         .returning('group_id');
 
@@ -549,6 +552,7 @@ export const updateClientPortalVisibilityGroup = withAuth(async (
           // stored 'contact' scope when an older caller saves without them.
           ...(input.assetScope !== undefined ? { asset_scope: payload.assetScope } : {}),
           ...(input.projectScope !== undefined ? { project_scope: payload.projectScope } : {}),
+          ...(input.serviceRequestScope !== undefined ? { service_request_scope: payload.serviceRequestScope } : {}),
           updated_at: new Date().toISOString()
         });
 

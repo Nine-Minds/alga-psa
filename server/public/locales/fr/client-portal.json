@@ -1067,7 +1067,7 @@
       "scopeContact": "Uniquement leurs propres tickets",
       "scopeClientDescription": "Les membres voient tous les tickets de ce client sur les tableaux sélectionnés.",
       "scopeContactDescription": "Les membres voient les tickets dont ils sont le contact, ceux des personnes qui leur sont rattachées et ceux qu’ils suivent. Les administrateurs du client voient toujours tout sur les tableaux sélectionnés, y compris les tickets sans contact.",
-      "assignmentHelp": "Attribuez un groupe pour limiter les tableaux ainsi que les tickets, appareils et projets visibles par cette personne, ou conservez l’accès complet au client.",
+      "assignmentHelp": "Assign a group to limit boards and what this person sees of tickets, devices, projects and service requests, or keep full client access.",
       "boardHiddenFromPortal": "Masqué du portail client",
       "assetScopeLabel": "Visibilité des appareils",
       "assetScopeClient": "Tous les appareils de ce client",
@@ -1079,9 +1079,17 @@
       "projectScopeContact": "Uniquement leurs propres projets",
       "projectScopeClientDescription": "Les membres voient tous les projets de ce client.",
       "projectScopeContactDescription": "Les membres ne voient que les projets dont le contact est eux-mêmes ou une personne qui leur est rattachée. Les projets sans contact sont masqués. Les administrateurs du client voient toujours tout.",
-      "scopeSummary": "Tickets : {{tickets}} · Appareils : {{devices}} · Projets : {{projects}}",
+      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}",
       "scopeSummaryAll": "Tous",
-      "scopeSummaryOwn": "Propres"
+      "scopeSummaryOwn": "Propres",
+      "serviceRequestScopeLabel": "Service request visibility",
+      "serviceRequestScopeClient": "All of this client’s service requests",
+      "serviceRequestScopeContact": "Only their own and their reports’ service requests",
+      "serviceRequestScopeGroup": "Their visibility group’s service requests",
+      "serviceRequestScopeClientDescription": "Members see every service request submitted for this client. Client admins always see everything.",
+      "serviceRequestScopeContactDescription": "Members see service requests submitted by them or by people who report to them. Client admins always see everything.",
+      "serviceRequestScopeGroupDescription": "Members see service requests from contacts in the same visibility group, plus people who report to them. Client admins always see everything.",
+      "scopeSummaryGroup": "Group"
     },
     "domain": {
       "title": "Domaine personnalisé",

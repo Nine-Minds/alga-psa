@@ -957,7 +957,7 @@ const quoteConversionSources = [
   'net_amount', 'location_id', 'locations', 'locations.location_name',
 ] as const;
 
-export type ProjectableResource = 'project' | 'ticket' | 'quote' | 'asset' | 'phase' | 'task' | 'time_entry';
+export type ProjectableResource = 'project' | 'ticket' | 'quote' | 'asset' | 'phase' | 'task' | 'time_entry' | 'service_request_submission';
 
 const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
   project: {
@@ -1068,6 +1068,24 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
       status_name: [...commonStatusName, 'project_status_mappings.custom_name'],
       assigned_user_name: commonAssignedName,
       client_name: commonClientName,
+    },
+  },
+  service_request_submission: {
+    aliases: ['service_request_submission', 'service_request_submissions'],
+    identifiers: ['submission_id', 'submissionId', 'service_request_submissions.submission_id'],
+    fields: {
+      request_name: ['request_name', 'requestName', 'service_request_submissions.request_name'],
+      submitted_payload: [
+        'submitted_payload', 'submittedPayload', 'service_request_submissions.submitted_payload',
+        'values.submitted_payload',
+      ],
+      contact_name: [
+        'contact_name', 'contact_id', 'contactId', 'contacts.full_name',
+        'service_request_submissions.contact_id', 'values.contact_id',
+      ],
+      client_name: commonClientName,
+      status_name: ['execution_status', 'status', 'service_request_submissions.execution_status'],
+      created_ticket_id: ['created_ticket_id', 'createdTicketId', 'service_request_submissions.created_ticket_id'],
     },
   },
   time_entry: {

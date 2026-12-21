@@ -17,6 +17,9 @@ import { contentAudiencesVisibleTo, isContentAudienceVisible, type ContentAudien
 import type { AclMetadata, SearchObjectType } from '@alga-psa/types';
 import { EXTERNAL_AUDIENCES, clientResolvers, RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { canReadKnowledgeBaseArticle } from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
+import { createServiceRequestReadScope, narrowServiceRequestQueryToReadable } from '@alga-psa/authorization/serviceRequestReadAuthorization';
+import { serviceRequestMatchesVisibility } from '@alga-psa/authorization/portal/visibility';
+import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 
 import { resolveClientScopes, CLIENT_SCOPE_SOURCES, type ClientScopedObjectType } from './clientScope';
 import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/authorization/ticketReadAuthorization';
@@ -62,6 +65,7 @@ export const SEARCH_TYPE_RESOURCE: Readonly<Record<string, string>> = {
   document: 'document',
   interaction: 'interaction',
   time_entry: 'time_entry',
+  service_request_submission: 'service_request_submission',
 };
 
 /** The clients `access` allows for rows of `objectType`; null when that type is not client-restricted. */
@@ -165,6 +169,7 @@ export const STRICT_CLIENT_SCOPE_OBJECT_TYPES: readonly string[] = [
   'interaction',
   'document',
   'time_entry',
+  'service_request_submission',
 ];
 
 /** Object types whose rows belong to a ticket, and so to the ticket's board. */
@@ -410,6 +415,22 @@ export async function prepareSearchVisibility(knex: Knex, user: SearchAclPrincip
     } catch {
       // A failed policy resolution cannot admit ticket metadata or influence counts.
       fragments.push({ sql: "s.object_type NOT IN ('ticket', 'ticket_comment')", bindings: [] });
+    }
+  }
+  if (user.tenant && allowedTypes.includes('service_request_submission')) {
+    try {
+      const readScope = await createServiceRequestReadScope(knex, user.tenant, identity, { requestCache });
+      const submissions = tenantDb(knex, user.tenant).table('service_request_submissions as submission')
+        .select('submission.submission_id');
+      await narrowServiceRequestQueryToReadable(knex, readScope, submissions, 'submission');
+      const readable = submissions.toSQL();
+      fragments.push({
+        sql: `(s.object_type <> ? OR EXISTS (SELECT 1 FROM (${readable.sql}) readable_sr WHERE readable_sr.submission_id::text = s.object_id))`,
+        bindings: ['service_request_submission', ...readable.bindings],
+      });
+      user.fallbackTypes = user.fallbackTypes.filter(candidate => candidate !== 'service_request_submission');
+    } catch {
+      fragments.push({ sql: "s.object_type NOT IN ('service_request_submission')", bindings: [] });
     }
   }
   user.sourceVisibility = { sql: fragments.map(fragment => fragment.sql).join(' AND ') || 'TRUE', bindings: fragments.flatMap(fragment => fragment.bindings) };
@@ -754,6 +775,35 @@ registerSearchVisibilityVerifier('kb_article', async (knex, user, row) => {
     { user_id: user.userId, user_type: user.isInternal ? 'internal' : 'client' },
     { article_id: row.id, audience: article.audience, client_scope: article.client_scope },
   );
+});
+
+registerSearchVisibilityVerifier('service_request_submission', async (knex, user, row) => {
+  if (!user.tenant) return false;
+  const submission = await tenantScopedRoot<{ client_id: string | null; contact_id: string | null }>(
+    knex,
+    user,
+    'service_request_submissions',
+  )
+    .select('client_id', 'contact_id')
+    .where('submission_id', row.id)
+    .first();
+  if (!submission) return false;
+  if (!hasClientAccess(user, 'service_request_submission', submission.client_id)) return false;
+  if (user.isInternal) return true;
+  const principal = await tenantScopedRoot<{ contact_id: string | null }>(knex, user, 'users')
+    .select('contact_id')
+    .where('user_id', user.userId)
+    .first();
+  if (!principal?.contact_id) return false;
+  try {
+    const visibility = await getClientContactVisibilityContext(knex as Knex.Transaction, user.tenant, principal.contact_id);
+    return serviceRequestMatchesVisibility(
+      { clientId: submission.client_id, contactId: submission.contact_id },
+      visibility,
+    );
+  } catch {
+    return false;
+  }
 });
 
 registerSearchVisibilityVerifier('workflow_task', async (knex, user, row) => {

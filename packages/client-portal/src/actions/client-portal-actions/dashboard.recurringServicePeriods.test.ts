@@ -74,6 +74,9 @@ function buildTrx(invoiceRows: any[]) {
             select: vi.fn(() => ({
               first: vi.fn().mockResolvedValue(contactRow),
             })),
+            whereNotNull: vi.fn(() => ({
+              select: vi.fn().mockResolvedValue([]),
+            })),
             first: vi.fn().mockResolvedValue(contactRow),
           })),
         };

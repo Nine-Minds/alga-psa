@@ -11,6 +11,29 @@ import {
 } from '../../lib/service-requests/submissionHistory';
 import { recordServiceRequestSubmissionAudit } from '../../lib/service-requests/submissionAudit';
 
+
+function clientReadScope(tenant: string, clientId: string): any {
+  return {
+    tenant,
+    subject: null,
+    rules: [],
+    requestCache: null,
+    contactVisibility: {
+      ticketScope: 'client',
+      effectiveTicketScope: 'client',
+      isClientAdmin: false,
+      contactId: 'test-contact',
+      clientId,
+      visibilityGroupId: null,
+      visibleBoardIds: null,
+      grantedTicketProfileIds: [],
+      defaultBillingProfileId: null,
+      serviceRequestScope: 'client',
+      effectiveServiceRequestScope: 'client',
+    },
+  };
+}
+
 describe('service request portal history', () => {
   let db: Knex;
 
@@ -109,7 +132,7 @@ describe('service request portal history', () => {
       },
     ]);
 
-    const listForClientA = await listClientServiceRequestSubmissions(db, tenant, clientA);
+    const listForClientA = await listClientServiceRequestSubmissions(db, tenant, clientReadScope(tenant, clientA));
     expect(listForClientA).toHaveLength(1);
     expect(listForClientA[0]).toMatchObject({
       submission_id: submissionA,
@@ -117,7 +140,7 @@ describe('service request portal history', () => {
       execution_status: 'succeeded',
     });
 
-    const detailForClientA = await getClientServiceRequestSubmissionDetail(db, tenant, clientA, submissionA);
+    const detailForClientA = await getClientServiceRequestSubmissionDetail(db, tenant, clientReadScope(tenant, clientA), submissionA);
     expect(detailForClientA).toBeTruthy();
     expect(detailForClientA).toMatchObject({
       submission_id: submissionA,
@@ -130,7 +153,7 @@ describe('service request portal history', () => {
       label: 'System Name',
     });
 
-    const forbiddenDetail = await getClientServiceRequestSubmissionDetail(db, tenant, clientA, submissionB);
+    const forbiddenDetail = await getClientServiceRequestSubmissionDetail(db, tenant, clientReadScope(tenant, clientA), submissionB);
     expect(forbiddenDetail).toBeNull();
   });
 
@@ -226,17 +249,17 @@ describe('service request portal history', () => {
     ]);
 
     await expect(
-      getClientServiceRequestSubmissionSuccessMessage(db, tenant, clientA, submissionWithMessage)
+      getClientServiceRequestSubmissionSuccessMessage(db, tenant, clientReadScope(tenant, clientA), submissionWithMessage)
     ).resolves.toBe('IT will reach out within one business day.');
 
     // A form whose author wrote no message still confirms; it just has nothing extra to say.
     await expect(
-      getClientServiceRequestSubmissionSuccessMessage(db, tenant, clientA, submissionWithout)
+      getClientServiceRequestSubmissionSuccessMessage(db, tenant, clientReadScope(tenant, clientA), submissionWithout)
     ).resolves.toBeNull();
 
     // Another client's submission is not readable, message or not.
     await expect(
-      getClientServiceRequestSubmissionSuccessMessage(db, tenant, clientB, submissionWithMessage)
+      getClientServiceRequestSubmissionSuccessMessage(db, tenant, clientReadScope(tenant, clientB), submissionWithMessage)
     ).resolves.toBeNull();
   });
 
@@ -313,7 +336,7 @@ describe('service request portal history', () => {
       { ...base, submission_id: foreignSubmission, client_id: clientB },
     ]);
 
-    const list = await listClientServiceRequestSubmissions(db, tenant, clientA);
+    const list = await listClientServiceRequestSubmissions(db, tenant, clientReadScope(tenant, clientA));
     expect(list).toHaveLength(2);
     expect(list.find((r) => r.submission_id === ticketSubmission)).toMatchObject({
       created_ticket_id: ticketId,
@@ -324,9 +347,9 @@ describe('service request portal history', () => {
       ticket_number: null,
     });
 
-    const detail = await getClientServiceRequestSubmissionDetail(db, tenant, clientA, ticketSubmission);
+    const detail = await getClientServiceRequestSubmissionDetail(db, tenant, clientReadScope(tenant, clientA), ticketSubmission);
     expect(detail).toMatchObject({ created_ticket_id: ticketId, ticket_number: '100150' });
-    const storeOnlyDetail = await getClientServiceRequestSubmissionDetail(db, tenant, clientA, storeOnlySubmission);
+    const storeOnlyDetail = await getClientServiceRequestSubmissionDetail(db, tenant, clientReadScope(tenant, clientA), storeOnlySubmission);
     expect(storeOnlyDetail).toMatchObject({ created_ticket_id: null, ticket_number: null });
 
     // Another client's submission never appears in client A's list.
@@ -400,7 +423,7 @@ describe('service request portal history', () => {
       file_size: 1024,
     });
 
-    const detail = await getClientServiceRequestSubmissionDetail(db, tenant, clientId, submissionId);
+    const detail = await getClientServiceRequestSubmissionDetail(db, tenant, clientReadScope(tenant, clientId), submissionId);
     expect(detail).toBeTruthy();
     expect(detail?.attachments).toEqual([
       {
@@ -491,7 +514,7 @@ describe('service request portal history', () => {
       });
     }
 
-    const detail = await getClientServiceRequestSubmissionDetail(db, tenant, clientId, submissionId);
+    const detail = await getClientServiceRequestSubmissionDetail(db, tenant, clientReadScope(tenant, clientId), submissionId);
     expect(detail?.audit_events.map((event) => event.operation).sort()).toEqual([
       'service_request_submission_created',
       'service_request_submission_execution_failed',

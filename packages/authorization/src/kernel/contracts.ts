@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import type { TicketVisibilityScope } from '../portal/visibility';
+import type { ContactVisibilityContext } from '../portal/visibility';
 
 export type AuthorizationDecisionStage = 'rbac' | 'builtin' | 'bundle' | 'mutation' | 'redaction';
 
@@ -111,7 +111,7 @@ export interface AuthorizationMutationInput {
 }
 
 /** Trusted, resolved portal scope; null context means resolution failed (deny). */
-export type ContactVisibilityScope = TicketVisibilityScope;
+export type ContactVisibilityScope = ContactVisibilityContext;
 
 export interface AuthorizationEvaluationInput {
   contactVisibility?: ContactVisibilityScope | null;
@@ -170,6 +170,7 @@ export type RelationshipTemplateKey =
   | 'selected_boards'
   | 'selected_records'
   | 'contact_visibility'
+  | 'same_visibility_group'
   | 'readable_via_published_parent';
 
 export interface RelationshipRule {

@@ -379,7 +379,8 @@
       "clientPortfolio": "Datensätze für das Kundenportfolio des Principals",
       "selectedClients": "Datensätze in ausgewählten Kundenbereichen",
       "sameTeam": "Datensätze im Besitz desselben Teams",
-      "selectedBoards": "Datensätze in ausgewählten Boards"
+      "selectedBoards": "Datensätze in ausgewählten Boards",
+      "sameVisibilityGroup": "records from the same visibility group"
     },
     "constraintSummaries": {
       "notSelfApprover": "verhindert Selbstgenehmigung",
@@ -660,7 +661,8 @@
       "client": "Kunden",
       "contact": "Kontakte",
       "interaction": "Interaktionen",
-      "schedule_entry": "Terminplaneinträge"
+      "schedule_entry": "Terminplaneinträge",
+      "service_request_submission": "Service requests"
     },
     "actions": {
       "read": "Lesen",

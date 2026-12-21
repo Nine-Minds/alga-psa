@@ -4,7 +4,7 @@ import { withAuth, type AuthContext } from '@alga-psa/auth';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
-import { getAuthenticatedClientId } from '@alga-psa/client-portal/lib/clientAuth';
+import { createServiceRequestReadScope } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import {
   listClientServiceRequestSubmissions,
   getClientServiceRequestSubmissionDetail,
@@ -22,8 +22,8 @@ export const listMyServiceRequestSubmissionsAction = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
-    const clientId = await getAuthenticatedClientId(trx, currentUser.user_id, tenant);
-    return listClientServiceRequestSubmissions(trx, tenant, clientId);
+    const readScope = await createServiceRequestReadScope(trx, tenant, currentUser);
+    return listClientServiceRequestSubmissions(trx, tenant, readScope);
   });
 });
 
@@ -38,7 +38,7 @@ export const getMyServiceRequestSubmissionDetailAction = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
-    const clientId = await getAuthenticatedClientId(trx, currentUser.user_id, tenant);
-    return getClientServiceRequestSubmissionDetail(trx, tenant, clientId, submissionId);
+    const readScope = await createServiceRequestReadScope(trx, tenant, currentUser);
+    return getClientServiceRequestSubmissionDetail(trx, tenant, readScope, submissionId);
   });
 });

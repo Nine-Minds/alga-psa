@@ -379,7 +379,8 @@
       "clientPortfolio": "rekords in die betrokke identiteit se kliënteportefeulje",
       "selectedClients": "rekords van die gekose kliënte",
       "sameTeam": "rekords wat aan dieselfde span behoort",
-      "selectedBoards": "rekords op die gekose borde"
+      "selectedBoards": "rekords op die gekose borde",
+      "sameVisibilityGroup": "records from the same visibility group"
     },
     "constraintSummaries": {
       "notSelfApprover": "die reël verhoed selfgoedkeuring",
@@ -660,7 +661,8 @@
       "client": "Kliënte",
       "contact": "Kontakpersone",
       "interaction": "Interaksies",
-      "schedule_entry": "Skedule-inskrywings"
+      "schedule_entry": "Skedule-inskrywings",
+      "service_request_submission": "Service requests"
     },
     "actions": {
       "read": "Lees",

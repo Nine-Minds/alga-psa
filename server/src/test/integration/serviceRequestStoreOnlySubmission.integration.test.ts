@@ -14,6 +14,29 @@ import { recordServiceRequestSubmissionAudit } from '../../lib/service-requests/
 import { getServiceRequestDefinitionEditorData } from '../../lib/service-requests/definitionEditor';
 import { validateServiceRequestDefinitionForPublish } from '../../lib/service-requests/definitionValidation';
 
+
+function clientReadScope(tenant: string, clientId: string): any {
+  return {
+    tenant,
+    subject: null,
+    rules: [],
+    requestCache: null,
+    contactVisibility: {
+      ticketScope: 'client',
+      effectiveTicketScope: 'client',
+      isClientAdmin: false,
+      contactId: 'test-contact',
+      clientId,
+      visibilityGroupId: null,
+      visibleBoardIds: null,
+      grantedTicketProfileIds: [],
+      defaultBillingProfileId: null,
+      serviceRequestScope: 'client',
+      effectiveServiceRequestScope: 'client',
+    },
+  };
+}
+
 type ColumnInfoMap = Record<string, unknown>;
 
 interface SubmissionFixture {
@@ -397,7 +420,7 @@ describe('service request store-only submissions', () => {
     const detail = await getClientServiceRequestSubmissionDetail(
       db,
       fixture.tenant,
-      fixture.clientId,
+      clientReadScope(fixture.tenant, fixture.clientId),
       result.submissionId
     );
     expect(detail).toBeTruthy();
@@ -504,7 +527,7 @@ describe('service request store-only submissions', () => {
     const clientDetail = await getClientServiceRequestSubmissionDetail(
       db,
       fixture.tenant,
-      fixture.clientId,
+      clientReadScope(fixture.tenant, fixture.clientId),
       result.submissionId
     );
     expect(clientDetail).not.toHaveProperty('definition_version_number');
@@ -614,7 +637,7 @@ describe('service request store-only submissions', () => {
     const clientDetail = await getClientServiceRequestSubmissionDetail(
       db,
       fixture.tenant,
-      fixture.clientId,
+      clientReadScope(fixture.tenant, fixture.clientId),
       submissionId
     );
     expect(clientDetail).not.toHaveProperty('definition_version_number');
@@ -880,12 +903,12 @@ describe('service request store-only submissions', () => {
     const ownDetail = await getClientServiceRequestSubmissionDetail(
       db,
       fixture.tenant,
-      fixture.clientId,
+      clientReadScope(fixture.tenant, fixture.clientId),
       result.submissionId
     );
     expect(ownDetail?.submission_id).toBe(result.submissionId);
 
-    const ownList = await listClientServiceRequestSubmissions(db, fixture.tenant, fixture.clientId);
+    const ownList = await listClientServiceRequestSubmissions(db, fixture.tenant, clientReadScope(fixture.tenant, fixture.clientId));
     expect(ownList.map((row) => row.submission_id)).toContain(result.submissionId);
 
     const adminDetail = await getServiceRequestSubmissionDetailForDefinition(
@@ -900,7 +923,7 @@ describe('service request store-only submissions', () => {
     const foreignClientDetail = await getClientServiceRequestSubmissionDetail(
       db,
       fixture.tenant,
-      fixture.otherClientId,
+      clientReadScope(fixture.tenant, fixture.otherClientId),
       result.submissionId
     );
     expect(foreignClientDetail).toBeNull();
@@ -908,14 +931,14 @@ describe('service request store-only submissions', () => {
     const foreignClientList = await listClientServiceRequestSubmissions(
       db,
       fixture.tenant,
-      fixture.otherClientId
+      clientReadScope(fixture.tenant, fixture.otherClientId)
     );
     expect(foreignClientList).toHaveLength(0);
 
     const foreignTenantDetail = await getClientServiceRequestSubmissionDetail(
       db,
       uuidv4(),
-      fixture.clientId,
+      clientReadScope(uuidv4(), fixture.clientId),
       result.submissionId
     );
     expect(foreignTenantDetail).toBeNull();

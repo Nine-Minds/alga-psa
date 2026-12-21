@@ -37,6 +37,7 @@ type VisibilityGroup = {
   ticket_scope: 'client' | 'contact';
   asset_scope: 'client' | 'contact';
   project_scope: 'client' | 'contact';
+  service_request_scope: 'client' | 'contact' | 'group';
   board_ids: string[];
   board_count: number;
   assigned_contact_count: number;
@@ -78,6 +79,7 @@ export function VisibilityGroupsSettings() {
   const [ticketScope, setTicketScope] = useState<'client' | 'contact'>('client');
   const [assetScope, setAssetScope] = useState<'client' | 'contact'>('client');
   const [projectScope, setProjectScope] = useState<'client' | 'contact'>('client');
+  const [serviceRequestScope, setServiceRequestScope] = useState<'client' | 'contact' | 'group'>('contact');
   const [boardIds, setBoardIds] = useState<string[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string | null>>({});
 
@@ -155,6 +157,7 @@ export function VisibilityGroupsSettings() {
     setTicketScope('client');
     setAssetScope('client');
     setProjectScope('client');
+    setServiceRequestScope('contact');
   };
 
   const handleSelectBoards = (boardId: string) => {
@@ -188,6 +191,7 @@ export function VisibilityGroupsSettings() {
       setTicketScope(group.ticket_scope);
       setAssetScope(group.asset_scope ?? 'client');
       setProjectScope(group.project_scope ?? 'client');
+      setServiceRequestScope(group.service_request_scope ?? 'contact');
     } catch (error) {
       console.error('Failed to load visibility group', error);
       toast({
@@ -217,7 +221,8 @@ export function VisibilityGroupsSettings() {
       boardIds,
       ticketScope,
       assetScope,
-      projectScope
+      projectScope,
+      serviceRequestScope
     };
 
     setIsSaving(true);
@@ -458,6 +463,20 @@ export function VisibilityGroupsSettings() {
                 { value: 'contact', label: t('clientSettings.visibilityGroups.projectScopeContact'), description: t('clientSettings.visibilityGroups.projectScopeContactDescription') },
               ]}
             />
+            <RadioGroup
+              id="portal-visibility-service-request-scope"
+              name="portal-visibility-service-request-scope"
+              label={t('clientSettings.visibilityGroups.serviceRequestScopeLabel')}
+              value={serviceRequestScope}
+              onChange={(value) => setServiceRequestScope(value as 'client' | 'contact' | 'group')}
+              disabled={isSaving || isLoading}
+              orientation="vertical"
+              options={[
+                { value: 'client', label: t('clientSettings.visibilityGroups.serviceRequestScopeClient'), description: t('clientSettings.visibilityGroups.serviceRequestScopeClientDescription') },
+                { value: 'contact', label: t('clientSettings.visibilityGroups.serviceRequestScopeContact'), description: t('clientSettings.visibilityGroups.serviceRequestScopeContactDescription') },
+                { value: 'group', label: t('clientSettings.visibilityGroups.serviceRequestScopeGroup'), description: t('clientSettings.visibilityGroups.serviceRequestScopeGroupDescription') },
+              ]}
+            />
             <div className="flex gap-2">
               <Button id="visibility-group-submit" type="submit" disabled={isSaving || isLoading}>
                 {editingGroupId
@@ -486,10 +505,17 @@ export function VisibilityGroupsSettings() {
                       {group.description ? <p className="text-sm text-muted-foreground">{group.description}</p> : null}
                       <p className="text-xs text-muted-foreground">
                         {t('clientSettings.visibilityGroups.scopeSummary', {
-                          defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}}',
+                          defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}',
                           tickets: t(group.ticket_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
                           devices: t(group.asset_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
                           projects: t(group.project_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
+                          serviceRequests: t(
+                            group.service_request_scope === 'contact'
+                              ? 'clientSettings.visibilityGroups.scopeSummaryOwn'
+                              : group.service_request_scope === 'group'
+                                ? 'clientSettings.visibilityGroups.scopeSummaryGroup'
+                                : 'clientSettings.visibilityGroups.scopeSummaryAll'
+                          ),
                         })} · {group.board_count} {t('clientSettings.visibilityGroups.boardCount', 'boards')} · {group.assigned_contact_count} {t('clientSettings.visibilityGroups.assignmentCount', 'assigned contacts')}
                       </p>
                     </div>

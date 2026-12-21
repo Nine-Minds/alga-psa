@@ -2014,9 +2014,10 @@ type VisibilityGroupListItem = {
   ticket_scope: 'client' | 'contact';
   asset_scope: 'client' | 'contact';
   project_scope: 'client' | 'contact';
+  service_request_scope: 'client' | 'contact' | 'group';
 };
 
-type VisibilityGroupRow = Pick<VisibilityGroupListItem, 'group_id' | 'name' | 'description' | 'ticket_scope' | 'asset_scope' | 'project_scope'>;
+type VisibilityGroupRow = Pick<VisibilityGroupListItem, 'group_id' | 'name' | 'description' | 'ticket_scope' | 'asset_scope' | 'project_scope' | 'service_request_scope'>;
 
 type VisibilityGroupPayload = {
   name: string;
@@ -2025,14 +2026,24 @@ type VisibilityGroupPayload = {
   ticketScope?: 'client' | 'contact';
   assetScope?: 'client' | 'contact';
   projectScope?: 'client' | 'contact';
+  serviceRequestScope?: 'client' | 'contact' | 'group';
 };
 
 function isVisibilityScope(value: unknown): boolean {
   return value === undefined || value === 'client' || value === 'contact';
 }
 
+function isServiceRequestVisibilityScope(value: unknown): boolean {
+  return value === undefined || value === 'client' || value === 'contact' || value === 'group';
+}
+
 function hasValidVisibilityScopes(input: VisibilityGroupPayload): boolean {
-  return isVisibilityScope(input.ticketScope) && isVisibilityScope(input.assetScope) && isVisibilityScope(input.projectScope);
+  return (
+    isVisibilityScope(input.ticketScope) &&
+    isVisibilityScope(input.assetScope) &&
+    isVisibilityScope(input.projectScope) &&
+    isServiceRequestVisibilityScope(input.serviceRequestScope)
+  );
 }
 
 type VisibilityGroupActionError = ActionMessageError | ActionPermissionError;
@@ -2195,7 +2206,7 @@ export const getClientPortalVisibilityGroupsForContact = withAuth(async (
 
       const groups = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
         .where({ client_id: clientId })
-        .select('group_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope')
+        .select('group_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope', 'service_request_scope')
         .orderBy('name') as VisibilityGroupRow[];
 
       const boardCounts = groups.length
@@ -2303,7 +2314,7 @@ export const getClientPortalVisibilityGroupById = withAuth(async (
   { tenant },
   contactId: string,
   groupId: string
-): Promise<{ group_id: string; name: string; description: string | null; board_ids: string[]; ticket_scope: 'client' | 'contact'; asset_scope: 'client' | 'contact'; project_scope: 'client' | 'contact' } | VisibilityGroupActionError> => {
+): Promise<{ group_id: string; name: string; description: string | null; board_ids: string[]; ticket_scope: 'client' | 'contact'; asset_scope: 'client' | 'contact'; project_scope: 'client' | 'contact'; service_request_scope: 'client' | 'contact' | 'group' } | VisibilityGroupActionError> => {
   try {
     const { knex } = await createTenantKnex();
 
@@ -2312,7 +2323,7 @@ export const getClientPortalVisibilityGroupById = withAuth(async (
 
       const group = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
         .where({ client_id: clientId, group_id: groupId })
-        .first('group_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope');
+        .first('group_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope', 'service_request_scope');
 
       if (!group) {
         throw await contactError('errors.contact.groupNotFound');
@@ -2462,6 +2473,7 @@ export const createClientPortalVisibilityGroupForContact = withAuth(async (
           ticket_scope: input.ticketScope ?? 'client',
           asset_scope: input.assetScope ?? 'client',
           project_scope: input.projectScope ?? 'client',
+          service_request_scope: input.serviceRequestScope ?? 'contact',
         })
         .returning('group_id');
 
@@ -2529,6 +2541,7 @@ export const updateClientPortalVisibilityGroupForContact = withAuth(async (
           ...(input.ticketScope !== undefined ? { ticket_scope: input.ticketScope } : {}),
           ...(input.assetScope !== undefined ? { asset_scope: input.assetScope } : {}),
           ...(input.projectScope !== undefined ? { project_scope: input.projectScope } : {}),
+          ...(input.serviceRequestScope !== undefined ? { service_request_scope: input.serviceRequestScope } : {}),
           updated_at: new Date().toISOString()
         });
 

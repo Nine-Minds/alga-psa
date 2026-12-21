@@ -283,6 +283,8 @@ it('service request activity never selects or surfaces the raw execution error t
     clientId: 'client-1',
     visibilityGroupId: null,
     visibleBoardIds: [],
+    serviceRequestScope: 'contact',
+    effectiveServiceRequestScope: 'contact',
   });
   let serviceRequestQuery: any;
   withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) =>
@@ -291,7 +293,9 @@ it('service request activity never selects or surfaces the raw execution error t
       if (table === 'service_request_submissions') {
         serviceRequestQuery = chain([
           {
+            submission_id: 'submission-1',
             client_id: 'client-1',
+            contact_id: 'contact-1',
             name: 'Access Request',
             status: 'failed',
             execution_error_summary: 'duplicate key value violates unique constraint "pk_tickets"',

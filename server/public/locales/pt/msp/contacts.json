@@ -1039,7 +1039,7 @@
       "scopeContact": "Apenas os seus próprios tickets",
       "scopeClientDescription": "Os membros veem todos os tickets deste cliente nos quadros selecionados.",
       "scopeContactDescription": "Os membros veem os tickets em que são o contato, os tickets das pessoas que se reportam a eles e os tickets que acompanham. Os administradores do cliente sempre veem tudo nos quadros selecionados, incluindo tickets sem contato.",
-      "assignmentHelp": "Atribua um grupo para limitar os quadros e o que esta pessoa vê de tickets, dispositivos e projetos, ou mantenha o acesso completo ao cliente.",
+      "assignmentHelp": "Assign a group to limit boards and what this person sees of tickets, devices, projects and service requests, or keep full client access.",
       "assetScopeLabel": "Visibilidade dos dispositivos",
       "assetScopeClient": "Todos os dispositivos deste cliente",
       "assetScopeContact": "Somente os próprios dispositivos",
@@ -1050,7 +1050,7 @@
       "projectScopeContact": "Somente os próprios projetos",
       "projectScopeClientDescription": "Os membros veem todos os projetos deste cliente.",
       "projectScopeContactDescription": "Os membros veem somente os projetos cujo contato são eles próprios ou alguém que se reporta a eles. Os projetos sem contato ficam ocultos. Os administradores do cliente sempre veem tudo.",
-      "scopeSummary": "Tickets: {{tickets}} · Dispositivos: {{devices}} · Projetos: {{projects}}",
+      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}",
       "scopeSummaryAll": "Todos",
       "scopeSummaryOwn": "Próprios",
       "managerScopeNote_one": "A visão dele também inclui os registros de {{count}} pessoa que se reporta a ele.",
@@ -1079,7 +1079,15 @@
       "saveFailed": "Falha ao salvar grupo de visibilidade",
       "loadFailed": "Falha ao carregar grupo de visibilidade para edição",
       "empty": "Nenhum grupo de visibilidade ainda",
-      "fullAccess": "Acesso completo"
+      "fullAccess": "Acesso completo",
+      "serviceRequestScopeLabel": "Service request visibility",
+      "serviceRequestScopeClient": "All of this client’s service requests",
+      "serviceRequestScopeContact": "Only their own and their reports’ service requests",
+      "serviceRequestScopeGroup": "Their visibility group’s service requests",
+      "serviceRequestScopeClientDescription": "Members see every service request submitted for this client. Client admins always see everything.",
+      "serviceRequestScopeContactDescription": "Members see service requests submitted by them or by people who report to them. Client admins always see everything.",
+      "serviceRequestScopeGroupDescription": "Members see service requests from contacts in the same visibility group, plus people who report to them. Client admins always see everything.",
+      "scopeSummaryGroup": "Group"
     }
   },
   "messages": {

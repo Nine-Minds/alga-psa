@@ -379,7 +379,8 @@
       "clientPortfolio": "records for the principal client portfolio",
       "selectedClients": "records in selected client scopes",
       "sameTeam": "records owned by the same team",
-      "selectedBoards": "records in selected boards"
+      "selectedBoards": "records in selected boards",
+      "sameVisibilityGroup": "records from the same visibility group"
     },
     "constraintSummaries": {
       "notSelfApprover": "blocks self-approval",
@@ -660,7 +661,8 @@
       "client": "Clients",
       "contact": "Contacts",
       "interaction": "Interactions",
-      "schedule_entry": "Schedule entries"
+      "schedule_entry": "Schedule entries",
+      "service_request_submission": "Service requests"
     },
     "actions": {
       "read": "Read",

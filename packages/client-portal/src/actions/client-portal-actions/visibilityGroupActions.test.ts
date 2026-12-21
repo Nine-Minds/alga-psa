@@ -307,7 +307,7 @@ describe('client portal visibility group actions', () => {
 
     expect(result).toEqual({ group_id: 'group-new' });
     expect(insertGroupMock).toHaveBeenCalledWith(
-      expect.objectContaining({ ticket_scope: 'contact', asset_scope: 'contact', project_scope: 'client' })
+      expect.objectContaining({ ticket_scope: 'contact', asset_scope: 'contact', project_scope: 'client', service_request_scope: 'contact' })
     );
     expect(insertGroupBoardsMock).toHaveBeenCalledWith([
       { tenant: 'tenant-1', group_id: 'group-new', board_id: boardIdOne },
@@ -396,6 +396,7 @@ describe('client portal visibility group actions', () => {
     );
     // A scope the caller did not send is left as stored, not reset to the schema default.
     expect(updateMock.mock.calls[0][0]).not.toHaveProperty('project_scope');
+    expect(updateMock.mock.calls[0][0]).not.toHaveProperty('service_request_scope');
     expect(deleteBoardsMock).toHaveBeenCalled();
     expect(insertBoardsMock).toHaveBeenCalledWith([
       { tenant: 'tenant-1', group_id: groupId, board_id: boardIdThree },
