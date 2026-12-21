@@ -364,11 +364,20 @@ export class AutopayService {
   async listAutopayReconcileWork(): Promise<Array<{ invoiceId: string; hasOpenAttempt: boolean }>> {
     const open = await this.table('invoice_autopay_attempts').whereIn('status', ['scheduled', 'processing']).select('invoice_id');
     const missed = await this.table('invoices').where({ 'invoices.status': 'sent' }).whereNotNull('invoices.finalized_at')
-      .where('invoices.finalized_at', '>=', this.knex.raw("now() - interval '7 days'"))
       .whereNotExists(function (this: Knex.QueryBuilder) { this.select(1).from('invoice_autopay_attempts as aa').whereRaw('aa.tenant = invoices.tenant').whereRaw('aa.invoice_id = invoices.invoice_id'); })
       .whereExists((q) => q.select(this.knex.raw('1')).from('billing_profile_autopay as ba').whereRaw('ba.tenant = invoices.tenant')
         .whereRaw('ba.billing_profile_id = COALESCE(invoices.billing_profile_id, (SELECT cbp.billing_profile_id FROM client_billing_profiles cbp WHERE cbp.tenant = invoices.tenant AND cbp.client_id = invoices.client_id AND cbp.is_default = true LIMIT 1))')
-        .where('ba.is_enabled', true).whereRaw('ba.authorized_at <= invoices.finalized_at')).select('invoices.invoice_id');
+        .where('ba.is_enabled', true)
+        .where((eligible) => eligible
+          .where((legacy) => legacy.whereRaw("invoices.finalized_at >= now() - interval '7 days'")
+            .whereRaw('ba.authorized_at <= invoices.finalized_at'))
+          // The AlgaPay worker can release to a mandate that appeared during
+          // the hold, when the finalization hook can no longer start direct autopay.
+          .orWhereExists((release) => release.select(1).from('algapay_invoice_delegations as d')
+            .whereColumn('d.tenant', 'invoices.tenant')
+            .whereColumn('d.invoice_id', 'invoices.invoice_id')
+            .whereRaw("d.coordination_state @> '{\"initial_credit_released_to_direct_autopay\":true}'::jsonb"))))
+      .select('invoices.invoice_id');
     const result = new Map<string, boolean>();
     for (const row of missed) result.set(row.invoice_id, false);
     for (const row of open) result.set(row.invoice_id, true);

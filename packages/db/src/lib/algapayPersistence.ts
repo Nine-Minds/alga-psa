@@ -246,6 +246,8 @@ export interface AlgapayDelegationCoordinationStateJson {
   initial_credit_resolved?: true;
   /** Initial AlgaPay publication was cancelled in favor of direct collection. */
   initial_credit_released_to_direct?: true;
+  /** A direct mandate won the initial release and can be scheduled by the EE reconciler. */
+  initial_credit_released_to_direct_autopay?: true;
   pending_action?: AlgapayDelegationPendingAction | null;
   /** Monotonic local mutation counter blocking renewal until synced/reconciled. */
   pending_local_change_version?: number | null;

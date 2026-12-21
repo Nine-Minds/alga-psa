@@ -5,7 +5,7 @@ import { resolveCreditDrawdownPolicy } from '@alga-psa/shared/billingClients/bil
 import { applyCreditToInvoiceInternal } from '../../actions/creditActions';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { getAvailableCredit } from '../../lib/creditBalance';
-import { hasDirectCollectionPin } from '../invoiceCollectionOwner';
+import { getDirectCollectionPin } from '../invoiceCollectionOwner';
 import { normalizeCoordinationState } from './delegationMutationGuard';
 import { PaymentRequestPublishCommandPayloadSchema } from './publishHandlers';
 import { ALGAPAY_DEFAULT_AUTHORITY_HOURS } from './publishPolicy';
@@ -108,7 +108,8 @@ export async function resolveAlgaPayInvoiceCredit(
       return;
     }
 
-    if (await hasDirectCollectionPin(tenant, intent.invoiceId, trx)) {
+    const directPin = await getDirectCollectionPin(tenant, intent.invoiceId, trx);
+    if (directPin) {
       // Direct collection has precedence at admission. Release the balance to
       // it atomically with the credit and cancel the unsent AlgaPay command.
       await updateCommand({
@@ -116,7 +117,11 @@ export async function resolveAlgaPayInvoiceCredit(
       });
       await updateDelegation({
         state: 'withdrawn', effective_amount_minor: 0, pending_amount_minor: null,
-        coordination_state: { ...coordination, initial_credit_released_to_direct: true },
+        coordination_state: {
+          ...coordination,
+          initial_credit_released_to_direct: true,
+          ...(directPin === 'mandate' ? { initial_credit_released_to_direct_autopay: true } : {}),
+        },
       });
       return;
     }

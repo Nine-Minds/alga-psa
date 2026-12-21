@@ -257,9 +257,13 @@ const defaultDeps: CollectionOwnerDeps = {
 };
 
 /** Use the same direct precedence as collection resolution, propagating lookup errors. */
-export async function hasDirectCollectionPin(tenantId: string, invoiceId: string, knex: unknown): Promise<boolean> {
-  return (await defaultDeps.hasOutstandingDirect(tenantId, invoiceId, knex))
-    || (await defaultDeps.hasDirectMandate(tenantId, invoiceId, knex));
+export async function getDirectCollectionPin(
+  tenantId: string,
+  invoiceId: string,
+  knex: unknown,
+): Promise<'outstanding' | 'mandate' | undefined> {
+  if (await defaultDeps.hasOutstandingDirect(tenantId, invoiceId, knex)) return 'outstanding';
+  if (await defaultDeps.hasDirectMandate(tenantId, invoiceId, knex)) return 'mandate';
 }
 
 async function probeDirectProvider(

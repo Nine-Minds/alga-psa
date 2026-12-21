@@ -31,7 +31,9 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', () => ({
   }),
 }));
 
-vi.mock('../../../../ee/server/src/lib/temporal/invoiceAutopay', () => ({
+vi.mock('../../../../ee/server/src/lib/temporal/invoiceAutopay', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../../ee/server/src/lib/temporal/invoiceAutopay')>(),
+  startInvoiceAutopay: async () => undefined,
   signalInvoiceAutopay: async () => true,
 }));
 
@@ -1327,6 +1329,13 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
       // Leave the committed hold behind as an interrupted finalizer would.
       await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      const ordinary = await seedDraftInvoice(tenant, { clientId, billingProfileId: profileId });
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      try {
+        await finalizeInvoiceWithKnex(ordinary.invoiceId, db, tenant, null, { skipAutoApply: true });
+      } finally {
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+      }
       expect(await engine.dispatchOutbox(tenant, connectionId)).toMatchObject({ claimed: 0 });
       expect(await autopay.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
       expect(await readRequests(remoteConnectionId)).toHaveLength(0);
@@ -1342,19 +1351,23 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         provider_type: 'stripe', status: 'active',
         external_customer_id: 'cus_t022', external_payment_method_id: 'pm_t022',
       });
-      await db('billing_profile_autopay').insert({
-        tenant, client_id: clientId, billing_profile_id: profileId,
-        payment_method_id: paymentMethodId, is_enabled: true, authorized_at: new Date(),
+      await autopay.enroll(profileId!, paymentMethodId, {
+        userId: null, source: 'client_portal', consentTextVersion: '1',
       });
+      const [mandate, finalizedInvoice] = await Promise.all([
+        db('billing_profile_autopay').where({ tenant }).first('authorized_at'),
+        db('invoices').where({ tenant, invoice_id: invoiceId }).first('finalized_at'),
+      ]);
+      expect(new Date(mandate.authorized_at).getTime()).toBeGreaterThan(new Date(finalizedInvoice.finalized_at).getTime());
       expect(await owner()).toMatchObject({ owner: 'algapay' });
       expect(await autopay.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
+      expect(await autopay.listAutopayReconcileWork()).toEqual([]);
       expect(await attempts()).toHaveLength(0);
       expect(directPayment.charge).not.toHaveBeenCalled();
 
-      await recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now());
-      expect(await owner()).toMatchObject({ owner: 'direct' });
       await engine.runTenantSync(tenant);
       expect(await owner()).toMatchObject({ owner: 'direct' });
+      expect(await autopay.listAutopayReconcileWork()).toEqual([{ invoiceId, hasOpenAttempt: false }]);
       expect(await readRequests(remoteConnectionId)).toHaveLength(0);
       expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
       expect(await db('algapay_command_outbox').where({ tenant })).toEqual([
