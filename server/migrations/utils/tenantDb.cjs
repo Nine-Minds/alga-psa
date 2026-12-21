@@ -585,6 +585,7 @@ const TENANT_TABLE_METADATA = {
   teams_notification_deliveries: { scope: 'tenant' },
   team_permissions: { scope: 'tenant' },
   telephony_call_artifacts: { scope: 'tenant' },
+  zoom_phone_pending_media: { scope: 'tenant' },
   telephony_call_intents: { scope: 'tenant' },
   telephony_call_records: { scope: 'tenant' },
   telephony_call_ticket_claims: { scope: 'tenant' },

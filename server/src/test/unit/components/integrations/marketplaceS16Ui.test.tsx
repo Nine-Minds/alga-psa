@@ -1134,6 +1134,7 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
         screen.getByText('Primary Distributor Feed — Distributor Subscriptions')
       ).toBeInTheDocument();
     });
+    expect(screen.getByText('1 failed/aborted page(s)')).toHaveClass('text-destructive');
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining(`/connections/${CONN_UUID}/sources/${SOURCE_UUID}`),
       expect.anything()

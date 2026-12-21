@@ -31,7 +31,7 @@
       "F044"
     ],
     "description": "Submit incomplete sibling configurations, duplicate clients, a foreign client and a foreign group through the API. Race two valid edits. Verify atomic rejection of stale changes and round-trip explicit false.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T004",

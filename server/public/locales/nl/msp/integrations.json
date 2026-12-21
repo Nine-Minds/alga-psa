@@ -4883,6 +4883,28 @@
           "prerequisite": "Stel eerst de Microsoft Teams-integratie in — Teams Phone hergebruikt het Microsoft-profiel daarvan.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Legt Zoom Phone-gesprekken vast, herkent inkomende bellers en maakt tickets aan op basis van voicemailberichten.",
+          "accountId": "Account-ID",
+          "clientId": "Client-ID",
+          "clientSecret": "Clientgeheim",
+          "webhookSecret": "Geheim webhooktoken",
+          "eventUrl": "URL voor gebeurtenismeldingen",
+          "copy": "Kopiëren",
+          "copied": "URL gekopieerd",
+          "scopes": "Vereiste scopes",
+          "test": "Testen",
+          "connect": "Verbinden",
+          "disconnect": "Verbinding verbreken",
+          "passed": "Verbinding met Zoom Phone geslaagd.",
+          "voicemail": "Tickets aanmaken voor herkende voicemailberichten",
+          "badCredentials": "Controleer de account-ID, de client-ID en de geheimen.",
+          "missingScopes": "Verleen de vereiste Zoom Phone-scopes.",
+          "requestFailed": "Het verzoek is mislukt. Probeer het opnieuw.",
+          "permission": "U hebt toestemming nodig om systeeminstellingen te beheren.",
+          "heading": "Zoom Phone · OAuth tussen servers"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Legt 3CX-gesprekken vast als interacties en herkent bellers in de 3CX-client via het CRM-sjabloon.",
@@ -5029,11 +5051,25 @@
         "resolved": "Opgelost"
       },
       "callsPanel": {
-        "title": "Gesprekken"
+        "title": "Gesprekken",
+        "errors": {
+          "chooseClient": "Dit contact is niet aan een klant gekoppeld. Kies in plaats daarvan een klant.",
+          "assignToLink": "Wijs het gesprek toe aan een klant voordat u een ticket koppelt.",
+          "ticketClient": "Kies een ticket van dezelfde klant als het gesprek.",
+          "actionDenied": "U hebt geen toestemming voor deze actie.",
+          "changed": "Dit item is niet meer beschikbaar. Vernieuw de lijst en probeer het opnieuw.",
+          "partyMismatch": "De klant of het contact in de interactie komt niet overeen met de oproep. Corrigeer de interactie en probeer het opnieuw.",
+          "alreadyLinked": "De interactie van deze oproep is al aan een ticket gekoppeld.",
+          "failed": "Het verzoek is mislukt. Probeer het opnieuw.",
+          "permission": "U hebt geen toestemming om tickets aan te maken.",
+          "assign": "Wijs de oproep aan een klant toe voordat u een ticket aanmaakt.",
+          "board": "Stel een standaardbord en een open status voor tickets in.",
+          "priority": "Stel een standaardprioriteit voor het standaardbord in."
+        }
       },
       "recentCalls": {
         "title": "Recente gesprekken",
-        "description": "Vastgelegd na afloop van elk gesprek: Microsoft Graph publiceert gespreksrecords pas daarna, dus dit is geschiedenis en geen live overzicht.",
+        "description": "Gesprekken verschijnen hier zodra ze zijn beëindigd.",
         "empty": "Nog geen gesprekken vastgelegd.",
         "createTicket": "Ticket aanmaken",
         "openTicket": "Ticket openen",
@@ -5045,6 +5081,7 @@
         "title": "Gesprekken zonder toewijzing",
         "description": "Nummers die we niet konden herkennen en nummers die meerdere contacten delen. Een gesprek oplossen zet het op de juiste tijdlijn.",
         "empty": "Elk vastgelegd gesprek is toegewezen.",
+        "restricted": "U hebt geen toestemming om gesprekken zonder toewijzing te bekijken.",
         "assignTo": "Toewijzen aan",
         "searchPlaceholder": "Zoek contacten en klanten…",
         "noTargets": "Geen overeenkomende contacten of klanten.",

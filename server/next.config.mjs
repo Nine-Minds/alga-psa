@@ -311,6 +311,8 @@ const nextConfig = {
       '@alga-psa/ee-salesbuildr/': isEE ? '../ee/packages/salesbuildr/src/' : '../packages/ee/src/',
       '@alga-psa/ee-yeastar': isEE ? '../ee/packages/yeastar/src/index.ts' : '../packages/ee/src/index.ts',
       '@alga-psa/ee-yeastar/': isEE ? '../ee/packages/yeastar/src/' : '../packages/ee/src/',
+      '@alga-psa/ee-zoom-phone': isEE ? '../ee/packages/zoom-phone/src/index.ts' : '../packages/ee/src/index.ts',
+      '@alga-psa/ee-zoom-phone/': isEE ? '../ee/packages/zoom-phone/src/' : '../packages/ee/src/',
       '@alga-psa/ee-stubs': isEE ? '../ee/server/src' : '../packages/ee/src',
       '@alga-psa/ee-stubs/': isEE ? '../ee/server/src/' : '../packages/ee/src/',
       '@alga-psa/tags': '../packages/tags/src',
@@ -740,6 +742,9 @@ const nextConfig = {
         : path.join(__dirname, '../packages/ee/src'),
       '@alga-psa/ee-salesbuildr': isEE
         ? path.join(__dirname, '../ee/packages/salesbuildr/src')
+        : path.join(__dirname, '../packages/ee/src'),
+      '@alga-psa/ee-zoom-phone': isEE
+        ? path.join(__dirname, '../ee/packages/zoom-phone/src')
         : path.join(__dirname, '../packages/ee/src'),
       '@alga-psa/ee-yeastar': isEE
         ? path.join(__dirname, '../ee/packages/yeastar/src')

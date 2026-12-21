@@ -36,7 +36,8 @@
     "@alga-psa/emulator-threecx": "*",
     "@alga-psa/emulator-webhook-sink": "*",
     "@alga-psa/emulator-xero": "*",
-    "@alga-psa/emulator-yeastar": "*"
+    "@alga-psa/emulator-yeastar": "*",
+    "@alga-psa/emulator-zoom-phone": "*"
   },
   "devDependencies": {
     "tsup": "^8.0.0",

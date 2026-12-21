@@ -94,6 +94,8 @@
       "@alga-psa/ee-yeastar/*": ["ee/packages/yeastar/src/*"],
       "@alga-psa/ee-salesbuildr": ["ee/packages/salesbuildr/src/index.ts"],
       "@alga-psa/ee-salesbuildr/*": ["ee/packages/salesbuildr/src/*"],
+      "@alga-psa/ee-zoom-phone": ["ee/packages/zoom-phone/src/index.ts"],
+      "@alga-psa/ee-zoom-phone/*": ["ee/packages/zoom-phone/src/*"],
       "@alga-psa/ee-stubs": ["packages/ee/src/index.ts"],
       "@alga-psa/ee-stubs/*": ["packages/ee/src/*"],
       "@alga-psa/workflow-streams": ["packages/workflow-streams/src/streams"],

@@ -1955,13 +1955,16 @@
   },
   "callLink": {
     "teamsCall": "Ligar no Microsoft Teams",
+    "zoomPhoneCall": "Ligar via Zoom Phone",
     "threecxCall": "Ligar via 3CX",
     "threecxDialing": "Discando a partir do seu ramal 3CX",
     "threecxFailed": "O PBX não conseguiu fazer a chamada",
     "yeastarCall": "Ligar via Yeastar",
     "yeastarDialing": "Discando a partir do seu ramal Yeastar",
     "yeastarFailed": "O PBX não conseguiu fazer a chamada",
-    "callMenu": "Ligar para este número"
+    "callMenu": "Ligar para este número",
+    "notFiled": "Esta chamada não será adicionada ao ticket",
+    "notFiledOtherClient": "O número pertence a outro cliente."
   },
   "unsavedChangesGuard": {
     "title": "Descartar alterações não guardadas?",

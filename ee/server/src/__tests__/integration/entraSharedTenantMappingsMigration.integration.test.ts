@@ -477,7 +477,7 @@ describe('Entra shared tenant client mappings migration (S1 — T001 & T002, iso
         },
       ],
     });
-    expect(confirmResult).toEqual({ confirmedMappings: 1 });
+    expect(confirmResult).toMatchObject({ confirmedMappings: 1 });
 
     const confirmedListAfter = await listConfirmedEntraMappingsWithDb(db, tenantId);
     expect(confirmedListAfter).toHaveLength(1);

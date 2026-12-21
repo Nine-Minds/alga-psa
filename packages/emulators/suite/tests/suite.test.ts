@@ -42,6 +42,7 @@ describe('emulator suite', () => {
       'webhook-sink',
       'xero',
       'yeastar',
+      'zoom-phone',
     ]);
     const ports = catalog.emulators.map((emu: any) => emu.port);
     expect(new Set(ports).size).toBe(ports.length);

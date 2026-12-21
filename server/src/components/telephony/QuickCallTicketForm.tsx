@@ -12,6 +12,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -328,6 +329,11 @@ export function QuickCallTicketForm({
       if (!result.success) {
         setError(result.error ?? t('telephony.quickCall.saveFailed', { defaultValue: 'The call could not be saved.' }));
         return;
+      }
+      if (result.callNotLinked) {
+        toast(t('telephony.quickCall.callNotLinked', {
+          defaultValue: 'The ticket was saved. The call is not linked to it because the call belongs to another client.',
+        }), { duration: 10_000 });
       }
       router.push(`/msp/tickets/${result.ticketId}`);
     } catch (saveError) {

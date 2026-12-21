@@ -631,6 +631,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'teams_integrations', deletion: 'ordered' },
   { table: 'microsoft_profiles', deletion: 'ordered', clientKeyed: { by: 'exempt', column: 'client_id', reason: 'OAuth client id, not a PSA client.' } },
   { table: 'telephony_call_artifacts', deletion: 'ordered' },
+  { table: 'zoom_phone_pending_media', deletion: 'ordered' },
   { table: 'telephony_call_intents', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'telephony_call_records', deletion: 'ordered', clientKeyed: { by: 'column', column: 'matched_client_id', enforced: false } },
   { table: 'telephony_call_ticket_claims', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
