@@ -3,9 +3,15 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import common from '../../../../server/public/locales/en/common.json';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { UnsavedChangesContext } from '../context/UnsavedChangesContext';
 import BackNav, { BACK_TO_KEYS } from './BackNav';
+
+// Read at runtime: a static import of server/ would add an Nx edge ui -> server (cycle).
+const common = JSON.parse(
+  readFileSync(resolve(__dirname, '../../../../server/public/locales/en/common.json'), 'utf8'),
+);
 
 const push = vi.fn();
 const back = vi.fn();
