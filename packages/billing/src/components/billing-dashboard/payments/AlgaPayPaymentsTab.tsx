@@ -881,6 +881,8 @@ export default function AlgaPayPaymentsTab({
     connection?.status === 'offline' ||
     connection?.health === 'degraded' ||
     connection?.health === 'disconnected';
+  const verificationUnderReview = connection?.status === 'pending_requirements'
+    && connection.verificationState === 'pending' && connection.pendingRequirements.length === 0;
   const safeConsoleUrl = isSafeExternalUrl(connection?.consoleUrl) ? connection.consoleUrl : null;
   const formattedLastSync = formatAlgaPayTimestamp(connection?.lastSyncAt, locale);
   const formattedRevokedAt = formatAlgaPayTimestamp(connection?.revokedAt, locale);
@@ -1249,7 +1251,7 @@ export default function AlgaPayPaymentsTab({
                     <div className="flex flex-wrap items-center gap-2">
                       <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
                         <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
-                        <span className="truncate">
+                        <span className="min-w-0 break-words">
                           {connection.merchant?.displayName ||
                             t('payments.merchants.unnamedMerchant', { defaultValue: 'Connected merchant' })}
                         </span>
@@ -1327,16 +1329,19 @@ export default function AlgaPayPaymentsTab({
                 {connection.status === 'pending_requirements' && (
                   <Alert id="algapay-pending-requirements-alert" variant="warning">
                     <AlertTitle>
-                      {t('payments.pendingRequirements.title', {
-                        defaultValue: 'Additional verification required',
-                      })}
+                      {verificationUnderReview
+                        ? t('payments.pendingRequirements.reviewTitle', { defaultValue: 'Verification under review' })
+                        : t('payments.pendingRequirements.title', { defaultValue: 'Additional verification required' })}
                     </AlertTitle>
                     <AlertDescription className="mt-2 space-y-2">
                       <p className="text-sm text-[rgb(var(--color-text-700))]">
-                        {t('payments.pendingRequirements.description', {
-                          defaultValue:
-                            'Complete the remaining verification requirements in AlgaPay before live payment collection can begin.',
-                        })}
+                        {verificationUnderReview
+                          ? t('payments.pendingRequirements.reviewDescription', {
+                              defaultValue: 'AlgaPay is reviewing the verification submission. Refresh status to check for an update.',
+                            })
+                          : t('payments.pendingRequirements.description', {
+                              defaultValue: 'Complete the remaining verification requirements in AlgaPay before payment collection can begin.',
+                            })}
                       </p>
                       {connection.pendingRequirements.length > 0 && (
                         <ul
@@ -1348,17 +1353,19 @@ export default function AlgaPayPaymentsTab({
                           ))}
                         </ul>
                       )}
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <Button
-                          id="algapay-resume-verification-btn"
-                          size="sm"
-                          onClick={() => void handleReauthorize()}
-                          disabled={busy}
-                        >
-                          {t('payments.actions.resumeVerification', { defaultValue: 'Resume verification' })}
-                          <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
-                        </Button>
-                      </div>
+                      {!verificationUnderReview && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <Button
+                            id="algapay-resume-verification-btn"
+                            size="sm"
+                            onClick={() => void handleReauthorize()}
+                            disabled={busy}
+                          >
+                            {t('payments.actions.resumeVerification', { defaultValue: 'Resume verification' })}
+                            <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
                     </AlertDescription>
                   </Alert>
                 )}
@@ -1552,13 +1559,13 @@ export default function AlgaPayPaymentsTab({
             </Card>
 
             {/* Details grid: Capabilities + Terms & Fee schedule */}
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Card id="algapay-capabilities-card">
                 <CardHeader className="p-4 pb-2">
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
                       <ShieldCheck className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
-                      <span className="truncate">
+                      <span className="break-words">
                         {t('payments.capabilities.title', { defaultValue: 'Enabled capabilities and terms' })}
                       </span>
                     </CardTitle>
@@ -1576,7 +1583,7 @@ export default function AlgaPayPaymentsTab({
                       const enabled = Boolean(connection.enabledCapabilities[key]);
                       return (
                         <div key={key} className="flex items-center justify-between gap-2">
-                          <span className="text-[rgb(var(--color-text-700))] truncate">
+                          <span className="min-w-0 break-words text-[rgb(var(--color-text-700))]">
                             {translateCapability(key)}
                           </span>
                           <Badge
@@ -1762,6 +1769,7 @@ export default function AlgaPayPaymentsTab({
       {showOperationsTabs && subTabs.length > 1 ? (
         <CustomTabs
           idPrefix="algapay-payments-subtabs"
+          tabStyles={{ list: 'flex-wrap' }}
           value={subTabs.some((tab) => tab.id === activeSection) ? activeSection : subTabs[0]?.id}
           onTabChange={(next) => setActiveSection(next as AlgaPayPaymentsSection)}
           tabs={subTabs}

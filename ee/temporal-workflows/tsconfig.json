@@ -87,6 +87,7 @@
       "@alga-psa/user-composition/*": ["../../packages/user-composition/src/*"],
       "@alga-psa/auth/sso/*": ["../../packages/auth/src/lib/sso/*"],
       "@alga-psa/auth/*": ["../../packages/auth/src/*"],
+      "@alga-psa/tags/*": ["../../packages/tags/src/*"],
       "@alga-psa/tenancy": ["../../packages/tenancy/src/index.ts"],
       "@alga-psa/tenancy/server": ["../../packages/tenancy/src/server.ts"],
       "@alga-psa/tenancy/server/*": ["../../packages/tenancy/src/server/*"],

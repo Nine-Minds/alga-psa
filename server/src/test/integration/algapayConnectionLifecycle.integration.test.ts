@@ -23,6 +23,7 @@ import {
 } from '@alga-psa/billing/services/algapay';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
 
@@ -192,7 +193,7 @@ describeDb('AlgaPay connection lifecycle, routing, transfer & fencing (database 
     const svc = options.svc ?? service;
     const started = options.additional ? await svc.connectAdditionalMerchant(tenant) : await svc.start(tenant);
     const connId = started.view.connectionId;
-    const handle = (await secrets.store.get(tenant, algaPayPollHandleSecretName(connId)))!;
+    const handle = await readAlgaPayPollHandle(secrets.store, tenant, connId);
     await control('algapay/actions/approve-onboarding', {
       pollHandle: handle,
       ...(options.merchant ? { merchant: options.merchant } : {}),

@@ -1668,6 +1668,7 @@
       "selectedMany": "Wybrano {{count}} jednostek",
       "selectedOne": "Wybrano {{count}} jednostkę",
       "shortStockNote": "Niski stan ostrzega, ale nigdy nie blokuje — zgodnie z automatycznym rozliczaniem materiałów.",
+      "nonStockNote": "Ta pozycja nie śledzi stanów magazynowych, więc żadne zapasy nie są zużywane.",
       "softAllocatedOther": "Miękko zaalokowane do innego zamówienia",
       "sourceLocation": "Lokalizacja źródłowa",
       "title": "Zrealizuj — {{name}}"

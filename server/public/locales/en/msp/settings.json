@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} day",
       "invitationValidityOption_other": "{{count}} days",
       "invitationValidityUpdated_one": "New invitations will stay valid for {{count}} day",
-      "invitationValidityUpdated_other": "New invitations will stay valid for {{count}} days"
+      "invitationValidityUpdated_other": "New invitations will stay valid for {{count}} days",
+      "reportsLabel": "Reports",
+      "reportsHelp": "Show clients a Reports section with the reports you select.",
+      "reportsPermissionHint": "A portal role also needs the permission for each report (Security → Permissions, Client Portal view). Hours and prepaid balance also need billing access.",
+      "warrantyReportLabel": "Warranty expiry",
+      "auditReportLabel": "Site audits",
+      "serviceSummaryLabel": "Service summary",
+      "serviceSummarySlaLabel": "Include service levels",
+      "serviceSummaryHoursLabel": "Include hours and prepaid balance",
+      "reportsUpdated": "Client portal report settings updated",
+      "serviceSummaryTierHint": "The service summary report is part of the {{tierLabel}} plan. Upgrade to offer it in the client portal."
     },
     "branding": {
       "title": "Branding & Appearance",
@@ -2328,8 +2338,19 @@
           "sla": "SLA",
           "surveys": "Surveys",
           "tickets": "Tickets",
-          "time": "Time"
+          "time": "Time",
+          "reports": "Reports"
         }
+      },
+      "scheduledReport": {
+        "title": "Scheduled report",
+        "recipientName": "Recipient name",
+        "scheduleName": "Schedule name",
+        "reportTitle": "Report title",
+        "reportWindow": "Reporting period",
+        "reportLink": "Live report link for internal recipients",
+        "companyName": "Company name",
+        "currentYear": "Current year"
       }
     }
   },
@@ -2683,6 +2704,8 @@
         "jobNotFound": "Migration job not found.",
         "cwFilesInvalid": "Select the ConnectWise CSV files for the selected record types. Use the documented filenames and check that no file is empty.",
         "cwFeedUnknown": "Unrecognized files: {{files}}. Use only the listed ConnectWise CSV filenames.",
+        "haloFilesInvalid": "Select the non-empty CSV files of one HaloPSA pull together, with their original filenames.",
+        "haloFeedUnknown": "Unrecognized files: {{files}}. Use only the CSV files a HaloPSA pull writes.",
         "mspFilesInvalid": "Select non-empty MSP Manager files with their original names for the selected record types, or one XLSX workbook with the required sheets.",
         "mspFeedMissing": "Missing feeds: {{files}}. Add these files and select the complete set again.",
         "mspFeedDuplicate": "Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.",
@@ -3102,6 +3125,11 @@
         "accountLabel": "Source account key",
         "accountHelp": "Reuse this key for every export from the same MSP Manager account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
       },
+      "haloPsa": {
+        "instructions": "Select the CSV files of one HaloPSA pull together: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Use their original names. Dates, ticket numbers, comment authors and visibility are preserved. Optional files include Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Opportunities, quotes, orders, stock levels, invoices, projects, appointments, knowledge base articles, password fields, and agents and teams as records are excluded. Inactive clients, sites and contacts are imported as active.",
+        "accountHelp": "Reuse this key for every import from the same HaloPSA account. Use a different key only for a different account. Already imported records are skipped, not updated."
+      },
       "boardMapping": {
         "selectBoard": "Select a board to see its valid statuses, priorities and categories.",
         "reset": "Board changed. Select the status, priority and category mappings and defaults again.",
@@ -3158,6 +3186,9 @@
         "unmapped": "Column {{column}} was retained as a custom field value.",
         "unresolved": "Reference {{column}} does not match an exported record. Resolve it before applying.",
         "referenceCleared": "Reference {{column}} points to a record that was skipped. The reference was cleared.",
+        "referenceMissing": "Reference {{column}} names {{value}}, which is not in the exported files. The reference was cleared.",
+        "inactiveAsActive": "Records that are inactive at the source: {{count}}. They will be imported as active.",
+        "visibilityUnknown": "The source does not say whether the customer can see this comment. It will be imported as internal.",
         "referencedRowSkipped": "Reference {{column}} points to a record that was skipped. The row was skipped.",
         "textTruncated": "The text in {{column}} was longer than the import allows and was shortened.",
         "rowIds": "Source IDs were missing for {{count}} rows. Row numbers were used; keep the export unchanged.",
@@ -3402,7 +3433,8 @@
           "permission": {
             "generic": "An account at the source that is allowed to read its data through its API.",
             "mspmanager-odata": "An MSP Manager account whose role has the “Read data via Public API” permission.",
-            "connectwise-psa-csv": "A SQL Server login that may read the ConnectWise database, and a firewall rule that lets this installation reach it."
+            "connectwise-psa-csv": "A SQL Server login that may read the ConnectWise database, and a firewall rule that lets this installation reach it.",
+            "halopsa-rest": "A HaloPSA API application that uses Client ID and Secret, has read permissions only, and is linked to an agent who can see every client and ticket."
           },
           "addresses": "The source must accept connections from these addresses:",
           "addressesNote": "These are the addresses imports leave from at the moment. They can change after this installation is updated, so if a copy is refused, allow the address the failure names and try again.",
@@ -3437,6 +3469,19 @@
             "encryptionMandatory": "Negotiated",
             "trustServerCertificate": "Accept a certificate this server cannot prove",
             "trustServerCertificateHelp": "Leave this off unless the database uses a certificate no authority signed. The connection stays encrypted either way, but an unverified certificate cannot prove which server answered."
+          },
+          "halopsa": {
+            "baseUrl": "Resource server",
+            "baseUrlHelp": "From Config > Integrations > Halo API in HaloPSA. It usually ends in /api.",
+            "authUrl": "Authorisation server",
+            "authUrlHelp": "On the same HaloPSA page. It usually ends in /auth.",
+            "tenant": "Tenant",
+            "tenantHelp": "Needed for an account that HaloPSA hosts. Leave it empty for your own server.",
+            "clientId": "Client ID",
+            "clientIdHelp": "From an API application in HaloPSA that signs in with Client ID and Secret. Give it read permissions only.",
+            "clientSecret": "Client secret",
+            "scope": "Scope",
+            "scopeHelp": "Leave this as it is unless HaloPSA refuses it."
           }
         },
         "section": {
@@ -4019,7 +4064,8 @@
     "categoryHeading": "{{label}} Integrations",
     "loading": {
       "payments": "Loading payment settings...",
-      "hudu": "Loading Hudu integration settings..."
+      "hudu": "Loading Hudu integration settings...",
+      "marketplace": "Loading marketplace sync health..."
     },
     "categories": {
       "accounting": {
@@ -4056,6 +4102,10 @@
       "payments": {
         "label": "Payments",
         "description": "Accept online payments for invoices"
+      },
+      "marketplace": {
+        "label": "Marketplace",
+        "description": "Connect distributor and consumption readers, monitor source sync health and coverage, and retry failed ingestion runs."
       }
     },
     "items": {
@@ -4110,12 +4160,93 @@
       "telephony": {
         "name": "Telephony",
         "description": "Journal calls as interactions, recognise callers, and turn a call into a ticket"
+      },
+      "marketplace": {
+        "name": "Marketplace Source Sync Health",
+        "description": "Configure marketplace connections, inspect staged page failures and stale scopes, and retry ingestion."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} requires the {{addOnName}} add-on",
       "manageAddOns": "Manage add-ons",
       "entraDescription": "Purchase the Enterprise add-on to activate Microsoft Entra Sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Add Connection",
+        "addSource": "Add Source",
+        "close": "Close",
+        "disable": "Disable",
+        "enable": "Enable",
+        "inspect": "Inspect",
+        "refresh": "Refresh",
+        "retry": "Retry"
+      },
+      "affectedBindingsLabel": "{{count}} affected bindings",
+      "badges": {
+        "fresh": "Fresh",
+        "stale": "Stale"
+      },
+      "description": "Configure distributor and consumption readers with tenant-scoped secret references, monitor coverage and staleness, retry failed pages, and inspect scoped observations.",
+      "emptyConnections": "No marketplace connections configured for this workspace.",
+      "errors": {
+        "inspectFailed": "Failed to inspect marketplace source details.",
+        "loadFailed": "Failed to load marketplace sync health."
+      },
+      "inspection": {
+        "affectedBindings": "Affected Contract Bindings",
+        "loading": "Loading run history, staged pages, and observations...",
+        "noObservations": "No observations stored for this source yet.",
+        "noRuns": "No ingestion runs recorded for this source yet.",
+        "noStagedPages": "No staged pages recorded for the selected run.",
+        "observations": "Scoped Observations",
+        "rowRejections": "Row-Level Rejections",
+        "runHistory": "Ingestion Run History",
+        "stagedPages": "Staged Pages",
+        "title": "Source Run Inspection"
+      },
+      "lastSync": "Last successful sync: {{time}}",
+      "loading": "Loading marketplace source sync health...",
+      "noProviders": {
+        "description": "New connections can be created once a procurement or consumption provider adapter is registered in the Enterprise provider registry. Any existing connections and historical sync evidence remain inspectable below.",
+        "title": "No marketplace provider adapters are registered yet"
+      },
+      "noSources": "No ingestion sources configured on this connection.",
+      "notices": {
+        "connectionCreated": "Marketplace connection created.",
+        "connectionDisabled": "Connection disabled. Retained evidence and history are preserved.",
+        "connectionEnabled": "Connection enabled.",
+        "retryCompleted": "Retry finished with status \"{{status}}\" ({{accepted}} records accepted).",
+        "sourceCreated": "Source stream added to connection."
+      },
+      "openIssuesLabel": "{{count}} open issues",
+      "proFeature": {
+        "description": "Marketplace source sync health and subscription feeds require Alga PSA Pro.",
+        "title": "Enterprise Edition Feature"
+      },
+      "providerUnregistered": "Adapter not loaded",
+      "readOnlyNotice": "You have read-only access to marketplace sync health. Contact an administrator with settings update permissions to configure connections or retry runs.",
+      "secretRefsLabel": "Secret refs: {{slots}}",
+      "setupDialog": {
+        "title": "Add Marketplace Connection"
+      },
+      "summary": {
+        "activeConnections": "Active Connections",
+        "affectedBindings": "Affected Bindings",
+        "failingSources": "Failing Sources",
+        "openIssues": "Open Billing Issues",
+        "providers": "Registered Providers",
+        "staleSources": "Stale Sources"
+      },
+      "table": {
+        "actions": "Actions",
+        "affected": "Affected Items",
+        "coverage": "Coverage & Period",
+        "health": "Health & Failures",
+        "lastSync": "Last Successful Sync",
+        "source": "Source / Stream"
+      },
+      "title": "Marketplace Source Sync Health"
     }
   },
   "orgChart": {
@@ -4181,6 +4312,14 @@
       "fetchRoles": "Failed to fetch roles",
       "fetchRolePermissions": "Failed to fetch role permissions",
       "savePermissions": "Failed to save permissions"
+    },
+    "resources": {
+      "service_summary_report": "Service summary report"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "See the Service summary report in the client portal"
+      }
     }
   },
   "sla": {

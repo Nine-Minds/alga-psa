@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} giorno",
       "invitationValidityOption_other": "{{count}} giorni",
       "invitationValidityUpdated_one": "I nuovi inviti rimarranno validi per {{count}} giorno",
-      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni"
+      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni",
+      "reportsLabel": "Report",
+      "reportsHelp": "Mostra ai clienti una sezione Report con i report selezionati.",
+      "reportsPermissionHint": "Un ruolo del portale deve anche avere l’autorizzazione per ciascun report (Sicurezza → Autorizzazioni, vista Portale clienti). Per ore e saldo prepagato serve anche l’accesso alla fatturazione.",
+      "warrantyReportLabel": "Scadenza della garanzia",
+      "auditReportLabel": "Audit di sede",
+      "serviceSummaryLabel": "Riepilogo servizio",
+      "serviceSummarySlaLabel": "Includi i livelli di servizio",
+      "serviceSummaryHoursLabel": "Includi ore e saldo prepagato",
+      "reportsUpdated": "Impostazioni dei report del portale clienti aggiornate",
+      "serviceSummaryTierHint": "Il report di sintesi del servizio fa parte del piano {{tierLabel}}. Passa a un piano superiore per offrirlo nel portale clienti."
     },
     "branding": {
       "title": "Branding e aspetto",
@@ -2328,8 +2338,19 @@
           "sla": "SLA",
           "surveys": "Sondaggi",
           "tickets": "Ticket",
-          "time": "Tempo"
+          "time": "Tempo",
+          "reports": "Report"
         }
+      },
+      "scheduledReport": {
+        "title": "Report pianificato",
+        "recipientName": "Nome del destinatario",
+        "scheduleName": "Nome della pianificazione",
+        "reportTitle": "Titolo del report",
+        "reportWindow": "Periodo del report",
+        "reportLink": "Link al report aggiornato per i destinatari interni",
+        "companyName": "Nome dell’azienda",
+        "currentYear": "Anno corrente"
       }
     }
   },
@@ -2683,6 +2704,8 @@
         "pricesPermissionDenied": "È necessaria l’autorizzazione a visualizzare la fatturazione per scaricare i prezzi.",
         "cwFilesInvalid": "Seleziona i file CSV di ConnectWise per i tipi di record scelti. Usa i nomi indicati nella documentazione e verifica che nessun file sia vuoto.",
         "cwFeedUnknown": "File non riconosciuti: {{files}}. Usa solo i nomi di file CSV ConnectWise elencati.",
+        "haloFilesInvalid": "Seleziona insieme i file CSV non vuoti di una stessa estrazione da HaloPSA, con i nomi originali.",
+        "haloFeedUnknown": "File non riconosciuti: {{files}}. Usa solo i file CSV prodotti da un’estrazione da HaloPSA.",
         "mspFilesInvalid": "Seleziona i file non vuoti di MSP Manager con i nomi originali per i tipi di record scelti oppure una sola cartella di lavoro XLSX con i fogli necessari.",
         "mspFeedMissing": "Feed mancanti: {{files}}. Aggiungi questi file e seleziona di nuovo il gruppo completo.",
         "mspFeedDuplicate": "Feed duplicati: {{files}}. Seleziona un solo file per feed, anche se i formati sono diversi.",
@@ -3102,6 +3125,11 @@
         "accountLabel": "Chiave dell’account di origine",
         "accountHelp": "Riutilizzare questa chiave per ogni esportazione dello stesso account MSP Manager, incluse le correzioni. Usare una chiave diversa solo per un altro account. I record già importati vengono saltati, non aggiornati."
       },
+      "haloPsa": {
+        "instructions": "Seleziona insieme i file CSV di una stessa estrazione da HaloPSA: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Mantieni i nomi originali. Vengono conservati date, numeri dei ticket, autori dei commenti e visibilità. Puoi includere anche Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Sono esclusi opportunità, preventivi, ordini, giacenze, fatture, progetti, appuntamenti, articoli della knowledge base, campi password e agenti e team come record. I clienti, le sedi e i contatti inattivi vengono importati come attivi.",
+        "accountHelp": "Riutilizzare questa chiave per ogni importazione dallo stesso account HaloPSA. Usare una chiave diversa solo per un altro account. I record già importati vengono saltati, non aggiornati."
+      },
       "boardMapping": {
         "selectBoard": "Seleziona una bacheca per vedere stati, priorità e categorie validi.",
         "reset": "Bacheca modificata. Seleziona di nuovo le mappature e i valori predefiniti di stati, priorità e categorie.",
@@ -3158,6 +3186,9 @@
         "unmapped": "La colonna {{column}} è stata conservata come valore di campo personalizzato.",
         "unresolved": "Il riferimento {{column}} non corrisponde a un record esportato. Correggerlo prima dell’importazione.",
         "referenceCleared": "Il riferimento {{column}} punta a un record saltato. Il riferimento è stato rimosso.",
+        "referenceMissing": "Il riferimento {{column}} indica {{value}}, che non è nei file esportati. Il riferimento è stato rimosso.",
+        "inactiveAsActive": "Record inattivi nell’origine: {{count}}. Verranno importati come attivi.",
+        "visibilityUnknown": "L’origine non indica se il cliente può vedere questo commento. Verrà importato come interno.",
         "referencedRowSkipped": "Il riferimento {{column}} punta a un record saltato. La riga è stata saltata.",
         "textTruncated": "Il testo in {{column}} superava la lunghezza consentita per l’importazione ed è stato accorciato.",
         "rowIds": "Mancavano gli ID di origine per {{count}} righe. Sono stati usati i numeri di riga; mantenere invariata l’esportazione.",
@@ -3402,7 +3433,8 @@
           "permission": {
             "generic": "Un account sull’origine autorizzato a leggerne i dati tramite la sua API.",
             "mspmanager-odata": "Un account MSP Manager il cui ruolo abbia l’autorizzazione «Read data via Public API».",
-            "connectwise-psa-csv": "Un accesso SQL Server che possa leggere il database ConnectWise e una regola del firewall che permetta a questa installazione di raggiungerlo."
+            "connectwise-psa-csv": "Un accesso SQL Server che possa leggere il database ConnectWise e una regola del firewall che permetta a questa installazione di raggiungerlo.",
+            "halopsa-rest": "Un’applicazione API di HaloPSA che usi ID client e segreto, abbia solo autorizzazioni di lettura e sia collegata a un agente che veda tutti i clienti e i ticket."
           },
           "addresses": "L’origine deve accettare connessioni da questi indirizzi:",
           "addressesNote": "Sono gli indirizzi da cui partono le importazioni in questo momento. Possono cambiare dopo un aggiornamento di questa installazione: se una copia viene rifiutata, autorizzare l’indirizzo indicato nell’errore e riprovare.",
@@ -3437,6 +3469,19 @@
             "encryptionMandatory": "Negoziata",
             "trustServerCertificate": "Accettare un certificato che questo server non può dimostrare",
             "trustServerCertificateHelp": "Lasciare disattivato, a meno che il database non usi un certificato non firmato da alcuna autorità. La connessione resta cifrata in entrambi i casi, ma un certificato non verificato non dimostra quale server abbia risposto."
+          },
+          "halopsa": {
+            "baseUrl": "Server delle risorse",
+            "baseUrlHelp": "In HaloPSA, in Config > Integrations > Halo API. Di solito termina con /api.",
+            "authUrl": "Server di autorizzazione",
+            "authUrlHelp": "Nella stessa pagina di HaloPSA. Di solito termina con /auth.",
+            "tenant": "Tenant",
+            "tenantHelp": "Necessario per un account ospitato da HaloPSA. Lasciare vuoto per un server proprio.",
+            "clientId": "ID client",
+            "clientIdHelp": "Di un’applicazione API di HaloPSA che accede con ID client e segreto. Concedere solo autorizzazioni di lettura.",
+            "clientSecret": "Segreto client",
+            "scope": "Ambito",
+            "scopeHelp": "Lasciare il valore così com’è, a meno che HaloPSA non lo rifiuti."
           }
         },
         "section": {
@@ -4019,7 +4064,8 @@
     "categoryHeading": "Integrazioni {{label}}",
     "loading": {
       "payments": "Caricamento impostazioni di pagamento...",
-      "hudu": "Caricamento delle impostazioni di integrazione Hudu..."
+      "hudu": "Caricamento delle impostazioni di integrazione Hudu...",
+      "marketplace": "Caricamento stato sincronizzazione Marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4056,6 +4102,10 @@
       "payments": {
         "label": "Pagamenti",
         "description": "Accetta pagamenti online per le fatture"
+      },
+      "marketplace": {
+        "label": "Mercato",
+        "description": "Collega lettori di distribuzione e consumo, monitora stato e copertura della sincronizzazione e riprova le esecuzioni non riuscite."
       }
     },
     "items": {
@@ -4110,12 +4160,93 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Registra le chiamate come interazioni, riconosci il chiamante e trasforma una chiamata in un ticket"
+      },
+      "marketplace": {
+        "name": "Integrazioni Marketplace",
+        "description": "Collega lettori di distribuzione e consumo, monitora stato e copertura della sincronizzazione e riprova le esecuzioni non riuscite."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} richiede il componente aggiuntivo {{addOnName}}",
       "manageAddOns": "Gestisci componenti aggiuntivi",
       "entraDescription": "Acquista il componente aggiuntivo Enterprise per attivare Microsoft Entra Sync, che include il rilevamento dei tenant, l'associazione dei clienti, la sincronizzazione dei contatti e i workflow di riconciliazione."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Aggiungi connessione",
+        "addSource": "Aggiungi origine",
+        "close": "Chiudi",
+        "disable": "Disattiva",
+        "enable": "Attiva",
+        "inspect": "Ispeziona",
+        "refresh": "Aggiorna",
+        "retry": "Riprova"
+      },
+      "affectedBindingsLabel": "{{count}} collegamenti interessati",
+      "badges": {
+        "fresh": "Aggiornato",
+        "stale": "Obsoleto"
+      },
+      "description": "Configura lettori di distribuzione e consumo con riferimenti ai segreti per tenant, monitora copertura e obsolescenza, riprova le pagine non riuscite e ispeziona le osservazioni.",
+      "emptyConnections": "Nessuna connessione Marketplace configurata per questo spazio di lavoro.",
+      "errors": {
+        "inspectFailed": "Impossibile ispezionare i dettagli dell’origine Marketplace.",
+        "loadFailed": "Impossibile caricare lo stato di sincronizzazione Marketplace."
+      },
+      "inspection": {
+        "affectedBindings": "Collegamenti contrattuali interessati",
+        "loading": "Caricamento cronologia esecuzioni, pagine in staging e osservazioni...",
+        "noObservations": "Nessuna osservazione salvata per questa origine.",
+        "noRuns": "Nessuna esecuzione di acquisizione registrata per questa origine.",
+        "noStagedPages": "Nessuna pagina in staging registrata per l’esecuzione selezionata.",
+        "observations": "Osservazioni nell’ambito",
+        "rowRejections": "Rifiuti a livello di riga",
+        "runHistory": "Cronologia esecuzioni di acquisizione",
+        "stagedPages": "Pagine in staging",
+        "title": "Ispezione esecuzione origine"
+      },
+      "lastSync": "Ultima sincronizzazione riuscita: {{time}}",
+      "loading": "Caricamento stato sincronizzazione origini Marketplace...",
+      "noProviders": {
+        "description": "È possibile creare nuove connessioni una volta registrato un adattatore di acquisto o consumo nel registro provider Enterprise. Le connessioni esistenti e le evidenze storiche restano ispezionabili sotto.",
+        "title": "Nessun adattatore provider Marketplace ancora registrato"
+      },
+      "noSources": "Nessuna origine di acquisizione configurata su questa connessione.",
+      "notices": {
+        "connectionCreated": "Connessione Marketplace creata.",
+        "connectionDisabled": "Connessione disattivata. Le evidenze e la cronologia archiviate vengono conservate.",
+        "connectionEnabled": "Connessione attivata.",
+        "retryCompleted": "Nuovo tentativo terminato con stato \"{{status}}\" ({{accepted}} record accettati).",
+        "sourceCreated": "Flusso origine aggiunto alla connessione."
+      },
+      "openIssuesLabel": "{{count}} anomalie aperte",
+      "proFeature": {
+        "description": "Lo stato di sincronizzazione delle origini Marketplace e i feed di abbonamento richiedono Alga PSA Pro.",
+        "title": "Funzionalità Enterprise Edition"
+      },
+      "providerUnregistered": "Adattatore non caricato",
+      "readOnlyNotice": "Hai accesso in sola lettura allo stato di sincronizzazione Marketplace. Contatta un amministratore con permessi di modifica impostazioni per configurare connessioni o riprovare esecuzioni.",
+      "secretRefsLabel": "Riferimenti segreti: {{slots}}",
+      "setupDialog": {
+        "title": "Aggiungi connessione Marketplace"
+      },
+      "summary": {
+        "activeConnections": "Connessioni attive",
+        "affectedBindings": "Collegamenti interessati",
+        "failingSources": "Origini con errori",
+        "openIssues": "Anomalie di fatturazione aperte",
+        "providers": "Provider registrati",
+        "staleSources": "Origini obsolete"
+      },
+      "table": {
+        "actions": "Azioni",
+        "affected": "Elementi interessati",
+        "coverage": "Copertura e periodo",
+        "health": "Stato ed errori",
+        "lastSync": "Ultima sincronizzazione riuscita",
+        "source": "Origine / Flusso"
+      },
+      "title": "Stato sincronizzazione origini Marketplace"
     }
   },
   "orgChart": {
@@ -4181,6 +4312,14 @@
       "fetchRoles": "Impossibile recuperare i ruoli",
       "fetchRolePermissions": "Impossibile recuperare i permessi del ruolo",
       "savePermissions": "Impossibile salvare i permessi"
+    },
+    "resources": {
+      "service_summary_report": "Report riepilogo servizio"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Visualizzare il report Riepilogo servizio nel portale clienti"
+      }
     }
   },
   "sla": {

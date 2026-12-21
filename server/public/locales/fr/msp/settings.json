@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} jour",
       "invitationValidityOption_other": "{{count}} jours",
       "invitationValidityUpdated_one": "Les nouvelles invitations resteront valides pendant {{count}} jour",
-      "invitationValidityUpdated_other": "Les nouvelles invitations resteront valides pendant {{count}} jours"
+      "invitationValidityUpdated_other": "Les nouvelles invitations resteront valides pendant {{count}} jours",
+      "reportsLabel": "Rapports",
+      "reportsHelp": "Affiche aux clients une section Rapports avec les rapports que vous sélectionnez.",
+      "reportsPermissionHint": "Un rôle du portail doit également disposer de l’autorisation de chaque rapport (Sécurité → Autorisations, vue Portail client). Les heures et le solde prépayé nécessitent aussi l’accès à la facturation.",
+      "warrantyReportLabel": "Expiration de la garantie",
+      "auditReportLabel": "Audits sur site",
+      "serviceSummaryLabel": "Synthèse de service",
+      "serviceSummarySlaLabel": "Inclure les niveaux de service",
+      "serviceSummaryHoursLabel": "Inclure les heures et le solde prépayé",
+      "reportsUpdated": "Paramètres des rapports du portail client mis à jour",
+      "serviceSummaryTierHint": "Le rapport de synthèse de service fait partie de l’offre {{tierLabel}}. Changez d’offre pour le proposer dans le portail client."
     },
     "branding": {
       "title": "Image de marque et apparence",
@@ -2328,8 +2338,19 @@
           "sla": "SLA",
           "surveys": "Enquêtes",
           "tickets": "Tickets",
-          "time": "Temps"
+          "time": "Temps",
+          "reports": "Rapports"
         }
+      },
+      "scheduledReport": {
+        "title": "Rapport planifié",
+        "recipientName": "Nom du destinataire",
+        "scheduleName": "Nom de la planification",
+        "reportTitle": "Titre du rapport",
+        "reportWindow": "Période du rapport",
+        "reportLink": "Lien vers le rapport en direct pour les destinataires internes",
+        "companyName": "Nom de l’entreprise",
+        "currentYear": "Année en cours"
       }
     }
   },
@@ -2683,6 +2704,8 @@
         "pricesPermissionDenied": "Vous devez être autorisé à consulter la facturation pour télécharger les prix.",
         "cwFilesInvalid": "Sélectionnez les fichiers CSV ConnectWise correspondant aux types d’enregistrements choisis. Utilisez les noms de fichiers indiqués dans la documentation et vérifiez qu’aucun fichier n’est vide.",
         "cwFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les noms de fichiers CSV ConnectWise indiqués.",
+        "haloFilesInvalid": "Sélectionnez ensemble les fichiers CSV non vides d’une même extraction HaloPSA, avec leurs noms d’origine.",
+        "haloFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les fichiers CSV produits par une extraction HaloPSA.",
         "mspFilesInvalid": "Sélectionnez les fichiers MSP Manager non vides correspondant aux types d’enregistrements choisis, avec leurs noms d’origine, ou un seul classeur XLSX contenant les feuilles requises.",
         "mspFeedMissing": "Flux manquants : {{files}}. Ajoutez ces fichiers et sélectionnez à nouveau l’ensemble complet.",
         "mspFeedDuplicate": "Flux en double : {{files}}. Sélectionnez un seul fichier par flux, même si les formats diffèrent.",
@@ -3102,6 +3125,11 @@
         "accountLabel": "Clé du compte source",
         "accountHelp": "Réutilisez cette clé pour chaque export du même compte MSP Manager, y compris les corrections. Utilisez une autre clé uniquement pour un autre compte. Les enregistrements déjà importés sont ignorés, pas mis à jour."
       },
+      "haloPsa": {
+        "instructions": "Sélectionnez ensemble les fichiers CSV d’une même extraction HaloPSA : Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Conservez leurs noms d’origine. Les dates, les numéros de ticket, les auteurs des commentaires et la visibilité sont conservés. Vous pouvez aussi inclure Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Les opportunités, devis, commandes, niveaux de stock, factures, projets, rendez-vous, articles de la base de connaissances, champs de mot de passe, ainsi que les agents et équipes en tant qu’enregistrements sont exclus. Les clients, sites et contacts inactifs sont importés comme actifs.",
+        "accountHelp": "Réutilisez cette clé pour chaque import depuis le même compte HaloPSA. Utilisez une autre clé uniquement pour un autre compte. Les enregistrements déjà importés sont ignorés, pas mis à jour."
+      },
       "boardMapping": {
         "selectBoard": "Sélectionnez un tableau pour voir ses statuts, priorités et catégories valides.",
         "reset": "Tableau modifié. Sélectionnez à nouveau les correspondances et valeurs par défaut des statuts, priorités et catégories.",
@@ -3158,6 +3186,9 @@
         "unmapped": "La colonne {{column}} a été conservée comme valeur de champ personnalisé.",
         "unresolved": "La référence {{column}} ne correspond à aucun enregistrement exporté. Corrigez-la avant l’importation.",
         "referenceCleared": "La référence {{column}} renvoie à un enregistrement ignoré. La référence a été supprimée.",
+        "referenceMissing": "La référence {{column}} désigne {{value}}, absent des fichiers exportés. La référence a été supprimée.",
+        "inactiveAsActive": "Enregistrements inactifs dans la source : {{count}}. Ils seront importés comme actifs.",
+        "visibilityUnknown": "La source n’indique pas si le client peut voir ce commentaire. Il sera importé comme interne.",
         "referencedRowSkipped": "La référence {{column}} renvoie à un enregistrement ignoré. La ligne a été ignorée.",
         "textTruncated": "Le texte de {{column}} dépassait la taille autorisée pour l’importation et a été raccourci.",
         "rowIds": "Les identifiants source manquaient pour {{count}} lignes. Les numéros de ligne ont été utilisés ; conservez l’export inchangé.",
@@ -3402,7 +3433,8 @@
           "permission": {
             "generic": "Un compte sur la source autorisé à lire ses données via son API.",
             "mspmanager-odata": "Un compte MSP Manager dont le rôle possède l’autorisation « Read data via Public API ».",
-            "connectwise-psa-csv": "Un compte SQL Server autorisé à lire la base ConnectWise, et une règle de pare-feu qui laisse cette installation l’atteindre."
+            "connectwise-psa-csv": "Un compte SQL Server autorisé à lire la base ConnectWise, et une règle de pare-feu qui laisse cette installation l’atteindre.",
+            "halopsa-rest": "Une application API HaloPSA qui utilise un ID client et un secret, dispose uniquement de droits de lecture et est liée à un agent qui voit tous les clients et tickets."
           },
           "addresses": "La source doit accepter les connexions depuis ces adresses :",
           "addressesNote": "Ce sont les adresses d’où partent les imports en ce moment. Elles peuvent changer après une mise à jour de cette installation ; si une copie est refusée, autorisez l’adresse indiquée par l’échec et réessayez.",
@@ -3437,6 +3469,19 @@
             "encryptionMandatory": "Chiffrement négocié",
             "trustServerCertificate": "Accepter un certificat que ce serveur ne peut pas prouver",
             "trustServerCertificateHelp": "Laissez cette option désactivée, sauf si la base utilise un certificat qu’aucune autorité n’a signé. La connexion reste chiffrée dans les deux cas, mais un certificat non vérifié ne prouve pas quel serveur a répondu."
+          },
+          "halopsa": {
+            "baseUrl": "Serveur de ressources",
+            "baseUrlHelp": "Dans HaloPSA, sous Config > Integrations > Halo API. L’adresse se termine généralement par /api.",
+            "authUrl": "Serveur d’autorisation",
+            "authUrlHelp": "Sur la même page de HaloPSA. L’adresse se termine généralement par /auth.",
+            "tenant": "Locataire",
+            "tenantHelp": "Nécessaire pour un compte hébergé par HaloPSA. Laissez ce champ vide pour votre propre serveur.",
+            "clientId": "ID client",
+            "clientIdHelp": "Celui d’une application API de HaloPSA qui se connecte avec un ID client et un secret. Accordez-lui uniquement des droits de lecture.",
+            "clientSecret": "Secret client",
+            "scope": "Portée",
+            "scopeHelp": "Laissez cette valeur telle quelle, sauf si HaloPSA la refuse."
           }
         },
         "section": {
@@ -4019,7 +4064,8 @@
     "categoryHeading": "Intégrations {{label}}",
     "loading": {
       "payments": "Chargement des paramètres de paiement...",
-      "hudu": "Chargement des paramètres de l’intégration Hudu..."
+      "hudu": "Chargement des paramètres de l’intégration Hudu...",
+      "marketplace": "Chargement de l’état de synchronisation Marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4056,6 +4102,10 @@
       "payments": {
         "label": "Paiements",
         "description": "Acceptez les paiements en ligne pour les factures"
+      },
+      "marketplace": {
+        "label": "Place de marché",
+        "description": "Connectez des lecteurs de distribution et de consommation, surveillez l’état et la couverture de synchronisation et relancez les exécutions en échec."
       }
     },
     "items": {
@@ -4110,12 +4160,93 @@
       "telephony": {
         "name": "Téléphonie",
         "description": "Journalisez les appels comme interactions, identifiez l'appelant et transformez un appel en ticket"
+      },
+      "marketplace": {
+        "name": "Intégrations Marketplace",
+        "description": "Connectez des lecteurs de distribution et de consommation, surveillez l’état et la couverture de synchronisation et relancez les exécutions en échec."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} nécessite le module complémentaire {{addOnName}}",
       "manageAddOns": "Gérer les modules complémentaires",
       "entraDescription": "Achetez le module complémentaire Enterprise pour activer Microsoft Entra Sync, avec la découverte des locataires, la correspondance des clients, la synchronisation des contacts et les workflows de rapprochement."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Ajouter une connexion",
+        "addSource": "Ajouter une source",
+        "close": "Fermer",
+        "disable": "Désactiver",
+        "enable": "Activer",
+        "inspect": "Inspecter",
+        "refresh": "Actualiser",
+        "retry": "Réessayer"
+      },
+      "affectedBindingsLabel": "{{count}} liaisons affectées",
+      "badges": {
+        "fresh": "À jour",
+        "stale": "Périmé"
+      },
+      "description": "Configurez des lecteurs de distribution et de consommation avec des références de secrets par locataire, surveillez la couverture et la fraîcheur, relancez les pages en échec et inspectez les observations.",
+      "emptyConnections": "Aucune connexion Marketplace n’est configurée pour cet espace de travail.",
+      "errors": {
+        "inspectFailed": "Impossible d’inspecter les détails de la source Marketplace.",
+        "loadFailed": "Impossible de charger l’état de synchronisation Marketplace."
+      },
+      "inspection": {
+        "affectedBindings": "Liaisons contractuelles affectées",
+        "loading": "Chargement de l’historique d’exécution, des pages préparées et des observations...",
+        "noObservations": "Aucune observation enregistrée pour cette source pour le moment.",
+        "noRuns": "Aucune exécution d’ingestion enregistrée pour cette source pour le moment.",
+        "noStagedPages": "Aucune page préparée enregistrée pour l’exécution sélectionnée.",
+        "observations": "Observations du périmètre",
+        "rowRejections": "Rejets par ligne",
+        "runHistory": "Historique des exécutions d’ingestion",
+        "stagedPages": "Pages préparées",
+        "title": "Inspection d’exécution de source"
+      },
+      "lastSync": "Dernière synchronisation réussie : {{time}}",
+      "loading": "Chargement de l’état de synchronisation des sources Marketplace...",
+      "noProviders": {
+        "description": "De nouvelles connexions pourront être créées dès qu’un adaptateur de fournisseur d’achat ou de consommation sera enregistré dans le registre Enterprise. Les connexions existantes et l’historique restent consultables ci-dessous.",
+        "title": "Aucun adaptateur de fournisseur Marketplace n’est encore enregistré"
+      },
+      "noSources": "Aucune source d’ingestion configurée sur cette connexion.",
+      "notices": {
+        "connectionCreated": "Connexion Marketplace créée.",
+        "connectionDisabled": "Connexion désactivée. Les preuves et l’historique conservés sont préservés.",
+        "connectionEnabled": "Connexion activée.",
+        "retryCompleted": "Nouvelle tentative terminée avec le statut « {{status}} » ({{accepted}} enregistrements acceptés).",
+        "sourceCreated": "Flux source ajouté à la connexion."
+      },
+      "openIssuesLabel": "{{count}} anomalies ouvertes",
+      "proFeature": {
+        "description": "L’état de synchronisation des sources Marketplace et les flux d’abonnement nécessitent Alga PSA Pro.",
+        "title": "Fonctionnalité Enterprise Edition"
+      },
+      "providerUnregistered": "Adaptateur non chargé",
+      "readOnlyNotice": "Vous disposez d’un accès en lecture seule à l’état de synchronisation Marketplace. Contactez un administrateur disposant des droits de mise à jour des paramètres pour configurer les connexions ou relancer des exécutions.",
+      "secretRefsLabel": "Références de secrets : {{slots}}",
+      "setupDialog": {
+        "title": "Ajouter une connexion Marketplace"
+      },
+      "summary": {
+        "activeConnections": "Connexions actives",
+        "affectedBindings": "Liaisons affectées",
+        "failingSources": "Sources en échec",
+        "openIssues": "Anomalies de facturation ouvertes",
+        "providers": "Fournisseurs enregistrés",
+        "staleSources": "Sources périmées"
+      },
+      "table": {
+        "actions": "Actions",
+        "affected": "Éléments affectés",
+        "coverage": "Couverture et période",
+        "health": "Santé et échecs",
+        "lastSync": "Dernière synchronisation réussie",
+        "source": "Source / Flux"
+      },
+      "title": "État de synchronisation des sources Marketplace"
     }
   },
   "orgChart": {
@@ -4181,6 +4312,14 @@
       "fetchRoles": "Impossible de récupérer les rôles",
       "fetchRolePermissions": "Impossible de récupérer les autorisations du rôle",
       "savePermissions": "Impossible d’enregistrer les autorisations"
+    },
+    "resources": {
+      "service_summary_report": "Rapport de synthèse de service"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Voir le rapport Synthèse de service dans le portail client"
+      }
     }
   },
   "sla": {

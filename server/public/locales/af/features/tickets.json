@@ -628,6 +628,14 @@
       "attachments_other": "{{count}} aanhegsels",
       "show": "Wys oorspronklike e-posboodskap",
       "hide": "Versteek oorspronklike e-posboodskap"
+    },
+    "timeLog": {
+      "logTime": "Teken tyd aan",
+      "remove": "Moenie tyd aanteken nie",
+      "fromStopwatch": "Vanaf die stophorlosie. Plasing stop dit.",
+      "fromTicketView": "Tyd op hierdie kaartjie. Pas dit aan indien nodig.",
+      "chip": "Tyd saam met hierdie opmerking aangeteken",
+      "unavailableScheduled": "Tyd kan nie saam met ’n geskeduleerde opmerking aangeteken word nie"
     }
   },
   "responseState": {
@@ -2122,7 +2130,8 @@
       "hr": "h",
       "hrs": "h",
       "min": "min"
-    }
+    },
+    "fromComment": "Vanaf opmerking"
   },
   "liveUpdates": {
     "editing": {

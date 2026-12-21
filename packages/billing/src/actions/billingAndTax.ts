@@ -8,7 +8,6 @@ import { ISO8601String, type ILateHourlyTimeNotice } from '@alga-psa/types';
 import { commercialTimeEntrySql } from '@alga-psa/types';
 import { toPlainDate, toISODate } from '@alga-psa/core';
 import { whereLiveClientCadenceRecurringLine } from '@alga-psa/shared/billingClients/liveClientCadenceRecurringLine';
-import { paymentTermDays } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { resolveInvoiceProfileScope } from '../lib/billing/billingProfileInvoiceScope';
 import { resolveRecurringLineLandingProfile, type InvoiceProfileScope } from '@alga-psa/shared/billingClients/invoiceProfileScope';
 import { resolveInvoiceDueDate } from '../lib/billing/invoiceDueDate';
@@ -2300,10 +2299,6 @@ export const getAvailableRecurringDueWork = withAuth(async (
         throw error;
     }
 });
-
-export async function getPaymentTermDays(paymentTerms: string): Promise<number> {
-    return paymentTermDays(paymentTerms);
-}
 
 /**
  * Due date for an invoice dated `invoiceDate`, from the effective payment terms

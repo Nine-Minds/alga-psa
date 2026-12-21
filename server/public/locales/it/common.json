@@ -1961,13 +1961,16 @@
   },
   "callLink": {
     "teamsCall": "Chiama in Microsoft Teams",
+    "zoomPhoneCall": "Chiama tramite Zoom Phone",
     "threecxCall": "Chiama tramite 3CX",
     "threecxDialing": "Chiamata in corso dal tuo interno 3CX",
     "threecxFailed": "Il centralino non è riuscito a effettuare la chiamata",
     "yeastarCall": "Chiama tramite Yeastar",
     "yeastarDialing": "Chiamata in corso dal tuo interno Yeastar",
     "yeastarFailed": "Il centralino non è riuscito a effettuare la chiamata",
-    "callMenu": "Chiama questo numero"
+    "callMenu": "Chiama questo numero",
+    "notFiled": "Questa chiamata non verrà aggiunta al ticket",
+    "notFiledOtherClient": "Il numero appartiene a un altro cliente."
   },
   "unsavedChangesGuard": {
     "title": "Annullare le modifiche non salvate?",
@@ -2036,7 +2039,17 @@
       "visibilityLabel": "Chi può vederla",
       "privateHint": "Solo tu puoi vedere questa vista.",
       "sharedHint": "Chiunque possa aprire questo elenco può vederla e applicarla.",
-      "sharedDisabledHint": "Non hai l'autorizzazione per condividere le viste."
+      "sharedDisabledHint": "Non hai l'autorizzazione per condividere le viste.",
+      "keepsTitle": "Questa vista conserva",
+      "keeps": {
+        "filters": "Filtri",
+        "sort": "Ordinamento",
+        "pageSize": "Dimensione pagina",
+        "columnWidths": "Larghezze delle colonne",
+        "columns": "Colonne visualizzate e relativo ordine",
+        "density": "Densità delle righe"
+      },
+      "searchNotSaved": "La tua ricerca \"{{search}}\" non viene salvata. Le viste non conservano mai il testo di ricerca; usa un filtro per mantenere questa selezione."
     },
     "deleteDialog": {
       "title": "Elimina vista",
@@ -2066,7 +2079,8 @@
       "deleteFailed": "Impossibile eliminare la vista.",
       "defaultFailed": "Impossibile modificare la tua vista predefinita.",
       "copyFailed": "Impossibile copiare il link."
-    }
+    },
+    "searchNotSavedNote": "Le viste non conservano il testo di ricerca."
   },
   "unitOfMeasure": {
     "labels": {

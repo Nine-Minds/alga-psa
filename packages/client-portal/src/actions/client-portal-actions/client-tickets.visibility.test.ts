@@ -176,7 +176,7 @@ function makeChainable(result: any = []) {
   const builder: any = {};
   for (const method of [
     'select', 'distinct', 'where', 'whereRaw', 'whereNotNull', 'whereNull', 'whereIn',
-    'orWhereIn', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
+    'orWhereIn', 'whereNotExists', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
   ]) {
     builder[method] = vi.fn(() => builder);
   }
@@ -243,6 +243,7 @@ describe('client portal ticket visibility enforcement', () => {
       }
       if (table === 'tickets') return ticketBuilder;
       if (table === 'documents as d') return documentBuilder;
+      if (table === 'clients') return makeChainable();
       throw new Error(`Unexpected table: ${table}`);
     }, { raw: vi.fn() });
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(trx));
@@ -432,6 +433,8 @@ describe('client portal ticket visibility enforcement', () => {
             return makeChainable();
           }
 
+          if (table === 'clients') return makeChainable();
+
           if (table === 'asset_associations as aa') {
             return {
               innerJoin: vi.fn().mockReturnThis(),
@@ -506,6 +509,8 @@ describe('client portal ticket visibility enforcement', () => {
           ) {
             return makeChainable();
           }
+
+          if (table === 'clients') return makeChainable();
 
           if (table === 'asset_associations as aa') {
             return {
@@ -780,6 +785,8 @@ describe('client portal ticket visibility enforcement', () => {
           ) {
             return makeChainable();
           }
+
+          if (table === 'clients') return makeChainable();
 
           if (table === 'asset_associations as aa') {
             return {

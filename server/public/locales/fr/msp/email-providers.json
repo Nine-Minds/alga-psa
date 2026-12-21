@@ -410,7 +410,9 @@
         "hostRequired": "Un hôte IMAP est requis",
         "usernameRequired": "Le nom d'utilisateur IMAP est requis",
         "oauthInitiateFailed": "Échec du lancement d'IMAP OAuth",
-        "senderDisplayNameInvalid": "Le nom d'affichage ne peut pas contenir de guillemets, de chevrons ni de sauts de ligne"
+        "senderDisplayNameInvalid": "Le nom d'affichage ne peut pas contenir de guillemets, de chevrons ni de sauts de ligne",
+        "trustedAuthservIdsInvalid": "Chaque authserv-id doit être un jeton unique sans espace, \";\" ni \"=\"",
+        "trustedAuthservIdsTooMany": "Trop d'authserv-ids"
       },
       "basic": {
         "title": "Paramètres de base",
@@ -454,7 +456,10 @@
         "description": "Choisissez les dossiers et le comportement de traitement.",
         "folderFilters": "Filtres de dossiers",
         "folderFiltersPlaceholder": "Boîte de réception, assistance, tickets",
-        "active": "Actif"
+        "active": "Actif",
+        "trustedAuthservIds": "Serveurs Authentication-Results de confiance",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "authserv-ids séparés par des virgules, par exemple mx.example.net. Laissé vide, les en-têtes Authentication-Results de cette boîte ne sont pas fiables : seules les réponses de contacts vérifiées par DKIM sont créditées et l'attribution aux utilisateurs internes reste désactivée. N'indiquez que l'authserv-id de votre propre MTA de réception, et seulement si ce MTA supprime ou remplace les en-têtes Authentication-Results entrants revendiquant le même id."
       },
       "messages": {
         "reconnectRequired": "Les paramètres de connexion ou d’authentification ont changé. Saisissez de nouveaux identifiants ou reconnectez OAuth avant de tester la connexion."
@@ -585,7 +590,10 @@
       "senderDisplayName": "Nom de l'expéditeur",
       "senderDisplayNamePlaceholder": "ex. : Acme Support",
       "senderDisplayNameHelp": "Nom affiché dans l'en-tête « De » des e-mails de tickets sortants (réponses, clôtures). Appliqué uniquement lorsque cette boîte correspond à l'adresse d'envoi sortante du locataire. Laissez vide pour utiliser le nom du tableau du ticket.",
-      "oauthClientSecretHelp": "Le secret client est stocké de manière sécurisée et ne sera pas affiché. Laissez vide pour conserver le secret existant."
+      "oauthClientSecretHelp": "Le secret client est stocké de manière sécurisée et ne sera pas affiché. Laissez vide pour conserver le secret existant.",
+      "trustedAuthservIds": "Serveurs Authentication-Results de confiance",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "authserv-ids séparés par des virgules, par exemple mx.example.net. Laissé vide, les en-têtes Authentication-Results de cette boîte ne sont pas fiables : seules les réponses de contacts vérifiées par DKIM sont créditées et l'attribution aux utilisateurs internes reste désactivée. N'indiquez que l'authserv-id de votre propre MTA de réception, et seulement si ce MTA supprime ou remplace les en-têtes Authentication-Results entrants revendiquant le même id."
     },
     "authOptions": {
       "password": "Mot de passe",

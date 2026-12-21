@@ -39,6 +39,9 @@
     "addContact": "+ Contact toevoegen",
     "actions": "Acties",
     "searchPlaceholder": "Zoek contacten, notities en interacties",
+    "clientFilter": {
+      "placeholder": "Alle klanten"
+    },
     "resetFilters": "Opnieuw instellen",
     "loadFailed": "Contacten konden niet worden geladen.",
     "unknownClient": "Onbekende klant",

@@ -44,10 +44,13 @@ describe('tenant table manifest golden order', () => {
     expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
   });
 
-  it('has 678 unique ordered names, including catalog price books, call ticket claims, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
+  it('has 684 unique ordered names, including report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(678);
-    expect(new Set(order).size).toBe(678);
+    expect(order).toHaveLength(684);
+    expect(new Set(order).size).toBe(684);
+    expect(order).toContain('contract_assignment_unit_pricing_revisions');
+    expect(order).toContain('contract_recurring_unit_adjustment_segments');
+    expect(order).toContain('comment_time_entries');
     expect(order).toContain('algapay_fee_records');
     expect(order).toContain('algapay_payouts');
     expect(order).toContain('algapay_disputes');
@@ -56,9 +59,13 @@ describe('tenant table manifest golden order', () => {
     expect(order).toContain('algapay_invoice_cap_approvals');
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
+    expect(order).toContain('report_schedule_runs');
+    expect(order).toContain('report_schedules');
+    expect(order.indexOf('report_schedule_runs')).toBeLessThan(order.indexOf('report_schedules'));
     expect(order).toContain('tenant_payment_terms');
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('telephony_call_ticket_claims');
+    expect(order).toContain('zoom_phone_pending_media');
     expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('comment_attachment_drafts');
     expect(order).toContain('board_notification_rule_escalations');

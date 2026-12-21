@@ -73,8 +73,19 @@ describe('PDFGenerationService recipient locale', () => {
 
     const rendered = await (service as any).renderPdf({ invoiceId: 'inv-1', userId: 'user-1' });
 
-    // Language and country travel together but separately: German text, UK dates.
-    expect(getInvoiceHtml).toHaveBeenCalledWith('inv-1', undefined, 'de', countryDateFormat('GB'));
+    // Language and country travel together but separately: German text, UK dates,
+    // along with the breakdown actor/flag context needed for invoice rendering.
+    expect(getInvoiceHtml).toHaveBeenCalledWith(
+      'inv-1',
+      undefined,
+      'de',
+      countryDateFormat('GB'),
+      {
+        userId: 'user-1',
+        actor: undefined,
+        includeLicenceBreakdownAppendix: undefined,
+      }
+    );
     // The locale the document was rendered in is what gets filed against it —
     // never re-resolved after the fact.
     expect(rendered.renderedLocale).toBe('de');
@@ -123,8 +134,57 @@ describe('PDFGenerationService recipient locale', () => {
 
     // No client country and no tenant default: the fixed system default dates
     // the document rather than a shape guessed from the English fallback.
-    expect(getInvoiceHtml).toHaveBeenCalledWith('inv-2', undefined, 'en', SYSTEM_DATE_FORMAT);
+    expect(getInvoiceHtml).toHaveBeenCalledWith(
+      'inv-2',
+      undefined,
+      'en',
+      SYSTEM_DATE_FORMAT,
+      {
+        userId: 'user-1',
+        actor: undefined,
+        includeLicenceBreakdownAppendix: undefined,
+      }
+    );
     expect(rendered.renderedLocale).toBe('en');
+  });
+
+  it('forwards explicit actor and licence-breakdown opt-out alongside recipient locale and country', async () => {
+    stubBrowser();
+    const service = buildService('fr', 'GB');
+    const getInvoiceHtml = vi.fn().mockResolvedValue({
+      htmlContent: '<html><body>Facture</body></html>',
+      templateAst: null,
+      templateId: 'tmpl-2',
+      templateVersion: 1,
+    });
+    (service as any).getInvoiceHtml = getInvoiceHtml;
+    const actor = {
+      user_id: 'portal-user-1',
+      tenant: 'tenant-1',
+      user_type: 'client_user',
+      contact_id: 'contact-1',
+    };
+
+    const rendered = await (service as any).renderPdf({
+      invoiceId: 'inv-4',
+      userId: 'portal-user-1',
+      actor,
+      includeLicenceBreakdownAppendix: false,
+      templateId: 'tmpl-2',
+    });
+
+    expect(getInvoiceHtml).toHaveBeenCalledWith(
+      'inv-4',
+      'tmpl-2',
+      'fr',
+      countryDateFormat('GB'),
+      {
+        userId: 'portal-user-1',
+        actor,
+        includeLicenceBreakdownAppendix: false,
+      }
+    );
+    expect(rendered.renderedLocale).toBe('fr');
   });
 
   it('renders rather than failing when the locale lookup throws', async () => {

@@ -3,6 +3,7 @@ export interface TelephonyIngestOutcomeLike {
   callRecordId?: string;
   matchStatus?: string;
   created?: boolean;
+  finalized?: boolean;
 }
 
 /**
@@ -16,6 +17,8 @@ export const AUTO_TICKET_CALL_KINDS = ['answered_incoming', 'missed', 'outgoing'
 export type AutoTicketCallKind = (typeof AUTO_TICKET_CALL_KINDS)[number];
 
 export interface TelephonyAutoTicketTailDeps {
+  /** Providers delivering successive elements retry under the ticket row lock. */
+  retryMatched?: boolean;
   /** Per-tenant auto-ticket policy for the ingested call's provider. */
   getAutoCreateTickets: () => Promise<boolean>;
   /** Per-provider call-kind policy; null (or absent) means every matched call. */
@@ -43,10 +46,9 @@ export function autoTicketPolicyAllows(
 }
 
 /**
- * Auto-ticket tail shared by the Teams call-notification handler, the 3CX
- * canonical-call handler and the deferred re-check. Only a freshly ingested,
- * confidently matched call may mint a ticket, and only when the tenant asked
- * for it — so the created/matched guard runs before the policy is even fetched.
+ * Auto-ticket tail shared by the Teams call-notification handler and the 3CX
+ * canonical-call handler. Zoom can complete a match in a later element or
+ * retry after ingestion committed but ticket creation failed.
  */
 export async function runTelephonyAutoTicketTail(
   tenantId: string,
@@ -55,7 +57,7 @@ export async function runTelephonyAutoTicketTail(
   /** The ingested call's direction, for the per-kind policy. */
   direction?: string | null,
 ): Promise<void> {
-  if (!outcome.created || outcome.matchStatus !== 'matched' || !outcome.callRecordId) {
+  if ((!deps.retryMatched && !outcome.created && !outcome.finalized) || outcome.matchStatus !== 'matched' || !outcome.callRecordId) {
     return;
   }
 

@@ -6,7 +6,8 @@
     "tax": "Impuesto",
     "payments": "Pagos",
     "costRates": "Tarifas de costo",
-    "priceBooks": "Listas de precios"
+    "priceBooks": "Listas de precios",
+    "pricingPolicies": "Políticas de precios"
   },
   "general": {
     "currency": {
@@ -2036,7 +2037,27 @@
         "create": "Crear artículo",
         "match": "Vincular existente"
       },
-      "resume": "Revisar y reanudar la importación guardada"
+      "resume": "Revisar y reanudar la importación guardada",
+      "marketplace": {
+        "destWholesale": "Coste mayorista → Coste fechado de la oferta del proveedor",
+        "destMsrp": "Precio minorista sugerido (PVP/MSRP) → Solo referencia (nunca se publica como precio de venta MSP)",
+        "destSellCurrency": "Precio de venta MSP ({{currency}}) → Lista de precios del catálogo",
+        "destSell": "Precio de venta MSP → Lista de precios del catálogo",
+        "destinationsTitle": "Destinos de las columnas monetarias",
+        "columns": {
+          "product": "Producto",
+          "offer": "Oferta del proveedor",
+          "wholesale": "Coste mayorista (Oferta)",
+          "msrp": "PVP sugerido (Solo referencia)",
+          "sell": "Precio de venta MSP (Catálogo)",
+          "authority": "Fuente de autoridad"
+        },
+        "competingBadge": "En conflicto: {{sources}}",
+        "chooseAuthority": "Seleccionar fuente predominante",
+        "authorityConflictMessage": "Una o más filas comparten identidad de oferta de proveedor con una observación de coste existente de API o extracto. Elija qué fuente prevalece antes de aplicar; todas las observaciones en conflicto se conservan para conciliación.",
+        "defaultAuthorityLabel": "Aplicar política de fuente de autoridad a las filas en conflicto",
+        "rowsTitle": "Vista previa de coste mayorista y referencia de ofertas del proveedor ({{count}} filas)"
+      }
     },
     "reactivate": {
       "confirm": "Crear lista de precios",
@@ -2123,6 +2144,169 @@
       "notConfigured": "AlgaPay no está configurado para esta instalación.",
       "remote": "No se pudo contactar con AlgaPay o se rechazó la solicitud. No se realizaron cambios.",
       "failed": "No se pudo completar la acción de AlgaPay."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "El núcleo del mercado no está habilitado para esta cuenta.",
+      "permissionDenied": "Permiso denegado para la configuración del mercado."
+    },
+    "policies": {
+      "title": "Políticas de precios del mercado",
+      "description": "Reglas de precios reutilizables de solo adición para margen sobre coste, margen bruto objetivo, tarifa fija o publicación en catálogo.",
+      "showArchived": "Mostrar políticas archivadas",
+      "loading": "Cargando políticas de precios...",
+      "autoApply": "Aplicar automáticamente",
+      "actions": {
+        "new": "Nueva política de precios",
+        "newVersion": "Nueva versión",
+        "archive": "Archivar",
+        "createPolicy": "Crear política",
+        "saveVersion": "Añadir versión"
+      },
+      "errors": {
+        "nameRequired": "El nombre de la política es obligatorio.",
+        "nonNegativeRate": "Introduzca una tasa porcentual no negativa.",
+        "marginBelow100": "El margen bruto objetivo debe ser estrictamente inferior al 100 %.",
+        "fixedAmountRequired": "Introduzca un precio unitario fijo no negativo."
+      },
+      "toast": {
+        "versionCreated": "Nueva versión de política de precios guardada.",
+        "created": "Política de precios creada.",
+        "archived": "Política de precios archivada."
+      },
+      "columns": {
+        "name": "Política",
+        "mode": "Regla",
+        "timing": "Momento de revisión de precio",
+        "authority": "Autoridad de costes",
+        "version": "Versión",
+        "status": "Estado",
+        "actions": "Acciones"
+      },
+      "modeSummary": {
+        "markup": "Margen sobre coste {{rate}}",
+        "targetMargin": "Margen objetivo {{rate}}",
+        "fixedRate": "Fijo {{amount}}",
+        "catalogPrice": "Precio de catálogo"
+      },
+      "timing": {
+        "renewalOnly": "Solo al renovar",
+        "nextBoundary": "Siguiente límite del período de servicio"
+      },
+      "authority": {
+        "inheritOffer": "Según la oferta"
+      },
+      "dialog": {
+        "versionTitle": "Nueva versión para {{name}}",
+        "createTitle": "Crear política de precios"
+      },
+      "fields": {
+        "name": "Nombre de la política",
+        "namePlaceholder": "p. ej., Margen objetivo estándar del 20 %",
+        "description": "Descripción",
+        "mode": "Modo de precios",
+        "currency": "Restricción de moneda",
+        "targetMarginPercent": "Margen bruto objetivo (%) — estrictamente inferior al 100 %",
+        "markupPercent": "Porcentaje de margen sobre coste (%) — no negativo",
+        "fixedPrice": "Precio unitario de venta fijo",
+        "repricingTiming": "Momento de revisión de precios",
+        "costAuthority": "Política de autoridad de costes",
+        "unit": "Restricción de unidad (opcional)",
+        "unitPlaceholder": "p. ej., puesto",
+        "effectiveStart": "Vigente desde",
+        "autoApply": "Permitir actualización automática autorizada de precios en límites elegibles"
+      },
+      "modes": {
+        "markup": "Margen sobre coste (%)",
+        "targetMargin": "Margen bruto objetivo (%)",
+        "fixedRate": "Tarifa unitaria fija",
+        "catalogPrice": "Precio de catálogo"
+      },
+      "archive": {
+        "title": "Archivar política de precios",
+        "message": "¿Archivar \"{{name}}\"? Se conservarán las decisiones históricas de precios existentes."
+      }
+    },
+    "product": {
+      "title": "Ofertas de proveedores y precios del mercado",
+      "subtitle": "Asocie múltiples SKU y condiciones de distribuidor a este producto, elija la autoridad de costes cuando compitan las fuentes y previsualice precios basados en reglas.",
+      "loading": "Cargando ofertas de proveedores y reglas de precios...",
+      "actions": {
+        "linkOffer": "Vincular oferta de proveedor"
+      },
+      "toast": {
+        "authorityUpdated": "Política de fuente de autoridad actualizada. Se conservan todas las observaciones de costes en conflicto.",
+        "offerLinked": "Oferta del proveedor vinculada al producto.",
+        "manualCostSaved": "Coste manual atribuido registrado.",
+        "policyRemoved": "Política de precios del producto eliminada.",
+        "policyAssigned": "Política de precios del producto guardada.",
+        "alreadyPublished": "El precio del catálogo ya estaba publicado (operación idempotente).",
+        "published": "Precio del catálogo publicado."
+      },
+      "errors": {
+        "invalidCost": "Introduzca un coste unitario no negativo.",
+        "noteRequired": "Proporcione una nota de atribución que explique el coste mayorista manual.",
+        "publishBlocked": "Publicación en catálogo bloqueada por un conflicto de revisión."
+      },
+      "offers": {
+        "vendor": "Proveedor",
+        "offer": "Oferta / SKU",
+        "term": "Plazo",
+        "effectiveCost": "Coste mayorista efectivo",
+        "governing": "Predominante: {{source}}",
+        "competingSources": "En conflicto: {{sources}}",
+        "msrpRef": "Ref. PVP: {{amount}}",
+        "authorityPolicy": "Fuente de autoridad",
+        "authorityUnset": "Sin definir",
+        "recordManualCost": "Coste manual",
+        "empty": "Aún no hay ofertas de proveedores del mercado vinculadas a este producto."
+      },
+      "policy": {
+        "title": "Política de precios del producto",
+        "selectPolicy": "Política de precios",
+        "none": "Ninguna (precios manuales de catálogo)",
+        "costBasisOffer": "Oferta base de coste",
+        "autoSingleOffer": "Automático (cuando hay una sola oferta vinculada)",
+        "authorityOverride": "Anulación de autoridad de costes",
+        "inheritAuthority": "Usar predeterminado de oferta/política",
+        "timingOverride": "Anulación de momento de revisión",
+        "inheritTiming": "Usar predeterminado de política",
+        "effectiveDate": "Fecha de vigencia de publicación",
+        "saveRule": "Guardar regla de producto",
+        "previewPublish": "Previsualizar precio de catálogo"
+      },
+      "preview": {
+        "title": "Vista previa de publicación en catálogo",
+        "proposedPrice": "Precio de venta propuesto:",
+        "effectiveDate": "Fecha de vigencia:",
+        "costBasis": "Coste mayorista: {{cost}} ({{source}})",
+        "apply": "Aplicar precio de catálogo"
+      },
+      "linkDialog": {
+        "title": "Vincular oferta de proveedor",
+        "save": "Vincular oferta",
+        "existingOffer": "Vincular una oferta sin asignar (opcional)",
+        "createNew": "Crear nueva oferta de proveedor",
+        "vendor": "Proveedor / distribuidor",
+        "noVendor": "Sin especificar",
+        "offerName": "Nombre de la oferta",
+        "offerCode": "SKU del proveedor / código de oferta",
+        "commitmentTerm": "Compromiso",
+        "billingTerm": "Plazo de facturación",
+        "currency": "Moneda",
+        "authority": "Política inicial de autoridad de costes"
+      },
+      "manualCost": {
+        "title": "Registrar coste mayorista manual — {{offer}}",
+        "save": "Registrar coste manual",
+        "amount": "Coste mayorista unitario",
+        "currency": "Moneda",
+        "unit": "Unidad de medida",
+        "effectiveDate": "Vigente desde",
+        "note": "Nota de atribución (obligatoria)",
+        "notePlaceholder": "p. ej., Cotización por correo del distribuidor ref. #4412"
+      }
     }
   }
 }

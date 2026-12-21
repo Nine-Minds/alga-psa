@@ -199,6 +199,7 @@
     "serviceHelp": "Utilisé pour les saisies de temps de ce projet lorsque ni la tâche ni sa phase ne définit de service."
   },
   "projectDetail": {
+    "permissionDenied": "Vous n'avez pas la permission d'afficher ce projet.",
     "allAgents": "Tous les agents",
     "primaryAssigneeOnly": "Afficher uniquement les tâches où l’agent sélectionné est l’assigné principal",
     "taskType": "Type de tâche",

@@ -39,6 +39,9 @@
     "addContact": "+ Dodaj kontakt",
     "actions": "Akcje",
     "searchPlaceholder": "Szukaj kontaktów, notatek i interakcji",
+    "clientFilter": {
+      "placeholder": "Wszyscy klienci"
+    },
     "resetFilters": "Resetuj",
     "loadFailed": "Nie udało się załadować kontaktów.",
     "unknownClient": "Nieznany klient",

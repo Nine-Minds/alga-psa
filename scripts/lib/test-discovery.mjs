@@ -38,10 +38,14 @@ export function isWorkspaceDbTest(file) {
 
 // Directory-based integration selection must not claim suites whose explicit
 // DB contract belongs to the workspace runner (including its schema setup).
+export const integrationTestDirectories = [
+  'server/src/test/integration',
+  'ee/temporal-workflows/src/__tests__/integration',
+  'ee/tests/integration',
+];
+
 export function isIntegrationTest(file) {
-  return (file.startsWith('server/src/test/integration/')
-    || file.startsWith('ee/temporal-workflows/src/__tests__/integration/'))
-    && !isWorkspaceDbTest(file);
+  return integrationTestDirectories.some(dir => file.startsWith(`${dir}/`)) && !isWorkspaceDbTest(file);
 }
 
 export function isNodeToolingTest(file) {

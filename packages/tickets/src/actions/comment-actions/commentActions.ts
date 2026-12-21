@@ -35,6 +35,7 @@ import {
 } from '@shared/lib/tickets/commentEmailRecipients';
 import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../../lib/ticketRecordAuthorization';
 import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import { attachCommentTimeEntries } from '../../lib/commentTimeEntryLinks';
 import { projectCommentsForPrincipal, type CommentThreadVisibility } from '../../lib/commentVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from '../ticketActionErrors';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
@@ -219,7 +220,8 @@ export const findCommentsByTicketId = withAuth(async (user, { tenant }, ticketId
       const threads = isMspPrincipalUserType(user.user_type)
         ? undefined
         : await loadThreadVisibility(trx, tenant!, comments);
-      return projectCommentsForPrincipal(user, comments, threads);
+      return projectCommentsForPrincipal(
+        user, await attachCommentTimeEntries(trx, tenant!, user, ticketId, comments), threads);
     });
   } catch (error) {
     console.error(error);
@@ -243,7 +245,8 @@ export const findCommentById = withAuth(async (user, { tenant }, commentId: stri
       const threads = isMspPrincipalUserType(user.user_type)
         ? undefined
         : await loadThreadVisibility(trx, tenant!, [comment]);
-      const [projected] = projectCommentsForPrincipal(user, [comment], threads);
+      const [projected] = projectCommentsForPrincipal(
+        user, await attachCommentTimeEntries(trx, tenant!, user, comment.ticket_id, [comment]), threads);
       if (!projected) {
         throw commentReadNotFound();
       }

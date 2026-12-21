@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The hour-blocks section is injected into the client billing dashboard via
@@ -70,6 +70,20 @@ vi.mock('@alga-psa/billing/components/billing-dashboard/UnresolvedChargeReview',
   UnresolvedChargeReview: () => null,
 }));
 
+// Keep this composition test at its injection boundary: none of the other
+// feature renderers should load database/workflow bundles just to mount it.
+vi.mock('../tickets/renderQuickAddAssetPicker', () => ({ renderQuickAddAssetPicker: () => null }));
+vi.mock('../tickets/MspRecurringTickets', () => ({ MspRecurringTicketsClientSection: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/reports/SpendByBillingProfileReport', () => ({ SpendByBillingProfileReport: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/UnresolvedChargeReview', () => ({ UnresolvedChargeReview: () => null }));
+vi.mock('@alga-psa/assets/actions/softwareActions', () => ({ getClientSoftwareSummary: vi.fn() }));
+vi.mock('@alga-psa/assets/actions/assetAuditActions', () => ({ hasAssetAuditReadAccess: vi.fn() }));
+vi.mock('@alga-psa/assets/components/equipment/HolderEquipmentSection', () => ({ HolderEquipmentSection: () => null }));
+vi.mock('../assets/MspAssetAudits', () => ({ MspAssetAudits: () => null }));
+const summaryProbe = vi.fn(async (..._args: unknown[]) => true);
+vi.mock('@alga-psa/reporting/actions/clientServiceSummaryActions', () => ({ hasClientServiceSummaryAccess: (...args: unknown[]) => summaryProbe(...args) }));
+vi.mock('../reports/ClientServiceSummaryReport', () => ({ ClientServiceSummaryTab: ({ clientId, clientName }: any) => <div data-testid="summary">{clientId}:{clientName}</div> }));
+
 const { MspClientCrossFeatureProvider } = await import('./MspClientCrossFeatureProvider');
 const { useClientCrossFeature } = await import('@alga-psa/clients/context/ClientCrossFeatureContext');
 
@@ -99,4 +113,17 @@ describe('MspClientCrossFeatureProvider hour-blocks injection', () => {
     expect(await screen.findByTestId('hour-blocks-stub')).toBeTruthy();
     expect(hourBlocksProps).toEqual([{ clientId: 'client-1', currencyCode: 'EUR' }]);
   });
+});
+
+function SummaryProbe() {
+  const { renderClientServiceSummary, hasClientServiceSummaryAccess } = useClientCrossFeature();
+  return <>{renderClientServiceSummary?.({ clientId: 'client-a', clientName: 'Client A' })}
+    <button onClick={() => hasClientServiceSummaryAccess?.('client-a')}>Probe summary</button></>;
+}
+
+it('injects the fixed-client summary and its per-client server access probe', async () => {
+  render(<MspClientCrossFeatureProvider><SummaryProbe /></MspClientCrossFeatureProvider>);
+  expect((await screen.findByTestId('summary')).textContent).toBe('client-a:Client A');
+  fireEvent.click(screen.getByText('Probe summary'));
+  expect(summaryProbe).toHaveBeenCalledWith('client-a');
 });

@@ -1668,6 +1668,7 @@
       "selectedMany": "{{count}} unidades selecionadas",
       "selectedOne": "{{count}} unidade selecionada",
       "shortStockNote": "Estoque insuficiente avisa, mas nunca bloqueia — consistente com o faturamento automático de materiais.",
+      "nonStockNote": "Este item não controla estoque, portanto nenhum estoque é consumido.",
       "softAllocatedOther": "Alocado de forma flexível a outro pedido",
       "sourceLocation": "Localização de origem",
       "title": "Atender — {{name}}"

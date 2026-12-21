@@ -115,6 +115,7 @@
     "./lib/tickets/standardCategoryFilterOptions": "./dist/lib/tickets/standardCategoryFilterOptions.js",
     "./lib/tickets/standardCategoryFilterOptions.js": "./dist/lib/tickets/standardCategoryFilterOptions.js",
     "./lib/ticketStatusClock": "./dist/lib/ticketStatusClock.js",
+    "./lib/projects/projectCompletion": "./dist/lib/projects/projectCompletion.js",
     "./lib/ticketStatusClock.js": "./dist/lib/ticketStatusClock.js",
     "./lib/email/normalizeEmailHtml": "./dist/lib/email/normalizeEmailHtml.js",
     "./lib/email/sanitizeEmailHtml": "./dist/lib/email/sanitizeEmailHtml.js",
@@ -136,7 +137,9 @@
     "./lib/algapay/index.js": "./dist/lib/algapay/index.js",
     "./lib/algapay/v1": "./dist/lib/algapay/v1/index.js",
     "./lib/algapay/v1/index.js": "./dist/lib/algapay/v1/index.js",
-    "./*": "./dist/*"
+    "./*": "./dist/*",
+    "./lib/sla/slaMetricsQueries": "./dist/lib/sla/slaMetricsQueries.js",
+    "./lib/surveys/clientPeriodSummary": "./dist/lib/surveys/clientPeriodSummary.js"
   },
   "scripts": {
     "build": "tsup",
@@ -179,6 +182,7 @@
     "rrule": "^2.7.2",
     "turndown": "^7.2.2",
     "typescript": "^5.7.3",
+    "undici": ">=7.30.1 <8",
     "uuid": "^11.1.1",
     "vitest": "^4.1.12",
     "winston": "^3.13.1",

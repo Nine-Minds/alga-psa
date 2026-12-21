@@ -42,6 +42,7 @@ export default defineConfig({
       'src/lib/contractWizardBillingTiming.test.ts',
       'src/lib/taxRateApplicability.test.ts',
       'src/lib/currency/rateInput.test.ts',
+      'src/lib/invoiceAdjustmentAllocation.test.ts',
       'src/lib/billing/compute/**/*.test.ts',
       'src/lib/billing/pricing/**/*.test.ts',
       'src/lib/billing/ticketFixedFeeWindow.test.ts',

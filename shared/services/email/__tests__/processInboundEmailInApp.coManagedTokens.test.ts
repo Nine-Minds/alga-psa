@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stampSenderAuth } from '../../../lib/email/__tests__/senderAuthFixtures';
 import { coManagedDeliverySeam, coManagedInboundCommentSeam, coManagedInboundOperationId } from '../../../lib/coManagedDelivery';
 
 /**
@@ -62,11 +63,11 @@ let admission: any;
 const admitSpy = vi.fn(async () => admission);
 
 function email(overrides: Record<string, unknown> = {}) {
-  return {
+  return stampSenderAuth({
     id: 'msg-1', provider: 'google', providerId: 'p1', tenant: 'tenant-1', receivedAt: '2026-10-30T00:00:00.000Z',
     from: { email: 'Agent@MSP.test', name: 'Agent' }, to: [{ email: 'support@example.com' }], subject: 'Re: ticket', body: { text: 'the reply' },
     attachments: [], headers: { 'authentication-results': 'mx; spf=pass smtp.mailfrom=msp.test' }, inReplyTo: '<thread@x>', ...overrides,
-  } as any;
+  } as any);
 }
 async function inbound(token: string, overrides: Record<string, unknown> = {}, options: Record<string, unknown> = {}) {
   parsed.tokens = { conversationToken: token };

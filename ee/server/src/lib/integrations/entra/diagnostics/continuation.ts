@@ -9,12 +9,14 @@ import { sanitizeContinuationResults, sanitizeDeep } from './redaction';
 
 /** The mapping identity a continuation is bound to. */
 export interface EntraContinuationSelection {
+  mappingId?: string;
   clientId: string;
   managedTenantId: string;
   entraTenantId: string;
 }
 
 export interface EntraPendingYield {
+  mappingId?: string;
   clientId: string;
   managedTenantId: string;
   entraTenantId: string;
@@ -155,6 +157,7 @@ function isSelection(value: unknown): value is EntraContinuationSelection {
   if (!value || typeof value !== 'object') return false;
   const entry = value as Record<string, unknown>;
   return (
+    (entry.mappingId === undefined || typeof entry.mappingId === 'string') &&
     typeof entry.clientId === 'string' &&
     typeof entry.managedTenantId === 'string' &&
     typeof entry.entraTenantId === 'string'
@@ -166,6 +169,7 @@ function isPending(value: unknown): value is EntraPendingYield | null {
   if (!value || typeof value !== 'object') return false;
   const p = value as Record<string, unknown>;
   return (
+    (p.mappingId === undefined || typeof p.mappingId === 'string') &&
     typeof p.clientId === 'string' &&
     typeof p.managedTenantId === 'string' &&
     typeof p.entraTenantId === 'string' &&
