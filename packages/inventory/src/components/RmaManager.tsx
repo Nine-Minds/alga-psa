@@ -9,6 +9,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -562,17 +563,19 @@ export function RmaManager({
 
   return (
     <div className="p-6 space-y-4" id="rma-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('rma.title', 'RMA')}</h1>
-        <div className="flex gap-2">
-          <Button id="rma-new-warranty-claim-button" variant="outline" onClick={() => { setClaimAssetId(null); setClaimOpen(true); }}>
-            {t('rma.warranty.claim.title', 'New warranty claim')}
-          </Button>
-          <Button id="rma-add-button" onClick={openCreate}>
-            {t('rma.openRma', 'Open RMA')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('rma.title', 'RMA')}
+        actions={
+          <>
+            <Button id="rma-new-warranty-claim-button" variant="outline" onClick={() => { setClaimAssetId(null); setClaimOpen(true); }}>
+              {t('rma.warranty.claim.title', 'New warranty claim')}
+            </Button>
+            <Button id="rma-add-button" onClick={openCreate}>
+              {t('rma.openRma', 'Open RMA')}
+            </Button>
+          </>
+        }
+      />
 
       <CustomTabs
         idPrefix="rma-tabs"

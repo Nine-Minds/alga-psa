@@ -23,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { ChevronDown, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -745,12 +746,14 @@ export function SalesOrdersManager({
 
   return (
     <div className="p-6 space-y-4" id="sales-orders-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('salesOrders.title', 'Sales Orders')}</h1>
-        <Button id="sales-orders-add-button" onClick={openCreate}>
-          {t('salesOrders.addSalesOrder', 'Add Sales Order')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('salesOrders.title', 'Sales Orders')}
+        actions={
+          <Button id="sales-orders-add-button" onClick={openCreate}>
+            {t('salesOrders.addSalesOrder', 'Add Sales Order')}
+          </Button>
+        }
+      />
 
       {showInvoiceableOnly && (
         <div className="flex items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">

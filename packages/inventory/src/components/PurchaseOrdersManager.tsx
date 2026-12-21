@@ -29,6 +29,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { PoLandedCostDialog } from './PoLandedCostDialog';
 import type {
   ColumnDefinition,
@@ -636,29 +637,29 @@ export function PurchaseOrdersManager({
 
   return (
     <div className="p-6 space-y-4" id="purchase-orders-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('purchaseOrders.title', 'Purchase Orders')}</h1>
-          {!loadFailed && (
-            <p className="text-sm text-gray-500 mt-0.5">
-              {pos.length === 1
-                ? t('purchaseOrders.count', '{{count}} purchase order', { count: pos.length })
-                : t('purchaseOrders.countPlural', '{{count}} purchase orders', { count: pos.length })}
-              {outstanding.length > 0 && (
-                <span className="font-medium text-gray-700">
-                  {' '}
-                  · {canShowOpenTotal
-                    ? t('purchaseOrders.amountOnOrder', '{{amount}} on order', { amount: money(openTotal, openCurrency) })
-                    : t('purchaseOrders.mixedCurrencyOnOrder', '{{count}} purchase orders on order across multiple currencies', { count: outstanding.length })}
-                </span>
-              )}
-            </p>
-          )}
-        </div>
-        <Button id="purchase-orders-add-button" onClick={openCreate}>
-          {t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('purchaseOrders.title', 'Purchase Orders')}
+        subtitle={!loadFailed && (
+          <>
+            {pos.length === 1
+              ? t('purchaseOrders.count', '{{count}} purchase order', { count: pos.length })
+              : t('purchaseOrders.countPlural', '{{count}} purchase orders', { count: pos.length })}
+            {outstanding.length > 0 && (
+              <span className="font-medium text-gray-700">
+                {' '}
+                · {canShowOpenTotal
+                  ? t('purchaseOrders.amountOnOrder', '{{amount}} on order', { amount: money(openTotal, openCurrency) })
+                  : t('purchaseOrders.mixedCurrencyOnOrder', '{{count}} purchase orders on order across multiple currencies', { count: outstanding.length })}
+              </span>
+            )}
+          </>
+        )}
+        actions={
+          <Button id="purchase-orders-add-button" onClick={openCreate}>
+            {t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
+          </Button>
+        }
+      />
 
       {!loadFailed && pos.length > 0 && (
         <div className="flex items-center gap-3">

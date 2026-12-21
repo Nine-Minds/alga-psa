@@ -14,6 +14,7 @@ import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -429,21 +430,19 @@ export function StockLocationsManager({
 
   return (
     <div className="p-6 space-y-4" id="stock-locations-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('locations.title', 'Stock Locations')}</h1>
-          {!loadFailed && visible.length > 0 && (
-            <p className="text-sm text-gray-500 mt-0.5">
-              {visible.length === 1
-                ? t('locations.count', '{{n}} location', { n: visible.length })
-                : t('locations.countPlural', '{{n}} locations', { n: visible.length })}
-            </p>
-          )}
-        </div>
-        <Button id="add-stock-location-button" onClick={openCreate}>
-          {t('locations.addLocation', 'Add Location')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('locations.title', 'Stock Locations')}
+        subtitle={!loadFailed && visible.length > 0 && (
+          visible.length === 1
+            ? t('locations.count', '{{n}} location', { n: visible.length })
+            : t('locations.countPlural', '{{n}} locations', { n: visible.length })
+        )}
+        actions={
+          <Button id="add-stock-location-button" onClick={openCreate}>
+            {t('locations.addLocation', 'Add Location')}
+          </Button>
+        }
+      />
 
       {!loadFailed && locations.length > 0 && (
         <div className="flex items-center gap-3">

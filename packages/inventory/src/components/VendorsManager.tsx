@@ -7,6 +7,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { toast } from 'react-hot-toast';
@@ -197,12 +198,14 @@ export function VendorsManager({
 
   return (
     <div className="p-6 space-y-4" id="vendors-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('vendors.title', 'Vendors')}</h1>
-        <Button id="vendors-add-button" onClick={openCreate}>
-          {t('vendors.addVendor', 'Add Vendor')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('vendors.title', 'Vendors')}
+        actions={
+          <Button id="vendors-add-button" onClick={openCreate}>
+            {t('vendors.addVendor', 'Add Vendor')}
+          </Button>
+        }
+      />
 
       <DataTable id="vendors-table" data={vendors} columns={columns} onRowClick={openEdit} />
 
