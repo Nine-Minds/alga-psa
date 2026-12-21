@@ -12,11 +12,11 @@ const quoteDetailPath = path.resolve(
 );
 
 describe('quote back navigation affordances', () => {
-  it('returns from the quote form to quotes, or to quote templates for a template', () => {
+  it('returns from the quote form to where it was opened, else to quotes or quote templates', () => {
     const source = fs.readFileSync(quoteFormPath, 'utf8');
 
     expect(source).toContain('id="quote-form-back-to-list"');
-    expect(source).toContain("backTo={isTemplate ? 'quoteTemplates' : 'quotes'}");
+    expect(source).toContain("backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}");
   });
 
   it('returns from quote detail to the list it was opened from', () => {
