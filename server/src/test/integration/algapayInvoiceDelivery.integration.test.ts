@@ -22,7 +22,9 @@ const testRuntime = vi.hoisted(() => ({
   db: null as Knex | null,
   afterInvoiceRead: undefined as (() => Promise<void>) | undefined,
   sentEmails: [] as Array<Record<string, any>>,
-  sendEmailBehavior: vi.fn(async (_params: any) => ({
+  sendEmailBehavior: vi.fn(async (_params: any): Promise<{
+    success: boolean; queued: boolean; providerMessageId?: string; error?: string;
+  }> => ({
     success: true,
     queued: false,
     providerMessageId: `re_msg_${Math.random().toString(36).slice(2, 10)}`,
@@ -523,7 +525,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     }
   }, 60_000);
 
-  it('T022 local delivery holds amount-bearing mail and renders $450 after credit recovery', async () => {
+  it.each(['deliver', 'bank pending', 'delivery failure'])(
+    'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
     const userId = await seedTenantUser(tenant);
     testRuntime.tenant = tenant;
@@ -648,6 +651,42 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({ successCount: 1 });
     const [interactiveEmail] = testRuntime.sentEmails.splice(1);
     expect(interactiveEmail.entityId).toBe(invoiceId);
+    if (scenario === 'bank pending') {
+      await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId })
+        .update({ state: 'collection_pending' });
+      await InvoiceEmailHandler.handle('pg-t022-batch', job);
+      await InvoiceEmailHandler.handle('pg-t022-batch', job);
+      expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
+      expect(await delayedDetail()).toEqual([expect.objectContaining({
+        detail_id: delay.detail_id, status: 'completed',
+        metadata: expect.objectContaining({ invoiceId, invoiceNumber, deliveryStatus: 'suppressed' }),
+      })]);
+      expect((await delayedDetail().first()).metadata).not.toHaveProperty('deliveryDelayReason');
+      expect((await getMonitoredHistory()).steps.find((step) => step.id === delay.detail_id))
+        .toMatchObject({ status: 'completed', metadata: { deliverySuppressionReason: 'bank-payment-pending' } });
+      const { html } = await getMonitoredHistory();
+      expect(html).toContain('Email skipped because a bank payment is pending.');
+      expect(html).not.toContain(delayText);
+      expect(await db('jobs').where({ tenant, job_id: job.jobServiceId }).first())
+        .toMatchObject({ status: 'completed' });
+      return;
+    }
+
+    if (scenario === 'delivery failure') {
+      testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+        success: false, queued: false, error: 'Synthetic transport rejection',
+      });
+      await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects.toThrow('Synthetic transport rejection');
+      expect(await delayedDetail()).toEqual([expect.objectContaining({
+        detail_id: delay.detail_id, status: 'failed',
+        metadata: expect.objectContaining({ invoiceId, error: expect.stringContaining('Synthetic transport rejection') }),
+      })]);
+      expect((await delayedDetail().first()).metadata).not.toHaveProperty('deliveryDelayReason');
+      expect((await getMonitoredHistory()).steps.find((step) => step.id === delay.detail_id))
+        .toMatchObject({ status: 'failed' });
+      expect((await getMonitoredHistory()).html).not.toContain(delayText);
+      expect(testRuntime.sentEmails.pop()?.entityId).toBe(invoiceId);
+    }
     await InvoiceEmailHandler.handle('pg-t022-batch', job);
     await InvoiceEmailHandler.handle('pg-t022-batch', job);
 

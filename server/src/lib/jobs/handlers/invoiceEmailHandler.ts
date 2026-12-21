@@ -135,10 +135,9 @@ export class InvoiceEmailHandler {
     const pdfService = createPDFGenerationService(tenantId);
 
     const completedInvoices = new Set<string>();
-    const delayedEmailDetails = new Map<string, {
+    const retryEmailDetails = new Map<string, {
       id: string;
-      deliveryDelayReason: string;
-      deliveryDelayMessage: string;
+      delay?: { deliveryDelayReason: string; deliveryDelayMessage: string };
     }>();
     const delays: string[] = [];
 
@@ -157,9 +156,11 @@ export class InvoiceEmailHandler {
           if (typeof invoiceId !== 'string' || emailSteps.get(invoiceId) !== detail.stepName) continue;
           if (detail.status === 'completed') completedInvoices.add(invoiceId);
           const { deliveryDelayReason, deliveryDelayMessage } = detail.metadata ?? {};
-          if (detail.status !== 'completed' && typeof deliveryDelayReason === 'string'
-              && typeof deliveryDelayMessage === 'string') {
-            delayedEmailDetails.set(invoiceId, { id: detail.id, deliveryDelayReason, deliveryDelayMessage });
+          if (detail.status !== 'completed') {
+            const delay = typeof deliveryDelayReason === 'string' && typeof deliveryDelayMessage === 'string'
+              ? { deliveryDelayReason, deliveryDelayMessage }
+              : undefined;
+            retryEmailDetails.set(invoiceId, { id: detail.id, delay });
           }
         }
       }
@@ -168,14 +169,11 @@ export class InvoiceEmailHandler {
       for (let i = 0; i < invoiceIds.length; i++) {
         // Track job detail IDs for error handling for this invoice only
         let pdfDetailId: string | undefined;
-        let emailDetailId: string | undefined;
         const invoiceId = invoiceIds[i];
         if (completedInvoices.has(invoiceId)) continue;
-        const delayedDetail = delayedEmailDetails.get(invoiceId);
-        const delayMetadata = delayedDetail && {
-          deliveryDelayReason: delayedDetail.deliveryDelayReason,
-          deliveryDelayMessage: delayedDetail.deliveryDelayMessage,
-        };
+        const retryDetail = retryEmailDetails.get(invoiceId);
+        let emailDetailId = retryDetail?.id;
+        let delayMetadata = retryDetail?.delay;
 
         const pdfStep = steps[i * 2]; // PDF generation step
         const emailStep = steps[i * 2 + 1]; // Email sending step
@@ -199,17 +197,6 @@ export class InvoiceEmailHandler {
             throw new Error(`Client not found for Invoice #${invoice.invoice_number}`);
           }
 
-          // Pending ACH suppression: never send competing payment reminders while
-          // an AlgaPay collection attempt is already processing settlement.
-          if (await hasAlgaPayPendingPayment(knex, tenantId, invoiceId)) {
-            logger.info('[InvoiceEmailHandler] Suppressing invoice email while AlgaPay payment is pending', {
-              tenantId,
-              invoiceId,
-              invoiceNumber: invoice.invoice_number,
-            });
-            continue;
-          }
-
           const delayDelivery = async (
             hold: Extract<Awaited<ReturnType<typeof resolveInitialInvoiceEmailBalance>>, { held: true }>,
           ) => {
@@ -228,9 +215,8 @@ export class InvoiceEmailHandler {
               invoiceId, invoiceNumber: invoice.invoice_number, details,
               deliveryDelayReason: hold.reason, deliveryDelayMessage: details,
             };
-            const detailId = emailDetailId ?? delayedDetail?.id;
-            if (detailId) {
-              await jobService.updateJobDetailRecord(detailId, 'pending', metadata);
+            if (emailDetailId) {
+              await jobService.updateJobDetailRecord(emailDetailId, 'pending', metadata);
             } else {
               await jobService.createJobDetail(jobServiceId, emailStep.stepName, 'pending', metadata);
             }
@@ -238,9 +224,32 @@ export class InvoiceEmailHandler {
           };
 
           const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenantId, invoiceId);
+          if (initialBalance.held === true && initialBalance.reason === 'algapay-credit-resolution-pending') {
+            await delayDelivery(initialBalance);
+            continue;
+          }
+
+          // Credit has resolved. Record bank-payment suppression on the same
+          // step before skipping transport, or clear the hold before delivery.
+          delayMetadata = undefined;
+          if (await hasAlgaPayPendingPayment(knex, tenantId, invoiceId)) {
+            if (emailDetailId) {
+              await jobService.updateJobDetailRecord(emailDetailId, 'completed', {
+                invoiceId,
+                invoiceNumber: invoice.invoice_number,
+                details: `Email for Invoice #${invoice.invoice_number} was skipped because a bank payment is pending.`,
+                deliveryStatus: 'suppressed',
+                deliverySuppressionReason: 'bank-payment-pending',
+              });
+            }
+            continue;
+          }
           if (initialBalance.held === true) {
             await delayDelivery(initialBalance);
             continue;
+          }
+          if (emailDetailId && retryDetail?.delay) {
+            await jobService.updateJobDetailRecord(emailDetailId, 'pending', { invoiceId, invoiceNumber: invoice.invoice_number });
           }
 
           // Resolve the billing recipient with the shared precedence used by
@@ -306,7 +315,7 @@ export class InvoiceEmailHandler {
             }
           );
 
-          emailDetailId = delayedDetail?.id ?? await jobService.createJobDetail(
+          emailDetailId ??= await jobService.createJobDetail(
             jobServiceId,
             emailStep.stepName,
             'pending',

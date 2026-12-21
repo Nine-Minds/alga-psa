@@ -67,17 +67,19 @@ export const getJobProgressAction = withAuth(async (_user, { tenant }, jobId: st
       createdAt: header.createdOn ? new Date(header.createdOn) : new Date()
     },
     details: details.map(({ metadata, ...detail }) => {
-      const { deliveryDelayMessage, deliveryDelayReason } = metadata ?? {};
-      // Expose only the delay fields used by job monitoring.
-      const deliveryDelay = detail.status !== JobStatus.Completed
-        && typeof deliveryDelayMessage === 'string'
-        && typeof deliveryDelayReason === 'string'
-        ? { metadata: { deliveryDelayMessage, deliveryDelayReason } }
-        : {};
+      const { deliveryDelayMessage, deliveryDelayReason, deliverySuppressionReason } = metadata ?? {};
+      // Only pass the fields used by staff job monitoring.
+      let deliveryMetadata: JobDetail['metadata'];
+      if (detail.status === JobStatus.Completed && deliverySuppressionReason === 'bank-payment-pending') {
+        deliveryMetadata = { deliverySuppressionReason };
+      } else if (detail.status !== JobStatus.Completed && typeof deliveryDelayMessage === 'string'
+          && typeof deliveryDelayReason === 'string') {
+        deliveryMetadata = { deliveryDelayMessage, deliveryDelayReason };
+      }
 
       return {
         ...detail,
-        ...deliveryDelay,
+        ...(deliveryMetadata ? { metadata: deliveryMetadata } : {}),
         processedAt: detail.processedAt ? new Date(detail.processedAt) : undefined
       };
     }),

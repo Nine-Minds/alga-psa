@@ -169,6 +169,9 @@ export function listPendingInvoicePaymentLinks(
     .orderBy('created_at', 'asc');
 }
 
+export const STRIPE_CHECKOUT_CREATING = 'checkout_creating';
+export const STRIPE_CHECKOUT_CREATION_STATES = [STRIPE_CHECKOUT_CREATING, 'creating'];
+
 /** A direct link still owns collection while it might collect or its confirmed payment has yet to post. */
 export function listOutstandingInvoicePaymentLinks(knex: Knex, tenantId: string, invoiceId: string) {
   const db = tenantDb(knex, tenantId);
@@ -180,7 +183,10 @@ export function listOutstandingInvoicePaymentLinks(knex: Knex, tenantId: string,
   return db.table('invoice_payment_links as link')
     .where({ 'link.invoice_id': invoiceId })
     .where((query) => query
-      .whereIn('link.status', ['creating', 'active', 'expire_pending'])
+      .whereIn('link.status', [...STRIPE_CHECKOUT_CREATION_STATES, 'active', 'expire_pending'])
+      .orWhere((legacy) => legacy
+        .where({ 'link.status': 'cancelled', 'link.provider_type': 'stripe' })
+        .whereRaw("link.metadata->>'replaced' = 'true'"))
       .orWhere((completed) => completed
         .where({ 'link.status': 'completed', 'link.provider_type': 'stripe' })
         .whereRaw("link.metadata->>'expire_state' = 'confirmed'")
