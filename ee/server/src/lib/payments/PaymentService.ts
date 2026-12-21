@@ -1,4 +1,5 @@
-import { verifyDirectDelegatedCollection } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import { hasPendingDirectCheckout } from '@alga-psa/billing/services/directCollectionState';
+import { isAlgaPayFlagEnabled, verifyDirectDelegatedCollection } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 /**
  * PaymentService - Orchestration layer for payment operations
@@ -220,12 +221,7 @@ export class PaymentService {
     }
 
     // Compute balance due: gross total minus credits already applied minus prior payments
-    const priorPaymentsRow = await tenantDb(this.knex, this.tenantId).table('invoice_payments')
-      .where({ invoice_id: invoiceId })
-      .sum('amount as total')
-      .first();
-    const priorPayments = parseInt(priorPaymentsRow?.total || '0', 10);
-    let balanceDue = invoice.total_amount - (invoice.credit_applied ?? 0) - priorPayments;
+    let balanceDue = await this.getBalanceDue(invoice);
     const existingLink = await this.findActivePaymentLink(invoiceId);
     const verifyCollection = async () => resolveInvoiceCollectionOwner({
       tenantId: this.tenantId, invoiceId, knex: this.knex,
@@ -234,7 +230,8 @@ export class PaymentService {
     let verifiedBalanceDue: number | undefined;
     if (options?.verifyCollection) {
       const resolution = await verifyCollection();
-      if (resolution.owner !== 'direct') return null;
+      if (resolution.owner !== 'direct' ||
+          await hasPendingDirectCheckout(this.knex, this.tenantId, invoiceId)) return null;
       verifiedBalanceDue = resolution.verifiedBalanceDue;
       balanceDue = verifiedBalanceDue ?? balanceDue;
     }
@@ -318,6 +315,7 @@ export class PaymentService {
     // Expiring stale sessions and resolving a recipient can take time. Verify
     // again before creating a session with the amount selected above.
     if (options?.verifyCollection) {
+      if (await hasPendingDirectCheckout(this.knex, this.tenantId, invoiceId)) return null;
       // This session may be replacing the active link that pinned ownership.
       // Its retirement does not invalidate the verified direct collection path.
       if (verifiedBalanceDue !== undefined) {
@@ -325,13 +323,16 @@ export class PaymentService {
         if (currentBalance !== verifiedBalanceDue) return null;
       } else {
         const resolution = await verifyCollection();
-        if (resolution.owner !== 'direct' || resolution.verifiedBalanceDue !== undefined) return null;
+        if (resolution.owner !== 'direct' || resolution.verifiedBalanceDue !== undefined ||
+            !await this.hasCurrentBalance(invoiceId, balanceDue)) return null;
       }
     }
     const result = await this.provider.createPaymentLink(request);
     if (options?.verifyCollection) {
       const resolution = await verifyCollection();
-      if (resolution.owner !== 'direct' || resolution.verifiedBalanceDue !== verifiedBalanceDue) {
+      if (resolution.owner !== 'direct' || resolution.verifiedBalanceDue !== verifiedBalanceDue ||
+          await hasPendingDirectCheckout(this.knex, this.tenantId, invoiceId) ||
+          (verifiedBalanceDue === undefined && !await this.hasCurrentBalance(invoiceId, balanceDue))) {
         const newLink = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
           .where({ invoice_id: invoiceId, link_id: result.paymentLinkId, status: 'active' }).first();
         if (newLink) await this.expireStalePaymentLink(newLink, resolution.verifiedBalanceDue ?? 0);
@@ -346,6 +347,18 @@ export class PaymentService {
     });
 
     return result;
+  }
+
+  private async getBalanceDue(invoice: InvoiceData): Promise<number> {
+    const payments = await tenantDb(this.knex, this.tenantId).table('invoice_payments')
+      .where({ invoice_id: invoice.invoice_id }).sum('amount as total').first();
+    return invoice.total_amount - (invoice.credit_applied ?? 0) - parseInt(payments?.total || '0', 10);
+  }
+
+  private async hasCurrentBalance(invoiceId: string, amount: number): Promise<boolean> {
+    const invoice = await this.getInvoice(invoiceId);
+    return Boolean(invoice && !['paid', 'cancelled', 'void'].includes(invoice.status) &&
+      await this.getBalanceDue(invoice) === amount);
   }
 
   /**
@@ -521,8 +534,11 @@ export class PaymentService {
     // Record the payment
     const result = await this.recordPaymentFromWebhook(event);
 
-    // Update payment link status
-    await this.updatePaymentLinkStatus(event.invoiceId, 'completed');
+    if (event.externalLinkId && await isAlgaPayFlagEnabled({ tenantId: this.tenantId })) {
+      if (result.success) await this.finalizeCompleted(event.invoiceId, event.externalLinkId);
+    } else {
+      await this.updatePaymentLinkStatus(event.invoiceId, 'completed');
+    }
 
     return result;
   }
@@ -558,12 +574,14 @@ export class PaymentService {
   private async findRecordedPayment(
     invoiceId: string,
     paymentIntentId: string | undefined,
+    provider?: string,
   ): Promise<{ payment_id: string } | undefined> {
     if (!paymentIntentId) return undefined;
     return tenantDb(this.knex, this.tenantId).table('invoice_payments')
       .where({
         invoice_id: invoiceId,
         reference_number: paymentIntentId,
+        ...(provider ? { payment_method: provider } : {}),
       })
       .where('amount', '>', 0)
       .first<{ payment_id: string } | undefined>();
@@ -1196,15 +1214,24 @@ export class PaymentService {
    * `expire_pending` for a later retry and nothing is created on top.
    */
   private async confirmProviderExpiration(link: IInvoicePaymentLink): Promise<void> {
+    if (!this.provider?.expirePaymentLink && await isAlgaPayFlagEnabled({ tenantId: this.tenantId })) {
+      throw new Error('Provider checkout expiration is unavailable');
+    }
     try {
       await this.provider?.expirePaymentLink?.(link.external_link_id);
     } catch (error) {
-      const sessionStatus = await this.providerSessionStatus(link.external_link_id);
-      if (sessionStatus === 'succeeded') {
-        await this.finalizeCompleted(link);
+      const session = await this.readProviderSession(link.external_link_id);
+      if (session?.status === 'succeeded') {
+        if (await isAlgaPayFlagEnabled({ tenantId: this.tenantId }) &&
+            !await this.findRecordedPayment(link.invoice_id, session.paymentId, 'stripe')) {
+          // The provider has collected. Keep the hold until the matching
+          // PaymentIntent is posted locally and reflected in the balance.
+          throw new Error('Checkout payment is awaiting local settlement');
+        }
+        await this.finalizeCompleted(link.invoice_id, link.external_link_id);
         return;
       }
-      if (sessionStatus !== 'cancelled' && sessionStatus !== 'refunded') {
+      if (session?.status !== 'cancelled' && session?.status !== 'refunded') {
         logger.error('[PaymentService] Failed to expire provider payment link', {
           tenantId: this.tenantId,
           invoiceId: link.invoice_id,
@@ -1219,22 +1246,9 @@ export class PaymentService {
     await this.finalizeExpired(link);
   }
 
-  /**
-   * Asks the provider whether a Checkout session is verifiably closed and, if
-   * so, whether it closed with a payment. `succeeded` means the session was
-   * paid (a settling link that escaped the exclusion); `cancelled`/`refunded`
-   * mean it closed without a current payment; `null` means it cannot be
-   * verified or may still be open.
-   */
-  private async providerSessionStatus(
-    externalLinkId: string
-  ): Promise<'succeeded' | 'cancelled' | 'refunded' | null> {
+  private async readProviderSession(externalLinkId: string): Promise<PaymentDetails | null> {
     try {
-      const details = await this.provider?.getPaymentLinkStatus?.(externalLinkId);
-      if (!details) return null;
-      if (details.status === 'succeeded') return 'succeeded';
-      if (details.status === 'cancelled' || details.status === 'refunded') return 'cancelled';
-      return null;
+      return await this.provider?.getPaymentLinkStatus?.(externalLinkId) ?? null;
     } catch {
       return null;
     }
@@ -1267,9 +1281,10 @@ export class PaymentService {
    * and any non-payment metadata (invoice_not_payable / stale_balance) recorded
    * by the blocking transition is stripped so a settled link is never mislabeled.
    */
-  private async finalizeCompleted(link: IInvoicePaymentLink): Promise<void> {
+  private async finalizeCompleted(invoiceId: string, externalLinkId: string): Promise<void> {
     await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-      .where({ link_id: link.link_id, status: 'expire_pending' })
+      .where({ invoice_id: invoiceId, external_link_id: externalLinkId, provider_type: 'stripe' })
+      .whereIn('status', ['active', 'expire_pending'])
       .update({
         status: 'completed',
         completed_at: this.knex.fn.now(),
@@ -1371,6 +1386,8 @@ export class PaymentService {
    * Gets the active payment link for an invoice.
    */
   async getActivePaymentLink(invoiceId: string): Promise<IInvoicePaymentLink | null> {
+    if (await isAlgaPayFlagEnabled({ tenantId: this.tenantId }) &&
+        await hasPendingDirectCheckout(this.knex, this.tenantId, invoiceId)) return null;
     const result = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
       .where({
         invoice_id: invoiceId,

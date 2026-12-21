@@ -252,10 +252,11 @@ export class AutopayService {
     const paymentService = await PaymentService.create(this.tenantId);
     // A live Checkout link is retired before the charge; failure leaves this attempt processing for reconciliation.
     await paymentService.expireActiveLinksForInvoice(attempt.invoice_id, 'stale_balance');
-    if (collection.verifiedBalanceDue !== undefined) {
+    if (verifyCollection) {
       const pendingLink = await this.table('invoice_payment_links')
         .where({ invoice_id: attempt.invoice_id, status: 'expire_pending' }).first('link_id');
       if (pendingLink) {
+        if (!claimedHere) return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
         await this.cancelAttempt(attemptId);
         return { status: 'cancelled', reason: 'not_direct_owner' };
       }
@@ -286,6 +287,22 @@ export class AutopayService {
         if (!claimedHere) return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
         await this.cancelAttempt(attemptId);
         return { status: 'cancelled', reason: 'not_direct_owner' };
+      }
+      if (current.verifiedBalanceDue === undefined) {
+        const latestInvoice = await this.table('invoices').where({ invoice_id: attempt.invoice_id }).first();
+        const latestPayments = await this.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
+        const currentAmount = latestInvoice && computeBalanceDue({
+          totalAmount: Number(latestInvoice.total_amount),
+          creditApplied: Number(latestInvoice.credit_applied ?? 0),
+          totalPaid: Number(latestPayments?.total ?? 0),
+        });
+        // On a retry preserve the original idempotent request. Only a fresh
+        // claim may be cancelled when a concurrent settlement changed its amount.
+        if (!latestInvoice || ['paid', 'cancelled', 'void'].includes(latestInvoice.status) || currentAmount !== amount) {
+          if (!claimedHere) return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
+          await this.cancelAttempt(attemptId);
+          return { status: 'cancelled', reason: 'not_direct_owner' };
+        }
       }
       if (current.verifiedBalanceDue !== undefined) {
         if (!claimedHere) return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
@@ -373,7 +390,11 @@ export class AutopayService {
     }
     if (intent.status === 'succeeded') {
       const paymentService = await PaymentService.create(this.tenantId);
-      await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id, amount: Number(intent.amount_received || intent.amount), currency: attempt.currency, paymentIntentId: intent.id, attemptId });
+      const landed = await paymentService.recordAutoPaySuccess({
+        invoiceId: attempt.invoice_id, amount: Number(intent.amount_received || intent.amount),
+        currency: attempt.currency, paymentIntentId: intent.id, attemptId,
+      });
+      if (!landed.success) throw new Error(landed.error ?? 'Unable to record auto-pay payment');
       await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' }).update({ status: 'succeeded', payment_intent_id: intent.id, processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
       return { status: 'succeeded' };
     }

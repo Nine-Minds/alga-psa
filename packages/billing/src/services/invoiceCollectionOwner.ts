@@ -72,7 +72,7 @@ export interface CollectionOwnerDeps {
   /** Does a delegation row exist for this invoice? */
   hasDelegation(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** Is a direct attempt/session already outstanding for this invoice? */
-  hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
+  hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown, includePendingCheckout?: boolean): Promise<boolean>;
   /** Does an enabled direct auto-pay mandate (billing_profile_autopay) exist for the invoice's profile? Fails soft. */
   hasDirectMandate(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** Does an active AlgaPay profile autopay authorization exist for the invoice's profile? */
@@ -138,7 +138,7 @@ const defaultDeps: CollectionOwnerDeps = {
     const row = await algapayTables(conn, tenantId).invoiceDelegations().where({ invoice_id: invoiceId }).first('delegation_id');
     return !!row;
   },
-  async hasOutstandingDirect(tenantId, invoiceId, knex) {
+  async hasOutstandingDirect(tenantId, invoiceId, knex, includePendingCheckout) {
     const conn = await connectionFor(knex);
     const db = tenantDb(conn, tenantId);
     if (await eeTableExists(conn, 'invoice_autopay_attempts')) {
@@ -152,8 +152,10 @@ const defaultDeps: CollectionOwnerDeps = {
     }
     if (await eeTableExists(conn, 'invoice_payment_links')) {
       try {
-        const link = await db.table('invoice_payment_links')
-          .where({ invoice_id: invoiceId, status: 'active' }).first('link_id');
+        const links = db.table('invoice_payment_links');
+        const link = await (includePendingCheckout
+          ? links.where({ invoice_id: invoiceId }).whereIn('status', ['active', 'expire_pending'])
+          : links.where({ invoice_id: invoiceId, status: 'active' })).first('link_id');
         if (link) return true;
       } catch (error) {
         if (!isMissingRelationError(error)) throw error;
@@ -266,7 +268,7 @@ export async function resolveInvoiceCollectionOwner(
     if (delegated) {
       let pinnedDirect = false;
       try {
-        pinnedDirect = await deps.hasOutstandingDirect(tenantId, invoiceId, knex);
+        pinnedDirect = await deps.hasOutstandingDirect(tenantId, invoiceId, knex, failClosed);
       } catch (error) {
         logger.warn('[billing/invoiceCollectionOwner] direct-attempt lookup failed', { tenantId, invoiceId, error });
         if (failClosed) {

@@ -94,6 +94,20 @@ describe('AutopayService single-attempt executor', () => {
     expect(recordAutoPaySuccess).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps a successful Stripe debit processing until local posting succeeds', async () => {
+    const { knex, updates } = makeKnex();
+    vi.mocked(getConnection).mockResolvedValue(knex);
+    retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi-1', status: 'succeeded', amount_received: 5000 });
+    recordAutoPaySuccess.mockResolvedValueOnce({ success: false, error: 'Posting unavailable' });
+    const service = await AutopayService.create('tenant-1');
+
+    await expect(service.reconcileAttempt('attempt-1')).rejects.toThrow('Posting unavailable');
+    expect(updates).toHaveLength(0);
+    await expect(service.reconcileAttempt('attempt-1')).resolves.toEqual({ status: 'succeeded' });
+    expect(updates).toMatchObject([{ values: { status: 'succeeded', payment_intent_id: 'pi-1' } }]);
+    expect(stripeCharge).not.toHaveBeenCalled();
+  });
+
   it('looks up an old processing attempt instead of issuing a new Stripe charge', async () => {
     const { knex } = makeKnex(new Date(Date.now() - 25 * 60 * 60 * 1000));
     vi.mocked(getConnection).mockResolvedValue(knex);

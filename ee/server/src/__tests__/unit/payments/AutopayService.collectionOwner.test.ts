@@ -215,9 +215,10 @@ describe('AutopayService collection-owner guard', () => {
     expect(updates.some((u) => u.table === 'invoice_autopay_attempts' && u.patch.status === 'cancelled')).toBe(true);
   });
 
-  it.each(['flag-off', 'nondelegated', 'aligned', 'reserved-before-execute', 'reserved-during-execute'])(
+  it.each(['flag-off', 'nondelegated', 'aligned', 'reserved-before-execute', 'reserved-during-execute',
+    'checkout-awaiting-settlement', 'checkout-hold-flag-off'])(
     'executes a direct-owned attempt with collection state %s', async (scenario) => {
-    mocks.enabled = scenario !== 'flag-off';
+    mocks.enabled = !scenario.endsWith('flag-off');
     mocks.verifiedBalanceDue = scenario === 'nondelegated' ? undefined : 10_000;
     mocks.collectionConflict = scenario === 'reserved-before-execute';
     mocks.conflictAfterExpiration = scenario === 'reserved-during-execute';
@@ -247,6 +248,7 @@ describe('AutopayService collection-owner guard', () => {
           billing_profile_autopay: { billing_profile_id: 'bp-1', is_enabled: true, payment_method_id: 'pm-1' },
           payment_methods: { payment_method_id: 'pm-1', external_payment_method_id: 'pm_ext_1', external_customer_id: 'cus_ext_1' },
           invoice_payments: { total: 0 },
+          invoice_payment_links: scenario.startsWith('checkout') ? { link_id: 'checkout-link' } : undefined,
         },
         updates,
         inserts,
@@ -261,7 +263,7 @@ describe('AutopayService collection-owner guard', () => {
         failClosedOnDirectLookupError: true, directAutopay: { attemptId: 'att-direct' },
       }));
     }
-    if (scenario.startsWith('reserved')) {
+    if (scenario.startsWith('reserved') || scenario === 'checkout-awaiting-settlement') {
       expect(result).toEqual({ status: 'cancelled', reason: 'not_direct_owner' });
       expect(mocks.chargeSavedPaymentMethod).not.toHaveBeenCalled();
       expect(updates.some(({ patch }) => patch.status === 'cancelled')).toBe(true);

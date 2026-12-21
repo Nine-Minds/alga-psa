@@ -7,7 +7,7 @@ import {
   type AlgapayInvoiceDelegationRow,
 } from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
-import { hasProcessingDirectDebit } from '../directCollectionState';
+import { hasPendingDirectCheckout, hasProcessingDirectDebit } from '../directCollectionState';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { ALGAPAY_FEATURE_FLAG } from './connectionConfig';
 import { isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
@@ -190,7 +190,7 @@ export async function verifyDirectDelegatedCollection(
     if (!delegation) return null;
     const amounts = await readCurrentInvoiceAmounts(trx, tenant, invoiceId, invoice);
     if (!amounts) return null;
-    const block = await verifyAlgaPayCollection(trx, tenant, delegation, amounts.balanceDue, undefined, ownAttemptId);
+    const block = await verifyAlgaPayCollection(trx, tenant, delegation, amounts.balanceDue, undefined, { ownAttemptId, allowDirectCheckoutRecovery: true });
     return block ? null : amounts.balanceDue;
   };
   return conn.isTransaction ? read(conn as Knex.Transaction) : conn.transaction(read);
@@ -354,13 +354,15 @@ export async function verifyAlgaPayCollection(
   delegation: CollectionDelegation & Pick<AlgapayInvoiceDelegationRow, 'connection_id' | 'delegation_id' | 'invoice_id'>,
   balanceDue: number,
   now?: Date,
-  ownAttemptId?: string,
+  options?: { ownAttemptId?: string; allowDirectCheckoutRecovery?: boolean },
 ): Promise<AlgaPayHostedLinkUnavailableReason | 'direct_payment_pending' | null> {
   const block = getAlgaPayCollectionBlock(delegation, balanceDue, now);
   if (block) return block;
   if (await hasLiveAlgaPayReservation(conn, tenant, delegation)) return 'payment_pending';
   if (await hasOpenAlgaPayCollectionMutation(conn, tenant, delegation)) return 'balance_refresh_pending';
-  if (await hasProcessingDirectDebit(conn, tenant, delegation.invoice_id, ownAttemptId)) return 'direct_payment_pending';
+  if (await hasProcessingDirectDebit(conn, tenant, delegation.invoice_id, options?.ownAttemptId)) return 'direct_payment_pending';
+  if (!options?.allowDirectCheckoutRecovery &&
+      await hasPendingDirectCheckout(conn, tenant, delegation.invoice_id)) return 'direct_payment_pending';
   return null;
 }
 
@@ -418,7 +420,8 @@ export async function lookupAlgaPayInvoiceHostedLink(
     const { balanceDue } = amounts;
     if (row.state === 'pending' && !row.remote_request_id && balanceDue > 0 &&
         !row.coordination_state?.pending_action && !row.coordination_state?.reconciliation_required) {
-      if (await hasProcessingDirectDebit(conn, tenantId, invoiceId)) {
+      if (await hasProcessingDirectDebit(conn, tenantId, invoiceId) ||
+          await hasPendingDirectCheckout(conn, tenantId, invoiceId)) {
         return { ...unavailable, reason: 'payment_pending' };
       }
       return { status: 'pending', delegationId: row.delegation_id, connectionId: row.connection_id };

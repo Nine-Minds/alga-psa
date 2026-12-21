@@ -18,6 +18,7 @@ type Row = Record<string, any>;
 const store = vi.hoisted(() => ({
   tables: {} as Record<string, Row[]>,
   seq: 0,
+  algaPayEnabled: false,
 }));
 
 function rows(table: string): Row[] {
@@ -118,8 +119,12 @@ function makeBuilder(table: string) {
 
 const knexStub = vi.hoisted(() => ({
   fn: { now: () => 'now()' },
+  raw: vi.fn(),
 }));
 
+vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', () => ({
+  isAlgaPayFlagEnabled: async () => store.algaPayEnabled,
+}));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => knexStub),
   tenantDb: () => ({ table: (name: string) => makeBuilder(name) }),
@@ -229,8 +234,63 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
       ],
     };
     store.seq = 0;
+    store.algaPayEnabled = false;
     recordExternalPayment.mockClear();
     service = await PaymentService.create(TENANT);
+  });
+
+  it.each([true, false])('requires local checkout settlement before releasing its hold with AlgaPay enabled=%s', async (enabled) => {
+    store.algaPayEnabled = enabled;
+    const link = { invoice_id: INVOICE, link_id: 'link-1', external_link_id: 'cs_live_1', provider_type: 'stripe', status: 'expire_pending' };
+    store.tables.invoice_payment_links = [link];
+    const retirement = service as unknown as {
+      provider: unknown;
+      confirmProviderExpiration(row: typeof link): Promise<void>;
+    };
+    retirement.provider = {
+      expirePaymentLink: vi.fn().mockRejectedValue(new Error('Session is already closed')),
+      getPaymentLinkStatus: vi.fn().mockResolvedValue({ status: 'succeeded', paymentId: PAYMENT_INTENT }),
+    };
+
+    if (!enabled) {
+      await retirement.confirmProviderExpiration(link);
+      expect(link.status).toBe('completed');
+      return;
+    }
+
+    await expect(retirement.confirmProviderExpiration(link)).rejects.toThrow();
+    expect(link.status).toBe('expire_pending');
+    expect(paymentRows()).toHaveLength(0);
+
+    recordExternalPayment.mockResolvedValueOnce({ success: false, error: 'Posting unavailable' } as any);
+    await expect(service.processWebhookEvent(checkoutSessionCompleted({ eventId: 'evt_failed' })))
+      .resolves.toMatchObject({ success: false });
+    expect(link.status).toBe('expire_pending');
+
+    await expect(service.processWebhookEvent(checkoutSessionCompleted())).resolves.toMatchObject({ success: true });
+    expect(link.status).toBe('completed');
+    expect(paymentRows()).toHaveLength(1);
+  });
+
+  it('recovers a held checkout when the sibling PaymentIntent webhook posts first', async () => {
+    store.algaPayEnabled = true;
+    const link = { invoice_id: INVOICE, external_link_id: 'cs_live_1', provider_type: 'stripe', status: 'expire_pending' };
+    const otherLink = { ...link, external_link_id: 'cs_other' };
+    store.tables.invoice_payment_links = [link, otherLink];
+    const retirement = service as unknown as {
+      provider: unknown;
+      confirmProviderExpiration(row: typeof link): Promise<void>;
+    };
+    retirement.provider = {
+      expirePaymentLink: vi.fn().mockRejectedValue(new Error('Session is already closed')),
+      getPaymentLinkStatus: vi.fn().mockResolvedValue({ status: 'succeeded', paymentId: PAYMENT_INTENT }),
+    };
+
+    await expect(service.processWebhookEvent(paymentIntentSucceeded())).resolves.toMatchObject({ success: true });
+    await retirement.confirmProviderExpiration(link);
+    expect(link.status).toBe('completed');
+    expect(otherLink.status).toBe('expire_pending');
+    expect(paymentRows()).toHaveLength(1);
   });
 
   it('records once when payment_intent.succeeded arrives before checkout.session.completed', async () => {

@@ -1147,6 +1147,34 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         await send();
         await job();
         expect(testRuntime.sentEmails).toHaveLength(beforeSend + 2);
+
+        if (pin === 'active link') {
+          const directLink = db('invoice_payment_links').where({ tenant, invoice_id: invoice.invoiceId });
+          await directLink.clone().update({ status: 'expire_pending' });
+          testRuntime.directCheckout.mockClear();
+          testRuntime.directCheckout.mockRejectedValueOnce(new Error('Provider could not expire this session'));
+          expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
+          expect(testRuntime.directCheckout).toHaveBeenCalledOnce();
+          expect(await getAlgaPayPortalInvoiceContexts({
+            knex: db, tenant, clientId: invoice.clientId,
+            invoiceIds: [invoice.invoiceId], permittedProfileIds: null,
+          })).toMatchObject({ [invoice.invoiceId]: { canPay: false } });
+
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+          expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'not_payable' });
+          expect(testRuntime.directCheckout).toHaveBeenCalledOnce();
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+
+          await directLink.clone().update({ status: 'expired' });
+          expect((await recordExternalPayment(db, tenant, {
+            invoiceId: invoice.invoiceId, provider: 'check', amount: 5_000,
+          })).success).toBe(true);
+          await makeEngine().dispatchOutbox(tenant, connectionId, { limit: 10 });
+          const aligned = await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoice.invoiceId }).first();
+          expect(Number(aligned.effective_amount_minor)).toBe(10_000);
+          expect(await resolvePayLink(token)).toEqual({ kind: 'redirect', url: aligned.hosted_url });
+          expect(testRuntime.directCheckout).toHaveBeenCalledOnce();
+        }
       }
     } finally {
       if (createdAttempts) await db.schema.dropTable('invoice_autopay_attempts');
