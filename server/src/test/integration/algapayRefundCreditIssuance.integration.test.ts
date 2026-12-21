@@ -418,6 +418,48 @@ describe('T011 AlgaPay refund credit spendability', () => {
     await context.db?.destroy();
   });
 
+  it('preserves ordinary-only preview rows and pagination when the invoice scope is supplied', async () => {
+    const f = await fixture();
+    const clientId = f.client.client_id;
+    const invoiceId = await targetInvoice(f, f.originalProfile.billing_profile_id, currency);
+    const ordinaryRows = [
+      { billing_profile_id: f.newDefault.billing_profile_id },
+      { currency_code: 'USD' },
+      { remaining_amount: 0 },
+      { expiration_date: date },
+    ];
+    const creditIds: string[] = [];
+    for (const [index, row] of ordinaryRows.entries()) {
+      const creditId = await addLegacyCredit(f, 400);
+      creditIds.push(creditId);
+      await f.db.table('credit_tracking').where({ credit_id: creditId })
+        .update({ created_at: new Date(Date.parse(date) + index * 1000), ...row });
+    }
+    const expired = await addLegacyCredit(f, 400);
+    await f.db.table('credit_tracking').where({ credit_id: expired }).update({ is_expired: true });
+
+    const { financial, ctx } = apiServices(f);
+    const previewIds: string[] = [];
+    const apiIds: string[] = [];
+    for (const page of [1, 2]) {
+      const previous = await listClientCredits(clientId, false, page, 2);
+      const preview = await listClientCredits(clientId, false, page, 2, undefined, invoiceId);
+      expect(preview).toEqual(previous);
+      if (!('credits' in preview)) throw new Error('Missing preview result');
+      expect(preview).toMatchObject({ total: 4, totalPages: 2 });
+      previewIds.push(...preview.credits.map(credit => credit.credit_id));
+
+      const apiQuery = { client_id: clientId, include_expired: false, page, limit: 2 };
+      const previousApi = await financial.listClientCredits(apiQuery, ctx);
+      const scopedApi = await financial.listClientCredits({ ...apiQuery, invoice_id: invoiceId }, ctx);
+      expect(scopedApi).toEqual(previousApi);
+      expect(scopedApi.total).toBe(4);
+      apiIds.push(...scopedApi.data.map(credit => credit.data.credit_id));
+    }
+    expect(previewIds.sort()).toEqual([...creditIds].sort());
+    expect(apiIds.sort()).toEqual([...creditIds].sort());
+  });
+
   it.each(['sibling', 'wrong currency', 'missing profile', 'missing currency', 'archived'] as const)(
     'excludes protected credit from previews and all application paths for %s',
     async (scenario) => {
@@ -441,14 +483,14 @@ describe('T011 AlgaPay refund credit spendability', () => {
       const expectScopedListings = async () => {
         const action = await listClientCredits(clientId, false, 1, 1, undefined, invoiceId);
         expect(action).toMatchObject({
-          total: eligibleLegacy ? 1 : 0, totalPages: eligibleLegacy ? 1 : 0,
-          credits: eligibleLegacy ? [expect.objectContaining({ credit_id: legacyId })] : [],
+          total: 1, totalPages: 1,
+          credits: [expect.objectContaining({ credit_id: legacyId })],
         });
         const api = await financial.listClientCredits(creditListQuerySchema.parse({
           client_id: clientId, invoice_id: invoiceId, limit: '1',
         }), ctx);
-        expect(api.total).toBe(eligibleLegacy ? 1 : 0);
-        expect(api.data.map(row => row.data.credit_id)).toEqual(eligibleLegacy ? [legacyId] : []);
+        expect(api.total).toBe(1);
+        expect(api.data.map(row => row.data.credit_id)).toEqual([legacyId]);
       };
       await expectScopedListings();
       expect(await getAvailableCredit(context.db, f.tenant, clientId, invoiceCurrency || undefined, profile))
@@ -571,14 +613,16 @@ describe('T011 AlgaPay refund credit spendability', () => {
     expect(await balance(profile)).toBe(0);
     expect(await getProfileCreditsByCurrency(context.db, f.tenant, clientId))
       .toEqual([expect.objectContaining({ billing_profile_id: null })]);
-    expect(await listing(invoiceId)).toMatchObject({ total: 0, data: [] });
+    const archivedListing = await listing(invoiceId);
+    expect(archivedListing.total).toBe(1);
+    expect(archivedListing.data.map(entry => entry.data.credit_id)).toEqual([legacyId]);
     expect((await listing(undefined, true)).total).toBe(2);
     expect((await financial.getAccountBalanceReport(clientId, undefined, ctx)).data)
       .toMatchObject({ current_balance: 2000, available_credit: 0 });
 
     await archive(true);
     expect(await balance(profile)).toBe(2000);
-    expect((await listing(invoiceId)).total).toBe(1);
+    expect((await listing(invoiceId)).total).toBe(2);
     const automaticTarget = await targetInvoice(f, profile, currency, true, 1000);
     const finalized = await finalizeInvoiceWithKnex(automaticTarget, context.db, f.tenant, null, { internalValidation: true });
     expect(finalized.warnings).toEqual([]);

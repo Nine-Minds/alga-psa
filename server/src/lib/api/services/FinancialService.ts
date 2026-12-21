@@ -41,7 +41,7 @@ import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/
 import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
-import { findCreditTargetInvoice, getAvailableCredit, scopeCreditsToInvoice, restrictRefundCreditEligibility } from '@alga-psa/billing/lib/creditBalance';
+import { findCreditTargetInvoice, getAvailableCredit, restrictRefundCreditEligibility } from '@alga-psa/billing/lib/creditBalance';
 import { isAlgaPayDelegationBlockedError } from '@alga-psa/billing/services/algapay/delegationMutationGuard';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
@@ -998,9 +998,11 @@ export class FinancialService extends BaseService<ITransaction> {
     if (invoice_id) {
       const invoice = await findCreditTargetInvoice(knex, tenant, client_id, invoice_id);
       if (!invoice) throw new NotFoundError('Invoice not found');
-      scopeCreditsToInvoice(baseQuery, knex, tenant, invoice);
+      restrictRefundCreditEligibility(baseQuery, knex, tenant, invoice);
     } else if (!include_expired) {
       restrictRefundCreditEligibility(baseQuery, knex, tenant);
+    }
+    if (!include_expired) {
       baseQuery = baseQuery.where('credit_tracking.is_expired', false);
     }
 

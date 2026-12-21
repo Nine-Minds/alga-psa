@@ -1601,7 +1601,7 @@ export const listClientCredits = withAuth(async (
         if (targetInvoiceId) {
             const invoice = await findCreditTargetInvoice(trx, tenant, clientId, targetInvoiceId);
             if (!invoice) throw new Error(`Invoice ${targetInvoiceId} not found`);
-            scopeCreditsToInvoice(baseQuery, trx, tenant, invoice);
+            restrictRefundCreditEligibility(baseQuery, trx, tenant, invoice);
         } else if (!includeExpired) {
             restrictRefundCreditEligibility(baseQuery, trx, tenant);
         }

@@ -8,12 +8,15 @@ type CreditTarget = { billing_profile_id?: string | null; currency_code?: string
  * immutable adjustment as well so spendability depends on the original
  * client and currency. The correlated subquery keeps credit row locks and
  * pagination on credit_tracking.
+ * Listing callers use this predicate alone to preserve their ordinary-credit
+ * filters. Drawdown callers use scopeCreditsToInvoice.
  */
 export function restrictRefundCreditEligibility(
     query: Knex.QueryBuilder,
     conn: Knex | Knex.Transaction,
     tenant: string,
-    target?: CreditTarget | 'profile-currency-groups'
+    target?: CreditTarget | 'profile-currency-groups',
+    now = new Date().toISOString()
 ): void {
     if (target !== 'profile-currency-groups' && (!target?.billing_profile_id || !target.currency_code)) {
         query.whereNull('credit_tracking.refund_origin_leg_id');
@@ -37,7 +40,13 @@ export function restrictRefundCreditEligibility(
 
     query.where((credits) => {
         credits.whereNull('credit_tracking.refund_origin_leg_id').orWhere((refunds) => {
-            refunds.where('credit_tracking.remaining_amount', '>', 0).whereExists(activeSource);
+            refunds.where('credit_tracking.remaining_amount', '>', 0)
+                .where('credit_tracking.is_expired', false)
+                .where((dates) => {
+                    dates.whereNull('credit_tracking.expiration_date')
+                        .orWhere('credit_tracking.expiration_date', '>', now);
+                })
+                .whereExists(activeSource);
             if (target !== 'profile-currency-groups') {
                 refunds.where('credit_tracking.billing_profile_id', target.billing_profile_id)
                     .where('credit_tracking.currency_code', target.currency_code);
@@ -72,7 +81,7 @@ export function scopeCreditsToInvoice(
                 .orWhere('credit_tracking.expiration_date', '>', now);
         });
     scopeCreditProfile(query, invoice.billing_profile_id);
-    restrictRefundCreditEligibility(query, conn, tenant, invoice);
+    restrictRefundCreditEligibility(query, conn, tenant, invoice, now);
 }
 
 export async function findCreditTargetInvoice(
