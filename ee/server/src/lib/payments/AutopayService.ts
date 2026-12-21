@@ -373,9 +373,9 @@ export class AutopayService {
             .whereRaw('ba.authorized_at <= invoices.finalized_at'))
           // The AlgaPay worker can release to a mandate that appeared during
           // the hold, when the finalization hook can no longer start direct autopay.
-          .orWhereExists((release) => release.select(1).from('algapay_invoice_delegations as d')
-            .whereColumn('d.tenant', 'invoices.tenant')
-            .whereColumn('d.invoice_id', 'invoices.invoice_id')
+          .orWhereExists((release) => release.select(this.knex.raw('1')).from('algapay_invoice_delegations as d')
+            .whereRaw('?? = ??', ['d.tenant', 'invoices.tenant'])
+            .whereRaw('?? = ??', ['d.invoice_id', 'invoices.invoice_id'])
             .whereRaw("d.coordination_state @> '{\"initial_credit_released_to_direct_autopay\":true}'::jsonb"))))
       .select('invoices.invoice_id');
     const result = new Map<string, boolean>();

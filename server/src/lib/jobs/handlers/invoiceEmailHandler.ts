@@ -199,7 +199,7 @@ export class InvoiceEmailHandler {
           }
 
           const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenantId, invoiceId);
-          if (initialBalance.held) {
+          if (initialBalance.held === true) {
             if (!hasCreditHoldCheckpoint) {
               await withTransaction(knex, async (trx) => {
                 const current = await job(trx).forUpdate().first('metadata');
