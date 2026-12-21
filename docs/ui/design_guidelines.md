@@ -126,7 +126,33 @@ purchase, platform notices, the equipment sheet. Without `href` or `onBack` it
 goes one step back in the browser history.
 
 **Page header.** Title on the left, optional subtitle under it, actions
-right-aligned in the same row with the primary action last.
+right-aligned in the same row with the primary action last. On a narrow screen the
+actions drop under the title.
+
+Use `PageHeader` from `@alga-psa/ui/components/PageHeader`. It renders the page's
+only `<h1>`, in one size on every screen.
+
+```tsx
+<PageHeader
+  className="mb-6"
+  back={<BackNav href="/msp/assets/licenses" backTo="licenses" />}
+  title={license.name}
+  badges={<Badge variant="success">{t('status.active')}</Badge>}
+  subtitle={license.client_name}
+  actions={<Button id="license-edit" variant="outline">{t('actions.edit')}</Button>}
+/>
+```
+
+| Prop | Meaning |
+|---|---|
+| `back` | The `BackNav` of the page, shown above the title. |
+| `title` | The text of the `<h1>`. No icon beside it. |
+| `badges` | Status badges beside the title. They stay outside the `<h1>`, so they are not part of the page's name. |
+| `subtitle` | One grey line under the title. Rendered inside a `<p>`, so pass text and inline elements only. |
+| `actions` | Buttons and view controls, in reading order: destructive action, controls, secondary buttons, primary button. |
+| `id`, `titleId`, `className` | Stable ids for the header and the `<h1>`, and spacing. The look is not configurable. |
+
+`ListPageHeading` is a `PageHeader` with the spacing of the ticket list.
 
 **Save actions.** "Save" when creating an entry, "Save changes" when editing one,
 "Saving…" (the single ellipsis character) while pending. Sentence case. Cancel
@@ -144,7 +170,7 @@ ratchets' own tests.
 | Check | Counts | Use instead | Baseline |
 |---|---|---|---|
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
-| `custom-rules/ui-page-heading` | `<h1>` | `ListPageHeading` | same file |
+| `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 
