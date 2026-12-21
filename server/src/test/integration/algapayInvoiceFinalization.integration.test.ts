@@ -1334,17 +1334,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await providerMigration.down(db);
     });
 
-    async function seedHeldDirectInvoice() {
+    async function seedDirectEnrollment(tenant: string, clientId: string, profileId: string) {
       const { AutopayService } = await import('../../../../ee/server/src/lib/payments/AutopayService');
-      const tenant = await createTenant(db, 'T022 direct handoff');
-      const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
-        enabledCapabilities: { card: true, autopay: true },
-      });
-      const { invoiceId, clientId, profileId, creditId } = await seedCreditInvoice(tenant, { profile: true });
-      await seedAutopayAuthorization(tenant, connectionId, clientId, profileId!);
-      await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
-      const invoice = db('invoices').where({ tenant, invoice_id: invoiceId });
-      await invoice.clone().update({ finalized_at: db.raw("now() - interval '8 days'") });
       await db('payment_provider_configs').insert({
         tenant, provider_type: 'stripe', is_enabled: true, settings: { autopayEnabled: true },
       });
@@ -1359,13 +1350,26 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         return paymentMethodId;
       }
       const autopay = await AutopayService.create(tenant);
-      const enroll = (id: string) => autopay.enroll(profileId!, id, {
+      const enroll = (id: string) => autopay.enroll(profileId, id, {
         userId: null, source: 'client_portal', consentTextVersion: '1',
       });
       const paymentMethodId = await createCard();
       await enroll(paymentMethodId);
-      return { tenant, connectionId, remoteConnectionId, invoiceId, invoice, profileId, creditId,
-        autopay, paymentMethodId, createCard, enroll };
+      return { autopay, paymentMethodId, createCard, enroll };
+    }
+
+    async function seedHeldDirectInvoice() {
+      const tenant = await createTenant(db, 'T022 direct handoff');
+      const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+        enabledCapabilities: { card: true, autopay: true },
+      });
+      const { invoiceId, clientId, profileId, creditId } = await seedCreditInvoice(tenant, { profile: true });
+      await seedAutopayAuthorization(tenant, connectionId, clientId, profileId!);
+      await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      const invoice = db('invoices').where({ tenant, invoice_id: invoiceId });
+      await invoice.clone().update({ finalized_at: db.raw("now() - interval '8 days'") });
+      const enrollment = await seedDirectEnrollment(tenant, clientId, profileId!);
+      return { tenant, connectionId, remoteConnectionId, invoiceId, invoice, profileId, creditId, ...enrollment };
     }
 
     it.each([true, false])('T022 preserves the held invoice on a lookup failure and resumes its attempt (flag %s)', async (flagEnabled) => {
@@ -1460,18 +1464,37 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       },
     );
 
-    it('T022 still schedules an ordinary eligible direct invoice with the flag off', async () => {
-      const { tenant, profileId, autopay } = await seedHeldDirectInvoice();
-      const profile = await db('client_billing_profiles').where({ tenant, billing_profile_id: profileId }).first();
-      const ordinary = await seedDraftInvoice(tenant, { clientId: profile.client_id, billingProfileId: profileId });
+    it('T022 schedules and executes ordinary direct autopay with the worker edition and the flag off', async () => {
+      const tenant = await createTenant(db, 'T022 ordinary worker autopay');
+      const clientId = await createClient(db, tenant, 'T022 ordinary client');
+      const profileId = await seedBillingProfile(tenant, clientId);
+      const { autopay, paymentMethodId } = await seedDirectEnrollment(tenant, clientId, profileId);
+      const { invoiceId } = await seedDraftInvoice(tenant, { clientId, billingProfileId: profileId, totalAmount: 50_000 });
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
-      await finalizeInvoiceWithKnex(ordinary.invoiceId, db, tenant, null, {
+      await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, {
         skipAutoApply: true, finalizedAt: new Date().toISOString(),
       });
-      expect(await autopay.listAutopayReconcileWork()).toEqual([{ invoiceId: ordinary.invoiceId, hasOpenAttempt: false }]);
-      expect(await autopay.prepareInvoiceAutopay(ordinary.invoiceId)).toHaveProperty('attemptId');
-      expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: ordinary.invoiceId })).toHaveLength(0);
-      expect(directPayment.charge).not.toHaveBeenCalled();
+      expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+      expect(await db('algapay_billing_profile_authorizations').where({ tenant })).toHaveLength(0);
+
+      vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('NEXT_PUBLIC_EDITION', undefined);
+      try {
+        expect(await resolveInvoiceCollectionOwner({ tenantId: tenant, invoiceId, purpose: 'autopay', knex: db }))
+          .toEqual({ owner: 'direct', reason: 'direct-assumed' });
+        expect(await autopay.listAutopayReconcileWork()).toEqual([{ invoiceId, hasOpenAttempt: false }]);
+        const prepared = await autopay.prepareInvoiceAutopay(invoiceId);
+        if (!('attemptId' in prepared)) throw new Error(prepared.reason);
+        expect(await autopay.executeAttempt(prepared.attemptId)).toEqual({ status: 'succeeded' });
+        expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          amount: 50_000, paymentMethodId: `pm_${paymentMethodId}`,
+        }));
+        expect(await autopay.listAutopayReconcileWork()).toEqual([]);
+        const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+        expect(payments.map((row) => Number(row.amount))).toEqual([50_000]);
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
 
     it('T022 does not submit a scheduled deferred charge after same-card reauthorization', async () => {
