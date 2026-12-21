@@ -36,6 +36,7 @@ import { CO_MANAGED_SEAT_RESOLVER_ID, registerCoManagedSeatAuthority } from '@al
 import { processWebhookDeliveryJob } from 'server/src/lib/webhooks/processWebhookDeliveryJob';
 import { webhookModel, type WebhookRecord } from 'server/src/lib/webhooks/webhookModel';
 import type { WebhookDeliveryJob } from 'server/src/lib/webhooks/WebhookDeliveryQueue';
+import { setMcpEventsEnabled } from '../../lib/mcp/events/settings';
 import { upsertGrant } from '../../lib/mcp/oauth/grants';
 import { archiveOrDeleteServicePrincipal } from '../../lib/service-principals/service';
 import { evaluateServicePrincipalKeyGate, servicePrincipalKeyGate } from '../../lib/service-principals/boundary';
@@ -114,6 +115,7 @@ const reload = async (row: WebhookRecord) => (await webhookModel.getById(row.web
 beforeAll(async () => {
   useHarnessDatabase(DATABASE);
   await boot(DATABASE);
+  await setMcpEventsEnabled(harness().tenant, true, null);
   registerCoManagedSeatAuthority();
 }, 600_000);
 afterAll(teardown);

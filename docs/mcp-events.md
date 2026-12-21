@@ -20,7 +20,8 @@ PUT /api/v1/mcp/events/settings
 
 The switch is stored at `tenant_settings.settings.mcp.events.enabled` and each change is written to
 `audit_logs`. Turning it off pauses every MCP subscription of the workspace. Turning it on again resumes
-none of them.
+none of them. The switch is read again at every delivery, so a subscription that somebody resumes by hand while
+events are off sends nothing until they are on.
 
 ## Methods
 
@@ -76,6 +77,8 @@ Renewing with a different secret replaces it. For five minutes deliveries are si
 | Automatic, after 24 hours of failed deliveries | Yes |
 | By a person, by the workspace switch, or because the owner lost access | No, a person has to resume it |
 
+After an automatic pause is lifted, the 24 hours start again: earlier failures no longer count.
+
 An owner can replace a paused subscription by unsubscribing and subscribing again. To stop an owner for
 good, revoke the connection or the permission, or turn the switch off.
 
@@ -115,6 +118,8 @@ appear in the agent audit. The URL, the secret and the arguments are never recor
 
 - A client on a protocol older than 2026-07-28 states its capabilities only at `initialize`, and the server
   keeps no connection state. Such a client usually gets the `spec` dialect.
+- `deliveryStatus.active: false` on a renewal means the subscription is still paused. The SEP uses the same
+  value for a subscription that the renewal has just reactivated.
 - `server/discover` moves clients that know both protocol generations to 2026-07-28 for tools too. The `Mcp-Name`
   and `Mcp-Method` headers are not validated, the HTTP status rules of that version are not applied, and
   tool results carry no `resultType`.

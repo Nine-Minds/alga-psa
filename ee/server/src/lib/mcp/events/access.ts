@@ -24,6 +24,7 @@ import {
 } from '@/lib/webhooks/ownerAccess';
 import { evaluateServicePrincipalKeyGate } from '../../service-principals/boundary';
 import { isUserGrantActive } from '../oauth/grants';
+import { readMcpEventsEnabled } from './settings';
 
 export type SubscriptionOwner = Pick<OwnerAccessRequest, 'tenant' | 'ownerKind' | 'ownerUserId' | 'ownerConnectionId'>;
 export type Reader = NonNullable<Awaited<ReturnType<typeof getUserWithRoles>>> & { apiKeyId?: string };
@@ -38,6 +39,8 @@ const COMMENT_EVENT = 'ticket.comment.added';
 export async function checkMcpEventOwnerAccess(request: OwnerAccessRequest): Promise<OwnerAccessDecision> {
   return runWithTenant(request.tenant, async () => {
     const db = await getConnection(request.tenant);
+    // Switching events off pauses the rows, but a paused row can be resumed by hand.
+    if (!await readMcpEventsEnabled(db, request.tenant)) return denyOwnerAccess('events_disabled');
     const reader = await resolveReader(db, request);
     const refusal = typeof reader === 'string' ? reader : await refuseTicketEvent(db, reader, request);
     return refusal ? denyOwnerAccess(refusal) : { outcome: 'allow' };

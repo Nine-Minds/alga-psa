@@ -20,6 +20,7 @@ const DENIAL_SCOPES = {
   credentials_refused: 'owner',
   ticket_read_refused: 'owner',
   edition_unavailable: 'tenant',
+  events_disabled: 'tenant',
   tenant_suspended: 'tenant',
   tenant_awaiting_acceptance: 'tenant',
   product_unavailable: 'tenant',

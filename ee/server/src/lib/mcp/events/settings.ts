@@ -9,10 +9,15 @@ export async function lockTenantSubscriptions(trx: Knex.Transaction, tenant: str
   await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`mcp-events:${tenant}`]);
 }
 
+/** Some rows hold the object as a JSON string. */
+function parseSettings(settings: unknown): Record<string, any> {
+  return (typeof settings === 'string' ? JSON.parse(settings) : settings) ?? {};
+}
+
 /** Stored at `tenant_settings.settings.mcp.events.enabled`; off unless it says true. */
 export async function readMcpEventsEnabled(db: Knex, tenant: string): Promise<boolean> {
   const row = await tenantDb(db, tenant).table('tenant_settings').first('settings');
-  return row?.settings?.mcp?.events?.enabled === true;
+  return parseSettings(row?.settings).mcp?.events?.enabled === true;
 }
 
 export async function getMcpEventsSettings(tenant: string): Promise<{ enabled: boolean }> {
@@ -44,7 +49,7 @@ export async function setMcpEventsEnabled(
     const db = tenantDb(trx, tenant);
 
     const row = await db.table('tenant_settings').forUpdate().first('settings');
-    const current = row?.settings ?? {};
+    const current = parseSettings(row?.settings);
     const settings = JSON.stringify({
       ...current,
       mcp: { ...current.mcp, events: { ...current.mcp?.events, enabled } },

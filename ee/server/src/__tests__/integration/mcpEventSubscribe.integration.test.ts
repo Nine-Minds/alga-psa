@@ -310,11 +310,33 @@ describe('the tenant switch', () => {
     expect(await rowsOf(client)).toEqual([]);
   });
 
-  it('keeps the other settings of the workspace', async () => {
-    await scoped().table('tenant_settings').update({ settings: JSON.stringify({ billing: { a: 1 }, mcp: { b: 2 } }) });
+  it('holds back a row somebody resumed while it is off, without pausing it', async () => {
+    const { result: { id } } = await rpc(await oauthClient(), 'events/subscribe', subscribeParams());
+    const { webhook_id: webhookId } = await rowByKey(id);
+    await setMcpEventsEnabled(harness().tenant, false, null);
+    await webhookModel.update(webhookId, harness().tenant, { isActive: true });
+
+    for (let i = 0; i < 4; i += 1) await emitCreated();
+    expect(state.jobs).toHaveLength(1);
+    expect(events()).toEqual([]);
+    const log = await scoped().table('webhook_deliveries').where({ webhook_id: webhookId });
+    expect(log.map((row) => [row.status, row.error_message])).toEqual(Array(4).fill(['skipped_access', 'events_disabled']));
+    expect((await rowByKey(id)).is_active).toBe(true);
+
     await setMcpEventsEnabled(harness().tenant, true, null);
-    expect((await scoped().table('tenant_settings').first('settings')).settings)
-      .toEqual({ billing: { a: 1 }, mcp: { b: 2, events: { enabled: true } } });
+    await emitCreated();
+    expect(events()).toHaveLength(1);
+  });
+
+  it('keeps the other settings of the workspace', async () => {
+    const stored = JSON.stringify({ billing: { a: 1 }, mcp: { b: 2 } });
+    // Second form: the object stored as a JSON string.
+    for (const settings of [stored, JSON.stringify(stored)]) {
+      await scoped().table('tenant_settings').update({ settings });
+      await setMcpEventsEnabled(harness().tenant, true, null);
+      expect((await scoped().table('tenant_settings').first('settings')).settings)
+        .toEqual({ billing: { a: 1 }, mcp: { b: 2, events: { enabled: true } } });
+    }
   });
 });
 
@@ -530,6 +552,40 @@ it('keeps a manual pause on renewal and lifts the one after failed deliveries', 
   await webhookModel.update(webhookId, harness().tenant, { isActive: true });
   await scoped().table('webhooks').where({ webhook_id: webhookId }).update({ is_active: false, auto_disabled_at: new Date() });
   expect(await status()).toEqual({ active: true });
+});
+
+it.each([
+  ['a renewal', (client: Client, params: unknown) => rpc(client, 'events/subscribe', params)],
+  ['a person', (_client: Client, _params: unknown, webhookId: string) =>
+    webhookModel.update(webhookId, harness().tenant, { isActive: true })],
+])('gives a row resumed by %s another day of failures before the next automatic pause', async (_label, resume) => {
+  const client = await oauthClient();
+  const params = subscribeParams();
+  const { result: { id } } = await rpc(client, 'events/subscribe', params);
+  const { webhook_id: webhookId } = await rowByKey(id);
+  state.send.mockResolvedValue(respond(503));
+  const age = (hours: number) => scoped().table('webhook_deliveries').where({ webhook_id: webhookId })
+    .update({ attempted_at: new Date(Date.now() - hours * 3_600_000) });
+
+  await emitCreated();
+  await age(30);
+  await emitCreated();
+  expect(await rowByKey(id)).toMatchObject({ is_active: false, auto_disabled_at: expect.any(Date) });
+
+  await resume(client, params, webhookId);
+  await emitCreated();
+  expect(await rowByKey(id)).toMatchObject({ is_active: true, auto_disabled_at: null });
+
+  // An endpoint that stays broken is paused again, and a renewal of an active row does not put that off.
+  await scoped().table('webhooks').where({ webhook_id: webhookId }).update({
+    subscription_meta: harness().db.raw('subscription_meta || ?::jsonb', [
+      JSON.stringify({ failures_counted_from: new Date(Date.now() - 26 * 3_600_000).toISOString() }),
+    ]),
+  });
+  await age(25);
+  await rpc(client, 'events/subscribe', params);
+  await emitCreated();
+  expect((await rowByKey(id)).is_active).toBe(false);
 });
 
 it('challenges again after a day', async () => {
