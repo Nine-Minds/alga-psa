@@ -259,6 +259,27 @@ describe('mappingValidator', () => {
         expect(result[0].code).toBe('EMPTY_LITERAL_VALUE');
       });
 
+      it('reports a yes/no left blank, which the action would refuse on every run', () => {
+        const result = validateInputMappingSchema({ conditions: { has_failed_patches: '' } }, conditionsSchema, baseOptions);
+
+        expect(result).toHaveLength(1);
+        expect(result[0].code).toBe('EMPTY_LITERAL_VALUE');
+        expect(result[0].message).toContain('inputMapping.conditions.has_failed_patches');
+      });
+
+      it('reports a yes/no or number saved as text', () => {
+        const result = validateInputMappingSchema(
+          { conditions: { has_failed_patches: 'false', pending_patches_at_least: '5' } },
+          conditionsSchema,
+          baseOptions
+        );
+
+        expect(result.map((error) => error.code)).toEqual(['LITERAL_TYPE_MISMATCH', 'LITERAL_TYPE_MISMATCH']);
+        const messages = result.map((error) => error.message).join('\n');
+        expect(messages).toContain('has_failed_patches" is the text "false", but this input takes yes or no');
+        expect(messages).toContain('pending_patches_at_least" is the text "5", but this input takes a number');
+      });
+
       it('reports a number cleared below its allowed range, naming the range', () => {
         const result = validateInputMappingSchema(
           { conditions: { pending_patches_at_least: 0 } },

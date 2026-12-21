@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { tenantDb } from '@alga-psa/db';
-import { dateOnlySchema, withWorkflowExplicitChoice, withWorkflowNotFoundPolicy, withWorkflowPicker } from '@alga-psa/event-schemas';
+import { WORKFLOW_CUSTOMER_NOTIFY_LABELS, WORKFLOW_TEAM_NOTIFY_LABELS, dateOnlySchema, withWorkflowExplicitChoice, withWorkflowNotFoundPolicy, withWorkflowPicker } from '@alga-psa/event-schemas';
 import {
   createAssetReadContext, isAssetActionAllowed, type AssetAuthorizationAction,
 } from '@alga-psa/authorization/assetReadAuthorization';
@@ -170,12 +170,17 @@ export function registerAssetMaintenanceActions(): void {
       use_client_default_contact: z.boolean().default(false)
         .describe("Use the asset client's default contact when no contact is set (skipped when the client has none)"),
       notify: z.object({
-        internal: z.boolean().default(true)
-          .describe('Notify the assignee or dispatch team (in-app and email) that the ticket was created'),
+        internal: withWorkflowExplicitChoice(
+          z.boolean().default(true),
+          'Notify the assignee or dispatch team (in-app and email) that the ticket was created',
+          'Should your team be told this ticket was created?',
+          WORKFLOW_TEAM_NOTIFY_LABELS
+        ),
         contact: withWorkflowExplicitChoice(
           z.boolean().default(false),
           'Email and notify the customer that the ticket was created',
-          'Should the customer be told this ticket was created?'
+          'Should the customer be told this ticket was created?',
+          WORKFLOW_CUSTOMER_NOTIFY_LABELS
         ),
       }).optional().describe('Who is notified that this ticket was created. Absent, the customer is not notified and internal notifications are sent.'),
     }),

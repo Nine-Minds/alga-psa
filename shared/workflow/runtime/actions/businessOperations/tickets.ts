@@ -38,6 +38,8 @@ import { getCurrentTicketAdditionalUserIds } from './userRecipients';
 import { assertHumanWorkAssignee } from '../../../../lib/humanWork/assertHumanWorkAssignee';
 import {
   WORKFLOW_COMMENT_VISIBILITY_LABELS,
+  WORKFLOW_CUSTOMER_NOTIFY_LABELS,
+  WORKFLOW_TEAM_NOTIFY_LABELS,
   withWorkflowExplicitChoice,
   withWorkflowJsonSchemaMetadata,
   withWorkflowPicker,
@@ -540,12 +542,17 @@ export function registerTicketActions(): void {
         visibility: z.enum(['public', 'internal']).optional()
       })).optional().describe('Optional attachments (documents)'),
       notify: z.object({
-        internal: z.boolean().default(true)
-          .describe('Notify the assignee or dispatch team (in-app and email) that the ticket was created'),
+        internal: withWorkflowExplicitChoice(
+          z.boolean().default(true),
+          'Notify the assignee or dispatch team (in-app and email) that the ticket was created',
+          'Should your team be told this ticket was created?',
+          WORKFLOW_TEAM_NOTIFY_LABELS
+        ),
         contact: withWorkflowExplicitChoice(
           z.boolean().default(false),
           'Email and notify the customer that the ticket was created',
-          'Should the customer be told this ticket was created?'
+          'Should the customer be told this ticket was created?',
+          WORKFLOW_CUSTOMER_NOTIFY_LABELS
         ),
       }).optional().describe('Who is notified that this ticket was created. SLA, search, webhooks and event-triggered workflows always run.'),
       idempotency_key: z.string().optional().describe('Optional external idempotency key')

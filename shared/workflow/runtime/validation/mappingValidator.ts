@@ -231,11 +231,21 @@ function placeholderLiteralError(
   options: MappingValidationOptions
 ): PublishError | null {
   const base = { severity: 'error' as const, stepPath: options.stepPath, stepId: options.stepId };
+  const rawType = (schema as { type?: unknown }).type;
+  const schemaTypes = (Array.isArray(rawType) ? rawType : [rawType]).filter(
+    (entry): entry is string => typeof entry === 'string'
+  );
+  // Text in a yes/no or number input (a blank, or "false" typed as text) never passes the
+  // action's schema, so it is refused here instead of failing every run.
+  const textRefusedByType = schemaTypes.length > 0
+    && !schemaTypes.includes('string')
+    && schemaTypes.some((entry) => entry === 'boolean' || entry === 'number' || entry === 'integer');
 
   if (typeof value === 'string' && value.trim() === '') {
     const minLength = (schema as { minLength?: unknown }).minLength;
     const choices = (schema as { enum?: unknown[] }).enum;
-    const blankRefused = (typeof minLength === 'number' && minLength > 0)
+    const blankRefused = textRefusedByType
+      || (typeof minLength === 'number' && minLength > 0)
       || (Array.isArray(choices) && choices.length > 0 && !choices.includes(value));
     return blankRefused
       ? {
@@ -244,6 +254,15 @@ function placeholderLiteralError(
           message: `"${path}" is set but empty. Enter a value, or remove it to leave the input unset.`
         }
       : null;
+  }
+
+  if (typeof value === 'string' && textRefusedByType) {
+    const expected = schemaTypes.includes('boolean') ? 'yes or no (true or false)' : 'a number';
+    return {
+      ...base,
+      code: 'LITERAL_TYPE_MISMATCH',
+      message: `"${path}" is the text "${value}", but this input takes ${expected}. Choose the value again in the designer.`
+    };
   }
 
   if (typeof value === 'number' && Number.isFinite(value)) {
