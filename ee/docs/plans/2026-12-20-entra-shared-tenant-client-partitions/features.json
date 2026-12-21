@@ -37,7 +37,7 @@
     "prdRefs": [
       "4. Mapping model and configuration"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F006",
@@ -45,7 +45,7 @@
     "prdRefs": [
       "4. Mapping model and configuration"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F007",
@@ -53,7 +53,7 @@
     "prdRefs": [
       "4. Mapping model and configuration"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",
@@ -349,7 +349,7 @@
     "prdRefs": [
       "8. Delivery order, risks and rollout"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F045",
@@ -357,7 +357,7 @@
     "prdRefs": [
       "8. Delivery order, risks and rollout"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F046",

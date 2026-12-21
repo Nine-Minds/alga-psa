@@ -9,6 +9,74 @@ vi.mock('@/lib/db', () => ({
   runWithTenant: runWithTenantMock,
 }));
 
+function buildTrxMock(options: {
+  managedTenant: Record<string, unknown> | null;
+  activeMappings: Array<Record<string, unknown>>;
+  existingClientIds: string[];
+  deactivateUpdateMock?: ReturnType<typeof vi.fn>;
+  mappingInsertMock?: ReturnType<typeof vi.fn>;
+  clientsUpdateMock?: ReturnType<typeof vi.fn>;
+}) {
+  const managedTenantFirstMock = vi.fn(async () => options.managedTenant);
+  const activeMappingsSelectMock = vi.fn(async () => options.activeMappings);
+  const deactivateUpdateMock = options.deactivateUpdateMock ?? vi.fn(async () => 1);
+  const mappingInsertMock = options.mappingInsertMock ?? vi.fn(async () => [1]);
+  const clientsUpdateMock = options.clientsUpdateMock ?? vi.fn(async () => 1);
+  const clientsSelectMock = vi.fn(async () =>
+    options.existingClientIds.map((client_id) => ({ client_id }))
+  );
+
+  const trxMock = vi.fn((table: string) => {
+    if (table === 'entra_managed_tenants') {
+      const chain = {
+        forUpdate: vi.fn(),
+        first: managedTenantFirstMock,
+      };
+      chain.forUpdate.mockReturnValue(chain);
+      return withTenantScope({
+        where: vi.fn(() => chain),
+      });
+    }
+
+    if (table === 'entra_client_tenant_mappings') {
+      const chain = {
+        select: activeMappingsSelectMock,
+        update: deactivateUpdateMock,
+      };
+      return withTenantScope({
+        where: vi.fn(() => chain),
+        whereIn: vi.fn(() => chain),
+        insert: mappingInsertMock,
+      });
+    }
+
+    if (table === 'clients') {
+      const chain = {
+        update: clientsUpdateMock,
+        select: clientsSelectMock,
+      };
+      return withTenantScope({
+        where: vi.fn(() => chain),
+        whereIn: vi.fn(() => chain),
+      });
+    }
+
+    throw new Error(`Unexpected table ${table}`);
+  });
+
+  const knexMock = {
+    fn: { now: vi.fn(() => 'db-now') },
+    transaction: vi.fn(async (cb: (trx: typeof trxMock) => Promise<void>) => cb(trxMock)),
+  };
+
+  return {
+    knexMock,
+    deactivateUpdateMock,
+    mappingInsertMock,
+    clientsUpdateMock,
+  };
+}
+
 describe('confirmEntraMappings client linkage updates', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -18,52 +86,15 @@ describe('confirmEntraMappings client linkage updates', () => {
   });
 
   it('T063: confirm mappings updates mapped client rows with Entra tenant and primary domain', async () => {
-    const managedTenantFirstMock = vi.fn(async () => ({
-      entra_tenant_id: 'entra-tenant-63',
-      primary_domain: 'client63.example.com',
-    }));
-    const activeMappingFirstMock = vi.fn(async () => null);
-    const deactivateUpdateMock = vi.fn(async () => 1);
-    const mappingInsertMock = vi.fn(async () => [1]);
-    const clientsUpdateMock = vi.fn(async () => 1);
-
-    const trxMock = vi.fn((table: string) => {
-      if (table === 'entra_managed_tenants') {
-        const chain = {
-          first: managedTenantFirstMock,
-        };
-        return withTenantScope({
-          where: vi.fn(() => chain),
-        });
-      }
-
-      if (table === 'entra_client_tenant_mappings') {
-        const chain = {
-          first: activeMappingFirstMock,
-          update: deactivateUpdateMock,
-        };
-        return withTenantScope({
-          where: vi.fn(() => chain),
-          insert: mappingInsertMock,
-        });
-      }
-
-      if (table === 'clients') {
-        const chain = {
-          update: clientsUpdateMock,
-        };
-        return withTenantScope({
-          where: vi.fn(() => chain),
-        });
-      }
-
-      throw new Error(`Unexpected table ${table}`);
+    const { knexMock, mappingInsertMock, clientsUpdateMock } = buildTrxMock({
+      managedTenant: {
+        managed_tenant_id: 'managed-63',
+        entra_tenant_id: 'entra-tenant-63',
+        primary_domain: 'client63.example.com',
+      },
+      activeMappings: [],
+      existingClientIds: ['client-63'],
     });
-
-    const knexMock = {
-      fn: { now: vi.fn(() => 'db-now') },
-      transaction: vi.fn(async (cb: (trx: typeof trxMock) => Promise<void>) => cb(trxMock)),
-    };
     createTenantKnexMock.mockResolvedValue({ knex: knexMock });
 
     const { confirmEntraMappings } = await import(
@@ -85,7 +116,7 @@ describe('confirmEntraMappings client linkage updates', () => {
       ],
     });
 
-    expect(result).toEqual({ confirmedMappings: 1 });
+    expect(result).toMatchObject({ confirmedMappings: 1 });
 
     expect(clientsUpdateMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -98,6 +129,7 @@ describe('confirmEntraMappings client linkage updates', () => {
         managed_tenant_id: 'managed-63',
         client_id: 'client-63',
         mapping_state: 'mapped',
+        revision: 1,
         client_portal_entra_provisioning_mode: 'workflow_managed',
         client_portal_entitlement_group_id: 'group-63',
         client_portal_entitlement_membership_mode: 'transitive',
@@ -109,61 +141,28 @@ describe('confirmEntraMappings client linkage updates', () => {
   });
 
   it('T064: remap deactivates prior active mapping and keeps a single active mapped row', async () => {
-    const managedTenantFirstMock = vi.fn(async () => ({
-      entra_tenant_id: 'entra-tenant-64',
-      primary_domain: 'client64.example.com',
-    }));
-    const activeMappingFirstMock = vi.fn(async () => ({
-      mapping_id: 'mapping-old-64',
-      client_id: 'client-old-64',
-      mapping_state: 'mapped',
-      client_portal_entra_provisioning_mode: 'workflow_managed',
-      client_portal_entitlement_group_id: 'group-64',
-      client_portal_entitlement_membership_mode: 'transitive',
-      client_portal_default_role_name: 'Finance',
-      client_portal_workflow_target: 'workflow-64',
-      client_portal_workflow_config: { strategy: 'approval' },
-    }));
-    const deactivateUpdateMock = vi.fn(async () => 1);
-    const mappingInsertMock = vi.fn(async () => [1]);
-
-    const trxMock = vi.fn((table: string) => {
-      if (table === 'entra_managed_tenants') {
-        const chain = {
-          first: managedTenantFirstMock,
-        };
-        return withTenantScope({
-          where: vi.fn(() => chain),
-        });
-      }
-
-      if (table === 'entra_client_tenant_mappings') {
-        const chain = {
-          first: activeMappingFirstMock,
-          update: deactivateUpdateMock,
-        };
-        return withTenantScope({
-          where: vi.fn(() => chain),
-          insert: mappingInsertMock,
-        });
-      }
-
-      if (table === 'clients') {
-        const chain = {
-          update: vi.fn(async () => 1),
-        };
-        return withTenantScope({
-          where: vi.fn(() => chain),
-        });
-      }
-
-      throw new Error(`Unexpected table ${table}`);
+    const { knexMock, deactivateUpdateMock, mappingInsertMock } = buildTrxMock({
+      managedTenant: {
+        managed_tenant_id: 'managed-64',
+        entra_tenant_id: 'entra-tenant-64',
+        primary_domain: 'client64.example.com',
+      },
+      activeMappings: [
+        {
+          mapping_id: 'mapping-old-64',
+          client_id: 'client-old-64',
+          mapping_state: 'mapped',
+          revision: 1,
+          client_portal_entra_provisioning_mode: 'workflow_managed',
+          client_portal_entitlement_group_id: 'group-64',
+          client_portal_entitlement_membership_mode: 'transitive',
+          client_portal_default_role_name: 'Finance',
+          client_portal_workflow_target: 'workflow-64',
+          client_portal_workflow_config: { strategy: 'approval' },
+        },
+      ],
+      existingClientIds: ['client-new-64'],
     });
-
-    const knexMock = {
-      fn: { now: vi.fn(() => 'db-now') },
-      transaction: vi.fn(async (cb: (trx: typeof trxMock) => Promise<void>) => cb(trxMock)),
-    };
     createTenantKnexMock.mockResolvedValue({ knex: knexMock });
 
     const { confirmEntraMappings } = await import(
@@ -181,7 +180,7 @@ describe('confirmEntraMappings client linkage updates', () => {
       ],
     });
 
-    expect(result).toEqual({ confirmedMappings: 1 });
+    expect(result).toMatchObject({ confirmedMappings: 1 });
     expect(deactivateUpdateMock).toHaveBeenCalledWith(
       expect.objectContaining({
         is_active: false,
@@ -193,6 +192,7 @@ describe('confirmEntraMappings client linkage updates', () => {
         managed_tenant_id: 'managed-64',
         client_id: 'client-new-64',
         mapping_state: 'mapped',
+        revision: 2,
         client_portal_entra_provisioning_mode: 'workflow_managed',
         client_portal_entitlement_group_id: 'group-64',
         client_portal_default_role_name: 'Finance',
@@ -204,47 +204,15 @@ describe('confirmEntraMappings client linkage updates', () => {
   });
 
   it('T065/T030: defaults per-mapping provisioning mode to inherit when confirm payload omits mode', async () => {
-    const managedTenantFirstMock = vi.fn(async () => ({
-      entra_tenant_id: 'entra-tenant-65',
-      primary_domain: 'client65.example.com',
-    }));
-    const activeMappingFirstMock = vi.fn(async () => null);
-    const deactivateUpdateMock = vi.fn(async () => 1);
-    const mappingInsertMock = vi.fn(async () => [1]);
-
-    const trxMock = vi.fn((table: string) => {
-      if (table === 'entra_managed_tenants') {
-        const chain = { first: managedTenantFirstMock };
-        return withTenantScope({ where: vi.fn(() => chain) });
-      }
-
-      if (table === 'entra_client_tenant_mappings') {
-        const chain = {
-          first: activeMappingFirstMock,
-          update: deactivateUpdateMock,
-        };
-        return withTenantScope({
-          where: vi.fn(() => chain),
-          insert: mappingInsertMock,
-        });
-      }
-
-      if (table === 'clients') {
-        const chain = {
-          update: vi.fn(async () => 1),
-        };
-        return withTenantScope({
-          where: vi.fn(() => chain),
-        });
-      }
-
-      throw new Error(`Unexpected table ${table}`);
+    const { knexMock, mappingInsertMock } = buildTrxMock({
+      managedTenant: {
+        managed_tenant_id: 'managed-65',
+        entra_tenant_id: 'entra-tenant-65',
+        primary_domain: 'client65.example.com',
+      },
+      activeMappings: [],
+      existingClientIds: ['client-65'],
     });
-
-    const knexMock = {
-      fn: { now: vi.fn(() => 'db-now') },
-      transaction: vi.fn(async (cb: (trx: typeof trxMock) => Promise<void>) => cb(trxMock)),
-    };
     createTenantKnexMock.mockResolvedValue({ knex: knexMock });
 
     const { confirmEntraMappings } = await import(
@@ -272,41 +240,16 @@ describe('confirmEntraMappings client linkage updates', () => {
   });
 
   it('preserves an explicit per-client disabled provisioning override', async () => {
-    const managedTenantFirstMock = vi.fn(async () => ({
-      entra_tenant_id: 'entra-tenant-disabled',
-      primary_domain: 'disabled.example.com',
-    }));
-    const activeMappingFirstMock = vi.fn(async () => null);
-    const mappingInsertMock = vi.fn(async () => [1]);
-
-    const trxMock = vi.fn((table: string) => {
-      if (table === 'entra_managed_tenants') {
-        return withTenantScope({ where: vi.fn(() => ({ first: managedTenantFirstMock })) });
-      }
-
-      if (table === 'entra_client_tenant_mappings') {
-        return withTenantScope({
-          where: vi.fn(() => ({
-            first: activeMappingFirstMock,
-            update: vi.fn(async () => 1),
-          })),
-          insert: mappingInsertMock,
-        });
-      }
-
-      if (table === 'clients') {
-        return withTenantScope({ where: vi.fn(() => ({ update: vi.fn(async () => 1) })) });
-      }
-
-      throw new Error(`Unexpected table ${table}`);
-    });
-
-    createTenantKnexMock.mockResolvedValue({
-      knex: {
-        fn: { now: vi.fn(() => 'db-now') },
-        transaction: vi.fn(async (cb: (trx: typeof trxMock) => Promise<void>) => cb(trxMock)),
+    const { knexMock, mappingInsertMock } = buildTrxMock({
+      managedTenant: {
+        managed_tenant_id: 'managed-disabled',
+        entra_tenant_id: 'entra-tenant-disabled',
+        primary_domain: 'disabled.example.com',
       },
+      activeMappings: [],
+      existingClientIds: ['client-disabled'],
     });
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock });
 
     const { confirmEntraMappings } = await import(
       '@ee/lib/integrations/entra/mapping/confirmMappingsService'

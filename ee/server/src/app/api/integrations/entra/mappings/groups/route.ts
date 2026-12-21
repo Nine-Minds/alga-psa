@@ -1,9 +1,9 @@
 import { badRequest, dynamic, ok, runtime } from '../../_responses';
 import { requireEntraAccess } from '../../_guards';
-import { createTenantKnex, runWithTenant } from '@enterprise/lib/db';
+import { createTenantKnex, runWithTenant } from '@ee/lib/db';
 import { tenantDb } from '@alga-psa/db';
-import { getActiveEntraPartnerConnection } from '@enterprise/lib/integrations/entra/connectionRepository';
-import { getEntraProviderAdapter } from '@enterprise/lib/integrations/entra/providers';
+import { getActiveEntraPartnerConnection } from '@ee/lib/integrations/entra/connectionRepository';
+import { getEntraProviderAdapter } from '@ee/lib/integrations/entra/providers';
 
 export { dynamic, runtime };
 
@@ -18,6 +18,11 @@ export async function GET(request: Request): Promise<Response> {
   if (!managedTenantId) {
     return badRequest('managedTenantId is required.');
   }
+
+  const scopeParam = String(searchParams.get('scope') || '').trim().toLowerCase();
+  const includeMicrosoft365 =
+    scopeParam === 'partition' ||
+    String(searchParams.get('includeMicrosoft365') || '').trim().toLowerCase() === 'true';
 
   const managedTenant = await runWithTenant(accessGate.tenantId, async () => {
     const { knex } = await createTenantKnex();
@@ -36,9 +41,29 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const provider = getEntraProviderAdapter(activeConnection.connection_type);
+  const entraTenantId = String(managedTenant.entra_tenant_id);
+
+  if (includeMicrosoft365 && provider.listDirectoryGroupsForTenant) {
+    const groups = await provider.listDirectoryGroupsForTenant({
+      tenant: accessGate.tenantId,
+      managedTenantId: entraTenantId,
+    });
+
+    return ok({
+      groups: groups
+        .map((group) => ({
+          id: group.id,
+          displayName: group.displayName || null,
+          kind: group.kind,
+          securityEnabled: group.securityEnabled,
+        }))
+        .sort((a, b) => (a.displayName || a.id).localeCompare(b.displayName || b.id)),
+    });
+  }
+
   const groups = await provider.listSecurityGroupsForTenant({
     tenant: accessGate.tenantId,
-    managedTenantId: String(managedTenant.entra_tenant_id),
+    managedTenantId: entraTenantId,
   });
 
   return ok({

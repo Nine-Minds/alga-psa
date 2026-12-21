@@ -14,6 +14,10 @@ export {
 } from './entraRowMappers';
 
 export { ENTRA_MAPPING_PARTITION_CRITERIA_VERSION } from '../../../interfaces/entra.interfaces';
+export {
+  ENTRA_SHARED_DIRECTORY_WRITES_ENABLED,
+  isEntraSharedDirectoryWritesEnabled,
+} from './mapping/sharedDirectoryCapability';
 export type {
   EntraClientTenantMappingRow,
   EntraMappingPartitionCriteria,
