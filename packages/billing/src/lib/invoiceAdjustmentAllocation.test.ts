@@ -132,6 +132,75 @@ describe('invoice adjustment allocation', () => {
     ]);
   });
 
+  it.each([
+    {
+      taxes: [{ taxId: 'state', amount: 1 }],
+      firstAmounts: [[50, 49, [1]], [50, 50, [0]]],
+      secondAmounts: [[50, 50, [0]], [50, 49, [1]]],
+    },
+    {
+      taxes: [{ taxId: 'state', amount: 1 }, { taxId: 'local', amount: 1 }],
+      firstAmounts: [[50, 49, [1, 0]], [50, 49, [0, 1]]],
+      secondAmounts: [[50, 49, [0, 1]], [50, 49, [1, 0]]],
+    },
+  ])('coordinates cross-line rounding for $taxes', ({ taxes, firstAmounts, secondAmounts }) => {
+    const revenue = 100 - taxes.length;
+    const originals = ['a', 'b'].map(lineId => source(lineId, {
+      quantity: '2', gross: 100, revenue, taxTreatment: 'taxable', taxes,
+    }));
+    const selections = originals.map(({ lineId }) => ({ lineId, kind: 'quantity', quantity: '1' } as const));
+    const input = refund(originals, 100, {
+      mode: 'split', cash: 60, futureCredit: 40,
+      selection: { kind: 'lines', lines: selections },
+    });
+    const first = allocated(input);
+    expect(first.lines.map(line => [line.gross, line.revenue, line.taxes.map(tax => tax.amount)])).toEqual(firstAmounts);
+    expect(allocated({
+      ...input, lines: [...originals].reverse(),
+      selection: { kind: 'lines', lines: [...selections].reverse() },
+    })).toEqual(first);
+
+    const second = allocated({ ...input, priorCorrections: first.lines });
+    expect(second.lines.map(line => [line.gross, line.revenue, line.taxes.map(tax => tax.amount)])).toEqual(secondAmounts);
+    expect(allocateInvoiceAdjustment({ ...input, priorCorrections: [...first.lines, ...second.lines] }))
+      .toMatchObject({ kind: 'invalid', code: 'selection' });
+  });
+
+  it('moves a tax cent to another line when two component targets need the same line', () => {
+    const originals = [
+      source('a', { quantity: '2', gross: 100, revenue: 98, taxTreatment: 'taxable',
+        taxes: [{ taxId: 'local', amount: 1 }, { taxId: 'state', amount: 1 }] }),
+      source('b', { quantity: '2', gross: 100, revenue: 99, taxTreatment: 'taxable',
+        taxes: [{ taxId: 'local', amount: 1 }] }),
+      source('c', { quantity: '2', gross: 1, revenue: 1 }),
+      source('d', { quantity: '2', gross: 1, revenue: 0, taxTreatment: 'taxable',
+        taxes: [{ taxId: 'state', amount: 1 }] }),
+    ];
+    const { lines } = allocated(refund(originals, 101, {
+      selection: { kind: 'lines', lines: originals.map(({ lineId }) => ({ lineId, kind: 'quantity', quantity: '1' })) },
+    }));
+    expect(lines).toMatchObject([
+      { lineId: 'a', gross: 50, revenue: 49, taxes: [{ taxId: 'local', amount: 0 }, { taxId: 'state', amount: 1 }] },
+      { lineId: 'b', gross: 50, revenue: 49, taxes: [{ taxId: 'local', amount: 1 }] },
+      { lineId: 'c', gross: 1, revenue: 1, taxes: [] },
+      { lineId: 'd', gross: 0, revenue: 0, taxes: [{ taxId: 'state', amount: 0 }] },
+    ]);
+  });
+
+  it('honors fixed line gross when an aggregate target cannot fit', () => {
+    const originals = [
+      source('a', { quantity: '2', gross: 1, revenue: 0, taxTreatment: 'taxable', taxes: [{ taxId: 'state', amount: 1 }] }),
+      source('b', { quantity: '2', gross: 1, revenue: 1 }),
+    ];
+    const { lines } = allocated(refund(originals, 1, {
+      selection: { kind: 'lines', lines: originals.map(({ lineId }) => ({ lineId, kind: 'quantity', quantity: '1' })) },
+    }));
+    expect(lines).toMatchObject([
+      { lineId: 'a', gross: 1, revenue: 0, taxes: [{ taxId: 'state', amount: 1 }] },
+      { lineId: 'b', gross: 0, revenue: 0, taxes: [] },
+    ]);
+  });
+
   it('compares unequal quantity denominators at six-decimal invoice precision', () => {
     const originals = [
       source('a', { quantity: '0.000003', gross: 2, revenue: 2 }),

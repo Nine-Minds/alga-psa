@@ -195,6 +195,19 @@ function gcd(a: bigint, b: bigint): bigint {
   return a;
 }
 
+function addFractions(a: Fraction, b: Fraction): Fraction {
+  const divisor = gcd(a.denominator, b.denominator);
+  return {
+    numerator: a.numerator * (b.denominator / divisor) + b.numerator * (a.denominator / divisor),
+    denominator: a.denominator * (b.denominator / divisor),
+  };
+}
+
+function compareRemainders(a: Fraction, b: Fraction): number {
+  const difference = b.numerator * a.denominator - a.numerator * b.denominator;
+  return difference > 0n ? 1 : difference < 0n ? -1 : 0;
+}
+
 /**
  * With no explicit target, round the exact sum half up. All explicit targets
  * are a floor or ceiling of that sum. Input order breaks equal remainders.
@@ -207,14 +220,7 @@ function roundShares(shares: readonly Fraction[], target?: bigint): bigint[] {
 
   let leftover: bigint;
   if (target === undefined) {
-    let numerator = 0n;
-    let denominator = 1n;
-    for (const remainder of remainders) {
-      const divisor = gcd(denominator, remainder.denominator);
-      const factor = remainder.denominator / divisor;
-      numerator = numerator * factor + remainder.numerator * (denominator / divisor);
-      denominator *= factor;
-    }
+    const { numerator, denominator } = remainders.reduce(addFractions, { numerator: 0n, denominator: 1n });
     leftover = (2n * numerator + denominator) / (2n * denominator);
   } else {
     leftover = target - sum(floors);
@@ -223,10 +229,7 @@ function roundShares(shares: readonly Fraction[], target?: bigint): bigint[] {
     throw new Error('Rounding target is outside the sum of share floors and ceilings.');
   }
 
-  remainders.sort((a, b) => {
-    const difference = b.numerator * a.denominator - a.numerator * b.denominator;
-    return difference > 0n ? 1 : difference < 0n ? -1 : a.index - b.index;
-  });
+  remainders.sort((a, b) => compareRemainders(a, b) || a.index - b.index);
   for (const { index } of remainders.slice(0, Number(leftover))) floors[index] += 1n;
   return floors;
 }
@@ -427,12 +430,117 @@ function resolveMappings(shares: readonly LineShare[], mapping?: CustomAdjustmen
   return { issues, byLine };
 }
 
+type TaxId = string | null; // The revenue column uses null.
+
+interface ComponentRemainder extends Fraction {
+  taxId: TaxId;
+  lineIndex: number;
+  componentIndex: number;
+}
+
+interface LineRounding {
+  floors: bigint[];
+  room: number;
+  remainders: ComponentRemainder[];
+  roundedUp: Set<ComponentRemainder>;
+}
+
+/**
+ * Find room for one minor unit of the requested component. A full line can swap an
+ * existing award to another line through an alternating path. Breadth-first
+ * search prefers direct awards and only relocates units when needed.
+ */
+function awardComponentUnit(
+  taxId: TaxId, columns: ReadonlyMap<TaxId, ComponentRemainder[]>, rows: readonly LineRounding[],
+): boolean {
+  const queue = [taxId];
+  const visited = new Set(queue);
+  const swaps = new Map<TaxId, { add: ComponentRemainder; remove: ComponentRemainder }>();
+  for (let index = 0; index < queue.length; index++) {
+    for (const cell of columns.get(queue[index]) ?? []) {
+      const row = rows[cell.lineIndex];
+      if (row.roundedUp.has(cell)) continue;
+      if (row.roundedUp.size < row.room) {
+        row.roundedUp.add(cell);
+        let swap = swaps.get(cell.taxId);
+        while (swap) {
+          const moved = rows[swap.remove.lineIndex].roundedUp;
+          moved.delete(swap.remove);
+          moved.add(swap.add);
+          swap = swaps.get(swap.add.taxId);
+        }
+        return true;
+      }
+      for (const awarded of row.roundedUp) {
+        if (visited.has(awarded.taxId)) continue;
+        visited.add(awarded.taxId);
+        swaps.set(awarded.taxId, { add: cell, remove: awarded });
+        queue.push(awarded.taxId);
+      }
+    }
+  }
+  return false;
+}
+
+function roundLineComponents(shares: readonly LineShare[]): bigint[][] {
+  const columns = new Map<TaxId, ComponentRemainder[]>();
+  const rows: LineRounding[] = shares.map(({ line, fraction, gross }, lineIndex) => {
+    const remainders: ComponentRemainder[] = [];
+    const floors = line.components.map((amount, componentIndex) => {
+      const { numerator, denominator } = prorate(amount, fraction.numerator, fraction.denominator);
+      const remainder = numerator % denominator;
+      if (remainder > 0n) {
+        const taxId = componentIndex === 0 ? null : line.source.taxes[componentIndex - 1].taxId;
+        const cell = { taxId, lineIndex, componentIndex, numerator: remainder, denominator };
+        const column = columns.get(taxId) ?? [];
+        column.push(cell);
+        columns.set(taxId, column);
+        remainders.push(cell);
+      }
+      return numerator / denominator;
+    });
+    return { floors, room: Number(gross - sum(floors)), remainders, roundedUp: new Set() };
+  });
+  const totalRoom = rows.reduce((total, row) => total + row.room, 0);
+  if (totalRoom === 0) return rows.map(row => row.floors);
+
+  // Compute largest remainders on the aggregate component quotas. The row
+  // floors have already been assigned, so these quotas cover fractional shares.
+  const orderedColumns = [...columns].sort(([a], [b]) =>
+    a === b ? 0 : a === null ? -1 : b === null ? 1 : compareId(a, b));
+  const targets = roundShares(orderedColumns.map(([, cells]) => cells.reduce(addFractions, {
+    numerator: 0n, denominator: 1n,
+  })), BigInt(totalRoom));
+  for (const column of columns.values()) {
+    // Shares are already in stable source-line order.
+    column.sort((a, b) => compareRemainders(a, b) || a.lineIndex - b.lineIndex);
+  }
+  const targetsByTax = new Map(orderedColumns.map(([id], index) => [id, Number(targets[index])]));
+  // Assign tax targets first so that revenue can use the other lines on ties.
+  const awardOrder = [...targetsByTax.keys()].filter(id => id !== null);
+  for (const id of [...awardOrder, null]) {
+    const count = targetsByTax.get(id) ?? 0;
+    for (let award = 0; award < count; award++) {
+      if (!awardComponentUnit(id, columns, rows)) break;
+    }
+  }
+
+  // Some aggregate targets cannot fit the fixed line gross amounts. Finish
+  // those rows by largest remainder within the unused cells of each line.
+  return rows.map(({ floors, room, remainders, roundedUp }) => {
+    const unfilled = remainders.filter(cell => !roundedUp.has(cell))
+      .sort((a, b) => compareRemainders(a, b) || a.componentIndex - b.componentIndex);
+    const awards = [...roundedUp, ...unfilled.slice(0, room - roundedUp.size)];
+    for (const { componentIndex } of awards) floors[componentIndex] += 1n;
+    return floors;
+  });
+}
+
 function partitionLines(
   shares: readonly LineShare[], gross: bigint, cash: bigint,
   mapping?: { itemId: string; byLine: ReadonlyMap<string, ResolvedLineMapping> },
 ): AllocatedAdjustmentLine[] {
-  const amounts = shares.map(({ line, fraction, gross: lineGross }) =>
-    roundShares(line.components.map(amount => prorate(amount, fraction.numerator, fraction.denominator)), lineGross));
+  const amounts = roundLineComponents(shares);
   const cashComponents = roundShares(amounts.flat().map(amount => prorate(amount, cash, gross)), cash);
   let offset = 0;
   const cashByLine = amounts.map(components => {
@@ -491,9 +599,11 @@ function partitionLines(
  * the remaining quantity. A quantity selection can round up to the last
  * penny while still preserving the exact selected quantity.
  *
- * Allocations use exact largest remainders in line ID order. Within a line,
- * revenue precedes tax IDs. Cash takes its share of the allocated components
- * in that order and credit takes their complements. Each line's discount
+ * Component rounding uses aggregate largest remainders by original tax ID
+ * and revenue. Equal shares use line ID order. The rounded line gross takes
+ * precedence if the aggregate component targets cannot fit. Cash takes its
+ * share of the rounded components in line ID order, with revenue before tax
+ * IDs within a line. Credit takes their complements. Each line's discount
  * follows its cash gross share. Zero-gross lines use the request's cash share.
  *
  * Persist the returned lines as prior corrections once applied. Repayment
