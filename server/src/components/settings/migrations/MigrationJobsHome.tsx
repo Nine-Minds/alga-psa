@@ -40,6 +40,7 @@ import {
 import MigrationConnectForm, { connectionDefaults, type ConnectionValues } from './MigrationConnectForm';
 import MigrationConnectionsCard from './MigrationConnectionsCard';
 import {
+  AMP_DOCS_URL,
   formatMigrationTimestamp,
   isMigrationStateTransient,
   MIGRATION_SOURCE_PICKER,
@@ -88,8 +89,6 @@ const SOURCE_UPLOAD: Partial<Record<MigrationSourceType, { accept: string; instr
     accountHelp: 'importExport.migration.haloPsa.accountHelp',
   },
 };
-
-const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
 
 interface MigrationJobsHomeProps {
   onSelectJob: (migrationJobId: string) => void;

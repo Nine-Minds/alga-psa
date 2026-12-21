@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import { AMP_CONTENT_COLUMNS, ampContentUri, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { rewriteAmpContent } from '@alga-psa/migration-sdk';
 
@@ -7,8 +8,9 @@ const DOCUMENT = new RegExp(`^/api/documents/(${UUID})/(download|thumbnail|previ
 const CONVERSATION = new RegExp(`^/api/(?:co-management/attachments|client-portal/conversation-attachments)/(${UUID})([?#].*)?$`, 'i');
 
 /** Convert semantic local links, never prose UUIDs or external lookalike URLs. Source request
- * queries can contain ephemeral authorization and are intentionally not an interchange identity. */
-export function canonicalizeAlgaContent(rows: AmpPackageRows): void {
+ * queries can contain ephemeral authorization and are intentionally not an interchange identity.
+ * Every body is parsed, so the host gets a turn between batches. */
+export async function canonicalizeAlgaContent(rows: AmpPackageRows): Promise<void> {
   const files = new Map((rows.files ?? []).map(row => [row.source_record_id.toLowerCase(), row.package_record_id]));
   const documents = new Map((rows.documents ?? []).map(row => [row.source_record_id.toLowerCase(), row.package_record_id]));
   const conversation = new Map((rows.attachments ?? []).filter(row => row.package_record_id.startsWith('conversation-file:')).map(row => [row.package_record_id.slice('conversation-file:'.length).toLowerCase(), row.package_record_id]));
@@ -32,7 +34,9 @@ export function canonicalizeAlgaContent(rows: AmpPackageRows): void {
     return ampContentUri({ entityType: 'exclusions', packageRecordId: exclusion, representation, fragment });
   };
   const entities = rows as Record<string, Record<string, unknown>[]>;
+  let parsed = 0;
   for (const [entity, columns] of Object.entries(AMP_CONTENT_COLUMNS)) for (const row of entities[entity] ?? []) {
+    if (++parsed % 500 === 0) await setImmediate();
     for (const column of columns) if (row[column] != null) row[column] = rewriteAmpContent(row[column], rewrite);
   }
 }

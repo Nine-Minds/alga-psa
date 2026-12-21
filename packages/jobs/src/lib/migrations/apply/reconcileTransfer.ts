@@ -1,0 +1,266 @@
+import { isDeepStrictEqual } from 'node:util';
+import { recurringSchedule, contactInactive, locationTaxRegion, locationBillingDetails, clientBillingDefaults,
+  clientBillingContact, billingProfileReference, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
+import { jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
+import { nativeCreditProvenance } from '../workspaceCredit';
+import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
+import { createHash } from 'node:crypto';
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
+import { readPricing } from '../workspacePricing';
+import { PSA_IMPORT_EXTERNAL_SYSTEM_KEY } from '@alga-psa/types';
+import { carriedSourceNumber, carriedTicketDates } from './carriedHistory';
+import { WORKSPACE_MAPPING } from './workspaceMapping';
+import { stagedRecordBatches } from './stagedRecordBatches';
+import type { ApplierContext } from './context';
+
+const core: Record<string, { table: string; key: string; columns: Record<string, string> }> = {
+  organizations: { table: 'clients', key: 'client_id', columns: {} },
+  locations: { table: 'client_locations', key: 'location_id', columns: { organization_package_record_id: 'client_id' } },
+  contacts: { table: 'contacts', key: 'contact_name_id', columns: { organization_package_record_id: 'client_id' } },
+  tickets: { table: 'tickets', key: 'ticket_id', columns: {
+    board_package_record_id: 'board_id', status_package_record_id: 'status_id', priority_package_record_id: 'priority_id',
+    organization_package_record_id: 'client_id', requester_package_record_id: 'contact_name_id', category_package_record_id: 'category_id',
+    location_package_record_id: 'location_id', assignee_package_record_id: 'assigned_to',
+  } },
+  ticket_comments: { table: 'comments', key: 'comment_id', columns: {
+    ticket_package_record_id: 'ticket_id', thread_package_record_id: 'thread_id', parent_package_record_id: 'parent_comment_id',
+    author_package_record_id: 'contact_id', author_person_package_record_id: 'user_id', author_historical_package_record_id: 'actor_reference_id',
+  } },
+  assets: { table: 'assets', key: 'asset_id', columns: {
+    organization_package_record_id: 'client_id', assignee_package_record_id: 'contact_name_id',
+    location_package_record_id: 'location_id', notes_document_package_record_id: 'notes_document_id',
+  } },
+};
+
+function comparable(value: unknown, kind: string) {
+  if (value == null) return null;
+  if (kind === 'flag') return value === true || value === 1;
+  if (kind === 'timestamp') return (value instanceof Date ? value : new Date(String(value))).getTime();
+  if (kind === 'date') return calendarDateFromSqlDate(value);
+  if (kind === 'number') return Number(value);
+  if (kind === 'money' || kind === 'integer') {
+    if (!Number.isSafeInteger(Number(value))) throw new Error('Inexact financial amount');
+    return BigInt(String(value).replace(/\.0+$/, '')).toString();
+  }
+  return String(value);
+}
+
+/** Compare native rows with the immutable package projection, including on
+ * resume. A skip is only acceptable when this job already owns the identity. */
+export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierContext) {
+  const transfer = context.targetPolicies?.transfer;
+  if (!transfer) throw new Error('Transfer admission required');
+  const own = tenantDb(trx, context.tenant);
+  const job = { migration_job_id: context.migrationJobId };
+  const counts: Record<string, number> = {};
+  const balances = new Map<string, { total: bigint; tax: bigint; credit: bigint; paid: bigint }>();
+  const staged = (entity: string) => own.table('migration_staged_records').where({ ...job, entity_type: entity });
+  const mapped = (entity: string) => own.table('migration_identity_mappings').where({ ...job, entity_type: entity });
+  for (const entity of [...AMP_ENTITY_TABLES, 'attachment_links'] as const) {
+    const expected = transfer.counts[entity] ?? 0;
+    const count = Number((await mapped(entity).count('* as count').first())?.count);
+    if (count !== expected || Number((await staged(entity).count('* as count').first())?.count) !== expected) {
+      throw new Error(`Transfer row count mismatch for ${entity}: expected ${expected}, mapped ${count}`);
+    }
+    const financial = (AMP_BILLING_TABLES as readonly string[]).includes(entity);
+    if (financial && Number((await own.table(WORKSPACE_MAPPING[entity as AmpWorkspaceEntity].table).count('* as count').first())?.count) !== expected) {
+      throw new Error(`Unexpected native billing count for ${entity}`);
+    }
+    if (!count) continue;
+    counts[entity] = count;
+    for await (const batch of stagedRecordBatches(staged(entity))) {
+      for (const record of batch) {
+        const payload = record.payload;
+        const id = await context.resolveReference(trx, entity as AmpEntityType, record.package_record_id);
+        if (!id) throw new Error(`Missing transfer identity for ${entity}`);
+        if (entity === 'attachment_links') {
+          const file = await context.resolveReference(trx, 'files', payload.file_package_record_id);
+          const owner = await context.resolveReference(trx, payload.attachmentOwner.entityType, payload.attachmentOwner.packageRecordId);
+          if (!file || !owner || !await own.table('documents').where({ document_id: id, file_id: file }).first()
+            || (owner !== id && !await own.table('document_associations').where({ document_id: id, entity_id: owner }).first())) {
+            throw new Error('Missing attachment association');
+          }
+          continue;
+        }
+        if (entity === 'workflow_history' || entity === 'workflow_tasks') {
+          const evidence = await own.table('audit_logs').where({ audit_id: id }).first('details');
+          if (!evidence) throw new Error('Missing workflow evidence');
+          for (const edge of AMP_ENTITY_REFERENCES[entity]) {
+            const expectedId = payload[edge.column] == null ? null
+              : await context.resolveReference(trx, edge.targetTable, payload[edge.column]);
+            if ((payload[edge.column] != null && !expectedId) || (evidence.details?.amp_references?.[edge.column]?.id ?? null) !== expectedId) {
+              throw new Error(`Workflow evidence reference mismatch for ${entity}.${edge.column}`);
+            }
+          }
+          continue;
+        }
+        const projection = core[entity] ?? WORKSPACE_MAPPING[entity as AmpWorkspaceEntity];
+        const key: Record<string, string> = { [projection.key]: id };
+        if (entity === 'handoff_activity') {
+          if (!await own.table('ticket_audit_logs').where({ audit_id: id }).first()) throw new Error('Missing handoff history');
+          continue;
+        }
+        const edges = AMP_ENTITY_REFERENCES[entity];
+        for (const edge of edges) {
+          if (payload[edge.column] == null) continue;
+          const value = await context.resolveReference(trx, edge.targetTable, payload[edge.column]);
+          if (!value) throw new Error(`Unresolved transfer reference ${entity}.${edge.column}`);
+          const column = projection.columns[edge.column];
+          // An edge stored inside a metadata document is verified on its own below.
+          if (column && column !== 'metadata') key[column] = value;
+        }
+        const native = await own.table(projection.table).where(key).first();
+        if (!native) throw new Error(`Transfer relationship mismatch for ${entity} ${record.package_record_id}`);
+        if (entity === 'recurring_periods' && native.schedule_key !== recurringSchedule(context.tenant, native)) {
+          throw new Error('Recurring billing schedule mismatch');
+        }
+        if (entity === 'people' && (!native.is_inactive || native.user_type !== payload.principal_type ||
+          (!payload.contact_package_record_id && native.contact_id))) throw new Error('Principal classification or login hold mismatch');
+        if (entity === 'contacts' && !payload.organization_package_record_id && native.client_id) throw new Error('Contact without a client was assigned one');
+        if (entity === 'contacts' && native.is_inactive !== contactInactive(payload.extension_json)) throw new Error('Contact activity mismatch');
+        if (entity === 'locations') {
+          if (native.region_code !== locationTaxRegion(payload.extension_json)) throw new Error('Location tax region mismatch');
+          const details = locationBillingDetails(payload.extension_json);
+          if (Object.entries(details).some(([column, value]) => (native[column] ?? null) !== value)) {
+            throw new Error('Location billing details mismatch');
+          }
+        }
+        if (entity === 'organizations') {
+          const defaults = clientBillingDefaults(payload.extension_json);
+          const contact = clientBillingContact(payload.extension_json);
+          if (native.auto_invoice || Object.entries(defaults).some(([key, value]) => (key === 'credit_limit' && native[key] != null ? Number(native[key]) : native[key]) !== value) ||
+            (native.billing_contact_id ?? null) !== (contact ? await context.resolveReference(trx, 'contacts', contact) : null)) {
+            throw new Error('Client billing settings mismatch');
+          }
+        }
+        if (entity === 'locations' || entity === 'tickets' || entity === 'assets') {
+          const profile = billingProfileReference(payload.extension_json);
+          const restored = native[entity === 'locations' ? 'default_billing_profile_id' : 'billing_profile_id'] ?? null;
+          if (restored !== (profile ? await context.resolveReference(trx, 'billing_profiles', profile) : null)) throw new Error(`Billing profile mismatch for ${entity}`);
+        }
+        if (entity === 'workspaces') {
+          const policy = workspaceBillingPolicy(payload.extension_json);
+          const settings = await own.table('default_billing_settings').first();
+          if ((settings?.default_currency_code ?? null) !== policy.currency) throw new Error('Tenant currency mismatch');
+          for (const [field, value] of Object.entries(policy.defaults ?? {})) {
+            if (!isDeepStrictEqual(settings?.[field] ?? null, value)) throw new Error(`Tenant billing default mismatch for ${field}`);
+          }
+          for (const [column, target] of Object.entries(tenantBillingDefaultReferences)) {
+            const reference = policy.defaultReferences[column as keyof typeof tenantBillingDefaultReferences];
+            if ((settings?.[column] ?? null) !== (reference ? await context.resolveReference(trx, target, reference) : null)) {
+              throw new Error(`Tenant billing default mismatch for ${column}`);
+            }
+          }
+          const creditTypes = policy.creditServiceTypes && await Promise.all(policy.creditServiceTypes.map(type => context.resolveReference(trx, 'service_types', type)));
+          if (!isDeepStrictEqual(settings?.credit_eligible_service_type_ids ?? null, creditTypes)) throw new Error('Credit eligibility mismatch');
+          const tax = await own.table('tenant_settings').first('default_tax_source', 'default_tax_rate_id');
+          if ((tax?.default_tax_rate_id ?? null) !== (policy.defaultTaxRate ? await context.resolveReference(trx, 'tax_rates', policy.defaultTaxRate) : null)) {
+            throw new Error('Default tax rate mismatch');
+          }
+          if (policy.taxSource && (tax?.default_tax_source ?? null) !== policy.taxSource) {
+            throw new Error('Inherited tax policy mismatch');
+          }
+          // An allocator still standing at its default would reissue a number
+          // that a restored invoice already carries.
+          for (const sequence of policy.numbering) {
+            const restored = await own.table('next_number').where({ entity_type: sequence.entity_kind })
+              .first('last_number', 'initial_value', 'prefix', 'padding_length');
+            if (!restored || Number(restored.last_number) !== sequence.last_number ||
+              Number(restored.initial_value) !== sequence.initial_value || (restored.prefix ?? null) !== sequence.prefix) {
+              throw new Error(`Numbering sequence mismatch for ${sequence.entity_kind}`);
+            }
+          }
+        }
+        if (entity === 'invoice_payments') {
+          // A reversal that lost its link would be offered for reversal again.
+          const reversed = payload.reversed_payment_package_record_id
+            ? await context.resolveReference(trx, 'invoice_payments', payload.reversed_payment_package_record_id) : null;
+          const metadata = (native.metadata ?? {}) as { reversed_payment_id?: string };
+          if ((metadata.reversed_payment_id ?? null) !== reversed) throw new Error('Payment reversal link mismatch');
+          if (reversed && native.reference_number !== restoredReversalReference(payload.reference_number, reversed)) {
+            throw new Error('Payment reversal reference mismatch');
+          }
+        }
+        if (entity === 'files') {
+          const provider = await StorageProviderFactory.createProvider();
+          const hash = createHash('sha256');
+          for await (const chunk of await provider.getReadStream(native.storage_path)) hash.update(chunk);
+          if (hash.digest('hex') !== payload.attachment.sha256) throw new Error('Restored file hash mismatch');
+        }
+        // A restored ticket keeps the day it was raised and the number the
+        // source showed a human; its own number is reallocated here, so the
+        // origin identity is the only thing that still answers to "T-1024".
+        if (entity === 'tickets') {
+          const dates = carriedTicketDates(payload);
+          if (dates && comparable(native.entered_at, 'timestamp') !== comparable(dates.entered_at, 'timestamp')) {
+            const declared = await own.table('migration_record_outcomes')
+              .where({ ...job, migration_staged_record_id: record.migration_staged_record_id })
+              .whereRaw('warnings::text like ?', ['%TICKET_SOURCE_DATES_UNUSABLE%']).first('attempt');
+            if (!declared) throw new Error('Transfer ticket opening date mismatch');
+          }
+          const sourceNumber = carriedSourceNumber(payload.source_ticket_number);
+          // Absent only when another ticket already claimed the number, which
+          // the record's own outcome reports as a conflict.
+          if (sourceNumber && !await own.table('external_entity_links')
+            .where({ system: PSA_IMPORT_EXTERNAL_SYSTEM_KEY, relationship: 'origin', external_id: sourceNumber }).first('link_id')) {
+            throw new Error('Transfer ticket origin number missing');
+          }
+        }
+        if (!financial && entity !== 'time_records' && entity !== 'services') continue;
+        for (const [column, target] of Object.entries(projection.columns)) {
+          const kind = entity === 'client_contracts' && ['starts_on', 'ends_on'].includes(column)
+            ? 'date' : workspaceFields(entity)[column].kind;
+          // Metadata documents are verified whole, by the per-entity checks.
+          if (target === 'metadata') continue;
+          if (payload[column] == null) {
+            if (financial && native[target] != null) throw new Error(`Unexpected value for ${entity}.${column}`);
+            continue;
+          }
+          if (kind === 'reference') continue;
+          // Compared above against the payment row it now offsets.
+          if (entity === 'invoice_payments' && column === 'reference_number' && payload.reversed_payment_package_record_id) continue;
+          const expectedValue = entity === 'client_contracts' && column === 'active' ? 0 : payload[column];
+          if (kind === 'json') {
+            const expectedDocument = jsonReferenceDocuments(entity).includes(column)
+              ? await nativeJsonDocument(trx, context, column, expectedValue) : JSON.parse(String(expectedValue));
+            if (!isDeepStrictEqual(expectedDocument, native[target])) throw new Error(`Transfer JSON mismatch for ${entity}.${column}`);
+            continue;
+          }
+          if (comparable(expectedValue, kind) !== comparable(native[target], kind)) {
+            throw new Error(`Transfer reconciliation failed for ${entity}.${column}`);
+          }
+        }
+        if (entity === 'financial_transactions' && !isDeepStrictEqual(native.metadata, await nativeCreditProvenance(trx, context, payload.extension_json))) {
+          throw new Error('Credit history reconciliation failed');
+        }
+        if (entity === 'contract_line_service_configs' && await readPricing(trx, context.tenant, id) !== payload.extension_json) {
+          throw new Error('Service pricing reconciliation failed');
+        }
+        if (entity === 'invoices') {
+          // Match the invoice readers, including signed refunds and reversals.
+          const paid = await own.table('invoice_payments').where({ invoice_id: id }).sum('amount as paid').first();
+          const source = await staged('invoice_payments').whereRaw("payload->>'invoice_package_record_id' = ?", [record.package_record_id])
+            .select(trx.raw("sum((payload->>'amount_minor')::bigint) as paid")).first();
+          if (BigInt(paid?.paid ?? 0) !== BigInt(source?.paid ?? 0)) throw new Error('Invoice payment mismatch');
+          const balance = balances.get(native.currency_code) ?? { total: 0n, tax: 0n, credit: 0n, paid: 0n };
+          balance.total += BigInt(native.total_amount);
+          balance.tax += BigInt(native.tax ?? 0);
+          balance.credit += BigInt(native.credit_applied ?? 0);
+          balance.paid += BigInt(paid?.paid ?? 0);
+          balances.set(native.currency_code, balance);
+        }
+      }
+    }
+  }
+  const currencies = Object.fromEntries([...balances].map(([currency, b]) => [currency, {
+    total: String(b.total), tax: String(b.tax), paid: String(b.paid), appliedCredit: String(b.credit),
+    outstanding: String(b.total - b.credit - b.paid),
+  }]));
+  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies, notCarried: transfer.notCarried ?? [] };
+  await own.table('migration_reports').where({ ...job, report_type: 'transfer' }).delete();
+  await own.table('migration_reports').insert({ ...job, tenant: context.tenant, report_type: 'transfer', summary: JSON.stringify(summary) });
+  return summary;
+}
