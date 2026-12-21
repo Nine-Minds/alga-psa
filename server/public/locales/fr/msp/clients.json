@@ -1680,13 +1680,26 @@
       "title": "Interactions récentes",
       "statusesLoadFailed": "Impossible de charger les statuts d'interaction. Réessayez."
     },
+    "callJournal": {
+      "unknownNumber": "Numéro inconnu",
+      "inbound": "Appel entrant de {{number}}",
+      "outbound": "Appel sortant vers {{number}}",
+      "missed": "Appel manqué de {{number}}",
+      "voicemailTitle": "Message vocal de {{number}}",
+      "from": "De",
+      "to": "À",
+      "duration": "Durée"
+    },
     "callArtifacts": {
-      "sectionTitle": "Enregistrement et transcription de l'appel",
+      "sectionTitle": "Audio et transcriptions des appels",
       "viewTranscript": "Voir la transcription",
       "downloadRecording": "Télécharger l'enregistrement",
       "transcriptTitle": "Transcription de l'appel",
       "loading": "Chargement de la transcription…",
-      "loadFailed": "La transcription n'a pas pu être chargée."
+      "loadFailed": "La transcription n'a pas pu être chargée.",
+      "voicemail": "Message vocal",
+      "downloadVoicemail": "Télécharger le message vocal",
+      "withheld": "Cet appel comporte des enregistrements ou des transcriptions, mais il concernait un autre client que celui de cette interaction. Rétablissez le client d’origine pour les afficher."
     },
     "details": {
       "title": "Détails de l'interaction",
@@ -2174,6 +2187,7 @@
     "pinGrantsHelp": "Un utilisateur du portail sans restriction de segment voit aujourd'hui tous les profils de son client. Après la fusion, ce serait tous les profils du client de destination. En laissant cette option activée, les segments dont il dispose aujourd'hui sont enregistrés explicitement.",
     "pinGrantsCount": "{{count}} utilisateur(s) du portail concerné(s)",
     "groupRenames": "Groupes de visibilité renommés pour éviter un conflit",
+    "callRecords": "Journaux d’appels",
     "previewHeading": "Ce qui sera transféré",
     "profilesHeading": "Profils de facturation après la fusion",
     "confirmLabel": "Saisissez « {{name}} » pour confirmer",

@@ -1707,13 +1707,26 @@
       "title": "Recent Interactions",
       "statusesLoadFailed": "Interaction statuses could not be loaded. Please try again."
     },
+    "callJournal": {
+      "unknownNumber": "Unknown number",
+      "inbound": "Inbound call from {{number}}",
+      "outbound": "Outbound call to {{number}}",
+      "missed": "Missed call from {{number}}",
+      "voicemailTitle": "Voicemail from {{number}}",
+      "from": "From",
+      "to": "To",
+      "duration": "Duration"
+    },
     "callArtifacts": {
-      "sectionTitle": "Call recording and transcript",
+      "sectionTitle": "Call audio and transcripts",
       "viewTranscript": "View transcript",
       "downloadRecording": "Download recording",
       "transcriptTitle": "Call transcript",
       "loading": "Loading transcript…",
-      "loadFailed": "The transcript could not be loaded."
+      "loadFailed": "The transcript could not be loaded.",
+      "voicemail": "Voicemail",
+      "downloadVoicemail": "Download voicemail",
+      "withheld": "This call has recordings or transcripts, but the call was with a different client than this interaction. Set the interaction back to the original client to see them."
     },
     "details": {
       "title": "Interaction Details",
@@ -2174,6 +2187,7 @@
     "pinGrantsHelp": "A portal user with no billing-segment restriction currently sees every profile of their client. After the merge that would be every profile of the destination client. Leaving this on records the segments they have today.",
     "pinGrantsCount": "{{count}} portal user(s) affected",
     "groupRenames": "Visibility groups renamed to avoid a clash",
+    "callRecords": "Call records",
     "previewHeading": "What will move",
     "profilesHeading": "Billing profiles after the merge",
     "confirmLabel": "Type \"{{name}}\" to confirm",

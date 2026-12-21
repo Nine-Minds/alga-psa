@@ -1,6 +1,7 @@
 import type { EntraSyncUser } from '../sync/types';
 import type {
   EntraCollectDirectorySnapshotInput,
+  EntraDirectoryGroupMetadata,
   EntraDirectorySnapshot,
 } from '../snapshot/types';
 
@@ -49,6 +50,9 @@ export interface EntraProviderAdapter {
   listSecurityGroupsForTenant(
     input: EntraListUsersForTenantInput
   ): Promise<Array<{ id: string; displayName: string | null }>>;
+  listDirectoryGroupsForTenant?(
+    input: EntraListUsersForTenantInput
+  ): Promise<EntraDirectoryGroupMetadata[]>;
   listSharedMailboxIds?(input: EntraListUsersForTenantInput): Promise<Set<string> | null>;
   isUserInSecurityGroup(input: {
     tenant: string;

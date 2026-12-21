@@ -1056,6 +1056,12 @@
       "message": "Is u seker u wil kanselleer? As u kanselleer, verloor u alle wysigings wat nog nie gestoor is nie.",
       "confirm": "Verwerp wysigings",
       "cancel": "Gaan voort met redigering"
+    },
+    "productImage": {
+      "current": "Produkbeeld",
+      "deleteMessage": "Is u seker u wil “{{name}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie. Kwotasies wat reeds hierdie beeld gebruik, sal dit steeds wys.",
+      "use": "Gebruik as produkbeeld",
+      "setFailed": "Kon nie die produkbeeld stel nie"
     }
   },
   "surveys": {
@@ -1961,7 +1967,10 @@
     "yeastarCall": "Bel via Yeastar",
     "yeastarDialing": "Nommer word vanaf u Yeastar-bynommer geskakel",
     "yeastarFailed": "Die PBX kon nie die oproep maak nie.",
-    "callMenu": "Bel hierdie nommer"
+    "callMenu": "Bel hierdie nommer",
+    "zoomPhoneCall": "Bel via Zoom Phone",
+    "notFiled": "Hierdie oproep sal nie by die ondersteuningskaartjie gevoeg word nie",
+    "notFiledOtherClient": "Die nommer behoort aan ’n ander kliënt."
   },
   "unsavedChangesGuard": {
     "title": "Wil u die wysigings wat nog nie gestoor is nie, verwerp?",

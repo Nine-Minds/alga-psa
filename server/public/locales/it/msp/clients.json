@@ -1680,13 +1680,26 @@
       "title": "Interazioni recenti",
       "statusesLoadFailed": "Impossibile caricare gli stati delle interazioni. Riprova."
     },
+    "callJournal": {
+      "unknownNumber": "Numero sconosciuto",
+      "inbound": "Chiamata in entrata da {{number}}",
+      "outbound": "Chiamata in uscita verso {{number}}",
+      "missed": "Chiamata persa da {{number}}",
+      "voicemailTitle": "Messaggio vocale da {{number}}",
+      "from": "Da",
+      "to": "A",
+      "duration": "Durata"
+    },
     "callArtifacts": {
-      "sectionTitle": "Registrazione e trascrizione della chiamata",
+      "sectionTitle": "Audio e trascrizioni delle chiamate",
       "viewTranscript": "Vedi trascrizione",
       "downloadRecording": "Scarica registrazione",
       "transcriptTitle": "Trascrizione della chiamata",
       "loading": "Caricamento della trascrizione…",
-      "loadFailed": "Impossibile caricare la trascrizione."
+      "loadFailed": "Impossibile caricare la trascrizione.",
+      "voicemail": "Messaggio vocale",
+      "downloadVoicemail": "Scarica messaggio vocale",
+      "withheld": "Questa chiamata ha registrazioni o trascrizioni, ma è avvenuta con un cliente diverso da quello di questa interazione. Reimposti il cliente originale per visualizzarle."
     },
     "details": {
       "title": "Dettagli dell'interazione",
@@ -2174,6 +2187,7 @@
     "pinGrantsHelp": "Un utente del portale senza restrizioni di segmento vede oggi tutti i profili del proprio cliente. Dopo l'unione vedrebbe tutti i profili del cliente di destinazione. Lasciando attiva questa opzione vengono registrati i segmenti di cui dispone oggi.",
     "pinGrantsCount": "{{count}} utente/i del portale coinvolti",
     "groupRenames": "Gruppi di visibilità rinominati per evitare un conflitto",
+    "callRecords": "Registri delle chiamate",
     "previewHeading": "Cosa verrà trasferito",
     "profilesHeading": "Profili di fatturazione dopo l'unione",
     "confirmLabel": "Digita «{{name}}» per confermare",

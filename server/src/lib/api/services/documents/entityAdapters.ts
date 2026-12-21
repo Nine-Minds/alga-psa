@@ -13,6 +13,7 @@ import {
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
+import { lockProductForDocuments } from '@alga-psa/shared/lib/productDocuments';
 import type { IDocument } from 'server/src/interfaces/document.interface';
 import { ATTACHABLE_ENTITY_TYPES } from '../../schemas/documentAttach';
 import { hasPermission } from '../../../auth/rbac';
@@ -299,11 +300,31 @@ const assetAdapter: EntityAdapter = {
   resolveFolder: (knex, tenant, assetId) => firstEntityFolder(knex, tenant, 'asset', assetId),
 };
 
+/** Products are `service_catalog` rows under the `service` permission. No portal page shows their documents. */
+const productAdapter: EntityAdapter = {
+  entityType: 'product',
+  rbacResource: 'service',
+  productApiPath: '/api/v1/products',
+  async assertCanAttach(apiRequest, productId, knex) {
+    await assertRbacUpdate(apiRequest, 'service', knex);
+    const product = await tenantDb(knex, apiRequest.context.tenant).table('service_catalog')
+      .where({ service_id: productId, item_kind: 'product' })
+      .first('service_id');
+    if (!product) throw new NotFoundError('Product not found');
+  },
+  resolveFolder: (knex, tenant, productId) => firstEntityFolder(knex, tenant, 'product', productId),
+  async inTransaction({ trx, tenant, entityId }) {
+    // The association has no foreign key: refuse it if the product was deleted during the upload.
+    if (!await lockProductForDocuments(trx, tenant, entityId)) throw new NotFoundError('Product not found');
+  },
+};
+
 export const ENTITY_ADAPTERS: Record<AttachableEntityType, EntityAdapter> = {
   ticket: ticketAdapter,
   project_task: projectTaskAdapter,
   client: simpleAdapter('client', 'client', '/api/v1/clients', 'clients', 'client_id', 'Client', 'client', true),
   contact: simpleAdapter('contact', 'contact', '/api/v1/contacts', 'contacts', 'contact_name_id', 'Contact', 'contact'),
   asset: assetAdapter,
+  product: productAdapter,
 };
 

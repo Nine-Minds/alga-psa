@@ -81,6 +81,10 @@
       "types": "./src/lib/payments/invoicePaymentUrls.ts",
       "import": "./dist/lib/payments/invoicePaymentUrls.mjs"
     },
+    "./lib/invoiceAdjustmentAllocation": {
+      "types": "./src/lib/invoiceAdjustmentAllocation.ts",
+      "import": "./dist/lib/invoiceAdjustmentAllocation.mjs"
+    },
     "./lib/billing/timeEntryWorkContext": {
       "types": "./src/lib/billing/timeEntryWorkContext.ts",
       "import": "./dist/lib/billing/timeEntryWorkContext.mjs"

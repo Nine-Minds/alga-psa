@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { shouldSkipApiKeyAuth } from 'server/src/middleware';
 
 describe('shouldSkipApiKeyAuth', () => {
+  it('delegates only a single call audio download to session authentication', () => {
+    const path = '/api/telephony/call-recordings/';
+    expect(shouldSkipApiKeyAuth(path + 'artifact-id')).toBe(true);
+    expect(shouldSkipApiKeyAuth(path)).toBe(false);
+    expect(shouldSkipApiKeyAuth(path + 'artifact-id/extra')).toBe(false);
+  });
+
   it('lets recipient-bound attachment links authenticate in their session-aware handler', () => {
     expect(shouldSkipApiKeyAuth('/api/ticket-comment-attachments/download')).toBe(true);
     expect(shouldSkipApiKeyAuth('/api/ticket-comment-attachments/download-malicious')).toBe(false);

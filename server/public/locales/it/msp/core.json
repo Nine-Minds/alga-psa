@@ -77,7 +77,8 @@
       "usageTracking": "Monitoraggio utilizzo",
       "reports": "Report",
       "accountingExports": "Esportazioni contabili",
-      "payments": "Pagamenti"
+      "payments": "Pagamenti",
+      "marketplaceIssues": "Coda anomalie"
     },
     "schedule": "Programma",
     "technicianDispatch": "Smistamento tecnici",
@@ -885,6 +886,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Chiamata",
+        "Email": "E-mail",
+        "Meeting": "Riunione",
+        "Note": "Nota",
+        "General": "Generale",
+        "Chat": "Chat",
+        "OnlineMeeting": "Riunione online",
+        "MarketingPostPublished": "Post di marketing pubblicato",
+        "MarketingEmailSent": "E-mail di marketing inviata",
+        "MarketingEmailOpened": "E-mail di marketing aperta",
+        "MarketingEmailClicked": "Clic su e-mail di marketing",
+        "MarketingFormSubmitted": "Modulo di marketing inviato"
+      },
       "title": "Chiamata in arrivo",
       "unknownCaller": "Chiamante sconosciuto",
       "noNumber": "Nessun ID chiamante",
@@ -956,6 +971,7 @@
       "saveAndClose": "Salva e chiudi",
       "saveFailed": "Non è stato possibile salvare la chiamata.",
       "ticketExists": "Il ticket {{number}} è salvato: premi Salva per completare il resto.",
+      "callNotLinked": "Il ticket è stato salvato. La chiamata non è collegata al ticket perché appartiene a un altro cliente.",
       "alreadyTicketed": "Questa chiamata ha già un ticket. Le tue note e il tempo verranno aggiunti a quello.",
       "signInRequired": "Accedi per registrare questa chiamata.",
       "noTicketPermission": "Non hai il permesso di creare ticket.",

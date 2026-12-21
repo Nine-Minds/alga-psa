@@ -91,6 +91,28 @@ describe('QuoteDocumentView', () => {
     expect(container.querySelector('a[href="/api/quote/x/pdf"]')).toBeTruthy();
   });
 
+  it('shows a line picture with the line name, and keeps a quote without pictures unchanged', () => {
+    const show = (images?: Record<string, string>) => {
+      const { container } = render(
+        <I18nextProvider i18n={testI18n}>
+          <CurrencyFormatProvider currencyCode="EUR" locale="en">
+            <QuoteDocumentView quote={quote} items={items} locations={[]} totals={totals} images={images} />
+          </CurrencyFormatProvider>
+        </I18nextProvider>,
+      );
+      const { innerHTML } = container;
+      const image = container.querySelector('img');
+      cleanup();
+      return { innerHTML, image };
+    };
+    const pictured = show({ i1: 'data:image/jpeg;base64,AA' });
+    expect(pictured.image?.getAttribute('src')).toBe('data:image/jpeg;base64,AA');
+    expect(pictured.image?.getAttribute('alt')).toBe('Firewall');
+    const plain = show();
+    expect(plain.image).toBeNull();
+    expect(show({ other: 'data:image/jpeg;base64,AA' }).innerHTML).toBe(plain.innerHTML);
+  });
+
   it('renders no switches without onToggle, and slots in order', () => {
     const { container } = render(
       <CurrencyFormatProvider currencyCode="JPY" locale="en">

@@ -137,6 +137,7 @@ const TARGET_OPTION_BY_ENTITY_TYPE = {
   project_task: 'projectTaskId',
   contract: 'contractId',
   opportunity: 'opportunityId',
+  product: 'productId',
   document: 'parentDocumentId',
 } as const;
 

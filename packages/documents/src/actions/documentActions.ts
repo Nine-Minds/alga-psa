@@ -119,7 +119,7 @@ type SafeDocumentSortField = NonNullable<DocumentFilters['sortBy']>;
 type SafeSortOrder = 'asc' | 'desc';
 type SearchableDocumentAssociationEntityType = Extract<
   DocumentAssociationEntityType,
-  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity'
+  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity' | 'product'
 >;
 
 interface DocumentAssociationEntitySearchOption {
@@ -145,11 +145,12 @@ const SEARCHABLE_ASSOCIATION_ENTITY_TYPES = new Set<SearchableDocumentAssociatio
   'contract',
   'quote',
   'opportunity',
+  'product',
 ]);
 
 const DOCUMENT_ASSOCIATION_ENTITY_TYPES = new Set<DocumentAssociationEntityType>([
   'user', 'ticket', 'client', 'contact', 'asset', 'project_task', 'contract', 'tenant',
-  'quote', 'invoice', 'sales_order', 'document', 'opportunity',
+  'quote', 'invoice', 'sales_order', 'document', 'opportunity', 'product',
 ]);
 
 // LEVERAGE: pattern tenant-scoped-table — document actions and shared authorization repeat this typed facade.
@@ -2302,6 +2303,20 @@ export const searchDocumentAssociationEntities = withAuth(async (
       return { options: rows, total };
     }
 
+    if (entityType === 'product') {
+      let query = tenantScopedTable(trx, 'service_catalog as sc', tenant)
+        .select(
+          'sc.service_id as value',
+          trx.raw("CASE WHEN sc.sku IS NOT NULL AND sc.sku <> '' THEN CONCAT(sc.service_name, ' (', sc.sku, ')') ELSE sc.service_name END as label")
+        )
+        .orderBy('sc.service_name', 'asc');
+      if (!await scoped(query, 'sc')) return { options: [], total: 0 };
+      query = applySearch(query, ['sc.service_name', 'sc.sku']);
+      const total = await countRows(query, 'sc.service_id');
+      const rows = await query.limit(safeLimit).offset(offset);
+      return { options: rows, total };
+    }
+
     let quoteQuery = tenantScopedTable(trx, 'quotes as q', tenant);
     db.tenantJoin(quoteQuery, 'clients as cl', 'q.client_id', 'cl.client_id', { type: 'left' });
     quoteQuery = quoteQuery
@@ -2627,6 +2642,7 @@ export const uploadDocument = withAuth(async (
     projectTaskId?: string;
     contractId?: string;
     opportunityId?: string;
+    productId?: string;
     folder_path?: string | null;
     /** The document this upload is embedded in — inline editor images point at their article. */
     parentDocumentId?: string;

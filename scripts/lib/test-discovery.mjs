@@ -38,10 +38,14 @@ export function isWorkspaceDbTest(file) {
 
 // Directory-based integration selection must not claim suites whose explicit
 // DB contract belongs to the workspace runner (including its schema setup).
+export const integrationTestDirectories = [
+  'server/src/test/integration',
+  'ee/temporal-workflows/src/__tests__/integration',
+  'ee/tests/integration',
+];
+
 export function isIntegrationTest(file) {
-  return (file.startsWith('server/src/test/integration/')
-    || file.startsWith('ee/temporal-workflows/src/__tests__/integration/'))
-    && !isWorkspaceDbTest(file);
+  return integrationTestDirectories.some(dir => file.startsWith(`${dir}/`)) && !isWorkspaceDbTest(file);
 }
 
 export function isNodeToolingTest(file) {
@@ -97,7 +101,7 @@ export function isAdditionalWorkspaceTest(file, lane) {
     if (file === 'ee/temporal-workflows/src/activities/__tests__/tenant-deletion-external-links.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/tenant-deletion-answer-mappings.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/tenant-deletion-prepaid-block-order.test.ts') return true;
-    if (/^ee\/temporal-workflows\/src\/activities\/__tests__\/(defaultTaxRate|workSchedule|teamsObservability|coManaged|servicePrincipals|stripeCustomer)TenantDeletionOrder\.test\.ts$/.test(file)) return true;
+    if (/^ee\/temporal-workflows\/src\/activities\/__tests__\/(algapayAdjustment|defaultTaxRate|workSchedule|teamsObservability|coManaged|servicePrincipals|stripeCustomer)TenantDeletionOrder\.test\.ts$/.test(file)) return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/coManagedTenantDeletion.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/email-activities.temporal.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/quote-acceptance-finalization-forwarding.test.ts') return true;

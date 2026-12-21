@@ -12,6 +12,7 @@ import { createTenantKnex } from '@alga-psa/db';
 import { toISODate } from '@alga-psa/core';
 import { writeInvoiceAudit } from '@alga-psa/db';
 import { applyCreditToInvoiceInternal, resolveCreditExpirationDate, resolveCreditDrawdownPolicy } from './creditActions';
+import { numberCreditNote, postNegativeInvoiceCredit } from '../lib/negativeInvoiceCredit';
 import { getAvailableCredit } from '../lib/creditBalance';
 import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
@@ -1365,12 +1366,7 @@ export async function finalizeInvoiceWithKnex(
     const handlingKind = classifyInvoiceCreditHandling(invoice);
     const identityUpdates: Record<string, unknown> = {};
     if (handlingKind === 'negative_total') {
-      identityUpdates.invoice_type = 'credit_note';
-      const { SharedNumberingService } = await import('@alga-psa/shared/services/numberingService');
-      identityUpdates.invoice_number = await SharedNumberingService.getNextNumber('CREDIT_NOTE', {
-        knex: trx,
-        tenant
-      });
+      Object.assign(identityUpdates, await numberCreditNote(trx, tenant));
     } else if (handlingKind === 'prepayment') {
       identityUpdates.invoice_type = 'prepayment';
     }
@@ -1506,49 +1502,9 @@ export async function finalizeInvoiceWithKnex(
 
       console.log(`Issued prepayment credit of ${invoice.subtotal} for client ${invoice.client_id} from invoice ${invoiceId}`);
     } else if (invoiceCreditHandlingKind === 'negative_total') {
-      // Get absolute value of negative total
-      const creditAmount = Math.abs(invoice.total_amount);
-      const now = new Date().toISOString();
-      const expirationDate = await resolveCreditExpirationDate(trx, tenant, invoice.client_id);
-
-      const lastTransaction = await tenantScopedTable(trx, tenant, 'transactions')
-        .where({ client_id: invoice.client_id })
-        .orderBy('created_at', 'desc')
-        .first();
-
-      const transactionId = uuidv4();
-      await tenantScopedTable(trx, tenant, 'transactions').insert({
-        transaction_id: transactionId,
-        client_id: invoice.client_id,
-        billing_profile_id: invoice.billing_profile_id ?? null,
-        invoice_id: invoiceId,
-        amount: creditAmount,
-        type: 'credit_issuance_from_negative_invoice',
-        status: 'completed',
-        description: `Credit issued from negative invoice ${invoice.invoice_number}`,
-        created_at: now,
-        balance_after: (lastTransaction?.balance_after || 0) + creditAmount,
-        tenant,
-        expiration_date: expirationDate,
-        currency_code: String(invoice.currency_code ?? 'USD')
-      });
-
-      // Create credit tracking entry
-      const creditNoteId = uuidv4();
-      await tenantScopedTable(trx, tenant, 'credit_tracking').insert({
-        credit_id: creditNoteId,
-        tenant,
-        client_id: invoice.client_id,
-        billing_profile_id: invoice.billing_profile_id ?? null,
-        transaction_id: transactionId,
-        amount: creditAmount,
-        remaining_amount: creditAmount, // Initially, remaining amount equals the full amount
-        created_at: now,
-        expiration_date: expirationDate,
-        is_expired: false,
-        updated_at: now,
-        currency_code: String(invoice.currency_code ?? 'USD')
-      });
+      const { creditId: creditNoteId, amount: creditAmount, currency, createdAt: now } =
+        await postNegativeInvoiceCredit(trx, tenant, invoice,
+          () => resolveCreditExpirationDate(trx, tenant, invoice.client_id));
 
       createdCreditNote = {
         creditNoteId,
@@ -1556,7 +1512,7 @@ export async function finalizeInvoiceWithKnex(
         createdAt: now,
         createdByUserId: userId,
         amount: creditAmount,
-        currency: String(invoice.currency_code ?? 'USD'),
+        currency,
         sourceDocumentKind: 'negative_invoice',
         sourceInvoiceId: invoiceId,
         sourceInvoiceNumber: invoice.invoice_number ?? null,

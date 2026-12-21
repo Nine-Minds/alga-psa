@@ -4064,7 +4064,8 @@
     "categoryHeading": "{{label}}-integraties",
     "loading": {
       "payments": "Betalingsinstellingen laden...",
-      "hudu": "Instellingen voor de Hudu-integratie laden..."
+      "hudu": "Instellingen voor de Hudu-integratie laden...",
+      "marketplace": "Synchronisatiestatus van Marketplace laden..."
     },
     "categories": {
       "accounting": {
@@ -4101,6 +4102,10 @@
       "payments": {
         "label": "Betalingen",
         "description": "Accepteer online betalingen voor facturen"
+      },
+      "marketplace": {
+        "label": "Marktplaats",
+        "description": "Koppel distributie- en verbruikslezers, bewaak synchronisatiestatus en dekking en herhaal mislukte uitvoeringen."
       }
     },
     "items": {
@@ -4155,12 +4160,93 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Leg gesprekken vast als interacties, herken de beller en maak van een gesprek een ticket"
+      },
+      "marketplace": {
+        "name": "Marketplace-integraties",
+        "description": "Koppel distributie- en verbruikslezers, bewaak synchronisatiestatus en dekking en herhaal mislukte uitvoeringen."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} vereist de add-on {{addOnName}}",
       "manageAddOns": "Add-ons beheren",
       "entraDescription": "Schaf de Enterprise-add-on aan om Microsoft Entra Sync te activeren, inclusief tenantdetectie, klantkoppeling, contactsynchronisatie en afstemmingsworkflows."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Verbinding toevoegen",
+        "addSource": "Bron toevoegen",
+        "close": "Sluiten",
+        "disable": "Uitschakelen",
+        "enable": "Inschakelen",
+        "inspect": "Inspecteren",
+        "refresh": "Vernieuwen",
+        "retry": "Opnieuw proberen"
+      },
+      "affectedBindingsLabel": "{{count}} betrokken koppelingen",
+      "badges": {
+        "fresh": "Actueel",
+        "stale": "Verouderd"
+      },
+      "description": "Configureer distributie- en verbruikslezers met tenant-gebonden geheimverwijzingen, bewaak dekking en veroudering, herhaal mislukte pagina’s en inspecteer waarnemingen.",
+      "emptyConnections": "Er zijn geen Marketplace-verbindingen geconfigureerd voor deze werkruimte.",
+      "errors": {
+        "inspectFailed": "Kon details van de Marketplace-bron niet inspecteren.",
+        "loadFailed": "Kon synchronisatiestatus van Marketplace niet laden."
+      },
+      "inspection": {
+        "affectedBindings": "Betrokken contractkoppelingen",
+        "loading": "Uitvoeringsgeschiedenis, klaargezette pagina’s en waarnemingen laden...",
+        "noObservations": "Nog geen waarnemingen opgeslagen voor deze bron.",
+        "noRuns": "Nog geen opname-uitvoeringen vastgelegd voor deze bron.",
+        "noStagedPages": "Geen klaargezette pagina’s vastgelegd voor de geselecteerde uitvoering.",
+        "observations": "Waarnemingen binnen bereik",
+        "rowRejections": "Afwijzingen op rijniveau",
+        "runHistory": "Geschiedenis van opname-uitvoeringen",
+        "stagedPages": "Klaargezette pagina’s",
+        "title": "Inspectie van bronuitvoering"
+      },
+      "lastSync": "Laatste geslaagde synchronisatie: {{time}}",
+      "loading": "Synchronisatiestatus van Marketplace-bronnen laden...",
+      "noProviders": {
+        "description": "Nieuwe verbindingen kunnen worden gemaakt zodra een inkoop- of verbruiksadapter is geregistreerd in het Enterprise-providerregister. Bestaande verbindingen en historisch bewijs blijven hieronder inzichtelijk.",
+        "title": "Er zijn nog geen Marketplace-provideradapters geregistreerd"
+      },
+      "noSources": "Geen opnamebronnen geconfigureerd op deze verbinding.",
+      "notices": {
+        "connectionCreated": "Marketplace-verbinding aangemaakt.",
+        "connectionDisabled": "Verbinding uitgeschakeld. Bewaard bewijs en geschiedenis blijven behouden.",
+        "connectionEnabled": "Verbinding ingeschakeld.",
+        "retryCompleted": "Opnieuw proberen voltooid met status \"{{status}}\" ({{accepted}} records geaccepteerd).",
+        "sourceCreated": "Bronstroom toegevoegd aan verbinding."
+      },
+      "openIssuesLabel": "{{count}} openstaande problemen",
+      "proFeature": {
+        "description": "Marketplace-bronsynchronisatie en abonnementsfeeds vereisen Alga PSA Pro.",
+        "title": "Enterprise Edition-functie"
+      },
+      "providerUnregistered": "Adapter niet geladen",
+      "readOnlyNotice": "U heeft alleen-lezen toegang tot de Marketplace-synchronisatiestatus. Neem contact op met een beheerder met rechten voor instellingen om verbindingen te configureren of uitvoeringen te herhalen.",
+      "secretRefsLabel": "Geheimverwijzingen: {{slots}}",
+      "setupDialog": {
+        "title": "Marketplace-verbinding toevoegen"
+      },
+      "summary": {
+        "activeConnections": "Actieve verbindingen",
+        "affectedBindings": "Betrokken koppelingen",
+        "failingSources": "Falende bronnen",
+        "openIssues": "Openstaande factureringsproblemen",
+        "providers": "Geregistreerde providers",
+        "staleSources": "Verouderde bronnen"
+      },
+      "table": {
+        "actions": "Acties",
+        "affected": "Betrokken items",
+        "coverage": "Dekking en periode",
+        "health": "Status en fouten",
+        "lastSync": "Laatste geslaagde synchronisatie",
+        "source": "Bron / Stroom"
+      },
+      "title": "Synchronisatiestatus van Marketplace-bronnen"
     }
   },
   "orgChart": {

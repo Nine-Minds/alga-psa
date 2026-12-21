@@ -1740,13 +1740,26 @@
       "title": "Ostatnie interakcje",
       "statusesLoadFailed": "Nie udało się wczytać statusów interakcji. Spróbuj ponownie."
     },
+    "callJournal": {
+      "unknownNumber": "Nieznany numer",
+      "inbound": "Połączenie przychodzące z numeru {{number}}",
+      "outbound": "Połączenie wychodzące na numer {{number}}",
+      "missed": "Nieodebrane połączenie z numeru {{number}}",
+      "voicemailTitle": "Wiadomość głosowa z numeru {{number}}",
+      "from": "Od",
+      "to": "Do",
+      "duration": "Czas trwania"
+    },
     "callArtifacts": {
-      "sectionTitle": "Nagranie i transkrypcja rozmowy",
+      "sectionTitle": "Nagrania i transkrypcje połączeń",
       "viewTranscript": "Zobacz transkrypcję",
       "downloadRecording": "Pobierz nagranie",
       "transcriptTitle": "Transkrypcja rozmowy",
       "loading": "Ładowanie transkrypcji…",
-      "loadFailed": "Nie udało się załadować transkrypcji."
+      "loadFailed": "Nie udało się załadować transkrypcji.",
+      "voicemail": "Wiadomość głosowa",
+      "downloadVoicemail": "Pobierz wiadomość głosową",
+      "withheld": "To połączenie ma nagrania lub transkrypcje, ale dotyczyło innego klienta niż ta interakcja. Przywróć pierwotnego klienta, aby je wyświetlić."
     },
     "details": {
       "title": "Szczegóły interakcji",
@@ -2234,6 +2247,7 @@
     "pinGrantsHelp": "Użytkownik portalu bez ograniczenia segmentów widzi dziś wszystkie profile swojego klienta. Po scaleniu byłyby to wszystkie profile klienta docelowego. Pozostawienie tej opcji zapisuje segmenty, które ma dzisiaj.",
     "pinGrantsCount": "Dotyczy {{count}} użytkowników portalu",
     "groupRenames": "Grupy widoczności zmieniły nazwy, aby uniknąć konfliktu",
+    "callRecords": "Rejestry połączeń",
     "previewHeading": "Co zostanie przeniesione",
     "profilesHeading": "Profile rozliczeniowe po scaleniu",
     "confirmLabel": "Wpisz „{{name}}”, aby potwierdzić",
