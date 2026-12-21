@@ -1,5 +1,5 @@
 'use client'
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog'
 import { Button } from '@alga-psa/ui/components/Button'
 import { Input } from '@alga-psa/ui/components/Input'
@@ -74,14 +74,15 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
   // Support both controlled (isOpen/onClose) and uncontrolled (internal state) modes
   const isControlled = isOpen !== undefined;
   const [internalOpen, setInternalOpen] = useState(false)
-  const [defaultCurrency, setDefaultCurrency] = useState('');
+  // A save may finish after the default resolves. Reset from the latest cached value.
+  const defaultCurrency = useRef('');
 
   // In controlled mode, use external state; in uncontrolled mode, use internal state
   const dialogOpen = isControlled ? isOpen : internalOpen;
   const [hasLoadedDialogLookups, setHasLoadedDialogLookups] = useState(false);
 
   useEffect(() => {
-    if (!dialogOpen || defaultCurrency) return;
+    if (!dialogOpen || defaultCurrency.current) return;
     let cancelled = false;
     getDefaultBillingSettings()
       .then((settings) => {
@@ -89,7 +90,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
         const currency = settings.defaultCurrencyCode;
         if (!currency) return;
 
-        setDefaultCurrency(currency);
+        defaultCurrency.current = currency;
         setPrices((prev) => prev.map((price) =>
           price.currency_code ? price : { ...price, currency_code: currency }
         ));
@@ -98,11 +99,11 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     return () => {
       cancelled = true;
     };
-  }, [dialogOpen, defaultCurrency]);
+  }, [dialogOpen]);
 
   // Handler for closing the dialog - resets form state and calls appropriate close handler
   const handleDialogClose = () => {
-    setPrices([{ currency_code: defaultCurrency, rate: 0 }]);
+    setPrices([{ currency_code: defaultCurrency.current, rate: 0 }]);
     setPriceInputs(['']);
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
@@ -126,7 +127,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
   const tenant = useTenant()
   // State for multi-currency pricing (rate stored in cents)
   const [prices, setPrices] = useState<Array<{ currency_code: string; rate: number }>>([
-    { currency_code: defaultCurrency, rate: 0 }
+    { currency_code: '', rate: 0 }
   ])
   // State for price input display values (allows temporary invalid states during editing)
   const [priceInputs, setPriceInputs] = useState<string[]>([''])
@@ -404,7 +405,7 @@ if (isActionMessageError(createdService)) {
         seat_limit: 0,
         license_term: 'monthly'
       })
-      setPrices([{ currency_code: defaultCurrency, rate: 0 }])
+      setPrices([{ currency_code: defaultCurrency.current, rate: 0 }])
       setPriceInputs([''])
       setError(null)
       setHasAttemptedSubmit(false)

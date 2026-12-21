@@ -297,6 +297,47 @@ describe('QuickAddService tax selection', () => {
     expectSavedPrice('USD');
   });
 
+  it('reopens with the default currency resolved during a pending create', async () => {
+    const resolveDefault = delayDefaultCurrency();
+    let resolveCreate!: (service: { service_id: string }) => void;
+    mocks.createService.mockReturnValueOnce(new Promise((resolve) => {
+      resolveCreate = resolve;
+    }));
+    const props = {
+      onServiceAdded: vi.fn(),
+      allServiceTypes: [{ id: 'st1', name: 'Standard' }],
+      onServiceTypesChange: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(<QuickAddService {...props} isOpen />);
+    await waitFor(() => expect(taxSelect().options.length).toBeGreaterThan(1));
+
+    fireEvent.click(document.getElementById('price-currency-0')!);
+    fireEvent.click(await screen.findByRole('option', { name: 'USD' }));
+    fillRequiredFields('150');
+    expectSavedPrice('USD');
+
+    await resolveDefault();
+    expect(document.getElementById('price-currency-0')?.textContent).toContain('USD');
+    expect(props.onServiceAdded).not.toHaveBeenCalled();
+
+    await act(async () => resolveCreate({ service_id: 'first-service' }));
+    expect(props.onServiceAdded).toHaveBeenCalledTimes(1);
+    rerender(<QuickAddService {...props} isOpen={false} />);
+    rerender(<QuickAddService {...props} isOpen />);
+
+    expect(document.getElementById('price-currency-0')?.textContent).toContain('AUD');
+    fillRequiredFields('25');
+    await act(async () => submitForm());
+    expect(mocks.createService).toHaveBeenCalledTimes(2);
+    expect(mocks.createService).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ currency_code: 'AUD', default_rate: 2500 }),
+      [{ currency_code: 'AUD', rate: 2500 }],
+    );
+    expect(mocks.getDefaultBillingSettings).toHaveBeenCalledTimes(1);
+  });
+
   it('blocks submission until the currency is resolved or selected', async () => {
     const resolveDefault = delayDefaultCurrency();
     await renderForm();
