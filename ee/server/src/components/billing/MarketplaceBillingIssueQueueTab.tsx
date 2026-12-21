@@ -592,7 +592,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       <Card id="marketplace-actionable-issues-section">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <AlertTriangle className="h-4 w-4 text-warning" />
+            <AlertTriangle className="h-4 w-4 text-[rgb(var(--color-accent-700))]" />
             {t('marketplaceIssues.sections.actionable', {
               defaultValue: 'Actionable Billing Exceptions',
             })}
@@ -710,7 +710,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
                   {/* Acknowledgement / Resolution banner */}
                   {issue.status === 'acknowledged' && issue.acknowledgedReason && (
-                    <div className="rounded-md border border-warning bg-alert-warning-bg px-3 py-2 text-xs text-[rgb(var(--color-text-800))]">
+                    <div className="rounded-md chip-accent px-3 py-2 text-xs">
                       <strong>Acknowledged</strong> by {issue.acknowledgedBy || 'operator'} on{' '}
                       {formatDateTime(issue.acknowledgedAt)}: &ldquo;{issue.acknowledgedReason}&rdquo;
                       {issue.blocksBilling
@@ -720,7 +720,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   )}
 
                   {issue.status === 'resolved' && issue.resolutionReason && (
-                    <div className="rounded-md border border-success bg-alert-success-bg px-3 py-2 text-xs text-[rgb(var(--color-text-800))]">
+                    <div className="rounded-md chip-secondary px-3 py-2 text-xs">
                       <strong>Resolved</strong> ({issue.resolutionKind || 'resolved'}) by{' '}
                       {issue.resolvedBy || 'system'} on {formatDateTime(issue.resolvedAt)}: &ldquo;
                       {issue.resolutionReason}&rdquo;
@@ -977,7 +977,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       <Card id="marketplace-expected-variances-section">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <Info className="h-4 w-4 text-primary-500" />
+            <Info className="h-4 w-4 text-[rgb(var(--color-primary-700))]" />
             {t('marketplaceIssues.sections.expectedVariances', {
               defaultValue: 'Expected Variances & Normal Unused Pool Capacity',
             })}

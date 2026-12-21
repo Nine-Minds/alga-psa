@@ -589,3 +589,95 @@ The release gate is a draft and final invoice replay plus a real workflow run us
   - `REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts --coverage.enabled=false` — **2 files / 9 tests passed** (`T018` + `T012` regression).
   - `npm run guard:ee-import-counterparts` (10,340 files), `npm run guard:citus-sql` (2 allowlisted sites), and `npm run marketplace:conformance -- --adapter ee/docs/examples/marketplace-adapter/independentFixtureAdapter.ts --mode all` (27/27 checks) — **all passed**.
   - `npm -w packages/types run build`, strict CE stub `tsc`, and workspace typechecks (`packages/billing`, `packages/client-portal`, `server`, `ee/server`) — **all passed**.
+
+### Slice S20 — Shared-pool cutover rehearsal (F038, T020)
+
+The rehearsal lives in the `ee-integration-tests` Nx project at [`ee/tests/integration/marketplaceSharedPoolCutover.integration.test.ts`](../../../tests/integration/marketplaceSharedPoolCutover.integration.test.ts). Its procurement and directory readers replay deterministic records in an isolated registry. The test creates a disposable PostgreSQL database with the CE and EE migrations and a synthetic tenant. The test process supplies the authenticated actors and enables the invoice appendix only for the synthetic tenant. It carries the real occurrence payload in-process through the workflow event worker, run launcher, and pinned ticket activity. The wire-level Redis and Temporal transports are outside this rehearsal. Use an existing PostgreSQL instance with the integration harness's admin and application roles, database-creation access, and the extensions required by the migrations. The PDF step needs Puppeteer's Chromium with its system dependencies and Poppler's `pdftotext`. Use Node 22, the locked workspace dependencies, and the invoice template WASM build. The integration runner builds the WASM before running the shard assigned T020.
+
+```sh
+npm run build:assemblyscript
+REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 ALGA_USAGE_STATS=false \
+  npx vitest run --root server \
+  ../ee/tests/integration/marketplaceSharedPoolCutover.integration.test.ts \
+  src/test/integration/marketplaceWorkflowOccurrences.integration.test.ts \
+  src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts \
+  --maxWorkers=1 --coverage.enabled=false
+```
+
+#### Rehearsal results
+
+The fixture used the half-open window November 27 to December 27, 2026, covering service through December 26. The supplier reader supplied 25 annual-commit and 15 monthly-commit seats for the same product. The independent directory reader counted 36 assigned seats. The pool showed four unused seats once. The client allocation views excluded those four seats.
+
+| Client | December 12 transfer | Draft and finalized total |
+| --- | --- | --- |
+| Alpha, daily proration | 20 → 19 seats. The baseline was 20 × $100. The lost seat produced a −$50 adjustment for 15 of 30 days. The standing quantity changed to 19 on December 27. | $1,950.00 |
+| Beta, boundary-only | 16 → 17 assigned seats. The invoice held 16 × $96 for this cycle with zero mid-period adjustment. The standing quantity changed to 17 on December 27. | $1,536.00 |
+
+- The first procurement page committed its checkpoint. When the following page failed, scope health reported partial coverage and the pool exposed no funded or residual total. Resume began at the committed checkpoint. Replaying the complete feed accepted zero duplicate records, inferred zero removals, and restored 40 funded seats.
+- A later delayed supplier page kept the projected $80 cost and rates of $100 at 20% target margin and $96 at 20% markup. The unissued fixed agreement also served as a procurement-dependent probe. Reconciliation held its quantity change and proposed no replacement while the feed was partial. After recovery it read 40 available with no quantity hold. Completing that feed projected the $84 observation once and produced $105 and $100.80 respectively. The separate $92.50 fixed agreement retained its rate.
+- A December 28 overlapping directory claim opened one issue on each affected binding. Delivering both occurrences in sequence produced two successful workflow runs and one persisted `tickets.create` invocation and ticket. The fixture configures `step.config.idempotencyKey` from the pool mapping, conflict code, period start and end, and the occurrence timestamp shared by both reconciliations. The test evaluates the same expression with a later opening in the same period and verifies a different key. Repeating directory sync and both binding reconciliations 12 hours later opened no further occurrences, and forced redelivery added no runs or tickets. The December 29 resolution cleared conflicting attribution for both bindings in the subsequent reconciliation window.
+- Both finalized snapshots returned the same customer-safe portal breakdown and extracted Chromium PDF text before and after the later procurement and assignment syncs. Alpha's dated 15/30-day adjustment and Beta's 16-seat standing charge remained stable. The client scope denied Alpha both Beta's portal breakdown and PDF download. The rendered PDF appendix matched the portal's dated quantities and sell totals. Buy-side amounts and policy details were absent from the customer evidence.
+- The focused command above passed all six tests across three files with zero skips. T020 ran on migrated PostgreSQL and rendered and extracted four Chromium PDFs, one issued and one replay PDF per client.
+
+#### Build graph and billing inventory
+
+The standalone test project owns both worker imports. Vitest, the integration runner, and independent shard verification discover T020 at its new path. The fixture leaves alignment to PostgreSQL's existing `contract_lines` default of `start` and still selects the contract-specific policy with `enable_proration`. T002 scans `packages`, `server`, and `shared`. Moving the test outside those roots removes its earlier inventory discrepancy, and the fixture no longer needs a direct alignment reference. The inventory and its baseline are intact.
+
+From each checkout, export fresh Nx project and task metadata.
+
+```sh
+NX_DAEMON=false NX_CACHE_PROJECT_GRAPH=false npx nx graph --file=/tmp/s20-project-graph.json
+NX_DAEMON=false NX_CACHE_PROJECT_GRAPH=false npx nx build-deps server --graph=/tmp/s20-task-graph.json
+node scripts/check-circular-deps.mjs /tmp/s20-project-graph.json --baseline .github/known-cycles.json
+node scripts/guard-keyboard-shortcuts-boundary.mjs --graph /tmp/s20-project-graph.json
+npx vitest run --root server src/test/unit/docs/servicePeriodFirstBillingPlan.contract.test.ts \
+  --maxWorkers=1 --coverage.enabled=false --reporter=verbose
+```
+
+Compared the repair to PR base `9ee96b2b380d335ac1729a109209ee9709d18d33` in clean worktrees and to `c444e7d09c0cf23ec1050031d14043eb55c6a1a6` in the Seattle checkout. The two edges from `server` to the workers moved to `ee-integration-tests`. The clean comparison found the same two pre-existing cyclic components and identical sets of 70 build-deps tasks. Seattle's populated dependencies resolved one additional build-deps task. Both task graphs scheduled only `server:build-deps` for the server and scheduled neither worker. The repository cycle guard detected both new cycles at the starting revision and zero new cycles on the repair. All three baselined cycles remain. The keyboard shortcuts boundary guard passed. The inventory suite passed 66/66, including T002.
+
+#### Verification commands
+
+```sh
+npm run build:assemblyscript:force
+npx vitest list --root server --filesOnly ../ee/tests/integration
+node --test scripts/tests/integration-selection.vitest.test.mjs
+node --test scripts/tests/vitest-inventory-collection.test.mjs
+NODE_OPTIONS=--max-old-space-size=14336 npm -w server run typecheck
+NODE_OPTIONS=--max-old-space-size=14336 npm -w ee/server run typecheck
+NODE_OPTIONS=--max-old-space-size=14336 npx vitest run --root ee/tests \
+  --config vitest.types.config.ts --typecheck.only
+NX_DAEMON=false NX_CACHE_PROJECT_GRAPH=false NODE_OPTIONS=--max-old-space-size=14336 \
+  npx nx run ee-integration-tests:typecheck --output-style=static
+npm run marketplace:conformance -- --adapter ee/docs/examples/marketplace-adapter/independentFixtureAdapter.ts --mode all
+npm run guard:ee-import-counterparts
+npm run guard:citus-sql
+git diff --check
+```
+
+Both standard templates rebuilt. Vitest collected the relocated suite, and the integration selection and inventory tooling tests passed (1/1 and 6/6). The selection regression exercises the template build prerequisite before its synthetic cutover suite executes. The workspace typechecks passed serially. The dedicated rehearsal TypeScript check passed (1/1), both directly and through its Nx target. The test check uses Vitest’s native types and reports diagnostics for the rehearsal file. A deliberately invalid assignment in a disposable copy failed the check. Imported applications and workers retain their own compiler and build settings. The adapter conformance suite passed 27/27 checks across three modes. The EE import guard, Citus SQL guard, and diff check passed.
+
+Use `.env.example` as `server/.env` for the build when no build-time environment is provisioned. The Seattle run used the EE Workflows Build Guard's Webpack command and single page-data worker.
+
+```sh
+export NX_DAEMON=false NX_CACHE_PROJECT_GRAPH=false
+export EDITION=ee NEXT_PUBLIC_EDITION=enterprise USE_PREBUILT=true NEXT_BUILD_CPUS=1
+NX_SKIP_NX_CACHE=true npx nx build-deps server --output-style=static
+(cd server && NODE_OPTIONS=--max-old-space-size=14336 NODE_ENV=production npx next build --webpack)
+node scripts/guard-no-legacy-workflows-shims.mjs
+node scripts/guard-ee-workflows-next-build.mjs server/.next
+```
+
+The uncached dependency build and EE production compilation both exited successfully. Webpack compiled in 20.9 minutes, Next generated all 77 static pages, and trace collection completed. Both EE workflow output guards passed. The temporary sample environment was removed after the build. The final publication change moved the template prerequisite from workflow YAML into the integration runner. Its runner regression and fresh Nx graph were verified after that edit. The application build inputs stayed identical.
+
+#### Seattle source supervision
+
+The user-level `alga-workspace-source.timer` was inactive throughout verification. Source reconciliation can build revision images and recreate the server and workflow-worker containers. Verification used test processes and build-only commands. The evidence site serves artifacts from the disposable rehearsal at `http://100.80.46.77:4320/`. Port 4321 remains stopped. The review artifacts cover the synthetic PostgreSQL run and in-process workflow execution. Live application review and Redis and Temporal wire transport require separate verification.
+
+#### Downstream adapter prerequisites
+
+- Obtain authorized provider sandbox and production access. Confirm the account hierarchy, provider API version, endpoints, read scopes, required admin consent, and authorization per tenant and source scope.
+- Translate provider IDs, term variants, quantity and currency units, status values, rate precision, and effective dates into the versioned provider contract. Establish the cursor, coverage, replay and removal semantics for each endpoint, including delayed pages, invalid credentials, and unsupported measures.
+- Store credentials as tenant-scoped secret references. Implement token exchange, refresh or rotation, error redaction, and provider-specific retry and rate-limit handling.
+- Follow the [adapter author guide](../../guides/marketplace-adapter-author-guide.md), validate the relevant modes using `npm run marketplace:conformance -- --adapter <module> --mode <mode>`, then run provider-specific acceptance with authorized test accounts. Pin the provider's endpoint and fixture revisions in that acceptance evidence.
+- Live attribution in a directory shared by multiple clients depends on the separate shared-directory partition capability. Validate its client resolution, effective dates, and conflict behavior with the directory adapter before using directory assignments for billing.

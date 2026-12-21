@@ -928,7 +928,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                 <td className="py-3 pr-4">
                                   <div>{src.affectedBindingsCount} binding(s)</div>
                                   {src.openIssueCount > 0 && (
-                                    <div className="text-xs text-warning">
+                                    <div className="text-xs text-[rgb(var(--color-text-900))]">
                                       {src.openIssueCount} open issue(s)
                                     </div>
                                   )}
@@ -1193,7 +1193,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 {inspectionDetail.rowRejections.length > 0 && (
                   <div className="space-y-2" id="marketplace-inspection-row-rejections">
                     <h4 className="flex items-center gap-1.5 text-sm font-semibold">
-                      <AlertTriangle className="h-4 w-4 text-warning" />
+                      <AlertTriangle className="h-4 w-4 text-[rgb(var(--color-accent-700))]" />
                       {t('integrations.marketplace.inspection.rowRejections', {
                         defaultValue: 'Row-Level Rejections',
                       })}
