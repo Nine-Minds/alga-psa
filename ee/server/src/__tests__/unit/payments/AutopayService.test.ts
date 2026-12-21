@@ -33,10 +33,10 @@ import { getConnection } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { AutopayService } from '../../../lib/payments/AutopayService';
 
-function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent') {
+function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent', attemptStatus = 'processing') {
   const attempt = {
     attempt_id: 'attempt-1', invoice_id: 'invoice-1', billing_profile_id: 'profile-1',
-    payment_method_id: 'pm-old', attempt_number: 1, status: 'processing', amount: 5000, currency: 'USD',
+    payment_method_id: 'pm-old', attempt_number: 1, status: attemptStatus, amount: 5000, currency: 'USD', payment_intent_id: null,
     provider_type: 'stripe', idempotency_key: 'autopay:tenant-1:invoice-1:attempt-1', created_at: new Date(), updated_at: updatedAt,
   };
   const rows: Record<string, any> = {
@@ -56,7 +56,16 @@ function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent') {
       const query: any = {
         where: (clause: Record<string, any>) => { whereClauses.push(clause); scopedWhere.push(clause); return query; },
         whereIn: () => query,
-        update: async (values: Record<string, any>) => { updates.push({ table: name, where: scopedWhere, values }); return 1; },
+        update: async (values: Record<string, any>) => {
+          updates.push({ table: name, where: scopedWhere, values });
+          if (name === 'invoice_autopay_attempts') {
+            const matches = Object.entries(Object.assign({}, ...scopedWhere))
+              .every(([key, value]) => rows[name][key] === value);
+            if (!matches) return 0;
+            Object.assign(attempt, values);
+          }
+          return 1;
+        },
         first: async () => rows[name],
         sum: () => query,
       };
@@ -83,19 +92,13 @@ describe('AutopayService single-attempt executor', () => {
     buildPortalInvoiceUrl.mockResolvedValue('https://app.example.test/client-portal/billing?tab=invoices&invoiceId=invoice-1');
   });
 
-  it('resumes processing attempts with the current enrolled card and the same idempotency key', async () => {
+  it('leaves processing attempts for reconciliation without using the current enrolled card', async () => {
+    const { knex, updates } = makeKnex();
+    vi.mocked(getConnection).mockResolvedValue(knex);
     const service = await AutopayService.create('tenant-1');
-    await expect(service.executeAttempt('attempt-1')).resolves.toEqual({ status: 'succeeded' });
-    await expect(service.executeAttempt('attempt-1')).resolves.toEqual({ status: 'succeeded' });
-
-    expect(stripeCharge).toHaveBeenCalledTimes(2);
-    const firstCall = stripeCharge.mock.calls[0][0];
-    const secondCall = stripeCharge.mock.calls[1][0];
-    expect(firstCall.paymentMethodId).toBe('stripe-pm-new');
-    expect(firstCall.idempotencyKey).toBe('autopay:tenant-1:invoice-1:attempt-1');
-    expect(secondCall.idempotencyKey).toBe(firstCall.idempotencyKey);
-    expect(firstCall.attemptId).toBe(secondCall.attemptId);
-    expect(recordAutoPaySuccess).toHaveBeenCalledTimes(2);
+    await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing' });
+    expect(stripeCharge).not.toHaveBeenCalled();
+    expect(updates).toEqual([]);
   });
 
   it('looks up an old processing attempt instead of issuing a new Stripe charge', async () => {
@@ -169,7 +172,7 @@ describe('AutopayService single-attempt executor', () => {
   });
 
   it('parks the card as requires_update and still emits PAYMENT_FAILED on authentication_required (not a hard decline)', async () => {
-    const { knex, updates } = makeKnex();
+    const { knex, updates } = makeKnex(new Date(), 'sent', 'scheduled');
     vi.mocked(getConnection).mockResolvedValue(knex);
     stripeCharge.mockResolvedValue({ status: 'failed', paymentIntentId: 'pi-sca', failureCode: 'authentication_required', message: 'Authentication required' });
     const service = await AutopayService.create('tenant-1');
@@ -184,7 +187,7 @@ describe('AutopayService single-attempt executor', () => {
   });
 
   it('does not park the card for an ordinary soft decline', async () => {
-    const { knex, updates } = makeKnex();
+    const { knex, updates } = makeKnex(new Date(), 'sent', 'scheduled');
     vi.mocked(getConnection).mockResolvedValue(knex);
     stripeCharge.mockResolvedValue({ status: 'failed', paymentIntentId: 'pi-soft', failureCode: 'card_declined', declineCode: 'insufficient_funds' });
     const service = await AutopayService.create('tenant-1');

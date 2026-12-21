@@ -211,20 +211,23 @@ export class AutopayService {
   async executeAttempt(attemptId: string): Promise<{ status: 'succeeded' | 'processing' | 'failed' | 'requires_action' | 'cancelled'; reason?: 'invoice_settled' | 'no_balance' | 'no_chargeable_method' | 'not_direct_owner'; retryAt?: string | null; hard?: boolean; processingStartedAt?: string }> {
     let attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
     if (!attempt) throw new Error(`Auto-pay attempt ${attemptId} does not exist`);
-    if (attempt.status === 'failed' || attempt.status === 'requires_action') return this.reconcileAttempt(attemptId);
-    if (!['scheduled', 'processing'].includes(attempt.status)) return attempt.status === 'succeeded' ? { status: 'succeeded' } : { status: 'cancelled', reason: 'invoice_settled' };
+    if (attempt.status === 'processing' && Date.now() - new Date(attempt.updated_at).getTime() >= 24 * 60 * 60 * 1000) {
+      const outcome = await this.reconcileAttempt(attemptId);
+      if (outcome.status !== 'unresolved') return outcome;
+    }
+    // Processing may mean another executor is submitting or Stripe's response was lost.
+    if (attempt.status !== 'scheduled') return this.outcomeForExistingAttempt(attemptId, attempt);
     const { owner, reason, providerError, creditRelease } = await resolveInvoiceCollectionOwner({
       tenantId: this.tenantId, invoiceId: attempt.invoice_id, purpose: 'autopay', knex: this.knex,
     });
     if (reason === 'provider-error') throw new Error('Unable to establish invoice collection ownership', { cause: providerError });
     if (reason === 'credit-held') throw new Error('Invoice credit resolution is still pending');
-    let wasProcessing = attempt.status === 'processing';
-    if (attempt.status === 'scheduled') {
-      const claimed = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'scheduled' })
-        .update({ status: 'processing', updated_at: this.knex.fn.now() });
-      attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
-      if (claimed !== 1 && attempt?.status !== 'processing') return this.outcomeForExistingAttempt(attemptId, attempt);
-      wasProcessing = claimed !== 1;
+    const claimed = await this.table('invoice_autopay_attempts')
+      .where({ attempt_id: attemptId, status: 'scheduled', payment_intent_id: null })
+      .update({ status: 'processing', updated_at: this.knex.fn.now() });
+    attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
+    if (claimed !== 1 || attempt?.status !== 'processing' || attempt.payment_intent_id) {
+      return this.outcomeForExistingAttempt(attemptId, attempt);
     }
     if (!ownerPermitsDirectAutopay(owner)) {
       logger.info('[AutopayService] Cancelling direct auto-pay attempt for non-direct owner', { tenantId: this.tenantId, invoiceId: attempt.invoice_id, attemptId, owner });
@@ -251,43 +254,30 @@ export class AutopayService {
           profileId: attempt.billing_profile_id, asOf: attempt.created_at,
         })
           .where('invoices.invoice_id', attempt.invoice_id).first('invoices.invoice_id')))) {
-      // A processing attempt may already have a provider intent. Keep it
-      // available for read-only provider reconciliation without submitting again.
-      if (wasProcessing) return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
       await this.cancelAttempt(attemptId);
       return { status: 'cancelled', reason: 'no_chargeable_method' };
     }
     const method = enrollment ? await this.table('payment_methods').where({ payment_method_id: enrollment.payment_method_id, billing_profile_id: attempt.billing_profile_id, is_deleted: false, status: 'active' }).first() : null;
     if (!method?.external_payment_method_id || !method.external_customer_id) { await this.cancelAttempt(attemptId); return { status: 'cancelled', reason: 'no_chargeable_method' }; }
-    await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' }).update({ payment_method_id: method.payment_method_id });
-    attempt.payment_method_id = method.payment_method_id;
     const payments = await this.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
     const amount = computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0), totalPaid: Number(payments?.total ?? 0) });
     if (amount <= 0) { await this.cancelAttempt(attemptId); return { status: 'cancelled', reason: 'no_balance' }; }
     const paymentService = await PaymentService.create(this.tenantId);
     // A live Checkout link is retired before the charge; failure leaves this attempt processing for reconciliation.
     await paymentService.expireActiveLinksForInvoice(attempt.invoice_id, 'stale_balance');
-    let result;
-    if (Date.now() - new Date(attempt.updated_at).getTime() >= 24 * 60 * 60 * 1000) {
-      const existingIntent = await createStripePaymentProvider(this.tenantId).retrieveAttemptPaymentIntent(attempt.attempt_id);
-      if (!existingIntent) return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
-      if (existingIntent.status === 'succeeded') {
-        const landed = await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id,
-          amount: Number(existingIntent.amount_received || existingIntent.amount), currency: attempt.currency,
-          paymentIntentId: existingIntent.id, attemptId: attempt.attempt_id });
-        if (!landed.success) throw new Error(landed.error ?? 'Unable to record auto-pay payment');
-        await this.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id, status: 'processing' }).update({ status: 'succeeded', payment_intent_id: existingIntent.id, processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
-        return { status: 'succeeded' };
-      }
-      if (existingIntent.status === 'requires_payment_method' || existingIntent.status === 'canceled') {
-        return this.failAttempt(attempt, { status: 'failed', paymentIntentId: existingIntent.id,
-          failureCode: existingIntent.last_payment_error?.code, declineCode: existingIntent.last_payment_error?.decline_code,
-          message: existingIntent.last_payment_error?.message });
-      }
-      return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
+    // Fix the financial details before Stripe can respond or emit a webhook.
+    const submission = { amount, payment_method_id: method.payment_method_id };
+    const saved = await this.table('invoice_autopay_attempts')
+      .where({ attempt_id: attemptId, status: 'processing', payment_intent_id: null })
+      .update(submission);
+    if (saved !== 1) {
+      return this.outcomeForExistingAttempt(attemptId, await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first());
     }
+    attempt = { ...attempt, ...submission };
+
+    let result;
     try {
-      result = await createStripePaymentProvider(this.tenantId).chargeSavedPaymentMethod!({ amount, currency: attempt.currency,
+      result = await createStripePaymentProvider(this.tenantId).chargeSavedPaymentMethod!({ amount: submission.amount, currency: attempt.currency,
       customerId: method.external_customer_id, paymentMethodId: method.external_payment_method_id, invoiceId: attempt.invoice_id,
       clientId: invoice.client_id, billingProfileId: attempt.billing_profile_id, attemptId: attempt.attempt_id,
       idempotencyKey: attempt.idempotency_key, description: `Invoice ${invoice.invoice_number ?? attempt.invoice_id}` });
@@ -297,7 +287,7 @@ export class AutopayService {
       return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
     }
     if (result.status === 'succeeded') {
-      const landed = await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id, amount, currency: attempt.currency,
+      const landed = await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id, amount: submission.amount, currency: attempt.currency,
         paymentIntentId: result.paymentIntentId, attemptId: attempt.attempt_id });
       if (!landed.success) throw new Error(landed.error ?? 'Unable to record auto-pay payment');
       const updated = await this.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id, status: 'processing' }).update({ status: 'succeeded', payment_intent_id: result.paymentIntentId, processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
@@ -356,13 +346,17 @@ export class AutopayService {
       return { status: attempt.status, retryAt: classification.retryable && !classification.hardDecline ? nextRetryAt?.toISOString() ?? null : null, hard: classification.hardDecline };
     }
     const intent = await createStripePaymentProvider(this.tenantId).retrieveAttemptPaymentIntent(attemptId);
+    if (attempt.payment_intent_id && intent?.id !== attempt.payment_intent_id) {
+      return { status: 'unresolved', processingStartedAt: new Date(attempt.updated_at).toISOString() };
+    }
     if (!intent) {
       if (!noIntentFound) return { status: 'unresolved', processingStartedAt: new Date(attempt.updated_at).toISOString() };
       return this.failAttempt(attempt, { status: 'failed', failureCode: 'no_intent_found', message: 'No Stripe payment intent was found after 72 hours' });
     }
     if (intent.status === 'succeeded') {
       const paymentService = await PaymentService.create(this.tenantId);
-      await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id, amount: Number(intent.amount_received || intent.amount), currency: attempt.currency, paymentIntentId: intent.id, attemptId });
+      const landed = await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id, amount: Number(intent.amount_received || intent.amount), currency: attempt.currency, paymentIntentId: intent.id, attemptId });
+      if (!landed.success) throw new Error(landed.error ?? 'Unable to record auto-pay payment');
       await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' }).update({ status: 'succeeded', payment_intent_id: intent.id, processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
       return { status: 'succeeded' };
     }
