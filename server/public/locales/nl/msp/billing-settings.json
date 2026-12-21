@@ -1102,6 +1102,7 @@
       "summary": "Los de volgende fouten op:",
       "serviceNameRequired": "Servicenaam is vereist",
       "serviceTypeRequired": "Servicetype is vereist",
+      "currencyRequired": "Selecteer een valuta of wacht tot de standaardvaluta is geladen.",
       "priceRequired": "Er is minimaal één prijs vereist",
       "billingMethodRequired": "Factureringsmethode is vereist",
       "skuRequiredForHardware": "SKU is vereist voor hardware",

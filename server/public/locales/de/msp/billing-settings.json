@@ -1102,6 +1102,7 @@
       "summary": "Bitte beheben Sie die folgenden Fehler:",
       "serviceNameRequired": "Dienstname ist erforderlich",
       "serviceTypeRequired": "Servicetyp ist erforderlich",
+      "currencyRequired": "Wählen Sie eine Währung aus oder warten Sie, bis die Standardwährung geladen ist.",
       "priceRequired": "Es ist mindestens ein Preis erforderlich",
       "billingMethodRequired": "Abrechnungsmethode ist erforderlich",
       "skuRequiredForHardware": "Für Hardware ist eine SKU erforderlich",
