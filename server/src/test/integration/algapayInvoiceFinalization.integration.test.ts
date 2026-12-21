@@ -47,6 +47,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 });
 
 const directPayment = vi.hoisted(() => ({
+  prepareCharge: vi.fn(async () => undefined),
   charge: vi.fn(async (_input: ChargeSavedPaymentMethodRequest): Promise<SavedPaymentMethodChargeResult> => ({
     status: 'succeeded', paymentIntentId: 'pi_t022_synthetic',
   })),
@@ -56,7 +57,10 @@ const directPayment = vi.hoisted(() => ({
 vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', () => ({
   createStripePaymentProvider: () => ({
     capabilities: () => ({ supportedCurrencies: ['USD'] }),
-    chargeSavedPaymentMethod: directPayment.charge,
+    prepareSavedPaymentMethodCharge: async (input: ChargeSavedPaymentMethodRequest) => {
+      await directPayment.prepareCharge();
+      return () => directPayment.charge(input);
+    },
     retrieveAttemptPaymentIntent: directPayment.retrieveIntent,
   }),
 }));
@@ -1333,6 +1337,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await providerMigration.up(db);
       await autopayMigration.up(db);
       directPayment.charge.mockClear();
+      directPayment.prepareCharge.mockReset();
       directPayment.retrieveIntent.mockReset();
     });
 
@@ -1394,6 +1399,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       { flagEnabled: true, scenario: 'same card before recovery' },
       { flagEnabled: true, scenario: 'processing' },
       { flagEnabled: true, scenario: 'lost response' },
+      { flagEnabled: false, scenario: 'lost response' },
     ])('T022 preserves the held invoice on a lookup failure and resumes its attempt ($scenario, flag $flagEnabled)', async ({ flagEnabled, scenario }) => {
       const { tenant, connectionId, remoteConnectionId, invoiceId, invoice, profileId, creditId,
         autopay, paymentMethodId, createCard, enroll } = await seedHeldDirectInvoice();
@@ -1587,7 +1593,30 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
     });
 
-    it('T022 skips submission when the claimed attempt becomes terminal during preflight', async () => {
+    it.each(['checkout expiration', 'Stripe initialization'])('T022 retries preflight on the same scheduled attempt after a transient failure in %s', async (stage) => {
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const { tenant, autopay, invoiceId } = await seedHeldDirectInvoice();
+      await makeEngine().runTenantSync(tenant);
+      const prepared = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in prepared)) throw new Error(prepared.reason);
+      const { attemptId } = prepared;
+      const attempt = db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId });
+      const expire = vi.spyOn(PaymentService.prototype, 'expireActiveLinksForInvoice');
+      const preflight = stage === 'checkout expiration' ? expire : directPayment.prepareCharge;
+      preflight.mockRejectedValueOnce(new Error('Synthetic preflight failure'));
+      try {
+        await expect(autopay.executeAttempt(attemptId)).rejects.toThrow('Synthetic preflight failure');
+        expect.soft(await attempt.clone().first()).toMatchObject({ status: 'scheduled', payment_intent_id: null });
+        expect(directPayment.charge).not.toHaveBeenCalled();
+        expect(await autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+        expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ attemptId, amount: 45_000 }));
+        expect(await attempt.clone().first()).toMatchObject({ status: 'succeeded', amount: 45_000 });
+      } finally {
+        expire.mockRestore();
+      }
+    });
+
+    it('T022 skips submission when the attempt becomes terminal during preflight', async () => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       const { tenant, invoiceId, autopay } = await seedHeldDirectInvoice();
       await makeEngine().runTenantSync(tenant);
@@ -1596,7 +1625,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       const attempt = db('invoice_autopay_attempts').where({ tenant, attempt_id: prepared.attemptId });
       const recordedOutcome = { status: 'succeeded', amount: 44_000, payment_intent_id: 'pi_t022_already_recorded' };
       const expire = vi.spyOn(PaymentService.prototype, 'expireActiveLinksForInvoice').mockImplementationOnce(async () => {
-        await attempt.clone().where({ status: 'processing' }).update(recordedOutcome);
+        await attempt.clone().update(recordedOutcome);
         return { retired: 0, pending: 0 };
       });
       try {
@@ -1606,6 +1635,22 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       } finally {
         expire.mockRestore();
       }
+    });
+
+    it('T022 skips submission when credit recovery consent is revoked during preflight', async () => {
+      const { tenant, invoiceId, autopay, profileId } = await seedHeldDirectInvoice();
+      await makeEngine().runTenantSync(tenant);
+      const prepared = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in prepared)) throw new Error(prepared.reason);
+      directPayment.prepareCharge.mockImplementationOnce(async () => {
+        await autopay.disenroll(profileId!, 'test_revoked', null);
+        return undefined;
+      });
+
+      expect(await autopay.executeAttempt(prepared.attemptId)).toEqual({ status: 'cancelled', reason: 'no_chargeable_method' });
+      expect(await db('invoice_autopay_attempts').where({ tenant, attempt_id: prepared.attemptId }).first())
+        .toMatchObject({ status: 'cancelled', payment_intent_id: null });
+      expect(directPayment.charge).not.toHaveBeenCalled();
     });
 
     it.each(['revoked', 'different card', 'same card', 'replaced after discovery', 'legacy marker'])(
@@ -1641,7 +1686,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       },
     );
 
-    it('T022 schedules and executes ordinary direct autopay with the worker edition and the flag off', async () => {
+    it.each(['scheduled', 'processing'])('T022 executes ordinary %s direct autopay with the worker edition and the flag off', async (status) => {
       const tenant = await createTenant(db, 'T022 ordinary worker autopay');
       const clientId = await createClient(db, tenant, 'T022 ordinary client');
       const profileId = await seedBillingProfile(tenant, clientId);
@@ -1662,9 +1707,12 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect(await autopay.listAutopayReconcileWork()).toEqual([{ invoiceId, hasOpenAttempt: false }]);
         const prepared = await autopay.prepareInvoiceAutopay(invoiceId);
         if (!('attemptId' in prepared)) throw new Error(prepared.reason);
+        const attempt = db('invoice_autopay_attempts').where({ tenant, attempt_id: prepared.attemptId });
+        const { idempotency_key: idempotencyKey } = await attempt.clone().first('idempotency_key');
+        if (status === 'processing') await attempt.clone().update({ status });
         expect(await autopay.executeAttempt(prepared.attemptId)).toEqual({ status: 'succeeded' });
         expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-          amount: 50_000, paymentMethodId: `pm_${paymentMethodId}`,
+          amount: 50_000, paymentMethodId: `pm_${paymentMethodId}`, idempotencyKey,
         }));
         expect(await autopay.listAutopayReconcileWork()).toEqual([]);
         const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId });

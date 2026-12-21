@@ -295,22 +295,29 @@ export class StripePaymentProvider implements PaymentProvider {
   }
 
   async chargeSavedPaymentMethod(request: ChargeSavedPaymentMethodRequest): Promise<SavedPaymentMethodChargeResult> {
+    const submit = await this.prepareSavedPaymentMethodCharge(request);
+    return submit();
+  }
+
+  async prepareSavedPaymentMethodCharge(request: ChargeSavedPaymentMethodRequest): Promise<() => Promise<SavedPaymentMethodChargeResult>> {
     const stripe = await this.getStripe();
-    try {
-      const charge = buildAutopayPaymentIntentRequest(this.tenantId, request);
-      const intent = await stripe.paymentIntents.create(charge.params, charge.options);
-      return { status: intent.status === 'succeeded' ? 'succeeded' : intent.status === 'processing' ? 'processing' : intent.status === 'requires_action' ? 'requires_action' : 'failed',
-        paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code,
-        message: intent.last_payment_error?.message };
-    } catch (error) {
-      const stripeError = error as Stripe.errors.StripeError;
-      const rawError = stripeError.raw as any;
-      const code = stripeError.code ?? rawError?.code;
-      const mapped = mapStripeAutopayError({ type: stripeError.type, code, declineCode: rawError?.decline_code, message: stripeError.message,
-        paymentIntentId: stripeError.payment_intent?.id });
-      if (mapped) return mapped;
-      throw error;
-    }
+    const charge = buildAutopayPaymentIntentRequest(this.tenantId, request);
+    return async () => {
+      try {
+        const intent = await stripe.paymentIntents.create(charge.params, charge.options);
+        return { status: intent.status === 'succeeded' ? 'succeeded' : intent.status === 'processing' ? 'processing' : intent.status === 'requires_action' ? 'requires_action' : 'failed',
+          paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code,
+          message: intent.last_payment_error?.message };
+      } catch (error) {
+        const stripeError = error as Stripe.errors.StripeError;
+        const rawError = stripeError.raw as any;
+        const code = stripeError.code ?? rawError?.code;
+        const mapped = mapStripeAutopayError({ type: stripeError.type, code, declineCode: rawError?.decline_code, message: stripeError.message,
+          paymentIntentId: stripeError.payment_intent?.id });
+        if (mapped) return mapped;
+        throw error;
+      }
+    };
   }
 
   /**

@@ -21,7 +21,12 @@ vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
   ownerPermitsDirectAutopay: (owner: string) => owner === 'direct',
 }));
 vi.mock('../../../lib/payments/PaymentService', () => ({ PaymentService: { create: vi.fn(async () => ({ recordAutoPaySuccess, expireActiveLinksForInvoice, getOrCreatePaymentLink, getPaymentSettings })) } }));
-vi.mock('../../../lib/payments/StripePaymentProvider', () => ({ createStripePaymentProvider: vi.fn(() => ({ chargeSavedPaymentMethod: stripeCharge, retrieveAttemptPaymentIntent })) }));
+vi.mock('../../../lib/payments/StripePaymentProvider', () => ({
+  createStripePaymentProvider: vi.fn(() => ({
+    prepareSavedPaymentMethodCharge: async (input: unknown) => () => stripeCharge(input),
+    retrieveAttemptPaymentIntent,
+  })),
+}));
 vi.mock('../../../lib/temporal/invoiceAutopay', () => ({ startInvoiceAutopay: vi.fn(), signalInvoiceAutopay: vi.fn(), signalProfileAutopayChanged: vi.fn() }));
 vi.mock('../../../lib/payments/stripeWebhookEvents', () => ({ reconcileStripeWebhookEvents: vi.fn() }));
 vi.mock('@alga-psa/email', () => ({ getSystemEmailService: vi.fn(async () => ({ sendEmail })) }));
@@ -92,13 +97,25 @@ describe('AutopayService single-attempt executor', () => {
     buildPortalInvoiceUrl.mockResolvedValue('https://app.example.test/client-portal/billing?tab=invoices&invoiceId=invoice-1');
   });
 
-  it('leaves processing attempts for reconciliation without using the current enrolled card', async () => {
-    const { knex, updates } = makeKnex();
+  it('leaves an attempt with a known intent for reconciliation without using the current enrolled card', async () => {
+    const { knex, attempt, updates } = makeKnex();
+    Object.assign(attempt, { payment_intent_id: 'pi-previous' });
     vi.mocked(getConnection).mockResolvedValue(knex);
     const service = await AutopayService.create('tenant-1');
     await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing' });
     expect(stripeCharge).not.toHaveBeenCalled();
     expect(updates).toEqual([]);
+  });
+
+  it('replays an ordinary processing attempt without an intent using its original idempotency key', async () => {
+    const { knex, attempt } = makeKnex();
+    vi.mocked(getConnection).mockResolvedValue(knex);
+    const service = await AutopayService.create('tenant-1');
+    await expect(service.executeAttempt('attempt-1')).resolves.toEqual({ status: 'succeeded' });
+    expect(stripeCharge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      idempotencyKey: attempt.idempotency_key,
+      paymentMethodId: currentPaymentMethod.external_payment_method_id,
+    }));
   });
 
   it('looks up an old processing attempt instead of issuing a new Stripe charge', async () => {

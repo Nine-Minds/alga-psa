@@ -25,7 +25,7 @@ vi.mock('../../../lib/payments/PaymentService', () => ({
 vi.mock('../../../lib/payments/StripePaymentProvider', () => ({
   createStripePaymentProvider: vi.fn(() => ({
     capabilities: () => ({ supportedCurrencies: ['USD', 'EUR'] }),
-    chargeSavedPaymentMethod: mocks.chargeSavedPaymentMethod,
+    prepareSavedPaymentMethodCharge: async () => mocks.chargeSavedPaymentMethod,
   })),
 }));
 vi.mock('../../../lib/temporal/invoiceAutopay', () => ({
