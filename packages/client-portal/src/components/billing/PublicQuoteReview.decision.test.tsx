@@ -47,6 +47,14 @@ function fill() {
 }
 
 describe('PublicQuoteReview decision panel', () => {
+  it('drives the accept button and download link from the primary color token', () => {
+    render(<PublicQuoteReview {...props} />);
+    expect(document.getElementById('quote-link-accept')!.className)
+      .toContain('bg-[rgb(var(--color-primary-500))]');
+    expect(document.getElementById('quote-document-download-pdf')!.className)
+      .toContain('text-primary-600');
+  });
+
   it('accept stays disabled until name + agreement, then posts the exact decision path with the selection', async () => {
     fetchMock.mockResolvedValue({ json: async () => ({ status: 'decided', decision: 'accepted', decidedAt: '2026-10-31T00:00:00Z' }) });
     render(<PublicQuoteReview {...props} />);

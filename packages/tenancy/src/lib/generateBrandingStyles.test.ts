@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { generateBrandingStyles, scopeBrandingToEdition } from './generateBrandingStyles';
 import type { TenantBranding } from '../actions/tenant-actions/tenantBrandingActions';
 
@@ -100,6 +100,28 @@ describe('generateBrandingStyles portal theme opt-in', () => {
     expect(
       generateBrandingStyles({ ...baseBranding, portalFollowsTheme: true }, { surface: 'msp' }),
     ).toBe('');
+  });
+});
+
+describe('generateBrandingStyles sanitization', () => {
+  it('T003 never emits an invalid stored color', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const css = generateBrandingStyles({
+      ...baseBranding,
+      primaryColor: 'red;}</style><script>',
+      secondaryColor: '#112233',
+    });
+
+    expect(css).not.toContain('script');
+    expect(css).not.toContain('red;}');
+    expect(css).toContain('--color-secondary-500');
+
+    expect(
+      generateBrandingStyles({ ...baseBranding, primaryColor: 'not-a-color', secondaryColor: '' }),
+    ).toBe('');
+
+    spy.mockRestore();
   });
 });
 
