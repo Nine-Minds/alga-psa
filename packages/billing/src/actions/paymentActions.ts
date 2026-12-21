@@ -364,7 +364,7 @@ export async function getOrCreateInvoicePaymentLink(
     currentUser,
     throwOnPending: true,
   });
-  if (algaPay.handled) {
+  if (algaPay.handled === true) {
     return algaPay.result;
   }
 
@@ -408,7 +408,7 @@ export async function getActiveInvoicePaymentLinkUrl(
     currentUser,
     throwOnPending: false,
   });
-  if (algaPay.handled) {
+  if (algaPay.handled === true) {
     return algaPay.result?.url ?? null;
   }
 
@@ -431,7 +431,7 @@ export async function getInvoicePaymentLinkUrlForEmail(
   const algaPay = await resolveAlgaPayPaymentLink(tenantId, invoiceId, {
     throwOnPending: false,
   });
-  if (algaPay.handled) {
+  if (algaPay.handled === true) {
     return algaPay.result?.url ?? null;
   }
 
