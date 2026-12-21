@@ -71,6 +71,10 @@ vi.mock('./invoiceQueries', () => ({
     due_date: new Date(2026, 0, 31), payment_method: null,
   })),
 }));
+vi.mock('../services/algapay', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/algapay')>(),
+  resolveInitialInvoiceEmailBalance: vi.fn(async () => ({ held: false })),
+}));
 vi.mock('../services/ensureInvoiceEmailLinks', () => ({
   ensureInvoiceEmailLinks: ({ html, text }: { html: string; text: string }) => ({ html, text }),
 }));

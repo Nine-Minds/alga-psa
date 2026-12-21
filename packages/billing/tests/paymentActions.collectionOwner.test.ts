@@ -12,7 +12,23 @@ vi.mock('../src/lib/authHelpers', () => ({ getCurrentUserAsync: vi.fn(async () =
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   getConnection: vi.fn(async () => ({})),
-  tenantDb: vi.fn(() => ({ table: () => ({ where: () => ({ whereIn: () => ({ first: async () => undefined }), first: async () => undefined }) }) })),
+  tenantDb: vi.fn(() => ({
+    table: (name: string) => {
+      const query = {
+        where: () => query,
+        whereIn: () => query,
+        whereRaw: () => query,
+        select: () => query,
+        limit: () => query,
+        as: () => query,
+        first: async () => {
+          if (name === 'algapay_invoice_delegations as d') return mocks.delegation;
+          return undefined;
+        },
+      };
+      return query;
+    },
+  })),
   algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
 }));
 vi.mock('@enterprise/lib/payments', () => ({
