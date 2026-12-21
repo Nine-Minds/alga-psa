@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { launchTimeEntryForWorkItem } from '../src/lib/timeEntryLauncher';
+import { resolveEntryDefaults } from '../src/lib/timeEntryPeriodSelection';
 
 // Launcher-level behavioral coverage: which stage opens (blocked toast, the
 // new-entry form, or the anchored existing-entry dialog) and the copy shown when
@@ -57,14 +58,15 @@ const periods = [
 beforeEach(() => {
   toastError.mockClear();
   bootstrapWorkItemTimeEntry.mockReset();
-  bootstrapWorkItemTimeEntry.mockResolvedValue({
+  bootstrapWorkItemTimeEntry.mockImplementation(async (context) => ({
     kind: 'new',
     userId: 'user-1',
     operationalMode: false,
     periods,
     userTimeZone: 'America/New_York',
+    defaults: resolveEntryDefaults({ context, periods, timeZone: 'America/New_York' }),
     commercial: null,
-  });
+  }));
   fetchOrCreateTimeSheet.mockResolvedValue({ id: 'sheet-1' });
 });
 
@@ -76,6 +78,7 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
       operationalMode: false,
       periods: [],
       userTimeZone: 'America/New_York',
+      defaults: null,
       commercial: null,
     });
     const openDrawer = vi.fn();
@@ -97,6 +100,7 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
       operationalMode: false,
       periods: [],
       userTimeZone: 'America/New_York',
+      defaults: null,
       commercial: null,
     });
 
@@ -165,6 +169,7 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
       operationalMode: false,
       periods: periods.map((p) => ({ ...p, timeSheetStatus: 'SUBMITTED' })),
       userTimeZone: 'America/New_York',
+      defaults: null,
       commercial: null,
     });
     const openDrawer = vi.fn();

@@ -13,13 +13,20 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { isSeatTimePrincipal } from '../lib/seatTimeAccess';
-import { workDateInTimeZone } from '../lib/timeEntryPeriodSelection';
+import {
+  resolveEntryDefaults,
+  workDateInTimeZone,
+  zonedWorkDayCalendar,
+  type ResolvedEntryDefaults,
+} from '../lib/timeEntryPeriodSelection';
+import { toEntryPlan } from '../lib/stopwatch/stopwatchMath';
 import {
   getClientIdForWorkItem,
   getEligibleContractLinesForUI,
 } from '../lib/contractLineDisambiguation';
 import { getSchedulingClientById } from './clientInteractionLookupActions';
 import { fetchTimePeriods } from './timeSheetOperations';
+import { getMyStopwatch } from './stopwatchActions';
 import { getTimeEntryUserTimeZone } from './timePeriodsActions';
 import { getTimeEntryById } from './timeEntryCrudActions';
 import { fetchTimeSheet } from './timeSheetActions';
@@ -72,8 +79,9 @@ export interface BootstrapWorkItemTimeEntryInput {
   workItemType: string;
   workItemServiceId?: string | null;
   existingEntryId?: string;
-  /** Optional ISO timestamp or YYYY-MM-DD used to pre-resolve default service & eligible contract lines. */
-  effectiveDate?: string;
+  startTime?: Date;
+  endTime?: Date;
+  stopwatchSessionId?: string;
 }
 
 export type BootstrapWorkItemTimeEntryResult =
@@ -83,6 +91,8 @@ export type BootstrapWorkItemTimeEntryResult =
       operationalMode: boolean;
       periods: ITimePeriodWithStatusView[];
       userTimeZone: string;
+      defaults: ResolvedEntryDefaults | null;
+      entryPlan?: Array<{ start: Date; end: Date }>;
       commercial: TimeEntryBootstrapCommercialData | null;
     }
   | {
@@ -99,35 +109,18 @@ function isReturnedActionError(value: unknown): value is TimeSheetActionError {
   return isActionMessageError(value) || isActionPermissionError(value);
 }
 
-function resolveSubjectWorkDate(
-  effectiveDate: string | undefined,
-  workTimeZone: string | null | undefined,
-): string {
-  const raw = effectiveDate?.trim();
-  if (raw && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    return raw;
-  }
-  const instant = raw || new Date().toISOString();
-  try {
-    return workDateInTimeZone(instant, workTimeZone);
-  } catch {
-    return workDateInTimeZone(new Date(), workTimeZone);
-  }
-}
-
 async function loadCommercialBootstrap(params: {
   workItemId: string;
   workItemType: string;
   workItemServiceId?: string | null;
   existingServiceId?: string | null;
   isExistingEntry: boolean;
-  effectiveDate?: string;
-  workTimeZone: Promise<string | null | undefined>;
-}): Promise<TimeEntryBootstrapCommercialData | TimeSheetActionError> {
+  workDate: Promise<string | null>;
+}): Promise<TimeEntryBootstrapCommercialData | TimeSheetActionError | null> {
   const needsClientId =
     params.workItemType === 'ticket' || params.workItemType === 'project_task';
 
-  const [serviceOptional, servicesResult, clientId] = await Promise.all([
+  const [serviceOptional, servicesResult, clientId, workDate] = await Promise.all([
     params.workItemId
       ? isServiceOptionalForWorkItem(params.workItemType, params.workItemId).catch(() => false)
       : Promise.resolve(false),
@@ -135,7 +128,10 @@ async function loadCommercialBootstrap(params: {
     needsClientId && params.workItemId
       ? getClientIdForWorkItem(params.workItemId, params.workItemType).catch(() => null)
       : Promise.resolve(null),
+    params.workDate,
   ]);
+
+  if (!workDate) return null;
 
   if (isReturnedActionError(servicesResult)) {
     return servicesResult;
@@ -143,8 +139,6 @@ async function loadCommercialBootstrap(params: {
 
   const services = servicesResult;
   const serviceIds = new Set(services.map((service) => service.id));
-  const resolvedTimeZone = await params.workTimeZone;
-  const workDate = resolveSubjectWorkDate(params.effectiveDate, resolvedTimeZone);
 
   const shouldResolveTicketDefault =
     params.workItemType === 'ticket' &&
@@ -268,11 +262,10 @@ export const bootstrapWorkItemTimeEntry = withAuth(async (
               workItemServiceId: input.workItemServiceId,
               existingServiceId: existingEntry.service_id ?? null,
               isExistingEntry: true,
-              effectiveDate:
-                typeof existingEntry.start_time === 'string'
-                  ? existingEntry.start_time
-                  : undefined,
-              workTimeZone: Promise.resolve(existingEntry.work_timezone ?? null),
+              workDate: Promise.resolve(workDateInTimeZone(
+                existingEntry.start_time,
+                existingEntry.work_timezone,
+              )),
             }),
       ]);
 
@@ -293,14 +286,53 @@ export const bootstrapWorkItemTimeEntry = withAuth(async (
       };
     }
 
-    const userTimeZonePromise = getTimeEntryUserTimeZone();
-    const resolvedTimeZonePromise = userTimeZonePromise
-      .then((tz) => (typeof tz === 'string' ? tz : null))
-      .catch(() => null);
-
-    const [periods, userTimeZone, commercial] = await Promise.all([
+    const now = new Date();
+    const launch = Promise.all([
       fetchTimePeriods(user.user_id),
-      userTimeZonePromise,
+      getTimeEntryUserTimeZone(),
+      input.stopwatchSessionId ? getMyStopwatch() : Promise.resolve(null),
+    ]).then(([periods, zone, stopwatch]) => {
+      if (isReturnedActionError(periods)) return periods;
+      if (isReturnedActionError(zone)) return zone;
+      if (isReturnedActionError(stopwatch)) return stopwatch;
+      if (input.stopwatchSessionId && stopwatch?.session_id !== input.stopwatchSessionId) {
+        return actionError(
+          'Stopwatch session not found. It may already have been logged or discarded. Please refresh.',
+          'msp/time-entry:errors.stopwatch.notFound',
+        );
+      }
+
+      const userTimeZone = typeof zone === 'string' ? zone : 'UTC';
+      // A multi-day stopwatch keeps its real dates and reports any locked days per entry.
+      const plan = periods.length && stopwatch?.segments.length
+        ? toEntryPlan(stopwatch.segments, now.getTime(), zonedWorkDayCalendar(userTimeZone))
+        : [];
+      const first = plan[0];
+      const defaults: ResolvedEntryDefaults | null = plan.length > 1
+        ? {
+            defaultStartTime: first.start,
+            defaultEndTime: first.end,
+            date: first.start,
+            source: 'context',
+            moved: { kind: 'none' },
+          }
+        : resolveEntryDefaults({
+            context: first ? { startTime: first.start, endTime: first.end } : input,
+            periods,
+            timeZone: userTimeZone,
+            now,
+          });
+
+      return {
+        periods,
+        userTimeZone,
+        defaults,
+        entryPlan: plan.length > 1 ? plan.map(({ start, end }) => ({ start, end })) : undefined,
+      };
+    });
+
+    const [selection, commercial] = await Promise.all([
+      launch,
       operationalMode
         ? Promise.resolve(null)
         : loadCommercialBootstrap({
@@ -308,16 +340,16 @@ export const bootstrapWorkItemTimeEntry = withAuth(async (
             workItemType: input.workItemType,
             workItemServiceId: input.workItemServiceId,
             isExistingEntry: false,
-            effectiveDate: input.effectiveDate,
-            workTimeZone: resolvedTimeZonePromise,
+            workDate: launch.then((selection) =>
+              !isReturnedActionError(selection) && selection.defaults
+                ? workDateInTimeZone(selection.defaults.date, selection.userTimeZone)
+                : null
+            ),
           }),
     ]);
 
-    if (isReturnedActionError(periods)) {
-      return periods;
-    }
-    if (isReturnedActionError(userTimeZone)) {
-      return userTimeZone;
+    if (isReturnedActionError(selection)) {
+      return selection;
     }
     if (commercial && isReturnedActionError(commercial)) {
       return commercial;
@@ -327,8 +359,7 @@ export const bootstrapWorkItemTimeEntry = withAuth(async (
       kind: 'new',
       userId: user.user_id,
       operationalMode,
-      periods,
-      userTimeZone: typeof userTimeZone === 'string' ? userTimeZone : 'UTC',
+      ...selection,
       commercial,
     };
   } catch (error) {

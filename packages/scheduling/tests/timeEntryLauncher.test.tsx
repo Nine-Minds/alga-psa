@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { launchTimeEntryForWorkItem } from '../src/lib/timeEntryLauncher';
-import { formatZonedTime } from '../src/lib/timeEntryPeriodSelection';
+import { formatZonedTime, resolveEntryDefaults } from '../src/lib/timeEntryPeriodSelection';
 
 // Launcher construction coverage: the work item handed to whichever stage opens
 // keeps ticket/project/interaction context, and existing entries route to their
@@ -48,14 +48,15 @@ const periods = [
 
 beforeEach(() => {
   bootstrapWorkItemTimeEntry.mockReset();
-  bootstrapWorkItemTimeEntry.mockResolvedValue({
+  bootstrapWorkItemTimeEntry.mockImplementation(async (context) => ({
     kind: 'new',
     userId: 'user-1',
     operationalMode: false,
     periods,
     userTimeZone: 'America/New_York',
+    defaults: resolveEntryDefaults({ context, periods, timeZone: 'America/New_York' }),
     commercial: null,
-  });
+  }));
   fetchOrCreateTimeSheet.mockResolvedValue({ id: 'sheet-1' });
 });
 
@@ -178,6 +179,13 @@ describe('launchTimeEntryForWorkItem', () => {
       userId: 'user-1',
       operationalMode: false,
       userTimeZone: 'Australia/Brisbane',
+      defaults: {
+        date: new Date('2026-10-19T22:00:00Z'),
+        defaultStartTime: new Date('2026-10-19T22:00:00Z'),
+        defaultEndTime: new Date('2026-10-19T23:00:00Z'),
+        source: 'none',
+        moved: { kind: 'none' },
+      },
       periods: [
         { period_id: 'period-oct', start_date: '2026-10-19', end_date: '2026-10-26', timeSheetStatus: 'DRAFT', timeSheetId: 'sheet-oct' },
       ],

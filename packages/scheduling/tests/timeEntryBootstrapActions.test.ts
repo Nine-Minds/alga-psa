@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  bootstrapRequest: vi.fn(),
   user: { user_id: 'user-1', tenant: 'tenant-a' } as { user_id: string; tenant: string },
   isSeatTimePrincipal: vi.fn(),
   fetchTimePeriods: vi.fn(),
   getTimeEntryUserTimeZone: vi.fn(),
+  getMyStopwatch: vi.fn(),
   getTimeEntryById: vi.fn(),
   fetchTimeSheet: vi.fn(),
   isServiceOptionalForWorkItem: vi.fn(),
@@ -34,6 +36,10 @@ vi.mock('../src/actions/timeSheetOperations', () => ({
 
 vi.mock('../src/actions/timePeriodsActions', () => ({
   getTimeEntryUserTimeZone: (...args: unknown[]) => mocks.getTimeEntryUserTimeZone(...args),
+}));
+
+vi.mock('../src/actions/stopwatchActions', () => ({
+  getMyStopwatch: mocks.getMyStopwatch,
 }));
 
 vi.mock('../src/actions/timeEntryCrudActions', () => ({
@@ -67,8 +73,27 @@ vi.mock('../src/lib/contractLineDisambiguation', () => ({
 
 import { bootstrapWorkItemTimeEntry } from '../src/actions/timeEntryBootstrapActions';
 
+import { launchTimeEntryForWorkItem } from '../src/lib/timeEntryLauncher';
+import { workDateInTimeZone } from '../src/lib/timeEntryPeriodSelection';
+
+vi.mock('../src/actions/timeEntryActions', () => ({
+  bootstrapWorkItemTimeEntry: mocks.bootstrapRequest,
+}));
+vi.mock('../src/components/time-management/time-entry/time-sheet/NewWorkItemTimeEntry', () => ({
+  default: () => null,
+}));
+vi.mock('../src/components/time-management/time-entry/time-sheet/TimeEntryDialog', () => ({
+  default: () => null,
+}));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  translate: (_namespace: string, key: string) => key,
+}));
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-18T00:30:00Z'));
+  mocks.bootstrapRequest.mockImplementation(bootstrapWorkItemTimeEntry);
   mocks.isSeatTimePrincipal.mockResolvedValue(false);
   mocks.fetchTimePeriods.mockResolvedValue([
     { period_id: 'p-1', start_date: '2026-12-14', end_date: '2026-12-21', timeSheetStatus: 'DRAFT', timeSheetId: 'ts-1' },
@@ -93,12 +118,75 @@ beforeEach(() => {
   ]);
 });
 
+afterEach(() => vi.useRealTimers());
+
+describe('Add Time launch with date-dependent billing defaults', () => {
+  it.each([
+    { status: 'DRAFT', serviceId: undefined, day: '2026-12-18', service: 'new-service' },
+    { status: 'APPROVED', serviceId: undefined, day: '2026-12-17', service: 'old-service' },
+    { status: 'SUBMITTED', serviceId: 'new-service', day: '2026-12-17', service: 'new-service' },
+  ])('uses $day and $service when the requested period is $status', async ({ status, serviceId, day, service }) => {
+    mocks.fetchTimePeriods.mockResolvedValue([
+      { period_id: 'old', start_date: '2026-12-11', end_date: '2026-12-18', timeSheetStatus: 'DRAFT' },
+      { period_id: 'new', start_date: '2026-12-18', end_date: '2026-12-25', timeSheetStatus: status },
+    ]);
+    mocks.fetchServicesForTimeEntry.mockResolvedValue(['old-service', 'new-service'].map((id) => ({
+      id, name: id, type: 'hourly', tax_rate_id: null, tax_percentage: null,
+    })));
+    mocks.resolveDefaultTicketTimeEntryService.mockImplementation(async ({ effectiveDate }) => ({
+      serviceId: effectiveDate < '2026-12-18' ? 'old-service' : 'new-service',
+      source: 'client',
+    }));
+    const eligibleLines = {
+      '2026-12-17': { 'old-service': 'old-contract-line', 'new-service': 'explicit-contract-line' },
+      '2026-12-18': { 'new-service': 'new-contract-line' },
+    };
+    mocks.getEligibleContractLinesForUI.mockImplementation(async (_clientId, selectedService, workDate) => {
+      const byService = eligibleLines[workDate as keyof typeof eligibleLines];
+      const line = byService?.[selectedService as keyof typeof byService];
+      return line ? [{ client_contract_line_id: line }] : [];
+    });
+
+    const openDrawer = vi.fn();
+    await launchTimeEntryForWorkItem({
+      openDrawer,
+      closeDrawer: vi.fn(),
+      context: {
+        workItemId: 'ticket-1',
+        workItemType: 'ticket',
+        workItemName: 'Ticket 1',
+        serviceId,
+        // Dec 17 in UTC, Dec 18 in Brisbane.
+        startTime: new Date('2026-12-17T23:30:00Z'),
+        endTime: new Date('2026-12-18T00:30:00Z'),
+      },
+    });
+
+    expect(openDrawer).toHaveBeenCalledTimes(1);
+    const props = openDrawer.mock.calls[0][0].props;
+    expect(workDateInTimeZone(props.defaults.date, props.userTimeZone)).toBe(day);
+    const expectedLine = day === '2026-12-18' ? 'new-contract-line'
+      : serviceId ? 'explicit-contract-line' : 'old-contract-line';
+    expect(props.initialBootstrap).toMatchObject({
+      defaultTicketServiceId: service,
+      eligibleContractLines: { workDate: day, serviceId: service, lines: [{ client_contract_line_id: expectedLine }] },
+    });
+    expect(mocks.bootstrapRequest).toHaveBeenCalledTimes(1);
+    expect(mocks.getMyStopwatch).not.toHaveBeenCalled();
+    if (serviceId) {
+      expect(props.workItem.service_id).toBe(serviceId);
+      expect(mocks.resolveDefaultTicketTimeEntryService).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe('bootstrapWorkItemTimeEntry', () => {
   it('consolidates all new ticket time entry reads into one call including eligible contract lines', async () => {
     const result = await bootstrapWorkItemTimeEntry({
       workItemId: 'ticket-1',
       workItemType: 'ticket',
-      effectiveDate: '2026-12-18T08:00:00.000Z',
+      startTime: new Date('2026-12-18T08:00:00Z'),
+      endTime: new Date('2026-12-18T09:00:00Z'),
     });
 
     expect(result).toMatchObject({
@@ -133,7 +221,8 @@ describe('bootstrapWorkItemTimeEntry', () => {
     const newResult = await bootstrapWorkItemTimeEntry({
       workItemId: 'ticket-1',
       workItemType: 'ticket',
-      effectiveDate: '2026-12-17T23:30:00.000Z', // 09:30 AEST on 2026-12-18
+      startTime: new Date('2026-12-17T23:30:00Z'), // 09:30 AEST on 2026-12-18
+      endTime: new Date('2026-12-18T00:30:00Z'),
     });
 
     expect(newResult).toMatchObject({
@@ -190,6 +279,34 @@ describe('bootstrapWorkItemTimeEntry', () => {
       },
     });
     expect(mocks.getEligibleContractLinesForUI).toHaveBeenCalledWith('client-1', 'svc-1', '2026-12-18');
+  });
+
+  it('preserves the dates of an owned multi-day stopwatch across a locked period boundary', async () => {
+    mocks.fetchTimePeriods.mockResolvedValue([
+      { period_id: 'old', start_date: '2026-12-11', end_date: '2026-12-18', timeSheetStatus: 'APPROVED' },
+      { period_id: 'new', start_date: '2026-12-18', end_date: '2026-12-25', timeSheetStatus: 'DRAFT' },
+    ]);
+    mocks.getMyStopwatch.mockResolvedValueOnce({
+      session_id: 'stopwatch-1',
+      segments: [{ started_at: '2026-12-17T13:45:00Z', ended_at: '2026-12-17T14:15:00Z' }],
+    });
+
+    const result = await bootstrapWorkItemTimeEntry({
+      workItemId: 'ticket-1',
+      workItemType: 'ticket',
+      stopwatchSessionId: 'stopwatch-1',
+    });
+
+    expect(result).toMatchObject({
+      kind: 'new',
+      entryPlan: [
+        { start: new Date('2026-12-17T13:45:00Z') },
+        { start: new Date('2026-12-17T14:00:00Z') },
+      ],
+      commercial: {
+        eligibleContractLines: { workDate: '2026-12-17' },
+      },
+    });
   });
 
   it('invokes zero commercial reads when the caller is an operational seat technician', async () => {

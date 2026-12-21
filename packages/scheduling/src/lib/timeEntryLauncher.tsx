@@ -12,12 +12,7 @@ import {
   isEditableSheetStatus,
   dateOnlyToLocalDate,
   periodLastInclusiveDay,
-  resolveEntryDefaults,
-  resolveSingleDayPlanDefaults,
-  zonedWorkDayCalendar,
-  type ResolvedEntryDefaults,
 } from './timeEntryPeriodSelection';
-import { toEntryPlan, type StopwatchEntryPlanItem } from './stopwatch/stopwatchMath';
 import { createTimeEntrySaveHandler } from './timeEntrySaveAdapter';
 import type {
   IExtendedWorkItem,
@@ -131,18 +126,14 @@ function AnchoredTimeEntryDialog({
 
 export async function launchTimeEntryForWorkItem({ openDrawer, closeDrawer, context, onComplete, existingEntryId }: LaunchTimeEntryParams): Promise<void> {
   try {
-    const effectiveDate = context.startTime instanceof Date
-      ? context.startTime.toISOString()
-      : typeof context.startTime === 'string'
-        ? context.startTime
-        : undefined;
-
     const bootstrap = await bootstrapWorkItemTimeEntry({
       workItemId: context.workItemId,
       workItemType: context.workItemType,
       workItemServiceId: context.serviceId ?? null,
       existingEntryId,
-      effectiveDate,
+      startTime: context.startTime,
+      endTime: context.endTime,
+      stopwatchSessionId: context.stopwatchSegments?.length ? context.stopwatchSessionId : undefined,
     });
 
     if (isActionMessageError(bootstrap) || isActionPermissionError(bootstrap)) {
@@ -197,7 +188,7 @@ export async function launchTimeEntryForWorkItem({ openDrawer, closeDrawer, cont
       return;
     }
 
-    const { periods, userTimeZone, userId, commercial } = bootstrap;
+    const { periods, userTimeZone, userId, commercial, defaults, entryPlan } = bootstrap;
 
     if (!periods.length) {
       launchBlockedToast(
@@ -209,27 +200,6 @@ export async function launchTimeEntryForWorkItem({ openDrawer, closeDrawer, cont
       return;
     }
 
-    const timeZone = typeof userTimeZone === 'string' ? userTimeZone : 'UTC';
-    // A stopwatch session becomes one entry per work day in the user's zone (the zone the server
-    // stamps work_date with). One day is the ordinary single-entry drawer; several days keep their
-    // real dates, so a locked or uncovered day is reported on its entry instead of being moved.
-    const plan: StopwatchEntryPlanItem[] | null =
-      context.stopwatchSessionId && context.stopwatchSegments?.length
-        ? toEntryPlan(context.stopwatchSegments, Date.now(), zonedWorkDayCalendar(timeZone))
-        : null;
-    const multiDayPlan = plan && plan.length > 1 ? plan : null;
-
-    const defaults: ResolvedEntryDefaults | null = multiDayPlan
-      ? {
-          defaultStartTime: multiDayPlan[0].start,
-          defaultEndTime: multiDayPlan[0].end,
-          date: multiDayPlan[0].start,
-          source: 'context',
-          moved: { kind: 'none' },
-        }
-      : plan?.length === 1
-        ? resolveSingleDayPlanDefaults({ context, planItem: plan[0], periods, timeZone })
-        : resolveEntryDefaults({ context, periods, timeZone });
     if (!defaults) {
       launchBlockedToast(
         launchMessage(
@@ -246,12 +216,12 @@ export async function launchTimeEntryForWorkItem({ openDrawer, closeDrawer, cont
         onComplete={onComplete}
         workItem={buildWorkItem(context)}
         userId={userId}
-        userTimeZone={timeZone}
+        userTimeZone={userTimeZone}
         periods={periods}
         defaults={defaults}
         contextNotice={context.notice}
         stopwatchSessionId={context.stopwatchSessionId}
-        entryPlan={multiDayPlan?.map(({ start, end }) => ({ start, end }))}
+        entryPlan={entryPlan}
         initialBootstrap={commercial}
       />,
       undefined,
