@@ -1,0 +1,345 @@
+import type { Knex } from 'knex';
+import {
+  algapayTables, tenantDb, type AlgapayCommandOutboxRow, type AlgapayTransactionIdentityRow,
+} from '@alga-psa/db';
+import { isSupportedCurrency } from '@alga-psa/core/formatters';
+import { resolveCreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
+import {
+  AdjustmentQuoteError, calculateAdjustmentQuote, minor, quoteError, requireEvidence, sumMinor,
+  type AdjustmentQuoteRequest, type AdjustmentQuoteResult, type AdjustmentQuoteSourceIds,
+  type SettlementCommitment, type SettlementSource,
+} from './adjustmentQuoteCalculation';
+import {
+  readAdjustmentCommitments, type PostedReversal, type RefundCommandEntitlement,
+} from './adjustmentQuoteLedger';
+import { readFinalizedAdjustmentLines } from './adjustmentQuoteLines';
+import {
+  ALGAPAY_OPERATION_REFUND_CREATE, buildReconciledRefundIndex, isRefundCommandAwaitingIngestion,
+} from './refundHandlers';
+import { ALGAPAY_PROVIDER } from './types';
+
+export type { AdjustmentQuoteSourceIds, AdjustmentQuoteRequest, AdjustmentQuoteResult } from './adjustmentQuoteCalculation';
+export { calculateSettlementCapacity } from './adjustmentQuoteCalculation';
+
+const REVERSALS = new Set(['refund', 'payment_return', 'dispute_lost']);
+const FINANCIAL_EVENTS = [
+  'payment.succeeded', 'payment.returned', 'refund.succeeded', 'refund.failed', 'dispute.opened', 'dispute.resolved',
+];
+
+function refundReference(txn: AlgapayTransactionIdentityRow) {
+  return txn.metadata?.algapay_refund_id ?? txn.metadata?.refund_id;
+}
+
+function readPendingRefunds(
+  commands: readonly AlgapayCommandOutboxRow[],
+  transactions: readonly AlgapayTransactionIdentityRow[],
+  sources: readonly SettlementSource[],
+  entitlements: ReadonlyMap<string, RefundCommandEntitlement>,
+  invoiceId: string,
+  currency: string,
+) {
+  const pending: Array<{ commitment: SettlementCommitment; aliases: string[]; legId?: string }> = [];
+  const reconciledTransactions = new Set<string>();
+  for (const command of commands) {
+    const entitlement = entitlements.get(command.command_id);
+    const payload = command.payload as Record<string, unknown> | null;
+    requireEvidence(payload, 'Resolve a refund command with missing financial evidence.');
+    const matches = sources.filter(source => source.connectionId === command.connection_id
+      && (source.remotePaymentId === payload.payment_id || source.transactionId === payload.original_transaction_id));
+    requireEvidence(matches.length === 1, 'Resolve the original settlement for an outstanding refund command.');
+    const [source] = matches;
+    requireEvidence(payload.invoice_id === invoiceId && payload.currency === currency
+      && (!command.delegation_id || command.delegation_id === source.delegationId)
+      && (!payload.payment_id || payload.payment_id === source.remotePaymentId)
+      && (!payload.original_transaction_id || payload.original_transaction_id === source.transactionId)
+      && (!entitlement || entitlement.source === source),
+    'Reconcile a refund command whose payment, invoice or currency conflicts with its source.');
+    const amount = minor(payload.amount, 'refund command', 1);
+    requireEvidence(!entitlement || entitlement.amount === amount, 'Reconcile the refund command with its reserved entitlement.');
+    const remoteTxn = payload.remote_transaction_id;
+    const remoteRefund = payload.remote_refund_id;
+    requireEvidence((remoteTxn == null || typeof remoteTxn === 'string' && remoteTxn.trim())
+      && (remoteRefund == null || typeof remoteRefund === 'string' && remoteRefund.trim()),
+    'Resolve malformed remote references on an outstanding refund command.');
+
+    const reconciled = transactions.filter(txn => txn.connection_id === command.connection_id
+      && (remoteTxn && txn.transaction_id === remoteTxn || remoteRefund && refundReference(txn) === remoteRefund));
+    const reconciledRefunds = buildReconciledRefundIndex(reconciled);
+    if (reconciled.length) {
+      const [outcome] = reconciled;
+      requireEvidence(reconciled.length === 1 && outcome.original_transaction_id === source.transactionId
+        && outcome.currency_code === currency && outcome.applied_at
+        && minor(outcome.amount_minor, 'ingested refund', 1) === amount
+        && (!remoteTxn || outcome.transaction_id === remoteTxn)
+        && (!remoteRefund || !refundReference(outcome) || refundReference(outcome) === remoteRefund)
+        && reconciledRefunds.transactionIds.has(outcome.transaction_id)
+        && (!entitlement || outcome.transaction_kind === 'refund_failed'
+          || entitlement.postedReversal?.transactionId === outcome.transaction_id),
+      'Reconcile conflicting refund command and posting evidence.');
+      reconciledTransactions.add(JSON.stringify([outcome.connection_id, outcome.transaction_id]));
+      continue;
+    }
+    if (entitlement?.postedReversal) {
+      requireEvidence(!remoteTxn && !remoteRefund, 'Reconcile refund command references with its posted reversal.');
+      continue;
+    }
+    if (!isRefundCommandAwaitingIngestion(command, reconciledRefunds)
+      && !(command.status === 'succeeded' && !remoteTxn && !remoteRefund)) continue;
+    requireEvidence(!entitlement || entitlement.canAwaitIngestion,
+      'Resolve an outstanding refund command on a fulfilled or replaced entitlement.');
+
+    const alias = (kind: string, identity: unknown) => JSON.stringify([source.connectionId, kind, identity]);
+    const aliases = [alias('command', command.idempotency_key)];
+    if (remoteRefund) aliases.push(alias('refund', remoteRefund));
+    if (remoteTxn) aliases.push(alias('transaction', remoteTxn));
+    pending.push({
+      aliases, legId: entitlement?.legId,
+      commitment: { id: aliases[0], source, kind: 'legacy_command', amount, repayment: false },
+    });
+  }
+
+  // Merge every durable alias, including bridges with both remote IDs.
+  const groups = new Set<typeof pending[number]>();
+  const byAlias = new Map<string, typeof pending[number]>();
+  for (const entry of pending) {
+    const { commitment } = entry;
+    const matched = new Set(entry.aliases.map(alias => byAlias.get(alias)).filter(group => group !== undefined));
+    for (const group of matched) {
+      requireEvidence(group.commitment.amount === commitment.amount && group.commitment.source === commitment.source,
+        'Reconcile duplicate refund commands with conflicting financial evidence.');
+      requireEvidence(!entry.legId || !group.legId || entry.legId === group.legId,
+        'Reconcile the same remote refund linked to two reservations.');
+      entry.legId ??= group.legId;
+      entry.aliases.push(...group.aliases);
+      groups.delete(group);
+    }
+    const distinctAliases = [...new Set(entry.aliases)].sort();
+    for (const kind of ['refund', 'transaction']) {
+      const prefix = `${JSON.stringify([commitment.source.connectionId, kind]).slice(0, -1)},`;
+      requireEvidence(distinctAliases.filter(alias => alias.startsWith(prefix)).length <= 1,
+        'Reconcile conflicting remote identities on duplicate refund commands.');
+    }
+    for (const alias of distinctAliases) byAlias.set(alias, entry);
+    commitment.id = JSON.stringify(distinctAliases);
+    groups.add(entry);
+  }
+  return { commitments: [...groups].filter(group => !group.legId).map(group => group.commitment), reconciledTransactions };
+}
+
+async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: AdjustmentQuoteSourceIds) {
+  const db = tenantDb(trx, tenant);
+  const pay = algapayTables(trx, tenant);
+  const invoice = await db.table('invoices').where({ invoice_id: ids.invoiceId }).first();
+  if (!invoice?.finalized_at || ['draft', 'cancelled', 'void'].includes(invoice.status)
+      || invoice.invoice_type !== 'standard' || invoice.is_prepayment || Number(invoice.total_amount) <= 0) {
+    throw new AdjustmentQuoteError('ineligible_invoice', 'Choose a finalized positive standard invoice.');
+  }
+  const currency = invoice.currency_code;
+  requireEvidence(typeof currency === 'string' && isSupportedCurrency(currency), 'Resolve the original invoice currency.');
+  const invoiceGross = minor(invoice.total_amount, 'invoice gross', 1);
+  const profile = invoice.billing_profile_id && await db.table('client_billing_profiles').where({
+    billing_profile_id: invoice.billing_profile_id, client_id: invoice.client_id,
+  }).first('billing_profile_id', 'is_active');
+  if (!profile) {
+    throw new AdjustmentQuoteError('unresolved_profile', 'Resolve the original invoice billing profile before quoting.');
+  }
+  requireEvidence(invoice.tax_source !== 'pending_external', 'Resolve pending external invoice tax before quoting.');
+  const clientId: string = invoice.client_id;
+  const profileId: string = profile.billing_profile_id;
+  const [payments, invoiceAllocations, delegations] = await Promise.all([
+    db.table('invoice_payments').where({ invoice_id: ids.invoiceId }),
+    pay.allocationIdentities().where({ invoice_id: ids.invoiceId }),
+    pay.invoiceDelegations().where({ invoice_id: ids.invoiceId }),
+  ]);
+  const selected = invoiceAllocations.find(row => row.connection_id === ids.connectionId
+    && row.allocation_id === ids.allocationId && row.alga_payment_id === ids.paymentId);
+  if (!selected?.applied_at) {
+    throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
+  }
+
+  const delegationIds = delegations.map(row => row.delegation_id);
+  const transactionIds = invoiceAllocations.map(row => row.transaction_id);
+  const connectionIds = [...new Set(invoiceAllocations.map(row => row.connection_id))];
+  const [transactions, connections, relatedAllocations] = await Promise.all([
+    pay.transactionIdentities().whereIn('connection_id', connectionIds).andWhere(query => query
+      .whereIn('delegation_id', delegationIds).orWhereIn('transaction_id', transactionIds)
+      .orWhereIn('original_transaction_id', transactionIds)),
+    pay.connections().whereIn('connection_id', connectionIds).select('connection_id'),
+    pay.allocationIdentities().whereIn('connection_id', connectionIds).whereIn('transaction_id', transactionIds),
+  ]);
+  const paymentRows = new Map(payments.map(row => [row.payment_id, row]));
+  const sources: SettlementSource[] = [];
+  const sourceByTxn = (connection: string, transaction: string | null) => sources.find(row =>
+    row.connectionId === connection && row.transactionId === transaction);
+  const matchingTxn = (connection: string, transaction: string) => transactions.find(row =>
+    row.connection_id === connection && row.transaction_id === transaction);
+
+  for (const allocation of invoiceAllocations.filter(row => row.applied_at)) {
+    const txn = matchingTxn(allocation.connection_id, allocation.transaction_id);
+    requireEvidence(txn?.applied_at, 'Reconcile an applied allocation with its settlement transaction.');
+    if (REVERSALS.has(txn.transaction_kind)) continue;
+    requireEvidence(txn.transaction_kind === 'payment' && !txn.original_transaction_id,
+      'Reconcile an applied allocation with an unknown financial transaction type.');
+    const payment = paymentRows.get(allocation.alga_payment_id);
+    const delegation = delegations.find(row => row.connection_id === txn.connection_id && row.delegation_id === txn.delegation_id);
+    const settled = minor(txn.amount_minor, 'settled payment', 1);
+    const allocated = minor(allocation.amount_minor, 'settled allocation', 1);
+    const remotePaymentId = txn.metadata?.payment_id;
+    requireEvidence(delegation && connections.some(row => row.connection_id === txn.connection_id)
+      && payment?.payment_method === ALGAPAY_PROVIDER && payment.status === 'completed'
+      && payment.metadata?.algapay_connection_id === txn.connection_id
+      && payment.metadata?.algapay_delegation_id === delegation.delegation_id
+      && payment.metadata?.algapay_transaction_id === txn.transaction_id
+      && payment.metadata?.algapay_allocation_id === allocation.allocation_id
+      && payment.metadata?.algapay_payment_id === remotePaymentId
+      && txn.metadata?.alga_payment_id === payment.payment_id && txn.metadata?.status === 'succeeded'
+      && typeof remotePaymentId === 'string' && remotePaymentId.trim()
+      && txn.currency_code === currency && allocation.currency_code === currency
+      && minor(payment.amount, 'invoice payment', 1) === allocated && allocated <= settled,
+    'Reconcile the payment, connection, currency and applied allocation identities.');
+    // Posting supplies one original allocation and invoice_payments row per
+    // transaction. The reversal contract names only that original transaction.
+    requireEvidence(relatedAllocations.filter(row => row.connection_id === txn.connection_id
+      && row.transaction_id === txn.transaction_id).length === 1
+      && !sources.some(row => row.paymentId === payment.payment_id
+        || (row.connectionId === txn.connection_id && row.remotePaymentId === remotePaymentId)),
+    'Resolve multiple allocations or conflicting identities for an original settlement.');
+    sources.push({
+      ...ids, connectionId: txn.connection_id, paymentId: payment.payment_id, transactionId: txn.transaction_id,
+      allocationId: allocation.allocation_id, delegationId: delegation.delegation_id, remotePaymentId, settled, allocated,
+    });
+  }
+  const source = sources.find(row => row.connectionId === selected.connection_id && row.allocationId === selected.allocation_id);
+  if (!source) throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
+
+  const reversals = new Map<string, PostedReversal>();
+  const reversalReferences = new Set<string>();
+  for (const txn of transactions.filter(row => REVERSALS.has(row.transaction_kind)
+      || row.original_transaction_id && row.transaction_kind !== 'refund_failed')) {
+    const original = sourceByTxn(txn.connection_id, txn.original_transaction_id);
+    const allocation = invoiceAllocations.find(row => row.connection_id === txn.connection_id && row.transaction_id === txn.transaction_id);
+    const reversalPayment = paymentRows.get(allocation?.alga_payment_id);
+    const amount = minor(txn.amount_minor, 'reversal', 1);
+    const remoteRef = txn.transaction_kind === 'refund' ? refundReference(txn)
+      : txn.transaction_kind === 'dispute_lost' ? txn.metadata?.algapay_dispute_id : txn.metadata?.reversal_id;
+    if (remoteRef) {
+      const key = JSON.stringify([txn.connection_id, txn.transaction_kind, remoteRef]);
+      requireEvidence(!reversalReferences.has(key), 'Reconcile multiple postings of the same AlgaPay reversal.');
+      reversalReferences.add(key);
+    }
+    requireEvidence(original && REVERSALS.has(txn.transaction_kind) && txn.applied_at && allocation?.applied_at
+      && txn.currency_code === currency && allocation.currency_code === currency
+      && minor(allocation.amount_minor, 'reversal allocation', 1) === amount
+      && reversalPayment?.payment_method === ALGAPAY_PROVIDER && reversalPayment.status === 'reversed'
+      && minor(reversalPayment.amount, 'negative payment', -amount) === -amount
+      && txn.metadata?.alga_payment_id === reversalPayment.payment_id
+      && reversalPayment.metadata?.algapay_original_transaction_id === original.transactionId
+      && (!reversalPayment.metadata.algapay_original_payment_id
+        || reversalPayment.metadata.algapay_original_payment_id === original.paymentId)
+      && reversalPayment.metadata?.algapay_connection_id === txn.connection_id
+      && reversalPayment.metadata?.algapay_transaction_id === txn.transaction_id
+      && reversalPayment.metadata?.algapay_allocation_id === allocation.allocation_id
+      && !reversals.has(reversalPayment.payment_id),
+    'Reconcile a reversal that lacks a matching original settlement and applied negative payment.');
+    reversals.set(reversalPayment.payment_id, {
+      source: original, paymentId: reversalPayment.payment_id, transactionId: txn.transaction_id, kind: txn.transaction_kind, amount,
+    });
+  }
+  requireEvidence(payments.every(payment => payment.payment_method !== ALGAPAY_PROVIDER
+    || sources.some(row => row.paymentId === payment.payment_id) || reversals.has(payment.payment_id)),
+  'Reconcile an AlgaPay invoice payment with no verifiable settlement or reversal.');
+
+  const [disputes, discrepancies, commands, unresolvedEvents, ledger, lines, policy] = await Promise.all([
+    pay.disputes().andWhere(query => query.where({ invoice_id: ids.invoiceId }).orWhereIn('delegation_id', delegationIds)
+      .orWhere(q => q.whereIn('connection_id', connectionIds).whereIn('original_transaction_id', transactionIds))),
+    pay.reconciliationDiscrepancies()
+      .andWhere(query => query.where({ invoice_id: ids.invoiceId }).orWhereIn('delegation_id', delegationIds)
+        .orWhere(q => q.whereIn('connection_id', connectionIds).andWhere(q2 => q2.whereIn('transaction_id', transactionIds)
+          .orWhereIn('original_transaction_id', transactionIds).orWhereIn('allocation_id', invoiceAllocations.map(row => row.allocation_id))))),
+    pay.commandOutbox().where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', ['pending', 'in_flight', 'succeeded'])
+      .andWhere(query => query.whereIn('delegation_id', delegationIds)
+        .orWhereRaw("payload->>'invoice_id' = ?", [ids.invoiceId])
+        .orWhere(q => q.whereIn('connection_id', connectionIds).where(inner => inner
+          .whereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [sources.map(row => row.transactionId)])
+          .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)])))),
+    pay.eventInbox().whereIn('connection_id', connectionIds).whereIn('status', ['received', 'quarantined'])
+      .whereIn('event_type', FINANCIAL_EVENTS)
+      .andWhere(query => query.whereIn('request_id', delegations.flatMap(row => row.remote_request_id ?? []))
+        .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [sources.map(row => row.transactionId)])
+        .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)]))
+      .select('connection_id', 'event_id'),
+    readAdjustmentCommitments(trx, tenant, ids.invoiceId, clientId, profileId, currency, sources, reversals),
+    readFinalizedAdjustmentLines(trx, tenant, { ...invoice, gross: invoiceGross, tax: minor(invoice.tax, 'invoice tax') }),
+    resolveCreditDrawdownPolicy(trx, tenant, clientId),
+  ]);
+  if (disputes.some(row => row.status === 'opened') || delegations.some(row => row.coordination_state?.active_dispute)) {
+    throw new AdjustmentQuoteError('open_dispute', 'Resolve the open AlgaPay dispute before making an adjustment.');
+  }
+  for (const dispute of disputes.filter(row => row.status === 'lost')) {
+    requireEvidence([...reversals.values()].some(row => row.kind === 'dispute_lost'
+      && row.source.connectionId === dispute.connection_id && row.transactionId === dispute.resolution_transaction_id
+      && row.source.transactionId === dispute.original_transaction_id
+      && row.amount === minor(dispute.amount_minor, 'lost dispute', 1) && dispute.currency_code === currency),
+    'Reconcile the missing or conflicting reversal for a lost dispute.');
+  }
+  requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
+    || row.conflict_kind === 'dispute_opened' && disputes.some(dispute => dispute.status === 'lost'
+      && dispute.connection_id === row.connection_id && row.dedupe_key === `dispute:${dispute.dispute_id}`)),
+  'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
+  requireEvidence(delegations.every(row => !row.coordination_state?.reconciliation_required
+    || !row.coordination_state.blocked_reason && !row.coordination_state.outside_settlement_mismatches?.length
+      && (disputes.some(dispute => dispute.status !== 'opened' && dispute.delegation_id === row.delegation_id)
+        || [...reversals.values()].some(reversal => reversal.kind === 'payment_return'
+          && matchingTxn(reversal.source.connectionId, reversal.transactionId)?.delegation_id === row.delegation_id))),
+  'Reconcile conflicting settlement or reversal evidence on the invoice.');
+
+  requireEvidence(unresolvedEvents.every(event => discrepancies.some(row => row.status === 'resolved'
+    && row.connection_id === event.connection_id && row.event_id === event.event_id)),
+  'Reconcile an unprocessed or quarantined AlgaPay financial event on this settlement.');
+  const legacy = readPendingRefunds(commands, transactions, sources, ledger.commands, ids.invoiceId, currency);
+  for (const reversal of reversals.values()) {
+    const { source, transactionId } = reversal;
+    requireEvidence(reversal.kind !== 'refund'
+      || ledger.linkedReversals.has(reversal.paymentId)
+      || legacy.reconciledTransactions.has(JSON.stringify([source.connectionId, transactionId]))
+      || discrepancies.some(row => row.status === 'resolved' && row.connection_id === source.connectionId
+        && row.transaction_id === transactionId),
+    'Classify the unmatched external refund before quoting a new adjustment.');
+  }
+  const commitments = [...ledger.commitments, ...legacy.commitments];
+  for (const original of sources) {
+    requireEvidence(sumMinor(commitments.filter(row => row.source === original).map(row => row.amount)) <= original.allocated,
+      'Reconcile compensation that exceeds its original invoice allocation.');
+  }
+  const creditApplied = minor(invoice.credit_applied ?? 0, 'applied invoice credits');
+  requireEvidence(creditApplied >= ledger.consumedCredit, 'Reconcile the invoice balance with its consumed corrections.');
+  return {
+    tenant, source: { ...source, clientId, billingProfileId: profileId, billingProfileActive: Boolean(profile.is_active), currency }, invoiceGross, creditApplied,
+    netPaid: sumMinor(payments.map(row => minor(row.amount, 'recorded invoice payment', Number.MIN_SAFE_INTEGER))),
+    availableFutureCredit: ledger.availableFutureCredit,
+    lines, priorCorrections: ledger.corrections, commitments, policy,
+  };
+}
+
+/**
+ * Quote from one consistent read snapshot. A submitter may supply its own
+ * transaction after locking the relevant records and must revalidate the version.
+ */
+export async function quoteAlgaPayAdjustment(
+  connection: Knex | Knex.Transaction,
+  tenant: string,
+  ids: AdjustmentQuoteSourceIds,
+  request: AdjustmentQuoteRequest,
+): Promise<AdjustmentQuoteResult> {
+  try {
+    const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+    if (![ids.invoiceId, ids.paymentId, ids.connectionId].every(id => uuid.test(id)) || !ids.allocationId?.trim()) {
+      throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a valid AlgaPay invoice, payment and allocation.');
+    }
+    const quote = async (trx: Knex.Transaction) => calculateAdjustmentQuote(await loadQuoteState(trx, tenant, ids), request);
+    if (connection.isTransaction) return await quote(connection as Knex.Transaction);
+    return await connection.transaction(quote, { isolationLevel: 'repeatable read', readOnly: true });
+  } catch (error) {
+    return quoteError(error);
+  }
+}
