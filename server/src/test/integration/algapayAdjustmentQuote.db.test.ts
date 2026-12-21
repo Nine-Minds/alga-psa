@@ -263,8 +263,102 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     await recordDisputeIdentity(f, disputeId, 'won', wonTxn, 2000);
     const result = success(await f.quote(req));
     expect(result.capacity.payment).toMatchObject({ reversed: 0, remaining: 50000 });
+    await f.db.table('algapay_transaction_identities').where({ transaction_id: wonTxn }).update({ amount_minor: 2100 });
+    expect(await f.quote(req)).toMatchObject({ code: 'unresolved_evidence' });
     expect(result.current).toMatchObject({ netPaid: 50000, amountDue: 0 });
   });
+
+  it.each([
+    { order: 'bridge first', bridgeFirst: true },
+    { order: 'refund-only first', bridgeFirst: false },
+  ])('reconciles a posted refund through both remote identities ($order)', async ({ bridgeFirst }) => {
+    const f = await fixture();
+    const refund = await f.settle(3000, 'refund', f.ids);
+    await f.db.table('algapay_transaction_identities').where({ transaction_id: refund.transactionId })
+      .update({ metadata: { payment_id: f.ids.remotePaymentId, alga_payment_id: refund.paymentId } });
+    const bridge = { remote_transaction_id: refund.transactionId, remote_refund_id: refund.refundId };
+    const refundOnly = { remote_refund_id: refund.refundId };
+    for (const remote of bridgeFirst ? [bridge, refundOnly] : [refundOnly, bridge]) {
+      await f.command(3000, 'succeeded', remote);
+    }
+    const result = success(await f.quote(request('credit', 47000, 0, f.itemId)));
+    expect(result.capacity.payment).toMatchObject({ original: 50000, reversed: 3000, pending: 0, legacyPending: 0, remaining: 47000 });
+  });
+
+  it('holds an unidentified refund acknowledgment until a matching failure is ingested', async () => {
+    const f = await fixture();
+    const commandId = await f.command(3000, 'succeeded');
+    const req = request('credit', 47000, 0, f.itemId);
+    const payload = {
+      invoice_id: f.ids.invoiceId, payment_id: f.ids.remotePaymentId, original_transaction_id: f.ids.transactionId,
+      amount: 3000, currency, remote_transaction_id: 'failed-refund-txn',
+    };
+    await f.db.table('algapay_transaction_identities').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, delegation_id: f.delegation,
+      transaction_id: payload.remote_transaction_id, original_transaction_id: f.ids.transactionId,
+      transaction_kind: 'refund_failed', amount_minor: 3000, currency_code: currency, applied_at: date,
+      metadata: { refund_id: 'failed-refund', payment_id: f.ids.remotePaymentId, status: 'failed' },
+    });
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 0, pending: 3000, remaining: 47000 });
+    await f.db.table('algapay_command_outbox').where({ command_id: commandId }).update({ payload });
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 0, pending: 0, remaining: 50000 });
+  });
+
+  it('caps an adjustment at the allocated portion of a settlement after prior and pending refunds', async () => {
+    const f = await fixture(40000);
+    await f.db.table('algapay_transaction_identities').where({ transaction_id: f.ids.transactionId })
+      .update({ amount_minor: 45000 });
+    const refund = await f.settle(3000, 'refund', f.ids);
+    await f.command(3000, 'succeeded', { remote_transaction_id: refund.transactionId });
+    await f.command(2000);
+    const result = success(await f.quote(request('credit', 35000, 0, f.itemId)));
+    expect(result.capacity.payment).toMatchObject({ original: 45000, reversed: 3000, pending: 2000, remaining: 40000 });
+    expect(result.capacity.allocation).toMatchObject({ original: 40000, reversed: 3000, pending: 2000, remaining: 35000 });
+    expect(result.capacity.invoice.remaining).toBe(45000);
+    expect(await f.quote(request('credit', 35001, 0, f.itemId))).toMatchObject({ code: 'capacity_exceeded' });
+  });
+
+  it.each(['amount', 'source'] as const)('rejects conflicting refund %s across the bridge', async conflict => {
+    const f = await fixture();
+    const refund = await f.settle(3000, 'refund', f.ids);
+    await f.db.table('algapay_transaction_identities').where({ transaction_id: refund.transactionId })
+      .update({ metadata: { payment_id: f.ids.remotePaymentId, alga_payment_id: refund.paymentId } });
+    await f.command(3000, 'succeeded', { remote_transaction_id: refund.transactionId, remote_refund_id: refund.refundId });
+    const source = conflict === 'source' ? await f.payment(10000) : f.ids;
+    await f.command(conflict === 'amount' ? 3100 : 3000, 'succeeded', { remote_refund_id: refund.refundId }, source);
+    expect(await f.quote(request('credit', 1000, 0, f.itemId))).toMatchObject({ code: 'unresolved_evidence' });
+  });
+
+  it.each(['missing dispute', 'missing reversal', 'wrong dispute identity', 'verified'] as const)(
+    'requires matching loss evidence in both directions (%s)', async history => {
+      const f = await fixture();
+      const lost = history === 'missing reversal' ? undefined : await f.settle(5000, 'dispute_lost', f.ids);
+      if (lost) {
+        await f.db.table('algapay_transaction_identities').where({ transaction_id: lost.transactionId }).update({
+          metadata: {
+            payment_id: f.ids.remotePaymentId, alga_payment_id: lost.paymentId,
+            algapay_dispute_id: history === 'wrong dispute identity' ? 'other-dispute' : 'lost', dispute_outcome: 'lost',
+          },
+        });
+      }
+      if (history !== 'missing dispute') {
+        await f.db.table('algapay_disputes').insert({ tenant: f.tenant,
+          connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
+          dispute_id: 'lost', transaction_id: lost?.transactionId ?? 'missing-loss',
+          allocation_id: lost?.allocationId ?? 'missing-allocation', original_transaction_id: f.ids.transactionId,
+          payment_id: f.ids.remotePaymentId, status: 'lost', amount_minor: 5000, currency_code: currency,
+          reason: 'fixture', resolved_at: date, resolution_transaction_id: lost?.transactionId ?? 'missing-loss',
+          resolution_allocation_id: lost?.allocationId ?? 'missing-allocation',
+        });
+      }
+      const result = await f.quote(request('credit', 45000, 0, f.itemId));
+      if (history === 'verified') {
+        expect(success(result).capacity.payment).toMatchObject({ reversed: 5000, remaining: 45000 });
+      } else {
+        expect(result).toMatchObject({ code: 'unresolved_evidence' });
+      }
+    },
+  );
 
   it('accounts for returns, lost disputes, and pending or reconciled commands', async () => {
     const f = await fixture();
@@ -480,6 +574,21 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(afterReplacement.capacity.payment.remaining).toBe(7500);
     expect(afterReplacement.capacity.invoice.remaining).toBe(50000);
     expect(afterReplacement.current).toMatchObject({ netPaid: 50000, amountDue: 0 });
+
+    const failureId = 'conflicting-repayment-failure';
+    await f.db.table('algapay_transaction_identities').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, delegation_id: f.delegation,
+      transaction_id: failureId, original_transaction_id: f.ids.transactionId,
+      transaction_kind: 'refund_failed', amount_minor: 7500, currency_code: currency, applied_at: date,
+      metadata: { payment_id: f.ids.remotePaymentId, status: 'failed' },
+    });
+    await f.db.table('algapay_command_outbox').where({ command_id: command }).update({
+      payload: {
+        invoice_id: f.ids.invoiceId, payment_id: f.ids.remotePaymentId, original_transaction_id: f.ids.transactionId,
+        amount: 7500, currency, remote_transaction_id: failureId,
+      },
+    });
+    expect(await f.quote(req)).toMatchObject({ code: 'unresolved_evidence' });
   });
 
   it('uses effective policy and stable versions and only reads financial state', async () => {

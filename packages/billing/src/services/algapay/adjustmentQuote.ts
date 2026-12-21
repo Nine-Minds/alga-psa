@@ -13,9 +13,7 @@ import {
   readAdjustmentCommitments, type PostedReversal, type RefundCommandEntitlement,
 } from './adjustmentQuoteLedger';
 import { readFinalizedAdjustmentLines } from './adjustmentQuoteLines';
-import {
-  ALGAPAY_OPERATION_REFUND_CREATE, buildReconciledRefundIndex, isRefundCommandAwaitingIngestion,
-} from './refundHandlers';
+import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
 import { ALGAPAY_PROVIDER } from './types';
 
 export type { AdjustmentQuoteSourceIds, AdjustmentQuoteRequest, AdjustmentQuoteResult } from './adjustmentQuoteCalculation';
@@ -27,8 +25,8 @@ const FINANCIAL_EVENTS = [
   'payment.succeeded', 'payment.returned', 'refund.succeeded', 'refund.failed', 'dispute.opened', 'dispute.resolved',
 ];
 
-function refundReference(txn: AlgapayTransactionIdentityRow) {
-  return txn.metadata?.algapay_refund_id ?? txn.metadata?.refund_id;
+function refundReferences(txn: AlgapayTransactionIdentityRow) {
+  return [txn.metadata?.algapay_refund_id, txn.metadata?.refund_id].filter(Boolean);
 }
 
 function readPendingRefunds(
@@ -39,8 +37,15 @@ function readPendingRefunds(
   invoiceId: string,
   currency: string,
 ) {
-  const pending: Array<{ commitment: SettlementCommitment; aliases: string[]; legId?: string }> = [];
-  const reconciledTransactions = new Set<string>();
+  type RefundGroup = {
+    commitment: SettlementCommitment;
+    aliases: string[];
+    entitlements: RefundCommandEntitlement[];
+    outcome?: AlgapayTransactionIdentityRow;
+  };
+  const aliasPrefix = (connectionId: string, kind: string) => `${JSON.stringify([connectionId, kind]).slice(0, -1)},`;
+  const groups = new Set<RefundGroup>();
+  const byAlias = new Map<string, RefundGroup>();
   for (const command of commands) {
     const entitlement = entitlements.get(command.command_id);
     const payload = command.payload as Record<string, unknown> | null;
@@ -63,68 +68,71 @@ function readPendingRefunds(
       && (remoteRefund == null || typeof remoteRefund === 'string' && remoteRefund.trim()),
     'Resolve malformed remote references on an outstanding refund command.');
 
-    const reconciled = transactions.filter(txn => txn.connection_id === command.connection_id
-      && (remoteTxn && txn.transaction_id === remoteTxn || remoteRefund && refundReference(txn) === remoteRefund));
-    const reconciledRefunds = buildReconciledRefundIndex(reconciled);
-    if (reconciled.length) {
-      const [outcome] = reconciled;
-      requireEvidence(reconciled.length === 1 && outcome.original_transaction_id === source.transactionId
-        && outcome.currency_code === currency && outcome.applied_at
-        && minor(outcome.amount_minor, 'ingested refund', 1) === amount
-        && (!remoteTxn || outcome.transaction_id === remoteTxn)
-        && (!remoteRefund || !refundReference(outcome) || refundReference(outcome) === remoteRefund)
-        && reconciledRefunds.transactionIds.has(outcome.transaction_id)
-        && (!entitlement || outcome.transaction_kind === 'refund_failed'
-          || entitlement.postedReversal?.transactionId === outcome.transaction_id),
-      'Reconcile conflicting refund command and posting evidence.');
-      reconciledTransactions.add(JSON.stringify([outcome.connection_id, outcome.transaction_id]));
-      continue;
-    }
-    if (entitlement?.postedReversal) {
-      requireEvidence(!remoteTxn && !remoteRefund, 'Reconcile refund command references with its posted reversal.');
-      continue;
-    }
-    if (!isRefundCommandAwaitingIngestion(command, reconciledRefunds)
-      && !(command.status === 'succeeded' && !remoteTxn && !remoteRefund)) continue;
-    requireEvidence(!entitlement || entitlement.canAwaitIngestion,
-      'Resolve an outstanding refund command on a fulfilled or replaced entitlement.');
+    const outcomes = transactions.filter(txn => txn.connection_id === source.connectionId
+      && (remoteTxn && txn.transaction_id === remoteTxn || remoteRefund && refundReferences(txn).includes(remoteRefund)));
+    requireEvidence(outcomes.length <= 1, 'Reconcile conflicting refund command and posting evidence.');
+    const [outcome] = outcomes;
 
+    // Retain aliases from both the command and any matching posting. A command
+    // that already matched a posting can still connect another command to it.
     const alias = (kind: string, identity: unknown) => JSON.stringify([source.connectionId, kind, identity]);
-    const aliases = [alias('command', command.idempotency_key)];
+    const commandAlias = alias('command', command.idempotency_key);
+    const aliases = [commandAlias];
     if (remoteRefund) aliases.push(alias('refund', remoteRefund));
     if (remoteTxn) aliases.push(alias('transaction', remoteTxn));
-    pending.push({
-      aliases, legId: entitlement?.legId,
-      commitment: { id: aliases[0], source, kind: 'legacy_command', amount, repayment: false },
-    });
-  }
-
-  // Merge every durable alias, including bridges with both remote IDs.
-  const groups = new Set<typeof pending[number]>();
-  const byAlias = new Map<string, typeof pending[number]>();
-  for (const entry of pending) {
-    const { commitment } = entry;
-    const matched = new Set(entry.aliases.map(alias => byAlias.get(alias)).filter(group => group !== undefined));
+    if (outcome) {
+      aliases.push(alias('transaction', outcome.transaction_id));
+      aliases.push(...refundReferences(outcome).map(reference => alias('refund', reference)));
+    }
+    const commitment: SettlementCommitment = { id: commandAlias, source, kind: 'legacy_command', amount, repayment: false };
+    const entry: RefundGroup = { commitment, aliases, outcome, entitlements: entitlement ? [entitlement] : [] };
+    const matched = new Set(aliases.map(key => byAlias.get(key)).filter(group => group !== undefined));
     for (const group of matched) {
-      requireEvidence(group.commitment.amount === commitment.amount && group.commitment.source === commitment.source,
+      requireEvidence(group.commitment.amount === amount && group.commitment.source === source,
         'Reconcile duplicate refund commands with conflicting financial evidence.');
-      requireEvidence(!entry.legId || !group.legId || entry.legId === group.legId,
-        'Reconcile the same remote refund linked to two reservations.');
-      entry.legId ??= group.legId;
+      entry.outcome ??= group.outcome;
+      entry.entitlements.push(...group.entitlements);
       entry.aliases.push(...group.aliases);
       groups.delete(group);
     }
-    const distinctAliases = [...new Set(entry.aliases)].sort();
+    requireEvidence(new Set(entry.entitlements.map(item => item.legId)).size <= 1,
+      'Reconcile the same remote refund linked to two reservations.');
+    entry.aliases = [...new Set(entry.aliases)].sort();
     for (const kind of ['refund', 'transaction']) {
-      const prefix = `${JSON.stringify([commitment.source.connectionId, kind]).slice(0, -1)},`;
-      requireEvidence(distinctAliases.filter(alias => alias.startsWith(prefix)).length <= 1,
+      const prefix = aliasPrefix(source.connectionId, kind);
+      requireEvidence(entry.aliases.filter(key => key.startsWith(prefix)).length <= 1,
         'Reconcile conflicting remote identities on duplicate refund commands.');
     }
-    for (const alias of distinctAliases) byAlias.set(alias, entry);
-    commitment.id = JSON.stringify(distinctAliases);
+    for (const key of entry.aliases) byAlias.set(key, entry);
+    commitment.id = JSON.stringify(entry.aliases);
     groups.add(entry);
   }
-  return { commitments: [...groups].filter(group => !group.legId).map(group => group.commitment), reconciledTransactions };
+  const commitments: SettlementCommitment[] = [];
+  const reconciledTransactions = new Set<string>();
+  for (const { commitment, outcome, entitlements, aliases } of groups) {
+    const { source, amount } = commitment;
+    if (outcome) {
+      requireEvidence(outcome.original_transaction_id === source.transactionId
+        && (!outcome.metadata?.payment_id || outcome.metadata.payment_id === source.remotePaymentId)
+        && outcome.currency_code === currency && outcome.applied_at
+        && minor(outcome.amount_minor, 'ingested refund', 1) === amount
+        && (outcome.transaction_kind === 'refund_failed' || outcome.transaction_kind === 'refund')
+        && entitlements.every(item => outcome.transaction_kind === 'refund_failed'
+          ? !item.postedReversal : item.postedReversal?.transactionId === outcome.transaction_id),
+      'Reconcile conflicting refund command and posting evidence.');
+      reconciledTransactions.add(JSON.stringify([outcome.connection_id, outcome.transaction_id]));
+    } else if (entitlements.some(item => item.postedReversal)) {
+      requireEvidence(aliases.every(key => key.startsWith(aliasPrefix(source.connectionId, 'command'))),
+        'Reconcile refund command references with its posted reversal.');
+    } else {
+      requireEvidence(entitlements.every(item => item.canAwaitIngestion),
+        'Resolve an outstanding refund command on a fulfilled or replaced entitlement.');
+      // Live commands without an outcome still reserve capacity, including
+      // successful acknowledgments that omitted both remote identifiers.
+      if (!entitlements.length) commitments.push(commitment);
+    }
+  }
+  return { commitments, reconciledTransactions };
 }
 
 async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: AdjustmentQuoteSourceIds) {
@@ -213,7 +221,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const source = sources.find(row => row.connectionId === selected.connection_id && row.allocationId === selected.allocation_id);
   if (!source) throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
 
-  const disputeLifecycle = transactions.filter(row => DISPUTE_LIFECYCLE.has(row.transaction_kind));
   const reversals = new Map<string, PostedReversal>();
   const reversalReferences = new Set<string>();
   for (const txn of transactions.filter(row => REVERSALS.has(row.transaction_kind)
@@ -223,7 +230,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     const allocation = invoiceAllocations.find(row => row.connection_id === txn.connection_id && row.transaction_id === txn.transaction_id);
     const reversalPayment = paymentRows.get(allocation?.alga_payment_id);
     const amount = minor(txn.amount_minor, 'reversal', 1);
-    const remoteRef = txn.transaction_kind === 'refund' ? refundReference(txn)
+    const remoteRef = txn.transaction_kind === 'refund' ? refundReferences(txn)[0]
       : txn.transaction_kind === 'dispute_lost' ? txn.metadata?.algapay_dispute_id : txn.metadata?.reversal_id;
     if (remoteRef) {
       const key = JSON.stringify([txn.connection_id, txn.transaction_kind, remoteRef]);
@@ -278,33 +285,30 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   if (disputes.some(row => row.status === 'opened') || delegations.some(row => row.coordination_state?.active_dispute)) {
     throw new AdjustmentQuoteError('open_dispute', 'Resolve the open AlgaPay dispute before making an adjustment.');
   }
-  // Openings and wins carry dispute amounts for reconciliation, never for AR.
-  // Correlate them to the dispute record so incomplete histories stay blocked.
-  for (const txn of disputeLifecycle) {
-    const dispute = disputes.find(row => row.connection_id === txn.connection_id
-      && row.dispute_id === txn.metadata?.dispute_id);
+  // Openings and wins have no negative payment. Losses have already been
+  // validated as financial reversals and must also have a recorded outcome.
+  const verifiedResolutions = new Set<typeof disputes[number]>();
+  for (const txn of transactions.filter(row => DISPUTE_LIFECYCLE.has(row.transaction_kind)
+    || row.transaction_kind === 'dispute_lost')) {
+    const opened = txn.transaction_kind === 'dispute_opened';
+    const lost = txn.transaction_kind === 'dispute_lost';
+    const disputeId = lost ? txn.metadata?.algapay_dispute_id : txn.metadata?.dispute_id;
+    const dispute = disputes.find(row => row.connection_id === txn.connection_id && row.dispute_id === disputeId);
     const original = sourceByTxn(txn.connection_id, txn.original_transaction_id);
     requireEvidence(txn.applied_at && dispute && original
       && dispute.original_transaction_id === original.transactionId
       && dispute.payment_id === original.remotePaymentId && txn.metadata?.payment_id === original.remotePaymentId
+      && (!dispute.invoice_id || dispute.invoice_id === ids.invoiceId)
+      && (!dispute.delegation_id || dispute.delegation_id === original.delegationId)
       && txn.currency_code === currency && dispute.currency_code === currency
-      && (txn.transaction_kind === 'dispute_opened'
-        || dispute.status === 'won' && dispute.resolution_transaction_id === txn.transaction_id),
-    'Reconcile a dispute lifecycle identity with its original settlement and resolution.');
+      && (opened || dispute.status === (lost ? 'lost' : 'won')
+        && dispute.resolution_transaction_id === txn.transaction_id
+        && minor(txn.amount_minor, 'dispute resolution', 1) === minor(dispute.amount_minor, 'recorded dispute', 1)),
+    'Reconcile a dispute transaction with its original settlement and recorded outcome.');
+    if (!opened) verifiedResolutions.add(dispute);
   }
-  for (const dispute of disputes.filter(row => row.status === 'won')) {
-    requireEvidence(disputeLifecycle.some(txn => txn.transaction_kind === 'dispute_won'
-      && txn.connection_id === dispute.connection_id && txn.transaction_id === dispute.resolution_transaction_id
-      && txn.metadata?.dispute_id === dispute.dispute_id),
-    'Reconcile the missing outcome for a won dispute.');
-  }
-  for (const dispute of disputes.filter(row => row.status === 'lost')) {
-    requireEvidence([...reversals.values()].some(row => row.kind === 'dispute_lost'
-      && row.source.connectionId === dispute.connection_id && row.transactionId === dispute.resolution_transaction_id
-      && row.source.transactionId === dispute.original_transaction_id
-      && row.amount === minor(dispute.amount_minor, 'lost dispute', 1) && dispute.currency_code === currency),
-    'Reconcile the missing or conflicting reversal for a lost dispute.');
-  }
+  requireEvidence(disputes.every(dispute => verifiedResolutions.has(dispute)),
+    'Reconcile the missing resolution transaction for a closed dispute.');
   requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
     || row.conflict_kind === 'dispute_opened' && disputes.some(dispute => dispute.status === 'lost'
       && dispute.connection_id === row.connection_id && row.dedupe_key === `dispute:${dispute.dispute_id}`)),
