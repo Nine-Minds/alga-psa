@@ -1032,9 +1032,11 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
       let followUpAction: string = 'none';
 
       if (normalizedState === 'withdrawn' && localBalanceDue > 0) {
-        throw new Error(
-          'The AlgaPay request is withdrawn and the invoice has a balance due. Verify the remote withdrawal and any payment attempts before arranging fresh collection.',
+        errorResult = actionError(
+          'Verify the withdrawal and payment history in AlgaPay. Collect the remaining balance offline, record the payment on this invoice, then mark the discrepancy reconciled.',
+          `${KEY_PREFIX}.withdrawnBalanceRequiresOfflinePayment`,
         );
+        return;
       }
 
       if (isTerminal) {

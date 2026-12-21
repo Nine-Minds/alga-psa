@@ -868,6 +868,53 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     }
   });
 
+  it('S12 suppresses reminders for invoices fully credited before publication and still sends receipts', async () => {
+    const tenant = await createTenant(db, 'S12 credit before publication');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    await connectTenant(tenant, { card: true });
+
+    const sendBoth = async (invoiceId: string, kind: 'reminder' | 'receipt') => {
+      const direct = await sendInvoiceEmailAction([invoiceId], undefined, undefined, {
+        communicationKind: kind, isResend: true,
+      });
+      await InvoiceEmailHandler.handle(`s12-prepublish-${kind}`, buildJobData(tenant, userId, [invoiceId], {
+        communicationKind: kind, isResend: true,
+      }));
+      return direct;
+    };
+    const eligible = await seedDraftInvoice(tenant, { totalAmount: 15_000, billingEmail: 'credit@example.test' });
+    await db('invoices').where({ tenant, invoice_id: eligible.invoiceId }).update({ credit_applied: 15_000 });
+    await finalizeInvoiceWithKnex(eligible.invoiceId, db, tenant, null, {
+      internalValidation: true, skipAutoApply: true,
+    });
+    expect(await db('invoices').where({ tenant, invoice_id: eligible.invoiceId }).first())
+      .toMatchObject({ status: 'paid' });
+    expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: eligible.invoiceId }))
+      .toHaveLength(0);
+    expect(await sendBoth(eligible.invoiceId, 'reminder')).toMatchObject({ failureCount: 1 });
+    expect(testRuntime.sentEmails).toHaveLength(0);
+    expect(await sendBoth(eligible.invoiceId, 'receipt')).toMatchObject({ successCount: 1 });
+    expect(testRuntime.sentEmails).toHaveLength(2);
+    for (const receipt of testRuntime.sentEmails) {
+      expect(receipt.templateProcessor.subject).toMatch(/receipt/i);
+      expect(receipt.templateProcessor.html).not.toMatch(/Pay (?:invoice|now)|sandbox\.pay\.algapay/i);
+    }
+
+    const offline = await seedDraftInvoice(tenant, { totalAmount: 15_000, billingEmail: 'offline@example.test' });
+    await db('invoices').where({ tenant, invoice_id: offline.invoiceId })
+      .update({ credit_applied: 15_000, payment_method: 'check' });
+    await finalizeInvoiceWithKnex(offline.invoiceId, db, tenant, null, {
+      internalValidation: true, skipAutoApply: true,
+    });
+    expect(await db('invoices').where({ tenant, invoice_id: offline.invoiceId }).first())
+      .toMatchObject({ status: 'sent' });
+    expect(await sendBoth(offline.invoiceId, 'reminder')).toMatchObject({ successCount: 1 });
+    expect(testRuntime.sentEmails).toHaveLength(4);
+  });
+
   it('T003 authorized remote AlgaPay delivery when local sender absent, disabled PDF sharing refusal, and explicit nonpayment mode', async () => {
     const tenant = await createTenant(db, `T003 Remote ${randomUUID().slice(0, 6)}`);
     const userId = await seedTenantUser(tenant);

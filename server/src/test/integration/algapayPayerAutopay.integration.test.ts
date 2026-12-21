@@ -126,6 +126,7 @@ import {
 import { getOrCreateInvoicePaymentLink } from '@alga-psa/billing/actions/paymentActions';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { reverseCreditApplicationsForInvoice } from '@alga-psa/billing/lib/creditReversal';
+import { recordExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
 import {
   approveClientPortalAlgaPayInvoiceAction,
@@ -354,7 +355,7 @@ describeDb(
       tenant: string;
       connectionId: string;
       clientId: string;
-      billingProfileId: string;
+      billingProfileId: string | null;
       totalAmount: number;
       dueInDays?: number;
       currencyCode?: string;
@@ -630,6 +631,52 @@ describeDb(
       expect(dbAuthzRow.authorization_reference).toBe(authorization.authorization_reference);
       const columnNames = Object.keys(dbAuthzRow).join(',');
       expect(columnNames).not.toMatch(/card_number|pan|cvv|routing|account_number|token|secret/i);
+
+      const profileSchedule = async () => {
+        const overview = await getClientPortalAlgaPayOverviewAction();
+        if (!('profiles' in overview)) throw new Error('expected payer profiles');
+        return overview.profiles.find((profile) => profile.billingProfileId === profileA)?.nextAttemptAt;
+      };
+      expect(await profileSchedule()).toBeNull();
+      const dueDatePolicy = {
+        billingProfileId: profileA, maxAmountMinor: 50_000, scheduleTiming: 'due_date' as const,
+        advanceNoticeDays: 2,
+      };
+      await updateClientPortalAlgaPayPolicyAction(dueDatePolicy);
+      const scheduleInvoice = (dueInDays: number, billingProfileId: string | null) => seedAndFinalizeInvoice({
+        tenant: tenantA, connectionId, clientId: clientA, billingProfileId,
+        totalAmount: 15_000, dueInDays,
+      });
+      const firstScheduled = await scheduleInvoice(5, profileA);
+      const nextScheduled = await scheduleInvoice(10, null);
+      const firstDate = (await findRemoteRequest(firstScheduled.remoteRequestId))!.collection.scheduled_for;
+      const nextDate = (await findRemoteRequest(nextScheduled.remoteRequestId))!.collection.scheduled_for;
+      expect(firstDate).toBeTruthy();
+      expect(nextDate).toBeTruthy();
+      expect(firstDate).not.toEqual(nextDate);
+      expect(await profileSchedule()).toEqual(firstDate);
+      const reservationId = randomUUID();
+      await db('algapay_attempt_reservations').insert({
+        tenant: tenantA, reservation_id: reservationId, connection_id: connectionId,
+        delegation_id: firstScheduled.delegationId, attempt_ref: 'att_profile_schedule_conflict',
+        revision: firstScheduled.revision, amount_minor: 15_000, currency_code: 'USD', status: 'reserved',
+        expires_at: new Date(host.clock.now().getTime() + 60_000),
+      });
+      expect(await profileSchedule()).toEqual(nextDate);
+      await db('algapay_attempt_reservations').where({ tenant: tenantA, reservation_id: reservationId })
+        .update({ status: 'released' });
+      expect(await profileSchedule()).toEqual(firstDate);
+      for (const [invoiceId, expected] of [
+        [firstScheduled.invoiceId, nextDate],
+        [nextScheduled.invoiceId, null],
+      ] as const) {
+        expect(await recordExternalPayment(db, tenantA, {
+          invoiceId, amount: 15_000, provider: 'check',
+        })).toMatchObject({ success: true });
+        expect(await profileSchedule()).toEqual(expected);
+      }
+      await engine.dispatchOutbox(tenantA, connectionId, { limit: 10 });
+      await updateClientPortalAlgaPayPolicyAction({ ...dueDatePolicy, scheduleTiming: 'finalization' });
 
       // 4. Unauthorized Profile B & cross-client / cross-tenant denials across ALL actions + hosted pay links
       const denyStartB = await startClientPortalAlgaPaySessionAction({ billingProfileId: profileB });

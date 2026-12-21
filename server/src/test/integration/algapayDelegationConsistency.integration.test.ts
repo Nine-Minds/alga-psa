@@ -627,7 +627,7 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
   it.each([false, true])('supersedes an outside settlement withdrawal (dispatched=%s)', async (dispatched) => {
     const tenant = await createTenant(db, `s12-withdrawal-${dispatched}`);
     authContext.tenant = tenant;
-    const { connectionId } = await connectTenant(tenant);
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant);
     const invoice = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 15_000 });
     const engine = makeEngine();
     const payment = await recordExternalPayment(db, tenant, {
@@ -653,6 +653,36 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
         reconciliation_required: true, blocked_reason: 'withdrawn_with_local_balance',
       });
       expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoiceId, db)).toMatchObject({ status: 'not_found' });
+      expect(remote?.active_attempt_id).toBeNull();
+      expect((await stateView<Array<{ request_id: string }>>('payments'))
+        .filter((payment) => payment.request_id === invoice.remoteRequestId)).toHaveLength(0);
+      await expect(control('algapay/actions/start-guest-checkout', {
+        connectionId: remoteConnectionId, requestId: invoice.remoteRequestId, method: 'card',
+      })).rejects.toThrow(/withdrawn/);
+
+      const recoveryPayment = {
+        invoiceId: invoice.invoiceId, amount: 15_000, method: 'check' as const,
+        referenceNumber: 'S12-WITHDRAWAL-RECOVERY',
+      };
+      expect(await recordManualInvoicePayment(recoveryPayment))
+        .toMatchObject({ success: true, balanceDue: 0 });
+      expect(await recordManualInvoicePayment(recoveryPayment))
+        .toMatchObject({ actionError: expect.stringMatching(/no balance due/i) });
+      const ledger = await db('invoice_payments').where({ tenant, invoice_id: invoice.invoiceId });
+      expect(ledger.reduce((sum, payment) => sum + Number(payment.amount), 0)).toBe(15_000);
+      expect(ledger.filter((row) => row.reference_number === recoveryPayment.referenceNumber)).toHaveLength(1);
+
+      const acknowledgement = await acknowledgeAlgaPayDelegationReconciliationAction({
+        invoiceId: invoice.invoiceId, resolutionNote: 'Verified withdrawal and recorded the replacement check.',
+      });
+      expect(acknowledgement).toMatchObject({
+        summary: { state: 'withdrawn', reconciliationRequired: false },
+      });
+      await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+      expect((await stateView<PaymentRequest[]>('payment-requests'))
+        .filter((request) => request.external_reference === remote?.external_reference)).toHaveLength(1);
+      expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoiceId, db))
+        .toMatchObject({ status: 'not_found' });
     } else {
       expect(remote).toMatchObject({ state: 'open', amount_remaining: 15_000 });
       expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoiceId, db)).toMatchObject({ status: 'ready' });

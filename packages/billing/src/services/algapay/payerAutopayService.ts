@@ -232,23 +232,19 @@ async function computeEarliestNextAttemptForProfile(
   conn: Knex | Knex.Transaction,
   tenant: string,
   connectionId: string,
-  billingProfileId: string,
-  authz: Pick<AlgapayBillingProfileAuthorizationRow, 'consent_status' | 'schedule_timing' | 'advance_notice_days'>,
+  profile: Pick<AlgaPayPayerProfileInput, 'billingProfileId' | 'isDefault'>,
+  authz: Pick<AlgapayBillingProfileAuthorizationRow, 'client_id' | 'consent_status' | 'schedule_timing' | 'advance_notice_days'>,
 ): Promise<Date | null> {
   if (authz.consent_status !== 'active') return null;
 
   const db = tenantDb(conn, tenant);
-  const delegations = await algapayTables(conn, tenant)
-    .invoiceDelegations()
-    .where({ connection_id: connectionId })
-    .whereIn('state', [...OPEN_DELEGATION_STATES]);
-  if (delegations.length === 0) return null;
-
-  const invoiceIds = delegations.map((d) => d.invoice_id);
   const invoices = (await db
     .table('invoices')
-    .whereIn('invoice_id', invoiceIds)
-    .where({ billing_profile_id: billingProfileId })
+    .where({ client_id: authz.client_id })
+    .andWhere((query) => {
+      query.where({ billing_profile_id: profile.billingProfileId });
+      if (profile.isDefault) query.orWhereNull('billing_profile_id');
+    })
     .whereNotNull('finalized_at')
     .select(
       'invoice_id',
@@ -267,6 +263,15 @@ async function computeEarliestNextAttemptForProfile(
     total_amount: string | number | null;
     credit_applied: string | number | null;
   }>;
+  if (invoices.length === 0) return null;
+
+  const delegations = await algapayTables(conn, tenant)
+    .invoiceDelegations()
+    .where({ connection_id: connectionId })
+    .whereIn('invoice_id', invoices.map((invoice) => invoice.invoice_id))
+    .whereIn('state', [...OPEN_DELEGATION_STATES]);
+  if (delegations.length === 0) return null;
+
   const delegationByInvoice = new Map(delegations.map((d) => [d.invoice_id, d]));
 
   let earliest: Date | null = null;
@@ -310,6 +315,7 @@ function toProfileView(params: {
   defaultCurrency: string;
   connectionUsable: boolean;
   autopayCapable: boolean;
+  nextAttemptAt?: Date | null;
 }): AlgaPayPayerProfileView {
   const { profile, authz, hasDirectMandate, defaultCurrency, connectionUsable, autopayCapable } = params;
   const consentStatus = authz ? authz.consent_status : 'none';
@@ -331,7 +337,7 @@ function toProfileView(params: {
     currencyCode,
     scheduleTiming: authz?.schedule_timing ?? ALGAPAY_DEFAULT_SCHEDULE_TIMING,
     advanceNoticeDays: authz?.advance_notice_days ?? ALGAPAY_DEFAULT_ADVANCE_NOTICE_DAYS,
-    nextAttemptAt: authz?.next_attempt_at ? new Date(authz.next_attempt_at).toISOString() : null,
+    nextAttemptAt: params.nextAttemptAt?.toISOString() ?? null,
     authorizedAt: authz?.authorized_at ? new Date(authz.authorized_at).toISOString() : null,
     revokedAt: authz?.revoked_at ? new Date(authz.revoked_at).toISOString() : null,
     revokedReason: authz?.revoked_reason ?? null,
@@ -376,16 +382,24 @@ export async function getAlgaPayPayerOverview(input: {
     : [];
   const authzByProfileId = new Map(authzRows.map((row) => [row.billing_profile_id, row]));
 
-  const views = profiles.map((profile) =>
-    toProfileView({
+  const views = await Promise.all(profiles.map(async (profile) => {
+    const authz = authzByProfileId.get(profile.billingProfileId) ?? null;
+    const hasDirectMandate = directMandates.has(profile.billingProfileId);
+    const nextAttemptAt = connection && connectionUsable && capabilities.autopay && authz && !hasDirectMandate
+      ? await computeEarliestNextAttemptForProfile(
+          knex, tenant, connection.connection_id, profile, authz,
+        )
+      : null;
+    return toProfileView({
       profile,
-      authz: authzByProfileId.get(profile.billingProfileId) ?? null,
-      hasDirectMandate: directMandates.has(profile.billingProfileId),
+      authz,
+      hasDirectMandate,
       defaultCurrency,
       connectionUsable,
       autopayCapable: capabilities.autopay,
-    }),
-  );
+      nextAttemptAt,
+    });
+  }));
 
   return {
     available: connectionUsable,
@@ -645,8 +659,9 @@ export async function updateAlgaPayPayerAutopayPolicy(input: {
         trx,
         tenant,
         connection.connection_id,
-        billingProfileId,
+        { billingProfileId, isDefault: profile.is_default },
         {
+          client_id: authz.client_id,
           consent_status: authz.consent_status,
           schedule_timing: policy.scheduleTiming,
           advance_notice_days: policy.advanceNoticeDays,
@@ -675,6 +690,7 @@ export async function updateAlgaPayPayerAutopayPolicy(input: {
         isDefault: profile.is_default,
       },
       authz,
+      nextAttemptAt: authz?.next_attempt_at ? new Date(authz.next_attempt_at) : null,
       hasDirectMandate: false,
       defaultCurrency,
       connectionUsable: Boolean(enabledCaps.ach_debit === true || enabledCaps.card === true),
