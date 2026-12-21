@@ -77,7 +77,8 @@
       "usageTracking": "Suivi de l'utilisation",
       "reports": "Rapports",
       "accountingExports": "Exportations comptables",
-      "payments": "Paiements"
+      "payments": "Paiements",
+      "marketplaceIssues": "File d’anomalies"
     },
     "schedule": "Planning",
     "technicianDispatch": "Répartition des techniciens",

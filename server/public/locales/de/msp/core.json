@@ -77,7 +77,8 @@
       "usageTracking": "Nutzungsverfolgung",
       "reports": "Berichte",
       "accountingExports": "Buchhaltungsexporte",
-      "payments": "Zahlungen"
+      "payments": "Zahlungen",
+      "marketplaceIssues": "Problemwarteschlange"
     },
     "schedule": "Zeitplan",
     "technicianDispatch": "Techniker-Dispatch",

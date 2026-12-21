@@ -90,7 +90,8 @@
       "usageTracking": "Verbruiksmonitering",
       "reports": "Verslae",
       "accountingExports": "Uitvoer van rekeningkundige data",
-      "payments": "Betalings"
+      "payments": "Betalings",
+      "marketplaceIssues": "Kwessiewaglys"
     },
     "schedule": "Skedule",
     "technicianDispatch": "Tegnikusbeplanning",
