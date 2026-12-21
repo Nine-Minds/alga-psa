@@ -53,6 +53,12 @@
     "v_asset_software_details"
   ],
   "Payment providers and subscriptions: reconnected at the destination": [
+    "algapay_adjustment_attempts",
+    "algapay_adjustment_component_allocations",
+    "algapay_adjustment_components",
+    "algapay_adjustment_effects",
+    "algapay_adjustment_legs",
+    "algapay_adjustments",
     "algapay_allocation_identities",
     "algapay_attempt_reservations",
     "algapay_billing_profile_authorizations",
@@ -68,6 +74,7 @@
     "algapay_merchant_mappings",
     "algapay_payouts",
     "algapay_reconciliation_discrepancies",
+    "algapay_refund_credit_origins",
     "algapay_transaction_identities",
     "apple_iap_notifications",
     "apple_iap_subscriptions",
