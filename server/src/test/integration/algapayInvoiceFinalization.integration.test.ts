@@ -1729,6 +1729,56 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await expectCheckoutLedger(tenant, invoiceId, [15_000, 30_000]);
     });
 
+    it.each([false, true])('T022 keeps a newer payable Checkout after an older completion (payment already posted %s)', async (paymentAlreadyPosted) => {
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const { tenant, invoiceId, autopay, remoteConnectionId } = await seedHeldDirectInvoice();
+      const engine = makeEngine();
+      await engine.runTenantSync(tenant);
+      const attempt = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in attempt)) throw new Error(attempt.reason);
+      const older = await seedCheckout(tenant, invoiceId);
+      const paymentIntentId = 'pi_t022_older_checkout';
+      await db('invoice_payment_links').where({ tenant, external_link_id: older.externalLinkId })
+        .update({ amount: 15_000, metadata: { payment_intent: paymentIntentId } });
+      const service = await PaymentService.create(tenant);
+      const payment = {
+        provider: 'stripe' as const, payload: {}, invoiceId, paymentIntentId,
+        amount: 15_000, currency: 'USD', status: 'succeeded' as const,
+      };
+      if (paymentAlreadyPosted) {
+        expect(await service.processWebhookEvent({
+          ...payment, eventId: 'evt_older_intent', eventType: 'payment_intent.succeeded',
+        })).toMatchObject({ success: true, paymentRecorded: true });
+      }
+
+      const newer = await seedCheckout(tenant, invoiceId);
+      await db('invoice_payment_links').where({ tenant, external_link_id: newer.externalLinkId }).update({ amount: 30_000 });
+      directPayment.expireLink.mockRejectedValue(new Error('Stripe unavailable'));
+      const completion = {
+        ...payment, eventId: 'evt_older_checkout', eventType: 'checkout.session.completed',
+        externalLinkId: older.externalLinkId,
+      };
+      expect(await service.processWebhookEvent(completion))
+        .toMatchObject({ success: true, paymentRecorded: !paymentAlreadyPosted });
+      expect(await service.processWebhookEvent(completion)).toMatchObject({ success: true, paymentRecorded: false });
+
+      expect(await older.link()).toMatchObject({ status: 'completed' });
+      expect(await newer.link()).toMatchObject({ status: 'active' });
+      await expect(autopay.executeAttempt(attempt.attemptId)).rejects.toThrow(/Checkout/);
+      expect(await newer.link()).toMatchObject({ status: 'expire_pending' });
+      expect(directPayment.expireLink).toHaveBeenCalledExactlyOnceWith(newer.externalLinkId);
+      expect(directPayment.charge).not.toHaveBeenCalled();
+      expect(await db('invoice_autopay_attempts').where({ tenant, attempt_id: attempt.attemptId }).first())
+        .toMatchObject({ status: 'scheduled', payment_intent_id: null });
+
+      await postCheckout(tenant, invoiceId, newer.externalLinkId, 'pi_t022_newer_checkout', 30_000);
+      expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'cancelled', reason: 'invoice_settled' });
+      await engine.runTenantSync(tenant);
+      expect(directPayment.charge).not.toHaveBeenCalled();
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      await expectCheckoutLedger(tenant, invoiceId, [15_000, 30_000]);
+    });
+
     it('T022 gives an expiration-pending Checkout exclusive direct ownership without an attempt or mandate', async () => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       const tenant = await createTenant(db, 'T022 pending Checkout only');

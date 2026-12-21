@@ -488,9 +488,9 @@ export class PaymentService {
     // Record the payment
     const result = await this.recordPaymentFromWebhook(event);
 
-    // Preserve the link as collection evidence if the payment could not post.
-    if (result.success) {
-      await this.updatePaymentLinkStatus(event.invoiceId, 'completed');
+    // A posted payment only closes the Checkout session that collected it.
+    if (result.success && event.externalLinkId) {
+      await this.updatePaymentLinkStatus(event.invoiceId, 'completed', event.externalLinkId);
     }
 
     return result;
@@ -887,7 +887,7 @@ export class PaymentService {
   }
 
   /**
-   * Updates the status of a payment link.
+   * Updates active links, scoped to the webhook's exact session when known.
    *
    * Only `active` rows are touched. A row in `expire_pending` has a provider
    * session whose closure is unconfirmed and possibly still open; it must stay
@@ -898,17 +898,16 @@ export class PaymentService {
    */
   private async updatePaymentLinkStatus(
     invoiceId: string,
-    status: 'completed' | 'expired' | 'cancelled'
+    status: 'completed' | 'expired' | 'cancelled',
+    externalLinkId?: string,
   ): Promise<void> {
-    await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-      .where({
-        invoice_id: invoiceId,
-        status: 'active',
-      })
-      .update({
-        status,
-        completed_at: status === 'completed' ? this.knex.fn.now() : undefined,
-      });
+    const links = this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, status: 'active' });
+    if (externalLinkId) links.where({ external_link_id: externalLinkId });
+    await links.update({
+      status,
+      completed_at: status === 'completed' ? this.knex.fn.now() : undefined,
+    });
   }
 
   /**

@@ -214,7 +214,8 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
       payment_webhook_events: [],
       invoice_payments: [],
       invoice_payment_links: [
-        { invoice_id: INVOICE, status: 'active', payment_link_id: 'link-1' },
+        { invoice_id: INVOICE, status: 'active', external_link_id: 'cs_live_1' },
+        { invoice_id: INVOICE, status: 'active', external_link_id: 'cs_live_2' },
       ],
       invoices: [
         {
@@ -246,8 +247,9 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
     // The duplicate never reaches the AR landing at all.
     expect(recordExternalPayment).toHaveBeenCalledTimes(1);
     expect(webhookRow('evt_cs')).toMatchObject({ processed: true, processing_status: 'completed' });
-    // handleCheckoutCompleted still retires the link on the duplicate path.
+    // The sibling event completes only its own Checkout Session.
     expect(store.tables.invoice_payment_links[0].status).toBe('completed');
+    expect(store.tables.invoice_payment_links[1].status).toBe('active');
   });
 
   it('records once in the reverse order (checkout.session.completed first)', async () => {
@@ -260,6 +262,12 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
     expect(paymentRows()).toHaveLength(1);
     expect(recordExternalPayment).toHaveBeenCalledTimes(1);
     expect(webhookRow('evt_pi')).toMatchObject({ processed: true, processing_status: 'completed' });
+  });
+
+  it('preserves active links when a completion has no session ID', async () => {
+    expect(await service.processWebhookEvent(checkoutSessionCompleted({ externalLinkId: undefined })))
+      .toMatchObject({ success: true, paymentRecorded: true });
+    expect(store.tables.invoice_payment_links.map((link) => link.status)).toEqual(['active', 'active']);
   });
 
   it('ignores a same-reference refund row when deciding the payment already landed', async () => {
