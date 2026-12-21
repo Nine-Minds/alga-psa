@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { resolveAssetTicketContactOptions } from '../../models/assetTicketContactModel';
+import { findActiveClientContactGroupId, readClientDefaultContactRefs } from '../../models/clientDefaultContact';
 
 interface ResolveRmmTicketContactArgs {
   clientId?: string | null;
@@ -9,28 +10,20 @@ interface ResolveRmmTicketContactArgs {
   assetId?: string | null;
 }
 
-function nonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0;
+/**
+ * Who an alert ticket is filed for: an individual requester, or — when the
+ * client's default contact is a contact group — that group as the ticket's
+ * audience with no individual requester. At most one of the two is set.
+ */
+export interface ResolvedRmmTicketContact {
+  contactId: string | null;
+  contactGroupId: string | null;
 }
 
-function getPrimaryContactId(properties: unknown): string | null {
-  const parsed =
-    typeof properties === 'string'
-      ? (() => {
-          try {
-            return JSON.parse(properties);
-          } catch {
-            return null;
-          }
-        })()
-      : properties;
+const NO_CONTACT: ResolvedRmmTicketContact = { contactId: null, contactGroupId: null };
 
-  if (!parsed || typeof parsed !== 'object') {
-    return null;
-  }
-
-  const primaryContactId = (parsed as { primary_contact_id?: unknown }).primary_contact_id;
-  return nonEmptyString(primaryContactId) ? primaryContactId : null;
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
 }
 
 async function findValidContactId(
@@ -53,30 +46,30 @@ async function findValidContactId(
   return nonEmptyString(validatedId) ? validatedId : null;
 }
 
-export async function resolveRmmTicketContactId(
+export async function resolveRmmTicketContact(
   trx: Knex.Transaction,
   tenant: string,
   args: ResolveRmmTicketContactArgs,
-): Promise<string | null> {
+): Promise<ResolvedRmmTicketContact> {
   const { clientId, mappingDefaultContactId } = args;
   if (!nonEmptyString(clientId)) {
-    return null;
+    return NO_CONTACT;
   }
 
   if (nonEmptyString(mappingDefaultContactId)) {
     const mappingContactId = await findValidContactId(trx, tenant, clientId, mappingDefaultContactId);
     if (mappingContactId) {
-      return mappingContactId;
+      return { contactId: mappingContactId, contactGroupId: null };
     }
   }
 
   // FR-E8: a shared workspace with exactly one user tells us who to file for;
-  // several users is ambiguous, so we fall through to the client's primary.
+  // several users is ambiguous, so we fall through to the client's default.
   if (nonEmptyString(args.assetId)) {
     const options = await resolveAssetTicketContactOptions(trx, tenant, args.assetId);
     if (options.length === 1) {
       const workspaceContactId = await findValidContactId(trx, tenant, clientId, options[0].contact_name_id);
-      if (workspaceContactId) return workspaceContactId;
+      if (workspaceContactId) return { contactId: workspaceContactId, contactGroupId: null };
     }
   }
 
@@ -85,13 +78,28 @@ export async function resolveRmmTicketContactId(
     .select('properties')
     .where({ client_id: clientId })
     .first();
-  const primaryContactId = getPrimaryContactId(
+  const defaults = readClientDefaultContactRefs(
     (clientRow as { properties?: unknown } | undefined)?.properties,
   );
 
-  if (!primaryContactId) {
-    return null;
+  if (defaults.contactId) {
+    const primaryContactId = await findValidContactId(trx, tenant, clientId, defaults.contactId);
+    if (primaryContactId) return { contactId: primaryContactId, contactGroupId: null };
   }
 
-  return findValidContactId(trx, tenant, clientId, primaryContactId);
+  if (defaults.contactGroupId) {
+    const groupId = await findActiveClientContactGroupId(trx, tenant, clientId, defaults.contactGroupId);
+    if (groupId) return { contactId: null, contactGroupId: groupId };
+  }
+
+  return NO_CONTACT;
+}
+
+/** The individual requester only; see `resolveRmmTicketContact` for the group-aware result. */
+export async function resolveRmmTicketContactId(
+  trx: Knex.Transaction,
+  tenant: string,
+  args: ResolveRmmTicketContactArgs,
+): Promise<string | null> {
+  return (await resolveRmmTicketContact(trx, tenant, args)).contactId;
 }

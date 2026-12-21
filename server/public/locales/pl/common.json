@@ -1494,7 +1494,9 @@
     "boards": "Tablice",
     "inactiveSuffix": "(Nieaktywna)",
     "searchClients": "Szukaj klientów...",
-    "noClientsFound": "Nie znaleziono klientów."
+    "noClientsFound": "Nie znaleziono klientów.",
+    "contactGroupsSection": "Grupy",
+    "contactGroupMemberCount": "{{count}} członków"
   },
   "serviceTypeSelect": {
     "placeholder": "Wybierz rodzaj usługi...",
@@ -2391,5 +2393,9 @@
       "enter": "Tryb skupienia",
       "exit": "Zakończ tryb skupienia"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "Ikona {{name}}",
+    "defaultAlt": "Ikona grupy kontaktów"
   }
 }

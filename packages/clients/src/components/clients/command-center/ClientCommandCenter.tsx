@@ -15,6 +15,7 @@ import type {
   ClientTimelineEvent,
 } from '../../../lib/commandCenterTypes';
 import { useContactQuickViewDrawer } from '../../contacts/bento/useContactQuickViewDrawer';
+import { useContactGroupDrawers } from '../../contacts/groups/useContactGroupDrawers';
 import ConcernsCard from './ConcernsCard';
 import ClientTimelinePanel from './ClientTimelinePanel';
 import FocusViewHost from './FocusViewHost';
@@ -151,6 +152,12 @@ export default function ClientCommandCenter({
       onChangesSaved: () => setPulseRefreshKey((key) => key + 1),
     });
   }, [openContactQuickView]);
+  const { openQuickView: openContactGroupQuickView } = useContactGroupDrawers();
+  const handleOpenContactGroup = useCallback((groupId: string) => {
+    void openContactGroupQuickView(groupId, {
+      onChanged: () => setPulseRefreshKey((key) => key + 1),
+    });
+  }, [openContactGroupQuickView]);
 
   const openFocus = useCallback((tabId: string) => {
     if (!tabIds.has(tabId)) return;
@@ -385,6 +392,7 @@ export default function ClientCommandCenter({
               onOpen={canUpdateClient ? focusOpener('details') : null}
               onOpenAdditionalInfo={focusOpener('additional-info')}
               onOpenContact={handleOpenContact}
+              onOpenContactGroup={handleOpenContactGroup}
               className={pulse.service ? SPAN_THIRD : SPAN_FULL}
               t={t}
             />

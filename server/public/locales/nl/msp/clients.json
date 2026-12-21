@@ -334,7 +334,9 @@
     "submitServiceRequest": "Serviceaanvraag indienen",
     "editDetails": "Details bewerken",
     "serviceSummary": "Serviceoverzicht",
-    "marketplaceAllocations": "Abonnementen & toewijzingen"
+    "marketplaceAllocations": "Abonnementen & toewijzingen",
+    "individuals": "Individuen",
+    "groups": "Groepen"
   },
   "clientCommandCenter": {
     "cards": {
@@ -1981,7 +1983,8 @@
     "cardExpiry": ", geldig tot {{month}}/{{year}}",
     "legacyPaymentTerms": "‘{{value}}’ is geen erkende betalingsvoorwaarde en is nooit toegepast. Bij het opslaan wordt deze verwijderd.",
     "cardOnFile": "{{type}} eindigend op {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Standaard van de tenant: {{value}}"
+    "tenantDefaultValue": "Standaard van de tenant: {{value}}",
+    "billingContact": "Contactpersoon voor facturering"
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Prepaid-saldo-meldingen",
@@ -2138,7 +2141,9 @@
       "selectionNotThisClient": "Een van de geselecteerde facturatieprofielen hoort niet bij deze klant.",
       "ignoredPaymentTerm": "De onbekende betalingstermijn ‘{{value}}’ is genegeerd.",
       "invalidPaymentTerms": "Kies een van de vermelde betalingstermijnen.",
-      "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden."
+      "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden.",
+      "contactGroupNotThisClient": "Deze contactgroep hoort niet bij deze klant.",
+      "contactGroupExclusive": "Een facturatiecontactgroep kan niet worden gecombineerd met een facturatiecontact of facturatie-e-mailadres."
     },
     "clientMerge": {
       "blocked": "Deze samenvoeging kan niet worden voltooid.",

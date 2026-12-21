@@ -112,6 +112,7 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   findInboundEmailDomainMapping: (...args: any[]) => findInboundEmailDomainMappingMock(...args),
   createContactForInboundSender: (...args: any[]) => createContactForInboundSenderMock(...args),
   findValidClientPrimaryContactId: (...args: any[]) => findValidClientPrimaryContactIdMock(...args),
+  findValidClientPrimaryContactGroupId: vi.fn().mockResolvedValue(null),
   findEmailProviderMailboxAddress: (...args: any[]) => findEmailProviderMailboxAddressMock(...args),
   upsertTicketWatchListRecipients: (...args: any[]) => upsertTicketWatchListRecipientsMock(...args),
   createTicketFromEmail: (...args: any[]) => createTicketFromEmailMock(...args),

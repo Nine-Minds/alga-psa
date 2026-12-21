@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { resolveRmmTicketContactId } from '../resolveContact';
+import { resolveRmmTicketContact, resolveRmmTicketContactId } from '../resolveContact';
 
 // resolveContact queries through the tenantDb facade; the fake trx below
 // dispatches by table name, so mock the facade as a passthrough — tenant
@@ -17,6 +17,7 @@ interface State {
     contact_name_id: string;
     is_inactive?: boolean;
   }>;
+  contact_groups?: Array<{ tenant: string; group_id: string; client_id: string; is_inactive: boolean }>;
 }
 
 function makeTrx(state: State) {
@@ -37,7 +38,7 @@ function makeTrx(state: State) {
         return query;
       },
       first: async () => {
-        const row = state[table].find((candidate) =>
+        const row = (state[table] ?? []).find((candidate) =>
           filters.every((criteria) =>
             Object.entries(criteria).every(([key, value]) => candidate[key as keyof typeof candidate] === value),
           ),
@@ -160,5 +161,52 @@ describe('resolveRmmTicketContactId', () => {
 
     await expect(resolveRmmTicketContactId(trx, tenant, { clientId })).resolves.toBe(primaryContactId);
     expect(trx.calls).toEqual(['clients', 'contacts']);
+  });
+});
+
+describe('resolveRmmTicketContact with a contact-group client default', () => {
+  const groupId = 'group-default';
+  const groupState = (overrides: Partial<State> = {}): State => ({
+    clients: [{ tenant, client_id: clientId, properties: { primary_contact_group_id: groupId } }],
+    contacts: [{ tenant, client_id: clientId, contact_name_id: mappingContactId, is_inactive: false }],
+    contact_groups: [{ tenant, group_id: groupId, client_id: clientId, is_inactive: false }],
+    ...overrides,
+  });
+
+  it('files the ticket for the default group with no individual requester', async () => {
+    const trx = makeTrx(groupState());
+
+    await expect(resolveRmmTicketContact(trx, tenant, { clientId })).resolves.toEqual({
+      contactId: null,
+      contactGroupId: groupId,
+    });
+    await expect(resolveRmmTicketContactId(makeTrx(groupState()), tenant, { clientId })).resolves.toBeNull();
+  });
+
+  it('keeps a valid mapping contact ahead of the default group', async () => {
+    const trx = makeTrx(groupState());
+
+    await expect(
+      resolveRmmTicketContact(trx, tenant, { clientId, mappingDefaultContactId: mappingContactId }),
+    ).resolves.toEqual({ contactId: mappingContactId, contactGroupId: null });
+    expect(trx.calls).toEqual(['contacts']);
+  });
+
+  it('ignores an inactive or foreign default group', async () => {
+    const inactive = makeTrx(
+      groupState({ contact_groups: [{ tenant, group_id: groupId, client_id: clientId, is_inactive: true }] }),
+    );
+    await expect(resolveRmmTicketContact(inactive, tenant, { clientId })).resolves.toEqual({
+      contactId: null,
+      contactGroupId: null,
+    });
+
+    const foreign = makeTrx(
+      groupState({ contact_groups: [{ tenant, group_id: groupId, client_id: 'client-2', is_inactive: false }] }),
+    );
+    await expect(resolveRmmTicketContact(foreign, tenant, { clientId })).resolves.toEqual({
+      contactId: null,
+      contactGroupId: null,
+    });
   });
 });

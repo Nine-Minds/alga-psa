@@ -190,7 +190,7 @@ vi.mock('./HuduClientDocumentsSection', () => ({ __esModule: true, default: () =
 vi.mock('./ClientCredentialsTab', () => ({ ClientCredentialsTab: () => null }));
 vi.mock('./ClientEquipmentTab', () => ({ ClientEquipmentTab: () => null }));
 vi.mock('./MergeClientsDialog', () => ({ __esModule: true, default: () => null }));
-vi.mock('../contacts/ClientContactsList', () => ({ __esModule: true, default: () => null }));
+vi.mock('../contacts/ClientContactsTabsShell', () => ({ __esModule: true, default: () => null }));
 vi.mock('../contacts/QuickAddContact', () => ({ __esModule: true, default: () => null }));
 vi.mock('../interactions/InteractionsFeed', () => ({ __esModule: true, default: () => null }));
 vi.mock('./command-center/ClientSoftwareView', () => ({ __esModule: true, default: () => null }));

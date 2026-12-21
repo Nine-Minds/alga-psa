@@ -194,6 +194,8 @@
     "conditional_display_rules": "distributed",
     "contact_additional_email_addresses": "distributed",
     "contact_email_type_definitions": "distributed",
+    "contact_group_members": "distributed",
+    "contact_groups": "distributed",
     "contact_locations": "distributed",
     "contact_phone_numbers": "distributed",
     "contact_phone_type_definitions": "distributed",

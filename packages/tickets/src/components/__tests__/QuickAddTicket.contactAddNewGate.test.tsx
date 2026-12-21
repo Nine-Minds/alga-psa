@@ -49,6 +49,7 @@ vi.mock('next-auth/react', () => ({
 vi.mock('../../actions/ticketActions', () => ({
   addTicket: (...args: unknown[]) => addTicketMock(...args),
   updateTicket: vi.fn(),
+  getTicketContactGroupsByClient: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('../../actions/ticketResourceActions', () => ({

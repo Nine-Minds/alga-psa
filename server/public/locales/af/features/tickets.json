@@ -525,7 +525,10 @@
     "pastedImagesDeleted_few": "{{count}} geplakte prente is geskrap.",
     "pastedImagesDeleted_many": "{{count}} geplakte prente is geskrap.",
     "sharedWorkspaceReadOnly": "U kan hierdie ondersteuningskaartjie sien omdat dit oor ’n toestel in ’n gedeelde werkruimte gaan waartoe u toegang het. Net die persoon wat die ondersteuningskaartjie geskep het, kan iets daarby voeg.",
-    "loadPartyTagsFailed": "Kon nie die etikette van die versoeker en die kliënt laai nie."
+    "loadPartyTagsFailed": "Kon nie die etikette van die versoeker en die kliënt laai nie.",
+    "contactGroupUpdated": "Kontakgroep opgedateer",
+    "updateContactGroupFailed": "Kon nie die kontakgroep opdateer nie",
+    "contactGroupsLoadError": "Kon nie kontakgroepe laai nie."
   },
   "conversation": {
     "comments": "Opmerkings",
@@ -1381,7 +1384,13 @@
     "removeContactTitle": "Wil u die ondersteuningskaartjie se kontakpersoon verwyder?",
     "changeContactPrompt": "Die kontakpersoon, toegewysde persoon en volgers word van hierdie bywerking in kennis gestel tensy u hul kennisgewings afskakel.",
     "changeContact": "Verander kontakpersoon",
-    "removeContact": "Verwyder kontakpersoon"
+    "removeContact": "Verwyder kontakpersoon",
+    "changeContactGroupTitle": "Verander die kaartjie se kontakgroep?",
+    "removeContactGroupTitle": "Verwyder die kaartjie se kontakgroep?",
+    "changeContactGroup": "Verander groep",
+    "removeContactGroup": "Verwyder groep",
+    "changeContactAndGroupTitle": "Dateer die kaartjie se kontak en groep op?",
+    "changeContactAndGroup": "Dateer kontak en groep op"
   },
   "properties": {
     "timeEntry": "Tydinskrywing",
@@ -1438,7 +1447,9 @@
     "unnamedUser": "Gebruiker sonder naam",
     "billingProfile": "Faktureringsprofiel",
     "billingProfileUnassigned": "Gebruik die verstekprofiel",
-    "billingProfileHint": "Word net gebruik as geen kontrak hierdie werk aan ’n profiel toewys nie."
+    "billingProfileHint": "Word net gebruik as geen kontrak hierdie werk aan ’n profiel toewys nie.",
+    "contactGroup": "Kontakgroep",
+    "contactGroupAssigned": "Groep toegewys"
   },
   "settings": {
     "categories": {
@@ -2446,7 +2457,10 @@
       "useContactLocation": "Gebruik die kontakpersoon se ligging",
       "remote": "Op afstand",
       "contactPhone": "Kontakpersoon se telefoonnommer",
-      "clientPhone": "Kliënt se telefoonnommer"
+      "clientPhone": "Kliënt se telefoonnommer",
+      "clearContactGroup": "Verwyder kontakgroep",
+      "contactGroup": "Kontakgroep",
+      "contactGroupAssigned": "Groep toegewys"
     },
     "timeline": {
       "subtitle": "Antwoorde, tyd en stelselwysigings op een plek",

@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  BriefcaseBusiness,
   ExternalLink,
   FileText,
   Mail,
@@ -24,6 +23,8 @@ import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
 import { InteractionIcon } from '@alga-psa/ui/components/InteractionIcon';
 import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyAction } from '@alga-psa/ui/components/bento/BentoTile';
+import { documentBadge, phoneType, statusChipClass, ticketPill } from './contactBentoShared';
+import { Eyebrow, RelatedWorkTile, TileRow, TileRows } from './ContactBentoTiles';
 import { ContentCardVariantProvider } from '@alga-psa/ui/components/ContentCard';
 import { TagManager } from '@alga-psa/tags/components';
 import { useToast, useDrawer } from '@alga-psa/ui';
@@ -48,7 +49,6 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
-import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 
 type PortalPermissions = {
   canInvite: boolean;
@@ -115,107 +115,6 @@ function relativeDays(value: string | null | undefined, t: BentoT): string | nul
 function emailType(contact: IContact, t: BentoT): string {
   return contact.primary_email_type || contact.primary_email_custom_type || contact.primary_email_canonical_type
     || t('contactBento.emailType.primary', { defaultValue: 'Primary' });
-}
-
-function phoneType(phone: IContact['phone_numbers'][number], t: BentoT): string {
-  return phone.custom_type || phone.canonical_type || t('contactBento.phoneType.other', { defaultValue: 'Other' });
-}
-
-function centsToMoney(value: string | number | null, currencyCode?: string | null): string {
-  if (value == null) return '—';
-  const amount = typeof value === 'number' ? value : Number(value);
-  if (Number.isNaN(amount)) return '—';
-  return formatCurrencyWithSymbol(amount / 100, undefined, currencyCode || 'USD');
-}
-
-function statusChipClass(isPositive: boolean) {
-  return isPositive
-    ? 'border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]'
-    : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] text-[rgb(var(--color-text-600))]';
-}
-
-const URGENT_LEVELS = new Set(['critical', 'high', 'urgent']);
-
-function ticketPill(row: NonNullable<ContactTicketsSummary>['rows'][number], t: BentoT): { label: string; className: string } {
-  if (row.is_closed) {
-    return { label: row.status_name || t('contactBento.ticketPill.closed', { defaultValue: 'Closed' }), className: 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))]' };
-  }
-  if (URGENT_LEVELS.has((row.urgency ?? '').toLowerCase()) || (row.itil_urgency != null && row.itil_urgency <= 2)) {
-    return { label: t('contactBento.ticketPill.urgent', { defaultValue: 'Urgent' }), className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' };
-  }
-  if ((row.status_name ?? '').toLowerCase().includes('wait')) {
-    return { label: row.status_name as string, className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' };
-  }
-  return { label: row.status_name || t('contactBento.ticketPill.open', { defaultValue: 'Open' }), className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' };
-}
-
-function documentBadge(document: IDocument): string {
-  const name = ((document as any).file_name as string | undefined) || document.document_name || '';
-  const dotIndex = name.lastIndexOf('.');
-  const ext = dotIndex > 0 ? name.slice(dotIndex + 1) : '';
-  if (ext && ext.length <= 4) return ext.toUpperCase();
-  const mimeSubtype = ((document as any).mime_type as string | undefined)?.split('/')[1];
-  if (mimeSubtype) {
-    const cleaned = mimeSubtype.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase();
-    if (cleaned) return cleaned;
-  }
-  return 'DOC';
-}
-
-/** Hairline-separated single-line rows: content left, metadata right-aligned. */
-function TileRows({ children }: { children: React.ReactNode }) {
-  return <div className="divide-y divide-[rgb(var(--color-border-100))]">{children}</div>;
-}
-
-function TileRow({
-  href,
-  onClick,
-  leading,
-  primary,
-  meta,
-  emphasize = true,
-}: {
-  href?: string;
-  onClick?: () => void;
-  leading?: React.ReactNode;
-  primary: React.ReactNode;
-  meta?: React.ReactNode;
-  emphasize?: boolean;
-}) {
-  const body = (
-    <>
-      {leading}
-      <span className={`min-w-0 truncate text-sm ${emphasize ? 'font-medium text-[rgb(var(--color-text-800))]' : 'text-[rgb(var(--color-text-700))]'}`}>
-        {primary}
-      </span>
-      {meta != null ? <span className="ml-auto shrink-0 pl-3 text-xs text-[rgb(var(--color-text-500))]">{meta}</span> : null}
-    </>
-  );
-  const interactiveClassName =
-    'flex min-w-0 items-center gap-2 py-2 hover:bg-[rgb(var(--color-border-50))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]';
-  if (href) {
-    return (
-      <Link href={href} className={interactiveClassName}>
-        {body}
-      </Link>
-    );
-  }
-  if (onClick) {
-    return (
-      <button type="button" onClick={onClick} className={`w-full text-left ${interactiveClassName}`}>
-        {body}
-      </button>
-    );
-  }
-  return <div className="flex min-w-0 items-center gap-2 py-2">{body}</div>;
-}
-
-function Eyebrow({ children, first = false }: { children: React.ReactNode; first?: boolean }) {
-  return (
-    <div className={`mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))] ${first ? '' : 'mt-3'}`}>
-      {children}
-    </div>
-  );
 }
 
 export function ContactBentoLayout({
@@ -815,44 +714,7 @@ export function ContactBentoLayout({
       </BentoTile>
   );
 
-  const relatedWorkTile = (
-      <BentoTile id={`${id}-related-work-tile`} title={t('contactBento.relatedWork.title', { defaultValue: 'Related work' })} icon={<BriefcaseBusiness className="h-4 w-4" />}>
-        {relatedWork?.projects.length || relatedWork?.quotes.length ? (
-          <div>
-            <Eyebrow first>{t('contactBento.relatedWork.projects', { defaultValue: 'Projects' })}</Eyebrow>
-            {relatedWork.projects.length ? (
-              <TileRows>
-                {relatedWork.projects.map((project) => (
-                  <TileRow
-                    key={project.project_id}
-                    href={`/msp/projects/${project.project_id}`}
-                    primary={project.project_name || t('contactBento.relatedWork.projectFallback', { defaultValue: 'Project {{number}}', number: project.project_number ?? '' })}
-                    meta={(project.status_name ?? t('contactBento.relatedWork.noStatus', { defaultValue: 'No status' })).toLowerCase()}
-                    emphasize={false}
-                  />
-                ))}
-              </TileRows>
-            ) : <BentoTileEmpty id={`${id}-projects-empty`}>{t('contactBento.relatedWork.noProjects', { defaultValue: 'No projects' })}</BentoTileEmpty>}
-            <Eyebrow>{t('contactBento.relatedWork.quotes', { defaultValue: 'Quotes' })}</Eyebrow>
-            {relatedWork.quotes.length ? (
-              <TileRows>
-                {relatedWork.quotes.map((quote) => (
-                  <TileRow
-                    key={quote.quote_id}
-                    href={`/msp/billing?tab=quotes&quoteId=${quote.quote_id}`}
-                    primary={quote.title || quote.quote_number || t('contactBento.relatedWork.quoteFallback', { defaultValue: 'Quote' })}
-                    meta={`${(quote.status ?? t('contactBento.relatedWork.noStatusLower', { defaultValue: 'no status' })).toLowerCase()} · ${centsToMoney(quote.total_amount, quote.currency_code)}`}
-                    emphasize={false}
-                  />
-                ))}
-              </TileRows>
-            ) : <BentoTileEmpty id={`${id}-quotes-empty`}>{t('contactBento.relatedWork.noQuotes', { defaultValue: 'No quotes' })}</BentoTileEmpty>}
-          </div>
-        ) : (
-          <BentoTileEmpty id={`${id}-related-empty`}>{t('contactBento.relatedWork.empty', { defaultValue: 'No related projects or quotes' })}</BentoTileEmpty>
-        )}
-      </BentoTile>
-  );
+  const relatedWorkTile = <RelatedWorkTile id={id} relatedWork={relatedWork} />;
 
   const workArrangementLabel = contact.work_arrangement
     ? t(`contactLocations.arrangement.${contact.work_arrangement}`, {

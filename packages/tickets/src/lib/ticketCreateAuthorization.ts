@@ -14,7 +14,7 @@ export async function assertTicketCreateAllowed(
   trx: Knex.Transaction,
   tenant: string,
   user: SubjectUserInput,
-  candidate: Pick<Partial<ITicket>, 'client_id' | 'board_id' | 'contact_name_id' | 'assigned_to' | 'assigned_team_id' | 'entered_by'> & {
+  candidate: Pick<Partial<ITicket>, 'client_id' | 'board_id' | 'contact_name_id' | 'contact_group_id' | 'assigned_to' | 'assigned_team_id' | 'entered_by'> & {
     /** Only a profile the caller supplied; one the server derives (inherited from an asset) is not passed here. */
     billing_profile_id?: string | null;
   },
@@ -24,7 +24,7 @@ export async function assertTicketCreateAllowed(
   const billingProfileId = candidate.billing_profile_id || null;
   await assertRecordCreateAllowed(
     trx,
-    { tenant, user, resourceType: 'ticket', record, references: ticketReferences(record, billingProfileId) },
+    { tenant, user, resourceType: 'ticket', record, references: ticketReferences(record, billingProfileId, candidate.contact_group_id || null) },
     'ticket',
   );
   // A caller-supplied billing profile picks the invoice the ticket's charges land on: a seat technician holds no
@@ -38,10 +38,11 @@ export async function assertTicketCreateAllowed(
 }
 
 /** What a ticket points at that must belong to the ticket's own client. */
-function ticketReferences(record: { contactId?: string | null }, billingProfileId: string | null) {
+function ticketReferences(record: { contactId?: string | null }, billingProfileId: string | null, contactGroupId: string | null) {
   return [
     { table: 'contacts', idColumn: 'contact_name_id', clientColumn: 'client_id', id: record.contactId },
     { table: 'client_billing_profiles', idColumn: 'billing_profile_id', clientColumn: 'client_id', id: billingProfileId },
+    { table: 'contact_groups', idColumn: 'group_id', clientColumn: 'client_id', id: contactGroupId },
   ];
 }
 

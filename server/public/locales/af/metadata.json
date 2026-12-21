@@ -276,6 +276,12 @@
           "title": "{{contactName}} - Aktiwiteit",
           "fallbackTitle": "Aktiwiteit van die kontakpersoon"
         }
+      },
+      "groups": {
+        "title": "Kontakgroepe",
+        "detail": {
+          "fallbackTitle": "Kontakgroep"
+        }
       }
     },
     "createAsset": {

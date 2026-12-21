@@ -1644,6 +1644,9 @@
       "ticket-subcategory": {
         "board_id": "Kies eers ’n vaste bord om die subkategorieopsies te laai.",
         "category_id": "Kies eers ’n vaste kategorie om die subkategorieopsies te laai."
+      },
+      "contact-group": {
+        "client_id": "Kies eers 'n vaste kliënt om kontakgroepopsies te laai."
       }
     },
     "ticketNoMatches": "Geen ooreenstemmende ondersteuningskaartjies nie. Probeer die ondersteuningskaartjie se nommer (byvoorbeeld 1122) of woorde uit die titel.",

@@ -156,6 +156,7 @@
                   "ticketDefaults": { "$expr": "vars.ticketContext.ticketDefaults" },
                   "targetClientId": { "$expr": "vars.ticketContext.targetClientId" },
                   "targetContactId": { "$expr": "vars.ticketContext.targetContactId" },
+                  "targetContactGroupId": { "$expr": "vars.ticketContext.targetContactGroupId" },
                   "targetAuthorUserId": { "$expr": "vars.ticketContext.targetAuthorUserId" },
                   "targetLocationId": { "$expr": "vars.ticketContext.targetLocationId" }
                 },

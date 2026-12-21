@@ -34,6 +34,8 @@ export function registerClientBillingProfileRoutes(registry: ApiOpenApiRegistry)
       billing_profile_id: zOpenApi.string().uuid().describe('The billing_profile_id used on invoices, contract lines, tickets and assets.'),
       bill_to_location_name: zOpenApi.string().nullable().describe('Display name of bill_to_location_id; null when unset.'),
       billing_contact_name: zOpenApi.string().nullable().describe('Full name of billing_contact_id; null when unset.'),
+      billing_contact_group_id: zOpenApi.string().uuid().nullable().describe('Contact group (contact_groups.group_id) whose active members receive this profile\'s billing mail instead of a single billing contact. Mutually exclusive with billing_contact_id and billing_email; null means inherit.'),
+      billing_contact_group_name: zOpenApi.string().nullable().describe('Name of billing_contact_group_id; null when unset.'),
       invoice_template_name: zOpenApi.string().nullable().describe('Name of the tenant invoice template in invoice_template_id; null when unset.'),
       is_tax_exempt: zOpenApi.boolean().nullable().describe('Null means inherit from the client. The same applies to other nullable settings.'),
     }),

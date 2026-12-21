@@ -54,7 +54,8 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('../../actions/ticketActions', () => ({
   addTicket: (...args: unknown[]) => addTicketMock(...args),
-  updateTicket: (...args: unknown[]) => updateTicketMock(...args)
+  updateTicket: (...args: unknown[]) => updateTicketMock(...args),
+  getTicketContactGroupsByClient: vi.fn(async () => [])
 }));
 
 vi.mock('../../actions/ticketResourceActions', () => ({

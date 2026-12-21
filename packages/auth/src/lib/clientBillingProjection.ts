@@ -20,6 +20,7 @@ export const CLIENT_BILLING_COLUMNS = [
   'invoice_delivery_method',
   'invoice_template_id',
   'billing_contact_id',
+  'billing_contact_group_id',
   'billing_email',
 ] as const;
 

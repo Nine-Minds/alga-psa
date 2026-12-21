@@ -364,7 +364,9 @@
     "submitServiceRequest": "Prześlij zgłoszenie usługi",
     "editDetails": "Edytuj szczegóły",
     "serviceSummary": "Podsumowanie usług",
-    "marketplaceAllocations": "Subskrypcje i alokacje"
+    "marketplaceAllocations": "Subskrypcje i alokacje",
+    "individuals": "Osoby",
+    "groups": "Grupy"
   },
   "clientCommandCenter": {
     "cards": {
@@ -2014,7 +2016,8 @@
     "cardExpiry": ", ważna do {{month}}/{{year}}",
     "legacyPaymentTerms": "„{{value}}” nie jest rozpoznawanym warunkiem płatności i nigdy nie został zastosowany. Zapisanie spowoduje jego usunięcie.",
     "cardOnFile": "{{type}} z końcówką {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Domyślne dla organizacji: {{value}}"
+    "tenantDefaultValue": "Domyślne dla organizacji: {{value}}",
+    "billingContact": "Kontakt ds. rozliczeń"
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Alerty salda przedpłaconego",
@@ -2171,7 +2174,9 @@
       "selectionNotThisClient": "Jeden z wybranych profili rozliczeniowych nie należy do tego klienta.",
       "ignoredPaymentTerm": "Pominięto nieznany termin płatności „{{value}}”.",
       "invalidPaymentTerms": "Wybierz jeden z wymienionych terminów płatności.",
-      "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności."
+      "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności.",
+      "contactGroupNotThisClient": "Ta grupa kontaktów nie należy do tego klienta.",
+      "contactGroupExclusive": "Grupy kontaktów rozliczeniowych nie można łączyć z kontaktem rozliczeniowym ani adresem e-mail do rozliczeń."
     },
     "clientMerge": {
       "blocked": "Nie można ukończyć tego scalenia.",

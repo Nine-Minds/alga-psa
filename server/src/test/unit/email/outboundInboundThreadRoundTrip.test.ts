@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   findInboundEmailDomainMapping: vi.fn(),
   createContactForInboundSender: vi.fn(),
   findValidClientPrimaryContactId: vi.fn(),
+  findValidClientPrimaryContactGroupId: vi.fn(),
   findEmailProviderMailboxAddress: vi.fn(),
   upsertTicketWatchListRecipients: vi.fn(),
   createTicketFromEmail: vi.fn(),
@@ -83,6 +84,8 @@ vi.mock('@alga-psa/shared/workflow/actions/emailWorkflowActions', () => ({
     mocks.createContactForInboundSender(...args),
   findValidClientPrimaryContactId: (...args: unknown[]) =>
     mocks.findValidClientPrimaryContactId(...args),
+  findValidClientPrimaryContactGroupId: (...args: unknown[]) =>
+    mocks.findValidClientPrimaryContactGroupId(...args),
   findEmailProviderMailboxAddress: (...args: unknown[]) =>
     mocks.findEmailProviderMailboxAddress(...args),
   upsertTicketWatchListRecipients: (...args: unknown[]) =>
@@ -332,6 +335,7 @@ describe('email thread outbound/inbound round trip', () => {
     mocks.findContactByEmail.mockResolvedValue(null);
     mocks.findInboundEmailDomainMapping.mockResolvedValue(null);
     mocks.findValidClientPrimaryContactId.mockResolvedValue(null);
+    mocks.findValidClientPrimaryContactGroupId.mockResolvedValue(null);
     mocks.findEmailProviderMailboxAddress.mockResolvedValue('support@example.com');
     mocks.upsertTicketWatchListRecipients.mockResolvedValue({ updated: true, watchList: [] });
     mocks.createTicketFromEmail.mockResolvedValue({ ticket_id: 'unexpected', ticket_number: 'T-0' });

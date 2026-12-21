@@ -166,10 +166,12 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 716 unique ordered names, including invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+  it('has 718 unique ordered names, including client contact groups, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(716);
-    expect(new Set(order).size).toBe(716);
+    expect(order).toHaveLength(718);
+    expect(new Set(order).size).toBe(718);
+    expect(order).toContain('contact_groups');
+    expect(order).toContain('contact_group_members');
     expect(order).toContain('marketplace_invoice_evidence_snapshots');
     expect(order).toContain('marketplace_invoice_evidence_snapshot_segments');
     expect(order).toContain('contract_assignment_unit_pricing_revisions');
@@ -193,6 +195,20 @@ describe('tenant table manifest golden order', () => {
     expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+  });
+
+  it('deletes contact-group dependents before groups and their client or contact parents', () => {
+    const order = parseActivityLiteral();
+    for (const [child, parent] of [
+      ['tickets', 'contact_groups'],
+      ['contact_group_members', 'contact_groups'],
+      ['contact_group_members', 'contacts'],
+      ['contact_groups', 'clients'],
+    ]) {
+      expect(order).toContain(child);
+      expect(order).toContain(parent);
+      expect(order.indexOf(child), `${child} before ${parent}`).toBeLessThan(order.indexOf(parent));
+    }
   });
 
   it('deletes every AlgaPay child before the connection, delegation, transaction and invoice rows it references', () => {

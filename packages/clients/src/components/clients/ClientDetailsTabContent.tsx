@@ -22,6 +22,7 @@ import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutoma
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { clientSinceInputValue } from '../../lib/clientSince';
 import { ClientLanguagePreference } from './ClientLanguagePreference';
+import { useClientBillingContactGroups } from './useClientBillingContactGroups';
 
 const ClientLocations = dynamic(() => import('./ClientLocations'), {
   loading: () => <div className="h-24 animate-pulse rounded-md bg-[rgb(var(--color-border-100))]" aria-hidden="true" />,
@@ -197,6 +198,8 @@ export interface ClientDetailsTabContentProps {
   isSaving: boolean;
   onFieldChange: (field: string, value: string | boolean | null) => void | Promise<void>;
   onDefaultContactChange: (contactId: string) => void;
+  /** A group default replaces the individual default contact (and vice versa). */
+  onDefaultContactGroupChange: (groupId: string | null, groupName: string) => void;
   onAddInboundDomain: () => void | Promise<void>;
   onRemoveInboundDomain: (domainId: string) => void | Promise<void>;
   onToggleInboundDomainAutoCreate: (domainId: string, enabled: boolean) => void | Promise<void>;
@@ -240,6 +243,7 @@ export function ClientDetailsTabContent({
   isSaving,
   onFieldChange,
   onDefaultContactChange,
+  onDefaultContactGroupChange,
   onAddInboundDomain,
   onRemoveInboundDomain,
   onToggleInboundDomainAutoCreate,
@@ -255,6 +259,8 @@ export function ClientDetailsTabContent({
   const [hasOpenedQuickAddContact, setHasOpenedQuickAddContact] = useState(false);
   if (isQuickAddContactOpen && !hasOpenedQuickAddContact) setHasOpenedQuickAddContact(true);
   const { t } = useTranslation('msp/clients');
+  const { groups: defaultContactGroups } = useClientBillingContactGroups(editedClient.client_id);
+  const defaultContactGroupId = editedClient.properties?.primary_contact_group_id || null;
 
   return (
     <div className="space-y-6 bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
@@ -295,7 +301,7 @@ export function ClientDetailsTabContent({
           <FieldContainer
             label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
             fieldType="select"
-            value={editedClient.properties?.primary_contact_id || ''}
+            value={editedClient.properties?.primary_contact_id || defaultContactGroupId || ''}
             helperText="Used when inbound email sender is not a known contact but matches this client by configured inbound email domain."
             automationId="default-contact-field"
           >
@@ -307,6 +313,12 @@ export function ClientDetailsTabContent({
               contacts={clientActiveContacts}
               value={editedClient.properties?.primary_contact_id || ''}
               onValueChange={onDefaultContactChange}
+              groups={defaultContactGroups}
+              contactGroupId={defaultContactGroupId}
+              onContactGroupChange={(groupId) => {
+                const group = groupId ? defaultContactGroups.find((g) => g.group_id === groupId) : undefined;
+                onDefaultContactGroupChange(groupId, group?.name ?? '');
+              }}
               clientId={editedClient.client_id}
               label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
               placeholder={clientActiveContacts.length

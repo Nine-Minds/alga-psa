@@ -14,6 +14,15 @@ const state = vi.hoisted(() => ({
   phoneQueries: 0,
   phoneContactIds: [] as string[],
   queries: 0,
+  groupPrimary: null as { contact_name_id: string; full_name: string; email: string } | null,
+  primaryGroupCalls: [] as string[],
+}));
+
+vi.mock('@alga-psa/shared/models/contactGroups', () => ({
+  resolvePrimaryContactGroupRecipient: async (_db: unknown, _tenant: string, groupId: string) => {
+    state.primaryGroupCalls.push(groupId);
+    return state.groupPrimary;
+  },
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -81,11 +90,14 @@ beforeEach(() => {
   state.phoneQueries = 0;
   state.phoneContactIds = [];
   state.queries = 0;
+  state.groupPrimary = null;
+  state.primaryGroupCalls = [];
   state.row = {
     ticket_id: ticketId,
     ticket_number: 'TIC-1',
     title: 'Broken laptop',
     contact_name_id: 'contact-1',
+    contact_group_id: null,
     client_name: 'Client',
     contact_name: 'Avery Johnson',
     contact_email: 'avery.johnson@example.com',
@@ -131,8 +143,7 @@ describe('ticketLabelViewModelProvider worksheet details', () => {
     expect(state.phoneQueries).toBe(0);
   });
 
-  it('looks up contact phones for the whole batch in one query', async () => {
-    const otherTicketId = '22222222-2222-4222-8222-222222222222';
+  it('looks up contact phones for the whole batch in one query', async () => {    const otherTicketId = '22222222-2222-4222-8222-222222222222';
     const noContactTicketId = '33333333-3333-4333-8333-333333333333';
     state.rowsById = {
       [ticketId]: { ...state.row!, contact_name_id: 'contact-1' },
@@ -154,6 +165,70 @@ describe('ticketLabelViewModelProvider worksheet details', () => {
     expect(state.phoneQueries).toBe(1);
     expect(state.phoneContactIds).toEqual(['contact-1', 'contact-2']);
     expect(results.map((result) => result?.contactPhone)).toEqual(['default-1', 'default-2', null]);
+  });
+
+  describe('contact groups', () => {
+    const groupId = '44444444-4444-4444-8444-444444444444';
+
+    it('prints the group primary member when the ticket has no individual contact', async () => {
+      state.row!.contact_name_id = null;
+      state.row!.contact_group_id = groupId;
+      state.row!.contact_name = null;
+      state.row!.contact_email = null;
+      state.groupPrimary = { contact_name_id: 'primary-1', full_name: 'Riley Martinez', email: 'riley@example.com' };
+      state.phones = [{ contact_name_id: 'primary-1', phone_number: '+1-206-555-0199' }];
+
+      const [result] = await ticketLabelViewModelProvider.getLabelViewModels(worksheetContext, [ticketId]);
+
+      expect(state.selected).toContain('t.contact_group_id');
+      expect(state.primaryGroupCalls).toEqual([groupId]);
+      expect(result).toMatchObject({
+        contactName: 'Riley Martinez',
+        contactPhone: '+1 206 555 0199',
+        contactEmail: 'riley@example.com',
+      });
+      expect(state.phoneContactIds).toEqual(['primary-1']);
+    });
+
+    it('keeps the individual contact when the ticket also carries a group', async () => {
+      state.row!.contact_group_id = groupId;
+      state.groupPrimary = { contact_name_id: 'primary-1', full_name: 'Riley Martinez', email: 'riley@example.com' };
+
+      const [result] = await ticketLabelViewModelProvider.getLabelViewModels(context, [ticketId]);
+
+      expect(state.primaryGroupCalls).toEqual([]);
+      expect(result).toMatchObject({
+        contactName: 'Avery Johnson',
+        contactPhone: '+1 206 555 0142',
+        contactEmail: 'avery.johnson@example.com',
+      });
+    });
+
+    it('prints nothing when the group has no primary member', async () => {
+      state.row!.contact_name_id = null;
+      state.row!.contact_group_id = groupId;
+      state.row!.contact_name = null;
+      state.row!.contact_email = null;
+      state.groupPrimary = null;
+
+      const [result] = await ticketLabelViewModelProvider.getLabelViewModels(context, [ticketId]);
+
+      expect(result).toMatchObject({ contactName: null, contactPhone: null, contactEmail: null });
+    });
+
+    it('withholds the group primary phone and email from callers who cannot read contacts', async () => {
+      state.contactPermitted = false;
+      state.row!.contact_name_id = null;
+      state.row!.contact_group_id = groupId;
+      state.row!.contact_name = null;
+      state.row!.contact_email = null;
+      state.groupPrimary = { contact_name_id: 'primary-1', full_name: 'Riley Martinez', email: 'riley@example.com' };
+
+      const [result] = await ticketLabelViewModelProvider.getLabelViewModels(context, [ticketId]);
+
+      expect(result).toMatchObject({ contactName: 'Riley Martinez', contactPhone: null, contactEmail: null });
+      expect(state.phoneQueries).toBe(0);
+    });
   });
 
   it('does not read or return a description for ordinary tags', async () => {

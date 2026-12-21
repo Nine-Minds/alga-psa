@@ -8,7 +8,7 @@
 
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { resolveRmmTicketContactId } from '@alga-psa/shared/rmm/alerts';
+import { resolveRmmTicketContact } from '@alga-psa/shared/rmm/alerts';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
 import { applyBoardDefaultWatchers } from '@alga-psa/shared/lib/tickets/boardDefaultWatchers';
 import { TicketWatcherService } from '@alga-psa/shared/services/tickets/ticketWatcherService';
@@ -58,7 +58,7 @@ export async function createHuntressTicket(
   // tickets share the tenant's configured numbering (prefix + optional date
   // format + single sequence), rather than a private max()+default-prefix scheme.
   const ticketNumber = await SharedNumberingService.getNextNumber('TICKET', { knex: trx, tenant: tenantId });
-  const contactId = await resolveRmmTicketContactId(trx, tenantId, {
+  const { contactId, contactGroupId } = await resolveRmmTicketContact(trx, tenantId, {
     clientId: params.clientId,
     mappingDefaultContactId: params.defaultContactId,
   });
@@ -88,6 +88,7 @@ export async function createHuntressTicket(
       title: params.title,
       client_id: params.clientId,
       contact_name_id: contactId,
+      contact_group_id: contactGroupId,
       status_id: defaultStatus.status_id,
       priority_id: fields.priority_id,
       board_id: params.boardId,

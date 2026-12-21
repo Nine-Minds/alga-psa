@@ -19,7 +19,8 @@
       "select": "Kies",
       "update": "Werk by",
       "uploadCsv": "Laai CSV op",
-      "view": "Bekyk"
+      "view": "Bekyk",
+      "done": "Klaar"
     },
     "states": {
       "active": "Aktief",
@@ -93,7 +94,11 @@
         "description": "Kies watter kolomme op die gedrukte kontaklys moet verskyn."
       }
     },
-    "shareTooltip": "Druk, voer in en voer uit"
+    "shareTooltip": "Druk, voer in en voer uit",
+    "tabs": {
+      "individuals": "Individue",
+      "groups": "Groepe"
+    }
   },
   "contactDetails": {
     "title": "Kontakpersoon se besonderhede",
@@ -1026,6 +1031,10 @@
       "importLocationUnknown": "{{name}} kan nie ingevoer word nie. Die ligging “{{location}}” bestaan nie vir daardie kliënt nie.",
       "importLocationNoClient": "{{name}} kan nie ingevoer word nie. As u liggings invoer, moet u ook ’n kliënt in dieselfde ry spesifiseer.",
       "emailInUse": "Hierdie e-posadres is reeds in gebruik."
+    },
+    "contactGroup": {
+      "notFound": "Kontakgroep nie gevind nie",
+      "duplicateName": "'n Groep met hierdie naam bestaan reeds vir hierdie kliënt"
     }
   },
   "portal": {
@@ -1119,6 +1128,111 @@
       "title": "Verander kliënt?",
       "message": "Liggings wat ontkoppel sal word: {{count}}. Elke ligging behoort aan ’n spesifieke kliënt en kan dus nie saam met die kontakpersoon oorgedra word nie.",
       "confirm": "Verander kliënt"
+    }
+  },
+  "clientContactGroupsList": {
+    "errors": {
+      "load": "Kon nie groepe laai nie. Probeer asseblief weer."
+    },
+    "actions": {
+      "expand": "Wys lede",
+      "openMenu": "Maak kieslys oop",
+      "quickView": "Vinnige aansig",
+      "editGroup": "Wysig groep",
+      "deleteGroup": "Vee groep uit",
+      "addGroup": "Voeg groep by",
+      "collapse": "Versteek lede"
+    },
+    "table": {
+      "name": "Groepnaam",
+      "members": "Lede",
+      "created": "Geskep",
+      "description": "Beskrywing",
+      "client": "Kliënt"
+    },
+    "empty": {
+      "members": "Nog geen lede nie."
+    },
+    "filter": {
+      "active": "Aktiewe groepe",
+      "inactive": "Onaktiewe groepe",
+      "all": "Alle groepe",
+      "searchPlaceholder": "Soek groepe..."
+    },
+    "delete": {
+      "title": "Vee groep uit",
+      "prompt": "Vee \"{{name}}\" uit? Slegs die groep en sy lidmaatskap word uitgevee, nie die lede self nie."
+    },
+    "edit": {
+      "addLabel": "Voeg kontakte by",
+      "addBtn": "Voeg by groep"
+    },
+    "create": {
+      "title": "Voeg kontakgroep by",
+      "nameLabel": "Groepnaam",
+      "descriptionLabel": "Beskrywing",
+      "membersLabel": "Lede",
+      "nameRequired": "'n Groepnaam word vereis.",
+      "failed": "Kon nie die groep skep nie."
+    }
+  },
+  "contactGroupDetail": {
+    "memberCount_one": "{{count}} lid",
+    "memberCount_other": "{{count}} lede",
+    "clientFallback": "Kliënt",
+    "created": "Geskep op {{date}}",
+    "edit": {
+      "title": "Wysig groep",
+      "inactiveLabel": "Merk groep as onaktief",
+      "failed": "Kon nie die groep opdateer nie."
+    },
+    "members": {
+      "title": "Lede",
+      "manage": "Bestuur lede",
+      "addFirst": "Voeg lede by",
+      "failed": "Kon nie die lede verander nie."
+    },
+    "tickets": {
+      "title": "Ondersteuningskaartjies",
+      "empty": "Nog geen ondersteuningskaartjies vir hierdie groep of sy lede nie"
+    },
+    "relatedWork": {
+      "empty": "Nog geen projekte of kwotasies vir lede nie"
+    },
+    "documents": {
+      "title": "Dokumente",
+      "dialogTitle": "Groepdokumente"
+    },
+    "notes": {
+      "title": "Notas",
+      "empty": "Nog geen notas nie",
+      "lastUpdated": "Laas opgedateer: {{date}}",
+      "saveSuccess": "Notas gestoor",
+      "saveFailed": "Kon nie die notas stoor nie"
+    }
+  },
+  "contactGroupsPage": {
+    "heading": "Groepe",
+    "searchPlaceholder": "Soek groepe en kliënte...",
+    "create": {
+      "clientLabel": "Kliënt",
+      "clientRequired": "Kies eers 'n kliënt."
+    }
+  },
+  "contactGroupDrawer": {
+    "loading": "Laai groep tans...",
+    "loadFailed": "Kon nie die groep laai nie."
+  },
+  "contactGroupMembers": {
+    "primary": "Primêr",
+    "primaryHint": "Eerste aktiewe lid: word gebruik wanneer net een adres toegelaat word",
+    "orderHint": "Sleep om die volgorde te verander. Die eerste aktiewe lid word gebruik wanneer net een adres toegelaat word.",
+    "reorder": "Skuif {{name}}",
+    "remove": "Verwyder {{name}}",
+    "columns": {
+      "name": "Naam",
+      "email": "E-pos",
+      "phones": "Telefoonnommers"
     }
   }
 }
