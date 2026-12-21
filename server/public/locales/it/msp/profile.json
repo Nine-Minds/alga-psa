@@ -933,6 +933,7 @@
       "signingSecretMissing": "Manca il segreto di firma del webhook. Ruota il segreto di firma e riprova.",
       "deliveryNotFound": "Consegna non trovata.",
       "testNotRetryable": "Le consegne di prova non possono essere ritentate.",
+      "managedByMcp": "Questo webhook è gestito da un client MCP. È possibile solo metterlo in pausa, riattivarlo o eliminarlo.",
       "payloadInvalid": "Questa consegna non può essere ritentata perché il payload memorizzato non è valido.",
       "unsupportedEventType": "Tipo di evento non supportato: {{eventTypes}}",
       "validation": {
