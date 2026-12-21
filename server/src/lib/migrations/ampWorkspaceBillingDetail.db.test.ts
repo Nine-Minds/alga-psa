@@ -529,13 +529,14 @@ describe('billing details of a full transfer', () => {
       uncarried.push(...uncarriedBillingColumns(entity, Object.keys(await db(table).columnInfo())).map(column => `${table}.${column}`));
     }
     expect(uncarried.sort()).toEqual([
-      'client_billing_profiles.invoice_template_id', 'client_contracts.template_contract_id',
+      'client_billing_profiles.invoice_template_id', 'client_contracts.template_contract_id', 'credit_tracking.refund_origin_leg_id',
       'hour_blocks.issuance_id', 'hour_blocks.replenishment_bucket_usage_id',
       'invoice_charge_details.effective_pricing', 'invoice_charges.adjustment_source_id', 'invoice_charges.so_line_id',
-      'invoices.custom_fields', 'invoices.template_id',
+      'invoices.custom_fields', 'invoices.refund_origin_leg_id', 'invoices.template_id',
       'quote_items.image_document_id', 'quote_items.image_file_id', 'quote_items.image_hidden', 'quotes.template_id',
       'service_catalog.barcode', 'service_catalog.is_license', 'service_catalog.license_billing_cadence', 'service_catalog.license_term',
       'service_catalog.manufacturer', 'service_catalog.product_category', 'service_catalog.vendor',
+      'transactions.refund_origin_leg_id',
     ]);
     for (const table of Object.keys(UNCARRIED_PARENT_SCOPED_TABLES)) expect(await db.schema.hasTable(table), table).toBe(true);
   });
