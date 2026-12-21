@@ -71,6 +71,7 @@ import {
 } from './handlers/quoteDecisionMspNotificationHandler';
 import { opportunityDisciplineHandler, OpportunityDisciplineJobData } from './handlers/opportunityDisciplineHandler';
 import { opportunityWeeklyDigestHandler, OpportunityWeeklyDigestJobData } from './handlers/opportunityWeeklyDigestHandler';
+import { reportScheduleSendHandler, ReportScheduleSendJobData } from './handlers/reportScheduleSendHandler';
 import { opportunityGeneratorsHandler, OpportunityGeneratorsJobData } from './handlers/opportunityGeneratorsHandler';
 import { InvoiceZipJobHandler, InvoiceZipJobData } from './handlers/invoiceZipHandler';
 import { InvoiceEmailHandler, InvoiceEmailJobData } from './handlers/invoiceEmailHandler';
@@ -121,6 +122,9 @@ import {
   TelephonyCallArtifactSweepJobData,
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
 } from '@alga-psa/jobs/handlers/telephonyCallArtifactHandler';
+import {
+  processZoomPhoneEvent, ZoomPhoneEventJobData, ZOOM_PHONE_EVENT_JOB,
+} from '@alga-psa/jobs/handlers/zoomPhoneEventHandler';
 import {
   recheckDeferredAutoTickets,
   TelephonyDeferredAutoTicketJobData,
@@ -205,6 +209,16 @@ import {
   HUDU_AUTO_SYNC_JOB,
   HuduAutoSyncJobData,
 } from './handlers/huduAutoSyncHandler';
+import {
+  MARKETPLACE_READER_INGEST_JOB,
+  marketplaceReaderIngestHandler,
+  type MarketplaceReaderIngestJobData,
+} from './handlers/marketplaceReaderIngestHandler';
+import {
+  MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB,
+  marketplaceRenewalWindowScanHandler,
+  type MarketplaceRenewalWindowScanJobData,
+} from './handlers/marketplaceRenewalWindowScanHandler';
 import {
   SEARCH_VISIBLE_USER_REINDEX_JOB_NAME,
   searchVisibleUserReindexHandler,
@@ -529,6 +543,22 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // One send of one report schedule. maxAttempts 1 on purpose: the handler
+  // records its own failure on the schedule (and auto-pauses past the
+  // threshold), so a runner retry would re-render and re-mail an already
+  // delivered report rather than fix anything.
+  JobHandlerRegistry.register<ReportScheduleSendJobData & BaseJobData>(
+    {
+      name: 'report-schedule-send',
+      handler: async (_jobId, data) => {
+        await reportScheduleSendHandler(data);
+      },
+      retry: { maxAttempts: 1 },
+      timeoutMs: 300000, // PDF render + SMTP
+    },
+    registerOpts
+  );
+
 
   // ============================================================================
   // ASSET & IMPORT HANDLERS
@@ -601,7 +631,8 @@ export async function registerAllJobHandlers(
         await handleMigrationApplyJob({ id: jobId, data } as any);
       },
       retry: { maxAttempts: 3 },
-      timeoutMs: 60 * 60 * 1000, // preserve the Community pg-boss expiry
+      // Community pg-boss expiry. The largest CSV import a screen may start takes about an hour.
+      timeoutMs: 4 * 60 * 60 * 1000,
       workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000, // three four-hour activities plus retry backoff
     },
     registerOpts
@@ -783,6 +814,43 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    // Marketplace reader ingestion (EE-only, dark posture: no recurring schedule;
+    // runs only when explicitly invoked for a configured connection & source).
+    JobHandlerRegistry.register<MarketplaceReaderIngestJobData & BaseJobData>(
+      {
+        name: MARKETPLACE_READER_INGEST_JOB,
+        handler: async (jobId, data) => {
+          await marketplaceReaderIngestHandler(jobId, data);
+        },
+        retry: { maxAttempts: 1 }, // runner owns bounded retryable backoff & checkpoint resume
+        timeoutMs: 600000, // 10 minutes
+      },
+      registerOpts
+    );
+
+    // Register the EE marketplace spreadsheet applier for pg-boss/server-side
+    // migration apply runs without statically pulling ee/server/src into @alga-psa/jobs.
+    void import('@enterprise/lib/integrations/marketplace/spreadsheetImportWorkerRegistration').catch(
+      (error) => {
+        logger.warn('Failed to register marketplace spreadsheet applier', { error });
+      }
+    );
+
+    // Marketplace subscription renewal-window scan (EE-only; runs on the
+    // maintenance-fanout:marketplace-renewal-window-scan schedule across tenants
+    // with active renewal rules or pending renewal-window occurrences).
+    JobHandlerRegistry.register<MarketplaceRenewalWindowScanJobData & BaseJobData>(
+      {
+        name: MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB,
+        handler: async (_jobId, data) => {
+          await marketplaceRenewalWindowScanHandler(data);
+        },
+        retry: { maxAttempts: 1 }, // occurrence persistence & delivery are self-healing on the next tick
+        timeoutMs: 300000, // 5 minutes
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<ExtensionScheduledInvocationJobData & BaseJobData>(
       {
         name: 'extension-scheduled-invocation',
@@ -911,6 +979,17 @@ export async function registerAllJobHandlers(
           await telephonyCallArtifactSweepHandler(data);
         },
         retry: { maxAttempts: 2 },
+      },
+      registerOpts
+    );
+
+    JobHandlerRegistry.register<ZoomPhoneEventJobData & BaseJobData>(
+      {
+        name: ZOOM_PHONE_EVENT_JOB,
+        handler: async (_jobId, data) => {
+          await processZoomPhoneEvent(data);
+        },
+        retry: { maxAttempts: 3 },
       },
       registerOpts
     );
@@ -1273,7 +1352,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, TELEPHONY_DEFERRED_AUTO_TICKET_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
+        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, ZOOM_PHONE_EVENT_JOB, TELEPHONY_DEFERRED_AUTO_TICKET_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
         : []
     ),
     // SLA
@@ -1283,7 +1362,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['cleanup-ai-session-keys', 'workflow-quota-resume-scan', 'accounting-sync-cycle']
+        ? ['cleanup-ai-session-keys', 'workflow-quota-resume-scan', 'accounting-sync-cycle', MARKETPLACE_READER_INGEST_JOB, MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB]
         : []
     ),
   ];

@@ -53,7 +53,8 @@
       "serviceCategories": "Categorie di servizio",
       "serviceCatalog": "Servizi",
       "products": "Prodotti",
-      "payments": "Pagamenti"
+      "payments": "Pagamenti",
+      "marketplaceIssues": "Coda anomalie"
     }
   },
   "overview": {
@@ -287,7 +288,8 @@
       "fixedAmount": "Importo fisso"
     },
     "errors": {
-      "serviceRequired": "Assegna un servizio a questo addebito prima di salvare."
+      "serviceRequired": "Assegna un servizio a questo addebito prima di salvare.",
+      "priceRequired": "Questo articolo non ha un prezzo di listino. Inserisci una tariffa prima di salvare."
     }
   },
   "contractLineServices": {
@@ -923,6 +925,8 @@
       "abandonedBody": "La precedente sessione di attivazione è stata abbandonata prima dell'approvazione. Riavvia l'attivazione quando sei pronto a connetterti."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verifica in esame",
+      "reviewDescription": "AlgaPay sta esaminando le informazioni inviate per la verifica. Aggiorna lo stato per controllare se ci sono novità.",
       "title": "Verifica aggiuntiva richiesta",
       "description": "Completa i requisiti di verifica rimanenti in AlgaPay prima di poter avviare gli incassi reali."
     },
@@ -1232,5 +1236,34 @@
       "queued": "Richiesta di rimborso inviata ad AlgaPay.",
       "error": "Impossibile inviare la richiesta di rimborso."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Non hai il permesso di visualizzare la coda anomalie di fatturazione Marketplace.",
+    "actions": {
+      "refresh": "Aggiorna"
+    },
+    "description": "Confronta quantità acquistate, assegnate/utilizzate e fatturate da contratto su periodi compatibili, correggi gli elementi non mappati e risolvi i blocchi senza impattare altri clienti.",
+    "errors": {
+      "loadFailed": "Impossibile caricare la coda anomalie di fatturazione Marketplace."
+    },
+    "loading": "Caricamento della coda anomalie di fatturazione...",
+    "notices": {
+      "acknowledged": "Anomalia confermata. Eventuali blocchi di fatturazione attivi restano in vigore fino alla correzione dei dati sottostanti.",
+      "mapped": "Mappatura aggiornata. Rivalutati {{evaluated}} collegamenti interessati e risolte {{resolved}} anomalie; gli altri clienti e le bozze non sono stati modificati.",
+      "resolved": "Anomalia risolta e registrata nella cronologia di audit.",
+      "retryCleared": "Nuovo tentativo completato: {{count}} anomalie risolte dopo la rivalutazione.",
+      "retryRefreshed": "Nuovo tentativo completato: evidenze dell’anomalia rivalutate."
+    },
+    "proFeature": {
+      "description": "La coda anomalie di fatturazione Marketplace richiede Alga PSA Pro.",
+      "title": "Funzionalità Enterprise Edition"
+    },
+    "readOnlyNotice": "Vista in sola lettura: puoi ispezionare anomalie, collegamenti alle evidenze e cronologia di audit, ma sono richiesti i permessi di aggiornamento fatturazione per mappare, riprovare, confermare o risolvere eccezioni.",
+    "sections": {
+      "actionable": "Eccezioni di fatturazione da gestire",
+      "expectedVariances": "Scostamenti attesi e capacità inutilizzata normale del pool",
+      "mappingReviews": "Elementi non mappati e ambigui"
+    },
+    "title": "Coda anomalie di fatturazione Marketplace"
   }
 }

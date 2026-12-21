@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -16,7 +16,7 @@ import {
 export default function DashboardOnboardingSectionPreference() {
   const { t } = useTranslation(['msp/dashboard', 'msp/profile']);
   const router = useRouter();
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const [isDismissed, setIsDismissed] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [isPending, startTransition] = useTransition();

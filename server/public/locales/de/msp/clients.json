@@ -332,7 +332,9 @@
     },
     "audits": "Inventuren",
     "submitServiceRequest": "Serviceanfrage einreichen",
-    "editDetails": "Details bearbeiten"
+    "editDetails": "Details bearbeiten",
+    "serviceSummary": "Leistungsübersicht",
+    "marketplaceAllocations": "Abonnements & Zuweisungen"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +465,8 @@
       "open": "offene Tickets",
       "overdue": "überfällig",
       "overdueTag": "überfällig",
-      "unassigned": "Nicht zugewiesen"
+      "unassigned": "Nicht zugewiesen",
+      "summaryLink": "Leistungsübersicht"
     },
     "sla": {
       "atRisk": "SLA gefährdet",
@@ -1704,13 +1707,26 @@
       "title": "Letzte Interaktionen",
       "statusesLoadFailed": "Interaktionsstatus konnten nicht geladen werden. Versuchen Sie es erneut."
     },
+    "callJournal": {
+      "unknownNumber": "Unbekannte Nummer",
+      "inbound": "Eingehender Anruf von {{number}}",
+      "outbound": "Ausgehender Anruf an {{number}}",
+      "missed": "Verpasster Anruf von {{number}}",
+      "voicemailTitle": "Sprachnachricht von {{number}}",
+      "from": "Von",
+      "to": "An",
+      "duration": "Dauer"
+    },
     "callArtifacts": {
-      "sectionTitle": "Anrufaufzeichnung und Transkript",
+      "sectionTitle": "Anrufaudio und Transkripte",
       "viewTranscript": "Transkript anzeigen",
       "downloadRecording": "Aufzeichnung herunterladen",
       "transcriptTitle": "Anruftranskript",
       "loading": "Transkript wird geladen …",
-      "loadFailed": "Das Transkript konnte nicht geladen werden."
+      "loadFailed": "Das Transkript konnte nicht geladen werden.",
+      "voicemail": "Sprachnachricht",
+      "downloadVoicemail": "Sprachnachricht herunterladen",
+      "withheld": "Zu diesem Anruf gibt es Aufzeichnungen oder Transkripte, er wurde aber mit einem anderen Kunden geführt als in dieser Interaktion angegeben. Stellen Sie den ursprünglichen Kunden wieder ein, um sie anzuzeigen."
     },
     "details": {
       "title": "Interaktionsdetails",
@@ -2171,6 +2187,7 @@
     "pinGrantsHelp": "Ein Portalbenutzer ohne Einschränkung auf Abrechnungssegmente sieht derzeit alle Profile seines Kunden. Nach der Zusammenführung wären das alle Profile des Zielkunden. Bleibt diese Option aktiv, werden die heute gültigen Segmente festgeschrieben.",
     "pinGrantsCount": "{{count}} Portalbenutzer betroffen",
     "groupRenames": "Sichtbarkeitsgruppen zur Vermeidung von Namenskonflikten umbenannt",
+    "callRecords": "Anrufprotokolle",
     "previewHeading": "Was übernommen wird",
     "profilesHeading": "Abrechnungsprofile nach der Zusammenführung",
     "confirmLabel": "Geben Sie zur Bestätigung „{{name}}“ ein",
@@ -2281,5 +2298,29 @@
       "finalization": "Bei Abschluss",
       "finalizationSummary": "Bei Abschluss ({{days}} Tage Vorlauf)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Abonnements & Zuweisungen aus gemeinsamen Pools",
+    "description": "Kundenbezogene Lizenzzuweisungen und direkte Abonnements. Nicht zugewiesene Pool-Restbestände verbleiben auf Poolebene und werden keinem Kunden zugeordnet.",
+    "loading": "Kundenabonnements und -zuweisungen werden geladen...",
+    "sharedPoolsHeading": "Zuweisungen aus gemeinsamen Pools",
+    "subscriptionsHeading": "Zugewiesene Abonnements",
+    "noPoolAllocations": "Diesem Kunden sind keine Zuweisungen aus gemeinsamen Pools zugeordnet.",
+    "noSubscriptions": "Diesem Kunden sind keine direkten Lieferantenabonnements zugeordnet.",
+    "attributed": "Zugeordnet",
+    "ongoing": "Laufend",
+    "columns": {
+      "product": "Produkt",
+      "pool": "Gemeinsamer Pool",
+      "quantity": "Zugewiesene Menge",
+      "window": "Gültigkeitszeitraum",
+      "source": "Zuordnungsquelle",
+      "status": "Status",
+      "subscription": "Abonnement",
+      "provider": "Anbieter",
+      "term": "Laufzeit"
+    },
+    "heldConflictsBadge": "{{count}} zurückgehaltene(r) Konflikt(e) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} Zuordnungskonflikt(e) mit Beteiligung dieses Kunden werden derzeit bis zur Identitätsklärung zurückgehalten und von der automatischen Zuordnung ausgeschlossen."
   }
 }

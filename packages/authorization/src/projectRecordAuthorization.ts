@@ -61,7 +61,7 @@ export async function createProjectActionDecider(
       : await authorizationKernel.authorizeMutation(evaluation);
     return {
       allowed: decision.allowed,
-      redactedFields: [...((('redactedFields' in decision ? decision.redactedFields : undefined) as string[] | undefined) ?? [])],
+      redactedFields: [...(decision.redactedFields ?? [])],
       governed: resolveAppliedBuiltinResolvers(evaluation).length > 0,
     };
   };

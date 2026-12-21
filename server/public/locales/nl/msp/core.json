@@ -77,7 +77,8 @@
       "usageTracking": "Gebruikstracking",
       "reports": "Rapporten",
       "accountingExports": "Boekhoudexports",
-      "payments": "Betalingen"
+      "payments": "Betalingen",
+      "marketplaceIssues": "Probleemwachtrij"
     },
     "schedule": "Planning",
     "technicianDispatch": "Technicus-dispatch",
@@ -885,6 +886,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Oproep",
+        "Email": "E-mail",
+        "Meeting": "Vergadering",
+        "Note": "Notitie",
+        "General": "Algemeen",
+        "Chat": "Chat",
+        "OnlineMeeting": "Onlinevergadering",
+        "MarketingPostPublished": "Marketingbericht gepubliceerd",
+        "MarketingEmailSent": "Marketingmail verzonden",
+        "MarketingEmailOpened": "Marketingmail geopend",
+        "MarketingEmailClicked": "Geklikt in marketingmail",
+        "MarketingFormSubmitted": "Marketingformulier verzonden"
+      },
       "title": "Inkomende oproep",
       "unknownCaller": "Onbekende beller",
       "noNumber": "Geen nummerweergave",
@@ -956,6 +971,7 @@
       "saveAndClose": "Opslaan en sluiten",
       "saveFailed": "Het gesprek kon niet worden opgeslagen.",
       "ticketExists": "Ticket {{number}} is opgeslagen — druk op Opslaan om de rest af te ronden.",
+      "callNotLinked": "Het ticket is opgeslagen. Het gesprek is er niet aan gekoppeld, omdat het bij een andere klant hoort.",
       "alreadyTicketed": "Dit gesprek heeft al een ticket. Uw notities en tijd worden daaraan toegevoegd.",
       "signInRequired": "Meld u aan om dit gesprek vast te leggen.",
       "noTicketPermission": "U heeft geen rechten om tickets aan te maken.",

@@ -690,7 +690,7 @@
   {
     "id": "F085",
     "description": "User-facing docs for checkouts, acceptance, licenses, stock pools, portal equipment and the Snipe-IT import",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Summary"
     ]

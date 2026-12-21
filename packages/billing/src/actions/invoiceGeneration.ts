@@ -51,6 +51,7 @@ import { IBillingResult, IBillingCharge, IBucketCharge, IUsageBasedCharge, ITime
 import { IClient, IClientWithLocation } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import { applyInvoiceDiscountSummary, attachInvoiceTimeCollections } from '../lib/adapters/invoiceAdapters';
+import { roundInvoiceQuantity } from '../lib/invoiceQuantity';
 import { buildBundleComponents, buildPreviewFixedBundles } from '../lib/invoiceBundleComponents';
 import { createTenantKnex } from '@alga-psa/db';
 import { Temporal } from '@js-temporal/polyfill';
@@ -89,6 +90,7 @@ import { persistProjectScheduleCharges } from '../services/projectScheduleCharge
 import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
+import { captureDraftInvoiceMarketplaceEvidenceSnapshotBridge } from '../services/enterpriseMarketplaceBridge';
 import {
   computePurchaseOrderOverage,
   getClientContractPurchaseOrderContext,
@@ -386,7 +388,7 @@ function buildPreviewViewModelItem(item: IInvoiceCharge) {
     ...(bundle ? { subtitle: bundle.subtitle, hasComponents: bundle.hasComponents, components: bundle.components } : {}),
     id: item.item_id,
     description: item.description,
-    quantity: item.quantity,
+    quantity: roundInvoiceQuantity(Number(item.quantity ?? 0)),
     unitPrice: item.unit_price,
     total: item.total_price,
     servicePeriodStart: recurringSummary.servicePeriodStart,
@@ -1822,6 +1824,8 @@ async function calculateBillingWithReconciledAttribution(params: {
 
   try {
     return await withTransaction(params.knex, async (trx: Knex.Transaction) => {
+      // Attribution writes usage rows, which have no billing trigger on Citus.
+      await lockTenantBilling(trx, params.tenant);
       await reconcileWindowAttribution({
         trx,
         tenant: params.tenant,
@@ -1830,7 +1834,6 @@ async function calculateBillingWithReconciledAttribution(params: {
         windowEnd: reconcileWindowEnd,
       });
 
-      await lockTenantBilling(trx, params.tenant);
       const billingResult = await calculateBillingForSelectionInputs({
         billingEngine: BillingEngine.forTransaction(trx, params.tenant),
         selectorInputs: params.selectorInputs,
@@ -3652,6 +3655,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
         invoiceDate: params.options?.invoiceDate,
         recurringSelectorInputs: params.normalizedSelectorInputs,
         billingProfileId: intendedBillingProfileId,
+        billingLockHeld: true,
       },
     );
     if (zeroDollarInvoiceHandling === 'finalized') {
@@ -3686,6 +3690,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
       invoiceDate: params.options?.invoiceDate,
       recurringSelectorInputs: params.normalizedSelectorInputs,
       billingProfileId: intendedBillingProfileId,
+      billingLockHeld: true,
     },
   );
 
@@ -3786,7 +3791,13 @@ export const generateInvoicePDF = withAuth(async (
   const fileRecord = await pdfGenerationService.generateAndStore({
     invoiceId,
     invoiceNumber: invoice.invoice_number,
-    userId: user.user_id
+    userId: user.user_id,
+    actor: {
+      user_id: user.user_id,
+      tenant,
+      user_type: user.user_type ?? null,
+      contact_id: user.contact_id ?? null,
+    },
   });
 
   return { file_id: fileRecord.file_id };
@@ -3829,6 +3840,12 @@ export const downloadInvoicePDF = withAuth(async (
       invoiceId,
       invoiceNumber: invoice.invoice_number,
       userId: user.user_id,
+      actor: {
+        user_id: user.user_id,
+        tenant,
+        user_type: user.user_type ?? null,
+        contact_id: user.contact_id ?? null,
+      },
       templateId: templateId || undefined,
       logLabel: '[downloadInvoicePDF]',
     });
@@ -3871,6 +3888,11 @@ export async function createInvoiceFromBillingResultImpl(
     recurringSelectorInputs?: IRecurringDueSelectionInput[];
     /** Resolved from the selected recurring execution window. */
     billingProfileId?: string | null;
+    /**
+     * True when the caller already acquired `lockTenantBilling(trx, tenant)`
+     * in the active transaction (e.g., `generateInvoiceForNormalizedSelectionInputs`).
+     */
+    billingLockHeld?: boolean;
   } = {},
 ): Promise<IInvoice> {
   // Verify that the userId matches the current user
@@ -3981,6 +4003,10 @@ export async function createInvoiceFromBillingResultImpl(
     if (!await hasPermission(user, 'invoice', 'create', trx) && !await hasPermission(user, 'invoice', 'generate', trx)) {
       throw new Error('Permission denied: Cannot create invoices');
     }
+    const hasRealSqlTrx = typeof trx.raw === 'function';
+    if (!options.billingLockHeld && hasRealSqlTrx) {
+      await lockTenantBilling(trx, tenant);
+    }
     const [invoice] = await tenantDb(trx, tenant).table('invoices').insert(invoiceData).returning('*');
     if (!invoice) {
       throw new Error('Invoice creation completed without returning an invoice.');
@@ -4053,6 +4079,7 @@ export async function createInvoiceFromBillingResultImpl(
       trx,
       tenant,
       invoiceId: invoice.invoice_id,
+      billingLockHeld: Boolean(options.billingLockHeld || hasRealSqlTrx),
     });
     const calculatedSubtotal =
       standardSubtotal + projectScheduleSubtotal + reconciledAdjustments.amountCents;
@@ -4188,6 +4215,14 @@ export async function createInvoiceFromBillingResultImpl(
       total_amount: Math.ceil(totalAmount),
       credit_applied: 0,
     };
+
+    // Persist draft marketplace licence evidence snapshot atomically inside
+    // this generation transaction (zero queries/locks on CE or unbound invoices).
+    await captureDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+      invoiceId: invoice.invoice_id,
+      invoice: persistedInvoice as unknown as Record<string, unknown>,
+      capturedBy: userId ?? null,
+    });
 
     if (capDeltas.length > 0) {
       const invoiceTransaction = await tenantDb(trx, tenant).table('transactions')

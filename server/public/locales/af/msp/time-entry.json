@@ -154,7 +154,8 @@
       "durationSameDay": "Die tydinskrywing moet op dieselfde dag eindig.",
       "endSameDay": "Die begin- en eindtyd moet op dieselfde dag val.",
       "invalidTimeRange": "Voer ’n geldige begin- en eindtyd in.",
-      "billableExceedsDuration": "Die faktureerbare tydsduur mag nie die totale tydsduur oorskry nie."
+      "billableExceedsDuration": "Die faktureerbare tydsduur mag nie die totale tydsduur oorskry nie.",
+      "servicesLoadFailed": "Die dienste kon nie gelaai word nie. Maak dit toe en probeer weer."
     },
     "serviceSource": {
       "task": "Verstekdiens van die taak",
@@ -473,6 +474,7 @@
     "timeEntry": {
       "notFoundRefresh": "Die tydinskrywing is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
       "serviceRequired": "Kies ’n diens voordat u hierdie tydinskrywing stoor.",
+      "operationalNoBilling": "U tyd word sonder ’n diens of faktureringsbesonderhede aangeteken. Verfris en probeer weer.",
       "alreadyInvoiced": "Hierdie tydinskrywing is reeds gefaktureer en kan nie gewysig word nie.",
       "workItemTypeUnsupported": "Die gekose tipe werkitem word nie vir tydinskrywings ondersteun nie.",
       "bucketUpdateFailed": "Die urepoel se verbruik kon nie vir hierdie tydinskrywing bygewerk word nie. Verfris en probeer weer.",

@@ -201,10 +201,6 @@ vi.mock('../contacts/QuickAddContact', () => ({ __esModule: true, default: () =>
 vi.mock('../interactions/InteractionsFeed', () => ({ __esModule: true, default: () => null }));
 vi.mock('./command-center/ClientSoftwareView', () => ({ __esModule: true, default: () => null }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-  Heading: ({ children }: { children: React.ReactNode }) => <h1>{children}</h1>,
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({
@@ -337,12 +333,15 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(screen.getByTestId('entity-image-upload')).toHaveAttribute('data-can-modify', 'true');
     expect(screen.getByTestId('client-command-center')).toHaveAttribute('data-can-update-client', 'true');
 
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
     fireEvent.click(editButton);
 
     await waitFor(() => {
       expect(screen.getByTestId('client-command-center')).toHaveAttribute('data-active-tab', 'details');
     });
-    expect(replaceMock).toHaveBeenCalledWith('/msp/clients/client-1?tab=details');
+    expect(replaceStateSpy).toHaveBeenCalledWith(window.history.state, '', '/msp/clients/client-1?tab=details');
+    expect(replaceMock).not.toHaveBeenCalled();
+    replaceStateSpy.mockRestore();
   });
 
   it('hides Edit details button and disables logo and RecordCard editing when client:update is denied', async () => {

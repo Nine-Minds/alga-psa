@@ -8,6 +8,7 @@ import { IUser } from '@alga-psa/types';
 import { Knex } from 'knex';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { getConnection, withTransaction, tenantDb, type TenantDb } from '@alga-psa/db';
+import { loadMergedClients } from '@alga-psa/shared/lib/callClients';
 import { applyClientDocumentVisibilityFilter, applyClientTaskDocumentReadFilter, getClientDocumentVisibilitySources, resolveClientPortalDocument } from '../../lib/clientDocumentAccess';
 import { getAuthenticatedPortalVisibility } from '../../lib/clientAuth';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
@@ -106,6 +107,7 @@ export const getClientDocuments = withAuth(
         scopedDb,
         visibility,
         'd',
+        await loadMergedClients(scopedDb),
         getClientDocumentVisibilitySources(filters.sourceType)
       );
 
@@ -198,13 +200,14 @@ export const getClientDocumentFolders = withAuth(
       const visibility = await getAuthenticatedPortalVisibility(trx, user.user_id, tenant);
       const clientId = visibility.clientId;
       const scopedDb = tenantDb(trx, tenant);
+      const mergedClients = await loadMergedClients(scopedDb);
 
       // Get folder paths from client-visible documents belonging to this client
       const folderQuery = scopedDb.table<{ folder_path: string }>('documents as d')
         .distinct('folder_path')
         .where('d.is_client_visible', true)
         .whereNotNull('d.folder_path')
-        .modify((query) => applyClientDocumentVisibilityFilter(query, scopedDb, visibility, 'd'))
+        .modify((query) => applyClientDocumentVisibilityFilter(query, scopedDb, visibility, 'd', mergedClients))
         .modify((query) => applyPublicCommentAttachmentFilter(query, trx, tenant, user.user_id));
       await applyClientTaskDocumentReadFilter(folderQuery, trx, tenant, userForPermission, visibility);
       const docFolderPaths: Array<{ folder_path: string }> = await folderQuery;

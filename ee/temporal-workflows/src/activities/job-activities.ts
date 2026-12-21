@@ -51,6 +51,8 @@ const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
 const RMM_INVENTORY_SYNC_JOB = 'rmm-inventory-sync';
 const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
+const MARKETPLACE_READER_INGEST_JOB = 'marketplace-reader-ingest';
+const MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB = 'marketplace-renewal-window-scan';
 const MIGRATION_APPLY_JOB = 'migration_apply';
 const MIGRATION_PREPARE_JOB = 'migration_prepare';
 const MIGRATION_PULL_JOB = 'migration_pull';
@@ -342,6 +344,8 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerForwardedJobHandler(RMM_INVENTORY_SYNC_JOB);
   registerForwardedJobHandler(ACCOUNTING_SYNC_CYCLE_JOB);
   registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
+  registerForwardedJobHandler(MARKETPLACE_READER_INGEST_JOB);
+  registerForwardedJobHandler(MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB);
   selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
   registerJobHandlerForActivities(MIGRATION_APPLY_JOB, async (jobId, data) => {
     const activity = Context.current();
@@ -452,6 +456,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // telephony core, which are src-consumed, so they execute server-side.
   registerForwardedJobHandler('process-yeastar-call-event');
   registerForwardedJobHandler('refresh-yeastar-extensions');
+  registerForwardedJobHandler('process-zoom-phone-event');
   // Invoice bundling/delivery, enqueued from billing UI actions via the shared
   // enqueueImmediateJob seam. The handlers live server-side (StorageService,
   // PDF generation), so the worker forwards them like the jobs above.
@@ -460,6 +465,13 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // Document thumbnail/preview generation reads files with server-image tools,
   // so forward it across the same execution boundary.
   registerForwardedJobHandler('generate-document-previews');
+  // One send of one scheduled report, enqueued by the report-schedule-dispatch
+  // fan-out tick and by "send now" in the reports hub. The handler renders a PDF
+  // with the pooled browser and sends through TenantEmailService, both
+  // server-local, so it forwards like the invoice jobs above. Without this the
+  // dispatcher would claim the schedule, advance next_run_at, and no mail would
+  // ever leave on EE.
+  registerForwardedJobHandler('report-schedule-send');
   // Scheduled comment publication reaches server-local ticket settings and job
   // modules, so execute it through the same server-side forwarding boundary.
   registerForwardedJobHandler(PUBLISH_SCHEDULED_COMMENT_JOB);

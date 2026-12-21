@@ -107,6 +107,7 @@ export interface CarriedCommentAuthor {
 const SOURCE_SYSTEM_LABELS: Record<string, string> = {
   'nable-msp-manager': 'N-able MSP Manager',
   'connectwise-psa': 'ConnectWise PSA',
+  halopsa: 'HaloPSA',
 };
 
 const IMPORTED_HISTORY_LABEL = 'Imported history';

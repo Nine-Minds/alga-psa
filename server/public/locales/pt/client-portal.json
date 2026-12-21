@@ -1354,7 +1354,9 @@
       "settingsUpdate": "Você não tem permissão para alterar estas configurações.",
       "billingSegment": "Sem autorização para acessar esse segmento de faturamento",
       "warrantyReport": "Permissão negada: o relatório de vencimento da garantia não está habilitado para sua conta",
-      "auditReport": "Permissão negada: o relatório de auditorias no local não está habilitado para sua conta"
+      "auditReport": "Permissão negada: o relatório de auditorias no local não está habilitado para sua conta",
+      "reports": "Sem autorização para ver os relatórios do portal do cliente",
+      "reportDisabled": "Este relatório não está disponível no seu portal"
     },
     "billing": {
       "quoteNotFound": "Cotação não encontrada ou acesso negado",
@@ -1472,6 +1474,69 @@
         "result": "Resultado",
         "audited": "Data da auditoria"
       }
+    },
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
+    },
+    "range": {
+      "lastDays": "Últimos {{count}} dias",
+      "from": "Data inicial",
+      "to": "Data final",
+      "errors": {
+        "malformed": "Não foi possível ler o intervalo de datas personalizado. Escolha as duas datas novamente.",
+        "backwards": "A data final é anterior à data inicial.",
+        "tooLong": "Um intervalo de datas personalizado pode abranger no máximo {{maxDays}} dias.",
+        "startsInFuture": "O intervalo de datas personalizado começa depois de hoje, portanto ainda não há nada para relatar."
+      }
+    },
+    "serviceSummary": {
+      "title": "Resumo de serviço",
+      "period": "De {{start}} a {{end}}",
+      "sections": {
+        "tickets": "Pedidos de suporte",
+        "sla": "Níveis de serviço",
+        "hours": "Horas por serviço",
+        "buckets": "Horas pré-pagas",
+        "projects": "Projetos",
+        "csat": "O seu feedback"
+      },
+      "metrics": {
+        "opened": "Abertos",
+        "closed": "Fechados",
+        "openAtEnd": "Ainda abertos",
+        "responseRate": "Resposta no prazo",
+        "resolutionRate": "Resolvido no prazo",
+        "avgResponse": "Resposta média",
+        "avgResolution": "Resolução média",
+        "totalHours": "Horas totais",
+        "billableHours": "Horas faturáveis",
+        "projectsOpen": "Projetos abertos",
+        "projectsCompleted": "Projetos concluídos no período",
+        "csatPeriod": "Avaliação média",
+        "csatResponses": "Respostas",
+        "csatAllTime": "Média histórica"
+      },
+      "bucketLine": "{{used}} utilizadas de {{purchased}} — restam {{remaining}}",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "Não foram registadas horas neste período.",
+        "noBuckets": "Não tem pacotes de horas pré-pagas.",
+        "noProjects": "Sem projetos neste período."
+      },
+      "omitted": "{{section}} não está incluído neste relatório.",
+      "hours": {
+        "noService": "Outros trabalhos"
+      },
+      "description": "Suporte, níveis de serviço, horas e projetos da sua conta.",
+      "noStatus": "Sem estado",
+      "rollover": "Transitadas: {{hours}}",
+      "completedInPeriod": "Concluído no período",
+      "periodUsageNote": "O consumo refere-se ao período selecionado. As franquias usam a configuração atual do contrato; as horas restantes são calculadas no final do período.",
+      "completionHistoryNote": "As conclusões são contadas a partir das alterações de status registradas. Projetos antigos sem histórico são excluídos da contagem de conclusões."
     }
   }
 }

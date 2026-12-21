@@ -39,6 +39,9 @@
     "addContact": "+ Lägg till kontakt",
     "actions": "Åtgärder",
     "searchPlaceholder": "Sök bland kontakter, anteckningar och interaktioner",
+    "clientFilter": {
+      "placeholder": "Alla kunder"
+    },
     "resetFilters": "Återställ",
     "loadFailed": "Det gick inte att läsa in kontakter.",
     "unknownClient": "Okänd kund",

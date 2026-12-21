@@ -68,6 +68,13 @@ describe('ClientPortalSidebar persistence + skeleton contract', () => {
     );
   });
 
+  it('offers Reports to a viewer who holds any one portal report', () => {
+    // Each report's own flag opens the section; the routes enforce the same flags.
+    expect(sidebarSource).toMatch(
+      /permissions\.hasWarrantyReportAccess \|\| permissions\.hasAuditReportAccess \|\| permissions\.hasServiceSummaryReportAccess\s+\? \[\{ key: 'reports', href: '\/client-portal\/reports'/,
+    );
+  });
+
   it('falls back to the icon rail on a phone-sized viewport', () => {
     // A 16rem panel on a 390px screen leaves a request form field a few characters
     // wide, so below the breakpoint the rail is the only shape on offer.

@@ -176,7 +176,8 @@ function forbidden(message: string): never {
  *
  * Requires the MSP `job:delete` permission. Deletions are tenant-scoped and run
  * in a single transaction, removing `job_details` before `jobs` to satisfy the
- * foreign key.
+ * foreign key. Jobs linked to an asset import are kept: the link stops that
+ * import from being approved twice, and its key refuses the delete.
  */
 export const clearJobHistoryAction = withAuth(async (
   user,
@@ -210,7 +211,8 @@ export const clearJobHistoryAction = withAuth(async (
   // Applies the same tenant-scoped predicate to any builder over `jobs`, so the
   // job_details subquery and the jobs delete target an identical row set. The
   // scope (status) and age (cutoff) axes compose with AND.
-  const applyFilters = (query: Knex.QueryBuilder): Knex.QueryBuilder => {
+  const applyFilters = (query: Knex.QueryBuilder, importJobIds: string[]): Knex.QueryBuilder => {
+    query.whereNotIn('job_id', importJobIds);
     if (params.scope === 'finished') {
       query.whereIn('status', TERMINAL_JOB_STATUSES);
     }
@@ -221,12 +223,17 @@ export const clearJobHistoryAction = withAuth(async (
   };
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Read the ids first: Citus cannot join local import_jobs to distributed jobs.
+    const importJobIds = await tenantScopedTable(trx, 'import_jobs', tenant)
+      .whereNotNull('job_id')
+      .pluck('job_id');
+
     // Child rows first: job_details has a FK to jobs(tenant, job_id).
     await tenantScopedTable(trx, 'job_details', tenant)
-      .whereIn('job_id', applyFilters(tenantScopedTable(trx, 'jobs', tenant).select('job_id')))
+      .whereIn('job_id', applyFilters(tenantScopedTable(trx, 'jobs', tenant).select('job_id'), importJobIds))
       .delete();
 
-    const deletedJobs = await applyFilters(tenantScopedTable(trx, 'jobs', tenant)).delete();
+    const deletedJobs = await applyFilters(tenantScopedTable(trx, 'jobs', tenant), importJobIds).delete();
 
     return { deletedJobs };
   });

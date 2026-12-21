@@ -77,7 +77,8 @@
       "usageTracking": "Seguimiento de uso",
       "reports": "Informes",
       "accountingExports": "Exportaciones contables",
-      "payments": "Pagos"
+      "payments": "Pagos",
+      "marketplaceIssues": "Cola de incidencias"
     },
     "schedule": "Calendario",
     "technicianDispatch": "Despacho de técnicos",
@@ -885,6 +886,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Llamada",
+        "Email": "Correo electrónico",
+        "Meeting": "Reunión",
+        "Note": "Nota",
+        "General": "General",
+        "Chat": "Chat",
+        "OnlineMeeting": "Reunión en línea",
+        "MarketingPostPublished": "Publicación de marketing publicada",
+        "MarketingEmailSent": "Correo de marketing enviado",
+        "MarketingEmailOpened": "Correo de marketing abierto",
+        "MarketingEmailClicked": "Clic en correo de marketing",
+        "MarketingFormSubmitted": "Formulario de marketing enviado"
+      },
       "title": "Llamada entrante",
       "unknownCaller": "Llamante desconocido",
       "noNumber": "Sin identificador de llamada",
@@ -956,6 +971,7 @@
       "saveAndClose": "Guardar y cerrar",
       "saveFailed": "No se ha podido guardar la llamada.",
       "ticketExists": "El ticket {{number}} está guardado: pulse Guardar para completar el resto.",
+      "callNotLinked": "El ticket se guardó. La llamada no está vinculada a él porque pertenece a otro cliente.",
       "alreadyTicketed": "Esta llamada ya tiene un ticket. Sus notas y su tiempo se añadirán a ese ticket.",
       "signInRequired": "Inicie sesión para registrar esta llamada.",
       "noTicketPermission": "No tiene permiso para crear tickets.",

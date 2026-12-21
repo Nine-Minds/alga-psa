@@ -88,7 +88,8 @@
       "usageTracking": "Förbrukningsuppföljning",
       "reports": "Rapporter",
       "accountingExports": "Bokföringsexporter",
-      "payments": "Betalningar"
+      "payments": "Betalningar",
+      "marketplaceIssues": "Ärendekö för fakturering"
     },
     "schedule": "Schema",
     "technicianDispatch": "Resursplanering",
@@ -885,6 +886,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Samtal",
+        "Email": "E-post",
+        "Meeting": "Möte",
+        "Note": "Anteckning",
+        "General": "Allmänt",
+        "Chat": "Chatt",
+        "OnlineMeeting": "Onlinemöte",
+        "MarketingPostPublished": "Marknadsföringsinlägg publicerat",
+        "MarketingEmailSent": "Marknadsföringsmejl skickat",
+        "MarketingEmailOpened": "Marknadsföringsmejl öppnat",
+        "MarketingEmailClicked": "Klick i marknadsföringsmejl",
+        "MarketingFormSubmitted": "Marknadsföringsformulär inskickat"
+      },
       "title": "Inkommande samtal",
       "unknownCaller": "Okänd uppringare",
       "noNumber": "Dolt nummer",
@@ -956,6 +971,7 @@
       "saveAndClose": "Spara och stäng",
       "saveFailed": "Samtalet kunde inte sparas.",
       "ticketExists": "Ärende {{number}} är sparat — tryck på Spara för att slutföra resten.",
+      "callNotLinked": "Ärendet sparades. Samtalet är inte kopplat till det eftersom det tillhör en annan kund.",
       "alreadyTicketed": "Samtalet har redan ett ärende. Dina anteckningar och din tid läggs till där.",
       "signInRequired": "Logga in för att logga samtalet.",
       "noTicketPermission": "Du har inte behörighet att skapa ärenden.",

@@ -148,7 +148,8 @@ export type ConversionTask =
   | { kind: 'probe' }
   | {
       kind: 'connector';
-      connector: 'connectwise-psa-csv' | 'mspmanager-odata' | 'snipeit';
+      excludeRecordTypes?: readonly string[];
+      connector: 'connectwise-psa-csv' | 'mspmanager-odata' | 'snipeit' | 'halopsa-rest';
       inputDir: string;
       outputPath: string;
       namespace: string;

@@ -4,6 +4,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SchedulingCallbackProvider, StopwatchContextProvider, type CommentTimeLogFieldsProps } from '@alga-psa/ui/context';
 import { BentoTimelineTile } from './BentoTimelineTile';
 import { TicketDataSourceProvider } from '../TicketDataSourceContext';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
@@ -75,13 +76,15 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
     id,
     onClick,
     disabled,
+    variant,
   }: {
     children: React.ReactNode;
     id: string;
     onClick: () => void;
     disabled?: boolean;
+    variant?: string;
   }) => (
-    <button id={id} type="button" onClick={onClick} disabled={disabled}>
+    <button id={id} type="button" onClick={onClick} disabled={disabled} data-variant={variant}>
       {children}
     </button>
   ),
@@ -537,5 +540,99 @@ describe('BentoTimelineTile status-after-posting picker', () => {
     // A scheduled comment publishes later, so the status cannot ride with it;
     // the pick is dropped rather than left greyed out and silently ignored.
     expect(select.value).not.toBe('status-in-progress');
+  });
+});
+/** Scheduling's fields, reduced to what the composer sees of them. */
+function withScheduling(children: React.ReactNode, stopwatch: Record<string, unknown> = {}) {
+  return (
+    <SchedulingCallbackProvider value={{
+      renderCommentTimeLog: (props: CommentTimeLogFieldsProps) => (
+        <div data-testid="time-fields" data-session={props.stopwatchSession?.session_id ?? ''} data-suggested={props.getSuggestedMinutes?.()}>
+          <button type="button" data-testid="time-suggested" onClick={() => props.onChange({ value: TIME, isValid: true, isSuggested: true })} />
+          <button type="button" data-testid="time-valid" onClick={() => props.onChange({ value: TIME, isValid: true })} />
+          <button type="button" data-testid="time-invalid" onClick={() => props.onChange({ value: { durationMinutes: 0 }, isValid: false })} />
+        </div>
+      ),
+    } as any}>
+      <StopwatchContextProvider value={{ session: null, refresh: vi.fn(), ...stopwatch } as any}>{children}</StopwatchContextProvider>
+    </SchedulingCallbackProvider>
+  );
+}
+const TIME = { durationMinutes: 15, serviceId: 'service-1', isBillable: true };
+
+describe('BentoTimelineTile log time', () => {
+  const byId = (id: string) => document.getElementById(`ticket-timeline-composer-${id}`) as HTMLButtonElement | null;
+
+  beforeEach(() => {
+    audienceState.audiences = null;
+    vi.clearAllMocks();
+  });
+
+  function open(overrides: Partial<BentoTimelineTileProps> = {}, dataSource: any = nativeTicketDataSource) {
+    const view = render(withScheduling(
+      <TicketDataSourceProvider dataSource={dataSource}>
+        <BentoTimelineTile {...defaultProps} canLogTimeWithComment {...overrides} />
+      </TicketDataSourceProvider>,
+    ));
+    const add = document.getElementById('ticket-timeline-add-comment-btn');
+    if (add) fireEvent.click(add);
+    return view;
+  }
+
+  it('sits beside the status select as a tinted button, and opens on its own row with its remove button', () => {
+    open({ getSuggestedMinutes: () => 12 });
+    const toggle = byId('log-time-toggle')!;
+    expect(toggle.dataset.variant).toBe('soft');
+    expect(toggle.previousElementSibling!.contains(byId('status-after-posting-select'))).toBe(true);
+
+    fireEvent.click(toggle);
+    const panel = byId('log-time-panel')!;
+    expect(byId('status-after-posting-options')!.contains(panel)).toBe(false);
+    expect(byId('log-time-remove')!.parentElement).toBe(panel);
+    expect(panel.className).not.toContain('flex-wrap');
+    expect(screen.getByTestId('time-fields').dataset.suggested).toBe('12');
+  });
+
+  it('joins the reply options where no status can be picked', () => {
+    open({}, statuslessCommentDataSource);
+    expect(byId('status-after-posting-options')).toBeNull();
+    expect(byId('log-time-toggle')!.parentElement).toBe(byId('send')!.parentElement);
+  });
+
+  it('sends the time with the comment, and nothing extra for a plain one', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(false);
+    open({ onAddNewComment });
+    fireEvent.click(screen.getByTestId('composer-editor'));
+    fireEvent.click(byId('send')!);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][7]).toBeUndefined();
+
+    fireEvent.click(byId('log-time-toggle')!);
+    expect(byId('send')!.disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('time-valid'));
+    fireEvent.click(byId('send')!);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(2));
+    expect(onAddNewComment.mock.calls[1][7]).toEqual(TIME);
+  });
+
+  it('is absent without permission, on a read-only screen, and where the source cannot carry time', () => {
+    const cases: Array<[Partial<BentoTimelineTileProps>, any]> = [
+      [{ canLogTimeWithComment: false }, nativeTicketDataSource],
+      [{}, composeTicketDataSource(nativeTicketDataSource, { screen: { readOnly: true } })],
+      [{}, composeTicketDataSource(nativeTicketDataSource, { capabilities: { ...NATIVE_TICKET_CAPABILITIES, commentTimeEntry: false } })],
+    ];
+    for (const [overrides, dataSource] of cases) {
+      const view = open(overrides, dataSource);
+      expect(byId('log-time-toggle')).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it('is disabled while the comment is scheduled', () => {
+    open();
+    fireEvent.click(byId('log-time-toggle')!);
+    fireEvent.click(byId('schedule-toggle')!);
+    expect(screen.queryByTestId('time-fields')).toBeNull();
+    expect(byId('log-time-toggle')!.disabled).toBe(true);
   });
 });

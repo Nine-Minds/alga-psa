@@ -1,3 +1,5 @@
+import { recordTypeLabel } from './migrationUi';
+
 /** Connector messages remain readable in CLI output. The browser uses codes and
  * structured context, never translated prose parsed back out of an English message. */
 export interface ConversionDiagnostic {
@@ -8,10 +10,14 @@ export interface ConversionDiagnostic {
 }
 
 const keys: Record<string, string> = {
+  EXCLUDED_REFERENCE_CLEARED: 'excludedReference',
   ATTACHMENT_UNREADABLE: 'attachmentUnavailable',
   CW_INVALID_TIMESTAMP: 'invalidValue', CW_INVALID_DATE: 'invalidValue',
   MSPM_INVALID_TIMESTAMP: 'invalidValue', MSPM_INVALID_DATE: 'invalidValue',
   MSPM_EMPTY_RICH_TEXT: 'emptyRichText', MSPM_RICH_TEXT_FLATTENED: 'richText',
+  HALO_REFERENCE_MISSING: 'referenceMissing', HALO_INVALID_DATE: 'invalidValue',
+  HALO_INACTIVE_AS_ACTIVE: 'inactiveAsActive',
+  HALO_VISIBILITY_UNKNOWN: 'visibilityUnknown', HALO_RICH_TEXT_FLATTENED: 'richText',
   CSV_EMPTY_ROW: 'emptyRow', CSV_MISSING_REQUIRED: 'missingRequired',
   CSV_DUPLICATE_RECORD: 'duplicate', CSV_UNMAPPED_COLUMN: 'unmapped',
   CSV_UNRESOLVED_REFERENCE: 'unresolved', CSV_ROW_NUMBER_IDS: 'rowIds',
@@ -26,10 +32,25 @@ const keys: Record<string, string> = {
   CSV_EXTENSION_TOO_LARGE: 'tooLarge',
 };
 
+export function exclusionMessage(
+  type: string,
+  atSource: number | null,
+  t: (key: string, options?: any) => string,
+): string {
+  const name = recordTypeLabel(type, t);
+  return atSource == null
+    ? t('importExport.migration.selection.excluded', { name })
+    : t('importExport.migration.selection.excludedCount', { name, atSource });
+}
+
 export function translateConversionDiagnostic(
   diagnostic: ConversionDiagnostic,
   t: (key: string, options?: any) => string,
 ): string {
+  if (diagnostic.code === 'RECORD_TYPE_EXCLUDED') {
+    const count = diagnostic.params?.atSource;
+    return exclusionMessage(String(diagnostic.params?.type), typeof count === 'number' ? count : null, t);
+  }
   const context = diagnostic.params ?? {};
   // Jobs converted before the source cadence was recorded keep the generic text.
   const key = diagnostic.code === 'CSV_INVALID_BILLING_FREQUENCY' && !context.value

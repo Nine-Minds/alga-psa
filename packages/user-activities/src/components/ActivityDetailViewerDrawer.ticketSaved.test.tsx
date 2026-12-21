@@ -45,7 +45,7 @@ vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
   getAllUsersBasic: vi.fn(async () => []),
 }));
 vi.mock('react-hot-toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock('@alga-psa/notifications/components', () => ({
+vi.mock('@alga-psa/notifications/components/NotificationDetailView', () => ({
   NotificationDetailView: ({ onNavigateToTicket, onNavigateToDocument }: any) => {
     mocks.navigateToTicket = onNavigateToTicket;
     mocks.navigateToDocument = onNavigateToDocument;

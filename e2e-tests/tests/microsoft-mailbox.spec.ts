@@ -93,7 +93,8 @@ test('Microsoft mailbox OAuth receives a ticket, sends a UI reply through Graph 
     // shipped email worker; no direct ticket creation or adapter interception.
     const message = await emulators.seed<{ id: string }>('msgraph', 'message', {
       subject: title, body, from: tenant.portal.email, to: mailbox,
-      authenticationResults: `graph-emulator; spf=pass smtp.mailfrom=${tenant.portal.email.split('@')[1]}; dkim=pass header.d=${tenant.portal.email.split('@')[1]}`,
+      // Only the receiving Microsoft MTA's authserv-id is trusted for Microsoft mailboxes.
+      authenticationResults: `mx.microsoft.com; spf=pass smtp.mailfrom=${tenant.portal.email.split('@')[1]}; dkim=pass header.d=${tenant.portal.email.split('@')[1]}`,
     });
     await expect.poll(async () => (await database('tickets').where({ ...scope, title })).length,
       { timeout: 120000, intervals: [1000, 2000] }).toBe(1);

@@ -28,7 +28,20 @@
     "restore": "Restaurar fecha calculada",
     "term": "Condiciones de pago",
     "partialMatch": "El plazo de pago se exporta cuando ambas reglas dan la misma fecha de vencimiento. En caso contrario, solo se exporta la fecha de vencimiento.",
-    "incompatible": "La regla asignada es distinta o desconocida. Solo se exportará la fecha de vencimiento. Compruebe que las reglas coincidan y vuelva a guardar la asignación."
+    "incompatible": "La regla asignada es distinta o desconocida. Solo se exportará la fecha de vencimiento. Compruebe que las reglas coincidan y vuelva a guardar la asignación.",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "reorderInvalid": "Elige una lista válida de plazos de pago personalizados para reordenar.",
+    "legacyTitle": "Plazos de pago heredados no reconocidos",
+    "legacyHelp": "Estos valores usan actualmente el plazo de pago predeterminado. Asígnalos a un plazo activo o límpialos para heredar el predeterminado. Las facturas emitidas no se modifican.",
+    "legacyCounts": "{{clients}} clientes, {{profiles}} perfiles de facturación",
+    "legacyTargetLabel": "Asignar a",
+    "legacyTargetPlaceholder": "Elige un plazo de pago...",
+    "legacyClearOption": "Limpiar (heredar predeterminado)",
+    "legacyMapButton": "Asignar",
+    "legacyMapSuccess": "Plazo de pago heredado asignado para futuras facturas.",
+    "legacyMapFailed": "No se pudo asignar el plazo de pago heredado.",
+    "legacyMapInvalid": "Elige un plazo de pago válido para asignar este valor heredado."
   },
   "title": "Facturación",
   "overview": "Resumen",
@@ -111,7 +124,19 @@
     "arrearsTiming": "A plazo vencido",
     "paymentSummaryServicePeriods": "El pago liquida el saldo de la factura para estos períodos de servicio recurrentes. Abra los detalles de la factura a continuación para ver el desglose completo línea por línea.",
     "creditNote": "Nota de crédito",
-    "prepayment": "Pago anticipado"
+    "prepayment": "Pago anticipado",
+    "licenceBreakdown": {
+      "title": "Desglose de licencias",
+      "billingPeriod": "Período de facturación",
+      "product": "Producto",
+      "serviceDates": "Fechas de servicio",
+      "quantity": "Cantidad",
+      "unitPrice": "Precio unitario",
+      "total": "Total",
+      "adjustment": "Ajuste",
+      "prorated": "Prorrateado",
+      "proratedDays": "Prorrateado · {{coveredDays}}/{{periodDays}} días"
+    }
   },
   "frequency": {
     "monthly": "Mensual",
@@ -150,6 +175,8 @@
     "status": "Estado"
   },
   "bucket": {
+    "allServices": "Todos los servicios",
+    "pool": "Bolsa de horas",
     "title": "Horas de servicio",
     "remaining": "Horas restantes",
     "used": "Horas utilizadas",

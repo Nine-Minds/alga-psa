@@ -1609,6 +1609,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   const listViews = useListViews({
     adapter: assetListViewAdapter,
     live: listViewLive,
+    searchText: searchTerm,
     onApply: handleListViewApply,
     // Hold off applying a view until the client ids it references are checked.
     ready: savedViewClientsChecked,

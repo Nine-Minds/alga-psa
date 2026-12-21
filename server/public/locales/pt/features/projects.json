@@ -199,6 +199,7 @@
     "serviceHelp": "Usado nas entradas de horas deste projeto quando nem a tarefa nem a sua fase define um serviço."
   },
   "projectDetail": {
+    "permissionDenied": "Você não tem permissão para visualizar este projeto.",
     "allAgents": "Todos os agentes",
     "primaryAssigneeOnly": "Mostrar apenas tarefas em que o agente selecionado é o responsável principal",
     "taskType": "Tipo de tarefa",

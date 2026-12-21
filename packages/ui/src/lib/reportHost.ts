@@ -13,6 +13,7 @@
 
 /** An inclusive window of calendar days (`YYYY-MM-DD`); an empty bound means open-ended. */
 export interface HostedReportWindow {
+  timeZone?: string;
   from: string;
   to: string;
 }

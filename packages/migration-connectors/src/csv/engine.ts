@@ -20,6 +20,7 @@ import {
   normalizeTimestamp,
   normalizeWholeNumber,
   parseMoneyToMinorUnits,
+  spreadsheetKey,
   type MoneyParseFailure,
 } from './values';
 
@@ -55,12 +56,18 @@ export interface EntityRowsInput {
   /** Human-readable source label (usually the file path) for diagnostics. */
   label: string;
   headers: string[];
+  excludeRecordTypes?: readonly string[];
   rows: Array<Record<string, string>>;
   /** Source column header -> canonical AMP column. */
   mapping: Record<string, string>;
   transformValue?: CsvValueTransform;
   /** Connector-selected source metadata stored as extensions instead of custom fields. */
   extensionColumns?: readonly string[];
+  /**
+   * 1-based row in the source file, for a producer that yields only some of a
+   * file's rows. Without it diagnostics count the rows they were given.
+   */
+  sourceRowOf?: (row: Record<string, string>) => number | undefined;
   /**
    * ISO 4217 code whose minor-unit exponent is used for a money cell whose
    * currency cell is blank (the tenant's currency, resolved by the caller).
@@ -404,6 +411,21 @@ function rewriteReferences(
   }
 }
 
+// Export identifiers can occur on any retained feed as extra columns.
+// Mapped identifiers are checked by their AMP target so a source row's own
+// identity is never mistaken for an optional link.
+// Spelling is ignored, so HaloPSA's asset_id and ticket_id are AssetId and TicketId.
+const EXPORT_REFERENCE_COLUMNS: Record<string, string[]> = {
+  assets: ['Config_RecID', 'AssetId', 'asset_package_record_id'],
+  contracts: ['AGR_Header_RecID', 'AGR_Detail_RecID', 'ServiceItemId', 'ServiceItemRateId',
+    'contract_id', 'contract_package_record_id', 'contract_line_package_record_id'],
+  products: ['IV_Item_RecID', 'item_id', 'product_package_record_id'],
+  tickets: ['SR_Service_RecID', 'TicketId', 'ticket_package_record_id'],
+  ticket_comments: ['SR_Detail_RecID', 'TicketNoteId', 'TicketResponseId', 'action_id', 'ticket_comment_package_record_id'],
+  time_entries: ['Time_RecID', 'TicketTimeEntryId', 'time_entry_package_record_id'],
+  attachments: ['Doc_Attach_RecID', 'TicketAttachmentId', 'attachment_id', 'attachment_package_record_id'],
+};
+
 /** Shared normalization for the compatibility collector and streaming sink. */
 function createRowConsumer(
   input: Omit<EntityRowsInput, 'rows'>, namespace: string, diagnostics: CsvConversionDiagnostic[],
@@ -418,26 +440,53 @@ function createRowConsumer(
   const isExtensionKey = (key: string): boolean => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY
     || key === AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY
     || PRICE_EXTENSION_TARGETS.has(key) || Boolean(input.extensionColumns?.includes(key));
-    // Name every header that did not map, once per file, so the operator can
-    // see a dropped client column before apply instead of after.
-    for (const header of input.headers) {
-      if (Object.prototype.hasOwnProperty.call(mapping, header) || input.extensionColumns?.includes(header)) {
-        continue;
-      }
-      diagnostics.push({
-        severity: 'info',
-        code: 'CSV_UNMAPPED_COLUMN',
-        message: `${label}: column "${header}" was preserved as a custom field value and can be mapped to an asset-type field during configuration.`,
-        entityType,
-        params: { feed: label, column: header },
-      });
+  const excluded = input.excludeRecordTypes ?? [];
+  const excludedLinks = new Map<string, string>();
+  for (const ref of AMP_ENTITY_REFERENCES[entityType]) {
+    if (excluded.includes(ref.targetTable)) excludedLinks.set(spreadsheetKey(ref.column), ref.targetTable);
+  }
+  for (const target of excluded) {
+    for (const column of EXPORT_REFERENCE_COLUMNS[target] ?? []) excludedLinks.set(spreadsheetKey(column), target);
+  }
+  // Match once per header and retain the export's spelling in diagnostics.
+  const cleared = new Map<string, string>();
+  const clearedNotes = new Map<string, { note: CsvConversionDiagnostic; count: number }>();
+  for (const header of input.headers) {
+    const mapped = Object.prototype.hasOwnProperty.call(mapping, header);
+    const target = excludedLinks.size && excludedLinks.get(spreadsheetKey(mapped ? mapping[header] : header));
+    if (target) {
+      cleared.set(header, target);
+      continue;
     }
+    if (mapped || input.extensionColumns?.includes(header)) continue;
+    diagnostics.push({
+      severity: 'info',
+      code: 'CSV_UNMAPPED_COLUMN',
+      message: `${label}: column "${header}" was preserved as a custom field value and can be mapped to an asset-type field during configuration.`,
+      entityType,
+      params: { feed: label, column: header },
+    });
+  }
+
+  // One note per column, added at its first row and recounted in place, so the
+  // links neither crowd other findings out of the bounded list nor get crowded out.
+  const noteCleared = (column: string, target: string): void => {
+    let entry = clearedNotes.get(column);
+    if (!entry) {
+      entry = { note: { severity: 'warning', code: 'EXCLUDED_REFERENCE_CLEARED', message: '', entityType }, count: 0 };
+      clearedNotes.set(column, entry);
+      diagnostics.push(entry.note);
+    }
+    entry.count += 1;
+    entry.note.message = `${label}: cleared "${column}" in ${entry.count} row(s) because ${target} was excluded.`;
+    entry.note.params = { feed: label, column, target, count: entry.count };
+  };
 
     let derivedRowIds = 0;
 
     let sourceRow = 0;
     return { consume(row: Record<string, string>) {
-      sourceRow += 1;
+      sourceRow = input.sourceRowOf?.(row) ?? sourceRow + 1;
       let diagnosticColumn = '';
       const warn = (code: string, message: string, params: Record<string, string | number> = {}): void => {
         diagnostics.push({
@@ -475,6 +524,11 @@ function createRowConsumer(
       for (const [header, value] of values) {
         diagnosticColumn = header;
         const target = Object.prototype.hasOwnProperty.call(mapping, header) ? mapping[header] : undefined;
+        const dropped = cleared.get(header);
+        if (dropped) {
+          noteCleared(header, dropped);
+          continue;
+        }
         if (!target) {
           leftover.set(header, value);
           continue;
@@ -737,7 +791,8 @@ export type StreamingEntityRowsInput = Omit<EntityRowsInput, 'rows'> & {
 /** Only the current batch lives in JS; identity/origin lookups live on disk. */
 export async function appendEntityRows(
   builder: AmpPackageBuilder, inputs: Iterable<StreamingEntityRowsInput> | AsyncIterable<StreamingEntityRowsInput>, namespace: string,
-  diagnostics: CsvConversionDiagnostic[],
+  diagnostics: CsvConversionDiagnostic[], excludeRecordTypes?: readonly string[],
+  externalIdentifierTypes: readonly AmpEntityType[] = [],
 ): Promise<Record<string, number>> {
   const db = builder.stagingDatabase;
   db.exec('CREATE TEMP TABLE row_origins (sequence INTEGER PRIMARY KEY, entity TEXT, id TEXT, source_row INTEGER, label TEXT, UNIQUE(entity, id))');
@@ -757,7 +812,7 @@ export async function appendEntityRows(
       builder.appendRows('custom_field_values', custom);
       batch = []; custom = [];
     };
-    const consumer = createRowConsumer(input, namespace, diagnostics,
+    const consumer = createRowConsumer({ ...input, excludeRecordTypes }, namespace, diagnostics,
       { has: id => Boolean(lookup.get(table, id)), add: () => undefined },
       { push: ({ record, sourceRow, label }) => {
         origin.run(table, record.package_record_id, sourceRow, label);
@@ -860,6 +915,24 @@ export async function appendEntityRows(
         }
         db.exec('COMMIT');
       } catch (error) { db.exec('ROLLBACK'); throw error; }
+    }
+  }
+  // Last, so a row dropped above never leaves an identifier behind.
+  for (const table of externalIdentifierTypes) {
+    if (!rowCounts[table]) continue;
+    let after = 0;
+    const select = db.prepare(
+      'SELECT o.sequence AS sequence, r.package_record_id AS id, r.external_identifier_namespace AS namespace, r.source_record_id AS value ' +
+      `FROM row_origins o JOIN ${table} r ON r.package_record_id = o.id WHERE o.entity = ? AND o.sequence > ? ORDER BY o.sequence LIMIT 500`
+    );
+    for (;;) {
+      const batch = select.all(table, after) as Record<string, unknown>[];
+      if (!batch.length) break;
+      after = Number(batch[batch.length - 1].sequence);
+      builder.appendRows('external_identifiers', batch.map(row => ({
+        package_record_id: `ext-${String(row.id)}`, entity_type: table, entity_package_record_id: row.id,
+        namespace: row.namespace, value: row.value,
+      })));
     }
   }
   return rowCounts;

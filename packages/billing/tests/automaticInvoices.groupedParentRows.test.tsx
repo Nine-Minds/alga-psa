@@ -682,6 +682,33 @@ describe('AutomaticInvoices grouped parent rows', () => {
     }
   });
 
+  it('keeps a selection checked while the client-filter debounce is still pending across the debounced reload', async () => {
+    const originalUrl = window.location.href;
+    render(<AutomaticInvoices onGenerateSuccess={() => undefined} />);
+    const initialCheckbox = await waitFor(() => {
+      const element = document.getElementById('select-parent-group:client-1:2026-03-01:2026-04-01');
+      expect(element).not.toBeNull();
+      return element as HTMLInputElement;
+    });
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(screen.getByPlaceholderText('Filter by client'), { target: { value: 'Acme' } });
+      fireEvent.click(initialCheckbox);
+      expect(initialCheckbox).toBeChecked();
+      expect(screen.getByRole('button', { name: 'Preview Selected' })).toBeEnabled();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      const reloadedCheckbox = document.getElementById('select-parent-group:client-1:2026-03-01:2026-04-01') as HTMLInputElement;
+      expect(reloadedCheckbox).not.toBeNull();
+      expect(reloadedCheckbox).toBeChecked();
+      expect(screen.getByRole('button', { name: 'Preview Selected' })).toBeEnabled();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+      window.history.replaceState({}, '', originalUrl);
+    }
+  });
+
   it('previewing a selected combinable parent renders one combined invoice preview count (T015)', async () => {
     render(<AutomaticInvoices onGenerateSuccess={() => undefined} />);
 

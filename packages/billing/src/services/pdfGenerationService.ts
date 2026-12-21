@@ -9,7 +9,7 @@ import {
   resolveClientCountry,
   resolveTenantDefaultCountry,
 } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
-import type { DocumentAssociationEntityType, IDocument, QuoteViewModel, QuoteViewModelCadenceGroup, QuoteViewModelLineItem, TemplateAst } from '@alga-psa/types';
+import { isClientUserType, type DocumentAssociationEntityType, type IDocument, type QuoteViewModel, type QuoteViewModelCadenceGroup, type QuoteViewModelLineItem, type TemplateAst } from '@alga-psa/types';
 import type { FileStore } from '@alga-psa/storage/types/storage';
 import { StorageProviderFactory, generateStoragePath, FileStoreModel } from '@alga-psa/storage';
 import { convertBlockContentToHTML, getMeaningfulBlockContentMarkdown } from '@alga-psa/formatting/blocknoteUtils';
@@ -33,6 +33,7 @@ import { mapDbSalesOrderToViewModel } from '../lib/adapters/salesOrderAdapters';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { evaluateTemplateAst } from '../lib/invoice-template-ast/evaluator';
 import { templateUsesComponentPricing } from '../lib/invoice-template-ast/componentPricing';
+import { templateBindsLicenseBreakdown } from '../lib/invoice-template-ast/licenseBreakdown';
 import { INVOICE_TEMPLATE_BINDING_ALIASES } from '../lib/invoice-template-ast/bindingAliases';
 import { localizeTemplateAstForLocale, loadDocumentLabelTranslator, DOCUMENT_LABEL_NAMESPACE } from '../lib/invoice-template-ast/i18nLabels';
 import { cadenceI18nKey } from '../lib/quoteItemCadence';
@@ -57,6 +58,16 @@ import { resolveQuoteTemplateAst } from '../lib/quote-template-ast/templateSelec
 import { getStandardSalesOrderTemplateAstByCode } from '../lib/sales-order-template-ast/standardTemplates';
 import { resolveSalesOrderTemplateAst } from '../lib/sales-order-template-ast/templateSelection';
 import { browserPoolService } from './browserPoolService';
+import {
+  appendLicenceBreakdownAppendixToHtmlDocumentBridge,
+  buildInvoiceLicenceBreakdownTemplateRowsBridge,
+  isEnterpriseMarketplaceBuild,
+  isMarketplaceCoreFlagEnabled,
+  readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge,
+  renderInvoiceLicenceBreakdownAppendixHtmlBridge,
+  type MarketplaceClientSafeInvoiceEvidenceSnapshotBridge,
+  type MarketplaceInvoiceEvidenceActorBridge,
+} from './enterpriseMarketplaceBridge';
 
 /**
  * Localize the data-driven cadence band names and footer totals on a quote
@@ -183,6 +194,14 @@ interface PDFGenerationOptions {
   version?: number;
   cacheKey?: string;
   userId: string;
+  /** Optional authenticated actor used for client-safe marketplace snapshot reads. */
+  actor?: MarketplaceInvoiceEvidenceActorBridge;
+  /**
+   * Whether to include the optional customer-safe marketplace licence breakdown
+   * appendix when `marketplace-core` is enabled and a snapshot with segments
+   * exists. Defaults to `true`.
+   */
+  includeLicenceBreakdownAppendix?: boolean;
   /** Force a fresh render even when a stored document already exists. */
   regenerate?: boolean;
   /**
@@ -298,11 +317,11 @@ export class PDFGenerationService {
 
   // ---- Generic entry points ------------------------------------------------
 
-  async generatePDF(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<Buffer> {
+  async generatePDF(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<Buffer> {
     return (await this.renderPdf(options)).buffer;
   }
 
-  private async renderPdf(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<RenderedPdf> {
+  private async renderPdf(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<RenderedPdf> {
     let htmlContent: string;
     let templateAst: TemplateAst | null = null;
     let templateId: string | null = null;
@@ -316,7 +335,17 @@ export class PDFGenerationService {
     const renderedDateFormat = await this.resolveRenderCountry(options);
 
     if (options.invoiceId) {
-      const result = await this.getInvoiceHtml(options.invoiceId, options.templateId, renderedLocale, renderedDateFormat);
+      const result = await this.getInvoiceHtml(
+        options.invoiceId,
+        options.templateId,
+        renderedLocale,
+        renderedDateFormat,
+        {
+          userId: options.userId,
+          actor: options.actor,
+          includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix,
+        }
+      );
       htmlContent = result.htmlContent;
       templateAst = result.templateAst;
       templateId = result.templateId;
@@ -397,6 +426,8 @@ export class PDFGenerationService {
         documentId: options.documentId,
         templateId: options.templateId,
         userId: options.userId,
+        actor: options.actor,
+        includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix,
         acceptance: options.quoteVariant === 'signed' ? options.acceptance : undefined,
       });
 
@@ -912,6 +943,9 @@ export class PDFGenerationService {
     invoiceId: string;
     templateId?: string;
     templateAst?: TemplateAst;
+    userId?: string;
+    actor?: MarketplaceInvoiceEvidenceActorBridge;
+    includeLicenceBreakdownAppendix?: boolean;
   }): Promise<{ html: string; css: string; templateAst: TemplateAst | null }> {
     return runWithTenant(this.tenant, async () => {
       const { knex } = await createTenantKnex();
@@ -951,19 +985,74 @@ export class PDFGenerationService {
         throw new Error(`Failed to map invoice ${options.invoiceId} to view model`);
       }
 
+      const localized = await localizeTemplateAstForLocale(templateAst, renderLocale);
+      const dateFormat = await this.resolveRenderCountry({ invoiceId: options.invoiceId });
+
+      const licenceSnapshot = await this.resolveMarketplaceLicenceBreakdown(
+        knex,
+        options.invoiceId,
+        {
+          userId: options.userId,
+          actor: options.actor,
+          includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix,
+        }
+      );
+      if (licenceSnapshot) {
+        const breakdownRows = await buildInvoiceLicenceBreakdownTemplateRowsBridge(licenceSnapshot, {
+          locale: localized.locale ?? renderLocale,
+          dateFormat,
+          t: localized.t,
+        });
+        if (breakdownRows.length > 0) {
+          invoiceViewModel.licenseBreakdown = breakdownRows;
+        }
+      }
+
       const evaluation = evaluateTemplateAst(
         templateAst,
         invoiceViewModel as unknown as Record<string, unknown>,
         { bindingAliases: INVOICE_TEMPLATE_BINDING_ALIASES }
       );
-      const localized = await localizeTemplateAstForLocale(templateAst, renderLocale);
-      const dateFormat = await this.resolveRenderCountry({ invoiceId: options.invoiceId });
       const rendered = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
         locale: localized.locale,
         dateFormat,
         t: localized.t,
       });
-      return { html: rendered.html, css: rendered.css, templateAst };
+
+      let html = rendered.html;
+      if (licenceSnapshot && !templateBindsLicenseBreakdown(templateAst)) {
+        const appendixHtml = await renderInvoiceLicenceBreakdownAppendixHtmlBridge(licenceSnapshot, {
+          locale: localized.locale ?? renderLocale,
+          dateFormat,
+          t: localized.t,
+        });
+        html = await appendLicenceBreakdownAppendixToHtmlDocumentBridge(html, appendixHtml);
+      }
+
+      return { html, css: rendered.css, templateAst };
+    });
+  }
+
+  /**
+   * Render the exact full HTML document that `generatePDF` prints for an
+   * invoice, including the optional customer-safe marketplace licence breakdown
+   * appendix when enabled.
+   */
+  async renderInvoiceHtml(options: {
+    invoiceId: string;
+    templateId?: string;
+    locale?: string;
+    dateFormat?: CountryDateFormat;
+    userId?: string;
+    actor?: MarketplaceInvoiceEvidenceActorBridge;
+    includeLicenceBreakdownAppendix?: boolean;
+  }): Promise<{ htmlContent: string; templateAst: TemplateAst | null; templateId: string | null; templateVersion: number | null }> {
+    const locale = options.locale ?? await this.resolveRenderLocale({ invoiceId: options.invoiceId });
+    const dateFormat = options.dateFormat ?? await this.resolveRenderCountry({ invoiceId: options.invoiceId });
+    return this.getInvoiceHtml(options.invoiceId, options.templateId, locale, dateFormat, {
+      userId: options.userId,
+      actor: options.actor,
+      includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix,
     });
   }
 
@@ -1030,11 +1119,99 @@ export class PDFGenerationService {
     return templateId;
   }
 
+  private async resolveMarketplaceLicenceBreakdown(
+    knex: Knex | Knex.Transaction,
+    invoiceId: string,
+    options?: {
+      userId?: string;
+      actor?: MarketplaceInvoiceEvidenceActorBridge;
+      includeLicenceBreakdownAppendix?: boolean;
+    }
+  ): Promise<MarketplaceClientSafeInvoiceEvidenceSnapshotBridge | null> {
+    if (options?.includeLicenceBreakdownAppendix === false) {
+      return null;
+    }
+    if (!isEnterpriseMarketplaceBuild()) {
+      return null;
+    }
+
+    const flagEnabled = await isMarketplaceCoreFlagEnabled({
+      tenantId: this.tenant,
+      userId: options?.actor?.user_id ?? options?.userId,
+    });
+    if (!flagEnabled) {
+      return null;
+    }
+
+    let actor: MarketplaceInvoiceEvidenceActorBridge | null = null;
+    if (options?.actor && typeof options.actor.user_id === 'string' && options.actor.user_id.trim().length > 0) {
+      actor = options.actor;
+    } else if (typeof options?.userId === 'string' && options.userId.trim().length > 0) {
+      const userRow = await tenantDb(knex, this.tenant)
+        .table('users')
+        .where({ user_id: options.userId })
+        .first<
+          | {
+              user_id: string;
+              tenant?: string | null;
+              user_type?: string | null;
+              contact_id?: string | null;
+            }
+          | undefined
+        >('user_id', 'tenant', 'user_type', 'contact_id');
+      if (userRow?.user_id) {
+        actor = {
+          user_id: String(userRow.user_id),
+          tenant: userRow.tenant ? String(userRow.tenant) : this.tenant,
+          user_type: userRow.user_type ? String(userRow.user_type) : null,
+          contact_id: userRow.contact_id ? String(userRow.contact_id) : null,
+        };
+      }
+    }
+
+    // Fail closed: omit the breakdown when no authenticated actor can be resolved.
+    if (!actor) {
+      return null;
+    }
+
+    // Never allow draft previews for client-portal actors.
+    const allowDraftPreviewForInternal = !isClientUserType(actor.user_type ?? undefined);
+
+    try {
+      const snapshot = await readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge(
+        knex,
+        this.tenant,
+        {
+          invoiceId,
+          user: actor,
+          allowDraftPreviewForInternal,
+        }
+      );
+      if (!snapshot || !Array.isArray(snapshot.segments) || snapshot.segments.length === 0) {
+        return null;
+      }
+      return snapshot;
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      // Omit the appendix cleanly when a draft/unfinalized snapshot cannot be
+      // shown to this caller, without breaking ordinary PDF rendering.
+      if (code === 'not_finalized') {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   private async getInvoiceHtml(
     invoiceId: string,
     overrideTemplateId?: string,
     locale?: string,
-    dateFormat?: CountryDateFormat
+    dateFormat?: CountryDateFormat,
+    breakdownOptions?: {
+      userId?: string;
+      actor?: MarketplaceInvoiceEvidenceActorBridge;
+      includeLicenceBreakdownAppendix?: boolean;
+    }
   ): Promise<{ htmlContent: string; templateAst: TemplateAst | null; templateId: string | null; templateVersion: number | null }> {
     return runWithTenant(this.tenant, async () => {
       const { knex } = await createTenantKnex();
@@ -1100,18 +1277,48 @@ export class PDFGenerationService {
         }
       }
 
+      const licenceSnapshot = await this.resolveMarketplaceLicenceBreakdown(
+        knex,
+        invoiceId,
+        breakdownOptions
+      );
+      let documentTranslator: Awaited<ReturnType<typeof loadDocumentLabelTranslator>> = undefined;
+      if (licenceSnapshot) {
+        documentTranslator = await loadDocumentLabelTranslator(locale);
+        const breakdownRows = await buildInvoiceLicenceBreakdownTemplateRowsBridge(licenceSnapshot, {
+          locale,
+          dateFormat,
+          t: documentTranslator,
+        });
+        if (breakdownRows.length > 0) {
+          invoiceViewModel.licenseBreakdown = breakdownRows;
+        }
+      }
+
       const evaluation = evaluateTemplateAst(
         templateAst,
         invoiceViewModel as unknown as Record<string, unknown>,
         { bindingAliases: INVOICE_TEMPLATE_BINDING_ALIASES }
       );
 
-      const htmlContent = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
+      let htmlContent = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: 'Invoice',
         knex,
         locale,
         dateFormat,
       });
+
+      if (licenceSnapshot && !templateBindsLicenseBreakdown(templateAst)) {
+        const appendixHtml = await renderInvoiceLicenceBreakdownAppendixHtmlBridge(licenceSnapshot, {
+          locale,
+          dateFormat,
+          t: documentTranslator,
+        });
+        htmlContent = await appendLicenceBreakdownAppendixToHtmlDocumentBridge(
+          htmlContent,
+          appendixHtml
+        );
+      }
 
       return {
         htmlContent,

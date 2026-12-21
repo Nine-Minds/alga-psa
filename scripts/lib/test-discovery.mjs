@@ -38,10 +38,14 @@ export function isWorkspaceDbTest(file) {
 
 // Directory-based integration selection must not claim suites whose explicit
 // DB contract belongs to the workspace runner (including its schema setup).
+export const integrationTestDirectories = [
+  'server/src/test/integration',
+  'ee/temporal-workflows/src/__tests__/integration',
+  'ee/tests/integration',
+];
+
 export function isIntegrationTest(file) {
-  return (file.startsWith('server/src/test/integration/')
-    || file.startsWith('ee/temporal-workflows/src/__tests__/integration/'))
-    && !isWorkspaceDbTest(file);
+  return integrationTestDirectories.some(dir => file.startsWith(`${dir}/`)) && !isWorkspaceDbTest(file);
 }
 
 export function isNodeToolingTest(file) {
@@ -117,7 +121,7 @@ export function isAdditionalWorkspaceTest(file, lane) {
       || file === 'ee/temporal-workflows/src/db/__tests__/permission-catalog-packaging.test.ts'
       || file === 'ee/temporal-workflows/src/db/__tests__/tenantTableManifest.test.ts'
       || /^ee\/temporal-workflows\/src\/activities\/__tests__\/(portal-domain-activities(?:\.git)?|portal-domain-nextauth-url|portal-domain-redirect-uri-gate)\.test\.ts$/.test(file)
-      || /^ee\/temporal-workflows\/src\/activities\/__tests__\/(workflow-runtime-v2-activities|autopay-activities|appliance-check-in-activities|sla-activities|marketing-activities|tenant-suspension-activities|tenant-email-ingestion-activities|product-upgrade-activities|product-upgrade-co-managed-activity|appliance-console-stripe-seat-change|trial-payment-reminder-activities|trial-payment-reminder-email|comment-recovery-forwarding|migration-apply-forwarding|customer-tracking-activities|entra-sync-record-tenant-result|email-activities-portal-status|portal-user-operations|email-activities-simple|email-activities-standalone|gmail-adapter-secret-log-hygiene|microsoft-email-filesystem-secret-provider|appliance-license-cadence)\.test\.ts$/.test(file);
+      || /^ee\/temporal-workflows\/src\/activities\/__tests__\/(workflow-runtime-v2-activities|autopay-activities|appliance-check-in-activities|sla-activities|marketing-activities|tenant-suspension-activities|tenant-email-ingestion-activities|product-upgrade-activities|product-upgrade-co-managed-activity|appliance-console-stripe-seat-change|trial-payment-reminder-activities|trial-payment-reminder-email|comment-recovery-forwarding|migration-apply-forwarding|customer-tracking-activities|entra-sync-record-tenant-result|email-activities-portal-status|portal-user-operations|email-activities-simple|email-activities-standalone|gmail-adapter-secret-log-hygiene|microsoft-email-filesystem-secret-provider|appliance-license-cadence|stripe-customer-stamp)\.test\.ts$/.test(file);
   }
   if (lane === 'api-e2e') {
     return (/^server\/src\/test\/e2e\/api\//.test(file)

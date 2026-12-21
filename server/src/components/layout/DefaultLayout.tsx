@@ -1,20 +1,22 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { ADD_ONS } from '@alga-psa/types';
 import { type NavMode } from "@/config/menuConfig";
 import SidebarWithFeatureFlags from "./SidebarWithFeatureFlags";
 import Header from "./Header";
 import Body from "./Body";
-import RightSidebar from "./RightSidebar";
 import { DrawerProvider } from "@alga-psa/ui";
 import { StopwatchProvider } from '@alga-psa/scheduling/providers/StopwatchProvider';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { savePreference } from '@alga-psa/ui/lib';
-import QuickAskOverlay from 'server/src/components/chat/QuickAskOverlay';
 import { QuickAskProvider } from './QuickAskContext';
+
+const RightSidebar = dynamic(() => import('./RightSidebar'), { ssr: false });
+const QuickAskOverlay = dynamic(() => import('server/src/components/chat/QuickAskOverlay'), { ssr: false });
 // Mounted at the shell so the ClientPicker tag filter is ambient across every MSP
 // route (AlgaDeskMspShell mounts it for the AlgaDesk shell). The per-route-group
 // workspace provider stack is opt-in and left ~26 groups (inventory, opportunities,

@@ -1046,7 +1046,7 @@ const ServiceCatalogManager: React.FC = () => {
                 // Initialize editingPrices from service prices or create default entry with tenant currency
                 const prices = record.prices && record.prices.length > 0
                   ? record.prices.map(p => ({ currency_code: p.currency_code, rate: p.rate }))
-                  : [{ currency_code: defaultCurrency, rate: record.default_rate }];
+                  : [{ currency_code: defaultCurrency, rate: record.default_rate ?? 0 }];
                 setEditingPrices(prices);
                 // Set rate input for the first/primary price
                 const primaryRate = prices.length > 0 ? prices[0].rate : record.default_rate;
@@ -1216,7 +1216,7 @@ const ServiceCatalogManager: React.FC = () => {
                   // Initialize editingPrices from service prices or create default entry with tenant currency
                   const prices = record.prices && record.prices.length > 0
                     ? record.prices.map(p => ({ currency_code: p.currency_code, rate: p.rate }))
-                    : [{ currency_code: defaultCurrency, rate: record.default_rate }];
+                    : [{ currency_code: defaultCurrency, rate: record.default_rate ?? 0 }];
                   setEditingPrices(prices);
                   // Set rate input for the first/primary price
                   const primaryRate = prices.length > 0 ? prices[0].rate : record.default_rate;

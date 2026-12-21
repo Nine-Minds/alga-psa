@@ -173,7 +173,13 @@
       "noLimit": " (Nessun limite)",
       "ofLimit": " di {{limit}}",
       "addLicensePrompt": "Per aggiungere un nuovo utente è necessario acquistare licenze aggiuntive",
-      "addLicense": "Aggiungi licenza"
+      "addLicense": "Aggiungi licenza",
+      "addLicenses": "Aggiungi licenze",
+      "limitReached": "Tutte le licenze utente MSP sono in uso.",
+      "invitationsHoldSeats_one": "{{count}} invito in sospeso occupa l'ultima licenza libera, quindi non è possibile inviare un nuovo invito. Revocalo o aggiungi licenze.",
+      "invitationsHoldSeats_other": "{{count}} inviti in sospeso occupano le licenze rimanenti, quindi non è possibile inviare un nuovo invito. Revocane uno o aggiungi licenze.",
+      "askAdmin": "Chiedi a un amministratore dell'account di aggiungere licenze.",
+      "opensInNewTab": "Si apre in una nuova scheda, così i dati inseriti qui restano invariati."
     },
     "search": "Cerca utenti",
     "filter": {
@@ -1520,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} giorno",
       "invitationValidityOption_other": "{{count}} giorni",
       "invitationValidityUpdated_one": "I nuovi inviti rimarranno validi per {{count}} giorno",
-      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni"
+      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni",
+      "reportsLabel": "Report",
+      "reportsHelp": "Mostra ai clienti una sezione Report con i report selezionati.",
+      "reportsPermissionHint": "Un ruolo del portale deve anche avere l’autorizzazione per ciascun report (Sicurezza → Autorizzazioni, vista Portale clienti). Per ore e saldo prepagato serve anche l’accesso alla fatturazione.",
+      "warrantyReportLabel": "Scadenza della garanzia",
+      "auditReportLabel": "Audit di sede",
+      "serviceSummaryLabel": "Riepilogo servizio",
+      "serviceSummarySlaLabel": "Includi i livelli di servizio",
+      "serviceSummaryHoursLabel": "Includi ore e saldo prepagato",
+      "reportsUpdated": "Impostazioni dei report del portale clienti aggiornate",
+      "serviceSummaryTierHint": "Il report di sintesi del servizio fa parte del piano {{tierLabel}}. Passa a un piano superiore per offrirlo nel portale clienti."
     },
     "branding": {
       "title": "Branding e aspetto",
@@ -2322,8 +2338,19 @@
           "sla": "SLA",
           "surveys": "Sondaggi",
           "tickets": "Ticket",
-          "time": "Tempo"
+          "time": "Tempo",
+          "reports": "Report"
         }
+      },
+      "scheduledReport": {
+        "title": "Report pianificato",
+        "recipientName": "Nome del destinatario",
+        "scheduleName": "Nome della pianificazione",
+        "reportTitle": "Titolo del report",
+        "reportWindow": "Periodo del report",
+        "reportLink": "Link al report aggiornato per i destinatari interni",
+        "companyName": "Nome dell’azienda",
+        "currentYear": "Anno corrente"
       }
     }
   },
@@ -2675,9 +2702,11 @@
         "priceBookPermissionDenied": "Per importare un listino serve l'autorizzazione a visualizzare la fatturazione.",
         "catalogCreatePermissionDenied": "Per eseguire questa importazione serve l’autorizzazione a creare articoli nel catalogo.",
         "pricesPermissionDenied": "È necessaria l’autorizzazione a visualizzare la fatturazione per scaricare i prezzi.",
-        "cwFilesInvalid": "Seleziona tutti e sei i file CSV ConnectWise non vuoti con i nomi documentati.",
+        "cwFilesInvalid": "Seleziona i file CSV di ConnectWise per i tipi di record scelti. Usa i nomi indicati nella documentazione e verifica che nessun file sia vuoto.",
         "cwFeedUnknown": "File non riconosciuti: {{files}}. Usa solo i nomi di file CSV ConnectWise elencati.",
-        "mspFilesInvalid": "Seleziona gli otto file non vuoti con i nomi originali.",
+        "haloFilesInvalid": "Seleziona insieme i file CSV non vuoti di una stessa estrazione da HaloPSA, con i nomi originali.",
+        "haloFeedUnknown": "File non riconosciuti: {{files}}. Usa solo i file CSV prodotti da un’estrazione da HaloPSA.",
+        "mspFilesInvalid": "Seleziona i file non vuoti di MSP Manager con i nomi originali per i tipi di record scelti oppure una sola cartella di lavoro XLSX con i fogli necessari.",
         "mspFeedMissing": "Feed mancanti: {{files}}. Aggiungi questi file e seleziona di nuovo il gruppo completo.",
         "mspFeedDuplicate": "Feed duplicati: {{files}}. Seleziona un solo file per feed, anche se i formati sono diversi.",
         "mspFeedUnknown": "File non riconosciuti: {{files}}. Usa solo gli feed elencati con i nomi originali.",
@@ -2716,7 +2745,9 @@
         "snipeItTokenMissing": "Inserisci un token API Snipe-IT per estrarre i dati.",
         "snipeItAuthFailed": "Snipe-IT ha rifiutato il token API. Verifica il token e i relativi permessi di lettura.",
         "snipeItRateLimited": "Snipe-IT ha limitato la frequenza delle richieste. Attendi un momento e riprova.",
-        "snipeItPullFailed": "Impossibile estrarre i dati da Snipe-IT. Verifica URL di base, connettività e token API."
+        "snipeItPullFailed": "Impossibile estrarre i dati da Snipe-IT. Verifica URL di base, connettività e token API.",
+        "recordTypeInvalid": "Scegli i tipi di record disponibili per questa origine.",
+        "recordTypeRequired": "Non puoi escludere un tipo di record obbligatorio."
       },
       "carried": {
         "title": "Cronologia conservata",
@@ -3082,7 +3113,7 @@
       },
       "connectWise": {
         "instructions": "Seleziona insieme tutti e sei gli export CSV di ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Usa le intestazioni di colonna documentate. Vengono conservati date e numeri originali dei ticket, date dei commenti, riferimenti ai contatti e visibilità. Puoi includere anche products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "I contratti vengono importati come bozze inattive. Associa i tecnici per importare le ore non fatturabili. I metadati degli allegati elencano i file esclusi. Sono esclusi fatture, documenti, bacheche, tecnici e regole del flusso di lavoro.",
+        "omissions": "Sono esclusi fatture, documenti, bacheche, tecnici e regole del flusso di lavoro.",
         "accountHelp": "Riutilizzare questa chiave per ogni esportazione dello stesso account ConnectWise, incluse le correzioni. Usare una chiave diversa solo per un altro account. I record già importati vengono saltati, non aggiornati."
       },
       "mspManager": {
@@ -3090,9 +3121,14 @@
         "generic": "Pacchetto AMP o CSV/XLSX generico",
         "instructions": "Seleziona insieme gli otto file MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses e Users. Mantieni i nomi originali con estensione .csv, .xlsx o .json. Date, numeri dei ticket, autori e visibilità dei commenti vengono conservati. Puoi includere anche ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Puoi anche selezionare un'unica cartella di lavoro Excel che li contenga in fogli separati. I fogli vengono riconosciuti dal nome oppure, se hanno nomi generici, dalle colonne.",
-        "omissions": "I contratti vengono importati come bozze inattive. Associa i tecnici per importare le ore non fatturabili. I metadati degli allegati elencano i file esclusi. Users non crea account. Sono esclusi elementi della knowledge base, fatture, progetti, code e assegnazioni dei tecnici.",
+        "omissions": "Users non crea account. Sono esclusi elementi della knowledge base, fatture, progetti, code e assegnazioni dei tecnici.",
         "accountLabel": "Chiave dell’account di origine",
         "accountHelp": "Riutilizzare questa chiave per ogni esportazione dello stesso account MSP Manager, incluse le correzioni. Usare una chiave diversa solo per un altro account. I record già importati vengono saltati, non aggiornati."
+      },
+      "haloPsa": {
+        "instructions": "Seleziona insieme i file CSV di una stessa estrazione da HaloPSA: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Mantieni i nomi originali. Vengono conservati date, numeri dei ticket, autori dei commenti e visibilità. Puoi includere anche Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Sono esclusi opportunità, preventivi, ordini, giacenze, fatture, progetti, appuntamenti, articoli della knowledge base, campi password e agenti e team come record. I clienti, le sedi e i contatti inattivi vengono importati come attivi.",
+        "accountHelp": "Riutilizzare questa chiave per ogni importazione dallo stesso account HaloPSA. Usare una chiave diversa solo per un altro account. I record già importati vengono saltati, non aggiornati."
       },
       "boardMapping": {
         "selectBoard": "Seleziona una bacheca per vedere stati, priorità e categorie validi.",
@@ -3110,6 +3146,7 @@
         "BOARD_STATUS_INVALID": "Lo stato selezionato non è valido per la bacheca di destinazione. Selezionalo di nuovo.",
         "BOARD_PRIORITY_INVALID": "La priorità selezionata non è valida per la bacheca di destinazione. Selezionala di nuovo.",
         "BOARD_CATEGORY_INVALID": "La categoria selezionata non è valida per la bacheca di destinazione. Selezionala di nuovo.",
+        "INTERACTION_TYPE_MISSING": "Il tipo di interazione associato non esiste più in questo tenant.",
         "BOARD_SUBCATEGORY_INVALID": "La sottocategoria deve appartenere alla categoria selezionata sulla bacheca di destinazione.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Le date del ticket non possono essere conservate: devono essere valide, non future, cronologiche e coerenti con lo stato associato. Verrà usata la data di importazione.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "La data del commento non può essere conservata: deve essere valida, non futura e non precedente all’apertura effettiva del ticket. Verrà usata la data di importazione.",
@@ -3149,10 +3186,14 @@
         "unmapped": "La colonna {{column}} è stata conservata come valore di campo personalizzato.",
         "unresolved": "Il riferimento {{column}} non corrisponde a un record esportato. Correggerlo prima dell’importazione.",
         "referenceCleared": "Il riferimento {{column}} punta a un record saltato. Il riferimento è stato rimosso.",
+        "referenceMissing": "Il riferimento {{column}} indica {{value}}, che non è nei file esportati. Il riferimento è stato rimosso.",
+        "inactiveAsActive": "Record inattivi nell’origine: {{count}}. Verranno importati come attivi.",
+        "visibilityUnknown": "L’origine non indica se il cliente può vedere questo commento. Verrà importato come interno.",
         "referencedRowSkipped": "Il riferimento {{column}} punta a un record saltato. La riga è stata saltata.",
         "textTruncated": "Il testo in {{column}} superava la lunghezza consentita per l’importazione ed è stato accorciato.",
         "rowIds": "Mancavano gli ID di origine per {{count}} righe. Sono stati usati i numeri di riga; mantenere invariata l’esportazione.",
-        "tooLarge": "Un valore superava la dimensione consentita ed è stato omesso."
+        "tooLarge": "Un valore superava la dimensione consentita ed è stato omesso.",
+        "excludedReference": "I collegamenti in {{column}} sono stati rimossi perché il tipo di destinazione è stato escluso. Righe interessate: {{count}}."
       },
       "entities": {
         "organizations": "Organizzazioni",
@@ -3392,7 +3433,8 @@
           "permission": {
             "generic": "Un account sull’origine autorizzato a leggerne i dati tramite la sua API.",
             "mspmanager-odata": "Un account MSP Manager il cui ruolo abbia l’autorizzazione «Read data via Public API».",
-            "connectwise-psa-csv": "Un accesso SQL Server che possa leggere il database ConnectWise e una regola del firewall che permetta a questa installazione di raggiungerlo."
+            "connectwise-psa-csv": "Un accesso SQL Server che possa leggere il database ConnectWise e una regola del firewall che permetta a questa installazione di raggiungerlo.",
+            "halopsa-rest": "Un’applicazione API di HaloPSA che usi ID client e segreto, abbia solo autorizzazioni di lettura e sia collegata a un agente che veda tutti i clienti e i ticket."
           },
           "addresses": "L’origine deve accettare connessioni da questi indirizzi:",
           "addressesNote": "Sono gli indirizzi da cui partono le importazioni in questo momento. Possono cambiare dopo un aggiornamento di questa installazione: se una copia viene rifiutata, autorizzare l’indirizzo indicato nell’errore e riprovare.",
@@ -3427,6 +3469,19 @@
             "encryptionMandatory": "Negoziata",
             "trustServerCertificate": "Accettare un certificato che questo server non può dimostrare",
             "trustServerCertificateHelp": "Lasciare disattivato, a meno che il database non usi un certificato non firmato da alcuna autorità. La connessione resta cifrata in entrambi i casi, ma un certificato non verificato non dimostra quale server abbia risposto."
+          },
+          "halopsa": {
+            "baseUrl": "Server delle risorse",
+            "baseUrlHelp": "In HaloPSA, in Config > Integrations > Halo API. Di solito termina con /api.",
+            "authUrl": "Server di autorizzazione",
+            "authUrlHelp": "Nella stessa pagina di HaloPSA. Di solito termina con /auth.",
+            "tenant": "Tenant",
+            "tenantHelp": "Necessario per un account ospitato da HaloPSA. Lasciare vuoto per un server proprio.",
+            "clientId": "ID client",
+            "clientIdHelp": "Di un’applicazione API di HaloPSA che accede con ID client e segreto. Concedere solo autorizzazioni di lettura.",
+            "clientSecret": "Segreto client",
+            "scope": "Ambito",
+            "scopeHelp": "Lasciare il valore così com’è, a meno che HaloPSA non lo rifiuti."
           }
         },
         "section": {
@@ -3449,16 +3504,17 @@
           "pending": "In attesa",
           "pulling": "Copia in corso",
           "stored": "Copiato",
-          "failed": "Non riuscito"
+          "failed": "Non riuscito",
+          "excluded": "Escluso dall’operatore"
         },
         "options": {
           "sinceLabel": "Solo record modificati a partire dal",
-          "sinceHelp": "Lasciare vuoto per portare tutto. Clienti, sedi, contatti e asset vengono sempre portati per intero, così nessun ticket arriva senza di essi.",
+          "sinceHelp": "La data filtra solo i ticket e i relativi commenti, registrazioni di tempo e allegati.",
           "boardsLabel": "Bacheche da escludere",
           "boardOption": "{{board}} ({{count}} ticket)",
           "changed": "I conteggi sopra si riferiscono alla selezione precedente. Aggiornarli per vedere che cosa porterebbe questa.",
           "since": "Record modificati a partire dal {{date}}",
-          "sinceNone": "Tutto quanto contiene l’origine",
+          "sinceNone": "Tutte le date",
           "excluded": "Bacheche escluse: {{count}}"
         },
         "limit": {
@@ -3469,7 +3525,7 @@
           "adviceBoards": "Escludere altre bacheche per riportare la selezione sotto il limite.",
           "adviceFixed": "Questi record vengono sempre copiati per intero, quindi nessuna opzione qui può ridurli. Questa origine non può ancora essere importata in una sola volta: annullare questa importazione e chiedere al supporto Alga come trasferirla in più fasi.",
           "unknown": "{{feed}}: l’origine contiene {{selected}} record in totale, e una singola importazione può convertirne {{limit}}. Quanti di essi vengano selezionati da queste opzioni si sa solo quando la copia è in corso.",
-          "unknownPackage": "L’origine contiene {{selected}} record in totale, e una singola importazione può convertirne {{limit}}. Quanti di essi vengano selezionati da queste opzioni si sa solo quando la copia è in corso.",
+          "unknownPackage": "I flussi selezionati potrebbero generare {{selected}} righe. Il limite di importazione è di {{limit}} righe. Il numero esatto dipende dai record copiati.",
           "unknownAdvice": "È possibile avviare la copia. Se arrivano più record del limite, la conversione li rifiuta e non viene importato nulla: una selezione più ristretta è la scelta più sicura."
         },
         "unreadable": "Non è stato possibile leggere quanto segue con questa connessione: {{feeds}}",
@@ -3521,6 +3577,31 @@
         "omissions": "L'hardware viene riconciliato con i dispositivi sincronizzati da RMM esistenti prima di scrivere dati. Le licenze vengono importate con gli assegnatari delle postazioni; accessori, consumabili e componenti vengono importati come scorte in un'ubicazione di magazzino per ogni sede Snipe-IT. I codici prodotto non vengono mai estratti.",
         "pulling": "Estrazione da Snipe-IT…",
         "connectSubmit": "Estrai e avvia importazione"
+      },
+      "selection": {
+        "title": "Tipi di record da importare",
+        "preset": "Solo ticket e registrazioni di tempo",
+        "attachments": "Allegati",
+        "always": "Obbligatorio per questa origine",
+        "requiredBy": "Richiesto da {{name}}",
+        "excluded": "{{name}} — Escluso dall’operatore",
+        "excludedCount": "{{name}} — Escluso dall’operatore ({{atSource}} all’origine)",
+        "leftOut": "Tipi esclusi — {{names}}",
+        "upload": "Carica i file per i tipi selezionati. Puoi omettere i file per i tipi esclusi.",
+        "contractDrafts": "I contratti vengono importati come bozze inattive.",
+        "technicians": "Associa i tecnici per importare le ore non fatturabili.",
+        "attachmentMetadata": "I metadati degli allegati elencano i file esclusi.",
+        "limit": "Escludi alcuni tipi di record per ridurre la selezione, poi aggiorna i conteggi.",
+        "connectWisePullComments": "Se si escludono i commenti, non verranno importate le note, le risposte e le descrizioni dei ticket.",
+        "omit": {
+          "tickets": "Se escluso — Nessun ticket né relativa cronologia.",
+          "ticket_comments": "Se escluso — Nessuna nota o risposta ai ticket.",
+          "time_entries": "Se escluso — Nessun tempo registrato sui ticket.",
+          "attachments": "Se escluso — Nessun elenco di nomi e dimensioni degli allegati.",
+          "assets": "Se escluso — Nessun asset né collegamento tra ticket e asset.",
+          "contracts": "Se escluso — Nessuna bozza di contratto o collegamento a righe di contratto.",
+          "products": "Se escluso — Nessun prodotto o prezzo unitario."
+        }
       }
     },
     "jobDetails": {
@@ -3983,7 +4064,8 @@
     "categoryHeading": "Integrazioni {{label}}",
     "loading": {
       "payments": "Caricamento impostazioni di pagamento...",
-      "hudu": "Caricamento delle impostazioni di integrazione Hudu..."
+      "hudu": "Caricamento delle impostazioni di integrazione Hudu...",
+      "marketplace": "Caricamento stato sincronizzazione Marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4020,6 +4102,10 @@
       "payments": {
         "label": "Pagamenti",
         "description": "Accetta pagamenti online per le fatture"
+      },
+      "marketplace": {
+        "label": "Mercato",
+        "description": "Collega lettori di distribuzione e consumo, monitora stato e copertura della sincronizzazione e riprova le esecuzioni non riuscite."
       }
     },
     "items": {
@@ -4074,12 +4160,93 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Registra le chiamate come interazioni, riconosci il chiamante e trasforma una chiamata in un ticket"
+      },
+      "marketplace": {
+        "name": "Integrazioni Marketplace",
+        "description": "Collega lettori di distribuzione e consumo, monitora stato e copertura della sincronizzazione e riprova le esecuzioni non riuscite."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} richiede il componente aggiuntivo {{addOnName}}",
       "manageAddOns": "Gestisci componenti aggiuntivi",
       "entraDescription": "Acquista il componente aggiuntivo Enterprise per attivare Microsoft Entra Sync, che include il rilevamento dei tenant, l'associazione dei clienti, la sincronizzazione dei contatti e i workflow di riconciliazione."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Aggiungi connessione",
+        "addSource": "Aggiungi origine",
+        "close": "Chiudi",
+        "disable": "Disattiva",
+        "enable": "Attiva",
+        "inspect": "Ispeziona",
+        "refresh": "Aggiorna",
+        "retry": "Riprova"
+      },
+      "affectedBindingsLabel": "{{count}} collegamenti interessati",
+      "badges": {
+        "fresh": "Aggiornato",
+        "stale": "Obsoleto"
+      },
+      "description": "Configura lettori di distribuzione e consumo con riferimenti ai segreti per tenant, monitora copertura e obsolescenza, riprova le pagine non riuscite e ispeziona le osservazioni.",
+      "emptyConnections": "Nessuna connessione Marketplace configurata per questo spazio di lavoro.",
+      "errors": {
+        "inspectFailed": "Impossibile ispezionare i dettagli dell’origine Marketplace.",
+        "loadFailed": "Impossibile caricare lo stato di sincronizzazione Marketplace."
+      },
+      "inspection": {
+        "affectedBindings": "Collegamenti contrattuali interessati",
+        "loading": "Caricamento cronologia esecuzioni, pagine in staging e osservazioni...",
+        "noObservations": "Nessuna osservazione salvata per questa origine.",
+        "noRuns": "Nessuna esecuzione di acquisizione registrata per questa origine.",
+        "noStagedPages": "Nessuna pagina in staging registrata per l’esecuzione selezionata.",
+        "observations": "Osservazioni nell’ambito",
+        "rowRejections": "Rifiuti a livello di riga",
+        "runHistory": "Cronologia esecuzioni di acquisizione",
+        "stagedPages": "Pagine in staging",
+        "title": "Ispezione esecuzione origine"
+      },
+      "lastSync": "Ultima sincronizzazione riuscita: {{time}}",
+      "loading": "Caricamento stato sincronizzazione origini Marketplace...",
+      "noProviders": {
+        "description": "È possibile creare nuove connessioni una volta registrato un adattatore di acquisto o consumo nel registro provider Enterprise. Le connessioni esistenti e le evidenze storiche restano ispezionabili sotto.",
+        "title": "Nessun adattatore provider Marketplace ancora registrato"
+      },
+      "noSources": "Nessuna origine di acquisizione configurata su questa connessione.",
+      "notices": {
+        "connectionCreated": "Connessione Marketplace creata.",
+        "connectionDisabled": "Connessione disattivata. Le evidenze e la cronologia archiviate vengono conservate.",
+        "connectionEnabled": "Connessione attivata.",
+        "retryCompleted": "Nuovo tentativo terminato con stato \"{{status}}\" ({{accepted}} record accettati).",
+        "sourceCreated": "Flusso origine aggiunto alla connessione."
+      },
+      "openIssuesLabel": "{{count}} anomalie aperte",
+      "proFeature": {
+        "description": "Lo stato di sincronizzazione delle origini Marketplace e i feed di abbonamento richiedono Alga PSA Pro.",
+        "title": "Funzionalità Enterprise Edition"
+      },
+      "providerUnregistered": "Adattatore non caricato",
+      "readOnlyNotice": "Hai accesso in sola lettura allo stato di sincronizzazione Marketplace. Contatta un amministratore con permessi di modifica impostazioni per configurare connessioni o riprovare esecuzioni.",
+      "secretRefsLabel": "Riferimenti segreti: {{slots}}",
+      "setupDialog": {
+        "title": "Aggiungi connessione Marketplace"
+      },
+      "summary": {
+        "activeConnections": "Connessioni attive",
+        "affectedBindings": "Collegamenti interessati",
+        "failingSources": "Origini con errori",
+        "openIssues": "Anomalie di fatturazione aperte",
+        "providers": "Provider registrati",
+        "staleSources": "Origini obsolete"
+      },
+      "table": {
+        "actions": "Azioni",
+        "affected": "Elementi interessati",
+        "coverage": "Copertura e periodo",
+        "health": "Stato ed errori",
+        "lastSync": "Ultima sincronizzazione riuscita",
+        "source": "Origine / Flusso"
+      },
+      "title": "Stato sincronizzazione origini Marketplace"
     }
   },
   "orgChart": {
@@ -4145,6 +4312,14 @@
       "fetchRoles": "Impossibile recuperare i ruoli",
       "fetchRolePermissions": "Impossibile recuperare i permessi del ruolo",
       "savePermissions": "Impossibile salvare i permessi"
+    },
+    "resources": {
+      "service_summary_report": "Report riepilogo servizio"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Visualizzare il report Riepilogo servizio nel portale clienti"
+      }
     }
   },
   "sla": {

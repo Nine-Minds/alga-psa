@@ -15,6 +15,7 @@ export async function deniedTaskDocuments(
   trx: Knex.Transaction, tenant: string, user: IUser, documents: IDocument[],
   associationOverrides?: Map<string, TaskLink[]>,
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
+  readableTicketIds?: Set<string>,
 ): Promise<Set<string>> {
   const db = tenantDb(trx, tenant);
   const parentLinks: TaskLink[] = associationOverrides
@@ -43,6 +44,7 @@ export async function deniedTaskDocuments(
   if (ticketLinks.length && await hasPermission({ ...user, tenant }, 'ticket', 'read', trx)) {
     for (const ticketId of new Set(ticketLinks.map(link => link.entity_id))) {
       if (await canReadTicket(trx, tenant, user.user_id, ticketId)) {
+        readableTicketIds?.add(ticketId);
         for (const link of ticketLinks.filter(link => link.entity_id === ticketId)) denied.delete(link.document_id);
       }
     }

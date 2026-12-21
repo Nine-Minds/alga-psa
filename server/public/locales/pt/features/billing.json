@@ -28,7 +28,20 @@
     "restore": "Restaurar data calculada",
     "term": "Condições de pagamento",
     "partialMatch": "O prazo de pagamento é exportado quando ambas as regras dão a mesma data de vencimento. Caso contrário, apenas a data de vencimento é exportada.",
-    "incompatible": "A regra associada é diferente ou desconhecida. Apenas a data de vencimento será exportada. Verifique se as regras coincidem e volte a guardar a associação."
+    "incompatible": "A regra associada é diferente ou desconhecida. Apenas a data de vencimento será exportada. Verifique se as regras coincidem e volte a guardar a associação.",
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
+    "reorderInvalid": "Escolha uma lista válida de condições de pagamento personalizadas para reordenar.",
+    "legacyTitle": "Condições de pagamento legadas não reconhecidas",
+    "legacyHelp": "Estes valores atualmente usam as condições de pagamento padrão. Associe-os a uma condição ativa ou limpe-os para herdar o padrão. Faturas emitidas não são alteradas.",
+    "legacyCounts": "{{clients}} clientes, {{profiles}} perfis de faturamento",
+    "legacyTargetLabel": "Associar a",
+    "legacyTargetPlaceholder": "Escolha a condição de pagamento...",
+    "legacyClearOption": "Limpar (herdar padrão)",
+    "legacyMapButton": "Associar",
+    "legacyMapSuccess": "Condição de pagamento legada associada para faturas futuras.",
+    "legacyMapFailed": "Não foi possível associar a condição de pagamento legada.",
+    "legacyMapInvalid": "Escolha uma condição de pagamento válida para associar este valor legado."
   },
   "title": "Faturamento",
   "overview": "Visão geral",
@@ -98,7 +111,19 @@
     "arrearsTiming": "Atrasados",
     "paymentSummaryServicePeriods": "O pagamento liquida o saldo da fatura para esses períodos de serviço recorrentes. Abra os detalhes da fatura abaixo para ver o detalhamento completo linha por linha.",
     "creditNote": "Nota de crédito",
-    "prepayment": "Pré-pagamento"
+    "prepayment": "Pré-pagamento",
+    "licenceBreakdown": {
+      "title": "Detalhamento de licenças",
+      "billingPeriod": "Período de cobrança",
+      "product": "Produto",
+      "serviceDates": "Datas do serviço",
+      "quantity": "Quantidade",
+      "unitPrice": "Preço unitário",
+      "total": "Total",
+      "adjustment": "Ajuste",
+      "prorated": "Proporcional",
+      "proratedDays": "Proporcional · {{coveredDays}}/{{periodDays}} dias"
+    }
   },
   "invoices": {
     "locations": {
@@ -150,6 +175,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Todos os serviços",
+    "pool": "Pacote de horas",
     "title": "Horário de Atendimento",
     "remaining": "Horas restantes",
     "used": "Horas usadas",

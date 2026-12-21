@@ -64,19 +64,36 @@ export async function preloadLocaleResources(
   return { resources, fallbackResources };
 }
 
+// Production locale JSON files are immutable build artifacts; caching parsed
+// bundles in memory avoids 10+ disk reads and JSON.parse calls on every SSR hit.
+const prodNamespaceCache = new Map<string, Record<string, unknown> | null>();
+
+async function readNamespace(localesDir: string, locale: string, namespace: string): Promise<Record<string, unknown> | null> {
+  const useCache = process.env.NODE_ENV === 'production';
+  const cacheKey = `${locale}:${namespace}`;
+  if (useCache && prodNamespaceCache.has(cacheKey)) {
+    return prodNamespaceCache.get(cacheKey) ?? null;
+  }
+  try {
+    const file = path.join(localesDir, `${namespace}.json`);
+    const raw = await readFile(file, 'utf8');
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (useCache) prodNamespaceCache.set(cacheKey, parsed);
+    return parsed;
+  } catch {
+    // Missing/unreadable namespace file: let the client backend fetch it.
+    if (useCache) prodNamespaceCache.set(cacheKey, null);
+    return null;
+  }
+}
+
 async function readNamespaces(locale: string, namespaces: string[]): Promise<PreloadedNamespaceResources> {
   const localesDir = path.join(process.cwd(), 'public', 'locales', locale);
 
   const entries = await Promise.all(
     namespaces.map(async (namespace) => {
-      try {
-        const file = path.join(localesDir, `${namespace}.json`);
-        const raw = await readFile(file, 'utf8');
-        return [namespace, JSON.parse(raw) as Record<string, unknown>] as const;
-      } catch {
-        // Missing/unreadable namespace file: let the client backend fetch it.
-        return null;
-      }
+      const parsed = await readNamespace(localesDir, locale, namespace);
+      return parsed ? ([namespace, parsed] as const) : null;
     }),
   );
 

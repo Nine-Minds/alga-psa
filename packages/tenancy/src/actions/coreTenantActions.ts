@@ -62,9 +62,18 @@ export const updateTenantName = withAuth(async (_user, { tenant }, name: string)
   });
 });
 
+// A Citus reference table cannot point to distributed clients. Keep the
+// tenant-owned client from being deleted while we write the association.
+async function requireTenantClient(trx: Knex.Transaction, tenant: string, clientId: string) {
+  const client = await tenantScopedTable(trx, 'clients', tenant)
+    .where({ client_id: clientId }).forShare().first('client_id');
+  if (!client) throw new Error('Client not found');
+}
+
 export const addClientToTenant = withAuth(async (_user, { tenant }, clientId: string): Promise<void> => {
   const { knex: db } = await createTenantKnex();
   await withTransaction(db, async (trx: Knex.Transaction) => {
+    await requireTenantClient(trx, tenant, clientId);
     // Re-adding a client that was previously removed hits the (tenant, client_id)
     // primary key, so revive the soft-deleted row instead of failing.
     await tenantScopedTable(trx, 'tenant_companies', tenant)
@@ -93,15 +102,18 @@ export const removeClientFromTenant = withAuth(async (_user, { tenant }, clientI
 export const setDefaultClient = withAuth(async (_user, { tenant }, clientId: string): Promise<void> => {
   const { knex: db } = await createTenantKnex();
   await withTransaction(db, async (trx: Knex.Transaction) => {
+    await requireTenantClient(trx, tenant, clientId);
     // Clear existing default
     await tenantScopedTable(trx, 'tenant_companies', tenant)
       .where('is_default', true)
       .update({ is_default: false });
 
-    // Set new default
-    await tenantScopedTable(trx, 'tenant_companies', tenant)
+    // Roll back the previous change if the membership is missing or removed.
+    const updated = await tenantScopedTable(trx, 'tenant_companies', tenant)
       .where('client_id', clientId)
+      .whereNull('deleted_at')
       .update({ is_default: true });
+    if (!updated) throw new Error('Tenant company not found');
   });
   await invalidateTenantIdentityCaches();
 });

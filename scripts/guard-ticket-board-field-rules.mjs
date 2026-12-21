@@ -85,10 +85,13 @@ const READ_ALLOW_LIST = new Map([
   ['server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts', `${LABEL_LOOKUP} (the email payload’s priority and category names)`],
   // The data-migration export labels existing ticket rows.
   ['server/src/lib/migrations/AmpExportService.ts', `${DISPLAY_JOIN} (an export of existing tickets)`],
+  // Not our table: a key in another system's API response.
+  ['packages/migration-sources/src/halopsa/index.ts', 'HaloPSA API response key (`/Priority`), not the priorities table; the puller has no database access'],
   // Pickers and feeds that list across boards on purpose, through the shared rule or its R9 helper.
   ['packages/tickets/src/actions/optimizedTicketActions.ts', 'ticket feeds: categories through listCategoriesForBoard / standardCategoryFilterOptions, priorities filtered by the client helper'],
   ['packages/tickets/src/actions/ticketActions.ts', 'ticket feeds: display joins and the subcategory parent check beside prepareTicketFieldPatchOrThrow'],
   ['packages/documents/src/actions/kbArticleActions.ts', 'knowledge-base options are grouped; both article lists match through the shared R9 predicate'],
+  ['packages/reporting/src/actions/reportScheduleActions.ts', 'scheduled ghost-usage filter options are grouped across boards; the report itself matches through the shared R9 predicate'],
   ['packages/inventory/src/lib/ghostUsage.ts', 'ghost-usage options are grouped; counts, review and classification match through the shared R9 predicate'],
   // Rows that are created by a wizard or an import, not offered as a choice on a ticket.
   ['packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts', 'onboarding wizard: seeds the tenant’s own priorities and categories'],
@@ -116,6 +119,7 @@ const READ_ALLOW_LIST = new Map([
   ['packages/co-managed/src/ticketQueue.ts', DISPLAY_JOIN],
   ['packages/ee/src/services/documentAssistContextService.ts', DISPLAY_JOIN],
   ['packages/reporting/src/actions/helpdeskReportActions.ts', DISPLAY_JOIN],
+  ['packages/reporting/src/actions/report-actions/clientServiceSummary.ts', `${DISPLAY_JOIN} (a listed ticket's priority name, left-joined so a ticket with none is still listed)`],
   ['packages/scheduling/src/actions/ticketLookupActions.ts', DISPLAY_JOIN],
   ['packages/sla/src/actions/slaBreachReportActions.ts', `${DISPLAY_JOIN} (a breached ticket's priority name, left-joined so a ticket with none is still listed)`],
   ['packages/sla/src/actions/slaReportingActions.ts', DISPLAY_JOIN],

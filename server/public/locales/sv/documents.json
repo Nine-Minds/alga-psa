@@ -29,6 +29,19 @@
     "invoiceNumber": "Fakturanummer",
     "invoiceTitle": "FAKTURA",
     "issueDate": "Fakturadatum",
+    "licenceBreakdown": {
+      "title": "Licensspecifikation",
+      "billingPeriod": "Faktureringsperiod",
+      "product": "Produkt",
+      "serviceDates": "Tjänstedatum",
+      "quantity": "Antal",
+      "unitPrice": "Enhetspris",
+      "amount": "Belopp",
+      "adjustment": "Justering under perioden",
+      "prorated": "Proportionellt",
+      "proratedDays": "Proportionellt · {{coveredDays}}/{{periodDays}} dagar",
+      "subtotal": "Delsumma för licensspecifikation"
+    },
     "locationSubtotal": "Delsumma per plats",
     "unassignedLocation": "Hela offerten",
     "monthly": "Månadsvis",
@@ -69,7 +82,8 @@
       "methods": {
         "emailLink": "Länk via e-post",
         "portal": "Kundportal",
-        "msp": "Registrerad av MSP"
+        "msp": "Registrerad av MSP",
+        "external": "Extern beställning"
       }
     },
     "quoteNumber": "Offertnummer",

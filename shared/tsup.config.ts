@@ -158,6 +158,7 @@ export default defineConfig({
     'billingClients/renewalTicket': 'billingClients/renewalTicket.ts',
     'lib/quoteTerms': 'lib/quoteTerms.ts',
     'lib/ticketStatusClock': 'lib/ticketStatusClock.ts',
+    'lib/projects/projectCompletion': 'lib/projects/projectCompletion.ts',
     'lib/ticketActivity/index': 'lib/ticketActivity/index.ts',
     'lib/ticketActivity/types': 'lib/ticketActivity/types.ts',
     'lib/ticketActivity/writeTicketActivity': 'lib/ticketActivity/writeTicketActivity.ts',
@@ -177,6 +178,8 @@ export default defineConfig({
     'lib/sla/slaPauseConditions': 'lib/sla/slaPauseConditions.ts',
     'lib/sla/slaDeadlineExplanation': 'lib/sla/slaDeadlineExplanation.ts',
     'lib/sla/itilSlaDefaults': 'lib/sla/itilSlaDefaults.ts',
+    'lib/surveys/clientPeriodSummary': 'lib/surveys/clientPeriodSummary.ts',
+    'lib/sla/slaMetricsQueries': 'lib/sla/slaMetricsQueries.ts',
     'lib/algapay/index': 'lib/algapay/index.ts',
     'lib/algapay/v1/index': 'lib/algapay/v1/index.ts',
   },
@@ -205,6 +208,11 @@ export default defineConfig({
     'googleapis',
     'google-auth-library',
     '@js-temporal/polyfill',
+    // safeFetch pins connections with an undici Agent. undici is CommonJS that
+    // dynamically requires node built-ins, which an ESM bundle cannot do, and
+    // the worker image's shared build stage has no undici to inline anyway. The
+    // consumers (server, temporal worker) declare it as a runtime dependency.
+    'undici',
     /^@alga-psa\//,
   ],
   noExternal: [

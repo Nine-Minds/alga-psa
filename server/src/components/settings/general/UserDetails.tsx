@@ -18,7 +18,6 @@ import {
 import { parseWeeklyCapacityHours } from '@alga-psa/scheduling/lib/resourceCapacity';
 import { parseWorkSchedule, weeklyScheduledHours, type WorkScheduleDay } from '@alga-psa/core/workSchedule';
 import { useDrawer } from "@alga-psa/ui";
-import { Text, Flex } from '@radix-ui/themes';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -30,7 +29,8 @@ import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect
 import { Eye, EyeOff, ChevronDown, ChevronUp } from 'lucide-react';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import CollapsiblePasswordChangeForm from './CollapsiblePasswordChangeForm';
-import { getLicenseUsageAction } from '@/lib/actions/licensingActions';
+import { getLicenseUsageAction, getUserSeatAvailabilityAction, type UserSeatAvailability } from '@/lib/actions/licensingActions';
+import { LicenseLimitMessage } from './LicenseLimitMessage';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -292,19 +292,48 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
     }
   };
 
+  const readSeatAvailability = async (): Promise<UserSeatAvailability | null> => {
+    try {
+      return await getUserSeatAvailabilityAction();
+    } catch (err) {
+      console.error('Error fetching seat availability:', err);
+      return null;
+    }
+  };
+
+  // The drawer may hold unsaved edits, so the purchase page opens in a new tab.
+  const showSeatLimitToast = (message: string, availability: UserSeatAvailability | null) => {
+    toast.error(
+      <LicenseLimitMessage message={message} access={availability} buttonId="user-details-add-licenses-btn" t={t} />,
+      { duration: 10000 }
+    );
+  };
+
+  // Hosted installs ask the seat check itself; elsewhere the license count decides, as before.
+  const seatLimitBlocksActivation = async (): Promise<boolean> => {
+    const availability = await readSeatAvailability();
+    if (availability?.purchaseInApp) {
+      if (availability.createRefusal !== 'LICENSE_LIMIT_REACHED') return false;
+      showSeatLimitToast(t('users.messages.error.licenseLimit'), availability);
+      return true;
+    }
+    const licenseResult = await getLicenseUsageAction();
+    if (licenseResult.success && licenseResult.data) {
+      const { limit, remaining } = licenseResult.data;
+      if (limit !== null && remaining === 0) {
+        toast.error(t('users.messages.error.licenseLimit'));
+        return true;
+      }
+    }
+    return false;
+  };
+
   const handleSave = async () => {
     if (user) {
       try {
         // Check license limit if trying to activate an MSP user
         if (user.user_type === 'internal' && user.is_inactive && isActive) {
-          const licenseResult = await getLicenseUsageAction();
-          if (licenseResult.success && licenseResult.data) {
-            const { limit, remaining } = licenseResult.data;
-            if (limit !== null && remaining === 0) {
-              toast.error(t('users.messages.error.licenseLimit'));
-              return;
-            }
-          }
+          if (await seatLimitBlocksActivation()) return;
         }
 
         // Validate the capacity before any write, so an unparseable value can't
@@ -343,7 +372,12 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
             SOLO_PLAN_LIMIT: 'users.messages.error.soloPlanLimit',
             USER_UPDATE_FAILED: 'userDetails.messages.error.updateFailed',
           };
-          toast.error((errorKeys[result.code] ? t(errorKeys[result.code] as string, { defaultValue: result.error }) : result.error));
+          const message = errorKeys[result.code] ? t(errorKeys[result.code] as string, { defaultValue: result.error }) : result.error;
+          if (result.code === 'LICENSE_LIMIT_REACHED') {
+            showSeatLimitToast(message, await readSeatAvailability());
+          } else {
+            toast.error(message);
+          }
           return;
         }
         if (result.user) {
@@ -410,7 +444,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
   if (loading) {
     return (
       <Card className="p-6">
-        <Text size="2">{t('userDetails.loading')}</Text>
+        <span className="text-sm">{t('userDetails.loading')}</span>
       </Card>
     );
   }
@@ -418,7 +452,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
   if (error) {
     return (
       <Card className="p-6">
-        <Text size="2" color="red">Error: {error}</Text>
+        <span className="text-sm text-red-600 dark:text-red-400">Error: {error}</span>
       </Card>
     );
   }
@@ -426,7 +460,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
   if (!user) {
     return (
       <Card className="p-6">
-        <Text size="2">{t('userDetails.messages.error.userNotFound')}</Text>
+        <span className="text-sm">{t('userDetails.messages.error.userNotFound')}</span>
       </Card>
     );
   }
@@ -440,13 +474,13 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
 
   return (
     <Card className="space-y-6 p-6">
-      <Text size="5" weight="bold" className="mb-6">{t('userDetails.title')}</Text>
+      <span className="text-xl font-bold mb-6">{t('userDetails.title')}</span>
       
-      <Flex direction="column" gap="4">
+      <div className="flex flex-col gap-4">
         <div>
-          <Text as="label" size="2" weight="medium" className="mb-2 block">
+          <label className="text-sm font-medium mb-2 block">
             {t('userDetails.fields.firstName.label')}
-          </Text>
+          </label>
           <Input
             type="text"
             value={firstName}
@@ -457,9 +491,9 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         </div>
 
         <div>
-          <Text as="label" size="2" weight="medium" className="mb-2 block">
+          <label className="text-sm font-medium mb-2 block">
             {t('userDetails.fields.lastName.label')}
-          </Text>
+          </label>
           <Input
             type="text"
             value={lastName}
@@ -470,9 +504,9 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         </div>
 
         <div>
-          <Text as="label" size="2" weight="medium" className="mb-2 block">
+          <label className="text-sm font-medium mb-2 block">
             {t('userDetails.fields.email.label')}
-          </Text>
+          </label>
           <Input
             type="email"
             value={email}
@@ -483,9 +517,9 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         </div>
 
         <div>
-          <Text as="label" size="2" weight="medium" className="mb-2 block">
+          <label className="text-sm font-medium mb-2 block">
             {t('userDetails.fields.reportsTo.label')}
-          </Text>
+          </label>
           <CustomSelect
             options={reportsToOptions}
             value={reportsTo}
@@ -502,9 +536,9 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         {canEditCapacity && (
         <>
         <div>
-          <Text as="label" size="2" weight="medium" className="mb-2 block">
+          <label className="text-sm font-medium mb-2 block">
             {t('userDetails.fields.workSchedule.label')}
-          </Text>
+          </label>
           {workSchedule.length === 0 ? (
             <Button
               id="user-work-schedule-add"
@@ -551,9 +585,9 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                 );
               })}
               <div className="flex items-center justify-between pt-1">
-                <Text size="1" color="gray">
+                <span className="text-xs text-muted-foreground">
                   {t('userDetails.fields.workSchedule.weeklyTotal', { hours: weeklyScheduledHours(workSchedule) })}
-                </Text>
+                </span>
                 <Button
                   id="user-work-schedule-clear"
                   type="button"
@@ -566,15 +600,15 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               </div>
             </div>
           )}
-          <Text size="1" color="gray" className="mt-1 block">
+          <span className="text-xs text-muted-foreground mt-1 block">
             {t('userDetails.fields.workSchedule.help')}
-          </Text>
+          </span>
         </div>
 
         <div>
-          <Text as="label" size="2" weight="medium" className="mb-2 block">
+          <label className="text-sm font-medium mb-2 block">
             {t('userDetails.fields.weeklyCapacity.label')}
-          </Text>
+          </label>
           <Input
             id="user-weekly-capacity"
             type="number"
@@ -584,20 +618,20 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
             placeholder={t('userDetails.fields.weeklyCapacity.placeholder')}
             className="w-full"
           />
-          <Text size="1" color="gray" className="mt-1 block">
+          <span className="text-xs text-muted-foreground mt-1 block">
             {t('userDetails.fields.weeklyCapacity.help')}
-          </Text>
+          </span>
         </div>
         </>
         )}
 
         {/* Last Login Info */}
         {user?.last_login_at && (
-          <div className="p-3 rounded-lg border bg-gray-50">
-            <Text as="label" size="2" weight="medium" className="block mb-1">
+          <div className="p-3 rounded-lg border bg-[rgb(var(--color-border-50))]">
+            <label className="text-sm font-medium block mb-1">
               {t('userDetails.fields.lastLogin')}
-            </Text>
-            <Text size="2" color="gray" className="block">
+            </label>
+            <span className="text-sm text-muted-foreground block">
               {new Date(user.last_login_at).toLocaleDateString('en-US', {
                 year: 'numeric',
                 month: 'short',
@@ -605,19 +639,19 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                 hour: '2-digit',
                 minute: '2-digit'
               })}
-            </Text>
+            </span>
             {user.last_login_method && (
-              <Text size="1" color="gray" className="block mt-1">
+              <span className="text-xs text-muted-foreground block mt-1">
                 {t('users.table.viaMethod', { method: user.last_login_method })}
-              </Text>
+              </span>
             )}
           </div>
         )}
 
         <div>
-          <Text as="label" size="2" weight="medium" className="mb-2 block">
+          <label className="text-sm font-medium mb-2 block">
             {t('userDetails.fields.roles')}
-          </Text>
+          </label>
           <div className="space-y-2">
             {roles.map((role: IRole): React.JSX.Element => {
               // A capability-owned role is shown, never offered for removal: its owner assigns and removes it.
@@ -625,7 +659,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                 return (
                   <div key={role.role_id} className="space-y-2 p-2 bg-[rgb(var(--color-border-50))] rounded">
                     <div className="flex items-center gap-2">
-                      <Text size="2">{role.role_name}</Text>
+                      <span className="text-sm">{role.role_name}</span>
                       <ManagedRoleBadge role={role} />
                     </div>
                     <ManagedRoleNotice role={role} />
@@ -653,8 +687,8 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                 </Button>
               );
               return (
-                <div key={role.role_id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                  <Text size="2">{role.role_name}</Text>
+                <div key={role.role_id} className="flex items-center justify-between p-2 bg-[rgb(var(--color-border-50))] rounded">
+                  <span className="text-sm">{role.role_name}</span>
                   {isOnlyRole
                     ? <Tooltip content={t('errors.roles.lastRole')}>{removeButton}</Tooltip>
                     : removeButton}
@@ -684,26 +718,19 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
 
         <div className="flex items-center justify-between py-3">
           <div className="flex-1">
-            <Text size="2" weight="medium">{t('userDetails.fields.status')}</Text>
-            <Text size="2" color="gray" className="block">{t('userDetails.fields.statusHelp')}</Text>
+            <span className="text-sm font-medium">{t('userDetails.fields.status')}</span>
+            <span className="text-sm text-muted-foreground block">{t('userDetails.fields.statusHelp')}</span>
           </div>
           <div className="flex items-center gap-3">
-            <Text size="2" color="gray">
+            <span className="text-sm text-muted-foreground">
               {isActive ? t('userDetails.status.active') : t('userDetails.status.inactive')}
-            </Text>
+            </span>
             <Switch
               checked={isActive}
               onCheckedChange={async (checked) => {
                 // Check license limit if trying to activate an MSP user
                 if (user && user.user_type === 'internal' && user.is_inactive && checked) {
-                  const licenseResult = await getLicenseUsageAction();
-                  if (licenseResult.success && licenseResult.data) {
-                    const { limit, remaining } = licenseResult.data;
-                    if (limit !== null && remaining === 0) {
-                      toast.error(t('users.messages.error.licenseLimit'));
-                      return;
-                    }
-                  }
+                  if (await seatLimitBlocksActivation()) return;
                 }
                 setIsActive(checked);
               }}
@@ -723,13 +750,13 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
             <button
               type="button"
               onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
-              className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-2 rounded-md transition-colors"
+              className="w-full flex items-center justify-between text-left hover:bg-[rgb(var(--color-border-50))] p-2 rounded-md transition-colors"
             >
               <span className="text-base font-medium">{t('userDetails.dialog.setPassword.title')}</span>
               {isAdminPasswordExpanded ? (
-                <ChevronUp className="h-5 w-5 text-gray-500" />
+                <ChevronUp className="h-5 w-5 text-[rgb(var(--color-text-500))]" />
               ) : (
-                <ChevronDown className="h-5 w-5 text-gray-500" />
+                <ChevronDown className="h-5 w-5 text-[rgb(var(--color-text-500))]" />
               )}
             </button>
           </div>
@@ -737,9 +764,9 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
             <div className="px-4 pb-4">
               <form onSubmit={handleAdminChangePassword} className="space-y-4">
                 <div>
-                  <Text as="label" size="2" weight="medium" className="mb-2 block">
+                  <label className="text-sm font-medium mb-2 block">
                     {t('userDetails.fields.newPassword')}
-                  </Text>
+                  </label>
                   <div className="relative">
                     <Input
                       type={showAdminNewPassword ? "text" : "password"}
@@ -754,9 +781,9 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                       className="absolute inset-y-0 right-0 pr-3 flex items-center"
                     >
                       {showAdminNewPassword ? (
-                        <Eye className="h-5 w-5 text-gray-400" />
+                        <Eye className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
                       ) : (
-                        <EyeOff className="h-5 w-5 text-gray-400" />
+                        <EyeOff className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
                       )}
                     </button>
                   </div>
@@ -771,17 +798,17 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
       )}
 
         {passwordError && (
-          <Text size="2" color="red" className="mt-2">
+          <span className="text-sm text-red-600 dark:text-red-400 mt-2">
             {passwordError}
-          </Text>
+          </span>
         )}
 
         {passwordSuccess && (
-          <Text size="2" color="green" className="mt-2">
+          <span className="text-sm text-green-600 dark:text-green-400 mt-2">
             {passwordSuccess}
-          </Text>
+          </span>
         )}
-      </Flex>
+      </div>
 
       <div className="flex justify-end space-x-2 mt-6">
         <Button
