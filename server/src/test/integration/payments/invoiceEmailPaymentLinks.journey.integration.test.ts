@@ -35,6 +35,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import stripeEmulator from '@alga-psa/emulator-stripe';
+import type { InvoiceLinkEligibilityFields } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
 import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
 import { getSecret } from '../../../lib/utils/getSecret';
 
@@ -1636,13 +1637,14 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       });
     }, HOOK_TIMEOUT);
 
-    it('holds recovered Checkout until the successful Stripe session posts locally', async () => {
+    it.each([45_000, 15_000])('holds recovered Checkout reminders before a %s-cent Stripe settlement posts', async (amount) => {
       await resetSharedState();
       const clientId = uuidv4();
       const invoiceId = uuidv4();
       const connectionId = uuidv4();
       const mappingId = uuidv4();
-      await seedClientWithBillingContact(db, tenantId, clientId, 'recovered-checkout@acme.test');
+      const billingEmail = `recovered-checkout-${clientId}@acme.test`;
+      await seedClientWithBillingContact(db, tenantId, clientId, billingEmail);
       await seedFinalizedInvoice(db, tenantId, clientId, invoiceId, 50_000);
       await tenantTable(db, tenantId, 'invoices').where({ invoice_id: invoiceId }).update({ credit_applied: 5_000 });
       await upsertProviderConfig(db, tenantId);
@@ -1658,32 +1660,87 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         coordination_state: { initial_credit_resolved: true, initial_credit_released_to_direct: true },
       });
 
-      const { PaymentService } = await import('@ee/lib/payments');
+      setActiveActor({
+        user_id: MSP_ACTOR_USER_ID,
+        tenant: tenantId,
+        roles: [{ role_name: 'Admin' }],
+      });
+      const { featureFlags } = await import('@alga-psa/core/server');
+      const { sendInvoiceEmailAction } = await import('@alga-psa/billing/actions/invoiceJobActions');
+      const { getInvoicePaymentLinkAction } = await import('@alga-psa/billing/actions/invoicePaymentLinkActions');
+      const { getInvoiceEmailLinkContext } = await import('@alga-psa/billing/actions/invoiceEmailLinkContext');
+      const { PaymentService, createStripePaymentProvider } = await import('@ee/lib/payments');
       const service = await PaymentService.create(tenantId);
-      const link = await service.getOrCreatePaymentLink(invoiceId);
+      // The partial case represents an earlier session for a smaller amount.
+      const link = amount === 45_000 ? await service.getOrCreatePaymentLink(invoiceId)
+        : await createStripePaymentProvider(tenantId).createPaymentLink({
+          invoiceId, amount, currency: 'USD', description: 'Partial invoice payment',
+          clientId, clientEmail: billingEmail, clientName: 'Acme',
+          metadata: {}, successUrl: 'http://localhost:3000/paid',
+        });
       expect(link?.externalLinkId).toMatch(/^cs_/);
       const [session] = await emulatorState('checkout-sessions');
-      expect(session).toMatchObject({ id: link?.externalLinkId, amount_total: 45_000, status: 'open' });
-      await controlPost('actions/complete-session', { sessionId: session.id });
-      const [completed] = await emulatorState('checkout-sessions');
+      expect(session).toMatchObject({ id: link?.externalLinkId, amount_total: amount, status: 'open' });
+      const invoiceQuery = tenantTable<InvoiceLinkEligibilityFields>(db, tenantId, 'invoices').where({ invoice_id: invoiceId });
+      const linkQuery = tenantTable(db, tenantId, 'invoice_payment_links').where({ invoice_id: invoiceId });
+      const expectSuppression = async () => {
+        expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({
+          results: [{ success: false, reason: 'stripe-checkout-pending' }],
+        });
+        const invoice = await invoiceQuery.clone().first();
+        if (!invoice) throw new Error('Expected recovered invoice');
+        const context = await getInvoiceEmailLinkContext(tenantId, invoice, { knex: db });
+        expect(context).toMatchObject({ paymentPending: true });
+        expect(context.paymentUrl).toBeUndefined();
+        expect(await getInvoicePaymentLinkAction(invoiceId)).toMatchObject({ reason: 'stripe-checkout-pending' });
+        expect(capturedEmails).toHaveLength(0);
+      };
 
-      expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
-      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
-      expect(await emulatorState('checkout-sessions')).toHaveLength(1);
-      const row = await tenantTable(db, tenantId, 'invoice_payment_links')
-        .where({ invoice_id: invoiceId }).first();
-      expect(row).toMatchObject({ status: 'completed', metadata: {
-        expire_state: 'confirmed', payment_intent: completed.payment_intent,
-      } });
-      expect(await tenantTable(db, tenantId, 'invoice_payments').where({ invoice_id: invoiceId })).toHaveLength(0);
-      expect(await service.processWebhookEvent({
-        eventId: 'evt_recovered_checkout', eventType: 'checkout.session.completed',
-        provider: 'stripe', status: 'succeeded', payload: {}, invoiceId,
-        amount: 45_000, currency: 'USD', paymentIntentId: completed.payment_intent, externalLinkId: session.id,
-      })).toMatchObject({ success: true, paymentRecorded: true });
-      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
-      expect(await emulatorState('checkout-sessions')).toHaveLength(1);
-    });
+      featureFlags.setOverride('alga-pay', true);
+      try {
+        await linkQuery.clone().update({ status: 'expire_pending' });
+        await expectSuppression();
+        featureFlags.setOverride('alga-pay', false);
+        await expectSuppression();
+        await controlPost('actions/complete-session', { sessionId: session.id });
+        const [completed] = await emulatorState('checkout-sessions');
+
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(await emulatorState('checkout-sessions')).toHaveLength(1);
+        const row = await tenantTable(db, tenantId, 'invoice_payment_links')
+          .where({ invoice_id: invoiceId }).first();
+        expect(row).toMatchObject({ status: 'completed', metadata: {
+          expire_state: 'confirmed', payment_intent: completed.payment_intent,
+        } });
+        expect(await tenantTable(db, tenantId, 'invoice_payments').where({ invoice_id: invoiceId })).toHaveLength(0);
+        await expectSuppression();
+        featureFlags.setOverride('alga-pay', true);
+        await expectSuppression();
+        featureFlags.setOverride('alga-pay', false);
+        expect(await service.processWebhookEvent({
+          eventId: `evt_recovered_checkout_${invoiceId}`, eventType: 'checkout.session.completed',
+          provider: 'stripe', status: 'succeeded', payload: {}, invoiceId,
+          amount, currency: 'USD', paymentIntentId: completed.payment_intent, externalLinkId: session.id,
+        })).toMatchObject({ success: true, paymentRecorded: true });
+        expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({ successCount: 1 });
+        expect(capturedEmails).toHaveLength(1);
+        if (amount === 45_000) {
+          expect(extractPayLinkToken(0)).toBeNull();
+          expect(await getInvoicePaymentLinkAction(invoiceId)).toMatchObject({ reason: 'invoice-paid' });
+          expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+          expect(await emulatorState('checkout-sessions')).toHaveLength(1);
+        } else {
+          expect(capturedEmails[0].message.html).toContain('$300.00');
+          expect(capturedEmails[0].message.html).not.toContain('$450.00');
+          await clickEmailedPayLink(0);
+          expect(await emulatorState('checkout-sessions')).toContainEqual(expect.objectContaining({
+            amount_total: 30_000, status: 'open',
+          }));
+        }
+      } finally {
+        featureFlags.clearOverride('alga-pay');
+      }
+    }, HOOK_TIMEOUT);
 
     it('finalizes the webhook-settled link as completed even when its stored payment_intent is null (real Stripe defers PaymentIntent creation)', async () => {
       await resetSharedState();

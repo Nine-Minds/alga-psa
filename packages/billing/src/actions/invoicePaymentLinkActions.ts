@@ -8,6 +8,7 @@ import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isInvoiceLinkEligible } from './invoiceEmailLinkContext';
 import { buildDurablePaymentUrl } from '../lib/payments/invoicePaymentUrls';
 import { getPaymentService } from './paymentActions';
+import { resolveInitialInvoiceEmailBalance } from '../services/algapay/invoiceDeliveryService';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import { isAlgaPayConfigured } from '../services/algapay/connectionConfig';
 import {
@@ -32,6 +33,7 @@ export type InvoicePaymentLinkRefusalReason =
   | 'online-payments-off'
   | 'algapay-provisioning-pending'
   | 'algapay-payment-pending'
+  | 'stripe-checkout-pending'
   | 'algapay-authority-expired'
   | 'algapay-withdrawal-pending'
   | 'algapay-reconciliation-required'
@@ -52,6 +54,7 @@ const REFUSAL_MESSAGES: Record<InvoicePaymentLinkRefusalReason, string> = {
   'offline-payment-method': 'This invoice is billed by a method that is not paid online, so it has no payment link.',
   'online-payments-off': 'Online payments are not enabled for this account, so there is no payment link.',
   'algapay-provisioning-pending': 'The AlgaPay payment link is still being prepared. Please retry in a moment.',
+  'stripe-checkout-pending': 'Stripe Checkout is awaiting closure or payment posting for this invoice.',
   'algapay-payment-pending': 'A payment is currently processing for this invoice, so no new payment link is available.',
   'algapay-authority-expired': 'AlgaPay collection authority for this invoice has expired. Reconcile and renew collection authority before sharing a payment link.',
   'algapay-withdrawal-pending': 'AlgaPay collection withdrawal is pending for this invoice, so no active payment link is available.',
@@ -114,6 +117,11 @@ export const getInvoicePaymentLinkAction = withAuth(async (
       knex,
       deps: { getPaymentService },
     });
+    if (resolution.initialCreditResolved) {
+      const balance = await resolveInitialInvoiceEmailBalance(knex, tenant, invoiceId);
+      if (balance.held === true) return refuse(balance.reason === 'stripe-checkout-pending' ? balance.reason : 'algapay-provisioning-pending');
+      if (balance.balanceDueMinor === 0) return refuse('nothing-due');
+    }
     if (resolution.owner === 'offline') return refuse('offline-payment-method');
     if (resolution.owner === 'algapay') {
       const algaPayEnabled = await isAlgaPayFlagEnabled({

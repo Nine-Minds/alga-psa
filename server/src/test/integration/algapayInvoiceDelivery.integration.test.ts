@@ -525,7 +525,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     testRuntime.userId = userId;
     await seedLocalSmtpSender(tenant);
     const { connectionId } = await connectTenant(tenant, { card: true });
-    const { invoiceId, clientId } = await seedDraftInvoice(tenant, {
+    const { invoiceId, clientId, invoiceNumber } = await seedDraftInvoice(tenant, {
       billingEmail: 'credit-reminder@example.test',
       totalAmount: 50_000,
     });
@@ -581,9 +581,22 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       tenant, job_id: job.jobServiceId, user_id: userId, type: 'invoice_email', status: 'processing',
     });
     testRuntime.useRealJobService = true;
-    await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects.toThrow(/credit is still being resolved/i);
+    await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects
+      .toThrow(`Delivery for Invoice #${invoiceNumber} is delayed. Automatic credit is still being resolved`);
     expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
     expect(testRuntime.pdfGeneratedFor).toEqual([unrelated.invoiceId]);
+    const delayedDetail = () => db('job_details').where({
+      tenant, job_id: job.jobServiceId, step_name: `Email ${invoiceId}`,
+    });
+    const delay = await delayedDetail().first();
+    expect(delay).toMatchObject({
+      status: 'pending',
+      metadata: {
+        invoiceId, invoiceNumber, deliveryDelayReason: 'algapay-credit-resolution-pending',
+        details: expect.stringContaining(`Delivery for Invoice #${invoiceNumber} is delayed. Automatic credit`),
+      },
+    });
+
     expect(await db('job_details').where({
       tenant, job_id: job.jobServiceId, step_name: `Email ${unrelated.invoiceId}`, status: 'completed',
     }).first()).toBeDefined();
@@ -591,8 +604,13 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       metadata: { initialCreditDeliveryHold: true },
     });
     featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
-    await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects.toThrow(/credit is still being resolved/i);
+    await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects
+      .toThrow(`Delivery for Invoice #${invoiceNumber} is delayed. Automatic credit is still being resolved`);
     expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
+
+    expect(await delayedDetail()).toEqual([expect.objectContaining({
+      detail_id: delay.detail_id, status: 'pending', metadata: delay.metadata,
+    })]);
 
     // The action has already read the $500 invoice by the time the worker
     // commits recovery. The email must use the committed balance anyway.
@@ -612,6 +630,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([
       unrelated.invoiceId, invoiceId,
     ]);
+    expect(await delayedDetail()).toEqual([expect.objectContaining({
+      detail_id: delay.detail_id, status: 'completed',
+    })]);
+    expect((await delayedDetail().first()).metadata).not.toHaveProperty('deliveryDelayReason');
     for (const email of [interactiveEmail, testRuntime.sentEmails[1]]) {
       const { html, text } = email.templateProcessor ?? email;
       expect(html).toContain('$450.00');

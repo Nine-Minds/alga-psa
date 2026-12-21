@@ -27,7 +27,6 @@ import {
   isAlgaPayFlagEnabled,
   isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
-  INITIAL_CREDIT_EMAIL_HOLD_MESSAGE,
   resolveInitialInvoiceEmailBalance,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryIncompatibilityCode,
@@ -401,6 +400,7 @@ export type SendInvoiceEmailRefusalReason =
   | 'invoice-cancelled'
   | 'algapay-payment-pending'
   | 'algapay-credit-resolution-pending'
+  | 'stripe-checkout-pending'
   | AlgaPayDeliveryIncompatibilityCode;
 
 export interface SendInvoiceEmailResult {
@@ -606,14 +606,14 @@ export const sendInvoiceEmailAction = withAuth(async (
         continue;
       }
       const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenant, invoiceId);
-      if (initialBalance.held) {
+      if (initialBalance.held === true) {
         results.push({
           success: false,
           ok: false,
-          reason: 'algapay-credit-resolution-pending',
+          reason: initialBalance.reason,
           invoiceNumber: invoice.invoice_number,
           recipientEmail: '',
-          error: INITIAL_CREDIT_EMAIL_HOLD_MESSAGE,
+          error: initialBalance.message,
         });
         continue;
       }
@@ -829,10 +829,6 @@ export const sendInvoiceEmailAction = withAuth(async (
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails
       // do), so only separators/symbol placement change. The currency code stays
       // the invoice's, keeping the amount unambiguous. Dates use the same locale.
-      const resolvedEmailAmount = initialBalance.paidReceiptAmountMinor ?? initialBalance.balanceDueMinor;
-      const totalAmount = resolvedEmailAmount === undefined
-        ? formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode)
-        : formatCurrencyFromMinorUnits(resolvedEmailAmount, recipientLocale, currencyCode);
 
       const invoiceDate = invoice.invoice_date
         ? formatLocalizedCalendarDate(invoice.invoice_date, recipientLocale)
@@ -852,16 +848,35 @@ export const sendInvoiceEmailAction = withAuth(async (
         payment_method: invoice.payment_method ?? null,
       });
 
+      if (rawLinkContext.deliveryHold) {
+        results.push({
+          success: false,
+          ok: false,
+          reason: rawLinkContext.deliveryHold.reason,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: rawLinkContext.deliveryHold.message,
+        });
+        continue;
+      }
+
       const suppressPaymentLink = Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
       const linkContext = suppressPaymentLink
         ? { ...rawLinkContext, paymentUrl: undefined }
         : rawLinkContext;
 
+      const resolvedEmailAmount = rawLinkContext.paidReceiptAmountMinor ?? rawLinkContext.verifiedBalanceDueMinor
+        ?? initialBalance.paidReceiptAmountMinor ?? initialBalance.balanceDueMinor;
+      const totalAmount = resolvedEmailAmount === undefined
+        ? formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode)
+        : formatCurrencyFromMinorUnits(resolvedEmailAmount, recipientLocale, currencyCode);
+
+
       const emailTemplate = await getInvoiceEmailTemplate(
         knex,
         tenant,
         recipientLocale,
-        isPaidReceipt ? 'invoice-receipt-email' : 'invoice-email',
+        isPaidReceipt || rawLinkContext.paidReceiptAmountMinor !== undefined ? 'invoice-receipt-email' : 'invoice-email',
       );
       const templateContext = {
         invoice: {

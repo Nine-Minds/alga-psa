@@ -2,7 +2,7 @@ import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { getConnection, tenantDb, type DirectAutopayEnrollmentBinding } from '@alga-psa/db';
 import { computeBalanceDue } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
-import { listOutstandingInvoicePaymentLinks } from '@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers';
+import { listOutstandingInvoicePaymentLinks, listUnresolvedStripeCheckoutLinks } from '@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers';
 import { PaymentService } from './PaymentService';
 import { createStripePaymentProvider } from './StripePaymentProvider';
 import { classifyAutopayFailure, isAutopayEnrollmentValid, resolveConsentTextVersion, retryAt, shouldParkPaymentMethod, shouldScheduleAutopay } from './autopayPolicy';
@@ -461,6 +461,8 @@ export class AutopayService {
       await attempt.whereIn('status', ownership.initialCreditResolved ? ['scheduled'] : ['scheduled', 'processing'])
         .update({ status: 'cancelled', processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
     }
+    if (ownership.initialCreditResolved
+        && await listUnresolvedStripeCheckoutLinks(this.knex, this.tenantId, invoiceId).first('link.link_id')) return;
     const invoice = await this.table('invoices').where({ invoice_id: invoiceId }).first();
     if (!invoice) return;
     const payments = await this.table('invoice_payments').where({ invoice_id: invoiceId }).sum('amount as total').first();

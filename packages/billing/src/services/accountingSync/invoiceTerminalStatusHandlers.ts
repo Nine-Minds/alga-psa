@@ -186,3 +186,9 @@ export function listOutstandingInvoicePaymentLinks(knex: Knex, tenantId: string,
         .whereRaw("link.metadata->>'expire_state' = 'confirmed'")
         .whereNotExists(postedPayment)));
 }
+
+/** Checkout creation, unresolved expiration, or confirmed payment awaiting posting. */
+export function listUnresolvedStripeCheckoutLinks(knex: Knex, tenantId: string, invoiceId: string) {
+  return listOutstandingInvoicePaymentLinks(knex, tenantId, invoiceId)
+    .where('link.provider_type', 'stripe').whereNot('link.status', 'active');
+}

@@ -16,7 +16,6 @@ import {
   finalizeLocalInvoiceDeliveryOutcome,
   isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
-  INITIAL_CREDIT_EMAIL_HOLD_MESSAGE,
   resolveInitialInvoiceEmailBalance,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryMode,
@@ -136,7 +135,12 @@ export class InvoiceEmailHandler {
     const pdfService = createPDFGenerationService(tenantId);
 
     const completedInvoices = new Set<string>();
-    let hasHeldInvoice = false;
+    const delayedEmailDetails = new Map<string, {
+      id: string;
+      deliveryDelayReason: string;
+      deliveryDelayMessage: string;
+    }>();
+    const delays: string[] = [];
 
     try {
       const knex = await getConnection(tenantId);
@@ -150,9 +154,12 @@ export class InvoiceEmailHandler {
         const emailSteps = new Map(invoiceIds.map((id, index) => [id, steps[index * 2 + 1]?.stepName]));
         for (const detail of await jobService.getJobDetails(jobServiceId, knex, tenantId)) {
           const invoiceId = detail.metadata?.invoiceId;
-          if (detail.status === 'completed' && typeof invoiceId === 'string'
-            && emailSteps.get(invoiceId) === detail.stepName) {
-            completedInvoices.add(invoiceId);
+          if (typeof invoiceId !== 'string' || emailSteps.get(invoiceId) !== detail.stepName) continue;
+          if (detail.status === 'completed') completedInvoices.add(invoiceId);
+          const { deliveryDelayReason, deliveryDelayMessage } = detail.metadata ?? {};
+          if (detail.status !== 'completed' && typeof deliveryDelayReason === 'string'
+              && typeof deliveryDelayMessage === 'string') {
+            delayedEmailDetails.set(invoiceId, { id: detail.id, deliveryDelayReason, deliveryDelayMessage });
           }
         }
       }
@@ -164,6 +171,11 @@ export class InvoiceEmailHandler {
         let emailDetailId: string | undefined;
         const invoiceId = invoiceIds[i];
         if (completedInvoices.has(invoiceId)) continue;
+        const delayedDetail = delayedEmailDetails.get(invoiceId);
+        const delayMetadata = delayedDetail && {
+          deliveryDelayReason: delayedDetail.deliveryDelayReason,
+          deliveryDelayMessage: delayedDetail.deliveryDelayMessage,
+        };
 
         const pdfStep = steps[i * 2]; // PDF generation step
         const emailStep = steps[i * 2 + 1]; // Email sending step
@@ -198,8 +210,9 @@ export class InvoiceEmailHandler {
             continue;
           }
 
-          const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenantId, invoiceId);
-          if (initialBalance.held === true) {
+          const delayDelivery = async (
+            hold: Extract<Awaited<ReturnType<typeof resolveInitialInvoiceEmailBalance>>, { held: true }>,
+          ) => {
             if (!hasCreditHoldCheckpoint) {
               await withTransaction(knex, async (trx) => {
                 const current = await job(trx).forUpdate().first('metadata');
@@ -210,7 +223,23 @@ export class InvoiceEmailHandler {
               });
               hasCreditHoldCheckpoint = true;
             }
-            hasHeldInvoice = true;
+            const details = `Delivery for Invoice #${invoice.invoice_number} is delayed. ${hold.message}`;
+            const metadata = {
+              invoiceId, invoiceNumber: invoice.invoice_number, details,
+              deliveryDelayReason: hold.reason, deliveryDelayMessage: details,
+            };
+            const detailId = emailDetailId ?? delayedDetail?.id;
+            if (detailId) {
+              await jobService.updateJobDetailRecord(detailId, 'pending', metadata);
+            } else {
+              await jobService.createJobDetail(jobServiceId, emailStep.stepName, 'pending', metadata);
+            }
+            delays.push(details);
+          };
+
+          const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenantId, invoiceId);
+          if (initialBalance.held === true) {
+            await delayDelivery(initialBalance);
             continue;
           }
 
@@ -277,7 +306,7 @@ export class InvoiceEmailHandler {
             }
           );
 
-          emailDetailId = await jobService.createJobDetail(
+          emailDetailId = delayedDetail?.id ?? await jobService.createJobDetail(
             jobServiceId,
             emailStep.stepName,
             'pending',
@@ -345,6 +374,7 @@ export class InvoiceEmailHandler {
 
           // Start email sending
           const emailProcessingDetails = {
+            ...delayMetadata,
             invoiceId,
             recipientEmail,
             details: `Sending Invoice #${invoice.invoice_number} to ${recipientName} (${recipientEmail}) at ${client.client_name}`
@@ -513,6 +543,10 @@ export class InvoiceEmailHandler {
               credit_applied: invoice.credit_applied,
               payment_method: invoice.payment_method ?? null,
             });
+            if (rawLinkContext.deliveryHold) {
+              await delayDelivery(rawLinkContext.deliveryHold);
+              continue;
+            }
             const suppressPaymentLink = Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
             const linkContext = suppressPaymentLink
               ? { ...rawLinkContext, paymentUrl: undefined }
@@ -536,7 +570,8 @@ export class InvoiceEmailHandler {
             const companyName = await getTenantCompanyName(tenantId);
 
             const currencyCode = invoice.currencyCode || 'USD';
-            const resolvedEmailAmount = initialBalance.paidReceiptAmountMinor ?? initialBalance.balanceDueMinor;
+            const resolvedEmailAmount = rawLinkContext.paidReceiptAmountMinor ?? rawLinkContext.verifiedBalanceDueMinor
+              ?? initialBalance.paidReceiptAmountMinor ?? initialBalance.balanceDueMinor;
             const amount = resolvedEmailAmount === undefined
               ? formatCurrency(((invoice.total_amount || 0) - (invoice.credit_applied || 0)) / 100, amountLocale, currencyCode)
               : formatCurrencyFromMinorUnits(resolvedEmailAmount, amountLocale, currencyCode);
@@ -666,6 +701,7 @@ export class InvoiceEmailHandler {
               emailDetailId,
               'failed',
               {
+                ...delayMetadata,
                 error: contextualError,
                 invoiceId,
                 invoiceNumber,
@@ -684,7 +720,7 @@ export class InvoiceEmailHandler {
         }
       }
 
-      if (!hasHeldInvoice) {
+      if (!delays.length) {
         await jobService.updateJobStatus(jobServiceId, JobStatus.Completed, {
           tenantId,
           pgBossJobId,
@@ -706,8 +742,8 @@ export class InvoiceEmailHandler {
     }
 
     // Request the normal runner retry after sending the rest of the batch.
-    if (hasHeldInvoice) {
-      throw new Error(INITIAL_CREDIT_EMAIL_HOLD_MESSAGE);
+    if (delays.length) {
+      throw new Error(delays.join(' '));
     }
   }
 }

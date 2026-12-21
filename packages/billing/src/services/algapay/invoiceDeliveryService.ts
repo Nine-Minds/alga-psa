@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
+import { listUnresolvedStripeCheckoutLinks } from '../accountingSync/invoiceTerminalStatusHandlers';
 import {
   algapayTables,
   tenantDb,
@@ -272,6 +273,9 @@ function isConnectionLocallyUsableWithoutConfig(conn: AlgapayConnectionRow): boo
 export const INITIAL_CREDIT_EMAIL_HOLD_MESSAGE =
   'Automatic credit is still being resolved for this invoice. Retry sending after resolution completes.';
 
+const STRIPE_CHECKOUT_DELIVERY_HOLD_MESSAGE =
+  'Stripe Checkout is awaiting closure or payment posting for this invoice. Retry sending after it resolves.';
+
 /**
  * Both local mail templates display an amount even when delivery suppresses
  * the payment link. Read the hold and its completion marker in one snapshot
@@ -282,7 +286,7 @@ export async function resolveInitialInvoiceEmailBalance(
   knex: Knex,
   tenant: string,
   invoiceId: string,
-): Promise<{ held: true } | {
+): Promise<{ held: true; reason: 'algapay-credit-resolution-pending' | 'stripe-checkout-pending'; message: string } | {
   held: false;
   balanceDueMinor?: number;
   paidReceiptAmountMinor?: number;
@@ -301,8 +305,21 @@ export async function resolveInitialInvoiceEmailBalance(
       coordination_state: AlgapayDelegationCoordinationStateJson | null;
     }>('d.coordination_state', knex.raw('exists (?) as held', [held]));
 
-  if (row?.held) return { held: true };
-  if (!row?.coordination_state?.initial_credit_resolved) return { held: false };
+  if (row?.held) return {
+    held: true, reason: 'algapay-credit-resolution-pending', message: INITIAL_CREDIT_EMAIL_HOLD_MESSAGE,
+  };
+  const history = row?.coordination_state;
+  if (!history?.initial_credit_resolved && !history?.initial_credit_released_to_direct) return { held: false };
+
+  // CE can recover credit without the direct Stripe tables. Read Stripe
+  // evidence before the balance so a concurrently posted payment is included.
+  const { rows: [stripeTable] } = await knex.raw('select to_regclass(?) is not null as present', [
+    'public.invoice_payment_links',
+  ]);
+  if (stripeTable.present
+      && await listUnresolvedStripeCheckoutLinks(knex, tenant, invoiceId).first('link.link_id')) {
+    return { held: true, reason: 'stripe-checkout-pending', message: STRIPE_CHECKOUT_DELIVERY_HOLD_MESSAGE };
+  }
 
   // The invoice passed to either sender can predate recovery. Use fresh
   // credit and net payment data only for invoices that passed through S11.

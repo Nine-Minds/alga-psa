@@ -37,6 +37,9 @@ export default function JobStepHistory({ steps }: JobStepHistoryProps) {
                 })}
               </div>
             </div>
+            {step.status !== 'completed' && typeof step.metadata?.deliveryDelayMessage === 'string' && (
+              <p className="mb-1 text-sm text-[rgb(var(--color-text-700))]">{step.metadata.deliveryDelayMessage}</p>
+            )}
             {step.processedAt && (
               <div className="text-sm text-[rgb(var(--color-text-600))] mb-1">
                 <span className="font-medium">{t('stepHistory.labels.processed', { defaultValue: 'Processed:' })}</span> {formatDate(step.processedAt)}
