@@ -298,6 +298,11 @@ export class StripePaymentProvider implements PaymentProvider {
     }
   }
 
+  chargeSavedPaymentMethod(request: ChargeSavedPaymentMethodRequest): Promise<SavedPaymentMethodChargeResult>;
+  chargeSavedPaymentMethod(
+    request: ChargeSavedPaymentMethodRequest,
+    verifyAmount: () => Promise<number | null>,
+  ): Promise<SavedPaymentMethodChargeResult | null>;
   async chargeSavedPaymentMethod(
     request: ChargeSavedPaymentMethodRequest,
     verifyAmount?: () => Promise<number | null>,
