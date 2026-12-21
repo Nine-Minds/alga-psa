@@ -739,7 +739,7 @@
         },
         "clientPortalVisible": {
           "label": "Zichtbaar in klantportaal",
-          "help": "Indien uitgeschakeld zijn dit bord en de bijbehorende tickets verborgen voor alle gebruikers van het klantportaal, ongeacht zichtbaarheidsgroepen."
+          "help": "Indien uitgeschakeld zijn dit bord en de bijbehorende tickets verborgen voor alle gebruikers van het klantportaal, ongeacht contactgroepen."
         },
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",

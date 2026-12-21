@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DeletionValidationResult, IClient, IClientWithLocation, IContact, ISlaPolicy, ITag } from '@alga-psa/types';
 import { findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
@@ -66,6 +66,9 @@ import {
 import { useEntraSyncPermission } from './useEntraSyncPermission';
 import { ClientDetailsTabContent } from './ClientDetailsTabContent';
 import { clientWebsiteFieldsForSave } from '../../lib/clientWebsiteUpdate';
+
+// Loaded on first open of the tab, so the drawer keeps its small bundle.
+const ClientContactGroupsTab = lazy(() => import('./contact-groups/ClientContactGroupsTab'));
 
 function isClientActionError(value: unknown): value is ActionMessageError | ActionPermissionError {
   return isActionMessageError(value) || isActionPermissionError(value);
@@ -1139,6 +1142,14 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 onAddTicket={() => setIsQuickAddTicketOpen(true)}
                 renderSurveySummaryCard={renderSurveySummaryCard}
               />
+            ),
+          }, {
+            id: 'contact-groups',
+            label: t('clientDetails.contactGroupsTab', { defaultValue: 'Contact groups' }),
+            content: (
+              <Suspense fallback={<Spinner size="sm" />}>
+                <ClientContactGroupsTab clientId={editedClient.client_id} />
+              </Suspense>
             ),
           }]}
           defaultTab="details"

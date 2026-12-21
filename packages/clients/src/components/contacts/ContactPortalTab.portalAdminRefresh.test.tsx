@@ -118,14 +118,9 @@ vi.mock('../../actions/contact-actions/contactActions', () => ({
   updateContactPortalAdminStatus: (...args: any[]) => updateContactPortalAdminStatusMock(...args),
   getUserByContactId: (...args: any[]) => getUserByContactIdMock(...args),
   getContactReportCount: async () => 0,
-  getClientPortalVisibilityBoardsByClient: async () => [],
-  getClientPortalVisibilityGroupById: async () => null,
   getClientPortalVisibilityGroupsForContact: async () => [],
   getClientPortalVisibilityGroupAssignmentForContact: async () => null,
   assignClientPortalVisibilityGroupToContact: async () => undefined,
-  createClientPortalVisibilityGroupForContact: async () => undefined,
-  updateClientPortalVisibilityGroupForContact: async () => undefined,
-  deleteClientPortalVisibilityGroupForContact: async () => undefined,
 }));
 
 vi.mock('@alga-psa/auth/actions', () => ({

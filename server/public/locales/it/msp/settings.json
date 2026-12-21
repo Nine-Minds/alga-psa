@@ -739,7 +739,7 @@
         },
         "clientPortalVisible": {
           "label": "Visibile nel portale clienti",
-          "help": "Se disattivato, questa bacheca e i suoi ticket sono nascosti a tutti gli utenti del portale clienti, indipendentemente dai gruppi di visibilità."
+          "help": "Se disattivato, questa bacheca e i suoi ticket sono nascosti a tutti gli utenti del portale clienti, indipendentemente dai gruppi di contatti."
         },
         "defaultBoard": {
           "label": "Bacheca predefinita per i ticket del portale clienti",

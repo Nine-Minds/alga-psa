@@ -126,7 +126,6 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(visibilitySection).toContain("tenantScopedTable(trx, 'contacts', tenant)");
     expect(visibilitySection).toContain("tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)");
     expect(visibilitySection).toContain("tenantScopedTable(trx, 'client_portal_visibility_group_boards', tenant)");
-    expect(visibilitySection).toContain("tenantScopedTable(trx, 'boards', tenant)");
     expect(visibilitySection).not.toContain('.where({ tenant, contact_name_id: contactId })');
     expect(visibilitySection).not.toContain('.where({ tenant, client_id: clientId, group_id: groupId })');
     expect(visibilitySection).not.toContain('.where({ tenant, group_id: groupId })');

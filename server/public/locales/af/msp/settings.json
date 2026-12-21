@@ -739,7 +739,7 @@
         },
         "clientPortalVisible": {
           "label": "Sigbaar in kliënteportaal",
-          "help": "As dit afgeskakel is, word hierdie bord en sy ondersteuningskaartjies vir alle gebruikers van die kliënteportaal versteek, ongeag hul sigbaarheidsgroepe."
+          "help": "As dit afgeskakel is, word hierdie bord en sy ondersteuningskaartjies vir alle gebruikers van die kliënteportaal versteek, ongeag hul kontakgroepe."
         },
         "defaultBoard": {
           "label": "Verstekbord vir ondersteuningskaartjies uit die kliënteportaal",

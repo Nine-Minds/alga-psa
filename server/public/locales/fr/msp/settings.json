@@ -739,7 +739,7 @@
         },
         "clientPortalVisible": {
           "label": "Visible dans le portail client",
-          "help": "Si désactivé, ce tableau et ses tickets sont masqués pour tous les utilisateurs du portail client, quels que soient les groupes de visibilité."
+          "help": "Si désactivé, ce tableau et ses tickets sont masqués pour tous les utilisateurs du portail client, quels que soient les groupes de contacts."
         },
         "defaultBoard": {
           "label": "Tableau par défaut pour les tickets du portail client",

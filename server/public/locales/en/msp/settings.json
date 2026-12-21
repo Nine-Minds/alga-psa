@@ -739,7 +739,7 @@
         },
         "clientPortalVisible": {
           "label": "Visible in client portal",
-          "help": "When off, this board and its tickets are hidden from every client portal user, regardless of visibility groups."
+          "help": "When off, this board and its tickets are hidden from every client portal user, regardless of contact groups."
         },
         "defaultBoard": {
           "label": "Default board for client portal tickets",

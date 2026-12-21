@@ -37,7 +37,7 @@ describe('Contact inbound destination wiring', () => {
       "(contactData as any).inbound_ticket_defaults_id === ''"
     );
     expect(contactActionsSource).toMatch(
-      /ContactModel\.updateContact\([\s\S]*inbound_ticket_defaults_id:[\s\S]*\}, tenant, trx\)/
+      /ContactModel\.updateContact\([\s\S]*inbound_ticket_defaults_id:[\s\S]*\}, tenant, trx, \{ actorUserId: user\?\.user_id, source: 'ui' \}\)/
     );
   });
 });

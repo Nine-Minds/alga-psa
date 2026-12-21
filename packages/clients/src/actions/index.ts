@@ -29,6 +29,7 @@ export * from './clientNameAliasActions';
 export * from './inboundTicketDestinationActions';
 export * from './countryActions';
 export * from './contact-actions';
+export * from './contactGroupActions';
 export * from './interactionActions';
 export * from './interactionTypeActions';
 export * from './onlineMeetingActions';

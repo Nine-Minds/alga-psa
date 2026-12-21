@@ -745,7 +745,7 @@
         },
         "clientPortalVisible": {
           "label": "Widoczna w portalu klienta",
-          "help": "Gdy wyłączone, ta tablica i jej zgłoszenia są ukryte przed wszystkimi użytkownikami portalu klienta, niezależnie od grup widoczności."
+          "help": "Gdy wyłączone, ta tablica i jej zgłoszenia są ukryte przed wszystkimi użytkownikami portalu klienta, niezależnie od grup kontaktów."
         },
         "defaultBoard": {
           "label": "Domyślna tablica dla zgłoszeń z portalu klienta",

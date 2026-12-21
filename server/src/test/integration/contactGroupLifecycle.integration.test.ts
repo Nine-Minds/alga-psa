@@ -1,0 +1,359 @@
+/**
+ * Contact groups against the migrated schema: the MSP actions, group delete, client delete through every
+ * path, and a contact leaving its group when it changes client. Nothing may keep pointing at a group
+ * that is gone.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { v4 as uuidv4 } from 'uuid';
+import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createTenant, createUser } from '../../../test-utils/testDataFactory';
+
+const state = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any, denied: new Set<string>() }));
+const allowed = (resource: string, action: string) => !state.denied.has(`${resource}:${action}`);
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  createTenantKnex: vi.fn(async () => ({ knex: state.knex, tenant: state.tenant })),
+  getConnection: vi.fn(async () => state.knex),
+}));
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  withAuth: (action: any) => (...args: any[]) => action(state.user, { tenant: state.tenant }, ...args),
+  ...(await import('../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async (_user: unknown, resource: string, action: string) => allowed(resource, action))),
+}));
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  publishEvent: vi.fn(async () => undefined),
+  publishWorkflowEvent: vi.fn(async () => undefined),
+  publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
+  publishStoredWorkflowEvent: vi.fn(async () => undefined),
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+import { runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
+import { deleteEntityWithValidation } from '@alga-psa/core/server';
+import { ContactModel, clearContactGroupForClientChange } from '@alga-psa/shared/models/contactModel';
+import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
+import * as groups from '../../../../packages/clients/src/actions/contactGroupActions';
+import { getContactClientChangeImpact } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
+import { deleteClient } from '../../../../packages/clients/src/actions/clientActions';
+import { ClientService } from '../../lib/api/services/ClientService';
+import { ContactService } from '../../lib/api/services/ContactService';
+import { validateAudienceReferences } from '../../lib/service-requests/definitionAudience';
+
+const HOOK_TIMEOUT = 300_000;
+const GROUPS = 'client_portal_visibility_groups';
+const GROUP_BOARDS = 'client_portal_visibility_group_boards';
+
+let db: Knex;
+const table = (name: string) => tenantDb(db, state.tenant).table(name);
+
+async function insertClient(name = 'Client'): Promise<string> {
+  const client_id = uuidv4();
+  await table('clients').insert({ tenant: state.tenant, client_id, client_name: `${name} ${client_id.slice(0, 8)}`, billing_cycle: 'monthly', is_tax_exempt: false, is_inactive: false });
+  return client_id;
+}
+async function insertContact(client_id: string | null, group_id: string | null = null): Promise<string> {
+  const contact_name_id = uuidv4();
+  await table('contacts').insert({ tenant: state.tenant, contact_name_id, client_id, full_name: `Contact ${contact_name_id.slice(0, 8)}`, email: `${contact_name_id}@example.com`, portal_visibility_group_id: group_id });
+  return contact_name_id;
+}
+async function insertBoard(): Promise<string> {
+  const board_id = uuidv4();
+  await table('boards').insert({ tenant: state.tenant, board_id, board_name: `Board ${board_id.slice(0, 8)}`, is_inactive: false });
+  return board_id;
+}
+/** Leaves `limits_portal_visibility` to the database, like a row that predates the column. */
+async function insertGroup(client_id: string, boardIds: string[] = [], extra: Record<string, unknown> = {}): Promise<string> {
+  const group_id = uuidv4();
+  await table(GROUPS).insert({ tenant: state.tenant, group_id, client_id, name: `Group ${group_id.slice(0, 8)}`, ...extra });
+  for (const board_id of boardIds) await table(GROUP_BOARDS).insert({ tenant: state.tenant, group_id, board_id });
+  return group_id;
+}
+async function insertForm(name: string, audience: object): Promise<string> {
+  const definition_id = uuidv4();
+  await table('service_request_definitions').insert({
+    tenant: state.tenant, definition_id, name, form_schema: { fields: [] }, execution_provider: 'store-only', execution_config: {},
+    form_behavior_provider: 'basic', form_behavior_config: {}, visibility_provider: 'all-authenticated-client-users', visibility_config: {},
+    lifecycle_state: 'draft', audience: JSON.stringify(audience),
+  });
+  return definition_id;
+}
+const inGroups = (...value: string[]) => ({ path: 'contact.group.id', operator: 'in' as const, value });
+const forClient = (id: string) => ({ path: 'client.id', operator: 'in' as const, value: [id] });
+const audienceOf = async (definition_id: string) => (await table('service_request_definitions').where({ definition_id }).first('audience')).audience;
+const groupOf = async (contact_name_id: string) => (await table('contacts').where({ contact_name_id }).first('portal_visibility_group_id')).portal_visibility_group_id;
+
+async function expectNothingPointsAt(groupId: string) {
+  expect(await table(GROUPS).where({ group_id: groupId })).toEqual([]);
+  expect(await table(GROUP_BOARDS).where({ group_id: groupId })).toEqual([]);
+  expect(await table('contacts').where({ portal_visibility_group_id: groupId })).toEqual([]);
+  const forms = await table('service_request_definitions').select('audience');
+  expect(JSON.stringify(forms)).not.toContain(groupId);
+}
+
+const serviceContext = () => ({ tenant: state.tenant, userId: state.user.user_id, user: state.user }) as any;
+
+describe('contact group lifecycle (migrated database)', () => {
+  beforeAll(async () => {
+    db = await createTestDbConnection();
+    state.knex = db;
+    state.tenant = await createTenant(db, `Contact groups ${uuidv4().slice(0, 8)}`);
+    const userId = await createUser(db, state.tenant, { user_type: 'internal', first_name: 'Glinda', last_name: 'Good' });
+    state.user = { user_id: userId, user_type: 'internal', tenant: state.tenant, roles: [], email: 'glinda@example.com' };
+  }, HOOK_TIMEOUT);
+
+  beforeEach(() => state.denied.clear());
+
+  afterAll(async () => {
+    await db?.destroy().catch(() => undefined);
+  });
+
+  describe('portal limit', () => {
+    it('a group stored without the setting still limits: only its boards, and none when it has none', async () => {
+      const client = await insertClient();
+      const board = await insertBoard();
+      const limited = await insertGroup(client, [board]);
+      const empty = await insertGroup(client);
+      expect(await table(GROUPS).whereIn('group_id', [limited, empty]).pluck('limits_portal_visibility')).toEqual([true, true]);
+
+      const seen = async (contactId: string) =>
+        db.transaction(async (trx) => (await getClientContactVisibilityContext(trx, state.tenant, contactId)).visibleBoardIds);
+      expect(await seen(await insertContact(client, limited))).toEqual([board]);
+      expect(await seen(await insertContact(client, empty))).toEqual([]);
+    });
+
+    it('a group created by staff does not limit unless asked, and ignores boards and scopes', async () => {
+      const client = await insertClient();
+      const board = await insertBoard();
+      const { group_id } = await groups.createClientContactGroup(client, {
+        name: ' Approvers ', boardIds: [board], ticketScope: 'contact',
+      }) as { group_id: string };
+
+      const { groups: listed } = await groups.listClientContactGroups(client) as { groups: groups.ClientContactGroup[] };
+      expect(listed).toEqual([expect.objectContaining({
+        group_id, name: 'Approvers', limits_portal_visibility: false, ticket_scope: 'client', boards: [], members: [],
+      })]);
+    });
+
+    it('switching the limit off keeps the setup for switching it back on', async () => {
+      const client = await insertClient();
+      const board = await insertBoard();
+      const id = await insertGroup(client, [board], { ticket_scope: 'contact' });
+
+      await groups.updateClientContactGroup(id, { name: 'Named', limitsPortalVisibility: false });
+
+      const { groups: listed } = await groups.listClientContactGroups(client) as { groups: groups.ClientContactGroup[] };
+      expect(listed[0]).toMatchObject({ name: 'Named', limits_portal_visibility: false, ticket_scope: 'contact', boards: [{ board_id: board }] });
+    });
+
+    it('refuses an unknown board and a blank name', async () => {
+      const client = await insertClient();
+      expect(await groups.createClientContactGroup(client, { name: 'X', limitsPortalVisibility: true, boardIds: [uuidv4()] }))
+        .toMatchObject({ messageKey: 'msp/contacts:errors.contact.boardsInvalid' });
+      expect(await groups.createClientContactGroup(client, { name: '  ' }))
+        .toMatchObject({ messageKey: 'msp/contacts:errors.contact.groupNameRequired' });
+      expect(await table(GROUPS).where({ client_id: client })).toEqual([]);
+    });
+  });
+
+  describe('members and permissions', () => {
+    it('adds and removes members, and moves one from another group only once confirmed', async () => {
+      const client = await insertClient();
+      const first = await insertGroup(client);
+      const second = await insertGroup(client);
+      const contact = await insertContact(client);
+
+      expect(await groups.addContactToGroup(first, contact)).toEqual({ ok: true });
+      expect(await groups.addContactToGroup(second, contact)).toMatchObject({
+        ok: false, code: 'ALREADY_IN_GROUP', currentGroup: { group_id: first, limits_portal_visibility: true },
+      });
+      expect(await groupOf(contact)).toBe(first);
+      expect(await groups.addContactToGroup(second, contact, { confirmMove: true })).toEqual({ ok: true });
+      expect(await groupOf(contact)).toBe(second);
+
+      // A stale screen removing from the old group must not take the contact out of the new one.
+      await groups.removeContactFromGroup(first, contact);
+      expect(await groupOf(contact)).toBe(second);
+      await groups.removeContactFromGroup(second, contact);
+      expect(await groupOf(contact)).toBeNull();
+    });
+
+    it('never adds a contact of another client', async () => {
+      const group = await insertGroup(await insertClient());
+      const stranger = await insertContact(await insertClient());
+      expect(await groups.addContactToGroup(group, stranger)).toMatchObject({ messageKey: 'msp/contacts:errors.contact.notFound' });
+      expect(await groupOf(stranger)).toBeNull();
+    });
+
+    it('view-only staff can list groups and change nothing', async () => {
+      const client = await insertClient();
+      const group = await insertGroup(client);
+      const contact = await insertContact(client, group);
+      state.denied.add('contact:update');
+
+      expect(await groups.listClientContactGroups(client)).toMatchObject({
+        canManage: false, groups: [{ group_id: group, members: [{ contact_name_id: contact }] }],
+      });
+      for (const attempt of [
+        groups.getClientContactGroupOptions(client),
+        groups.createClientContactGroup(client, { name: 'X' }),
+        groups.updateClientContactGroup(group, { name: 'X' }),
+        groups.getContactGroupDeleteImpact(group),
+        groups.deleteClientContactGroup(group, { confirmed: true }),
+        groups.addContactToGroup(group, contact),
+        groups.removeContactFromGroup(group, contact),
+      ]) expect(await attempt).toHaveProperty('permissionError');
+      expect(await groupOf(contact)).toBe(group);
+
+      state.denied.add('contact:read');
+      expect(await groups.listClientContactGroups(client)).toHaveProperty('permissionError');
+    });
+  });
+
+  describe('delete', () => {
+    it('names members and forms first, then leaves nothing pointing at the group', async () => {
+      const client = await insertClient();
+      const group = await insertGroup(client, [await insertBoard()]);
+      const kept = await insertGroup(client);
+      const member = await insertContact(client, group);
+      const bystander = await insertContact(client, kept);
+      const onlyThis = await insertForm('A only this group', { join: 'or', clauses: [inGroups(group)] });
+      const mixed = await insertForm('B mixed', { join: 'or', clauses: [inGroups(group, kept)] });
+
+      expect(await groups.deleteClientContactGroup(group)).toMatchObject({
+        ok: false,
+        code: 'CONFIRMATION_REQUIRED',
+        usage: {
+          limitsPortalVisibility: true,
+          members: [{ contact_name_id: member }],
+          serviceRequests: [
+            { definition_id: onlyThis, leftWithoutAudience: true },
+            { definition_id: mixed, leftWithoutAudience: false },
+          ],
+        },
+      });
+      expect(await groupOf(member)).toBe(group);
+
+      expect(await groups.deleteClientContactGroup(group, { confirmed: true })).toEqual({ ok: true });
+
+      await expectNothingPointsAt(group);
+      expect(await groupOf(member)).toBeNull();
+      expect(await table('contacts').where({ contact_name_id: member }).first('client_id')).toEqual({ client_id: client });
+      expect(await groupOf(bystander)).toBe(kept);
+      // Offered to nobody, never to everybody.
+      expect(await audienceOf(onlyThis)).toEqual({ join: 'or', clauses: [] });
+      expect(await audienceOf(mixed)).toEqual({ join: 'or', clauses: [inGroups(kept)] });
+      for (const id of [onlyThis, mixed]) expect(await validateAudienceReferences(db, state.tenant, await audienceOf(id))).toEqual([]);
+      expect(await table('audit_logs').where({ operation: 'contact_group_deleted', record_id: group }).first())
+        .toMatchObject({ user_id: state.user.user_id, changed_data: { removed_contact_ids: [member] } });
+    });
+
+    it('deletes an unused group without asking', async () => {
+      const group = await insertGroup(await insertClient());
+      expect(await groups.deleteClientContactGroup(group)).toEqual({ ok: true });
+      await expectNothingPointsAt(group);
+    });
+  });
+
+  describe('client delete', () => {
+    const clientWithGroup = async () => {
+      const client = await insertClient('Doomed');
+      const other = await insertClient('Kept');
+      const group = await insertGroup(client, [await insertBoard()]);
+      const form = await insertForm('Form', { join: 'or', clauses: [inGroups(group), forClient(other)] });
+      return { client, group, form, other };
+    };
+
+    it.each([
+      ['the web action', async (id: string) => { expect(await runWithTenant(state.tenant, () => deleteClient(id))).toMatchObject({ success: true, deleted: true }); }],
+      ['the REST service', async (id: string) => {
+        const service = new ClientService();
+        vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db });
+        await service.delete(id, serviceContext());
+      }],
+      // The workflow action's own path: the shared delete seam with a bare client delete.
+      ['the shared delete seam', async (id: string) => {
+        const result = await deleteEntityWithValidation('client', id, db, state.tenant, async (trx, tenant) => {
+          await tenantDb(trx, tenant).table('clients').where({ client_id: id }).delete();
+        });
+        expect(result).toMatchObject({ deleted: true });
+      }],
+    ])('%s takes the client\'s groups with it', async (_label, remove) => {
+      const { client, group, form, other } = await clientWithGroup();
+
+      await remove(client);
+
+      expect(await table('clients').where({ client_id: client })).toEqual([]);
+      await expectNothingPointsAt(group);
+      expect(await audienceOf(form)).toEqual({ join: 'or', clauses: [forClient(other)] });
+    }, 60_000);
+  });
+
+  describe('contact changes client', () => {
+    const auditOf = (contactId: string) =>
+      table('audit_logs').where({ operation: 'contact_group_removed_on_client_change', record_id: contactId });
+
+    const member = async () => {
+      const from = await insertClient('From');
+      const to = await insertClient('To');
+      const group = await insertGroup(from);
+      return { from, to, group, contact: await insertContact(from, group) };
+    };
+
+    it('tells the UI which group the move removes', async () => {
+      const { contact, group } = await member();
+      expect(await getContactClientChangeImpact(contact)).toMatchObject({ locationCount: 0, group: { group_id: group } });
+    });
+
+    it('the model clears the group and records who, from where and to where', async () => {
+      const { from, to, group, contact } = await member();
+      const updated = await withTransaction(db, (trx) =>
+        ContactModel.updateContact(contact, { client_id: to }, state.tenant, trx, { actorUserId: state.user.user_id, source: 'ui' }));
+
+      expect((updated as any).removedGroup).toMatchObject({ group_id: group });
+      expect(await groupOf(contact)).toBeNull();
+      expect(await auditOf(contact)).toEqual([expect.objectContaining({
+        user_id: state.user.user_id,
+        changed_data: { portal_visibility_group_id: { from: group, to: null } },
+        details: expect.objectContaining({ previous_client_id: from, new_client_id: to, source: 'ui' }),
+      })]);
+    });
+
+    it('keeps the group when the client does not change', async () => {
+      const { from, group, contact } = await member();
+      await withTransaction(db, async (trx) => {
+        await ContactModel.updateContact(contact, { client_id: from, role: 'CFO' }, state.tenant, trx);
+        await ContactModel.updateContact(contact, { role: 'CEO' }, state.tenant, trx);
+      });
+      expect(await groupOf(contact)).toBe(group);
+      expect(await auditOf(contact)).toEqual([]);
+    });
+
+    it('losing the client altogether clears it too', async () => {
+      const { contact } = await member();
+      await withTransaction(db, (trx) => ContactModel.updateContact(contact, { client_id: null } as any, state.tenant, trx));
+      expect(await groupOf(contact)).toBeNull();
+    });
+
+    it('the REST service clears it and names itself as the source', async () => {
+      const { to, contact } = await member();
+      const service = new ContactService();
+      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db });
+      await service.update(contact, { client_id: to } as any, serviceContext());
+      expect(await groupOf(contact)).toBeNull();
+      expect((await auditOf(contact).first()).details).toMatchObject({ source: 'rest_api' });
+    });
+
+    it('a rolled-back move leaves the group and no record', async () => {
+      const { from, to, group, contact } = await member();
+      await expect(withTransaction(db, async (trx) => {
+        await clearContactGroupForClientChange(trx, state.tenant, { contactId: contact, previousClientId: from, nextClientId: to });
+        throw new Error('later step failed');
+      })).rejects.toThrow('later step failed');
+      expect(await groupOf(contact)).toBe(group);
+      expect(await auditOf(contact)).toEqual([]);
+    });
+  });
+});

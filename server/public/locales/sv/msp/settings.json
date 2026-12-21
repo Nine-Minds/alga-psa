@@ -739,7 +739,7 @@
         },
         "clientPortalVisible": {
           "label": "Synlig i kundportalen",
-          "help": "När detta är avstängt döljs tavlan och dess ärenden för alla kundportalanvändare, oavsett synlighetsgrupper."
+          "help": "När detta är avstängt döljs tavlan och dess ärenden för alla kundportalanvändare, oavsett kontaktgrupper."
         },
         "defaultBoard": {
           "label": "Standardtavla för ärenden från kundportalen",

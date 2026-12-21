@@ -84,14 +84,9 @@ vi.mock('../../actions/contact-actions/contactActions', () => ({
   updateContactPortalAdminStatus: vi.fn(),
   getUserByContactId: (...args: any[]) => getUserByContactIdMock(...args),
   getContactReportCount: async () => 0,
-  getClientPortalVisibilityBoardsByClient: async () => [],
-  getClientPortalVisibilityGroupById: vi.fn(),
   getClientPortalVisibilityGroupsForContact: async () => [],
   getClientPortalVisibilityGroupAssignmentForContact: async () => null,
   assignClientPortalVisibilityGroupToContact: vi.fn(),
-  createClientPortalVisibilityGroupForContact: vi.fn(),
-  updateClientPortalVisibilityGroupForContact: vi.fn(),
-  deleteClientPortalVisibilityGroupForContact: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/actions', () => ({
   assignRoleToUser: vi.fn(),

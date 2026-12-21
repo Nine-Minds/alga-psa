@@ -1,0 +1,223 @@
+'use client';
+
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Input } from '@alga-psa/ui/components/Input';
+import { Label } from '@alga-psa/ui/components/Label';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
+import { Switch } from '@alga-psa/ui/components/Switch';
+import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  createClientContactGroup,
+  updateClientContactGroup,
+  type ClientContactGroup,
+  type ContactGroupOptions,
+} from '../../../actions/contactGroupActions';
+import type { ContactGroupScope } from '../../../lib/contactGroupValidation';
+import { isContactGroupError } from './contactGroupsResult';
+
+interface ContactGroupFormDialogProps {
+  clientId: string;
+  /** Omitted when creating. */
+  group?: ClientContactGroup;
+  boards: ContactGroupOptions['boards'];
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+/** Mounted only while open, so its state starts from `group` each time. */
+export default function ContactGroupFormDialog({ clientId, group, boards, onClose, onSaved }: ContactGroupFormDialogProps) {
+  const { t } = useTranslation('msp/clients');
+  const [name, setName] = useState(group?.name ?? '');
+  const [description, setDescription] = useState(group?.description ?? '');
+  const [limitsPortal, setLimitsPortal] = useState(group?.limits_portal_visibility ?? false);
+  const [boardIds, setBoardIds] = useState<string[]>(group?.boards.map((board) => board.board_id) ?? []);
+  const [scopes, setScopes] = useState<Record<'ticket' | 'asset' | 'project', ContactGroupScope>>({
+    ticket: group?.ticket_scope ?? 'client',
+    asset: group?.asset_scope ?? 'client',
+    project: group?.project_scope ?? 'client',
+  });
+  const [isSaving, setIsSaving] = useState(false);
+
+  const memberCount = group?.members.length ?? 0;
+  // A board that went inactive stays listed while the group still has it.
+  const selectableBoards = [
+    ...boards,
+    ...(group?.boards ?? []).filter((stored) => !boards.some((board) => board.board_id === stored.board_id)),
+  ];
+
+  const toggleBoard = (boardId: string) =>
+    setBoardIds((current) => current.includes(boardId) ? current.filter((id) => id !== boardId) : [...current, boardId]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const payload = {
+        name: name.trim(),
+        description: description.trim() || null,
+        limitsPortalVisibility: limitsPortal,
+        ...(limitsPortal
+          ? { boardIds, ticketScope: scopes.ticket, assetScope: scopes.asset, projectScope: scopes.project }
+          : {}),
+      };
+      const result = group
+        ? await updateClientContactGroup(group.group_id, payload)
+        : await createClientContactGroup(clientId, payload);
+      if (isContactGroupError(result)) {
+        toast.error(getErrorMessage(result));
+        return;
+      }
+      toast.success(group ? t('clientDetails.contactGroups.updated') : t('clientDetails.contactGroups.created'));
+      onSaved();
+    } catch (error) {
+      console.error('Failed to save contact group:', error);
+      toast.error(t('clientDetails.contactGroups.saveFailed'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const scopeFields = [
+    {
+      scope: 'ticket' as const,
+      label: t('clientDetails.contactGroups.scopeLabel'),
+      client: t('clientDetails.contactGroups.scopeClient'),
+      clientDescription: t('clientDetails.contactGroups.scopeClientDescription'),
+      contact: t('clientDetails.contactGroups.scopeContact'),
+      contactDescription: t('clientDetails.contactGroups.scopeContactDescription'),
+    },
+    {
+      scope: 'asset' as const,
+      label: t('clientDetails.contactGroups.assetScopeLabel'),
+      client: t('clientDetails.contactGroups.assetScopeClient'),
+      clientDescription: t('clientDetails.contactGroups.assetScopeClientDescription'),
+      contact: t('clientDetails.contactGroups.assetScopeContact'),
+      contactDescription: t('clientDetails.contactGroups.assetScopeContactDescription'),
+    },
+    {
+      scope: 'project' as const,
+      label: t('clientDetails.contactGroups.projectScopeLabel'),
+      client: t('clientDetails.contactGroups.projectScopeClient'),
+      clientDescription: t('clientDetails.contactGroups.projectScopeClientDescription'),
+      contact: t('clientDetails.contactGroups.projectScopeContact'),
+      contactDescription: t('clientDetails.contactGroups.projectScopeContactDescription'),
+    },
+  ];
+
+  return (
+    <Dialog
+      id="client-contact-groups-form-dialog"
+      isOpen
+      onClose={onClose}
+      title={group ? t('clientDetails.contactGroups.editTitle') : t('clientDetails.contactGroups.createTitle')}
+    >
+      <DialogContent className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="client-contact-groups-name-input">{t('clientDetails.contactGroups.nameLabel')}</Label>
+          <Input
+            id="client-contact-groups-name-input"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            disabled={isSaving}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="client-contact-groups-description-input">{t('clientDetails.contactGroups.descriptionLabel')}</Label>
+          <TextArea
+            id="client-contact-groups-description-input"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder={t('clientDetails.contactGroups.descriptionPlaceholder')}
+            rows={2}
+            disabled={isSaving}
+          />
+        </div>
+
+        <section id="client-contact-groups-portal-section" className="space-y-4 border-t border-[rgb(var(--color-border-200))] pt-4">
+          <h4 className="text-sm font-semibold">{t('clientDetails.contactGroups.portalSection')}</h4>
+          <div className="space-y-1">
+            <Switch
+              id="client-contact-groups-limit-portal-switch"
+              label={t('clientDetails.contactGroups.limitPortalLabel')}
+              aria-label={t('clientDetails.contactGroups.limitPortalLabel')}
+              checked={limitsPortal}
+              onCheckedChange={setLimitsPortal}
+              disabled={isSaving}
+            />
+            <p className="text-sm text-muted-foreground">{t('clientDetails.contactGroups.limitPortalHelp')}</p>
+          </div>
+
+          {!limitsPortal && group?.limits_portal_visibility && memberCount > 0 && (
+            <Alert id="client-contact-groups-limit-off-note" variant="warning">
+              <AlertDescription>{t('clientDetails.contactGroups.limitOffWidensNote', { count: memberCount })}</AlertDescription>
+            </Alert>
+          )}
+
+          {limitsPortal && (
+            <>
+              <div className="space-y-2">
+                <Label>{t('clientDetails.contactGroups.boardsLabel')}</Label>
+                {selectableBoards.length > 0 ? (
+                  <div className="space-y-2 rounded-lg border p-3 max-h-56 overflow-y-auto">
+                    {selectableBoards.map((board) => (
+                      <Checkbox
+                        key={board.board_id}
+                        id={`client-contact-groups-board-${board.board_id}`}
+                        label={board.board_name}
+                        checked={boardIds.includes(board.board_id)}
+                        onChange={() => toggleBoard(board.board_id)}
+                        disabled={isSaving}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t('clientDetails.contactGroups.noBoards')}</p>
+                )}
+                {boardIds.length === 0 && (
+                  <Alert id="client-contact-groups-no-boards-warning" variant="warning">
+                    <AlertDescription>
+                      {t('clientDetails.contactGroups.noBoardsWarning')}
+                      {memberCount > 0 && <> {t('clientDetails.contactGroups.noBoardsWarningMembers', { count: memberCount })}</>}
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+              {scopeFields.map((field) => (
+                <RadioGroup
+                  key={field.scope}
+                  id={`client-contact-groups-${field.scope}-scope`}
+                  name={`client-contact-groups-${field.scope}-scope`}
+                  label={field.label}
+                  value={scopes[field.scope]}
+                  onChange={(value) => setScopes((current) => ({ ...current, [field.scope]: value as ContactGroupScope }))}
+                  disabled={isSaving}
+                  orientation="vertical"
+                  options={[
+                    { value: 'client', label: field.client, description: field.clientDescription },
+                    { value: 'contact', label: field.contact, description: field.contactDescription },
+                  ]}
+                />
+              ))}
+            </>
+          )}
+        </section>
+
+        <DialogFooter>
+          <Button id="client-contact-groups-form-cancel-button" variant="outline" onClick={onClose} disabled={isSaving}>
+            {t('common.actions.cancel')}
+          </Button>
+          <Button id="client-contact-groups-form-save-button" onClick={() => void handleSave()} disabled={isSaving || !name.trim()}>
+            {group ? t('clientDetails.contactGroups.save') : t('clientDetails.contactGroups.create')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

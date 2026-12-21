@@ -224,8 +224,8 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
       invitable,
       skipped,
       skipCounts,
-      groupScoped: invitable.filter((contact) => Boolean(contact.portal_visibility_group_id)).length,
-      fullAccess: invitable.filter((contact) => !contact.portal_visibility_group_id).length,
+      groupScoped: invitable.filter((contact) => contact.portal_limited_by_group).length,
+      fullAccess: invitable.filter((contact) => !contact.portal_limited_by_group).length,
     };
   }, [eligibleContacts, contactStates, stateByContactId, target, targetStates]);
 
@@ -446,7 +446,7 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('bulkPortalInvitation.visibilityNote', {
             defaultValue:
-              'Each invitation grants the access the contact already has: {{grouped}} are scoped to a portal visibility group, {{full}} get full access to their client\'s portal data.',
+              'Each invitation grants the access the contact already has: {{grouped}} are limited by a contact group, {{full}} get full access to their client\'s portal data.',
             grouped: preview.groupScoped,
             full: preview.fullAccess,
           })}

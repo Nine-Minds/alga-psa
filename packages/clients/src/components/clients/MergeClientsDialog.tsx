@@ -735,7 +735,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
       {(preview?.visibilityGroupRenames.length ?? 0) > 0 && (
         <div className="rounded-md border border-gray-200 p-3">
           <p className="text-sm font-medium">
-            {t('mergeClients.groupRenames', { defaultValue: 'Visibility groups renamed to avoid a clash' })}
+            {t('mergeClients.groupRenames', { defaultValue: 'Contact groups renamed to avoid a clash' })}
           </p>
           <ul className="mt-1 space-y-1 text-xs text-gray-600">
             {preview?.visibilityGroupRenames.map((rename) => (

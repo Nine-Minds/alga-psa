@@ -66,7 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   hoisted.translations = {};
   hoisted.getContactsEligibleForInvitation.mockResolvedValue([
-    eligible('fine', 'fine@acme.com', { portal_visibility_group_id: 'group-1' }),
+    eligible('fine', 'fine@acme.com', { portal_visibility_group_id: 'group-1', portal_limited_by_group: true }),
     eligible('no-email', null),
     eligible('shared', 'shared@acme.com', { contact_kind: 'shared_mailbox' }),
   ]);
@@ -74,6 +74,25 @@ beforeEach(() => {
 });
 
 describe('BulkPortalInvitationDialog', () => {
+  it('counts a contact in a group that does not limit the portal as full access', async () => {
+    hoisted.getContactsEligibleForInvitation.mockResolvedValue([
+      eligible('fine', 'fine@acme.com', { portal_visibility_group_id: 'group-1', portal_limited_by_group: true }),
+      eligible('named-only', 'named@acme.com', { portal_visibility_group_id: 'group-2', portal_limited_by_group: false }),
+    ]);
+    render(
+      <BulkPortalInvitationDialog
+        isOpen
+        clientId="acme"
+        target={{ mode: 'selected', contactIds: ['fine', 'named-only'] }}
+        statusFilter="active"
+        contacts={[]}
+        onClose={vi.fn()}
+        onSent={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText(/1 are limited by a contact group, 1 get full access/)).toBeInTheDocument();
+  });
+
   it('counts the invitable, names the skip reasons and accounts for every chosen contact', async () => {
     hoisted.sendBulkPortalInvitations.mockResolvedValue({
       success: true, total: 4, sent: 1, skipped: 3, failed: 0,
@@ -103,7 +122,7 @@ describe('BulkPortalInvitationDialog', () => {
     expect(screen.getByText('1 — no usable email address')).toBeInTheDocument();
     expect(screen.getByText('1 — shared mailbox')).toBeInTheDocument();
     expect(
-      screen.getByText(/1 are scoped to a portal visibility group, 0 get full access/),
+      screen.getByText(/1 are limited by a contact group, 0 get full access/),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Send 1 invitations'));

@@ -1,10 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { IBoard } from '@alga-psa/types';
+import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -15,20 +14,14 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Mail, Shield, User, Info, RefreshCw } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import type { BadgeVariant } from '@alga-psa/ui/components/Badge';
-import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import type { IContact } from '@alga-psa/types';
 import {
   updateContactPortalAdminStatus,
   getUserByContactId,
   getContactReportCount,
-  getClientPortalVisibilityBoardsByClient,
-  getClientPortalVisibilityGroupById,
   getClientPortalVisibilityGroupAssignmentForContact,
   getClientPortalVisibilityGroupsForContact,
-  assignClientPortalVisibilityGroupToContact,
-  createClientPortalVisibilityGroupForContact,
-  updateClientPortalVisibilityGroupForContact,
-  deleteClientPortalVisibilityGroupForContact
+  assignClientPortalVisibilityGroupToContact
 } from '../../actions/contact-actions/contactActions';
 import {
   assignRoleToUser,
@@ -51,8 +44,6 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useToast } from '@alga-psa/ui';
 import SettingsTabSkeleton from '@alga-psa/ui/components/skeletons/SettingsTabSkeleton';
-import { Input } from '@alga-psa/ui/components/Input';
-import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const PORTAL_INVITE_ERROR_KEYS: Partial<Record<PortalInvitationErrorCode, string>> = {
@@ -83,6 +74,7 @@ interface VisibilityGroup {
   ticket_scope: 'client' | 'contact';
   asset_scope: 'client' | 'contact';
   project_scope: 'client' | 'contact';
+  limits_portal_visibility: boolean;
   group_id: string;
   name: string;
   description: string | null;
@@ -158,17 +150,9 @@ export function ContactPortalTab({
   const [isRefreshingInvitationHistory, setIsRefreshingInvitationHistory] = useState(false);
   const [reportCount, setReportCount] = useState(0);
   const [visibilityGroups, setVisibilityGroups] = useState<VisibilityGroup[]>([]);
-  const [visibilityBoards, setVisibilityBoards] = useState<IBoard[]>([]);
   const [selectedVisibilityGroupId, setSelectedVisibilityGroupId] = useState<string | null>(
     contact.portal_visibility_group_id || null
   );
-  const [visibilityGroupName, setVisibilityGroupName] = useState('');
-  const [visibilityGroupDescription, setVisibilityGroupDescription] = useState('');
-  const [ticketScope, setTicketScope] = useState<'client' | 'contact'>('client');
-  const [assetScope, setAssetScope] = useState<'client' | 'contact'>('client');
-  const [projectScope, setProjectScope] = useState<'client' | 'contact'>('client');
-  const [visibilityGroupBoardIds, setVisibilityGroupBoardIds] = useState<string[]>([]);
-  const [editingVisibilityGroupId, setEditingVisibilityGroupId] = useState<string | null>(null);
   const { toast } = useToast();
 
   const showReturnedActionError = (error: ActionMessageError | ActionPermissionError) => {
@@ -196,7 +180,6 @@ export function ContactPortalTab({
         setUserRoles([]);
         setClientRoles([]);
         setVisibilityGroups([]);
-        setVisibilityBoards([]);
         setSelectedVisibilityGroupId(null);
         setInvitationHistory([]);
         return;
@@ -235,9 +218,8 @@ export function ContactPortalTab({
         onPortalAdminChanged?.(holdsClientAdminRole);
       }
 
-      const [groupRows, boardRows, assignment] = await Promise.all([
+      const [groupRows, assignment] = await Promise.all([
         getClientPortalVisibilityGroupsForContact(contact.contact_name_id),
-        getClientPortalVisibilityBoardsByClient(contact.contact_name_id),
         getClientPortalVisibilityGroupAssignmentForContact(contact.contact_name_id),
       ]);
 
@@ -248,12 +230,6 @@ export function ContactPortalTab({
         setVisibilityGroups(groupRows || []);
       }
 
-      if (isReturnedActionError(boardRows)) {
-        showReturnedActionError(boardRows);
-        setVisibilityBoards([]);
-      } else {
-        setVisibilityBoards(boardRows || []);
-      }
       // The `contact` prop never changes after the page renders, so re-reading the
       // assignment is what keeps the dropdown from snapping back to a stale group.
       if (isReturnedActionError(assignment)) {
@@ -276,16 +252,6 @@ export function ContactPortalTab({
     }
   };
 
-  const resetVisibilityGroupForm = () => {
-    setEditingVisibilityGroupId(null);
-    setVisibilityGroupName('');
-    setVisibilityGroupDescription('');
-    setVisibilityGroupBoardIds([]);
-    setTicketScope('client');
-    setAssetScope('client');
-    setProjectScope('client');
-  };
-
   const handleVisibilityGroupSelect = async (selectedValue: string) => {
     const groupId = selectedValue === FULL_ACCESS_VALUE ? null : selectedValue;
     const previousValue = selectedVisibilityGroupId;
@@ -301,142 +267,14 @@ export function ContactPortalTab({
       }
       toast({
         title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }),
-        description: t('portal.visibilityGroups.assignmentUpdated', { defaultValue: 'Contact visibility assignment updated' })
+        description: t('portal.visibilityGroups.assignmentUpdated', { defaultValue: 'Contact group updated' })
       });
     } catch (error) {
       setSelectedVisibilityGroupId(previousValue);
-      console.error('Error assigning visibility group:', error);
+      console.error('Error assigning contact group:', error);
       toast({
         title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
-        description: t('portal.visibilityGroups.assignFailed', { defaultValue: 'Failed to assign visibility group' }),
-        variant: 'destructive'
-      });
-    } finally {
-      setIsUpdating(false);
-    }
-  };
-
-  const handleToggleGroupBoard = (boardId: string) => {
-    setVisibilityGroupBoardIds((current) =>
-      current.includes(boardId)
-        ? current.filter((value) => value !== boardId)
-        : [...current, boardId]
-    );
-  };
-
-  const handleSaveVisibilityGroup = async () => {
-    const trimmedName = visibilityGroupName.trim();
-    if (!trimmedName) {
-      toast({
-        title: t('contactPortalTab.toast.validationErrorTitle', { defaultValue: 'Validation Error' }),
-        description: t('portal.visibilityGroups.nameRequired', { defaultValue: 'Visibility group name is required' }),
-        variant: 'destructive'
-      });
-      return;
-    }
-
-    setIsUpdating(true);
-    try {
-      if (editingVisibilityGroupId) {
-        const result = await updateClientPortalVisibilityGroupForContact(contact.contact_name_id, editingVisibilityGroupId, {
-          name: trimmedName,
-          description: visibilityGroupDescription.trim() || null,
-          boardIds: visibilityGroupBoardIds,
-          ticketScope,
-          assetScope,
-          projectScope
-        });
-        if (isReturnedActionError(result)) {
-          showReturnedActionError(result);
-          return;
-        }
-        toast({ title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }), description: t('portal.visibilityGroups.updated', { defaultValue: 'Visibility group updated' }) });
-      } else {
-        const result = await createClientPortalVisibilityGroupForContact(contact.contact_name_id, {
-          name: trimmedName,
-          description: visibilityGroupDescription.trim() || null,
-          boardIds: visibilityGroupBoardIds,
-          ticketScope,
-          assetScope,
-          projectScope
-        });
-        if (isReturnedActionError(result)) {
-          showReturnedActionError(result);
-          return;
-        }
-        toast({ title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }), description: t('portal.visibilityGroups.created', { defaultValue: 'Visibility group created' }) });
-      }
-
-      resetVisibilityGroupForm();
-      const updatedGroups = await getClientPortalVisibilityGroupsForContact(contact.contact_name_id);
-      if (isReturnedActionError(updatedGroups)) {
-        showReturnedActionError(updatedGroups);
-      } else {
-        setVisibilityGroups(updatedGroups || []);
-      }
-    } catch (error) {
-      console.error('Failed to save visibility group:', error);
-      toast({
-        title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
-        description: t('portal.visibilityGroups.saveFailed', { defaultValue: 'Failed to save visibility group' }),
-        variant: 'destructive'
-      });
-    } finally {
-      setIsUpdating(false);
-    }
-  };
-
-  const handleEditVisibilityGroup = async (groupId: string) => {
-    try {
-      const group = await getClientPortalVisibilityGroupById(contact.contact_name_id, groupId);
-      if (isReturnedActionError(group)) {
-        showReturnedActionError(group);
-        return;
-      }
-      setEditingVisibilityGroupId(group.group_id);
-      setVisibilityGroupName(group.name);
-      setVisibilityGroupDescription(group.description || '');
-      setVisibilityGroupBoardIds(group.board_ids || []);
-      setTicketScope(group.ticket_scope);
-      setAssetScope(group.asset_scope ?? 'client');
-      setProjectScope(group.project_scope ?? 'client');
-    } catch (error) {
-      console.error('Failed to load visibility group:', error);
-      toast({
-        title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
-        description: t('portal.visibilityGroups.loadFailed', { defaultValue: 'Failed to load visibility group for editing' }),
-        variant: 'destructive'
-      });
-    }
-  };
-
-  const handleDeleteVisibilityGroup = async (groupId: string) => {
-    if (!confirm(t('portal.visibilityGroups.deleteConfirm', { defaultValue: 'Delete this visibility group?' }))) {
-      return;
-    }
-
-    setIsUpdating(true);
-    try {
-      const result = await deleteClientPortalVisibilityGroupForContact(contact.contact_name_id, groupId);
-      if (isReturnedActionError(result)) {
-        showReturnedActionError(result);
-        return;
-      }
-      if (selectedVisibilityGroupId === groupId) {
-        setSelectedVisibilityGroupId(null);
-      }
-      const updatedGroups = await getClientPortalVisibilityGroupsForContact(contact.contact_name_id);
-      if (isReturnedActionError(updatedGroups)) {
-        showReturnedActionError(updatedGroups);
-      } else {
-        setVisibilityGroups(updatedGroups || []);
-      }
-      toast({ title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }), description: t('portal.visibilityGroups.deleted', { defaultValue: 'Visibility group deleted' }) });
-    } catch (error) {
-      console.error('Failed to delete visibility group:', error);
-      toast({
-        title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
-        description: t('portal.visibilityGroups.deleteFailed', { defaultValue: 'Failed to delete visibility group' }),
+        description: t('portal.visibilityGroups.assignFailed', { defaultValue: 'Failed to assign contact group' }),
         variant: 'destructive'
       });
     } finally {
@@ -601,9 +439,9 @@ export function ContactPortalTab({
   const selectedGroup = visibilityGroups.find((group) => group.group_id === selectedVisibilityGroupId);
   // The reports-to tree drives tickets, devices and projects alike.
   const selectedGroupIsContactScoped =
-    selectedGroup?.ticket_scope === 'contact' ||
-    selectedGroup?.asset_scope === 'contact' ||
-    selectedGroup?.project_scope === 'contact';
+    selectedGroup !== undefined &&
+    selectedGroup.limits_portal_visibility !== false &&
+    [selectedGroup.ticket_scope, selectedGroup.asset_scope, selectedGroup.project_scope].includes('contact');
 
   useEffect(() => {
     let cancelled = false;
@@ -625,10 +463,12 @@ export function ContactPortalTab({
   }, [selectedGroupIsContactScoped, contact.client_id, contact.contact_name_id, contact.manager_contact_id]);
 
   const visibilityGroupSelectOptions = [
-    { value: FULL_ACCESS_VALUE, label: t('portal.visibilityGroups.fullAccess', { defaultValue: 'Full access' }) },
+    { value: FULL_ACCESS_VALUE, label: t('portal.visibilityGroups.fullAccess', { defaultValue: 'No group (full portal access)' }) },
     ...visibilityGroups.map((group) => ({
       value: group.group_id,
-      label: `${group.name} (${t('contactPortalTab.boardCount', { defaultValue: '{{count}} boards', count: group.board_count })})`
+      label: `${group.name} (${group.limits_portal_visibility === false
+        ? t('portal.visibilityGroups.notLimited', { defaultValue: 'not limited' })
+        : t('contactPortalTab.boardCount', { defaultValue: '{{count}} boards', count: group.board_count })})`
     }))
   ];
 
@@ -1054,7 +894,7 @@ export function ContactPortalTab({
           <div className="border-t pt-6">
             <div className="space-y-4">
               <div>
-                <Label className="text-sm font-medium">{t('portal.visibilityGroups.assignmentLabel', { defaultValue: 'Ticket visibility group' })}</Label>
+                <Label className="text-sm font-medium">{t('portal.visibilityGroups.assignmentLabel', { defaultValue: 'Contact group' })}</Label>
                 <p className="text-sm text-muted-foreground">
                   {t('portal.visibilityGroups.assignmentHelp')}
                 </p>
@@ -1065,7 +905,7 @@ export function ContactPortalTab({
                 onValueChange={handleVisibilityGroupSelect}
                 disabled={!currentUserPermissions.canUpdateRoles || isUpdating}
                 options={visibilityGroupSelectOptions}
-                placeholder={t('portal.visibilityGroups.assignmentPlaceholder', { defaultValue: 'Select visibility assignment' })}
+                placeholder={t('portal.visibilityGroups.assignmentPlaceholder', { defaultValue: 'Select a contact group' })}
               />
               {selectedGroupIsContactScoped && !isPortalAdmin && reportCount > 0 && (
                 <p className="text-sm text-muted-foreground" id="visibility-group-report-count">
@@ -1076,178 +916,13 @@ export function ContactPortalTab({
                 </p>
               )}
 
-              <div>
-                <Label className="text-sm font-medium">{t('portal.visibilityGroups.manageLabel', { defaultValue: 'Visibility groups for client' })}</Label>
-                <p className="text-sm text-muted-foreground">
-                  {t('portal.visibilityGroups.manageHelp', { defaultValue: 'Create or edit groups of boards and use them for contact assignments.' })}
-                </p>
-              </div>
-
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  <Label htmlFor="visibility-group-name">{t('portal.visibilityGroups.nameLabel', { defaultValue: 'Group name' })}</Label>
-                  <Input
-                    id="visibility-group-name"
-                    value={visibilityGroupName}
-                    onChange={(event) => setVisibilityGroupName(event.target.value)}
-                    placeholder={t('portal.visibilityGroups.nameLabel', { defaultValue: 'Group name' })}
-                    disabled={isUpdating}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="visibility-group-description">{t('portal.visibilityGroups.descriptionLabel', { defaultValue: 'Description' })}</Label>
-                  <TextArea
-                    id="visibility-group-description"
-                    value={visibilityGroupDescription}
-                    onChange={(event) => setVisibilityGroupDescription(event.target.value)}
-                    placeholder={t('portal.visibilityGroups.descriptionPlaceholder', { defaultValue: 'Optional description' })}
-                    rows={3}
-                    disabled={isUpdating}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>{t('portal.visibilityGroups.boardsLabel', { defaultValue: 'Boards' })}</Label>
-                  {visibilityBoards.length > 0 ? (
-                    <div className="space-y-2 rounded-lg border p-3 max-h-56 overflow-y-auto">
-                      {visibilityBoards.map((board) => {
-                        if (!board.board_id) {
-                          return null;
-                        }
-
-                        const checked = visibilityGroupBoardIds.includes(board.board_id);
-                        return (
-                          <label
-                            key={board.board_id}
-                            className="flex items-center space-x-2 text-sm"
-                          >
-                            <Checkbox
-                              id={`visibility-group-board-${board.board_id}`}
-                              checked={checked}
-                              onChange={() => handleToggleGroupBoard(board.board_id!)}
-                              disabled={isUpdating}
-                            />
-                            <span>{board.board_name}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">{t('portal.visibilityGroups.noBoards', { defaultValue: 'No boards available' })}</p>
-                  )}
-                </div>
-
-                <RadioGroup
-                  id="contact-visibility-ticket-scope"
-                  name="contact-visibility-ticket-scope"
-                  label={t('portal.visibilityGroups.scopeLabel')}
-                  value={ticketScope}
-                  onChange={(value) => setTicketScope(value as 'client' | 'contact')}
-                  disabled={isUpdating}
-                  orientation="vertical"
-                  options={[
-                    { value: 'client', label: t('portal.visibilityGroups.scopeClient'), description: t('portal.visibilityGroups.scopeClientDescription') },
-                    { value: 'contact', label: t('portal.visibilityGroups.scopeContact'), description: t('portal.visibilityGroups.scopeContactDescription') },
-                  ]}
-                />
-                <RadioGroup
-                  id="contact-visibility-asset-scope"
-                  name="contact-visibility-asset-scope"
-                  label={t('portal.visibilityGroups.assetScopeLabel')}
-                  value={assetScope}
-                  onChange={(value) => setAssetScope(value as 'client' | 'contact')}
-                  disabled={isUpdating}
-                  orientation="vertical"
-                  options={[
-                    { value: 'client', label: t('portal.visibilityGroups.assetScopeClient'), description: t('portal.visibilityGroups.assetScopeClientDescription') },
-                    { value: 'contact', label: t('portal.visibilityGroups.assetScopeContact'), description: t('portal.visibilityGroups.assetScopeContactDescription') },
-                  ]}
-                />
-                <RadioGroup
-                  id="contact-visibility-project-scope"
-                  name="contact-visibility-project-scope"
-                  label={t('portal.visibilityGroups.projectScopeLabel')}
-                  value={projectScope}
-                  onChange={(value) => setProjectScope(value as 'client' | 'contact')}
-                  disabled={isUpdating}
-                  orientation="vertical"
-                  options={[
-                    { value: 'client', label: t('portal.visibilityGroups.projectScopeClient'), description: t('portal.visibilityGroups.projectScopeClientDescription') },
-                    { value: 'contact', label: t('portal.visibilityGroups.projectScopeContact'), description: t('portal.visibilityGroups.projectScopeContactDescription') },
-                  ]}
-                />
-                <div className="flex items-end justify-end gap-2">
-                  {editingVisibilityGroupId && (
-                    <Button
-                      id="visibility-group-cancel-button"
-                      variant="outline"
-                      size="sm"
-                      onClick={resetVisibilityGroupForm}
-                      disabled={isUpdating}
-                    >
-                      {t('contactPortalTab.actions.cancel', { defaultValue: 'Cancel' })}
-                    </Button>
-                  )}
-                  <Button
-                    id="visibility-group-save-button"
-                    size="sm"
-                    onClick={handleSaveVisibilityGroup}
-                    disabled={isUpdating || !visibilityGroupName.trim()}
-                  >
-                    {editingVisibilityGroupId
-                      ? t('portal.visibilityGroups.updateGroup', { defaultValue: 'Update group' })
-                      : t('portal.visibilityGroups.createGroup', { defaultValue: 'Create group' })}
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              {visibilityGroups.length > 0 ? (
-                visibilityGroups.map((group) => (
-                  <div key={group.group_id} className="rounded-lg border p-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <p className="text-sm font-medium">{group.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {t('portal.visibilityGroups.scopeSummary', {
-                            defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}}',
-                            tickets: t(group.ticket_scope === 'contact' ? 'portal.visibilityGroups.scopeSummaryOwn' : 'portal.visibilityGroups.scopeSummaryAll'),
-                            devices: t(group.asset_scope === 'contact' ? 'portal.visibilityGroups.scopeSummaryOwn' : 'portal.visibilityGroups.scopeSummaryAll'),
-                            projects: t(group.project_scope === 'contact' ? 'portal.visibilityGroups.scopeSummaryOwn' : 'portal.visibilityGroups.scopeSummaryAll'),
-                          })} · {t('contactPortalTab.boardCount', { defaultValue: '{{count}} boards', count: group.board_count })}
-                        </p>
-                        {group.description ? (
-                          <p className="text-xs text-muted-foreground">{group.description}</p>
-                        ) : null}
-                      </div>
-                      <div className="flex gap-2">
-                        <Button
-                          id={`visibility-group-edit-${group.group_id}`}
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleEditVisibilityGroup(group.group_id)}
-                          disabled={isUpdating}
-                        >
-                          {t('contactPortalTab.actions.edit', { defaultValue: 'Edit' })}
-                        </Button>
-                        <Button
-                          id={`visibility-group-delete-${group.group_id}`}
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDeleteVisibilityGroup(group.group_id)}
-                          disabled={isUpdating}
-                          className="text-red-600"
-                        >
-                          {t('contactPortalTab.actions.delete', { defaultValue: 'Delete' })}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-sm text-muted-foreground">{t('portal.visibilityGroups.empty', { defaultValue: 'No visibility groups yet' })}</p>
-              )}
+              <Link
+                id="contact-portal-manage-groups-link"
+                href={`/msp/clients/${contact.client_id}?tab=contact-groups`}
+                className="inline-block text-sm text-primary-600 hover:underline"
+              >
+                {t('portal.visibilityGroups.manageLink', { defaultValue: 'Manage this client’s contact groups' })}
+              </Link>
             </div>
           </div>
 

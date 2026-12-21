@@ -739,7 +739,7 @@
         },
         "clientPortalVisible": {
           "label": "Im Kundenportal sichtbar",
-          "help": "Wenn deaktiviert, sind dieses Board und seine Tickets für alle Kundenportal-Benutzer ausgeblendet, unabhängig von Sichtbarkeitsgruppen."
+          "help": "Wenn deaktiviert, sind dieses Board und seine Tickets für alle Kundenportal-Benutzer ausgeblendet, unabhängig von Kontaktgruppen."
         },
         "defaultBoard": {
           "label": "Standard-Board für Tickets aus dem Kundenportal",

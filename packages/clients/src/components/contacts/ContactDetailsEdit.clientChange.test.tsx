@@ -18,7 +18,7 @@ import ContactDetailsEdit from './ContactDetailsEdit';
 
 const hoisted = vi.hoisted(() => ({
   updateContact: vi.fn(),
-  getContactLocationCount: vi.fn(),
+  getContactClientChangeImpact: vi.fn(),
   getClientLocations: vi.fn(),
 }));
 
@@ -40,7 +40,7 @@ vi.mock('../../actions/clientLocationActions', () => ({
 }));
 vi.mock('@alga-psa/clients/actions', () => ({
   updateContact: hoisted.updateContact,
-  getContactLocationCount: hoisted.getContactLocationCount,
+  getContactClientChangeImpact: hoisted.getContactClientChangeImpact,
   listInboundTicketDestinationOptions: vi.fn().mockResolvedValue([]),
   getAllCountries: vi.fn().mockResolvedValue([]),
   getTenantDefaultCountry: vi.fn().mockResolvedValue(null),
@@ -103,7 +103,7 @@ describe('ContactDetailsEdit client change', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.updateContact.mockImplementation(async (input: any) => input);
-    hoisted.getContactLocationCount.mockResolvedValue(0);
+    hoisted.getContactClientChangeImpact.mockResolvedValue({ locationCount: 0, group: null });
     hoisted.getClientLocations.mockResolvedValue([
       { location_id: 'loc-warehouse', location_name: 'Warehouse', is_active: true, is_default: false },
       { location_id: 'loc-hq', location_name: 'Head office', is_active: true, is_default: true },
@@ -169,8 +169,6 @@ describe('ContactDetailsEdit client change', () => {
     await pickLife();
 
     expect(await screen.findByText(/This removes 2 location link\(s\)\./)).toBeInTheDocument();
-    // The count comes from what is on screen, so the server is not asked.
-    expect(hoisted.getContactLocationCount).not.toHaveBeenCalled();
 
     fireEvent.click(document.querySelector('#contact-edit-location-links-confirm-close') as HTMLElement);
 
@@ -211,12 +209,12 @@ describe('ContactDetailsEdit client change', () => {
       expect(document.querySelector('#contact-edit-client-picker-trigger')).toHaveTextContent('Life Landscaping')
     );
     // Nothing is loaded locally, so the stored count decides — and it is zero.
-    expect(hoisted.getContactLocationCount).toHaveBeenCalledWith('contact-1');
+    expect(hoisted.getContactClientChangeImpact).toHaveBeenCalledWith('contact-1');
     expect(screen.queryByText(/This removes/)).toBeNull();
   });
 
   it('confirms with the stored count when the contact was opened without its links', async () => {
-    hoisted.getContactLocationCount.mockResolvedValue(3);
+    hoisted.getContactClientChangeImpact.mockResolvedValue({ locationCount: 3, group: null });
 
     renderEdit();
 
@@ -225,8 +223,29 @@ describe('ContactDetailsEdit client change', () => {
     expect(await screen.findByText(/This removes 3 location link\(s\)\./)).toBeInTheDocument();
   });
 
+  it('names the contact group the move removes, and saves the new client once confirmed', async () => {
+    hoisted.getContactClientChangeImpact.mockResolvedValue({
+      locationCount: 0,
+      group: { group_id: 'group-1', name: 'Approvers', limits_portal_visibility: false },
+    });
+
+    renderEdit();
+    await pickLife();
+
+    expect(await screen.findByText(/This removes the contact from the group “Approvers”/)).toBeInTheDocument();
+    expect(screen.queryByText(/location link/)).toBeNull();
+    expect(hoisted.updateContact).not.toHaveBeenCalled();
+
+    fireEvent.click(document.querySelector('#contact-edit-location-links-confirm-confirm') as HTMLElement);
+    await waitFor(() =>
+      expect(document.querySelector('#contact-edit-client-picker-trigger')).toHaveTextContent('Life Landscaping')
+    );
+    fireEvent.click(document.querySelector('#contact-edit-save-button') as HTMLElement);
+    await waitFor(() => expect(hoisted.updateContact).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'life-id' })));
+  });
+
   it('does not re-ask on a second client change once the links are already dropped', async () => {
-    hoisted.getContactLocationCount.mockResolvedValue(3);
+    hoisted.getContactClientChangeImpact.mockResolvedValue({ locationCount: 3, group: null });
 
     renderEdit();
 

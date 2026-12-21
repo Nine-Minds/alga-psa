@@ -45,6 +45,7 @@ import { searchClientsForPicker } from '../../../../../packages/clients/src/acti
 import { getContactByContactNameId, getContactByEmail, getContactsEligibleForInvitation }
   from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
 
+import * as contactGroups from '../../../../../packages/clients/src/actions/contactGroupActions';
 import * as ticketLookups from '../../../../../packages/tickets/src/actions/clientLookupActions';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
@@ -175,6 +176,28 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       asUser(restrictedId);
       expect(await getClientById(clients.c)).toBeNull();
       expect((await getClientById(clients.a))?.client_id).toBe(clients.a);
+    }, HOOK_TIMEOUT);
+
+    it('manages contact groups of an in-scope client only; another client\'s group reads as not found', async () => {
+      const groupC = uuidv4();
+      await db('client_portal_visibility_groups').insert({ tenant, group_id: groupC, client_id: clients.c, name: 'Out of scope' });
+      const notFound = { messageKey: 'msp/contacts:errors.contact.groupNotFound' };
+      const noClient = { messageKey: 'msp/contacts:errors.contact.clientInvalid' };
+
+      asUser(restrictedId);
+      expect(await contactGroups.listClientContactGroups(clients.a)).toEqual({ groups: [], canManage: true });
+      expect(await contactGroups.listClientContactGroups(clients.c)).toMatchObject(noClient);
+      expect(await contactGroups.getClientContactGroupOptions(clients.c)).toMatchObject(noClient);
+      expect(await contactGroups.createClientContactGroup(clients.c, { name: 'Mine' })).toMatchObject(noClient);
+      expect(await contactGroups.updateClientContactGroup(groupC, { name: 'Renamed' })).toMatchObject(notFound);
+      expect(await contactGroups.getContactGroupDeleteImpact(groupC)).toMatchObject(notFound);
+      expect(await contactGroups.deleteClientContactGroup(groupC, { confirmed: true })).toMatchObject(notFound);
+      expect(await contactGroups.addContactToGroup(groupC, contacts.c1)).toMatchObject(notFound);
+      expect(await contactGroups.removeContactFromGroup(groupC, contacts.c1)).toMatchObject(notFound);
+
+      expect(await db('client_portal_visibility_groups').where({ tenant, client_id: clients.c }).select('name')).toEqual([{ name: 'Out of scope' }]);
+      asUser(unrestrictedId);
+      expect(await contactGroups.listClientContactGroups(clients.c)).toMatchObject({ groups: [{ group_id: groupC }] });
     }, HOOK_TIMEOUT);
 
     it('picker returns only the two clients, including the lookup-by-id path', async () => {

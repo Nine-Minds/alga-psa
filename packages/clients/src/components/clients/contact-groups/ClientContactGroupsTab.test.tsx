@@ -1,0 +1,267 @@
+/**
+ * @vitest-environment jsdom
+ */
+import '@testing-library/jest-dom/vitest';
+import React from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import locale from '../../../../../../server/public/locales/en/msp/clients.json';
+
+const actions = vi.hoisted(() => ({
+  listClientContactGroups: vi.fn(),
+  getClientContactGroupOptions: vi.fn(),
+  createClientContactGroup: vi.fn(),
+  updateClientContactGroup: vi.fn(),
+  getContactGroupDeleteImpact: vi.fn(),
+  deleteClientContactGroup: vi.fn(),
+  addContactToGroup: vi.fn(),
+  removeContactFromGroup: vi.fn(),
+}));
+vi.mock('../../../actions/contactGroupActions', () => actions);
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('react-hot-toast', () => ({ default: toast }));
+
+// The real English strings, so a missing key shows up as a raw key.
+vi.mock('@alga-psa/ui/lib/i18n/client', () => {
+  const t = (key: string, options: Record<string, unknown> = {}) => {
+    const lookup = (path: string) => path.split('.').reduce<any>((node, part) => node?.[part], locale);
+    const text = lookup(key) ?? lookup(`${key}_${options.count === 1 ? 'one' : 'other'}`) ?? key;
+    return String(text).replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options[name] ?? ''));
+  };
+  return { useTranslation: () => ({ t }) };
+});
+
+// The searchable dropdown has its own tests; a native select keeps the choice explicit here.
+vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
+  default: ({ id, label, options, value, onChange }: any) => (
+    <select id={id} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="" />
+      {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
+}));
+
+import ClientContactGroupsTab from './ClientContactGroupsTab';
+
+const named = {
+  group_id: 'g-named', name: 'Approvers', description: 'Sign off purchases', limits_portal_visibility: false,
+  ticket_scope: 'client', asset_scope: 'client', project_scope: 'client', boards: [],
+  members: [{ contact_name_id: 'c-dorothy', full_name: 'Dorothy Gale', email: 'dorothy@oz.test', is_inactive: false }],
+};
+const limited = {
+  group_id: 'g-limited', name: 'Night shift', description: null, limits_portal_visibility: true,
+  ticket_scope: 'contact', asset_scope: 'client', project_scope: 'client',
+  boards: [{ board_id: 'b-support', board_name: 'Support' }, { board_id: 'b-retired', board_name: 'Retired' }],
+  members: [{ contact_name_id: 'c-tin', full_name: 'Tin Man', email: null, is_inactive: false }],
+};
+const contact = (id: string, full_name: string, group_id: string | null) =>
+  ({ contact_name_id: id, full_name, email: null, is_inactive: false, group_id });
+
+const byId = (id: string) => document.getElementById(id) as HTMLElement | null;
+const click = (id: string) => fireEvent.click(byId(id)!);
+const NO_TICKETS = 'Members of this group will see no tickets in the client portal.';
+
+async function renderTab() {
+  render(<ClientContactGroupsTab clientId="client-1" />);
+  await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  actions.listClientContactGroups.mockResolvedValue({ canManage: true, groups: [named, limited] });
+  actions.getClientContactGroupOptions.mockResolvedValue({
+    boards: [{ board_id: 'b-support', board_name: 'Support' }, { board_id: 'b-hr', board_name: 'HR' }],
+    contacts: [contact('c-dorothy', 'Dorothy Gale', 'g-named'), contact('c-tin', 'Tin Man', 'g-limited'), contact('c-toto', 'Toto', null)],
+  });
+  actions.createClientContactGroup.mockResolvedValue({ group_id: 'g-new' });
+  actions.updateClientContactGroup.mockResolvedValue({ group_id: 'g-limited' });
+  actions.deleteClientContactGroup.mockResolvedValue({ ok: true });
+  actions.addContactToGroup.mockResolvedValue({ ok: true });
+  actions.removeContactFromGroup.mockResolvedValue({ ok: true });
+});
+afterEach(cleanup);
+
+describe('ClientContactGroupsTab', () => {
+  it('lists groups with members and says whether each limits the portal', async () => {
+    await renderTab();
+
+    expect(screen.getByText('Approvers')).toBeInTheDocument();
+    expect(screen.getByText('1 member · Portal visibility: not limited')).toBeInTheDocument();
+    expect(screen.getByText('1 member · Portal visibility: limited to 2 boards')).toBeInTheDocument();
+    // Scopes mean something only for the limiting group.
+    expect(screen.getAllByText(/Tickets: Own · Devices: All · Projects: All · Support, Retired/)).toHaveLength(1);
+    expect(screen.queryByText(/Dorothy Gale/)).toBeNull();
+    click('client-contact-groups-members-toggle-g-named');
+    expect(screen.getByText('Dorothy Gale')).toBeInTheDocument();
+  });
+
+  it('reads naturally for an MSP that does not use the client portal', async () => {
+    actions.listClientContactGroups.mockResolvedValue({ canManage: true, groups: [] });
+    await renderTab();
+
+    expect(byId('client-contact-groups')!.textContent).toContain('No contact groups yet');
+    expect(byId('client-contact-groups')!.textContent).not.toMatch(/portal/i);
+
+    click('client-contact-groups-create-button');
+    const dialog = screen.getByRole('dialog');
+    byId('client-contact-groups-portal-section')!.remove();
+    expect(dialog.textContent).not.toMatch(/portal/i);
+  });
+
+  it('creates a group that does not limit the portal unless asked', async () => {
+    await renderTab();
+    click('client-contact-groups-create-button');
+
+    expect(screen.getByRole('switch', { name: 'Limit what members see in the client portal' })).not.toBeChecked();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(byId('client-contact-groups-form-save-button')).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: ' Purchasing ' } });
+    click('client-contact-groups-form-save-button');
+
+    await waitFor(() => expect(actions.createClientContactGroup).toHaveBeenCalledWith('client-1', {
+      name: 'Purchasing', description: null, limitsPortalVisibility: false,
+    }));
+    await waitFor(() => expect(actions.listClientContactGroups).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('switching the limit on shows boards and scopes, and warns until a board is selected', async () => {
+    await renderTab();
+    click('client-contact-groups-create-button');
+    click('client-contact-groups-limit-portal-switch');
+
+    expect(screen.getAllByRole('radio')).toHaveLength(6);
+    expect(screen.getByText(NO_TICKETS)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('HR'));
+    expect(screen.queryByText(NO_TICKETS)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'HR only' } });
+    click('client-contact-groups-form-save-button');
+    await waitFor(() => expect(actions.createClientContactGroup).toHaveBeenCalledWith('client-1', {
+      name: 'HR only', description: null, limitsPortalVisibility: true, boardIds: ['b-hr'],
+      ticketScope: 'client', assetScope: 'client', projectScope: 'client',
+    }));
+  });
+
+  it('edits a limiting group: keeps its inactive board, and says switching off widens access', async () => {
+    await renderTab();
+    click('client-contact-groups-edit-g-limited');
+
+    expect(screen.getByLabelText('Retired')).toBeChecked();
+    expect(screen.getByLabelText('HR')).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText('Retired'));
+    fireEvent.click(screen.getByLabelText('Support'));
+    expect(screen.getByText(new RegExp(`${NO_TICKETS} This affects 1 member\\.`))).toBeInTheDocument();
+
+    click('client-contact-groups-limit-portal-switch');
+    expect(screen.getByText('1 member gets full access in the client portal when you save.')).toBeInTheDocument();
+    click('client-contact-groups-form-save-button');
+    await waitFor(() => expect(actions.updateClientContactGroup).toHaveBeenCalledWith('g-limited', {
+      name: 'Night shift', description: null, limitsPortalVisibility: false,
+    }));
+  });
+
+  it('keeps the form open with the server\'s reason when a save is refused', async () => {
+    actions.createClientContactGroup.mockResolvedValue({ actionError: 'A contact group with these details already exists for this client.' });
+    await renderTab();
+    click('client-contact-groups-create-button');
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Approvers' } });
+    click('client-contact-groups-form-save-button');
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('A contact group with these details already exists for this client.'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('adds a contact without a group straight away', async () => {
+    await renderTab();
+    click('client-contact-groups-members-toggle-g-named');
+    const select = screen.getByLabelText('Add a contact');
+    expect(within(select).queryByText('Dorothy Gale')).toBeNull();
+    fireEvent.change(select, { target: { value: 'c-toto' } });
+    click('client-contact-groups-add-member-button-g-named');
+
+    await waitFor(() => expect(actions.addContactToGroup).toHaveBeenCalledWith('g-named', 'c-toto', { confirmMove: false }));
+    await waitFor(() => expect(actions.listClientContactGroups).toHaveBeenCalledTimes(2));
+  });
+
+  it('names the current group and asks before moving a contact', async () => {
+    actions.addContactToGroup.mockResolvedValueOnce({
+      ok: false, code: 'ALREADY_IN_GROUP', currentGroup: { group_id: 'g-limited', name: 'Night shift', limits_portal_visibility: true },
+    });
+    await renderTab();
+    click('client-contact-groups-members-toggle-g-named');
+    fireEvent.change(screen.getByLabelText('Add a contact'), { target: { value: 'c-tin' } });
+    click('client-contact-groups-add-member-button-g-named');
+
+    expect(await screen.findByText(/Tin Man is already in the group “Night shift”/)).toHaveTextContent('This also changes what they see in the client portal.');
+    expect(actions.addContactToGroup).toHaveBeenCalledTimes(1);
+    click('client-contact-groups-move-dialog-confirm');
+    await waitFor(() => expect(actions.addContactToGroup).toHaveBeenLastCalledWith('g-named', 'c-tin', { confirmMove: true }));
+  });
+
+  it('removes a member at once, but asks first when that gives them full portal access', async () => {
+    await renderTab();
+    click('client-contact-groups-members-toggle-g-named');
+    click('client-contact-groups-remove-member-c-dorothy');
+    await waitFor(() => expect(actions.removeContactFromGroup).toHaveBeenCalledWith('g-named', 'c-dorothy'));
+    await waitFor(() => expect(actions.listClientContactGroups).toHaveBeenCalledTimes(2));
+
+    click('client-contact-groups-members-toggle-g-limited');
+    click('client-contact-groups-remove-member-c-tin');
+    expect(await screen.findByText(/Tin Man leaves this group and goes back to full access/)).toBeInTheDocument();
+    expect(actions.removeContactFromGroup).toHaveBeenCalledTimes(1);
+    click('client-contact-groups-remove-member-dialog-confirm');
+    await waitFor(() => expect(actions.removeContactFromGroup).toHaveBeenLastCalledWith('g-limited', 'c-tin'));
+  });
+
+  it('names what a delete touches before running it', async () => {
+    actions.getContactGroupDeleteImpact.mockResolvedValue({
+      limitsPortalVisibility: true,
+      members: [{ contact_name_id: 'c-tin', full_name: 'Tin Man', email: null }],
+      serviceRequests: [
+        { definition_id: 'd-1', name: 'New laptop', leftWithoutAudience: true },
+        { definition_id: 'd-2', name: 'Password reset', leftWithoutAudience: false },
+      ],
+    });
+    await renderTab();
+    click('client-contact-groups-delete-g-limited');
+
+    expect(await screen.findByText('Delete “Night shift”?')).toBeInTheDocument();
+    await waitFor(() => expect(byId('client-contact-groups-delete-members')).toHaveTextContent('Tin Man'));
+    expect(byId('client-contact-groups-delete-portal-note')).toHaveTextContent('full access in the client portal');
+    expect(byId('client-contact-groups-delete-forms')).toHaveTextContent('New laptop (no longer offered to anyone)Password reset');
+    expect(actions.deleteClientContactGroup).not.toHaveBeenCalled();
+
+    click('client-contact-groups-delete-dialog-confirm');
+    await waitFor(() => expect(actions.deleteClientContactGroup).toHaveBeenCalledWith('g-limited', { confirmed: true }));
+    await waitFor(() => expect(actions.listClientContactGroups).toHaveBeenCalledTimes(2));
+  });
+
+  it('does not mention the portal when deleting a group that never limited it', async () => {
+    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, members: named.members, serviceRequests: [] });
+    await renderTab();
+    click('client-contact-groups-delete-g-named');
+    await waitFor(() => expect(byId('client-contact-groups-delete-members')).toBeInTheDocument());
+    expect(byId('client-contact-groups-delete-portal-note')).toBeNull();
+  });
+
+  it('shows groups and members but no controls without permission to update contacts', async () => {
+    actions.listClientContactGroups.mockResolvedValue({ canManage: false, groups: [named] });
+    await renderTab();
+    click('client-contact-groups-members-toggle-g-named');
+
+    expect(screen.getByText('Dorothy Gale')).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((button) => button.id)).toEqual(['client-contact-groups-members-toggle-g-named']);
+    expect(screen.queryByLabelText('Add a contact')).toBeNull();
+    expect(actions.getClientContactGroupOptions).not.toHaveBeenCalled();
+  });
+
+  it('shows the reason when the client cannot be read', async () => {
+    actions.listClientContactGroups.mockResolvedValue({ actionError: 'The selected client is no longer valid' });
+    await renderTab();
+    expect(screen.getByText('The selected client is no longer valid')).toBeInTheDocument();
+    expect(byId('client-contact-groups-create-button')).toBeNull();
+  });
+});

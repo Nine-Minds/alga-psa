@@ -29,12 +29,15 @@ describe('client portal visibility group locale coverage', () => {
     const visibilityGroups = locale?.clientSettings?.visibilityGroups;
 
     expect(visibilityGroups).toMatchObject({
-      title: 'Visibility Groups',
+      title: 'Contact groups',
       description: expect.any(String),
       loadError: expect.any(String),
       empty: expect.any(String),
       deleteDialogTitle: expect.any(String),
-      deleteAssignedError: expect.any(String),
+      deleteMembers: expect.any(String),
+      limitPortalLabel: 'Limit what members see in the client portal',
+      noBoardsWarning: expect.any(String),
+      portalVisibilityNotLimited: expect.any(String),
       deleteMissingError: expect.any(String),
       assignmentsTitle: expect.any(String),
       assignmentsDescription: expect.any(String),
@@ -55,9 +58,9 @@ describe('client portal visibility group locale coverage', () => {
 
 
 it('has matching MSP scope keys in every locale', () => {
-  const keys = ['scopeLabel', 'scopeClient', 'scopeContact', 'scopeClientDescription', 'scopeContactDescription', 'assignmentHelp'];
+  const keys = ['scopeLabel', 'scopeClient', 'scopeContact', 'scopeClientDescription', 'scopeContactDescription'];
   for (const locale of ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'xx', 'yy']) {
-    const data = JSON.parse(fs.readFileSync(path.join(localeRoot, locale, 'msp/contacts.json'), 'utf8'));
-    for (const key of keys) expect(data.portal.visibilityGroups[key], `${locale}: ${key}`).toEqual(expect.any(String));
+    const data = JSON.parse(fs.readFileSync(path.join(localeRoot, locale, 'msp/clients.json'), 'utf8'));
+    for (const key of keys) expect(data.clientDetails.contactGroups[key], `${locale}: ${key}`).toEqual(expect.any(String));
   }
 });

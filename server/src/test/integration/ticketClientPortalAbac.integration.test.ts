@@ -876,7 +876,7 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
   it('round-trips scope through both group action modules and preserves scope on legacy updates', async () => {
     optimizedPathMocks.hasPermission.mockResolvedValue(true);
     const portal = await import('@alga-psa/client-portal/actions/client-portal-actions/visibilityGroupActions');
-    const msp = await import('@alga-psa/clients/actions/contact-actions/contactActions');
+    const msp = await import('@alga-psa/clients/actions/contactGroupActions');
     const groupIds: string[] = [];
     optimizedPathMocks.tenant = fixture.tenantId;
     optimizedPathMocks.user = { ...clientA(), tenant: fixture.tenantId };
@@ -890,14 +890,19 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
         expect(await portal.getClientPortalVisibilityGroup(id)).toMatchObject({ ticket_scope: 'contact' });
         await portal.updateClientPortalVisibilityGroup(id, { name: 'Client scope', ticketScope: 'client', boardIds: [fixture.boardVisibleId] });
         expect(await portal.getClientPortalVisibilityGroup(id)).toMatchObject({ ticket_scope: 'client' });
-        const mspCreated = await msp.createClientPortalVisibilityGroupForContact(fixture.contactAId, { name: 'MSP scope', ticketScope: 'contact', boardIds: [fixture.boardVisibleId] });
+        optimizedPathMocks.user = { user_id: fixture.internalUserId, user_type: 'internal', tenant: fixture.tenantId };
+        const mspGroup = async () => {
+          const list = await msp.listClientContactGroups(fixture.clientAId) as { groups: Array<{ group_id: string }> };
+          return list.groups.find((group) => group.group_id === mspId);
+        };
+        const mspCreated = await msp.createClientContactGroup(fixture.clientAId, { name: 'MSP scope', limitsPortalVisibility: true, ticketScope: 'contact', boardIds: [fixture.boardVisibleId] });
         expect(mspCreated).toHaveProperty('group_id');
         const mspId = (mspCreated as { group_id: string }).group_id;
         groupIds.push(mspId);
-        await msp.updateClientPortalVisibilityGroupForContact(fixture.contactAId, mspId, { name: 'Legacy update', boardIds: [fixture.boardVisibleId] });
-        expect(await msp.getClientPortalVisibilityGroupById(fixture.contactAId, mspId)).toMatchObject({ ticket_scope: 'contact' });
-        await msp.updateClientPortalVisibilityGroupForContact(fixture.contactAId, mspId, { name: 'Changed scope', ticketScope: 'client', boardIds: [fixture.boardVisibleId] });
-        expect(await msp.getClientPortalVisibilityGroupById(fixture.contactAId, mspId)).toMatchObject({ ticket_scope: 'client' });
+        await msp.updateClientContactGroup(mspId, { name: 'Scope left alone', boardIds: [fixture.boardVisibleId] });
+        expect(await mspGroup()).toMatchObject({ ticket_scope: 'contact', limits_portal_visibility: true });
+        await msp.updateClientContactGroup(mspId, { name: 'Changed scope', ticketScope: 'client', boardIds: [fixture.boardVisibleId] });
+        expect(await mspGroup()).toMatchObject({ ticket_scope: 'client' });
       });
     } finally {
       await tenantRows('client_portal_visibility_group_boards', fixture.tenantId).whereIn('group_id', groupIds).del();
@@ -1095,6 +1100,27 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
     await db('contacts').where({ tenant: fixture.tenantId, contact_name_id: fixture.contactAId }).update({
       portal_visibility_group_id: fixture.groupVisibleId,
     });
+  });
+
+  it('a member of a group that does not limit the portal sees the same tickets as a contact with no group', async () => {
+    const namedGroupId = uuidv4();
+    const contactRow = () => db('contacts').where({ tenant: fixture.tenantId, contact_name_id: fixture.contactAId });
+    const listIds = async () => ((await createService().list({ page: 1, limit: 50 }, clientContext(fixture, clientA()))).data as any[])
+      .map((ticket) => ticket.ticket_id).sort();
+    await db('client_portal_visibility_groups').insert({
+      tenant: fixture.tenantId, group_id: namedGroupId, client_id: fixture.clientAId, name: 'Named only',
+      ticket_scope: 'contact', limits_portal_visibility: false,
+    });
+    try {
+      await contactRow().update({ portal_visibility_group_id: null });
+      const withoutGroup = await listIds();
+      expect(withoutGroup).toContain(fixture.ticketHiddenBoardId);
+      await contactRow().update({ portal_visibility_group_id: namedGroupId });
+      expect(await listIds()).toEqual(withoutGroup);
+    } finally {
+      await contactRow().update({ portal_visibility_group_id: fixture.groupVisibleId });
+      await db('client_portal_visibility_groups').where({ tenant: fixture.tenantId, group_id: namedGroupId }).del();
+    }
   });
 
   it('a client context with an unresolvable or mismatched client scope fails closed', async () => {

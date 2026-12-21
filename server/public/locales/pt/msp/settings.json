@@ -739,7 +739,7 @@
         },
         "clientPortalVisible": {
           "label": "Visível no portal do cliente",
-          "help": "Quando desativado, este quadro e seus tickets ficam ocultos para todos os usuários do portal do cliente, independentemente dos grupos de visibilidade."
+          "help": "Quando desativado, este quadro e seus tickets ficam ocultos para todos os usuários do portal do cliente, independentemente dos grupos de contatos."
         },
         "defaultBoard": {
           "label": "Quadro padrão para tickets do portal do cliente",

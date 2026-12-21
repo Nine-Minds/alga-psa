@@ -35,6 +35,7 @@ const RAIL_GROUP_BY_TAB: Record<string, string> = {
   assets: 'installBase',
   software: 'installBase',
   contacts: 'records',
+  'contact-groups': 'records',
   documents: 'records',
   notes: 'records',
   'additional-info': 'records',

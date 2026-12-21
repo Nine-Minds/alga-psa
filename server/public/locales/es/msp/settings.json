@@ -739,7 +739,7 @@
         },
         "clientPortalVisible": {
           "label": "Visible en el portal de clientes",
-          "help": "Si está desactivado, este tablero y sus tickets se ocultan a todos los usuarios del portal de clientes, independientemente de los grupos de visibilidad."
+          "help": "Si está desactivado, este tablero y sus tickets se ocultan a todos los usuarios del portal de clientes, independientemente de los grupos de contactos."
         },
         "defaultBoard": {
           "label": "Tablero predeterminado para tickets del portal del cliente",

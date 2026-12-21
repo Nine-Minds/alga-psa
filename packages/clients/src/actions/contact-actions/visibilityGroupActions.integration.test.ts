@@ -23,6 +23,10 @@ vi.mock('@alga-psa/auth', () => ({
   withOptionalAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'msp-user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: async () => true }),
+}));
+
 vi.mock('../../lib/authHelpers', () => ({
   hasPermissionAsync: (...args: any[]) => hasPermissionAsyncMock(...args),
   isMspUser: (user: any) => user?.user_type === 'internal',
@@ -214,43 +218,4 @@ describe('contactActions visibility group integration', () => {
     expect(updatedVisibility.visibleBoardIds).toEqual(['board-2']);
     expect(updatedVisibility.effectiveTicketScope).toBe('contact');
   }, 15_000);
-
-  it('T001: MSP board loading returns active tenant boards without requiring board client ownership', async () => {
-    const boardsSelectMock = vi.fn().mockResolvedValue([
-      { board_id: 'board-1', board_name: 'General Support' },
-      { board_id: 'board-2', board_name: 'Projects' },
-    ]);
-    const boardsAndWhereMock = vi.fn(() => ({ select: boardsSelectMock }));
-
-    withTransactionMock.mockImplementation(async (_db: any, callback: (innerTrx: any) => Promise<unknown>) =>
-      callback(
-        ((table: string) => {
-          if (table === 'contacts') {
-            return {
-              where: () => ({
-                first: async () => ({ contact_name_id: 'contact-1', client_id: 'client-a' }),
-              }),
-            };
-          }
-
-          if (table === 'boards') {
-            return {
-              andWhere: boardsAndWhereMock,
-            };
-          }
-
-          throw new Error(`Unexpected table: ${table}`);
-        }) as any
-      )
-    );
-
-    const { getClientPortalVisibilityBoardsByClient } = await import('./contactActions');
-    const boards = await getClientPortalVisibilityBoardsByClient('contact-1');
-
-    expect(boardsAndWhereMock).toHaveBeenCalledWith('is_inactive', false);
-    expect(boards).toEqual([
-      { board_id: 'board-1', board_name: 'General Support' },
-      { board_id: 'board-2', board_name: 'Projects' },
-    ]);
-  });
 });
