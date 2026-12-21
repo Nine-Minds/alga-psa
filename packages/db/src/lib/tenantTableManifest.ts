@@ -455,7 +455,8 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'algapay_refund_credit_origins', deletion: 'ordered', citus: 'distributed' },
   { table: 'algapay_adjustment_legs', deletion: 'ordered', citus: 'distributed' },
   { table: 'algapay_adjustment_components', deletion: 'ordered', citus: 'distributed' },
-  { table: 'algapay_adjustments', deletion: 'ordered', citus: 'distributed' },
+  // The source invoice and billing profile foreign keys bind client_id indirectly.
+  { table: 'algapay_adjustments', deletion: 'ordered', citus: 'distributed', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'algapay_reconciliation_discrepancies', deletion: 'ordered' },
   { table: 'algapay_disputes', deletion: 'ordered' },
   { table: 'algapay_payouts', deletion: 'ordered' },
