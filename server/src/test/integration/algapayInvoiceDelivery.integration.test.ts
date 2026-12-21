@@ -174,6 +174,7 @@ import {
   type AlgaPayServerConfig,
 } from '@alga-psa/billing/services/algapay';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { getAlgaPayPortalInvoiceContexts } from '@alga-psa/billing/services/algapay/payerAutopayService';
 import { sendInvoiceEmailAction } from '@alga-psa/billing/actions/invoiceJobActions';
 import { InvoiceEmailHandler, type InvoiceEmailJobData } from 'server/src/lib/jobs/handlers/invoiceEmailHandler';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
@@ -865,6 +866,86 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(testRuntime.sentEmails).toHaveLength(settledCount + 4);
     for (const receipt of testRuntime.sentEmails.slice(-2)) {
       expect(receipt.templateProcessor.html).not.toMatch(/Pay (?:invoice|now)/i);
+    }
+  });
+
+  it('S12 renders the verified remainder and hosted link for a published prepayment', async () => {
+    const tenant = await createTenant(db, 'S12 prepayment reminder');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    const { connectionId } = await connectTenant(tenant);
+    const invoice = await seedDraftInvoice(tenant, { totalAmount: 15_000, billingEmail: 'prepay@example.test' });
+    await db('invoices').where({ tenant, invoice_id: invoice.invoiceId }).update({ is_prepayment: true });
+    const delegation = await finalizeAndPublish(tenant, connectionId, invoice.invoiceId);
+    expect(delegation).toMatchObject({ state: 'open' });
+    const sendReminders = async () => {
+      await sendInvoiceEmailAction([invoice.invoiceId], undefined, undefined, { communicationKind: 'reminder', isResend: true });
+      await InvoiceEmailHandler.handle('s12-prepayment', buildJobData(tenant, userId, [invoice.invoiceId], {
+        communicationKind: 'reminder', isResend: true,
+      }));
+    };
+    expect((await recordExternalPayment(db, tenant, {
+      invoiceId: invoice.invoiceId, provider: 'check', amount: 5_000,
+    })).success).toBe(true);
+    await sendReminders();
+    expect(testRuntime.sentEmails).toHaveLength(0);
+
+    await makeEngine().dispatchOutbox(tenant, connectionId, { limit: 10 });
+    const refreshed = await db('algapay_invoice_delegations')
+      .where({ tenant, delegation_id: delegation.delegation_id }).first();
+    expect(Number(refreshed.effective_amount_minor)).toBe(10_000);
+    await sendReminders();
+    expect(testRuntime.sentEmails).toHaveLength(2);
+    for (const { templateProcessor } of testRuntime.sentEmails) {
+      expect(templateProcessor.html).toContain('$100.00');
+      expect(templateProcessor.html).not.toContain('$150.00');
+      expect(templateProcessor.html).toContain(refreshed.hosted_url);
+    }
+    expect((await recordExternalPayment(db, tenant, {
+      invoiceId: invoice.invoiceId, provider: 'check', amount: 10_000,
+    })).success).toBe(true);
+    await sendReminders();
+    expect(testRuntime.sentEmails).toHaveLength(2);
+  });
+
+  it.each([false, true])('S12 sends receipts for nondelegated cash-paid reminders with the flag enabled=%s', async (enabled) => {
+    const tenant = await createTenant(db, 'S12 legacy cash receipt');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    await connectTenant(tenant);
+    const invoice = await seedDraftInvoice(tenant, {
+      totalAmount: 15_000, billingEmail: 'cash-paid@example.test', algapayPreferences: { enabled: false },
+    });
+    await finalizeInvoiceWithKnex(invoice.invoiceId, db, tenant, null, { internalValidation: true });
+    expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoice.invoiceId })).toHaveLength(0);
+    const readPortalContext = () => getAlgaPayPortalInvoiceContexts({
+      knex: db, tenant, clientId: invoice.clientId, invoiceIds: [invoice.invoiceId], permittedProfileIds: null,
+    });
+    expect(await readPortalContext()).toMatchObject({ [invoice.invoiceId]: { delegated: false, canPay: true } });
+    expect((await recordExternalPayment(db, tenant, {
+      invoiceId: invoice.invoiceId, provider: 'check', amount: 15_000,
+    })).success).toBe(true);
+    expect(await readPortalContext()).toMatchObject({ [invoice.invoiceId]: { delegated: false, canPay: false } });
+    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, enabled);
+
+    const direct = await sendInvoiceEmailAction([invoice.invoiceId], undefined, undefined, { communicationKind: 'reminder' });
+    expect(direct).toMatchObject({ successCount: 1 });
+    await InvoiceEmailHandler.handle('s12-cash-paid-reminder', buildJobData(tenant, userId, [invoice.invoiceId], {
+      communicationKind: 'reminder',
+    }));
+    expect(testRuntime.sentEmails).toHaveLength(2);
+    const [directEmail, jobEmail] = testRuntime.sentEmails.map(({ templateProcessor }) => templateProcessor);
+    expect(directEmail.html).toContain('has been paid');
+    expect(directEmail.html).toMatch(/Amount Paid<\/td>[\s\S]*?\$150\.00/);
+    expect(jobEmail.html).toContain('is settled');
+    expect(jobEmail.html).not.toContain('$150.00');
+    for (const email of [directEmail, jobEmail]) {
+      expect(email.subject).toMatch(/receipt/i);
+      expect(email.html).not.toMatch(/Pay (?:invoice|now)|sandbox\.pay\.algapay/i);
     }
   });
 

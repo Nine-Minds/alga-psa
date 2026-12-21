@@ -359,6 +359,7 @@ describeDb(
       totalAmount: number;
       dueInDays?: number;
       currencyCode?: string;
+      prepayment?: boolean;
     }): Promise<{
       invoiceId: string;
       delegationId: string;
@@ -383,7 +384,7 @@ describeDb(
         status: 'draft',
         finalized_at: null,
         is_manual: false,
-        is_prepayment: false,
+        is_prepayment: params.prepayment ?? false,
         invoice_type: 'standard',
         client_id: params.clientId,
         billing_profile_id: params.billingProfileId,
@@ -406,6 +407,7 @@ describeDb(
 
       await finalizeInvoiceWithKnex(invoiceId, db, params.tenant, null, {
         internalValidation: true,
+        skipAutoApply: true,
       });
 
       const engine = makeEngine();
@@ -519,7 +521,10 @@ describeDb(
       if (db) await db.destroy().catch(() => undefined);
     });
 
-    it('T006 — enroll permitted Profile A, deny Profile B & cross-tenant actors, enforce approval cap + amendment invalidation, revoke consent + replay confirmation with zero debits/reservations', async () => {
+    it.each([
+      { invoiceType: 'standard', prepayment: false },
+      { invoiceType: 'prepayment', prepayment: true },
+    ])('T006 — $invoiceType checkout, profile scope, cap approval, amendment and revocation', async ({ invoiceType, prepayment }) => {
       const tenantA = await createTenant(db, 's13-t006-tenant-a');
       const tenantB = await createTenant(db, 's13-t006-tenant-b');
       const { connectionId, remoteConnectionId } = await connectTenant(tenantA);
@@ -737,7 +742,10 @@ describeDb(
         billingProfileId: profileA,
         totalAmount: 75_000,
         dueInDays: 14,
+        prepayment,
       });
+      expect(await db('invoices').where({ tenant: tenantA, invoice_id: invAboveCap.invoiceId }).first())
+        .toMatchObject({ invoice_type: invoiceType });
 
       // Remote payment request was published in automatic mode with Profile A's authorization_reference
       const remoteReq = await findRemoteRequest(invAboveCap.remoteRequestId);
@@ -926,34 +934,40 @@ describeDb(
       expect(reapproved.approvedRevision).toBe(revBeforeAmend + 1);
       expect(reapproved.approvedAmountMinor).toBe(65_000);
 
-      await db.transaction(async (trx) => {
-        await trx('invoices').where({ tenant: tenantA, invoice_id: invAboveCap.invoiceId }).forUpdate().first();
-        const reversal = await reverseCreditApplicationsForInvoice(
-          trx, tenantA, invAboveCap.invoiceId, authContext.userId, 's12_credit_unapplied', true,
-        );
-        expect(reversal.totalRestored).toBe(10_000);
-      });
-      await engine.dispatchOutbox(tenantA, connectionId, { limit: 10 });
-      await engine.pollEvents(tenantA, connectionId);
-      const staleAfterReversal = await approveClientPortalAlgaPayInvoiceAction({
-        invoiceId: invAboveCap.invoiceId,
-        expectedAmountMinor: 65_000,
-        expectedRevision: revBeforeAmend + 1,
-        expectedCurrencyCode: 'USD',
-      });
-      expect(staleAfterReversal).toMatchObject({ actionError: expect.stringMatching(/Refresh the invoice/) });
-      expect(await db('algapay_invoice_cap_approvals').where({
-        tenant: tenantA, delegation_id: invAboveCap.delegationId, status: 'active',
-      })).toHaveLength(0);
-      const refreshedRequest = await findRemoteRequest(invAboveCap.remoteRequestId);
-      expect(refreshedRequest?.amount_remaining).toBe(75_000);
-      const refreshedApproval = await approveClientPortalAlgaPayInvoiceAction({
-        invoiceId: invAboveCap.invoiceId,
-        expectedAmountMinor: 75_000,
-        expectedRevision: refreshedRequest!.revision,
-        expectedCurrencyCode: 'USD',
-      });
-      expect(refreshedApproval).toMatchObject({ approvedAmountMinor: 75_000 });
+      expect(await getClientPortalAlgaPayInvoiceContextsAction({ invoiceIds: [invAboveCap.invoiceId] }))
+        .toMatchObject({
+          [invAboveCap.invoiceId]: { canPay: true, balanceDueMinor: 65_000, autopay: { capApproved: true } },
+        });
+      if (!prepayment) {
+        await db.transaction(async (trx) => {
+          await trx('invoices').where({ tenant: tenantA, invoice_id: invAboveCap.invoiceId }).forUpdate().first();
+          const reversal = await reverseCreditApplicationsForInvoice(
+            trx, tenantA, invAboveCap.invoiceId, authContext.userId, 's12_credit_unapplied', true,
+          );
+          expect(reversal.totalRestored).toBe(10_000);
+        });
+        await engine.dispatchOutbox(tenantA, connectionId, { limit: 10 });
+        await engine.pollEvents(tenantA, connectionId);
+        const staleAfterReversal = await approveClientPortalAlgaPayInvoiceAction({
+          invoiceId: invAboveCap.invoiceId,
+          expectedAmountMinor: 65_000,
+          expectedRevision: revBeforeAmend + 1,
+          expectedCurrencyCode: 'USD',
+        });
+        expect(staleAfterReversal).toMatchObject({ actionError: expect.stringMatching(/Refresh the invoice/) });
+        expect(await db('algapay_invoice_cap_approvals').where({
+          tenant: tenantA, delegation_id: invAboveCap.delegationId, status: 'active',
+        })).toHaveLength(0);
+        const refreshedRequest = await findRemoteRequest(invAboveCap.remoteRequestId);
+        expect(refreshedRequest?.amount_remaining).toBe(75_000);
+        const refreshedApproval = await approveClientPortalAlgaPayInvoiceAction({
+          invoiceId: invAboveCap.invoiceId,
+          expectedAmountMinor: 75_000,
+          expectedRevision: refreshedRequest!.revision,
+          expectedCurrencyCode: 'USD',
+        });
+        expect(refreshedApproval).toMatchObject({ approvedAmountMinor: 75_000 });
+      }
 
       const { attempt: approvedAtt } = await control('algapay/actions/request-confirmation', {
         connectionId: remoteConnectionId,
@@ -962,13 +976,10 @@ describeDb(
       await engine.pollEvents(tenantA, connectionId);
       await engine.dispatchOutbox(tenantA, connectionId, { limit: 10 });
       expect(await findRemotePaymentsForRequest(invAboveCap.remoteRequestId)).toHaveLength(1);
-      expect(
-        (
-          await db('algapay_attempt_reservations')
-            .where({ tenant: tenantA, attempt_ref: approvedAtt.attempt_id })
-            .first()
-        )?.status,
-      ).toBe('confirmed');
+      const reservation = await db('algapay_attempt_reservations')
+        .where({ tenant: tenantA, attempt_ref: approvedAtt.attempt_id }).first();
+      expect(reservation?.status).toBe('confirmed');
+      expect(Number(reservation?.amount_minor)).toBe(prepayment ? 65_000 : 75_000);
 
       const reservationContext = await getClientPortalAlgaPayInvoiceContextsAction({
         invoiceIds: [invAboveCap.invoiceId],
@@ -989,6 +1000,8 @@ describeDb(
 
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
       try {
+        expect(await getClientPortalAlgaPayInvoiceContextsAction({ invoiceIds: [invBeforeRevoke.invoiceId] }))
+          .toHaveProperty('actionError');
         const { attempt: flagOffAttempt } = await control('algapay/actions/request-confirmation', {
           connectionId: remoteConnectionId, requestId: invBeforeRevoke.remoteRequestId,
         });

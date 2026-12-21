@@ -9,6 +9,15 @@
  * imported (and tested) without pulling in the billing action layer.
  */
 export type InvoiceEmailDeliveryMode = 'automatic' | 'local' | 'delegated' | 'nonpayment';
+export type InvoiceEmailCommunicationKind = 'original' | 'revision' | 'reminder' | 'receipt';
+
+export function isInvoicePaidReceipt(
+  status: string | null | undefined,
+  kind?: InvoiceEmailCommunicationKind,
+  enforceCollectionSuppression = false,
+): boolean {
+  return status?.toLowerCase() === 'paid' && !(kind === 'reminder' && enforceCollectionSuppression);
+}
 
 export type InvoiceEmailJobPayload = {
   invoiceIds: string[];
@@ -16,7 +25,7 @@ export type InvoiceEmailJobPayload = {
   user_id: string;
   senderId?: string;
   deliveryMode?: InvoiceEmailDeliveryMode;
-  communicationKind?: 'original' | 'revision' | 'reminder' | 'receipt';
+  communicationKind?: InvoiceEmailCommunicationKind;
   isResend?: boolean;
   steps: Array<{
     stepName: string;
@@ -32,7 +41,7 @@ export function buildInvoiceEmailJobPayload(options: {
   invoiceIds: string[];
   senderId?: string;
   deliveryMode?: InvoiceEmailDeliveryMode;
-  communicationKind?: 'original' | 'revision' | 'reminder' | 'receipt';
+  communicationKind?: InvoiceEmailCommunicationKind;
   isResend?: boolean;
   /** Human-readable invoice label used in step names; defaults to the invoice id. */
   labelFor?: (invoiceId: string) => string;

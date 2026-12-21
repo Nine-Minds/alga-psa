@@ -113,6 +113,7 @@ export interface AlgaPayLiveInvoiceState {
   status: string | null;
   finalized_at: Date | string | null;
   invoice_type: string | null;
+  payment_method?: string | null;
   currency_code: string | null;
   total_amount: number;
   credit_applied: number;
@@ -561,6 +562,7 @@ function syncReadsFor(
           'status',
           'finalized_at',
           'invoice_type',
+          'payment_method',
           'currency_code',
           'total_amount',
           'credit_applied',
@@ -574,6 +576,7 @@ function syncReadsFor(
             status: string | null;
             finalized_at: Date | string | null;
             invoice_type: string | null;
+            payment_method: string | null;
             currency_code: string | null;
             total_amount: string | number | null;
             credit_applied: string | number | null;
@@ -615,6 +618,7 @@ function syncReadsFor(
         status: invoice.status ?? null,
         finalized_at: invoice.finalized_at ?? null,
         invoice_type: invoice.invoice_type ?? null,
+        payment_method: invoice.payment_method ?? null,
         currency_code: invoice.currency_code ?? null,
         total_amount: totalAmount,
         credit_applied: creditApplied,

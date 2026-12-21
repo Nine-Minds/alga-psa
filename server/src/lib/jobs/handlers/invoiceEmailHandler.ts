@@ -1,3 +1,4 @@
+import { isInvoicePaidReceipt, type InvoiceEmailCommunicationKind } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
 import { PDFGenerationService, createPDFGenerationService, publishGeneratedDocumentsToClient } from '@alga-psa/billing/services';
@@ -92,7 +93,7 @@ export interface InvoiceEmailJobData extends Record<string, unknown> {
   invoiceIds: string[];
   senderId?: string;
   deliveryMode?: AlgaPayDeliveryMode;
-  communicationKind?: 'original' | 'revision' | 'reminder' | 'receipt';
+  communicationKind?: InvoiceEmailCommunicationKind;
   isResend?: boolean;
   steps: {
     stepName: string;
@@ -169,22 +170,24 @@ export class InvoiceEmailHandler {
 
           const knex = await getConnection(tenantId);
 
-          const isPaidReceipt = data.communicationKind === 'receipt';
-          if (isPaidReceipt && String(invoice.status).toLowerCase() !== 'paid') {
+          const legacyPaidReceipt = isInvoicePaidReceipt(invoice.status, data.communicationKind);
+          if (data.communicationKind === 'receipt' && !legacyPaidReceipt) {
             throw new Error('A receipt requires a settled invoice.');
           }
-          if (!isPaidReceipt && await hasAlgaPayPendingPayment(knex, tenantId, invoiceId)) {
+          if (data.communicationKind !== 'receipt' && await hasAlgaPayPendingPayment(knex, tenantId, invoiceId)) {
             continue;
           }
           const algaPayEnabled = await isAlgaPayFlagEnabled({
             tenantId,
             userId: data.metadata?.user_id,
           });
-          const verifyDelivery = async () => {
-            if (!algaPayEnabled) return { balanceDue: null, reason: null, delegation: undefined };
-            return getAlgaPayInvoiceEmailCollection(knex, tenantId, invoiceId, isPaidReceipt);
+          const readCollection = async () => {
+            if (!algaPayEnabled) {
+              return { balanceDue: null, isPaidReceipt: legacyPaidReceipt, reason: null, delegation: undefined };
+            }
+            return getAlgaPayInvoiceEmailCollection(knex, tenantId, invoiceId, data.communicationKind);
           };
-          const initialCollection = await verifyDelivery();
+          const initialCollection = await readCollection();
           if (initialCollection.reason) {
             logger.info('[InvoiceEmailHandler] Invoice email suppressed', {
               invoiceId,
@@ -192,6 +195,15 @@ export class InvoiceEmailHandler {
             });
             continue;
           }
+
+          const { isPaidReceipt } = initialCollection;
+          const verifyDelivery = async () => {
+            const collection = await readCollection();
+            if (collection.isPaidReceipt !== isPaidReceipt) {
+              throw new Error('Invoice collection changed while preparing the email.');
+            }
+            return collection;
+          };
 
           // Resolve the billing recipient with the shared precedence used by
           // the direct MSP send action and Stripe customer creation.
@@ -228,7 +240,7 @@ export class InvoiceEmailHandler {
             senderId: data.senderId,
             options: {
               deliveryMode: isPaidReceipt ? 'nonpayment' : data.deliveryMode,
-              communicationKind: data.communicationKind,
+              communicationKind: isPaidReceipt ? 'receipt' : data.communicationKind,
               ...(data.isResend ? { isResend: true } : {}),
             },
           });

@@ -38,6 +38,7 @@ import {
   normalizeCoordinationState,
   parseMinorAmount,
 } from './delegationMutationGuard';
+import { isAlgaPayCollectibleInvoice } from './publishPolicy';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
@@ -84,7 +85,6 @@ const MAX_PAYMENT_LIST_PAGES = 20;
 const MAX_STORED_DISCREPANCIES = 100;
 const STILL_ACTIVE_RECONCILE_DELAY_MS = 5_000;
 
-const INELIGIBLE_INVOICE_STATUSES = new Set(['draft', 'paid', 'cancelled', 'void']);
 const TERMINAL_DELEGATION_STATES = new Set(['paid', 'withdrawn', 'expired']);
 const BLOCKING_PENDING_ACTIONS = new Set([
   'amend_pending',
@@ -407,13 +407,7 @@ export function evaluateAlgaPayConfirmationPreconditions(
       recordDiscrepancy: true,
     };
   }
-  const normalizedInvoiceStatus = String(liveInvoice.status ?? '').trim().toLowerCase();
-  const normalizedInvoiceType = String(liveInvoice.invoice_type ?? '').trim().toLowerCase();
-  if (
-    !liveInvoice.finalized_at ||
-    INELIGIBLE_INVOICE_STATUSES.has(normalizedInvoiceStatus) ||
-    ['credit_note', 'prepayment'].includes(normalizedInvoiceType)
-  ) {
+  if (!isAlgaPayCollectibleInvoice(liveInvoice)) {
     return {
       decision: 'defer',
       reason: 'invoice_not_collectible',

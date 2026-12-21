@@ -21,7 +21,7 @@ import {
   getAlgaPayInvoiceEmailCollection,
   hasAlgaPayPendingPayment,
 } from '../services/algapay/hostedLinkResolver';
-import { buildInvoiceEmailJobPayload } from '../lib/invoiceEmailJobPayload';
+import { buildInvoiceEmailJobPayload, isInvoicePaidReceipt } from '../lib/invoiceEmailJobPayload';
 import {
   AlgaPayDeliveryOwnerConflictError,
   createKnexAlgaPaySyncStore,
@@ -609,24 +609,31 @@ export const sendInvoiceEmailAction = withAuth(async (
         });
         continue;
       }
-      const isPaid = (invoice.status ?? '').toLowerCase() === 'paid';
+      const communicationKind = deliveryOptions?.communicationKind;
       const algaPayEnabled = await isAlgaPayFlagEnabled({
         tenantId: tenant,
         userId: user.user_id,
       });
-      const isPaidReceipt = isPaid && deliveryOptions?.communicationKind !== 'reminder';
-      if (deliveryOptions?.communicationKind === 'receipt' && !isPaidReceipt) {
-        throw new Error('A receipt requires a settled invoice.');
-      }
-      const verifyDelivery = async () => {
+      const readCollection = async () => {
         if (!algaPayEnabled) return null;
-        const collection = await getAlgaPayInvoiceEmailCollection(knex, tenant, invoiceId, isPaidReceipt);
+        const collection = await getAlgaPayInvoiceEmailCollection(knex, tenant, invoiceId, communicationKind);
         if (collection.reason) {
           throw new Error(`Invoice email cannot be sent while collection is blocked (${collection.reason}). Refresh the invoice before retrying.`);
         }
         return collection;
       };
-      await verifyDelivery();
+      const initialCollection = await readCollection();
+      const isPaidReceipt = initialCollection?.isPaidReceipt ?? isInvoicePaidReceipt(invoice.status, communicationKind);
+      if (communicationKind === 'receipt' && !isPaidReceipt) {
+        throw new Error('A receipt requires a settled invoice.');
+      }
+      const verifyDelivery = async () => {
+        const collection = await readCollection();
+        if (collection && collection.isPaidReceipt !== isPaidReceipt) {
+          throw new Error('Invoice collection changed while preparing the email. Refresh the invoice before retrying.');
+        }
+        return collection;
+      };
 
       const client = await getClientById(knex, tenant, invoice.client_id);
       if (!client) {

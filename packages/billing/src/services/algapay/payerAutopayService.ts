@@ -20,7 +20,6 @@ import {
   type PaymentMethodType,
   type UpdateAlgaPayAutopayPolicyInput,
 } from '@alga-psa/shared/lib/algapay';
-import { computeBalanceDue } from '../../lib/balanceDue';
 import {
   ALGAPAY_OPERATION_AUTHORIZATION_REVOKE,
   buildAlgaPayAuthorizationRevokeIdempotencyKey,
@@ -31,9 +30,9 @@ import {
   type AlgaPayServerConfig,
 } from './connectionConfig';
 import { deriveAlgaPayInitiatorRef } from './delegationMutationGuard';
-import { hasLiveAlgaPayReservation, verifyAlgaPayCollection } from './hostedLinkResolver';
+import { computeVerifiedAlgaPayBalance, hasLiveAlgaPayReservation, verifyAlgaPayCollection } from './hostedLinkResolver';
 import { AlgaPayPublishGate } from './publishGate';
-import { deriveAlgaPayCustomerRef, isValidAlgaPayHostedUrl } from './publishPolicy';
+import { deriveAlgaPayCustomerRef, isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
 import { createServerAlgaPayPublishGate } from './serverFactory';
 import { createKnexAlgaPaySyncTx } from './syncStore';
 import { isAlgaPayConnectionUsable } from './types';
@@ -114,7 +113,13 @@ export interface AlgaPayPayerSessionResult {
   purpose: PayerSessionPurpose;
 }
 
-export interface AlgaPayPortalInvoiceContext {
+export type AlgaPayPortalInvoiceContext =
+  | { delegated: false; canPay: boolean; autopay: null }
+  | AlgaPayDelegatedPortalInvoiceContext;
+
+interface AlgaPayDelegatedPortalInvoiceContext {
+  delegated: true;
+  canPay: boolean;
   invoiceId: string;
   hostedUrlReady: boolean;
   hostedUrlPending: boolean;
@@ -135,7 +140,6 @@ export interface AlgaPayPortalInvoiceContext {
 }
 
 const OPEN_DELEGATION_STATES = new Set(['pending', 'open', 'collection_pending', 'partially_paid']);
-const INELIGIBLE_INVOICE_STATUSES = new Set(['draft', 'paid', 'cancelled', 'void']);
 export async function hasDirectAutopayMandateForProfile(
   conn: Knex | Knex.Transaction,
   tenant: string,
@@ -250,6 +254,7 @@ async function computeEarliestNextAttemptForProfile(
       'invoice_id',
       'status',
       'invoice_type',
+      'payment_method',
       'finalized_at',
       'due_date',
       'total_amount',
@@ -258,6 +263,7 @@ async function computeEarliestNextAttemptForProfile(
     invoice_id: string;
     status: string | null;
     invoice_type: string | null;
+    payment_method: string | null;
     finalized_at: Date | string | null;
     due_date: Date | string | null;
     total_amount: string | number | null;
@@ -276,9 +282,7 @@ async function computeEarliestNextAttemptForProfile(
 
   let earliest: Date | null = null;
   for (const inv of invoices) {
-    const status = String(inv.status ?? '').trim().toLowerCase();
-    if (!inv.finalized_at || INELIGIBLE_INVOICE_STATUSES.has(status) ||
-        ['credit_note', 'prepayment'].includes(inv.invoice_type ?? '')) {
+    if (!inv.finalized_at || !isAlgaPayCollectibleInvoice(inv)) {
       continue;
     }
     const delegation = delegationByInvoice.get(inv.invoice_id);
@@ -288,13 +292,8 @@ async function computeEarliestNextAttemptForProfile(
       .where({ invoice_id: inv.invoice_id })
       .sum('amount as total')
       .first()) as { total?: string | number | null } | undefined;
-    const balanceDueMinor = computeBalanceDue({
-      totalAmount: Math.round(Number(inv.total_amount ?? 0)),
-      creditApplied: Math.round(Number(inv.credit_applied ?? 0)),
-      totalPaid: Math.round(Number(paymentsRow?.total ?? 0)),
-    });
-    if (balanceDueMinor <= 0) continue;
-    if (!paymentsRow || await verifyAlgaPayCollection(conn, tenant, delegation, balanceDueMinor)) continue;
+    const balanceDueMinor = computeVerifiedAlgaPayBalance(inv, paymentsRow?.total);
+    if (balanceDueMinor === null || await verifyAlgaPayCollection(conn, tenant, delegation, balanceDueMinor)) continue;
     const scheduled = computeAlgaPayScheduledAttemptAt({
       scheduleTiming: authz.schedule_timing,
       advanceNoticeDays: authz.advance_notice_days,
@@ -881,6 +880,7 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
       'finalized_at',
       'due_date',
       'invoice_type',
+      'payment_method',
       'total_amount',
       'credit_applied',
       'currency_code',
@@ -891,6 +891,7 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
     finalized_at: Date | string | null;
     due_date: Date | string | null;
     invoice_type: string | null;
+    payment_method: string | null;
     total_amount: string | number | null;
     credit_applied: string | number | null;
     currency_code: string | null;
@@ -930,8 +931,6 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
       .where({ status: 'active' }) as Promise<AlgapayInvoiceCapApprovalRow[]>,
   ]);
 
-  if (delegations.length === 0) return {};
-
   const connectionIds = [...new Set(delegations.map((d) => d.connection_id))];
   const profileIds = [
     ...new Set(
@@ -950,7 +949,7 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
       : [];
 
   const delegationByInvoice = new Map(delegations.map((d) => [d.invoice_id, d]));
-  const paidByInvoice = new Map(paymentSums.map((p) => [p.invoice_id, Math.round(Number(p.total_paid ?? 0))]));
+  const paidByInvoice = new Map(paymentSums.map((p) => [p.invoice_id, p.total_paid]));
   const authzByConnProfile = new Map(
     authzRows.map((a) => [`${a.connection_id}:${a.billing_profile_id}`, a]),
   );
@@ -962,13 +961,14 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
 
   for (const inv of allowedInvoices) {
     const delegation = delegationByInvoice.get(inv.invoice_id);
-    if (!delegation) continue;
+    const balanceDueMinor = computeVerifiedAlgaPayBalance(inv, paidByInvoice.get(inv.invoice_id) ?? 0);
+    if (balanceDueMinor === null) continue;
+    const eligibleInvoice = isAlgaPayCollectibleInvoice(inv) && balanceDueMinor > 0;
+    if (!delegation) {
+      result[inv.invoice_id] = { delegated: false, canPay: eligibleInvoice, autopay: null };
+      continue;
+    }
 
-    const balanceDueMinor = computeBalanceDue({
-      totalAmount: Math.round(Number(inv.total_amount ?? 0)),
-      creditApplied: Math.round(Number(inv.credit_applied ?? 0)),
-      totalPaid: paidByInvoice.get(inv.invoice_id) ?? 0,
-    });
     const currencyCode = inv.currency_code?.trim().toUpperCase() || '';
     const effectiveProfileId = inv.billing_profile_id ?? defaultProfileId;
     const authz = effectiveProfileId
@@ -976,14 +976,7 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
       : null;
 
     let autopay: AlgaPayPortalInvoiceContext['autopay'] = null;
-    const status = String(inv.status ?? '').trim().toLowerCase();
     const delegationState = String(delegation.state ?? '').trim().toLowerCase();
-    const eligibleInvoice =
-      Boolean(inv.finalized_at) &&
-      !INELIGIBLE_INVOICE_STATUSES.has(status) &&
-      inv.invoice_type !== 'credit_note' &&
-      inv.invoice_type !== 'prepayment' &&
-      balanceDueMinor > 0;
     const isCollectible = eligibleInvoice &&
       !(await verifyAlgaPayCollection(knex, tenant, delegation, balanceDueMinor));
 
@@ -1036,6 +1029,8 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
       !(await hasLiveAlgaPayReservation(knex, tenant, delegation));
 
     result[inv.invoice_id] = {
+      delegated: true,
+      canPay: hostedUrlReady,
       invoiceId: inv.invoice_id,
       hostedUrlReady,
       hostedUrlPending,
@@ -1086,6 +1081,7 @@ export async function approveAlgaPayAboveCapInvoice(input: {
         'status',
         'finalized_at',
         'invoice_type',
+        'payment_method',
         'total_amount',
         'credit_applied',
         'currency_code',
@@ -1097,6 +1093,7 @@ export async function approveAlgaPayAboveCapInvoice(input: {
           status: string | null;
           finalized_at: Date | string | null;
           invoice_type: string | null;
+          payment_method: string | null;
           total_amount: string | number | null;
           credit_applied: string | number | null;
           currency_code: string | null;
@@ -1126,12 +1123,7 @@ export async function approveAlgaPayAboveCapInvoice(input: {
       );
     }
 
-    const status = String(invoice.status ?? '').trim().toLowerCase();
-    if (
-      !invoice.finalized_at ||
-      INELIGIBLE_INVOICE_STATUSES.has(status) ||
-      ['credit_note', 'prepayment'].includes(invoice.invoice_type ?? '')
-    ) {
+    if (!isAlgaPayCollectibleInvoice(invoice)) {
       throw new AlgaPayPayerServiceError(
         'invoice_not_eligible',
         'Invoice is not eligible for automatic payment approval.',
@@ -1144,13 +1136,9 @@ export async function approveAlgaPayAboveCapInvoice(input: {
       .sum('amount as total')
       .first()) as { total?: string | number | null } | undefined;
 
-    const balanceDueMinor = computeBalanceDue({
-      totalAmount: Math.round(Number(invoice.total_amount ?? 0)),
-      creditApplied: Math.round(Number(invoice.credit_applied ?? 0)),
-      totalPaid: Math.round(Number(paymentsRow?.total ?? 0)),
-    });
+    const balanceDueMinor = computeVerifiedAlgaPayBalance(invoice, paymentsRow?.total);
     const currencyCode = invoice.currency_code?.trim().toUpperCase() ?? '';
-    if (balanceDueMinor <= 0 || !/^[A-Z]{3}$/.test(currencyCode)) {
+    if (balanceDueMinor === null || balanceDueMinor <= 0 || !/^[A-Z]{3}$/.test(currencyCode)) {
       throw new AlgaPayPayerServiceError(
         'invoice_not_eligible',
         'Invoice has no positive collectible balance.',
@@ -1198,7 +1186,6 @@ export async function approveAlgaPayAboveCapInvoice(input: {
     }
 
     if (
-      !paymentsRow ||
       input.expectedAmountMinor !== balanceDueMinor ||
       input.expectedRevision !== delegation.revision ||
       input.expectedCurrencyCode !== currencyCode ||

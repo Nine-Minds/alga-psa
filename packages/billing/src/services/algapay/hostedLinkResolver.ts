@@ -9,7 +9,8 @@ import {
 import { featureFlags } from '@alga-psa/core/server';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { ALGAPAY_FEATURE_FLAG } from './connectionConfig';
-import { isValidAlgaPayHostedUrl } from './publishPolicy';
+import { isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
+import { isInvoicePaidReceipt, type InvoiceEmailCommunicationKind } from '../../lib/invoiceEmailJobPayload';
 
 /**
  * Shared read-seam helper for AlgaPay hosted checkout links (plan pl-9b55ce36, slices S7 + S9).
@@ -198,34 +199,52 @@ export function getAlgaPayCollectionBlock(
   return null;
 }
 
+export function computeVerifiedAlgaPayBalance(
+  invoice: { total_amount: unknown; credit_applied?: unknown },
+  totalPaidValue: unknown,
+): number | null {
+  const totalAmount = minorOrNull(invoice.total_amount);
+  const creditApplied = invoice.credit_applied == null ? 0 : minorOrNull(invoice.credit_applied);
+  const totalPaid = totalPaidValue === null ? 0 : minorOrNull(totalPaidValue);
+  if (totalAmount === null || creditApplied === null || totalPaid === null) return null;
+  const due = computeBalanceDue({ totalAmount, creditApplied, totalPaid });
+  return Number.isSafeInteger(due) ? due : null;
+}
+
+type CollectionInvoice = {
+  total_amount: string | number | null;
+  credit_applied: string | number | null;
+  status: string | null;
+  invoice_type: string | null;
+  finalized_at: Date | string | null;
+  payment_method: string | null;
+  is_prepayment: boolean | null;
+};
+
+async function readCollectionInvoice(
+  conn: Knex | Knex.Transaction,
+  tenantId: string,
+  invoiceId: string,
+): Promise<CollectionInvoice | undefined> {
+  return tenantDb(conn, tenantId).table('invoices').where({ invoice_id: invoiceId })
+    .forUpdate().first(
+      'total_amount', 'credit_applied', 'status', 'invoice_type', 'finalized_at',
+      'payment_method', 'is_prepayment',
+    );
+}
+
 async function readCurrentInvoiceBalance(
   conn: Knex | Knex.Transaction,
   tenantId: string,
   invoiceId: string,
+  invoice: CollectionInvoice,
 ): Promise<number | null> {
-  const db = tenantDb(conn, tenantId);
-  const invoice = await db
-    .table('invoices')
-    .where({ invoice_id: invoiceId })
-    .first('total_amount', 'credit_applied', 'status', 'invoice_type', 'finalized_at');
-  const totalAmount = minorOrNull(invoice?.total_amount);
-  if (!invoice || totalAmount === null) return null;
-  if (['void', 'cancelled', 'draft'].includes(invoice.status) ||
-      !invoice.finalized_at || ['credit_note', 'prepayment'].includes(invoice.invoice_type)) return 0;
-  const creditApplied = invoice.credit_applied == null ? 0 : minorOrNull(invoice.credit_applied);
-  if (creditApplied === null) return null;
-
-  const payments = await db
+  const payments = await tenantDb(conn, tenantId)
     .table('invoice_payments')
     .where({ invoice_id: invoiceId })
     .sum('amount as total')
     .first();
-  if (!payments) return null;
-  const totalPaid = payments.total === null ? 0 : minorOrNull(payments.total);
-  if (totalPaid === null) return null;
-
-  const due = computeBalanceDue({ totalAmount, creditApplied, totalPaid });
-  return invoice.status === 'paid' && due > 0 ? null : due;
+  return computeVerifiedAlgaPayBalance(invoice, payments?.total);
 }
 
 export type AlgaPayPromptSuppressionReason = AlgaPayHostedLinkUnavailableReason;
@@ -235,37 +254,49 @@ export async function getAlgaPayInvoiceEmailCollection(
   conn: Knex | Knex.Transaction,
   tenant: string,
   invoiceId: string,
-  receipt = false,
+  communicationKind?: InvoiceEmailCommunicationKind,
 ): Promise<{
   balanceDue: number | null;
+  isPaidReceipt: boolean;
   reason: AlgaPayPromptSuppressionReason | null;
   delegation?: Pick<AlgapayInvoiceDelegationRow, 'delegation_id' | 'revision' | 'hosted_url'>;
 }> {
   const read = async (trx: Knex.Transaction) => {
-    const invoice = await tenantDb(trx, tenant).table('invoices').where({ invoice_id: invoiceId })
-      .forUpdate().first(
-        'status', 'finalized_at', 'invoice_type', 'total_amount', 'credit_applied', 'is_prepayment',
-      );
+    const invoice = await readCollectionInvoice(trx, tenant, invoiceId);
     const delegation = await algapayTables(trx, tenant).invoiceDelegations()
       .where({ invoice_id: invoiceId }).forUpdate().first<AlgapayInvoiceDelegationRow>();
-    if (!delegation) {
-      const total = minorOrNull(invoice?.total_amount);
-      const credit = minorOrNull(invoice?.credit_applied);
-      // Finalization can settle an invoice with credit before publication.
-      // Its settled status and ledger remain authoritative after the connection changes.
-      if (invoice?.status !== 'paid' || !invoice.finalized_at || invoice.is_prepayment ||
-          ['credit_note', 'prepayment'].includes(invoice.invoice_type) ||
-          total === null || total <= 0 || credit === null || credit < total) {
-        return { balanceDue: null, reason: null };
-      }
+    const total = minorOrNull(invoice?.total_amount);
+    const credit = minorOrNull(invoice?.credit_applied);
+    // Before publication, an ordinary invoice can already be settled entirely by credits.
+    const paid = invoice?.status?.toLowerCase() === 'paid';
+    const fullyCreditedBeforePublication = paid && Boolean(invoice?.finalized_at) &&
+      !invoice?.is_prepayment && !['credit_note', 'prepayment'].includes(invoice?.invoice_type ?? '') &&
+      total !== null && total > 0 && credit !== null && credit >= total;
+    const isPaidReceipt = isInvoicePaidReceipt(
+      invoice?.status,
+      communicationKind,
+      Boolean(delegation || fullyCreditedBeforePublication),
+    );
+    const unverified = { balanceDue: null, isPaidReceipt, reason: 'balance_refresh_pending' } as const;
+    if (!invoice) return unverified;
+    if (communicationKind === 'receipt' && !isPaidReceipt) return unverified;
+    if (!delegation && !fullyCreditedBeforePublication) {
+      return { balanceDue: null, isPaidReceipt, reason: null };
     }
-    const balanceDue = await readCurrentInvoiceBalance(trx, tenant, invoiceId);
-    if (balanceDue === null) return { balanceDue, reason: 'balance_refresh_pending' } as const;
-    if (receipt) {
-      return { balanceDue, reason: invoice?.status === 'paid' && balanceDue <= 0 ? null : 'balance_refresh_pending' } as const;
+    if (!isPaidReceipt && !isAlgaPayCollectibleInvoice(invoice)) {
+      return { balanceDue: 0, isPaidReceipt, reason: 'nothing_due' } as const;
     }
-    if (!delegation) return { balanceDue, reason: 'nothing_due' } as const;
-    return { balanceDue, delegation, reason: await verifyAlgaPayCollection(trx, tenant, delegation, balanceDue) };
+    const balanceDue = await readCurrentInvoiceBalance(trx, tenant, invoiceId, invoice);
+    if (balanceDue === null) return unverified;
+    if (isPaidReceipt) {
+      return {
+        balanceDue,
+        isPaidReceipt,
+        reason: balanceDue <= 0 ? null : 'balance_refresh_pending',
+      } as const;
+    }
+    const reason = delegation ? await verifyAlgaPayCollection(trx, tenant, delegation, balanceDue) : 'nothing_due';
+    return { balanceDue, isPaidReceipt, delegation, reason };
   };
   // Payment writers and confirmation take the invoice lock first. Release it
   // before transport; the email and its links describe this authorized snapshot.
@@ -293,7 +324,7 @@ export async function getAlgaPayDelegationPromptSuppression(
 ): Promise<AlgaPayPromptSuppressionReason | null> {
   try {
     const conn = (typeof knex === 'function' ? knex : await getConnection()) as Knex;
-    return (await getAlgaPayInvoiceEmailCollection(conn, tenantId, invoiceId)).reason;
+    return (await getAlgaPayInvoiceEmailCollection(conn, tenantId, invoiceId, 'reminder')).reason;
   } catch {
     return 'balance_refresh_pending';
   }
@@ -313,8 +344,7 @@ export async function lookupAlgaPayInvoiceHostedLink(
   if (!conn.isTransaction) {
     return conn.transaction((trx) => lookupAlgaPayInvoiceHostedLink(tenantId, invoiceId, trx, options));
   }
-  await tenantDb(conn, tenantId).table('invoices').where({ invoice_id: invoiceId })
-    .forUpdate().first('invoice_id');
+  const invoice = await readCollectionInvoice(conn, tenantId, invoiceId);
   const row = await algapayTables(conn, tenantId)
     .invoiceDelegations()
     .where({ invoice_id: invoiceId })
@@ -334,7 +364,9 @@ export async function lookupAlgaPayInvoiceHostedLink(
   } as const;
 
   try {
-    const balanceDue = await readCurrentInvoiceBalance(conn, tenantId, invoiceId);
+    if (!invoice) return { ...unavailable, reason: 'balance_refresh_pending' };
+    if (!isAlgaPayCollectibleInvoice(invoice)) return { ...unavailable, reason: 'nothing_due' };
+    const balanceDue = await readCurrentInvoiceBalance(conn, tenantId, invoiceId, invoice);
     if (balanceDue === null) return { ...unavailable, reason: 'balance_refresh_pending' };
     if (row.state === 'pending' && !row.remote_request_id && balanceDue > 0 &&
         !row.coordination_state?.pending_action && !row.coordination_state?.reconciliation_required) {

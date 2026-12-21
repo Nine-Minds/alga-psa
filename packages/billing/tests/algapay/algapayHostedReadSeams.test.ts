@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   paymentTotalReadFails: false,
+  totalPaid: null as number | null,
   delegationReadFails: false,
   liveReservation: false,
   flagEnabled: false,
@@ -71,7 +72,7 @@ vi.mock('@alga-psa/db', () => {
         sum: () => ({
           first: async () => {
             if (state.paymentTotalReadFails) throw new Error('Payment total unavailable');
-            return { total: null };
+            return { total: state.totalPaid };
           },
         }),
         whereIn: () => ({ first: async () => undefined }),
@@ -165,6 +166,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     process.env.ALGAPAY_INSTALLATION_ID = 'install-read-seam-test';
     state.flagEnabled = true;
     state.paymentTotalReadFails = false;
+    state.totalPaid = null;
     state.delegationReadFails = false;
     state.liveReservation = false;
     state.origin = null; // Essentials appliance with NO public PSA origin
@@ -218,6 +220,21 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       status: 'ready',
       url: HOSTED_URL,
     });
+  });
+
+  it.each([
+    { invoice_type: 'prepayment', is_prepayment: false },
+    { invoice_type: 'standard', is_prepayment: true },
+  ])('uses net payments for a prepayment stored as $invoice_type (is_prepayment=$is_prepayment)', async (identity) => {
+    state.invoice = { ...state.invoice, ...identity, credit_applied: 500 };
+    state.totalPaid = 2_000;
+    state.delegation = { ...state.delegation, effective_amount_minor: 10_000 };
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({ status: 'ready', url: HOSTED_URL });
+    expect(await getAlgaPayDelegationPromptSuppression(undefined, TENANT, INVOICE)).toBeNull();
+
+    state.invoice.payment_method = 'check';
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({ status: 'unavailable' });
+    expect(await getAlgaPayDelegationPromptSuppression(undefined, TENANT, INVOICE)).toBe('nothing_due');
   });
 
   it('fails closed when the delegation query throws and recovers after the lookup succeeds', async () => {

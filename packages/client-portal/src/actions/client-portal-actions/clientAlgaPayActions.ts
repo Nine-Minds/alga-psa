@@ -294,13 +294,16 @@ export const getClientPortalAlgaPayInvoiceContextsAction = withAuth(
     }
 
     try {
-      return await getAlgaPayPortalInvoiceContexts({
-        knex,
-        tenant,
-        clientId: authz.clientId,
-        invoiceIds: parsed.data.invoiceIds,
-        permittedProfileIds: authz.permittedProfiles,
-      });
+      return await knex.transaction(
+        (trx) => getAlgaPayPortalInvoiceContexts({
+          knex: trx,
+          tenant,
+          clientId: authz.clientId,
+          invoiceIds: parsed.data.invoiceIds,
+          permittedProfileIds: authz.permittedProfiles,
+        }),
+        { isolationLevel: 'repeatable read', readOnly: true },
+      );
     } catch (error) {
       return mapServiceError(error);
     }

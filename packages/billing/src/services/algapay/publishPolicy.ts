@@ -38,6 +38,24 @@ export const ALGAPAY_DEFAULT_AUTHORITY_HOURS = 24;
 
 const INELIGIBLE_INVOICE_STATUSES = new Set(['draft', 'cancelled', 'void', 'paid']);
 
+function isCollectibleInvoiceStatus(status: string | null | undefined): boolean {
+  const normalized = String(status ?? '').trim().toLowerCase();
+  return Boolean(normalized) && !INELIGIBLE_INVOICE_STATUSES.has(normalized);
+}
+
+/** Applies equally to standard invoices and both stored representations of prepayments. */
+export function isAlgaPayCollectibleInvoice(invoice: {
+  finalized_at?: unknown;
+  status?: string | null;
+  invoice_type?: string | null;
+  payment_method?: string | null;
+}): boolean {
+  return Boolean(invoice.finalized_at) &&
+    isCollectibleInvoiceStatus(invoice.status) &&
+    String(invoice.invoice_type ?? '').trim().toLowerCase() !== 'credit_note' &&
+    !isOfflinePaymentMethod(invoice.payment_method);
+}
+
 export const AlgaPayDeliveryModeSchema = z.enum(['automatic', 'local', 'delegated', 'nonpayment']);
 export type AlgaPayDeliveryMode = z.infer<typeof AlgaPayDeliveryModeSchema>;
 
@@ -278,12 +296,11 @@ export function evaluateLocalInvoicePreconditions(input: {
     return { ok: false, reason: 'not_finalized' };
   }
 
-  const status = String(invoice.status ?? '').trim().toLowerCase();
-  if (!status || INELIGIBLE_INVOICE_STATUSES.has(status)) {
+  if (!isCollectibleInvoiceStatus(invoice.status)) {
     return { ok: false, reason: 'ineligible_status' };
   }
 
-  if (invoice.invoice_type === 'credit_note') {
+  if (String(invoice.invoice_type ?? '').trim().toLowerCase() === 'credit_note') {
     return { ok: false, reason: 'credit_note' };
   }
 

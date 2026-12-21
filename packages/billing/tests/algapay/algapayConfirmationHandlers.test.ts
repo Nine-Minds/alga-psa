@@ -436,6 +436,23 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       });
     });
 
+    it('confirms the exact verified remainder of a finalized online prepayment', () => {
+      const input = baseInput();
+      input.liveInvoice = makeLiveInvoice({
+        invoice_type: 'prepayment',
+        payment_method: 'ach_debit',
+        total_amount: 150_000,
+        credit_applied: 5_000,
+        total_paid: 20_000,
+        balance_due: 125_000,
+      });
+      expect(evaluateAlgaPayConfirmationPreconditions(input)).toEqual({ decision: 'approve' });
+      input.liveInvoice.payment_method = 'bank_transfer';
+      expect(evaluateAlgaPayConfirmationPreconditions(input)).toMatchObject({
+        decision: 'defer', reason: 'invoice_not_collectible',
+      });
+    });
+
     it.each([
       ['offline connection', (i: ReturnType<typeof baseInput>) => { i.connection = makeConnection({ status: 'offline' }); }, 'connection_not_usable'],
       ['restricted connection', (i: ReturnType<typeof baseInput>) => { i.connection = makeConnection({ status: 'restricted' }); }, 'connection_not_usable'],
