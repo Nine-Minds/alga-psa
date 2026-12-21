@@ -3,7 +3,7 @@ import { uuidSchema } from './common';
 import { ValidationError } from '../middleware/apiErrors';
 
 /** Entities a document can be attached to through `POST /api/v1/documents`. One adapter each. */
-export const ATTACHABLE_ENTITY_TYPES = ['ticket', 'project_task', 'client', 'contact', 'asset'] as const;
+export const ATTACHABLE_ENTITY_TYPES = ['ticket', 'project_task', 'client', 'contact', 'asset', 'product'] as const;
 
 export const attachDocumentSchema = z.object({
   entity_type: z.enum(ATTACHABLE_ENTITY_TYPES),

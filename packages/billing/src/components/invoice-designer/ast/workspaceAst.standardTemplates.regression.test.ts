@@ -27,6 +27,7 @@ const quoteTemplateCases = [
   ['standard-quote-detailed', ['phase-summary', 'line-items-detailed', 'version', 'signature-block']],
   ['standard-quote-grouped', ['cadence-bands', 'cadence-band-items', 'cadence-optional-bands', 'terms-section', 'signature-block']],
   ['standard-quote-by-location', ['location-bands', 'location-band-header', 'location-band-items', 'location-band-subtotal', 'totals', 'signature-block']],
+  ['standard-quote-product-pages', ['line-items', 'totals', 'signature-block', 'product-pages', 'product-page', 'product-page-image', 'product-page-price']],
 ] as const;
 
 const BREAK_STYLE_KEYS = ['breakInside', 'breakAfter', 'breakBefore'] as const;

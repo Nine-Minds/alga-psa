@@ -262,7 +262,8 @@
       "resent": "Devis renvoyé.",
       "sent": "Devis envoyé au client.",
       "submittedForApproval": "Devis soumis pour approbation interne.",
-      "markedAccepted": "Devis marqué comme accepté."
+      "markedAccepted": "Devis marqué comme accepté.",
+      "imagesLeftOut": "Le devis a été envoyé sans image pour : {{lines}}"
     },
     "readOnlyNotice": "Ce devis est en lecture seule. Pour apporter des modifications, créez une nouvelle révision.",
     "validation": {
@@ -607,6 +608,11 @@
       "needMoreLocations": "Ce client n'a qu'un seul emplacement actif. Ajoutez un deuxième emplacement dans les paramètres du client pour activer les devis multi-sites.",
       "allLocationsInUse": "Chaque emplacement actif de ce client a déjà un groupe sur ce devis.",
       "emptyGroup": "Aucun élément pour cet emplacement pour le moment."
+    },
+    "image": {
+      "afterSave": "L’image actuelle du produit sera utilisée après l’enregistrement.",
+      "none": "Aucune image",
+      "useProduct": "Utiliser l’image actuelle du produit"
     }
   },
   "quoteRecipients": {
