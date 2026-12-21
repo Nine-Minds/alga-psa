@@ -271,6 +271,7 @@
     "provider_events",
     "rmm_integrations",
     "rmm_organization_mappings",
+    "salesbuildr_integrations",
     "scim_connections",
     "scim_operations",
     "scim_unresolved_identities",
