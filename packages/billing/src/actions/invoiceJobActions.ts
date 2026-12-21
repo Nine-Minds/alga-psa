@@ -17,7 +17,10 @@ import { getClientById } from '@alga-psa/shared/billingClients/clients';
 import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipientService';
 import { ensureInvoiceEmailLinks } from '../services/ensureInvoiceEmailLinks';
 import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
-import { hasAlgaPayPendingPayment } from '../services/algapay/hostedLinkResolver';
+import {
+  getAlgaPayDelegationPromptSuppression,
+  hasAlgaPayPendingPayment,
+} from '../services/algapay/hostedLinkResolver';
 import { buildInvoiceEmailJobPayload } from '../lib/invoiceEmailJobPayload';
 import {
   AlgaPayDeliveryOwnerConflictError,
@@ -397,7 +400,10 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
 
 export type SendInvoiceEmailRefusalReason =
   | 'invoice-cancelled'
+  | 'invoice-nothing-due'
   | 'algapay-payment-pending'
+  | 'algapay-balance-refresh-pending'
+  | 'algapay-reconciliation-required'
   | AlgaPayDeliveryIncompatibilityCode;
 
 export interface SendInvoiceEmailResult {
@@ -603,6 +609,51 @@ export const sendInvoiceEmailAction = withAuth(async (
         continue;
       }
       const isPaidReceipt = (invoice.status ?? '').toLowerCase() === 'paid';
+      const algaPayEnabled = await isAlgaPayFlagEnabled({
+        tenantId: tenant,
+        userId: user.user_id,
+      }).catch(() => false);
+      if (algaPayEnabled) {
+        const promptBlock = await getAlgaPayDelegationPromptSuppression(knex, tenant, invoiceId);
+        if (promptBlock) {
+          results.push({
+            success: false,
+            ok: false,
+            reason:
+              promptBlock === 'payment_pending'
+                ? 'algapay-payment-pending'
+                : promptBlock === 'reconciliation_required'
+                  ? 'algapay-reconciliation-required'
+                  : promptBlock === 'nothing_due'
+                    ? 'invoice-nothing-due'
+                    : 'algapay-balance-refresh-pending',
+            invoiceNumber: invoice.invoice_number,
+            recipientEmail: '',
+            error:
+              promptBlock === 'payment_pending'
+                ? 'A payment is currently pending settlement in AlgaPay for this invoice, so reminders are suppressed.'
+                : promptBlock === 'reconciliation_required'
+                  ? 'This AlgaPay invoice requires reconciliation before reminders can be sent.'
+                  : promptBlock === 'nothing_due'
+                    ? 'This invoice has no amount due, so payment prompts are suppressed.'
+                    : 'The invoice balance changed and AlgaPay is still refreshing the payment request, so reminders are suppressed until sync completes.',
+          });
+          continue;
+        }
+        const totalAmount = Number(invoice.total_amount ?? 0);
+        const creditApplied = Number(invoice.credit_applied ?? 0);
+        if (!isPaidReceipt && totalAmount > 0 && totalAmount - creditApplied <= 0) {
+          results.push({
+            success: false,
+            ok: false,
+            reason: 'invoice-nothing-due',
+            invoiceNumber: invoice.invoice_number,
+            recipientEmail: '',
+            error: 'This invoice has no amount due, so payment prompts are suppressed.',
+          });
+          continue;
+        }
+      }
 
       const client = await getClientById(knex, tenant, invoice.client_id);
       if (!client) {

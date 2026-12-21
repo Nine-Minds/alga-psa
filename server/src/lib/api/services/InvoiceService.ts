@@ -1983,15 +1983,22 @@ export class InvoiceService extends BaseService<IInvoice> {
           .where({ invoice_id: data.invoice_id })
           .sum('amount as total_paid');
         const totalPayments = Number((payments as Array<{ total_paid: string }>)[0]?.total_paid || 0);
+        const delegated = await tenantDb(trx, context.tenant)
+          .table('algapay_invoice_delegations')
+          .where({ invoice_id: data.invoice_id })
+          .first('delegation_id')
+          .catch(() => undefined);
 
         // Same derivation as applyCreditToInvoiceInternal wrote under the
-        // invoice lock: credit and net payments are separate inputs, and credit
-        // alone never makes an invoice paid. (alga-2026-0003329)
+        // invoice lock: credit and net payments are separate inputs. For
+        // AlgaPay-delegated invoices a fully credited zero-cash invoice is
+        // settled as paid; non-delegated behavior is unchanged. (alga-2026-0003329)
         const newStatus = deriveInvoiceStatus({
           totalAmount: Number(updatedInvoice?.total_amount ?? invoice.total_amount),
           creditApplied: newCreditApplied,
           totalPaid: totalPayments,
           currentStatus: updatedInvoice?.status ?? invoice.status,
+          settleFullyCredited: Boolean(delegated),
         });
         const remainingBalance = computeBalanceDue({
           totalAmount: Number(updatedInvoice?.total_amount ?? invoice.total_amount),
@@ -2193,6 +2200,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         creditApplied: Number(invoice.credit_applied || 0),
         totalPaid: netPaid,
         currentStatus: invoice.status,
+        settleFullyCredited: refundGuard.delegated === true,
       });
 
       await tenantDb(trx, context.tenant).table('invoices')

@@ -202,6 +202,7 @@ export type AlgaPayConfirmationDeferReason =
   | 'currency_mismatch'
   | 'balance_mismatch'
   | 'pending_local_changes'
+  | 'payment_pending'
   | 'active_attempt_reservation'
   | 'authorization_not_found'
   | 'authorization_revoked'
@@ -442,8 +443,18 @@ export function evaluateAlgaPayConfirmationPreconditions(
     };
   }
 
-  // 8. No conflicting pending local changes, mismatches, or open amend/withdraw commands.
+  // 8. No competing in-flight payment or conflicting pending local changes,
+  //    mismatches, or open amend/withdraw commands. A competing payment is
+  //    deferred and held for reconciliation instead of collected.
   const coord = normalizeCoordinationState(delegation.coordination_state);
+  if (normalizedDelegationState === 'collection_pending' || Boolean(coord.pending_payment)) {
+    return {
+      decision: 'defer',
+      reason: 'payment_pending',
+      shouldReconcile: true,
+      recordDiscrepancy: false,
+    };
+  }
   const pendingAmount = parseMinorAmount(delegation.pending_amount_minor);
   const hasBlockingPendingAction = Boolean(
     coord.pending_action && BLOCKING_PENDING_ACTIONS.has(coord.pending_action),
@@ -479,7 +490,7 @@ export function evaluateAlgaPayConfirmationPreconditions(
     return {
       decision: 'defer',
       reason: 'active_attempt_reservation',
-      shouldReconcile: false,
+      shouldReconcile: true,
       recordDiscrepancy: false,
     };
   }

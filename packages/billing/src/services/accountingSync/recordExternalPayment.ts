@@ -163,12 +163,19 @@ async function sumPayments(trx: Knex, tenantId: string, invoiceId: string): Prom
   return parseInt(String(totalPayments?.total ?? '0'), 10) || 0;
 }
 
-async function applyStatus(trx: Knex, tenantId: string, invoice: InvoiceRow, totalPaid: number): Promise<string> {
+async function applyStatus(
+  trx: Knex,
+  tenantId: string,
+  invoice: InvoiceRow,
+  totalPaid: number,
+  settleFullyCredited = false,
+): Promise<string> {
   const newStatus = deriveInvoiceStatus({
     totalAmount: Number(invoice.total_amount),
     creditApplied: Number(invoice.credit_applied ?? 0),
     totalPaid,
-    currentStatus: invoice.status
+    currentStatus: invoice.status,
+    settleFullyCredited,
   });
   if (newStatus !== invoice.status) {
     await tenantDb(trx, tenantId).table('invoices')
@@ -176,6 +183,22 @@ async function applyStatus(trx: Knex, tenantId: string, invoice: InvoiceRow, tot
       .update({ status: newStatus, updated_at: trx.fn.now() });
   }
   return newStatus;
+}
+
+async function hasAlgaPayDelegation(
+  trx: Knex,
+  tenantId: string,
+  invoiceId: string,
+): Promise<boolean> {
+  try {
+    const row = await tenantDb(trx, tenantId)
+      .table('algapay_invoice_delegations')
+      .where({ invoice_id: invoiceId })
+      .first('delegation_id');
+    return Boolean(row);
+  } catch {
+    return false;
+  }
 }
 
 async function insertTransaction(
@@ -602,6 +625,7 @@ export async function reverseExternalPayment(
     const isAlgaPayOrigin =
       input.skipAlgaPayDelegationGuard === true ||
       input.provider.trim().toLowerCase() === 'algapay';
+    let reversalDelegated = false;
     if (!isAlgaPayOrigin) {
       const currentPaid = await sumPayments(trx, tenantId, input.invoiceId);
       const projectedPaid = currentPaid - Math.abs(input.amount);
@@ -624,6 +648,9 @@ export async function reverseExternalPayment(
           blockedError: reversalGuard.message,
         };
       }
+      reversalDelegated = reversalGuard.delegated === true;
+    } else {
+      reversalDelegated = await hasAlgaPayDelegation(trx, tenantId, input.invoiceId);
     }
 
     const rowMetadata =
@@ -652,7 +679,7 @@ export async function reverseExternalPayment(
       .returning('payment_id');
 
     const paid = await sumPayments(trx, tenantId, input.invoiceId);
-    const status = await applyStatus(trx, tenantId, effectiveInvoice, paid);
+    const status = await applyStatus(trx, tenantId, effectiveInvoice, paid, reversalDelegated);
 
     await insertTransaction(trx, tenantId, {
       clientId: effectiveInvoice.client_id,

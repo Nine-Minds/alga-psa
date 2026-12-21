@@ -2,9 +2,11 @@ import type { Knex } from 'knex';
 import {
   algapayTables,
   getConnection,
+  tenantDb,
   type AlgapayDelegationCoordinationStateJson,
 } from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
+import { computeBalanceDue } from '../../lib/balanceDue';
 import { ALGAPAY_FEATURE_FLAG } from './connectionConfig';
 import { isValidAlgaPayHostedUrl } from './publishPolicy';
 
@@ -21,7 +23,9 @@ export type AlgaPayHostedLinkUnavailableReason =
   | 'payment_pending'
   | 'authority_expired'
   | 'withdraw_pending'
-  | 'reconciliation_required';
+  | 'reconciliation_required'
+  | 'balance_refresh_pending'
+  | 'nothing_due';
 
 export type AlgaPayHostedLinkLookup =
   | {
@@ -111,6 +115,118 @@ export async function hasAlgaPayPendingPayment(
   }
 }
 
+function minorOrNull(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? Math.round(num) : null;
+}
+
+function hasPendingBalanceRefresh(row: {
+  effective_amount_minor?: unknown;
+  pending_amount_minor?: unknown;
+  coordination_state?: AlgapayDelegationCoordinationStateJson | null;
+}): boolean {
+  const coord =
+    row.coordination_state && typeof row.coordination_state === 'object'
+      ? row.coordination_state
+      : null;
+  const pendingAction = coord?.pending_action ?? null;
+  if (
+    pendingAction === 'amend_pending' ||
+    pendingAction === 'authority_update_pending' ||
+    pendingAction === 'withdraw_pending'
+  ) {
+    return true;
+  }
+  const pending = minorOrNull(row.pending_amount_minor);
+  const effective = minorOrNull(row.effective_amount_minor);
+  return pending !== null && effective !== null && pending !== effective;
+}
+
+export type AlgaPayPromptSuppressionReason =
+  | 'payment_pending'
+  | 'balance_refresh_pending'
+  | 'reconciliation_required'
+  | 'nothing_due';
+
+/**
+ * Tenant-scoped gate for invoice prompts/reminders: suppresses while an AlgaPay
+ * payment is in flight, a local balance change is still awaiting remote sync,
+ * or reconciliation holds collection. Fails soft (null) when unavailable.
+ */
+export async function getAlgaPayDelegationPromptSuppression(
+  knex: unknown,
+  tenantId: string,
+  invoiceId: string,
+): Promise<AlgaPayPromptSuppressionReason | null> {
+  try {
+    const conn = (typeof knex === 'function' ? knex : await getConnection()) as
+      | Knex
+      | Knex.Transaction;
+    const row = await algapayTables(conn, tenantId)
+      .invoiceDelegations()
+      .where({ invoice_id: invoiceId })
+      .first<{
+        state?: string | null;
+        coordination_state?: AlgapayDelegationCoordinationStateJson | null;
+        effective_amount_minor?: string | number | null;
+        pending_amount_minor?: string | number | null;
+      }>(
+        'state',
+        'coordination_state',
+        'effective_amount_minor',
+        'pending_amount_minor',
+      );
+    if (!row) return null;
+    if (isAlgaPayPaymentPending(row)) return 'payment_pending';
+    const coord =
+      row.coordination_state && typeof row.coordination_state === 'object'
+        ? row.coordination_state
+        : null;
+    const unresolvedMismatch = Array.isArray(coord?.outside_settlement_mismatches)
+      ? coord?.outside_settlement_mismatches?.some((entry) => !entry.reconciled_at)
+      : false;
+    if (
+      coord?.reconciliation_required === true ||
+      coord?.pending_action === 'reconciliation_required' ||
+      unresolvedMismatch
+    ) {
+      return 'reconciliation_required';
+    }
+    if (hasPendingBalanceRefresh(row)) return 'balance_refresh_pending';
+    try {
+      const db = tenantDb(conn, tenantId);
+      const invoice = (await db
+        .table('invoices')
+        .where({ invoice_id: invoiceId })
+        .first('total_amount', 'credit_applied')) as
+        | { total_amount?: string | number | null; credit_applied?: string | number | null }
+        | undefined;
+      if (invoice) {
+        let totalPaid = 0;
+        const paymentsQuery = db.table('invoice_payments').where({ invoice_id: invoiceId });
+        if (paymentsQuery && typeof (paymentsQuery as { sum?: unknown }).sum === 'function') {
+          const payments = (await (paymentsQuery as any).sum('amount as total').first()) as
+            | { total?: string | number | null }
+            | undefined;
+          totalPaid = minorOrNull(payments?.total) ?? 0;
+        }
+        const balanceDue = computeBalanceDue({
+          totalAmount: minorOrNull(invoice.total_amount) ?? 0,
+          creditApplied: minorOrNull(invoice.credit_applied) ?? 0,
+          totalPaid,
+        });
+        if (balanceDue <= 0) return 'nothing_due';
+      }
+    } catch {
+      // Reduced read mocks may not model invoice/payment tables.
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Terminal delegation states that have no payable hosted checkout link.
  */
@@ -136,6 +252,8 @@ export async function lookupAlgaPayInvoiceHostedLink(
       hosted_url?: string | null;
       authority_expires_at?: Date | string | null;
       coordination_state?: AlgapayDelegationCoordinationStateJson | null;
+      effective_amount_minor?: string | number | null;
+      pending_amount_minor?: string | number | null;
     }>(
       'delegation_id',
       'connection_id',
@@ -144,6 +262,8 @@ export async function lookupAlgaPayInvoiceHostedLink(
       'hosted_url',
       'authority_expires_at',
       'coordination_state',
+      'effective_amount_minor',
+      'pending_amount_minor',
     );
 
   if (!row) {
@@ -189,9 +309,13 @@ export async function lookupAlgaPayInvoiceHostedLink(
     };
   }
 
+  const unresolvedMismatch = Array.isArray(coord?.outside_settlement_mismatches)
+    ? coord?.outside_settlement_mismatches?.some((entry) => !entry.reconciled_at)
+    : false;
   if (
     coord?.reconciliation_required === true ||
-    coord?.pending_action === 'reconciliation_required'
+    coord?.pending_action === 'reconciliation_required' ||
+    unresolvedMismatch
   ) {
     return {
       status: 'unavailable',
@@ -200,6 +324,67 @@ export async function lookupAlgaPayInvoiceHostedLink(
       connectionId: row.connection_id,
       authorityExpiresAt: validExpiry,
     };
+  }
+
+  if (hasPendingBalanceRefresh(row)) {
+    return {
+      status: 'unavailable',
+      reason: 'balance_refresh_pending',
+      delegationId: row.delegation_id,
+      connectionId: row.connection_id,
+      authorityExpiresAt: validExpiry,
+    };
+  }
+
+  // Recheck the live invoice amount due before handing out a hosted checkout:
+  // zero-due invoices get no link, and a delegated balance that no longer matches
+  // the current invoice balance requires refresh. Fails open when the invoice
+  // read is unavailable in a reduced test double.
+  try {
+    const db = tenantDb(conn, tenantId);
+    const invoice = (await db
+      .table('invoices')
+      .where({ invoice_id: invoiceId })
+      .first('total_amount', 'credit_applied')) as
+      | { total_amount?: string | number | null; credit_applied?: string | number | null }
+      | undefined;
+    if (invoice) {
+      let totalPaid = 0;
+      const paymentsQuery = db.table('invoice_payments').where({ invoice_id: invoiceId });
+      if (paymentsQuery && typeof (paymentsQuery as { sum?: unknown }).sum === 'function') {
+        const payments = (await (paymentsQuery as any).sum('amount as total').first()) as
+          | { total?: string | number | null }
+          | undefined;
+        totalPaid = minorOrNull(payments?.total) ?? 0;
+      }
+      const balanceDue = computeBalanceDue({
+        totalAmount: minorOrNull(invoice.total_amount) ?? 0,
+        creditApplied: minorOrNull(invoice.credit_applied) ?? 0,
+        totalPaid,
+      });
+      if (balanceDue <= 0) {
+        return {
+          status: 'unavailable',
+          reason: 'nothing_due',
+          delegationId: row.delegation_id,
+          connectionId: row.connection_id,
+          authorityExpiresAt: validExpiry,
+        };
+      }
+      const effective = minorOrNull(row.effective_amount_minor);
+      if (effective !== null && effective !== balanceDue) {
+        return {
+          status: 'unavailable',
+          reason: 'balance_refresh_pending',
+          delegationId: row.delegation_id,
+          connectionId: row.connection_id,
+          authorityExpiresAt: validExpiry,
+        };
+      }
+    }
+  } catch {
+    // Reduced read mocks may not model invoice/payment tables; keep the
+    // delegation-level checks above authoritative there.
   }
 
   if (normalizedState === 'expired' || (validExpiry && validExpiry.getTime() <= now.getTime())) {

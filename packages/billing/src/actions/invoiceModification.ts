@@ -1389,7 +1389,8 @@ export async function finalizeInvoiceWithKnex(
       totalAmount: Number(invoice.total_amount),
       creditApplied: Number(invoice.credit_applied ?? 0),
       totalPaid: netPaymentsTotal,
-      currentStatus: 'sent'
+      currentStatus: 'sent',
+      settleFullyCredited: algaPayFinalizationEnabled,
     });
 
     await tenantScopedTable(trx, tenant, 'invoices')

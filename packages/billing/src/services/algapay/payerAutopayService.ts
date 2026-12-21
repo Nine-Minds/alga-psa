@@ -30,7 +30,13 @@ import {
   loadAlgaPayServerConfig,
   type AlgaPayServerConfig,
 } from './connectionConfig';
-import { deriveAlgaPayInitiatorRef } from './delegationMutationGuard';
+import {
+  deriveAlgaPayInitiatorRef,
+  hasUnresolvedOutsideSettlementMismatch,
+  isDelegationAuthorityExpired,
+  normalizeCoordinationState,
+  parseMinorAmount,
+} from './delegationMutationGuard';
 import { AlgaPayPublishGate } from './publishGate';
 import { deriveAlgaPayCustomerRef, isValidAlgaPayHostedUrl } from './publishPolicy';
 import { createServerAlgaPayPublishGate } from './serverFactory';
@@ -135,6 +141,50 @@ export interface AlgaPayPortalInvoiceContext {
 
 const OPEN_DELEGATION_STATES = new Set(['pending', 'open', 'collection_pending', 'partially_paid']);
 const INELIGIBLE_INVOICE_STATUSES = new Set(['draft', 'paid', 'cancelled', 'void']);
+const ALIGNABLE_DELEGATION_STATES = new Set(['open', 'partially_paid']);
+const BLOCKING_DELEGATION_ACTIONS = new Set([
+  'amend_pending',
+  'withdraw_pending',
+  'reconciliation_required',
+  'authority_update_pending',
+]);
+
+function hasPendingLocalBalanceRefresh(delegation: {
+  effective_amount_minor?: string | number | null;
+  pending_amount_minor?: string | number | null;
+  coordination_state?: AlgapayInvoiceDelegationRow['coordination_state'];
+}): boolean {
+  const coord = normalizeCoordinationState(delegation.coordination_state);
+  if (coord.pending_action && BLOCKING_DELEGATION_ACTIONS.has(coord.pending_action)) {
+    return true;
+  }
+  const pending = parseMinorAmount(delegation.pending_amount_minor);
+  const effective = parseMinorAmount(delegation.effective_amount_minor);
+  return pending !== null && effective !== null && pending !== effective;
+}
+
+function isDelegationCollectionAligned(
+  delegation: Pick<
+    AlgapayInvoiceDelegationRow,
+    'state' | 'effective_amount_minor' | 'pending_amount_minor' | 'coordination_state'
+  >,
+  balanceDueMinor: number,
+): boolean {
+  const state = String(delegation.state ?? '').trim().toLowerCase();
+  if (!ALIGNABLE_DELEGATION_STATES.has(state)) return false;
+  const coord = normalizeCoordinationState(delegation.coordination_state);
+  if (
+    coord.pending_payment ||
+    coord.reconciliation_required === true ||
+    hasUnresolvedOutsideSettlementMismatch(coord) ||
+    (coord.pending_action && BLOCKING_DELEGATION_ACTIONS.has(coord.pending_action)) ||
+    hasPendingLocalBalanceRefresh(delegation)
+  ) {
+    return false;
+  }
+  const effective = parseMinorAmount(delegation.effective_amount_minor);
+  return effective !== null && effective === balanceDueMinor;
+}
 
 export async function hasDirectAutopayMandateForProfile(
   conn: Knex | Knex.Transaction,
@@ -242,8 +292,19 @@ async function computeEarliestNextAttemptForProfile(
     .invoiceDelegations()
     .where({ connection_id: connectionId })
     .whereIn('state', [...OPEN_DELEGATION_STATES])
-    .select('invoice_id');
-  const delegations = (await query) as Array<{ invoice_id: string }>;
+    .select(
+      'invoice_id',
+      'state',
+      'coordination_state',
+      'effective_amount_minor',
+      'pending_amount_minor',
+    );
+  const delegations = (await query) as Array<
+    Pick<
+      AlgapayInvoiceDelegationRow,
+      'invoice_id' | 'state' | 'coordination_state' | 'effective_amount_minor' | 'pending_amount_minor'
+    >
+  >;
   if (delegations.length === 0) return null;
 
   const invoiceIds = delegations.map((d) => d.invoice_id);
@@ -252,13 +313,24 @@ async function computeEarliestNextAttemptForProfile(
     .whereIn('invoice_id', invoiceIds)
     .where({ billing_profile_id: billingProfileId })
     .whereNotNull('finalized_at')
-    .select('invoice_id', 'status', 'invoice_type', 'finalized_at', 'due_date')) as Array<{
+    .select(
+      'invoice_id',
+      'status',
+      'invoice_type',
+      'finalized_at',
+      'due_date',
+      'total_amount',
+      'credit_applied',
+    )) as Array<{
     invoice_id: string;
     status: string | null;
     invoice_type: string | null;
     finalized_at: Date | string | null;
     due_date: Date | string | null;
+    total_amount: string | number | null;
+    credit_applied: string | number | null;
   }>;
+  const delegationByInvoice = new Map(delegations.map((d) => [d.invoice_id, d]));
 
   let earliest: Date | null = null;
   for (const inv of invoices) {
@@ -266,6 +338,20 @@ async function computeEarliestNextAttemptForProfile(
     if (!inv.finalized_at || INELIGIBLE_INVOICE_STATUSES.has(status) || inv.invoice_type === 'credit_note') {
       continue;
     }
+    const delegation = delegationByInvoice.get(inv.invoice_id);
+    if (!delegation) continue;
+    const paymentsRow = (await db
+      .table('invoice_payments')
+      .where({ invoice_id: inv.invoice_id })
+      .sum('amount as total')
+      .first()) as { total?: string | number | null } | undefined;
+    const balanceDueMinor = computeBalanceDue({
+      totalAmount: Math.round(Number(inv.total_amount ?? 0)),
+      creditApplied: Math.round(Number(inv.credit_applied ?? 0)),
+      totalPaid: Math.round(Number(paymentsRow?.total ?? 0)),
+    });
+    if (balanceDueMinor <= 0) continue;
+    if (!isDelegationCollectionAligned(delegation, balanceDueMinor)) continue;
     const scheduled = computeAlgaPayScheduledAttemptAt({
       scheduleTiming: authz.schedule_timing,
       advanceNoticeDays: authz.advance_notice_days,
@@ -937,12 +1023,23 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
 
     let autopay: AlgaPayPortalInvoiceContext['autopay'] = null;
     const status = String(inv.status ?? '').trim().toLowerCase();
+    const delegationState = String(delegation.state ?? '').trim().toLowerCase();
+    const coord = normalizeCoordinationState(delegation.coordination_state);
+    const collectionAligned = isDelegationCollectionAligned(delegation, balanceDueMinor);
+    const staleForCheckout =
+      delegationState === 'collection_pending' ||
+      Boolean(coord.pending_payment) ||
+      coord.reconciliation_required === true ||
+      hasUnresolvedOutsideSettlementMismatch(coord) ||
+      (coord.pending_action ? BLOCKING_DELEGATION_ACTIONS.has(coord.pending_action) : false) ||
+      hasPendingLocalBalanceRefresh(delegation);
     const isCollectible =
       Boolean(inv.finalized_at) &&
       !INELIGIBLE_INVOICE_STATUSES.has(status) &&
       inv.invoice_type !== 'credit_note' &&
       balanceDueMinor > 0 &&
-      OPEN_DELEGATION_STATES.has(String(delegation.state ?? '').trim().toLowerCase());
+      OPEN_DELEGATION_STATES.has(delegationState) &&
+      collectionAligned;
 
     if (authz && authz.consent_status === 'active' && isCollectible && inv.finalized_at) {
       const approval =
@@ -985,9 +1082,12 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
       };
     }
 
-    const hostedUrlReady = isValidAlgaPayHostedUrl(delegation.hosted_url);
+    const hostedUrlReady =
+      isValidAlgaPayHostedUrl(delegation.hosted_url) &&
+      balanceDueMinor > 0 &&
+      !staleForCheckout;
     const hostedUrlPending =
-      !hostedUrlReady && String(delegation.state ?? '').trim().toLowerCase() === 'pending';
+      !hostedUrlReady && !staleForCheckout && delegationState === 'pending';
 
     result[inv.invoice_id] = {
       invoiceId: inv.invoice_id,
@@ -1145,6 +1245,52 @@ export async function approveAlgaPayAboveCapInvoice(input: {
       throw new AlgaPayPayerServiceError(
         'invoice_not_eligible',
         'Invoice currency does not match the auto-pay authorization currency.',
+      );
+    }
+
+    // Recheck the delegated balance and collection state under lock before
+    // recording an exact amount/revision approval: never approve against a
+    // stale balance, in-flight payment, or pending adjustment/reconciliation.
+    const delegationState = String(delegation.state ?? '').trim().toLowerCase();
+    const coord = normalizeCoordinationState(delegation.coordination_state);
+    const reservation = await algapayTables(trx, tenant)
+      .attemptReservations()
+      .where({
+        connection_id: delegation.connection_id,
+        delegation_id: delegation.delegation_id,
+        status: 'reserved',
+      })
+      .first('reservation_id');
+    const confirmedReservation =
+      reservation ??
+      (await algapayTables(trx, tenant)
+        .attemptReservations()
+        .where({
+          connection_id: delegation.connection_id,
+          delegation_id: delegation.delegation_id,
+          status: 'confirmed',
+        })
+        .first('reservation_id'));
+    const pendingAmount = parseMinorAmount(delegation.pending_amount_minor);
+    const effectiveAmount = parseMinorAmount(delegation.effective_amount_minor);
+    const amountDiverged =
+      (pendingAmount !== null &&
+        (effectiveAmount === null || pendingAmount !== effectiveAmount)) ||
+      (effectiveAmount !== null && effectiveAmount !== balanceDueMinor);
+    if (
+      delegationState === 'collection_pending' ||
+      !ALIGNABLE_DELEGATION_STATES.has(delegationState) ||
+      isDelegationAuthorityExpired(delegation, now) ||
+      Boolean(confirmedReservation) ||
+      Boolean(coord.pending_payment) ||
+      coord.reconciliation_required === true ||
+      hasUnresolvedOutsideSettlementMismatch(coord) ||
+      (coord.pending_action ? BLOCKING_DELEGATION_ACTIONS.has(coord.pending_action) : false) ||
+      amountDiverged
+    ) {
+      throw new AlgaPayPayerServiceError(
+        'invoice_not_eligible',
+        'Invoice balance or AlgaPay collection state changed; wait for the current payment or adjustment to settle before approving.',
       );
     }
 

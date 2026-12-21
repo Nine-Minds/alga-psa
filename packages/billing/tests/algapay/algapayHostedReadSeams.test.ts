@@ -378,6 +378,71 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     expect(emailCtx.paymentLinkPending).toBeUndefined();
   });
 
+  it('T023: invalidates stale hosted links while a local balance change awaits remote AlgaPay refresh', async () => {
+    state.delegation = {
+      delegation_id: 'del-1',
+      connection_id: 'conn-1',
+      state: 'open',
+      remote_request_id: 'pr_1',
+      hosted_url: HOSTED_URL,
+      authority_expires_at: new Date('2099-12-15T00:00:00Z'),
+      effective_amount_minor: 12500,
+      pending_amount_minor: 10000,
+      coordination_state: { pending_action: 'amend_pending' },
+    };
+
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({
+      status: 'unavailable',
+      reason: 'balance_refresh_pending',
+    });
+    expect(await getInvoicePaymentLinkAction(INVOICE)).toMatchObject({
+      reason: 'algapay-balance-refresh-pending',
+    });
+    await expect(getOrCreateInvoicePaymentLink(INVOICE)).rejects.toMatchObject({
+      name: 'PaymentLinkError',
+      code: 'algapay_provisioning_pending',
+    });
+    expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
+    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
+
+    const emailCtx = await getInvoiceEmailLinkContext(TENANT, state.invoice as any);
+    expect(emailCtx.paymentUrl).toBeUndefined();
+    expect(emailCtx.paymentLinkPending).toBeUndefined();
+    expect(emailCtx.paymentPending).toBeUndefined();
+
+    const token = issuePaymentLinkToken(
+      { tenantId: TENANT, invoiceId: INVOICE, lifetimeHours: 168 },
+      NOW,
+    ).token;
+    const getCheckoutUrl = vi.fn(async () => 'https://checkout.stripe.com/c/pay/should_not_run');
+    expect(
+      await resolvePayLink(token, {
+        now: () => NOW,
+        loadInvoice: vi.fn(async () => state.invoice),
+        getCheckoutUrl,
+        buildPortalUrl: vi.fn(async () => null),
+      }),
+    ).toEqual({
+      kind: 'fallback',
+      reason: 'unavailable',
+      portalUrl: null,
+    });
+    expect(getCheckoutUrl).not.toHaveBeenCalled();
+  });
+
+  it('T023: suppresses payment prompts and links when the invoice has zero amount due', async () => {
+    state.invoice = { ...state.invoice, total_amount: 12500, credit_applied: 12500 };
+
+    const emailCtx = await getInvoiceEmailLinkContext(TENANT, state.invoice as any);
+    expect(emailCtx.paymentUrl).toBeUndefined();
+    expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
+    expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
+    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
+    expect(await getInvoicePaymentLinkAction(INVOICE)).toMatchObject({
+      reason: 'nothing-due',
+    });
+  });
+
   it('suppresses competing checkout across all read seams while ACH/AlgaPay payment is pending', async () => {
     state.delegation = {
       delegation_id: 'del-1',

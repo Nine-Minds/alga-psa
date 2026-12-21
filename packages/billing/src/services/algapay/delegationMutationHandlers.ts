@@ -41,6 +41,13 @@ import type {
  *  - `payment_request.read_status` -> `GET /v1/payment-requests/{id}` (`read_reconcile`)
  *
  * Shared CE + EE code with zero `ee/` imports.
+ *
+ * AlgaPay dependency (S12): AlgaPay v1 has no checkout-cancellation endpoint, and
+ * `/payment-requests/{id}/withdraw` rejects while a checkout/collection attempt is
+ * active (`409 active_collection_attempt`). Withdrawing a request therefore does
+ * not cancel an already open hosted checkout; PSA must invalidate stale hosted
+ * links locally and rely on AlgaPay rechecking revision and authority on
+ * authorization-time submission for pre-existing checkout sessions.
  */
 
 export const PaymentRequestAmendCommandPayloadSchema = z
@@ -171,6 +178,33 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
           errorCode:
             delegation.state === 'paid' ? 'remote_already_settled' : 'remote_already_withdrawn',
           detail: `Cannot amend a payment request in terminal state "${delegation.state}".`,
+        };
+      }
+
+      // Reject a stale amend command server-side instead of sending an outdated
+      // amount/version after a newer manual credit, reversal, void, or refund.
+      const coord = normalizeCoordinationState(delegation.coordination_state);
+      const latestLocalVersion = Number(coord.pending_local_change_version ?? 0) || 0;
+      if (
+        typeof payload.local_change_version === 'number' &&
+        payload.local_change_version < latestLocalVersion
+      ) {
+        return {
+          outcome: 'cancelled',
+          errorCode: 'superseded_by_newer_mutation',
+          detail: `Amend command local_change_version ${payload.local_change_version} was superseded by newer local change version ${latestLocalVersion}.`,
+        };
+      }
+      const currentPendingAmount = parseMinorAmount(delegation.pending_amount_minor);
+      if (
+        payload.amount !== undefined &&
+        currentPendingAmount !== null &&
+        currentPendingAmount !== payload.amount
+      ) {
+        return {
+          outcome: 'cancelled',
+          errorCode: 'superseded_by_newer_mutation',
+          detail: `Amend command amount ${payload.amount} no longer matches pending delegated balance ${currentPendingAmount}.`,
         };
       }
 

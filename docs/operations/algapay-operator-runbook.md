@@ -121,6 +121,10 @@ When an appliance loses connectivity to AlgaPay:
 - Once `authority_expires_at <= now`, `evaluateCommandDispatchGate` blocks new collection commands with `authority_expired`. Status reads (`read_reconcile`) and in-flight settlement ingestion stay allowed.
 - Authority renewal (`POST /v1/payment-requests/{id}/renew`) is blocked with `renewal_blocked_offline` or `renewal_blocked_until_synced` until events or a snapshot reconcile cleanly.
 
+### AlgaPay dependency: withdrawing does not cancel an open checkout
+
+AlgaPay v1 has no checkout-cancellation endpoint, and `POST /payment-requests/{id}/withdraw` returns `409 active_collection_attempt` while a guest checkout is already open. Withdrawal stops future collection but does not cancel an already-open hosted checkout session; AlgaPay must recheck revision and authority at authorization-time submission of pre-existing checkout sessions. AlgaPSA invalidates its stored `hosted_url` whenever a local balance change is pending remote sync and suppresses autopay, reminders, and hosted checkout while an AlgaPay payment is in flight or requires reconciliation.
+
 ### Payer-data-free observability
 
 Inspect sync health through Billing -> Payments (`AlgaPaySyncHealthBanner`) or by calling `getAlgaPaySyncObservability` / `getServerAlgaPaySyncObservability` (`packages/billing/src/services/algapay/syncObservability.ts` and `packages/billing/src/services/algapay/serverFactory.ts`). The report derives strictly from non-secret local tables and emits zero payer PII, credentials, or tokens:

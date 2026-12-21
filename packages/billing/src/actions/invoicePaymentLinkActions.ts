@@ -35,6 +35,7 @@ export type InvoicePaymentLinkRefusalReason =
   | 'algapay-authority-expired'
   | 'algapay-withdrawal-pending'
   | 'algapay-reconciliation-required'
+  | 'algapay-balance-refresh-pending'
   | 'no-public-origin'
   | 'link-unavailable';
 
@@ -56,6 +57,7 @@ const REFUSAL_MESSAGES: Record<InvoicePaymentLinkRefusalReason, string> = {
   'algapay-authority-expired': 'AlgaPay collection authority for this invoice has expired. Reconcile and renew collection authority before sharing a payment link.',
   'algapay-withdrawal-pending': 'AlgaPay collection withdrawal is pending for this invoice, so no active payment link is available.',
   'algapay-reconciliation-required': 'This AlgaPay invoice requires balance reconciliation before a payment link can be shared.',
+  'algapay-balance-refresh-pending': 'The amount due changed and the AlgaPay payment link is being refreshed. Please retry in a moment.',
   'link-unavailable': 'The payment link could not be created right now. Please try again.',
   'no-public-origin': 'No public web address is configured for the client portal, so a payment link cannot be built.',
 };
@@ -135,6 +137,8 @@ export const getInvoicePaymentLinkAction = withAuth(async (
         if (lookup.reason === 'authority_expired') return refuse('algapay-authority-expired');
         if (lookup.reason === 'withdraw_pending') return refuse('algapay-withdrawal-pending');
         if (lookup.reason === 'reconciliation_required') return refuse('algapay-reconciliation-required');
+        if (lookup.reason === 'balance_refresh_pending') return refuse('algapay-balance-refresh-pending');
+        if (lookup.reason === 'nothing_due') return refuse('nothing-due');
       }
       return refuse('link-unavailable');
     }
@@ -221,6 +225,8 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
       if (initial.reason === 'authority_expired') return refuse('algapay-authority-expired');
       if (initial.reason === 'withdraw_pending') return refuse('algapay-withdrawal-pending');
       if (initial.reason === 'reconciliation_required') return refuse('algapay-reconciliation-required');
+      if (initial.reason === 'balance_refresh_pending') return refuse('algapay-balance-refresh-pending');
+      if (initial.reason === 'nothing_due') return refuse('nothing-due');
     }
     if (initial.status !== 'pending') {
       return refuse('link-unavailable');

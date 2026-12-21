@@ -457,6 +457,9 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       ['credit note', (i: ReturnType<typeof baseInput>) => { i.liveInvoice = makeLiveInvoice({ invoice_type: 'credit_note' }); }, 'invoice_not_collectible'],
       ['currency mismatch', (i: ReturnType<typeof baseInput>) => { i.liveInvoice = makeLiveInvoice({ currency_code: 'USD' }); }, 'currency_mismatch'],
       ['balance mismatch', (i: ReturnType<typeof baseInput>) => { i.liveInvoice = makeLiveInvoice({ balance_due: 100_000 }); }, 'balance_mismatch'],
+      ['zero balance due', (i: ReturnType<typeof baseInput>) => { i.liveInvoice = makeLiveInvoice({ balance_due: 0 }); }, 'balance_mismatch'],
+      ['collection_pending delegation', (i: ReturnType<typeof baseInput>) => { i.delegation = makeDelegation({ state: 'collection_pending' }); }, 'payment_pending'],
+      ['competing pending payment', (i: ReturnType<typeof baseInput>) => { i.delegation = makeDelegation({ coordination_state: { pending_payment: { payment_id: 'pay_other', transaction_id: 'txn_other', amount_minor: 125_000, currency: 'EUR', method: 'ach_debit', started_at: NOW.toISOString() } } }); }, 'payment_pending'],
       ['reconciliation_required', (i: ReturnType<typeof baseInput>) => { i.delegation = makeDelegation({ coordination_state: { reconciliation_required: true } }); }, 'pending_local_changes'],
       ['unresolved outside settlement mismatch', (i: ReturnType<typeof baseInput>) => { i.delegation = makeDelegation({ coordination_state: { outside_settlement_mismatches: [{ code: 'outside_payment', amount_minor: 5000, local_balance_after_minor: 120_000, detected_at: NOW.toISOString() }] } }); }, 'pending_local_changes'],
       ['pending amend command', (i: ReturnType<typeof baseInput>) => { i.openCommands = [{ command_id: 'cmd_a', delegation_id: DEL_ID, operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND, status: 'pending' }]; }, 'pending_local_changes'],
@@ -595,6 +598,39 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       expect(h.commands[0].idempotency_key).toBe(
         buildAlgaPayConfirmationDeferIdempotencyKey(DEL_ID, 'att_1'),
       );
+    });
+
+    it('T023: defers a confirmation without reserving when a competing payment is already in flight', async () => {
+      const h = createHarness({
+        delegation: makeDelegation({
+          coordination_state: {
+            pending_payment: {
+              payment_id: 'pay_other',
+              transaction_id: 'txn_other',
+              amount_minor: 125_000,
+              currency: 'EUR',
+              method: 'ach_debit',
+              started_at: NOW.toISOString(),
+            },
+          },
+        }),
+      });
+      const handler = createAlgaPayConfirmationRequestedEventHandler();
+      const outcome = await handler({
+        tenant: TENANT,
+        connectionId: CONN_ID,
+        event: makeConfirmationEvent(),
+        tx: h.tx,
+        clock: () => NOW,
+      });
+
+      expect(outcome).toEqual({ status: 'applied' });
+      expect(h.reservations).toHaveLength(0);
+      expect(h.commands.map((c) => c.operation)).toEqual([
+        ALGAPAY_OPERATION_CONFIRMATION_DEFER,
+        ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
+      ]);
+      expect(h.commands[0].payload).toMatchObject({ reason: 'payment_pending' });
     });
 
     it('resolves default billing profile for null-profile invoices and approves matching default-profile authorization', async () => {

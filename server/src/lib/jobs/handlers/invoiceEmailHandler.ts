@@ -8,12 +8,16 @@ import { getConnection } from 'server/src/lib/db/db';
 import { tenantDb, type AlgapayDeliveryRecordRow } from '@alga-psa/db';
 import { JobStatus } from 'server/src/types/job';
 import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
-import { hasAlgaPayPendingPayment } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import {
+  getAlgaPayDelegationPromptSuppression,
+  hasAlgaPayPendingPayment,
+} from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { fetchTenantParty } from '@alga-psa/billing/lib/adapters/tenantPartyAdapter';
 import {
   createKnexAlgaPaySyncStore,
   executeDelegatedInvoiceDelivery,
   finalizeLocalInvoiceDeliveryOutcome,
+  isAlgaPayFlagEnabled,
   isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
   resolveInvoiceDeliveryPlan,
@@ -173,6 +177,34 @@ export class InvoiceEmailHandler {
               invoiceNumber: invoice.invoice_number,
             });
             continue;
+          }
+
+          const algaPayEnabled = await isAlgaPayFlagEnabled({
+            tenantId,
+            userId: data.metadata?.user_id,
+          }).catch(() => false);
+          if (algaPayEnabled) {
+            const promptBlock = await getAlgaPayDelegationPromptSuppression(knex, tenantId, invoiceId);
+            if (promptBlock) {
+              logger.info('[InvoiceEmailHandler] Suppressing invoice prompt while AlgaPay collection state is not current', {
+                tenantId,
+                invoiceId,
+                invoiceNumber: invoice.invoice_number,
+                reason: promptBlock,
+              });
+              continue;
+            }
+            const totalAmount = Number(invoice.total_amount ?? 0);
+            const creditApplied = Number(invoice.credit_applied ?? 0);
+            const invoiceStatus = String(invoice.status ?? '').toLowerCase();
+            if (invoiceStatus !== 'paid' && totalAmount > 0 && totalAmount - creditApplied <= 0) {
+              logger.info('[InvoiceEmailHandler] Suppressing invoice reminder because no amount is due', {
+                tenantId,
+                invoiceId,
+                invoiceNumber: invoice.invoice_number,
+              });
+              continue;
+            }
           }
 
           // Resolve the billing recipient with the shared precedence used by

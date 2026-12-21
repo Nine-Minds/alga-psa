@@ -69,6 +69,7 @@ import {
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
   createKnexAlgaPaySyncStore,
+  lookupAlgaPayInvoiceHostedLink,
   registerAlgaPayDelegationMutationHandlers,
   registerAlgaPayPublishHandlers,
   type AlgaPaySecretStore,
@@ -493,6 +494,73 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     expect(localAfterFullCredit.state).toBe('withdrawn');
     expect(Number(localAfterFullCredit.effective_amount_minor)).toBe(0);
     expect(localAfterFullCredit.pending_amount_minor).toBeNull();
+  });
+
+  it('T023: stale hosted links are invalidated on balance changes, partial credit stays collectible after amend, and full credit settles zero cash as paid', async () => {
+    const tenant = await createTenant(db, 's12-t023-current-amount');
+    authContext.tenant = tenant;
+    const { connectionId } = await connectTenant(tenant);
+    const { invoiceId, clientId, delegationId, remoteRequestId } =
+      await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 15_000 });
+    await seedClientCredit(tenant, clientId, 15_000);
+
+    // Ready hosted link before any local change.
+    const before = await lookupAlgaPayInvoiceHostedLink(tenant, invoiceId, db);
+    expect(before.status).toBe('ready');
+
+    // Partial manual credit -> pending delegated amount/version refresh + stale link invalidated.
+    await applyCreditToInvoiceInternal(
+      tenant,
+      { user_id: authContext.userId } as any,
+      clientId,
+      invoiceId,
+      5_000,
+    );
+    const afterPartial = await db('algapay_invoice_delegations')
+      .where({ tenant, delegation_id: delegationId })
+      .first();
+    expect(Number(afterPartial.pending_amount_minor)).toBe(10_000);
+    expect(afterPartial.coordination_state?.pending_action).toBe('amend_pending');
+    expect(afterPartial.coordination_state?.pending_local_change_version).toBeGreaterThanOrEqual(1);
+    expect(afterPartial.hosted_url).toBeNull();
+    expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoiceId, db)).toMatchObject({
+      status: 'unavailable',
+      reason: 'balance_refresh_pending',
+    });
+    const partialInvoice = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+    expect(partialInvoice.status).not.toBe('paid');
+
+    // Remote amend refreshes remote amount and restores a current hosted link for the unpaid portion.
+    const engine = makeEngine();
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    expect((await findRemoteRequest(remoteRequestId))?.amount).toBe(10_000);
+    expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoiceId, db)).toMatchObject({
+      status: 'ready',
+    });
+
+    // Full remaining credit -> remote withdraw queued, hosted link suppressed, invoice settled as paid with zero cash.
+    await applyCreditToInvoiceInternal(
+      tenant,
+      { user_id: authContext.userId } as any,
+      clientId,
+      invoiceId,
+      10_000,
+    );
+    const settledInvoice = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+    expect(settledInvoice.status).toBe('paid');
+    expect(Number(settledInvoice.credit_applied)).toBe(15_000);
+    const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId }).select('payment_id');
+    expect(payments).toHaveLength(0);
+    expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoiceId, db)).toMatchObject({
+      status: 'unavailable',
+      reason: 'withdraw_pending',
+    });
+
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    expect((await findRemoteRequest(remoteRequestId))?.state).toBe('withdrawn');
+    expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoiceId, db)).toEqual({
+      status: 'not_found',
+    });
   });
 
   it('active attempt reservation blocks credits, voids, unfinalize, reversals, REST refunds, and bulk status updates leaving AR untouched', async () => {

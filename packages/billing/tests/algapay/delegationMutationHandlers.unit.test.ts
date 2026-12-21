@@ -232,6 +232,48 @@ describe('AlgaPay S9 delegation mutation command handlers', () => {
     });
   });
 
+  it('T023: payment_request.amend cancels a stale local version or outdated pending amount server-side without calling AlgaPay', async () => {
+    const registry = registerAlgaPayDelegationMutationHandlers(createAlgaPaySyncHandlerRegistry());
+    const handler = registry.getCommandHandler(ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND)!;
+
+    const staleVersion = makeCtx({
+      operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+      payload: {
+        version: 1,
+        invoice_id: INV_ID,
+        amount: 7500,
+        if_match_revision: 3,
+        local_change_version: 1,
+      },
+      delegation: makeDelegation({
+        pending_amount_minor: 7500,
+        coordination_state: {
+          pending_action: 'amend_pending',
+          pending_local_change_version: 2,
+        },
+      }),
+    });
+    expect(await handler.execute(staleVersion.ctx)).toMatchObject({
+      outcome: 'cancelled',
+      errorCode: 'superseded_by_newer_mutation',
+    });
+    expect(staleVersion.patchPaymentRequest).not.toHaveBeenCalled();
+
+    const staleAmount = makeCtx({
+      operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+      payload: { version: 1, invoice_id: INV_ID, amount: 7500, if_match_revision: 3 },
+      delegation: makeDelegation({
+        pending_amount_minor: 5000,
+        coordination_state: { pending_action: 'amend_pending' },
+      }),
+    });
+    expect(await handler.execute(staleAmount.ctx)).toMatchObject({
+      outcome: 'cancelled',
+      errorCode: 'superseded_by_newer_mutation',
+    });
+    expect(staleAmount.patchPaymentRequest).not.toHaveBeenCalled();
+  });
+
   it('payment_request.amend defers when remote_request_id is null or active reservation exists, and is blocked at authority expiry by dispatch gate', async () => {
     const registry = registerAlgaPayDelegationMutationHandlers(createAlgaPaySyncHandlerRegistry());
     const handler = registry.getCommandHandler(ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND)!;

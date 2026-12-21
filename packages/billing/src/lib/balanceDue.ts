@@ -30,6 +30,12 @@ export type DerivedPaymentStatus = 'paid' | 'partially_applied' | 'sent';
 export interface InvoiceStatusInputs extends InvoiceBalanceInputs {
   /** Current stored invoice status (lifecycle state) */
   currentStatus: string | null | undefined;
+  /**
+   * When true (AlgaPay-delegated collection), a positive invoice fully covered
+   * by applied credit with zero cash is settled as `paid` so zero-due prompts
+   * and charges stop. Defaults to false to preserve non-AlgaPay behavior.
+   */
+  settleFullyCredited?: boolean;
 }
 
 /**
@@ -51,6 +57,14 @@ export function deriveInvoiceStatus(inputs: InvoiceStatusInputs): string {
   const totalPaid = Math.round(inputs.totalPaid);
   if (totalPaid > 0) {
     return computeBalanceDue(inputs) <= 0 ? 'paid' : 'partially_applied';
+  }
+  if (
+    inputs.settleFullyCredited === true &&
+    Math.round(inputs.totalAmount) > 0 &&
+    Math.round(inputs.creditApplied) > 0 &&
+    computeBalanceDue(inputs) <= 0
+  ) {
+    return 'paid';
   }
   // No net payments. Keep other non-payment states as they were; payment
   // states fall back to sent.

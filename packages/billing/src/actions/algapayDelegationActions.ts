@@ -519,6 +519,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
             state: 'withdrawn',
             effective_amount_minor: 0,
             pending_amount_minor: null,
+            hosted_url: null,
             coordination_state: nextCoord,
           },
         );
@@ -556,6 +557,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
           delegation.delegation_id,
           {
             pending_amount_minor: 0,
+            hosted_url: null,
             coordination_state: nextCoord,
           },
         );
@@ -1170,12 +1172,17 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         last_local_mutation_at: nowIso,
       };
 
+      const staleHostedLink =
+        nextPendingAction !== null ||
+        nextStatePatch.state === 'withdrawn' ||
+        (effectiveAmount !== null && localBalanceDue !== effectiveAmount);
       await syncTx.updateDelegationReconciliation(
         tenant,
         delegation.connection_id,
         delegation.delegation_id,
         {
           ...nextStatePatch,
+          ...(staleHostedLink ? { hosted_url: null } : {}),
           pending_amount_minor: nextPendingAmount,
           coordination_state: nextCoord,
         },

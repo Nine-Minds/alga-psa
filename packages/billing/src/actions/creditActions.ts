@@ -1199,7 +1199,7 @@ export async function applyCreditToInvoiceInternal(
 
         // Single canonical AlgaPay delegation guard (runs under the already-held
         // invoices FOR UPDATE lock before mutating credit_tracking or invoices).
-        await assertAlgaPayDelegatedInvoiceMutationAllowedInTx({
+        const algapayGuard = await assertAlgaPayDelegatedInvoiceMutationAllowedInTx({
             trx,
             tenant,
             invoiceId,
@@ -1309,6 +1309,7 @@ export async function applyCreditToInvoiceInternal(
             creditApplied: alreadyAppliedCredit + totalAppliedAmount,
             totalPaid: Number(paymentTotal?.total ?? 0),
             currentStatus: invoice.status,
+            settleFullyCredited: algapayGuard.delegated === true,
         });
         if (derivedStatus !== invoice.status) {
             await tenantScopedTable(trx, tenant, 'invoices')

@@ -315,6 +315,21 @@ async function resolveAlgaPayPaymentLink(
     }
     return { handled: true, result: null };
   }
+  if (lookup.status === 'unavailable' && lookup.reason === 'nothing_due') {
+    return { handled: true, result: null };
+  }
+  if (
+    lookup.status === 'unavailable' &&
+    (lookup.reason === 'balance_refresh_pending' || lookup.reason === 'reconciliation_required')
+  ) {
+    if (options.throwOnPending) {
+      throw new PaymentLinkError(
+        'algapay_provisioning_pending',
+        'Your payment link is being refreshed for the current amount due. Please try again in a moment.',
+      );
+    }
+    return { handled: true, result: null };
+  }
   if (lookup.status === 'pending' && options.throwOnPending) {
     throw new PaymentLinkError(
       'algapay_provisioning_pending',
