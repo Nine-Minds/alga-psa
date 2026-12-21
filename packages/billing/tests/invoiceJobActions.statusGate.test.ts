@@ -6,7 +6,9 @@ const mocks = vi.hoisted(() => ({
   invoiceStatus: 'finalized',
   totalAmount: 10000,
   creditApplied: 0,
-  resolveInitialInvoiceEmailBalance: vi.fn<() => Promise<{ held: false; balanceDueMinor?: number }>>(
+  resolveInitialInvoiceEmailBalance: vi.fn<() => Promise<{
+    held: false; balanceDueMinor?: number; paidReceiptAmountMinor?: number;
+  }>>(
     async () => ({ held: false }),
   ),
   locale: 'en',
@@ -139,12 +141,12 @@ describe('sendInvoiceEmailAction status gate', () => {
     expect(sent.html).toContain('has been paid');
   });
 
-  it('prints the paid amount on a receipt after initial credit resolution', async () => {
-    mocks.invoiceStatus = 'paid';
+  it('uses committed status and amount when the invoice snapshot predates credit resolution', async () => {
     mocks.totalAmount = 50_000;
-    mocks.creditApplied = 5_000;
     mocks.missing.add('invoice-receipt-email');
-    mocks.resolveInitialInvoiceEmailBalance.mockResolvedValue({ held: false, balanceDueMinor: 0 });
+    mocks.resolveInitialInvoiceEmailBalance.mockResolvedValue({
+      held: false, balanceDueMinor: 0, paidReceiptAmountMinor: 45_000,
+    });
 
     expect(await sendInvoiceEmailAction(['invoice-1'])).toMatchObject({ successCount: 1 });
     const [sent] = mocks.sendEmail.mock.calls[0] as unknown as [{ html: string; text: string }];

@@ -37,6 +37,7 @@ const base = {
 function deps(overrides: Partial<CollectionOwnerDeps> = {}): Partial<CollectionOwnerDeps> {
   return {
     hasDelegation: vi.fn(async () => false),
+    hasInitialCreditHold: vi.fn(async () => false),
     hasOutstandingDirect: vi.fn(async () => false),
     hasDirectMandate: vi.fn(async () => false),
     getPaymentService: vi.fn(async () => ({ hasEnabledProvider: vi.fn(async () => true) })),
@@ -209,7 +210,13 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
     beforeEach(() => {
       dbMocks.tenantDb.mockReset();
       dbMocks.algapayTables.mockReset();
-      dbMocks.algapayTables.mockImplementation(() => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => ({ delegation_id: 'd1' }) }) }) }));
+      dbMocks.algapayTables.mockImplementation(() => ({
+        invoiceDelegations: () => ({ where: () => ({
+          first: async () => ({ delegation_id: 'd1' }),
+          select: () => ['d1'],
+        }) }),
+        commandOutbox: () => ({ whereIn: () => ({ where: () => ({ first: async () => undefined }) }) }),
+      }));
       dbMocks.startInvoiceAutopay.mockClear();
       process.env.EDITION = 'ee';
     });

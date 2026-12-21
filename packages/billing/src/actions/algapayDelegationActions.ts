@@ -492,15 +492,14 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
       }
 
       if (delegation.remote_request_id === null && unsentPublish && !sentOrInFlightPublish) {
-        await tenantDb(trx, tenant)
-          .table<AlgapayCommandOutboxRow>('algapay_command_outbox')
-          .where({ connection_id: delegation.connection_id, command_id: unsentPublish.command_id })
-          .update({
+        // Withdrawal stops publication. Keep accepted credit work recoverable.
+        if (unsentPublish.status !== 'held_for_credit') {
+          await syncTx.updateCommand(tenant, delegation.connection_id, unsentPublish.command_id, {
             status: 'cancelled',
             last_error_code: 'withdrawn_before_publish',
             completed_at: now,
-            updated_at: now,
-          } as never);
+          });
+        }
 
         const nextCoord: AlgapayDelegationCoordinationStateJson = {
           ...prevCoord,

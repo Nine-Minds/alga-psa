@@ -1021,11 +1021,11 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       mismatchCode = 'outside_payment_collection_pending';
       discrepancyDetail =
         'Outside payment recorded while an AlgaPay collection is pending settlement; reconciliation required.';
-    } else if (authorityExpired) {
+    } else if (authorityExpired && !isHeldForCredit) {
       mismatchCode = 'outside_payment_authority_expired';
       discrepancyDetail =
         'Outside payment recorded after AlgaPay collection authority expired; reconcile before renewing.';
-    } else if (!connectionUsable) {
+    } else if (!connectionUsable && !isHeldForCredit) {
       mismatchCode = 'outside_payment_connection_unavailable';
       discrepancyDetail =
         'Outside payment recorded while AlgaPay connection was offline or unavailable; reconcile before renewing.';
@@ -1121,7 +1121,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         action: 'flagged_reconciliation',
         commandId,
-        pendingAmountMinor: newBalanceDue,
+        pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
         effectiveAmountMinor,
         reconciliationRequired: true,
         mismatchCode,
@@ -1195,7 +1195,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         action: 'amended_pre_publish',
         commandId: unsentPublish?.command_id ?? null,
-        pendingAmountMinor: newBalanceDue,
+        pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
         effectiveAmountMinor,
         reconciliationRequired: Boolean(prevCoord.reconciliation_required),
       };
@@ -1585,7 +1585,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         action: 'amended_pre_publish',
         commandId: unsentPublish?.command_id ?? null,
-        pendingAmountMinor: newBalanceDue,
+        pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
         effectiveAmountMinor,
         reconciliationRequired: Boolean(prevCoord.reconciliation_required),
       };
@@ -1732,7 +1732,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         connectionId,
         action: 'flagged_reconciliation',
-        pendingAmountMinor: newBalanceDue,
+        pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
         effectiveAmountMinor,
         reconciliationRequired: true,
         mismatchCode: 'remote_already_settled',
@@ -1804,7 +1804,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         action: 'amended_pre_publish',
         commandId: unsentPublish?.command_id ?? null,
-        pendingAmountMinor: newBalanceDue,
+        pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
         effectiveAmountMinor,
         reconciliationRequired: Boolean(prevCoord.reconciliation_required),
       };
@@ -2003,7 +2003,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           connectionId,
           action: 'amended_pre_publish',
           commandId: unsentPublish?.command_id ?? null,
-          pendingAmountMinor: newBalanceDue,
+          pendingAmountMinor: isHeldForCredit ? null : newBalanceDue,
           effectiveAmountMinor,
           reconciliationRequired: Boolean(prevCoord.reconciliation_required),
         };

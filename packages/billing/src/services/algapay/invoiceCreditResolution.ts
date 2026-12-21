@@ -52,13 +52,13 @@ export async function resolveAlgaPayInvoiceCredit(
       syncTx, tenant, intent.connectionId, delegation.delegation_id,
     );
 
-    if (!invoice.finalized_at || ['draft', 'cancelled', 'void'].includes(invoice.status)
-        || delegation.state === 'withdrawn') {
+    if (!invoice.finalized_at || ['draft', 'cancelled', 'void'].includes(invoice.status)) {
       await updateCommand({ status: 'cancelled', completed_at: now, last_error_code: 'invoice_not_collectible' });
       return;
     }
-    if (delegation.state !== 'pending' || delegation.remote_request_id
-        || normalizeCoordinationState(delegation.coordination_state).reconciliation_required) {
+    const withdrawn = delegation.state === 'withdrawn';
+    if (delegation.remote_request_id || (!withdrawn && (delegation.state !== 'pending'
+        || normalizeCoordinationState(delegation.coordination_state).reconciliation_required))) {
       throw new Error('AlgaPay delegation needs reconciliation before resolving initial credit.');
     }
 
@@ -95,8 +95,11 @@ export async function resolveAlgaPayInvoiceCredit(
       initial_credit_resolved: true as const,
     };
     const remaining = due - appliedAmount;
-    if (remaining <= 0) {
-      await updateCommand({ status: 'cancelled', completed_at: now, last_error_code: 'balance_cleared_before_publish' });
+    if (withdrawn || remaining <= 0) {
+      await updateCommand({
+        status: 'cancelled', completed_at: now,
+        last_error_code: withdrawn ? 'withdrawn_before_publish' : 'balance_cleared_before_publish',
+      });
       await updateDelegation({
         state: 'withdrawn', effective_amount_minor: 0, pending_amount_minor: null,
         coordination_state: coordination,

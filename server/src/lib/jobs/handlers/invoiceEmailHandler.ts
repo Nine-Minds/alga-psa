@@ -491,7 +491,7 @@ export class InvoiceEmailHandler {
             // logged and the email falls back to the portal CTA.
             const rawLinkContext = await getInvoiceEmailLinkContext(tenantId, {
               invoice_id: invoice.invoice_id,
-              status: invoice.status,
+              status: initialBalance.paidReceiptAmountMinor === undefined ? invoice.status : 'paid',
               finalized_at: invoice.finalized_at,
               invoice_type: invoice.invoice_type,
               total_amount: invoice.total_amount,
@@ -521,9 +521,10 @@ export class InvoiceEmailHandler {
             const companyName = await getTenantCompanyName(tenantId);
 
             const currencyCode = invoice.currencyCode || 'USD';
-            const amount = initialBalance.balanceDueMinor === undefined
+            const resolvedEmailAmount = initialBalance.paidReceiptAmountMinor ?? initialBalance.balanceDueMinor;
+            const amount = resolvedEmailAmount === undefined
               ? formatCurrency(((invoice.total_amount || 0) - (invoice.credit_applied || 0)) / 100, amountLocale, currencyCode)
-              : formatCurrencyFromMinorUnits(initialBalance.balanceDueMinor, amountLocale, currencyCode);
+              : formatCurrencyFromMinorUnits(resolvedEmailAmount, amountLocale, currencyCode);
             const subject = `Invoice ${invoice.invoice_number} from ${companyName}`;
             const html = `<p>Dear ${client.client_name},</p><p>Please find attached your invoice ${invoice.invoice_number} for ${amount}.</p>${linkContext.paymentUrl ? `<p><a href="${linkContext.paymentUrl}">Pay invoice</a></p>` : ''}${linkContext.portalUrl ? `<p><a href="${linkContext.portalUrl}">View invoice in the client portal</a></p>` : ''}<p>Thank you for your business!</p><p>Best regards,<br>${companyName}</p>`;
             const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();

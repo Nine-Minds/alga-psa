@@ -12,14 +12,16 @@
  *     own that gate (EE `shouldScheduleAutopay`).
  *  2. A delegation row exists (`algapay_invoice_delegations`, unique per
  *     tenant+invoice, so the owner is pinned):
- *       a. an outstanding direct attempt (`invoice_autopay_attempts` in
+ *       a. a held initial publication keeps the invoice `algapay` until credit
+ *          resolves, including if a direct mandate was enrolled after finalization;
+ *       b. an outstanding direct attempt (`invoice_autopay_attempts` in
  *          `scheduled`/`processing`), an active `invoice_payment_links`
  *          session, or an existing enabled direct auto-pay mandate
  *          (`billing_profile_autopay.is_enabled` for the invoice's billing
  *          profile, else the client's default profile) keeps the invoice
  *          `direct`; a delegation never overrides it. The mandate lookup fails
  *          soft to "no mandate" (the table is EE-only);
- *       b. otherwise `algapay`.
+ *       c. otherwise `algapay`.
  *  3. Check / bank-transfer snapshot -> `offline` (ignored for `purpose: 'autopay'`:
  *     today's auto-pay is driven by enrollment alone).
  *  4. EE build with an enabled, configured provider -> `direct`.
@@ -66,6 +68,8 @@ export interface InvoiceCollectionOwnerResolution {
 export interface CollectionOwnerDeps {
   /** Does a delegation row exist for this invoice? */
   hasDelegation(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
+  /** Has the delegation accepted initial credit work that is still outstanding? */
+  hasInitialCreditHold(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** Is a direct attempt/session already outstanding for this invoice? */
   hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** Does an enabled direct auto-pay mandate (billing_profile_autopay) exist for the invoice's profile? Fails soft. */
@@ -150,6 +154,15 @@ const defaultDeps: CollectionOwnerDeps = {
     const conn = await connectionFor(knex);
     const row = await algapayTables(conn, tenantId).invoiceDelegations().where({ invoice_id: invoiceId }).first('delegation_id');
     return !!row;
+  },
+  async hasInitialCreditHold(tenantId, invoiceId, knex) {
+    const tables = algapayTables(await connectionFor(knex), tenantId);
+    const delegation = tables.invoiceDelegations().where({ invoice_id: invoiceId }).select('delegation_id');
+    const held = await tables.commandOutbox()
+      .whereIn('delegation_id', delegation)
+      .where({ status: 'held_for_credit' })
+      .first('command_id');
+    return Boolean(held);
   },
   async hasOutstandingDirect(tenantId, invoiceId, knex) {
     const conn = await connectionFor(knex);
@@ -297,6 +310,15 @@ export async function resolveInvoiceCollectionOwner(
         }
       }
       if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
+      try {
+        if (await deps.hasInitialCreditHold(tenantId, invoiceId, knex)) {
+          return { owner: 'algapay', reason: 'delegated' };
+        }
+      } catch (error) {
+        logger.warn('[billing/invoiceCollectionOwner] initial credit hold lookup failed', { tenantId, invoiceId, error });
+        if (failClosed) return { owner: 'none', reason: 'provider-error', providerError: error };
+        return { owner: 'algapay', reason: 'delegated' };
+      }
       // Pinned to direct: callers that build links need the provider service,
       // so probe it exactly as an undelegated direct invoice would be.
       if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct' };

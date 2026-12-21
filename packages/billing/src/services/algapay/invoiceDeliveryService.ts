@@ -282,7 +282,11 @@ export async function resolveInitialInvoiceEmailBalance(
   knex: Knex,
   tenant: string,
   invoiceId: string,
-): Promise<{ held: true } | { held: false; balanceDueMinor?: number }> {
+): Promise<{ held: true } | {
+  held: false;
+  balanceDueMinor?: number;
+  paidReceiptAmountMinor?: number;
+}> {
   const db = tenantDb(knex, tenant);
   const held = db.table('algapay_command_outbox as c')
     .select('c.command_id')
@@ -304,7 +308,13 @@ export async function resolveInitialInvoiceEmailBalance(
   // credit and net payment data only for invoices that passed through S11.
   const invoice = await createKnexAlgaPaySyncStore(knex).getLiveInvoiceState(tenant, invoiceId);
   if (!invoice) throw new Error('Could not read the resolved invoice balance for email delivery.');
-  return { held: false, balanceDueMinor: Math.max(0, invoice.balance_due) };
+  return {
+    held: false,
+    balanceDueMinor: Math.max(0, invoice.balance_due),
+    paidReceiptAmountMinor: invoice.status === 'paid'
+      ? invoice.total_amount - invoice.credit_applied
+      : undefined,
+  };
 }
 
 /**

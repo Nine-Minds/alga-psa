@@ -40,6 +40,7 @@ import {
   createKnexAlgaPaySyncStore,
   deriveAlgaPayCustomerRef,
   deriveAlgaPayInvoiceExternalRef,
+  guardAlgaPayDelegatedInvoiceMutationInTx,
   recoverAlgaPayInvoiceCredit,
   registerAlgaPayConfirmationHandlers,
   registerAlgaPayPublishHandlers,
@@ -48,12 +49,13 @@ import {
 } from '@alga-psa/billing/services/algapay';
 import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { withdrawAlgaPayInvoiceDelegationAction } from '@alga-psa/billing/actions/algapayDelegationActions';
 import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
 import { getInvoicePaymentLinkAction } from '@alga-psa/billing/actions/invoicePaymentLinkActions';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
-import { createClient, createTenant } from '../../../test-utils/testDataFactory';
+import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
 
 /**
@@ -500,6 +502,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     await expectHeld();
     expect(await resolveInvoiceCollectionOwner({
       tenantId: tenant, invoiceId, purpose: 'autopay', knex: db,
+      deps: { hasDirectMandate: async () => true },
     })).toMatchObject({ owner: 'algapay' });
     await expect(control('algapay/actions/request-confirmation', {
       connectionId: remoteConnectionId, requestId: 'unpublished_t022',
@@ -596,6 +599,61 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     expect(await restarted.dispatchOutbox(tenant, connectionId)).toMatchObject({ succeeded: 1 });
     expect(await db('algapay_attempt_reservations').where({ tenant }).first()).toMatchObject({
       status: 'confirmed',
+    });
+  });
+
+  it('recovers automatic credit after staff withdraws the unpublished payment request', async () => {
+    const tenant = await createTenant(db, 'T022 staff withdrawal');
+    authContext.tenant = tenant;
+    authContext.userId = await createUser(db, tenant);
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+      enabledCapabilities: { card: true },
+    });
+    const { invoiceId } = await seedCreditInvoice(tenant);
+    await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+
+    await expect(withdrawAlgaPayInvoiceDelegationAction({ invoiceId, reason: 'Stop online collection' }))
+      .resolves.toMatchObject({ summary: { state: 'withdrawn', pendingBalanceMinor: null } });
+    expect(await db('algapay_command_outbox').where({ tenant }).first())
+      .toMatchObject({ status: 'held_for_credit' });
+    await makeEngine().runTenantSync(tenant);
+
+    expect(await db('algapay_command_outbox').where({ tenant }).first())
+      .toMatchObject({ status: 'cancelled', last_error_code: 'withdrawn_before_publish' });
+    expect(await db('algapay_invoice_delegations').where({ tenant }).first())
+      .toMatchObject({ state: 'withdrawn', coordination_state: { initial_credit_resolved: true } });
+    const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+    expect(allocations.map(({ amount }) => Number(amount))).toEqual([5_000]);
+    expect(await makeEngine().dispatchOutbox(tenant, connectionId)).toMatchObject({ claimed: 0 });
+    expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+  });
+
+  it('recovers held credit after disconnection and an outside partial payment', async () => {
+    const tenant = await createTenant(db, 'T022 disconnected recovery');
+    authContext.tenant = tenant;
+    const { connectionId } = await connectTenant(tenant, { enabledCapabilities: { card: true } });
+    const { invoiceId } = await seedCreditInvoice(tenant);
+    await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+    await connService.revoke(tenant, connectionId);
+
+    await db.transaction(async (trx) => {
+      await trx('invoices').where({ tenant, invoice_id: invoiceId }).forUpdate().first();
+      const paymentId = randomUUID();
+      await expect(guardAlgaPayDelegatedInvoiceMutationInTx({
+        trx, tenant, invoiceId, mutationKind: 'outside_payment', totalAmount: 50_000,
+        creditApplied: 0, totalPaid: 10_000,
+        outsidePayment: { paymentId, method: 'manual', amountMinor: 10_000 },
+      })).resolves.toMatchObject({ allowed: true, pendingAmountMinor: null });
+      await trx('invoice_payments').insert({
+        tenant, payment_id: paymentId, invoice_id: invoiceId, amount: 10_000,
+        payment_date: host.clock.now(), payment_method: 'manual',
+      });
+    });
+    await makeEngine().runTenantSync(tenant);
+    const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+    expect(allocations.map(({ amount }) => Number(amount))).toEqual([5_000]);
+    expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({
+      status: 'pending', attempt_count: 0, payload: { amount: 35_000 },
     });
   });
 
