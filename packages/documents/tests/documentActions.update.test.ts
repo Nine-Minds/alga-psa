@@ -155,6 +155,11 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
   },
 }));
 
+// The export-artifact guard reads the file store, which this fake database does not model.
+vi.mock('@alga-psa/storage/productArtifacts', () => ({
+  assertFilesCanBackDocument: async () => undefined,
+}));
+
 // Heavy, irrelevant imports of the actions module.
 vi.mock('@alga-psa/workflow-streams', () => ({
   buildDocumentAssociatedPayload: vi.fn(),
