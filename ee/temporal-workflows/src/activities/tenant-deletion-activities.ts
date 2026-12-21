@@ -286,6 +286,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'teams_integrations',
   'microsoft_profiles',
   'telephony_call_artifacts',
+  'zoom_phone_pending_media',
   'telephony_call_intents',
   'telephony_call_records',
   'telephony_call_ticket_claims',

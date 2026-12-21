@@ -8,8 +8,8 @@ import type { TelephonyOverview } from '../../../../actions/integrations/telepho
 
 const mocks = vi.hoisted(() => ({
   getOverview: vi.fn(),
-  setProviderEnabled: vi.fn(async () => ({ success: true })),
-  setAutoTicketPolicy: vi.fn(async () => ({ success: true })),
+  setProviderEnabled: vi.fn(async (): Promise<{ success: boolean; error?: string }> => ({ success: true })),
+  setAutoTicketPolicy: vi.fn(async (): Promise<{ success: boolean; error?: string }> => ({ success: true })),
   setAutoTicketDirections: vi.fn(async () => ({ success: true })),
   searchParams: {} as Record<string, string>,
 }));
@@ -58,6 +58,7 @@ function overview(overrides: Partial<TelephonyOverview> = {}): TelephonyOverview
     available: true,
     canManage: true,
     canResolve: true,
+    canReadQueue: true,
     providers: [teamsPhone()],
     recentCalls: [],
     unresolvedCalls: [],
@@ -80,6 +81,27 @@ describe('TelephonyIntegrationSettings', () => {
     vi.clearAllMocks();
     mocks.searchParams = {};
     window.history.pushState({}, '', '/msp/settings?category=communication');
+  });
+
+  it('shows a localized failure without exposing provider exceptions', async () => {
+    mocks.getOverview.mockRejectedValueOnce(new Error('private vault error'));
+    render(<TelephonyIntegrationSettings />);
+    expect(await screen.findByText('The request failed. Try again.')).toBeTruthy();
+    expect(screen.queryByText(/private vault/)).toBeNull();
+  });
+
+  it('shows provider guidance for a failed Teams action and localizes permission refusals', async () => {
+    mocks.getOverview.mockResolvedValue(overview());
+    const error = 'Grant Microsoft Graph consent before renewing the subscription.';
+    mocks.setProviderEnabled.mockResolvedValueOnce({ success: false, error });
+    mocks.setAutoTicketPolicy.mockResolvedValueOnce({ success: false, error: 'Forbidden' });
+    const { container } = render(<TelephonyIntegrationSettings />);
+    await configure();
+    fireEvent.click(screen.getByRole('button', { name: 'Disable' }));
+    expect(await screen.findByText(error)).toBeTruthy();
+    fireEvent.click(container.querySelector('#telephony-auto-ticket-toggle-teams-phone')!);
+    expect(await screen.findByText('You do not have permission to perform this action.')).toBeTruthy();
+    expect(screen.queryByText(error)).toBeNull();
   });
 
   it('T007: the chooser lists each provider as a compact card with its current status', async () => {
