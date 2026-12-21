@@ -58,16 +58,16 @@ describe('MarginReport hosted in the reports hub', () => {
     render(<MarginReport hostedRange={{ from: '2026-02-01', to: '2026-02-28' }} />);
 
     await waitFor(() => {
-      expect(marginReport).toHaveBeenCalledWith({ from: '2026-02-01', to: '2026-02-28' });
+      expect(document.querySelector('#margin-report-totals')).toBeTruthy();
     });
+    expect(marginReport).toHaveBeenCalledWith({ from: '2026-02-01', to: '2026-02-28' });
 
     expect(document.querySelector('#margin-report-from')).toBeNull();
     expect(document.querySelector('#margin-report-to')).toBeNull();
     expect(document.querySelector('#margin-report-run')).toBeNull();
     // The page header row goes with them — the hub's card already says what this report is.
     expect(document.querySelector('#margin-report-refresh')).toBeNull();
-    // The figures, and the print layout behind the hub's Print button, are still there.
-    expect(document.querySelector('#margin-report-totals')).toBeTruthy();
+    // The print layout behind the hub's Print button is still there.
     expect(document.querySelector('#margin-report-print')).toBeTruthy();
   });
 
