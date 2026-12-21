@@ -57,8 +57,10 @@ function billingTables(db: Knex, tenant: string, client: string, profile: string
       await db('invoice_payments').insert({ tenant, payment_id, invoice_id, amount, status: 'completed' });
       return payment_id;
     },
-    async transaction(invoice_id: string, type: string, amount: number, provenance: string | null = null) {
-      const transaction_id = randomUUID();
+    async transaction(
+      invoice_id: string, type: string, amount: number, provenance: string | null = null,
+      transaction_id: string = randomUUID(),
+    ) {
       await db('transactions').insert({
         tenant, transaction_id, invoice_id, type, amount, status: 'completed',
         client_id: client, billing_profile_id: profile, currency_code: currency,
@@ -192,7 +194,7 @@ async function split(
   const creditAttempt = randomUUID();
   const component_id = randomUUID();
   const dimensions = { account: 'service-revenue', department: 'managed-services' };
-  const taxes = (amount_minor: number) => JSON.stringify([{ code: 'sales-tax', amount_minor }]);
+  const taxes = (amount_minor: number) => [{ code: 'sales-tax', amount_minor }];
 
   await db.transaction(async (trx) => {
     const t = algapayAdjustmentTables(trx, f.tenant);
@@ -208,13 +210,13 @@ async function split(
     await t.components().insert({
       ...component, source_item_id: f.item, source_invoice_id: f.invoice, quantity: '1.50',
       gross_minor: 15000, discounted_base_minor: 13500, discount_minor: 1200, tax_minor: 1500,
-      tax_components: trx.raw('?::jsonb', [taxes(1500)]),
+      tax_components: taxes(1500),
     });
     await t.componentAllocations().insert([
       { ...component, leg_id: cashLeg, gross_minor: 10000, discounted_base_minor: 9000,
-        discount_minor: 800, tax_minor: 1000, tax_components: trx.raw('?::jsonb', [taxes(1000)]) },
+        discount_minor: 800, tax_minor: 1000, tax_components: taxes(1000) },
       { ...component, leg_id: creditLeg, gross_minor: 5000, discounted_base_minor: 4500,
-        discount_minor: 400, tax_minor: 500, tax_components: trx.raw('?::jsonb', [taxes(500)]) },
+        discount_minor: 400, tax_minor: 500, tax_components: taxes(500) },
     ]);
 
     const attempt = { tenant: t.tenant, adjustment_id, connection_id: f.connection };
@@ -275,6 +277,117 @@ async function split(
   return { intent, effects, reversalEffect, cashLeg, creditLeg, firstAttempt, cashAttempt, creditAttempt };
 }
 
+async function verifyTaxComponentArrays(db: Knex, f: Fixture, adjustment_id: string, leg_id: string) {
+  const tables = algapayAdjustmentTables(db, f.tenant);
+  const components = tables.components();
+  const allocations = tables.componentAllocations();
+  const populated = [
+    { code: 'state', amount_minor: 13, inclusive: true, jurisdiction: { state: 'NY' } },
+    { code: 'local', amount_minor: 7, inclusive: false, jurisdiction: { city: 'New York' } },
+  ];
+  const empty: typeof populated = [];
+  const inputs = [empty, populated, empty, populated].map((tax_components) => ({
+    adjustment_id,
+    component_id: randomUUID(),
+    accounting_dimensions: { account: 'service-revenue' },
+    gross_minor: 100,
+    discounted_base_minor: tax_components.length ? 80 : 100,
+    discount_minor: 0,
+    tax_minor: tax_components.length ? 20 : 0,
+    tax_components,
+  }));
+
+  const snapshots = inputs.map((input) => ({
+    ...input, source_item_id: f.item, source_invoice_id: f.invoice, quantity: 1,
+  }));
+  await components.insert(snapshots[0]);
+  await components.insert(snapshots[1]);
+  await components.insert(snapshots.slice(2));
+
+  const legs = inputs.map((input) => ({ ...input, leg_id }));
+  await allocations.insert(legs[0]);
+  await allocations.insert(legs[1]);
+  await allocations.insert(legs.slice(2));
+
+  for (const { component_id, tax_components } of inputs) {
+    expect((await components.findOne({ adjustment_id, component_id }))?.tax_components).toEqual(tax_components);
+    expect((await allocations.findOne({ adjustment_id, component_id, leg_id }))?.tax_components)
+      .toEqual(tax_components);
+  }
+}
+
+async function verifyEffectAllocations(db: Knex, a: Fixture, b: Fixture, adjustment_id: string) {
+  const tables = algapayAdjustmentTables(db, a.tenant);
+  const unrelatedTransaction = await a.billing.transaction(a.invoice, 'credit_application', -100);
+  const unrelatedAllocation = await a.billing.allocate(a.invoice, unrelatedTransaction, 100);
+  const missingAllocation = randomUUID();
+
+  for (const effect_kind of ['consumed_adjustment', 'credit_application'] as const) {
+    const kind = effect_kind === 'consumed_adjustment' ? 'cash' : 'credit';
+    const type = effect_kind === 'consumed_adjustment' ? 'invoice_adjustment' : 'credit_application';
+    const [first, second] = await tables.legs().insert([1, 2].map(() => ({
+      adjustment_id, kind, connection_id: a.connection, billing_profile_id: a.profile,
+      reserved_minor: 100, state: 'succeeded',
+    })));
+    const [firstAttempt, secondAttempt] = await tables.attempts().insert([first, second].map(({ leg_id }) => ({
+      adjustment_id, leg_id, connection_id: a.connection, attempt_number: 1, state: 'succeeded',
+    })));
+
+    async function effect({ leg_id, attempt_id }: typeof firstAttempt) {
+      const transaction_id = await a.billing.transaction(a.invoice, type, -100);
+      return {
+        adjustment_id, leg_id, attempt_id, transaction_id, effect_kind,
+        effect_id: randomUUID(), source_effect_key: randomUUID(), amount_minor: 100,
+        credit_allocation_id: await a.billing.allocate(a.invoice, transaction_id, 100),
+      };
+    }
+
+    const valid = await effect(firstAttempt);
+    const candidate = await effect(secondAttempt);
+    let foreignAllocation = b.allocation;
+    if (useCitus) {
+      // Citus permits the same transaction UUID across tenants. Only tenant binding rejects this link.
+      await b.billing.transaction(b.invoice, type, -100, null, candidate.transaction_id);
+      foreignAllocation = await b.billing.allocate(b.invoice, candidate.transaction_id, 100);
+    }
+    const effects = tables.effects();
+    // Valid transactions, fresh posting identities and existing attempts isolate allocation validation.
+    const invalidLink = 'AlgaPay ledger effect allocation must belong to the bound tenant and transaction';
+    for (const credit_allocation_id of [foreignAllocation, missingAllocation, unrelatedAllocation]) {
+      await expect(effects.insert({ ...candidate, credit_allocation_id })).rejects.toThrow(invalidLink);
+    }
+    const invalid = { ...candidate, credit_allocation_id: missingAllocation };
+    await expect(effects.insert([valid, invalid])).rejects.toThrow(invalidLink);
+
+    // A caller-owned transaction can catch validation errors and still commit safely.
+    await db.transaction(async (trx) => {
+      const transactionEffects = algapayAdjustmentTables(trx, a.tenant).effects();
+      await expect(transactionEffects.insert([valid, invalid])).rejects.toThrow(invalidLink);
+    });
+    for (const { effect_id } of [valid, candidate]) {
+      expect(await effects.findOne({ effect_id })).toBeUndefined();
+    }
+
+    for (const input of [valid, candidate]) {
+      await effects.insert(input);
+      expect(await effects.findOne({ effect_id: input.effect_id })).toMatchObject({
+        tenant: a.tenant, transaction_id: input.transaction_id, credit_allocation_id: input.credit_allocation_id,
+      });
+    }
+    if (effect_kind === 'credit_application') {
+      const credit_allocation_id = await a.billing.allocate(a.invoice, candidate.transaction_id, 100);
+      await effects.insert({
+        ...candidate, effect_id: randomUUID(), source_effect_key: randomUUID(), credit_allocation_id,
+      });
+      expect(await effects.findMany({ leg_id: candidate.leg_id, transaction_id: candidate.transaction_id }))
+        .toEqual(expect.arrayContaining([
+          expect.objectContaining({ credit_allocation_id: candidate.credit_allocation_id }),
+          expect.objectContaining({ credit_allocation_id }),
+        ]));
+    }
+  }
+}
+
 const constraint = (code: string, name: string) => ({
   code,
   constraint: expect.stringMatching(new RegExp(`^${name}(?:_\\d+)?$`)),
@@ -315,11 +428,19 @@ describe.skipIf(!reachable)('T001 AlgaPay adjustment ledger migration', () => {
       await sourceIndexes.up(db);
       await db.transaction(migration.up);
       await validateOrigins.up(db);
+      const allocationFk = await db('pg_constraint').where({
+        conname: 'algapay_adj_effect_allocation_fk',
+        conrelid: db.raw("'algapay_adjustment_effects'::regclass"),
+      }).first();
       const migrated = await readLegacy(db, a);
       expect(migrated).toEqual(legacy.map((row, index) =>
         [1, 2, 3, 5].includes(index) ? { ...row, refund_origin_leg_id: null } : row));
 
       if (useCitus) {
+        expect(allocationFk).toBeUndefined();
+        expect(await db('pg_dist_partition').where({
+          logicalrelid: db.raw("'credit_allocations'::regclass"),
+        }).first()).toBeUndefined();
         const { rows } = await db.raw(`
           SELECT p.logicalrelid::text AS name
           FROM pg_dist_partition p
@@ -327,6 +448,8 @@ describe.skipIf(!reachable)('T001 AlgaPay adjustment ledger migration', () => {
             AND p.colocationid = (SELECT colocationid FROM pg_dist_partition WHERE logicalrelid = 'invoices'::regclass)
         `, [Object.values(ALGAPAY_ADJUSTMENT_TABLES)]);
         expect(rows.map((row: { name: string }) => row.name).sort()).toEqual(Object.values(ALGAPAY_ADJUSTMENT_TABLES).sort());
+      } else {
+        expect(allocationFk).toMatchObject({ contype: 'f', convalidated: true });
       }
 
       const splitA = await split(db, a);
@@ -472,6 +595,8 @@ describe.skipIf(!reachable)('T001 AlgaPay adjustment ledger migration', () => {
       })).rejects.toMatchObject(constraint('23505', 'algapay_adjustment_posting_ux'));
       expect(await algapayAdjustmentTables(db, b.tenant).effects()
         .findMany({ leg_id: splitA.cashLeg, source_effect_key: 'remote-reversal' })).toHaveLength(2);
+      await verifyEffectAllocations(db, a, b, adjustment_id);
+      await verifyTaxComponentArrays(db, a, adjustment_id, splitA.cashLeg);
       expect(await readLegacy(db, a)).toEqual(migrated);
 
       // Roll back the dark migration while retaining the old billing records.

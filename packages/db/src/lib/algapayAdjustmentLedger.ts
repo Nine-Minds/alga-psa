@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { withTransaction } from './tenant';
 import { tenantDb } from './tenantDb';
 
 type MinorUnits = string | number;
@@ -105,6 +106,11 @@ export interface AlgapayAdjustmentEffectRow {
   posted_at: Date;
 }
 
+// The allocation check needs the same concrete values that will be inserted.
+type EffectInsert = Omit<LedgerInsert<AlgapayAdjustmentEffectRow>, 'effect_kind' | 'credit_allocation_id' | 'transaction_id'>
+  & Pick<AlgapayAdjustmentEffectRow, 'effect_kind'>
+  & Partial<Pick<AlgapayAdjustmentEffectRow, 'credit_allocation_id' | 'transaction_id'>>;
+
 export interface AlgapayRefundCreditOriginRow {
   tenant: string;
   credit_origin_id: string;
@@ -135,9 +141,13 @@ export const ALGAPAY_ADJUSTMENT_TABLES = {
 export function algapayAdjustmentTables(conn: Knex | Knex.Transaction, tenant: string | null | undefined) {
   const db = tenantDb(conn, tenant);
 
-  function ledgerTable<Row extends { tenant: string }>(table: string) {
+  function ledgerTable<Row extends { tenant: string }, Insert extends LedgerInsert<Row> = LedgerInsert<Row>>(
+    table: string,
+    insertRows: (rows: (Insert & { tenant: string })[]) => PromiseLike<Row[]> =
+      (rows) => db.table(table).insert(rows).returning('*'),
+  ) {
     return {
-      async insert(input: LedgerInsert<Row> | LedgerInsert<Row>[]) {
+      async insert(input: Insert | Insert[]) {
         const rows = Array.isArray(input) ? input : [input];
         const values = rows.map((row) => {
           if (row.tenant !== undefined && row.tenant !== db.tenant) {
@@ -145,7 +155,7 @@ export function algapayAdjustmentTables(conn: Knex | Knex.Transaction, tenant: s
           }
           return { ...row, tenant: db.tenant };
         });
-        return db.table(table).insert(values).returning<Row[]>('*');
+        return insertRows(values);
       },
       async findOne(match: Partial<Row>) {
         return db.table<Row>(table).where(match).first();
@@ -159,6 +169,41 @@ export function algapayAdjustmentTables(conn: Knex | Knex.Transaction, tenant: s
         return query;
       },
     };
+  }
+
+  function componentTable<Row extends ComponentBreakdown>(table: string): ReturnType<typeof ledgerTable<Row>> {
+    return ledgerTable<Row, LedgerInsert<Row>>(table, (rows) => {
+      // The pg driver treats JS arrays as SQL arrays unless serialized for JSONB.
+      const values = rows.map((row) => ({
+        ...row,
+        tax_components: Array.isArray(row.tax_components) ? JSON.stringify(row.tax_components) : row.tax_components,
+      }));
+      return db.table(table).insert(values).returning('*');
+    });
+  }
+
+  function effectsTable() {
+    const table = ALGAPAY_ADJUSTMENT_TABLES.effects;
+    return ledgerTable<AlgapayAdjustmentEffectRow, EffectInsert>(table, (rows) => withTransaction(conn, async (trx) => {
+      const transactionDb = tenantDb(trx, db.tenant);
+      // Citus keeps credit_allocations local, so it cannot enforce the composite FK.
+      // Keep the matching rows stable through insertion (and any caller-owned commit).
+      for (const { effect_kind, credit_allocation_id, transaction_id } of rows) {
+        if (typeof effect_kind !== 'string') {
+          throw new Error('AlgaPay ledger effect kind must be provided as a string');
+        }
+        if (effect_kind !== 'consumed_adjustment' && effect_kind !== 'credit_application') continue;
+        const allocation = typeof credit_allocation_id === 'string' && typeof transaction_id === 'string'
+          && await transactionDb.table('credit_allocations')
+            .where({ allocation_id: credit_allocation_id, transaction_id })
+            .forShare()
+            .first('allocation_id');
+        if (!allocation) {
+          throw new Error('AlgaPay ledger effect allocation must belong to the bound tenant and transaction');
+        }
+      }
+      return transactionDb.table(table).insert(rows).returning<AlgapayAdjustmentEffectRow[]>('*');
+    }));
   }
 
   function fulfillmentTable<Row extends FulfillmentRecord, Fields extends keyof Row>(table: string) {
@@ -179,12 +224,12 @@ export function algapayAdjustmentTables(conn: Knex | Knex.Transaction, tenant: s
   return {
     tenant: db.tenant,
     adjustments: () => ledgerTable<AlgapayAdjustmentRow>(ALGAPAY_ADJUSTMENT_TABLES.adjustments),
-    components: () => ledgerTable<AlgapayAdjustmentComponentRow>(ALGAPAY_ADJUSTMENT_TABLES.components),
+    components: () => componentTable<AlgapayAdjustmentComponentRow>(ALGAPAY_ADJUSTMENT_TABLES.components),
     componentAllocations: () =>
-      ledgerTable<AlgapayAdjustmentComponentAllocationRow>(ALGAPAY_ADJUSTMENT_TABLES.componentAllocations),
+      componentTable<AlgapayAdjustmentComponentAllocationRow>(ALGAPAY_ADJUSTMENT_TABLES.componentAllocations),
     legs: () => fulfillmentTable<AlgapayAdjustmentLegRow, StateFields>(ALGAPAY_ADJUSTMENT_TABLES.legs),
     attempts: () => fulfillmentTable<AlgapayAdjustmentAttemptRow, AttemptFields>(ALGAPAY_ADJUSTMENT_TABLES.attempts),
-    effects: () => ledgerTable<AlgapayAdjustmentEffectRow>(ALGAPAY_ADJUSTMENT_TABLES.effects),
+    effects: effectsTable,
     creditOrigins: () => ledgerTable<AlgapayRefundCreditOriginRow>(ALGAPAY_ADJUSTMENT_TABLES.creditOrigins),
   };
 }
