@@ -3,10 +3,10 @@
 const { hasCitus, isFkCompatible } = require('./utils/citusDistribution.cjs');
 
 const tables = [
-  'algapay_refund_credit_origins',
   'algapay_adjustments',
   'algapay_adjustment_components',
   'algapay_adjustment_legs',
+  'algapay_refund_credit_origins',
   'algapay_adjustment_attempts',
   'algapay_adjustment_component_allocations',
   'algapay_adjustment_effects',
@@ -31,12 +31,11 @@ exports.up = async function up(knex) {
   if (citus) await knex.raw("SET LOCAL citus.multi_shard_modify_mode TO 'sequential'");
 
   await knex.raw(`
-    -- A credit leg's provenance anchor can be referenced by both the leg and credit
-    -- records without an invoice-to-adjustment-to-invoice foreign key cycle.
     CREATE TABLE algapay_refund_credit_origins (
       tenant uuid NOT NULL,
       credit_origin_id uuid NOT NULL,
       billing_profile_id uuid NOT NULL,
+      leg_kind text NOT NULL DEFAULT 'credit' CHECK (leg_kind = 'credit'),
       PRIMARY KEY (tenant, credit_origin_id),
       UNIQUE (tenant, credit_origin_id, billing_profile_id)
     );
@@ -110,7 +109,6 @@ exports.up = async function up(knex) {
       state text NOT NULL DEFAULT 'reserved'
         CHECK (state IN ('reserved', 'processing', 'unknown', 'succeeded', 'failed', 'replaced')),
       replaces_leg_id uuid,
-      credit_origin_id uuid,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now(),
       resolved_at timestamptz,
@@ -118,8 +116,8 @@ exports.up = async function up(knex) {
       UNIQUE (tenant, adjustment_id, leg_id),
       UNIQUE (tenant, adjustment_id, leg_id, connection_id),
       UNIQUE (tenant, adjustment_id, replaces_leg_id),
-      CHECK (replaces_leg_id <> leg_id),
-      CHECK (credit_origin_id IS NULL OR (kind = 'credit' AND credit_origin_id = leg_id))
+      UNIQUE (tenant, leg_id, billing_profile_id, kind),
+      CHECK (replaces_leg_id <> leg_id)
     );
 
     CREATE TABLE algapay_adjustment_attempts (
@@ -205,8 +203,9 @@ exports.up = async function up(knex) {
   // Citus propagates each distributed DDL statement separately.
   const constraintsAndIndexes = [
     `ALTER TABLE algapay_refund_credit_origins
-      ADD CONSTRAINT algapay_credit_origin_profile_fk
-        FOREIGN KEY (tenant, billing_profile_id) REFERENCES client_billing_profiles (tenant, billing_profile_id)`,
+      ADD CONSTRAINT algapay_credit_origin_leg_fk
+        FOREIGN KEY (tenant, credit_origin_id, billing_profile_id, leg_kind)
+        REFERENCES algapay_adjustment_legs (tenant, leg_id, billing_profile_id, kind)`,
     `ALTER TABLE algapay_adjustments
       ADD CONSTRAINT algapay_adj_allocation_fk
         FOREIGN KEY (tenant, connection_id, source_allocation_id, source_invoice_id, source_payment_id, source_transaction_id, currency_code)
@@ -237,10 +236,6 @@ exports.up = async function up(knex) {
     `ALTER TABLE algapay_adjustment_legs
       ADD CONSTRAINT algapay_adj_leg_replaces_fk
         FOREIGN KEY (tenant, adjustment_id, replaces_leg_id) REFERENCES algapay_adjustment_legs (tenant, adjustment_id, leg_id)`,
-    `ALTER TABLE algapay_adjustment_legs
-      ADD CONSTRAINT algapay_adj_leg_credit_origin_fk
-        FOREIGN KEY (tenant, credit_origin_id, billing_profile_id)
-        REFERENCES algapay_refund_credit_origins (tenant, credit_origin_id, billing_profile_id)`,
     `ALTER TABLE algapay_adjustment_attempts
       ADD CONSTRAINT algapay_adj_attempt_leg_fk
         FOREIGN KEY (tenant, adjustment_id, leg_id, connection_id)
@@ -274,6 +269,18 @@ exports.up = async function up(knex) {
     `ALTER TABLE algapay_adjustment_effects
       ADD CONSTRAINT algapay_adj_effect_tracking_fk
         FOREIGN KEY (tenant, credit_tracking_id) REFERENCES credit_tracking (tenant, credit_id)`,
+    `CREATE UNIQUE INDEX algapay_adj_single_posting_ux ON algapay_adjustment_effects (tenant, leg_id, effect_kind)
+      WHERE effect_kind IN ('cash_reversal', 'consumed_adjustment', 'credit_issuance')`,
+    `CREATE UNIQUE INDEX algapay_adj_reversal_payment_ux ON algapay_adjustment_effects (tenant, reversal_payment_id)
+      WHERE reversal_payment_id IS NOT NULL`,
+    `CREATE UNIQUE INDEX algapay_adj_consumed_allocation_ux ON algapay_adjustment_effects (tenant, credit_allocation_id)
+      WHERE effect_kind = 'consumed_adjustment'`,
+    `CREATE UNIQUE INDEX algapay_adj_issued_note_ux ON algapay_adjustment_effects (tenant, credit_note_invoice_id)
+      WHERE credit_note_invoice_id IS NOT NULL`,
+    `CREATE UNIQUE INDEX algapay_adj_issued_tracking_ux ON algapay_adjustment_effects (tenant, credit_tracking_id)
+      WHERE credit_tracking_id IS NOT NULL`,
+    `CREATE UNIQUE INDEX algapay_adj_application_ux ON algapay_adjustment_effects (tenant, leg_id, credit_allocation_id)
+      WHERE effect_kind = 'credit_application'`,
     // Several original credits can contribute to one later application transaction.
     `CREATE UNIQUE INDEX algapay_adj_effect_transaction_ux ON algapay_adjustment_effects (tenant, transaction_id)
       WHERE effect_kind <> 'credit_application'`,
@@ -317,16 +324,41 @@ exports.up = async function up(knex) {
     await knex.raw('CREATE INDEX ?? ON ?? (tenant, refund_origin_leg_id) WHERE refund_origin_leg_id IS NOT NULL',
       [`${table}_refund_origin_idx`, table]);
   }
+
+  // These triggers compare only two versions of the same row. They perform no
+  // queries or writes on workers. Opt in for this migration transaction only.
+  if (citus) await knex.raw("SET LOCAL citus.enable_unsafe_triggers TO on");
+  await knex.raw(`
+    CREATE FUNCTION check_algapay_adjustment_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF NEW IS DISTINCT FROM OLD THEN
+        RAISE EXCEPTION 'Accepted AlgaPay adjustment snapshots are immutable'
+          USING ERRCODE = '23514', CONSTRAINT = 'algapay_adjustment_snapshot_immutable';
+      END IF;
+      RETURN NEW;
+    END;
+    $$
+  `);
+  for (const table of ['algapay_adjustments', 'algapay_adjustment_components', 'algapay_adjustment_component_allocations']) {
+    await knex.raw(`
+      CREATE TRIGGER algapay_adjustment_snapshot_immutable
+        BEFORE UPDATE ON ?? FOR EACH ROW EXECUTE FUNCTION check_algapay_adjustment_snapshot()
+    `, [table]);
+  }
 };
 
 exports.down = async function down(knex) {
-  if (await hasCitus(knex)) await knex.raw("SET LOCAL citus.multi_shard_modify_mode TO 'sequential'");
+  if (await hasCitus(knex)) {
+    await knex.raw("SET LOCAL citus.multi_shard_modify_mode TO 'sequential'");
+    await knex.raw("SET LOCAL citus.enable_unsafe_triggers TO on");
+  }
   for (const table of creditTables) {
     await knex.raw('ALTER TABLE ?? DROP COLUMN refund_origin_leg_id', [table]);
   }
   for (const table of [...tables].reverse()) {
     await knex.schema.dropTable(table);
   }
+  await knex.raw('DROP FUNCTION check_algapay_adjustment_snapshot()');
   for (const [, index] of sourceKeys) {
     await knex.raw('DROP INDEX ??', [index]);
   }

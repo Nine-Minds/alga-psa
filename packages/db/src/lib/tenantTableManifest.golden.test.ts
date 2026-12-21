@@ -48,8 +48,10 @@ describe('tenant table manifest golden order', () => {
     const order = tenantDeletionOrder();
     expect(order.indexOf('algapay_adjustment_effects')).toBeLessThan(order.indexOf('algapay_adjustment_attempts'));
     expect(order.indexOf('algapay_adjustments')).toBeLessThan(order.indexOf('invoices'));
-    expect(order.indexOf('invoices')).toBeLessThan(order.indexOf('algapay_refund_credit_origins'));
-    expect(order.indexOf('algapay_refund_credit_origins')).toBeLessThan(order.indexOf('client_billing_profiles'));
+    expect(order.indexOf('algapay_refund_credit_origins')).toBeLessThan(order.indexOf('algapay_adjustment_legs'));
+    expect(deletionEdges()).not.toContainEqual(expect.objectContaining({
+      child: 'invoices', parent: 'algapay_refund_credit_origins',
+    }));
   });
 
   it('has 690 unique ordered names, including report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
@@ -95,21 +97,24 @@ describe('tenant table manifest golden order', () => {
     }
   });
 
-  it('declares the eight breakCircularDependencies FKs as null-before-delete', () => {
+  it('declares the breakCircularDependencies FKs as null-before-delete', () => {
     const declared = TENANT_TABLE_MANIFEST.flatMap(e => (e.references ?? []).map(r => `${e.table}.${r.column}->${r.table}`)).sort();
     expect(declared).toEqual([
       'assets.stock_unit_id->stock_units',
       'authorization_bundles.published_revision_id->authorization_bundle_revisions',
       'clients.account_manager_id->users',
       'contacts.client_id->clients',
+      'credit_tracking.refund_origin_leg_id,billing_profile_id->algapay_refund_credit_origins',
       'inbound_ticket_defaults.client_id->clients',
+      'invoices.refund_origin_leg_id,billing_profile_id->algapay_refund_credit_origins',
       'opportunities.suggestion_id->opportunity_suggestions',
       'statuses.board_id->boards',
       'stock_units.allocated_staging_line_id->project_staging_lines',
+      'transactions.refund_origin_leg_id,billing_profile_id->algapay_refund_credit_origins',
     ]);
   });
 
-  it('keeps the eight declarations in step with the breakCircularDependencies source', () => {
+  it('keeps the declarations in step with the breakCircularDependencies source', () => {
     const src = readFileSync(ACTIVITY, 'utf-8');
     const start = src.indexOf('breakCircularDependencies');
     expect(start).toBeGreaterThan(-1);
@@ -118,6 +123,7 @@ describe('tenant table manifest golden order', () => {
       ['assets', 'stock_unit_id'], ['authorization_bundles', 'published_revision_id'], ['clients', 'account_manager_id'],
       ['contacts', 'client_id'], ['inbound_ticket_defaults', 'client_id'], ['opportunities', 'suggestion_id'],
       ['statuses', 'board_id'], ['stock_units', 'allocated_staging_line_id'],
+      ['invoices', 'refund_origin_leg_id'], ['transactions', 'refund_origin_leg_id'], ['credit_tracking', 'refund_origin_leg_id'],
     ]) {
       expect(body, `${table}.${column}`).toMatch(new RegExp(`${table}[\\s\\S]{0,400}${column}`));
     }

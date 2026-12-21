@@ -31,11 +31,11 @@ Paths are relative to the repository. Recheck these anchors against the implemen
 
 ## S1 ledger persistence
 
-The migration uses the existing AlgaPay settlement and allocation identities, local invoice payment, invoice and invoice charge. The adjustment and component tables hold the accepted snapshots. Keep those rows intact when adding attempts and replacement legs. A replacement leg stays on the same adjustment. A retry gets a new attempt on the same leg.
+The migration uses the existing AlgaPay settlement and allocation identities, local invoice payment, invoice and invoice charge. The adjustment, component and component allocation tables hold the accepted snapshots and reject updates. Fulfillment state and attempt evidence can change independently. A replacement leg stays on the same adjustment. A retry gets a new attempt on the same leg.
 
-Build the posting key from an economic source identity that stays stable across events and retries. The database key includes the tenant, leg, effect kind and source identity. The attempt identifies the evidence behind the posting. Multiple credit origins may contribute to one later application transaction.
+Build the posting key from an economic source identity that stays stable across events and retries. The database key includes the tenant, leg, effect kind and source identity. The attempt identifies the evidence behind the posting. Each leg can record one cash reversal, consumed offset or issuance of each applicable kind. Later applications use their own allocation identities, and multiple credit origins can contribute to one application transaction.
 
-A refund credit origin uses the credit leg ID and the original billing profile. Store that pair on the credit note, transaction and tracking row through the nullable origin column and the existing billing profile column. The provenance table holds identity and profile only. Spendable amounts live in the existing credit tracking table.
+A refund credit origin uses the credit leg ID and the original billing profile. Store that pair on the credit note, transaction and tracking row through the nullable origin column and the existing billing profile column. The provenance row requires a credit leg with the same tenant and profile. Spendable amounts live in the existing credit tracking table. Whole-tenant deletion clears the nullable provenance links before deleting the ledger.
 
 Citus keeps `credit_allocations` coordinator-local. Every posting that applies or consumes credit links to its tenant-scoped transaction. PostgreSQL also checks that the allocation row belongs to that transaction. When a writer links a credit allocation on Citus, resolve the row by tenant and application transaction.
 

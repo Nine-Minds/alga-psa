@@ -3,6 +3,10 @@ import { tenantDb } from './tenantDb';
 
 type MinorUnits = string | number;
 
+type LedgerInsert<Row> = {
+  [Field in keyof Row]?: Field extends 'tenant' ? Row[Field] : Row[Field] | Knex.Raw;
+};
+
 export type AlgapayAdjustmentMode = 'refund' | 'credit' | 'split' | 'repayment';
 export type AlgapayAdjustmentState = 'reserved' | 'processing' | 'unknown' | 'succeeded' | 'failed' | 'replaced';
 export type AlgapayAdjustmentEffectKind = 'cash_reversal' | 'consumed_adjustment' | 'credit_issuance' | 'credit_application';
@@ -71,7 +75,6 @@ export interface AlgapayAdjustmentLegRow extends FulfillmentRecord {
   kind: 'cash' | 'credit';
   reserved_minor: MinorUnits;
   replaces_leg_id: string | null;
-  credit_origin_id: string | null;
 }
 
 export interface AlgapayAdjustmentAttemptRow extends FulfillmentRecord {
@@ -106,6 +109,7 @@ export interface AlgapayRefundCreditOriginRow {
   tenant: string;
   credit_origin_id: string;
   billing_profile_id: string;
+  leg_kind: 'credit';
 }
 
 /** Shared by invoice-backed credit notes, credit transactions and tracking rows. */
@@ -124,18 +128,63 @@ export const ALGAPAY_ADJUSTMENT_TABLES = {
   creditOrigins: 'algapay_refund_credit_origins',
 } as const;
 
-/** Tenant-scoped access to the adjustment ledger using the caller's connection or transaction. */
+/**
+ * Tenant-scoped ledger operations using the caller's connection or transaction.
+ * Keep the query builder private so writes cannot bypass the tenant check.
+ */
 export function algapayAdjustmentTables(conn: Knex | Knex.Transaction, tenant: string | null | undefined) {
   const db = tenantDb(conn, tenant);
+
+  function ledgerTable<Row extends { tenant: string }>(table: string) {
+    return {
+      async insert(input: LedgerInsert<Row> | LedgerInsert<Row>[]) {
+        const rows = Array.isArray(input) ? input : [input];
+        const values = rows.map((row) => {
+          if (row.tenant !== undefined && row.tenant !== db.tenant) {
+            throw new Error('AlgaPay ledger insert tenant does not match the bound tenant');
+          }
+          return { ...row, tenant: db.tenant };
+        });
+        return db.table(table).insert(values).returning<Row[]>('*');
+      },
+      async findOne(match: Partial<Row>) {
+        return db.table<Row>(table).where(match).first();
+      },
+      async findMany(
+        match: Partial<Row>,
+        sort?: { column: Extract<keyof Row, string>; order?: 'asc' | 'desc' },
+      ) {
+        const query = db.table<Row>(table).where(match);
+        if (sort) query.orderBy(sort.column, sort.order);
+        return query;
+      },
+    };
+  }
+
+  function fulfillmentTable<Row extends FulfillmentRecord, Fields extends keyof Row>(table: string) {
+    return {
+      ...ledgerTable<Row>(table),
+      async update(match: Partial<Row>, patch: Partial<Pick<Row, Fields>>) {
+        if (Object.hasOwn(patch, 'tenant')) {
+          throw new Error('AlgaPay ledger updates cannot change the bound tenant');
+        }
+        return db.table(table).where(match).update(patch);
+      },
+    };
+  }
+
+  type StateFields = 'state' | 'updated_at' | 'resolved_at';
+  type AttemptFields = StateFields | 'command_id' | 'remote_ref' | 'outcome_evidence' | 'failure_code';
+
   return {
     tenant: db.tenant,
-    adjustments: () => db.table<AlgapayAdjustmentRow>(ALGAPAY_ADJUSTMENT_TABLES.adjustments),
-    components: () => db.table<AlgapayAdjustmentComponentRow>(ALGAPAY_ADJUSTMENT_TABLES.components),
+    adjustments: () => ledgerTable<AlgapayAdjustmentRow>(ALGAPAY_ADJUSTMENT_TABLES.adjustments),
+    components: () => ledgerTable<AlgapayAdjustmentComponentRow>(ALGAPAY_ADJUSTMENT_TABLES.components),
     componentAllocations: () =>
-      db.table<AlgapayAdjustmentComponentAllocationRow>(ALGAPAY_ADJUSTMENT_TABLES.componentAllocations),
-    legs: () => db.table<AlgapayAdjustmentLegRow>(ALGAPAY_ADJUSTMENT_TABLES.legs),
-    attempts: () => db.table<AlgapayAdjustmentAttemptRow>(ALGAPAY_ADJUSTMENT_TABLES.attempts),
-    effects: () => db.table<AlgapayAdjustmentEffectRow>(ALGAPAY_ADJUSTMENT_TABLES.effects),
-    creditOrigins: () => db.table<AlgapayRefundCreditOriginRow>(ALGAPAY_ADJUSTMENT_TABLES.creditOrigins),
+      ledgerTable<AlgapayAdjustmentComponentAllocationRow>(ALGAPAY_ADJUSTMENT_TABLES.componentAllocations),
+    legs: () => fulfillmentTable<AlgapayAdjustmentLegRow, StateFields>(ALGAPAY_ADJUSTMENT_TABLES.legs),
+    attempts: () => fulfillmentTable<AlgapayAdjustmentAttemptRow, AttemptFields>(ALGAPAY_ADJUSTMENT_TABLES.attempts),
+    effects: () => ledgerTable<AlgapayAdjustmentEffectRow>(ALGAPAY_ADJUSTMENT_TABLES.effects),
+    creditOrigins: () => ledgerTable<AlgapayRefundCreditOriginRow>(ALGAPAY_ADJUSTMENT_TABLES.creditOrigins),
   };
 }

@@ -195,12 +195,12 @@ async function split(
   await db.transaction(async (trx) => {
     const t = algapayAdjustmentTables(trx, f.tenant);
     await t.adjustments().insert(intent);
-    await t.creditOrigins().insert({ tenant: t.tenant, credit_origin_id: creditLeg, billing_profile_id: f.profile });
     const leg = { tenant: t.tenant, adjustment_id, connection_id: f.connection, billing_profile_id: f.profile };
     await t.legs().insert([
       { ...leg, leg_id: cashLeg, kind: 'cash', reserved_minor: 10000, state: 'succeeded' },
-      { ...leg, leg_id: creditLeg, kind: 'credit', reserved_minor: 5000, state: 'succeeded', credit_origin_id: creditLeg },
+      { ...leg, leg_id: creditLeg, kind: 'credit', reserved_minor: 5000, state: 'succeeded' },
     ]);
+    await t.creditOrigins().insert({ credit_origin_id: creditLeg, billing_profile_id: f.profile });
 
     const component = { tenant: t.tenant, adjustment_id, component_id, accounting_dimensions: dimensions };
     await t.components().insert({
@@ -327,34 +327,34 @@ describe.skipIf(!reachable)('T001 AlgaPay adjustment ledger migration', () => {
       const splitB = await split(db, b, { cashLeg: splitA.cashLeg, creditLeg: splitA.creditLeg });
       const tables = algapayAdjustmentTables(db, a.tenant);
       const adjustment_id = splitA.intent.adjustment_id;
-      expect(await tables.adjustments().where({ adjustment_id }).first()).toMatchObject({
+      expect(await tables.adjustments().findOne({ adjustment_id })).toMatchObject({
         tenant: a.tenant, client_id: a.client, billing_profile_id: a.profile, currency_code: currency,
         source_invoice_id: a.invoice, source_payment_id: a.payment,
         source_allocation_id: 'settled-allocation', source_transaction_id: 'settled-transaction',
         gross_minor: '15000', cash_minor: '10000', credit_minor: '5000',
       });
-      expect(await tables.adjustments().where({ adjustment_id: splitB.intent.adjustment_id }).first()).toBeUndefined();
-      expect(await tables.components().where({ adjustment_id })).toMatchObject([
+      expect(await tables.adjustments().findOne({ adjustment_id: splitB.intent.adjustment_id })).toBeUndefined();
+      expect(await tables.components().findMany({ adjustment_id })).toMatchObject([
         { source_item_id: a.item, quantity: '1.50', gross_minor: '15000', discounted_base_minor: '13500',
           discount_minor: '1200', tax_minor: '1500', tax_components: [{ amount_minor: 1500, code: 'sales-tax' }] },
       ]);
-      expect(await tables.componentAllocations().where({ adjustment_id }).orderBy('gross_minor', 'desc')).toMatchObject([
+      expect(await tables.componentAllocations().findMany({ adjustment_id }, { column: 'gross_minor', order: 'desc' })).toMatchObject([
         { leg_id: splitA.cashLeg, gross_minor: '10000', discount_minor: '800', tax_minor: '1000' },
         { leg_id: splitA.creditLeg, gross_minor: '5000', discount_minor: '400', tax_minor: '500' },
       ]);
-      expect(await tables.legs().where({ adjustment_id }).orderBy('kind')).toMatchObject([
+      expect(await tables.legs().findMany({ adjustment_id }, { column: 'kind' })).toMatchObject([
         { leg_id: splitA.cashLeg, kind: 'cash', reserved_minor: '10000', state: 'succeeded' },
-        { leg_id: splitA.creditLeg, kind: 'credit', reserved_minor: '5000', state: 'succeeded', credit_origin_id: splitA.creditLeg },
+        { leg_id: splitA.creditLeg, kind: 'credit', reserved_minor: '5000', state: 'succeeded' },
       ]);
-      expect(await tables.attempts().where({ adjustment_id, leg_id: splitA.cashLeg }).orderBy('attempt_number')).toMatchObject([
+      expect(await tables.attempts().findMany({ adjustment_id, leg_id: splitA.cashLeg }, { column: 'attempt_number' })).toMatchObject([
         { attempt_id: splitA.firstAttempt, state: 'failed', failure_code: 'declined', outcome_evidence: { source: 'processor-snapshot' } },
         { attempt_id: splitA.cashAttempt, state: 'succeeded', supersedes_attempt_number: 1, remote_ref: 'remote-reversal',
           command_id: expect.any(String), outcome_evidence: { source: 'settlement-event' } },
       ]);
-      expect(await tables.effects().where({ adjustment_id })).toEqual(expect.arrayContaining(
+      expect(await tables.effects().findMany({ adjustment_id })).toEqual(expect.arrayContaining(
         splitA.effects.map((effect) => expect.objectContaining({ ...effect, amount_minor: String(effect.amount_minor) })),
       ));
-      expect(await tables.effects().where({ adjustment_id })).toHaveLength(5);
+      expect(await tables.effects().findMany({ adjustment_id })).toHaveLength(5);
       const issuance = splitA.effects.find((effect) => effect.effect_kind === 'credit_issuance')!;
       expect(await db('credit_tracking').where({ tenant: a.tenant, credit_id: issuance.credit_tracking_id }).first())
         .toMatchObject({ refund_origin_leg_id: splitA.creditLeg, billing_profile_id: a.profile });
@@ -372,14 +372,47 @@ describe.skipIf(!reachable)('T001 AlgaPay adjustment ledger migration', () => {
       await expect(tables.legs().insert({ ...leg, kind: 'credit', replaces_leg_id: splitA.cashLeg }))
         .rejects.toMatchObject(constraint('23503', 'algapay_adj_leg_replaces_fk'));
       const replacementLeg = randomUUID();
-      await tables.creditOrigins().insert({
-        tenant: tables.tenant, credit_origin_id: replacementLeg, billing_profile_id: a.profile,
-      });
       const [replacement] = await tables.legs().insert({
-        ...leg, leg_id: replacementLeg, credit_origin_id: replacementLeg, kind: 'credit',
-        replaces_leg_id: originalLeg, state: 'reserved',
-      }).returning('*');
+        ...leg, leg_id: replacementLeg, kind: 'credit', replaces_leg_id: originalLeg, state: 'reserved',
+      });
       expect(replacement).toMatchObject({ replaces_leg_id: originalLeg, reserved_minor: '10000', state: 'reserved' });
+
+      const missingLeg = randomUUID();
+      const [sibling] = await db('client_billing_profiles').insert({
+        tenant: a.tenant, client_id: a.client, name: 'Sibling billing profile',
+      }).returning('billing_profile_id');
+      for (const [credit_origin_id, billing_profile_id] of [
+        [missingLeg, a.profile], [splitA.cashLeg, a.profile], [replacementLeg, sibling.billing_profile_id],
+      ]) {
+        await expect(db('algapay_refund_credit_origins').insert({ tenant: a.tenant, credit_origin_id, billing_profile_id }))
+          .rejects.toMatchObject(constraint('23503', 'algapay_credit_origin_leg_fk'));
+      }
+      await tables.creditOrigins().insert({ credit_origin_id: replacementLeg, billing_profile_id: a.profile });
+      await expect(a.billing.invoice(-100, missingLeg))
+        .rejects.toMatchObject(constraint('23503', 'invoices_refund_origin_fk'));
+
+      const tenantBTables = algapayAdjustmentTables(db, b.tenant);
+      const tenantBCreditLeg = randomUUID();
+      await tenantBTables.legs().insert({
+        adjustment_id: splitB.intent.adjustment_id, leg_id: tenantBCreditLeg,
+        connection_id: b.connection, billing_profile_id: b.profile, kind: 'credit', reserved_minor: 500,
+      });
+      const rowFromTenantB = { tenant: b.tenant, credit_origin_id: tenantBCreditLeg, billing_profile_id: b.profile };
+      await expect(tables.creditOrigins().insert(rowFromTenantB)).rejects.toThrow('does not match the bound tenant');
+      await expect(tables.creditOrigins().insert([rowFromTenantB])).rejects.toThrow('does not match the bound tenant');
+      expect(await tenantBTables.creditOrigins().findOne({ credit_origin_id: tenantBCreditLeg })).toBeUndefined();
+      await tenantBTables.creditOrigins().insert(rowFromTenantB);
+
+      const immutable = constraint('23514', 'algapay_adjustment_snapshot_immutable');
+      const tenant = a.tenant;
+      await expect(db('algapay_adjustments').where({ tenant, adjustment_id }).update({ reason: 'Changed after acceptance' }))
+        .rejects.toMatchObject(immutable);
+      await expect(db('algapay_adjustment_components').where({ tenant, adjustment_id }).update({ quantity: '2.00' }))
+        .rejects.toMatchObject(immutable);
+      await expect(db('algapay_adjustment_component_allocations').where({ tenant, adjustment_id, leg_id: splitA.cashLeg })
+        .update({ accounting_dimensions: { account: 'changed' } })).rejects.toMatchObject(immutable);
+      await tables.legs().update({ leg_id: replacementLeg }, { state: 'processing' });
+      expect(await tables.legs().findOne({ leg_id: replacementLeg })).toMatchObject({ state: 'processing' });
 
       await expect(tables.adjustments().insert({ ...adjustment(a), source_transaction_id: 'another-settlement',
         submission_key: 'mismatched-source' }))
@@ -390,22 +423,49 @@ describe.skipIf(!reachable)('T001 AlgaPay adjustment ledger migration', () => {
         tenant: tables.tenant, adjustment_id: splitB.intent.adjustment_id, leg_id: splitB.cashLeg,
         connection_id: b.connection, attempt_number: 3,
       })).rejects.toMatchObject(constraint('23503', 'algapay_adj_attempt_leg_fk'));
+      const application = splitA.effects.find((effect) => effect.effect_kind === 'credit_application')!;
+      const unrelatedAttemptTxn = await a.billing.transaction(a.invoice, 'credit_application', -3000);
       await expect(tables.effects().insert({
-        ...splitA.reversalEffect, attempt_id: splitA.creditAttempt, source_effect_key: 'unrelated-attempt',
-        transaction_id: await a.billing.transaction(a.invoice, 'payment_reversal', -10000),
+        ...application, attempt_id: splitA.cashAttempt, source_effect_key: 'unrelated-attempt',
+        transaction_id: unrelatedAttemptTxn,
+        credit_allocation_id: await a.billing.allocate(a.invoice, unrelatedAttemptTxn, 3000),
       })).rejects.toMatchObject(constraint('23503', 'algapay_adj_effect_attempt_fk'));
       await expect(db('invoices').where({ tenant: b.tenant, invoice_id: b.note })
         .update({ refund_origin_leg_id: replacementLeg }))
         .rejects.toMatchObject(constraint('23503', 'invoices_refund_origin_fk'));
       for (const attempt_id of [splitA.cashAttempt, splitA.firstAttempt]) {
         await expect(tables.effects().insert({
-          ...splitA.reversalEffect, attempt_id,
+          ...splitA.reversalEffect, attempt_id, source_effect_key: 'different-reversal-key',
           transaction_id: await a.billing.transaction(a.invoice, 'payment_reversal', -10000),
-          reversal_payment_id: await a.billing.payment(a.invoice, -10000),
-        })).rejects.toMatchObject(constraint('23505', 'algapay_adjustment_posting_ux'));
+        })).rejects.toMatchObject(constraint('23505', 'algapay_adj_(?:single_posting|reversal_payment)_ux'));
       }
+      await expect(tables.effects().insert({
+        ...splitA.reversalEffect, source_effect_key: 'new-payment-reversal-key',
+        transaction_id: await a.billing.transaction(a.invoice, 'payment_reversal', -10000),
+        reversal_payment_id: await a.billing.payment(a.invoice, -10000),
+      })).rejects.toMatchObject(constraint('23505', 'algapay_adj_single_posting_ux'));
+
+      const consumedTxn = await a.billing.transaction(a.invoice, 'invoice_adjustment', -10000);
+      await expect(tables.effects().insert({
+        ...splitA.effects.find((effect) => effect.effect_kind === 'consumed_adjustment')!,
+        source_effect_key: 'different-offset-key', transaction_id: consumedTxn,
+        credit_allocation_id: await a.billing.allocate(a.invoice, consumedTxn, 10000),
+      })).rejects.toMatchObject(constraint('23505', 'algapay_adj_single_posting_ux'));
+
+      const newNote = await a.billing.invoice(-5000, splitA.creditLeg);
+      const newIssuance = await a.billing.transaction(newNote, 'credit_issuance_from_negative_invoice', 5000, splitA.creditLeg);
+      await expect(tables.effects().insert({
+        ...issuance, source_effect_key: 'different-issuance-key', transaction_id: newIssuance,
+        credit_note_invoice_id: newNote, credit_tracking_id: await a.billing.track(newIssuance, 5000, splitA.creditLeg),
+      })).rejects.toMatchObject(constraint('23505', 'algapay_adj_single_posting_ux'));
+
+      const appTransaction = await a.billing.transaction(a.invoice, 'credit_application', -3000);
+      await expect(tables.effects().insert({
+        ...application, transaction_id: appTransaction,
+        credit_allocation_id: await a.billing.allocate(a.invoice, appTransaction, 3000),
+      })).rejects.toMatchObject(constraint('23505', 'algapay_adjustment_posting_ux'));
       expect(await algapayAdjustmentTables(db, b.tenant).effects()
-        .where({ leg_id: splitA.cashLeg, source_effect_key: 'remote-reversal' })).toHaveLength(2);
+        .findMany({ leg_id: splitA.cashLeg, source_effect_key: 'remote-reversal' })).toHaveLength(2);
       expect(await readLegacy(db, a)).toEqual(migrated);
 
       // Roll back the dark migration while retaining the old billing records.
