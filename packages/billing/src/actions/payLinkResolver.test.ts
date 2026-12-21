@@ -6,9 +6,27 @@ vi.mock('./paymentActions', () => ({
 }));
 vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainStatusForTenant: vi.fn() }));
 const delegation = vi.hoisted(() => ({ row: null as null | Record<string, unknown>, fail: false }));
+const directCollection = vi.hoisted(() => ({ totalPaid: 0, processing: false }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),
-  tenantDb: vi.fn(() => ({ table: () => ({ where: () => ({ whereIn: () => ({ first: async () => undefined }), first: async () => undefined }) }) })),
+  tenantDb: vi.fn(() => ({
+    table: (name: string) => ({
+      where: (filter: { status?: string }) => {
+        const query = {
+          whereIn: () => query,
+          sum: () => query,
+          first: async () => {
+            if (name === 'invoice_payments') return { total: directCollection.totalPaid };
+            if (name === 'invoice_autopay_attempts' && filter.status === 'processing' && directCollection.processing) {
+              return { attempt_id: 'processing-attempt' };
+            }
+            return undefined;
+          },
+        };
+        return query;
+      },
+    }),
+  })),
   algapayTables: vi.fn(() => ({
     invoiceDelegations: () => ({
       where: () => ({
@@ -57,6 +75,8 @@ describe('resolvePayLink', () => {
     process.env.NEXTAUTH_SECRET = 'unit-test-secret';
     delegation.row = null;
     delegation.fail = false;
+    directCollection.totalPaid = 0;
+    directCollection.processing = false;
   });
 
   it('redirects to the provider session for an eligible invoice, scoped to the token tenant', async () => {
@@ -91,6 +111,21 @@ describe('resolvePayLink', () => {
     const d = deps({ loadInvoice: vi.fn(async () => ({ ...payable, status })) });
     expect(await resolvePayLink(token(), d)).toEqual({ kind: 'fallback', reason: 'not_payable', portalUrl: PORTAL });
     expect(d.getCheckoutUrl).not.toHaveBeenCalled();
+  });
+
+  it('withholds a direct checkout for a processing debit or a balance already covered by cash', async () => {
+    const d = deps({ isAlgaPayEnabled: vi.fn(async () => true) });
+    directCollection.processing = true;
+    expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
+
+    directCollection.processing = false;
+    directCollection.totalPaid = payable.total_amount;
+    expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'fallback', reason: 'not_payable' });
+    expect(d.getCheckoutUrl).not.toHaveBeenCalled();
+
+    directCollection.totalPaid -= 5_000;
+    expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'redirect' });
+    expect(d.getCheckoutUrl).toHaveBeenCalledOnce();
   });
 
   it('falls back for offline-payment invoices, missing invoices, and fully credited invoices', async () => {
