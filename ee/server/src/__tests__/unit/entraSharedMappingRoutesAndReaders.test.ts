@@ -377,6 +377,46 @@ describe('S13: shared-directory capability, EE mapping routes, providers, and no
         error: 'Invalid criteria payload.',
       });
     });
+
+    it('preserves omitted confidenceScore as undefined and forwards explicit invalid enum/config inputs for service validation', async () => {
+      let capturedInput: Record<string, unknown> | null = null;
+      hoisted.confirmEntraMappingsMock.mockImplementationOnce(async (params: any) => {
+        capturedInput = params.mappings[0];
+        return { confirmedMappings: 1 };
+      });
+
+      const { POST } = await import('../../app/api/integrations/entra/mappings/confirm/route');
+      const res = await POST(
+        new Request('http://localhost/api/integrations/entra/mappings/confirm', {
+          method: 'POST',
+          body: JSON.stringify({
+            mappings: [
+              {
+                mappingId: 'map-1',
+                managedTenantId: 'mt-1',
+                clientId: 'client-1',
+                mappingState: 123,
+                clientPortalEntraProvisioningMode: 'bogus_mode',
+                clientPortalEntitlementMembershipMode: 'direct',
+                clientPortalWorkflowConfig: ['not-an-object'],
+              },
+            ],
+          }),
+        })
+      );
+
+      expect(res.status).toBe(200);
+      expect(capturedInput).toMatchObject({
+        mappingId: 'map-1',
+        managedTenantId: 'mt-1',
+        clientId: 'client-1',
+        mappingState: 123,
+        confidenceScore: undefined,
+        clientPortalEntraProvisioningMode: 'bogus_mode',
+        clientPortalEntitlementMembershipMode: 'direct',
+        clientPortalWorkflowConfig: ['not-an-object'],
+      });
+    });
   });
 
   describe('GET /api/integrations/entra/mappings, preview, and groups', () => {
@@ -407,6 +447,15 @@ describe('S13: shared-directory capability, EE mapping routes, providers, and no
         managedTenantId: 'mt-1',
         mappingId: 'm-1',
         clientId: 'c-1',
+      });
+
+      hoisted.listConfirmedMappingsMock.mockRejectedValueOnce(new Error('invalid input syntax for type uuid'));
+      const badFilterRes = await getMappings(
+        new Request('http://localhost/api/integrations/entra/mappings?mappingId=not-a-uuid')
+      );
+      expect(badFilterRes.status).toBe(400);
+      expect(await badFilterRes.json()).toMatchObject({
+        success: false,
       });
     });
 

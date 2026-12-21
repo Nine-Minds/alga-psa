@@ -69,6 +69,7 @@ export async function POST(request: Request): Promise<Response> {
     const raw = (mapping && typeof mapping === 'object' ? mapping : {}) as Record<string, unknown>;
     const rawMappingId = readOptionalField<unknown>(raw, 'mappingId', 'mapping_id');
     const rawMappingState = readOptionalField<unknown>(raw, 'mappingState', 'mapping_state');
+    const rawConfidenceScore = readOptionalField<unknown>(raw, 'confidenceScore', 'confidence_score');
     const rawPartitionCriteria = readOptionalField<unknown>(
       raw,
       'partitionCriteria',
@@ -84,6 +85,21 @@ export async function POST(request: Request): Promise<Response> {
       raw,
       'deactivateExcludedContacts',
       'deactivate_excluded_contacts'
+    );
+    const rawProvisioningMode = readOptionalField<unknown>(
+      raw,
+      'clientPortalEntraProvisioningMode',
+      'client_portal_entra_provisioning_mode'
+    );
+    const rawMembershipMode = readOptionalField<unknown>(
+      raw,
+      'clientPortalEntitlementMembershipMode',
+      'client_portal_entitlement_membership_mode'
+    );
+    const rawWorkflowConfig = readOptionalField<unknown>(
+      raw,
+      'clientPortalWorkflowConfig',
+      'client_portal_workflow_config'
     );
 
     return {
@@ -101,15 +117,13 @@ export async function POST(request: Request): Promise<Response> {
           ? null
           : String(raw.clientId || raw.client_id || ''),
       mappingState:
-        typeof rawMappingState === 'string'
-          ? (rawMappingState as ConfirmEntraMappingInput['mappingState'])
-          : undefined,
+        rawMappingState === undefined || rawMappingState === null
+          ? undefined
+          : (rawMappingState as ConfirmEntraMappingInput['mappingState']),
       confidenceScore:
-        typeof raw.confidenceScore === 'number'
-          ? raw.confidenceScore
-          : typeof raw.confidence_score === 'number'
-            ? raw.confidence_score
-            : null,
+        rawConfidenceScore === undefined
+          ? undefined
+          : (rawConfidenceScore as number | null),
       partitionCriteria:
         rawPartitionCriteria === undefined
           ? undefined
@@ -120,11 +134,9 @@ export async function POST(request: Request): Promise<Response> {
           ? undefined
           : (rawExpectedRevision as number | null),
       clientPortalEntraProvisioningMode:
-        typeof raw.clientPortalEntraProvisioningMode === 'string'
-          ? (raw.clientPortalEntraProvisioningMode as ConfirmEntraMappingInput['clientPortalEntraProvisioningMode'])
-          : typeof raw.client_portal_entra_provisioning_mode === 'string'
-            ? (raw.client_portal_entra_provisioning_mode as ConfirmEntraMappingInput['clientPortalEntraProvisioningMode'])
-            : undefined,
+        rawProvisioningMode === undefined
+          ? undefined
+          : (rawProvisioningMode as ConfirmEntraMappingInput['clientPortalEntraProvisioningMode']),
       clientPortalEntitlementGroupId:
         raw.clientPortalEntitlementGroupId === null || raw.client_portal_entitlement_group_id === null
           ? null
@@ -134,11 +146,9 @@ export async function POST(request: Request): Promise<Response> {
               ? raw.client_portal_entitlement_group_id
               : undefined,
       clientPortalEntitlementMembershipMode:
-        raw.clientPortalEntitlementMembershipMode === 'transitive'
-          ? 'transitive'
-          : raw.client_portal_entitlement_membership_mode === 'transitive'
-            ? 'transitive'
-            : undefined,
+        rawMembershipMode === undefined
+          ? undefined
+          : (rawMembershipMode as ConfirmEntraMappingInput['clientPortalEntitlementMembershipMode']),
       clientPortalDefaultRoleName:
         raw.clientPortalDefaultRoleName === null || raw.client_portal_default_role_name === null
           ? null
@@ -156,17 +166,9 @@ export async function POST(request: Request): Promise<Response> {
               ? raw.client_portal_workflow_target
               : undefined,
       clientPortalWorkflowConfig:
-        raw.clientPortalWorkflowConfig === null || raw.client_portal_workflow_config === null
-          ? null
-          : raw.clientPortalWorkflowConfig &&
-              typeof raw.clientPortalWorkflowConfig === 'object' &&
-              !Array.isArray(raw.clientPortalWorkflowConfig)
-            ? (raw.clientPortalWorkflowConfig as Record<string, unknown>)
-            : raw.client_portal_workflow_config &&
-                typeof raw.client_portal_workflow_config === 'object' &&
-                !Array.isArray(raw.client_portal_workflow_config)
-              ? (raw.client_portal_workflow_config as Record<string, unknown>)
-              : undefined,
+        rawWorkflowConfig === undefined
+          ? undefined
+          : (rawWorkflowConfig as Record<string, unknown> | null),
     };
   });
 

@@ -1,5 +1,6 @@
-import { dynamic, ok, runtime } from '../_responses';
+import { badRequest, dynamic, ok, runtime } from '../_responses';
 import { requireEntraAccess } from '../_guards';
+import { entraRouteErrorMessage } from '../_errors';
 import { listConfirmedEntraMappings } from '@ee/lib/integrations/entra/mapping/confirmedMappingsService';
 
 export { dynamic, runtime };
@@ -27,8 +28,14 @@ export async function GET(request?: Request): Promise<Response> {
     }
   }
 
-  const mappings = filter
-    ? await listConfirmedEntraMappings(accessGate.tenantId, filter)
-    : await listConfirmedEntraMappings(accessGate.tenantId);
-  return ok({ mappings });
+  try {
+    const mappings = filter
+      ? await listConfirmedEntraMappings(accessGate.tenantId, filter)
+      : await listConfirmedEntraMappings(accessGate.tenantId);
+    return ok({ mappings });
+  } catch (error: unknown) {
+    return badRequest(
+      entraRouteErrorMessage(error, 'Failed to load Entra tenant mappings.')
+    );
+  }
 }

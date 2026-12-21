@@ -17,12 +17,13 @@ type RouteHandler = (request: Request) => Promise<Response>;
 
 type EntraActionResult<T> =
   | { success: true; data: T }
-  | { success: false; error: string };
+  | { success: false; error: string; code?: string };
 
 type EntraRoutePayload<T> = {
   success?: boolean;
   data?: T;
   error?: string;
+  code?: string;
 };
 
 async function clearStaleCredentialsForConnectionType(
@@ -216,6 +217,7 @@ async function callEeRoute<T>(params: {
     return {
       success: false,
       error: fallbackError,
+      ...(typeof payload?.code === 'string' && payload.code ? { code: payload.code } : {}),
     };
   } catch (error: unknown) {
     return {

@@ -273,4 +273,97 @@ describe('confirmEntraMappings client linkage updates', () => {
       })
     );
   });
+
+  it('S13: preserves existing confidence_score when omitted on untouched row updates and rejects invalid enum/config values', async () => {
+    const updateMock = vi.fn(async () => 1);
+    const { knexMock } = buildTrxMock({
+      managedTenant: {
+        managed_tenant_id: 'managed-keep-score',
+        entra_tenant_id: 'entra-keep-score',
+        primary_domain: 'keep-score.example.test',
+      },
+      activeMappings: [
+        {
+          mapping_id: 'map-keep-score',
+          client_id: 'client-keep-score',
+          mapping_state: 'mapped',
+          confidence_score: 0.92,
+          revision: 2,
+          client_portal_entra_provisioning_mode: 'built_in',
+        },
+      ],
+      existingClientIds: ['client-keep-score'],
+      deactivateUpdateMock: updateMock,
+    });
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock });
+
+    const { confirmEntraMappings } = await import(
+      '@ee/lib/integrations/entra/mapping/confirmMappingsService'
+    );
+    await confirmEntraMappings({
+      tenant: 'tenant-keep-score',
+      userId: 'user-keep-score',
+      mappings: [
+        {
+          mappingId: 'map-keep-score',
+          managedTenantId: 'managed-keep-score',
+          clientId: 'client-keep-score',
+          mappingState: 'mapped',
+          expectedRevision: 2,
+        },
+      ],
+    });
+
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        confidence_score: 0.92,
+        revision: 3,
+      })
+    );
+
+    await expect(
+      confirmEntraMappings({
+        tenant: 'tenant-keep-score',
+        userId: 'user-keep-score',
+        mappings: [
+          {
+            managedTenantId: 'managed-keep-score',
+            clientId: 'client-keep-score',
+            mappingState: 'mapped',
+            clientPortalEntraProvisioningMode: 'bogus_mode' as never,
+          },
+        ],
+      })
+    ).rejects.toThrow(/Unsupported clientPortalEntraProvisioningMode/i);
+
+    await expect(
+      confirmEntraMappings({
+        tenant: 'tenant-keep-score',
+        userId: 'user-keep-score',
+        mappings: [
+          {
+            managedTenantId: 'managed-keep-score',
+            clientId: 'client-keep-score',
+            mappingState: 'mapped',
+            clientPortalEntitlementMembershipMode: 'direct' as never,
+          },
+        ],
+      })
+    ).rejects.toThrow(/Unsupported clientPortalEntitlementMembershipMode/i);
+
+    await expect(
+      confirmEntraMappings({
+        tenant: 'tenant-keep-score',
+        userId: 'user-keep-score',
+        mappings: [
+          {
+            managedTenantId: 'managed-keep-score',
+            clientId: 'client-keep-score',
+            mappingState: 'mapped',
+            clientPortalWorkflowConfig: ['bad'] as never,
+          },
+        ],
+      })
+    ).rejects.toThrow(/clientPortalWorkflowConfig must be a plain object or null/i);
+  });
 });

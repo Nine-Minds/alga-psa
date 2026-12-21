@@ -84,7 +84,7 @@ interface NormalizedConfirmMapping {
   managedTenantId: string;
   clientId: string | null;
   mappingState: ConfirmEntraMappingState;
-  confidenceScore: number | null;
+  confidenceScore: number | null | undefined;
   partitionCriteria: EntraMappingPartitionCriteria | null | undefined;
   deactivateExcludedContacts: boolean | null | undefined;
   expectedRevision: number | null | undefined;
@@ -159,8 +159,72 @@ function normalizeProvisioningMode(
   return fallback;
 }
 
+function normalizeProvisioningModeInput(
+  value: unknown
+): EntraPortalProvisioningMode | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (
+    value === 'inherit' ||
+    value === 'disabled' ||
+    value === 'built_in' ||
+    value === 'workflow_managed'
+  ) {
+    return value;
+  }
+  throw new EntraMappingValidationError(
+    `Unsupported clientPortalEntraProvisioningMode "${String(value)}".`,
+    'INVALID_PROVISIONING_MODE'
+  );
+}
+
 function normalizeEntitlementMembershipMode(): 'transitive' {
   return 'transitive';
+}
+
+function validateEntitlementMembershipModeInput(value: unknown): void {
+  if (value === undefined || value === 'transitive') {
+    return;
+  }
+  throw new EntraMappingValidationError(
+    `Unsupported clientPortalEntitlementMembershipMode "${String(value)}".`,
+    'INVALID_ENTITLEMENT_MEMBERSHIP_MODE'
+  );
+}
+
+function normalizeConfidenceScoreInput(value: unknown): number | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === null) {
+    return null;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  throw new EntraMappingValidationError(
+    'confidenceScore must be a finite number or null.',
+    'INVALID_CONFIDENCE_SCORE'
+  );
+}
+
+function normalizeWorkflowConfigInput(
+  value: unknown
+): Record<string, unknown> | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === null) {
+    return null;
+  }
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  throw new EntraMappingValidationError(
+    'clientPortalWorkflowConfig must be a plain object or null.',
+    'INVALID_WORKFLOW_CONFIG'
+  );
 }
 
 function normalizeExpectedRevision(
@@ -388,8 +452,7 @@ export async function confirmEntraMappingsWithDb(
     }
 
     const clientId = mappingState === 'mapped' ? requestedClientId : null;
-    const confidenceScore =
-      typeof mapping.confidenceScore === 'number' ? mapping.confidenceScore : null;
+    const confidenceScore = normalizeConfidenceScoreInput(mapping.confidenceScore);
 
     const partitionCriteria = normalizePartitionCriteriaInput(mapping.partitionCriteria);
     const deactivateExcludedContacts = normalizeDeactivateExcludedContactsInput(
@@ -397,10 +460,10 @@ export async function confirmEntraMappingsWithDb(
     );
     const expectedRevision = normalizeExpectedRevision(mapping);
 
-    const clientPortalEntraProvisioningMode =
-      mapping.clientPortalEntraProvisioningMode === undefined
-        ? undefined
-        : normalizeProvisioningMode(mapping.clientPortalEntraProvisioningMode);
+    validateEntitlementMembershipModeInput(mapping.clientPortalEntitlementMembershipMode);
+    const clientPortalEntraProvisioningMode = normalizeProvisioningModeInput(
+      mapping.clientPortalEntraProvisioningMode
+    );
     const clientPortalEntitlementGroupId =
       mapping.clientPortalEntitlementGroupId === undefined
         ? undefined
@@ -419,14 +482,9 @@ export async function confirmEntraMappingsWithDb(
         : mapping.clientPortalWorkflowTarget === null
           ? null
           : String(mapping.clientPortalWorkflowTarget || '').trim() || null;
-    const clientPortalWorkflowConfig =
-      mapping.clientPortalWorkflowConfig === undefined
-        ? undefined
-        : mapping.clientPortalWorkflowConfig &&
-            typeof mapping.clientPortalWorkflowConfig === 'object' &&
-            !Array.isArray(mapping.clientPortalWorkflowConfig)
-          ? mapping.clientPortalWorkflowConfig
-          : null;
+    const clientPortalWorkflowConfig = normalizeWorkflowConfigInput(
+      mapping.clientPortalWorkflowConfig
+    );
 
     const bucket = normalizedByManagedTenant.get(managedTenantId) || [];
     bucket.push({
@@ -536,6 +594,8 @@ export async function confirmEntraMappingsWithDb(
       activeRowsByManagedId.set(key, list);
     }
 
+    const pendingGroupValidations: ValidateEntraDirectoryGroupsInput[] = [];
+
     for (const managedTenantId of sortedManagedTenantIds) {
       const entraTenantId = entraTenantByManagedId.get(managedTenantId);
       if (!entraTenantId) {
@@ -590,7 +650,7 @@ export async function confirmEntraMappingsWithDb(
       const uniqueEntitlementGroups = dedupeGroupIds(entitlementGroupIds);
 
       if (uniquePartitionGroups.length > 0 || uniqueEntitlementGroups.length > 0) {
-        await params.validateDirectoryGroups({
+        pendingGroupValidations.push({
           tenant: params.tenant,
           managedTenantId,
           entraTenantId,
@@ -598,6 +658,10 @@ export async function confirmEntraMappingsWithDb(
           entitlementGroupIds: uniqueEntitlementGroups,
         });
       }
+    }
+
+    for (const validationInput of pendingGroupValidations) {
+      await params.validateDirectoryGroups(validationInput);
     }
   }
 
@@ -748,6 +812,17 @@ export async function confirmEntraMappingsWithDb(
           );
         }
 
+        const effectiveConfidenceScore =
+          submitted.confidenceScore !== undefined
+            ? submitted.confidenceScore
+            : typeof carryForwardRow?.confidence_score === 'number'
+              ? carryForwardRow.confidence_score
+              : carryForwardRow?.confidence_score !== null &&
+                  carryForwardRow?.confidence_score !== undefined &&
+                  Number.isFinite(Number(carryForwardRow.confidence_score))
+                ? Number(carryForwardRow.confidence_score)
+                : null;
+
         const effectivePartitionCriteria =
           submitted.partitionCriteria !== undefined
             ? submitted.partitionCriteria
@@ -766,6 +841,7 @@ export async function confirmEntraMappingsWithDb(
         return {
           submitted,
           matchedRow,
+          effectiveConfidenceScore,
           effectivePartitionCriteria,
           effectiveDeactivateExcludedContacts,
           portalFields,
@@ -844,9 +920,15 @@ export async function confirmEntraMappingsWithDb(
       }
 
       for (const prepared of preparedRows) {
-        const { submitted, matchedRow, effectivePartitionCriteria, effectiveDeactivateExcludedContacts, portalFields } =
-          prepared;
-        const { mappingState, clientId, confidenceScore } = submitted;
+        const {
+          submitted,
+          matchedRow,
+          effectiveConfidenceScore,
+          effectivePartitionCriteria,
+          effectiveDeactivateExcludedContacts,
+          portalFields,
+        } = prepared;
+        const { mappingState, clientId } = submitted;
         const encodedPartitionCriteria = encodeEntraMappingPartitionCriteria(
           effectivePartitionCriteria
         );
@@ -862,7 +944,7 @@ export async function confirmEntraMappingsWithDb(
             .table('entra_client_tenant_mappings')
             .where({ mapping_id: persistedMappingId })
             .update({
-              confidence_score: confidenceScore,
+              confidence_score: effectiveConfidenceScore,
               partition_criteria: encodedPartitionCriteria,
               deactivate_excluded_contacts: effectiveDeactivateExcludedContacts,
               revision: nextRevision,
@@ -885,7 +967,7 @@ export async function confirmEntraMappingsWithDb(
             managed_tenant_id: managedTenantId,
             client_id: clientId,
             mapping_state: mappingState,
-            confidence_score: confidenceScore,
+            confidence_score: effectiveConfidenceScore,
             partition_criteria: encodedPartitionCriteria,
             deactivate_excluded_contacts: effectiveDeactivateExcludedContacts,
             revision: nextRevision,
