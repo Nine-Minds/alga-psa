@@ -6,6 +6,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VisibilityGroupsSettings } from './VisibilityGroupsSettings';
 
+// jsdom lacks ResizeObserver, which the Radix switch needs to render.
+vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
+
 const toastMock = vi.fn();
 const getClientPortalVisibilityGroupsMock = vi.fn();
 const getClientPortalVisibilityContactsMock = vi.fn();

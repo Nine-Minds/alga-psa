@@ -524,6 +524,7 @@ describe('client inbound webhook actions', () => {
       }),
       'tenant-a',
       trx,
+      expect.objectContaining({ source: 'inbound_webhook' }),
     );
     expect(mocks.writeEntityMapping).toHaveBeenCalledTimes(1);
   });

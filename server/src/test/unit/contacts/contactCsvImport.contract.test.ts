@@ -356,7 +356,8 @@ describe('contact CSV import action contract', () => {
         role: 'Billing Owner',
       }),
       testState.tenant,
-      testState.trx
+      testState.trx,
+      expect.objectContaining({ source: 'csv_import' })
     );
 
     expect(results[0]).toMatchObject({
