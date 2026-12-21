@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { EmulatorHost } from '@alga-psa/emulator-host';
@@ -10,7 +12,9 @@ import {
   type PaymentRequest,
 } from '@alga-psa/shared/lib/algapay';
 import { featureFlags } from '@alga-psa/core/server';
-import { destroyTenantConnection, type AlgapayPreferencesJson } from '@alga-psa/db';
+import { destroyAdminConnection, destroyTenantConnection, type AlgapayPreferencesJson } from '@alga-psa/db';
+import { getJobProgressAction } from '@alga-psa/jobs/actions/job-actions/getJobProgressAction';
+import JobStepHistory from '@alga-psa/jobs/components/monitoring/JobStepHistory';
 
 const testRuntime = vi.hoisted(() => ({
   tenant: '',
@@ -488,6 +492,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     setAlgaPayDeliveryRuntimeOverride(null);
     featureFlags.clearOverride(ALGAPAY_FEATURE_FLAG);
     featureFlags.clearCache();
+    await destroyAdminConnection();
     await destroyTenantConnection().catch(() => undefined);
     if (host) await host.stop().catch(() => undefined);
     if (db) await db.destroy().catch(() => undefined);
@@ -596,6 +601,27 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         details: expect.stringContaining(`Delivery for Invoice #${invoiceNumber} is delayed. Automatic credit`),
       },
     });
+    const getMonitoredHistory = async () => {
+      const progress = await getJobProgressAction(job.jobServiceId);
+      if (!('details' in progress)) throw new Error('Expected job progress for the invoice email batch');
+      return {
+        steps: progress.details,
+        html: renderToStaticMarkup(createElement(JobStepHistory, { steps: progress.details })),
+      };
+    };
+    const delayText = `Delivery for Invoice #${invoiceNumber} is delayed. Automatic credit is still being resolved`;
+    const heldHistory = await getMonitoredHistory();
+    expect(heldHistory.html).toContain(delayText);
+    expect(heldHistory.steps.find((step) => step.id === delay.detail_id)?.metadata).toEqual({
+      deliveryDelayMessage: expect.stringContaining(delayText),
+      deliveryDelayReason: 'algapay-credit-resolution-pending',
+    });
+    testRuntime.tenant = await createTenant(db, 'T022 Other Job Monitor Tenant');
+    try {
+      expect(await getJobProgressAction(job.jobServiceId)).not.toHaveProperty('details');
+    } finally {
+      testRuntime.tenant = tenant;
+    }
 
     expect(await db('job_details').where({
       tenant, job_id: job.jobServiceId, step_name: `Email ${unrelated.invoiceId}`, status: 'completed',
@@ -611,6 +637,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(await delayedDetail()).toEqual([expect.objectContaining({
       detail_id: delay.detail_id, status: 'pending', metadata: delay.metadata,
     })]);
+    expect((await getMonitoredHistory()).html).toContain(delayText);
 
     // The action has already read the $500 invoice by the time the worker
     // commits recovery. The email must use the committed balance anyway.
@@ -634,6 +661,11 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       detail_id: delay.detail_id, status: 'completed',
     })]);
     expect((await delayedDetail().first()).metadata).not.toHaveProperty('deliveryDelayReason');
+    const deliveredHistory = await getMonitoredHistory();
+    expect(deliveredHistory.steps.find((step) => step.id === delay.detail_id)).toMatchObject({ status: 'completed' });
+    expect(deliveredHistory.steps.find((step) => step.id === delay.detail_id)?.metadata).toBeUndefined();
+    expect(deliveredHistory.html).not.toContain(invoiceNumber);
+    expect(deliveredHistory.html).not.toContain('Automatic credit is still being resolved');
     for (const email of [interactiveEmail, testRuntime.sentEmails[1]]) {
       const { html, text } = email.templateProcessor ?? email;
       expect(html).toContain('$450.00');

@@ -45,7 +45,8 @@ export const getJobProgressAction = withAuth(async (_user, { tenant }, jobId: st
         'jd.status',
         'jd.processed_at as processedAt',
         'jd.retry_count as retryCount',
-        'jd.result'
+        'jd.result',
+        'jd.metadata'
       )
       .where('jd.job_id', jobId)
       .orderBy('jd.processed_at', 'asc') as unknown as JobDetail[];
@@ -65,10 +66,21 @@ export const getJobProgressAction = withAuth(async (_user, { tenant }, jobId: st
       status: header.status as JobStatus,
       createdAt: header.createdOn ? new Date(header.createdOn) : new Date()
     },
-    details: details.map(detail => ({
-      ...detail,
-      processedAt: detail.processedAt ? new Date(detail.processedAt) : undefined
-    })),
+    details: details.map(({ metadata, ...detail }) => {
+      const { deliveryDelayMessage, deliveryDelayReason } = metadata ?? {};
+      // Expose only the delay fields used by job monitoring.
+      const deliveryDelay = detail.status !== JobStatus.Completed
+        && typeof deliveryDelayMessage === 'string'
+        && typeof deliveryDelayReason === 'string'
+        ? { metadata: { deliveryDelayMessage, deliveryDelayReason } }
+        : {};
+
+      return {
+        ...detail,
+        ...deliveryDelay,
+        processedAt: detail.processedAt ? new Date(detail.processedAt) : undefined
+      };
+    }),
     metrics: {
       total: details.length,
       completed: details.filter(d => d.status === JobStatus.Completed).length,
