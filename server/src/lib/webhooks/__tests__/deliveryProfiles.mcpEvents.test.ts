@@ -17,6 +17,7 @@ vi.mock('../deliveryReceipt', () => ({
 vi.mock('@alga-psa/core/rateLimit', () => ({
   TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: async () => ({ allowed: true }) }) },
 }));
+vi.mock('../ownerAccess', () => ({ checkOwnerAccess: async () => ({ outcome: 'allow' }) }));
 vi.mock('../autoDisable', () => ({ maybeAutoDisable: state.autoDisable }));
 vi.mock('../transport', () => ({ sendWithValidatedRedirects: state.send }));
 vi.mock('../webhookModel', () => ({
@@ -199,7 +200,9 @@ describe('mcp_events delivery', () => {
 
   it('drops a queued job once the subscription has expired', async () => {
     state.webhook!.expiresAt = START;
-    await expect(processWebhookDeliveryJob(job({ attempt: 2 }))).resolves.toMatchObject({ outcome: 'abandoned' });
+    await expect(processWebhookDeliveryJob(job({ attempt: 2 }))).resolves.toEqual({ outcome: 'skipped', reason: 'subscription_expired' });
+    expect(recorded()).toMatchObject({ status: 'skipped_access', errorMessage: 'subscription_expired', attemptNumber: 2 });
+    expect(state.updateStats).not.toHaveBeenCalled();
     expect(state.send).not.toHaveBeenCalled();
   });
 

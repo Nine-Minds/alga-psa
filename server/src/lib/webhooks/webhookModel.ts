@@ -25,6 +25,8 @@ export interface WebhookSubscriptionMeta {
   verified_at?: string | null;
   /** While open, deliveries are also signed with the `_previous` tenant secret. */
   secret_rotation?: { previous_expires_at: string } | null;
+  /** Set when repeated owner refusals paused the row. */
+  access_paused_at?: string | null;
 }
 
 export interface WebhookRecord {
