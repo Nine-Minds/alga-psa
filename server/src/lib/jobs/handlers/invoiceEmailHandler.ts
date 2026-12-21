@@ -383,7 +383,6 @@ export class InvoiceEmailHandler {
 
           // Start email sending
           const emailProcessingDetails = {
-            ...delayMetadata,
             invoiceId,
             recipientEmail,
             details: `Sending Invoice #${invoice.invoice_number} to ${recipientName} (${recipientEmail}) at ${client.client_name}`
