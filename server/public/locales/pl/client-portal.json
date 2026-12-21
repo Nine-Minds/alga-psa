@@ -1460,7 +1460,6 @@
       "truncated": "Wyświetlono {{count}} urządzeń, najpierw brakujące i nieoczekiwane; liczby powyżej obejmują cały audyt.",
       "noLocation": "Wszystkie lokalizacje",
       "auditedOn": "Audyt z {{date}}",
-      "backToList": "Powrót do audytów lokalizacji",
       "unavailable": "Ten audyt lokalizacji nie jest już dostępny.",
       "sectionEmpty": "Ta lista jest pusta.",
       "redactedDevice": "Urządzenie, które nie należy do tego inwentarza",

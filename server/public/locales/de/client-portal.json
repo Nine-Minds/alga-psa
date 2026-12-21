@@ -1452,7 +1452,6 @@
       "truncated": "Es werden {{count}} Geräte angezeigt, fehlende und unerwartete zuerst; die Zahlen oben umfassen die gesamte Inventur.",
       "noLocation": "Alle Standorte",
       "auditedOn": "Geprüft am {{date}}",
-      "backToList": "Zurück zu den Standortinventuren",
       "unavailable": "Diese Standortinventur ist nicht mehr verfügbar.",
       "sectionEmpty": "Diese Liste ist leer.",
       "redactedDevice": "Ein Gerät, das nicht zu Ihrem Bestand gehört",

@@ -32,7 +32,6 @@
       "description": "Nuestro sistema de facturación renovado se encuentra actualmente en versión beta. Es posible que encuentre problemas o funciones incompletas. Agradecemos su paciencia mientras continuamos mejorando la experiencia."
     },
     "errorPrefix": "Error:",
-    "backToPresets": "Volver a la lista de ajustes preestablecidos de líneas de contrato",
     "quoteTemplatesHeading": "Plantillas de cotización",
     "tabs": {
       "quotes": "Cotizaciones",

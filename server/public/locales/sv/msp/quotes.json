@@ -156,8 +156,6 @@
       "moreActions": "Fler åtgärder",
       "cancel": "Avbryt",
       "previewPdf": "Förhandsgranska PDF",
-      "backToQuotes": "Tillbaka till offerter",
-      "backToTemplates": "Tillbaka till offertmallar",
       "convertToSalesOrder": "Konvertera till försäljningsorder",
       "convert": "Konvertera till…",
       "markAccepted": "Markera som accepterad"
@@ -407,7 +405,6 @@
       "openConvertedInvoice": "Öppna konverterad faktura",
       "preview": "Förhandsgranska",
       "saveAsTemplate": "Spara som mall",
-      "back": "Tillbaka",
       "openConvertedSalesOrder": "Konverterad till {{number}}"
     },
     "sections": {
@@ -714,9 +711,6 @@
   "quoteApproval": {
     "title": "Offertgodkännanden",
     "description": "Granska offerter som väntar på chefens godkännande innan de kan skickas till kunder.",
-    "actions": {
-      "backToQuotes": "Tillbaka till offerter"
-    },
     "settings": {
       "label": "Godkännande krävs innan offerten skickas",
       "enabled": "Offertutkast måste godkännas innan de skickas.",
@@ -797,7 +791,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Tillbaka till offertlayouter",
       "rerun": "Kör igen",
       "saveLayout": "Spara layout"
     },

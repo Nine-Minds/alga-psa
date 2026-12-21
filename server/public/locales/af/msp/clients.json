@@ -203,7 +203,6 @@
     "clientSinceHelper": "Die datum waarop die verhouding begin het. Laat dit leeg om die datum te gebruik waarop die kliënt hier bygevoeg is.",
     "clientSincePlaceholder": "Datum waarop die kliënt bygevoeg is",
     "title": "Kliëntbesonderhede",
-    "backToClients": "Terug na kliënte",
     "openInNewTab": "Maak in ’n nuwe oortjie oop",
     "addTicket": "Voeg ondersteuningskaartjie by",
     "details": "Besonderhede",
@@ -1742,10 +1741,6 @@
         "delete": {
           "label": "Skrap interaksie",
           "helper": "Skrap hierdie interaksie permanent"
-        },
-        "back": {
-          "label": "Terug",
-          "helper": "Gaan terug na die vorige aansig"
         },
         "addTicket": {
           "label": "Voeg ondersteuningskaartjie by",

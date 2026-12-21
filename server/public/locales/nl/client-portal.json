@@ -1456,7 +1456,6 @@
       "truncated": "Er worden {{count}} apparaten weergegeven, ontbrekende en onverwachte eerst; de aantallen hierboven gelden voor de hele controle.",
       "noLocation": "Alle locaties",
       "auditedOn": "Gecontroleerd op {{date}}",
-      "backToList": "Terug naar controles op locatie",
       "unavailable": "Deze controle op locatie is niet langer beschikbaar.",
       "sectionEmpty": "Niets in deze lijst.",
       "redactedDevice": "Een apparaat dat niet in uw inventaris staat",

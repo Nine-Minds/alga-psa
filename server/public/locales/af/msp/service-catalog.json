@@ -90,9 +90,6 @@
     }
   },
   "taxRateDetail": {
-    "actions": {
-      "back": "Terug na belastingtariewe"
-    },
     "subtitle": "{{regionCode}} - {{percentage}}%",
     "tabs": {
       "details": "Besonderhede",

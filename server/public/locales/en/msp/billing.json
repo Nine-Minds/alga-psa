@@ -32,7 +32,6 @@
       "description": "Our revamped billing system is currently in beta. You may encounter issues or incomplete features. We appreciate your patience as we continue to improve the experience."
     },
     "errorPrefix": "Error:",
-    "backToPresets": "Back to Contract Line Presets List",
     "quoteTemplatesHeading": "Quote Templates",
     "tabs": {
       "quotes": "Quotes",

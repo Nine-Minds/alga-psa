@@ -30,7 +30,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Zurück zu Serviceanfragen",
     "loading": "Definitionseditor wird geladen…",
     "notFound": "Serviceanfragen-Definition nicht gefunden.",
     "currentState": "Aktueller Status: {{state}}",

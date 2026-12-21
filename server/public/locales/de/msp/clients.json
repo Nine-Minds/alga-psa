@@ -203,7 +203,6 @@
     "clientSinceHelper": "Beginn der Geschäftsbeziehung. Bleibt das Feld leer, wird das Datum verwendet, an dem dieser Kunde hier angelegt wurde.",
     "clientSincePlaceholder": "Anlagedatum dieses Kunden",
     "title": "Kundendaten",
-    "backToClients": "Zurück zu Kunden",
     "openInNewTab": "In neuem Tab öffnen",
     "addTicket": "Ticket hinzufügen",
     "details": "Details",
@@ -1742,10 +1741,6 @@
         "delete": {
           "label": "Interaktion löschen",
           "helper": "Diese Interaktion dauerhaft löschen"
-        },
-        "back": {
-          "label": "Zurück",
-          "helper": "Zur vorherigen Ansicht zurückkehren"
         },
         "addTicket": {
           "label": "Ticket hinzufügen",

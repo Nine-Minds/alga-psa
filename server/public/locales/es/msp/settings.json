@@ -653,7 +653,6 @@
         "down": "Bajar",
         "remove": "Eliminar",
         "addStatus": "Agregar estado",
-        "back": "Volver a Tableros",
         "changeBoardType": "Cambiar el tipo de tablero"
       },
       "fields": {
@@ -2664,7 +2663,6 @@
         }
       },
       "actions": {
-        "back": "Volver a migraciones",
         "upload": "Subir paquete",
         "close": "Cerrar",
         "cancel": "Cancelar"
@@ -5446,7 +5444,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Volver a la configuración de correo electrónico",
       "title": "Proveedores de correo electrónico e identidad",
       "description": "Registre su propia aplicación de Google o Microsoft para el correo electrónico entrante y el inicio de sesión del personal. Estas credenciales pertenecen a su espacio de trabajo."
     }

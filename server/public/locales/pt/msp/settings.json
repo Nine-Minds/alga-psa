@@ -653,7 +653,6 @@
         "down": "Abaixo",
         "remove": "Remover",
         "addStatus": "Adicionar status",
-        "back": "Voltar para Quadros",
         "changeBoardType": "Alterar o tipo de quadro"
       },
       "fields": {
@@ -2664,7 +2663,6 @@
         }
       },
       "actions": {
-        "back": "Voltar para migrações",
         "upload": "Enviar pacote",
         "close": "Fechar",
         "cancel": "Cancelar"
@@ -5446,7 +5444,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Voltar às configurações de email",
       "title": "Provedores de email e identidade",
       "description": "Registre seu próprio aplicativo do Google ou da Microsoft para emails recebidos e login da equipe. Essas credenciais pertencem ao seu espaço de trabalho."
     }

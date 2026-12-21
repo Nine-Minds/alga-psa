@@ -1456,7 +1456,6 @@
       "truncated": "{{count}} toestelle word gewys, met enige ontbrekende of onverwagte toestelle eerste; die getalle hierbo dek die hele oudit.",
       "noLocation": "Alle liggings",
       "auditedOn": "Geoudit op {{date}}",
-      "backToList": "Terug na vestigingsoudits",
       "unavailable": "Hierdie vestigingsoudit is nie meer beskikbaar nie.",
       "sectionEmpty": "Niks in hierdie lys nie.",
       "redactedDevice": "’n Toestel wat nie in u batelys is nie",

@@ -653,7 +653,6 @@
         "down": "Nach unten",
         "remove": "Entfernen",
         "addStatus": "Status hinzufügen",
-        "back": "Zurück zu Boards",
         "changeBoardType": "Board-Typ ändern"
       },
       "fields": {
@@ -2664,7 +2663,6 @@
         }
       },
       "actions": {
-        "back": "Zurück zu Migrationen",
         "upload": "Paket hochladen",
         "close": "Schließen",
         "cancel": "Abbrechen"
@@ -5446,7 +5444,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Zurück zu den E-Mail-Einstellungen",
       "title": "E-Mail- und Identitätsanbieter",
       "description": "Registrieren Sie Ihre eigene Google- oder Microsoft-Anwendung für eingehende E-Mails und die Anmeldung von Mitarbeitern. Diese Anmeldedaten gehören zu Ihrem Arbeitsbereich."
     }

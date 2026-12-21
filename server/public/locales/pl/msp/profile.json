@@ -632,8 +632,7 @@
         "rotateSecret": "Rotuj sekret",
         "rotating": "Rotacja…",
         "retryFailed": "Ponów nieudane dostarczenia",
-        "retryingFailed": "Ponawianie…",
-        "back": "Wstecz do webhooków"
+        "retryingFailed": "Ponawianie…"
       },
       "deliveries": {
         "title": "Historia dostarczeń",
@@ -851,7 +850,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Wstecz",
       "labels": {
         "info": "Informacja",
         "warning": "Ostrzeżenie",

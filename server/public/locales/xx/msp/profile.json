@@ -703,8 +703,7 @@
         "rotateSecret": "⟦Řȯŧȧŧḗ Şḗƈřḗŧ⟧",
         "rotating": "⟦Řȯŧȧŧīƞɠ…⟧",
         "retryFailed": "⟦Řḗŧřẏ Ƒȧīŀḗḓ Ḓḗŀīṽḗřīḗş⟧",
-        "retryingFailed": "⟦Řḗŧřẏīƞɠ…⟧",
-        "back": "⟦Ɓȧƈķ ŧȯ ẇḗƀħȯȯķş⟧"
+        "retryingFailed": "⟦Řḗŧřẏīƞɠ…⟧"
       },
       "deliveries": {
         "title": "⟦Ḓḗŀīṽḗřẏ Ħīşŧȯřẏ⟧",
@@ -849,7 +848,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "⟦Ɓȧƈķ⟧",
       "labels": {
         "info": "⟦Īƞƒȯ⟧",
         "warning": "⟦Ẇȧřƞīƞɠ⟧",

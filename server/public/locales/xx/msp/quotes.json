@@ -156,8 +156,6 @@
       "moreActions": "⟦Ḿȯřḗ ȧƈŧīȯƞş⟧",
       "cancel": "⟦Ƈȧƞƈḗŀ⟧",
       "previewPdf": "⟦Ƥřḗṽīḗẇ ƤḒƑ⟧",
-      "backToQuotes": "⟦Ɓȧƈķ ŧȯ Ɋŭȯŧḗş⟧",
-      "backToTemplates": "⟦Ɓȧƈķ ŧȯ Ɋŭȯŧḗ Ŧḗḿƥŀȧŧḗş⟧",
       "convertToSalesOrder": "⟦Ƈȯƞṽḗřŧ ŧȯ Şȧŀḗş Ȯřḓḗř⟧",
       "convert": "⟦Ƈȯƞṽḗřŧ ŧȯ…⟧",
       "markAccepted": "⟦Ḿȧřķ ȧş ȧƈƈḗƥŧḗḓ⟧"
@@ -407,7 +405,6 @@
       "openConvertedInvoice": "⟦Ȯƥḗƞ Ƈȯƞṽḗřŧḗḓ Īƞṽȯīƈḗ⟧",
       "preview": "⟦Ƥřḗṽīḗẇ⟧",
       "saveAsTemplate": "⟦Şȧṽḗ ȧş Ŧḗḿƥŀȧŧḗ⟧",
-      "back": "⟦Ɓȧƈķ⟧",
       "openConvertedSalesOrder": "⟦Ƈȯƞṽḗřŧḗḓ ŧȯ {{number}}⟧"
     },
     "sections": {
@@ -714,9 +711,6 @@
   "quoteApproval": {
     "title": "⟦Ɋŭȯŧḗ Ȧƥƥřȯṽȧŀş⟧",
     "description": "⟦Řḗṽīḗẇ ʠŭȯŧḗş ẇȧīŧīƞɠ ƒȯř ḿȧƞȧɠḗř ȧƥƥřȯṽȧŀ ƀḗƒȯřḗ ŧħḗẏ ƈȧƞ ƀḗ şḗƞŧ ŧȯ ƈŀīḗƞŧş.⟧",
-    "actions": {
-      "backToQuotes": "⟦Ɓȧƈķ ŧȯ Ɋŭȯŧḗş⟧"
-    },
     "settings": {
       "label": "⟦Ȧƥƥřȯṽȧŀ řḗʠŭīřḗḓ ƀḗƒȯřḗ şḗƞḓīƞɠ⟧",
       "enabled": "⟦Ḓřȧƒŧ ʠŭȯŧḗş ḿŭşŧ ƀḗ ȧƥƥřȯṽḗḓ ƀḗƒȯřḗ şḗƞḓīƞɠ.⟧",
@@ -797,7 +791,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "⟦Ɓȧƈķ ŧȯ Ɋŭȯŧḗ Ŀȧẏȯŭŧş⟧",
       "rerun": "⟦Řḗ-řŭƞ⟧",
       "saveLayout": "⟦Şȧṽḗ Ŀȧẏȯŭŧ⟧"
     },

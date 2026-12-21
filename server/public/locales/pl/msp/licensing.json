@@ -963,7 +963,6 @@
       "due": "Termin",
       "unassigned": "Nieprzypisane",
       "projectHeading": "Zadania udostępnionego projektu",
-      "back": "Wróć do udostępnionych zadań",
       "search": "Szukaj udostępnionych projektów",
       "searchSubmit": "Szukaj",
       "resultCount": "Wyniki: {{count}}",
@@ -1354,7 +1353,6 @@
       "label": "Kto potrzebuje stanowiska?",
       "answer": "Tylko technicy Twoich klientów. Osoby, które tylko zgłaszają sprawy, nie płacą, a Twoi technicy są objęci licencjami AlgaPSA."
     },
-    "backToOverview": "IT we współzarządzaniu",
     "trialSeatsNote": "Stanowisko z bezpłatnego okresu próbnego jest dodatkowe i nie jest tu liczone."
   },
   "common": {

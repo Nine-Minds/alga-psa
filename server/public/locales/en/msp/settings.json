@@ -653,7 +653,6 @@
         "down": "Down",
         "remove": "Remove",
         "addStatus": "Add Status",
-        "back": "Back to Boards",
         "changeBoardType": "Change board type"
       },
       "fields": {
@@ -2664,7 +2663,6 @@
         }
       },
       "actions": {
-        "back": "Back to migrations",
         "upload": "Upload package",
         "close": "Close",
         "cancel": "Cancel"
@@ -5446,7 +5444,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Back to Email settings",
       "title": "Email and identity providers",
       "description": "Register your own Google or Microsoft application for inbound email, and staff sign-in. These credentials belong to your workspace."
     }

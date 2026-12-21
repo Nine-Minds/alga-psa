@@ -113,7 +113,6 @@
     "loadFailed": "Nie udało się wczytać umowy",
     "invoicesLoadFailed": "Nie udało się wczytać faktur dla tego przypisania umowy.",
     "deleteFailed": "Nie udało się usunąć umowy",
-    "backToContracts": "Wróć do umów",
     "viewSourceQuote": "Zobacz ofertę źródłową",
     "clientDrawer": {
       "loading": "Ładowanie…",
@@ -1405,8 +1404,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Powrót do szablonów",
-    "backToTemplatesArrow": "← Powrót do szablonów",
     "composition": {
       "addContractLinesBeforeManaging": "Dodaj linie kontraktowe do tego szablonu przed zarządzaniem usługami.",
       "additionalPlans": "Dodatkowe plany",

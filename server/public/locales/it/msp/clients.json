@@ -203,7 +203,6 @@
     "clientSinceHelper": "Data di inizio della relazione. Se il campo resta vuoto, viene usata la data in cui questo cliente è stato aggiunto qui.",
     "clientSincePlaceholder": "Data di aggiunta di questo cliente",
     "title": "Dettagli del cliente",
-    "backToClients": "Torniamo ai Clienti",
     "openInNewTab": "Apri in una nuova scheda",
     "addTicket": "Aggiungi ticket",
     "details": "Dettagli",
@@ -1715,10 +1714,6 @@
         "delete": {
           "label": "Elimina interazione",
           "helper": "Elimina definitivamente questa interazione"
-        },
-        "back": {
-          "label": "Indietro",
-          "helper": "Torna alla vista precedente"
         },
         "addTicket": {
           "label": "Aggiungi ticket",

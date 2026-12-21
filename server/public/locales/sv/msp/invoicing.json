@@ -1022,7 +1022,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Tillbaka till fakturalayouter",
       "cancel": "Avbryt",
       "save": "Spara mall",
       "saving": "Sparar…",
@@ -3066,7 +3065,6 @@
         "templateName": "Mall – {{type}}"
       },
       "actions": {
-        "back": "Tillbaka till layouter ({{type}})",
         "labelSettings": "Etikettinställningar",
         "save": "Spara layout"
       },

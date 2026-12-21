@@ -1214,7 +1214,6 @@
         "title": "Configurar o Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Voltar às integrações",
         "description": "Descubra os tenants que você gerencia, associe-os a clientes e mantenha os contatos atualizados.",
         "open": "Abrir",
         "title": "Microsoft Entra"
@@ -2868,7 +2867,6 @@
         "configure": "Configurar integração",
         "selected": "{{title}} selecionado",
         "title": "Integrações RMM",
-        "backToList": "Todas as integrações RMM",
         "loadingProvider": "Carregando configurações de integração {{title}}...",
         "status": {
           "connected": "Conectado",

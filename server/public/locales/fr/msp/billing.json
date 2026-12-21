@@ -32,7 +32,6 @@
       "description": "Notre système de facturation remanié est actuellement en version bêta. Vous pouvez rencontrer des problèmes ou des fonctionnalités incomplètes. Nous apprécions votre patience alors que nous continuons à améliorer l’expérience."
     },
     "errorPrefix": "Erreur:",
-    "backToPresets": "Retour à la liste des préréglages de ligne de contrat",
     "quoteTemplatesHeading": "Modèles de devis",
     "tabs": {
       "quotes": "Devis",

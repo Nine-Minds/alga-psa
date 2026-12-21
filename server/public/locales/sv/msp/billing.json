@@ -32,7 +32,6 @@
       "description": "Vårt omarbetade faktureringssystem är för närvarande i beta. Du kan stöta på problem eller ofullständiga funktioner. Tack för ditt tålamod medan vi fortsätter att förbättra upplevelsen."
     },
     "errorPrefix": "Fel:",
-    "backToPresets": "Tillbaka till listan över förinställningar för avtalsrader",
     "quoteTemplatesHeading": "Offertmallar",
     "tabs": {
       "quotes": "Offerter",

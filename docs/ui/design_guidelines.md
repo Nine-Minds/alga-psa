@@ -101,6 +101,30 @@ belongs to the control; callers never add one or type "←". The label is "Back 
 full string under `common:backTo.*`. Never interpolate "Back to {{name}}":
 Polish and German decline the noun.
 
+Use `BackNav` from `@alga-psa/ui/components/BackNav`. It looks like a quiet text
+button, so it does not compete with the title or the primary action.
+
+```tsx
+<BackNav href="/msp/billing?tab=quotes" backTo="quotes" />
+<BackNav id="board-editor-back" onBack={closeEditor} backTo="boards" />
+<BackNav backTo="previous" />
+```
+
+| Prop | Meaning |
+|---|---|
+| `backTo` | The destination, a key of `common:backTo`. The label is the destination page's own title with only the first word capitalised: "Back to Quote templates". |
+| `href` | Goes to this address. Asks first when the screen has unsaved changes. |
+| `onBack` | Runs a callback, for a panel that goes back without changing the page. The callback does its own unsaved-changes check. |
+| `id`, `className` | A stable id, and spacing. The look is not configurable. |
+
+Pass `href` or `onBack`, not both. A new destination needs a key in `BACK_TO_KEYS`
+and a string in `common.json` of every locale.
+
+`backTo="previous"` reads plain "Back". It is the one exception to "Back to
+\<destination\>", for screens opened from several places: side drawers, license
+purchase, platform notices, the equipment sheet. Without `href` or `onBack` it
+goes one step back in the browser history.
+
 **Page header.** Title on the left, optional subtitle under it, actions
 right-aligned in the same row with the primary action last.
 
@@ -114,7 +138,8 @@ no page of its own links to the group's first page.
 ### How the rules are enforced
 
 Two ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
-today's count as a ceiling that may fall but never rise.
+today's count as a ceiling that may fall but never rise. The same check runs the
+ratchets' own tests.
 
 | Check | Counts | Use instead | Baseline |
 |---|---|---|---|
@@ -142,9 +167,6 @@ The shared controls do not meet every rule yet. The series in
 [the consolidation plan](../plans/2026-12-19-page-chrome-consolidation.md) closes
 these gaps:
 
-- `BackNav` has no icon of its own and cannot run a callback, so a side panel
-  that goes back without changing the page needs a reviewed exception. Card 2.
-- `common:backTo.*` does not exist yet. Card 2.
 - `common:actions.saving` is "Saving..." and `common:actions.saveChanges` is
   "Save Changes". Use the keys anyway; their values change in card 4.
 - The header renders nav-group breadcrumbs as plain text. Card 5.

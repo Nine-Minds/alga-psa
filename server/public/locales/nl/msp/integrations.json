@@ -1214,7 +1214,6 @@
         "title": "Microsoft Entra instellen"
       },
       "summary": {
-        "backToIntegrations": "Terug naar integraties",
         "description": "Ontdek de tenants die u beheert, koppel ze aan klanten en houd contacten gelijk.",
         "open": "Openen",
         "title": "Microsoft Entra"
@@ -2845,7 +2844,6 @@
         "configure": "Integratie configureren",
         "selected": "{{title}} geselecteerd",
         "title": "RMM-integraties",
-        "backToList": "Alle RMM-integraties",
         "loadingProvider": "Integratie-instellingen voor {{title}} laden...",
         "status": {
           "connected": "Verbonden",

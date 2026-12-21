@@ -39,7 +39,6 @@
     "heading": "Impostazioni estensione",
     "notFound": "Estensione non trovata",
     "notFoundDescription": "L'estensione che stai cercando non esiste o non hai accesso ad essa.",
-    "backToExtensions": "Torna alle estensioni",
     "nameSuffix": "Impostazioni di {{name}}",
     "resetToDefaults": "Ripristina valori predefiniti",
     "saveChanges": "Salva modifiche",
@@ -340,7 +339,6 @@
   "clientPortal": {
     "loadError": "Impossibile caricare le informazioni di runtime dell'estensione",
     "notFoundTitle": "Estensione non trovata.",
-    "backToDashboard": "Torna alla dashboard",
     "bundleUnavailableTitle": "Pacchetto estensione non disponibile.",
     "bundleUnavailableDescription": "Il pacchetto dell'estensione manca o non è stato caricato.",
     "runtimeDomainUnavailableTitle": "Dominio di runtime dell'estensione non disponibile.",

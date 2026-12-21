@@ -113,7 +113,6 @@
     "loadFailed": "Impossible de charger le contrat",
     "invoicesLoadFailed": "Impossible de charger les factures pour cette affectation de contrat.",
     "deleteFailed": "Impossible de supprimer le contrat",
-    "backToContracts": "Retour aux contrats",
     "viewSourceQuote": "Voir le devis d’origine",
     "clientDrawer": {
       "loading": "Chargement…",
@@ -1405,8 +1404,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Retour aux modèles",
-    "backToTemplatesArrow": "← Retour aux modèles",
     "composition": {
       "addContractLinesBeforeManaging": "Ajoutez des lignes de contrat à ce modèle avant de gérer les services.",
       "additionalPlans": "Forfaits supplémentaires",

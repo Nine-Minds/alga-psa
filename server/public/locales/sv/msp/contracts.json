@@ -113,7 +113,6 @@
     "loadFailed": "Det gick inte att läsa in avtalet",
     "invoicesLoadFailed": "Det gick inte att läsa in fakturorna för den här avtalstilldelningen.",
     "deleteFailed": "Det gick inte att radera avtalet",
-    "backToContracts": "Tillbaka till avtal",
     "viewSourceQuote": "Visa ursprunglig offert",
     "clientDrawer": {
       "loading": "Läser in…",
@@ -1405,8 +1404,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Tillbaka till mallar",
-    "backToTemplatesArrow": "← Tillbaka till mallar",
     "composition": {
       "addContractLinesBeforeManaging": "Lägg till avtalsrader i mallen innan du hanterar tjänster.",
       "additionalPlans": "Ytterligare avtalsrader",
