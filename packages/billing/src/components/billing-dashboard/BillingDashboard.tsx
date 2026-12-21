@@ -284,9 +284,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
         <Tabs.Content value="contract-lines">
           {searchParams?.get('presetId') ? (
             <>
-              <BackNav>
-                {`<- ${t('dashboard.backToPresets', { defaultValue: 'Back to Contract Line Presets List' })}`}
-              </BackNav>
+              <BackNav href="/msp/billing?tab=contract-lines" backTo="contractLinePresets" />
               <div className="mt-4">
                 <ContractLinePresetTypeRouter presetId={searchParams.get('presetId')!} />
               </div>

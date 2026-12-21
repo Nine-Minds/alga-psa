@@ -42,7 +42,7 @@ import type { ClientCoManagedSlots } from '../../context/ClientCrossFeatureConte
 import { Button } from '@alga-psa/ui/components/Button';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
-import { ArrowLeft, ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { IInteraction } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
@@ -2119,14 +2119,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           >
             {!quickView ? (
               <div className="-ml-2 shrink-0">
-                <BackNav href="/msp/clients" variant="ghost" size="sm">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {isInDrawer
-                      ? t('common.actions.back', { defaultValue: 'Back' })
-                      : t('clientDetails.backToClients', { defaultValue: 'Back to Clients' })}
-                  </span>
-                </BackNav>
+                <BackNav href="/msp/clients" backTo={isInDrawer ? 'previous' : 'clients'} />
               </div>
             ) : (
               <div />
