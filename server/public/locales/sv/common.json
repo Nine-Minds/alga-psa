@@ -142,6 +142,9 @@
     "clearSearch": "Rensa sökning",
     "exportCsv": "Exportera CSV"
   },
+  "backTo": {
+    "exports": "Tillbaka till exporter"
+  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Utforska Pro"
@@ -1056,6 +1059,12 @@
       "message": "Vill du avbryta? Alla osparade ändringar går förlorade.",
       "confirm": "Kasta ändringar",
       "cancel": "Fortsätt redigera"
+    },
+    "productImage": {
+      "current": "Produktbild",
+      "deleteMessage": "Vill du ta bort ”{{name}}”? Åtgärden går inte att ångra. Offerter som redan använder bilden fortsätter att visa den.",
+      "use": "Använd som produktbild",
+      "setFailed": "Det gick inte att ange produktbilden"
     }
   },
   "surveys": {

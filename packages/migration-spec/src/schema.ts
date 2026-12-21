@@ -103,7 +103,7 @@ const NOT_NULL_COLUMNS: Record<AmpTable, readonly string[]> = {
 function createTableSql(table: AmpTable): string {
   const columns = AMP_TABLE_COLUMNS[table].map((column) => {
     const field = workspaceFields(table)[column];
-    const type = field ? field.kind === 'number' ? 'REAL' : ['integer', 'flag'].includes(field.kind) ? 'INTEGER' : 'TEXT' : COLUMN_TYPES[column] ?? 'TEXT';
+    const type = field ? field.kind === 'number' ? 'REAL' : ['integer', 'flag', 'money'].includes(field.kind) ? 'INTEGER' : 'TEXT' : COLUMN_TYPES[column] ?? 'TEXT';
     const notNull = NOT_NULL_COLUMNS[table].includes(column) ? ' NOT NULL' : '';
     const primaryKey = column === 'package_record_id' ? ' PRIMARY KEY' : '';
     return `  "${column}" ${type}${primaryKey}${notNull}`;

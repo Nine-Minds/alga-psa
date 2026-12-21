@@ -1,3 +1,7 @@
+import { nativeCreditProvenance } from '../workspaceCredit';
+import { billingProfileReference, clientBillingContact, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
+import { jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
+import { reconcileTransfer } from './reconcileTransfer';
 import { TECHNICIAN_WARNING, UnmappedTechnicianError } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { orderedStagedBatches } from './orderedStagedBatches';
@@ -5,15 +9,15 @@ import { assertMigrationActivityActive, isMigrationConnectionInterruption, Migra
 import { finalizeAmpContent } from './contentReferences';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { randomUUID } from 'node:crypto';
-import { DOCUMENT_TARGET_TYPES } from './documentTargetTypes';
+import { linkedEntityType } from './documentTargetTypes';
 import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { applyQuietCore } from './quietCoreApplier';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { AMP_WORKSPACE_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpEntityType, type WorkspaceField } from '@alga-psa/migration-spec';
 import { MigrationLedger } from './MigrationLedger';
 import { migrationTargetPolicies } from '../types';
-import { MIGRATION_PHASE_ORDER } from '../types';
+import { CARRIED_NOT_APPLIED, MIGRATION_PHASE_ORDER } from '../types';
 import { ApplierContext } from './context';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { parseConflictResolution, parseImporterWinsFields } from '../reconciliationEnrichment';
@@ -31,8 +35,36 @@ import { MIGRATION_CREATE_RESOURCES } from '../applyPermissions';
 import { MigrationReportService } from '../MigrationReportService';
 import { catalogImportPolicy, configurationForPriceBookJob } from '../priceBookJobIdentity';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { assertWorkspaceBillingSupported, supportsFullTransfer } from '../workspaceBillingSupport';
 
 const APPLY_BATCH_SIZE = 25;
+
+/**
+ * Only an admitted transfer creates billing targets for deferred edges. The
+ * ad-hoc and interaction work-item edges are the same case without a billing
+ * target: outside a transfer the applier pins a time record to a ticket, a
+ * project task or an unbillable category, so resolving them would leave the
+ * discriminator and the work item naming different things.
+ */
+const TRANSFER_ONLY_DEFERRED: Readonly<Record<string, readonly string[]>> = {
+  time_records: ['calendar_entry_package_record_id', 'interaction_package_record_id'],
+};
+
+const CORE_BILLING_REFERENCES = {
+  organizations: { table: 'clients', key: 'client_id', column: 'billing_contact_id', field: 'billing_contact_package_record_id', target: 'contacts', read: clientBillingContact },
+  locations: { table: 'client_locations', key: 'location_id', column: 'default_billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
+  tickets: { table: 'tickets', key: 'ticket_id', column: 'billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
+  assets: { table: 'assets', key: 'asset_id', column: 'billing_profile_id', field: 'billing_profile_package_record_id', target: 'billing_profiles', read: billingProfileReference },
+} as const;
+
+export function deferredReferencesToApply(entity: AmpEntityType, transfer = false): Array<[string, WorkspaceField]> {
+  return Object.entries(workspaceFields(entity)).filter(
+    ([column, field]) => field.deferred && (transfer || (
+      !(AMP_BILLING_TABLES as readonly string[]).includes(String(field.target)) &&
+      !(TRANSFER_ONLY_DEFERRED[entity] ?? []).includes(column)
+    ))
+  );
+}
 
 export interface ApplyRunResult {
   cancelled: boolean;
@@ -53,7 +85,8 @@ export class MigrationDomainApplier {
   constructor(
     private readonly knex: Knex,
     private readonly tenant: string,
-    private readonly signal?: AbortSignal
+    private readonly signal?: AbortSignal,
+    private readonly uploadRegistry: Knex = knex,
   ) {}
 
   async applyJob(migrationJobId: string, actorUserId: string): Promise<ApplyRunResult> {
@@ -64,10 +97,24 @@ export class MigrationDomainApplier {
       throw new Error(`Migration job ${migrationJobId} was not found in this tenant`);
     }
 
-    const workspaceOnlyTables = AMP_WORKSPACE_TABLES.filter((entity) => entity !== 'services');
-    const workspace = await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).whereIn('entity_type', workspaceOnlyTables).first();
+    const workspaceOnlyTables = AMP_WORKSPACE_TABLES.filter((entity) => entity !== 'services' && !AMP_BILLING_TABLES.includes(entity));
+    const workspace = await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).whereIn('entity_type', [...workspaceOnlyTables, 'attachment_links']).first();
     const targetPolicies = migrationTargetPolicies(job);
     if (workspace && !targetPolicies) throw new Error('Workspace safety policies cannot be disabled');
+    if (targetPolicies?.transfer) {
+      const admission = targetPolicies.transfer;
+      const target = await db.table('tenants').where({ suspended_reason: 'amp_workspace_review' }).whereNotNull('suspended_at').first();
+      if (!target || !supportsFullTransfer(job.manifest?.format_version) || admission.target !== this.tenant || admission.digest !== job.package_sha256 ||
+        job.package_id !== admission.packageId || actorUserId !== job.owner_user_id || job.state !== 'applying') {
+        throw new Error('Transfer admission does not match this suspended workspace and package');
+      }
+    } else if (targetPolicies) {
+      const staged = await db.table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId }).distinct('entity_type');
+      // Repeat admission in the worker, including resumptions of older jobs.
+      // This precedes ledger writes and every domain mutation.
+      assertWorkspaceBillingSupported(Object.fromEntries(staged.map(row => [String(row.entity_type), 1])));
+    }
     const ledger = new MigrationLedger(this.tenant);
     const attempt = (await ledger.latestAttempt(this.knex, migrationJobId)) + 1;
     const context = new ApplierContext(
@@ -151,8 +198,13 @@ export class MigrationDomainApplier {
     }
     if (!totals.failed && !totals.cancelled) {
       await this.finalizeDeferredReferences(context);
+      if (targetPolicies?.transfer) {
+        await this.finalizeCoreBillingReferences(context);
+        await this.finalizeTenantBillingDefaults(context);
+      }
       await this.bindAttachmentOwners(migrationJobId, context);
       await finalizeAmpContent(this.knex, context, this.signal);
+      if (targetPolicies?.transfer) await withTransaction(this.knex, trx => reconcileTransfer(trx, context));
       await db.table('migration_staged_attachments').where({ migration_job_id: migrationJobId }).delete();
     }
     return totals;
@@ -439,8 +491,10 @@ export class MigrationDomainApplier {
 
   private async finalizeDeferredReferences(context: ApplierContext): Promise<void> {
     for (const entity of AMP_WORKSPACE_TABLES) {
-      const deferred = Object.entries(workspaceFields(entity)).filter(([, field]) => field.deferred);
-      if (!deferred.length) continue;
+      if (!context.targetPolicies?.transfer && (entity === 'people' || AMP_BILLING_TABLES.includes(entity))) continue;
+      const deferred = deferredReferencesToApply(entity, Boolean(context.targetPolicies?.transfer));
+      const documents = context.targetPolicies?.transfer ? jsonReferenceDocuments(entity) : [];
+      if (!deferred.length && !documents.length) continue;
       const records = tenantDb(this.knex, this.tenant).table('migration_staged_records').where({ migration_job_id: context.migrationJobId, entity_type: entity });
       for await (const batch of stagedRecordBatches(records, APPLY_BATCH_SIZE)) {
         assertMigrationActivityActive(this.signal);
@@ -454,12 +508,86 @@ export class MigrationDomainApplier {
             if (payload[column] == null) continue;
             const target = await context.resolveReference(trx, field.target as AmpEntityType, payload[column]);
             if (!target) throw new Error('Deferred reference has not been applied');
+            if (entity === 'invoice_payments' && column === 'reversed_payment_package_record_id') {
+              // This edge lives inside the payment's metadata document, not a
+              // column of its own. Both payment readers key an already-reversed
+              // payment on it: restoring the row without it offers the same
+              // money for reversal a second time.
+              update.metadata = { reversed_payment_id: target };
+              const reference = restoredReversalReference(payload.reference_number, target);
+              if (reference !== payload.reference_number) update.reference_number = reference;
+              continue;
+            }
             update[(mapping.columns as Record<string, string>)[column]] = target;
+          }
+          for (const column of documents) {
+            if (payload[column] == null) continue;
+            update[(mapping.columns as Record<string, string>)[column]] = JSON.stringify(await nativeJsonDocument(trx, context, column, payload[column]));
+          }
+          if (entity === 'financial_transactions' && context.targetPolicies?.transfer) {
+            update.metadata = await nativeCreditProvenance(trx, context, payload.extension_json);
           }
           if (Object.keys(update).length) await tenantDb(trx, this.tenant).table(mapping.table).where({ [mapping.key]: id }).update(update);
         });
       }
     }
+  }
+
+  /**
+   * Billing edges of core records, whose targets are written after them: a
+   * client's nominated contact, which invoice delivery reads ahead of the
+   * client's billing email, and the profile a location, a ticket or an asset
+   * bills through.
+   */
+  private async finalizeCoreBillingReferences(context: ApplierContext): Promise<void> {
+    for (const [entity, edge] of Object.entries(CORE_BILLING_REFERENCES)) {
+      const records = tenantDb(this.knex, this.tenant).table('migration_staged_records')
+        .where({ migration_job_id: context.migrationJobId, entity_type: entity })
+        .whereRaw("payload->>'extension_json' like ?", [`%"${edge.field}":"%`]);
+      for await (const batch of stagedRecordBatches(records, APPLY_BATCH_SIZE)) {
+        assertMigrationActivityActive(this.signal);
+        for (const staged of batch) {
+          const payload = typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload;
+          const reference = edge.read(payload.extension_json);
+          if (!reference) continue;
+          await withTransaction(this.knex, async trx => {
+            const id = await context.resolveReference(trx, entity as AmpEntityType, staged.package_record_id);
+            const target = await context.resolveReference(trx, edge.target, reference);
+            if (!id || !target) throw new Error(`Unapplied billing reference on ${entity}`);
+            await tenantDb(trx, this.tenant).table(edge.table).where({ [edge.key]: id }).update({ [edge.column]: target });
+          });
+        }
+      }
+    }
+  }
+
+  /** Tenant billing defaults that name a board, a user, a service or a tax rate. */
+  private async finalizeTenantBillingDefaults(context: ApplierContext): Promise<void> {
+    const staged = await tenantDb(this.knex, this.tenant).table('migration_staged_records')
+      .where({ migration_job_id: context.migrationJobId, entity_type: 'workspaces' }).first('payload');
+    if (!staged) return;
+    const payload = typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload;
+    const policy = workspaceBillingPolicy(payload.extension_json);
+    await withTransaction(this.knex, async trx => {
+      const own = tenantDb(trx, this.tenant);
+      const resolve = async (target: AmpEntityType, reference: string) => {
+        const id = await context.resolveReference(trx, target, reference);
+        if (!id) throw new Error(`Unapplied tenant billing default: ${target}`);
+        return id;
+      };
+      const update: Record<string, unknown> = {};
+      for (const [column, target] of Object.entries(tenantBillingDefaultReferences)) {
+        const reference = policy.defaultReferences[column as keyof typeof tenantBillingDefaultReferences];
+        if (reference) update[column] = await resolve(target, reference);
+      }
+      if (policy.creditServiceTypes) {
+        const types: string[] = [];
+        for (const reference of policy.creditServiceTypes) types.push(await resolve('service_types', reference));
+        update.credit_eligible_service_type_ids = JSON.stringify(types);
+      }
+      if (Object.keys(update).length) await own.table('default_billing_settings').update(update);
+      if (policy.defaultTaxRate) await own.table('tenant_settings').update({ default_tax_rate_id: await resolve('tax_rates', policy.defaultTaxRate) });
+    });
   }
 
   private async bindAttachmentOwners(jobId: string, context: ApplierContext): Promise<void> {
@@ -488,7 +616,7 @@ export class MigrationDomainApplier {
               if (!comment) throw new Error('Conversation attachment has no applied ticket');
               await own.table('ticket_comment_attachments').insert({ tenant: this.tenant, attachment_id: randomUUID(), ticket_id: comment.ticket_id, comment_id: owner, document_id: documentId, created_by: context.actorUserId, state: 'attached', expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000) });
             }
-            const nativeType = Object.entries(DOCUMENT_TARGET_TYPES).reverse().find(([, entity]) => entity === payload.attachmentOwner.entityType)?.[0] ?? payload.attachmentOwner.entityType;
+            const nativeType = linkedEntityType(payload.attachmentOwner.entityType) ?? payload.attachmentOwner.entityType;
             await own.table('document_associations').insert({ tenant: this.tenant, association_id: randomUUID(), document_id: documentId, entity_type: nativeType, entity_id: owner });
           }
           await context.ledger.recordCreation(trx, key, { migrationJobId: jobId, migrationStagedRecordId: staged.migration_staged_record_id,
@@ -509,7 +637,7 @@ export class MigrationDomainApplier {
       entityType === 'services' && !context.targetPolicies
         ? undefined
         : (WORKSPACE_APPLIERS as Partial<Record<AmpEntityType, EntityApplier>>)[entityType];
-    const selfColumns = AMP_ENTITY_REFERENCES[entityType].filter(edge => edge.targetTable === entityType).map(edge => edge.column);
+    const selfColumns = AMP_ENTITY_REFERENCES[entityType].filter(edge => !edge.deferred && edge.targetTable === entityType).map(edge => edge.column);
     const records = tenantDb(this.knex, this.tenant).table('migration_staged_records')
       .where({ migration_job_id: migrationJobId, entity_type: entityType, validation_state: 'valid' });
     const checkpoint = async () => {
@@ -556,6 +684,19 @@ export class MigrationDomainApplier {
             entityType,
             sourceRecordId: staged.source_record_id,
           };
+
+          // Partial imports retain their existing carried outcome.
+          if (!context.targetPolicies?.transfer && (AMP_BILLING_TABLES as readonly string[]).includes(entityType)) {
+            await context.ledger.recordOutcome(trx, {
+              migrationJobId,
+              migrationStagedRecordId: staged.migration_staged_record_id,
+              attempt: context.attempt,
+              action: 'skipped',
+              warnings: [CARRIED_NOT_APPLIED],
+            });
+            counters.skipped += 1;
+            return;
+          }
 
           const plannedOutcome = (staged.planned_outcome as MigrationPlannedOutcome | null | undefined) ?? null;
 
@@ -665,7 +806,7 @@ export class MigrationDomainApplier {
           await withFileUploadTransaction(this.knex, this.tenant, async trx => {
             await applyRecord(trx);
             return { value: undefined, fileIds: retainedFileId ? [retainedFileId] : [] };
-          });
+          }, this.uploadRegistry);
         } else await withTransaction(this.knex, applyRecord);
       }
       await withTransaction(this.knex, async (trx) => {

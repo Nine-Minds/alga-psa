@@ -68,6 +68,7 @@ import { mspManagerImportNamespace, validateMspManagerFiles } from '../migration
 import { validateHaloPsaFiles } from '../migrations/haloPsaUpload';
 import { validateSnipeItFiles } from '../migrations/snipeItUpload';
 import { packageDigest } from '../migrations/packageFile';
+import { assertWorkspacePackageBinding } from '../migrations/workspaceProvenance';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
 import { prepareRecordsImport, RecordsImportRefusedError } from '../migrations/recordsImport/prepare';
 import { parseRecordsImportProfile } from '../migrations/recordsImport/registry';
@@ -98,6 +99,7 @@ const RETRYABLE_FAILURES = new Set<MigrationFailureCode>([
 const PACKAGE_MIME = 'application/vnd.alga.amp+zip';
 
 interface MigrationJobRow {
+  created_target?: boolean;
   records_import: unknown;
   migration_job_id: string;
   state: string;
@@ -231,6 +233,9 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
         await reject(knex, tenantId, migrationJobId, prepared.validation);
         return;
       }
+      if (prepared.validation.manifest) {
+        assertWorkspacePackageBinding(job, tenantId, prepared.packageSha256, prepared.validation.manifest);
+      }
       await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
         state: 'inspecting',
         source_file_id: prepared.packageFileId,
@@ -238,6 +243,16 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
         package_sha256: prepared.packageSha256,
         updated_at: knex.fn.now(),
       });
+      // An ordinary upload can validate and retain the bytes, never grant
+      // installation authority or create domain rows in the receiving tenant.
+      if (!job.created_target && job.source_type === 'amp' && prepared.validation.manifest?.source_system === 'alga-psa'
+        && prepared.validation.rowCounts.workspaces) {
+        await db().table('migration_jobs').where({ migration_job_id: migrationJobId, state: 'inspecting' }).update({
+          state: 'failed', failure_code: 'transfer_handoff', completed_at: knex.fn.now(), updated_at: knex.fn.now(),
+          error: `${tenantId} / ${migrationJobId} / SHA-256 ${prepared.packageSha256}`,
+        });
+        return;
+      }
       staging = true;
       logger.info('[migration_prepare] staging natively', {
         tenant: tenantId, migrationJobId, handler: 'handleMigrationPrepareJob',
@@ -374,6 +389,7 @@ async function prepare(
     uploaded_by_id: userId,
     size,
     origin: 'system-artifact',
+    metadata: { alga_artifact: 'migration-package' },
   });
   return { ...converted, packagePath: outputPath, packageFileId: stored.file_id, packageFileName, packageSha256: sha256 };
 }

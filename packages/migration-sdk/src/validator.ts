@@ -13,6 +13,7 @@ import {
   AMP_POLYMORPHIC_REFERENCES,
   AMP_ENTITY_TABLES,
   AMP_CONTENT_COLUMNS,
+  ampContentFields,
   parseAmpContentUri,
   AMP_WORKSPACE_TABLES,
   workspaceFields,
@@ -20,6 +21,7 @@ import {
   AMP_TABLE_COLUMNS,
   isSupportedFormatVersion,
   tablesRequiringAmp23,
+  tablesRequiringAmp27,
   unsupportedVersionReason,
   type AmpEntityType,
   type AmpErrorCode,
@@ -79,8 +81,11 @@ const TIME_ENTRY_TIMESTAMP_COLUMNS = [...ENTITY_TIMESTAMP_COLUMNS, 'starts_at', 
 const ENTITY_DATE_COLUMNS = ['purchase_date', 'warranty_ends_on', 'expiration_date', 'termination_date'];
 // Workspace tables also have starts_on and ends_on, but workspaceFields already validates them.
 const CONTRACT_DATE_COLUMNS = [...ENTITY_DATE_COLUMNS, 'starts_on', 'ends_on'];
+/** Textual kinds: a required one must be a non-empty string. */
+const TEXTUAL_KINDS = ['text', 'reference', 'currency', 'json', 'date', 'timestamp'];
+
 const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
-  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
+  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required && TEXTUAL_KINDS.includes(f.kind)).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
   organizations: ['name'],
   locations: ['organization_package_record_id', 'name'],
   contacts: [],
@@ -276,14 +281,19 @@ export function validateAmpPackage(
             field: 'format_version',
           });
         } else if (typeof manifest.format_version === 'string') {
-          for (const table of tablesRequiringAmp23(manifest.format_version)) {
-            if (presentTables.includes(table)) diagnostics.push({
-              code: 'AMP_INVALID_MANIFEST',
-              messageCode: 'AMP_23_REQUIRED',
-              message: `Table "${table}" requires AMP 2.3.0 or later.`,
-              field: 'format_version',
-              table,
-            });
+          for (const [minimum, messageCode, tables] of [
+            ['2.3.0', 'AMP_23_REQUIRED', tablesRequiringAmp23(manifest.format_version)],
+            ['2.7.0', 'AMP_27_REQUIRED', tablesRequiringAmp27(manifest.format_version)],
+          ] as const) {
+            for (const table of tables) {
+              if (presentTables.includes(table)) diagnostics.push({
+                code: 'AMP_INVALID_MANIFEST',
+                messageCode,
+                message: `Table "${table}" requires AMP ${minimum} or later.`,
+                field: 'format_version',
+                table,
+              });
+            }
           }
         }
       }
@@ -361,14 +371,14 @@ export function validateAmpPackage(
 
     for (const table of AMP_ENTITY_TABLES) {
       if (!entityRows[table]) continue;
-      const selfColumns = AMP_ENTITY_REFERENCES[table].filter(edge => edge.targetTable === table).map(edge => edge.column);
-      if (selfColumns.length && hasReferenceCycle(reader, table, selfColumns)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table });
       // LEFT JOINs use the disk-backed identity index even for untrusted files
       // whose producer omitted indexes. Order findings as the old row scan did.
       // An additive column absent from an older package carries no references.
       const actualColumns = new Set(reader.columnNames(table));
       const additiveColumns = new Set(AMP_ADDITIVE_COLUMNS[table] ?? []);
       const references = AMP_ENTITY_REFERENCES[table].filter(ref => !additiveColumns.has(ref.column) || actualColumns.has(ref.column));
+      const selfColumns = references.filter(edge => edge.targetTable === table).map(edge => edge.column);
+      if (selfColumns.length && hasReferenceCycle(reader, table, selfColumns)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table });
       if (!references.length) continue;
       const queries = references.map((ref, index) => `SELECT r.package_record_id, r."${ref.column}" AS value, ${index} AS ref_index
         FROM ${table} r LEFT JOIN amp_ids target ON target.table_name = '${ref.targetTable}' AND target.id = CAST(r."${ref.column}" AS TEXT)
@@ -523,12 +533,45 @@ function validateEntityRow(
     let valid = true;
     if (['text', 'reference', 'date', 'timestamp', 'json'].includes(spec.kind)) valid = typeof value === 'string';
     if (spec.kind === 'integer') valid = Number.isSafeInteger(value);
+    // Minor units only: a fractional amount would mean the producer sent currency units.
+    if (spec.kind === 'money') valid = Number.isSafeInteger(value);
+    if (spec.kind === 'currency') valid = typeof value === 'string' && /^[A-Z]{3}$/.test(value);
     if (spec.kind === 'number') valid = typeof value === 'number' && Number.isFinite(value);
     if (spec.kind === 'flag') valid = value === 0 || value === 1;
     if (spec.kind === 'date') valid = typeof value === 'string' && DATE_ONLY.test(value) && Number.isFinite(Date.parse(value));
     if (spec.kind === 'timestamp') valid = typeof value === 'string' && RFC3339_UTC.test(value) && Number.isFinite(Date.parse(value));
-    if (spec.kind === 'json') { try { const parsed = JSON.parse(String(value)); valid = Buffer.byteLength(String(value)) <= limits.extensionJsonBytes && jsonDepth(parsed) <= limits.extensionJsonDepth; } catch { valid = false; } }
-    if (!valid) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Invalid ${spec.kind} value for ${field}.`, table, recordId, field });
+    // Workspace JSON is tenant content (an editor document, a workflow graph),
+    // not extension metadata: it is bounded by the content limits, which a
+    // BlockNote page or a deeply nested workflow definition legitimately needs.
+    let overContentLimit = '';
+    if (spec.kind === 'json' && valid) {
+      try {
+        const parsed = JSON.parse(String(value));
+        const bytes = Buffer.byteLength(String(value));
+        if (bytes > limits.contentBytes) overContentLimit = `${bytes} bytes, over the ${limits.contentBytes}-byte content limit`;
+        else if (jsonDepth(parsed) > limits.contentJsonDepth) overContentLimit = `nesting depth ${jsonDepth(parsed)}, over the limit of ${limits.contentJsonDepth}`;
+      } catch {
+        valid = false;
+      }
+    }
+    if (overContentLimit) {
+      diagnostics.push({ code: 'AMP_LIMIT_EXCEEDED', message: `"${field}" carries ${overContentLimit}.`, table, recordId, field });
+    } else if (!valid) {
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Invalid ${spec.kind} value for ${field}.`, table, recordId, field });
+    }
+  }
+
+  // A required numeric amount (a tax percentage, a price in minor units) must be
+  // present; its type was already checked above.
+  for (const [field, spec] of Object.entries(workspaceFields(table))) {
+    if (!spec.required || TEXTUAL_KINDS.includes(spec.kind) || row[field] != null) continue;
+    diagnostics.push({
+      code: 'AMP_INVALID_VALUE',
+      message: `"${field}" is required on ${table} records.`,
+      table,
+      recordId,
+      field,
+    });
   }
 
   for (const field of ENTITY_REQUIRED_TEXT[table]) {
@@ -544,11 +587,19 @@ function validateEntityRow(
     }
   }
 
+  // A content-bearing field (a document body, an editor's block JSON, a
+  // workflow graph) answers to the content limit; the json kinds were measured
+  // against it above, so only the textual ones are checked here.
+  const contentFields = ampContentFields(table);
   for (const [field, value] of Object.entries(row)) {
-    if (typeof value === 'string' && Buffer.byteLength(value, 'utf8') > limits.textBytes) {
+    if (typeof value !== 'string') continue;
+    if (workspaceFields(table)[field]?.kind === 'json') continue;
+    const content = contentFields.has(field);
+    const limit = content ? limits.contentBytes : limits.textBytes;
+    if (Buffer.byteLength(value, 'utf8') > limit) {
       diagnostics.push({
         code: 'AMP_LIMIT_EXCEEDED',
-        message: `"${field}" exceeds the ${limits.textBytes}-byte text limit.`,
+        message: `"${field}" exceeds the ${limit}-byte ${content ? 'content' : 'text'} limit.`,
         table,
         recordId,
         field,
@@ -572,12 +623,20 @@ function validateEntityRow(
     }
   }
 
+  const declared = workspaceFields(table);
   for (const [field, range] of Object.entries(ENTITY_INTEGER_COLUMNS)) {
     if (!(field in row)) {
       continue;
     }
     const value = row[field];
     if (value === null || value === undefined) {
+      continue;
+    }
+    // These ranges are keyed by column name, so one name covers every table
+    // that uses it. A table whose own spec declares the field as `number`
+    // means it: a billing line's `quantity` is a measure (1.5 hours, half a
+    // unit), not the count of discrete items `product_stock.quantity` is.
+    if (declared[field]?.kind === 'number') {
       continue;
     }
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < range.min || value > range.max) {

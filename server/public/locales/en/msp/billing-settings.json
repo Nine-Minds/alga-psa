@@ -1223,6 +1223,11 @@
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Images and files",
+        "help": "Internal only. Use a JPEG or PNG for the product image; HEIC files cannot be shown.",
+        "saveFirst": "To add images and files, create the product first, then edit it."
       }
     },
     "options": {

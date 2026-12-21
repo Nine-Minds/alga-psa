@@ -1,5 +1,6 @@
 import { canReadPrices, sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
 import { Readable } from 'node:stream';
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
@@ -18,6 +19,11 @@ export const runtime = 'nodejs';
  * the job's: `import_export:read` in the caller's tenant, and the file id must
  * be one this job names — an id from another job, or from anywhere else, reads
  * as not found. Rate-bearing files also require `billing:read`.
+ *
+ * An AMP upload of a whole Alga tenant is a different kind of evidence: the
+ * handoff archive a `transfer_handoff` failure retains holds that tenant's
+ * entire book of business, so it is served only to an internal principal who
+ * still holds `import_export:manage`, and every read of it is audited.
  */
 export async function GET(
   _request: Request,
@@ -34,9 +40,14 @@ export async function GET(
       const job = await tenantDb(knex, user.tenant!)
         .table('migration_jobs')
         .where({ migration_job_id: jobId })
-        .first();
+        .first('source_file_ids', 'source_file_id', 'source_type', 'source_system', 'price_book_id', 'failure_code', 'created_target', 'records_import');
       // A records import's file may name records this caller cannot see.
       if (!job || job.records_import) return NextResponse.json({ error: 'AMP_SOURCE_FILES_UNKNOWN' }, { status: 404 });
+      // The archive of a whole tenant, whether it was handed off or admitted.
+      const wholeTenant = job.source_type === 'amp' && (job.failure_code === 'transfer_handoff' || job.created_target);
+      if (wholeTenant && (user.user_type !== 'internal' || !(await hasPermission(user, 'import_export', 'manage')))) {
+        return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
+      }
       const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
       const ids = new Set<string>([
         ...(Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string') : []),
@@ -48,6 +59,13 @@ export async function GET(
       const metadata = await StorageService.getFileMetadata(fileId);
       if (sourceContainsPrices(job, metadata.original_name) && !(await canReadPrices(user))) {
         return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
+      }
+      if (wholeTenant) {
+        await tenantDb(knex, user.tenant!).table('audit_logs').insert({
+          tenant: user.tenant!, audit_id: randomUUID(), user_id: user.user_id,
+          operation: 'amp_migration_source_downloaded', table_name: 'migration_jobs', record_id: jobId,
+          timestamp: knex.fn.now(), changed_data: {}, details: { file_id: fileId },
+        });
       }
       // An instance method, not a static one: the provider is resolved per
       // service instance.

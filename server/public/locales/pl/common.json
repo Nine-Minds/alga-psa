@@ -142,6 +142,9 @@
     "clearSearch": "Wyczyść wyszukiwanie",
     "exportCsv": "Eksportuj CSV"
   },
+  "backTo": {
+    "exports": "Powrót do eksportów"
+  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Poznaj Pro"
@@ -1000,6 +1003,12 @@
       "message": "Czy na pewno chcesz anulować? Wszystkie niezapisane zmiany zostaną utracone.",
       "confirm": "Odrzuć zmiany",
       "cancel": "Kontynuuj edycję"
+    },
+    "productImage": {
+      "current": "Zdjęcie produktu",
+      "deleteMessage": "Czy na pewno chcesz usunąć \"{{name}}\"? Tej operacji nie można cofnąć. Wyceny, które już używają tego zdjęcia, nadal będą je pokazywać.",
+      "use": "Użyj jako zdjęcia produktu",
+      "setFailed": "Nie udało się ustawić zdjęcia produktu"
     }
   },
   "surveys": {

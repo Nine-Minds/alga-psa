@@ -5,6 +5,9 @@
     padding: 12px;
     display: flex;
     justify-content: center;
+    /* Keep the sheet's left edge reachable when it is wider than the panel
+       (e.g. the contract simulator column); centred overflow cannot scroll left. */
+    justify-content: safe center;
     overflow-x: auto;
     background-color: rgba(15, 23, 42, 0.04);
     border-radius: 12px;

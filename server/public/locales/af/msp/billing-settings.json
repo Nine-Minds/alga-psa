@@ -1223,6 +1223,11 @@
       },
       "barcode": {
         "label": "Strepieskode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Beelde en lêers",
+        "help": "Slegs intern. Gebruik 'n JPEG of PNG vir die produkbeeld; HEIC-lêers kan nie vertoon word nie.",
+        "saveFirst": "Om beelde en lêers by te voeg, skep eers die produk en wysig dit dan."
       }
     },
     "options": {

@@ -142,6 +142,9 @@
     "clearSearch": "Cancella ricerca",
     "exportCsv": "Esporta CSV"
   },
+  "backTo": {
+    "exports": "Torna alle esportazioni"
+  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Scopri Pro"
@@ -998,6 +1001,12 @@
       "message": "Vuoi davvero annullare? Tutte le modifiche non salvate andranno perse.",
       "confirm": "Annulla modifiche",
       "cancel": "Continua a modificare"
+    },
+    "productImage": {
+      "current": "Immagine del prodotto",
+      "deleteMessage": "Sei sicuro di voler eliminare \"{{name}}\"? Questa azione non può essere annullata. I preventivi che usano già questa immagine continueranno a mostrarla.",
+      "use": "Usa come immagine del prodotto",
+      "setFailed": "Impossibile impostare l'immagine del prodotto"
     }
   },
   "surveys": {

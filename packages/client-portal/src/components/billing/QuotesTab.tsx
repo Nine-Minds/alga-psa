@@ -4,9 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
-import type { ColumnDefinition, IQuoteWithClient, QuoteStatus } from '@alga-psa/types';
+import type { ColumnDefinition, QuoteStatus } from '@alga-psa/types';
 import { useFormatQuoteStatus } from '@alga-psa/ui/hooks/useQuoteEnumOptions';
-import { getClientQuotes } from '@alga-psa/client-portal/actions';
+import { getClientQuotes, type ClientQuoteListItem } from '@alga-psa/client-portal/actions';
 import { useRouter } from 'next/navigation';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -40,7 +40,7 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
   const { formatCalendarDate } = useFormatters();
   const router = useRouter();
   const formatQuoteStatus = useFormatQuoteStatus();
-  const [quotes, setQuotes] = useState<IQuoteWithClient[]>([]);
+  const [quotes, setQuotes] = useState<ClientQuoteListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -69,7 +69,7 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
     fetchData();
   }, [t]);
 
-  const quoteColumns: ColumnDefinition<IQuoteWithClient>[] = useMemo(() => [
+  const quoteColumns: ColumnDefinition<ClientQuoteListItem>[] = useMemo(() => [
     {
       title: t('billing.quotes.columns.quoteNumber', { defaultValue: 'Quote #' }),
       dataIndex: 'quote_number',
