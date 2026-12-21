@@ -55,7 +55,9 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   const { t } = useTranslation('features/billing');
   const { t: tPortal } = useTranslation('client-portal');
   const { t: tCommon } = useTranslation('common');
-  const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
+  const algaPayFlag = useFeatureFlag('alga-pay', { defaultValue: false });
+  const algaPayResolved = algaPayFlag.resolved && !algaPayFlag.error;
+  const algaPayEnabled = algaPayResolved && algaPayFlag.enabled;
   const router = useRouter();
   const searchParams = useSearchParams();
   
@@ -298,6 +300,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     invoice.invoice_type === 'credit_note' || invoice.total < 0;
 
   const canShowPayAction = (invoice: InvoiceViewModel) =>
+    algaPayResolved &&
     !isOfflinePaymentMethod(invoice.payment_method) &&
     (!algaPayEnabled || algaPayContexts[invoice.invoice_id]?.canPay === true);
 
@@ -491,7 +494,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
         </DropdownMenu>
       )
     }
-  ], [formatDate, formatCurrency, t, autopayContexts, algaPayEnabled, algaPayContexts, approvingInvoices, tPortal]);
+  ], [formatDate, formatCurrency, t, autopayContexts, algaPayResolved, algaPayEnabled, algaPayContexts, approvingInvoices, tPortal]);
 
   // Loading state with skeleton
   if (isLoading) {

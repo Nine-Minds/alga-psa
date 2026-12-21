@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getClientInvoices: vi.fn(),
   getContexts: vi.fn(),
   algaPayEnabled: false,
+  algaPayResolved: true,
   searchParams: new URLSearchParams('invoiceId=invoice-1'),
 }));
 
@@ -29,7 +30,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (_key: string, fallback?: string) => fallback ?? _key }),
 }));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
-  useFeatureFlag: () => ({ enabled: mocks.algaPayEnabled, loading: false, error: null, resolved: true }),
+  useFeatureFlag: () => ({ enabled: mocks.algaPayEnabled, loading: false, error: null, resolved: mocks.algaPayResolved }),
 }));
 
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
@@ -66,6 +67,7 @@ afterEach(() => {
   vi.clearAllMocks();
   mocks.getContexts.mockReset();
   mocks.algaPayEnabled = false;
+  mocks.algaPayResolved = true;
 });
 
 const invoice = (payment_method: string | null) => ({
@@ -175,5 +177,38 @@ describe('InvoicesTab Pay Now controls with AlgaPay enabled', () => {
     await waitFor(() => expect(document.querySelector('#pay-invoice-ROW-199-menu-item')).toBeInTheDocument());
     expect(mocks.getContexts.mock.calls.map(([{ invoiceIds }]) => invoiceIds.length)).toEqual([200, 1, 200, 1]);
     expect(screen.getAllByText('Pay Now')).toHaveLength(3);
+  });
+});
+
+
+describe('InvoicesTab Pay Now controls while AlgaPay resolves', () => {
+  it.each([true, false])('withholds both controls until the flag resolves to enabled=%s and any required lookup completes', async (enabled) => {
+    mocks.algaPayResolved = false;
+    mocks.getClientInvoices.mockResolvedValue([invoice('credit_card')]);
+    const props = { formatCurrency: String, formatDate: String };
+    const { rerender } = render(<InvoicesTab {...props} />);
+    await screen.findByText('invoice preview');
+    const menuPay = () => document.querySelector('#pay-invoice-INV-001-menu-item');
+    const detailPay = () => document.querySelector('#pay-invoice-INV-001');
+    expect(menuPay()).toBeNull();
+    expect(detailPay()).toBeNull();
+    expect(mocks.getContexts).not.toHaveBeenCalled();
+
+    let verify!: (value: unknown) => void;
+    mocks.getContexts.mockReturnValueOnce(new Promise((resolve) => { verify = resolve; }));
+    mocks.algaPayEnabled = enabled;
+    mocks.algaPayResolved = true;
+    // The flag hook update rerenders the component even when its invoice data is unchanged.
+    rerender(<InvoicesTab {...props} formatCurrency={(amount) => String(amount)} />);
+    if (enabled) {
+      expect(mocks.getContexts).toHaveBeenCalledExactlyOnceWith({ invoiceIds: ['invoice-1'] });
+      expect(menuPay()).toBeNull();
+      expect(detailPay()).toBeNull();
+      await act(async () => verify({ 'invoice-1': { delegated: false, canPay: true, autopay: null } }));
+    } else {
+      expect(mocks.getContexts).not.toHaveBeenCalled();
+    }
+    expect(menuPay()).toBeInTheDocument();
+    expect(detailPay()).toBeInTheDocument();
   });
 });

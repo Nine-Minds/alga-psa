@@ -170,7 +170,9 @@ export class InvoiceEmailHandler {
 
           const knex = await getConnection(tenantId);
 
-          const legacyPaidReceipt = isInvoicePaidReceipt(invoice.status, data.communicationKind);
+          const legacyPaidReceipt =
+            (data.communicationKind === 'receipt' || data.communicationKind === 'reminder') &&
+            isInvoicePaidReceipt(invoice.status, data.communicationKind);
           if (data.communicationKind === 'receipt' && !legacyPaidReceipt) {
             throw new Error('A receipt requires a settled invoice.');
           }
