@@ -19,8 +19,16 @@ const mocks = vi.hoisted(() => ({
   }),
   getConnection: vi.fn(),
   tenantDb: vi.fn(),
+  getSecretProviderInstance: vi.fn(),
+  createPaymentIntent: vi.fn(),
 }));
 
+vi.mock('stripe', () => ({
+  default: class {
+    paymentIntents = { create: mocks.createPaymentIntent };
+  },
+}));
+vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: mocks.getSecretProviderInstance }));
 vi.mock('@alga-psa/db', () => ({ getConnection: mocks.getConnection, tenantDb: mocks.tenantDb }));
 vi.mock('../../../lib/payments/PaymentService', () => ({
   PaymentService: {
@@ -30,7 +38,8 @@ vi.mock('../../../lib/payments/PaymentService', () => ({
     })),
   },
 }));
-vi.mock('../../../lib/payments/StripePaymentProvider', () => ({
+vi.mock('../../../lib/payments/StripePaymentProvider', async (importOriginal) => ({
+  ...await importOriginal(),
   createStripePaymentProvider: vi.fn(() => ({
     capabilities: () => ({ supportedCurrencies: ['USD', 'EUR'] }),
     chargeSavedPaymentMethod: mocks.chargeSavedPaymentMethod,
@@ -68,6 +77,7 @@ vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', () => ({
 
 import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { AutopayService } from '../../../lib/payments/AutopayService';
+import { createStripePaymentProvider, StripePaymentProvider } from '../../../lib/payments/StripePaymentProvider';
 
 function createChainBuilder(rowsByTable: Record<string, any>, updates: Array<{ table: string; patch: any }>, inserts: Array<{ table: string; row: any }>) {
   return (tableName: string) => {
@@ -116,6 +126,8 @@ describe('AutopayService collection-owner guard', () => {
     mocks.chargeSavedPaymentMethod.mockClear();
     mocks.recordAutoPaySuccess.mockClear();
     mocks.expireActiveLinksForInvoice.mockClear();
+    mocks.getSecretProviderInstance.mockReset();
+    mocks.createPaymentIntent.mockReset();
     mocks.getConnection.mockReset();
     mocks.tenantDb.mockReset();
   });
@@ -227,7 +239,8 @@ describe('AutopayService collection-owner guard', () => {
 
   it.each(['flag-off', 'nondelegated', 'aligned', 'reserved-before-execute', 'reserved-during-execute', 'lookup-failed',
     'checkout-awaiting-settlement', 'checkout-hold-flag-off', 'checkout-recovered',
-    'pre-charge-retry', 'pre-charge-retry-with-reservation', 'pre-charge-retry-with-ambiguous-response'])(
+    'pre-charge-retry', 'pre-charge-retry-with-reservation', 'pre-charge-retry-with-ambiguous-response',
+    'stripe-initialization-retry', 'stripe-request-construction-retry'])(
     'executes a direct-owned attempt with collection state %s', async (scenario) => {
     mocks.enabled = !scenario.endsWith('flag-off');
     mocks.verifiedBalanceDue = scenario === 'nondelegated' ? undefined : 10_000;
@@ -242,6 +255,7 @@ describe('AutopayService collection-owner guard', () => {
     const updates: Array<{ table: string; patch: any }> = [];
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
     mocks.getConnection.mockResolvedValue(knex);
+    let currency = scenario === 'stripe-request-construction-retry' ? null : 'USD';
     mocks.tenantDb.mockImplementation(() => ({
       table: createChainBuilder(
         {
@@ -252,7 +266,7 @@ describe('AutopayService collection-owner guard', () => {
               billing_profile_id: 'bp-1',
               payment_method_id: 'pm-1',
               idempotency_key: 'idem-1',
-              currency: 'USD',
+              currency,
               status: updates.reduce((status, { patch }) => patch.status ?? status, 'scheduled'),
               updated_at: new Date().toISOString(),
             };
@@ -271,6 +285,32 @@ describe('AutopayService collection-owner guard', () => {
     mocks.ownerByInvoice['inv-direct'] = 'direct';
 
     const service = await AutopayService.create('t1');
+    if (scenario.startsWith('stripe-')) {
+      vi.mocked(createStripePaymentProvider)
+        .mockImplementationOnce((tenantId) => new StripePaymentProvider(tenantId))
+        .mockImplementationOnce((tenantId) => new StripePaymentProvider(tenantId));
+      mocks.getSecretProviderInstance.mockResolvedValue({ getAppSecret: async () => 'synthetic-test-value' });
+      if (scenario === 'stripe-initialization-retry') {
+        mocks.getSecretProviderInstance.mockRejectedValueOnce(new Error('Stripe configuration temporarily unavailable'));
+      }
+      mocks.createPaymentIntent.mockResolvedValueOnce({ id: 'pi_retry', status: 'succeeded' });
+
+      await expect(service.executeAttempt('att-direct')).rejects.toThrow(
+        scenario === 'stripe-initialization-retry' ? 'Stripe configuration temporarily unavailable' : 'toLowerCase',
+      );
+      expect(mocks.createPaymentIntent).not.toHaveBeenCalled();
+      expect(updates.at(-1)?.patch).toMatchObject({ status: 'scheduled' });
+
+      mocks.verifiedBalanceDue = 7_500;
+      currency = 'USD';
+      await expect(service.executeAttempt('att-direct')).resolves.toEqual({ status: 'succeeded' });
+      await expect(service.executeAttempt('att-direct')).resolves.toEqual({ status: 'succeeded' });
+      expect(mocks.createPaymentIntent).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ amount: 7_500 }), { idempotencyKey: 'idem-1' },
+      );
+      expect(mocks.recordAutoPaySuccess).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 7_500 }));
+      return;
+    }
     if (scenario.startsWith('pre-charge-retry')) {
       mocks.expireActiveLinksForInvoice.mockRejectedValueOnce(new Error('Checkout cleanup unavailable'));
       await expect(service.executeAttempt('att-direct')).rejects.toThrow('Checkout cleanup unavailable');

@@ -20,7 +20,7 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { offSessionEvidence, toCustomerSnapshot } from './stripeImportSnapshot';
 import type { StripeCustomerSnapshot } from './stripeImportClassifier';
-import { buildAutopayPaymentIntentRequest, mapStripeAutopayError } from './stripeAutopayParams';
+import { buildAutopayPaymentIntentRequest, mapStripeAutopayError, StripeAutopayPreparationError } from './stripeAutopayParams';
 import {
   PaymentProvider,
   PaymentProviderCapabilities,
@@ -299,9 +299,15 @@ export class StripePaymentProvider implements PaymentProvider {
   }
 
   async chargeSavedPaymentMethod(request: ChargeSavedPaymentMethodRequest): Promise<SavedPaymentMethodChargeResult> {
-    const stripe = await this.getStripe();
+    let stripe: Stripe;
+    let charge: ReturnType<typeof buildAutopayPaymentIntentRequest>;
     try {
-      const charge = buildAutopayPaymentIntentRequest(this.tenantId, request);
+      stripe = await this.getStripe();
+      charge = buildAutopayPaymentIntentRequest(this.tenantId, request);
+    } catch (error) {
+      throw new StripeAutopayPreparationError(error);
+    }
+    try {
       const intent = await stripe.paymentIntents.create(charge.params, charge.options);
       return { status: intent.status === 'succeeded' ? 'succeeded' : intent.status === 'processing' ? 'processing' : intent.status === 'requires_action' ? 'requires_action' : 'failed',
         paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code,

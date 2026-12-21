@@ -5,6 +5,7 @@ import { getConnection } from '@alga-psa/db';
 import { computeBalanceDue } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { PaymentService } from './PaymentService';
 import { createStripePaymentProvider } from './StripePaymentProvider';
+import { StripeAutopayPreparationError } from './stripeAutopayParams';
 import { classifyAutopayFailure, isAutopayEnrollmentValid, resolveConsentTextVersion, retryAt, shouldParkPaymentMethod, shouldScheduleAutopay } from './autopayPolicy';
 import { PAYMENT_LINK_EXPIRATION_MAX_HOURS, type PaymentWebhookEvent } from '@alga-psa/types';
 import { buildPaymentFailedPayload } from 'server/src/lib/api/services/paymentWorkflowEvents';
@@ -219,7 +220,7 @@ export class AutopayService {
     if (!['scheduled', 'processing'].includes(attempt.status)) return attempt.status === 'succeeded' ? { status: 'succeeded' } : { status: 'cancelled', reason: 'invoice_settled' };
     const verifyCollection = await isAlgaPayFlagEnabled({ tenantId: this.tenantId });
     let claimedHere = false;
-    let submissionStarted = false;
+    let submissionPossible = false;
     try {
       if (attempt.status === 'scheduled') {
         const claimed = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'scheduled' })
@@ -272,7 +273,7 @@ export class AutopayService {
       }
       let result;
       if (Date.now() - new Date(attempt.updated_at).getTime() >= 24 * 60 * 60 * 1000) {
-        submissionStarted = true;
+        submissionPossible = true;
         const existingIntent = await createStripePaymentProvider(this.tenantId).retrieveAttemptPaymentIntent(attempt.attempt_id);
         if (!existingIntent) return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
         if (existingIntent.status === 'succeeded') {
@@ -322,21 +323,24 @@ export class AutopayService {
           attempt.amount = amount;
         }
       }
+      const request = {
+        amount, currency: attempt.currency,
+        customerId: method.external_customer_id, paymentMethodId: method.external_payment_method_id, invoiceId: attempt.invoice_id,
+        clientId: invoice.client_id, billingProfileId: attempt.billing_profile_id, attemptId: attempt.attempt_id,
+        idempotencyKey: attempt.idempotency_key, description: `Invoice ${invoice.invoice_number ?? attempt.invoice_id}`,
+      };
+      let provider: ReturnType<typeof createStripePaymentProvider> | undefined;
       try {
-        const provider = createStripePaymentProvider(this.tenantId);
-        submissionStarted = true;
-        result = await provider.chargeSavedPaymentMethod!({
-          amount, currency: attempt.currency,
-          customerId: method.external_customer_id, paymentMethodId: method.external_payment_method_id, invoiceId: attempt.invoice_id,
-          clientId: invoice.client_id, billingProfileId: attempt.billing_profile_id, attemptId: attempt.attempt_id,
-          idempotencyKey: attempt.idempotency_key, description: `Invoice ${invoice.invoice_number ?? attempt.invoice_id}`,
-        });
+        provider = createStripePaymentProvider(this.tenantId);
+        result = await provider.chargeSavedPaymentMethod(request);
       } catch (error) {
-        if (verifyCollection && !submissionStarted) throw error;
+        if (verifyCollection && (!provider || error instanceof StripeAutopayPreparationError)) throw error;
+        submissionPossible = true;
         // Stripe may have accepted the request before the connection failed. Leave processing for intent lookup; never charge blindly.
         logger.error('[AutopayService] Stripe charge response was lost; attempt left processing for recovery', { tenantId: this.tenantId, attemptId: attempt.attempt_id, error });
         return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
       }
+      submissionPossible = true;
       if (result.status === 'succeeded') {
         if (verifyCollection) {
           await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' })
@@ -356,7 +360,7 @@ export class AutopayService {
       }
       return await this.failAttempt(attempt, result);
     } catch (error) {
-      if (verifyCollection && claimedHere && !submissionStarted) {
+      if (verifyCollection && claimedHere && !submissionPossible) {
         // The activity can retry the same attempt and verify collection again.
         await this.table('invoice_autopay_attempts')
           .where({ attempt_id: attemptId, status: 'processing', payment_intent_id: null })
