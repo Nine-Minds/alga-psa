@@ -46,8 +46,10 @@ if (process.env.E2E_EDITION !== 'enterprise') {
     await page.locator('#xero-client-secret').fill('browser-xero-secret');
     await page.locator('#xero-settings-save').click();
     await expect(page.getByText('Xero credentials saved. You can now start the live Xero OAuth flow.', { exact: true })).toBeVisible();
-    await page.locator('#xero-connect-button').click();
-    await expect(page).toHaveURL(/xero_status=success/);
+    await Promise.all([
+      page.waitForURL(/xero_status=success/, { waitUntil: 'domcontentloaded' }),
+      page.locator('#xero-connect-button').click({ noWaitAfter: true }),
+    ]);
     const connection = page.locator('#xero-integration-connection-card');
     await expect(connection).toContainText(organisation.tenantName);
     await page.reload();

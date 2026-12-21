@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -6,15 +6,21 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../../../..');
 
-function getTrackedSourceFiles(relativeRoot: string): string[] {
-  return execSync(`git ls-files -- ${relativeRoot}`, {
+function getTrackedSourceFiles(...relativeRoots: string[]): string[] {
+  const result = spawnSync('git', [
+    'grep', '-IlizE', 'client_contract_(lines|services)', '--', ...relativeRoots,
+  ], {
     cwd: repoRoot,
     encoding: 'utf8',
-  })
-    .split('\n')
-    .map((filePath) => filePath.trim())
-    .filter((filePath) => filePath.length > 0)
-    .filter((filePath) => fs.existsSync(path.join(repoRoot, filePath)))
+  });
+  if (result.error) throw result.error;
+  if (result.status === 1) return [];
+  if (result.status !== 0) {
+    throw new Error(`Could not find candidate runtime sources: ${result.stderr}`);
+  }
+
+  return result.stdout
+    .split('\0')
     .filter((filePath) => /\.(ts|tsx)$/.test(filePath))
     .filter((filePath) => !filePath.endsWith('.d.ts'))
     .filter((filePath) => !/(^|\/)(?:__tests__|tests?)\//.test(filePath))
@@ -211,10 +217,7 @@ describe('client-contract-line runtime source guards', () => {
   });
 
   it('runtime package and shared sources do not query dropped client-contract line tables', () => {
-    const findings = findDroppedTableRuntimeUsages([
-      ...getTrackedSourceFiles('packages'),
-      ...getTrackedSourceFiles('shared'),
-    ]);
+    const findings = findDroppedTableRuntimeUsages(getTrackedSourceFiles('packages', 'shared'));
 
     expect(findings).toEqual([]);
   });
