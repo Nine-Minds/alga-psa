@@ -500,9 +500,25 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
                   startedAt: '2026-12-10T00:00:00.000Z',
                   completedAt: '2026-12-10T00:01:00.000Z',
                 },
+                {
+                  runId: 'run-older',
+                  status: 'completed',
+                  feedMode: 'snapshot',
+                  startingCheckpoint: null,
+                  committedCheckpoint: 'p1',
+                  pagesProcessed: 1,
+                  recordsAccepted: 2,
+                  recordsDeduplicated: 0,
+                  recordsRejected: 1,
+                  attemptCount: 2,
+                  failureCode: null,
+                  failureMessage: null,
+                  startedAt: '2026-12-09T00:00:00.000Z',
+                  completedAt: '2026-12-09T00:01:00.000Z',
+                },
               ],
-              selectedRunId: 'run-1',
-              stagedPages: [
+              selectedRunId: url.endsWith('?runId=run-older') ? 'run-older' : 'run-1',
+              stagedPages: url.endsWith('?runId=run-older') ? [] : [
                 {
                   stagedPageId: PAGE_UUID,
                   runId: 'run-1',
@@ -524,7 +540,7 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
                   abortedAt: '2026-12-10T00:01:00.000Z',
                 },
               ],
-              rowRejections: [
+              rowRejections: url.endsWith('?runId=run-older') ? [] : [
                 {
                   rejectionId: 'rej-1',
                   runId: 'run-1',
@@ -567,6 +583,16 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
       expect(screen.getByText('Upstream HTTP 503 on page 2')).toBeInTheDocument();
       expect(screen.getByText('Negative seat balance')).toBeInTheDocument();
     });
+
+    const olderRun = screen.getByRole('button', { name: /^completed /i, pressed: false });
+    fireEvent.click(olderRun);
+    await screen.findByRole('button', { name: /^completed /i, pressed: true });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(`/sources/${SOURCE_UUID}?runId=run-older`),
+      expect.anything()
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Page 2 timed out/i, pressed: false }));
+    await screen.findByRole('button', { name: /Page 2 timed out/i, pressed: true });
 
     // Retry the failed page
     fireEvent.click(screen.getByRole('button', { name: /Retry Page/i }));

@@ -1051,8 +1051,10 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                       {inspectionDetail.runs.map((run) => {
                         const selected = run.runId === inspectionDetail.selectedRunId;
                         return (
-                          <button
+                          <Button
                             key={run.runId}
+                            variant="outline"
+                            aria-pressed={selected}
                             id={`marketplace-select-run-${run.runId}`}
                             type="button"
                             onClick={() =>
@@ -1062,7 +1064,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                 run.runId
                               )
                             }
-                            className={`rounded-md border px-3 py-2 text-left text-xs transition-colors ${
+                            className={`block h-auto px-3 py-2 text-left text-xs ${
                               selected
                                 ? 'border-primary bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))] dark:bg-primary/20 dark:text-foreground'
                                 : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-muted'
@@ -1084,7 +1086,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                 {run.failureMessage}
                               </div>
                             )}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
