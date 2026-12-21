@@ -16,6 +16,7 @@ export type InvoiceEmailJobPayload = {
   user_id: string;
   senderId?: string;
   deliveryMode?: InvoiceEmailDeliveryMode;
+  communicationKind?: 'original' | 'revision' | 'reminder' | 'receipt';
   isResend?: boolean;
   steps: Array<{
     stepName: string;
@@ -31,11 +32,12 @@ export function buildInvoiceEmailJobPayload(options: {
   invoiceIds: string[];
   senderId?: string;
   deliveryMode?: InvoiceEmailDeliveryMode;
+  communicationKind?: 'original' | 'revision' | 'reminder' | 'receipt';
   isResend?: boolean;
   /** Human-readable invoice label used in step names; defaults to the invoice id. */
   labelFor?: (invoiceId: string) => string;
 }): InvoiceEmailJobPayload {
-  const { tenant, userId, invoiceIds, senderId, deliveryMode, isResend, labelFor } = options;
+  const { tenant, userId, invoiceIds, senderId, deliveryMode, communicationKind, isResend, labelFor } = options;
   const steps: InvoiceEmailJobPayload['steps'] = invoiceIds.flatMap((invoiceId) => {
     const label = labelFor ? labelFor(invoiceId) : `Invoice ${invoiceId}`;
     return [
@@ -58,6 +60,7 @@ export function buildInvoiceEmailJobPayload(options: {
     user_id: userId,
     ...(senderId ? { senderId } : {}),
     ...(deliveryMode ? { deliveryMode } : {}),
+    ...(communicationKind ? { communicationKind } : {}),
     ...(isResend ? { isResend: true } : {}),
     steps,
     metadata: { user_id: userId, invoice_count: invoiceIds.length, tenantId: tenant },

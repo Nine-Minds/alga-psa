@@ -45,7 +45,7 @@ import type {
  * AlgaPay dependency (S12): AlgaPay v1 has no checkout-cancellation endpoint, and
  * `/payment-requests/{id}/withdraw` rejects while a checkout/collection attempt is
  * active (`409 active_collection_attempt`). Withdrawing a request therefore does
- * not cancel an already open hosted checkout; PSA must invalidate stale hosted
+ * not cancel an already open hosted checkout. PSA must invalidate stale hosted
  * links locally and rely on AlgaPay rechecking revision and authority on
  * authorization-time submission for pre-existing checkout sessions.
  */
@@ -74,6 +74,8 @@ export const PaymentRequestWithdrawCommandPayloadSchema = z
     version: z.literal(1),
     invoice_id: z.string().min(1),
     if_match_revision: RevisionSchema,
+    local_change_version: z.number().int().positive().optional(),
+    requires_zero_balance: z.boolean().optional(),
     reason: z.string().min(1).max(500),
     initiator_reference: OpaqueReferenceSchema.optional(),
   })
@@ -426,14 +428,54 @@ export function createAlgaPayPaymentRequestWithdrawHandler(): AlgaPayCommandHand
         });
       }
 
-      const delegation =
-        (await ctx.store.findDelegationById(ctx.tenant, delegationId)) ?? ctx.route.delegation;
-      if (!delegation) {
+      const { delegation, invoice, activeReservations } = await ctx.store.connectionTransaction(
+        ctx.tenant,
+        ctx.connectionId,
+        async (tx) => {
+          const invoice = await tx.getLiveInvoiceState(ctx.tenant, payload.invoice_id);
+          const delegation = await tx.findDelegationById(ctx.tenant, delegationId);
+          const activeReservations = await tx.listActiveAttemptReservationsByDelegation(
+            ctx.tenant, ctx.connectionId, delegationId,
+          );
+          return { delegation, invoice, activeReservations };
+        },
+      );
+      if (!delegation || delegation.invoice_id !== payload.invoice_id) {
         throw new AlgaPayValidationError({
           status: 422,
           code: 'validation_error',
-          message: 'AlgaPay delegation not found for withdraw command.',
+          message: 'AlgaPay delegation does not match the invoice on the withdrawal.',
         });
+      }
+
+      const localVersion = payload.local_change_version ??
+        Number(ctx.command.idempotency_key.match(/:v(\d+)$/)?.[1] ?? 0);
+      const latestVersion = normalizeCoordinationState(delegation.coordination_state).pending_local_change_version ?? 0;
+      const lastMutation = normalizeCoordinationState(delegation.coordination_state).last_local_mutation_kind;
+      const balanceWithdrawal = payload.requires_zero_balance ??
+        (localVersion > 0 && ['credit_apply', 'credit_reversal', 'outside_payment', 'refund',
+          'payment_reversal', 'tax_source_change'].includes(lastMutation ?? ''));
+      const superseded = localVersion > 0 && localVersion < latestVersion;
+      if (superseded) {
+        if (ctx.command.attempt_count > 0 && delegation.remote_request_id) {
+          const canonical = await ctx.client.getPaymentRequest(delegation.remote_request_id);
+          return {
+            outcome: 'cancelled',
+            errorCode: 'superseded_local_withdrawal',
+            delegationPatch: buildDelegationPatchFromRemoteRequest(
+              delegation, canonical, ctx.clock().toISOString(),
+            ),
+          };
+        }
+        return { outcome: 'cancelled', errorCode: 'superseded_local_withdrawal' };
+      }
+      if (balanceWithdrawal) {
+        if (!invoice || !Number.isSafeInteger(invoice.balance_due)) {
+          return { outcome: 'defer', errorCode: 'withdrawal_balance_unverified', delayMs: DEFER_DELAY_MS };
+        }
+        if (invoice.balance_due > 0 && !['cancelled', 'void'].includes(invoice.status ?? '')) {
+          return { outcome: 'cancelled', errorCode: 'superseded_local_withdrawal' };
+        }
       }
 
       if (delegation.state === 'withdrawn') {
@@ -448,7 +490,7 @@ export function createAlgaPayPaymentRequestWithdrawHandler(): AlgaPayCommandHand
         };
       }
 
-      if (await hasActiveReservationForDelegation(ctx, delegation.delegation_id)) {
+      if (activeReservations.length > 0) {
         return {
           outcome: 'defer',
           errorCode: 'active_attempt_reservation',

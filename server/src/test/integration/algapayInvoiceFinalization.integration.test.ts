@@ -845,6 +845,27 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     );
   });
 
+  it('S12 settles zero cash only when the existing flag and full publication eligibility allow it', async () => {
+    const tenant = await createTenant(db, 's12 finalization boundary');
+    await connectTenant(tenant, { enabledCapabilities: { card: true } });
+    for (const [flagEnabled, paymentMethod, expectedStatus] of [
+      [false, null, 'sent'],
+      [true, 'check', 'sent'],
+      [true, null, 'paid'],
+    ] as const) {
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, flagEnabled);
+      const { invoiceId } = await seedDraftInvoice(tenant, { totalAmount: 15_000, paymentMethod });
+      await db('invoices').where({ tenant, invoice_id: invoiceId }).update({ credit_applied: 15_000 });
+      await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, {
+        internalValidation: true, skipAutoApply: true,
+      });
+      expect(await db('invoices').where({ tenant, invoice_id: invoiceId }).first())
+        .toMatchObject({ status: expectedStatus });
+      expect(await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+      expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+    }
+  });
+
   it('T002 feature flag off: creates zero delegations/outbox rows and keeps link contexts on pre-S7 behavior', async () => {
     const tenant = await createTenant(db, `T002 FlagOff ${randomUUID().slice(0, 6)}`);
     authContext.tenant = tenant;

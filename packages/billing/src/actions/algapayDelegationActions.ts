@@ -539,6 +539,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
             invoice_id: invoiceId,
             if_match_revision: Number(delegation.revision ?? 0),
             reason: sanitizedReason,
+            requires_zero_balance: false,
             initiator_reference: initiatorRef,
           },
           nextAttemptAt: now,
@@ -1030,6 +1031,12 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         {};
       let followUpAction: string = 'none';
 
+      if (normalizedState === 'withdrawn' && localBalanceDue > 0) {
+        throw new Error(
+          'The AlgaPay request is withdrawn and the invoice has a balance due. Verify the remote withdrawal and any payment attempts before arranging fresh collection.',
+        );
+      }
+
       if (isTerminal) {
         nextPendingAction = null;
         nextPendingAmount = null;
@@ -1096,6 +1103,8 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
                 invoice_id: invoiceId,
                 if_match_revision: Number(delegation.revision ?? 0),
                 reason: 'reconciled_settled_outside_algapay',
+                requires_zero_balance: true,
+                local_change_version: nextChangeVersion,
                 ...(actorRef ? { initiator_reference: actorRef } : {}),
               },
               nextAttemptAt: now,

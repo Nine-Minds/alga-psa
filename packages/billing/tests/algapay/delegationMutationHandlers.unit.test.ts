@@ -170,6 +170,9 @@ function makeCtx(opts: {
     findDelegationById: vi.fn(async () => delegation),
     listActiveAttemptReservationsByTenant: vi.fn(async () => opts.activeReservations ?? []),
     listCommandsByConnection: vi.fn(async () => opts.openCommands ?? [command]),
+    listActiveAttemptReservationsByDelegation: vi.fn(async () => opts.activeReservations ?? []),
+    getLiveInvoiceState: vi.fn(async () => ({ balance_due: 0, status: 'cancelled' })),
+    connectionTransaction: async (_tenant: string, _connection: string, fn: (tx: unknown) => unknown) => fn(store),
   };
 
   const ctx = {

@@ -65,8 +65,8 @@ import { AlgaPayPublishGateError, isAlgaPayConnectionUsable } from './types';
  *    inside the event transaction; either creates a single-use `'reserved'` row and
  *    enqueues `confirmation.approve`, or defers without reserving and reconciles.
  *  - `confirmation.approve`: `category: 'automatic_debit'` outbound `POST /v1/confirmations`
- *    with pre-send TOCTOU re-verification on first attempt (`attempt_count === 0`),
- *    exact-body replay on retry (`attempt_count > 0`), and authoritative 409 conflict
+ *    with pre-send re-verification on every dispatch, exact-body replay while
+ *    the original reservation is eligible, and authoritative 409 conflict
  *    resolution.
  *  - `confirmation.defer`: `category: 'mutation'` (`requiresUsableAuthority: false`,
  *    no `autopay` capability requirement) outbound `POST /v1/confirmations` (`defer`).
@@ -197,6 +197,7 @@ export type AlgaPayConfirmationDeferReason =
   | 'confirmation_deadline_elapsed'
   | 'direct_provider_owner'
   | 'ownership_lookup_unavailable'
+  | 'collection_disabled'
   | 'invoice_not_found'
   | 'invoice_not_collectible'
   | 'currency_mismatch'
@@ -335,7 +336,8 @@ export function evaluateAlgaPayConfirmationPreconditions(
   }
 
   const normalizedDelegationState = String(delegation.state ?? '').trim().toLowerCase();
-  if (TERMINAL_DELEGATION_STATES.has(normalizedDelegationState)) {
+  if (TERMINAL_DELEGATION_STATES.has(normalizedDelegationState) ||
+      !['open', 'partially_paid', 'collection_pending'].includes(normalizedDelegationState)) {
     return {
       decision: 'defer',
       reason: 'delegation_terminal_or_expired',
@@ -410,7 +412,7 @@ export function evaluateAlgaPayConfirmationPreconditions(
   if (
     !liveInvoice.finalized_at ||
     INELIGIBLE_INVOICE_STATUSES.has(normalizedInvoiceStatus) ||
-    normalizedInvoiceType === 'credit_note'
+    ['credit_note', 'prepayment'].includes(normalizedInvoiceType)
   ) {
     return {
       decision: 'defer',
@@ -434,7 +436,8 @@ export function evaluateAlgaPayConfirmationPreconditions(
       recordDiscrepancy: true,
     };
   }
-  if (!Number.isFinite(liveInvoice.balance_due) || liveInvoice.balance_due <= 0 || liveInvoice.balance_due !== request.amount) {
+  if (!Number.isFinite(liveInvoice.balance_due) || liveInvoice.balance_due <= 0 || liveInvoice.balance_due !== request.amount ||
+      parseMinorAmount(delegation.effective_amount_minor) !== request.amount) {
     return {
       decision: 'defer',
       reason: 'balance_mismatch',
@@ -983,6 +986,11 @@ export function createAlgaPayConfirmationRequestedEventHandler(): AlgaPayEventHa
       }
     };
 
+    if (ctx.collectionEnabled === false) {
+      await enqueueDeferAndReconcile('collection_disabled', false, false);
+      return { status: 'applied' };
+    }
+
     if (evaluation.decision === 'defer') {
       await enqueueDeferAndReconcile(
         evaluation.reason,
@@ -1140,190 +1148,204 @@ export function createAlgaPayConfirmationApproveHandler(): AlgaPayCommandHandler
       const payload = parsed.data;
       const now = ctx.clock();
 
-      // Pre-send TOCTOU re-verification ONLY on the first attempt (`attempt_count === 0`).
-      // On retries (`attempt_count > 0`) after a lost response, timeout, 429, or 5xx,
-      // replay the exact same Idempotency-Key and request body per CONTRACT.md.
-      if (ctx.command.attempt_count === 0) {
-        const toctouCheck = await ctx.store.connectionTransaction(
-          ctx.tenant,
-          ctx.connectionId,
-          async (tx) => {
-            const delegationId = ctx.command.delegation_id ?? ctx.route.delegation?.delegation_id;
-            const liveInvoice = await tx.getLiveInvoiceState(ctx.tenant, payload.invoice_id);
-            const delegation = delegationId
-              ? await tx.findDelegationById(ctx.tenant, delegationId)
-              : null;
-            const reservation = await tx.findAttemptReservationByAttemptRef(
+      // An ambiguous transport outcome can still represent a fresh approval
+      // on replay. Recheck collection before replaying the owning reservation.
+      const toctouCheck = await ctx.store.connectionTransaction(
+        ctx.tenant,
+        ctx.connectionId,
+        async (tx) => {
+          const delegationId = ctx.command.delegation_id ?? ctx.route.delegation?.delegation_id;
+          const liveInvoice = await tx.getLiveInvoiceState(ctx.tenant, payload.invoice_id);
+          const delegation = delegationId
+            ? await tx.findDelegationById(ctx.tenant, delegationId)
+            : null;
+          const reservation = await tx.findAttemptReservationByAttemptRef(
+            ctx.tenant,
+            ctx.connectionId,
+            payload.attempt_id,
+          );
+
+          if (
+            !reservation || reservation.status !== 'reserved' ||
+            reservation.delegation_id !== delegationId ||
+            reservation.revision !== payload.revision ||
+            Number(reservation.amount_minor) !== payload.amount ||
+            reservation.currency_code !== payload.currency
+          ) {
+            return {
+              proceed: false as const,
+              reason: 'reservation_not_reserved',
+              downgradeToDefer: false,
+            };
+          }
+
+          const reservationExpiryMs =
+            reservation.expires_at instanceof Date
+              ? reservation.expires_at.getTime()
+              : Date.parse(String(reservation.expires_at));
+          const effectiveDeadline =
+            Number.isFinite(reservationExpiryMs) &&
+            reservationExpiryMs < Date.parse(payload.deadline)
+              ? new Date(reservationExpiryMs).toISOString()
+              : payload.deadline;
+
+          let effectiveBillingProfileId = liveInvoice?.billing_profile_id ?? null;
+          if (
+            !effectiveBillingProfileId &&
+            liveInvoice?.client_id &&
+            tx.findDefaultBillingProfileId
+          ) {
+            effectiveBillingProfileId = await tx.findDefaultBillingProfileId(
               ctx.tenant,
-              ctx.connectionId,
-              payload.attempt_id,
+              liveInvoice.client_id,
             );
+          }
+          const resolvedLiveInvoice =
+            liveInvoice && effectiveBillingProfileId && !liveInvoice.billing_profile_id
+              ? { ...liveInvoice, billing_profile_id: effectiveBillingProfileId }
+              : liveInvoice;
 
-            if (!reservation || reservation.status !== 'reserved') {
-              return {
-                proceed: false as const,
-                reason: 'reservation_not_reserved',
-                downgradeToDefer: false,
-              };
+          const [
+            connection,
+            activeReservations,
+            openCommands,
+            ownerResolution,
+            authzByProfile,
+            authzByRef,
+            activeCapApproval,
+          ] = await Promise.all([
+            tx.findById(ctx.tenant, ctx.connectionId),
+            delegation
+              ? tx.listActiveAttemptReservationsByDelegation(
+                  ctx.tenant,
+                  ctx.connectionId,
+                  delegation.delegation_id,
+                )
+              : Promise.resolve([]),
+            tx.listCommandsByConnection(ctx.tenant, ctx.connectionId, {
+              statuses: ['pending', 'in_flight'],
+            }),
+            tx.resolveExclusiveCollectionOwner(ctx.tenant, payload.invoice_id),
+            effectiveBillingProfileId && tx.findProfileAuthorizationByProfileId
+              ? tx.findProfileAuthorizationByProfileId(
+                  ctx.tenant,
+                  ctx.connectionId,
+                  effectiveBillingProfileId,
+                )
+              : Promise.resolve(null),
+            payload.authorization_reference && tx.findProfileAuthorizationByReference
+              ? tx.findProfileAuthorizationByReference(
+                  ctx.tenant,
+                  ctx.connectionId,
+                  payload.authorization_reference,
+                )
+              : Promise.resolve(null),
+            delegation && tx.findActiveInvoiceCapApproval
+              ? tx.findActiveInvoiceCapApproval(
+                  ctx.tenant,
+                  ctx.connectionId,
+                  delegation.delegation_id,
+                  payload.revision,
+                )
+              : Promise.resolve(null),
+          ]);
+
+          const profileAuthorization = authzByProfile ?? authzByRef ?? null;
+          const enforceProfileAuthorization = Boolean(
+            profileAuthorization ||
+              (effectiveBillingProfileId && payload.authorization_reference),
+          );
+
+          const evaluation = evaluateAlgaPayConfirmationPreconditions({
+            now,
+            request: {
+              request_id: payload.request_id,
+              revision: payload.revision,
+              amount: payload.amount,
+              currency: payload.currency,
+              deadline: effectiveDeadline,
+              authorization_reference: payload.authorization_reference,
+            },
+            connection,
+            delegation,
+            liveInvoice: resolvedLiveInvoice,
+            ownerResolution,
+            activeReservations,
+            openCommands,
+            profileAuthorization,
+            activeCapApproval,
+            enforceProfileAuthorization,
+            ignoreReservationId: reservation.reservation_id,
+          });
+
+          if (evaluation.decision === 'defer') {
+            if (ctx.command.attempt_count > 0) {
+              // The provider may already have accepted the original approval.
+              await enqueueAlgaPayConfirmationReconcileInTx(tx, {
+                tenant: ctx.tenant,
+                connectionId: ctx.connectionId,
+                delegationId: delegation?.delegation_id ?? ctx.command.delegation_id,
+                attemptId: payload.attempt_id,
+                requestId: payload.request_id,
+                nextAttemptAt: now,
+              });
             }
-
-            const reservationExpiryMs =
-              reservation.expires_at instanceof Date
-                ? reservation.expires_at.getTime()
-                : Date.parse(String(reservation.expires_at));
-            const effectiveDeadline =
-              Number.isFinite(reservationExpiryMs) &&
-              reservationExpiryMs < Date.parse(payload.deadline)
-                ? new Date(reservationExpiryMs).toISOString()
-                : payload.deadline;
-
-            let effectiveBillingProfileId = liveInvoice?.billing_profile_id ?? null;
-            if (
-              !effectiveBillingProfileId &&
-              liveInvoice?.client_id &&
-              tx.findDefaultBillingProfileId
-            ) {
-              effectiveBillingProfileId = await tx.findDefaultBillingProfileId(
-                ctx.tenant,
-                liveInvoice.client_id,
-              );
-            }
-            const resolvedLiveInvoice =
-              liveInvoice && effectiveBillingProfileId && !liveInvoice.billing_profile_id
-                ? { ...liveInvoice, billing_profile_id: effectiveBillingProfileId }
-                : liveInvoice;
-
-            const [
-              connection,
-              activeReservations,
-              openCommands,
-              ownerResolution,
-              authzByProfile,
-              authzByRef,
-              activeCapApproval,
-            ] = await Promise.all([
-              tx.findById(ctx.tenant, ctx.connectionId),
-              delegation
-                ? tx.listActiveAttemptReservationsByDelegation(
-                    ctx.tenant,
-                    ctx.connectionId,
-                    delegation.delegation_id,
-                  )
-                : Promise.resolve([]),
-              tx.listCommandsByConnection(ctx.tenant, ctx.connectionId, {
-                statuses: ['pending', 'in_flight'],
-              }),
-              tx.resolveExclusiveCollectionOwner(ctx.tenant, payload.invoice_id),
-              effectiveBillingProfileId && tx.findProfileAuthorizationByProfileId
-                ? tx.findProfileAuthorizationByProfileId(
-                    ctx.tenant,
-                    ctx.connectionId,
-                    effectiveBillingProfileId,
-                  )
-                : Promise.resolve(null),
-              payload.authorization_reference && tx.findProfileAuthorizationByReference
-                ? tx.findProfileAuthorizationByReference(
-                    ctx.tenant,
-                    ctx.connectionId,
-                    payload.authorization_reference,
-                  )
-                : Promise.resolve(null),
-              delegation && tx.findActiveInvoiceCapApproval
-                ? tx.findActiveInvoiceCapApproval(
-                    ctx.tenant,
-                    ctx.connectionId,
-                    delegation.delegation_id,
-                    payload.revision,
-                  )
-                : Promise.resolve(null),
-            ]);
-
-            const profileAuthorization = authzByProfile ?? authzByRef ?? null;
-            const enforceProfileAuthorization = Boolean(
-              profileAuthorization ||
-                (effectiveBillingProfileId && payload.authorization_reference),
-            );
-
-            const evaluation = evaluateAlgaPayConfirmationPreconditions({
-              now,
-              request: {
+            // Do NOT release the reservation locally yet; enqueue `defer` + reconciliation
+            // so the reservation releases only after remote confirms deferral/expiry.
+            await tx.insertCommand(ctx.tenant, {
+              connectionId: ctx.connectionId,
+              delegationId: delegation?.delegation_id ?? ctx.command.delegation_id ?? null,
+              operation: ALGAPAY_OPERATION_CONFIRMATION_DEFER,
+              idempotencyKey: buildAlgaPayConfirmationDeferIdempotencyKey(
+                delegation?.delegation_id ?? ctx.command.delegation_id ?? null,
+                payload.attempt_id,
+              ),
+              payload: {
+                version: 1,
+                attempt_id: payload.attempt_id,
                 request_id: payload.request_id,
-                revision: payload.revision,
                 amount: payload.amount,
                 currency: payload.currency,
-                deadline: effectiveDeadline,
-                authorization_reference: payload.authorization_reference,
+                revision: payload.revision,
+                reason: evaluation.reason,
+                invoice_id: payload.invoice_id,
               },
-              connection,
-              delegation,
-              liveInvoice: resolvedLiveInvoice,
-              ownerResolution,
-              activeReservations,
-              openCommands,
-              profileAuthorization,
-              activeCapApproval,
-              enforceProfileAuthorization,
-              ignoreReservationId: reservation.reservation_id,
+              nextAttemptAt: now,
             });
 
-            if (evaluation.decision === 'defer') {
-              // Do NOT release the reservation locally yet; enqueue `defer` + reconciliation
-              // so the reservation releases only after remote confirms deferral/expiry.
+            if (delegation) {
               await tx.insertCommand(ctx.tenant, {
                 connectionId: ctx.connectionId,
-                delegationId: delegation?.delegation_id ?? ctx.command.delegation_id ?? null,
-                operation: ALGAPAY_OPERATION_CONFIRMATION_DEFER,
-                idempotencyKey: buildAlgaPayConfirmationDeferIdempotencyKey(
-                  delegation?.delegation_id ?? ctx.command.delegation_id ?? null,
-                  payload.attempt_id,
+                delegationId: delegation.delegation_id,
+                operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
+                idempotencyKey: buildAlgaPayReadStatusIdempotencyKey(
+                  delegation.delegation_id,
+                  `confirm_${payload.attempt_id}`,
                 ),
                 payload: {
                   version: 1,
-                  attempt_id: payload.attempt_id,
-                  request_id: payload.request_id,
-                  amount: payload.amount,
-                  currency: payload.currency,
-                  revision: payload.revision,
-                  reason: evaluation.reason,
-                  invoice_id: payload.invoice_id,
+                  invoice_id: delegation.invoice_id,
                 },
                 nextAttemptAt: now,
               });
-
-              if (delegation) {
-                await tx.insertCommand(ctx.tenant, {
-                  connectionId: ctx.connectionId,
-                  delegationId: delegation.delegation_id,
-                  operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
-                  idempotencyKey: buildAlgaPayReadStatusIdempotencyKey(
-                    delegation.delegation_id,
-                    `confirm_${payload.attempt_id}`,
-                  ),
-                  payload: {
-                    version: 1,
-                    invoice_id: delegation.invoice_id,
-                  },
-                  nextAttemptAt: now,
-                });
-              }
-
-              return {
-                proceed: false as const,
-                reason: evaluation.reason,
-                downgradeToDefer: true,
-              };
             }
 
-            return { proceed: true as const };
-          },
-        );
+            return {
+              proceed: false as const,
+              reason: evaluation.reason,
+              downgradeToDefer: true,
+            };
+          }
 
-        if (!toctouCheck.proceed) {
-          return {
-            outcome: 'cancelled',
-            errorCode: toctouCheck.reason,
-          };
-        }
+          return { proceed: true as const };
+        },
+      );
+
+      if (!toctouCheck.proceed) {
+        return {
+          outcome: 'cancelled',
+          errorCode: toctouCheck.reason,
+        };
       }
 
       const response = await ctx.client.submitConfirmation(

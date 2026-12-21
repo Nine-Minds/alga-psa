@@ -43,6 +43,7 @@ import {
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
 } from '@alga-psa/billing/actions/invoiceGeneration.constants';
 import { BillingEngine } from '@alga-psa/billing/services';
+import { isAlgaPayFlagEnabled } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
@@ -1974,6 +1975,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         const updatedInvoice = await tenantDb(trx, context.tenant).table('invoices')
           .where({ invoice_id: data.invoice_id })
           .select('credit_applied', 'total_amount', 'status')
+          .forUpdate()
           .first();
 
         const newCreditApplied = Number(updatedInvoice?.credit_applied || 0);
@@ -1983,23 +1985,8 @@ export class InvoiceService extends BaseService<IInvoice> {
           .where({ invoice_id: data.invoice_id })
           .sum('amount as total_paid');
         const totalPayments = Number((payments as Array<{ total_paid: string }>)[0]?.total_paid || 0);
-        const delegated = await tenantDb(trx, context.tenant)
-          .table('algapay_invoice_delegations')
-          .where({ invoice_id: data.invoice_id })
-          .first('delegation_id')
-          .catch(() => undefined);
-
-        // Same derivation as applyCreditToInvoiceInternal wrote under the
-        // invoice lock: credit and net payments are separate inputs. For
-        // AlgaPay-delegated invoices a fully credited zero-cash invoice is
-        // settled as paid; non-delegated behavior is unchanged. (alga-2026-0003329)
-        const newStatus = deriveInvoiceStatus({
-          totalAmount: Number(updatedInvoice?.total_amount ?? invoice.total_amount),
-          creditApplied: newCreditApplied,
-          totalPaid: totalPayments,
-          currentStatus: updatedInvoice?.status ?? invoice.status,
-          settleFullyCredited: Boolean(delegated),
-        });
+        // Credit application already writes the gated status under the invoice lock.
+        const newStatus = updatedInvoice?.status ?? invoice.status;
         const remainingBalance = computeBalanceDue({
           totalAmount: Number(updatedInvoice?.total_amount ?? invoice.total_amount),
           creditApplied: newCreditApplied,
@@ -2012,9 +1999,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         await tenantDb(trx, context.tenant).table('invoices')
           .where({ invoice_id: data.invoice_id })
           .update(await this.filterAuditFields(trx, {
-            status: newStatus,
             updated_by: context.userId,
-            updated_at: new Date()
+            updated_at: new Date(),
           }, 'invoices'));
 
         if (newStatus === 'paid') {
@@ -2105,6 +2091,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     await this.validatePermissions(context, 'invoice', 'refund');
 
     const { knex } = await this.getKnex();
+    const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId: context.tenant }).catch(() => false);
     const deferredEvents: DeferredEvent[] = [];
 
     await withTransaction(knex, async (trx) => {
@@ -2200,7 +2187,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         creditApplied: Number(invoice.credit_applied || 0),
         totalPaid: netPaid,
         currentStatus: invoice.status,
-        settleFullyCredited: refundGuard.delegated === true,
+        settleFullyCredited: refundGuard.delegated === true && Boolean(invoice.finalized_at) &&
+          !['credit_note', 'prepayment'].includes(invoice.invoice_type ?? '') && algaPayEnabled,
       });
 
       await tenantDb(trx, context.tenant).table('invoices')

@@ -18,7 +18,7 @@ import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipi
 import { ensureInvoiceEmailLinks } from '../services/ensureInvoiceEmailLinks';
 import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
 import {
-  getAlgaPayDelegationPromptSuppression,
+  getAlgaPayInvoiceEmailCollection,
   hasAlgaPayPendingPayment,
 } from '../services/algapay/hostedLinkResolver';
 import { buildInvoiceEmailJobPayload } from '../lib/invoiceEmailJobPayload';
@@ -187,6 +187,7 @@ export const scheduleInvoiceEmailAction = withAuth(async (
     senderId,
     ...(deliveryOptions?.deliveryMode ? { deliveryMode: deliveryOptions.deliveryMode } : {}),
     ...(deliveryOptions?.isResend ? { isResend: true } : {}),
+    communicationKind: deliveryOptions?.communicationKind,
     labelFor: (invoiceId) => labels.get(invoiceId) ?? `Invoice ${invoiceId}`,
   });
 
@@ -597,7 +598,7 @@ export const sendInvoiceEmailAction = withAuth(async (
 
       // Suppress reminder/collection emails while an AlgaPay payment (e.g. ACH) is
       // actively processing settlement.
-      if (await hasAlgaPayPendingPayment(knex, tenant, invoiceId)) {
+      if (deliveryOptions?.communicationKind !== 'receipt' && await hasAlgaPayPendingPayment(knex, tenant, invoiceId)) {
         results.push({
           success: false,
           ok: false,
@@ -608,52 +609,24 @@ export const sendInvoiceEmailAction = withAuth(async (
         });
         continue;
       }
-      const isPaidReceipt = (invoice.status ?? '').toLowerCase() === 'paid';
+      const isPaid = (invoice.status ?? '').toLowerCase() === 'paid';
       const algaPayEnabled = await isAlgaPayFlagEnabled({
         tenantId: tenant,
         userId: user.user_id,
-      }).catch(() => false);
-      if (algaPayEnabled) {
-        const promptBlock = await getAlgaPayDelegationPromptSuppression(knex, tenant, invoiceId);
-        if (promptBlock) {
-          results.push({
-            success: false,
-            ok: false,
-            reason:
-              promptBlock === 'payment_pending'
-                ? 'algapay-payment-pending'
-                : promptBlock === 'reconciliation_required'
-                  ? 'algapay-reconciliation-required'
-                  : promptBlock === 'nothing_due'
-                    ? 'invoice-nothing-due'
-                    : 'algapay-balance-refresh-pending',
-            invoiceNumber: invoice.invoice_number,
-            recipientEmail: '',
-            error:
-              promptBlock === 'payment_pending'
-                ? 'A payment is currently pending settlement in AlgaPay for this invoice, so reminders are suppressed.'
-                : promptBlock === 'reconciliation_required'
-                  ? 'This AlgaPay invoice requires reconciliation before reminders can be sent.'
-                  : promptBlock === 'nothing_due'
-                    ? 'This invoice has no amount due, so payment prompts are suppressed.'
-                    : 'The invoice balance changed and AlgaPay is still refreshing the payment request, so reminders are suppressed until sync completes.',
-          });
-          continue;
-        }
-        const totalAmount = Number(invoice.total_amount ?? 0);
-        const creditApplied = Number(invoice.credit_applied ?? 0);
-        if (!isPaidReceipt && totalAmount > 0 && totalAmount - creditApplied <= 0) {
-          results.push({
-            success: false,
-            ok: false,
-            reason: 'invoice-nothing-due',
-            invoiceNumber: invoice.invoice_number,
-            recipientEmail: '',
-            error: 'This invoice has no amount due, so payment prompts are suppressed.',
-          });
-          continue;
-        }
+      });
+      const isPaidReceipt = isPaid && deliveryOptions?.communicationKind !== 'reminder';
+      if (deliveryOptions?.communicationKind === 'receipt' && !isPaidReceipt) {
+        throw new Error('A receipt requires a settled invoice.');
       }
+      const verifyDelivery = async () => {
+        if (!algaPayEnabled) return null;
+        const collection = await getAlgaPayInvoiceEmailCollection(knex, tenant, invoiceId, isPaidReceipt);
+        if (collection.reason) {
+          throw new Error(`Invoice email cannot be sent while collection is blocked (${collection.reason}). Refresh the invoice before retrying.`);
+        }
+        return collection;
+      };
+      await verifyDelivery();
 
       const client = await getClientById(knex, tenant, invoice.client_id);
       if (!client) {
@@ -702,7 +675,10 @@ export const sendInvoiceEmailAction = withAuth(async (
           payment_method: invoice.payment_method ?? null,
         },
         senderId,
-        options: deliveryOptions,
+        algaPayEnabled,
+        options: isPaidReceipt && algaPayEnabled
+          ? { ...deliveryOptions, deliveryMode: 'nonpayment', communicationKind: 'receipt' }
+          : deliveryOptions,
       });
 
       let activeDeliveryPlan:
@@ -766,6 +742,12 @@ export const sendInvoiceEmailAction = withAuth(async (
           note: customMessage?.trim() || undefined,
           isResend: deliveryOptions?.isResend,
           sendReference: deliveryOptions?.sendReference,
+          verifyCollection: async () => {
+            const current = await verifyDelivery();
+            if (current?.delegation?.revision !== activeDeliveryPlan.delegation?.revision) {
+              throw new Error('Invoice payment request changed. Refresh the invoice before retrying.');
+            }
+          },
         });
 
         if (delegated.acknowledged) {
@@ -863,7 +845,6 @@ export const sendInvoiceEmailAction = withAuth(async (
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails
       // do), so only separators/symbol placement change. The currency code stays
       // the invoice's, keeping the amount unambiguous. Dates use the same locale.
-      const totalAmount = formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode);
 
       const invoiceDate = invoice.invoice_date
         ? formatLocalizedCalendarDate(invoice.invoice_date, recipientLocale)
@@ -883,16 +864,27 @@ export const sendInvoiceEmailAction = withAuth(async (
         payment_method: invoice.payment_method ?? null,
       });
 
-      const suppressPaymentLink = Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
-      const linkContext = suppressPaymentLink
-        ? { ...rawLinkContext, paymentUrl: undefined }
-        : rawLinkContext;
+      const suppressPaymentLink = isPaidReceipt || Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
+      const linkContext = { ...rawLinkContext };
+      if (suppressPaymentLink) linkContext.paymentUrl = undefined;
 
       const emailTemplate = await getInvoiceEmailTemplate(
         knex,
         tenant,
         recipientLocale,
         isPaidReceipt ? 'invoice-receipt-email' : 'invoice-email',
+      );
+      const currentCollection = await verifyDelivery();
+      if (currentCollection?.delegation && linkContext.paymentUrl !== currentCollection.delegation.hosted_url) {
+        linkContext.paymentUrl = undefined;
+      }
+      const emailAmountMinor = isPaidReceipt && currentCollection?.balanceDue != null
+        ? invoice.total_amount
+        : currentCollection?.balanceDue ?? (invoice.total_amount - (invoice.credit_applied ?? 0));
+      const totalAmount = formatCurrency(
+        emailAmountMinor / 100,
+        recipientLocale,
+        currencyCode,
       );
       const templateContext = {
         invoice: {

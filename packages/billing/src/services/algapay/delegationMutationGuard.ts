@@ -41,8 +41,8 @@ const OPERATION_PAYMENT_REQUEST_PUBLISH = 'payment_request.publish';
  * withdrawing a payment request does not cancel an already-open hosted checkout
  * and returns 409 `active_collection_attempt` while a checkout is active. PSA
  * therefore invalidates stale hosted links locally on every pending balance
- * change and relies on AlgaPay to recheck revision and authority at
- * authorization-time submission of pre-existing checkout sessions.
+ * change. AlgaPay must cancel obsolete checkout sessions or reject their
+ * authorization against the current request revision and collection authority.
  */
 
 export const ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND = 'payment_request.amend';
@@ -55,6 +55,7 @@ const MAX_STORED_DISCREPANCIES = 100;
 
 export type AlgaPayInvoiceMutationKind =
   | 'credit_apply'
+  | 'credit_reversal'
   | 'outside_payment'
   | 'payment_reversal'
   | 'refund'
@@ -423,7 +424,11 @@ export function buildDelegationPatchFromRemoteRequest(
   let nextReconciliationRequired = Boolean(prevCoord.reconciliation_required);
 
   if (remote.state === 'withdrawn') {
-    if (nextPendingAction === 'withdraw_pending' || options.clearWithdrawPending || prevPending === 0) {
+    if (prevPending !== null && prevPending > 0 && nextPendingAction !== 'withdraw_pending') {
+      nextReconciliationRequired = true;
+      nextPendingAction = 'reconciliation_required';
+      nextBlockedReason = 'withdrawn_with_local_balance';
+    } else if (nextPendingAction === 'withdraw_pending' || options.clearWithdrawPending || prevPending === 0) {
       nextPendingAmount = null;
       if (!unresolvedMismatch && !nextReconciliationRequired) {
         nextPendingAction = null;
@@ -443,6 +448,9 @@ export function buildDelegationPatchFromRemoteRequest(
       nextBlockedReason = options.blockedReasonOverride ?? 'remote_already_settled';
     } else if (prevPending === 0) {
       nextPendingAmount = null;
+      if (nextPendingAction === 'amend_pending' && !unresolvedMismatch && !nextReconciliationRequired) {
+        nextPendingAction = null;
+      }
     }
   } else {
     // open, partially_paid, collection_pending, expired
@@ -545,7 +553,11 @@ export function buildDelegationPatchFromLifecycleEvent(
   let nextReconciliationRequired = Boolean(prevCoord.reconciliation_required);
 
   if (payload.state === 'withdrawn') {
-    if (nextPendingAction === 'withdraw_pending' || prevPending === 0) {
+    if (prevPending !== null && prevPending > 0 && nextPendingAction !== 'withdraw_pending') {
+      nextReconciliationRequired = true;
+      nextPendingAction = 'reconciliation_required';
+      nextBlockedReason = 'withdrawn_with_local_balance';
+    } else if (nextPendingAction === 'withdraw_pending' || prevPending === 0) {
       nextPendingAmount = null;
       if (!unresolvedMismatch && !nextReconciliationRequired) {
         nextPendingAction = null;
@@ -907,8 +919,11 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       trx,
       tenant,
       connectionId,
-      openCommands,
-      new Set([ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND]),
+      openCommands.filter((cmd) => cmd.operation !== ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW ||
+        cmd.payload?.requires_zero_balance !== false),
+      new Set(params.amount && params.amount > 0
+        ? [ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND, ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW]
+        : [ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND]),
       'superseded_by_newer_mutation',
       now,
     );
@@ -945,14 +960,6 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       delegationId,
       `invoice_${input.mutationKind}`,
     );
-    // Reuse an existing pending/in-flight withdraw command to avoid duplicates.
-    const existingWithdraw = openCommands.find(
-      (c) => c.operation === ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
-    );
-    if (existingWithdraw) {
-      return existingWithdraw;
-    }
-
     await cancelUnsentCommandsInTx(
       trx,
       tenant,
@@ -972,6 +979,8 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       version: 1,
       invoice_id: invoiceId,
       if_match_revision: delegation.revision,
+      local_change_version: nextChangeVersion,
+      requires_zero_balance: !['void', 'unfinalize', 'status_change'].includes(mutationKind),
       reason: sanitizeSyncDetail(reason, 500) || 'invoice_withdrawn',
       ...(initiatorRef ? { initiator_reference: initiatorRef } : {}),
     };
@@ -1307,7 +1316,31 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     };
   }
 
-  // 6. Terminal `withdrawn` delegations no longer restrict local mutations.
+  // A withdrawal can have completed remotely before this balance was restored.
+  if (isWithdrawn && newBalanceDue > 0 && ['payment_reversal', 'refund', 'credit_reversal'].includes(mutationKind)) {
+    await updateDelegationInTx(trx, tenant, connectionId, delegationId, {
+      pending_amount_minor: newBalanceDue,
+      hosted_url: null,
+      coordination_state: {
+        ...prevCoord,
+        pending_local_change_version: nextChangeVersion,
+        pending_action: 'reconciliation_required',
+        blocked_reason: 'withdrawn_with_local_balance',
+        reconciliation_required: true,
+      },
+    }, now);
+    return {
+      delegated: true,
+      allowed: true,
+      delegationId,
+      connectionId,
+      action: 'flagged_reconciliation',
+      pendingAmountMinor: newBalanceDue,
+      effectiveAmountMinor,
+      reconciliationRequired: true,
+    };
+  }
+
   if (isWithdrawn) {
     return {
       delegated: true,
@@ -1729,7 +1762,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
   }
 
   // 10. Payment reversal / manual refund.
-  if (mutationKind === 'payment_reversal' || mutationKind === 'refund') {
+  if (mutationKind === 'payment_reversal' || mutationKind === 'refund' || mutationKind === 'credit_reversal') {
     if (isRemotePaid) {
       await updateDelegationInTx(
         trx,

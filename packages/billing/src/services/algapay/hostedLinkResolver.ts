@@ -4,6 +4,7 @@ import {
   getConnection,
   tenantDb,
   type AlgapayDelegationCoordinationStateJson,
+  type AlgapayInvoiceDelegationRow,
 } from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
 import { computeBalanceDue } from '../../lib/balanceDue';
@@ -118,29 +119,83 @@ export async function hasAlgaPayPendingPayment(
 function minorOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
   const num = Number(value);
-  return Number.isFinite(num) ? Math.round(num) : null;
+  return Number.isSafeInteger(num) ? num : null;
 }
 
-function hasPendingBalanceRefresh(row: {
-  effective_amount_minor?: unknown;
-  pending_amount_minor?: unknown;
-  coordination_state?: AlgapayDelegationCoordinationStateJson | null;
-}): boolean {
-  const coord =
-    row.coordination_state && typeof row.coordination_state === 'object'
-      ? row.coordination_state
-      : null;
-  const pendingAction = coord?.pending_action ?? null;
+export async function hasLiveAlgaPayReservation(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  delegation: Pick<AlgapayInvoiceDelegationRow, 'connection_id' | 'delegation_id'>,
+): Promise<boolean> {
+  return Boolean(await algapayTables(conn, tenant)
+    .attemptReservations()
+    .where({
+      connection_id: delegation.connection_id,
+      delegation_id: delegation.delegation_id,
+    })
+    .whereIn('status', ['reserved', 'confirmed'])
+    .first('reservation_id'));
+}
+
+export async function hasOpenAlgaPayCollectionMutation(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  delegation: Pick<AlgapayInvoiceDelegationRow, 'connection_id' | 'delegation_id'>,
+): Promise<boolean> {
+  return Boolean(await algapayTables(conn, tenant)
+    .commandOutbox()
+    .where({
+      connection_id: delegation.connection_id,
+      delegation_id: delegation.delegation_id,
+    })
+    .whereIn('status', ['pending', 'in_flight'])
+    .whereIn('operation', [
+      'payment_request.publish',
+      'payment_request.amend',
+      'payment_request.withdraw',
+      'payment_request.renew',
+    ])
+    .first('command_id'));
+}
+
+type CollectionDelegation = Pick<
+  AlgapayInvoiceDelegationRow,
+  'state' | 'remote_request_id' | 'revision' | 'authority_expires_at' |
+  'effective_amount_minor' | 'pending_amount_minor' | 'coordination_state'
+>;
+
+export function getAlgaPayCollectionBlock(
+  row: CollectionDelegation,
+  balanceDue: number,
+  now = new Date(),
+): AlgaPayHostedLinkUnavailableReason | null {
+  if (balanceDue <= 0) return 'nothing_due';
+  if (isAlgaPayPaymentPending(row)) return 'payment_pending';
+  const coord = row.coordination_state;
   if (
-    pendingAction === 'amend_pending' ||
-    pendingAction === 'authority_update_pending' ||
-    pendingAction === 'withdraw_pending'
+    coord?.reconciliation_required ||
+    coord?.pending_action === 'reconciliation_required' ||
+    coord?.outside_settlement_mismatches?.some((entry) => !entry.reconciled_at)
   ) {
-    return true;
+    return 'reconciliation_required';
+  }
+  if (coord?.pending_action === 'withdraw_pending') return 'withdraw_pending';
+  const expiry = row.authority_expires_at ? new Date(row.authority_expires_at).getTime() : NaN;
+  if (row.state === 'expired' || !Number.isFinite(expiry) || expiry <= now.getTime()) {
+    return 'authority_expired';
   }
   const pending = minorOrNull(row.pending_amount_minor);
-  const effective = minorOrNull(row.effective_amount_minor);
-  return pending !== null && effective !== null && pending !== effective;
+  if (
+    (row.state !== 'open' && row.state !== 'partially_paid') ||
+    !row.remote_request_id || !Number.isSafeInteger(row.revision) || row.revision < 1 ||
+    !Number.isSafeInteger(balanceDue) || balanceDue <= 0 ||
+    minorOrNull(row.effective_amount_minor) !== balanceDue ||
+    (row.pending_amount_minor != null && pending !== balanceDue) ||
+    coord?.pending_action
+  ) {
+    return 'balance_refresh_pending';
+  }
+  return null;
 }
 
 async function readCurrentInvoiceBalance(
@@ -152,9 +207,13 @@ async function readCurrentInvoiceBalance(
   const invoice = await db
     .table('invoices')
     .where({ invoice_id: invoiceId })
-    .first('total_amount', 'credit_applied');
+    .first('total_amount', 'credit_applied', 'status', 'invoice_type', 'finalized_at');
   const totalAmount = minorOrNull(invoice?.total_amount);
-  if (totalAmount === null) return null;
+  if (!invoice || totalAmount === null) return null;
+  if (['void', 'cancelled', 'draft'].includes(invoice.status) ||
+      !invoice.finalized_at || ['credit_note', 'prepayment'].includes(invoice.invoice_type)) return 0;
+  const creditApplied = invoice.credit_applied == null ? 0 : minorOrNull(invoice.credit_applied);
+  if (creditApplied === null) return null;
 
   const payments = await db
     .table('invoice_payments')
@@ -165,81 +224,68 @@ async function readCurrentInvoiceBalance(
   const totalPaid = payments.total === null ? 0 : minorOrNull(payments.total);
   if (totalPaid === null) return null;
 
-  return computeBalanceDue({
-    totalAmount,
-    creditApplied: minorOrNull(invoice.credit_applied) ?? 0,
-    totalPaid,
-  });
+  const due = computeBalanceDue({ totalAmount, creditApplied, totalPaid });
+  return invoice.status === 'paid' && due > 0 ? null : due;
 }
 
-export type AlgaPayPromptSuppressionReason =
-  | 'payment_pending'
-  | 'balance_refresh_pending'
-  | 'reconciliation_required'
-  | 'nothing_due';
+export type AlgaPayPromptSuppressionReason = AlgaPayHostedLinkUnavailableReason;
 
-/**
- * Tenant-scoped gate for invoice prompts/reminders: suppresses while an AlgaPay
- * payment is in flight, a local balance change is still awaiting remote sync,
- * or reconciliation holds collection. Delegated prompts need a verified balance.
- */
+/** The same verified amount is used for authorization and the rendered reminder. */
+export async function getAlgaPayInvoiceEmailCollection(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+  receipt = false,
+): Promise<{
+  balanceDue: number | null;
+  reason: AlgaPayPromptSuppressionReason | null;
+  delegation?: Pick<AlgapayInvoiceDelegationRow, 'delegation_id' | 'revision' | 'hosted_url'>;
+}> {
+  const read = async (db: Knex | Knex.Transaction) => {
+    const invoice = await tenantDb(db, tenant).table('invoices').where({ invoice_id: invoiceId })
+      .forUpdate().first('status');
+    const delegation = await algapayTables(db, tenant).invoiceDelegations()
+      .where({ invoice_id: invoiceId }).forUpdate().first<AlgapayInvoiceDelegationRow>();
+    if (!delegation) return { balanceDue: null, reason: null };
+    const balanceDue = await readCurrentInvoiceBalance(db, tenant, invoiceId);
+    if (balanceDue === null) return { balanceDue, reason: 'balance_refresh_pending' } as const;
+    if (receipt) {
+      return { balanceDue, reason: invoice?.status === 'paid' && balanceDue <= 0 ? null : 'balance_refresh_pending' } as const;
+    }
+    return { balanceDue, delegation, reason: await verifyAlgaPayCollection(db, tenant, delegation, balanceDue) };
+  };
+  // Payment writers and confirmation take the invoice lock first. Release it
+  // before transport; the email and its links describe this authorized snapshot.
+  return conn.isTransaction ? read(conn) : conn.transaction(read);
+}
+
+export async function verifyAlgaPayCollection(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  delegation: CollectionDelegation & Pick<AlgapayInvoiceDelegationRow, 'connection_id' | 'delegation_id'>,
+  balanceDue: number,
+  now?: Date,
+): Promise<AlgaPayHostedLinkUnavailableReason | null> {
+  const block = getAlgaPayCollectionBlock(delegation, balanceDue, now);
+  if (block) return block;
+  if (await hasLiveAlgaPayReservation(conn, tenant, delegation)) return 'payment_pending';
+  if (await hasOpenAlgaPayCollectionMutation(conn, tenant, delegation)) return 'balance_refresh_pending';
+  return null;
+}
+
 export async function getAlgaPayDelegationPromptSuppression(
   knex: unknown,
   tenantId: string,
   invoiceId: string,
 ): Promise<AlgaPayPromptSuppressionReason | null> {
   try {
-    const conn = (typeof knex === 'function' ? knex : await getConnection()) as
-      | Knex
-      | Knex.Transaction;
-    const row = await algapayTables(conn, tenantId)
-      .invoiceDelegations()
-      .where({ invoice_id: invoiceId })
-      .first<{
-        state?: string | null;
-        coordination_state?: AlgapayDelegationCoordinationStateJson | null;
-        effective_amount_minor?: string | number | null;
-        pending_amount_minor?: string | number | null;
-      }>(
-        'state',
-        'coordination_state',
-        'effective_amount_minor',
-        'pending_amount_minor',
-      );
-    if (!row) return null;
-    if (isAlgaPayPaymentPending(row)) return 'payment_pending';
-    const coord =
-      row.coordination_state && typeof row.coordination_state === 'object'
-        ? row.coordination_state
-        : null;
-    const unresolvedMismatch = Array.isArray(coord?.outside_settlement_mismatches)
-      ? coord?.outside_settlement_mismatches?.some((entry) => !entry.reconciled_at)
-      : false;
-    if (
-      coord?.reconciliation_required === true ||
-      coord?.pending_action === 'reconciliation_required' ||
-      unresolvedMismatch
-    ) {
-      return 'reconciliation_required';
-    }
-    if (hasPendingBalanceRefresh(row)) return 'balance_refresh_pending';
-    try {
-      const balanceDue = await readCurrentInvoiceBalance(conn, tenantId, invoiceId);
-      if (balanceDue === null) return 'balance_refresh_pending';
-      if (balanceDue <= 0) return 'nothing_due';
-      const effective = minorOrNull(row.effective_amount_minor);
-      return effective === balanceDue ? null : 'balance_refresh_pending';
-    } catch {
-      return 'balance_refresh_pending';
-    }
+    const conn = (typeof knex === 'function' ? knex : await getConnection()) as Knex;
+    return (await getAlgaPayInvoiceEmailCollection(conn, tenantId, invoiceId)).reason;
   } catch {
-    return null;
+    return 'balance_refresh_pending';
   }
 }
 
-/**
- * Terminal delegation states that have no payable hosted checkout link.
- */
 const TERMINAL_DELEGATION_STATES = new Set(['paid', 'withdrawn']);
 
 export async function lookupAlgaPayInvoiceHostedLink(
@@ -251,133 +297,40 @@ export async function lookupAlgaPayInvoiceHostedLink(
   const conn = (typeof knex === 'function' ? knex : await getConnection()) as
     | Knex
     | Knex.Transaction;
+  if (!conn.isTransaction) {
+    return conn.transaction((trx) => lookupAlgaPayInvoiceHostedLink(tenantId, invoiceId, trx, options));
+  }
+  await tenantDb(conn, tenantId).table('invoices').where({ invoice_id: invoiceId })
+    .forUpdate().first('invoice_id');
   const row = await algapayTables(conn, tenantId)
     .invoiceDelegations()
     .where({ invoice_id: invoiceId })
-    .first<{
-      delegation_id: string;
-      connection_id: string;
-      state?: string | null;
-      remote_request_id?: string | null;
-      hosted_url?: string | null;
-      authority_expires_at?: Date | string | null;
-      coordination_state?: AlgapayDelegationCoordinationStateJson | null;
-      effective_amount_minor?: string | number | null;
-      pending_amount_minor?: string | number | null;
-    }>(
-      'delegation_id',
-      'connection_id',
-      'state',
-      'remote_request_id',
-      'hosted_url',
-      'authority_expires_at',
-      'coordination_state',
-      'effective_amount_minor',
-      'pending_amount_minor',
-    );
+    .forUpdate()
+    .first<AlgapayInvoiceDelegationRow>();
 
-  if (!row) {
+  if (!row || TERMINAL_DELEGATION_STATES.has(row.state)) {
     return { status: 'not_found' };
   }
 
-  const normalizedState = typeof row.state === 'string' ? row.state.trim().toLowerCase() : '';
-  if (TERMINAL_DELEGATION_STATES.has(normalizedState)) {
-    return { status: 'not_found' };
-  }
-
-  const now = options.now ?? new Date();
-  const authorityExpiresAt = row.authority_expires_at
-    ? new Date(row.authority_expires_at)
-    : null;
-  const validExpiry =
-    authorityExpiresAt && Number.isFinite(authorityExpiresAt.getTime())
-      ? authorityExpiresAt
-      : null;
-
-  const coord =
-    row.coordination_state && typeof row.coordination_state === 'object'
-      ? row.coordination_state
-      : null;
-
-  if (isAlgaPayPaymentPending(row)) {
-    return {
-      status: 'unavailable',
-      reason: 'payment_pending',
-      delegationId: row.delegation_id,
-      connectionId: row.connection_id,
-      authorityExpiresAt: validExpiry,
-    };
-  }
-
-  if (coord?.pending_action === 'withdraw_pending') {
-    return {
-      status: 'unavailable',
-      reason: 'withdraw_pending',
-      delegationId: row.delegation_id,
-      connectionId: row.connection_id,
-      authorityExpiresAt: validExpiry,
-    };
-  }
-
-  const unresolvedMismatch = Array.isArray(coord?.outside_settlement_mismatches)
-    ? coord?.outside_settlement_mismatches?.some((entry) => !entry.reconciled_at)
-    : false;
-  if (
-    coord?.reconciliation_required === true ||
-    coord?.pending_action === 'reconciliation_required' ||
-    unresolvedMismatch
-  ) {
-    return {
-      status: 'unavailable',
-      reason: 'reconciliation_required',
-      delegationId: row.delegation_id,
-      connectionId: row.connection_id,
-      authorityExpiresAt: validExpiry,
-    };
-  }
-
-  if (hasPendingBalanceRefresh(row)) {
-    return {
-      status: 'unavailable',
-      reason: 'balance_refresh_pending',
-      delegationId: row.delegation_id,
-      connectionId: row.connection_id,
-      authorityExpiresAt: validExpiry,
-    };
-  }
-
-  if (normalizedState === 'expired' || (validExpiry && validExpiry.getTime() <= now.getTime())) {
-    return {
-      status: 'unavailable',
-      reason: 'authority_expired',
-      delegationId: row.delegation_id,
-      connectionId: row.connection_id,
-      authorityExpiresAt: validExpiry,
-    };
-  }
-
-  const balanceNotVerified = {
+  const validExpiry = row.authority_expires_at ? new Date(row.authority_expires_at) : null;
+  const unavailable = {
     status: 'unavailable',
-    reason: 'balance_refresh_pending',
     delegationId: row.delegation_id,
     connectionId: row.connection_id,
     authorityExpiresAt: validExpiry,
   } as const;
 
-  // The stored link can only be offered after the current balance is verified.
   try {
     const balanceDue = await readCurrentInvoiceBalance(conn, tenantId, invoiceId);
-    if (balanceDue === null) return balanceNotVerified;
-    if (balanceDue <= 0) {
-      return { ...balanceNotVerified, reason: 'nothing_due' };
+    if (balanceDue === null) return { ...unavailable, reason: 'balance_refresh_pending' };
+    if (row.state === 'pending' && !row.remote_request_id && balanceDue > 0 &&
+        !row.coordination_state?.pending_action && !row.coordination_state?.reconciliation_required) {
+      return { status: 'pending', delegationId: row.delegation_id, connectionId: row.connection_id };
     }
-
-    const effective = minorOrNull(row.effective_amount_minor);
-    if (effective !== balanceDue && (effective !== null || isValidAlgaPayHostedUrl(row.hosted_url))) {
-      return balanceNotVerified;
-    }
+    const reason = await verifyAlgaPayCollection(conn, tenantId, row, balanceDue, options.now);
+    if (reason) return { ...unavailable, reason };
   } catch {
-    return balanceNotVerified;
+    return { ...unavailable, reason: 'balance_refresh_pending' };
   }
 
   if (isValidAlgaPayHostedUrl(row.hosted_url)) {

@@ -930,7 +930,7 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       };
     }
 
-    it('TOCTOU defense (attempt_count === 0): downgrades to defer without calling POST /confirmations approve or releasing reservation prematurely', async () => {
+    it.each([0, 1])('rejects changed balance before approving on dispatch attempt %s', async (attemptCount) => {
       const res = makeReservation();
       const h = createHarness({
         reservations: [res],
@@ -941,7 +941,7 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       const ctx = {
         tenant: TENANT,
         connectionId: CONN_ID,
-        command: makeApproveCommand(res.reservation_id, 0),
+        command: makeApproveCommand(res.reservation_id, attemptCount),
         client: { submitConfirmation },
         route: { writerGeneration: 1, delegation: makeDelegation() },
         store: h.store,
@@ -954,6 +954,7 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       // Reservation stays active until remote confirms defer!
       expect(h.reservations[0].status).toBe('reserved');
       expect(h.commands.map((c) => c.operation)).toEqual([
+        ...(attemptCount > 0 ? [ALGAPAY_OPERATION_CONFIRMATION_RECONCILE] : []),
         ALGAPAY_OPERATION_CONFIRMATION_DEFER,
         ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
       ]);
@@ -963,8 +964,7 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       const res = makeReservation();
       const h = createHarness({
         reservations: [res],
-        // Even if local balance changed after the first POST's response was lost, retry replays exact intent.
-        liveInvoice: makeLiveInvoice({ balance_due: 0 }),
+        liveInvoice: makeLiveInvoice(),
       });
       const submitConfirmation = vi.fn(
         async (): Promise<ConfirmationResponse> => ({

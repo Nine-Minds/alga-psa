@@ -16,6 +16,7 @@ const testRuntime = vi.hoisted(() => ({
   tenant: '',
   userId: '',
   db: null as Knex | null,
+  failDelegationLookup: false,
   sentEmails: [] as Array<Record<string, any>>,
   sendEmailBehavior: vi.fn(async (_params: any) => ({
     success: true,
@@ -25,6 +26,26 @@ const testRuntime = vi.hoisted(() => ({
   pdfGeneratedFor: [] as string[],
   recipientLocaleByEmail: new Map<string, string>(),
 }));
+
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    algapayTables: (...args: Parameters<typeof actual.algapayTables>) => {
+      const tables = actual.algapayTables(...args);
+      return {
+        ...tables,
+        invoiceDelegations: () => {
+          const query = tables.invoiceDelegations();
+          if (testRuntime.failDelegationLookup) {
+            query.first = (() => { throw new Error('Synthetic delegation query failure'); }) as typeof query.first;
+          }
+          return query;
+        },
+      };
+    },
+  };
+});
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: (...args: any[]) => unknown) => (...args: any[]) =>
@@ -132,6 +153,8 @@ vi.mock('@alga-psa/billing/actions/invoiceQueries', async (importOriginal) => {
   };
 });
 
+import { recordExternalPayment, reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
+import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
 import { publishGeneratedDocumentsToClientWithDb } from '@alga-psa/billing/services';
 import {
   ALGAPAY_FEATURE_FLAG,
@@ -144,6 +167,7 @@ import {
   createKnexAlgaPaySyncStore,
   registerAlgaPayDeliveryHandlers,
   registerAlgaPayPublishHandlers,
+  registerAlgaPayDelegationMutationHandlers,
   reportLocalInvoiceDeliveryStatus,
   setAlgaPayDeliveryRuntimeOverride,
   type AlgaPaySecretStore,
@@ -353,6 +377,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
   function makeEngine() {
     const registry = createAlgaPaySyncHandlerRegistry();
     registerAlgaPayPublishHandlers(registry);
+    registerAlgaPayDelegationMutationHandlers(registry);
     registerAlgaPayDeliveryHandlers(registry, {
       externalReferenceResolver: createAlgaPayExternalReferenceResolver(CONFIG),
     });
@@ -722,6 +747,125 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       delay_reason: 'local_rate_limited_queued',
     });
     expect(queuedRow.acknowledged_at).toBeNull();
+  });
+
+  it('S12 uses the verified remainder in direct and job reminders and preserves explicit paid receipts', async () => {
+    const tenant = await createTenant(db, 'S12 delivery amounts');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    const { connectionId } = await connectTenant(tenant);
+    const invoice = await seedDraftInvoice(tenant, { totalAmount: 15_000, billingEmail: 's12@example.test' });
+    await db('invoice_charges').insert({
+      tenant, invoice_id: invoice.invoiceId,
+      description: 'Synthetic service', quantity: 1, unit_price: 15_000,
+      total_price: 15_000, net_amount: 15_000, tax_rate: 0, is_manual: true,
+    });
+    const delegation = await finalizeAndPublish(tenant, connectionId, invoice.invoiceId);
+    const engine = makeEngine();
+    const payment = await recordExternalPayment(db, tenant, {
+      invoiceId: invoice.invoiceId, provider: 'check', amount: 5_000,
+    });
+    expect(payment.success).toBe(true);
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+
+    const sendBoth = async (kind: 'reminder' | 'receipt') => {
+      await sendInvoiceEmailAction([invoice.invoiceId], undefined, undefined, {
+        communicationKind: kind, isResend: true,
+      });
+      await InvoiceEmailHandler.handle(`s12-${kind}`, buildJobData(tenant, userId, [invoice.invoiceId], {
+        communicationKind: kind, isResend: true,
+      }));
+    };
+    testRuntime.failDelegationLookup = true;
+    try {
+      await sendInvoiceEmailAction([invoice.invoiceId], undefined, undefined, { communicationKind: 'reminder' });
+      await InvoiceEmailHandler.handle('s12-query-failure', buildJobData(tenant, userId, [invoice.invoiceId], {
+        communicationKind: 'reminder',
+      })).catch(() => undefined);
+      expect(testRuntime.sentEmails).toHaveLength(0);
+    } finally {
+      testRuntime.failDelegationLookup = false;
+    }
+    const assertRendered = async (amount: string) => {
+      const before = testRuntime.sentEmails.length;
+      await sendBoth('reminder');
+      const reminders = testRuntime.sentEmails.slice(before);
+      expect(reminders).toHaveLength(2);
+      for (const send of reminders) expect(send.templateProcessor.html).toContain(amount);
+    };
+    await assertRendered('$100.00');
+
+    const transactionId = randomUUID();
+    await db('transactions').insert({
+      tenant, transaction_id: transactionId, client_id: invoice.clientId,
+      amount: 15_000, type: 'credit_issuance', status: 'completed', currency_code: 'USD',
+    });
+    await db('credit_tracking').insert({
+      tenant, credit_id: randomUUID(), client_id: invoice.clientId,
+      transaction_id: transactionId, amount: 15_000, remaining_amount: 15_000,
+      currency_code: 'USD', is_expired: false,
+    });
+    const queuedBeforeCredit = buildJobData(tenant, userId, [invoice.invoiceId], {
+      communicationKind: 'reminder', isResend: true,
+    });
+    const partialCredit = await applyCreditToInvoiceInternal(
+      tenant, { user_id: userId } as any, invoice.clientId, invoice.invoiceId, 2_500,
+    );
+    expect(partialCredit.appliedAmount).toBe(2_500);
+    const beforeJob = testRuntime.sentEmails.length;
+    await InvoiceEmailHandler.handle('s12-queued-before-credit', queuedBeforeCredit);
+    expect(testRuntime.sentEmails).toHaveLength(beforeJob);
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    await assertRendered('$75.00');
+
+    await db('algapay_attempt_reservations').insert({
+      tenant, reservation_id: randomUUID(), connection_id: connectionId,
+      delegation_id: delegation.delegation_id, attempt_ref: 'att_s12_confirmed',
+      revision: Number(delegation.revision) + 2, amount_minor: 7_500, currency_code: 'USD',
+      status: 'confirmed', expires_at: new Date(Date.now() + 60_000),
+    });
+    const count = testRuntime.sentEmails.length;
+    await sendBoth('reminder');
+    expect(testRuntime.sentEmails).toHaveLength(count);
+    await db('algapay_attempt_reservations').where({ tenant, attempt_ref: 'att_s12_confirmed' })
+      .update({ status: 'released' });
+
+    const reversed = await reverseExternalPayment(db, tenant, {
+      invoiceId: invoice.invoiceId, amount: 5_000, provider: 'check', reversedPaymentRowId: payment.paymentId,
+    });
+    expect(reversed.success).toBe(true);
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    await assertRendered('$125.00');
+
+    await applyCreditToInvoiceInternal(tenant, { user_id: userId } as any, invoice.clientId, invoice.invoiceId, 12_500);
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    const settledCount = testRuntime.sentEmails.length;
+    await sendBoth('reminder');
+    expect(testRuntime.sentEmails).toHaveLength(settledCount);
+    await sendBoth('receipt');
+    const receipts = testRuntime.sentEmails.slice(settledCount);
+    expect(receipts).toHaveLength(2);
+    for (const receipt of receipts) {
+      expect(receipt.templateProcessor.html).not.toMatch(/Pay (?:invoice|now)/i);
+      expect(receipt.templateProcessor.html).not.toContain(delegation.hosted_url);
+    }
+
+    const cash = await seedDraftInvoice(tenant, { totalAmount: 15_000, billingEmail: 's12-cash@example.test' });
+    await finalizeAndPublish(tenant, connectionId, cash.invoiceId);
+    expect((await recordExternalPayment(db, tenant, {
+      invoiceId: cash.invoiceId, provider: 'check', amount: 15_000,
+    })).success).toBe(true);
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    await sendInvoiceEmailAction([cash.invoiceId], undefined, undefined, { communicationKind: 'receipt' });
+    await InvoiceEmailHandler.handle('s12-cash-receipt', buildJobData(tenant, userId, [cash.invoiceId], {
+      communicationKind: 'receipt', isResend: true,
+    }));
+    expect(testRuntime.sentEmails).toHaveLength(settledCount + 4);
+    for (const receipt of testRuntime.sentEmails.slice(-2)) {
+      expect(receipt.templateProcessor.html).not.toMatch(/Pay (?:invoice|now)/i);
+    }
   });
 
   it('T003 authorized remote AlgaPay delivery when local sender absent, disabled PDF sharing refusal, and explicit nonpayment mode', async () => {

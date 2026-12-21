@@ -147,18 +147,25 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   }, [algaPayEnabled, invoices]);
 
   const handleApproveAlgaPayInvoice = async (invoiceId: string) => {
+    const presented = algaPayContexts[invoiceId];
+    if (!presented) return;
     setApprovingInvoices((prev) => new Set(prev).add(invoiceId));
     try {
-      const result = await approveClientPortalAlgaPayInvoiceAction({ invoiceId });
+      const result = await approveClientPortalAlgaPayInvoiceAction({
+        invoiceId,
+        expectedAmountMinor: presented.balanceDueMinor,
+        expectedRevision: presented.revision,
+        expectedCurrencyCode: presented.currencyCode,
+      });
       if (isBillingActionError(result)) {
         toast.error(getErrorMessage(result));
-        return;
+      } else {
+        toast.success(
+          tPortal('invoice.algapayApproved', {
+            defaultValue: 'Automatic payment approved for this invoice.',
+          }),
+        );
       }
-      toast.success(
-        tPortal('invoice.algapayApproved', {
-          defaultValue: 'Automatic payment approved for this invoice.',
-        }),
-      );
       const refreshed = await getClientPortalAlgaPayInvoiceContextsAction({
         invoiceIds: invoices.map((inv) => inv.invoice_id),
       });
@@ -267,13 +274,27 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   const isCreditNote = (invoice: InvoiceViewModel): boolean =>
     invoice.invoice_type === 'credit_note' || invoice.total < 0;
 
+  const canShowPayAction = (invoice: InvoiceViewModel) =>
+    !isOfflinePaymentMethod(invoice.payment_method) &&
+    (!algaPayEnabled || algaPayContexts[invoice.invoice_id]?.hostedUrlReady !== false);
+
+  const approvalLabel = (invoiceId: string) => {
+    const context = algaPayContexts[invoiceId];
+    const action = tPortal('invoice.approveAutopayAction', {
+      defaultValue: 'Approve automatic payment',
+    });
+    return context
+      ? `${action} (${formatCurrency(context.balanceDueMinor, context.currencyCode)})`
+      : action;
+  };
+
   // Check if invoice can be paid online (finalized, not a credit note, not
   // fully covered, and not issued for payment by check or bank transfer)
   const canPayInvoice = (invoice: InvoiceViewModel): boolean => {
     // Must be finalized
     if (!invoice.finalized_at) return false;
     if (isCreditNote(invoice)) return false;
-    if (isOfflinePaymentMethod(invoice.payment_method)) return false;
+    if (!canShowPayAction(invoice)) return false;
     // Check if already paid (total matches credit_applied or has paid status)
     if (invoice.credit_applied >= invoice.total) return false;
     return true;
@@ -382,7 +403,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {!isOfflinePaymentMethod(record.payment_method) && (
+            {canShowPayAction(record) && (
               <DropdownMenuItem
                 id={`pay-invoice-${record.invoice_number}-menu-item`}
                 disabled={!canPayInvoice(record)}
@@ -409,9 +430,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                   }}
                 >
                   <CheckCircle2 className="mr-2 h-4 w-4" />
-                  {tPortal('invoice.approveAutopayAction', {
-                    defaultValue: 'Approve automatic payment',
-                  })}
+                  {approvalLabel(record.invoice_id)}
                 </DropdownMenuItem>
               )}
             <DropdownMenuItem
@@ -586,9 +605,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                           onClick={() => void handleApproveAlgaPayInvoice(selectedInvoice.invoice_id)}
                         >
                           <CheckCircle2 className="mr-2 h-4 w-4" />
-                          {tPortal('invoice.approveAutopayAction', {
-                            defaultValue: 'Approve automatic payment',
-                          })}
+                          {approvalLabel(selectedInvoice.invoice_id)}
                         </Button>
                       )}
                   </AlertDescription>
@@ -616,7 +633,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 <Download className="mr-2 h-4 w-4" />
                 {downloadingInvoices.has(selectedInvoice.invoice_id) ? 'Preparing...' : 'Download PDF'}
               </Button>
-              {!isOfflinePaymentMethod(selectedInvoice.payment_method) && (
+              {canShowPayAction(selectedInvoice) && (
                 <Button
                   id={`pay-invoice-${selectedInvoice.invoice_number}`}
                   disabled={!canPayInvoice(selectedInvoice)}

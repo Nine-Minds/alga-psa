@@ -123,7 +123,9 @@ When an appliance loses connectivity to AlgaPay:
 
 ### AlgaPay dependency: withdrawing does not cancel an open checkout
 
-AlgaPay v1 has no checkout-cancellation endpoint, and `POST /payment-requests/{id}/withdraw` returns `409 active_collection_attempt` while a guest checkout is already open. Withdrawal stops future collection but does not cancel an already-open hosted checkout session; AlgaPay must recheck revision and authority at authorization-time submission of pre-existing checkout sessions. AlgaPSA invalidates its stored `hosted_url` whenever a local balance change is pending remote sync and suppresses autopay, reminders, and hosted checkout while an AlgaPay payment is in flight or requires reconciliation.
+AlgaPay v1 has no verified API for cancelling an already-open hosted checkout. The emulator returned `409 active_collection_attempt` when PSA attempted withdrawal during an active checkout. **AlgaPay must cancel obsolete checkout sessions or reject their authorization against the current request revision and collection authority.** Authorization-time stale-session rejection remains unverified in the live sandbox.
+
+PSA invalidates stored links when a balance changes and blocks new collection while a mutation, payment attempt or reconciliation remains unresolved. If a withdrawal has already closed a request and a reversal restores the receivable, verify the remote withdrawal and all payment attempts in reconciliation before arranging fresh collection. The withdrawn link cannot be used for the restored balance.
 
 ### Payer-data-free observability
 

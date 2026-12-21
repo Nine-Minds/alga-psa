@@ -1,3 +1,4 @@
+import { isAlgaPayFlagEnabled } from '../algapay/hostedLinkResolver';
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
@@ -140,6 +141,8 @@ type InvoiceRow = {
   total_amount: number;
   credit_applied: number | null;
   currency_code: string | null;
+  finalized_at: Date | string | null;
+  invoice_type: string | null;
 };
 
 export const NON_PAYABLE_INVOICE_STATUSES = ['cancelled', 'draft', 'void'] as const;
@@ -151,7 +154,7 @@ export function isNonPayableInvoiceStatus(status: string | null | undefined): bo
 async function getInvoice(knex: Knex, tenantId: string, invoiceId: string): Promise<InvoiceRow | undefined> {
   return tenantDb(knex, tenantId).table('invoices')
     .where({ invoice_id: invoiceId })
-    .select('invoice_id', 'client_id', 'status', 'total_amount', 'credit_applied', 'currency_code')
+    .select('invoice_id', 'client_id', 'status', 'total_amount', 'credit_applied', 'currency_code', 'finalized_at', 'invoice_type')
     .first<InvoiceRow | undefined>();
 }
 
@@ -566,6 +569,8 @@ export interface ExternalPaymentReversalInput {
    * callers deduplicate by their own transaction/allocation identity ledger).
    */
   allowMultiplePartialReversals?: boolean;
+  /** Flag decision resolved before opening an event or snapshot transaction. */
+  collectionEnabled?: boolean;
 }
 
 /**
@@ -585,6 +590,8 @@ export async function reverseExternalPayment(
     return { success: false, paymentRecorded: false, error: `Invoice not found: ${input.invoiceId}` };
   }
 
+  const algaPayEnabled = input.collectionEnabled ??
+    (!knex.isTransaction && await isAlgaPayFlagEnabled({ tenantId }).catch(() => false));
   const { paymentId, newStatus, totalPaid, alreadyRecorded, blockedError } = await knex.transaction(async (trx) => {
     const lockedInvoice = await tenantDb(trx, tenantId).table('invoices')
       .where({ invoice_id: input.invoiceId })
@@ -649,7 +656,7 @@ export async function reverseExternalPayment(
         };
       }
       reversalDelegated = reversalGuard.delegated === true;
-    } else {
+    } else if (algaPayEnabled) {
       reversalDelegated = await hasAlgaPayDelegation(trx, tenantId, input.invoiceId);
     }
 
@@ -679,7 +686,9 @@ export async function reverseExternalPayment(
       .returning('payment_id');
 
     const paid = await sumPayments(trx, tenantId, input.invoiceId);
-    const status = await applyStatus(trx, tenantId, effectiveInvoice, paid, reversalDelegated);
+    const settleFullyCredited = reversalDelegated && Boolean(effectiveInvoice.finalized_at) &&
+      !['credit_note', 'prepayment'].includes(effectiveInvoice.invoice_type ?? '') && algaPayEnabled;
+    const status = await applyStatus(trx, tenantId, effectiveInvoice, paid, settleFullyCredited);
 
     await insertTransaction(trx, tenantId, {
       clientId: effectiveInvoice.client_id,

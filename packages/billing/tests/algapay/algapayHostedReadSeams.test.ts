@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   paymentTotalReadFails: false,
+  delegationReadFails: false,
+  liveReservation: false,
   flagEnabled: false,
   origin: null as string | null,
   currentUser: {
@@ -46,9 +48,13 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   permissionError: (message: string) => ({ permissionError: message }),
 }));
-vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: {} })),
-  getConnection: vi.fn(async () => ({})),
+vi.mock('@alga-psa/db', () => {
+  const knex = Object.assign(() => undefined, {
+    isTransaction: true,
+  });
+  return {
+  createTenantKnex: vi.fn(async () => ({ knex })),
+  getConnection: vi.fn(async () => knex),
   tenantDb: vi.fn(() => ({
     tenantJoin: () => undefined,
     table: (name: string) => {
@@ -61,6 +67,7 @@ vi.mock('@alga-psa/db', () => ({
       };
       const query: any = {
         where: () => query,
+        forUpdate: () => query,
         sum: () => ({
           first: async () => {
             if (state.paymentTotalReadFails) throw new Error('Payment total unavailable');
@@ -78,19 +85,40 @@ vi.mock('@alga-psa/db', () => ({
     },
   })),
   algapayTables: vi.fn(() => ({
-    invoiceDelegations: () => ({
-      where: () => ({ first: async () => state.delegation }),
-    }),
-    commandOutbox: () => ({
-      where: () => ({
+    invoiceDelegations: () => {
+      const query = {
+        where: () => query,
+        forUpdate: () => query,
+        first: async () => {
+          if (state.delegationReadFails) throw new Error('Delegation lookup unavailable');
+          return state.delegation;
+        },
+      };
+      return query;
+    },
+    attemptReservations: () => {
+      const query = {
+        where: () => query,
+        whereIn: () => query,
+        first: async () => state.liveReservation ? { reservation_id: 'res-1' } : undefined,
+      };
+      return query;
+    },
+    commandOutbox: () => {
+      const query = {
+        where: () => query,
+        whereIn: () => query,
+        first: async () => undefined,
         update: async () => {
           state.outboxUpdateCalled = true;
           return 1;
         },
-      }),
-    }),
+      };
+      return query;
+    },
   })),
-}));
+  };
+});
 vi.mock('@alga-psa/tenancy/lib/tenantPortalUrl', () => ({
   getTenantPortalBaseUrl: vi.fn(async () => state.origin),
   buildTenantPortalUrl: vi.fn(async () =>
@@ -137,6 +165,8 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     process.env.ALGAPAY_INSTALLATION_ID = 'install-read-seam-test';
     state.flagEnabled = true;
     state.paymentTotalReadFails = false;
+    state.delegationReadFails = false;
+    state.liveReservation = false;
     state.origin = null; // Essentials appliance with NO public PSA origin
     state.currentUser = {
       user_id: 'user-1',
@@ -162,6 +192,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       delegation_id: 'del-1',
       connection_id: 'conn-1',
       state: 'open',
+      revision: 1,
       remote_request_id: 'pr_1',
       hosted_url: HOSTED_URL,
       effective_amount_minor: 12500,
@@ -189,6 +220,24 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     });
   });
 
+  it('fails closed when the delegation query throws and recovers after the lookup succeeds', async () => {
+    state.delegationReadFails = true;
+    expect(await getAlgaPayDelegationPromptSuppression(undefined, TENANT, INVOICE)).toBe('balance_refresh_pending');
+    await expect(lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).rejects.toThrow('Delegation lookup unavailable');
+    state.delegationReadFails = false;
+    expect(await getAlgaPayDelegationPromptSuppression(undefined, TENANT, INVOICE)).toBeNull();
+  });
+
+  it('suppresses hosted checkout and reminders for a live reservation before a pending marker exists', async () => {
+    state.liveReservation = true;
+    expect(await getAlgaPayDelegationPromptSuppression(undefined, TENANT, INVOICE)).toBe('payment_pending');
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({
+      status: 'unavailable', reason: 'payment_pending',
+    });
+    state.liveReservation = false;
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({ status: 'ready' });
+  });
+
   it('returns hosted_url from email context and copy-link action with NO public PSA origin configured', async () => {
     const emailCtx = await getInvoiceEmailLinkContext(TENANT, state.invoice);
     expect(emailCtx.portalUrl).toBeUndefined();
@@ -203,6 +252,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     state.delegation = {
       delegation_id: 'del-1',
       connection_id: 'conn-1',
+      state: 'pending',
       remote_request_id: null,
       hosted_url: null,
       authority_expires_at: null,
@@ -227,6 +277,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     state.delegation = {
       delegation_id: 'del-1',
       connection_id: 'conn-1',
+      state: 'pending',
       remote_request_id: null,
       hosted_url: null,
       authority_expires_at: null,
@@ -236,6 +287,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
         delegation_id: 'del-1',
         connection_id: 'conn-1',
         state: 'open',
+        revision: 1,
         remote_request_id: 'pr_1',
         hosted_url: HOSTED_URL,
         effective_amount_minor: 12500,
@@ -276,6 +328,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     state.delegation = {
       delegation_id: 'del-1',
       connection_id: 'conn-1',
+      state: 'pending',
       hosted_url: null,
     };
     expect(await resolvePayLink(token, baseDeps)).toEqual({
@@ -414,6 +467,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       delegation_id: 'del-1',
       connection_id: 'conn-1',
       state: 'open',
+      revision: 1,
       remote_request_id: 'pr_1',
       hosted_url: HOSTED_URL,
       authority_expires_at: new Date('2099-12-15T00:00:00Z'),

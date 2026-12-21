@@ -9,7 +9,7 @@ import { tenantDb, type AlgapayDeliveryRecordRow } from '@alga-psa/db';
 import { JobStatus } from 'server/src/types/job';
 import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
 import {
-  getAlgaPayDelegationPromptSuppression,
+  getAlgaPayInvoiceEmailCollection,
   hasAlgaPayPendingPayment,
 } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { fetchTenantParty } from '@alga-psa/billing/lib/adapters/tenantPartyAdapter';
@@ -92,6 +92,7 @@ export interface InvoiceEmailJobData extends Record<string, unknown> {
   invoiceIds: string[];
   senderId?: string;
   deliveryMode?: AlgaPayDeliveryMode;
+  communicationKind?: 'original' | 'revision' | 'reminder' | 'receipt';
   isResend?: boolean;
   steps: {
     stepName: string;
@@ -168,43 +169,28 @@ export class InvoiceEmailHandler {
 
           const knex = await getConnection(tenantId);
 
-          // Pending ACH suppression: never send competing payment reminders while
-          // an AlgaPay collection attempt is already processing settlement.
-          if (await hasAlgaPayPendingPayment(knex, tenantId, invoiceId)) {
-            logger.info('[InvoiceEmailHandler] Suppressing invoice email while AlgaPay payment is pending', {
-              tenantId,
-              invoiceId,
-              invoiceNumber: invoice.invoice_number,
-            });
+          const isPaidReceipt = data.communicationKind === 'receipt';
+          if (isPaidReceipt && String(invoice.status).toLowerCase() !== 'paid') {
+            throw new Error('A receipt requires a settled invoice.');
+          }
+          if (!isPaidReceipt && await hasAlgaPayPendingPayment(knex, tenantId, invoiceId)) {
             continue;
           }
-
           const algaPayEnabled = await isAlgaPayFlagEnabled({
             tenantId,
             userId: data.metadata?.user_id,
-          }).catch(() => false);
-          if (algaPayEnabled) {
-            const promptBlock = await getAlgaPayDelegationPromptSuppression(knex, tenantId, invoiceId);
-            if (promptBlock) {
-              logger.info('[InvoiceEmailHandler] Suppressing invoice prompt while AlgaPay collection state is not current', {
-                tenantId,
-                invoiceId,
-                invoiceNumber: invoice.invoice_number,
-                reason: promptBlock,
-              });
-              continue;
-            }
-            const totalAmount = Number(invoice.total_amount ?? 0);
-            const creditApplied = Number(invoice.credit_applied ?? 0);
-            const invoiceStatus = String(invoice.status ?? '').toLowerCase();
-            if (invoiceStatus !== 'paid' && totalAmount > 0 && totalAmount - creditApplied <= 0) {
-              logger.info('[InvoiceEmailHandler] Suppressing invoice reminder because no amount is due', {
-                tenantId,
-                invoiceId,
-                invoiceNumber: invoice.invoice_number,
-              });
-              continue;
-            }
+          });
+          const verifyDelivery = async () => {
+            if (!algaPayEnabled) return { balanceDue: null, reason: null, delegation: undefined };
+            return getAlgaPayInvoiceEmailCollection(knex, tenantId, invoiceId, isPaidReceipt);
+          };
+          const initialCollection = await verifyDelivery();
+          if (initialCollection.reason) {
+            logger.info('[InvoiceEmailHandler] Invoice email suppressed', {
+              invoiceId,
+              reason: initialCollection.reason,
+            });
+            continue;
           }
 
           // Resolve the billing recipient with the shared precedence used by
@@ -241,7 +227,8 @@ export class InvoiceEmailHandler {
             },
             senderId: data.senderId,
             options: {
-              ...(data.deliveryMode ? { deliveryMode: data.deliveryMode } : {}),
+              deliveryMode: isPaidReceipt ? 'nonpayment' : data.deliveryMode,
+              communicationKind: data.communicationKind,
               ...(data.isResend ? { isResend: true } : {}),
             },
           });
@@ -391,6 +378,12 @@ export class InvoiceEmailHandler {
               shareContactWithAlgaPay: activeDeliveryPlan.decision.shareContactWithAlgaPay,
               locale: amountLocale,
               isResend: data.isResend,
+              verifyCollection: async () => {
+                const collection = await verifyDelivery();
+                if (collection.reason || collection.delegation?.revision !== activeDeliveryPlan.delegation?.revision) {
+                  throw new Error('Invoice payment request changed. Refresh the invoice before retrying.');
+                }
+              },
             });
 
             if (delegated.acknowledged) {
@@ -504,7 +497,7 @@ export class InvoiceEmailHandler {
               credit_applied: invoice.credit_applied,
               payment_method: invoice.payment_method ?? null,
             });
-            const suppressPaymentLink = Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
+            const suppressPaymentLink = isPaidReceipt || Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
             const linkContext = suppressPaymentLink
               ? { ...rawLinkContext, paymentUrl: undefined }
               : rawLinkContext;
@@ -526,14 +519,19 @@ export class InvoiceEmailHandler {
             // Get tenant company name for email template
             const companyName = await getTenantCompanyName(tenantId);
 
+            const collection = await verifyDelivery();
+            if (collection.reason) throw new Error(`Invoice collection blocked: ${collection.reason}`);
+            if (collection.delegation && linkContext.paymentUrl !== collection.delegation.hosted_url) {
+              linkContext.paymentUrl = undefined;
+            }
             const currencyCode = invoice.currencyCode || 'USD';
             const amount = formatCurrency(
-              ((invoice.total_amount || 0) - (invoice.credit_applied || 0)) / 100,
+              (collection.balanceDue ?? ((invoice.total_amount || 0) - (invoice.credit_applied || 0))) / 100,
               amountLocale,
               currencyCode,
             );
-            const subject = `Invoice ${invoice.invoice_number} from ${companyName}`;
-            const html = `<p>Dear ${client.client_name},</p><p>Please find attached your invoice ${invoice.invoice_number} for ${amount}.</p>${linkContext.paymentUrl ? `<p><a href="${linkContext.paymentUrl}">Pay invoice</a></p>` : ''}${linkContext.portalUrl ? `<p><a href="${linkContext.portalUrl}">View invoice in the client portal</a></p>` : ''}<p>Thank you for your business!</p><p>Best regards,<br>${companyName}</p>`;
+            const subject = `${isPaidReceipt ? 'Receipt for invoice' : 'Invoice'} ${invoice.invoice_number} from ${companyName}`;
+            const html = `<p>Dear ${client.client_name},</p><p>${isPaidReceipt ? `Invoice ${invoice.invoice_number} is settled.` : `Please find attached your invoice ${invoice.invoice_number} for ${amount}.`}</p>${linkContext.paymentUrl ? `<p><a href="${linkContext.paymentUrl}">Pay invoice</a></p>` : ''}${linkContext.portalUrl ? `<p><a href="${linkContext.portalUrl}">View invoice in the client portal</a></p>` : ''}<p>Thank you for your business!</p><p>Best regards,<br>${companyName}</p>`;
             const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
             const sendResult = await TenantEmailService.getInstance(tenantId).sendEmail({
               tenantId,

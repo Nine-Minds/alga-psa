@@ -84,6 +84,9 @@ const invoiceContextsInputSchema = z
 const approveInvoiceInputSchema = z
   .object({
     invoiceId: z.string().uuid(),
+    expectedAmountMinor: z.number().int().positive().safe(),
+    expectedRevision: z.number().int().positive().safe(),
+    expectedCurrencyCode: z.string().regex(/^[A-Z]{3}$/),
   })
   .strict();
 
@@ -308,7 +311,7 @@ export const approveClientPortalAlgaPayInvoiceAction = withAuth(
   async (
     user,
     { tenant },
-    input: { invoiceId: string },
+    input: z.input<typeof approveInvoiceInputSchema>,
   ): Promise<
     | {
         approvalId: string;
@@ -335,7 +338,7 @@ export const approveClientPortalAlgaPayInvoiceAction = withAuth(
         knex,
         tenant,
         clientId: authz.clientId,
-        invoiceId: parsed.data.invoiceId,
+        ...parsed.data,
         actorUserId: user.user_id,
         permittedProfileIds: authz.permittedProfiles,
       });
