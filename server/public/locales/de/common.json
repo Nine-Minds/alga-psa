@@ -882,6 +882,12 @@
       "message": "Möchten Sie wirklich abbrechen? Alle ungespeicherten Änderungen gehen verloren.",
       "confirm": "Änderungen verwerfen",
       "cancel": "Weiter bearbeiten"
+    },
+    "productImage": {
+      "current": "Produktbild",
+      "deleteMessage": "Möchten Sie \"{{name}}\" wirklich löschen? Dieser Vorgang kann nicht rückgängig gemacht werden. Angebote, die dieses Bild bereits verwenden, zeigen es weiterhin an.",
+      "use": "Als Produktbild verwenden",
+      "setFailed": "Das Produktbild konnte nicht festgelegt werden"
     }
   },
   "fields": {

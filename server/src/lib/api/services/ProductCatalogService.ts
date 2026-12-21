@@ -10,6 +10,7 @@ import {
 } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { isServiceCatalogPricingError } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { activateDuePriceBookItems } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { detachProductDocuments } from '@alga-psa/shared/lib/productDocuments';
 import { ListOptions } from '../controllers/types';
 import { publishServiceCatalogSearchEvent } from './ServiceCatalogService';
 import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
@@ -304,9 +305,12 @@ export class ProductCatalogService extends BaseService<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
 
-    await tenantDb(knex, tenant).table('service_catalog')
-      .where('service_id', id)
-      .delete();
+    await withTransaction(knex, async (trx) => {
+      await tenantDb(trx, tenant).table('service_catalog')
+        .where('service_id', id)
+        .delete();
+      await detachProductDocuments(trx, tenant, id);
+    });
 
     await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, id, {
       userId: context.userId,

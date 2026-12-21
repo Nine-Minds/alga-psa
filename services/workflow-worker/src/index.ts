@@ -12,6 +12,7 @@ dotenv.config();
 
 import {
   initializeWorkflowRuntimeV2,
+  registerWorkflowDocumentPreviewGenerator,
   registerWorkflowEmailProvider,
   registerWorkflowInAppNotificationEventPublisher,
 } from '@alga-psa/workflows/runtime/worker';
@@ -92,6 +93,10 @@ async function startServices() {
       buildTenantPortalUrl,
     });
     registerWorkflowInAppNotificationEventPublisher();
+    registerWorkflowDocumentPreviewGenerator(async (documentId) => {
+      const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
+      return generatePreviewsForDocument(documentId);
+    });
 
     await registerEnterpriseStorageProviders();
 

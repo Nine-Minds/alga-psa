@@ -587,6 +587,8 @@ export async function exportWorkspaceRecords(
     for (const attachment of attachments) if (attachment.state !== 'attached' || !comments.has(String(attachment.comment_id))) blocked.add(String(attachment.document_id));
   }
   const blockedFiles = new Set(documents.filter(row => blocked.has(String(row.document_id))).flatMap(row => [row.file_id, row.thumbnail_file_id, row.preview_file_id]).filter(Boolean).map(String));
+  // A picture kept for a quote outlives its product document, so no document row would block it.
+  for (const fileId of await own.table('external_files').whereRaw("metadata->>'kept_for_quotes' = 'true'").pluck('file_id')) blockedFiles.add(String(fileId));
   // A file shared with an admitted document is still legitimate workspace content.
   for (const row of documents) if (!blocked.has(String(row.document_id))) for (const id of [row.file_id, row.thumbnail_file_id, row.preview_file_id]) blockedFiles.delete(String(id));
   output.documents = (output.documents ?? []).filter(row => !blocked.has(String(row.source_record_id)));

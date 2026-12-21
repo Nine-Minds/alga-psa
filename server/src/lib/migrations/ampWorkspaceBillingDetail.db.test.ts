@@ -532,7 +532,8 @@ describe('billing details of a full transfer', () => {
       'client_billing_profiles.invoice_template_id', 'client_contracts.template_contract_id',
       'hour_blocks.issuance_id', 'hour_blocks.replenishment_bucket_usage_id',
       'invoice_charge_details.effective_pricing', 'invoice_charges.adjustment_source_id', 'invoice_charges.so_line_id',
-      'invoices.custom_fields', 'invoices.template_id', 'quotes.template_id',
+      'invoices.custom_fields', 'invoices.template_id',
+      'quote_items.image_document_id', 'quote_items.image_file_id', 'quote_items.image_hidden', 'quotes.template_id',
       'service_catalog.barcode', 'service_catalog.is_license', 'service_catalog.license_billing_cadence', 'service_catalog.license_term',
       'service_catalog.manufacturer', 'service_catalog.product_category', 'service_catalog.vendor',
     ]);
