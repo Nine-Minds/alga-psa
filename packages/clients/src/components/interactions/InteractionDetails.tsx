@@ -30,7 +30,7 @@ import {
 import { findUserByIdAsync, getCurrentUserAsync } from '../../lib/usersHelpers';
 import { buildInteractionTimeEntryContext } from '../../lib/timeEntryContext';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface InteractionDetailsProps {
   interaction: IInteraction;
@@ -96,6 +96,7 @@ export const onlineMeetingArtifactsEnabled = (edition = process.env.NEXT_PUBLIC_
 const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: initialInteraction, onInteractionDeleted, onInteractionUpdated, isInDrawer = false }) => {
   const [interaction, setInteraction] = useState<IInteraction>(initialInteraction);
   const { t } = useTranslation('msp/clients');
+  const { locale } = useFormatters();
   const { openDrawer, goBack, closeDrawer } = useDrawer();
   const clientDrawer = useClientDrawer();
   const { launchTimeEntry, renderAgentSchedule } = useSchedulingCallbacks();
@@ -106,6 +107,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   const [isRefreshingRecordings, setIsRefreshingRecordings] = useState(false);
   const [userFullName, setUserFullName] = useState<string>('');
   const [callArtifacts, setCallArtifacts] = useState<InteractionCallArtifact[]>([]);
+  const [callMediaWithheld, setCallMediaWithheld] = useState(false);
   const onlineMeeting = interaction.online_meeting;
   const showOnlineMeetingRecordingControls = onlineMeetingArtifactsEnabled();
   const onlineMeetingStatusKey = getOnlineMeetingStatusKey(onlineMeeting?.status);
@@ -114,21 +116,27 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   useEffect(() => {
     if (!showOnlineMeetingRecordingControls || !initialInteraction.interaction_id) {
       setCallArtifacts([]);
+      setCallMediaWithheld(false);
       return;
     }
     let cancelled = false;
     getInteractionCallArtifacts(initialInteraction.interaction_id)
       .then((result) => {
-        if (!cancelled) setCallArtifacts(result?.artifacts ?? []);
+        if (cancelled) return;
+        setCallArtifacts(result?.artifacts ?? []);
+        setCallMediaWithheld(result?.withheld ?? false);
       })
       .catch((error) => {
         console.error('Error fetching call artifacts:', error);
-        if (!cancelled) setCallArtifacts([]);
+        if (cancelled) return;
+        setCallArtifacts([]);
+        setCallMediaWithheld(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [initialInteraction.interaction_id, showOnlineMeetingRecordingControls]);
+    // Correcting the client can withhold or restore them.
+  }, [initialInteraction.interaction_id, interaction.client_id, showOnlineMeetingRecordingControls]);
 
   // UI Reflection System Integration
   const { automationIdProps: editButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
@@ -190,7 +198,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   console.log('Current interaction state:', interaction);
 
   const formatDate = (date: Date) => {
-    return new Date(date).toLocaleString('en-US', {
+    return new Date(date).toLocaleString(locale, {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -467,7 +475,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                 <div className="space-y-2">
                   {onlineMeeting.artifacts.map((artifact) => {
                     const createdAt = artifact.created_date_time
-                      ? new Date(artifact.created_date_time).toLocaleString()
+                      ? new Date(artifact.created_date_time).toLocaleString(locale)
                       : null;
                     const artifactLabel = artifact.artifact_type === 'transcript'
                       ? t('interactions.onlineMeeting.viewTranscript', { defaultValue: 'View transcript' })
@@ -521,18 +529,26 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
           </div>
         )}
 
-        {callArtifacts.length > 0 && (
+        {(callArtifacts.length > 0 || callMediaWithheld) && (
           <div
             id="interaction-call-artifacts-section"
             className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-4"
           >
             <span className="text-sm font-bold">
-              {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call recording and transcript' })}
+              {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call audio and transcripts' })}
             </span>
+            {callMediaWithheld && (
+              <p id="interaction-call-artifacts-withheld" className="text-sm text-[rgb(var(--color-text-500))]">
+                {t('interactions.callArtifacts.withheld', {
+                  defaultValue: 'This call has recordings or transcripts, but the call was with a different client than this interaction. Set the interaction back to the original client to see them.',
+                })}
+              </p>
+            )}
             {callArtifacts.map((artifact) => {
               const createdAt = artifact.createdDateTime
-                ? new Date(artifact.createdDateTime).toLocaleString()
+                ? new Date(artifact.createdDateTime).toLocaleString(locale)
                 : null;
+              const isVoicemail = artifact.artifactType === 'voicemail';
               const isTranscript = artifact.artifactType === 'transcript';
               const transcriptDocumentId = isTranscript ? artifact.documentId : null;
               const recordingUrl = !isTranscript && artifact.fileId
@@ -554,7 +570,9 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                     <span className="font-medium">
                       {isTranscript
                         ? t('interactions.onlineMeeting.transcriptArtifact', { defaultValue: 'Transcript' })
-                        : t('interactions.onlineMeeting.recordingArtifact', { defaultValue: 'Recording' })}
+                        : isVoicemail
+                          ? t('interactions.callArtifacts.voicemail', { defaultValue: 'Voicemail' })
+                          : t('interactions.onlineMeeting.recordingArtifact', { defaultValue: 'Recording' })}
                     </span>
                     {createdAt && <span className="text-[rgb(var(--color-text-500))]">{createdAt}</span>}
                   </div>
@@ -575,7 +593,9 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                       size="sm"
                     >
                       <a href={recordingUrl!} target="_blank" rel="noopener noreferrer">
-                        {t('interactions.callArtifacts.downloadRecording', { defaultValue: 'Download recording' })}
+                        {isVoicemail
+                          ? t('interactions.callArtifacts.downloadVoicemail', { defaultValue: 'Download voicemail' })
+                          : t('interactions.callArtifacts.downloadRecording', { defaultValue: 'Download recording' })}
                       </a>
                     </Button>
                   )}

@@ -1,3 +1,4 @@
+import { resolveVoicemailComments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { reconcileCommentAttachments, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import type { Knex } from 'knex';
 import type { IComment } from '@alga-psa/types';
@@ -112,10 +113,11 @@ const Comment = {
 
       const audience = internalReader ? admitInternalReaderAudienceSql(knexOrTrx, tenant, internalReader) : null;
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
-      const comments = await commentsQuery
+      const rows = await commentsQuery
         .where('comments.ticket_id', ticket_id)
         .orderBy('comments.created_at', 'asc');
 
+      const comments = await resolveVoicemailComments(knexOrTrx, tenant, rows);
       return (comments as Array<Record<string, unknown>>).map((comment) => {
         const createdAtIso = comment.created_at_iso;
         delete comment.created_at_iso;
@@ -152,7 +154,7 @@ const Comment = {
       const audience = internalReader ? admitInternalReaderAudienceSql(knexOrTrx, tenant, internalReader) : null;
       if (audience) query.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
       const comment = await query.first();
-      return comment;
+      return comment && (await resolveVoicemailComments(knexOrTrx, tenant, [comment]))[0];
     } catch (error) {
       console.error(`Error getting comment with id ${id}:`, error);
       throw error;

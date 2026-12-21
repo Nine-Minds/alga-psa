@@ -166,10 +166,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 717 unique ordered names, including tenant exports, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+  it('has 718 unique ordered names, including tenant exports, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(717);
-    expect(new Set(order).size).toBe(717);
+    expect(order).toHaveLength(718);
+    expect(new Set(order).size).toBe(718);
     expect(order).toContain('marketplace_invoice_evidence_snapshots');
     expect(order).toContain('marketplace_invoice_evidence_snapshot_segments');
     expect(order).toContain('contract_assignment_unit_pricing_revisions');
@@ -179,6 +179,7 @@ describe('tenant table manifest golden order', () => {
     expect(order).toContain('marketplace_renewal_window_rules');
     expect(order).toContain('marketplace_reconciliation_issues');
     expect(order).toContain('marketplace_reconciliation_issue_history');
+    expect(order).toContain('zoom_phone_pending_media');
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order.indexOf('comment_time_entries')).toBeLessThan(order.indexOf('time_entries'));
     expect(order.indexOf('comment_time_entries')).toBeLessThan(order.indexOf('comments'));

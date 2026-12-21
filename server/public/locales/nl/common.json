@@ -1955,13 +1955,16 @@
   },
   "callLink": {
     "teamsCall": "Bellen in Microsoft Teams",
+    "zoomPhoneCall": "Bellen via Zoom Phone",
     "threecxCall": "Bellen via 3CX",
     "threecxDialing": "Bellen vanaf uw 3CX-toestel",
     "threecxFailed": "De PBX kon de oproep niet plaatsen",
     "yeastarCall": "Bellen via Yeastar",
     "yeastarDialing": "Bellen vanaf uw Yeastar-toestel",
     "yeastarFailed": "De PBX kon de oproep niet plaatsen",
-    "callMenu": "Dit nummer bellen"
+    "callMenu": "Dit nummer bellen",
+    "notFiled": "Dit gesprek wordt niet aan het ticket toegevoegd",
+    "notFiledOtherClient": "Het nummer hoort bij een andere klant."
   },
   "unsavedChangesGuard": {
     "title": "Niet-opgeslagen wijzigingen negeren?",

@@ -231,6 +231,12 @@
       "@alga-psa/ee-yeastar/*": [
         "../ee/packages/yeastar/src/*"
       ],
+      "@alga-psa/ee-zoom-phone": [
+        "../ee/packages/zoom-phone/src/index.ts"
+      ],
+      "@alga-psa/ee-zoom-phone/*": [
+        "../ee/packages/zoom-phone/src/*"
+      ],
       "@alga-psa/ee-stubs": [
         "../packages/ee/src/index.ts"
       ],

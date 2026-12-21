@@ -911,7 +911,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                     </p>
                                   )}
                                   {(src.failedPageCount > 0 || src.rowRejectionCount > 0) && (
-                                    <p className="mt-0.5 text-xs text-red-600 dark:text-red-400">
+                                    <p className="mt-0.5 text-xs text-destructive">
                                       {src.failedPageCount > 0
                                         ? `${src.failedPageCount} failed/aborted page(s)`
                                         : ''}
@@ -928,7 +928,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                 <td className="py-3 pr-4">
                                   <div>{src.affectedBindingsCount} binding(s)</div>
                                   {src.openIssueCount > 0 && (
-                                    <div className="text-xs text-amber-700 dark:text-amber-400">
+                                    <div className="text-xs text-[rgb(var(--color-text-900))]">
                                       {src.openIssueCount} open issue(s)
                                     </div>
                                   )}
@@ -1081,7 +1081,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                               {run.recordsRejected} rejected
                             </div>
                             {run.failureMessage && (
-                              <div className="mt-1 text-red-600 dark:text-red-400">
+                              <div className="mt-1 text-destructive">
                                 {run.failureCode ? `${run.failureCode}: ` : ''}
                                 {run.failureMessage}
                               </div>
@@ -1153,7 +1153,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                 {page.acceptedCount} accepted / {page.deduplicatedCount} deduped /{' '}
                                 {page.rejectedCount} rejected
                               </td>
-                              <td className="py-2 pr-3 text-red-600 dark:text-red-400">
+                              <td className="py-2 pr-3 text-destructive">
                                 {page.abortReason || '—'}
                               </td>
                               <td className="py-2 text-right">
@@ -1193,7 +1193,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 {inspectionDetail.rowRejections.length > 0 && (
                   <div className="space-y-2" id="marketplace-inspection-row-rejections">
                     <h4 className="flex items-center gap-1.5 text-sm font-semibold">
-                      <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      <AlertTriangle className="h-4 w-4 text-[rgb(var(--color-accent-700))]" />
                       {t('integrations.marketplace.inspection.rowRejections', {
                         defaultValue: 'Row-Level Rejections',
                       })}
@@ -1214,7 +1214,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                               <td className="py-2 pr-3 font-medium">{rej.sourceEvidenceRef}</td>
                               <td className="py-2 pr-3">{rej.entityFamily || '—'}</td>
                               <td className="py-2 pr-3">{rej.field || '—'}</td>
-                              <td className="py-2 pr-3 text-red-600 dark:text-red-400">
+                              <td className="py-2 pr-3 text-destructive">
                                 {rej.reason}
                               </td>
                             </tr>
