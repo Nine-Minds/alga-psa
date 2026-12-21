@@ -1096,7 +1096,13 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
           tenant uuid NOT NULL,
           link_id uuid NOT NULL,
           invoice_id uuid NOT NULL,
-          status text NOT NULL
+          status text NOT NULL,
+          provider_type text NOT NULL,
+          external_link_id text NOT NULL,
+          url text NOT NULL,
+          amount integer NOT NULL,
+          currency text NOT NULL,
+          metadata jsonb
         );
       `);
       createdTables.push('invoice_payment_links');
@@ -1169,14 +1175,22 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
         await expectDirectActivityBlocksConfirmation(invAttempt.invoiceId, invAttempt.remoteRequestId);
       }
 
-      const invLink = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 11_500 });
-      await db('invoice_payment_links').insert({
-        tenant,
-        link_id: randomUUID(),
-        invoice_id: invLink.invoiceId,
-        status: 'active',
-      });
-      await expectDirectActivityBlocksConfirmation(invLink.invoiceId, invLink.remoteRequestId);
+      for (const status of ['active', 'expire_pending', 'completed']) {
+        const invLink = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 11_500 });
+        await db('invoice_payment_links').insert({
+          tenant,
+          link_id: randomUUID(),
+          invoice_id: invLink.invoiceId,
+          external_link_id: `cs_${randomUUID()}`,
+          provider_type: 'stripe',
+          url: 'https://checkout.stripe.com/t004',
+          amount: 11_500,
+          currency: 'USD',
+          status,
+          metadata: status === 'completed' ? { expire_state: 'confirmed', payment_intent: 'pi_unposted_t004' } : {},
+        });
+        await expectDirectActivityBlocksConfirmation(invLink.invoiceId, invLink.remoteRequestId);
+      }
 
       // Case 4: Pure AlgaPay-owned invoice (delegated, no direct mandate/attempt/link) ->
       //   S6 resolves 'algapay' (blocking direct AutopayService), and AlgaPay confirmation approves cleanly!

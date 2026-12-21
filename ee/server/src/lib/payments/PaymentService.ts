@@ -38,6 +38,7 @@ import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoi
 import {
   registerInvoiceTerminalStatusHandler,
   listActiveInvoicePaymentLinks,
+  listOutstandingInvoicePaymentLinks,
   listPendingInvoicePaymentLinks,
 } from '@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -487,8 +488,10 @@ export class PaymentService {
     // Record the payment
     const result = await this.recordPaymentFromWebhook(event);
 
-    // Update payment link status
-    await this.updatePaymentLinkStatus(event.invoiceId, 'completed');
+    // Preserve the link as collection evidence if the payment could not post.
+    if (result.success) {
+      await this.updatePaymentLinkStatus(event.invoiceId, 'completed');
+    }
 
     return result;
   }
@@ -1085,6 +1088,23 @@ export class PaymentService {
     return { retired, pending };
   }
 
+  /** Backfill the intent on paid expirations recorded before the provider identity was stored. */
+  async recoverCompletedCheckoutReferences(invoiceId: string): Promise<void> {
+    const links = await listOutstandingInvoicePaymentLinks(this.knex, this.tenantId, invoiceId)
+      .where('link.status', 'completed')
+      .whereRaw("NULLIF(link.metadata->>'payment_intent', '') IS NULL")
+      .select('link.link_id', 'link.external_link_id');
+    for (const link of links) {
+      const payment = await this.providerSessionStatus(link.external_link_id);
+      if (payment?.status !== 'succeeded' || !payment.paymentId) continue;
+      await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+        .where({ link_id: link.link_id, status: 'completed' })
+        .update({
+          metadata: this.knex.raw("metadata || jsonb_build_object('payment_intent', ?::text)", [payment.paymentId]),
+        });
+    }
+  }
+
   /**
    * Retries provider expiration for every `expire_pending` row (best-effort).
    * A row in this state was DB-blocked from reuse but its provider session may
@@ -1162,15 +1182,18 @@ export class PaymentService {
    * `expire_pending` for a later retry and nothing is created on top.
    */
   private async confirmProviderExpiration(link: IInvoicePaymentLink): Promise<void> {
+    if (!this.provider?.expirePaymentLink || this.provider.providerType !== link.provider_type) {
+      throw new Error('Checkout provider is unavailable for expiration');
+    }
     try {
-      await this.provider?.expirePaymentLink?.(link.external_link_id);
+      await this.provider.expirePaymentLink(link.external_link_id);
     } catch (error) {
-      const sessionStatus = await this.providerSessionStatus(link.external_link_id);
-      if (sessionStatus === 'succeeded') {
-        await this.finalizeCompleted(link);
+      const payment = await this.providerSessionStatus(link.external_link_id);
+      if (payment?.status === 'succeeded' && payment.paymentId) {
+        await this.finalizeCompleted(link, payment.paymentId);
         return;
       }
-      if (sessionStatus !== 'cancelled' && sessionStatus !== 'refunded') {
+      if (payment?.status !== 'cancelled' && payment?.status !== 'refunded') {
         logger.error('[PaymentService] Failed to expire provider payment link', {
           tenantId: this.tenantId,
           invoiceId: link.invoice_id,
@@ -1192,15 +1215,9 @@ export class PaymentService {
    * mean it closed without a current payment; `null` means it cannot be
    * verified or may still be open.
    */
-  private async providerSessionStatus(
-    externalLinkId: string
-  ): Promise<'succeeded' | 'cancelled' | 'refunded' | null> {
+  private async providerSessionStatus(externalLinkId: string): Promise<PaymentDetails | null> {
     try {
-      const details = await this.provider?.getPaymentLinkStatus?.(externalLinkId);
-      if (!details) return null;
-      if (details.status === 'succeeded') return 'succeeded';
-      if (details.status === 'cancelled' || details.status === 'refunded') return 'cancelled';
-      return null;
+      return await this.provider?.getPaymentLinkStatus?.(externalLinkId) ?? null;
     } catch {
       return null;
     }
@@ -1233,7 +1250,7 @@ export class PaymentService {
    * and any non-payment metadata (invoice_not_payable / stale_balance) recorded
    * by the blocking transition is stripped so a settled link is never mislabeled.
    */
-  private async finalizeCompleted(link: IInvoicePaymentLink): Promise<void> {
+  private async finalizeCompleted(link: IInvoicePaymentLink, paymentIntentId: string): Promise<void> {
     await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
       .where({ link_id: link.link_id, status: 'expire_pending' })
       .update({
@@ -1243,7 +1260,8 @@ export class PaymentService {
           `COALESCE(metadata, '{}'::jsonb)
              - 'invoice_not_payable' - 'invoice_status' - 'stale_balance'
              - 'stored_amount' - 'current_balance'
-           || '{"expire_state": "confirmed"}'::jsonb`
+           || jsonb_build_object('expire_state', 'confirmed', 'payment_intent', ?::text)`,
+          [paymentIntentId],
         ),
       });
   }

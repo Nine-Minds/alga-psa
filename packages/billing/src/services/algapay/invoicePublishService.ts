@@ -12,6 +12,7 @@ import {
   type ConsentedContact,
 } from '@alga-psa/shared/lib/algapay';
 import { resolveInvoiceBillingRecipient } from '../invoiceBillingRecipientService';
+import { listOutstandingInvoicePaymentLinks } from '../accountingSync/invoiceTerminalStatusHandlers';
 import {
   isAlgaPayConfigured,
   loadAlgaPayServerConfig,
@@ -210,10 +211,7 @@ async function checkDirectPinnedTablesInTx(
     if (attempt) hasOutstandingDirect = true;
   }
   if (!hasOutstandingDirect && flags.has_links) {
-    const link = await db
-      .table('invoice_payment_links')
-      .where({ invoice_id: invoiceId, status: 'active' })
-      .first('link_id');
+    const link = await listOutstandingInvoicePaymentLinks(trx, tenant, invoiceId).first('link.link_id');
     if (link) hasOutstandingDirect = true;
   }
 

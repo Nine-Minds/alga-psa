@@ -2,6 +2,7 @@ import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { getConnection, tenantDb, type DirectAutopayEnrollmentBinding } from '@alga-psa/db';
 import { computeBalanceDue } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
+import { listOutstandingInvoicePaymentLinks } from '@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers';
 import { PaymentService } from './PaymentService';
 import { createStripePaymentProvider } from './StripePaymentProvider';
 import { classifyAutopayFailure, isAutopayEnrollmentValid, resolveConsentTextVersion, retryAt, shouldParkPaymentMethod, shouldScheduleAutopay } from './autopayPolicy';
@@ -253,11 +254,16 @@ export class AutopayService {
     const method = enrollment ? await this.table('payment_methods').where({ payment_method_id: enrollment.payment_method_id, billing_profile_id: attempt.billing_profile_id, is_deleted: false, status: 'active' }).first() : null;
     if (!method?.external_payment_method_id || !method.external_customer_id) return this.cancelAttempt(attempt, 'no_chargeable_method');
     const payments = await this.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
-    const amount = computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0), totalPaid: Number(payments?.total ?? 0) });
+    let amount = computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0), totalPaid: Number(payments?.total ?? 0) });
     if (amount <= 0) return this.cancelAttempt(attempt, 'no_balance');
     if (pastReplayWindow) return this.reconcileProcessingAttempt(attempt);
     const paymentService = await PaymentService.create(this.tenantId);
     await paymentService.expireActiveLinksForInvoice(attempt.invoice_id, 'stale_balance');
+    if (creditRelease) {
+      await paymentService.recoverCompletedCheckoutReferences(attempt.invoice_id);
+      amount = await this.readRecoveredCollectionBalance(attempt.invoice_id);
+      if (amount <= 0) return this.cancelAttempt(attempt, 'no_balance');
+    }
     const submit = await createStripePaymentProvider(this.tenantId).prepareSavedPaymentMethodCharge({ amount, currency: attempt.currency,
       customerId: method.external_customer_id, paymentMethodId: method.external_payment_method_id, invoiceId: attempt.invoice_id,
       clientId: invoice.client_id, billingProfileId: attempt.billing_profile_id, attemptId: attempt.attempt_id,
@@ -270,19 +276,31 @@ export class AutopayService {
       payment_method_id: method.payment_method_id,
       ...(creditRelease ? { amount } : {}),
     };
-    const claim = this.table('invoice_autopay_attempts')
-      .where({ attempt_id: attemptId, status: attempt.status, payment_intent_id: null });
-    if (creditRelease) {
-      // Consent can change while Checkout is being retired or Stripe is initialized.
-      claim.whereExists(this.enrollmentForAttempt(attempt, binding)
-        .where({ payment_method_id: method.payment_method_id }).select('payment_method_id'));
-      if (creditRelease.legacyMandate) {
-        claim.whereExists(this.invoicesWithEligibleReconcileEnrollment({
-          profileId: attempt.billing_profile_id, asOf: attempt.created_at,
-        }).where('invoices.invoice_id', attempt.invoice_id).select('invoices.invoice_id'));
+    const claim = (knex: Knex) => {
+      const query = tenantDb(knex, this.tenantId).table('invoice_autopay_attempts')
+        .where({ attempt_id: attemptId, status: attempt.status, payment_intent_id: null });
+      if (creditRelease) {
+        // Consent can change while Checkout is being retired or Stripe is initialized.
+        query.whereExists(this.enrollmentForAttempt(attempt, binding)
+          .where({ payment_method_id: method.payment_method_id }).select('payment_method_id'));
+        if (creditRelease.legacyMandate) {
+          query.whereExists(this.invoicesWithEligibleReconcileEnrollment({
+            profileId: attempt.billing_profile_id, asOf: attempt.created_at,
+          }).where('invoices.invoice_id', attempt.invoice_id).select('invoices.invoice_id'));
+        }
       }
-    }
-    const saved = await claim.update(submission);
+      return query.update(submission);
+    };
+    const saved = creditRelease
+      ? await this.knex.transaction(async (trx) => {
+          // Serialize the final balance check with payment posting. An expired
+          // session can't pay, and a paid session must be accounted for here.
+          if (await this.readRecoveredCollectionBalance(attempt.invoice_id, trx) !== amount) {
+            throw new Error('Invoice balance changed during recovered autopay preparation');
+          }
+          return claim(trx);
+        })
+      : await claim(this.knex);
     if (saved !== 1) {
       const current = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
       if (creditRelease && current?.status === 'scheduled' && !current.payment_intent_id) {
@@ -314,6 +332,27 @@ export class AutopayService {
       return { status: 'processing', processingStartedAt: new Date(submittedAttempt.updated_at).toISOString() };
     }
     return this.failAttempt(submittedAttempt, result);
+  }
+
+  private async readRecoveredCollectionBalance(invoiceId: string, trx?: Knex.Transaction): Promise<number> {
+    const knex = trx ?? this.knex;
+    const db = tenantDb(knex, this.tenantId);
+    const invoiceQuery = db.table('invoices').where({ invoice_id: invoiceId });
+    if (trx) invoiceQuery.forUpdate();
+    const invoice = await invoiceQuery.first();
+    if (!invoice || ['paid', 'cancelled', 'void'].includes(invoice.status)) return 0;
+
+    // Cleanup reports only newly deferred expirations. Durable link and
+    // payment records also cover earlier failures and paid but unposted sessions.
+    if (await listOutstandingInvoicePaymentLinks(knex, this.tenantId, invoiceId).first('link.link_id')) {
+      throw new Error('Stripe Checkout closure or payment posting is still pending');
+    }
+    const payments = await db.table('invoice_payments').where({ invoice_id: invoiceId }).sum('amount as total').first();
+    return computeBalanceDue({
+      totalAmount: Number(invoice.total_amount),
+      creditApplied: Number(invoice.credit_applied ?? 0),
+      totalPaid: Number(payments?.total ?? 0),
+    });
   }
 
   async evaluateEnrollmentForInvoice(attemptId: string): Promise<{ status: 'disabled' | 'none' | 'unchanged' | 'changed'; paymentMethodId?: string }> {

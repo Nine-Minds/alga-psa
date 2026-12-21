@@ -13,7 +13,7 @@ import {
 import { featureFlags } from '@alga-psa/core/server';
 import { destroyTenantConnection, type AlgapayPreferencesJson } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import type { ChargeSavedPaymentMethodRequest, SavedPaymentMethodChargeResult } from '@alga-psa/types';
+import type { ChargeSavedPaymentMethodRequest, PaymentDetails, SavedPaymentMethodChargeResult } from '@alga-psa/types';
 
 const authContext = vi.hoisted(() => ({
   tenant: '',
@@ -52,11 +52,16 @@ const directPayment = vi.hoisted(() => ({
     status: 'succeeded', paymentIntentId: 'pi_t022_synthetic',
   })),
   retrieveIntent: vi.fn(),
+  expireLink: vi.fn<(id: string) => Promise<void>>(),
+  linkStatus: vi.fn<(id: string) => Promise<PaymentDetails | null>>(),
 }));
 
 vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', () => ({
   createStripePaymentProvider: () => ({
+    providerType: 'stripe',
     capabilities: () => ({ supportedCurrencies: ['USD'] }),
+    expirePaymentLink: directPayment.expireLink,
+    getPaymentLinkStatus: directPayment.linkStatus,
     prepareSavedPaymentMethodCharge: async (input: ChargeSavedPaymentMethodRequest) => {
       await directPayment.prepareCharge();
       return () => directPayment.charge(input);
@@ -1277,37 +1282,23 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       enabledCapabilities: { ach_debit: true, card: true },
     });
 
-    // Simulate EE direct-payment table existing with an active direct Checkout link for the invoice.
-    const pinnedDraft = await seedDraftInvoice(tenant, { totalAmount: 15000 });
-    await db.raw(`
-      CREATE TABLE IF NOT EXISTS invoice_payment_links (
-        tenant uuid NOT NULL,
-        link_id uuid NOT NULL,
-        invoice_id uuid NOT NULL,
-        status text NOT NULL
-      )
-    `);
+    const providerMigration = await import('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs');
+    await providerMigration.up(db);
     try {
-      await db('invoice_payment_links').insert({
-        tenant,
-        link_id: randomUUID(),
-        invoice_id: pinnedDraft.invoiceId,
-        status: 'active',
-      });
+      for (const status of ['active', 'expire_pending']) {
+        const { invoiceId } = await seedDraftInvoice(tenant, { totalAmount: 15_000 });
+        await db('invoice_payment_links').insert({
+          tenant, invoice_id: invoiceId, provider_type: 'stripe', external_link_id: `cs_${randomUUID()}`,
+          url: 'https://checkout.stripe.com/t002', amount: 15_000, currency: 'USD', status,
+        });
 
-      await finalizeInvoiceWithKnex(pinnedDraft.invoiceId, db, tenant, null, {
-        internalValidation: true,
-      });
+        await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, { internalValidation: true });
 
-      expect(
-        await db('algapay_invoice_delegations').where({
-          tenant,
-          invoice_id: pinnedDraft.invoiceId,
-        }),
-      ).toHaveLength(0);
-      expect(await db('algapay_command_outbox').where({ tenant })).toHaveLength(0);
+        expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        expect(await db('algapay_command_outbox').where({ tenant })).toHaveLength(0);
+      }
     } finally {
-      await db.raw('DROP TABLE IF EXISTS invoice_payment_links');
+      await providerMigration.down(db);
     }
 
     // Prove the additive CE migration runs cleanly down and up (including retry-safe repeated up).
@@ -1339,6 +1330,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       directPayment.charge.mockClear();
       directPayment.prepareCharge.mockReset();
       directPayment.retrieveIntent.mockReset();
+      directPayment.expireLink.mockReset().mockResolvedValue(undefined);
+      directPayment.linkStatus.mockReset().mockResolvedValue(null);
     });
 
     afterEach(async () => {
@@ -1591,6 +1584,190 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         .toEqual(collects ? [45_000] : []);
       expect(await readRequests(remoteConnectionId)).toHaveLength(0);
       expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+    });
+
+    async function seedCheckout(tenant: string, invoiceId: string, status = 'active') {
+      const externalLinkId = `cs_${randomUUID()}`;
+      await db('invoice_payment_links').insert({
+        tenant, invoice_id: invoiceId, provider_type: 'stripe', external_link_id: externalLinkId,
+        url: 'https://checkout.stripe.com/t022', amount: 45_000, currency: 'USD', status,
+      });
+      return { externalLinkId, link: () => db('invoice_payment_links').where({ tenant, external_link_id: externalLinkId }).first() };
+    }
+
+    function reportPaidCheckout(paymentIntentId: string, amount = 45_000) {
+      directPayment.expireLink.mockRejectedValue(new Error('Stripe Checkout is complete'));
+      directPayment.linkStatus.mockResolvedValue({
+        paymentId: paymentIntentId, status: 'succeeded', amount, currency: 'USD', createdAt: new Date(),
+      });
+    }
+
+    async function postCheckout(tenant: string, invoiceId: string, externalLinkId: string, paymentIntentId: string, amount = 45_000) {
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const service = await PaymentService.create(tenant);
+      const event = {
+        eventId: `evt_${paymentIntentId}`, eventType: 'checkout.session.completed', provider: 'stripe' as const,
+        payload: {}, invoiceId, externalLinkId, paymentIntentId, amount, currency: 'USD', status: 'succeeded' as const,
+      };
+      expect(await service.processWebhookEvent(event)).toMatchObject({ success: true, paymentRecorded: true });
+      expect(await service.processWebhookEvent(event)).toMatchObject({ success: true, paymentRecorded: false });
+    }
+
+    async function expectCheckoutLedger(tenant: string, invoiceId: string, amounts: number[]) {
+      const [invoice, credits, payments] = await Promise.all([
+        db('invoices').where({ tenant, invoice_id: invoiceId }).first(),
+        db('credit_allocations').where({ tenant, invoice_id: invoiceId }),
+        db('invoice_payments').where({ tenant, invoice_id: invoiceId }),
+      ]);
+      expect(Number(invoice.total_amount)).toBe(50_000);
+      expect(Number(invoice.credit_applied)).toBe(5_000);
+      expect(credits.map((row) => Number(row.amount))).toEqual([5_000]);
+      expect(payments.map((row) => Number(row.amount)).sort((a, b) => a - b)).toEqual(amounts);
+      expect(Number(invoice.total_amount) - Number(invoice.credit_applied)
+        - payments.reduce((sum, row) => sum + Number(row.amount), 0)).toBe(45_000 - amounts.reduce((sum, amount) => sum + amount, 0));
+      if (amounts.length) expect(invoice.status).toBe('paid');
+    }
+
+    it.each([
+      { flagEnabled: true, initialStatus: 'active' },
+      { flagEnabled: false, initialStatus: 'active' },
+      { flagEnabled: false, initialStatus: 'expire_pending' },
+    ])('T022 keeps autopay scheduled across Checkout expiration failures ($initialStatus, flag $flagEnabled)', async ({ flagEnabled, initialStatus }) => {
+      const { tenant, invoiceId, autopay, remoteConnectionId } = await seedHeldDirectInvoice();
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, flagEnabled);
+      const engine = makeEngine();
+      await engine.runTenantSync(tenant);
+      const attempt = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in attempt)) throw new Error(attempt.reason);
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, initialStatus);
+      directPayment.expireLink.mockRejectedValue(new Error('Stripe unavailable'));
+
+      for (let retry = 0; retry < 2; retry++) {
+        await expect(autopay.executeAttempt(attempt.attemptId)).rejects.toThrow(/Checkout/);
+        expect(await link()).toMatchObject({ status: 'expire_pending' });
+        expect(await db('invoice_autopay_attempts').where({ tenant, attempt_id: attempt.attemptId }).first())
+          .toMatchObject({ status: 'scheduled', payment_intent_id: null });
+        expect(directPayment.expireLink).toHaveBeenCalledTimes(retry + 1);
+        expect(directPayment.expireLink).toHaveBeenLastCalledWith(externalLinkId);
+        expect(directPayment.charge).not.toHaveBeenCalled();
+      }
+      await expectCheckoutLedger(tenant, invoiceId, []);
+      directPayment.linkStatus.mockResolvedValue({
+        paymentId: externalLinkId, status: 'cancelled', amount: 45_000, currency: 'USD', createdAt: new Date(),
+      });
+      expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'succeeded' });
+      expect(await link()).toMatchObject({ status: 'expired' });
+      expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'succeeded' });
+      await engine.runTenantSync(tenant);
+      expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 45_000 }));
+      await expectCheckoutLedger(tenant, invoiceId, [45_000]);
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+    });
+
+    it('T022 waits for a successful Checkout to post across retries after flag rollback', async () => {
+      const { tenant, invoiceId, autopay, remoteConnectionId } = await seedHeldDirectInvoice();
+      const engine = makeEngine();
+      await engine.runTenantSync(tenant);
+      const attempt = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in attempt)) throw new Error(attempt.reason);
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId);
+      const paymentIntentId = 'pi_t022_checkout_delayed';
+      reportPaidCheckout(paymentIntentId);
+
+      await expect(autopay.executeAttempt(attempt.attemptId)).rejects.toThrow(/Checkout/);
+      expect(await link()).toMatchObject({ status: 'completed', metadata: { payment_intent: paymentIntentId } });
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      await expect(autopay.executeAttempt(attempt.attemptId)).rejects.toThrow(/Checkout/);
+      // Earlier expiration cleanup could record completion without the intent.
+      await db('invoice_payment_links').where({ tenant, external_link_id: externalLinkId })
+        .update({ metadata: db.raw("metadata - 'payment_intent'") });
+      await expect(autopay.executeAttempt(attempt.attemptId)).rejects.toThrow(/Checkout/);
+      expect(await link()).toMatchObject({ status: 'completed', metadata: { payment_intent: paymentIntentId } });
+      expect(await db('invoice_autopay_attempts').where({ tenant, attempt_id: attempt.attemptId }).first())
+        .toMatchObject({ status: 'scheduled', payment_intent_id: null });
+      expect(directPayment.charge).not.toHaveBeenCalled();
+      await expectCheckoutLedger(tenant, invoiceId, []);
+
+      await postCheckout(tenant, invoiceId, externalLinkId, paymentIntentId);
+      expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'cancelled', reason: 'invoice_settled' });
+      await engine.runTenantSync(tenant);
+      expect(directPayment.charge).not.toHaveBeenCalled();
+      await expectCheckoutLedger(tenant, invoiceId, [45_000]);
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+    });
+
+    it.each([true, false])('T022 rechecks Checkout after preparing the Stripe charge (payment already posted %s)', async (postDuringPreflight) => {
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const { tenant, invoiceId, autopay } = await seedHeldDirectInvoice();
+      await makeEngine().runTenantSync(tenant);
+      const attempt = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in attempt)) throw new Error(attempt.reason);
+      const paymentIntentId = 'pi_t022_checkout_partial';
+      let completedSessionId: string;
+      directPayment.prepareCharge.mockImplementationOnce(async () => {
+        ({ externalLinkId: completedSessionId } = await seedCheckout(tenant, invoiceId));
+        reportPaidCheckout(paymentIntentId, 15_000);
+        const service = await PaymentService.create(tenant);
+        await service.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
+        if (postDuringPreflight) {
+          await postCheckout(tenant, invoiceId, completedSessionId, paymentIntentId, 15_000);
+        }
+      });
+
+      await expect(autopay.executeAttempt(attempt.attemptId))
+        .rejects.toThrow(postDuringPreflight ? /balance changed/ : /Checkout/);
+      expect(await db('invoice_autopay_attempts').where({ tenant, attempt_id: attempt.attemptId }).first())
+        .toMatchObject({ status: 'scheduled', payment_intent_id: null });
+      expect(directPayment.charge).not.toHaveBeenCalled();
+      if (!postDuringPreflight) {
+        await postCheckout(tenant, invoiceId, completedSessionId!, paymentIntentId, 15_000);
+      }
+      expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'succeeded' });
+      expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 30_000 }));
+      await expectCheckoutLedger(tenant, invoiceId, [15_000, 30_000]);
+    });
+
+    it('T022 gives an expiration-pending Checkout exclusive direct ownership without an attempt or mandate', async () => {
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const tenant = await createTenant(db, 'T022 pending Checkout only');
+      const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+        enabledCapabilities: { card: true, autopay: true },
+      });
+      const { invoiceId, clientId, profileId } = await seedCreditInvoice(tenant, { profile: true });
+      await seedAutopayAuthorization(tenant, connectionId, clientId, profileId!);
+      await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'expire_pending');
+      directPayment.expireLink.mockRejectedValue(new Error('Stripe unavailable'));
+      const service = await PaymentService.create(tenant);
+      await service.expireActiveLinksForInvoice(invoiceId);
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+
+      const engine = makeEngine();
+      await engine.runTenantSync(tenant);
+      expect(await link()).toMatchObject({ status: 'expire_pending' });
+      expect(await db('billing_profile_autopay').where({ tenant })).toHaveLength(0);
+      expect(await db('invoice_autopay_attempts').where({ tenant })).toHaveLength(0);
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+      expect(await db('algapay_command_outbox').where({ tenant }).where('operation', 'like', 'confirmation.%'))
+        .toHaveLength(0);
+      expect(await resolveInvoiceCollectionOwner({ tenantId: tenant, invoiceId, purpose: 'autopay', knex: db }))
+        .toMatchObject({ owner: 'direct' });
+      await expectCheckoutLedger(tenant, invoiceId, []);
+
+      const paymentIntentId = 'pi_t022_pending_owner';
+      reportPaidCheckout(paymentIntentId);
+      await service.expireActiveLinksForInvoice(invoiceId);
+      expect(await link()).toMatchObject({ status: 'completed' });
+      await postCheckout(tenant, invoiceId, externalLinkId, paymentIntentId);
+      await engine.runTenantSync(tenant);
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+      expect(directPayment.charge).not.toHaveBeenCalled();
+      await expectCheckoutLedger(tenant, invoiceId, [45_000]);
     });
 
     it.each(['checkout expiration', 'Stripe initialization'])('T022 retries preflight on the same scheduled attempt after a transient failure in %s', async (stage) => {

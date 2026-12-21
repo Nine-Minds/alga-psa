@@ -168,3 +168,21 @@ export function listPendingInvoicePaymentLinks(
     .where({ invoice_id: invoiceId, status: 'expire_pending' })
     .orderBy('created_at', 'asc');
 }
+
+/** A direct link still owns collection while it might collect or its confirmed payment has yet to post. */
+export function listOutstandingInvoicePaymentLinks(knex: Knex, tenantId: string, invoiceId: string) {
+  const db = tenantDb(knex, tenantId);
+  const postedPayment = db.table('invoice_payments as payment')
+    .where({ 'payment.invoice_id': invoiceId, 'payment.payment_method': 'stripe' })
+    .where('payment.amount', '>', 0)
+    .whereRaw("payment.reference_number = link.metadata->>'payment_intent'")
+    .select('payment.payment_id');
+  return db.table('invoice_payment_links as link')
+    .where({ 'link.invoice_id': invoiceId })
+    .where((query) => query
+      .whereIn('link.status', ['active', 'expire_pending'])
+      .orWhere((completed) => completed
+        .where({ 'link.status': 'completed', 'link.provider_type': 'stripe' })
+        .whereRaw("link.metadata->>'expire_state' = 'confirmed'")
+        .whereNotExists(postedPayment)));
+}

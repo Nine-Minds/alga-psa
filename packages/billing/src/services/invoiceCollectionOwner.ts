@@ -29,6 +29,7 @@ import logger from '@alga-psa/core/logger';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { getConnection, tenantDb, algapayTables, type AlgapayDelegationCoordinationStateJson, type DirectAutopayEnrollmentBinding } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
+import { listOutstandingInvoicePaymentLinks } from './accountingSync/invoiceTerminalStatusHandlers';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
 
@@ -117,12 +118,15 @@ async function connectionFor(knex?: unknown): Promise<any> {
   return typeof knex === 'function' ? knex : getConnection();
 }
 
-function isMissingRelationError(error: unknown): boolean {
+function isMissingRelationError(error: unknown, expectedTable?: string): boolean {
   if (!error || typeof error !== 'object') return false;
   const code = (error as { code?: unknown }).code;
-  if (code === '42P01') return true;
   const message = (error as { message?: unknown }).message;
-  return typeof message === 'string' && /relation\s+"[^"]+"\s+does not exist/i.test(message);
+  const relation = typeof message === 'string'
+    ? /relation\s+"([^"]+)"\s+does not exist/i.exec(message)?.[1]
+    : undefined;
+  if (expectedTable) return relation === expectedTable || relation === `public.${expectedTable}`;
+  return code === '42P01' || Boolean(relation);
 }
 
 /**
@@ -225,11 +229,10 @@ const defaultDeps: CollectionOwnerDeps = {
     }
     if (await eeTableExists(conn, 'invoice_payment_links')) {
       try {
-        const link = await db.table('invoice_payment_links')
-          .where({ invoice_id: invoiceId, status: 'active' }).first('link_id');
+        const link = await listOutstandingInvoicePaymentLinks(conn, tenantId, invoiceId).first('link.link_id');
         if (link) return true;
       } catch (error) {
-        if (!isMissingRelationError(error)) throw error;
+        if (!isMissingRelationError(error, 'invoice_payment_links')) throw error;
       }
     }
     return false;

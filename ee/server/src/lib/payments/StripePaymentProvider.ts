@@ -772,10 +772,13 @@ export class StripePaymentProvider implements PaymentProvider {
       }
 
       const paymentIntent = session.payment_intent as Stripe.PaymentIntent;
+      const intentStatus = this.mapPaymentIntentStatus(paymentIntent.status);
+      // A canceled intent alone doesn't establish that its Checkout session is closed.
+      const status = intentStatus === 'cancelled' && session.status !== 'expired' ? 'pending' : intentStatus;
 
       return {
         paymentId: paymentIntent.id,
-        status: this.mapPaymentIntentStatus(paymentIntent.status),
+        status,
         amount: paymentIntent.amount,
         currency: paymentIntent.currency.toUpperCase(),
         createdAt: new Date(paymentIntent.created * 1000),

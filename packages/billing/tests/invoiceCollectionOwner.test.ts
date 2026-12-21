@@ -204,7 +204,12 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
           const query = {
             where: () => query,
             whereIn: () => query,
+            whereRaw: () => query,
+            select: () => query,
             first: async () => {
+              if (name === 'invoice_payment_links as link' && failOn === 'invoice_payments') {
+                throw Object.assign(new Error('relation "invoice_payments" does not exist'), { code: '42P01' });
+              }
               if (failOn === name) throw new Error(`relation "${name}" does not exist`);
               return rows[name];
             },
@@ -255,6 +260,12 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
       stubDb({ invoices: { billing_profile_id: 'bp1', client_id: 'c1' } }, 'billing_profile_autopay');
       const r = await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' });
       expect(r).toEqual({ owner: 'algapay', reason: 'delegated' });
+    });
+
+    it('fails closed when the Checkout query cannot read posted payments', async () => {
+      stubDb({}, 'invoice_payments');
+      expect(await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' }))
+        .toMatchObject({ owner: 'none', reason: 'provider-error' });
     });
 
     it('startInvoiceAutopay still reaches the EE scheduler for delegation + mandate', async () => {
