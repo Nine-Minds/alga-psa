@@ -988,6 +988,7 @@ export const getRecurringServicePeriodManagementView = withAuth(async (
       user as any,
       RECURRING_SERVICE_PERIOD_PERMISSION_RESOURCE,
       'manage_future',
+      trx,
     );
 
     return {
