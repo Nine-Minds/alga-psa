@@ -10,6 +10,7 @@ export default defineConfig({
     'lib/email/sanitizeEmailHtml': 'lib/email/sanitizeEmailHtml.ts',
     'workflow/streams/domainEventBuilders/quoteEventBuilders': 'workflow/streams/domainEventBuilders/quoteEventBuilders.ts',
     'lib/quotes/quoteLifecycleEvents': 'lib/quotes/quoteLifecycleEvents.ts',
+    'lib/quotes/quoteLineImages': 'lib/quotes/quoteLineImages.ts',
     'lib/ticketQuery/ticketQuerySchema': 'lib/ticketQuery/ticketQuerySchema.ts',
     'lib/ticketQuery/ticketSlaSql': 'lib/ticketQuery/ticketSlaSql.ts',
     'lib/ticketCommentAttachments': 'lib/ticketCommentAttachments.ts',

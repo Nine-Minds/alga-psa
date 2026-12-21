@@ -262,7 +262,8 @@
       "resent": "Offerte opnieuw verzonden.",
       "sent": "Offerte verzonden naar de klant.",
       "submittedForApproval": "Offerte ingediend voor interne goedkeuring.",
-      "markedAccepted": "Offerte gemarkeerd als geaccepteerd."
+      "markedAccepted": "Offerte gemarkeerd als geaccepteerd.",
+      "imagesLeftOut": "De offerte is verzonden zonder afbeelding voor: {{lines}}"
     },
     "readOnlyNotice": "Deze offerte is alleen-lezen. Als u wijzigingen wilt aanbrengen, maakt u een nieuwe revisie.",
     "validation": {
@@ -607,6 +608,11 @@
       "needMoreLocations": "Deze klant heeft maar één actieve locatie. Voeg in klantinstellingen een tweede locatie toe voor offertes met meerdere locaties.",
       "allLocationsInUse": "Elke actieve locatie van deze klant heeft al een groep op deze offerte.",
       "emptyGroup": "Nog geen items voor deze locatie."
+    },
+    "image": {
+      "afterSave": "De huidige productafbeelding wordt na het opslaan gebruikt.",
+      "none": "Geen afbeelding",
+      "useProduct": "Huidige productafbeelding gebruiken"
     }
   },
   "quoteRecipients": {

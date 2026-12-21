@@ -1056,6 +1056,12 @@
       "message": "Tem certeza de que deseja cancelar? Todas as alterações não salvas serão perdidas.",
       "confirm": "Descartar alterações",
       "cancel": "Continuar editando"
+    },
+    "productImage": {
+      "current": "Imagem do produto",
+      "deleteMessage": "Tem certeza de que deseja excluir \"{{name}}\"? Esta ação não pode ser desfeita. As cotações que já usam esta imagem continuarão a mostrá-la.",
+      "use": "Usar como imagem do produto",
+      "setFailed": "Falha ao definir a imagem do produto"
     }
   },
   "surveys": {

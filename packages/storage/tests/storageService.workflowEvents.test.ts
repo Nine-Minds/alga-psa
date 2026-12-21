@@ -1,7 +1,14 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
+const lockedRow = vi.hoisted(() => ({ current: { metadata: null } as { metadata: Record<string, unknown> | null } | undefined }));
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(),
+  withTransaction: vi.fn(async (conn: unknown, run: (trx: unknown) => Promise<unknown>) => run(conn)),
+  tenantDb: () => {
+    const query = { table: () => query, where: () => query, forUpdate: () => query, first: async () => lockedRow.current };
+    return query;
+  },
 }));
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
@@ -34,10 +41,6 @@ vi.mock('../src/models/storage', () => ({
     findById: vi.fn(),
     softDelete: vi.fn(),
   },
-}));
-
-vi.mock('@alga-psa/validation', () => ({
-  isValidUUID: vi.fn(() => true),
 }));
 
 vi.mock('file-type', () => ({
@@ -134,9 +137,8 @@ describe('StorageService.uploadFile workflow events', () => {
     getStorageConfigMock.mockResolvedValue({ defaultProvider: 'local' } as any);
     getProviderConfigMock.mockResolvedValue({ type: 'local' } as any);
 
-    createProviderMock.mockResolvedValue({
-      delete: vi.fn(async () => {}),
-    } as any);
+    const providerDeleteMock = vi.fn(async () => {});
+    createProviderMock.mockResolvedValue({ delete: providerDeleteMock } as any);
 
     createTenantKnexMock.mockResolvedValue({ knex: {}, tenant: 'tenant-1' } as any);
 
@@ -173,5 +175,16 @@ describe('StorageService.uploadFile workflow events', () => {
         ctx: expect.objectContaining({ tenantId: 'tenant-1' }),
       })
     );
+
+    // Marked by a quote line: nothing is removed, whatever else the file is.
+    providerDeleteMock.mockClear();
+    fileSoftDeleteMock.mockClear();
+    publishWorkflowEventMock.mockClear();
+    fileFindByIdMock.mockResolvedValueOnce({ file_id: '14f1fbf4-17d6-4bdc-8d4b-0b2a2ff8f26a', metadata: null } as any);
+    lockedRow.current = { metadata: { kept_for_quotes: true } };
+    await StorageService.deleteFile('14f1fbf4-17d6-4bdc-8d4b-0b2a2ff8f26a', 'a836a8b5-3df5-47b1-b49b-9a78f2b1a8a0');
+    expect(providerDeleteMock).not.toHaveBeenCalled();
+    expect(fileSoftDeleteMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
   });
 });

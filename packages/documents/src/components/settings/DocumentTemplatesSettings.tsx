@@ -34,6 +34,7 @@ const ENTITY_TYPE_LABELS: Record<string, string> = {
   contact: 'Contact',
   asset: 'Asset',
   contract: 'Contract',
+  product: 'Product',
 };
 
 const ENTITY_TYPE_COLORS: Record<string, string> = {
@@ -44,6 +45,9 @@ const ENTITY_TYPE_COLORS: Record<string, string> = {
   asset: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300',
   contract: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300',
 };
+
+// Documents on these entities are always internal, so their folders have no portal switch.
+const INTERNAL_ONLY_ENTITY_TYPES = new Set(['product']);
 
 interface FolderItem {
   folderPath: string;
@@ -340,15 +344,17 @@ export default function DocumentTemplatesSettings() {
                           >
                             <FolderTree className="w-4 h-4 text-gray-400 flex-shrink-0" />
                             <span className="text-sm flex-1 font-mono">{folder.folderPath}</span>
-                            <button
-                              onClick={() => handleToggleVisibility(section.entityType, folder.folderPath)}
-                              className={`p-1 rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))] ${
-                                folder.isClientVisible ? 'text-green-600' : 'text-gray-400'
-                              }`}
-                              title={folder.isClientVisible ? 'Visible in client portal' : 'Hidden from client portal'}
-                            >
-                              {folder.isClientVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                            </button>
+                            {!INTERNAL_ONLY_ENTITY_TYPES.has(section.entityType) && (
+                              <button
+                                onClick={() => handleToggleVisibility(section.entityType, folder.folderPath)}
+                                className={`p-1 rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))] ${
+                                  folder.isClientVisible ? 'text-green-600' : 'text-gray-400'
+                                }`}
+                                title={folder.isClientVisible ? 'Visible in client portal' : 'Hidden from client portal'}
+                              >
+                                {folder.isClientVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                              </button>
+                            )}
                             <button
                               onClick={() => handleRemoveFolder(section.entityType, folder.folderPath)}
                               className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 text-gray-400 hover:text-red-500"
