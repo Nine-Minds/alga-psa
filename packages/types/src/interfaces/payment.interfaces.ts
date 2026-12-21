@@ -416,7 +416,7 @@ export interface IPaymentWebhookEvent extends TenantEntity {
   invoice_id?: string;
   processed: boolean;
   processing_status: 'pending' | 'processing' | 'completed' | 'failed';
-  processing_error?: string;
+  processing_error?: string | null;
   processed_at?: ISO8601String;
   created_at: ISO8601String;
 }
