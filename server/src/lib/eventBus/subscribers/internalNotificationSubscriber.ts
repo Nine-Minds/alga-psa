@@ -20,6 +20,8 @@ import { formatDate as formatAppointmentDate, formatTime as formatAppointmentTim
 import type { Knex } from 'knex';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { resolveNotificationLinks } from '../../utils/notificationLinkResolver';
+import { deliverUserMentionEmail, lazyMentionRecipients } from '../../notifications/mentionEmailDelivery';
+import { extractMentionUserIds, resolveEveryoneMention } from '../../notifications/mentionRecipients';
 import {
   INBOUND_OUTBOX_EVENT_TYPES,
   reserveInboundOutboxEventForConsumer,
@@ -66,6 +68,24 @@ const INBOUND_OUTBOX_NOTIFICATION_CONSUMER = 'internal-notification';
 interface InternalNotificationHandlerOptions {
   db?: Knex;
   propagateErrors?: boolean;
+}
+
+/**
+ * Pairs one in-app mention with its email. The in-app result is the caller's to handle, exactly
+ * as without the email; the email is best-effort and its failure is only logged.
+ */
+async function notifyMention(
+  notification: Promise<unknown>,
+  sendEmail: () => Promise<unknown>,
+  context: { tenantId: string; userId: string; entityType: string; entityId: string },
+): Promise<void> {
+  const [inApp] = await Promise.allSettled([
+    notification,
+    sendEmail().catch(error => {
+      logger.error('[InternalNotificationSubscriber] Mention email failed', { ...context, error });
+    }),
+  ]);
+  if (inApp.status === 'rejected') throw inApp.reason;
 }
 
 function tenantScopedTable(db: Knex, table: string, tenant: string): Knex.QueryBuilder {
@@ -1643,95 +1663,6 @@ function stripHtml(html: string): string {
 }
 
 /**
- * Extract user IDs from BlockNote mention inline content
- * Searches through BlockNote blocks for mention inline content
- * Returns array of user IDs (including special '@everyone' string)
- */
-function extractMentionUserIds(content: any): string[] {
-  if (!content) return [];
-
-  const userIds: string[] = [];
-
-  try {
-    // Parse content if it's a string
-    const parsed = typeof content === 'string' ? JSON.parse(content) : content;
-
-    // Handle ProseMirror doc wrapper: { type: 'doc', content: [...] }
-    const blocks = parsed?.type === 'doc' && Array.isArray(parsed.content)
-      ? parsed.content
-      : Array.isArray(parsed) ? parsed : [];
-
-    // Recursively traverse blocks to find mention inline content
-    function traverseBlocks(blockList: any[]): void {
-      for (const block of blockList) {
-        if (!block || typeof block !== 'object') continue;
-
-        // Check inline content array (BlockNote format)
-        if (block.content && Array.isArray(block.content)) {
-          for (const inlineContent of block.content) {
-            if (inlineContent?.type === 'mention') {
-              // BlockNote format: props.userId
-              const userId = inlineContent.props?.userId
-                // ProseMirror format: attrs.userId or attrs.id
-                || inlineContent.attrs?.userId
-                || inlineContent.attrs?.id;
-              if (userId) {
-                userIds.push(userId);
-              }
-            }
-          }
-        }
-
-        // Check ProseMirror node-level mentions (mention as a node, not inline content)
-        if (block.type === 'mention') {
-          const userId = block.props?.userId || block.attrs?.userId || block.attrs?.id;
-          if (userId) {
-            userIds.push(userId);
-          }
-        }
-
-        // Recurse into children (BlockNote nested blocks)
-        if (block.children && Array.isArray(block.children)) {
-          traverseBlocks(block.children);
-        }
-      }
-    }
-
-    traverseBlocks(blocks);
-  } catch (error) {
-    console.error('[extractMentionUserIds] Error parsing content:', error);
-  }
-
-  // Remove duplicates
-  return Array.from(new Set(userIds));
-}
-
-/**
- * Resolve @everyone to all internal users in the tenant
- * Also handles regular user IDs
- */
-async function resolveEveryoneMention(
-  db: Knex,
-  tenantId: string,
-  mentionedUserIds: string[]
-): Promise<string[]> {
-  const hasEveryone = mentionedUserIds.includes('@everyone');
-  const regularIds = mentionedUserIds.filter(id => id !== '@everyone');
-
-  if (hasEveryone) {
-    // Single query to get all active internal users in the tenant
-    const internalUsers = await tenantScopedTable(db, 'users', tenantId)
-      .select('user_id')
-      .where({ user_type: 'internal', is_inactive: false });
-
-    const allIds = [...regularIds, ...internalUsers.map(u => u.user_id)];
-    return Array.from(new Set(allIds));
-  }
-
-  return Array.from(new Set(regularIds));
-}
-
-/**
  * Parse comment text for @mentions (legacy fallback)
  * Supports both @username and @[Display Name] formats
  */
@@ -1874,9 +1805,10 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
           taskCommentId
         });
 
+        const mentionRecipients = lazyMentionRecipients(db, tenantId, mentionedUsers.map(user => user.user_id));
         await Promise.all(mentionedUsers.map(mentionedUser => {
           notifiedUserIds.add(mentionedUser.user_id);
-          return createNotificationFromTemplateInternal(db, {
+          return notifyMention(createNotificationFromTemplateInternal(db, {
             tenant: tenantId,
             user_id: mentionedUser.user_id,
             template_name: 'user-mentioned',
@@ -1901,7 +1833,16 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
               contextType: 'task',
               contextId: taskId
             }
-          });
+          }), async () => deliverUserMentionEmail(db, tenantId, mentionedUser.user_id, {
+            authorName,
+            entityType: 'task comment',
+            entityName: task.task_name,
+            contextName: task.project_name,
+            commentContent,
+            url: internalUrl,
+            mailClass: 'project',
+            entityId: task.task_id,
+          }, await mentionRecipients()), { tenantId, userId: mentionedUser.user_id, entityType: 'task_comment', entityId: taskId });
         }));
 
         logger.info('[InternalNotificationSubscriber] Created mention notifications for task comment', {
@@ -2079,8 +2020,9 @@ async function handleTaskCommentUpdated(event: TaskCommentUpdatedEvent): Promise
             taskCommentId
           });
 
+          const mentionRecipients = lazyMentionRecipients(db, tenantId, newlyMentionedUsers.map(user => user.user_id));
           await Promise.all(newlyMentionedUsers.map(mentionedUser =>
-            createNotificationFromTemplateInternal(db, {
+            notifyMention(createNotificationFromTemplateInternal(db, {
               tenant: tenantId,
               user_id: mentionedUser.user_id,
               template_name: 'user-mentioned',
@@ -2105,7 +2047,16 @@ async function handleTaskCommentUpdated(event: TaskCommentUpdatedEvent): Promise
                 contextType: 'task',
                 contextId: taskId
               }
-            })
+            }), async () => deliverUserMentionEmail(db, tenantId, mentionedUser.user_id, {
+              authorName,
+              entityType: 'task comment',
+              entityName: task.task_name,
+              contextName: task.project_name,
+              commentContent: newCommentContent,
+              url: internalUrl,
+              mailClass: 'project',
+              entityId: task.task_id,
+            }, await mentionRecipients()), { tenantId, userId: mentionedUser.user_id, entityType: 'task_comment', entityId: taskId })
           ));
 
           logger.info('[InternalNotificationSubscriber] Created mention notifications for updated task comment', {
@@ -2780,7 +2731,7 @@ async function handleTicketCommentUpdated(event: TicketCommentUpdatedEvent, opts
 
     // Get ticket details including contact
     const ticket = await tenantScopedTable(db, 'tickets', tenantId)
-      .select('ticket_id', 'ticket_number', 'title', 'assigned_to', 'contact_name_id', 'tenant')
+      .select('ticket_id', 'ticket_number', 'title', 'assigned_to', 'contact_name_id', 'board_id', 'tenant')
       .where('ticket_id', ticketId)
       .first();
 
@@ -2849,8 +2800,9 @@ async function handleTicketCommentUpdated(event: TicketCommentUpdatedEvent, opts
             commentId: newComment?.id
           });
 
+          const mentionRecipients = lazyMentionRecipients(db, tenantId, newlyMentionedUsers.map(user => user.user_id), ticketId);
           await Promise.all(newlyMentionedUsers.map(mentionedUser =>
-            createNotificationFromTemplateInternal(db, {
+            notifyMention(createNotificationFromTemplateInternal(db, {
               tenant: tenantId,
               user_id: mentionedUser.user_id,
               template_name: 'user-mentioned-in-comment',
@@ -2875,7 +2827,18 @@ async function handleTicketCommentUpdated(event: TicketCommentUpdatedEvent, opts
                 contextType: 'ticket',
                 contextId: ticketId
               }
-            })
+            }), async () => deliverUserMentionEmail(db, tenantId, mentionedUser.user_id, {
+              authorName,
+              entityType: 'ticket',
+              entityName: `#${ticket.ticket_number || 'New Ticket'}`,
+              contextName: ticket.title,
+              commentContent: newComment?.content,
+              url: internalUrl,
+              mailClass: 'ticket',
+              entityId: ticket.ticket_id,
+              boardId: ticket.board_id,
+              ticketAudience: { ticketId, audience: commentAudience },
+            }, await mentionRecipients()), { tenantId, userId: mentionedUser.user_id, entityType: 'ticket', entityId: ticketId })
           ));
 
           logger.info('[InternalNotificationSubscriber] Created mention notifications for updated ticket comment', {
@@ -2983,8 +2946,9 @@ async function handleUserMentionedInDocument(event: UserMentionedInDocumentEvent
     });
 
     // Create notifications for all mentioned users
+    const mentionRecipients = lazyMentionRecipients(db, tenantId, mentionedUsers.map(user => user.user_id));
     const notificationPromises = mentionedUsers.map(mentionedUser =>
-      createNotificationFromTemplateInternal(db, {
+      notifyMention(createNotificationFromTemplateInternal(db, {
         tenant: tenantId,
         user_id: mentionedUser.user_id,
         template_name: 'user-mentioned-in-document',
@@ -3001,7 +2965,14 @@ async function handleUserMentionedInDocument(event: UserMentionedInDocumentEvent
           authorName: authorName,
           authorId: userId
         }
-      })
+      }), async () => deliverUserMentionEmail(db, tenantId, mentionedUser.user_id, {
+        authorName,
+        entityType: 'document',
+        entityName: document.document_name || 'Untitled Document',
+        url: internalUrl,
+        mailClass: 'general',
+        entityId: document.document_id,
+      }, await mentionRecipients()), { tenantId, userId: mentionedUser.user_id, entityType: 'document', entityId: document.document_id })
     );
 
     await Promise.all(notificationPromises);

@@ -96,6 +96,11 @@ import {
   ticketEmailRecipientVariables,
 } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
 import { optionalEmailData } from '../../notifications/optionalEmailData';
+import { deliverUserMentionEmail, prefetchMentionRecipients, renderMentionComment } from '../../notifications/mentionEmailDelivery';
+import { extractMentionUserIds, resolveEveryoneMention } from '../../notifications/mentionRecipients';
+import { readTicketNotificationActor, resolveTicketNotificationActorName } from '../../notifications/ticketNotificationContext';
+import { resolveNotificationLinks } from '../../utils/notificationLinkResolver';
+import { usableDisplayName } from '@alga-psa/shared/lib/ticketRequesterDisplay';
 import type { CommentEmailRecipient, CommentEmailRecipients } from '@alga-psa/types';
 import type { EmailAddress, EmailAttachment } from '../../../types/email.types';
 import {
@@ -3155,7 +3160,8 @@ async function handleTicketAssigned(event: TicketAssignedEvent): Promise<void> {
   await sendTicketAssignedNotifications(event.id, payload);
 }
 
-async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise<void> {
+/** Returns the addresses this comment's standard email reached; nothing when it sent none by design. */
+async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise<Set<string> | undefined> {
   const { payload } = event;
   const { tenantId } = payload;
   const suppression = resolveTicketNotificationSuppression(payload);
@@ -3424,6 +3430,8 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       : {};
 
     const sentEmails = new Set<string>();
+    // Unlike `sentEmails`, only addresses a message really went out to (or was queued for).
+    const reachedEmails = new Set<string>();
     const sendIfUnique = async (
       params: TicketNotificationParams,
       subtypeName: string,
@@ -3444,7 +3452,9 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       // The returned flag reports whether a message really went out: a
       // notification gate can skip the send silently, and the Cc/Bcc fallback
       // must not treat that as "the requester was reached".
-      return sendNotificationIfEnabled({ ...params, audienceContent: commentEmailAudience, mailClass: 'ticket', boardId: params.boardId ?? ticket.board_id }, subtypeName, recipientUserId ?? undefined);
+      const sent = await sendNotificationIfEnabled({ ...params, audienceContent: commentEmailAudience, mailClass: 'ticket', boardId: params.boardId ?? ticket.board_id }, subtypeName, recipientUserId ?? undefined);
+      if (sent) reachedEmails.add(key);
+      return sent;
     };
 
     // Only notify external contacts (primaryEmail) if the comment is public and from an internal agent.
@@ -3485,6 +3495,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     const markOneOffRecipientsSent = () => {
       for (const entry of [...oneOffCc, ...oneOffBcc]) {
         sentEmails.add(normalizeRecipientEmail(entry.email));
+        reachedEmails.add(normalizeRecipientEmail(entry.email));
       }
     };
 
@@ -3608,7 +3619,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           ...commentThreadHeaderParams,
         }, 'Ticket Comment Added', recipient.kind === 'customer_user' ? recipient.principalId : undefined);
       }
-      return;
+      return reachedEmails;
     }
 
     // Send to primary email if available - external user, no userId
@@ -4106,6 +4117,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       }
     }
 
+    return reachedEmails;
   } catch (error) {
     logger.error('Error handling ticket comment added event:', {
       error,
@@ -4113,6 +4125,81 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       ticketId: payload.ticketId
     });
     throw error;
+  }
+}
+
+const MENTION_EMAIL_CONCURRENCY = 5;
+
+/**
+ * Emails the internal users @-mentioned in a new ticket comment, except those its standard email
+ * already reached. Best-effort: a failure is logged and never reaches the event handler, because
+ * a rethrow would redeliver the event and repeat the standard comment emails.
+ */
+async function sendTicketCommentMentionEmails(
+  event: TicketCommentAddedEvent,
+  reachedEmails: ReadonlySet<string>,
+): Promise<void> {
+  const { payload } = event;
+  const { tenantId, ticketId, comment } = payload;
+  try {
+    if (!shouldSendTicketCommentNotification(resolveTicketNotificationSuppression(payload), 'internal')) return;
+    const mentionIds = extractMentionUserIds(comment?.content);
+    if (mentionIds.length === 0) return;
+
+    const db = await getConnection(tenantId);
+    const scopedDb = tenantDb(db, tenantId);
+    const actor = readTicketNotificationActor(payload, tenantId, payload.userId);
+    const userIds = (await resolveEveryoneMention(db, tenantId, mentionIds)).filter((id) => id !== actor.userId);
+    if (userIds.length === 0) return;
+
+    const ticket = await scopedDb.table('tickets')
+      .select('ticket_id', 'ticket_number', 'title', 'board_id')
+      .where({ ticket_id: ticketId })
+      .first();
+    if (!ticket) {
+      logger.warn('[TicketEmailSubscriber] Skipping mention emails; ticket not found', { eventId: event.id, tenantId, ticketId });
+      return;
+    }
+
+    const batch = await prefetchMentionRecipients(db, tenantId, userIds, ticketId);
+    const recipients = userIds.filter((userId) => {
+      const target = batch.forUser(userId);
+      return target && !reachedEmails.has(normalizeRecipientEmail(target.email));
+    });
+    if (recipients.length === 0) return;
+
+    const authorName = await resolveTicketNotificationActorName(tenantId, actor, async () => {
+      const author = actor.userId
+        ? await scopedDb.table('users').select('first_name', 'last_name').where({ user_id: actor.userId }).first()
+        : null;
+      const displayName = author ? `${author.first_name ?? ''} ${author.last_name ?? ''}`.trim() : '';
+      return displayName || usableDisplayName(comment?.author) || (actor.userId ? 'Someone' : 'System');
+    });
+    const { internalUrl } = await resolveNotificationLinks(db, tenantId, {
+      type: 'ticket',
+      ticketId,
+      ticketNumber: ticket.ticket_number,
+      commentId: comment?.id,
+    });
+    const audience = lazyAudience(() => readTicketCommentAudience(db, tenantId, comment?.id));
+    const renderedComment = await renderMentionComment(db, tenantId, comment?.content, ticketId);
+
+    for (let offset = 0; offset < recipients.length; offset += MENTION_EMAIL_CONCURRENCY) {
+      await Promise.allSettled(recipients.slice(offset, offset + MENTION_EMAIL_CONCURRENCY).map((userId) =>
+        deliverUserMentionEmail(db, tenantId, userId, {
+          authorName,
+          entityType: 'ticket',
+          entityName: `#${ticket.ticket_number || 'New Ticket'}`,
+          contextName: ticket.title,
+          url: internalUrl,
+          mailClass: 'ticket',
+          entityId: ticket.ticket_id,
+          boardId: ticket.board_id,
+          ticketAudience: { ticketId, audience },
+        }, batch, renderedComment)));
+    }
+  } catch (error) {
+    logger.error('[TicketEmailSubscriber] Mention emails failed', { eventId: event.id, tenantId, ticketId, error });
   }
 }
 
@@ -4904,9 +4991,12 @@ async function dispatchTicketEmailHandlers(validatedEvent: any): Promise<void> {
     case 'TICKET_ASSIGNED':
       await handleTicketAssigned(validatedEvent as TicketAssignedEvent);
       break;
-    case 'TICKET_COMMENT_ADDED':
-      await handleTicketCommentAdded(validatedEvent as TicketCommentAddedEvent);
+    case 'TICKET_COMMENT_ADDED': {
+      const event = validatedEvent as TicketCommentAddedEvent;
+      const reachedEmails = await handleTicketCommentAdded(event);
+      if (reachedEmails) await sendTicketCommentMentionEmails(event, reachedEmails);
       break;
+    }
     default:
       logger.warn('[TicketEmailSubscriber] Unhandled ticket event type:', {
         eventType: validatedEvent.eventType,
@@ -4932,6 +5022,7 @@ export const ticketEmailSubscriberTestHarness = {
   handleTicketUpdated,
   handleTicketAssigned,
   handleTicketCommentAdded,
+  sendTicketCommentMentionEmails,
   handleTicketClosed,
   handleTicketEvent,
   formatAccumulatedChanges,
