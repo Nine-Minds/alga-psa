@@ -40,10 +40,13 @@ import {
   createKnexAlgaPaySyncStore,
   deriveAlgaPayCustomerRef,
   deriveAlgaPayInvoiceExternalRef,
+  recoverAlgaPayInvoiceCredit,
+  registerAlgaPayConfirmationHandlers,
   registerAlgaPayPublishHandlers,
   type AlgaPaySecretStore,
   type AlgaPayServerConfig,
 } from '@alga-psa/billing/services/algapay';
+import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
 import { getInvoicePaymentLinkAction } from '@alga-psa/billing/actions/invoicePaymentLinkActions';
@@ -259,11 +262,13 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     const registry = registerAlgaPayPublishHandlers(createAlgaPaySyncHandlerRegistry(), {
       resolvePdfTransfer: options?.resolvePdfTransfer,
     });
+    registerAlgaPayConfirmationHandlers(registry);
     return new AlgaPaySyncEngine({
       store: syncStore,
       secrets: secrets.store,
       config: CONFIG,
       registry,
+      recoverInvoiceCredit: (tenant, now) => recoverAlgaPayInvoiceCredit(db, tenant, now),
       clock: () => host.clock.now(),
       rng: () => 0.5,
       clientFactory: makeClientFactory(),
@@ -290,6 +295,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         ach_debit?: boolean;
         card?: boolean;
         pdf_transfer?: boolean;
+        autopay?: boolean;
       };
     } = {},
   ): Promise<{ connectionId: string; remoteConnectionId: string }> {
@@ -384,6 +390,278 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     }
   });
 
+  async function seedCreditInvoice(tenant: string, options: {
+    credit?: number;
+    creditApplied?: number;
+    netPaid?: number;
+    profile?: boolean;
+  } = {}) {
+    const { invoiceId, clientId } = await seedDraftInvoice(tenant, {
+      totalAmount: 50_000,
+      creditApplied: options.creditApplied,
+    });
+    const profileId = options.profile ? await seedBillingProfile(tenant, clientId) : null;
+    if (profileId) {
+      await db('invoices').where({ tenant, invoice_id: invoiceId })
+        .update({ billing_profile_id: profileId });
+    }
+    await db('invoice_charges').insert({
+      tenant, invoice_id: invoiceId, description: 'Managed services', quantity: 1,
+      unit_price: 50_000, total_price: 50_000, net_amount: 50_000, tax_rate: 0, is_manual: true,
+    });
+    for (const amount of options.netPaid ? [options.netPaid + 1_000, -1_000] : []) {
+      await db('invoice_payments').insert({
+        tenant, payment_id: randomUUID(), invoice_id: invoiceId, amount,
+        payment_date: host.clock.now(), payment_method: 'manual',
+      });
+    }
+    const credit = options.credit ?? 5_000;
+    const creditId = randomUUID();
+    if (credit > 0) {
+      const transactionId = randomUUID();
+      await db('transactions').insert({
+        tenant, transaction_id: transactionId, client_id: clientId,
+        billing_profile_id: profileId, amount: credit, type: 'credit_issuance',
+        status: 'completed', description: 'Synthetic account credit', currency_code: 'USD',
+      });
+      await db('credit_tracking').insert({
+        tenant, credit_id: creditId, client_id: clientId, billing_profile_id: profileId,
+        transaction_id: transactionId, amount: credit, remaining_amount: credit,
+        currency_code: 'USD', is_expired: false,
+      });
+    }
+    return { invoiceId, clientId, creditId, profileId };
+  }
+
+  async function seedAutopayAuthorization(
+    tenant: string, connectionId: string, clientId: string, billingProfileId: string,
+  ) {
+    await db('algapay_billing_profile_authorizations').insert({
+      tenant,
+      connection_id: connectionId,
+      billing_profile_id: billingProfileId,
+      client_id: clientId,
+      customer_reference: deriveAlgaPayCustomerRef(CONFIG, tenant, { billingProfileId, clientId }),
+      authorization_reference: 'auth_t022',
+      consent_status: 'active',
+      method: 'card',
+      currency_code: 'USD',
+      max_amount_minor: 50_000,
+      schedule_timing: 'finalization',
+      advance_notice_days: 0,
+    });
+  }
+
+  async function readRequests(connectionId: string) {
+    return (await stateView<Array<PaymentRequest & { connection_id: string }>>('payment-requests'))
+      .filter((request) => request.connection_id === connectionId);
+  }
+
+  it('T022 holds checkout and confirmation through DB failures, then publishes $450 exactly once', async () => {
+    const tenant = await createTenant(db, 'T022 recovery');
+    authContext.tenant = tenant;
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+      enabledCapabilities: { card: true, autopay: true },
+    });
+    const { invoiceId, clientId, creditId, profileId } = await seedCreditInvoice(tenant, { profile: true });
+    const engine = makeEngine();
+    await seedAutopayAuthorization(tenant, connectionId, clientId, profileId!);
+
+    // Commit the real finalization with the fast path unavailable. This is the
+    // persisted state left by a process interruption immediately after commit.
+    await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+    const invoice = () => db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+    const command = () => db('algapay_command_outbox').where({
+      tenant, operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
+    }).first();
+    const delegation = () => db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId }).first();
+    const allocations = () => db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+    const tracking = () => db('credit_tracking').where({ tenant, credit_id: creditId }).first();
+
+    async function expectHeld() {
+      expect(await command()).toMatchObject({ status: 'held_for_credit', attempt_count: 0 });
+      expect((await command()).payload).not.toHaveProperty('amount');
+      expect(await delegation()).toMatchObject({ pending_amount_minor: null, hosted_url: null });
+      expect(Number((await invoice()).credit_applied)).toBe(0);
+      expect(Number((await tracking()).remaining_amount)).toBe(5_000);
+      expect(await allocations()).toHaveLength(0);
+      expect(await engine.dispatchOutbox(tenant, connectionId)).toMatchObject({ claimed: 0 });
+      await engine.pollEvents(tenant, connectionId);
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+      expect(await db('algapay_command_outbox').where({ tenant }).where('operation', 'like', 'confirmation.%'))
+        .toHaveLength(0);
+      expect(await getInvoicePaymentLinkAction(invoiceId)).toMatchObject({ reason: 'algapay-provisioning-pending' });
+      const email = await getInvoiceEmailLinkContext(tenant, await invoice(), { knex: db });
+      expect(email.paymentLinkPending).toBe(true);
+      expect(email.paymentUrl).toBeUndefined();
+    }
+
+    await expectHeld();
+    expect(await resolveInvoiceCollectionOwner({
+      tenantId: tenant, invoiceId, purpose: 'autopay', knex: db,
+    })).toMatchObject({ owner: 'algapay' });
+    await expect(control('algapay/actions/request-confirmation', {
+      connectionId: remoteConnectionId, requestId: 'unpublished_t022',
+    })).rejects.toThrow(/not found/i);
+
+    // Fail the real policy and credit SELECTs independently in this isolated DB.
+    for (const table of ['client_billing_settings', 'credit_tracking']) {
+      await db.schema.renameTable(table, `${table}_t022_unavailable`);
+      try {
+        await recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now());
+        expect(await command()).toMatchObject({ last_error_code: 'automatic_credit_resolution_failed' });
+      } finally {
+        await db.schema.renameTable(`${table}_t022_unavailable`, table);
+      }
+      await expectHeld();
+      host.clock.advance(60_001);
+    }
+
+    // Interrupt after the debit from the available credit row, and again after
+    // the ledger allocation has been written at the publish-release boundary.
+    for (const [table, predicate] of [
+      ['credit_tracking', 'NEW.remaining_amount < OLD.remaining_amount'],
+      ['algapay_command_outbox', "OLD.status = 'held_for_credit' AND NEW.status = 'pending'"],
+    ]) {
+      await db.raw(`
+        CREATE FUNCTION fail_t022_credit_resolution() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'T022 interrupted credit resolution'; END; $$;
+      `);
+      await db.raw(`
+        CREATE TRIGGER fail_t022 AFTER UPDATE ON ${table}
+        FOR EACH ROW WHEN (${predicate}) EXECUTE FUNCTION fail_t022_credit_resolution();
+      `);
+      try {
+        await recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now());
+        expect(await command()).toMatchObject({ last_error_code: 'automatic_credit_resolution_failed' });
+        await expectHeld();
+      } finally {
+        await db.raw('DROP TRIGGER fail_t022 ON ??', [table]);
+        await db.raw('DROP FUNCTION fail_t022_credit_resolution()');
+      }
+      host.clock.advance(60_001);
+    }
+
+    await Promise.all([
+      recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now()),
+      recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now()),
+    ]);
+    expect(Number((await invoice()).credit_applied)).toBe(5_000);
+    expect(Number((await tracking()).remaining_amount)).toBe(0);
+    const committedAllocations = await allocations();
+    expect(committedAllocations.map((row) => Number(row.amount))).toEqual([5_000]);
+    expect(Number((await delegation()).pending_amount_minor)).toBe(45_000);
+    expect(await command()).toMatchObject({
+      status: 'pending', payload: { amount: 45_000, collection_mode: 'automatic' },
+    });
+    expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+
+    // A fresh worker starts after local commit and resumes from the net command.
+    const restarted = makeEngine();
+    await Promise.all([
+      restarted.runTenantSync(tenant),
+      engine.dispatchOutbox(tenant, connectionId),
+    ]);
+    const requests = await readRequests(remoteConnectionId);
+    expect(requests).toHaveLength(1);
+    const [request] = requests;
+    expect(request.amount_remaining).toBe(45_000);
+    expect(await allocations()).toEqual(committedAllocations);
+    const link = (await delegation()).hosted_url;
+    expect(HostedUrlSchema.parse(link)).toBe(link);
+    expect(await getInvoicePaymentLinkAction(invoiceId)).toEqual({ url: link });
+    expect((await getInvoiceEmailLinkContext(tenant, await invoice(), { knex: db })).paymentUrl).toBe(link);
+
+    await expect(control('algapay/actions/start-guest-checkout', {
+      connectionId: remoteConnectionId, requestId: request.request_id, amount: 50_000,
+    })).rejects.toThrow(/between 1 and 45000/i);
+    const checkout = await control('algapay/actions/start-guest-checkout', {
+      connectionId: remoteConnectionId, requestId: request.request_id,
+    });
+    expect(checkout.attempt.amount).toBe(45_000);
+    await control('algapay/actions/fail-collection-attempt', {
+      connectionId: remoteConnectionId, attemptId: checkout.attempt.attempt_id,
+      failureCode: 'test_checkout_closed',
+    });
+    const { attempt } = await control('algapay/actions/request-confirmation', {
+      connectionId: remoteConnectionId, requestId: request.request_id,
+    });
+    expect(attempt.amount).toBe(45_000);
+    await restarted.pollEvents(tenant, connectionId);
+    expect(await db('algapay_command_outbox').where({ tenant, operation: 'confirmation.approve' }).first())
+      .toBeDefined();
+    expect(Number((await db('algapay_attempt_reservations').where({ tenant }).first()).amount_minor))
+      .toBe(45_000);
+    expect(await restarted.dispatchOutbox(tenant, connectionId)).toMatchObject({ succeeded: 1 });
+    expect(await db('algapay_attempt_reservations').where({ tenant }).first()).toMatchObject({
+      status: 'confirmed',
+    });
+  });
+
+  it.each([
+    { label: 'automatic application disabled', credit: 5_000, available: 5_000, applied: 0, collectible: 50_000 },
+    { label: 'tenant disabled with client override', credit: 5_000, available: 0, applied: 5_000, collectible: 45_000 },
+    { label: 'credit only in another currency', credit: 5_000, available: 5_000, applied: 0, collectible: 50_000 },
+    { label: 'service excluded by policy', credit: 5_000, available: 5_000, applied: 0, collectible: 50_000 },
+    { label: 'credit covers invoice', credit: 50_000, available: 0, applied: 50_000, collectible: 0 },
+    { label: 'recorded payments and credits', credit: 5_000, available: 2_000, applied: 3_000, collectible: 0 },
+    { label: 'skipAutoApply', credit: 5_000, available: 5_000, applied: 0, collectible: 50_000 },
+    { label: 'flag disabled', credit: 5_000, available: 0, applied: 5_000, collectible: 0 },
+  ])('T022 $label', async ({ label, credit, available, applied, collectible }) => {
+    const tenant = await createTenant(db, `T022 ${label}`);
+    authContext.tenant = tenant;
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant);
+    const hasPriorPayments = label === 'recorded payments and credits';
+    const { invoiceId, clientId, creditId, profileId } = await seedCreditInvoice(tenant, {
+      credit,
+      profile: label === 'credit covers invoice',
+      creditApplied: hasPriorPayments ? 2_000 : 0,
+      netPaid: hasPriorPayments ? 45_000 : 0,
+    });
+    if (label === 'automatic application disabled' || label === 'tenant disabled with client override') {
+      await db('default_billing_settings').insert({ tenant, credit_auto_apply_enabled: false });
+    }
+    if (label === 'tenant disabled with client override') {
+      await db('client_billing_settings').insert({
+        tenant, client_id: clientId, credit_auto_apply_enabled: true,
+        zero_dollar_invoice_handling: 'generate', suppress_zero_dollar_invoices: false,
+        has_external_credit: false,
+      });
+    }
+    if (profileId) await seedAutopayAuthorization(tenant, connectionId, clientId, profileId);
+    if (label === 'service excluded by policy') {
+      await db('default_billing_settings').insert({
+        tenant, credit_service_type_restriction_mode: 'restricted',
+        credit_eligible_service_type_ids: JSON.stringify([randomUUID()]),
+      });
+    }
+    if (label === 'credit only in another currency') {
+      await db('credit_tracking').where({ tenant, credit_id: creditId }).update({ currency_code: 'EUR' });
+    }
+    if (label === 'flag disabled') featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+    expect((await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, {
+      skipAutoApply: label === 'skipAutoApply',
+    })).warnings).toEqual([]);
+    expect(Number((await db('credit_tracking').where({ tenant, credit_id: creditId }).first()).remaining_amount))
+      .toBe(available);
+    const rows = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+    expect(rows.map((row) => Number(row.amount))).toEqual(applied > 0 ? [applied] : []);
+    await makeEngine().dispatchOutbox(tenant, connectionId);
+    expect((await readRequests(remoteConnectionId)).map((request) => request.amount_remaining))
+      .toEqual(collectible > 0 ? [collectible] : []);
+    if (profileId) {
+      expect(await db('algapay_billing_profile_authorizations').where({ tenant }).first()).toMatchObject({
+        next_attempt_at: null,
+      });
+      expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+    }
+    if (label === 'flag disabled') {
+      expect(await db('algapay_command_outbox').where({ tenant })).toHaveLength(0);
+      expect(await db('algapay_invoice_delegations').where({ tenant })).toHaveLength(0);
+    }
+  });
+
   it('T002 core: rolls back cleanly on tx failure, records 1 delegation + 1 outbox with 0 remote calls in tx, surfaces pending while lagging, retries lost-response to 1 balance + hosted_url with no public PSA origin, and repairs via snapshot', async () => {
     const tenant = await createTenant(db, `T002 Core ${randomUUID().slice(0, 6)}`);
     authContext.tenant = tenant;
@@ -393,10 +671,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     });
 
     // 1. Transactional rollback: fail at writeInvoiceAudit AFTER delegation + outbox insertion.
-    const rollbackDraft = await seedDraftInvoice(tenant, {
-      totalAmount: 24000,
-      currencyCode: 'EUR',
-    });
+    const rollbackDraft = await seedCreditInvoice(tenant);
 
     await db.raw(`
       CREATE OR REPLACE FUNCTION fail_audit_for_t002_rollback()
@@ -435,6 +710,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await db('algapay_invoice_delegations').where({ tenant, invoice_id: rollbackDraft.invoiceId }),
     ).toHaveLength(0);
     expect(await db('algapay_command_outbox').where({ tenant })).toHaveLength(0);
+    expect(await db('credit_allocations').where({ tenant, invoice_id: rollbackDraft.invoiceId })).toHaveLength(0);
+    expect(Number((await db('credit_tracking').where({ tenant, credit_id: rollbackDraft.creditId }).first())
+      .remaining_amount)).toBe(5_000);
     const reqsAfterRollback = (
       await stateView<Array<PaymentRequest & { connection_id: string }>>('payment-requests')
     ).filter((r) => r.connection_id === remoteConnectionId);

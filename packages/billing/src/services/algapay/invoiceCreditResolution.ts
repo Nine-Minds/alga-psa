@@ -1,0 +1,164 @@
+import type { Knex } from 'knex';
+import { algapayTables, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
+import { resolveCreditDrawdownPolicy } from '@alga-psa/shared/billingClients/billingSettings';
+import { applyCreditToInvoiceInternal } from '../../actions/creditActions';
+import { computeBalanceDue } from '../../lib/balanceDue';
+import { getAvailableCredit } from '../../lib/creditBalance';
+import { normalizeCoordinationState } from './delegationMutationGuard';
+import { PaymentRequestPublishCommandPayloadSchema } from './publishHandlers';
+import { ALGAPAY_DEFAULT_AUTHORITY_HOURS } from './publishPolicy';
+import { createKnexAlgaPaySyncTx } from './syncStore';
+
+type CreditResolutionIntent = {
+  invoiceId: string;
+  connectionId: string;
+  commandId: string;
+};
+
+export async function resolveAlgaPayInvoiceCredit(
+  knex: Knex,
+  tenant: string,
+  intent: CreditResolutionIntent,
+  now = new Date(),
+): Promise<void> {
+  await runWithTenant(tenant, () => withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, tenant);
+    const tables = algapayTables(trx, tenant);
+
+    // Serialize with all invoice mutations before locking the delegation and
+    // held command. The credit engine then locks credit rows in credit_id order.
+    // Manual application takes the same invoice lock before any credit or
+    // delegation lock, so its later delegation lookup cannot race this one.
+    const invoice = await db.table('invoices')
+      .where({ invoice_id: intent.invoiceId }).forUpdate().first();
+    const delegation = await tables.invoiceDelegations()
+      .where({ invoice_id: intent.invoiceId, connection_id: intent.connectionId }).forUpdate().first();
+    if (!invoice || !delegation) return;
+
+    const command = await tables.commandOutbox()
+      .where({
+        connection_id: intent.connectionId,
+        delegation_id: delegation.delegation_id,
+        command_id: intent.commandId,
+        status: 'held_for_credit',
+      })
+      .forUpdate().first();
+    if (!command) return;
+
+    const syncTx = createKnexAlgaPaySyncTx(trx, () => now);
+    const updateCommand = syncTx.updateCommand.bind(syncTx, tenant, intent.connectionId, intent.commandId);
+    const updateDelegation = syncTx.updateDelegationReconciliation.bind(
+      syncTx, tenant, intent.connectionId, delegation.delegation_id,
+    );
+
+    if (!invoice.finalized_at || ['draft', 'cancelled', 'void'].includes(invoice.status)
+        || delegation.state === 'withdrawn') {
+      await updateCommand({ status: 'cancelled', completed_at: now, last_error_code: 'invoice_not_collectible' });
+      return;
+    }
+    if (delegation.state !== 'pending' || delegation.remote_request_id
+        || normalizeCoordinationState(delegation.coordination_state).reconciliation_required) {
+      throw new Error('AlgaPay delegation needs reconciliation before resolving initial credit.');
+    }
+
+    const payment = await db.table('invoice_payments').where({ invoice_id: intent.invoiceId })
+      .sum({ total: 'amount' }).first();
+    const due = computeBalanceDue({
+      totalAmount: Number(invoice.total_amount),
+      creditApplied: Number(invoice.credit_applied ?? 0),
+      totalPaid: Number(payment?.total ?? 0),
+    });
+    const { credit_actor_user_id: actorUserId, ...heldPayload } = command.payload;
+    let appliedAmount = 0;
+    if (due > 0) {
+      const policy = await resolveCreditDrawdownPolicy(trx, tenant, invoice.client_id);
+      if (policy.autoApplyEnabled) {
+        const availableCredit = await getAvailableCredit(
+          trx, tenant, invoice.client_id, invoice.currency_code, invoice.billing_profile_id,
+        );
+        if (availableCredit > 0) {
+          ({ appliedAmount } = await applyCreditToInvoiceInternal(
+            tenant, { user_id: actorUserId } as Parameters<typeof applyCreditToInvoiceInternal>[1],
+            invoice.client_id, intent.invoiceId, Math.min(due, availableCredit),
+            { systemPolicy: true, automaticResolution: { trx, policy } },
+          ));
+        }
+      }
+    }
+
+    const remaining = due - appliedAmount;
+    if (remaining <= 0) {
+      await updateCommand({ status: 'cancelled', completed_at: now, last_error_code: 'balance_cleared_before_publish' });
+      await updateDelegation({ state: 'withdrawn', effective_amount_minor: 0, pending_amount_minor: null });
+      return;
+    }
+
+    const payload = PaymentRequestPublishCommandPayloadSchema.parse({
+      ...heldPayload,
+      amount: remaining,
+      authority_until: new Date(now.getTime() + ALGAPAY_DEFAULT_AUTHORITY_HOURS * 3_600_000).toISOString(),
+    });
+
+    const scheduledFor = payload.scheduled_for;
+    if (payload.billing_profile_id && payload.authorization_reference && scheduledFor) {
+      await tables.billingProfileAuthorizations()
+        .where({
+          connection_id: intent.connectionId,
+          billing_profile_id: payload.billing_profile_id,
+          authorization_reference: payload.authorization_reference,
+          consent_status: 'active',
+        })
+        .where((query) => query.whereNull('next_attempt_at')
+          .orWhere('next_attempt_at', '<', now)
+          .orWhere('next_attempt_at', '>', scheduledFor))
+        .update({ next_attempt_at: new Date(scheduledFor), updated_at: now });
+    }
+
+    await updateDelegation({ pending_amount_minor: remaining });
+    await updateCommand({ status: 'pending', payload, next_attempt_at: now, last_error_code: null });
+  }));
+}
+
+/** Recover accepted local work before the scheduled sync dispatches remote commands. */
+export async function recoverAlgaPayInvoiceCredit(
+  knex: Knex,
+  tenant: string,
+  now = new Date(),
+): Promise<void> {
+  const held = await algapayTables(knex, tenant).commandOutbox()
+    .where({ status: 'held_for_credit' })
+    .where('next_attempt_at', '<=', now)
+    .orderBy('next_attempt_at')
+    .orderBy('command_id')
+    .limit(100)
+    .select('connection_id', 'command_id', 'payload');
+
+  for (const command of held) {
+    try {
+      await resolveAlgaPayInvoiceCredit(knex, tenant, {
+        connectionId: command.connection_id,
+        commandId: command.command_id,
+        invoiceId: String(command.payload.invoice_id),
+      }, now);
+    } catch (error) {
+      // Defer individual failures so a repeatedly failing invoice cannot
+      // starve other held invoices. Never promote or expire a failed hold.
+      await algapayTables(knex, tenant).commandOutbox()
+        .where({
+          connection_id: command.connection_id,
+          command_id: command.command_id,
+          status: 'held_for_credit',
+        })
+        .where('next_attempt_at', '<=', now)
+        .update({
+          next_attempt_at: new Date(now.getTime() + 60_000),
+          last_error_code: 'automatic_credit_resolution_failed',
+          updated_at: now,
+        });
+      logger.warn('AlgaPay invoice credit resolution will retry', {
+        tenant, commandId: command.command_id, error,
+      });
+    }
+  }
+}

@@ -657,7 +657,9 @@ async function cancelUnsentCommandsInTx(
   now: Date,
 ): Promise<void> {
   const unsentIds = commands
-    .filter((c) => operations.has(c.operation) && c.status === 'pending' && c.attempt_count === 0)
+    .filter((c) => operations.has(c.operation)
+      && (c.status === 'pending' || c.status === 'held_for_credit')
+      && c.attempt_count === 0)
     .map((c) => c.command_id);
   if (unsentIds.length === 0) return;
 
@@ -811,7 +813,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     tenantDb(trx, tenant)
       .table<AlgapayCommandOutboxRow>('algapay_command_outbox')
       .where({ connection_id: connectionId, delegation_id: delegationId })
-      .whereIn('status', ['pending', 'in_flight'])
+      .whereIn('status', ['pending', 'in_flight', 'held_for_credit'])
       .orderBy('created_at', 'asc'),
     tenantDb(trx, tenant)
       .table<AlgapayConnectionRow>('algapay_connections')
@@ -835,11 +837,12 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     (c) => c.operation === OPERATION_PAYMENT_REQUEST_PUBLISH,
   );
   const unsentPublish = publishCommands.find(
-    (c) => c.status === 'pending' && c.attempt_count === 0,
+    (c) => (c.status === 'pending' || c.status === 'held_for_credit') && c.attempt_count === 0,
   );
   const sentOrInFlightPublish = publishCommands.some(
     (c) => c.status === 'in_flight' || c.attempt_count > 0,
   );
+  const isHeldForCredit = unsentPublish?.status === 'held_for_credit';
   const isUnsentPrePublish =
     delegation.remote_request_id === null && Boolean(unsentPublish) && !sentOrInFlightPublish;
 
@@ -965,7 +968,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
   };
 
   const updateUnsentPublishAmount = async (nextAmount: number): Promise<void> => {
-    if (!unsentPublish) return;
+    if (!unsentPublish || isHeldForCredit) return;
     const updatedPayload = {
       ...(unsentPublish.payload ?? {}),
       amount: nextAmount,
@@ -1092,7 +1095,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           ...(isUnsentPrePublish && mismatchCode === 'outside_payment_overpayment'
             ? { state: 'withdrawn', effective_amount_minor: 0 }
             : {}),
-          pending_amount_minor: newBalanceDue,
+          pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
           coordination_state: nextCoord,
         },
         now,
@@ -1175,7 +1178,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         delegationId,
         {
-          pending_amount_minor: newBalanceDue,
+          pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
           coordination_state: {
             ...prevCoord,
             pending_local_change_version: nextChangeVersion,
@@ -1565,7 +1568,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         delegationId,
         {
-          pending_amount_minor: newBalanceDue,
+          pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
           coordination_state: {
             ...prevCoord,
             pending_local_change_version: nextChangeVersion,
@@ -1697,7 +1700,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         delegationId,
         {
-          pending_amount_minor: newBalanceDue,
+          pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
           coordination_state: {
             ...prevCoord,
             pending_action: 'reconciliation_required',
@@ -1784,7 +1787,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         delegationId,
         {
-          pending_amount_minor: newBalanceDue,
+          pending_amount_minor: isHeldForCredit ? null : newBalanceDue,
           coordination_state: {
             ...prevCoord,
             pending_local_change_version: nextChangeVersion,
@@ -1990,7 +1993,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           tenant,
           connectionId,
           delegationId,
-          { pending_amount_minor: newBalanceDue },
+          { pending_amount_minor: isHeldForCredit ? null : newBalanceDue },
           now,
         );
         return {

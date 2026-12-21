@@ -131,7 +131,7 @@ import {
 import {
   ALGAPAY_SYNC_JOB,
   algapaySyncHandler,
-  tenantsWithActiveAlgaPayConnections,
+  tenantsWithAlgaPaySyncWork,
 } from '../../../lib/jobs/handlers/algapaySyncHandler';
 import { registerServerMaintenanceJobs } from '../../../lib/jobs/registerServerMaintenanceJobs';
 import { SERVER_MAINTENANCE_JOBS } from '../../../lib/jobs/serverMaintenanceJobNames';
@@ -250,19 +250,23 @@ describe('AlgaPay sync job wiring, CE/EE parity, and dark-mode no-op (S5)', () =
     });
   });
 
-  it('TenantSelector queries algapay_connections for non-disconnected tenants only', async () => {
-    const distinctMock = vi.fn().mockResolvedValue([{ tenant: 't-connected' }]);
-    const whereMock = vi.fn().mockReturnValue({ distinct: distinctMock });
-    const unscopedMock = vi.fn().mockReturnValue({ where: whereMock });
+  it('selects tenants with an active connection or accepted credit resolution', async () => {
+    const connections = vi.fn().mockResolvedValue([{ tenant: 't-connected' }]);
+    const held = vi.fn().mockResolvedValue([
+      { tenant: 't-connected' }, { tenant: 't-disconnected-with-credit' },
+    ]);
+    const whereConnections = vi.fn().mockReturnValue({ distinct: connections });
+    const whereHeld = vi.fn().mockReturnValue({ distinct: held });
+    const unscoped = vi.fn()
+      .mockReturnValueOnce({ where: whereConnections })
+      .mockReturnValueOnce({ where: whereHeld });
 
-    const rows = await tenantsWithActiveAlgaPayConnections({ unscoped: unscopedMock } as any);
-    expect(unscopedMock).toHaveBeenCalledWith(
-      'algapay_connections',
-      expect.stringContaining('algapay_connections'.includes('algapay') ? 'AlgaPay' : ''),
-    );
-    expect(whereMock).toHaveBeenCalledWith('status', '!=', 'disconnected');
-    expect(distinctMock).toHaveBeenCalledWith('tenant');
-    expect(rows).toEqual([{ tenant: 't-connected' }]);
+    const rows = await tenantsWithAlgaPaySyncWork({ unscoped } as any);
+    expect(unscoped).toHaveBeenCalledWith('algapay_connections', expect.stringContaining('AlgaPay'));
+    expect(unscoped).toHaveBeenCalledWith('algapay_command_outbox', expect.stringContaining('AlgaPay'));
+    expect(whereConnections).toHaveBeenCalledWith('status', '!=', 'disconnected');
+    expect(whereHeld).toHaveBeenCalledWith('status', 'held_for_credit');
+    expect(rows).toEqual([{ tenant: 't-connected' }, { tenant: 't-disconnected-with-credit' }]);
   });
 
   it('fans out only to active non-suspended tenants with non-disconnected connections and caps concurrency at 3', async () => {

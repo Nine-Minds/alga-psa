@@ -293,7 +293,7 @@ export interface AlgapayInvoiceDelegationRow {
   updated_at: Date;
 }
 
-export type AlgapayCommandStatus = 'pending' | 'in_flight' | 'succeeded' | 'failed' | 'cancelled';
+export type AlgapayCommandStatus = 'held_for_credit' | 'pending' | 'in_flight' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface AlgapayCommandOutboxRow {
   tenant: string;

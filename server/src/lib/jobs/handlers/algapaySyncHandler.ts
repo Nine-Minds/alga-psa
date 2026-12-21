@@ -16,8 +16,7 @@ import {
  * Dark posture:
  * - Returns immediately as a zero-work no-op when `ALGAPAY_ENVIRONMENT` or
  *   `ALGAPAY_INSTALLATION_ID` is unset (no DB query, no secret store access, no error noise).
- * - Uses `tenantsWithActiveAlgaPayConnections` in the maintenance fan-out so tenants without
- *   a non-disconnected `algapay_connections` row are never woken.
+ * - Fans out to tenants with a non-disconnected connection or a held initial publication.
  * - Lives entirely in CE with zero `ee/` or `@enterprise/` imports so Essentials (pg-boss)
  *   and Pro (Temporal) execute the exact same outbound sync loop.
  */
@@ -101,15 +100,17 @@ export async function algapaySyncHandler(
   };
 }
 
-/**
- * Maintenance fan-out selector: narrows the per-minute AlgaPay sync sweep strictly to
- * tenants that have at least one non-disconnected `algapay_connections` row.
- */
-export const tenantsWithActiveAlgaPayConnections: TenantSelector = (db) =>
-  db
-    .unscoped<{ tenant: string; status: string }>(
+/** Recover accepted credit work even when its connection has since disconnected. */
+export const tenantsWithAlgaPaySyncWork: TenantSelector = async (db) => {
+  const [connected, held] = await Promise.all([
+    db.unscoped<{ tenant: string; status: string }>(
       'algapay_connections',
-      'maintenance fanout narrows AlgaPay outbound sync to tenants with a non-disconnected AlgaPay connection',
-    )
-    .where('status', '!=', 'disconnected')
-    .distinct('tenant');
+      'maintenance fanout discovers tenants with a non-disconnected AlgaPay connection',
+    ).where('status', '!=', 'disconnected').distinct('tenant'),
+    db.unscoped<{ tenant: string; status: string }>(
+      'algapay_command_outbox',
+      'maintenance fanout discovers tenants with an AlgaPay publication held for credit resolution',
+    ).where('status', 'held_for_credit').distinct('tenant'),
+  ]);
+  return [...new Set([...connected, ...held].map(({ tenant }) => tenant))].map((tenant) => ({ tenant }));
+};

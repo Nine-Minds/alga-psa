@@ -27,3 +27,5 @@ export * from './syncObservability';
 export * from './syncEngine';
 export * from './outboundServerFactory';
 export * from './serverFactory';
+
+export { recoverAlgaPayInvoiceCredit } from './invoiceCreditResolution';

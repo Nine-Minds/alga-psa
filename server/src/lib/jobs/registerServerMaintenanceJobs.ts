@@ -29,7 +29,7 @@ import { registerCoManagedUploadCleanup } from './handlers/coManagedUploadCleanu
 import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
-import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handlers/algapaySyncHandler';
+import { algapaySyncHandler, tenantsWithAlgaPaySyncWork } from './handlers/algapaySyncHandler';
 import { marketplaceRenewalWindowScanHandler } from './handlers/marketplaceRenewalWindowScanHandler';
 
 // The Temporal worker's maintenance-fanout:<jobName> schedules name these jobs
@@ -173,11 +173,11 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithBoardUnassignedEscalationRules,
     concurrency: 5,
   });
-  // Outbound AlgaPay sync engine: shared CE + EE; narrows to tenants with a non-disconnected connection.
+  // Shared CE + EE AlgaPay sync and credit recovery.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapaySync, {
     scope: 'tenant',
     run: (tenantId) => algapaySyncHandler({ tenantId }),
-    tenants: tenantsWithActiveAlgaPayConnections,
+    tenants: tenantsWithAlgaPaySyncWork,
     concurrency: 3,
   });
   // Marketplace subscription renewal-window scan (EE-only; inert no-op in CE).
