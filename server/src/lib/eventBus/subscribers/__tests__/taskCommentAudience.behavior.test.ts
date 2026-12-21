@@ -39,8 +39,11 @@ vi.mock('../../../notifications/sendEventEmail', () => ({
   sendEventEmail: async (request: any) => { state.emails.push(request); },
 }));
 vi.mock('../../../notifications/mentionEmailDelivery', () => ({
-  lazyMentionRecipients: () => async () => ({ subtypeId: 1, forUser: () => null }),
-  deliverUserMentionEmail: vi.fn(async (_db: unknown, _tenantId: string, userId: string, input: any) => {
+  lazyMentionRecipients: (_db: unknown, _tenantId: string, userIds: string[]) => async () => ({
+    subtypeId: 1, forUser: (userId: string) => userIds.includes(userId) ? { email: `${userId}@example.test` } : null,
+  }),
+  deliverUserMentionEmail: vi.fn(async (_db: unknown, _tenantId: string, userId: string, input: any, batch: any) => {
+    if (!batch.forUser(userId)) return 'skipped';
     if (state.mentionEmailError) throw state.mentionEmailError;
     state.emails.push({ to: `${userId}@example.test`, context: input });
     return 'sent';
@@ -125,32 +128,37 @@ describe('task comment notification audience', () => {
     expect(state.notifications.map((request) => request.user_id)).toEqual(['allowed', 'primary', 'additional']);
     expect(state.notifications.some((request) => request.user_id === 'author' || request.user_id === 'denied')).toBe(false);
     expect(state.notifications.find((request) => request.user_id === 'allowed')?.metadata.commentText).toBe('secret comment body');
-    expect(state.emails.map((email) => email.to)).toEqual(['allowed@example.test']);
-    expect(state.emails[0]?.context).toEqual(expect.objectContaining({
-      entityType: 'task comment',
-      entityName: 'Secret task',
-      contextName: 'Secret project',
-      commentContent,
-      mailClass: 'project',
-      url: '/task',
-    }));
+    // projectEmailSubscriber mails the mentions of a new task comment.
+    expect(state.emails).toEqual([]);
   });
 
-  it.each(['handleTaskCommentAdded', 'handleTaskCommentUpdated'] as const)(
-    'keeps the in-app mention and resolves when the mention email fails (%s)', async (handler) => {
-      state.mentionEmailError = new Error('mail transport failed');
-      const eventType = handler === 'handleTaskCommentAdded' ? 'TASK_COMMENT_ADDED' : 'TASK_COMMENT_UPDATED';
+  it('keeps the in-app mention and resolves when the mention email of an edited comment fails', async () => {
+    state.mentionEmailError = new Error('mail transport failed');
 
-      await expect(internalNotificationSubscriberTestHarness[handler](
-        event(eventType, commentMention('allowed')),
-      )).resolves.toBeUndefined();
+    await expect(internalNotificationSubscriberTestHarness.handleTaskCommentUpdated(
+      event('TASK_COMMENT_UPDATED', commentMention('allowed')),
+    )).resolves.toBeUndefined();
 
-      expect(state.emails).toEqual([]);
-      expect(state.notifications.filter((request) => request.user_id === 'allowed')).toHaveLength(1);
-      expect(logger.error).toHaveBeenCalledWith(
-        '[InternalNotificationSubscriber] Mention email failed', expect.objectContaining({ userId: 'allowed' }),
-      );
-    });
+    expect(state.emails).toEqual([]);
+    expect(state.notifications.filter((request) => request.user_id === 'allowed')).toHaveLength(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[InternalNotificationSubscriber] Mention email failed', expect.objectContaining({ userId: 'allowed' }),
+    );
+  });
+
+  it('mails only the user an edit mentions by name and notifies everyone in-app', async () => {
+    state.allowed = new Set(['allowed', 'primary']);
+    const commentContent = commentMentions('primary', '@everyone');
+    await internalNotificationSubscriberTestHarness.handleTaskCommentUpdated(
+      event('TASK_COMMENT_UPDATED', commentContent),
+    );
+
+    expect(state.notifications.map((request) => request.user_id)).toEqual(['primary', 'allowed']);
+    expect(state.emails).toEqual([{ to: 'primary@example.test', context: expect.objectContaining({
+      entityType: 'task comment', entityName: 'Secret task', contextName: 'Secret project',
+      commentContent, mailClass: 'project', url: '/task',
+    }) }]);
+  });
 
   it('gates added-comment primary and additional assignee notifications without mention deduplication', async () => {
     state.allowed = new Set(['additional']);
@@ -176,6 +184,7 @@ describe('task comment notification audience', () => {
     expect(state.projectIds).toEqual(['resolved-project']);
     expect(state.notifications.map((request) => request.user_id)).toEqual(['allowed']);
     expect(state.notifications[0].metadata.commentText).toBe('secret comment body');
+    expect(state.emails).toEqual([]);
   });
 
   it('gates primary and additional assignee emails and preserves admitted email content', async () => {

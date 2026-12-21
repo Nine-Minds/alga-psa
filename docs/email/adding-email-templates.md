@@ -105,19 +105,23 @@ Email branding recognises a copied row that it wrote itself (`TICKET_EMAIL_TEMPL
 
 The template editor lists only client-safe variables for a client template.
 
-## Ticket mention emails
+## Mention emails
 
 The `System` email category uses the `user-mentioned` subtype and template. It is separate from the existing in-app mention subtype in `internal_notification_subtypes`, even though both use the same name.
 
+A mention email goes only to users who are mentioned by name. `@everyone` is in-app only: it notifies all active internal users in the app and sends no mention email. A user named in a comment that also contains `@everyone` still gets the email.
+
 For a new ticket comment, the ticket email subscriber sends the standard comment emails first, then mails the mentioned internal users those emails did not reach. An address counts as reached when it was the To, Cc or Bcc of a comment email that was sent or queued for a delayed retry. Skipped sends, such as a disabled preference or a refused audience, do not count. Addresses are compared without case or surrounding whitespace.
 
-Mentions in task comments and documents, and mentions added by editing a ticket or task comment, are mailed by the in-app notification subscriber next to each in-app mention. An edit notifies only the users it newly mentions.
+A new task comment works the same way in the project email subscriber: the `task-comment-added` email goes to the task's assignees first, then the mention email goes to the mentioned users it did not reach. They must also be able to read the project.
 
-Only active internal users with an email address are mailed; client portal users are not. The existing co-managed seat scope and comment-audience restrictions apply: a seat technician is mailed only about an in-scope ticket whose comment audience admits them, and never about a task or document. Self-mentions do not send email, and `@everyone` expands to all active internal users. In-app mentions keep their own preferences and do not depend on the email channel.
+Mentions in documents, and mentions added by editing a ticket or task comment, have no standard email. They are mailed by the in-app notification subscriber next to each in-app mention. An edit notifies only the users it newly mentions.
+
+Only active internal users with an email address are mailed; client portal users are not. The existing co-managed seat scope and comment-audience restrictions apply: a seat technician is mailed only about an in-scope ticket whose comment audience admits them, and never about a task or document. Self-mentions do not send email. In-app mentions keep their own preferences and do not depend on the email channel.
 
 The mention body reuses `comment.contentHtml`, the raw-HTML variable already registered for the task and ticket comment emails, with markup prepared by the shared BlockNote formatter rather than untrusted HTML passed through directly. The formatter never copies raw author HTML: it walks the BlockNote block tree and emits markup only for block and inline types it knows. Every text run goes through `escapeHtml`, link hrefs through `sanitizeHref` (http/https/mailto only) and image srcs through `sanitizeImageSrc` (those schemes plus inline `data:` URIs), and inline styles such as text and background colors are escaped into fixed `style` attributes. Anything the formatter does not recognize is dropped, so the only HTML reaching the inbox is markup the formatter itself constructed.
 
-Mention emails are best-effort. A retryable provider error goes to `EventEmailRetryQueue` when the queue is ready. Any other failure, including a missing `user-mentioned` subtype, is logged and skipped. A mention email failure never reaches the event handler, so it cannot repeat the standard comment emails or remove an in-app notification. For a new ticket comment the emails go out five at a time.
+Mention emails are best-effort. A retryable provider error goes to `EventEmailRetryQueue` when the queue is ready. Any other failure, including a missing `user-mentioned` subtype, is logged and skipped. A mention email failure never reaches the event handler, so it cannot repeat the standard comment emails or remove an in-app notification. For a new comment the emails go out five at a time.
 
 Two limits follow from this design:
 

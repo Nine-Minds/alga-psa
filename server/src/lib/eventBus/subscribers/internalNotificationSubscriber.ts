@@ -1806,10 +1806,9 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
           taskCommentId
         });
 
-        const mentionRecipients = lazyMentionRecipients(db, tenantId, mentionedUsers.map(user => user.user_id));
         await Promise.all(mentionedUsers.map(mentionedUser => {
           notifiedUserIds.add(mentionedUser.user_id);
-          return notifyMention(createNotificationFromTemplateInternal(db, {
+          return createNotificationFromTemplateInternal(db, {
             tenant: tenantId,
             user_id: mentionedUser.user_id,
             template_name: 'user-mentioned',
@@ -1834,16 +1833,7 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
               contextType: 'task',
               contextId: taskId
             }
-          }), async () => deliverUserMentionEmail(db, tenantId, mentionedUser.user_id, {
-            authorName,
-            entityType: 'task comment',
-            entityName: task.task_name,
-            contextName: task.project_name,
-            commentContent,
-            url: internalUrl,
-            mailClass: 'project',
-            entityId: task.task_id,
-          }, await mentionRecipients()), { tenantId, userId: mentionedUser.user_id, entityType: 'task_comment', entityId: taskId });
+          });
         }));
 
         logger.info('[InternalNotificationSubscriber] Created mention notifications for task comment', {
