@@ -87,10 +87,20 @@ export async function resolveAlgaPayInvoiceCredit(
       }
     }
 
+    // Credit application may update coordination through the mutation guard.
+    const latestDelegation = await tables.invoiceDelegations()
+      .where({ delegation_id: delegation.delegation_id }).first('coordination_state');
+    const coordination = {
+      ...normalizeCoordinationState(latestDelegation?.coordination_state),
+      initial_credit_resolved: true as const,
+    };
     const remaining = due - appliedAmount;
     if (remaining <= 0) {
       await updateCommand({ status: 'cancelled', completed_at: now, last_error_code: 'balance_cleared_before_publish' });
-      await updateDelegation({ state: 'withdrawn', effective_amount_minor: 0, pending_amount_minor: null });
+      await updateDelegation({
+        state: 'withdrawn', effective_amount_minor: 0, pending_amount_minor: null,
+        coordination_state: coordination,
+      });
       return;
     }
 
@@ -115,7 +125,7 @@ export async function resolveAlgaPayInvoiceCredit(
         .update({ next_attempt_at: new Date(scheduledFor), updated_at: now });
     }
 
-    await updateDelegation({ pending_amount_minor: remaining });
+    await updateDelegation({ pending_amount_minor: remaining, coordination_state: coordination });
     await updateCommand({ status: 'pending', payload, next_attempt_at: now, last_error_code: null });
   }));
 }

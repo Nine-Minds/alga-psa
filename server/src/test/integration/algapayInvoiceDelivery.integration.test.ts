@@ -16,6 +16,7 @@ const testRuntime = vi.hoisted(() => ({
   tenant: '',
   userId: '',
   db: null as Knex | null,
+  afterInvoiceRead: undefined as (() => Promise<void>) | undefined,
   sentEmails: [] as Array<Record<string, any>>,
   sendEmailBehavior: vi.fn(async (_params: any) => ({
     success: true,
@@ -124,6 +125,9 @@ vi.mock('@alga-psa/billing/actions/invoiceQueries', async (importOriginal) => {
         .where({ tenant: testRuntime.tenant, invoice_id: invoiceId })
         .first();
       if (!row) return null;
+      const afterRead = testRuntime.afterInvoiceRead;
+      testRuntime.afterInvoiceRead = undefined;
+      await afterRead?.();
       return {
         ...row,
         currencyCode: row.currency_code || 'USD',
@@ -142,6 +146,7 @@ import {
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
   createKnexAlgaPaySyncStore,
+  recoverAlgaPayInvoiceCredit,
   registerAlgaPayDeliveryHandlers,
   registerAlgaPayPublishHandlers,
   reportLocalInvoiceDeliveryStatus,
@@ -504,6 +509,77 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       await admin.destroy();
     }
   }, 60_000);
+
+  it('T022 local delivery holds amount-bearing mail and renders $450 after credit recovery', async () => {
+    const tenant = await createTenant(db, 'T022 Local Reminder');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    const { connectionId } = await connectTenant(tenant, { card: true });
+    const { invoiceId, clientId } = await seedDraftInvoice(tenant, {
+      billingEmail: 'credit-reminder@example.test',
+      totalAmount: 50_000,
+    });
+    await db('invoice_charges').insert({
+      tenant, invoice_id: invoiceId, description: 'Managed services', quantity: 1,
+      unit_price: 50_000, total_price: 50_000, net_amount: 50_000, tax_rate: 0, is_manual: true,
+    });
+    const transactionId = randomUUID();
+    await db('transactions').insert({
+      tenant, transaction_id: transactionId, client_id: clientId, amount: 5_000,
+      type: 'credit_issuance', status: 'completed', description: 'Synthetic account credit', currency_code: 'USD',
+    });
+    await db('credit_tracking').insert({
+      tenant, credit_id: randomUUID(), client_id: clientId, transaction_id: transactionId,
+      amount: 5_000, remaining_amount: 5_000, currency_code: 'USD', is_expired: false,
+    });
+
+    await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+    expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({
+      status: 'held_for_credit',
+    });
+    const held = await sendInvoiceEmailAction([invoiceId], undefined, undefined, { deliveryMode: 'local' });
+    expect(held).toMatchObject({
+      results: [{ success: false, reason: 'algapay-credit-resolution-pending' }],
+    });
+    const job = buildJobData(tenant, userId, [invoiceId], { deliveryMode: 'local' });
+    await expect(InvoiceEmailHandler.handle('pg-t022-held', job)).rejects.toThrow(/credit is still being resolved/i);
+    // Nonpayment delivery still renders an amount in the existing templates.
+    const nonpayment = await sendInvoiceEmailAction([invoiceId], undefined, undefined, { deliveryMode: 'nonpayment' });
+    expect(nonpayment).toMatchObject({
+      results: [{ success: false, reason: 'algapay-credit-resolution-pending' }],
+    });
+    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+    try {
+      expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({
+        results: [{ success: false, reason: 'algapay-credit-resolution-pending' }],
+      });
+    } finally {
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+    }
+    expect(testRuntime.sentEmails).toHaveLength(0);
+    expect(testRuntime.pdfGeneratedFor).toHaveLength(0);
+    expect(await db('algapay_delivery_records').where({ tenant })).toHaveLength(0);
+
+    // The action has already read the $500 invoice by the time the worker
+    // commits recovery. The email must use the committed balance anyway.
+    testRuntime.afterInvoiceRead = async () => {
+      await recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now());
+      await makeEngine().dispatchOutbox(tenant, connectionId);
+    };
+    expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({ successCount: 1 });
+    await InvoiceEmailHandler.handle('pg-t022-recovered', { ...job, isResend: true });
+
+    expect(testRuntime.sentEmails).toHaveLength(2);
+    for (const email of testRuntime.sentEmails) {
+      const { html, text } = email.templateProcessor ?? email;
+      expect(html).toContain('$450.00');
+      expect(text).toContain('$450.00');
+      expect(html).not.toContain('$500.00');
+      expect(text).not.toContain('$500.00');
+    }
+  });
 
   it('T003 local sender preferred + localized single/batch sends + local feedback reporting (delivered/bounced/delayed) + queued delay gating', async () => {
     const tenant = await createTenant(db, `T003 Local ${randomUUID().slice(0, 6)}`);

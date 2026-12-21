@@ -16,13 +16,15 @@ import {
   finalizeLocalInvoiceDeliveryOutcome,
   isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
+  INITIAL_CREDIT_EMAIL_HOLD_MESSAGE,
+  resolveInitialInvoiceEmailBalance,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryMode,
   type AlgaPayDeliveryRouteDecision,
   type ResolvedInvoiceDeliveryPlan,
 } from '@alga-psa/billing/services/algapay';
 import logger from '@alga-psa/core/logger';
-import { formatCurrency } from '@alga-psa/core/lib/formatters';
+import { formatCurrency, formatCurrencyFromMinorUnits } from '@alga-psa/core/lib/formatters';
 import {
   getTenantDefaultLocale,
   resolveEmailLocale,
@@ -173,6 +175,11 @@ export class InvoiceEmailHandler {
               invoiceNumber: invoice.invoice_number,
             });
             continue;
+          }
+
+          const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenantId, invoiceId);
+          if (initialBalance.held) {
+            throw new Error(INITIAL_CREDIT_EMAIL_HOLD_MESSAGE);
           }
 
           // Resolve the billing recipient with the shared precedence used by
@@ -495,11 +502,9 @@ export class InvoiceEmailHandler {
             const companyName = await getTenantCompanyName(tenantId);
 
             const currencyCode = invoice.currencyCode || 'USD';
-            const amount = formatCurrency(
-              ((invoice.total_amount || 0) - (invoice.credit_applied || 0)) / 100,
-              amountLocale,
-              currencyCode,
-            );
+            const amount = initialBalance.balanceDueMinor === undefined
+              ? formatCurrency(((invoice.total_amount || 0) - (invoice.credit_applied || 0)) / 100, amountLocale, currencyCode)
+              : formatCurrencyFromMinorUnits(initialBalance.balanceDueMinor, amountLocale, currencyCode);
             const subject = `Invoice ${invoice.invoice_number} from ${companyName}`;
             const html = `<p>Dear ${client.client_name},</p><p>Please find attached your invoice ${invoice.invoice_number} for ${amount}.</p>${linkContext.paymentUrl ? `<p><a href="${linkContext.paymentUrl}">Pay invoice</a></p>` : ''}${linkContext.portalUrl ? `<p><a href="${linkContext.portalUrl}">View invoice in the client portal</a></p>` : ''}<p>Thank you for your business!</p><p>Best regards,<br>${companyName}</p>`;
             const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();

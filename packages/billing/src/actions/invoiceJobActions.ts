@@ -7,7 +7,7 @@ import { getInvoiceForRendering } from './invoiceQueries';
 import { createPDFGenerationService, publishGeneratedDocumentsToClient } from '../services/pdfGenerationService';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
-import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
+import { formatCurrency, formatCurrencyFromMinorUnits, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import Handlebars from 'handlebars';
 import { withAuth } from '@alga-psa/auth';
@@ -27,6 +27,8 @@ import {
   isAlgaPayFlagEnabled,
   isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
+  INITIAL_CREDIT_EMAIL_HOLD_MESSAGE,
+  resolveInitialInvoiceEmailBalance,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryIncompatibilityCode,
   type AlgaPayDeliveryRouteDecision,
@@ -398,6 +400,7 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
 export type SendInvoiceEmailRefusalReason =
   | 'invoice-cancelled'
   | 'algapay-payment-pending'
+  | 'algapay-credit-resolution-pending'
   | AlgaPayDeliveryIncompatibilityCode;
 
 export interface SendInvoiceEmailResult {
@@ -599,6 +602,18 @@ export const sendInvoiceEmailAction = withAuth(async (
           invoiceNumber: invoice.invoice_number,
           recipientEmail: '',
           error: 'A payment is currently pending settlement in AlgaPay for this invoice, so reminders are suppressed.',
+        });
+        continue;
+      }
+      const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenant, invoiceId);
+      if (initialBalance.held) {
+        results.push({
+          success: false,
+          ok: false,
+          reason: 'algapay-credit-resolution-pending',
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: INITIAL_CREDIT_EMAIL_HOLD_MESSAGE,
         });
         continue;
       }
@@ -812,7 +827,9 @@ export const sendInvoiceEmailAction = withAuth(async (
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails
       // do), so only separators/symbol placement change. The currency code stays
       // the invoice's, keeping the amount unambiguous. Dates use the same locale.
-      const totalAmount = formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode);
+      const totalAmount = initialBalance.balanceDueMinor === undefined
+        ? formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode)
+        : formatCurrencyFromMinorUnits(initialBalance.balanceDueMinor, recipientLocale, currencyCode);
 
       const invoiceDate = invoice.invoice_date
         ? formatLocalizedCalendarDate(invoice.invoice_date, recipientLocale)

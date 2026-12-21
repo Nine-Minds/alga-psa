@@ -242,6 +242,8 @@ export interface AlgapayActiveDisputeJson {
  * `algapay_invoice_delegations.coordination_state` (slice S9, F007; extended S11, F011).
  */
 export interface AlgapayDelegationCoordinationStateJson {
+  /** The initial publication hold completed automatic credit resolution. */
+  initial_credit_resolved?: true;
   pending_action?: AlgapayDelegationPendingAction | null;
   /** Monotonic local mutation counter blocking renewal until synced/reconciled. */
   pending_local_change_version?: number | null;
