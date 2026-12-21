@@ -14,12 +14,35 @@ import {
   EntraOperatorError,
   isTimeoutError,
 } from '../../entraOperatorError';
+import {
+  classifyDirectoryGroup,
+  collectRequestedGroupIds,
+  createSnapshotId,
+  createSnapshotRevision,
+  dedupeReasons,
+  extractAssignedLicenseSkuIds,
+  indexCompletePriorUsers,
+  isSameOriginGraphUrl,
+  isUsablePriorSnapshot,
+  normalizeSnapshotId,
+  summarizeSnapshotCompleteness,
+} from '../../snapshot/helpers';
 import type {
+  EntraCollectDirectorySnapshotInput,
+  EntraDirectoryGroupCatalogFact,
+  EntraDirectoryGroupMetadata,
+  EntraDirectorySharedMailboxFact,
+  EntraDirectorySnapshot,
+  EntraDirectorySnapshotGroupMembership,
+  EntraDirectorySnapshotUser,
+  EntraDirectorySnapshotUsers,
   EntraListManagedTenantsInput,
   EntraListUsersForTenantInput,
   EntraManagedTenantRecord,
   EntraManagedUserRecord,
   EntraProviderAdapter,
+  EntraSnapshotIncompleteReason,
+  EntraSnapshotUserAttributeField,
 } from '../types';
 
 /** How long one Graph page has to arrive before we call it a timeout. */
@@ -35,6 +58,90 @@ const GRAPH_REQUEST_TIMEOUT_MS = 20_000;
 const graphBaseUrl = (): string => getMicrosoftGraphBaseUrl();
 const graphBetaBaseUrl = (): string => getMicrosoftGraphBetaBaseUrl();
 const GRAPH_USER_SELECT = ['id','displayName','givenName','surname','mail','userPrincipalName','accountEnabled','jobTitle','mobilePhone','businessPhones','userType','assignedLicenses'].join(',');
+const GRAPH_SNAPSHOT_USER_SELECT = [
+  'id',
+  'displayName',
+  'givenName',
+  'surname',
+  'mail',
+  'userPrincipalName',
+  'accountEnabled',
+  'jobTitle',
+  'mobilePhone',
+  'businessPhones',
+  'userType',
+  'assignedLicenses',
+  'department',
+  'companyName',
+].join(',');
+const DEFAULT_SNAPSHOT_MAX_PAGES = 1_000;
+
+function hasOwn(record: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(record, key);
+}
+
+function extractHttpStatusFromSanitizedError(error: Error): number | null {
+  const match = /\(HTTP (\d{3})\b/.exec(error.message);
+  if (!match) return null;
+  const parsed = Number.parseInt(match[1], 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function classifyDirectSnapshotError(
+  error: unknown,
+  context: 'users' | 'group_members' | 'groups',
+  pagesRead: number
+): {
+  readonly reasons: readonly EntraSnapshotIncompleteReason[];
+  readonly primaryReason: EntraSnapshotIncompleteReason;
+  readonly detail: string;
+} {
+  const sanitized = sanitizeGraphError(error);
+  const detail = sanitized.message;
+
+  if (
+    isTimeoutError(error) ||
+    (sanitized instanceof EntraOperatorError && sanitized.code === 'timeout')
+  ) {
+    const reasons: EntraSnapshotIncompleteReason[] =
+      pagesRead > 0 ? ['timeout', 'missing_page'] : ['timeout'];
+    return { reasons, primaryReason: 'timeout', detail };
+  }
+
+  const httpStatus =
+    (axios.isAxiosError(error) ? error.response?.status ?? null : null) ??
+    extractHttpStatusFromSanitizedError(sanitized);
+
+  if (context === 'group_members') {
+    if (httpStatus === 404) {
+      return { reasons: ['group_not_found'], primaryReason: 'group_not_found', detail };
+    }
+    if (pagesRead > 0) {
+      return {
+        reasons: ['missing_page', 'group_read_failed'],
+        primaryReason: 'missing_page',
+        detail,
+      };
+    }
+    return { reasons: ['group_read_failed'], primaryReason: 'group_read_failed', detail };
+  }
+
+  if (httpStatus === 401 || httpStatus === 403) {
+    const reasons: EntraSnapshotIncompleteReason[] =
+      pagesRead > 0 ? ['credential_error', 'missing_page'] : ['credential_error'];
+    return { reasons, primaryReason: 'credential_error', detail };
+  }
+
+  if (pagesRead > 0) {
+    return {
+      reasons: ['missing_page', 'page_fetch_failed'],
+      primaryReason: 'missing_page',
+      detail,
+    };
+  }
+
+  return { reasons: ['page_fetch_failed'], primaryReason: 'page_fetch_failed', detail };
+}
 
 // Smoke-only: when enabled, swap the GDAP-backed managedTenants/* endpoints for
 // /organization and /users so the partner's own tenant acts as a single managed
@@ -800,6 +907,934 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
       nextUrl = getNullableString(payload['@odata.nextLink']) || '';
     }
     return ids;
+  }
+
+  private async fetchSnapshotGraphPage(
+    tenant: string,
+    managedTenantId: string,
+    pageUrl: string,
+    signal?: AbortSignal
+  ): Promise<Record<string, unknown>> {
+    if (IS_SELF_TENANT_SMOKE) {
+      const request = async (accessToken: string) =>
+        axios.get(pageUrl, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          timeout: GRAPH_REQUEST_TIMEOUT_MS,
+          signal,
+        });
+      let accessToken = await this.getAccessToken(tenant);
+      try {
+        const response = await request(accessToken);
+        return toObject(response.data);
+      } catch (error) {
+        const status = (error as AxiosError).response?.status;
+        if (status === 401) {
+          const refreshed = await refreshEntraDirectToken(tenant);
+          accessToken = refreshed.accessToken;
+          try {
+            const retry = await request(accessToken);
+            return toObject(retry.data);
+          } catch (retryError) {
+            throw sanitizeGraphError(retryError);
+          }
+        }
+        throw sanitizeGraphError(error);
+      }
+    }
+
+    return this.managedTenantGraphRequest(tenant, managedTenantId, (accessToken) =>
+      axios.get(pageUrl, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        timeout: GRAPH_REQUEST_TIMEOUT_MS,
+        signal,
+      })
+    );
+  }
+
+  private mapFullSnapshotUserRow(
+    raw: Record<string, unknown>,
+    defaultEntraTenantId: string
+  ): EntraDirectorySnapshotUser | null {
+    const entraObjectId = getFirstString(raw.id);
+    if (!entraObjectId) {
+      return null;
+    }
+
+    const userPrincipalName = getNullableString(raw.userPrincipalName);
+    const email = getNullableString(raw.mail);
+    const entraTenantId = getNullableString(raw.tenantId) || defaultEntraTenantId;
+    const assignedLicenseSkuIds = extractAssignedLicenseSkuIds(raw.assignedLicenses);
+    const assignedLicenseCount = Array.isArray(raw.assignedLicenses)
+      ? raw.assignedLicenses.length
+      : null;
+
+    const normalized = normalizeEntraSyncUser({
+      entraTenantId,
+      entraObjectId,
+      userPrincipalName,
+      email,
+      displayName: getNullableString(raw.displayName),
+      givenName: getNullableString(raw.givenName),
+      surname: getNullableString(raw.surname),
+      accountEnabled: getBoolean(raw.accountEnabled, true),
+      userType: raw.userType === 'Member' || raw.userType === 'Guest' ? raw.userType : null,
+      assignedLicenseCount,
+      jobTitle: getNullableString(raw.jobTitle),
+      mobilePhone: getNullableString(raw.mobilePhone),
+      businessPhones: getStringArray(raw.businessPhones),
+      raw,
+    });
+
+    return {
+      ...normalized,
+      department: getNullableString(raw.department),
+      companyName: getNullableString(raw.companyName),
+      assignedLicenseSkuIds,
+      directoryStatus: 'active',
+      completeness: { status: 'complete' },
+    };
+  }
+
+  private mergeDeltaSnapshotUserRow(
+    raw: Record<string, unknown>,
+    defaultEntraTenantId: string,
+    priorUser: EntraDirectorySnapshotUser | undefined,
+    isIncrementalDelta: boolean
+  ): EntraDirectorySnapshotUser | null {
+    const entraObjectId = getFirstString(raw.id);
+    if (!entraObjectId) {
+      return null;
+    }
+
+    // Graph delta marks authoritatively deleted objects with `@removed`.
+    if (hasOwn(raw, '@removed') && raw['@removed'] != null) {
+      const base = normalizeEntraSyncUser({
+        entraTenantId:
+          getNullableString(raw.tenantId) ||
+          priorUser?.entraTenantId ||
+          defaultEntraTenantId,
+        entraObjectId,
+        userPrincipalName:
+          getNullableString(raw.userPrincipalName) ?? priorUser?.userPrincipalName ?? null,
+        email: getNullableString(raw.mail) ?? priorUser?.email ?? null,
+        displayName: getNullableString(raw.displayName) ?? priorUser?.displayName ?? null,
+        givenName: getNullableString(raw.givenName) ?? priorUser?.givenName ?? null,
+        surname: getNullableString(raw.surname) ?? priorUser?.surname ?? null,
+        accountEnabled: false,
+        userType: priorUser?.userType ?? null,
+        assignedLicenseCount: priorUser?.assignedLicenseCount ?? null,
+        mailboxKind: priorUser?.mailboxKind ?? null,
+        jobTitle: priorUser?.jobTitle ?? null,
+        mobilePhone: priorUser?.mobilePhone ?? null,
+        businessPhones: priorUser ? [...priorUser.businessPhones] : [],
+        raw,
+      });
+
+      return {
+        ...base,
+        department: priorUser?.department ?? null,
+        companyName: priorUser?.companyName ?? null,
+        assignedLicenseSkuIds: priorUser?.assignedLicenseSkuIds ?? null,
+        directoryStatus: 'deleted',
+        completeness: { status: 'complete' },
+      };
+    }
+
+    const usablePrior =
+      priorUser &&
+      priorUser.completeness.status === 'complete' &&
+      priorUser.directoryStatus !== 'deleted'
+        ? priorUser
+        : undefined;
+
+    if (usablePrior) {
+      const hasAssignedLicenses = hasOwn(raw, 'assignedLicenses');
+      const assignedLicenseSkuIds = hasAssignedLicenses
+        ? extractAssignedLicenseSkuIds(raw.assignedLicenses)
+        : usablePrior.assignedLicenseSkuIds;
+      const assignedLicenseCount = hasAssignedLicenses
+        ? Array.isArray(raw.assignedLicenses)
+          ? raw.assignedLicenses.length
+          : null
+        : usablePrior.assignedLicenseCount ?? null;
+
+      const base = normalizeEntraSyncUser({
+        entraTenantId:
+          getNullableString(raw.tenantId) || usablePrior.entraTenantId || defaultEntraTenantId,
+        entraObjectId,
+        userPrincipalName: hasOwn(raw, 'userPrincipalName')
+          ? getNullableString(raw.userPrincipalName)
+          : usablePrior.userPrincipalName,
+        email: hasOwn(raw, 'mail') ? getNullableString(raw.mail) : usablePrior.email,
+        displayName: hasOwn(raw, 'displayName')
+          ? getNullableString(raw.displayName)
+          : usablePrior.displayName,
+        givenName: hasOwn(raw, 'givenName')
+          ? getNullableString(raw.givenName)
+          : usablePrior.givenName,
+        surname: hasOwn(raw, 'surname') ? getNullableString(raw.surname) : usablePrior.surname,
+        accountEnabled: hasOwn(raw, 'accountEnabled')
+          ? getBoolean(raw.accountEnabled, usablePrior.accountEnabled)
+          : usablePrior.accountEnabled,
+        userType: hasOwn(raw, 'userType')
+          ? raw.userType === 'Member' || raw.userType === 'Guest'
+            ? raw.userType
+            : null
+          : usablePrior.userType ?? null,
+        assignedLicenseCount,
+        mailboxKind: usablePrior.mailboxKind ?? null,
+        jobTitle: hasOwn(raw, 'jobTitle') ? getNullableString(raw.jobTitle) : usablePrior.jobTitle,
+        mobilePhone: hasOwn(raw, 'mobilePhone')
+          ? getNullableString(raw.mobilePhone)
+          : usablePrior.mobilePhone,
+        businessPhones: hasOwn(raw, 'businessPhones')
+          ? getStringArray(raw.businessPhones)
+          : [...usablePrior.businessPhones],
+        raw,
+      });
+
+      return {
+        ...base,
+        department: hasOwn(raw, 'department')
+          ? getNullableString(raw.department)
+          : usablePrior.department,
+        companyName: hasOwn(raw, 'companyName')
+          ? getNullableString(raw.companyName)
+          : usablePrior.companyName,
+        assignedLicenseSkuIds,
+        directoryStatus: 'active',
+        completeness: { status: 'complete' },
+      };
+    }
+
+    const mapped = this.mapFullSnapshotUserRow(raw, defaultEntraTenantId);
+    if (!mapped) {
+      return null;
+    }
+
+    if (!isIncrementalDelta) {
+      return mapped;
+    }
+
+    const unavailableFields: EntraSnapshotUserAttributeField[] = [];
+    if (!hasOwn(raw, 'accountEnabled')) unavailableFields.push('accountEnabled');
+    if (!hasOwn(raw, 'userPrincipalName')) unavailableFields.push('userPrincipalName');
+    if (!hasOwn(raw, 'mail')) unavailableFields.push('email');
+    if (!hasOwn(raw, 'department')) unavailableFields.push('department');
+    if (!hasOwn(raw, 'companyName')) unavailableFields.push('companyName');
+    if (!hasOwn(raw, 'assignedLicenses')) unavailableFields.push('assignedLicenses');
+    if (!hasOwn(raw, 'userType')) unavailableFields.push('userType');
+
+    if (unavailableFields.length === 0) {
+      return mapped;
+    }
+
+    return {
+      ...mapped,
+      completeness: {
+        status: 'incomplete',
+        reasons: ['incomplete_delta', 'missing_prior_facts'],
+        freshReadRequired: true,
+        unavailableFields,
+        detail:
+          'Incremental delta entry omitted attributes and no complete prior user record was available to merge.',
+      },
+    };
+  }
+
+  private async collectSnapshotUsersFull(
+    input: EntraCollectDirectorySnapshotInput,
+    entraTenantId: string
+  ): Promise<EntraDirectorySnapshotUsers> {
+    const baseUrl = graphBaseUrl();
+    const initialUrl = `${baseUrl}/users?$select=${GRAPH_SNAPSHOT_USER_SELECT}&$top=999`;
+    const maxPages =
+      typeof input.maxUserPages === 'number' && input.maxUserPages > 0
+        ? input.maxUserPages
+        : DEFAULT_SNAPSHOT_MAX_PAGES;
+
+    const users: EntraDirectorySnapshotUser[] = [];
+    const seenObjectIds = new Set<string>();
+    const visitedUrls = new Set<string>();
+    const reasons: EntraSnapshotIncompleteReason[] = [];
+    let detail: string | undefined;
+    let nextUrl: string | null = initialUrl;
+    let pages = 0;
+
+    while (nextUrl) {
+      if (pages >= maxPages) {
+        reasons.push('truncated', 'missing_page');
+        detail = `Directory user read hit the page budget (${maxPages} pages) before exhausting @odata.nextLink.`;
+        break;
+      }
+
+      visitedUrls.add(nextUrl);
+      const pageUrl = nextUrl;
+
+      let payload: Record<string, unknown>;
+      try {
+        payload = await this.fetchSnapshotGraphPage(
+          input.tenant,
+          entraTenantId,
+          pageUrl,
+          input.signal
+        );
+      } catch (error) {
+        const classified = classifyDirectSnapshotError(error, 'users', pages);
+        reasons.push(...classified.reasons);
+        detail = classified.detail;
+        break;
+      }
+
+      if (!Array.isArray(payload.value)) {
+        reasons.push('invalid_payload');
+        if (pages > 0) {
+          reasons.push('missing_page');
+        }
+        detail = 'Microsoft Graph returned a users page without a valid value array.';
+        break;
+      }
+
+      pages += 1;
+
+      for (const row of payload.value) {
+        const mapped = this.mapFullSnapshotUserRow(toObject(row), entraTenantId);
+        if (!mapped) continue;
+        const key = normalizeSnapshotId(mapped.entraObjectId);
+        if (!key || seenObjectIds.has(key)) continue;
+        seenObjectIds.add(key);
+        users.push(mapped);
+      }
+
+      const candidateNextLink = getNullableString(payload['@odata.nextLink']);
+      if (!candidateNextLink) {
+        nextUrl = null;
+        continue;
+      }
+
+      if (!isSameOriginGraphUrl(candidateNextLink, baseUrl)) {
+        reasons.push('unexpected_next_link', 'missing_page');
+        detail = 'Microsoft Graph returned an unexpected users @odata.nextLink origin.';
+        break;
+      }
+
+      if (visitedUrls.has(candidateNextLink)) {
+        reasons.push('next_link_loop', 'missing_page');
+        detail = 'Microsoft Graph returned a looping users @odata.nextLink.';
+        break;
+      }
+
+      nextUrl = candidateNextLink;
+    }
+
+    let finalUsers: EntraDirectorySnapshotUser[] = users;
+    if (IS_SELF_TENANT_SMOKE) {
+      const withSmokeDisables = users.map((user) =>
+        matchesSmokeDisabledUser(user) ? { ...user, accountEnabled: false } : user
+      );
+
+      if (SYNTHETIC_SMOKE_TENANTS.length > 0) {
+        const bucketIndex = SYNTHETIC_SMOKE_TENANTS.findIndex(
+          (t) => t.id === entraTenantId || t.id === input.managedTenantId
+        );
+        if (bucketIndex < 0) {
+          finalUsers = [];
+        } else {
+          const stride = SYNTHETIC_SMOKE_TENANTS.length;
+          const sorted = [...withSmokeDisables].sort((a, b) =>
+            a.entraObjectId.localeCompare(b.entraObjectId)
+          );
+          const bucketed = sorted
+            .filter((_, index) => index % stride === bucketIndex)
+            .map((user) => ({
+              ...user,
+              entraTenantId: SYNTHETIC_SMOKE_TENANTS[bucketIndex].id,
+            }));
+
+          const extras: EntraDirectorySnapshotUser[] = SMOKE_EXTRA_USERS.filter(
+            (u) => u.bucketIndex === bucketIndex
+          ).map((u) => ({
+            ...normalizeEntraSyncUser({
+              entraTenantId: SYNTHETIC_SMOKE_TENANTS[bucketIndex].id,
+              entraObjectId: u.objectId,
+              userPrincipalName: u.upn,
+              email: u.upn,
+              displayName: u.displayName,
+              givenName: null,
+              surname: null,
+              accountEnabled: true,
+              jobTitle: null,
+              mobilePhone: null,
+              businessPhones: [],
+              raw: { __smokeExtra: true },
+            }),
+            department: null,
+            companyName: null,
+            assignedLicenseSkuIds: null,
+            directoryStatus: 'active',
+            completeness: { status: 'complete' },
+          }));
+
+          finalUsers = [...bucketed, ...extras];
+        }
+      } else {
+        finalUsers = withSmokeDisables;
+      }
+    }
+
+    const dedupedReasons = dedupeReasons(reasons);
+    return {
+      status: dedupedReasons.length === 0 ? 'complete' : 'incomplete',
+      pages,
+      items: finalUsers,
+      reasons: dedupedReasons,
+      ...(detail ? { detail } : {}),
+    };
+  }
+
+  private async collectSnapshotUsersDelta(
+    input: EntraCollectDirectorySnapshotInput,
+    entraTenantId: string
+  ): Promise<{
+    readonly users: EntraDirectorySnapshotUsers;
+    readonly deltaLink: string | null;
+    readonly changedActiveObjectIds: readonly string[];
+  }> {
+    const baseUrl = graphBaseUrl();
+    const suppliedDeltaLink = getNullableString(input.deltaLink);
+    const isIncrementalDelta = Boolean(suppliedDeltaLink);
+    const maxPages =
+      typeof input.maxUserPages === 'number' && input.maxUserPages > 0
+        ? input.maxUserPages
+        : DEFAULT_SNAPSHOT_MAX_PAGES;
+
+    const reasons: EntraSnapshotIncompleteReason[] = [];
+    let detail: string | undefined;
+
+    if (IS_SELF_TENANT_SMOKE && SYNTHETIC_SMOKE_TENANTS.length > 0) {
+      return {
+        users: {
+          status: 'incomplete',
+          pages: 0,
+          items: [],
+          reasons: ['delta_not_supported', 'incomplete_delta'],
+          detail: 'Delta reads are not supported for synthetic self-tenant smoke buckets.',
+        },
+        deltaLink: null,
+        changedActiveObjectIds: [],
+      };
+    }
+
+    if (suppliedDeltaLink && !isSameOriginGraphUrl(suppliedDeltaLink, baseUrl)) {
+      return {
+        users: {
+          status: 'incomplete',
+          pages: 0,
+          items: [],
+          reasons: ['incomplete_delta', 'unexpected_next_link'],
+          detail: 'Supplied Graph deltaLink does not match the configured Microsoft Graph origin.',
+        },
+        deltaLink: null,
+        changedActiveObjectIds: [],
+      };
+    }
+
+    const initialUrl =
+      suppliedDeltaLink ??
+      `${baseUrl}/users/delta?$select=${GRAPH_SNAPSHOT_USER_SELECT}&$top=999`;
+
+    const hasUsablePrior = isUsablePriorSnapshot(input.priorSnapshot, entraTenantId);
+    const priorUsersById = indexCompletePriorUsers(input.priorSnapshot, entraTenantId);
+    const mergedUsersById = new Map<string, EntraDirectorySnapshotUser>();
+
+    if (hasUsablePrior && input.priorSnapshot) {
+      for (const priorUser of input.priorSnapshot.users.items) {
+        const key = normalizeSnapshotId(priorUser.entraObjectId);
+        if (key) {
+          mergedUsersById.set(key, priorUser);
+        }
+      }
+    }
+
+    const changedActiveObjectIds: string[] = [];
+    const seenChangedIds = new Set<string>();
+    const visitedUrls = new Set<string>();
+    let nextUrl: string | null = initialUrl;
+    let capturedDeltaLink: string | null = null;
+    let pages = 0;
+
+    while (nextUrl) {
+      if (pages >= maxPages) {
+        reasons.push('incomplete_delta', 'truncated', 'missing_page');
+        detail = `Directory delta read hit the page budget (${maxPages} pages) before reaching @odata.deltaLink.`;
+        break;
+      }
+
+      visitedUrls.add(nextUrl);
+      const pageUrl = nextUrl;
+
+      let payload: Record<string, unknown>;
+      try {
+        payload = await this.fetchSnapshotGraphPage(
+          input.tenant,
+          entraTenantId,
+          pageUrl,
+          input.signal
+        );
+      } catch (error) {
+        const classified = classifyDirectSnapshotError(error, 'users', pages);
+        reasons.push('incomplete_delta', ...classified.reasons);
+        detail = classified.detail;
+        break;
+      }
+
+      if (!Array.isArray(payload.value)) {
+        reasons.push('incomplete_delta', 'invalid_payload');
+        if (pages > 0) {
+          reasons.push('missing_page');
+        }
+        detail = 'Microsoft Graph returned a users delta page without a valid value array.';
+        break;
+      }
+
+      pages += 1;
+
+      for (const row of payload.value) {
+        const raw = toObject(row);
+        const rawId = getFirstString(raw.id);
+        const key = normalizeSnapshotId(rawId);
+        if (!key) continue;
+
+        const existing = mergedUsersById.get(key) ?? priorUsersById.get(key);
+        const merged = this.mergeDeltaSnapshotUserRow(
+          raw,
+          entraTenantId,
+          existing,
+          isIncrementalDelta
+        );
+        if (!merged) continue;
+
+        mergedUsersById.set(key, merged);
+        if (
+          merged.directoryStatus === 'active' &&
+          (merged.accountEnabled || merged.mailboxKind === 'shared') &&
+          !seenChangedIds.has(key)
+        ) {
+          seenChangedIds.add(key);
+          changedActiveObjectIds.push(merged.entraObjectId);
+        }
+      }
+
+      const candidateNextLink = getNullableString(payload['@odata.nextLink']);
+      const candidateDeltaLink = getNullableString(payload['@odata.deltaLink']);
+
+      if (candidateNextLink) {
+        if (!isSameOriginGraphUrl(candidateNextLink, baseUrl)) {
+          reasons.push('incomplete_delta', 'unexpected_next_link', 'missing_page');
+          detail = 'Microsoft Graph returned an unexpected delta @odata.nextLink origin.';
+          break;
+        }
+        if (visitedUrls.has(candidateNextLink)) {
+          reasons.push('incomplete_delta', 'next_link_loop', 'missing_page');
+          detail = 'Microsoft Graph returned a looping delta @odata.nextLink.';
+          break;
+        }
+        nextUrl = candidateNextLink;
+        continue;
+      }
+
+      if (candidateDeltaLink) {
+        capturedDeltaLink = candidateDeltaLink;
+      } else {
+        reasons.push('incomplete_delta', 'missing_page');
+        detail = 'Microsoft Graph delta stream terminated without an @odata.deltaLink token.';
+      }
+      nextUrl = null;
+    }
+
+    if (isIncrementalDelta && !hasUsablePrior) {
+      reasons.push('incomplete_delta', 'missing_prior_facts');
+      if (!detail) {
+        detail =
+          'Incremental delta read requires a complete prior snapshot for the same Entra tenant to prove unchanged identities.';
+      }
+    }
+
+    const dedupedReasons = dedupeReasons(reasons);
+    return {
+      users: {
+        status: dedupedReasons.length === 0 ? 'complete' : 'incomplete',
+        pages,
+        items: [...mergedUsersById.values()],
+        reasons: dedupedReasons,
+        ...(detail ? { detail } : {}),
+      },
+      deltaLink: capturedDeltaLink,
+      changedActiveObjectIds,
+    };
+  }
+
+  private async collectSnapshotGroupCatalog(
+    input: EntraCollectDirectorySnapshotInput,
+    entraTenantId: string
+  ): Promise<EntraDirectoryGroupCatalogFact> {
+    if (input.includeGroupCatalog === false) {
+      return {
+        status: 'not_requested',
+        groups: [],
+        pages: 0,
+      };
+    }
+
+    const baseUrl = graphBaseUrl();
+    const initialUrl = `${baseUrl}/groups?$select=id,displayName,securityEnabled,groupTypes&$top=200`;
+    const maxPages =
+      typeof input.maxGroupCatalogPages === 'number' && input.maxGroupCatalogPages > 0
+        ? input.maxGroupCatalogPages
+        : DEFAULT_SNAPSHOT_MAX_PAGES;
+
+    const groups: EntraDirectoryGroupMetadata[] = [];
+    const seen = new Set<string>();
+    const visitedUrls = new Set<string>();
+    const reasons: EntraSnapshotIncompleteReason[] = [];
+    let detail: string | undefined;
+    let nextUrl: string | null = initialUrl;
+    let pages = 0;
+
+    while (nextUrl) {
+      if (pages >= maxPages) {
+        reasons.push('truncated', 'missing_page');
+        detail = `Directory group catalog read hit the page budget (${maxPages} pages).`;
+        break;
+      }
+
+      visitedUrls.add(nextUrl);
+      const pageUrl = nextUrl;
+
+      let payload: Record<string, unknown>;
+      try {
+        payload = await this.fetchSnapshotGraphPage(
+          input.tenant,
+          entraTenantId,
+          pageUrl,
+          input.signal
+        );
+      } catch (error) {
+        const classified = classifyDirectSnapshotError(error, 'groups', pages);
+        reasons.push(...classified.reasons);
+        detail = classified.detail;
+        break;
+      }
+
+      if (!Array.isArray(payload.value)) {
+        reasons.push('invalid_payload');
+        detail = 'Microsoft Graph returned a groups page without a valid value array.';
+        break;
+      }
+
+      pages += 1;
+
+      for (const row of payload.value) {
+        const raw = toObject(row);
+        const id = getNullableString(raw.id);
+        const normalizedId = normalizeSnapshotId(id);
+        if (!id || !normalizedId || seen.has(normalizedId)) continue;
+
+        const groupTypes = getStringArray(raw.groupTypes);
+        const securityEnabled = getBoolean(raw.securityEnabled, false);
+        const kind = classifyDirectoryGroup(securityEnabled, groupTypes);
+        if (!kind) continue;
+
+        seen.add(normalizedId);
+        groups.push({
+          id,
+          displayName: getNullableString(raw.displayName),
+          securityEnabled,
+          groupTypes,
+          kind,
+        });
+      }
+
+      const candidateNextLink = getNullableString(payload['@odata.nextLink']);
+      if (!candidateNextLink) {
+        nextUrl = null;
+        continue;
+      }
+
+      if (!isSameOriginGraphUrl(candidateNextLink, baseUrl)) {
+        reasons.push('unexpected_next_link', 'missing_page');
+        detail = 'Microsoft Graph returned an unexpected groups @odata.nextLink origin.';
+        break;
+      }
+
+      if (visitedUrls.has(candidateNextLink)) {
+        reasons.push('next_link_loop', 'missing_page');
+        detail = 'Microsoft Graph returned a looping groups @odata.nextLink.';
+        break;
+      }
+
+      nextUrl = candidateNextLink;
+    }
+
+    const dedupedReasons = dedupeReasons(reasons);
+    if (dedupedReasons.length > 0) {
+      return {
+        status: 'unknown',
+        groups,
+        pages,
+        reasons: dedupedReasons,
+        ...(detail ? { detail } : {}),
+      };
+    }
+
+    return {
+      status: 'known',
+      groups,
+      pages,
+    };
+  }
+
+  private async collectSnapshotGroupMembership(
+    input: EntraCollectDirectorySnapshotInput,
+    entraTenantId: string,
+    normalizedGroupId: string,
+    rawGroupId: string,
+    membershipMode: 'direct' | 'transitive'
+  ): Promise<EntraDirectorySnapshotGroupMembership> {
+    const baseUrl = graphBaseUrl();
+    const encodedGroupId = encodeURIComponent(rawGroupId);
+    const initialUrl = `${graphBaseUrl()}/groups/${encodedGroupId}/${membershipMode === 'direct' ? 'members' : 'transitiveMembers'}/microsoft.graph.user?$select=id&$top=999`;
+    const maxPages =
+      typeof input.maxGroupMemberPages === 'number' && input.maxGroupMemberPages > 0
+        ? input.maxGroupMemberPages
+        : DEFAULT_SNAPSHOT_MAX_PAGES;
+
+    const memberIdsByKey = new Map<string, string>();
+    const visitedUrls = new Set<string>();
+    let nextUrl: string | null = initialUrl;
+    let pages = 0;
+
+    while (nextUrl) {
+      if (pages >= maxPages) {
+        return {
+          status: 'unknown',
+          groupId: normalizedGroupId,
+          reason: 'truncated',
+          detail: `Group membership read hit the page budget (${maxPages} pages) before exhausting @odata.nextLink.`,
+          pages,
+        };
+      }
+
+      visitedUrls.add(nextUrl);
+      const pageUrl = nextUrl;
+
+      let payload: Record<string, unknown>;
+      try {
+        payload = await this.fetchSnapshotGraphPage(
+          input.tenant,
+          entraTenantId,
+          pageUrl,
+          input.signal
+        );
+      } catch (error) {
+        const classified = classifyDirectSnapshotError(error, 'group_members', pages);
+        return {
+          status: 'unknown',
+          groupId: normalizedGroupId,
+          reason: classified.primaryReason,
+          detail: classified.detail,
+          pages,
+        };
+      }
+
+      if (!Array.isArray(payload.value)) {
+        return {
+          status: 'unknown',
+          groupId: normalizedGroupId,
+          reason: 'invalid_payload',
+          detail: 'Microsoft Graph returned a group members page without a valid value array.',
+          pages,
+        };
+      }
+
+      pages += 1;
+
+      for (const row of payload.value) {
+        const id = getNullableString(toObject(row).id);
+        const key = normalizeSnapshotId(id);
+        if (id && key && !memberIdsByKey.has(key)) {
+          memberIdsByKey.set(key, id);
+        }
+      }
+
+      const candidateNextLink = getNullableString(payload['@odata.nextLink']);
+      if (!candidateNextLink) {
+        nextUrl = null;
+        continue;
+      }
+
+      if (!isSameOriginGraphUrl(candidateNextLink, baseUrl)) {
+        return {
+          status: 'unknown',
+          groupId: normalizedGroupId,
+          reason: 'unexpected_next_link',
+          detail: 'Microsoft Graph returned an unexpected group members @odata.nextLink origin.',
+          pages,
+        };
+      }
+
+      if (visitedUrls.has(candidateNextLink)) {
+        return {
+          status: 'unknown',
+          groupId: normalizedGroupId,
+          reason: 'next_link_loop',
+          detail: 'Microsoft Graph returned a looping group members @odata.nextLink.',
+          pages,
+        };
+      }
+
+      nextUrl = candidateNextLink;
+    }
+
+    const memberObjectIds = [...memberIdsByKey.values()].sort((a, b) =>
+      a < b ? -1 : a > b ? 1 : 0
+    );
+
+    return {
+      status: 'known',
+      groupId: normalizedGroupId,
+      memberObjectIds,
+      pages,
+    };
+  }
+
+  public async collectDirectorySnapshot(
+    input: EntraCollectDirectorySnapshotInput
+  ): Promise<EntraDirectorySnapshot> {
+    const readMode = input.readMode ?? 'full';
+    const membershipMode = input.membershipMode ?? 'transitive';
+    const entraTenantId =
+      getNullableString(input.entraTenantId) || getFirstString(input.managedTenantId);
+    const { normalizedIds: requestedGroupIds, rawByNormalizedId } =
+      collectRequestedGroupIds(input);
+
+    let users: EntraDirectorySnapshotUsers;
+    let deltaLink: string | null = null;
+    let changedActiveObjectIds: readonly string[] = [];
+
+    if (readMode === 'delta') {
+      const deltaResult = await this.collectSnapshotUsersDelta(input, entraTenantId);
+      users = deltaResult.users;
+      deltaLink = deltaResult.deltaLink;
+      changedActiveObjectIds = deltaResult.changedActiveObjectIds;
+    } else {
+      users = await this.collectSnapshotUsersFull(input, entraTenantId);
+    }
+
+    const groups = await this.collectSnapshotGroupCatalog(input, entraTenantId);
+
+    const groupMemberships: Record<string, EntraDirectorySnapshotGroupMembership> = {};
+    const reusePriorGroups =
+      readMode === 'delta' && input.reusePriorGroupMemberships === true;
+    const priorMatchesTenant =
+      Boolean(input.priorSnapshot) &&
+      normalizeSnapshotId(input.priorSnapshot?.entraTenantId) ===
+        normalizeSnapshotId(entraTenantId);
+    const priorMatchesMembershipMode =
+      input.priorSnapshot?.membershipMode === membershipMode;
+
+    for (const normalizedGroupId of requestedGroupIds) {
+      if (reusePriorGroups) {
+        const priorFact =
+          priorMatchesTenant && priorMatchesMembershipMode
+            ? input.priorSnapshot?.groupMemberships[normalizedGroupId]
+            : undefined;
+        if (priorFact?.status === 'known') {
+          groupMemberships[normalizedGroupId] = priorFact;
+        } else {
+          groupMemberships[normalizedGroupId] = {
+            status: 'unknown',
+            groupId: normalizedGroupId,
+            reason: 'missing_prior_facts',
+            detail:
+              priorMatchesTenant && !priorMatchesMembershipMode
+                ? `Prior snapshot group membership mode (${input.priorSnapshot?.membershipMode ?? 'unknown'}) does not match requested mode (${membershipMode}).`
+                : 'Prior snapshot lacks complete membership facts for a requested sibling or eligibility group.',
+          };
+        }
+      } else {
+        const rawGroupId = rawByNormalizedId.get(normalizedGroupId) ?? normalizedGroupId;
+        groupMemberships[normalizedGroupId] = await this.collectSnapshotGroupMembership(
+          input,
+          entraTenantId,
+          normalizedGroupId,
+          rawGroupId,
+          membershipMode
+        );
+      }
+    }
+
+    const extraFreshReadIdentityIds: string[] = [];
+    if (readMode === 'delta') {
+      const hasMissingPriorGroupFacts = requestedGroupIds.some(
+        (groupId) => groupMemberships[groupId]?.status === 'unknown'
+      );
+      if (hasMissingPriorGroupFacts && changedActiveObjectIds.length > 0) {
+        extraFreshReadIdentityIds.push(...changedActiveObjectIds);
+      }
+    }
+
+    const sharedMailboxes: EntraDirectorySharedMailboxFact = {
+      status: 'unknown',
+      reason: 'unavailable',
+      detail:
+        input.includeSharedMailboxes === false
+          ? 'Shared-mailbox classification was not requested.'
+          : 'Direct Microsoft Graph adapter does not expose Exchange shared-mailbox classification.',
+    };
+
+    const summary = summarizeSnapshotCompleteness({
+      users,
+      requestedGroupIds,
+      groupMemberships,
+      extraFreshReadIdentityIds,
+    });
+
+    const snapshotId = createSnapshotId();
+    const collectedAt = new Date().toISOString();
+    const revision = createSnapshotRevision({
+      snapshotId,
+      entraTenantId,
+      connectionType: this.connectionType,
+      readMode,
+      collectedAt,
+      complete: summary.complete,
+      deltaLink,
+      userCount: users.items.length,
+      requestedGroupIds,
+    });
+
+    return {
+      snapshotId,
+      revision,
+      collectedAt,
+      entraTenantId,
+      managedTenantId: input.managedTenantId,
+      connectionType: this.connectionType,
+      readMode,
+      membershipMode,
+      deltaLink,
+      priorSnapshotRevision:
+        priorMatchesTenant && input.priorSnapshot ? input.priorSnapshot.revision : null,
+      requestedGroupIds,
+      users,
+      groups,
+      groupMemberships,
+      sharedMailboxes,
+      complete: summary.complete,
+      incompleteReasons: summary.incompleteReasons,
+      freshReadIdentityIds: summary.freshReadIdentityIds,
+    };
   }
 }
 

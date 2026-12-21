@@ -1,3 +1,7 @@
+import { buildSenderAuthEvidenceFromParsedMime } from '../../lib/email/senderAuthVerification';
+import { withContactDkimEvidence } from '../../lib/email/contactDkimEvidence';
+import type { DKIMVerifyOptions } from 'mailauth';
+import { normalizeTrustedAuthservIds } from '../../lib/email/trustedAuthservIds';
 import { isInboundRetryLaterError } from './inboundRetryLaterError';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
@@ -309,13 +313,15 @@ export async function fetchGoogleProviderConfig(job: UnifiedInboundEmailQueueJob
   return { provider, googleConfig, config };
 }
 
-function mapParsedMimeToEmailMessageDetails(params: {
+export function mapParsedMimeToEmailMessageDetails(params: {
   provider: 'microsoft' | 'imap';
   providerId: string;
   tenant: string;
   rawMimeBuffer: Buffer;
   parsed: any;
   fallbackMessageId: string;
+  /** IMAP only: authserv-ids the mailbox configuration vouches for. Empty = trust nothing. */
+  imapTrustedAuthservIds?: ReadonlyArray<string>;
 }): EmailMessageDetails {
   const to = params.parsed.to?.value || [];
   const cc = params.parsed.cc?.value || [];
@@ -331,6 +337,14 @@ function mapParsedMimeToEmailMessageDetails(params: {
   });
 
   const resolved = resolveInboundHeaders(params.parsed);
+  // The only sender-auth input downstream is this ingestion-stamped evidence; the raw
+  // headers in `resolved.headers` are diagnostics and are never parsed for trust.
+  const senderAuth = buildSenderAuthEvidenceFromParsedMime({
+    provider: params.provider,
+    parsed: params.parsed,
+    fromEmail: resolved.from.email,
+    imapTrustedAuthservIds: params.imapTrustedAuthservIds,
+  });
   if (resolved.listRewrite) {
     console.info('[UnifiedInboundEmailQueueJobProcessor] Recovered original sender from list rewrite', {
       tenant: params.tenant,
@@ -383,6 +397,8 @@ function mapParsedMimeToEmailMessageDetails(params: {
       : [],
     ...replyIdentity,
     rawMimeBase64: params.rawMimeBuffer.toString('base64'),
+    senderAuth,
+    // Diagnostics only: trust decisions use `senderAuth`, never these raw values.
     headers: resolved.headers,
   };
 }
@@ -394,6 +410,32 @@ function mapParsedMimeToEmailMessageDetails(params: {
  * auth-pause paths.
  */
 const CONSUMER_CONNECT_ERROR_PREFIX = 'Inbound message fetch failed: ';
+
+/**
+ * IMAP ingestion: map the parsed MIME, then add independent DKIM evidence over the raw bytes.
+ *
+ * Coverage decision: IMAP ONLY. IMAP is the one provider whose Authentication-Results is
+ * untrusted until an admin configures `trusted_authserv_ids`, so without this fallback every
+ * existing mailbox silently stops crediting routine contact replies. Gmail and Microsoft
+ * already have vetted provider-written results, so running DKIM there would add a DNS-bound
+ * cost to every message for no behavioural gain (and would change their behaviour, which is
+ * out of scope). The result is contact-only evidence (`senderAuth.contactDkim`); it never
+ * feeds internal-user attribution.
+ *
+ * DKIM runs only when the provider's own results do not already credit the contact, so a
+ * mailbox with trusted ids configured pays nothing. Any DNS failure or timeout means "not
+ * verified" and the message is processed normally.
+ */
+export async function mapImapMessageWithContactDkim(
+  params: Parameters<typeof mapParsedMimeToEmailMessageDetails>[0] & {
+    dkimResolver?: DKIMVerifyOptions['resolver'];
+    dkimTimeoutMs?: number;
+  }
+): Promise<EmailMessageDetails> {
+  const { dkimResolver, dkimTimeoutMs, ...mapParams } = params;
+  const details = mapParsedMimeToEmailMessageDetails(mapParams);
+  return withContactDkimEvidence(details, params.rawMimeBuffer, { resolver: dkimResolver, timeoutMs: dkimTimeoutMs });
+}
 
 function isTransientGraphConnectFailure(failure: { status?: number; code?: string; message?: string }): boolean {
   const status = Number(failure.status);
@@ -571,6 +613,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
       'ep.tenant',
       'ep.mailbox',
       'ic.folder_filters',
+      'ic.trusted_authserv_ids',
       'ic.host',
       'ic.port',
       'ic.secure',
@@ -720,13 +763,14 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
           parseTimeoutMs,
           'imap_mime_parse'
         );
-        return mapParsedMimeToEmailMessageDetails({
+        return await mapImapMessageWithContactDkim({
           provider: 'imap',
           providerId: provider.id,
           tenant: provider.tenant,
           rawMimeBuffer,
           parsed,
           fallbackMessageId: `imap-uid-${pointerUid}`,
+          imapTrustedAuthservIds: normalizeTrustedAuthservIds(provider.trusted_authserv_ids),
         });
       } finally {
         lock.release();

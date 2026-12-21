@@ -66,7 +66,6 @@ import {
   ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
   AlgaPayConnectionService,
   AlgaPaySyncEngine,
-  algaPayPollHandleSecretName,
   createAlgaPayExternalReferenceResolver,
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
@@ -96,6 +95,7 @@ import {
 } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 
 /**
@@ -214,7 +214,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
   }> {
     const started = await connService.start(tenant);
     const connId = started.view.connectionId;
-    const handle = (await secrets.store.get(tenant, algaPayPollHandleSecretName(connId)))!;
+    const handle = await readAlgaPayPollHandle(secrets.store, tenant, connId);
     await control('algapay/actions/approve-onboarding', { pollHandle: handle });
     await connService.poll(tenant, connId);
     const row = await db('algapay_connections')

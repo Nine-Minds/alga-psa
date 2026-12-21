@@ -24,6 +24,7 @@ import {
   Phone,
   BookOpen,
   ShoppingCart,
+  Store,
 } from 'lucide-react';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import AccountingIntegrationsSetup from './AccountingIntegrationsSetup';
@@ -34,10 +35,12 @@ import { CalendarEnterpriseIntegrationSettings } from './CalendarEnterpriseInteg
 import { TeamsEnterpriseIntegrationSettings } from './TeamsEnterpriseIntegrationSettings';
 import dynamic from 'next/dynamic';
 import Spinner from '@alga-psa/ui/components/Spinner';
+import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getVisibleIntegrationCategoryIds,
   isCalendarEnterpriseEdition,
+  MARKETPLACE_SETTINGS_CATEGORY,
   resolveIntegrationSettingsCategory,
 } from '../../../lib/calendarAvailability';
 import { getAddOnDestination } from '../../../lib/addOnNavigation';
@@ -91,6 +94,19 @@ const SalesbuildrIntegrationSettings = dynamic(
   {
     loading: () => (
       <IntegrationLoadingCard i18nKey="integrations.loading.salesbuildr" defaultValue="Loading Salesbuildr settings..." />
+    ),
+    ssr: false,
+  }
+);
+
+const MarketplaceIntegrationSettings = dynamic(
+  () => import('@enterprise/components/settings/integrations/MarketplaceIntegrationSettings'),
+  {
+    loading: () => (
+      <IntegrationLoadingCard
+        i18nKey="integrations.loading.marketplace"
+        defaultValue="Loading marketplace sync health..."
+      />
     ),
     ssr: false,
   }
@@ -255,20 +271,33 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
   const isEEAvailable = isCalendarEnterpriseEdition();
   const huduGate = useHuduIntegrationEnabled();
   const isHuduEnabled = huduGate.enabled;
+  const marketplaceFlag = useFeatureFlag('marketplace-core', { defaultValue: false });
+  const marketplaceCoreEnabled =
+    typeof marketplaceFlag === 'boolean'
+      ? marketplaceFlag
+      : Boolean(marketplaceFlag && !marketplaceFlag.loading && marketplaceFlag.enabled);
+  const isMarketplaceEnabled = isEEAvailable && marketplaceCoreEnabled;
   const searchParams = useSearchParams();
   const categoryParam = searchParams?.get('category');
-  const visibleCategoryIds = useMemo(() => getVisibleIntegrationCategoryIds(isEEAvailable), [isEEAvailable]);
+  const visibleCategoryIds = useMemo(
+    () => getVisibleIntegrationCategoryIds(isEEAvailable, isMarketplaceEnabled),
+    [isEEAvailable, isMarketplaceEnabled]
+  );
 
   // Initialize selected category from URL param or default to 'accounting'
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    resolveIntegrationSettingsCategory(categoryParam, isEEAvailable)
+    resolveIntegrationSettingsCategory(categoryParam, isEEAvailable, isMarketplaceEnabled)
   );
 
   // Update selected category when URL param changes
   useEffect(() => {
-    const nextCategory = resolveIntegrationSettingsCategory(categoryParam, isEEAvailable);
+    const nextCategory = resolveIntegrationSettingsCategory(
+      categoryParam,
+      isEEAvailable,
+      isMarketplaceEnabled
+    );
     setSelectedCategory((currentCategory) => (currentCategory === nextCategory ? currentCategory : nextCategory));
-  }, [categoryParam, isEEAvailable]);
+  }, [categoryParam, isEEAvailable, isMarketplaceEnabled]);
 
   // Define integration categories
   const categories: IntegrationCategory[] = useMemo(() => [
@@ -456,7 +485,30 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
         }] : []),
       ],
     },
-  ], [canUseIntegrations, canUseCipp, canUseEntraSync, isEEAvailable, isHuduEnabled, qboSyncHealthSlot, xeroSyncHealthSlot, qboOnboardingSlot, t]);
+    ...(isMarketplaceEnabled ? [{
+      id: MARKETPLACE_SETTINGS_CATEGORY,
+      label: t('integrations.categories.marketplace.label', { defaultValue: 'Marketplace' }),
+      description: t('integrations.categories.marketplace.description', {
+        defaultValue:
+          'Connect distributor and consumption readers, monitor source sync health and coverage, and retry failed ingestion runs.',
+      }),
+      icon: Store,
+      integrations: [
+        {
+          id: 'marketplace-sync-health',
+          name: t('integrations.items.marketplace.name', {
+            defaultValue: 'Marketplace Source Sync Health',
+          }),
+          description: t('integrations.items.marketplace.description', {
+            defaultValue:
+              'Configure marketplace connections, inspect staged page failures and stale scopes, and retry ingestion.',
+          }),
+          content: <MarketplaceIntegrationSettings />,
+          isEE: true,
+        },
+      ],
+    }] : []),
+  ], [canUseIntegrations, canUseCipp, canUseEntraSync, isEEAvailable, isHuduEnabled, isMarketplaceEnabled, qboSyncHealthSlot, xeroSyncHealthSlot, qboOnboardingSlot, t]);
 
   // Filter out empty categories
   const visibleCategories = categories.filter((category) => {

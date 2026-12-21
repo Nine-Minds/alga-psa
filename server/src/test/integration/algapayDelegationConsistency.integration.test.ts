@@ -65,7 +65,6 @@ import {
   ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_RENEW,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
-  algaPayPollHandleSecretName,
   createAlgaPayExternalReferenceResolver,
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
@@ -103,6 +102,7 @@ import { InvoiceService } from '../../lib/api/services/InvoiceService';
 import { ConflictError } from '../../lib/api/middleware/apiMiddleware';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 
 /**
@@ -219,7 +219,7 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
   }> {
     const started = await connService.start(tenant);
     const connId = started.view.connectionId;
-    const handle = (await secrets.store.get(tenant, algaPayPollHandleSecretName(connId)))!;
+    const handle = await readAlgaPayPollHandle(secrets.store, tenant, connId);
     await control('algapay/actions/approve-onboarding', { pollHandle: handle });
     await connService.poll(tenant, connId);
     const row = await db('algapay_connections')

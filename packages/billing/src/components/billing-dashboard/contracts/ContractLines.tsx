@@ -3,6 +3,27 @@
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+
+const ContractItemMarketplacePanel = dynamic(
+  () =>
+    import('@product/billing/entry').then(
+      (mod) =>
+        (
+          mod as unknown as {
+            ContractItemMarketplacePanel: React.ComponentType<{
+              clientContractId: string;
+              contractLineId: string;
+              serviceId: string;
+              configId?: string | null;
+              disabled?: boolean;
+              onApplied?: () => void;
+            }>;
+          }
+        ).ContractItemMarketplacePanel
+    ),
+  { ssr: false }
+);
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -101,6 +122,14 @@ interface ContractLinesProps {
    * with no owner), location controls are hidden.
    */
   clientId?: string | null;
+  /**
+   * Specific client contract assignment ID (`client_contracts.client_contract_id`).
+   * Null when viewing a shared unassigned contract template so marketplace bindings
+   * and pricing overrides never mutate a shared template across clients.
+   */
+  clientContractId?: string | null;
+  /** Enabled when `marketplace-subscriptions` feature flag is active (off by default). */
+  marketplaceSubscriptionsEnabled?: boolean;
   /**
    * The contract's start date (`YYYY-MM-DD`) for the client this tab is scoped to.
    * With `clientId`, lets Fixed lines say when their first partial period will invoice.
@@ -214,7 +243,7 @@ const hourlyServiceMinutes = (
 
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
-const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null, startDate = null, onContractLinesChanged, isReadOnly = false, focusContractLineId = null, editIntentLineId = null, onEditIntentConsumed }) => {
+const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null, clientContractId = null, marketplaceSubscriptionsEnabled = false, startDate = null, onContractLinesChanged, isReadOnly = false, focusContractLineId = null, editIntentLineId = null, onEditIntentConsumed }) => {
   // One schedule fetch for the whole tab; every Fixed row's first-invoice hint reads it.
   // Always loaded (not just for the first-invoice hint): a client-cadence line
   // bills once per CLIENT billing period, so the cycle is what its Frequency
@@ -2641,6 +2670,29 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                               configId={serviceConfig.configuration.config_id}
                                               currencyCode={contract.currency_code || 'USD'}
                                               disabled={isSavingLine}
+                                            />
+                                          </div>
+                                        </details>
+                                      )}
+
+                                      {marketplaceSubscriptionsEnabled && clientContractId && (
+                                        <details className="pt-2">
+                                          <summary className="cursor-pointer text-sm font-medium text-[rgb(var(--color-primary-700))]">
+                                            {t('contractLines.marketplaceBinding.openPanel', {
+                                              defaultValue: 'Marketplace binding, pricing rules & impact preview',
+                                            })}
+                                          </summary>
+                                          <div className="mt-3">
+                                            <ContractItemMarketplacePanel
+                                              clientContractId={clientContractId}
+                                              contractLineId={line.contract_line_id}
+                                              serviceId={serviceConfig.service.service_id}
+                                              configId={serviceConfig.configuration.config_id}
+                                              disabled={isReadOnly || isSavingLine}
+                                              onApplied={() => {
+                                                void loadServicesForLine(line.contract_line_id, true);
+                                                onContractLinesChanged?.();
+                                              }}
                                             />
                                           </div>
                                         </details>

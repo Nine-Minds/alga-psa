@@ -4,9 +4,17 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { NextRequest } from 'next/server';
-import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
+import { processInboundEmailInApp as processInboundEmailInAppUnstamped } from '@alga-psa/shared/services/email/processInboundEmailInApp';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { tenantDb } from '@alga-psa/db';
+
+// Ingestion normally stamps trusted senderAuth evidence; fixtures here carry a raw
+// Authentication-Results header, so stamp it before the (typed-evidence-only) pipeline.
+const processInboundEmailInApp = (...args: Parameters<typeof processInboundEmailInAppUnstamped>) => {
+  const [input, ...rest] = args;
+  return processInboundEmailInAppUnstamped({ ...input, emailData: stampSenderAuth(input.emailData) }, ...rest);
+};
 
 const describeDb = await describeWithDb();
 

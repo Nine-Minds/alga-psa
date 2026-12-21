@@ -3,6 +3,8 @@
     "standard-default": [
       "$.bindings.collections.groupsByLocation.id=groupsByLocation",
       "$.bindings.collections.groupsByLocation.path=groupsByLocation",
+      "$.bindings.collections.licenseBreakdown.id=licenseBreakdown",
+      "$.bindings.collections.licenseBreakdown.path=licenseBreakdown",
       "$.bindings.collections.lineItems.id=lineItems",
       "$.bindings.collections.lineItems.path=items",
       "$.bindings.collections.onetimeItems.id=onetimeItems",
@@ -118,6 +120,8 @@
     "standard-detailed": [
       "$.bindings.collections.groupsByLocation.id=groupsByLocation",
       "$.bindings.collections.groupsByLocation.path=groupsByLocation",
+      "$.bindings.collections.licenseBreakdown.id=licenseBreakdown",
+      "$.bindings.collections.licenseBreakdown.path=licenseBreakdown",
       "$.bindings.collections.lineItems.id=lineItems",
       "$.bindings.collections.lineItems.path=items",
       "$.bindings.collections.onetimeItems.id=onetimeItems",
@@ -264,6 +268,8 @@
     "standard-grouped": [
       "$.bindings.collections.groupsByLocation.id=groupsByLocation",
       "$.bindings.collections.groupsByLocation.path=groupsByLocation",
+      "$.bindings.collections.licenseBreakdown.id=licenseBreakdown",
+      "$.bindings.collections.licenseBreakdown.path=licenseBreakdown",
       "$.bindings.collections.lineItems.id=lineItems",
       "$.bindings.collections.lineItems.path=items",
       "$.bindings.collections.onetimeItems.id=onetimeItems",
@@ -447,6 +453,8 @@
     "standard-invoice-by-location": [
       "$.bindings.collections.groupsByLocation.id=groupsByLocation",
       "$.bindings.collections.groupsByLocation.path=groupsByLocation",
+      "$.bindings.collections.licenseBreakdown.id=licenseBreakdown",
+      "$.bindings.collections.licenseBreakdown.path=licenseBreakdown",
       "$.bindings.collections.lineItems.id=lineItems",
       "$.bindings.collections.lineItems.path=items",
       "$.bindings.collections.onetimeItems.id=onetimeItems",
@@ -606,6 +614,8 @@
     "standard-invoice-by-ticket": [
       "$.bindings.collections.groupsByLocation.id=groupsByLocation",
       "$.bindings.collections.groupsByLocation.path=groupsByLocation",
+      "$.bindings.collections.licenseBreakdown.id=licenseBreakdown",
+      "$.bindings.collections.licenseBreakdown.path=licenseBreakdown",
       "$.bindings.collections.lineItems.id=lineItems",
       "$.bindings.collections.lineItems.path=items",
       "$.bindings.collections.onetimeItems.id=onetimeItems",
@@ -759,6 +769,8 @@
     "standard-bundle-quantities": [
       "$.bindings.collections.groupsByLocation.id=groupsByLocation",
       "$.bindings.collections.groupsByLocation.path=groupsByLocation",
+      "$.bindings.collections.licenseBreakdown.id=licenseBreakdown",
+      "$.bindings.collections.licenseBreakdown.path=licenseBreakdown",
       "$.bindings.collections.lineItems.id=lineItems",
       "$.bindings.collections.lineItems.path=items",
       "$.bindings.collections.onetimeItems.id=onetimeItems",

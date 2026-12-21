@@ -333,7 +333,8 @@
     "audits": "Audits",
     "submitServiceRequest": "Serviceaanvraag indienen",
     "editDetails": "Details bewerken",
-    "serviceSummary": "Serviceoverzicht"
+    "serviceSummary": "Serviceoverzicht",
+    "marketplaceAllocations": "Abonnementen & toewijzingen"
   },
   "clientCommandCenter": {
     "cards": {
@@ -2283,5 +2284,29 @@
       "finalization": "Bij definitief maken",
       "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Abonnementen & gedeelde pooltoewijzingen",
+    "description": "Klantspecifieke licentietoewijzingen en directe abonnementen. Niet-toegewezen poolrestanten blijven op poolniveau en worden nooit aan een klant toegekend.",
+    "loading": "Klantabonnementen en toewijzingen laden...",
+    "sharedPoolsHeading": "Gedeelde pooltoewijzingen",
+    "subscriptionsHeading": "Toegewezen abonnementen",
+    "noPoolAllocations": "Er zijn geen gedeelde pooltoewijzingen aan deze klant toegekend.",
+    "noSubscriptions": "Er zijn geen directe leveranciersabonnementen aan deze klant gekoppeld.",
+    "attributed": "Toegekend",
+    "ongoing": "Doorlopend",
+    "columns": {
+      "product": "Product",
+      "pool": "Gedeelde pool",
+      "quantity": "Toegekende hoeveelheid",
+      "window": "Geldigheidsvenster",
+      "source": "Toewijzingsbron",
+      "status": "Status",
+      "subscription": "Abonnement",
+      "provider": "Aanbieder",
+      "term": "Looptijd"
+    },
+    "heldConflictsBadge": "{{count}} geblokkeerd(e) conflict(en) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} toewijzingsconflict(en) met betrekking tot deze klant worden momenteel vastgehouden in afwachting van identiteitsafhandeling en uitgesloten van automatische toewijzing."
   }
 }

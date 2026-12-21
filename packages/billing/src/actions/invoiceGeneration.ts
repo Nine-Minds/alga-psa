@@ -3791,7 +3791,13 @@ export const generateInvoicePDF = withAuth(async (
   const fileRecord = await pdfGenerationService.generateAndStore({
     invoiceId,
     invoiceNumber: invoice.invoice_number,
-    userId: user.user_id
+    userId: user.user_id,
+    actor: {
+      user_id: user.user_id,
+      tenant,
+      user_type: user.user_type ?? null,
+      contact_id: user.contact_id ?? null,
+    },
   });
 
   return { file_id: fileRecord.file_id };
@@ -3834,6 +3840,12 @@ export const downloadInvoicePDF = withAuth(async (
       invoiceId,
       invoiceNumber: invoice.invoice_number,
       userId: user.user_id,
+      actor: {
+        user_id: user.user_id,
+        tenant,
+        user_type: user.user_type ?? null,
+        contact_id: user.contact_id ?? null,
+      },
       templateId: templateId || undefined,
       logLabel: '[downloadInvoicePDF]',
     });

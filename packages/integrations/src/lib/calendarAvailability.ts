@@ -3,6 +3,7 @@ import { isEnterprise } from '@alga-psa/core';
 export const CALENDAR_SETTINGS_CATEGORY = 'calendar';
 export const IT_DOCUMENTATION_SETTINGS_CATEGORY = 'it-documentation';
 export const SALES_QUOTING_SETTINGS_CATEGORY = 'sales-quoting';
+export const MARKETPLACE_SETTINGS_CATEGORY = 'marketplace';
 export const CALENDAR_PROFILE_TAB = 'calendar';
 
 const BASE_INTEGRATION_CATEGORY_IDS = [
@@ -27,7 +28,10 @@ export function isCalendarEnterpriseEdition(env: NodeJS.ProcessEnv = process.env
   return edition === 'ee' || edition === 'enterprise' || publicEdition === 'enterprise';
 }
 
-export function getVisibleIntegrationCategoryIds(isEnterpriseEdition = isCalendarEnterpriseEdition()): string[] {
+export function getVisibleIntegrationCategoryIds(
+  isEnterpriseEdition = isCalendarEnterpriseEdition(),
+  includeMarketplace = false
+): string[] {
   return isEnterpriseEdition
     ? [
         ...BASE_INTEGRATION_CATEGORY_IDS.slice(0, 2),
@@ -38,15 +42,20 @@ export function getVisibleIntegrationCategoryIds(isEnterpriseEdition = isCalenda
         CALENDAR_SETTINGS_CATEGORY,
         SALES_QUOTING_SETTINGS_CATEGORY,
         ...BASE_INTEGRATION_CATEGORY_IDS.slice(3),
+        ...(includeMarketplace ? [MARKETPLACE_SETTINGS_CATEGORY] : []),
       ]
     : [...BASE_INTEGRATION_CATEGORY_IDS];
 }
 
 export function resolveIntegrationSettingsCategory(
   requestedCategory: string | null | undefined,
-  isEnterpriseEdition = isCalendarEnterpriseEdition()
+  isEnterpriseEdition = isCalendarEnterpriseEdition(),
+  includeMarketplace = false
 ): string {
-  const visibleCategoryIds = getVisibleIntegrationCategoryIds(isEnterpriseEdition);
+  const visibleCategoryIds = getVisibleIntegrationCategoryIds(
+    isEnterpriseEdition,
+    includeMarketplace
+  );
 
   if (requestedCategory && visibleCategoryIds.includes(requestedCategory)) {
     return requestedCategory;

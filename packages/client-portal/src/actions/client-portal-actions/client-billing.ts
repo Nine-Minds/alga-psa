@@ -29,6 +29,12 @@ import Invoice from '@alga-psa/billing/models/invoice';
 import Quote from '@alga-psa/billing/models/quote';
 import QuoteActivity from '@alga-psa/billing/models/quoteActivity';
 import { authorizePortalUserForQuote, decideQuote, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
+import {
+  isEnterpriseMarketplaceBuild,
+  isMarketplaceCoreFlagEnabled,
+  readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge,
+  type MarketplaceClientSafeInvoiceEvidenceSnapshotBridge,
+} from '@alga-psa/billing/services/enterpriseMarketplaceBridge';
 import { withAuth } from '@alga-psa/auth';
 import { buildInvoiceEmailJobPayload } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { isClientUserType, JobStatus } from '@alga-psa/types';
@@ -697,6 +703,95 @@ export const getClientInvoiceById = withAuth(async (user, { tenant }, invoiceId:
   }
 });
 
+export type ClientInvoiceLicenceBreakdown = MarketplaceClientSafeInvoiceEvidenceSnapshotBridge;
+
+/**
+ * Load the optional, customer-safe marketplace licence breakdown from the
+ * saved S12 invoice evidence snapshot for the portal user's own finalized
+ * invoice (plan pl-1c2265e9, slice S18, feature F036).
+ *
+ * Returns `null` when:
+ * - running on Community Edition (CE),
+ * - `marketplace-core` feature flag is disabled, or
+ * - the invoice has no saved snapshot / zero breakdown segments (unbound/legacy).
+ *
+ * Never exposes wholesale cost, margin, supplier offers, pricing policies,
+ * internal IDs, version tokens, or pool residuals.
+ */
+export const getClientInvoiceLicenceBreakdown = withAuth(async (
+  user,
+  { tenant },
+  invoiceId: string
+): Promise<ClientBillingActionResult<ClientInvoiceLicenceBreakdown | null>> => {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return null;
+  }
+
+  const flagEnabled = await isMarketplaceCoreFlagEnabled({
+    tenantId: tenant,
+    userId: user.user_id,
+  });
+  if (!flagEnabled) {
+    return null;
+  }
+
+  if (user.user_type && !isClientUserType(user.user_type)) {
+    return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+  }
+
+  const knex = await getConnection(tenant);
+
+  try {
+    const accessError = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      return validateClientInvoiceAccess(trx, user, tenant, invoiceId);
+    });
+    if (accessError) {
+      return accessError;
+    }
+
+    const snapshot = await readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge(knex, tenant, {
+      invoiceId,
+      user: {
+        user_id: user.user_id,
+        tenant: user.tenant ?? tenant,
+        user_type: 'client',
+        contact_id: user.contact_id ?? null,
+      },
+      allowDraftPreviewForInternal: false,
+    });
+
+    if (!snapshot || !Array.isArray(snapshot.segments) || snapshot.segments.length === 0) {
+      return null;
+    }
+
+    return snapshot;
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    if (code === 'unauthorized') {
+      return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+    }
+    if (code === 'forbidden') {
+      return permissionError(
+        'Unauthorized to access invoice data',
+        'client-portal:errors.access.invoiceData'
+      );
+    }
+    if (code === 'not_finalized') {
+      return actionError(
+        'Invoice not found or access denied',
+        'client-portal:errors.billing.invoiceNotFound'
+      );
+    }
+
+    const expected = billingActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    console.error('Error fetching client invoice licence breakdown:', error);
+    throw error;
+  }
+});
+
 /**
  * Get invoice line items
  */
@@ -940,6 +1035,12 @@ export const downloadClientInvoicePdf = withAuth(async (user, { tenant }, invoic
       invoiceId,
       invoiceNumber,
       userId: user.user_id,
+      actor: {
+        user_id: user.user_id,
+        tenant: user.tenant ?? tenant,
+        user_type: user.user_type ?? 'client',
+        contact_id: user.contact_id ?? null,
+      },
       logLabel: '[downloadClientInvoicePdf]',
     });
 

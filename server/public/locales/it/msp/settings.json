@@ -4065,7 +4065,8 @@
     "loading": {
       "payments": "Caricamento impostazioni di pagamento...",
       "hudu": "Caricamento delle impostazioni di integrazione Hudu...",
-      "salesbuildr": "Caricamento delle impostazioni di Salesbuildr..."
+      "salesbuildr": "Caricamento delle impostazioni di Salesbuildr...",
+      "marketplace": "Caricamento stato sincronizzazione Marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4106,6 +4107,10 @@
       "salesQuoting": {
         "label": "Vendite e preventivi",
         "description": "Collega gli strumenti per preventivi e negozio online a clienti, prodotti e giacenze."
+      },
+      "marketplace": {
+        "label": "Mercato",
+        "description": "Collega lettori di distribuzione e consumo, monitora stato e copertura della sincronizzazione e riprova le esecuzioni non riuscite."
       }
     },
     "items": {
@@ -4164,12 +4169,93 @@
       "salesbuildr": {
         "name": "Salesbuildr",
         "description": "Mantieni aggiornati in Salesbuildr aziende, contatti, prodotti e giacenze da AlgaPSA."
+      },
+      "marketplace": {
+        "name": "Integrazioni Marketplace",
+        "description": "Collega lettori di distribuzione e consumo, monitora stato e copertura della sincronizzazione e riprova le esecuzioni non riuscite."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} richiede il componente aggiuntivo {{addOnName}}",
       "manageAddOns": "Gestisci componenti aggiuntivi",
       "entraDescription": "Acquista il componente aggiuntivo Enterprise per attivare Microsoft Entra Sync, che include il rilevamento dei tenant, l'associazione dei clienti, la sincronizzazione dei contatti e i workflow di riconciliazione."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Aggiungi connessione",
+        "addSource": "Aggiungi origine",
+        "close": "Chiudi",
+        "disable": "Disattiva",
+        "enable": "Attiva",
+        "inspect": "Ispeziona",
+        "refresh": "Aggiorna",
+        "retry": "Riprova"
+      },
+      "affectedBindingsLabel": "{{count}} collegamenti interessati",
+      "badges": {
+        "fresh": "Aggiornato",
+        "stale": "Obsoleto"
+      },
+      "description": "Configura lettori di distribuzione e consumo con riferimenti ai segreti per tenant, monitora copertura e obsolescenza, riprova le pagine non riuscite e ispeziona le osservazioni.",
+      "emptyConnections": "Nessuna connessione Marketplace configurata per questo spazio di lavoro.",
+      "errors": {
+        "inspectFailed": "Impossibile ispezionare i dettagli dell’origine Marketplace.",
+        "loadFailed": "Impossibile caricare lo stato di sincronizzazione Marketplace."
+      },
+      "inspection": {
+        "affectedBindings": "Collegamenti contrattuali interessati",
+        "loading": "Caricamento cronologia esecuzioni, pagine in staging e osservazioni...",
+        "noObservations": "Nessuna osservazione salvata per questa origine.",
+        "noRuns": "Nessuna esecuzione di acquisizione registrata per questa origine.",
+        "noStagedPages": "Nessuna pagina in staging registrata per l’esecuzione selezionata.",
+        "observations": "Osservazioni nell’ambito",
+        "rowRejections": "Rifiuti a livello di riga",
+        "runHistory": "Cronologia esecuzioni di acquisizione",
+        "stagedPages": "Pagine in staging",
+        "title": "Ispezione esecuzione origine"
+      },
+      "lastSync": "Ultima sincronizzazione riuscita: {{time}}",
+      "loading": "Caricamento stato sincronizzazione origini Marketplace...",
+      "noProviders": {
+        "description": "È possibile creare nuove connessioni una volta registrato un adattatore di acquisto o consumo nel registro provider Enterprise. Le connessioni esistenti e le evidenze storiche restano ispezionabili sotto.",
+        "title": "Nessun adattatore provider Marketplace ancora registrato"
+      },
+      "noSources": "Nessuna origine di acquisizione configurata su questa connessione.",
+      "notices": {
+        "connectionCreated": "Connessione Marketplace creata.",
+        "connectionDisabled": "Connessione disattivata. Le evidenze e la cronologia archiviate vengono conservate.",
+        "connectionEnabled": "Connessione attivata.",
+        "retryCompleted": "Nuovo tentativo terminato con stato \"{{status}}\" ({{accepted}} record accettati).",
+        "sourceCreated": "Flusso origine aggiunto alla connessione."
+      },
+      "openIssuesLabel": "{{count}} anomalie aperte",
+      "proFeature": {
+        "description": "Lo stato di sincronizzazione delle origini Marketplace e i feed di abbonamento richiedono Alga PSA Pro.",
+        "title": "Funzionalità Enterprise Edition"
+      },
+      "providerUnregistered": "Adattatore non caricato",
+      "readOnlyNotice": "Hai accesso in sola lettura allo stato di sincronizzazione Marketplace. Contatta un amministratore con permessi di modifica impostazioni per configurare connessioni o riprovare esecuzioni.",
+      "secretRefsLabel": "Riferimenti segreti: {{slots}}",
+      "setupDialog": {
+        "title": "Aggiungi connessione Marketplace"
+      },
+      "summary": {
+        "activeConnections": "Connessioni attive",
+        "affectedBindings": "Collegamenti interessati",
+        "failingSources": "Origini con errori",
+        "openIssues": "Anomalie di fatturazione aperte",
+        "providers": "Provider registrati",
+        "staleSources": "Origini obsolete"
+      },
+      "table": {
+        "actions": "Azioni",
+        "affected": "Elementi interessati",
+        "coverage": "Copertura e periodo",
+        "health": "Stato ed errori",
+        "lastSync": "Ultima sincronizzazione riuscita",
+        "source": "Origine / Flusso"
+      },
+      "title": "Stato sincronizzazione origini Marketplace"
     }
   },
   "orgChart": {

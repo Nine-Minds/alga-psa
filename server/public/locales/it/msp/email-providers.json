@@ -410,7 +410,9 @@
         "hostRequired": "L'host IMAP è obbligatorio",
         "usernameRequired": "Il nome utente IMAP è obbligatorio",
         "oauthInitiateFailed": "Impossibile avviare IMAP OAuth",
-        "senderDisplayNameInvalid": "Il nome visualizzato non può contenere virgolette, parentesi angolari o interruzioni di riga"
+        "senderDisplayNameInvalid": "Il nome visualizzato non può contenere virgolette, parentesi angolari o interruzioni di riga",
+        "trustedAuthservIdsInvalid": "Ogni authserv-id deve essere un singolo token senza spazi, \";\" o \"=\"",
+        "trustedAuthservIdsTooMany": "Troppi authserv-id"
       },
       "basic": {
         "title": "Impostazioni di base",
@@ -454,7 +456,10 @@
         "description": "Scegli le cartelle e il comportamento di elaborazione.",
         "folderFilters": "Filtri delle cartelle",
         "folderFiltersPlaceholder": "Posta in arrivo, supporto, ticket",
-        "active": "Attivo"
+        "active": "Attivo",
+        "trustedAuthservIds": "Server Authentication-Results attendibili",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "authserv-id separati da virgole, ad esempio mx.example.net. Se vuoto, le intestazioni Authentication-Results di questa casella non sono attendibili: vengono accreditate solo le risposte dei contatti verificate con DKIM e l'attribuzione agli utenti interni resta disattivata. Indica solo l'authserv-id del tuo MTA di ricezione, e solo se tale MTA rimuove o sovrascrive le intestazioni Authentication-Results in ingresso che dichiarano lo stesso id."
       },
       "messages": {
         "reconnectRequired": "Le impostazioni di connessione o autenticazione sono cambiate. Inserisci nuove credenziali o riconnetti OAuth prima di testare la connessione."
@@ -585,7 +590,10 @@
       "senderDisplayName": "Nome visualizzato del mittente",
       "senderDisplayNamePlaceholder": "es. Acme Support",
       "senderDisplayNameHelp": "Nome visualizzato nel campo Da delle email di ticket in uscita (risposte, chiusure). Applicato solo quando questa casella corrisponde all'indirizzo di invio in uscita del tenant. Lascia vuoto per usare il nome della bacheca del ticket.",
-      "oauthClientSecretHelp": "Il segreto client viene archiviato in modo sicuro e non verrà mostrato. Lascia vuoto per mantenere il segreto esistente."
+      "oauthClientSecretHelp": "Il segreto client viene archiviato in modo sicuro e non verrà mostrato. Lascia vuoto per mantenere il segreto esistente.",
+      "trustedAuthservIds": "Server Authentication-Results attendibili",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "authserv-id separati da virgole, ad esempio mx.example.net. Se vuoto, le intestazioni Authentication-Results di questa casella non sono attendibili: vengono accreditate solo le risposte dei contatti verificate con DKIM e l'attribuzione agli utenti interni resta disattivata. Indica solo l'authserv-id del tuo MTA di ricezione, e solo se tale MTA rimuove o sovrascrive le intestazioni Authentication-Results in ingresso che dichiarano lo stesso id."
     },
     "authOptions": {
       "password": "Password",
