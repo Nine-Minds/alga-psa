@@ -14,24 +14,12 @@ const tables = [
 
 const creditTables = ['invoices', 'transactions', 'credit_tracking'];
 
-// Each key extends an existing unique identity. The additional columns let the ledger
-// verify that a source belongs to this settlement/invoice, even within one tenant.
-const sourceKeys = [
-  ['algapay_allocation_identities', 'adjustment_source_allocation_ux',
-    'tenant, connection_id, allocation_id, invoice_id, alga_payment_id, transaction_id, currency_code'],
-  ['invoice_payments', 'adjustment_source_payment_ux', 'tenant, payment_id, invoice_id'],
-  ['invoices', 'adjustment_source_invoice_ux', 'tenant, invoice_id, client_id, currency_code'],
-  ['client_billing_profiles', 'adjustment_source_profile_ux', 'tenant, billing_profile_id, client_id'],
-  ['invoice_charges', 'adjustment_source_charge_ux', 'tenant, item_id, invoice_id'],
-  ['credit_tracking', 'adjustment_credit_tracking_ux', 'tenant, credit_id'],
-];
-
 exports.up = async function up(knex) {
   const citus = await hasCitus(knex);
   if (citus) await knex.raw("SET LOCAL citus.multi_shard_modify_mode TO 'sequential'");
 
   await knex.raw(`
-    CREATE TABLE algapay_refund_credit_origins (
+    CREATE TABLE IF NOT EXISTS algapay_refund_credit_origins (
       tenant uuid NOT NULL,
       credit_origin_id uuid NOT NULL,
       billing_profile_id uuid NOT NULL,
@@ -40,7 +28,7 @@ exports.up = async function up(knex) {
       UNIQUE (tenant, credit_origin_id, billing_profile_id)
     );
 
-    CREATE TABLE algapay_adjustments (
+    CREATE TABLE IF NOT EXISTS algapay_adjustments (
       tenant uuid NOT NULL,
       adjustment_id uuid NOT NULL DEFAULT gen_random_uuid(),
       connection_id uuid NOT NULL,
@@ -80,7 +68,7 @@ exports.up = async function up(knex) {
       )
     );
 
-    CREATE TABLE algapay_adjustment_components (
+    CREATE TABLE IF NOT EXISTS algapay_adjustment_components (
       tenant uuid NOT NULL,
       adjustment_id uuid NOT NULL,
       component_id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -98,7 +86,7 @@ exports.up = async function up(knex) {
       CHECK (gross_minor = discounted_base_minor + tax_minor)
     );
 
-    CREATE TABLE algapay_adjustment_legs (
+    CREATE TABLE IF NOT EXISTS algapay_adjustment_legs (
       tenant uuid NOT NULL,
       adjustment_id uuid NOT NULL,
       leg_id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -120,7 +108,7 @@ exports.up = async function up(knex) {
       CHECK (replaces_leg_id <> leg_id)
     );
 
-    CREATE TABLE algapay_adjustment_attempts (
+    CREATE TABLE IF NOT EXISTS algapay_adjustment_attempts (
       tenant uuid NOT NULL,
       adjustment_id uuid NOT NULL,
       leg_id uuid NOT NULL,
@@ -144,7 +132,7 @@ exports.up = async function up(knex) {
       CHECK (supersedes_attempt_number < attempt_number)
     );
 
-    CREATE TABLE algapay_adjustment_component_allocations (
+    CREATE TABLE IF NOT EXISTS algapay_adjustment_component_allocations (
       tenant uuid NOT NULL,
       adjustment_id uuid NOT NULL,
       component_id uuid NOT NULL,
@@ -159,7 +147,7 @@ exports.up = async function up(knex) {
       CHECK (gross_minor = discounted_base_minor + tax_minor)
     );
 
-    CREATE TABLE algapay_adjustment_effects (
+    CREATE TABLE IF NOT EXISTS algapay_adjustment_effects (
       tenant uuid NOT NULL,
       effect_id uuid NOT NULL DEFAULT gen_random_uuid(),
       adjustment_id uuid NOT NULL,
@@ -194,10 +182,6 @@ exports.up = async function up(knex) {
     }
     await knex.raw('ALTER TABLE ?? ADD CONSTRAINT ?? FOREIGN KEY (tenant) REFERENCES tenants (tenant)',
       [table, `${table}_tenant_fk`]);
-  }
-
-  for (const [table, index, columns] of sourceKeys) {
-    await knex.raw(`CREATE UNIQUE INDEX ?? ON ?? (${columns})`, [index, table]);
   }
 
   // Citus propagates each distributed DDL statement separately.
@@ -269,29 +253,29 @@ exports.up = async function up(knex) {
     `ALTER TABLE algapay_adjustment_effects
       ADD CONSTRAINT algapay_adj_effect_tracking_fk
         FOREIGN KEY (tenant, credit_tracking_id) REFERENCES credit_tracking (tenant, credit_id)`,
-    `CREATE UNIQUE INDEX algapay_adj_single_posting_ux ON algapay_adjustment_effects (tenant, leg_id, effect_kind)
+    `CREATE UNIQUE INDEX IF NOT EXISTS algapay_adj_single_posting_ux ON algapay_adjustment_effects (tenant, leg_id, effect_kind)
       WHERE effect_kind IN ('cash_reversal', 'consumed_adjustment', 'credit_issuance')`,
-    `CREATE UNIQUE INDEX algapay_adj_reversal_payment_ux ON algapay_adjustment_effects (tenant, reversal_payment_id)
+    `CREATE UNIQUE INDEX IF NOT EXISTS algapay_adj_reversal_payment_ux ON algapay_adjustment_effects (tenant, reversal_payment_id)
       WHERE reversal_payment_id IS NOT NULL`,
-    `CREATE UNIQUE INDEX algapay_adj_consumed_allocation_ux ON algapay_adjustment_effects (tenant, credit_allocation_id)
+    `CREATE UNIQUE INDEX IF NOT EXISTS algapay_adj_consumed_allocation_ux ON algapay_adjustment_effects (tenant, credit_allocation_id)
       WHERE effect_kind = 'consumed_adjustment'`,
-    `CREATE UNIQUE INDEX algapay_adj_issued_note_ux ON algapay_adjustment_effects (tenant, credit_note_invoice_id)
+    `CREATE UNIQUE INDEX IF NOT EXISTS algapay_adj_issued_note_ux ON algapay_adjustment_effects (tenant, credit_note_invoice_id)
       WHERE credit_note_invoice_id IS NOT NULL`,
-    `CREATE UNIQUE INDEX algapay_adj_issued_tracking_ux ON algapay_adjustment_effects (tenant, credit_tracking_id)
+    `CREATE UNIQUE INDEX IF NOT EXISTS algapay_adj_issued_tracking_ux ON algapay_adjustment_effects (tenant, credit_tracking_id)
       WHERE credit_tracking_id IS NOT NULL`,
-    `CREATE UNIQUE INDEX algapay_adj_application_ux ON algapay_adjustment_effects (tenant, leg_id, credit_allocation_id)
+    `CREATE UNIQUE INDEX IF NOT EXISTS algapay_adj_application_ux ON algapay_adjustment_effects (tenant, leg_id, credit_allocation_id)
       WHERE effect_kind = 'credit_application'`,
     // Several original credits can contribute to one later application transaction.
-    `CREATE UNIQUE INDEX algapay_adj_effect_transaction_ux ON algapay_adjustment_effects (tenant, transaction_id)
+    `CREATE UNIQUE INDEX IF NOT EXISTS algapay_adj_effect_transaction_ux ON algapay_adjustment_effects (tenant, transaction_id)
       WHERE effect_kind <> 'credit_application'`,
-    `CREATE INDEX algapay_adj_source_invoice_idx ON algapay_adjustments (tenant, source_invoice_id)`,
-    `CREATE INDEX algapay_adj_source_payment_idx ON algapay_adjustments (tenant, source_payment_id)`,
-    `CREATE INDEX algapay_adj_source_allocation_idx ON algapay_adjustments (tenant, connection_id, source_allocation_id)`,
-    `CREATE INDEX algapay_adj_leg_outstanding_idx ON algapay_adjustment_legs (tenant, state, updated_at)
+    `CREATE INDEX IF NOT EXISTS algapay_adj_source_invoice_idx ON algapay_adjustments (tenant, source_invoice_id)`,
+    `CREATE INDEX IF NOT EXISTS algapay_adj_source_payment_idx ON algapay_adjustments (tenant, source_payment_id)`,
+    `CREATE INDEX IF NOT EXISTS algapay_adj_source_allocation_idx ON algapay_adjustments (tenant, connection_id, source_allocation_id)`,
+    `CREATE INDEX IF NOT EXISTS algapay_adj_leg_outstanding_idx ON algapay_adjustment_legs (tenant, state, updated_at)
       WHERE state IN ('reserved', 'processing', 'unknown', 'failed')`,
-    `CREATE INDEX algapay_adj_attempt_remote_idx ON algapay_adjustment_attempts (tenant, connection_id, remote_ref)
+    `CREATE INDEX IF NOT EXISTS algapay_adj_attempt_remote_idx ON algapay_adjustment_attempts (tenant, connection_id, remote_ref)
       WHERE remote_ref IS NOT NULL`,
-    `CREATE INDEX algapay_adj_component_leg_idx ON algapay_adjustment_component_allocations (tenant, adjustment_id, leg_id)`,
+    `CREATE INDEX IF NOT EXISTS algapay_adj_component_leg_idx ON algapay_adjustment_component_allocations (tenant, adjustment_id, leg_id)`,
   ];
   for (const statement of constraintsAndIndexes) {
     await knex.raw(statement);
@@ -302,10 +286,6 @@ exports.up = async function up(knex) {
   // support a composite FK without changing the existing table's distribution.
   if (await isFkCompatible(knex, 'algapay_adjustment_effects', 'credit_allocations')) {
     await knex.raw(`
-      CREATE UNIQUE INDEX adjustment_credit_allocation_ux
-        ON credit_allocations (tenant, allocation_id, transaction_id)
-    `);
-    await knex.raw(`
       ALTER TABLE algapay_adjustment_effects ADD CONSTRAINT algapay_adj_effect_allocation_fk
         FOREIGN KEY (tenant, credit_allocation_id, transaction_id)
         REFERENCES credit_allocations (tenant, allocation_id, transaction_id);
@@ -313,16 +293,16 @@ exports.up = async function up(knex) {
   }
 
   for (const table of creditTables) {
-    await knex.raw('ALTER TABLE ?? ADD COLUMN refund_origin_leg_id uuid', [table]);
+    await knex.raw('ALTER TABLE ?? ADD COLUMN IF NOT EXISTS refund_origin_leg_id uuid', [table]);
+    // migration-lint: allow 7 - The constraint and its new nullable column are installed in the same transaction.
     await knex.raw(`
-      ALTER TABLE ?? ADD CONSTRAINT ?? CHECK (refund_origin_leg_id IS NULL OR billing_profile_id IS NOT NULL)
+      ALTER TABLE ?? ADD CONSTRAINT ?? CHECK (refund_origin_leg_id IS NULL OR billing_profile_id IS NOT NULL) NOT VALID
     `, [table, `${table}_refund_origin_profile_check`]);
+    // migration-lint: allow 7 - The constraint and its new nullable column are installed in the same transaction.
     await knex.raw(`
       ALTER TABLE ?? ADD CONSTRAINT ?? FOREIGN KEY (tenant, refund_origin_leg_id, billing_profile_id)
-        REFERENCES algapay_refund_credit_origins (tenant, credit_origin_id, billing_profile_id)
+        REFERENCES algapay_refund_credit_origins (tenant, credit_origin_id, billing_profile_id) NOT VALID
     `, [table, `${table}_refund_origin_fk`]);
-    await knex.raw('CREATE INDEX ?? ON ?? (tenant, refund_origin_leg_id) WHERE refund_origin_leg_id IS NOT NULL',
-      [`${table}_refund_origin_idx`, table]);
   }
 
   // These triggers compare only two versions of the same row. They perform no
@@ -359,10 +339,6 @@ exports.down = async function down(knex) {
     await knex.schema.dropTable(table);
   }
   await knex.raw('DROP FUNCTION check_algapay_adjustment_snapshot()');
-  for (const [, index] of sourceKeys) {
-    await knex.raw('DROP INDEX ??', [index]);
-  }
-  await knex.raw('DROP INDEX IF EXISTS adjustment_credit_allocation_ux');
 };
 
 exports.config = { transaction: true };

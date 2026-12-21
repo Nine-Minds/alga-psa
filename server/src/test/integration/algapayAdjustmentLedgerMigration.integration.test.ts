@@ -12,6 +12,8 @@ import { createTenant } from '../../../test-utils/testDataFactory';
 
 const requireMigration = createRequire(import.meta.url);
 const migrations = fileURLToPath(new URL('../../../migrations/', import.meta.url));
+const sourceIndexMigration = '20261220125900_index_algapay_adjustment_sources.cjs';
+const validateOriginMigration = '20261220130100_validate_algapay_refund_origins.cjs';
 const ledgerMigration = '20261220130000_create_algapay_adjustment_ledger.cjs';
 const currency = 'USD';
 const date = '2026-12-20T12:00:00Z';
@@ -299,7 +301,7 @@ describe.skipIf(!reachable)('T001 AlgaPay adjustment ledger migration', () => {
       const baselineDir = process.env.TEST_MIGRATIONS_DIR || migrations;
       await db.migrate.latest({ migrationSource: {
         getMigrations: async () => (await readdir(baselineDir))
-          .filter((file) => file.endsWith('.cjs') && file < ledgerMigration).sort(),
+          .filter((file) => file.endsWith('.cjs') && file < sourceIndexMigration).sort(),
         getMigrationName: (file: string) => file,
         getMigration: (file: string) => requireMigration(path.resolve(baselineDir, file)),
       } });
@@ -308,7 +310,11 @@ describe.skipIf(!reachable)('T001 AlgaPay adjustment ledger migration', () => {
       const b = await legacyFixture(db, 'Ledger B');
       const legacy = await readLegacy(db, a);
       const migration = requireMigration(path.join(migrations, ledgerMigration));
+      const sourceIndexes = requireMigration(path.join(migrations, sourceIndexMigration));
+      const validateOrigins = requireMigration(path.join(migrations, validateOriginMigration));
+      await sourceIndexes.up(db);
       await db.transaction(migration.up);
+      await validateOrigins.up(db);
       const migrated = await readLegacy(db, a);
       expect(migrated).toEqual(legacy.map((row, index) =>
         [1, 2, 3, 5].includes(index) ? { ...row, refund_origin_leg_id: null } : row));
@@ -469,7 +475,9 @@ describe.skipIf(!reachable)('T001 AlgaPay adjustment ledger migration', () => {
       expect(await readLegacy(db, a)).toEqual(migrated);
 
       // Roll back the dark migration while retaining the old billing records.
+      await validateOrigins.down(db);
       await db.transaction(migration.down);
+      await sourceIndexes.down(db);
       expect(await db.schema.hasTable(ALGAPAY_ADJUSTMENT_TABLES.adjustments)).toBe(false);
       expect(await readLegacy(db, a)).toEqual(legacy);
     } finally {
