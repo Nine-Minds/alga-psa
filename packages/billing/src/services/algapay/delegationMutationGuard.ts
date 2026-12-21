@@ -14,7 +14,7 @@ import type { PaymentRequest } from '@alga-psa/shared/lib/algapay';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import {
   listOutstandingInvoicePaymentLinks,
-  listUnresolvedStripeCheckoutLinks,
+  STRIPE_CHECKOUT_CREATION_STATES,
 } from '../accountingSync/invoiceTerminalStatusHandlers';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import { isValidAlgaPayHostedUrl } from './publishPolicy';
@@ -859,10 +859,13 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       `SELECT to_regclass('public.invoice_autopay_attempts') IS NOT NULL AS has_attempts,
               to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links`,
     );
-    const checkoutLinks = recoveredCredit ? listOutstandingInvoicePaymentLinks : listUnresolvedStripeCheckoutLinks;
+    const checkoutLinks = listOutstandingInvoicePaymentLinks(trx, tenant, invoiceId);
+    // Initial recovery can apply credit while an older session is expiring.
+    // The existing direct pin still keeps publication with that session.
+    if (!recoveredCredit) checkoutLinks.whereIn('link.status', STRIPE_CHECKOUT_CREATION_STATES);
     const directDebit = tables?.has_attempts && await tenantDb(trx, tenant).table('invoice_autopay_attempts')
       .where({ invoice_id: invoiceId, status: 'processing' }).first('attempt_id');
-    const checkout = tables?.has_links && await checkoutLinks(trx, tenant, invoiceId).first('link.link_id');
+    const checkout = tables?.has_links && await checkoutLinks.first('link.link_id');
     if (directDebit || checkout) {
       return {
         delegated: true,
