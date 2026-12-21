@@ -53,7 +53,8 @@
       "serviceCategories": "Categorias de serviço",
       "serviceCatalog": "Serviços",
       "products": "Produtos",
-      "payments": "Pagamentos"
+      "payments": "Pagamentos",
+      "marketplaceIssues": "Fila de ocorrências"
     }
   },
   "overview": {
@@ -1235,5 +1236,34 @@
       "queued": "Solicitação de reembolso enviada ao AlgaPay.",
       "error": "Não foi possível enviar a solicitação de reembolso."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Você não tem permissão para visualizar a fila de ocorrências de faturamento do Marketplace.",
+    "actions": {
+      "refresh": "Atualizar"
+    },
+    "description": "Compare quantidades adquiridas, atribuídas/utilizadas e faturadas em contrato em períodos compatíveis, corrija itens não mapeados e resolva retenções sem afetar outros clientes.",
+    "errors": {
+      "loadFailed": "Falha ao carregar a fila de ocorrências de faturamento do Marketplace."
+    },
+    "loading": "Carregando fila de ocorrências de faturamento...",
+    "notices": {
+      "acknowledged": "Ocorrência reconhecida. Qualquer retenção de faturamento ativa permanece em vigor até que a evidência subjacente seja corrigida.",
+      "mapped": "Mapeamento atualizado. {{evaluated}} vínculo(s) afetado(s) reavaliado(s) e {{resolved}} ocorrência(s) resolvida(s); outros clientes e rascunhos não foram alterados.",
+      "resolved": "Ocorrência resolvida e registrada no histórico de auditoria.",
+      "retryCleared": "Nova tentativa concluída: {{count}} ocorrência(s) resolvida(s) após reavaliação.",
+      "retryRefreshed": "Nova tentativa concluída: evidências da ocorrência reavaliadas."
+    },
+    "proFeature": {
+      "description": "A fila de ocorrências de faturamento do Marketplace requer o Alga PSA Pro.",
+      "title": "Recurso Enterprise Edition"
+    },
+    "readOnlyNotice": "Visualização somente leitura: você pode inspecionar ocorrências, links de evidências e histórico de auditoria, mas permissões de atualização de faturamento são necessárias para mapear, repetir, reconhecer ou resolver exceções.",
+    "sections": {
+      "actionable": "Exceções de faturamento acionáveis",
+      "expectedVariances": "Variações esperadas e capacidade ociosa normal do pool",
+      "mappingReviews": "Itens não mapeados e ambíguos"
+    },
+    "title": "Fila de ocorrências de faturamento do Marketplace"
   }
 }

@@ -77,7 +77,8 @@
       "usageTracking": "Monitoraggio utilizzo",
       "reports": "Report",
       "accountingExports": "Esportazioni contabili",
-      "payments": "Pagamenti"
+      "payments": "Pagamenti",
+      "marketplaceIssues": "Coda anomalie"
     },
     "schedule": "Programma",
     "technicianDispatch": "Smistamento tecnici",

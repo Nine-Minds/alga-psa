@@ -739,6 +739,55 @@ export class CippProviderAdapter implements EntraProviderAdapter {
     return groups;
   }
 
+  public async listDirectoryGroupsForTenant(
+    input: EntraListUsersForTenantInput
+  ): Promise<EntraDirectoryGroupMetadata[]> {
+    const credentials = await getEntraCippCredentials(input.tenant);
+    if (!credentials) {
+      throw new Error('CIPP credentials are not configured.');
+    }
+
+    const tenantId = encodeURIComponent(input.managedTenantId);
+    const payload = await this.requestFromCandidates(input.tenant, credentials, [
+      `/api/listgroups?tenantFilter=${tenantId}`,
+    ]);
+    const rows = extractCollection(payload);
+    const groups: EntraDirectoryGroupMetadata[] = [];
+    const seen = new Set<string>();
+
+    for (const row of rows) {
+      const raw = toObject(row);
+      const id =
+        toStringOrNull(raw.id) ||
+        toStringOrNull(raw.groupId) ||
+        toStringOrNull(raw.objectId) ||
+        toStringOrNull(raw.Id);
+      const normalizedId = normalizeSnapshotId(id);
+      if (!id || !normalizedId || seen.has(normalizedId)) continue;
+
+      const groupTypes = toStringArray(raw.groupTypes ?? raw.GroupTypes);
+      const isUnified = groupTypes.some((type) => type.toLowerCase() === 'unified');
+      const rawSec = raw.securityEnabled ?? raw.SecurityEnabled ?? raw.SecurityGroup;
+      const securityEnabled = rawSec === undefined ? !isUnified : toBoolean(rawSec, false);
+      const kind = classifyDirectoryGroup(securityEnabled, groupTypes);
+      if (!kind) continue;
+
+      seen.add(normalizedId);
+      groups.push({
+        id,
+        displayName:
+          toStringOrNull(raw.displayName) ||
+          toStringOrNull(raw.name) ||
+          toStringOrNull(raw.DisplayName),
+        securityEnabled,
+        groupTypes,
+        kind,
+      });
+    }
+
+    return groups;
+  }
+
   public async isUserInSecurityGroup(input: {
     tenant: string;
     managedTenantId: string;

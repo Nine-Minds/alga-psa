@@ -53,7 +53,8 @@
       "serviceCategories": "Dienskategorieë",
       "serviceCatalog": "Dienste",
       "products": "Produkte",
-      "payments": "Betalings"
+      "payments": "Betalings",
+      "marketplaceIssues": "Kwessiewaglys"
     }
   },
   "overview": {
@@ -1235,5 +1236,34 @@
       "queued": "Terugbetalingsversoek by AlgaPay ingedien.",
       "error": "Kon nie terugbetalingsversoek indien nie."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "U het nie toestemming om die Markplek-fakturering-kwessiewaglys te bekyk nie.",
+    "actions": {
+      "refresh": "Verfris"
+    },
+    "description": "Vergelyk verkryging-, toewysings-/gebruik- en kontrakgefactureerde hoeveelhede oor versoenbare tydperke, herstel ongekoppelde onderwerpe en los faktureringsblokkasies op sonder om onaangeraakte kliënte te ontwrig.",
+    "errors": {
+      "loadFailed": "Kon nie die markplek-fakturering-kwessiewaglys laai nie."
+    },
+    "loading": "Laai tans fakturering-kwessiewaglys...",
+    "notices": {
+      "acknowledged": "Kwessie erken. Enige aktiewe faktureringsblokkasie bly van krag totdat die onderliggende bewys herstel is.",
+      "mapped": "Koppeling opgedateer. {{evaluated}} geraakte binding(s) herëvalueer en {{resolved}} kwessie(s) opgeklaar; onverwante kliënte en konsepte is nie gewysig nie.",
+      "resolved": "Kwessie opgelos en in ouditgeskiedenis aangeteken.",
+      "retryCleared": "Herprobeer voltooi: {{count}} kwessie(s) opgeklaar ná herëvaluering.",
+      "retryRefreshed": "Herprobeer voltooi: kwessiebewys is herëvalueer."
+    },
+    "proFeature": {
+      "description": "Die Markplek-fakturering-kwessiewaglys vereis Alga PSA Pro.",
+      "title": "Enterprise Edition-funksie"
+    },
+    "readOnlyNotice": "Leesalleen-aansig: u kan kwessies, bewyskakels en ouditgeskiedenis inspekteer, maar fakturering-opdateringstoestemmings word vereis om uitsonderings te koppel, te herprobeer, te erken of op te los.",
+    "sections": {
+      "actionable": "Aksiebare faktureringsuitsonderings",
+      "expectedVariances": "Verwagte afwykings en normale ongebruikte poelkapasiteit",
+      "mappingReviews": "Ongekoppelde en dubbelsinnige onderwerpe"
+    },
+    "title": "Markplek-fakturering-kwessiewaglys"
   }
 }

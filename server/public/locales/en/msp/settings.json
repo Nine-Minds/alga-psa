@@ -4064,7 +4064,8 @@
     "categoryHeading": "{{label}} Integrations",
     "loading": {
       "payments": "Loading payment settings...",
-      "hudu": "Loading Hudu integration settings..."
+      "hudu": "Loading Hudu integration settings...",
+      "marketplace": "Loading marketplace sync health..."
     },
     "categories": {
       "accounting": {
@@ -4101,6 +4102,10 @@
       "payments": {
         "label": "Payments",
         "description": "Accept online payments for invoices"
+      },
+      "marketplace": {
+        "label": "Marketplace",
+        "description": "Connect distributor and consumption readers, monitor source sync health and coverage, and retry failed ingestion runs."
       }
     },
     "items": {
@@ -4155,12 +4160,93 @@
       "telephony": {
         "name": "Telephony",
         "description": "Journal calls as interactions, recognise callers, and turn a call into a ticket"
+      },
+      "marketplace": {
+        "name": "Marketplace Source Sync Health",
+        "description": "Configure marketplace connections, inspect staged page failures and stale scopes, and retry ingestion."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} requires the {{addOnName}} add-on",
       "manageAddOns": "Manage add-ons",
       "entraDescription": "Purchase the Enterprise add-on to activate Microsoft Entra Sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Add Connection",
+        "addSource": "Add Source",
+        "close": "Close",
+        "disable": "Disable",
+        "enable": "Enable",
+        "inspect": "Inspect",
+        "refresh": "Refresh",
+        "retry": "Retry"
+      },
+      "affectedBindingsLabel": "{{count}} affected bindings",
+      "badges": {
+        "fresh": "Fresh",
+        "stale": "Stale"
+      },
+      "description": "Configure distributor and consumption readers with tenant-scoped secret references, monitor coverage and staleness, retry failed pages, and inspect scoped observations.",
+      "emptyConnections": "No marketplace connections configured for this workspace.",
+      "errors": {
+        "inspectFailed": "Failed to inspect marketplace source details.",
+        "loadFailed": "Failed to load marketplace sync health."
+      },
+      "inspection": {
+        "affectedBindings": "Affected Contract Bindings",
+        "loading": "Loading run history, staged pages, and observations...",
+        "noObservations": "No observations stored for this source yet.",
+        "noRuns": "No ingestion runs recorded for this source yet.",
+        "noStagedPages": "No staged pages recorded for the selected run.",
+        "observations": "Scoped Observations",
+        "rowRejections": "Row-Level Rejections",
+        "runHistory": "Ingestion Run History",
+        "stagedPages": "Staged Pages",
+        "title": "Source Run Inspection"
+      },
+      "lastSync": "Last successful sync: {{time}}",
+      "loading": "Loading marketplace source sync health...",
+      "noProviders": {
+        "description": "New connections can be created once a procurement or consumption provider adapter is registered in the Enterprise provider registry. Any existing connections and historical sync evidence remain inspectable below.",
+        "title": "No marketplace provider adapters are registered yet"
+      },
+      "noSources": "No ingestion sources configured on this connection.",
+      "notices": {
+        "connectionCreated": "Marketplace connection created.",
+        "connectionDisabled": "Connection disabled. Retained evidence and history are preserved.",
+        "connectionEnabled": "Connection enabled.",
+        "retryCompleted": "Retry finished with status \"{{status}}\" ({{accepted}} records accepted).",
+        "sourceCreated": "Source stream added to connection."
+      },
+      "openIssuesLabel": "{{count}} open issues",
+      "proFeature": {
+        "description": "Marketplace source sync health and subscription feeds require Alga PSA Pro.",
+        "title": "Enterprise Edition Feature"
+      },
+      "providerUnregistered": "Adapter not loaded",
+      "readOnlyNotice": "You have read-only access to marketplace sync health. Contact an administrator with settings update permissions to configure connections or retry runs.",
+      "secretRefsLabel": "Secret refs: {{slots}}",
+      "setupDialog": {
+        "title": "Add Marketplace Connection"
+      },
+      "summary": {
+        "activeConnections": "Active Connections",
+        "affectedBindings": "Affected Bindings",
+        "failingSources": "Failing Sources",
+        "openIssues": "Open Billing Issues",
+        "providers": "Registered Providers",
+        "staleSources": "Stale Sources"
+      },
+      "table": {
+        "actions": "Actions",
+        "affected": "Affected Items",
+        "coverage": "Coverage & Period",
+        "health": "Health & Failures",
+        "lastSync": "Last Successful Sync",
+        "source": "Source / Stream"
+      },
+      "title": "Marketplace Source Sync Health"
     }
   },
   "orgChart": {

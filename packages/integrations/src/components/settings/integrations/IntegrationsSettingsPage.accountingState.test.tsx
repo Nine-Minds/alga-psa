@@ -8,6 +8,9 @@ const getStatus = vi.hoisted(() => vi.fn());
 const searchParams = new URLSearchParams('category=accounting&accounting_integration=xero');
 vi.mock('next/navigation', () => ({ useSearchParams: () => searchParams }));
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
+vi.mock('@alga-psa/ui/hooks', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('./useHuduIntegrationEnabled', () => ({ useHuduIntegrationEnabled: () => ({ enabled: false }) }));
 vi.mock('../../../lib/calendarAvailability', () => ({
   isCalendarEnterpriseEdition: () => true,
