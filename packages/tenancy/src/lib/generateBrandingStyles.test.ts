@@ -151,3 +151,39 @@ describe('scopeBrandingToEdition', () => {
     expect(scopeBrandingToEdition(branding, true)).toBe(branding);
   });
 });
+
+describe('generateBrandingStyles alert info fill', () => {
+  const blockOf = (css: string, selector: string) => {
+    const start = css.indexOf(selector);
+    return css.slice(start, css.indexOf('}', start));
+  };
+
+  it('emits the info fill in :root and html.dark when primary branding is set', () => {
+    const css = generateBrandingStyles(baseBranding);
+    const root = blockOf(css, ':root {');
+    const dark = blockOf(css, 'html.dark {');
+    expect(root).toMatch(/--color-alert-info-bg: \d+ \d+ \d+ !important;/);
+    expect(dark).toMatch(/--color-alert-info-bg: \d+ \d+ \d+ !important;/);
+    expect(root).not.toBe(dark);
+  });
+
+  it('uses primary-50 of the light palette and the inverted palette in dark', () => {
+    const css = generateBrandingStyles(baseBranding);
+    const fill = (block: string) => /--color-alert-info-bg: ([^;]+?) !important/.exec(block)![1];
+    const shade = (block: string, n: number) => new RegExp(`--color-primary-${n}: ([^;]+?) !important`).exec(block)![1];
+    const root = blockOf(css, ':root {');
+    const dark = blockOf(css, 'html.dark {');
+    expect(fill(root)).toBe(shade(root, 50));
+    expect(fill(dark)).toBe(shade(dark, 50));
+  });
+
+  it('does not emit it for secondary-only branding', () => {
+    const css = generateBrandingStyles({ ...baseBranding, primaryColor: '' });
+    expect(css).toContain('--color-secondary-50');
+    expect(css).not.toContain('--color-alert-info-bg');
+  });
+
+  it('does not emit it on the msp surface', () => {
+    expect(generateBrandingStyles(baseBranding, { surface: 'msp' })).toBe('');
+  });
+});

@@ -261,11 +261,13 @@ export function generateBrandingStyles(
 
   const rootBody = [
     primaryShades ? paletteVars('primary', primaryShades) : '',
+    primaryShades ? `\n      --color-alert-info-bg: ${primaryShades[50]} !important;` : '',
     secondaryShades ? paletteVars('secondary', secondaryShades) : '',
   ].filter(Boolean).join('\n');
 
   const darkBody = [
     primaryDarkShades ? paletteVars('primary', primaryDarkShades) : '',
+    primaryDarkShades ? `\n      --color-alert-info-bg: ${primaryDarkShades[50]} !important;` : '',
     secondaryDarkShades ? paletteVars('secondary', secondaryDarkShades) : '',
   ].filter(Boolean).join('\n');
 
