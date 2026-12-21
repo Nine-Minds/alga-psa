@@ -1955,13 +1955,16 @@
   },
   "callLink": {
     "teamsCall": "Chiama in Microsoft Teams",
+    "zoomPhoneCall": "Chiama tramite Zoom Phone",
     "threecxCall": "Chiama tramite 3CX",
     "threecxDialing": "Chiamata in corso dal tuo interno 3CX",
     "threecxFailed": "Il centralino non è riuscito a effettuare la chiamata",
     "yeastarCall": "Chiama tramite Yeastar",
     "yeastarDialing": "Chiamata in corso dal tuo interno Yeastar",
     "yeastarFailed": "Il centralino non è riuscito a effettuare la chiamata",
-    "callMenu": "Chiama questo numero"
+    "callMenu": "Chiama questo numero",
+    "notFiled": "Questa chiamata non verrà aggiunta al ticket",
+    "notFiledOtherClient": "Il numero appartiene a un altro cliente."
   },
   "unsavedChangesGuard": {
     "title": "Annullare le modifiche non salvate?",

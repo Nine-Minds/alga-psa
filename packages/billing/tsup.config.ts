@@ -25,6 +25,7 @@ export default defineConfig({
     'lib/billing/reconcileContractChangeAdjustments': 'src/lib/billing/reconcileContractChangeAdjustments.ts',
     'lib/billing/billingMutationLock': 'src/lib/billing/billingMutationLock.ts',
     'lib/payments/invoicePaymentUrls': 'src/lib/payments/invoicePaymentUrls.ts',
+    'lib/invoiceAdjustmentAllocation': 'src/lib/invoiceAdjustmentAllocation.ts',
   },
   format: ['esm'],
   dts: false,

@@ -4064,7 +4064,8 @@
     "categoryHeading": "Integrationer för {{label}}",
     "loading": {
       "payments": "Läser in betalningsinställningar…",
-      "hudu": "Läser in integrationsinställningar för Hudu…"
+      "hudu": "Läser in integrationsinställningar för Hudu…",
+      "marketplace": "Läser in synkroniseringsstatus för Marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4101,6 +4102,10 @@
       "payments": {
         "label": "Betalningar",
         "description": "Ta emot onlinebetalningar för fakturor"
+      },
+      "marketplace": {
+        "label": "Marknadsplats",
+        "description": "Anslut distributions- och förbrukningsläsare, övervaka synkroniseringsstatus och täckning samt kör om misslyckade körningar."
       }
     },
     "items": {
@@ -4155,12 +4160,93 @@
       "telephony": {
         "name": "Telefoni",
         "description": "Logga samtal som interaktioner, identifiera uppringare och omvandla ett samtal till ett ärende"
+      },
+      "marketplace": {
+        "name": "Marknadsplatsintegrationer",
+        "description": "Anslut distributions- och förbrukningsläsare, övervaka synkroniseringsstatus och täckning samt kör om misslyckade körningar."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} kräver tillägget {{addOnName}}",
       "manageAddOns": "Hantera tillägg",
       "entraDescription": "Köp Enterprise-tillägget för att aktivera Microsoft Entra Sync med identifiering av klientorganisationer, kundmappning, kontaktsynkronisering och arbetsflöden för avstämning."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Lägg till anslutning",
+        "addSource": "Lägg till källa",
+        "close": "Stäng",
+        "disable": "Inaktivera",
+        "enable": "Aktivera",
+        "inspect": "Granska",
+        "refresh": "Uppdatera",
+        "retry": "Försök igen"
+      },
+      "affectedBindingsLabel": "{{count}} berörda bindningar",
+      "badges": {
+        "fresh": "Aktuell",
+        "stale": "Inaktuell"
+      },
+      "description": "Konfigurera distributions- och förbrukningsläsare med klientbegränsade hemlighetsreferenser, övervaka täckning och inaktualitet, kör om misslyckade sidor och granska observationer.",
+      "emptyConnections": "Inga marknadsplatsanslutningar har konfigurerats för den här arbetsytan.",
+      "errors": {
+        "inspectFailed": "Kunde inte granska detaljer för marknadsplatskällan.",
+        "loadFailed": "Kunde inte läsa in synkroniseringsstatus för Marketplace."
+      },
+      "inspection": {
+        "affectedBindings": "Berörda avtalsbindningar",
+        "loading": "Läser in körningshistorik, mellanlagrade sidor och observationer...",
+        "noObservations": "Inga observationer har lagrats för den här källan ännu.",
+        "noRuns": "Inga inhämtningskörningar har registrerats för den här källan ännu.",
+        "noStagedPages": "Inga mellanlagrade sidor har registrerats för den valda körningen.",
+        "observations": "Avgränsade observationer",
+        "rowRejections": "Avvisade rader",
+        "runHistory": "Historik för inhämtningskörningar",
+        "stagedPages": "Mellanlagrade sidor",
+        "title": "Granskning av källkörning"
+      },
+      "lastSync": "Senaste lyckade synkronisering: {{time}}",
+      "loading": "Läser in synkroniseringsstatus för marknadsplatskällor...",
+      "noProviders": {
+        "description": "Nya anslutningar kan skapas när en leverantörsadapter för inköp eller förbrukning har registrerats i Enterprise-registret. Befintliga anslutningar och historiska underlag kan granskas nedan.",
+        "title": "Inga leverantörsadaptrar för marknadsplats har registrerats ännu"
+      },
+      "noSources": "Inga inhämtningskällor har konfigurerats på den här anslutningen.",
+      "notices": {
+        "connectionCreated": "Marknadsplatsanslutning skapad.",
+        "connectionDisabled": "Anslutningen har inaktiverats. Lagrat underlag och historik bevaras.",
+        "connectionEnabled": "Anslutningen har aktiverats.",
+        "retryCompleted": "Omförsök slutfört med status \"{{status}}\" ({{accepted}} poster godkända).",
+        "sourceCreated": "Källström har lagts till i anslutningen."
+      },
+      "openIssuesLabel": "{{count}} öppna ärenden",
+      "proFeature": {
+        "description": "Synkroniseringsstatus för marknadsplatskällor och prenumerationsflöden kräver Alga PSA Pro.",
+        "title": "Enterprise Edition-funktion"
+      },
+      "providerUnregistered": "Adapter ej inläst",
+      "readOnlyNotice": "Du har skrivskyddad åtkomst till synkroniseringsstatus för Marketplace. Kontakta en administratör med behörighet att ändra inställningar för att konfigurera anslutningar eller köra om synkroniseringar.",
+      "secretRefsLabel": "Hemlighetsreferenser: {{slots}}",
+      "setupDialog": {
+        "title": "Lägg till marknadsplatsanslutning"
+      },
+      "summary": {
+        "activeConnections": "Aktiva anslutningar",
+        "affectedBindings": "Berörda bindningar",
+        "failingSources": "Misslyckade källor",
+        "openIssues": "Öppna faktureringsärenden",
+        "providers": "Registrerade leverantörer",
+        "staleSources": "Inaktuella källor"
+      },
+      "table": {
+        "actions": "Åtgärder",
+        "affected": "Berörda objekt",
+        "coverage": "Täckning och period",
+        "health": "Status och fel",
+        "lastSync": "Senaste lyckade synkronisering",
+        "source": "Källa / Ström"
+      },
+      "title": "Synkroniseringsstatus för marknadsplatskällor"
     }
   },
   "orgChart": {

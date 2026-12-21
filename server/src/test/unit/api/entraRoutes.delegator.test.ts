@@ -45,6 +45,10 @@ describe('CE Entra route delegators', () => {
     const entraStatusRoute = await import('@/app/api/integrations/entra/route');
     const entraConnectRoute = await import('@/app/api/integrations/entra/connect/route');
     const entraRunsRoute = await import('@/app/api/integrations/entra/sync/runs/route');
+    const entraPreviewRoute = await import('@/app/api/integrations/entra/mappings/preview/route');
+    const entraConfirmRoute = await import('@/app/api/integrations/entra/mappings/confirm/route');
+    const entraRemapRoute = await import('@/app/api/integrations/entra/mappings/remap/route');
+    const entraUnmapRoute = await import('@/app/api/integrations/entra/mappings/unmap/route');
 
     const statusResponse = await entraStatusRoute.GET(
       new Request('http://localhost/api/integrations/entra', { method: 'GET' })
@@ -59,6 +63,30 @@ describe('CE Entra route delegators', () => {
     const runsResponse = await entraRunsRoute.GET(
       new Request('http://localhost/api/integrations/entra/sync/runs?limit=5', { method: 'GET' })
     );
+    const previewResponse = await entraPreviewRoute.GET(
+      new Request('http://localhost/api/integrations/entra/mappings/preview', { method: 'GET' })
+    );
+    const confirmResponse = await entraConfirmRoute.POST(
+      new Request('http://localhost/api/integrations/entra/mappings/confirm', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mappings: [] }),
+      })
+    );
+    const remapResponse = await entraRemapRoute.POST(
+      new Request('http://localhost/api/integrations/entra/mappings/remap', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ managedTenantId: 'mt-1', targetClientId: 'c-1' }),
+      })
+    );
+    const unmapResponse = await entraUnmapRoute.POST(
+      new Request('http://localhost/api/integrations/entra/mappings/unmap', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ managedTenantId: 'mt-1' }),
+      })
+    );
 
     expect(statusResponse.status).toBe(501);
     await expect(statusResponse.json()).resolves.toEqual(EE_ONLY_ERROR);
@@ -68,6 +96,18 @@ describe('CE Entra route delegators', () => {
 
     expect(runsResponse.status).toBe(501);
     await expect(runsResponse.json()).resolves.toEqual(EE_ONLY_ERROR);
+
+    expect(previewResponse.status).toBe(501);
+    await expect(previewResponse.json()).resolves.toEqual(EE_ONLY_ERROR);
+
+    expect(confirmResponse.status).toBe(501);
+    await expect(confirmResponse.json()).resolves.toEqual(EE_ONLY_ERROR);
+
+    expect(remapResponse.status).toBe(501);
+    await expect(remapResponse.json()).resolves.toEqual(EE_ONLY_ERROR);
+
+    expect(unmapResponse.status).toBe(501);
+    await expect(unmapResponse.json()).resolves.toEqual(EE_ONLY_ERROR);
   });
 
   it('forwards requests to EE handlers when enterprise edition is enabled', async () => {

@@ -4883,6 +4883,28 @@
           "prerequisite": "Konfigurera Microsoft Teams-integrationen först – Teams Phone återanvänder dess Microsoft-profil.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Logga Zoom Phone-samtal, identifiera uppringare och skapa ärenden från röstmeddelanden.",
+          "accountId": "Konto-ID",
+          "clientId": "Klient-ID",
+          "clientSecret": "Klienthemlighet",
+          "webhookSecret": "Hemlig webhook-token",
+          "eventUrl": "URL för händelseaviseringar",
+          "copy": "Kopiera",
+          "copied": "URL:en har kopierats",
+          "scopes": "Obligatoriska behörighetsomfång",
+          "test": "Testa",
+          "connect": "Anslut",
+          "disconnect": "Koppla från",
+          "passed": "Ansluten till Zoom Phone.",
+          "voicemail": "Skapa ärenden för matchade röstmeddelanden",
+          "badCredentials": "Kontrollera konto-ID, klient-ID och hemligheter.",
+          "missingScopes": "Bevilja de behörighetsomfång som krävs för Zoom Phone.",
+          "requestFailed": "Begäran misslyckades. Försök igen.",
+          "permission": "Du behöver behörighet att hantera systeminställningar.",
+          "heading": "Zoom Phone · OAuth mellan servrar"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Registrera 3CX-samtal som interaktioner och identifiera uppringare i 3CX-klienten via CRM-mallen.",
@@ -5029,11 +5051,25 @@
         "resolved": "Löst"
       },
       "callsPanel": {
-        "title": "Samtal"
+        "title": "Samtal",
+        "errors": {
+          "chooseClient": "Kontakten är inte kopplad till någon kund. Välj en kund i stället.",
+          "assignToLink": "Tilldela samtalet till en kund innan du länkar ett ärende.",
+          "ticketClient": "Välj ett ärende för samma kund som samtalet.",
+          "actionDenied": "Du har inte behörighet att utföra den här åtgärden.",
+          "changed": "Posten är inte längre tillgänglig. Uppdatera listan och försök igen.",
+          "partyMismatch": "Kunden eller kontakten i interaktionen stämmer inte med samtalet. Rätta interaktionen och försök igen.",
+          "alreadyLinked": "Samtalets interaktion är redan kopplad till ett ärende.",
+          "failed": "Begäran misslyckades. Försök igen.",
+          "permission": "Du har inte behörighet att skapa ärenden.",
+          "assign": "Koppla samtalet till en kund innan du skapar ett ärende.",
+          "board": "Ange en standardtavla och en öppen status för ärenden.",
+          "priority": "Ange en standardprioritet för standardtavlan."
+        }
       },
       "recentCalls": {
         "title": "Senaste samtal",
-        "description": "Registreras efter varje avslutat samtal – Microsoft Graph publicerar samtalsposter i efterhand, så detta är historik och inte ett realtidsflöde.",
+        "description": "Samtal visas här när de har avslutats.",
         "empty": "Inga samtal har registrerats ännu.",
         "createTicket": "Skapa ärende",
         "openTicket": "Öppna ärende",
@@ -5045,6 +5081,7 @@
         "title": "Samtal som behöver kopplas",
         "description": "Nummer som vi inte kunde matcha och nummer som delas av flera kontakter. När du kopplar ett samtal placeras det på rätt tidslinje.",
         "empty": "Alla registrerade samtal har kopplats.",
+        "restricted": "Du har inte behörighet att visa samtal som behöver kopplas.",
         "assignTo": "Tilldela till",
         "searchPlaceholder": "Sök kontakter och kunder…",
         "noTargets": "Inga matchande kontakter eller kunder.",

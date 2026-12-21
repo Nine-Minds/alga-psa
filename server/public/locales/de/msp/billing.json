@@ -53,7 +53,8 @@
       "serviceCategories": "Servicekategorien",
       "serviceCatalog": "Dienste",
       "products": "Produkte",
-      "payments": "Zahlungen"
+      "payments": "Zahlungen",
+      "marketplaceIssues": "Problemwarteschlange"
     }
   },
   "overview": {
@@ -1235,5 +1236,34 @@
       "queued": "Erstattungsanfrage an AlgaPay übermittelt.",
       "error": "Erstattungsanfrage konnte nicht übermittelt werden."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Sie haben keine Berechtigung, die Marktplatz-Abrechnungsproblemwarteschlange anzuzeigen.",
+    "actions": {
+      "refresh": "Aktualisieren"
+    },
+    "description": "Vergleichen Sie Beschaffungs-, Zuweisungs-/Nutzungs- und vertraglich abgerechnete Mengen über kompatible Zeiträume, reparieren Sie nicht zugeordnete Objekte und heben Sie Abrechnungssperren auf, ohne unbeteiligte Kunden zu beeinträchtigen.",
+    "errors": {
+      "loadFailed": "Marktplatz-Abrechnungsproblemwarteschlange konnte nicht geladen werden."
+    },
+    "loading": "Abrechnungsproblemwarteschlange wird geladen...",
+    "notices": {
+      "acknowledged": "Problem bestätigt. Eine aktive Abrechnungssperre bleibt bestehen, bis die zugrunde liegenden Nachweise korrigiert sind.",
+      "mapped": "Zuordnung aktualisiert. {{evaluated}} betroffene Bindung(en) neu bewertet und {{resolved}} Problem(e) behoben; unbeteiligte Kunden und Entwürfe blieben unverändert.",
+      "resolved": "Problem gelöst und im Prüfprotokoll erfasst.",
+      "retryCleared": "Wiederholung abgeschlossen: {{count}} Problem(e) nach Neubewertung behoben.",
+      "retryRefreshed": "Wiederholung abgeschlossen: Problemnachweise wurden neu bewertet."
+    },
+    "proFeature": {
+      "description": "Die Marktplatz-Abrechnungsproblemwarteschlange erfordert Alga PSA Pro.",
+      "title": "Enterprise-Edition-Funktion"
+    },
+    "readOnlyNotice": "Schreibgeschützte Ansicht: Sie können Probleme, Nachweislinks und Prüfprotokolle einsehen, benötigen jedoch Bearbeitungsrechte für die Abrechnung, um Ausnahmen zuzuordnen, zu wiederholen, zu bestätigen oder zu lösen.",
+    "sections": {
+      "actionable": "Handlungsrelevante Abrechnungsausnahmen",
+      "expectedVariances": "Erwartete Abweichungen und normale ungenutzte Poolkapazität",
+      "mappingReviews": "Nicht zugeordnete und mehrdeutige Objekte"
+    },
+    "title": "Marktplatz-Abrechnungsproblemwarteschlange"
   }
 }

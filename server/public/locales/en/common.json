@@ -1955,13 +1955,16 @@
   },
   "callLink": {
     "teamsCall": "Call in Microsoft Teams",
+    "zoomPhoneCall": "Call via Zoom Phone",
     "threecxCall": "Call via 3CX",
     "threecxDialing": "Dialing from your 3CX extension",
     "threecxFailed": "The PBX could not place the call",
     "yeastarCall": "Call via Yeastar",
     "yeastarDialing": "Dialing from your Yeastar extension",
     "yeastarFailed": "The PBX could not place the call",
-    "callMenu": "Call this number"
+    "callMenu": "Call this number",
+    "notFiled": "This call will not be added to the ticket",
+    "notFiledOtherClient": "The number belongs to another client."
   },
   "unsavedChangesGuard": {
     "title": "Discard unsaved changes?",
