@@ -11,6 +11,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { deleteMcpWebhooksForOwner } from '@/lib/webhooks/ownerLifecycle';
 
 type ApiKeyActionError = ActionMessageError | ActionPermissionError;
 
@@ -169,6 +170,7 @@ export const deactivateApiKey = withAuth(async (
   }
 
   await ApiKeyService.deactivateApiKey(apiKeyId, tenant);
+  await deleteMcpWebhooksForOwner(tenant, { ownerKind: 'mcp_api_key', connectionId: apiKeyId });
   return { deactivated: true };
 });
 
@@ -234,6 +236,7 @@ export const adminDeactivateApiKey = withAuth(async (
 
   try {
     await ApiKeyService.adminDeactivateApiKey(apiKeyId, tenant);
+    await deleteMcpWebhooksForOwner(tenant, { ownerKind: 'mcp_api_key', connectionId: apiKeyId });
     return { deactivated: true };
   } catch (error) {
     if (error instanceof Error && error.message.includes('not found')) {
