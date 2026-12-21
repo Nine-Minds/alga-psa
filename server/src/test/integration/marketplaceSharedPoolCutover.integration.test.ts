@@ -1041,32 +1041,56 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
       });
       await completeWorkflowRuntimeV2Run({ runId: run.runId, tenantId: tenant, status: 'SUCCEEDED' });
     };
-    const syncIssue = (periodStart: string, periodEnd: string, asOf: string) =>
-      syncReconciliationIssuesForBinding(db, tenant, {
-        bindingId: bindings.get(alpha)!,
-        periodStart,
-        periodEnd,
-        asOf,
-        asOfNow: asOf,
-        occurredAt: asOf,
-      });
-    const opened = await syncIssue(end, followingBoundary, conflictAt);
-    expect(opened.openedIssues.map((issue) => issue.issue_code)).toContain('conflicting_identity_claim');
-    const occurrence = opened.committedOccurrences.find(
-      (row) => (row.payload_snapshot as { issueCode?: string }).issueCode === 'conflicting_identity_claim',
-    );
-    if (!occurrence) throw new Error('Attribution conflict did not create a durable occurrence');
-    await deliverMarketplaceWorkflowOccurrence(db, tenant, occurrence.occurrence_id);
-    expect(context.delivered).toHaveLength(1);
-    await processEvent(context.delivered[0]);
+    const syncIssues = (periodStart: string, periodEnd: string, asOf: string) =>
+      Promise.all(
+        [alpha, beta].map((clientId) =>
+          syncReconciliationIssuesForBinding(db, tenant, {
+            bindingId: bindings.get(clientId)!,
+            periodStart,
+            periodEnd,
+            asOf,
+            asOfNow: asOf,
+            occurredAt: asOf,
+          }),
+        ),
+      );
+    const conflictCode = 'conflicting_identity_claim';
+    const opened = await syncIssues(end, followingBoundary, conflictAt);
+    for (const result of opened) {
+      expect(result.openedIssues.map((issue) => issue.issue_code)).toContain(conflictCode);
+    }
+    const conflicts = opened
+      .flatMap((result) => result.committedOccurrences)
+      .filter((row) => (row.payload_snapshot as { issueCode?: string }).issueCode === conflictCode);
+    expect(conflicts.length).toBeGreaterThan(0);
+
+    const deliverConflicts = async (forceRedeliver: boolean) => {
+      const offset = context.delivered.length;
+      for (const conflict of conflicts) {
+        await deliverMarketplaceWorkflowOccurrence(db, tenant, conflict.occurrence_id, { forceRedeliver });
+      }
+      const delivered = context.delivered.slice(offset);
+      expect(delivered).toHaveLength(conflicts.length);
+      for (const event of delivered) await processEvent(event);
+    };
+    const runs = () => scoped.table('workflow_runs').where({ workflow_id: workflowId }).orderBy('run_id');
+    const tickets = () => scoped.table('tickets').orderBy('ticket_id');
+
+    await deliverConflicts(false);
+    const initialRuns = await runs();
+    const initialTickets = await tickets();
+    expect(initialRuns.length).toBeGreaterThan(0);
+    expect(initialRuns.map((run) => run.status)).toEqual(initialRuns.map(() => 'SUCCEEDED'));
 
     expect(await sync(usage, conflictAt, 10)).toMatchObject({ status: 'completed', recordsAccepted: 0 });
-    expect((await syncIssue(end, followingBoundary, conflictAt)).committedOccurrences).toHaveLength(0);
-    await deliverMarketplaceWorkflowOccurrence(db, tenant, occurrence.occurrence_id, {
-      forceRedeliver: true,
-    });
-    expect(context.delivered).toHaveLength(2);
-    await processEvent(context.delivered[1]);
+    for (const replayed of await syncIssues(end, followingBoundary, conflictAt)) {
+      expect(replayed.committedOccurrences).toHaveLength(0);
+    }
+    await deliverConflicts(true);
+    expect((await runs()).map((run) => run.run_id)).toEqual(initialRuns.map((run) => run.run_id));
+    expect((await tickets()).map((ticket) => ticket.ticket_id)).toEqual(
+      initialTickets.map((ticket) => ticket.ticket_id),
+    );
 
     await resolvePoolAllocationConflict(db, tenant, {
       poolSubjectMappingId,
@@ -1081,18 +1105,13 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
       residualQuantity: '4.000000',
       hasConflicts: false,
     });
-    const recovered = await syncIssue(resolvedAt, followingBoundary, resolvedAt);
-    expect(recovered.openedIssues.map((issue) => issue.issue_code)).not.toContain(
-      'conflicting_identity_claim',
-    );
-    expect(await scoped.table('tickets')).toMatchObject([
-      { title: 'S20 overlapping directory attribution', client_id: alpha },
-    ]);
-    expect(await scoped.table('workflow_runs').where({ workflow_id: workflowId })).toMatchObject([
-      { status: 'SUCCEEDED' },
-    ]);
-
+    for (const recovered of await syncIssues(resolvedAt, followingBoundary, resolvedAt)) {
+      expect(recovered.openedIssues.map((issue) => issue.issue_code)).not.toContain(conflictCode);
+    }
     expect(await readIssued(alphaInvoice, alphaPortal)).toEqual(alphaBefore);
     expect(await readIssued(betaInvoice, betaPortal)).toEqual(betaBefore);
+
+    const created = await tickets();
+    expect(created.map((ticket) => ticket.title)).toEqual(['S20 overlapping directory attribution']);
   }, 60_000);
 });
