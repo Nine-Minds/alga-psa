@@ -117,6 +117,18 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     return { tenant, db, ids, quote, command, settle, payment, itemId, secondItemId, clientId, profile, delegation };
   }
 
+  async function recordDisputeIdentity(
+    f: Awaited<ReturnType<typeof fixture>>, disputeId: string,
+    status: 'opened' | 'won', transactionId: string, amount: number,
+  ) {
+    await f.db.table('algapay_transaction_identities').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, delegation_id: f.delegation,
+      transaction_id: transactionId, original_transaction_id: f.ids.transactionId,
+      transaction_kind: `dispute_${status}`, amount_minor: amount, currency_code: currency, applied_at: date,
+      metadata: { dispute_id: disputeId, payment_id: f.ids.remotePaymentId, status },
+    });
+  }
+
   function request(mode: 'refund' | 'credit' | 'split' | 'repayment', gross: number, cash: number, itemId: string): AdjustmentQuoteRequest {
     const amounts = { gross, cash, futureCredit: gross - cash, currency, fractionDigits: 2 };
     return mode === 'repayment' ? { mode, ...amounts } : {
@@ -192,7 +204,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(await f.quote(request('refund', 1000, 1000, f.itemId))).toMatchObject({ code: 'ineligible_invoice' });
   });
 
-  it('rejects pending ACH, foreign identifiers, open disputes and unresolved corrections', async () => {
+  it('rejects pending ACH, foreign identifiers and unresolved corrections', async () => {
     const f = await fixture();
     const req = request('refund', 1000, 1000, f.itemId);
     const otherTenant = await createTenant(trx);
@@ -204,14 +216,6 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     await f.db.table('algapay_allocation_identities').where({ allocation_id: f.ids.allocationId }).update({ applied_at: date });
     await f.db.table('algapay_transaction_identities').where({ transaction_id: f.ids.transactionId })
       .update({ applied_at: date, transaction_kind: 'payment' });
-    const disputeId = 'open-dispute';
-    await f.db.table('algapay_disputes').insert({ tenant: f.tenant,
-      connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
-      dispute_id: disputeId, transaction_id: 'dispute-open', allocation_id: 'dispute-allocation', original_transaction_id: f.ids.transactionId, payment_id: f.ids.remotePaymentId,
-      status: 'opened', amount_minor: 2000, currency_code: currency, reason: 'fixture', opened_at: date,
-    });
-    expect(await f.quote(req)).toMatchObject({ code: 'open_dispute' });
-    await f.db.table('algapay_disputes').where({ dispute_id: disputeId }).update({ status: 'won' });
     const eventId = 'unresolved-event';
     await f.db.table('algapay_event_inbox').insert({ tenant: f.tenant, connection_id: f.ids.connectionId,
       event_type: 'refund.succeeded', event_id: eventId, status: 'quarantined', sequence: 1, schema_version: 1,
@@ -226,16 +230,59 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(await f.quote(req)).toMatchObject({ code: 'unresolved_evidence' });
   });
 
+  it('blocks an opened dispute until a verified win, then preserves full capacity', async () => {
+    const f = await fixture();
+    const req = request('refund', 50000, 50000, f.itemId);
+    const disputeId = 'won-dispute';
+    const openedTxn = 'dispute-open';
+    await recordDisputeIdentity(f, disputeId, 'opened', openedTxn, 2000);
+    await f.db.table('algapay_disputes').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
+      dispute_id: disputeId, transaction_id: openedTxn, allocation_id: 'opening-allocation',
+      original_transaction_id: f.ids.transactionId, payment_id: f.ids.remotePaymentId,
+      status: 'opened', amount_minor: 2000, currency_code: currency, reason: 'fixture', opened_at: date,
+    });
+    const discrepancy = f.db.table('algapay_reconciliation_discrepancies');
+    await discrepancy.insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, original_transaction_id: f.ids.transactionId,
+      dedupe_key: 'dispute:won-dispute', conflict_kind: 'dispute_opened', detail: 'Opened dispute', status: 'open',
+    });
+    expect(await f.quote(req)).toMatchObject({ code: 'open_dispute' });
+
+    const wonTxn = 'dispute-win';
+    await f.db.table('algapay_disputes').where({ dispute_id: disputeId }).update({
+      status: 'won', resolved_at: date, resolution_transaction_id: wonTxn, resolution_allocation_id: 'win-allocation',
+    });
+    await f.db.table('algapay_reconciliation_discrepancies').where({ dedupe_key: 'dispute:won-dispute' })
+      .update({ status: 'resolved', resolved_at: date });
+    await f.db.table('algapay_invoice_delegations').where({ delegation_id: f.delegation }).update({
+      coordination_state: { reconciliation_required: true, pending_action: 'reconciliation_required', last_dispute_outcome: 'won' },
+    });
+    expect(await f.quote(req)).toMatchObject({ code: 'unresolved_evidence' });
+
+    await recordDisputeIdentity(f, disputeId, 'won', wonTxn, 2000);
+    const result = success(await f.quote(req));
+    expect(result.capacity.payment).toMatchObject({ reversed: 0, remaining: 50000 });
+    expect(result.current).toMatchObject({ netPaid: 50000, amountDue: 0 });
+  });
+
   it('accounts for returns, lost disputes, and pending or reconciled commands', async () => {
     const f = await fixture();
     const refund = await f.settle(3000, 'refund', f.ids);
     await f.command(3000, 'succeeded', { remote_transaction_id: refund.transactionId, remote_refund_id: refund.refundId });
     await f.settle(4000, 'payment_return', f.ids);
+    await recordDisputeIdentity(f, 'lost', 'opened', 'dispute-open', 5000);
     const lost = await f.settle(5000, 'dispute_lost', f.ids);
+    await f.db.table('algapay_transaction_identities').where({ transaction_id: lost.transactionId }).update({
+      metadata: {
+        payment_id: f.ids.remotePaymentId, alga_payment_id: lost.paymentId,
+        original_alga_payment_id: f.ids.paymentId, algapay_dispute_id: 'lost', dispute_outcome: 'lost',
+      },
+    });
     await f.db.table('algapay_disputes').insert({ tenant: f.tenant,
       connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
       dispute_id: 'lost', transaction_id: 'dispute-open', allocation_id: 'dispute-allocation', original_transaction_id: f.ids.transactionId, payment_id: f.ids.remotePaymentId,
-      status: 'lost', amount_minor: 5000, currency_code: currency, reason: 'fixture', opened_at: date,
+      status: 'lost', amount_minor: 5000, currency_code: currency, reason: 'fixture', opened_at: date, resolved_at: date,
       resolution_transaction_id: lost.transactionId, resolution_allocation_id: lost.allocationId,
     });
     await f.db.table('algapay_reconciliation_discrepancies').insert({ tenant: f.tenant,
@@ -256,6 +303,9 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(result.capacity.payment).toMatchObject({ reversed: 12000, legacyPending: 4500, remaining: 33500 });
     expect(result.current).toMatchObject({ netPaid: 38000, amountDue: 12000 });
     expect(await f.quote(request('credit', 33501, 0, f.itemId))).toMatchObject({ code: 'capacity_exceeded' });
+    await f.db.table('algapay_disputes').where({ dispute_id: 'lost' })
+      .update({ resolution_transaction_id: 'unverified-loss' });
+    expect(await f.quote(exact)).toMatchObject({ code: 'unresolved_evidence' });
   });
 
   it('counts spent credit, consumed offsets and outstanding replacement entitlements once across settlements', async () => {

@@ -22,6 +22,7 @@ export type { AdjustmentQuoteSourceIds, AdjustmentQuoteRequest, AdjustmentQuoteR
 export { calculateSettlementCapacity } from './adjustmentQuoteCalculation';
 
 const REVERSALS = new Set(['refund', 'payment_return', 'dispute_lost']);
+const DISPUTE_LIFECYCLE = new Set(['dispute_opened', 'dispute_won']);
 const FINANCIAL_EVENTS = [
   'payment.succeeded', 'payment.returned', 'refund.succeeded', 'refund.failed', 'dispute.opened', 'dispute.resolved',
 ];
@@ -212,10 +213,12 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const source = sources.find(row => row.connectionId === selected.connection_id && row.allocationId === selected.allocation_id);
   if (!source) throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
 
+  const disputeLifecycle = transactions.filter(row => DISPUTE_LIFECYCLE.has(row.transaction_kind));
   const reversals = new Map<string, PostedReversal>();
   const reversalReferences = new Set<string>();
   for (const txn of transactions.filter(row => REVERSALS.has(row.transaction_kind)
-      || row.original_transaction_id && row.transaction_kind !== 'refund_failed')) {
+      || row.original_transaction_id && row.transaction_kind !== 'refund_failed'
+        && !DISPUTE_LIFECYCLE.has(row.transaction_kind))) {
     const original = sourceByTxn(txn.connection_id, txn.original_transaction_id);
     const allocation = invoiceAllocations.find(row => row.connection_id === txn.connection_id && row.transaction_id === txn.transaction_id);
     const reversalPayment = paymentRows.get(allocation?.alga_payment_id);
@@ -274,6 +277,26 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   ]);
   if (disputes.some(row => row.status === 'opened') || delegations.some(row => row.coordination_state?.active_dispute)) {
     throw new AdjustmentQuoteError('open_dispute', 'Resolve the open AlgaPay dispute before making an adjustment.');
+  }
+  // Openings and wins carry dispute amounts for reconciliation, never for AR.
+  // Correlate them to the dispute record so incomplete histories stay blocked.
+  for (const txn of disputeLifecycle) {
+    const dispute = disputes.find(row => row.connection_id === txn.connection_id
+      && row.dispute_id === txn.metadata?.dispute_id);
+    const original = sourceByTxn(txn.connection_id, txn.original_transaction_id);
+    requireEvidence(txn.applied_at && dispute && original
+      && dispute.original_transaction_id === original.transactionId
+      && dispute.payment_id === original.remotePaymentId && txn.metadata?.payment_id === original.remotePaymentId
+      && txn.currency_code === currency && dispute.currency_code === currency
+      && (txn.transaction_kind === 'dispute_opened'
+        || dispute.status === 'won' && dispute.resolution_transaction_id === txn.transaction_id),
+    'Reconcile a dispute lifecycle identity with its original settlement and resolution.');
+  }
+  for (const dispute of disputes.filter(row => row.status === 'won')) {
+    requireEvidence(disputeLifecycle.some(txn => txn.transaction_kind === 'dispute_won'
+      && txn.connection_id === dispute.connection_id && txn.transaction_id === dispute.resolution_transaction_id
+      && txn.metadata?.dispute_id === dispute.dispute_id),
+    'Reconcile the missing outcome for a won dispute.');
   }
   for (const dispute of disputes.filter(row => row.status === 'lost')) {
     requireEvidence([...reversals.values()].some(row => row.kind === 'dispute_lost'
