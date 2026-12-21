@@ -240,7 +240,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                               disabled={busyExportId === record.exportJobId}
                               onClick={() => void handleCancel(record.exportJobId)}
                             >
-                              {t('importExport.export.actions.cancel', { defaultValue: 'Cancel' })}
+                              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
                             </Button>
                           )}
                           {canManage && (displayState === 'failed' || displayState === 'cancelled' || displayState === 'expired') && (

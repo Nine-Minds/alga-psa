@@ -2686,10 +2686,7 @@
       "actions": {
         "new": "Ny export",
         "download": "Ladda ner {{format}}",
-        "cancel": "Avbryt",
-        "runAgain": "Kör igen",
-        "close": "Avbryt",
-        "back": "Tillbaka till exporter"
+        "runAgain": "Kör igen"
       },
       "dialog": {
         "title": "Ny export",

@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInstance } from 'i18next';
+import englishCommon from '../../../../public/locales/en/common.json';
 import englishSettings from '../../../../public/locales/en/msp/settings.json';
 import type { TenantExportEstimate, TenantExportJobRecord } from '@/lib/migrations/types';
 
@@ -95,7 +96,7 @@ beforeEach(async () => {
   await english.init({
     lng: 'en',
     defaultNS: 'msp/settings',
-    resources: { en: { 'msp/settings': englishSettings } },
+    resources: { en: { common: englishCommon, 'msp/settings': englishSettings } },
   });
   actions.estimateTenantExport.mockResolvedValue(estimate());
   actions.startTenantExport.mockResolvedValue({ exportJobId: 'export-2' });

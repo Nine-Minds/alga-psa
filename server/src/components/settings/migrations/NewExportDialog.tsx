@@ -208,7 +208,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
       </DialogContent>
       <DialogFooter>
         <Button id="tenant-export-dialog-cancel-button" variant="outline" onClick={onClose} disabled={isStarting}>
-          {t('importExport.export.actions.close', { defaultValue: 'Cancel' })}
+          {t('common:actions.cancel', { defaultValue: 'Cancel' })}
         </Button>
         <Button id="tenant-export-dialog-start-button" onClick={() => void handleStart()} disabled={!canStart}>
           {isStarting ? (

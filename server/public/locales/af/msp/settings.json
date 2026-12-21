@@ -2686,10 +2686,7 @@
       "actions": {
         "new": "Nuwe uitvoer",
         "download": "Laai {{format}} af",
-        "cancel": "Kanselleer",
-        "runAgain": "Loop weer",
-        "close": "Kanselleer",
-        "back": "Terug na uitvoere"
+        "runAgain": "Loop weer"
       },
       "dialog": {
         "title": "Nuwe uitvoer",

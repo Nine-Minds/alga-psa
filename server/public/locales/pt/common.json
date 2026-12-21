@@ -142,6 +142,9 @@
     "clearSearch": "Limpar busca",
     "exportCsv": "Exportar CSV"
   },
+  "backTo": {
+    "exports": "Voltar às exportações"
+  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Conheça o Pro"

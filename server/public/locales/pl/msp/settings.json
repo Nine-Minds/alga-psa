@@ -2696,10 +2696,7 @@
       "actions": {
         "new": "Nowy eksport",
         "download": "Pobierz {{format}}",
-        "cancel": "Anuluj",
-        "runAgain": "Uruchom ponownie",
-        "close": "Anuluj",
-        "back": "Powrót do eksportów"
+        "runAgain": "Uruchom ponownie"
       },
       "dialog": {
         "title": "Nowy eksport",

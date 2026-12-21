@@ -2686,10 +2686,7 @@
       "actions": {
         "new": "Nuova esportazione",
         "download": "Scarica {{format}}",
-        "cancel": "Annulla",
-        "runAgain": "Esegui di nuovo",
-        "close": "Annulla",
-        "back": "Torna alle esportazioni"
+        "runAgain": "Esegui di nuovo"
       },
       "dialog": {
         "title": "Nuova esportazione",

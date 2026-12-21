@@ -142,6 +142,9 @@
     "clearSearch": "Zoekopdracht wissen",
     "exportCsv": "CSV exporteren"
   },
+  "backTo": {
+    "exports": "Terug naar exports"
+  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Pro ontdekken"

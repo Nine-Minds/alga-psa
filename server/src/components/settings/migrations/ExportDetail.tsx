@@ -119,12 +119,12 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button id="tenant-export-detail-back-button" variant="outline" size="sm" onClick={onBack}>
-          {t('importExport.export.actions.back', { defaultValue: 'Back to exports' })}
+          {t('common:backTo.exports', { defaultValue: 'Back to exports' })}
         </Button>
         <div className="flex flex-wrap gap-2">
           {details?.canManage && active && (
             <Button id="tenant-export-detail-cancel-button" variant="outline" size="sm" onClick={() => void handleCancel()}>
-              {t('importExport.export.actions.cancel', { defaultValue: 'Cancel' })}
+              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
           )}
           {details?.canManage && canRunAgain && (
