@@ -101,8 +101,8 @@ belongs to the control; callers never add one or type "←". The label is "Back 
 full string under `common:backTo.*`. Never interpolate "Back to {{name}}":
 Polish and German decline the noun.
 
-Use `BackNav` from `@alga-psa/ui/components/BackNav`. It looks like a quiet text
-button, so it does not compete with the title or the primary action.
+Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a small
+button in the `soft` variant (tinted fill, neutral text) on every screen.
 
 ```tsx
 <BackNav href="/msp/billing?tab=quotes" backTo="quotes" />

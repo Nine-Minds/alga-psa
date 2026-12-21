@@ -47,6 +47,7 @@ describe('BackNav', () => {
     expect(button.id).toBe('back-navigation-button');
     expect(button.hasAttribute('data-back-nav')).toBe(true);
     expect(container.querySelectorAll('svg')).toHaveLength(1);
+    expect(button.className).toContain('bg-[rgb(var(--color-primary-500)/0.18)]'); // the soft variant
   });
 
   it('pushes the href through the unsaved-changes guard', () => {

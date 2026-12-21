@@ -144,7 +144,7 @@ export default function BackNav({ backTo, href, onBack, id = 'back-navigation-bu
     <Button
       id={id}
       ref={ref}
-      variant="ghost"
+      variant="soft"
       size="sm"
       label={label}
       onClick={handleNavigation}
