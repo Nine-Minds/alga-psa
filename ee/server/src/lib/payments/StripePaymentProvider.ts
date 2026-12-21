@@ -38,6 +38,13 @@ import {
   SavedPaymentMethodChargeResult,
 } from 'server/src/interfaces/payment.interfaces';
 
+/** Stripe rejected the Checkout create request before creating a session. */
+export class StripeCheckoutRejectedError extends Error {
+  constructor(readonly reservationId: string, cause: Error) {
+    super(cause.message, { cause });
+  }
+}
+
 /**
  * Configuration for the Stripe payment provider.
  */
@@ -468,31 +475,52 @@ export class StripePaymentProvider implements PaymentProvider {
       client_id: request.clientId,
     };
 
+    const idempotencyKey = reservationId ? `checkout:${this.tenantId}:${reservationId}` : undefined;
+    let submissions = 0;
+    const trackSubmission = (event: Stripe.RequestEvent) => {
+      if (event.idempotency_key === idempotencyKey) submissions += 1;
+    };
+    if (idempotencyKey) stripe.on('request', trackSubmission);
+
     // Create Stripe Checkout Session
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      customer: customerId,
-      line_items: [
-        {
-          price_data: {
-            currency: request.currency.toLowerCase(),
-            product_data: {
-              name: request.description,
-              description: `Payment for Invoice`,
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripe.checkout.sessions.create({
+        mode: 'payment',
+        customer: customerId,
+        line_items: [
+          {
+            price_data: {
+              currency: request.currency.toLowerCase(),
+              product_data: {
+                name: request.description,
+                description: `Payment for Invoice`,
+              },
+              unit_amount: request.amount, // Already in cents
             },
-            unit_amount: request.amount, // Already in cents
+            quantity: 1,
           },
-          quantity: 1,
-        },
-      ],
-      metadata,
-      success_url: request.successUrl,
-      cancel_url: request.cancelUrl || request.successUrl.replace('/payment-success', ''),
-      expires_at: expiresAtUnix,
-      payment_intent_data: {
+        ],
         metadata,
-      },
-    }, reservationId ? { idempotencyKey: `checkout:${this.tenantId}:${reservationId}` } : undefined);
+        success_url: request.successUrl,
+        cancel_url: request.cancelUrl || request.successUrl.replace('/payment-success', ''),
+        expires_at: expiresAtUnix,
+        payment_intent_data: {
+          metadata,
+        },
+      }, idempotencyKey ? { idempotencyKey, maxNetworkRetries: 0 } : undefined);
+    } catch (error) {
+      // The SDK can retry a closed socket even with maxNetworkRetries: 0.
+      // A rejection after an ambiguous attempt is not proof of non-creation.
+      if (reservationId && submissions === 1 && error instanceof Stripe.errors.StripeInvalidRequestError &&
+          error.statusCode === 400 && error.rawType === 'invalid_request_error' &&
+          error.code !== 'idempotency_key_in_use') {
+        throw new StripeCheckoutRejectedError(reservationId, error);
+      }
+      throw error;
+    } finally {
+      if (idempotencyKey) stripe.off('request', trackSubmission);
+    }
 
     // Store the payment link
     const linkRecord: Partial<IInvoicePaymentLink> = {

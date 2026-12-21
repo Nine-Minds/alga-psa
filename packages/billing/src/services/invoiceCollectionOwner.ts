@@ -34,7 +34,7 @@ import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentP
 import { getConnection, tenantDb, algapayTables } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
 import { computeVerifiedAlgaPayBalance, verifyDirectDelegatedCollection } from './algapay/hostedLinkResolver';
-import { eeTableExists, hasPendingDirectCheckout, hasUnresolvedDirectCollection } from './directCollectionState';
+import { eeTableExists, hasPendingDirectCheckout, hasUnreconciledStripeRefund, hasUnresolvedDirectCollection } from './directCollectionState';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
 
@@ -267,6 +267,10 @@ export async function resolveInvoiceCollectionOwner(
       logger.warn('[billing/invoiceCollectionOwner] delegation lookup unavailable; treating as none', { tenantId, invoiceId, error });
     }
     if (delegated) {
+      if (failClosed && autopay && !input.directAutopay &&
+          await hasUnreconciledStripeRefund(await connectionFor(knex), tenantId, invoiceId)) {
+        return { owner: 'none', reason: 'algapay-collection-conflict' };
+      }
       let pinnedDirect = false;
       try {
         pinnedDirect = await deps.hasOutstandingDirect(tenantId, invoiceId, knex, failClosed);

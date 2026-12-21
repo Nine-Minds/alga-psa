@@ -102,6 +102,8 @@ export interface ExternalPaymentInput {
    * callers inside an outer transaction execute them strictly after commit.
    */
   deferPostCommitEffects?: boolean;
+  /** Apply verified offsets under the invoice lock before deriving status and collection amounts. */
+  applyPendingOffsets?: (trx: Knex.Transaction) => Promise<void>;
 }
 
 export interface ExternalPaymentPostCommitEffects {
@@ -401,6 +403,7 @@ export async function recordExternalPayment(
       })
       .returning('payment_id');
 
+    await input.applyPendingOffsets?.(trx);
     const paid = await sumPayments(trx, tenantId, input.invoiceId);
     const status = await applyStatus(trx, tenantId, effectiveInvoice, paid);
 

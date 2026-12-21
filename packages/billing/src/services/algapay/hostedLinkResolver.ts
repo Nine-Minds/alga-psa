@@ -7,7 +7,7 @@ import {
   type AlgapayInvoiceDelegationRow,
 } from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
-import { hasUnresolvedDirectCollection } from '../directCollectionState';
+import { hasUnreconciledStripeRefund, hasUnresolvedDirectCollection } from '../directCollectionState';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { ALGAPAY_FEATURE_FLAG } from './connectionConfig';
 import { isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
@@ -364,7 +364,10 @@ export async function verifyAlgaPayCollection(
   if (block) return block;
   if (await hasLiveAlgaPayReservation(conn, tenant, delegation)) return 'payment_pending';
   if (await hasOpenAlgaPayCollectionMutation(conn, tenant, delegation)) return 'balance_refresh_pending';
-  if (await hasUnresolvedDirectCollection(conn, tenant, delegation.invoice_id, options)) return 'direct_payment_pending';
+  if (await hasUnresolvedDirectCollection(conn, tenant, delegation.invoice_id, options)) {
+    return await hasUnreconciledStripeRefund(conn, tenant, delegation.invoice_id)
+      ? 'reconciliation_required' : 'direct_payment_pending';
+  }
   return null;
 }
 

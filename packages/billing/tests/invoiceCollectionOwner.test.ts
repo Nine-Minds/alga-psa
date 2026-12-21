@@ -157,6 +157,7 @@ describe('resolveInvoiceCollectionOwner', () => {
       });
       const query = { where: () => query, first: async () => undefined };
       dbMocks.tenantDb.mockReturnValueOnce({ table: () => query })
+        .mockReturnValueOnce({ table: () => query })
         .mockReturnValueOnce({ table: () => query });
       expect(await resolve(base, d, options)).toEqual({ owner: 'direct', reason: 'direct-assumed' });
       expect(d.hasOutstandingDirect).not.toHaveBeenCalled();
@@ -293,6 +294,7 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
         const exists =
           target !== 'public.invoice_autopay_attempts' &&
           target !== 'public.invoice_payment_links' &&
+          target !== 'public.payment_webhook_events' &&
           target !== 'public.billing_profile_autopay';
         return { rows: [{ exists }] };
       });
@@ -307,7 +309,7 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
       });
 
       expect(r).toEqual({ owner: 'algapay', reason: 'delegated' });
-      expect(rawMock).toHaveBeenCalledTimes(3);
+      expect(rawMock).toHaveBeenCalledTimes(4);
       expect(queriedTables).toEqual([]);
     });
 

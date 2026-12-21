@@ -64,6 +64,20 @@ export async function hasDirectCheckoutExposure(conn: Knex, tenant: string, invo
       .where({ invoice_id: invoiceId, status: 'active' }).first('link_id'));
 }
 
+export const STRIPE_REFUND_RECONCILIATION = 'stripe_refund_reconciliation_required';
+
+export async function hasUnreconciledStripeRefund(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
+  if (!(await eeTableExists(conn, 'payment_webhook_events'))) return false;
+  return Boolean(await tenantDb(conn, tenant).table('payment_webhook_events')
+    .where({
+      invoice_id: invoiceId,
+      provider_type: 'stripe',
+      event_type: 'charge.refunded',
+      processed: false,
+      processing_error: STRIPE_REFUND_RECONCILIATION,
+    }).first('event_id'));
+}
+
 export async function hasUnresolvedDirectCollection(
   conn: Knex,
   tenant: string,
@@ -71,5 +85,6 @@ export async function hasUnresolvedDirectCollection(
   options?: { ownAttemptId?: string; allowDirectCheckoutRecovery?: boolean },
 ): Promise<boolean> {
   return await hasProcessingDirectDebit(conn, tenant, invoiceId, options?.ownAttemptId) ||
+    await hasUnreconciledStripeRefund(conn, tenant, invoiceId) ||
     (!options?.allowDirectCheckoutRecovery && await hasPendingDirectCheckout(conn, tenant, invoiceId));
 }
