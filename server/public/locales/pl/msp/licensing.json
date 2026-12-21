@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licencja",
-    "eyebrow": "Licencjonowanie urządzenia",
     "title": "Licencja",
     "subtitle": "Zarządzaj poziomem funkcji tego urządzenia hostowanego samodzielnie.",
     "notSelfHost": {

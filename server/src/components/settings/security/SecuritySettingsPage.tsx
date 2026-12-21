@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic';
 import CustomTabs, { TabContent } from "@alga-psa/ui/components/CustomTabs";
 import { useSearchParams } from 'next/navigation';
 import SettingsTabSkeleton from '@alga-psa/ui/components/skeletons/SettingsTabSkeleton';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -334,7 +335,7 @@ const SecuritySettingsPage = (): React.JSX.Element => {
 
   return (
     <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-6">{t('security.title')}</h1>
+      <PageHeader className="mb-6" title={t('security.title')} />
       <CustomTabs 
         tabs={tabContent}
         defaultTab={activeTab}

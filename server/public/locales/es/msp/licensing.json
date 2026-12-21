@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licencia",
-    "eyebrow": "Licenciamiento del dispositivo",
     "title": "Licencia",
     "subtitle": "Gestione el nivel de funciones de este dispositivo autohospedado.",
     "notSelfHost": {

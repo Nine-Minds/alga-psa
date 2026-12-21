@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licentie",
-    "eyebrow": "Appliance-licenties",
     "title": "Licentie",
     "subtitle": "Beheer het functieniveau van deze zelfgehoste appliance.",
     "notSelfHost": {

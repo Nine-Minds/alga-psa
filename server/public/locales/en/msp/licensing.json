@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "License",
-    "eyebrow": "Appliance licensing",
     "title": "License",
     "subtitle": "Manage the feature tier for this self-hosted appliance.",
     "notSelfHost": {

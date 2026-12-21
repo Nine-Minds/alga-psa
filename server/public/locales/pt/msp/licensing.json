@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licença",
-    "eyebrow": "Licenciamento do appliance",
     "title": "Licença",
     "subtitle": "Gerencie o nível de recursos deste appliance auto-hospedado.",
     "notSelfHost": {

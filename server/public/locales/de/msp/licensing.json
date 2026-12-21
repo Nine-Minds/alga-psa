@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Lizenz",
-    "eyebrow": "Appliance-Lizenzierung",
     "title": "Lizenz",
     "subtitle": "Verwalten Sie die Funktionsstufe für diese selbst gehostete Appliance.",
     "notSelfHost": {

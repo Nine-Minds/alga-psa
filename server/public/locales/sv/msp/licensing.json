@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licens",
-    "eyebrow": "Installationslicens",
     "title": "Licens",
     "subtitle": "Hantera funktionsnivån för den här installationen med egen drift.",
     "notSelfHost": {

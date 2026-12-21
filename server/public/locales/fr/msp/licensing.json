@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licence",
-    "eyebrow": "Gestion des licences de l’appliance",
     "title": "Licence",
     "subtitle": "Gérez le niveau fonctionnel de cette appliance auto-hébergée.",
     "notSelfHost": {
