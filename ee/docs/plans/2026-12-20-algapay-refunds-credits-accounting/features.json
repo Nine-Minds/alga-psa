@@ -1,0 +1,902 @@
+[
+  {
+    "id": "F001",
+    "description": "Add tenant-scoped adjustment and source allocation records with immutable intent and currency.",
+    "area": "Persistence",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "description": "Store component snapshots and leg-level gross, tax, discount and dimension allocations.",
+    "area": "Persistence",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "description": "Persist individual fulfillment legs, live reservations, attempts and supersession links.",
+    "area": "Persistence",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F004",
+    "description": "Enforce unique submission identity and economic posting identities within tenant.",
+    "area": "Persistence",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F005",
+    "description": "Link financial effects to reversals, invoices, notes, tracking rows and applications.",
+    "area": "Persistence",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F006",
+    "description": "Preserve legacy data and distributed tenant constraints under additive migration.",
+    "area": "Persistence",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F007",
+    "description": "Protect linked financial records from generic mutation that would invalidate the adjustment.",
+    "area": "Persistence",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F008",
+    "description": "Resolve permitted invoice settlements from staff invoice and Collections contexts.",
+    "area": "Authorization",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F009",
+    "description": "Gate admission on existing AlgaPay enablement and authorized staff access to the source.",
+    "area": "Authorization",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F010",
+    "description": "Enforce cash, credit, split, conversion and recovery permissions independently on the server.",
+    "area": "Authorization",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F011",
+    "description": "Require an adjustment reason and separate private notes from client-safe text.",
+    "area": "Authorization",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F012",
+    "description": "Reject cross-tenant, cross-client and mismatched allocation identifiers before exposing source details.",
+    "area": "Authorization",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F013",
+    "description": "Restrict sources to finalized standard invoices with eligible settled payments.",
+    "area": "Quoting",
+    "prdRefs": [
+      "PRD.md §3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F014",
+    "description": "Check cash method, active writer, connection, capability, grant and processor limits.",
+    "area": "Quoting",
+    "prdRefs": [
+      "PRD.md §3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F015",
+    "description": "Block disputed and unresolved sources and account for prior returns and lost disputes.",
+    "area": "Quoting",
+    "prdRefs": [
+      "PRD.md §3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F016",
+    "description": "Validate exact positive minor units, currency, mode and split equality.",
+    "area": "Quoting",
+    "prdRefs": [
+      "PRD.md §3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F017",
+    "description": "Compute remaining payment and allocation capacity across prior effects and outstanding work.",
+    "area": "Quoting",
+    "prdRefs": [
+      "PRD.md §3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F018",
+    "description": "Bound total invoice compensation across all settlements and limit each line and quantity.",
+    "area": "Quoting",
+    "prdRefs": [
+      "PRD.md §3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F019",
+    "description": "Allocate line adjustments using original quantities, discounts and inclusive or exclusive tax.",
+    "area": "Quoting",
+    "prdRefs": [
+      "PRD.md §3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F020",
+    "description": "Resolve custom gross amounts to mapped tax and revenue components or require correction.",
+    "area": "Quoting",
+    "prdRefs": [
+      "PRD.md §3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F021",
+    "description": "Distribute rounding and split components deterministically with exact final residuals.",
+    "area": "Quoting",
+    "prdRefs": [
+      "PRD.md §3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F022",
+    "description": "Return a versioned quote with prior, pending and projected balances and applicable policy.",
+    "area": "Quoting",
+    "prdRefs": [
+      "PRD.md §3"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F023",
+    "description": "Revalidate the quote and permissions under consistent source and reservation locks.",
+    "area": "Submission",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F024",
+    "description": "Deduplicate identical submissions and conflict on changed payload under the same key.",
+    "area": "Submission",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F025",
+    "description": "Commit intent, reservations and required durable work together without remote calls.",
+    "area": "Submission",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F026",
+    "description": "Guard legacy entry points against bypass of caps and intent selection.",
+    "area": "Submission",
+    "prdRefs": [
+      "PRD.md §4"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F027",
+    "description": "Issue one numbered invoice-backed credit note and one tracked available balance per future leg.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F028",
+    "description": "Bind permanent origin to the original invoice profile and currency with explicit unresolved-source handling.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F029",
+    "description": "Prevent expiry defaults on every representation of refund credit.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F030",
+    "description": "Reject manual expiry, expiry date changes and transfers of protected credits.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F031",
+    "description": "Exclude protected balances from expiration and expiry notification jobs.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F032",
+    "description": "Preserve non-expiring origin on residual balances, unapplication and void restoration.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F033",
+    "description": "Restrict manual and automatic use to the source profile and currency including archived profiles.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F034",
+    "description": "Honor effective tenant and client auto-apply settings for future eligible invoices.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F035",
+    "description": "Honor existing service restrictions, ordering and unpaid headroom during drawdown.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F036",
+    "description": "Serialize competing applications and link actual amounts to consuming invoices.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F037",
+    "description": "Restore eligible amounts once on valid reversal of an application without releasing consumed cash offsets.",
+    "area": "Credit origin",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F038",
+    "description": "Submit the monetary leg through the original method and durable AlgaPay command only.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F039",
+    "description": "Correlate request, settlement, reversal and amount across events and snapshot recovery.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F040",
+    "description": "Reserve unresolved cash without posting on acceptance, timeout or ambiguous responses.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F041",
+    "description": "Record each confirmed monetary reversal once while preserving original payment history.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F042",
+    "description": "Pair ordinary cash success with an equal immediately consumed correction atomically.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F043",
+    "description": "Keep repayment as a payment reversal with no price, credit or tax change.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F044",
+    "description": "Derive accurate balance and display status including fully refunded zero-net invoices.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F045",
+    "description": "Allow credit fulfillment and cash fulfillment to complete independently.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F046",
+    "description": "Compute partial, pending, failed and completed results from individual leg outcomes.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F047",
+    "description": "Retain confirmed failures for resolution without posting failed value.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F048",
+    "description": "Retry only a definitively failed leg under its existing entitlement.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F049",
+    "description": "Convert definitive ordinary cash failure into additional protected credit once under lock.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F050",
+    "description": "Exclude replacement-payment refunds from conversion and split handling.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F051",
+    "description": "Record authorized release of abandoned failed reservations with definitive evidence.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F052",
+    "description": "Reconcile unknown and conflicting outcomes without allowing duplicate compensation.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F053",
+    "description": "Recover accepted work after restart or disconnection and deduplicate event and snapshot replay.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F054",
+    "description": "Keep legacy refunds, failed payments, returns and disputes on their existing correction paths.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F055",
+    "description": "Record unmatched external refunds once and hold for classification without issuing credit.",
+    "area": "Fulfillment",
+    "prdRefs": [
+      "PRD.md §5"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F056",
+    "description": "Resolve eligible credit before allowing finalization to publish an amount for collection.",
+    "area": "Collections",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F057",
+    "description": "Hold publication and recover on interrupted or failed automatic drawdown.",
+    "area": "Collections",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F058",
+    "description": "Refresh delegated collectible amount and version after credit and refund changes.",
+    "area": "Collections",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F059",
+    "description": "Reject stale checkout links and payment confirmations using current collectible state.",
+    "area": "Collections",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F060",
+    "description": "Suppress prompts, reminders and autopay at zero due while preserving valid unpaid amounts.",
+    "area": "Collections",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F061",
+    "description": "Hold repayment collection until staff release a fresh deliberate payment request.",
+    "area": "Collections",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F062",
+    "description": "Prevent a silent repeat debit or automatic draw against the reopened repayment.",
+    "area": "Collections",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F063",
+    "description": "Hold conflicting in-flight payment and correction states for reconciliation.",
+    "area": "Collections",
+    "prdRefs": [
+      "PRD.md §6"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F064",
+    "description": "Persist independent accounting work per confirmed effect in connected Enterprise deployments.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F065",
+    "description": "Keep local fulfillment functional in Community Edition and without a connector.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F066",
+    "description": "Resolve original customer, invoice and payment prerequisites before dependent export.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F067",
+    "description": "Retain delayed mapping work and distinguish historical exclusions from pending exports.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F068",
+    "description": "Bind operations to the original provider and organization across reconnects.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F069",
+    "description": "Preserve item, tax, revenue, service dimensions, cash and separate fee details.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F070",
+    "description": "Prevent generic exports and inbound echoes from duplicating represented effects.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F071",
+    "description": "Order later credit application and restoration after the correct remote mappings.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F072",
+    "description": "Reconcile ambiguous remote writes before retrying the outstanding operation.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F073",
+    "description": "Compare remote totals and show explicit mismatches, missing mappings and unsupported capabilities.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F074",
+    "description": "Record authorized manual reconciliation with reason and remote evidence and reopen on divergence.",
+    "area": "Accounting delivery",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F075",
+    "description": "Record adjusted cash through a validated external refund representation exactly once in QBO.",
+    "area": "QuickBooks Online",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F076",
+    "description": "Export only spendable value as a QBO credit memo linked to its source.",
+    "area": "QuickBooks Online",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F077",
+    "description": "Apply and reverse actual QBO credit allocations once and detect conflicting automatic allocations.",
+    "area": "QuickBooks Online",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F078",
+    "description": "Validate QBO repayment correction without another sale reduction or route to manual resolution.",
+    "area": "QuickBooks Online",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F079",
+    "description": "Represent Xero cash correction with a mapped credit note and corresponding refund payment.",
+    "area": "Xero",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F080",
+    "description": "Export spendable value as a separate Xero credit note with the correct residual.",
+    "area": "Xero",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F081",
+    "description": "Apply and reverse actual Xero allocations against mapped destination invoices.",
+    "area": "Xero",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F082",
+    "description": "Validate Xero repayment correction without another sale reduction or route to manual resolution.",
+    "area": "Xero",
+    "prdRefs": [
+      "PRD.md §7"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F083",
+    "description": "Open the same Refund or Issue Credit workflow from the invoice timeline and Collections.",
+    "area": "MSP experience",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F084",
+    "description": "Present the default ordinary refund, credit-only and split choices with eligibility messages.",
+    "area": "MSP experience",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F085",
+    "description": "Separate repayment with an explicit amount-due warning and confirmation.",
+    "area": "MSP experience",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F086",
+    "description": "Support line, quantity, partial amount and custom selections in the editor.",
+    "area": "MSP experience",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F087",
+    "description": "Preview both financial legs, immediate offset, remaining due and available credit before confirmation.",
+    "area": "MSP experience",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F088",
+    "description": "Show durable submission results after repeated clicks, refresh and stale-quote recovery.",
+    "area": "MSP experience",
+    "prdRefs": [
+      "PRD.md §2"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F089",
+    "description": "Show gross, cash, fees, correction, available credit, usage and due distinctly in staff history.",
+    "area": "History and notices",
+    "prdRefs": [
+      "PRD.md §8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F090",
+    "description": "Filter Collections and review queues by outcome and accounting exception.",
+    "area": "History and notices",
+    "prdRefs": [
+      "PRD.md §8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F091",
+    "description": "Expose authorized per-leg recovery and accounting reconciliation actions with traceable history.",
+    "area": "History and notices",
+    "prdRefs": [
+      "PRD.md §8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F092",
+    "description": "Scope portal balances, history and document access by authorized profile and currency.",
+    "area": "History and notices",
+    "prdRefs": [
+      "PRD.md §8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F093",
+    "description": "Show read-only credit sources, applications, permanent residuals and actual cash outcomes.",
+    "area": "History and notices",
+    "prdRefs": [
+      "PRD.md §8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F094",
+    "description": "Explain effective auto-apply or staff application policy without offering client allocation.",
+    "area": "History and notices",
+    "prdRefs": [
+      "PRD.md §8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F095",
+    "description": "Notify authorized contacts of committed outcomes, failures, conversions, repayment and use.",
+    "area": "History and notices",
+    "prdRefs": [
+      "PRD.md §8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F096",
+    "description": "Deduplicate and retry notices independently while suppressing duplicate generic notifications.",
+    "area": "History and notices",
+    "prdRefs": [
+      "PRD.md §8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F097",
+    "description": "Keep customer text and links free of private reasons, provider errors and payment secrets.",
+    "area": "History and notices",
+    "prdRefs": [
+      "PRD.md §8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F098",
+    "description": "Localize money and messages and support accessible confirmation and state changes.",
+    "area": "History and notices",
+    "prdRefs": [
+      "PRD.md §8"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F099",
+    "description": "Disable new admission safely while honoring accepted work and existing credit protections.",
+    "area": "Release",
+    "prdRefs": [
+      "PRD.md §9"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F100",
+    "description": "Document staff decisions and the recovery and reconciliation procedure in support guidance.",
+    "area": "Release",
+    "prdRefs": [
+      "PRD.md §9"
+    ],
+    "implemented": false
+  }
+]
