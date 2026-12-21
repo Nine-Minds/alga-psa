@@ -124,7 +124,19 @@
     "arrearsTiming": "Achteraf",
     "paymentSummaryServicePeriods": "Betaling vereffent het factuursaldo voor deze terugkerende serviceperioden. Open hieronder de factuurdetails voor de volledige uitsplitsing per regel.",
     "creditNote": "Creditnota",
-    "prepayment": "Vooruitbetaling"
+    "prepayment": "Vooruitbetaling",
+    "licenceBreakdown": {
+      "title": "Licentiespecificatie",
+      "billingPeriod": "Factureringsperiode",
+      "product": "Product",
+      "serviceDates": "Servicedatums",
+      "quantity": "Aantal",
+      "unitPrice": "Stukprijs",
+      "total": "Totaal",
+      "adjustment": "Aanpassing",
+      "prorated": "Naar rato",
+      "proratedDays": "Naar rato · {{coveredDays}}/{{periodDays}} dagen"
+    }
   },
   "frequency": {
     "monthly": "Maandelijks",
@@ -163,6 +175,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alle diensten",
+    "pool": "Urenbundel",
     "title": "Service-uren",
     "remaining": "Resterende uren",
     "used": "Gebruikte uren",

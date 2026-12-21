@@ -35,6 +35,22 @@ Ensures required props are defined in React components.
 
 Prevents imports from legacy extension system paths, enforcing use of v2 APIs.
 
+### `ui-back-nav`, `ui-page-heading`, `ui-raw-button`
+
+Stop new hand-made back controls, `<h1>` page titles and raw `<button>` elements in `.tsx` files outside `packages/ui` and `packages/ui-kit`.
+
+These rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
+
+```bash
+npm run lint:ui-chrome:baseline                   # lower ceilings to match the tree
+npm run lint:ui-chrome:baseline -- --allow-raise  # moved files and reviewed exceptions
+npm run lint:ui-chrome:check                      # dead entries and comments that switch a rule off
+```
+
+`ui-chrome-ratchet.js` holds the shared logic and `ui-chrome-scope.js` the file scope.
+
+**Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path.
+
 ## Testing
 
 Each rule has an accompanying test file (`.test.js`) that validates its behavior:

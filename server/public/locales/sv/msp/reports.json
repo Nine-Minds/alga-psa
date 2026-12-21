@@ -79,7 +79,10 @@
       "warrantyAsOfToday": "Varje hanterad enhet med ett garantidatum, räknat från i dag"
     },
     "units": {
-      "daysWithCount": "{{count}} d"
+      "daysWithCount": "{{count}} d",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Skapade",
@@ -247,6 +250,10 @@
       "warrantyAging": {
         "title": "Garantiålder",
         "description": "Hanterade enheter grupperade efter hur mycket garanti som återstår, från redan utgången till 18 månader."
+      },
+      "clientServiceSummary": {
+        "title": "Serviceöversikt för kund",
+        "description": "En kund, en period: ärenden, servicenivåer, timmar, förbetalt saldo, projekt och nöjdhet — utskriftsklart för ett uppföljningsmöte."
       }
     },
     "table": {
@@ -387,6 +394,81 @@
         "mobile_device": "Mobil enhet",
         "printer": "Skrivare"
       }
+    },
+    "serviceSummary": {
+      "printTitle": "Serviceöversikt — {{client}}",
+      "pickClient": "Välj en kund",
+      "pickClientHint": "Välj en kund för att bygga deras serviceöversikt.",
+      "bucketLine": "{{used}} av {{purchased}} använda, {{remaining}} kvar",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Ärenden",
+        "sla": "Servicenivåer",
+        "hours": "Utfört arbete",
+        "buckets": "Förbetalda timmar",
+        "projects": "Projekt",
+        "csat": "Nöjdhet"
+      },
+      "metrics": {
+        "ticketsOpened": "Öppnade ärenden",
+        "ticketsClosed": "Avslutade ärenden",
+        "ticketsOpenAtEnd": "Öppna vid periodens slut",
+        "responseMet": "Svarstid uppfylld",
+        "resolutionMet": "Lösningstid uppfylld",
+        "avgResponse": "Genomsnittlig svarstid",
+        "avgResolution": "Genomsnittlig lösningstid",
+        "projectsOpen": "Öppna projekt",
+        "projectsCompleted": "Projekt slutförda under perioden",
+        "csatPeriod": "Nöjdhet",
+        "csatResponses": "Svar",
+        "csatAllTime": "Genomsnitt totalt",
+        "responseRate": "Svarsmål uppfyllt (%)",
+        "resolutionRate": "Lösningsmål uppfyllt (%)",
+        "avgResponseMinutes": "Genomsnittlig svarstid (minuter)",
+        "avgResolutionMinutes": "Genomsnittlig lösningstid (minuter)",
+        "responseMissed": "Svarsmål missat",
+        "resolutionMissed": "Lösningsmål missat",
+        "targetResponseMinutes": "Mål för svarstid (minuter)",
+        "targetResolutionMinutes": "Mål för lösningstid (minuter)",
+        "csatResponseRate": "Svarsfrekvens (%)"
+      },
+      "table": {
+        "ticketNumber": "Ärende",
+        "title": "Titel",
+        "priority": "Prioritet",
+        "status": "Status",
+        "opened": "Öppnat",
+        "closed": "Avslutat",
+        "project": "Projekt",
+        "start": "Start",
+        "end": "Sista datum",
+        "hoursVsBudget": "Timmar / budget",
+        "pool": "Förbetald pott",
+        "purchased": "Köpta",
+        "used": "Använda",
+        "rollover": "Överförda",
+        "remaining": "Återstående",
+        "service": "Tjänst",
+        "noService": "Övrigt arbete",
+        "noStatus": "Ingen status",
+        "projectNumber": "Projektnummer",
+        "completedInPeriod": "Slutfört under perioden",
+        "actualHours": "Registrerade timmar",
+        "budgetedHours": "Budgeterade timmar",
+        "yes": "Ja",
+        "no": "Nej"
+      },
+      "empty": {
+        "noBuckets": "Den här kunden har inga förbetalda timpotter."
+      },
+      "omitted": {
+        "permission": "{{section}} visas inte: din roll omfattar inte dessa uppgifter.",
+        "setting": "{{section}} visas inte: det är avstängt för den här rapporten.",
+        "scope": "{{section}} visas inte: du ser bara en del av den här kundens poster."
+      },
+      "incompleteUsage": "Ett streck betyder att det saknas tillräckliga användningsdata för att beräkna värdet.",
+      "periodUsageNote": "Förbrukningen gäller den valda perioden. Tilldelningar baseras på aktuell avtalskonfiguration; återstående timmar beräknas vid periodens slut.",
+      "completionHistoryNote": "Slutföranden baseras på registrerade statusändringar. Äldre projekt utan historik ingår inte i antalet slutförda projekt."
     }
   },
   "contractReports": {
@@ -696,7 +778,8 @@
         "productUnavailable": "Den här rapporten är inte tillgänglig i den här arbetsytan.",
         "planRequired": "Den här rapporten ingår inte i din nuvarande plan.",
         "notPermitted": "Du har inte behörighet att visa den här rapporten."
-      }
+      },
+      "tierRequired": "Den här rapporten kräver nivån {{tierLabel}} eller högre."
     }
   },
   "scheduledReports": {
@@ -786,7 +869,6 @@
       "unavailableRecipient": "Otillgänglig mottagare ({{id}}) — avmarkera för att ta bort"
     },
     "actions": {
-      "cancel": "Avbryt",
       "save": "Spara schemat",
       "sendNow": "Skicka nu",
       "pause": "Pausa",

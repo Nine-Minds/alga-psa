@@ -359,6 +359,53 @@ export interface MigrationTargetPolicies {
   requireReauthForConnections: true;
   pauseDispatch: true;
 }
+/** Optional marketplace wholesale/MSRP spreadsheet payload stored when `marketplace-subscriptions` is enabled. */
+export interface MarketplaceSpreadsheetMigrationConfiguration {
+  sourceDigest: string;
+  fileName?: string | null;
+  defaultEffectiveDate: string;
+  defaultCurrency?: string | null;
+  monetaryDestinations: Array<{
+    header: string;
+    target: string;
+    destinationKind: 'wholesale_cost' | 'suggested_retail_reference' | 'catalog_sell_price';
+    currencyCode: string | null;
+    writesToCatalogSellPrice: boolean;
+    writesToSupplierOfferCost: boolean;
+  }>;
+  rows: Array<{
+    sourceRow: number;
+    itemRef: string | null;
+    sku: string | null;
+    name: string | null;
+    vendorName: string | null;
+    offerCode: string | null;
+    offerName: string | null;
+    billingTerm: string | null;
+    commitmentTerm: string | null;
+    unitOfMeasure: string | null;
+    effectiveDate: string | null;
+    effectiveDateError: string | null;
+    wholesaleCost: string | null;
+    wholesaleCostRaw: string | null;
+    wholesaleCostError: string | null;
+    wholesaleCurrency: string | null;
+    wholesaleCurrencyError: string | null;
+    suggestedRetail: string | null;
+    suggestedRetailRaw: string | null;
+    suggestedRetailCurrency: string | null;
+    sellPrices: Array<{
+      header: string;
+      currency: string | null;
+      amountText: string;
+      error: string | null;
+    }>;
+  }>;
+  defaultCostAuthorityPolicy?: 'provider_api' | 'csv_import' | 'statement' | 'manual' | null;
+  rowAuthorityPolicies?: Record<string, 'provider_api' | 'csv_import' | 'statement' | 'manual'>;
+  rowProductOverrides?: Record<string, string>;
+}
+
 export interface MigrationJobConfiguration {
   /** Client that receives orphaned contacts/assets (no resolvable organization). */
   defaultClientId?: string | null;
@@ -369,6 +416,7 @@ export interface MigrationJobConfiguration {
   products?: ProductMigrationConfiguration;
   services?: ServiceMigrationConfiguration;
   priceBook?: PriceBookMigrationConfiguration;
+  marketplaceSpreadsheet?: MarketplaceSpreadsheetMigrationConfiguration | null;
 }
 
 export interface MigrationJobSummary {

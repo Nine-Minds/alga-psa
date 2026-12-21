@@ -925,6 +925,8 @@
       "abandonedBody": "Die vorige aanboordnemingsessie is voor goedkeuring gestaak. Begin die aanboordneming van voor af wanneer u gereed is om te koppel."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verifikasie word hersien",
+      "reviewDescription": "AlgaPay hersien die ingediende verifikasie. Verfris die status om vir ’n opdatering te kyk.",
       "title": "Bykomende verifikasie vereis",
       "description": "Voldoen aan die oorblywende verifikasievereistes in AlgaPay voordat u werklike betalings kan begin invorder."
     },

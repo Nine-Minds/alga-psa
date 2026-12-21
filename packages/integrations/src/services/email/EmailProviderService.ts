@@ -18,6 +18,7 @@ import {
 import { GmailAdapter } from './providers/GmailAdapter';
 import { GmailWebhookService } from './GmailWebhookService';
 import { getWebhookBaseUrl } from '../../utils/email/webhookHelpers';
+import { normalizeTrustedAuthservIds, parseTrustedAuthservIdsForWrite } from '@alga-psa/shared/lib/email/trustedAuthservIds';
 
 export interface CreateProviderData {
   tenant: string;
@@ -249,6 +250,11 @@ export class EmailProviderService {
       if (insertPayload.folder_filters && Array.isArray(insertPayload.folder_filters)) {
         insertPayload.folder_filters = JSON.stringify(insertPayload.folder_filters);
       }
+      // jsonb column: validate with the shared normalizer, then serialize (empty list clears).
+      if ('trusted_authserv_ids' in insertPayload) {
+        const ids = parseTrustedAuthservIdsForWrite(insertPayload.trusted_authserv_ids);
+        insertPayload.trusted_authserv_ids = ids.length ? JSON.stringify(ids) : null;
+      }
       const rows = await db.table('imap_email_provider_config')
         .insert({
           email_provider_id: providerId,
@@ -345,6 +351,14 @@ export class EmailProviderService {
           const updatePayload = { ...mergedConfig };
           if (updatePayload.folder_filters && Array.isArray(updatePayload.folder_filters)) {
             updatePayload.folder_filters = JSON.stringify(updatePayload.folder_filters);
+          }
+          // jsonb column: validate with the shared normalizer, then serialize (empty list clears).
+          if ('trusted_authserv_ids' in updatePayload) {
+            // Strict only for what the caller sent; the merged-in stored value is re-serialized as is.
+            const ids = 'trusted_authserv_ids' in (data.vendorConfig as object)
+              ? parseTrustedAuthservIdsForWrite(updatePayload.trusted_authserv_ids)
+              : normalizeTrustedAuthservIds(updatePayload.trusted_authserv_ids);
+            updatePayload.trusted_authserv_ids = ids.length ? JSON.stringify(ids) : null;
           }
           await scopedDb.table('imap_email_provider_config')
             .where('email_provider_id', providerId)

@@ -925,8 +925,10 @@
       "abandonedBody": "The previous onboarding session was abandoned before approval. Restart onboarding whenever you are ready to connect."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verification under review",
+      "reviewDescription": "AlgaPay is reviewing the verification submission. Refresh status to check for an update.",
       "title": "Additional verification required",
-      "description": "Complete the remaining verification requirements in AlgaPay before live payment collection can begin."
+      "description": "Complete the remaining verification requirements in AlgaPay before payment collection can begin."
     },
     "restricted": {
       "title": "Merchant account restricted",

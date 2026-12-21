@@ -39,6 +39,7 @@ export default defineConfig({
       'tests/timeEntryDialog.saveLifecycle.test.tsx',
       'tests/timeEntryDialog.operationalMode.test.tsx',
       'tests/timeEntryEditForm.operationalMode.test.tsx',
+      'tests/commentTimeLogFields.test.tsx',
       'tests/timeSheetHeader.operationalMode.test.tsx',
       'tests/timePeriodList.settingsLink.test.tsx',
       'tests/workItemDrawer.adHocAssignees.test.tsx',

@@ -925,6 +925,8 @@
       "abandonedBody": "La precedente sessione di attivazione è stata abbandonata prima dell'approvazione. Riavvia l'attivazione quando sei pronto a connetterti."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verifica in esame",
+      "reviewDescription": "AlgaPay sta esaminando le informazioni inviate per la verifica. Aggiorna lo stato per controllare se ci sono novità.",
       "title": "Verifica aggiuntiva richiesta",
       "description": "Completa i requisiti di verifica rimanenti in AlgaPay prima di poter avviare gli incassi reali."
     },

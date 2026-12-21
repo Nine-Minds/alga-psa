@@ -54,7 +54,18 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
     onFiltersChange?.(nextFilters);
   };
   const [filterOptions, setFilterOptions] = useState<SurveyFilterOptions>({ templates: [], technicians: [] });
-  useEffect(() => { setAppliedFilters(filters ?? {}); }, [filters?.technicianId, filters?.templateId, filters?.clientId, filters?.startDate, filters?.endDate]);
+  useEffect(() => {
+    const next = filters ?? {};
+    setAppliedFilters((prev) =>
+      prev.technicianId === next.technicianId &&
+      prev.templateId === next.templateId &&
+      prev.clientId === next.clientId &&
+      prev.startDate === next.startDate &&
+      prev.endDate === next.endDate
+        ? prev
+        : next,
+    );
+  }, [filters?.technicianId, filters?.templateId, filters?.clientId, filters?.startDate, filters?.endDate]);
   useEffect(() => {
     let active = true;
     // Loaded on use: importing it statically pulls the auth and report-access

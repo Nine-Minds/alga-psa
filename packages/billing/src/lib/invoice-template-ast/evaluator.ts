@@ -450,9 +450,9 @@ export const evaluateTemplateAst = (
   for (const [bindingId, binding] of Object.entries(ast.bindings?.collections ?? {})) {
     const path = resolveBindingPath(binding.path, options?.bindingAliases);
     const value = getPathValue(invoiceData, path);
-    // Only the documented optional historical collections may be absent.
+    // Only the documented optional historical/snapshot collections may be absent.
     // Preserve scalar/missing custom bindings for diagnostics at their use site.
-    bindings[bindingId] = value == null && ['timeEntries', 'ticketGroups', 'ticketPresentationRows'].includes(path)
+    bindings[bindingId] = value == null && ['timeEntries', 'ticketGroups', 'ticketPresentationRows', 'licenseBreakdown'].includes(path)
       ? [] : Array.isArray(value) ? cloneRecordArray(value) : value;
   }
 
@@ -472,7 +472,7 @@ export const evaluateTemplateAst = (
     options?.bindingAliases
   );
   const optionalHistoricalSource = !ast.bindings?.values?.[ast.transforms.sourceBindingId] &&
-    ['timeEntries', 'ticketGroups', 'ticketPresentationRows'].includes(sourcePath);
+    ['timeEntries', 'ticketGroups', 'ticketPresentationRows', 'licenseBreakdown'].includes(sourcePath);
   if (
     !hasBindingReference(ast, ast.transforms.sourceBindingId) &&
     !optionalHistoricalSource &&

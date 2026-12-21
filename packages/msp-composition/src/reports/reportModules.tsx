@@ -16,6 +16,8 @@ import type { OnWindowLoaded } from './modules/reportShared';
  */
 
 export interface ReportModuleProps {
+  selectedClientId?: string | null;
+  onClientChange?: (clientId: string | null) => void;
   context?: ReportLinkContext;
   onContextChange?: (context: ReportLinkContext) => void;
   /** The window to load, for a `days`-mode report. */
@@ -34,6 +36,7 @@ const asModule = (loader: () => Promise<{ default: ComponentType<any> }>): Repor
   lazy(loader) as ReportModule;
 
 export const REPORT_MODULES: Record<ReportId, ReportModule> = {
+  'client-service-summary': asModule(() => import('./ClientServiceSummaryReport')),
   'ticket-workload': asModule(() => import('./modules/TicketWorkloadReport')),
   'ticket-aging': asModule(() => import('./modules/TicketAgingReport')),
   'email-channel-health': asModule(() => import('./modules/EmailChannelHealthReport')),

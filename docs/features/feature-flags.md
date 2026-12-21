@@ -361,7 +361,7 @@ it, so turning it on for a tenant affects ticket conversations only.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
 
 ### 17. `marketplace-core`
-Controls access and rollout for Enterprise Edition (Pro) Marketplace & Subscription Core user-facing surfaces, including Integration Settings source sync health, the Billing actionable issue queue (S16), and Workflow Designer / Events Catalog triggers for marketplace reconciliation issues (S14) and subscription renewal/cancellation lead windows (S15).
+Controls access and rollout for Enterprise Edition (Pro) Marketplace & Subscription Core user-facing surfaces, including Integration Settings source sync health and the Billing actionable issue queue (S16), Workflow Designer / Events Catalog triggers for marketplace reconciliation issues (S14) and subscription renewal/cancellation lead windows (S15), and the optional customer-safe invoice licence breakdown on PDFs, previews, custom templates, and the Client Portal (S18).
 
 **Affected Areas:**
 - **MSP Portal (Enterprise Edition only):**
@@ -371,6 +371,10 @@ Controls access and rollout for Enterprise Edition (Pro) Marketplace & Subscript
 - **Enterprise API Endpoints:**
   - `/api/integrations/marketplace/*` (`system_settings:read` for viewing/inspecting, `system_settings:update` for setup/enable/disable/retry; Enterprise Edition + Pro Integrations tier; rejects unauthenticated and client-portal users).
   - `/api/billing/marketplace/*` (`billing:read` or `invoice:read` for viewing/inspecting, `billing:update` or `invoice:update` for map/retry/acknowledge/resolve; Enterprise Edition + Pro Integrations tier; rejects unauthenticated and client-portal users).
+- **Invoice PDF, Previews & Custom Templates (`packages/billing`, `ee/server`):**
+  - `PDFGenerationService` and `renderTemplateOnServer` read saved invoice evidence snapshots for optional `licenseBreakdown` bindings or the localized Licence Breakdown appendix.
+- **Client Portal (`packages/client-portal`):**
+  - `InvoiceDetailsDialog` and `getClientInvoiceLicenceBreakdown` show the customer-safe snapshot projection for the portal user's finalized invoices.
 - **Workflow Designer & Events Catalog (`ee/packages/workflows`):**
   - Event trigger selector (`listEventCatalogOptionsV2Action`, `WorkflowDesigner`, `CreateWorkflowFromTicketDialog`, `/api/workflow/registry/events`)
   - Events Catalog listing & category filter (`listEventCatalogWithMetricsAction`, `listEventCatalogCategoriesV2Action`, `EventsCatalogV2`)
@@ -384,13 +388,36 @@ Controls access and rollout for Enterprise Edition (Pro) Marketplace & Subscript
 - **When disabled (default, and while loading):**
   - Integration Settings omits the Marketplace category and falls back direct `?category=marketplace` links to the default category without mounting the panel or firing API calls.
   - Billing omits the Issue Queue tab and sidebar entry, and direct `?tab=marketplace-issues` links fall back to the default Billing tab without mounting any marketplace components or querying marketplace permissions/APIs.
+  - Invoice PDF rendering (`PDFGenerationService`) and template previews (`renderTemplateOnServer`) do not query marketplace snapshots, do not populate `viewModel.licenseBreakdown`, and produce identical HTML/PDF output to prior releases.
+  - Client Portal `InvoiceDetailsDialog` renders no licence breakdown section and fires zero snapshot server actions (including while loading or on flag error); `getClientInvoiceLicenceBreakdown` returns `null` immediately on the server without querying snapshots.
   - Both `MARKETPLACE_ISSUE_OPENED` (`payload.MarketplaceIssueOpened.v1`) and `MARKETPLACE_RENEWAL_WINDOW_DUE` (`payload.MarketplaceRenewalWindowDue.v1`) are completely omitted from Workflow Designer trigger selectors, Events Catalog listings and categories, Schema Registry ref listings, and the Workflow Run Dialog event selector; attempting to build or attach a trigger from the catalog for either event rejects it as unknown. Existing workflows and all non-marketplace catalog events behave identically to prior releases.
 - **When enabled (Enterprise Edition):**
   - Authorized operators see the Marketplace category in Integration Settings (`system_settings:read` / `system_settings:update`) and the Issue Queue tab/sidebar entry in Billing (`billing:read` / `invoice:read` to view; `billing:update` / `invoice:update` to mutate). Read-only users can view and inspect evidence/issues while mutation controls remain disabled and rejected server-side with HTTP `403`.
   - Both workflow triggers appear in Workflow Designer, Events Catalog, and the Workflow Run Dialog with their full typed payload fields available for conditions and action input mappings:
     - `MARKETPLACE_ISSUE_OPENED`: `issueCode`, `severity`, `scope`, `transitionKind`, `providerKey`, `clientId`, `bindingId`, `blocksBilling`, `recordReference`, etc.
     - `MARKETPLACE_RENEWAL_WINDOW_DUE`: `deadlineBasis` (`cancellation_deadline` vs `renewal_date_fallback`), `effectiveDeadlineAt`, `effectiveDeadlineLocalDate`, `cancellationDeadlineAt`, `renewalAt`, `leadWindowDays`, `businessTimezone`, `scheduledFor`, `windowDate`, `isCatchUp`, `providerKey`, `externalSubscriptionId`, `clientId`, `attributionScope`, `termFingerprint`, `recordReference`, etc.
-- **Backend durability:** Additive EE schema (`marketplace_workflow_occurrences`, `marketplace_renewal_window_rules`), transactional issue-opening occurrence persistence, scheduled renewal-window evaluation/invalidation (`marketplace-renewal-window-scan` EE-only maintenance fan-out), and the retry-safe post-commit delivery service remain structurally available regardless of flag state, and only emit when explicitly configured marketplace bindings produce reconciliation issues or active renewal-window rules match stored subscription terms.
+  - Invoice PDFs and previews read strictly from the saved S12 invoice evidence snapshot (`readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge`) — never live assignments or costs — populating `WasmInvoiceViewModel.licenseBreakdown` for custom templates that bind it, or appending a localized, print-ready **Licence Breakdown** appendix when the resolved template does not bind `licenseBreakdown` directly and `includeLicenceBreakdownAppendix !== false`. Unbound/legacy invoices (no snapshot or zero segments) emit nothing.
+  - Client Portal `InvoiceDetailsDialog` loads and renders the customer-safe **Licence Breakdown** section (product, SKU, distinct description, service dates, quantity/unit, proration ratio, sell unit price, and sell total in the snapshot's currency) strictly for the portal user's own finalized invoices. Wholesale costs, margins, supplier offers, pricing policies, version tokens, internal UUIDs, and pool residuals are structurally excluded from both PDF and portal payloads.
+- **Backend durability:** Additive EE schema (`marketplace_workflow_occurrences`, `marketplace_renewal_window_rules`, `marketplace_invoice_evidence_snapshots`, `marketplace_invoice_evidence_snapshot_segments`), transactional issue-opening occurrence persistence, scheduled renewal-window evaluation/invalidation (`marketplace-renewal-window-scan` EE-only maintenance fan-out), S12 invoice evidence snapshot capture/finalization, and the retry-safe post-commit delivery service remain structurally available regardless of flag state, and only activate when explicitly configured marketplace bindings or renewal-window rules exist.
+
+### 18. `marketplace-subscriptions`
+Controls access to the Enterprise Marketplace and Subscription Core billing-admin UI surfaces (off by default).
+
+**Affected Areas:**
+- **Product Detail / Edit (`ProductsManager` / `QuickAddProduct`):**
+  - Linked supplier offers, dated wholesale costs, source-of-authority policy selection (`provider_api`, `csv_import`, `statement`, `manual`), attributed dated manual cost entry, active product pricing policy assignment, and catalogue price publication preview/apply.
+- **Billing Settings:**
+  - Reusable MSP pricing policy management (`markup`, `target_margin`, `fixed_rate`, `catalog_price`, append-only versions, archiving).
+  - Price Books tab & extended CSV/XLSX import (`PriceBookImportDialog`, `/api/migrations/price-books*`, `priceBookImportActions`) with explicitly labelled wholesale buy cost, suggested retail (MSRP reference-only), and MSP sell price destinations, plus competing cost source-of-authority resolution.
+- **Client Detail (`ClientDetails`):**
+  - Client-scoped attributed subscriptions and shared-pool allocations view (including held-conflict notices without exposing other clients' shares or attributing pool residual).
+- **Contract Detail / Contract Lines (`ContractDetail` / `ContractLines`):**
+  - Client-contract-scoped quantity authority binding (`cost_only`, `contracted`, `procured`, `assigned`), independent pricing policy controls (inherit product policy, contract-item policy override, or fixed-rate agreement), and first-eligible-period billing impact preview & idempotent apply.
+
+**Behavior:**
+- **When disabled (default):** Existing product catalog, Price Book CSV import, Client Detail, and Contract Detail/Lines screens render and behave identically to before without marketplace panels, tabs, or extra spreadsheet columns.
+- **When enabled (Pro/Enterprise edition only):** Billing admins gain access to the marketplace configuration, extended spreadsheet import, client allocations, and contract-item preview/apply surfaces subject to RBAC and client-scope permissions. Community Edition builds keep all marketplace surfaces inert regardless of flag state.
+- **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-subscriptions:true` / `DISABLE_FEATURE_FLAGS=true`.
 
 ## Capabilities
 

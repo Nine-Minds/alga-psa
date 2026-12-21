@@ -925,6 +925,8 @@
       "abandonedBody": "A sessão de integração anterior foi abandonada antes da aprovação. Reinicie a integração quando estiver pronto para conectar."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verificação em análise",
+      "reviewDescription": "A AlgaPay está analisando as informações enviadas para verificação. Atualize o status para verificar se há novidades.",
       "title": "Verificação adicional necessária",
       "description": "Conclua os requisitos de verificação restantes no AlgaPay antes que a cobrança em produção possa começar."
     },

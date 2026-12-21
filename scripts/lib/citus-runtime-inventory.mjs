@@ -13,6 +13,7 @@ export const citusRuntimeFiles = Object.freeze([
   'server/src/test/integration/migrationPlannerReconciliation.integration.test.ts',
   'server/src/test/integration/migrationEnrichmentApply.integration.test.ts',
   'server/src/test/integration/snipeItMigrationImport.integration.test.ts',
+  'server/src/test/integration/haloPsaMigrationImport.integration.test.ts',
   'server/src/test/integration/coManagedInternalEmailClaim.integration.test.ts',
   'server/src/test/integration/coManagedSeatAcceptance.db.test.ts',
   'server/src/test/integration/coManagedSeatInvitation.db.test.ts',

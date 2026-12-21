@@ -59,6 +59,8 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'marketplace_invoice_evidence_snapshot_segments',
+  'marketplace_invoice_evidence_snapshots',
   'marketplace_quantity_applications',
   'marketplace_workflow_occurrences',
   'marketplace_renewal_window_rules',
@@ -234,6 +236,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'contract_line_block_issuances',
   // Time tracking. Notes are children of time_sheets and must be deleted first.
   'time_tracking_session_entries',
+  'comment_time_entries',
   'time_tracking_session_segments',
   'time_tracking_sessions',
   'time_entry_suggestion_dismissals',

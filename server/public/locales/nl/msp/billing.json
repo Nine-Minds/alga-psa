@@ -925,6 +925,8 @@
       "abandonedBody": "De vorige onboardingsessie is afgebroken vóór goedkeuring. Start onboarding opnieuw wanneer u klaar bent om te verbinden."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verificatie wordt beoordeeld",
+      "reviewDescription": "AlgaPay beoordeelt de ingediende verificatiegegevens. Vernieuw de status om te zien of er een update is.",
       "title": "Aanvullende verificatie vereist",
       "description": "Voltooi de resterende verificatievereisten in AlgaPay voordat live betalingsincasso kan starten."
     },

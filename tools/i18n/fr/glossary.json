@@ -2099,6 +2099,7 @@
       "1 contact",
       "Conversation",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       "Datto RMM",
@@ -2304,7 +2305,9 @@
       "Lenovo ThinkPad T14",
       "Xcitium",
       "Segment",
-      "Action1"
+      "Action1",
+      "{{value}} h",
+      "Satisfaction"
     ],
     "caseInsensitive": [
       "api",

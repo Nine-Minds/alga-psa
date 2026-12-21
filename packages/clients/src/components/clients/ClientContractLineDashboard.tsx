@@ -90,6 +90,7 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
   const { renderClientBillingProfileSpend, renderClientUnresolvedChargeReview } = useClientCrossFeature();
  const { money } = useCurrencyFormat();
  const { t } = useTranslation('msp/clients');
+ const { t: billingT } = useTranslation('features/billing');
  const notAvailable = t('common.states.na', { defaultValue: 'N/A' });
 
  // Order is admission priority at narrow widths (computeColumnFit): Status —
@@ -447,7 +448,11 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {bucketData.map((bucket) => (
               <div key={`${bucket.contract_line_id}-${bucket.service_id}`} className="flex flex-col items-center text-center p-4 border rounded-lg">
-                <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2 h-10 flex items-center justify-center">{bucket.display_label}</span>
+                <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2 h-10 flex items-center justify-center">
+                  {bucket.display_label || [bucket.contract_line_name, bucket.covers_all_services
+                    ? billingT('bucket.allServices', { defaultValue: 'All services' })
+                    : billingT('bucket.pool', { defaultValue: 'Bucket pool' })].filter(Boolean).join(' - ')}
+                </span>
                 <div className="w-24 h-24 mb-2"> {/* Container for the chart */}
                    <Suspense fallback={<ChartSkeleton height="96px" type="radial" title={t('clientContractLineDashboard.usageChart', { defaultValue: 'Usage Chart' })} showLegend={false} />}>
                      <ResponsiveContainer width="100%" height="100%">

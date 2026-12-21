@@ -1668,6 +1668,7 @@
       "selectedMany": "{{count}} eenhede gekies",
       "selectedOne": "{{count}} eenheid gekies",
       "shortStockNote": "Soos by outomatiese fakturering van materiaal, kry u ’n waarskuwing oor ’n voorraadtekort. U kan steeds die bestelling uitvoer.",
+      "nonStockNote": "Hierdie item hou nie voorraad by nie, so geen voorraad word verbruik nie.",
       "softAllocatedOther": "Voorlopig aan ’n ander bestelling toegewys",
       "sourceLocation": "Bronligging",
       "title": "Voer uit — {{name}}"

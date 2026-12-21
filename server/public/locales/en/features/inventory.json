@@ -1668,6 +1668,7 @@
       "selectedMany": "{{count}} units selected",
       "selectedOne": "{{count}} unit selected",
       "shortStockNote": "Short stock warns but never blocks — consistent with materials auto-bill.",
+      "nonStockNote": "This item does not track inventory, so no stock is consumed.",
       "softAllocatedOther": "Soft-allocated to another order",
       "sourceLocation": "Source location",
       "title": "Fulfill — {{name}}"

@@ -18,6 +18,7 @@ import type { Knex } from 'knex';
 import { isActionMessageError, isActionPermissionError, permissionError, type ActionMessageError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import { readBucketPeriod } from '@alga-psa/reporting/lib/clientMetrics/readBucketPeriod';
 
 
 // Type definitions for reports
@@ -522,7 +523,12 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
         'c.contract_name',
         'cl.client_id',
         'cl.client_name',
+        'clb.bucket_id',
+        'clb.contract_line_id',
+        'clb.allow_rollover',
         'clb.total_minutes as pool_total_minutes',
+        'cc.client_id as assignment_client_id',
+        'cc.client_contract_id',
         'bu.minutes_used as used_minutes',
         'bu.overage_minutes as overage_minutes',
         'bu.rolled_over_minutes as rolled_over_minutes'
@@ -548,34 +554,49 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
     // rounding can neither invent nor hide overage.
     const minutesToHours = (minutes: number): number => Math.round((minutes / 60) * 100) / 100;
 
-    const bucketUsages: BucketUsage[] = data
-      .filter((row: any) => row.contract_name && row.pool_total_minutes != null) // Only lines that actually have a pool
-      .map((row: any) => {
-        const poolMinutes = Number(row.pool_total_minutes);
-        const rolledOverMinutes = row.rolled_over_minutes != null ? Number(row.rolled_over_minutes) : 0;
-        // Effective capacity for the current period: pool size + rollover,
-        // exactly as updateBucketUsageMinutes computes overage against.
-        const capacityMinutes = poolMinutes + rolledOverMinutes;
-        const usedMinutes = row.used_minutes != null ? Number(row.used_minutes) : 0;
-        const overageMinutes = row.overage_minutes != null
-          ? Number(row.overage_minutes)
-          : Math.max(0, usedMinutes - capacityMinutes);
-        const remainingMinutes = Math.max(0, capacityMinutes - usedMinutes);
-        const utilizationPercentage = capacityMinutes > 0
-          ? Math.round((usedMinutes / capacityMinutes) * 100)
-          : 0;
+    const bucketUsages: BucketUsage[] = [];
+    for (const row of data.filter((candidate: any) => candidate.contract_name && candidate.pool_total_minutes != null)) {
+      const poolMinutes = Number(row.pool_total_minutes);
+      // Usage rows are created lazily, so a fresh period has no ledger row yet
+      // and its carried-forward allowance is not stored anywhere. Resolve that
+      // window with the same read-only helper the Client Service Summary uses,
+      // or the two reports disagree on how many hours are still available.
+      const inferred = row.used_minutes == null && row.bucket_id && row.assignment_client_id
+        ? await readBucketPeriod(knex, tenant, row.assignment_client_id, {
+          bucket_id: row.bucket_id,
+          contract_line_id: row.contract_line_id,
+          total_minutes: row.pool_total_minutes,
+          allow_rollover: Boolean(row.allow_rollover),
+        }, todayISO, row.client_contract_id ?? undefined)
+        : null;
+      const rolledOverMinutes = row.rolled_over_minutes != null
+        ? Number(row.rolled_over_minutes)
+        : Number(inferred?.rolled_over_minutes ?? 0);
+      // Effective capacity for the current period: pool size + rollover,
+      // exactly as updateBucketUsageMinutes computes overage against.
+      const capacityMinutes = poolMinutes + rolledOverMinutes;
+      const usedMinutes = row.used_minutes != null
+        ? Number(row.used_minutes)
+        : Number(inferred?.minutes_used ?? 0);
+      const overageMinutes = row.overage_minutes != null
+        ? Number(row.overage_minutes)
+        : Math.max(0, usedMinutes - capacityMinutes);
+      const remainingMinutes = Math.max(0, capacityMinutes - usedMinutes);
+      const utilizationPercentage = capacityMinutes > 0
+        ? Math.round((usedMinutes / capacityMinutes) * 100)
+        : 0;
 
-        return {
-          contract_name: row.contract_name,
-          client_id: row.client_id,
-          client_name: row.client_name || 'Unknown Client',
-          total_hours: minutesToHours(capacityMinutes),
-          used_hours: minutesToHours(usedMinutes),
-          remaining_hours: minutesToHours(remainingMinutes),
-          utilization_percentage: utilizationPercentage,
-          overage_hours: minutesToHours(overageMinutes)
-        };
+      bucketUsages.push({
+        contract_name: row.contract_name,
+        client_id: row.client_id,
+        client_name: row.client_name || 'Unknown Client',
+        total_hours: minutesToHours(capacityMinutes),
+        used_hours: minutesToHours(usedMinutes),
+        remaining_hours: minutesToHours(remainingMinutes),
+        utilization_percentage: utilizationPercentage,
+        overage_hours: minutesToHours(overageMinutes)
       });
+    }
 
     const clientIds = Array.from(
       new Set(bucketUsages.map((row) => row.client_id).filter((id): id is string => Boolean(id)))
