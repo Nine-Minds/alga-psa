@@ -24,14 +24,7 @@ vi.mock('node:dns/promises', () => ({
   default: { lookup: (...args: unknown[]) => mocks.lookup(...args) },
   lookup: (...args: unknown[]) => mocks.lookup(...args),
 }));
-vi.mock('undici', async (importOriginal) => ({
-  ...await importOriginal<typeof import('undici')>(),
-  Agent: class {
-    constructor(public options: any) {}
-    close = async () => undefined;
-  },
-  request: mocks.request,
-}));
+vi.mock('axios', () => ({ default: { post: mocks.request } }));
 vi.mock('imapflow', () => ({
   ImapFlow: vi.fn(function (this: any, options: Record<string, any>) {
     mocks.imapOptions.push(options);
@@ -84,10 +77,7 @@ beforeEach(() => {
   mocks.createTenantKnex.mockResolvedValue({ knex: { fn: { now: () => new Date() } } });
   mocks.hasPermission.mockResolvedValue(true);
   mocks.lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
-  mocks.request.mockImplementation(async () => ({
-    statusCode: 200, headers: {},
-    body: Readable.from([Buffer.from(JSON.stringify({ access_token: 'new-access', expires_in: 3600 }))]),
-  }));
+  mocks.request.mockResolvedValue({ data: { access_token: 'fresh-token', expires_in: 3600 } });
   mocks.connect.mockResolvedValue(undefined);
   mocks.logout.mockResolvedValue(undefined);
   mocks.getTenantSecret.mockImplementation(async (_tenant: string, key: string) =>
@@ -128,7 +118,7 @@ describe('IMAP outbound target protections', () => {
 
     const result = await testEmailProviderConnection('provider-1');
 
-    expect(result).toEqual({ success: false, error: 'IMAP server is not an allowed target.', errorCode: 'missing_config' });
+    expect(result).toEqual({ success: false, error: 'The IMAP destination is not allowed by the outbound network policy.', errorCode: 'missing_config' });
     expect(mocks.request).not.toHaveBeenCalled();
     expect(mocks.connect).not.toHaveBeenCalled();
   });
@@ -146,17 +136,14 @@ describe('IMAP outbound target protections', () => {
 
   it('does not follow a token endpoint redirect with credentials', async () => {
     const body = Readable.from([]);
-    mocks.request.mockResolvedValue({ statusCode: 302, headers: { location: 'https://127.0.0.1/token' }, body });
+    mocks.request.mockRejectedValueOnce(new Error('Redirect rejected'));
     const { testEmailProviderConnection } = await import('./emailProviderActions');
 
     const result = await testEmailProviderConnection('provider-1');
 
     expect(result).toMatchObject({ success: false, errorCode: 'oauth_refresh_failed' });
     expect(mocks.request).toHaveBeenCalledTimes(1);
-    expect(mocks.request).toHaveBeenCalledWith(new URL('https://login.example.test/token'), expect.objectContaining({
-      method: 'POST', body: expect.any(String),
-    }));
-    expect(body.destroyed).toBe(true);
+    expect(mocks.request).toHaveBeenCalledWith('https://login.example.test/token', expect.any(URLSearchParams), expect.objectContaining({ maxRedirects: 0, proxy: false }));
     expect(mocks.connect).not.toHaveBeenCalled();
   });
 
@@ -186,19 +173,19 @@ describe('IMAP outbound target protections', () => {
       expect(publicResult).toEqual({ success: true });
       expect(mocks.request).toHaveBeenCalledTimes(1);
       expect(mocks.connect).toHaveBeenCalledTimes(1);
-      const requestOptions = mocks.request.mock.calls[0][1];
-      expect(new URLSearchParams(requestOptions.body).get('refresh_token')).toBe('refresh-token');
-      expect(new URLSearchParams(requestOptions.body).get('client_secret')).toBe('client-secret');
-      const httpLookup = requestOptions.dispatcher.options.connect.lookup;
+      const requestOptions = mocks.request.mock.calls[0][2];
+      expect(new URLSearchParams(mocks.request.mock.calls[0][1]).get('refresh_token')).toBe('refresh-token');
+      expect(new URLSearchParams(mocks.request.mock.calls[0][1]).get('client_secret')).toBe('client-secret');
+      const httpLookup = requestOptions.lookup;
       const imapLookup = mocks.imapOptions[0].tls.lookup;
       mocks.lookup.mockResolvedValue([{ address: '127.0.0.1', family: 4 }]);
-      const resolvePinned = (lookup: Function) => new Promise((resolve, reject) =>
-        lookup('imap.internal.example', { all: true }, (error: Error | null, addresses: unknown) =>
+      const resolvePinned = (lookup: Function, host: string) => new Promise((resolve, reject) =>
+        lookup(host, { all: true }, (error: Error | null, addresses: unknown) =>
           error ? reject(error) : resolve(addresses)
         )
       );
-      await expect(resolvePinned(httpLookup)).resolves.toEqual([{ address: '93.184.216.34', family: 4 }]);
-      await expect(resolvePinned(imapLookup)).resolves.toEqual([{ address: '93.184.216.34', family: 4 }]);
+      await expect(resolvePinned(httpLookup, 'login.example.test')).resolves.toEqual([{ address: '93.184.216.34', family: 4 }]);
+      await expect(resolvePinned(imapLookup, 'imap.example.test')).resolves.toEqual([{ address: '93.184.216.34', family: 4 }]);
 
       process.env.EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST = 'imap.internal.example';
       setupConfig({ host: 'imap.internal.example', port: 1143, auth_type: 'password', access_token: 'already-authorized' });

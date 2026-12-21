@@ -47,6 +47,7 @@
     "daysRemaining": "{{count}} {{unit}} restants"
   },
   "features": {
+    "clientServiceSummary": "Synthèse des services du client",
     "integrations": "Intégrations — connectez le calendrier, Teams, Entra et d'autres services externes",
     "extensions": "Extensions — installez et gérez les extensions du marché pour votre espace de travail",
     "sso": "Authentification unique — configurez les fournisseurs d'identité SSO et OAuth pour votre équipe",

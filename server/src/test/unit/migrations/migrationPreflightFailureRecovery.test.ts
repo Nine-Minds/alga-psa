@@ -39,13 +39,13 @@ describe('preflightMigrationJob failure recovery', () => {
     vi.clearAllMocks();
     mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1' });
     mocks.hasPermission.mockResolvedValue(true);
-    mocks.createTenantKnex.mockResolvedValue({ knex: { fn: { now: () => 'database-now' }, raw: vi.fn() } });
+    mocks.createTenantKnex.mockResolvedValue({ knex: { fn: { now: () => 'database-now' }, raw: vi.fn().mockResolvedValue({ rows: [{ token: 'database-now' }] }) } });
     mocks.tenantDb.mockReturnValue({ table: mocks.table });
     mocks.table.mockReturnValue({ where: mocks.where });
-    mocks.where.mockReturnValue({ first: mocks.first, update: mocks.update, whereIn: mocks.whereIn, distinct: vi.fn().mockResolvedValue([]) });
-    mocks.whereIn.mockReturnValue({ first: vi.fn().mockResolvedValue(undefined) });
+    mocks.where.mockReturnValue({ first: mocks.first, update: mocks.update, whereIn: mocks.whereIn });
+    mocks.whereIn.mockReturnValue({ distinct: vi.fn().mockResolvedValue([]) });
     mocks.update.mockImplementation(() => ({
-      returning: vi.fn().mockResolvedValue([{ updated_at: 'database-now' }]),
+      returning: vi.fn().mockResolvedValue([{ migration_job_id: 'job-1' }]),
     }));
   });
 

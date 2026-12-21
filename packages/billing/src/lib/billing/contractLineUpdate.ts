@@ -14,7 +14,11 @@ import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { lockTenantBilling } from './billingMutationLock';
+import { FixedMemberRatePairError } from '@shared/billingClients/fixedMemberRate';
 import ContractLine from '../../models/contractLine';
+import { updateContractTemplateLineInTransaction } from '../../repositories/contractTemplateLineRepository';
+import { isRecurringUnitRevisionError } from './recurringUnitRevisionError';
 import { validateContractLineWindow, normalizeContractLineDate } from './contractLineWindow';
 import { clientCadenceFrequencyActionError } from './clientCadenceFrequencyActionError';
 
@@ -192,67 +196,63 @@ export async function updateContractLineInTransaction(
     tenant: string,
     planId: string,
     updateData: Partial<IContractLine>,
+    mode: 'auto' | 'live' = 'auto',
 ): Promise<ContractLineUpdateOutcome> {
     // Template lines live in contract_template_lines, not contract_lines. Without this
     // branch the live lookup below reports the template line as not found and any
     // line-level edit (timing, cadence, rounding) is lost.
-    const existingTemplateLine = await tenantDb(trx, tenant).table('contract_template_lines')
+    const existingTemplateLine = mode === 'auto' && await tenantDb(trx, tenant).table('contract_template_lines')
         .where({ template_line_id: planId })
-        .first();
+        .first('template_id', 'template_line_id');
     if (existingTemplateLine) {
-        const templatePatch: Record<string, unknown> = {};
-        if (updateData.contract_line_name !== undefined) templatePatch.template_line_name = updateData.contract_line_name;
-        if (updateData.billing_frequency !== undefined) templatePatch.billing_frequency = updateData.billing_frequency;
-        if (updateData.is_active !== undefined) templatePatch.is_active = updateData.is_active;
-        if (updateData.invoice_line_description !== undefined) templatePatch.invoice_line_description = normalizeInvoiceText(updateData.invoice_line_description);
-        if (updateData.invoice_line_subtitle !== undefined) templatePatch.invoice_line_subtitle = normalizeInvoiceText(updateData.invoice_line_subtitle);
-        if (updateData.minimum_billable_time !== undefined) templatePatch.minimum_billable_time = updateData.minimum_billable_time;
-        if (updateData.round_up_to_nearest !== undefined) templatePatch.round_up_to_nearest = updateData.round_up_to_nearest;
-        if (updateData.cadence_owner !== undefined || updateData.billing_timing !== undefined) {
-            const templatePolicy = resolveRecurringAuthoringPolicy({
-                // This branch never changes line_type, so the stored type governs timing.
-                lineType: existingTemplateLine.line_type ?? null,
-                cadenceOwner: updateData.cadence_owner,
-                fallbackCadenceOwner: existingTemplateLine.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
-                billingTiming: updateData.billing_timing,
-                fallbackBillingTiming: existingTemplateLine.billing_timing,
-            });
-            templatePatch.cadence_owner = templatePolicy.cadenceOwner;
-            templatePatch.billing_timing = templatePolicy.billingTiming;
-        }
-        if (Object.keys(templatePatch).length > 0) {
-            await tenantDb(trx, tenant).table('contract_template_lines')
-                .where({ template_line_id: planId })
-                .update({ ...templatePatch, updated_at: trx.fn.now() });
-        }
-        const updatedTemplateLine = await tenantDb(trx, tenant).table('contract_template_lines')
-            .where({ template_line_id: planId })
-            .first();
-        const templateLine = {
-            contract_line_id: updatedTemplateLine.template_line_id,
-            contract_line_name: updatedTemplateLine.template_line_name,
-            billing_frequency: updatedTemplateLine.billing_frequency,
-            is_custom: true,
-            contract_id: updatedTemplateLine.template_id,
+        const result = await updateContractTemplateLineInTransaction(
+            trx,
             tenant,
-            display_order: updatedTemplateLine.display_order ?? 0,
-            custom_rate: updatedTemplateLine.custom_rate != null ? Number(updatedTemplateLine.custom_rate) : null,
-            ...normalizeTemplateRecurringStorage({
-                billing_timing: updatedTemplateLine.billing_timing,
-                cadence_owner: updatedTemplateLine.cadence_owner,
-            }),
-            contract_line_type: updatedTemplateLine.line_type ?? 'Fixed',
-            service_category: updatedTemplateLine.service_category ?? null,
-            is_active: updatedTemplateLine.is_active ?? true,
-            invoice_line_description: updatedTemplateLine.invoice_line_description ?? null,
-            invoice_line_subtitle: updatedTemplateLine.invoice_line_subtitle ?? null,
-            created_at: updatedTemplateLine.created_at,
-            updated_at: updatedTemplateLine.updated_at,
+            String(existingTemplateLine.template_id),
+            planId,
+            {
+                contract_line_name: updateData.contract_line_name,
+                billing_frequency: updateData.billing_frequency,
+                is_active: updateData.is_active,
+                invoice_line_description: updateData.invoice_line_description,
+                invoice_line_subtitle: updateData.invoice_line_subtitle,
+                minimum_billable_time: updateData.minimum_billable_time,
+                round_up_to_nearest: updateData.round_up_to_nearest,
+                cadence_owner: updateData.cadence_owner,
+                billing_timing: updateData.billing_timing,
+                custom_rate: updateData.custom_rate,
+                enable_proration: updateData.enable_proration,
+                billing_cycle_alignment: (updateData as { billing_cycle_alignment?: 'start' | 'end' | 'prorated' }).billing_cycle_alignment,
+            },
+        );
+        const templateLine = {
+            contract_line_id: result.line.template_line_id,
+            contract_line_name: result.line.template_line_name,
+            billing_frequency: result.line.billing_frequency,
+            is_custom: true,
+            contract_id: result.line.template_id,
+            tenant,
+            display_order: result.line.display_order,
+            custom_rate: result.line.custom_rate,
+            billing_timing: result.line.billing_timing,
+            cadence_owner: result.line.cadence_owner,
+            contract_line_type: result.line.line_type,
+            service_category: result.line.service_category,
+            is_active: result.line.is_active,
+            enable_proration: result.line.enable_proration,
+            billing_cycle_alignment: result.line.billing_cycle_alignment,
+            invoice_line_description: result.line.invoice_line_description,
+            invoice_line_subtitle: result.line.invoice_line_subtitle,
+            minimum_billable_time: result.line.minimum_billable_time,
+            round_up_to_nearest: result.line.round_up_to_nearest,
+            created_at: result.line.created_at,
+            updated_at: result.line.updated_at,
         } as IContractLine;
-        return { line: templateLine, updatedFields: Object.keys(templatePatch), isTemplate: true, presentationOnly: false };
+        return { line: templateLine, updatedFields: result.updatedFields, isTemplate: true, presentationOnly: false };
     }
 
-    // Fetch the existing plan to check its type
+    // Match membership writes before taking a tuple lock or firing the PostgreSQL trigger.
+    await lockTenantBilling(trx, tenant);
     await tenantDb(trx, tenant).table('contract_lines')
         .where('contract_line_id', planId).forUpdate().first('contract_line_id');
     const existingPlan = await ContractLine.findById(trx, planId);
@@ -389,6 +389,10 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
         return permissionError(error.message, getActionErrorMessageKey(error));
     }
 
+    if (isRecurringUnitRevisionError(error)) {
+        return actionError(error.message);
+    }
+
     if (error instanceof Error) {
         if (error.message.includes('not found')) {
             return actionError('The selected contract line is no longer available. Please refresh and try again.', 'msp/contract-lines:errors.line.unavailable');
@@ -440,7 +444,11 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
     if (dbError?.code === '23505') {
         return actionError('This contract line change conflicts with an existing record. Please refresh and try again.', 'msp/contract-lines:errors.line.conflict');
     }
-    if (dbError?.code === '23514') {
+    if (
+        dbError?.code === '23514' ||
+        error instanceof FixedMemberRatePairError ||
+        (error as { name?: string } | null)?.name === 'FixedMemberRatePairError'
+    ) {
         return actionError('One of the contract line values is not allowed. Please review the form and try again.', 'msp/contract-lines:errors.line.notAllowed');
     }
 

@@ -6,7 +6,8 @@
     "tax": "Tax",
     "payments": "Payments",
     "costRates": "Cost Rates",
-    "priceBooks": "Price books"
+    "priceBooks": "Price books",
+    "pricingPolicies": "Pricing policies"
   },
   "general": {
     "currency": {
@@ -1217,7 +1218,8 @@
         "assetRoleAccessory": "Accessory",
         "assetRoleConsumable": "Consumable",
         "assetRoleComponent": "Component",
-        "assetRoleSerializedHint": "Product checkouts from client stock pools are only supported for non-serialized products."
+        "assetRoleSerializedHint": "Product checkouts from client stock pools are only supported for non-serialized products.",
+        "requestable": "Requestable through service requests"
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"
@@ -1438,6 +1440,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure at least one active tax rate before creating default tax settings.",
+      "componentInUse": "Remove this component from composite tax rates before deleting it.",
       "componentNotFound": "Tax component not found. It may have been updated or deleted. Please refresh and try again.",
       "bracketNotFound": "Tax bracket not found. It may have been updated or deleted. Please refresh and try again.",
       "holidayNotFound": "Tax holiday not found. It may have been updated or deleted. Please refresh and try again.",
@@ -2029,7 +2032,27 @@
         "create": "Create item",
         "match": "Match existing"
       },
-      "resume": "Review and resume saved import"
+      "resume": "Review and resume saved import",
+      "marketplace": {
+        "destWholesale": "Wholesale cost → Supplier offer dated cost",
+        "destMsrp": "Suggested retail (MSRP) → Reference only (never published as MSP sell price)",
+        "destSellCurrency": "MSP sell price ({{currency}}) → Catalogue price book",
+        "destSell": "MSP sell price → Catalogue price book",
+        "destinationsTitle": "Monetary column destinations",
+        "columns": {
+          "product": "Product",
+          "offer": "Supplier offer",
+          "wholesale": "Wholesale cost (Offer)",
+          "msrp": "Suggested retail (Ref only)",
+          "sell": "MSP sell price (Catalogue)",
+          "authority": "Source of authority"
+        },
+        "competingBadge": "Competing: {{sources}}",
+        "chooseAuthority": "Select governing source",
+        "authorityConflictMessage": "One or more rows share a supplier offer identity with an existing API or statement cost observation. Choose which source governs before applying; all competing observations remain preserved for reconciliation.",
+        "defaultAuthorityLabel": "Apply source-of-authority policy to conflicting rows",
+        "rowsTitle": "Supplier offer wholesale & reference preview ({{count}} rows)"
+      }
     },
     "reactivate": {
       "confirm": "Create price book",
@@ -2090,6 +2113,195 @@
       "discarded": "Draft discarded.",
       "reactivated": "Price book created.",
       "withdrawn": "Price book withdrawn."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "permissionDenied": "Permission denied: algapay:manage_connection is required.",
+      "invalidInput": "Invalid request.",
+      "not_found": "AlgaPay connection not found.",
+      "no_credentials": "The AlgaPay connection has no credentials. Start or reauthorize the connection.",
+      "credentials_rejected": "AlgaPay rejected the stored credentials. Reauthorize the connection.",
+      "invalid_state": "This action is not allowed in the current connection state.",
+      "identity_mismatch": "The AlgaPay connection does not match this installation.",
+      "not_connected": "AlgaPay is not connected.",
+      "connection_unusable": "The AlgaPay connection is not usable for this operation.",
+      "remote_revoke_pending": "The previous AlgaPay connection still has a pending remote disconnect.",
+      "no_default_merchant": "No active default AlgaPay merchant is configured for this account.",
+      "mapping_not_active": "This merchant mapping is not active.",
+      "transfer_reconciliation_pending": "An installation transfer is pending reconciliation.",
+      "immutable_routing": "Existing delegated invoices cannot be re-routed to another merchant or connection.",
+      "missing_grant": "The AlgaPay connection does not hold the required permission grant.",
+      "capability_disabled": "The requested AlgaPay capability is not enabled for this merchant.",
+      "stale_writer_generation": "This installation has been superseded by a newer authorized writer. Complete installation transfer and reconciliation.",
+      "connection_revoked": "This AlgaPay connection has been revoked.",
+      "notConfigured": "AlgaPay is not configured for this installation.",
+      "remote": "AlgaPay could not be reached or refused the request. No changes were made.",
+      "failed": "The AlgaPay action failed."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "Marketplace core is not enabled for this account.",
+      "permissionDenied": "Permission denied for marketplace configuration."
+    },
+    "policies": {
+      "title": "Marketplace Pricing Policies",
+      "description": "Reusable append-only pricing rules for markup, target gross margin, fixed rate, or catalogue price publication.",
+      "showArchived": "Show archived policies",
+      "loading": "Loading pricing policies...",
+      "autoApply": "Auto-apply",
+      "actions": {
+        "new": "New pricing policy",
+        "newVersion": "New version",
+        "archive": "Archive",
+        "createPolicy": "Create policy",
+        "saveVersion": "Append version"
+      },
+      "errors": {
+        "nameRequired": "Policy name is required.",
+        "nonNegativeRate": "Enter a non-negative percentage rate.",
+        "marginBelow100": "Target gross margin must be strictly below 100%.",
+        "fixedAmountRequired": "Enter a non-negative fixed unit price."
+      },
+      "toast": {
+        "versionCreated": "New pricing policy version saved.",
+        "created": "Pricing policy created.",
+        "archived": "Pricing policy archived."
+      },
+      "columns": {
+        "name": "Policy",
+        "mode": "Rule",
+        "timing": "Repricing timing",
+        "authority": "Cost authority",
+        "version": "Version",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "modeSummary": {
+        "markup": "Markup {{rate}}",
+        "targetMargin": "Target margin {{rate}}",
+        "fixedRate": "Fixed {{amount}}",
+        "catalogPrice": "Catalogue price"
+      },
+      "timing": {
+        "renewalOnly": "Renewal only",
+        "nextBoundary": "Next service period boundary"
+      },
+      "authority": {
+        "inheritOffer": "From offer"
+      },
+      "dialog": {
+        "versionTitle": "New version for {{name}}",
+        "createTitle": "Create pricing policy"
+      },
+      "fields": {
+        "name": "Policy name",
+        "namePlaceholder": "e.g. Standard 20% target margin",
+        "description": "Description",
+        "mode": "Pricing mode",
+        "currency": "Currency constraint",
+        "targetMarginPercent": "Target gross margin (%) — strictly below 100%",
+        "markupPercent": "Markup percentage (%) — non-negative",
+        "fixedPrice": "Fixed unit sell price",
+        "repricingTiming": "Repricing timing",
+        "costAuthority": "Cost authority policy",
+        "unit": "Unit constraint (optional)",
+        "unitPlaceholder": "e.g. seat",
+        "effectiveStart": "Effective from",
+        "autoApply": "Allow authorized automatic repricing on eligible boundaries"
+      },
+      "modes": {
+        "markup": "Cost markup (%)",
+        "targetMargin": "Target gross margin (%)",
+        "fixedRate": "Fixed unit rate",
+        "catalogPrice": "Catalogue price"
+      },
+      "archive": {
+        "title": "Archive pricing policy",
+        "message": "Archive \"{{name}}\"? Existing historical pricing decisions remain preserved."
+      }
+    },
+    "product": {
+      "title": "Supplier Offers & Marketplace Pricing",
+      "subtitle": "Map multiple distributor SKUs and terms to this product, choose cost authority when sources compete, and preview rule-driven sell prices.",
+      "loading": "Loading supplier offers & pricing rules...",
+      "actions": {
+        "linkOffer": "Link supplier offer"
+      },
+      "toast": {
+        "authorityUpdated": "Source-of-authority policy updated. All competing cost observations remain preserved.",
+        "offerLinked": "Supplier offer linked to product.",
+        "manualCostSaved": "Attributed manual cost recorded.",
+        "policyRemoved": "Product pricing policy cleared.",
+        "policyAssigned": "Product pricing policy saved.",
+        "alreadyPublished": "Catalogue price was already published (idempotent no-op).",
+        "published": "Catalogue price published."
+      },
+      "errors": {
+        "invalidCost": "Enter a non-negative unit cost.",
+        "noteRequired": "Provide an attribution note explaining the manual wholesale cost.",
+        "publishBlocked": "Catalogue publication blocked by review conflict."
+      },
+      "offers": {
+        "vendor": "Vendor",
+        "offer": "Offer / SKU",
+        "term": "Term",
+        "effectiveCost": "Effective wholesale cost",
+        "governing": "Governing: {{source}}",
+        "competingSources": "Competing: {{sources}}",
+        "msrpRef": "MSRP ref: {{amount}}",
+        "authorityPolicy": "Source of authority",
+        "authorityUnset": "Not set",
+        "recordManualCost": "Manual cost",
+        "empty": "No marketplace supplier offers are linked to this product yet."
+      },
+      "policy": {
+        "title": "Product Pricing Policy",
+        "selectPolicy": "Pricing policy",
+        "none": "None (manual catalogue pricing)",
+        "costBasisOffer": "Cost basis offer",
+        "autoSingleOffer": "Auto (when a single offer is linked)",
+        "authorityOverride": "Cost authority override",
+        "inheritAuthority": "Use offer / policy default",
+        "timingOverride": "Repricing timing override",
+        "inheritTiming": "Use policy default",
+        "effectiveDate": "Publication effective date",
+        "saveRule": "Save product rule",
+        "previewPublish": "Preview catalogue price"
+      },
+      "preview": {
+        "title": "Catalogue Publication Preview",
+        "proposedPrice": "Proposed sell price:",
+        "effectiveDate": "Effective date:",
+        "costBasis": "Wholesale cost: {{cost}} ({{source}})",
+        "apply": "Apply catalogue price"
+      },
+      "linkDialog": {
+        "title": "Link supplier offer",
+        "save": "Link offer",
+        "existingOffer": "Link an unmapped supplier offer (optional)",
+        "createNew": "Create new supplier offer",
+        "vendor": "Vendor / distributor",
+        "noVendor": "Unspecified",
+        "offerName": "Offer name",
+        "offerCode": "Supplier SKU / offer code",
+        "commitmentTerm": "Commitment",
+        "billingTerm": "Billing term",
+        "currency": "Currency",
+        "authority": "Initial cost authority policy"
+      },
+      "manualCost": {
+        "title": "Record manual wholesale cost — {{offer}}",
+        "save": "Record manual cost",
+        "amount": "Unit wholesale cost",
+        "currency": "Currency",
+        "unit": "Unit of measure",
+        "effectiveDate": "Effective start",
+        "note": "Attribution note (required)",
+        "notePlaceholder": "e.g. Distributor email quote ref #4412"
+      }
     }
   }
 }

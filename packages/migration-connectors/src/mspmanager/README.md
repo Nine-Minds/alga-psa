@@ -6,7 +6,7 @@ The source is MSP Manager's Public API: OData v4 at `api.mspmanager.com/odata`,
 whose shape is published at `$metadata` and `swagger/v1/swagger.json`. The
 account needs a role with the **Read data via Public API** permission.
 
-The connector itself never touches the network. `alga-migrate mspmanager pull
+The connector itself never touches the network. `alga-migrate pull mspmanager-odata
 <out-dir>` downloads the feeds (read-only `GET`s, paged to the end), then
 `alga-migrate` hands the directory to this connector. Feeds saved by hand from
 Excel or Power BI — the route N-able documents for reporting — work too: save
@@ -29,8 +29,7 @@ One file per feed, named after the feed with a `.json`, `.csv` or `.xlsx`
 extension (`TicketsView.json`, `ticketsview.csv`, …; matching is
 case-insensitive). JSON may be the OData envelope (`{ "value": [ … ] }`) or a
 bare array. Spreadsheet headers may use any casing or separator
-(`Customer Id`, `customer_id`, `CustomerId` all resolve). All eight feeds must
-be present.
+(`Customer Id`, `customer_id`, `CustomerId` all resolve). The eight core feeds below are required.
 
 Alternatively, one Excel workbook holding the feeds as separate worksheets: the
 single `.xlsx` in the directory that is not named after a feed. A worksheet
@@ -169,15 +168,15 @@ matched through the Users feed.
 
 ### Users (lookup only)
 
-Read to turn a note's `UserId` into a readable author name. It produces no AMP
-rows: an imported note keeps its writer's name as text, and no Alga user is
-ever created or guessed.
+Include this required feed even if it has no rows. It resolves `UserId` to a
+note author's name or a time entry technician's identity. The import creates
+no Alga users. Map technicians to existing users in Configure.
 
 ## Value conventions
 
 - `CreatedDate`, `UpdatedDate` and `CompletedDate` are OData `DateTimeOffset`,
   so they carry their own offset and convert to RFC 3339 UTC unambiguously.
-- Date-only AMP columns (`purchase_date`) keep the calendar date as written.
+- Date-only AMP columns (`purchase_date`, `starts_on`, `ends_on`) keep the calendar date as written.
   N-able documents some date fields as local time, so shifting them by a zone
   this connector cannot know would move real dates.
 - The public schemas type `Description` as a string without declaring HTML or
@@ -201,13 +200,35 @@ the OpenAPI `TicketResponse` model omits `CreatedDate` and `UserId`, while the
 OData entity includes both. The connector accepts those fields when present;
 it does not invent a timestamp when an export omits one.
 
-## Known omissions
+## Optional feeds
 
-Time entries, attachments (the schema lists only a file name, size and type —
-never the bytes), technician users, knowledge base items (some are passwords or
-credentials, which this connector never reads), service items, bills, invoices,
-projects, and queues with their assigned technicians. The connector descriptor
-carries the same list for the operator-facing UI.
+- `ServiceItems` maps each `ServiceItemId` and `CustomerId` to an inactive draft
+  contract. Names, descriptions, dates and source status travel with it. AMP
+  extensions retain hourly rates, limits, renewal codes and the original
+  `RenewalPeriodName`. Weekly, monthly, quarterly and yearly periods set the
+  billing frequency. Other periods become monthly on the draft, with a warning.
+  The client assignment
+  stays inactive. Open **Billing → Client Contracts** and select **Resume** to
+  review dates and add services before manual activation. A missing start date
+  defaults to the tenant's import date or an earlier end date.
+- `ServiceItemRates` maps `ServiceItemRateId`, `RateName` and `Rate` to named
+  service prices. The pull reads the collection via `ServiceItems?$expand=ServiceItemRates`.
+  Uploads may include `Currency` (ISO code). Otherwise configure the tenant currency.
+  The import skips rates even when Price Books is enabled. Download the rates
+  in preflight and review them separately in Price Books if available.
+- `TicketTimeEntriesView` includes `TicketTimeEntryId`, `TicketId`, `UserId`,
+  `StartTime`, `EndTime`, `TimeActualHrs`, `Description` and `IsBilled`.
+  Configure maps technicians identified through Users to active MSP users.
+  Unmapped work is skipped. Imported time is nonbillable MSP history. Client-side
+  technicians cannot see these entries or their notes.
+- `TicketsAttachments` supplies `TicketAttachmentId`, `TicketId`, `FileName`
+  and `Size` in bytes. Each available row creates an `attachment_unreadable`
+  exclusion naming the ticket, file and size. The API provides no file contents.
+  Without metadata there is no file inventory. Transfer files separately.
+
+Time and attachment metadata follow the selected tickets. The pull reads both
+service feeds in full. Technician accounts, knowledge base items (including
+credentials), bills, invoices, projects, queues and assignments stay in MSP Manager.
 
 Preflight reports the source package's available history and warns about dates
 that fail the same rules used by ticket/comment creation. Results count values

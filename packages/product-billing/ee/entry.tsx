@@ -10,6 +10,13 @@ import StripeConnectionSettingsComponent from '@ee/components/settings/integrati
 import PaymentSettingsConfigComponent from '@ee/components/settings/billing/PaymentSettingsConfig';
 import ContractSimulatorWorkspace from '@ee/components/billing/simulator/ContractSimulatorWorkspace';
 import ContractDraftSimulatorComponent from '@ee/components/billing/simulator/ContractDraftSimulator';
+import MarketplacePricingPoliciesPanelComponent from '@ee/components/marketplace/MarketplacePricingPoliciesPanel';
+import ProductMarketplacePanelComponent, {
+  type ProductMarketplacePanelProps,
+} from '@ee/components/marketplace/ProductMarketplacePanel';
+import ContractItemMarketplacePanelComponent, {
+  type ContractItemMarketplacePanelProps,
+} from '@ee/components/marketplace/ContractItemMarketplacePanel';
 import type { ContractDraftSimulationInput } from '@alga-psa/types';
 
 interface ContractSimulatorProps {
@@ -40,6 +47,13 @@ export const ContractSimulator = (props: ContractSimulatorProps) => (
 export const ContractDraftSimulator = ({ draft }: { draft: ContractDraftSimulationInput }) => (
   <ContractDraftSimulatorComponent draft={draft} />
 );
+export const MarketplacePricingPoliciesPanel = () => <MarketplacePricingPoliciesPanelComponent />;
+export const ProductMarketplacePanel = (props: ProductMarketplacePanelProps) => (
+  <ProductMarketplacePanelComponent {...props} />
+);
+export const ContractItemMarketplacePanel = (props: ContractItemMarketplacePanelProps) => (
+  <ContractItemMarketplacePanelComponent {...props} />
+);
 
 // Default export
 export default {
@@ -52,4 +66,7 @@ export default {
   PaymentSettingsConfig,
   ContractSimulator,
   ContractDraftSimulator,
+  MarketplacePricingPoliciesPanel,
+  ProductMarketplacePanel,
+  ContractItemMarketplacePanel,
 };

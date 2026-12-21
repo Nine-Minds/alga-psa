@@ -3,13 +3,15 @@ import {
   FilePlus,
   FileMinus,
   FileOutput,
+  CreditCard,
   Percent,
   Layers3,
   FolderTree,
   Calendar,
   Gauge,
   BarChart3,
-  Package
+  Package,
+  AlertTriangle
 } from 'lucide-react';
 
 export interface BillingTabDefinition {
@@ -19,6 +21,7 @@ export interface BillingTabDefinition {
   href: string;
   icon: React.ElementType;
   requiredPermission?: string;
+  requiredAnyPermission?: readonly string[];
 }
 
 export type BillingTabValue =
@@ -31,6 +34,7 @@ export type BillingTabValue =
   | 'contract-lines'
   | 'invoicing'
   | 'invoice-templates'
+  | 'payments'
   | 'billing-cycles'
   | 'service-periods'
   | 'products'
@@ -39,7 +43,8 @@ export type BillingTabValue =
   | 'service-catalog'
   | 'tax-rates'
   | 'usage-tracking'
-  | 'reports';
+  | 'reports'
+  | 'marketplace-issues';
 
 export const billingTabDefinitions: BillingTabDefinition[] = [
   {
@@ -98,6 +103,20 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     labelKey: 'dashboard.tabs.invoiceLayouts',
     href: '/msp/billing?tab=invoice-templates',
     icon: FileMinus
+  },
+  {
+    value: 'payments',
+    label: 'Payments',
+    labelKey: 'dashboard.tabs.payments',
+    href: '/msp/billing?tab=payments',
+    icon: CreditCard,
+    requiredAnyPermission: [
+      'algapay:manage_connection',
+      'algapay:refund',
+      'algapay:withdraw',
+      'invoice:read',
+      'billing:read',
+    ]
   },
   {
     value: 'tax-rates',
@@ -168,5 +187,13 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     labelKey: 'dashboard.tabs.products',
     href: '/msp/billing?tab=products',
     icon: Package
+  },
+  {
+    value: 'marketplace-issues',
+    label: 'Issue Queue',
+    labelKey: 'dashboard.tabs.marketplaceIssues',
+    href: '/msp/billing?tab=marketplace-issues',
+    icon: AlertTriangle,
+    requiredAnyPermission: ['billing:read', 'invoice:read']
   }
 ];

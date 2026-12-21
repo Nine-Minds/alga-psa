@@ -6,7 +6,8 @@
     "tax": "Skatt",
     "payments": "Betalningar",
     "costRates": "Timkostnader",
-    "priceBooks": "Prislistor"
+    "priceBooks": "Prislistor",
+    "pricingPolicies": "Prispolicyer"
   },
   "general": {
     "currency": {
@@ -1217,7 +1218,8 @@
         "assetRoleAccessory": "Tillbehör",
         "assetRoleConsumable": "Förbrukningsvara",
         "assetRoleComponent": "Komponent",
-        "assetRoleSerializedHint": "Produktutcheckningar från kundens reservlagerpooler stöds endast för produkter utan serienummer."
+        "assetRoleSerializedHint": "Produktutcheckningar från kundens reservlagerpooler stöds endast för produkter utan serienummer.",
+        "requestable": "Kan begäras via serviceförfrågningar"
       },
       "barcode": {
         "label": "Streckkod (UPC/EAN)"
@@ -1438,6 +1440,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Konfigurera minst en aktiv skattesats innan du skapar standardskatteinställningar.",
+      "componentInUse": "Ta bort komponenten från sammansatta skattesatser innan du raderar den.",
       "componentNotFound": "Skattekomponenten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "bracketNotFound": "Skatteintervallet hittades inte. Det kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "holidayNotFound": "Skattebefrielseperioden hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
@@ -2029,7 +2032,27 @@
         "create": "Skapa artikel",
         "match": "Matcha befintlig"
       },
-      "resume": "Granska och återuppta sparad import"
+      "resume": "Granska och återuppta sparad import",
+      "marketplace": {
+        "destWholesale": "Inköpskostnad → Daterad kostnad för leverantörserbjudande",
+        "destMsrp": "Rekommenderat pris (MSRP) → Endast referens (publiceras aldrig som MSP-försäljningspris)",
+        "destSellCurrency": "MSP-försäljningspris ({{currency}}) → Katalogprislista",
+        "destSell": "MSP-försäljningspris → Katalogprislista",
+        "destinationsTitle": "Mål för beloppskolumner",
+        "columns": {
+          "product": "Produkt",
+          "offer": "Leverantörserbjudande",
+          "wholesale": "Inköpskostnad (Erbjudande)",
+          "msrp": "Rekommenderat pris (Endast ref.)",
+          "sell": "MSP-försäljningspris (Katalog)",
+          "authority": "Styrande källa"
+        },
+        "competingBadge": "Konkurrerande: {{sources}}",
+        "chooseAuthority": "Välj styrande källa",
+        "authorityConflictMessage": "En eller flera rader delar leverantörserbjudandets identitet med en befintlig API- eller kontoutdragskostnad. Välj vilken källa som styr innan du verkställer; alla konkurrerande observationer bevaras för avstämning.",
+        "defaultAuthorityLabel": "Tillämpa policy för styrande källa på konfliktrader",
+        "rowsTitle": "Förhandsgranskning av inköpskostnad och referens för leverantörserbjudanden ({{count}} rader)"
+      }
     },
     "reactivate": {
       "confirm": "Skapa prislista",
@@ -2090,6 +2113,195 @@
       "discarded": "Utkast förkastat.",
       "reactivated": "Prislista skapad.",
       "withdrawn": "Prislista tillbakadragen."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay är inte aktiverat för det här kontot.",
+      "permissionDenied": "Åtkomst nekad: algapay:manage_connection krävs.",
+      "invalidInput": "Ogiltig begäran.",
+      "not_found": "AlgaPay-anslutningen hittades inte.",
+      "no_credentials": "AlgaPay-anslutningen saknar inloggningsuppgifter. Starta eller återauktorisera anslutningen.",
+      "credentials_rejected": "AlgaPay avvisade de sparade inloggningsuppgifterna. Återauktorisera anslutningen.",
+      "invalid_state": "Den här åtgärden är inte tillåten i anslutningens nuvarande tillstånd.",
+      "identity_mismatch": "AlgaPay-anslutningen matchar inte den här installationen.",
+      "not_connected": "AlgaPay är inte anslutet.",
+      "connection_unusable": "AlgaPay-anslutningen kan inte användas för den här åtgärden.",
+      "remote_revoke_pending": "Den tidigare AlgaPay-anslutningen har fortfarande en väntande fjärrfrånkoppling.",
+      "no_default_merchant": "Ingen aktiv standardhandlare för AlgaPay är konfigurerad för det här kontot.",
+      "mapping_not_active": "Den här handlarmappningen är inte aktiv.",
+      "transfer_reconciliation_pending": "En installationsöverföring väntar på avstämning.",
+      "immutable_routing": "Befintliga delegerade fakturor kan inte styras om till en annan handlare eller anslutning.",
+      "missing_grant": "AlgaPay-anslutningen saknar nödvändig behörighetsbeviljning.",
+      "capability_disabled": "Den begärda AlgaPay-funktionen är inte aktiverad för den här handlaren.",
+      "stale_writer_generation": "Den här installationen har ersatts av en nyare auktoriserad skrivinstans. Slutför installationsöverföring och avstämning.",
+      "connection_revoked": "Den här AlgaPay-anslutningen har återkallats.",
+      "notConfigured": "AlgaPay är inte konfigurerat för den här installationen.",
+      "remote": "AlgaPay kunde inte nås eller avvisade begäran. Inga ändringar gjordes.",
+      "failed": "AlgaPay-åtgärden misslyckades."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "Marknadsplatskärnan är inte aktiverad för det här kontot.",
+      "permissionDenied": "Åtkomst nekad för konfiguration av marknadsplats."
+    },
+    "policies": {
+      "title": "Prispolicyer för marknadsplats",
+      "description": "Återanvändbara prisregler med versionshistorik för påslag, målmarginal, fast pris eller katalogpublicering.",
+      "showArchived": "Visa arkiverade policyer",
+      "loading": "Läser in prispolicyer...",
+      "autoApply": "Tillämpa automatiskt",
+      "actions": {
+        "new": "Ny prispolicy",
+        "newVersion": "Ny version",
+        "archive": "Arkivera",
+        "createPolicy": "Skapa policy",
+        "saveVersion": "Lägg till version"
+      },
+      "errors": {
+        "nameRequired": "Policynamn krävs.",
+        "nonNegativeRate": "Ange en icke-negativ procentsats.",
+        "marginBelow100": "Målbruttomarginalen måste vara strikt under 100 %.",
+        "fixedAmountRequired": "Ange ett icke-negativt fast enhetspris."
+      },
+      "toast": {
+        "versionCreated": "Ny version av prispolicy sparad.",
+        "created": "Prispolicy skapad.",
+        "archived": "Prispolicy arkiverad."
+      },
+      "columns": {
+        "name": "Prispolicy",
+        "mode": "Regel",
+        "timing": "Tidpunkt för omprissättning",
+        "authority": "Kostnadsauktoritet",
+        "version": "Version",
+        "status": "Status",
+        "actions": "Åtgärder"
+      },
+      "modeSummary": {
+        "markup": "Påslag {{rate}}",
+        "targetMargin": "Målmarginal {{rate}}",
+        "fixedRate": "Fast {{amount}}",
+        "catalogPrice": "Katalogpris"
+      },
+      "timing": {
+        "renewalOnly": "Endast vid förnyelse",
+        "nextBoundary": "Nästa tjänsteperiodsgräns"
+      },
+      "authority": {
+        "inheritOffer": "Från erbjudande"
+      },
+      "dialog": {
+        "versionTitle": "Ny version för {{name}}",
+        "createTitle": "Skapa prispolicy"
+      },
+      "fields": {
+        "name": "Policynamn",
+        "namePlaceholder": "t.ex. Standard 20 % målmarginal",
+        "description": "Beskrivning",
+        "mode": "Prissättningsläge",
+        "currency": "Valutabegränsning",
+        "targetMarginPercent": "Målbruttomarginal (%) — strikt under 100 %",
+        "markupPercent": "Påslagsprocent (%) — icke-negativ",
+        "fixedPrice": "Fast försäljningspris per enhet",
+        "repricingTiming": "Tidpunkt för omprissättning",
+        "costAuthority": "Policy för kostnadsauktoritet",
+        "unit": "Enhetsbegränsning (valfri)",
+        "unitPlaceholder": "t.ex. användare",
+        "effectiveStart": "Gäller från",
+        "autoApply": "Tillåt behörig automatisk omprissättning vid berättigade gränser"
+      },
+      "modes": {
+        "markup": "Kostnadspåslag (%)",
+        "targetMargin": "Målbruttomarginal (%)",
+        "fixedRate": "Fast enhetspris",
+        "catalogPrice": "Katalogpris"
+      },
+      "archive": {
+        "title": "Arkivera prispolicy",
+        "message": "Arkivera \"{{name}}\"? Befintliga historiska prisbeslut behålls."
+      }
+    },
+    "product": {
+      "title": "Leverantörserbjudanden och marknadsplatspriser",
+      "subtitle": "Koppla flera distributörs-SKU:er och villkor till den här produkten, välj kostnadsauktoritet när källor konkurrerar och förhandsgranska regelstyrda försäljningspriser.",
+      "loading": "Läser in leverantörserbjudanden och prisregler...",
+      "actions": {
+        "linkOffer": "Koppla leverantörserbjudande"
+      },
+      "toast": {
+        "authorityUpdated": "Policy för styrande källa uppdaterad. Alla konkurrerande kostnadsobservationer bevaras.",
+        "offerLinked": "Leverantörserbjudande kopplat till produkt.",
+        "manualCostSaved": "Tillskriven manuell kostnad registrerad.",
+        "policyRemoved": "Produktens prispolicy rensad.",
+        "policyAssigned": "Produktens prispolicy sparad.",
+        "alreadyPublished": "Katalogpriset var redan publicerat (idempotent utan åtgärd).",
+        "published": "Katalogpris publicerat."
+      },
+      "errors": {
+        "invalidCost": "Ange en icke-negativ enhetskostnad.",
+        "noteRequired": "Ange en förklarande kommentar för den manuella inköpskostnaden.",
+        "publishBlocked": "Katalogpublicering blockerad av en granskningskonflikt."
+      },
+      "offers": {
+        "vendor": "Leverantör",
+        "offer": "Erbjudande / SKU",
+        "term": "Period",
+        "effectiveCost": "Effektiv inköpskostnad",
+        "governing": "Styrande: {{source}}",
+        "competingSources": "Konkurrerande: {{sources}}",
+        "msrpRef": "Ref. MSRP: {{amount}}",
+        "authorityPolicy": "Styrande källa",
+        "authorityUnset": "Ej angiven",
+        "recordManualCost": "Manuell kostnad",
+        "empty": "Inga marknadsplatserbjudanden från leverantörer är kopplade till den här produkten ännu."
+      },
+      "policy": {
+        "title": "Produktens prispolicy",
+        "selectPolicy": "Prispolicy",
+        "none": "Ingen (manuell katalogprissättning)",
+        "costBasisOffer": "Erbjudande för kostnadsbas",
+        "autoSingleOffer": "Auto (när ett enda erbjudande är kopplat)",
+        "authorityOverride": "Åsidosättning av kostnadsauktoritet",
+        "inheritAuthority": "Använd standard för erbjudande / policy",
+        "timingOverride": "Åsidosättning av omprissättningstid",
+        "inheritTiming": "Använd policyns standard",
+        "effectiveDate": "Publiceringens startdatum",
+        "saveRule": "Spara produktregel",
+        "previewPublish": "Förhandsgranska katalogpris"
+      },
+      "preview": {
+        "title": "Förhandsgranskning av katalogpublicering",
+        "proposedPrice": "Föreslaget försäljningspris:",
+        "effectiveDate": "Startdatum:",
+        "costBasis": "Inköpskostnad: {{cost}} ({{source}})",
+        "apply": "Tillämpa katalogpris"
+      },
+      "linkDialog": {
+        "title": "Koppla leverantörserbjudande",
+        "save": "Koppla erbjudande",
+        "existingOffer": "Koppla ett omappat leverantörserbjudande (valfritt)",
+        "createNew": "Skapa nytt leverantörserbjudande",
+        "vendor": "Leverantör / distributör",
+        "noVendor": "Ospecificerad",
+        "offerName": "Erbjudandets namn",
+        "offerCode": "Leverantörs-SKU / erbjudandekod",
+        "commitmentTerm": "Bindningstid",
+        "billingTerm": "Faktureringsperiod",
+        "currency": "Valuta",
+        "authority": "Inledande policy för kostnadsauktoritet"
+      },
+      "manualCost": {
+        "title": "Registrera manuell inköpskostnad — {{offer}}",
+        "save": "Registrera manuell kostnad",
+        "amount": "Inköpskostnad per enhet",
+        "currency": "Valuta",
+        "unit": "Måttenhet",
+        "effectiveDate": "Gäller från",
+        "note": "Förklaringsanteckning (krävs)",
+        "notePlaceholder": "t.ex. Offert via e-post från distributör ref. #4412"
+      }
     }
   }
 }

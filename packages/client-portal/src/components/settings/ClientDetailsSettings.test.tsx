@@ -41,10 +41,6 @@ vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (p: any) => <input {...
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
   useAutomationIdAndRegister: () => ({ automationIdProps: {} }),
 }));
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: any) => <span>{children}</span>,
-  Flex: ({ children }: any) => <div>{children}</div>,
-}));
 
 import { ClientDetailsSettings } from './ClientDetailsSettings';
 

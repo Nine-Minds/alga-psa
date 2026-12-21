@@ -36,6 +36,8 @@ import {
 // itself happens in a worker thread this handler starts, so the activity thread
 // stays responsive while a large export converts.
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
+import { handleMigrationPullJob } from '@alga-psa/jobs/handlers/migrationPullHandler';
+import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
 // packages (@alga-psa/integrations, @alga-psa/billing) the plain-Node-ESM worker
@@ -46,13 +48,18 @@ import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrep
 const RMM_ALERT_RECONCILIATION_JOB = 'rmm-alert-reconciliation';
 const HUNTRESS_INCIDENT_POLL_JOB = 'huntress-incident-poll';
 const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
+const RMM_INVENTORY_SYNC_JOB = 'rmm-inventory-sync';
 const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
+const MARKETPLACE_READER_INGEST_JOB = 'marketplace-reader-ingest';
+const MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB = 'marketplace-renewal-window-scan';
 const MIGRATION_APPLY_JOB = 'migration_apply';
 const MIGRATION_PREPARE_JOB = 'migration_prepare';
+const MIGRATION_PULL_JOB = 'migration_pull';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
+const STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB = 'store-checkout-acceptance-receipt';
 const QUOTE_DECISION_MSP_NOTIFICATION_JOB = 'quote-decision-msp-notification';
 const SYSTEM_TENANT_ID = '00000000-0000-0000-0000-000000000000';
 const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
@@ -71,8 +78,13 @@ const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
  */
 const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+  STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
   MIGRATION_PREPARE_JOB,
   MIGRATION_APPLY_JOB,
+  // A pull rethrows only what another attempt could get further with, and a
+  // retry is how it resumes: it continues from its checkpoint and re-downloads
+  // nothing already stored (FR24).
+  MIGRATION_PULL_JOB,
 ]);
 
 // Configure logger
@@ -326,8 +338,14 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // Device sync reaches provider clients under ee/server, so it forwards to the
   // server like the other RMM jobs rather than running in the worker.
   registerForwardedJobHandler(RMM_DEVICE_SYNC_JOB);
+  // On-demand whole-fleet software/patch inventory sync (Fleet Compliance panel).
+  // Same constraint as device sync: forwarded to the server's registered handler.
+  // LEVERAGE: friction forwarded-job-status — forwardJobToServer is fire-and-forget, so on Temporal the `jobs` row reads completed as soon as the event is published, not when the server-side walk ends; progress/stale-running logic cannot trust job status for forwarded jobs.
+  registerForwardedJobHandler(RMM_INVENTORY_SYNC_JOB);
   registerForwardedJobHandler(ACCOUNTING_SYNC_CYCLE_JOB);
   registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
+  registerForwardedJobHandler(MARKETPLACE_READER_INGEST_JOB);
+  registerForwardedJobHandler(MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB);
   selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
   registerJobHandlerForActivities(MIGRATION_APPLY_JOB, async (jobId, data) => {
     const activity = Context.current();
@@ -366,6 +384,40 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     });
   } catch (error) {
     logger.error('Failed to register migration prepare handler', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+  // AMP pulling is native for the same reason preparation is, and one more:
+  // the connection target is the operator's, so a pull is outbound traffic to
+  // a customer-named address. It leaves from this worker, never from a web pod
+  // (FR23/NFR2), which is also why the addresses the operator allowlists are
+  // the worker's. The activity heartbeats with the checkpoint, so a lost worker
+  // is detected promptly and the retry resumes from it.
+  try {
+    selfTenantedJobHandlers.add(MIGRATION_PULL_JOB);
+    registerJobHandlerForActivities(MIGRATION_PULL_JOB, async (jobId, data) => {
+      const activity = Context.current();
+      logNativeMigration(activity, 'handleMigrationPullJob', jobId);
+      const heartbeat = () => {
+        try { activity.heartbeat({ migrationJobId: data.migrationJobId, phase: data.phase ?? 'check' }); }
+        catch { /* the activity is gone; the handler's own cancellation watch ends it */ }
+      };
+      heartbeat();
+      const timer = setInterval(heartbeat, 30_000);
+      timer.unref();
+      try {
+        await handleMigrationPullJob(jobId, data as never);
+      } finally {
+        clearInterval(timer);
+      }
+    });
+    // This worker is where a pull leaves from, so this worker is what the
+    // Connect tab must show the operator (FR34a). Silent when no echo endpoint
+    // is configured: the tab then says it does not know the address.
+    startPullRunnerAddressReporting({ runnerKind: 'temporal-worker' });
+  } catch (error) {
+    logger.error('Failed to register migration pull handler', {
       error: error instanceof Error ? error.message : String(error),
     });
     throw error;
@@ -412,6 +464,13 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // Document thumbnail/preview generation reads files with server-image tools,
   // so forward it across the same execution boundary.
   registerForwardedJobHandler('generate-document-previews');
+  // One send of one scheduled report, enqueued by the report-schedule-dispatch
+  // fan-out tick and by "send now" in the reports hub. The handler renders a PDF
+  // with the pooled browser and sends through TenantEmailService, both
+  // server-local, so it forwards like the invoice jobs above. Without this the
+  // dispatcher would claim the schedule, advance next_run_at, and no mail would
+  // ever leave on EE.
+  registerForwardedJobHandler('report-schedule-send');
   // Scheduled comment publication reaches server-local ticket settings and job
   // modules, so execute it through the same server-side forwarding boundary.
   registerForwardedJobHandler(PUBLISH_SCHEDULED_COMMENT_JOB);
@@ -423,6 +482,14 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerJobHandlerForActivities(
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
     forwardJobToServerAndAwait(FINALIZE_LINK_ACCEPTED_QUOTE_JOB),
+  );
+
+  // The stamped asset-checkout acceptance receipt renders a PDF and files a document through
+  // server-only billing and storage services. The server handler throws when no document was
+  // filed, so a failure must reach the activity retry (3 attempts, the generic job policy).
+  registerJobHandlerForActivities(
+    STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+    forwardJobToServerAndAwait(STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB),
   );
 
   // MSP quote-decision notifications are enqueued after a client accepts or

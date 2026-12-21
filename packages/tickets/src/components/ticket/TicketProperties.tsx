@@ -12,6 +12,7 @@ import { ITag } from '@alga-psa/types';
 import { TagManager } from '@alga-psa/tags/components';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
+import { resolveTicketCallPhoneWithSource } from './bento/ticketCallPhone';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
@@ -118,6 +119,7 @@ interface TicketPropertiesProps {
   timeEntriesRefreshKey?: number;
   onEditTimeEntry?: (entry: { entry_id: string }) => void;
   onDeleteTimeEntry?: (entry: { entry_id: string; user_name: string | null }) => void;
+  onOpenSourceComment?: (commentId: string) => void;
   hideTimeEntry?: boolean;
   /** Rendered next to the time summary: inside the Time Entry card, or in its own Time card when the native time panel is hidden (for example an effort split). */
   timeSummarySlot?: React.ReactNode;
@@ -196,6 +198,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   timeEntriesRefreshKey = 0,
   onEditTimeEntry,
   onDeleteTimeEntry,
+  onOpenSourceComment,
   hideTimeEntry = false,
   timeSummarySlot = null,
   hideMaterials = false,
@@ -611,6 +614,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               refreshKey={timeEntriesRefreshKey}
               onEditEntry={onEditTimeEntry}
               onDeleteEntry={onDeleteTimeEntry}
+              onOpenSourceComment={onOpenSourceComment}
             />
           )}
 
@@ -1017,30 +1021,35 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               className="mt-2"
             />
           )}
-          <div>
-            <h5 className="font-bold">
-              {contactInfo
-                ? t('properties.contactPhone', 'Contact Phone')
-                : t('properties.clientPhone', 'Client Phone')}
-            </h5>
-            <p className="text-sm">
-              {(() => {
-                const ticketPhone = contactInfo?.default_phone_number
-                  || contactInfo?.phone_numbers?.find((phoneNumber: { is_default?: boolean; phone_number?: string }) => phoneNumber.is_default)?.phone_number
-                  || client?.phone_no
-                  || null;
-                return ticketPhone
-                  ? (
-                      <CallLink
-                        id="ticket-contact-phone-call"
-                        phoneNumber={ticketPhone}
-                        callIntent={ticket.ticket_id ? { ticketId: ticket.ticket_id } : undefined}
-                      />
-                    )
-                  : t('properties.notAvailable', 'N/A');
-              })()}
-            </p>
-          </div>
+          {(() => {
+            // Labelled by whose number it actually is: the contact's direct
+            // line and the client's switchboard are not interchangeable, and an
+            // unlabelled number does not say which one the technician is dialling.
+            const resolved = resolveTicketCallPhoneWithSource({
+              contact: contactInfo,
+              locationPhone: null,
+              clientPhone: client?.phone_no,
+            });
+            const heading = resolved?.source === 'contact'
+              ? t('properties.contactPhone', 'Contact Phone')
+              : t('properties.clientPhone', 'Client Phone');
+            return (
+              <div>
+                <h5 className="font-bold" id="ticket-contact-phone-label">{heading}</h5>
+                <p className="text-sm">
+                  {resolved
+                    ? (
+                        <CallLink
+                          id="ticket-contact-phone-call"
+                          phoneNumber={resolved.phone}
+                          callIntent={ticket.ticket_id ? { ticketId: ticket.ticket_id } : undefined}
+                        />
+                      )
+                    : t('properties.notAvailable', 'N/A')}
+                </p>
+              </div>
+            );
+          })()}
           <div>
             <h5 className="font-bold">
               {contactInfo

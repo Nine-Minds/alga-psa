@@ -328,6 +328,8 @@ const nextConfig = {
       '@alga-psa/opportunities/': '../packages/opportunities/src/',
       '@alga-psa/tenancy': '../packages/tenancy/src',
       '@alga-psa/tenancy/': '../packages/tenancy/src/',
+      '@alga-psa/conversations': '../packages/conversations/src',
+      '@alga-psa/conversations/': '../packages/conversations/src/',
       '@alga-psa/co-managed': '../packages/co-managed/src',
       '@alga-psa/co-managed/': '../packages/co-managed/src/',
       '@alga-psa/event-schemas': '../packages/event-schemas/src',
@@ -554,6 +556,7 @@ const nextConfig = {
     '@alga-psa/teams',
     '@alga-psa/tenancy',
     '@alga-psa/co-managed',
+    '@alga-psa/conversations',
     '@alga-psa/integrations',
     '@alga-psa/client-portal',
     '@alga-psa/portal-shared',
@@ -1367,6 +1370,9 @@ const nextConfig = {
     // three compilers stack in one process and a warm cache that a branch
     // partly invalidates pushed the EE build past CI's runner memory.
     webpackBuildWorker: true,
+    // Only trace the finished server bundle concurrently. Keep the webpack
+    // compilers sequential and the page-generation worker limit unchanged.
+    parallelServerBuildTraces: truthyEnv(process.env.NEXT_PARALLEL_SERVER_BUILD_TRACES),
     // Intern shared source strings and avoid keeping both strings and buffers.
     webpackMemoryOptimizations: true,
     // Disable server source maps (RSC + server actions). Build-only — does

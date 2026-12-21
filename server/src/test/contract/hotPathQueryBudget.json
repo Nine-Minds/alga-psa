@@ -65,8 +65,8 @@
     },
     {
       "name": "invoice.generate",
-      "statements": 230,
-      "locks": 4
+      "statements": 224,
+      "locks": 5
     },
     {
       "name": "portal.ticketView",
@@ -95,8 +95,8 @@
     }
   ],
   "totals": {
-    "statements": 509,
-    "locks": 19
+    "statements": 503,
+    "locks": 20
   },
   "denylist": [
     "^co_managed_",

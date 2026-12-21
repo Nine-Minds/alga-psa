@@ -5,7 +5,7 @@ import { PartialBlock } from '@blocknote/core';
 import { ServiceAuthorBadge } from '@enterprise/components/service-principals/ServiceAuthorBadge';
 import { ViaPrincipalLabel } from '@enterprise/components/service-principals/ViaPrincipalLabel';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
-import { Pencil, Trash, ChevronUp, Lock, CheckCircle, Check, Cog, Copy, CornerUpLeft, MessageCircle, SmilePlus } from 'lucide-react';
+import { Pencil, Trash, ChevronUp, Lock, CheckCircle, Check, Cog, Copy, Clock, CornerUpLeft, MessageCircle, SmilePlus } from 'lucide-react';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import SystemAvatar from '@alga-psa/ui/components/SystemAvatar';
@@ -42,7 +42,7 @@ import { isTicketOpenerComment, getTicketOpenerAttachmentCount } from '../../lib
 import { OpenerCommentRow } from './OpenerCommentRow';
 import { CommentMetadataDebugModal } from './CommentMetadataDebugModal';
 import { isNonEmptyCommentMetadata } from './commentMetadataDebug';
-import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
+import { dateToWallTimeString, formatMinutesAsHoursAndMinutes, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 
@@ -87,6 +87,8 @@ interface CommentItemProps {
    * ticket-level links, so these come from the API/integration path.
    */
   externalLinks?: ITicketExternalLinkView[];
+  /** Opens a time entry logged with this comment. Offered on the viewer's own comments only. */
+  onOpenTimeEntry?: (entryId: string) => void;
 }
 
 function getInboundSenderIdentity(
@@ -191,8 +193,11 @@ const CommentItem: React.FC<CommentItemProps> = ({
   variant = 'default',
   accentBorderClassName,
   externalLinks = [],
+  onOpenTimeEntry,
 }) => {
   const isCompact = variant === 'compact';
+  // The client portal's read never carries these; hideInternalTab is the second lock.
+  const timeEntries = hideInternalTab ? [] : conversation.time_entries ?? [];
   const { t } = useTranslation('features/tickets');
   const { t: tCommon } = useTranslation('common');
   const { enabled: coManagedWorkspaceEnabled } = useCapability('co-managed');
@@ -377,11 +382,14 @@ const CommentItem: React.FC<CommentItemProps> = ({
 
   const handleSave = () => {
     if (!canEdit) return;
-    const updates: Partial<IComment> = {
-      note: JSON.stringify(editedContent),
-      is_internal: isInternalToggle,
-      is_resolution: isResolutionToggle
-    };
+    // Client Portal: note only. Internal and resolution flags are MSP-only.
+    const updates: Partial<IComment> = hideInternalTab
+      ? { note: JSON.stringify(editedContent) }
+      : {
+          note: JSON.stringify(editedContent),
+          is_internal: isInternalToggle,
+          is_resolution: isResolutionToggle
+        };
 
     onSave(updates);
   };
@@ -446,16 +454,18 @@ const CommentItem: React.FC<CommentItemProps> = ({
               </Label>
             </div>
           )}
-          <div className="flex items-center space-x-2">
-            <Switch
-              id={`${commentId}-edit-resolution-toggle`}
-              checked={isResolutionToggle}
-              onCheckedChange={setIsResolutionToggle}
-            />
-            <Label htmlFor={`${commentId}-edit-resolution-toggle`}>
-              {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
-            </Label>
-          </div>
+          {!hideInternalTab && (
+            <div className="flex items-center space-x-2">
+              <Switch
+                id={`${commentId}-edit-resolution-toggle`}
+                checked={isResolutionToggle}
+                onCheckedChange={setIsResolutionToggle}
+              />
+              <Label htmlFor={`${commentId}-edit-resolution-toggle`}>
+                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
+              </Label>
+            </div>
+          )}
         </div>
         <TextEditor
             allowFileAttachments
@@ -719,6 +729,38 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     }}
                   />
                 )}
+                {timeEntries.map((entry, index) => {
+                  const chipId = `${commentId}-time-chip${index > 0 ? `-${index + 1}` : ''}`;
+                  const chipProps = {
+                    ...withDataAutomationId({ id: chipId }),
+                    className: 'inline-flex shrink-0 items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]',
+                    title: t('conversation.timeLog.chip', 'Time logged with this comment'),
+                  };
+                  const label = (
+                    <>
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {formatMinutesAsHoursAndMinutes(entry.minutes, {
+                        hr: t('timeEntries.duration.hr', 'hr'),
+                        hrs: t('timeEntries.duration.hrs', 'hrs'),
+                        min: t('timeEntries.duration.min', 'min'),
+                      })}
+                    </>
+                  );
+                  return onOpenTimeEntry && currentUserId && conversation.user_id === currentUserId ? (
+                    <Button
+                      key={entry.entry_id}
+                      id={chipId}
+                      variant="link"
+                      title={chipProps.title}
+                      className={`${chipProps.className} h-auto`}
+                      onClick={() => onOpenTimeEntry(entry.entry_id)}
+                    >
+                      {label}
+                    </Button>
+                  ) : (
+                    <span key={entry.entry_id} {...chipProps}>{label}</span>
+                  );
+                })}
                 {isOpenerComment && (
                   <Button
                     id={`${commentId}-opener-toggle`}

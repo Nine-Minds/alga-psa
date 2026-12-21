@@ -77,6 +77,15 @@ export interface AssetOwnerSummary {
 }
 
 /** Derived accountable holder summary for an asset (FR-M M3). */
+/** The asset's open checkout as the asset list shows it (Held by / Due columns, bulk Check in); read-only. */
+export interface AssetListOpenCheckout {
+  checkout_id: string;
+  expected_checkin_at: string | null;
+  /** Derived with the shared overdue rule in the tenant timezone. */
+  is_overdue: boolean;
+  acceptance_state: CheckoutAcceptanceState;
+}
+
 export interface AssetHolderSummary {
   kind: CheckoutHolderKind;
   id: string;
@@ -108,6 +117,11 @@ export interface Asset {
   status: string;
   /** Who owns the device: the client (default) or the MSP. Custody intake only ever handles client-owned devices. */
   ownership?: AssetOwnership;
+  /**
+   * Whether a client's contacts may request this asset through a service request's Equipment
+   * field (S41 / F064). Defaults to false; only meaningful for client-owned assets.
+   */
+  requestable?: boolean;
   /** Derived owner summary (client or MSP); read-only. */
   owner?: AssetOwnerSummary | null;
   location_id?: string | null;
@@ -117,8 +131,14 @@ export interface Asset {
   holder_kind?: CheckoutHolderKind | null;
   /** Direct holder ID from the checkouts ledger. */
   holder_id?: string | null;
+  /** Resolved display name of the direct holder; read-only, joined on list reads. */
+  holder_name?: string | null;
+  /** Owning client of the direct holder (location chip links); read-only. */
+  holder_client_id?: string | null;
   /** Derived accountable holder summary; read-only. */
   holder?: AssetHolderSummary | null;
+  /** The open checkout (if any), returned by `listAssets` only; read-only. */
+  open_checkout?: AssetListOpenCheckout | null;
   /** Display name of the assigned contact; read-only, joined on read. */
   contact_name?: string | null;
   /** Derived physical location (open custody stock location/bin or with_vendor, else asset location); read-only. */
@@ -569,6 +589,8 @@ export interface CreateAssetRequest {
   status: string;
   /** Who owns the device. Defaults to 'client' server-side. */
   ownership?: 'client' | 'msp';
+  /** Offer this asset on service-request Equipment fields; defaults to false. */
+  requestable?: boolean;
   location_id?: string | null;
   contact_name_id?: string | null;
   location?: string;
@@ -656,6 +678,12 @@ export interface AssetQueryParams {
   ownership?: 'client' | 'msp';
   /** true: only assets with an open custody episode. false: only assets without one. */
   in_custody?: boolean;
+  /** Only assets whose open checkout is held by this kind of holder. */
+  holder_kind?: CheckoutHolderKind;
+  /** true: only assets with an overdue open checkout (shared overdue rule, tenant timezone). */
+  checkout_overdue?: boolean;
+  /** Only assets whose open checkout is in this acceptance state. */
+  checkout_acceptance_state?: CheckoutAcceptanceState;
   vendor_id?: string;
   group_id?: string;
   /** Only assets that are not in any group. */
@@ -883,6 +911,9 @@ export interface Checkout {
   approved_by: string | null;
   approved_at: string | null;
   rejection_note: string | null;
+  /** User holding the open checkout who asked for it to be checked in (strict custody); cleared on close. */
+  checkin_requested_by: string | null;
+  checkin_requested_at: string | null;
   acceptance_state: CheckoutAcceptanceState;
   acceptance_request_id: string | null;
   origin_stock_location_id: string | null;
@@ -916,18 +947,75 @@ export interface AssetCheckoutRecord {
   checkin_note: string | null;
   source: CheckoutSource;
   state: CheckoutState;
+  requested_by?: string | null;
+  requested_by_name?: string | null;
+  approved_by?: string | null;
+  approved_by_name?: string | null;
+  approved_at?: string | null;
+  rejection_note?: string | null;
+  checkin_requested_by?: string | null;
+  checkin_requested_by_name?: string | null;
+  checkin_requested_at?: string | null;
   acceptance_state: CheckoutAcceptanceState;
   acceptance_request_id: string | null;
   is_overdue: boolean;
 }
 
+/**
+ * The signed-in user as the checkout UI needs to see them (S25). Derived server-side from the
+ * session; the UI only uses it to show or hide controls, the actions stay the authority.
+ */
+export interface AssetCheckoutViewer {
+  user_id: string;
+  /** Holds `asset_checkout:approve`. */
+  can_approve: boolean;
+  /** Tenant strict-custody setting (`asset_checkout_settings.strict_custody`). */
+  strict_custody: boolean;
+}
+
 export interface AssetCheckoutsResult {
   open_checkout: AssetCheckoutRecord | null;
   checkouts: AssetCheckoutRecord[];
+  /** Absent in older cached/mocked results; the UI then shows no request or approval controls. */
+  viewer?: AssetCheckoutViewer;
+}
+
+// Tenant-level asset checkout settings (FR-C C1, FR-D D7, F016)
+export interface AssetCheckoutSettings {
+  tenant: string;
+  default_checkout_period_days: number | null;
+  reminder_lead_days: number | null;
+  default_requires_acceptance: boolean;
+  email_holders_on_checkout: boolean;
+  email_holders_on_checkin: boolean;
+  notify_effective_holder: boolean;
+  /**
+   * Two-person custody for MSP-owned checkouts (S24). Off by default; hidden until the S25 UI.
+   * Not part of `UpdateAssetCheckoutSettingsInput`: the settings form never writes it.
+   */
+  strict_custody: boolean;
+  agreement_text: string;
+  agreement_version: number;
+  /** SHA-256 hash (`sha256:<hex>`) of the exact stored `agreement_text` for acceptance records. */
+  agreement_text_hash: string;
+  agreement_updated_at: string | null;
+  updated_by: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface UpdateAssetCheckoutSettingsInput {
+  default_checkout_period_days?: number | null;
+  reminder_lead_days?: number | null;
+  default_requires_acceptance?: boolean;
+  email_holders_on_checkout?: boolean;
+  email_holders_on_checkin?: boolean;
+  notify_effective_holder?: boolean;
+  agreement_text?: string;
 }
 
 // Holder equipment read model & printable equipment-held sheet (F060, F061)
-export type EquipmentHolderKind = 'contact' | 'user' | 'location';
+export type EquipmentHolderKind = 'contact' | 'user' | 'location' | 'client';
 
 export interface HolderEquipmentMetadata {
   holder_kind: EquipmentHolderKind;
@@ -961,6 +1049,11 @@ export interface HolderHeldAsset {
   held_via_asset_id: string | null;
   /** Display name of the parent asset when transitively held. */
   held_via_asset_name: string | null;
+  /** Direct holder of this asset (S37 chip): the queried holder itself, or the parent asset when transitive. */
+  holder_kind?: CheckoutHolderKind;
+  holder_id?: string;
+  holder_name?: string | null;
+  holder_client_id?: string | null;
 }
 
 export interface HolderHeldLicenseSeat {
@@ -1080,6 +1173,22 @@ export interface SoftwareLicenseSeat extends Checkout {
   holder_email?: string | null;
   checked_out_by_name?: string | null;
   checked_in_by_name?: string | null;
+}
+
+/** A license seat currently held by an asset (asset-detail "License seats" card). */
+export interface AssetHeldLicenseSeat {
+  checkout_id: string;
+  license_id: string;
+  license_name: string;
+  reassignable: boolean;
+  checked_out_at: string;
+  expected_checkin_at: string | null;
+}
+
+export interface AssetLicenseSeatsResult {
+  seats: AssetHeldLicenseSeat[];
+  /** True when the caller may check seats in (`license:update`). */
+  can_check_in: boolean;
 }
 
 export interface CreateSoftwareLicenseInput {

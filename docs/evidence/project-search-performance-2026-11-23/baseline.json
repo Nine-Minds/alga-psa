@@ -1,0 +1,1031 @@
+{
+  "schemaVersion": 1,
+  "revision": "0b01336f9631253be710c2fae29dff06ec2d156f",
+  "benchmark": {
+    "projects": 2500,
+    "indexEntriesPerProject": 4,
+    "totalIndexRows": 10000
+  },
+  "tenant": "4d419742-f6b9-4358-bd23-b1fd06cc460b",
+  "authorization": {
+    "evaluation": "createProjectReadAuthorizer + real kernel + builtin provider + database-backed bundle provider",
+    "policy": {
+      "resource": "project",
+      "action": "read",
+      "template": "selected_clients",
+      "allowedClientId": "d21236ce-7305-46eb-b2e1-7766e8893397",
+      "deniedClientId": "9721ec00-317c-4d92-af90-7cc2668b20b2",
+      "redactedFields": [
+        "projects.description",
+        "project_tasks.description"
+      ],
+      "bundleId": "75cc7750-614d-4726-8b50-2dcfabebed12",
+      "revisionId": "d10f7310-1be4-42a3-9601-a1f25b38de08"
+    },
+    "projectDecisionCounts": {
+      "allowed": 1250,
+      "denied": 1250,
+      "redactedAllowed": 1250,
+      "redactedDenied": 1250
+    },
+    "separateSweepMs": [
+      1110.0386720000001,
+      1059.901555,
+      987.2535809999999
+    ],
+    "separateSweepMedianMs": 1059.901555,
+    "fullTenantSweepIsDiagnosticOnly": true
+  },
+  "warmCache": {
+    "actionWarmupsPerTerm": 1,
+    "measuredActionRepetitionsPerTerm": 3,
+    "databaseCache": "PostgreSQL shared buffers and host page cache warmed by the warmup action; no restart between repetitions"
+  },
+  "searches": {
+    "common": {
+      "actionMs": [
+        802.194007,
+        779.707676,
+        795.0759640000006
+      ],
+      "databaseMs": [
+        534.987674,
+        533.1225779999986,
+        535.5993629999994
+      ],
+      "databaseStatementMs": {
+        "baselineSearch_0": [
+          534.987674,
+          533.1225779999986,
+          535.5993629999994
+        ]
+      },
+      "plans": [
+        {
+          "statement": "baselineSearch",
+          "queryIndex": 0,
+          "plan": [
+            {
+              "Plan": {
+                "Node Type": "Unique",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 40.76,
+                "Total Cost": 40.77,
+                "Plan Rows": 1,
+                "Plan Width": 32,
+                "Actual Startup Time": 741,
+                "Actual Total Time": 741.176,
+                "Actual Rows": 625,
+                "Actual Loops": 1,
+                "Shared Hit Blocks": 146879,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Sort",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 40.76,
+                    "Total Cost": 40.76,
+                    "Plan Rows": 1,
+                    "Plan Width": 32,
+                    "Actual Startup Time": 740.999,
+                    "Actual Total Time": 741.054,
+                    "Actual Rows": 2500,
+                    "Actual Loops": 1,
+                    "Sort Key": [
+                      "(CASE WHEN (app_search_index.object_type = 'project'::text) THEN app_search_index.object_id WHEN (app_search_index.object_type = ANY ('{project_phase,project_task}'::text[])) THEN app_search_index.parent_id WHEN (app_search_index.object_type = 'project_task_comment'::text) THEN (project_phases.project_id)::text ELSE NULL::text END)"
+                    ],
+                    "Sort Method": "quicksort",
+                    "Sort Space Used": 292,
+                    "Sort Space Type": "Memory",
+                    "Shared Hit Blocks": 146879,
+                    "Shared Read Blocks": 0,
+                    "Shared Dirtied Blocks": 0,
+                    "Shared Written Blocks": 0,
+                    "Local Hit Blocks": 0,
+                    "Local Read Blocks": 0,
+                    "Local Dirtied Blocks": 0,
+                    "Local Written Blocks": 0,
+                    "Temp Read Blocks": 0,
+                    "Temp Written Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Join Type": "Left",
+                        "Startup Cost": 4.85,
+                        "Total Cost": 40.75,
+                        "Plan Rows": 1,
+                        "Plan Width": 32,
+                        "Actual Startup Time": 0.326,
+                        "Actual Total Time": 739.973,
+                        "Actual Rows": 2500,
+                        "Actual Loops": 1,
+                        "Inner Unique": true,
+                        "Filter": "(CASE WHEN (app_search_index.object_type = 'project'::text) THEN app_search_index.object_id WHEN (app_search_index.object_type = ANY ('{project_phase,project_task}'::text[])) THEN app_search_index.parent_id WHEN (app_search_index.object_type = 'project_task_comment'::text) THEN (project_phases.project_id)::text ELSE NULL::text END IS NOT NULL)",
+                        "Rows Removed by Filter": 0,
+                        "Shared Hit Blocks": 146879,
+                        "Shared Read Blocks": 0,
+                        "Shared Dirtied Blocks": 0,
+                        "Shared Written Blocks": 0,
+                        "Local Hit Blocks": 0,
+                        "Local Read Blocks": 0,
+                        "Local Dirtied Blocks": 0,
+                        "Local Written Blocks": 0,
+                        "Temp Read Blocks": 0,
+                        "Temp Written Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Nested Loop",
+                            "Parent Relationship": "Outer",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Join Type": "Left",
+                            "Startup Cost": 4.57,
+                            "Total Cost": 32.42,
+                            "Plan Rows": 1,
+                            "Plan Width": 128,
+                            "Actual Startup Time": 0.324,
+                            "Actual Total Time": 738.448,
+                            "Actual Rows": 2500,
+                            "Actual Loops": 1,
+                            "Inner Unique": false,
+                            "Join Filter": "((app_search_index.object_type = 'project_task_comment'::text) AND (project_tasks.tenant = app_search_index.tenant) AND ((project_tasks.task_id)::text = app_search_index.parent_id))",
+                            "Rows Removed by Join Filter": 6249375,
+                            "Shared Hit Blocks": 145004,
+                            "Shared Read Blocks": 0,
+                            "Shared Dirtied Blocks": 0,
+                            "Shared Written Blocks": 0,
+                            "Local Hit Blocks": 0,
+                            "Local Read Blocks": 0,
+                            "Local Dirtied Blocks": 0,
+                            "Local Written Blocks": 0,
+                            "Temp Read Blocks": 0,
+                            "Temp Written Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Index Scan",
+                                "Parent Relationship": "Outer",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Scan Direction": "Forward",
+                                "Index Name": "app_search_index_type",
+                                "Relation Name": "app_search_index",
+                                "Alias": "app_search_index",
+                                "Startup Cost": 0.29,
+                                "Total Cost": 21.22,
+                                "Plan Rows": 1,
+                                "Plan Width": 112,
+                                "Actual Startup Time": 0.014,
+                                "Actual Total Time": 27.823,
+                                "Actual Rows": 2500,
+                                "Actual Loops": 1,
+                                "Index Cond": "((tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid) AND (object_type = ANY ('{project,project_phase,project_task,project_task_comment}'::text[])))",
+                                "Rows Removed by Index Recheck": 0,
+                                "Filter": "(((required_permission IS NULL) OR (required_permission = ANY ('{project:read}'::text[]))) AND ((NOT is_private) OR (visible_to_user_ids && '{c5cbc4eb-b548-4be1-9123-555ca210146d}'::uuid[])) AND ((cardinality(visible_to_user_ids) = 0) OR (visible_to_user_ids && '{c5cbc4eb-b548-4be1-9123-555ca210146d}'::uuid[])) AND ((search_vector @@ '''commonamb'''::tsquery) OR (search_vector @@ '''commonamb'':*'::tsquery) OR (title ~~* '%commonamber%'::text) OR (COALESCE(subtitle, ''::text) ~~* '%commonamber%'::text) OR (title % 'commonamber'::text) OR (COALESCE(subtitle, ''::text) % 'commonamber'::text)))",
+                                "Rows Removed by Filter": 7500,
+                                "Shared Hit Blocks": 2504,
+                                "Shared Read Blocks": 0,
+                                "Shared Dirtied Blocks": 0,
+                                "Shared Written Blocks": 0,
+                                "Local Hit Blocks": 0,
+                                "Local Read Blocks": 0,
+                                "Local Dirtied Blocks": 0,
+                                "Local Written Blocks": 0,
+                                "Temp Read Blocks": 0,
+                                "Temp Written Blocks": 0
+                              },
+                              {
+                                "Node Type": "Bitmap Heap Scan",
+                                "Parent Relationship": "Inner",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Relation Name": "project_tasks",
+                                "Alias": "project_tasks",
+                                "Startup Cost": 4.29,
+                                "Total Cost": 11.16,
+                                "Plan Rows": 2,
+                                "Plan Width": 48,
+                                "Actual Startup Time": 0.019,
+                                "Actual Total Time": 0.152,
+                                "Actual Rows": 2500,
+                                "Actual Loops": 2500,
+                                "Recheck Cond": "(tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid)",
+                                "Rows Removed by Index Recheck": 0,
+                                "Exact Heap Blocks": 135000,
+                                "Lossy Heap Blocks": 0,
+                                "Shared Hit Blocks": 142500,
+                                "Shared Read Blocks": 0,
+                                "Shared Dirtied Blocks": 0,
+                                "Shared Written Blocks": 0,
+                                "Local Hit Blocks": 0,
+                                "Local Read Blocks": 0,
+                                "Local Dirtied Blocks": 0,
+                                "Local Written Blocks": 0,
+                                "Temp Read Blocks": 0,
+                                "Temp Written Blocks": 0,
+                                "Plans": [
+                                  {
+                                    "Node Type": "Bitmap Index Scan",
+                                    "Parent Relationship": "Outer",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Index Name": "idx_project_tasks_tenant_service",
+                                    "Startup Cost": 0,
+                                    "Total Cost": 4.29,
+                                    "Plan Rows": 2,
+                                    "Plan Width": 0,
+                                    "Actual Startup Time": 0.017,
+                                    "Actual Total Time": 0.017,
+                                    "Actual Rows": 2500,
+                                    "Actual Loops": 2500,
+                                    "Index Cond": "(tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid)",
+                                    "Shared Hit Blocks": 7500,
+                                    "Shared Read Blocks": 0,
+                                    "Shared Dirtied Blocks": 0,
+                                    "Shared Written Blocks": 0,
+                                    "Local Hit Blocks": 0,
+                                    "Local Read Blocks": 0,
+                                    "Local Dirtied Blocks": 0,
+                                    "Local Written Blocks": 0,
+                                    "Temp Read Blocks": 0,
+                                    "Temp Written Blocks": 0
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Index Scan",
+                            "Parent Relationship": "Inner",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Scan Direction": "Forward",
+                            "Index Name": "project_phases_pkey",
+                            "Relation Name": "project_phases",
+                            "Alias": "project_phases",
+                            "Startup Cost": 0.27,
+                            "Total Cost": 8.29,
+                            "Plan Rows": 1,
+                            "Plan Width": 48,
+                            "Actual Startup Time": 0,
+                            "Actual Total Time": 0,
+                            "Actual Rows": 0,
+                            "Actual Loops": 2500,
+                            "Index Cond": "((tenant = project_tasks.tenant) AND (tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid) AND (phase_id = project_tasks.phase_id))",
+                            "Rows Removed by Index Recheck": 0,
+                            "Shared Hit Blocks": 1875,
+                            "Shared Read Blocks": 0,
+                            "Shared Dirtied Blocks": 0,
+                            "Shared Written Blocks": 0,
+                            "Local Hit Blocks": 0,
+                            "Local Read Blocks": 0,
+                            "Local Dirtied Blocks": 0,
+                            "Local Written Blocks": 0,
+                            "Temp Read Blocks": 0,
+                            "Temp Written Blocks": 0
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "Planning": {
+                "Shared Hit Blocks": 3,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0
+              },
+              "Planning Time": 0.329,
+              "Triggers": [],
+              "Execution Time": 741.214
+            }
+          ]
+        }
+      ],
+      "resultCounts": [
+        625,
+        625,
+        625
+      ],
+      "actionMedianMs": 795.0759640000006,
+      "databaseMedianMs": 534.987674,
+      "returnedProjectCount": 625
+    },
+    "rare": {
+      "actionMs": [
+        34.60890599999948,
+        34.39118400000007,
+        34.38476199999968
+      ],
+      "databaseMs": [
+        32.42916400000104,
+        32.43117899999925,
+        35.35095299999921
+      ],
+      "databaseStatementMs": {
+        "baselineSearch_0": [
+          32.42916400000104,
+          32.43117899999925,
+          35.35095299999921
+        ]
+      },
+      "plans": [
+        {
+          "statement": "baselineSearch",
+          "queryIndex": 0,
+          "plan": [
+            {
+              "Plan": {
+                "Node Type": "Unique",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 40.76,
+                "Total Cost": 40.77,
+                "Plan Rows": 1,
+                "Plan Width": 32,
+                "Actual Startup Time": 32.166,
+                "Actual Total Time": 32.168,
+                "Actual Rows": 1,
+                "Actual Loops": 1,
+                "Shared Hit Blocks": 2735,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Sort",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 40.76,
+                    "Total Cost": 40.76,
+                    "Plan Rows": 1,
+                    "Plan Width": 32,
+                    "Actual Startup Time": 32.166,
+                    "Actual Total Time": 32.167,
+                    "Actual Rows": 4,
+                    "Actual Loops": 1,
+                    "Sort Key": [
+                      "(CASE WHEN (app_search_index.object_type = 'project'::text) THEN app_search_index.object_id WHEN (app_search_index.object_type = ANY ('{project_phase,project_task}'::text[])) THEN app_search_index.parent_id WHEN (app_search_index.object_type = 'project_task_comment'::text) THEN (project_phases.project_id)::text ELSE NULL::text END)"
+                    ],
+                    "Sort Method": "quicksort",
+                    "Sort Space Used": 25,
+                    "Sort Space Type": "Memory",
+                    "Shared Hit Blocks": 2735,
+                    "Shared Read Blocks": 0,
+                    "Shared Dirtied Blocks": 0,
+                    "Shared Written Blocks": 0,
+                    "Local Hit Blocks": 0,
+                    "Local Read Blocks": 0,
+                    "Local Dirtied Blocks": 0,
+                    "Local Written Blocks": 0,
+                    "Temp Read Blocks": 0,
+                    "Temp Written Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Join Type": "Left",
+                        "Startup Cost": 4.85,
+                        "Total Cost": 40.75,
+                        "Plan Rows": 1,
+                        "Plan Width": 32,
+                        "Actual Startup Time": 0.258,
+                        "Actual Total Time": 32.164,
+                        "Actual Rows": 4,
+                        "Actual Loops": 1,
+                        "Inner Unique": true,
+                        "Filter": "(CASE WHEN (app_search_index.object_type = 'project'::text) THEN app_search_index.object_id WHEN (app_search_index.object_type = ANY ('{project_phase,project_task}'::text[])) THEN app_search_index.parent_id WHEN (app_search_index.object_type = 'project_task_comment'::text) THEN (project_phases.project_id)::text ELSE NULL::text END IS NOT NULL)",
+                        "Rows Removed by Filter": 0,
+                        "Shared Hit Blocks": 2735,
+                        "Shared Read Blocks": 0,
+                        "Shared Dirtied Blocks": 0,
+                        "Shared Written Blocks": 0,
+                        "Local Hit Blocks": 0,
+                        "Local Read Blocks": 0,
+                        "Local Dirtied Blocks": 0,
+                        "Local Written Blocks": 0,
+                        "Temp Read Blocks": 0,
+                        "Temp Written Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Nested Loop",
+                            "Parent Relationship": "Outer",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Join Type": "Left",
+                            "Startup Cost": 4.57,
+                            "Total Cost": 32.42,
+                            "Plan Rows": 1,
+                            "Plan Width": 128,
+                            "Actual Startup Time": 0.256,
+                            "Actual Total Time": 32.159,
+                            "Actual Rows": 4,
+                            "Actual Loops": 1,
+                            "Inner Unique": false,
+                            "Join Filter": "((app_search_index.object_type = 'project_task_comment'::text) AND (project_tasks.tenant = app_search_index.tenant) AND ((project_tasks.task_id)::text = app_search_index.parent_id))",
+                            "Rows Removed by Join Filter": 9999,
+                            "Shared Hit Blocks": 2732,
+                            "Shared Read Blocks": 0,
+                            "Shared Dirtied Blocks": 0,
+                            "Shared Written Blocks": 0,
+                            "Local Hit Blocks": 0,
+                            "Local Read Blocks": 0,
+                            "Local Dirtied Blocks": 0,
+                            "Local Written Blocks": 0,
+                            "Temp Read Blocks": 0,
+                            "Temp Written Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Index Scan",
+                                "Parent Relationship": "Outer",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Scan Direction": "Forward",
+                                "Index Name": "app_search_index_type",
+                                "Relation Name": "app_search_index",
+                                "Alias": "app_search_index",
+                                "Startup Cost": 0.29,
+                                "Total Cost": 21.22,
+                                "Plan Rows": 1,
+                                "Plan Width": 112,
+                                "Actual Startup Time": 0.018,
+                                "Actual Total Time": 31.014,
+                                "Actual Rows": 4,
+                                "Actual Loops": 1,
+                                "Index Cond": "((tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid) AND (object_type = ANY ('{project,project_phase,project_task,project_task_comment}'::text[])))",
+                                "Rows Removed by Index Recheck": 0,
+                                "Filter": "(((required_permission IS NULL) OR (required_permission = ANY ('{project:read}'::text[]))) AND ((NOT is_private) OR (visible_to_user_ids && '{c5cbc4eb-b548-4be1-9123-555ca210146d}'::uuid[])) AND ((cardinality(visible_to_user_ids) = 0) OR (visible_to_user_ids && '{c5cbc4eb-b548-4be1-9123-555ca210146d}'::uuid[])) AND ((search_vector @@ '''rarezircon'''::tsquery) OR (search_vector @@ '''rarezircon'':*'::tsquery) OR (title ~~* '%rarezircon%'::text) OR (COALESCE(subtitle, ''::text) ~~* '%rarezircon%'::text) OR (title % 'rarezircon'::text) OR (COALESCE(subtitle, ''::text) % 'rarezircon'::text)))",
+                                "Rows Removed by Filter": 9996,
+                                "Shared Hit Blocks": 2504,
+                                "Shared Read Blocks": 0,
+                                "Shared Dirtied Blocks": 0,
+                                "Shared Written Blocks": 0,
+                                "Local Hit Blocks": 0,
+                                "Local Read Blocks": 0,
+                                "Local Dirtied Blocks": 0,
+                                "Local Written Blocks": 0,
+                                "Temp Read Blocks": 0,
+                                "Temp Written Blocks": 0
+                              },
+                              {
+                                "Node Type": "Bitmap Heap Scan",
+                                "Parent Relationship": "Inner",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Relation Name": "project_tasks",
+                                "Alias": "project_tasks",
+                                "Startup Cost": 4.29,
+                                "Total Cost": 11.16,
+                                "Plan Rows": 2,
+                                "Plan Width": 48,
+                                "Actual Startup Time": 0.022,
+                                "Actual Total Time": 0.156,
+                                "Actual Rows": 2500,
+                                "Actual Loops": 4,
+                                "Recheck Cond": "(tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid)",
+                                "Rows Removed by Index Recheck": 0,
+                                "Exact Heap Blocks": 216,
+                                "Lossy Heap Blocks": 0,
+                                "Shared Hit Blocks": 228,
+                                "Shared Read Blocks": 0,
+                                "Shared Dirtied Blocks": 0,
+                                "Shared Written Blocks": 0,
+                                "Local Hit Blocks": 0,
+                                "Local Read Blocks": 0,
+                                "Local Dirtied Blocks": 0,
+                                "Local Written Blocks": 0,
+                                "Temp Read Blocks": 0,
+                                "Temp Written Blocks": 0,
+                                "Plans": [
+                                  {
+                                    "Node Type": "Bitmap Index Scan",
+                                    "Parent Relationship": "Outer",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Index Name": "idx_project_tasks_tenant_service",
+                                    "Startup Cost": 0,
+                                    "Total Cost": 4.29,
+                                    "Plan Rows": 2,
+                                    "Plan Width": 0,
+                                    "Actual Startup Time": 0.019,
+                                    "Actual Total Time": 0.019,
+                                    "Actual Rows": 2500,
+                                    "Actual Loops": 4,
+                                    "Index Cond": "(tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid)",
+                                    "Shared Hit Blocks": 12,
+                                    "Shared Read Blocks": 0,
+                                    "Shared Dirtied Blocks": 0,
+                                    "Shared Written Blocks": 0,
+                                    "Local Hit Blocks": 0,
+                                    "Local Read Blocks": 0,
+                                    "Local Dirtied Blocks": 0,
+                                    "Local Written Blocks": 0,
+                                    "Temp Read Blocks": 0,
+                                    "Temp Written Blocks": 0
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Index Scan",
+                            "Parent Relationship": "Inner",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Scan Direction": "Forward",
+                            "Index Name": "project_phases_pkey",
+                            "Relation Name": "project_phases",
+                            "Alias": "project_phases",
+                            "Startup Cost": 0.27,
+                            "Total Cost": 8.29,
+                            "Plan Rows": 1,
+                            "Plan Width": 48,
+                            "Actual Startup Time": 0,
+                            "Actual Total Time": 0,
+                            "Actual Rows": 0,
+                            "Actual Loops": 4,
+                            "Index Cond": "((tenant = project_tasks.tenant) AND (tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid) AND (phase_id = project_tasks.phase_id))",
+                            "Rows Removed by Index Recheck": 0,
+                            "Shared Hit Blocks": 3,
+                            "Shared Read Blocks": 0,
+                            "Shared Dirtied Blocks": 0,
+                            "Shared Written Blocks": 0,
+                            "Local Hit Blocks": 0,
+                            "Local Read Blocks": 0,
+                            "Local Dirtied Blocks": 0,
+                            "Local Written Blocks": 0,
+                            "Temp Read Blocks": 0,
+                            "Temp Written Blocks": 0
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "Planning": {
+                "Shared Hit Blocks": 3,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0
+              },
+              "Planning Time": 0.241,
+              "Triggers": [],
+              "Execution Time": 32.184
+            }
+          ]
+        }
+      ],
+      "resultCounts": [
+        1,
+        1,
+        1
+      ],
+      "actionMedianMs": 34.39118400000007,
+      "databaseMedianMs": 32.43117899999925,
+      "returnedProjectCount": 1
+    },
+    "noMatch": {
+      "actionMs": [
+        37.14997200000107,
+        36.564963999999236,
+        36.55199899999934
+      ],
+      "databaseMs": [
+        35.91868799999975,
+        36.16802199999984,
+        35.909600999999384
+      ],
+      "databaseStatementMs": {
+        "baselineSearch_0": [
+          35.91868799999975,
+          36.16802199999984,
+          35.909600999999384
+        ]
+      },
+      "plans": [
+        {
+          "statement": "baselineSearch",
+          "queryIndex": 0,
+          "plan": [
+            {
+              "Plan": {
+                "Node Type": "Unique",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 40.76,
+                "Total Cost": 40.77,
+                "Plan Rows": 1,
+                "Plan Width": 32,
+                "Actual Startup Time": 35.621,
+                "Actual Total Time": 35.622,
+                "Actual Rows": 0,
+                "Actual Loops": 1,
+                "Shared Hit Blocks": 2504,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Sort",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 40.76,
+                    "Total Cost": 40.76,
+                    "Plan Rows": 1,
+                    "Plan Width": 32,
+                    "Actual Startup Time": 35.621,
+                    "Actual Total Time": 35.622,
+                    "Actual Rows": 0,
+                    "Actual Loops": 1,
+                    "Sort Key": [
+                      "(CASE WHEN (app_search_index.object_type = 'project'::text) THEN app_search_index.object_id WHEN (app_search_index.object_type = ANY ('{project_phase,project_task}'::text[])) THEN app_search_index.parent_id WHEN (app_search_index.object_type = 'project_task_comment'::text) THEN (project_phases.project_id)::text ELSE NULL::text END)"
+                    ],
+                    "Sort Method": "quicksort",
+                    "Sort Space Used": 25,
+                    "Sort Space Type": "Memory",
+                    "Shared Hit Blocks": 2504,
+                    "Shared Read Blocks": 0,
+                    "Shared Dirtied Blocks": 0,
+                    "Shared Written Blocks": 0,
+                    "Local Hit Blocks": 0,
+                    "Local Read Blocks": 0,
+                    "Local Dirtied Blocks": 0,
+                    "Local Written Blocks": 0,
+                    "Temp Read Blocks": 0,
+                    "Temp Written Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Join Type": "Left",
+                        "Startup Cost": 4.85,
+                        "Total Cost": 40.75,
+                        "Plan Rows": 1,
+                        "Plan Width": 32,
+                        "Actual Startup Time": 35.62,
+                        "Actual Total Time": 35.62,
+                        "Actual Rows": 0,
+                        "Actual Loops": 1,
+                        "Inner Unique": true,
+                        "Filter": "(CASE WHEN (app_search_index.object_type = 'project'::text) THEN app_search_index.object_id WHEN (app_search_index.object_type = ANY ('{project_phase,project_task}'::text[])) THEN app_search_index.parent_id WHEN (app_search_index.object_type = 'project_task_comment'::text) THEN (project_phases.project_id)::text ELSE NULL::text END IS NOT NULL)",
+                        "Rows Removed by Filter": 0,
+                        "Shared Hit Blocks": 2504,
+                        "Shared Read Blocks": 0,
+                        "Shared Dirtied Blocks": 0,
+                        "Shared Written Blocks": 0,
+                        "Local Hit Blocks": 0,
+                        "Local Read Blocks": 0,
+                        "Local Dirtied Blocks": 0,
+                        "Local Written Blocks": 0,
+                        "Temp Read Blocks": 0,
+                        "Temp Written Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Nested Loop",
+                            "Parent Relationship": "Outer",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Join Type": "Left",
+                            "Startup Cost": 4.57,
+                            "Total Cost": 32.42,
+                            "Plan Rows": 1,
+                            "Plan Width": 128,
+                            "Actual Startup Time": 35.62,
+                            "Actual Total Time": 35.62,
+                            "Actual Rows": 0,
+                            "Actual Loops": 1,
+                            "Inner Unique": false,
+                            "Join Filter": "((app_search_index.object_type = 'project_task_comment'::text) AND (project_tasks.tenant = app_search_index.tenant) AND ((project_tasks.task_id)::text = app_search_index.parent_id))",
+                            "Rows Removed by Join Filter": 0,
+                            "Shared Hit Blocks": 2504,
+                            "Shared Read Blocks": 0,
+                            "Shared Dirtied Blocks": 0,
+                            "Shared Written Blocks": 0,
+                            "Local Hit Blocks": 0,
+                            "Local Read Blocks": 0,
+                            "Local Dirtied Blocks": 0,
+                            "Local Written Blocks": 0,
+                            "Temp Read Blocks": 0,
+                            "Temp Written Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Index Scan",
+                                "Parent Relationship": "Outer",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Scan Direction": "Forward",
+                                "Index Name": "app_search_index_type",
+                                "Relation Name": "app_search_index",
+                                "Alias": "app_search_index",
+                                "Startup Cost": 0.29,
+                                "Total Cost": 21.22,
+                                "Plan Rows": 1,
+                                "Plan Width": 112,
+                                "Actual Startup Time": 35.619,
+                                "Actual Total Time": 35.619,
+                                "Actual Rows": 0,
+                                "Actual Loops": 1,
+                                "Index Cond": "((tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid) AND (object_type = ANY ('{project,project_phase,project_task,project_task_comment}'::text[])))",
+                                "Rows Removed by Index Recheck": 0,
+                                "Filter": "(((required_permission IS NULL) OR (required_permission = ANY ('{project:read}'::text[]))) AND ((NOT is_private) OR (visible_to_user_ids && '{c5cbc4eb-b548-4be1-9123-555ca210146d}'::uuid[])) AND ((cardinality(visible_to_user_ids) = 0) OR (visible_to_user_ids && '{c5cbc4eb-b548-4be1-9123-555ca210146d}'::uuid[])) AND ((search_vector @@ '''nevermatchingtoken'''::tsquery) OR (search_vector @@ '''nevermatchingtoken'':*'::tsquery) OR (title ~~* '%nevermatchingtoken%'::text) OR (COALESCE(subtitle, ''::text) ~~* '%nevermatchingtoken%'::text) OR (title % 'nevermatchingtoken'::text) OR (COALESCE(subtitle, ''::text) % 'nevermatchingtoken'::text)))",
+                                "Rows Removed by Filter": 10000,
+                                "Shared Hit Blocks": 2504,
+                                "Shared Read Blocks": 0,
+                                "Shared Dirtied Blocks": 0,
+                                "Shared Written Blocks": 0,
+                                "Local Hit Blocks": 0,
+                                "Local Read Blocks": 0,
+                                "Local Dirtied Blocks": 0,
+                                "Local Written Blocks": 0,
+                                "Temp Read Blocks": 0,
+                                "Temp Written Blocks": 0
+                              },
+                              {
+                                "Node Type": "Bitmap Heap Scan",
+                                "Parent Relationship": "Inner",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Relation Name": "project_tasks",
+                                "Alias": "project_tasks",
+                                "Startup Cost": 4.29,
+                                "Total Cost": 11.16,
+                                "Plan Rows": 2,
+                                "Plan Width": 48,
+                                "Actual Startup Time": 0,
+                                "Actual Total Time": 0,
+                                "Actual Rows": 0,
+                                "Actual Loops": 0,
+                                "Recheck Cond": "(tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid)",
+                                "Rows Removed by Index Recheck": 0,
+                                "Exact Heap Blocks": 0,
+                                "Lossy Heap Blocks": 0,
+                                "Shared Hit Blocks": 0,
+                                "Shared Read Blocks": 0,
+                                "Shared Dirtied Blocks": 0,
+                                "Shared Written Blocks": 0,
+                                "Local Hit Blocks": 0,
+                                "Local Read Blocks": 0,
+                                "Local Dirtied Blocks": 0,
+                                "Local Written Blocks": 0,
+                                "Temp Read Blocks": 0,
+                                "Temp Written Blocks": 0,
+                                "Plans": [
+                                  {
+                                    "Node Type": "Bitmap Index Scan",
+                                    "Parent Relationship": "Outer",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Index Name": "idx_project_tasks_tenant_service",
+                                    "Startup Cost": 0,
+                                    "Total Cost": 4.29,
+                                    "Plan Rows": 2,
+                                    "Plan Width": 0,
+                                    "Actual Startup Time": 0,
+                                    "Actual Total Time": 0,
+                                    "Actual Rows": 0,
+                                    "Actual Loops": 0,
+                                    "Index Cond": "(tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid)",
+                                    "Shared Hit Blocks": 0,
+                                    "Shared Read Blocks": 0,
+                                    "Shared Dirtied Blocks": 0,
+                                    "Shared Written Blocks": 0,
+                                    "Local Hit Blocks": 0,
+                                    "Local Read Blocks": 0,
+                                    "Local Dirtied Blocks": 0,
+                                    "Local Written Blocks": 0,
+                                    "Temp Read Blocks": 0,
+                                    "Temp Written Blocks": 0
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Index Scan",
+                            "Parent Relationship": "Inner",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Scan Direction": "Forward",
+                            "Index Name": "project_phases_pkey",
+                            "Relation Name": "project_phases",
+                            "Alias": "project_phases",
+                            "Startup Cost": 0.27,
+                            "Total Cost": 8.29,
+                            "Plan Rows": 1,
+                            "Plan Width": 48,
+                            "Actual Startup Time": 0,
+                            "Actual Total Time": 0,
+                            "Actual Rows": 0,
+                            "Actual Loops": 0,
+                            "Index Cond": "((tenant = project_tasks.tenant) AND (tenant = '4d419742-f6b9-4358-bd23-b1fd06cc460b'::uuid) AND (phase_id = project_tasks.phase_id))",
+                            "Rows Removed by Index Recheck": 0,
+                            "Shared Hit Blocks": 0,
+                            "Shared Read Blocks": 0,
+                            "Shared Dirtied Blocks": 0,
+                            "Shared Written Blocks": 0,
+                            "Local Hit Blocks": 0,
+                            "Local Read Blocks": 0,
+                            "Local Dirtied Blocks": 0,
+                            "Local Written Blocks": 0,
+                            "Temp Read Blocks": 0,
+                            "Temp Written Blocks": 0
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "Planning": {
+                "Shared Hit Blocks": 3,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0
+              },
+              "Planning Time": 0.236,
+              "Triggers": [],
+              "Execution Time": 35.637
+            }
+          ]
+        }
+      ],
+      "resultCounts": [
+        0,
+        0,
+        0
+      ],
+      "actionMedianMs": 36.564963999999236,
+      "databaseMedianMs": 35.91868799999975,
+      "returnedProjectCount": 0
+    }
+  },
+  "postgres": {
+    "version": "PostgreSQL 15.19 (Debian 15.19-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+    "settings": [
+      {
+        "name": "default_text_search_config",
+        "setting": "pg_catalog.english",
+        "unit": null
+      },
+      {
+        "name": "effective_cache_size",
+        "setting": "524288",
+        "unit": "8kB"
+      },
+      {
+        "name": "random_page_cost",
+        "setting": "4",
+        "unit": null
+      },
+      {
+        "name": "shared_buffers",
+        "setting": "16384",
+        "unit": "8kB"
+      },
+      {
+        "name": "work_mem",
+        "setting": "4096",
+        "unit": "kB"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "app_search_index_pkey",
+        "indexdef": "CREATE UNIQUE INDEX app_search_index_pkey ON public.app_search_index USING btree (tenant, object_type, object_id)"
+      },
+      {
+        "indexname": "app_search_index_recent",
+        "indexdef": "CREATE INDEX app_search_index_recent ON public.app_search_index USING btree (tenant, source_updated_at DESC)"
+      },
+      {
+        "indexname": "app_search_index_subtitle_trgm",
+        "indexdef": "CREATE INDEX app_search_index_subtitle_trgm ON public.app_search_index USING gin (subtitle gin_trgm_ops)"
+      },
+      {
+        "indexname": "app_search_index_title_trgm",
+        "indexdef": "CREATE INDEX app_search_index_title_trgm ON public.app_search_index USING gin (title gin_trgm_ops)"
+      },
+      {
+        "indexname": "app_search_index_type",
+        "indexdef": "CREATE INDEX app_search_index_type ON public.app_search_index USING btree (tenant, object_type)"
+      },
+      {
+        "indexname": "app_search_index_vector_gin",
+        "indexdef": "CREATE INDEX app_search_index_vector_gin ON public.app_search_index USING gin (search_vector)"
+      }
+    ],
+    "indexStats": [
+      {
+        "relname": "app_search_index",
+        "indexrelname": "app_search_index_pkey",
+        "idx_scan": "0",
+        "idx_tup_read": "0",
+        "idx_tup_fetch": "0"
+      },
+      {
+        "relname": "app_search_index",
+        "indexrelname": "app_search_index_recent",
+        "idx_scan": "0",
+        "idx_tup_read": "0",
+        "idx_tup_fetch": "0"
+      },
+      {
+        "relname": "app_search_index",
+        "indexrelname": "app_search_index_subtitle_trgm",
+        "idx_scan": "0",
+        "idx_tup_read": "0",
+        "idx_tup_fetch": "0"
+      },
+      {
+        "relname": "app_search_index",
+        "indexrelname": "app_search_index_title_trgm",
+        "idx_scan": "0",
+        "idx_tup_read": "0",
+        "idx_tup_fetch": "0"
+      },
+      {
+        "relname": "app_search_index",
+        "indexrelname": "app_search_index_type",
+        "idx_scan": "0",
+        "idx_tup_read": "0",
+        "idx_tup_fetch": "0"
+      },
+      {
+        "relname": "app_search_index",
+        "indexrelname": "app_search_index_vector_gin",
+        "idx_scan": "0",
+        "idx_tup_read": "0",
+        "idx_tup_fetch": "0"
+      }
+    ]
+  },
+  "indexRowsByType": [
+    {
+      "object_type": "project",
+      "count": 2500
+    },
+    {
+      "object_type": "project_phase",
+      "count": 2500
+    },
+    {
+      "object_type": "project_task",
+      "count": 2500
+    },
+    {
+      "object_type": "project_task_comment",
+      "count": 2500
+    }
+  ]
+}

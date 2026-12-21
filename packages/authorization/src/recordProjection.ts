@@ -785,6 +785,70 @@ export const ASSET_CUSTODY_EVENT_SOURCE: RedactableRecordSource = {
   },
 };
 
+/**
+ * One chain-of-custody timeline entry (S45). An entry may come from a checkout, an acceptance, a custody
+ * episode/event, a stock movement or a staging line, so each display field depends on every source that can
+ * fill it: redacting any of them hides the field on every entry rather than leaking through another kind.
+ * Free text (`note`, `summary`) is the union of all of them. The asset's own identifier suppresses the row.
+ */
+export const ASSET_CUSTODY_HISTORY_ENTRY_SOURCE: RedactableRecordSource = {
+  policySource: ASSET_RECORD_SOURCE,
+  resource: ['asset_custody_history'],
+  identifier: [
+    ...ids('entry_id', 'asset_custody_history.entry_id'),
+    ...recordFieldAliases(ASSET_RECORD_SOURCE, 'asset_id'),
+  ],
+  fields: {},
+  derived: {
+    actor: [
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'first_name' },
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'last_name' },
+      'acceptance_decisions.signer_name',
+    ],
+    holder: [
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'first_name' },
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'last_name' },
+      'asset_custody.holder_user_id', 'asset_custody_events.to_holder_user_id', 'asset_custody_events.counterparty',
+      'checkouts.holder_id', 'contacts.full_name', 'clients.client_name', 'client_locations.location_name',
+    ],
+    holder_kind: ['checkouts.holder_kind', 'asset_custody.holder_user_id', 'asset_custody_events.to_holder_user_id'],
+    location: [
+      { source: ASSET_CUSTODY_LOCATION_SOURCE, field: 'name' },
+      'asset_custody.location_id', 'asset_custody_events.to_location_id', 'asset_custody_events.from_location_id',
+    ],
+    ticket_number: [
+      { source: ASSET_CUSTODY_TICKET_SOURCE, field: 'ticket_number' },
+      'asset_custody.ticket_id',
+    ],
+    note: [
+      'asset_custody_events.note', 'asset_custody.condition_note', 'asset_custody.close_reason',
+      'checkouts.checkout_note', 'checkouts.checkin_note', 'checkouts.rejection_note',
+      'acceptance_decisions.comment', 'stock_movements.reason', 'project_staging_lines.description',
+    ],
+    // The one-line English text embeds names, locations, tickets and notes, so it hides with any of them.
+    summary: [
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'first_name' },
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'last_name' },
+      { source: ASSET_CUSTODY_LOCATION_SOURCE, field: 'name' },
+      { source: ASSET_CUSTODY_TICKET_SOURCE, field: 'ticket_number' },
+      'asset_custody.holder_user_id', 'asset_custody_events.to_holder_user_id', 'asset_custody_events.counterparty',
+      'checkouts.holder_id', 'contacts.full_name', 'clients.client_name', 'client_locations.location_name',
+      'asset_custody.location_id', 'asset_custody_events.to_location_id', 'asset_custody_events.from_location_id',
+      'asset_custody.ticket_id',
+    ],
+  },
+};
+
+/** Detached custody-history response: the entries keep the asset decision and each field's source. */
+export const ASSET_CUSTODY_HISTORY_RESPONSE_SOURCE: RedactableRecordSource = {
+  policySource: ASSET_RECORD_SOURCE,
+  resource: [],
+  identifier: [],
+  fields: {},
+  derived: {},
+  children: { entries: ASSET_CUSTODY_HISTORY_ENTRY_SOURCE },
+};
+
 /** Detached custody responses preserve the original asset, episode, and event decisions. */
 export const ASSET_CUSTODY_RESPONSE_SOURCE: RedactableRecordSource = {
   policySource: ASSET_RECORD_SOURCE,
@@ -1012,7 +1076,7 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
     fields: {
       user_name: ['user_name', 'user_id', 'users', 'users.first_name', 'users.last_name'],
       service_name: ['service_name', 'service_id', 'service_catalog', 'service_catalog.service_name'],
-      duration_hours: ['duration_hours', 'billable_duration'],
+      duration_hours: ['duration_hours', 'start_time', 'end_time', 'billable_duration'],
       is_billable: ['is_billable', 'billable_duration'],
     },
   },

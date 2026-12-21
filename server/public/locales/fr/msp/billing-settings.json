@@ -6,7 +6,8 @@
     "tax": "Impôt",
     "payments": "Paiements",
     "costRates": "Taux de coût",
-    "priceBooks": "Listes de prix"
+    "priceBooks": "Listes de prix",
+    "pricingPolicies": "Règles de tarification"
   },
   "general": {
     "currency": {
@@ -1217,7 +1218,8 @@
         "assetRoleAccessory": "Accessoire",
         "assetRoleConsumable": "Consommable",
         "assetRoleComponent": "Composant",
-        "assetRoleSerializedHint": "Les sorties depuis les réserves de stock client ne sont prises en charge que pour les produits non sérialisés."
+        "assetRoleSerializedHint": "Les sorties depuis les réserves de stock client ne sont prises en charge que pour les produits non sérialisés.",
+        "requestable": "Demandable via les demandes de service"
       },
       "barcode": {
         "label": "Code-barres (UPC/EAN)"
@@ -1438,6 +1440,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configurez au moins un taux de taxes actif avant de créer les paramètres fiscaux par défaut.",
+      "componentInUse": "Retirez ce composant des taux de taxe composites avant de le supprimer.",
       "componentNotFound": "Composant de taxes introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
       "bracketNotFound": "Tranche d’imposition introuvable. Elle a peut-être été mise à jour ou supprimée. Veuillez actualiser la page et réessayer.",
       "holidayNotFound": "Exonération fiscale introuvable. Elle a peut-être été mise à jour ou supprimée. Veuillez actualiser la page et réessayer.",
@@ -2029,7 +2032,27 @@
         "create": "Créer l’article",
         "match": "Associer l’existant"
       },
-      "resume": "Vérifier et reprendre l’importation enregistrée"
+      "resume": "Vérifier et reprendre l’importation enregistrée",
+      "marketplace": {
+        "destWholesale": "Coût d'achat → Coût daté de l'offre fournisseur",
+        "destMsrp": "Prix public conseillé (MSRP) → Référence uniquement (jamais publié comme prix de vente MSP)",
+        "destSellCurrency": "Prix de vente MSP ({{currency}}) → Liste de prix du catalogue",
+        "destSell": "Prix de vente MSP → Liste de prix du catalogue",
+        "destinationsTitle": "Destinations des colonnes monétaires",
+        "columns": {
+          "product": "Produit",
+          "offer": "Offre fournisseur",
+          "wholesale": "Coût d'achat (Offre)",
+          "msrp": "Prix public conseillé (Référence)",
+          "sell": "Prix de vente MSP (Catalogue)",
+          "authority": "Source d'autorité"
+        },
+        "competingBadge": "Concurrentes : {{sources}}",
+        "chooseAuthority": "Choisir la source faisant foi",
+        "authorityConflictMessage": "Une ou plusieurs lignes partagent une identité d'offre fournisseur avec une observation de coût API ou relevé existante. Choisissez la source qui fait foi avant d'appliquer ; toutes les observations concurrentes restent conservées pour le rapprochement.",
+        "defaultAuthorityLabel": "Appliquer la politique de source d'autorité aux lignes en conflit",
+        "rowsTitle": "Aperçu des coûts d'achat et prix de référence des offres fournisseur ({{count}} lignes)"
+      }
     },
     "reactivate": {
       "confirm": "Créer la liste de prix",
@@ -2090,6 +2113,195 @@
       "discarded": "Brouillon abandonné.",
       "reactivated": "Liste de prix créée.",
       "withdrawn": "Liste de prix retirée."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay n'est pas activé pour ce compte.",
+      "permissionDenied": "Autorisation refusée : algapay:manage_connection est requis.",
+      "invalidInput": "Requête invalide.",
+      "not_found": "Connexion AlgaPay introuvable.",
+      "no_credentials": "La connexion AlgaPay ne dispose d'aucun identifiant. Démarrez ou réautorisez la connexion.",
+      "credentials_rejected": "AlgaPay a rejeté les identifiants enregistrés. Réautorisez la connexion.",
+      "invalid_state": "Cette action n'est pas autorisée dans l'état actuel de la connexion.",
+      "identity_mismatch": "La connexion AlgaPay ne correspond pas à cette installation.",
+      "not_connected": "AlgaPay n'est pas connecté.",
+      "connection_unusable": "La connexion AlgaPay est inutilisable pour cette opération.",
+      "remote_revoke_pending": "La connexion AlgaPay précédente a toujours une déconnexion distante en attente.",
+      "no_default_merchant": "Aucun marchand AlgaPay par défaut actif n'est configuré pour ce compte.",
+      "mapping_not_active": "Cette correspondance marchand n'est pas active.",
+      "transfer_reconciliation_pending": "Un transfert d'installation est en attente de rapprochement.",
+      "immutable_routing": "Les factures déléguées existantes ne peuvent pas être redirigées vers un autre marchand ou une autre connexion.",
+      "missing_grant": "La connexion AlgaPay ne dispose pas de l'autorisation requise.",
+      "capability_disabled": "La fonctionnalité AlgaPay demandée n'est pas activée pour ce marchand.",
+      "stale_writer_generation": "Cette installation a été remplacée par une instance d'écriture autorisée plus récente. Terminez le transfert d'installation et le rapprochement.",
+      "connection_revoked": "Cette connexion AlgaPay a été révoquée.",
+      "notConfigured": "AlgaPay n'est pas configuré pour cette installation.",
+      "remote": "AlgaPay n'a pas pu être joint ou a refusé la demande. Aucune modification n'a été effectuée.",
+      "failed": "L'action AlgaPay a échoué."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "Le cœur Marketplace n'est pas activé pour ce compte.",
+      "permissionDenied": "Autorisation refusée pour la configuration du Marketplace."
+    },
+    "policies": {
+      "title": "Règles de tarification Marketplace",
+      "description": "Règles de tarification réutilisables et horodatées pour majoration, marge brute cible, tarif fixe ou publication au catalogue.",
+      "showArchived": "Afficher les règles archivées",
+      "loading": "Chargement des règles de tarification...",
+      "autoApply": "Appliquer automatiquement",
+      "actions": {
+        "new": "Nouvelle règle de tarification",
+        "newVersion": "Nouvelle version",
+        "archive": "Archiver",
+        "createPolicy": "Créer la règle",
+        "saveVersion": "Ajouter une version"
+      },
+      "errors": {
+        "nameRequired": "Le nom de la règle est obligatoire.",
+        "nonNegativeRate": "Saisissez un taux en pourcentage non négatif.",
+        "marginBelow100": "La marge brute cible doit être strictement inférieure à 100 %.",
+        "fixedAmountRequired": "Saisissez un prix unitaire fixe non négatif."
+      },
+      "toast": {
+        "versionCreated": "Nouvelle version de règle de tarification enregistrée.",
+        "created": "Règle de tarification créée.",
+        "archived": "Règle de tarification archivée."
+      },
+      "columns": {
+        "name": "Règle",
+        "mode": "Mode",
+        "timing": "Moment de révision du tarif",
+        "authority": "Autorité de coût",
+        "version": "Version",
+        "status": "Statut",
+        "actions": "Actions"
+      },
+      "modeSummary": {
+        "markup": "Majoration {{rate}}",
+        "targetMargin": "Marge cible {{rate}}",
+        "fixedRate": "Fixe {{amount}}",
+        "catalogPrice": "Prix catalogue"
+      },
+      "timing": {
+        "renewalOnly": "Au renouvellement uniquement",
+        "nextBoundary": "Prochaine borne de période de service"
+      },
+      "authority": {
+        "inheritOffer": "Selon l'offre"
+      },
+      "dialog": {
+        "versionTitle": "Nouvelle version pour {{name}}",
+        "createTitle": "Créer une règle de tarification"
+      },
+      "fields": {
+        "name": "Nom de la règle",
+        "namePlaceholder": "ex. : Marge cible standard 20 %",
+        "description": "Description",
+        "mode": "Mode de tarification",
+        "currency": "Contrainte de devise",
+        "targetMarginPercent": "Marge brute cible (%) — strictement inférieure à 100 %",
+        "markupPercent": "Pourcentage de majoration (%) — non négatif",
+        "fixedPrice": "Prix de vente unitaire fixe",
+        "repricingTiming": "Calendrier de révision",
+        "costAuthority": "Politique d'autorité de coût",
+        "unit": "Contrainte d'unité (facultatif)",
+        "unitPlaceholder": "ex. : siège",
+        "effectiveStart": "Effectif à partir du",
+        "autoApply": "Autoriser la révision tarifaire automatique sur les bornes éligibles"
+      },
+      "modes": {
+        "markup": "Majoration sur coût (%)",
+        "targetMargin": "Marge brute cible (%)",
+        "fixedRate": "Tarif unitaire fixe",
+        "catalogPrice": "Prix catalogue"
+      },
+      "archive": {
+        "title": "Archiver la règle de tarification",
+        "message": "Archiver « {{name}} » ? Les décisions tarifaires historiques restent conservées."
+      }
+    },
+    "product": {
+      "title": "Offres fournisseurs et tarification Marketplace",
+      "subtitle": "Associez plusieurs SKU et durées distributeurs à ce produit, choisissez l'autorité de coût en cas de conflit et prévisualisez les prix issus de règles.",
+      "loading": "Chargement des offres fournisseurs et règles de tarification...",
+      "actions": {
+        "linkOffer": "Lier une offre fournisseur"
+      },
+      "toast": {
+        "authorityUpdated": "Politique de source d'autorité mise à jour. Toutes les observations de coûts concurrentes restent conservées.",
+        "offerLinked": "Offre fournisseur liée au produit.",
+        "manualCostSaved": "Coût manuel attribué enregistré.",
+        "policyRemoved": "Règle de tarification du produit effacée.",
+        "policyAssigned": "Règle de tarification du produit enregistrée.",
+        "alreadyPublished": "Le prix catalogue était déjà publié (sans effet, idempotent).",
+        "published": "Prix catalogue publié."
+      },
+      "errors": {
+        "invalidCost": "Saisissez un coût unitaire non négatif.",
+        "noteRequired": "Fournissez une note d'attribution expliquant le coût d'achat manuel.",
+        "publishBlocked": "Publication au catalogue bloquée par un conflit de révision."
+      },
+      "offers": {
+        "vendor": "Fournisseur",
+        "offer": "Offre / SKU",
+        "term": "Durée",
+        "effectiveCost": "Coût d'achat effectif",
+        "governing": "Faisant foi : {{source}}",
+        "competingSources": "Concurrentes : {{sources}}",
+        "msrpRef": "Réf. MSRP : {{amount}}",
+        "authorityPolicy": "Source d'autorité",
+        "authorityUnset": "Non définie",
+        "recordManualCost": "Coût manuel",
+        "empty": "Aucune offre fournisseur Marketplace n'est encore liée à ce produit."
+      },
+      "policy": {
+        "title": "Règle de tarification du produit",
+        "selectPolicy": "Règle de tarification",
+        "none": "Aucune (tarification catalogue manuelle)",
+        "costBasisOffer": "Offre de référence coût",
+        "autoSingleOffer": "Auto (lorsqu'une seule offre est liée)",
+        "authorityOverride": "Dérogation d'autorité de coût",
+        "inheritAuthority": "Utiliser le défaut offre / règle",
+        "timingOverride": "Dérogation de calendrier",
+        "inheritTiming": "Utiliser le défaut de la règle",
+        "effectiveDate": "Date d'effet de publication",
+        "saveRule": "Enregistrer la règle produit",
+        "previewPublish": "Prévisualiser le prix catalogue"
+      },
+      "preview": {
+        "title": "Aperçu de la publication catalogue",
+        "proposedPrice": "Prix de vente proposé :",
+        "effectiveDate": "Date d'effet :",
+        "costBasis": "Coût d'achat : {{cost}} ({{source}})",
+        "apply": "Appliquer le prix catalogue"
+      },
+      "linkDialog": {
+        "title": "Lier une offre fournisseur",
+        "save": "Lier l'offre",
+        "existingOffer": "Lier une offre non affectée (facultatif)",
+        "createNew": "Créer une nouvelle offre fournisseur",
+        "vendor": "Fournisseur / distributeur",
+        "noVendor": "Non spécifié",
+        "offerName": "Nom de l'offre",
+        "offerCode": "SKU fournisseur / code offre",
+        "commitmentTerm": "Engagement",
+        "billingTerm": "Périodicité de facturation",
+        "currency": "Devise",
+        "authority": "Politique initiale d'autorité de coût"
+      },
+      "manualCost": {
+        "title": "Enregistrer un coût d'achat manuel — {{offer}}",
+        "save": "Enregistrer le coût manuel",
+        "amount": "Coût d'achat unitaire",
+        "currency": "Devise",
+        "unit": "Unité de mesure",
+        "effectiveDate": "Effectif à partir du",
+        "note": "Note d'attribution (obligatoire)",
+        "notePlaceholder": "ex. : Devis e-mail distributeur réf. #4412"
+      }
     }
   }
 }

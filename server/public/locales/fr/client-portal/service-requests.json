@@ -28,7 +28,15 @@
       "minDate": "Choisissez le {{minDate}} ou après.",
       "maxDate": "Choisissez le {{maxDate}} ou avant.",
       "minSelected": "Choisissez-en au moins {{minSelected}}.",
-      "maxSelected": "Choisissez-en {{maxSelected}} au maximum."
+      "maxSelected": "Choisissez-en {{maxSelected}} au maximum.",
+      "equipment": "Cet article n'est plus disponible à la demande."
+    },
+    "unsupportedField": "Cette question n'est pas disponible.",
+    "equipment": {
+      "none": "Rien n'est disponible à la demande.",
+      "available": "Disponible",
+      "unavailable": "Non disponible",
+      "availableCount": "{{quantity}} disponible(s)"
     }
   },
   "myRequests": {
@@ -70,7 +78,8 @@
       "service_request_submission_execution_failed": "Échec du traitement",
       "service_request_submission_cancelled": "Demande annulée"
     },
-    "unnamedAttachment": "Pièce jointe"
+    "unnamedAttachment": "Pièce jointe",
+    "lookupUnavailable": "(n'est plus disponible)"
   },
   "recent": {
     "title": "Vos demandes récentes",

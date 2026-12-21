@@ -332,7 +332,9 @@
     },
     "audits": "Audits",
     "submitServiceRequest": "Serviceaanvraag indienen",
-    "editDetails": "Details bewerken"
+    "editDetails": "Details bewerken",
+    "serviceSummary": "Serviceoverzicht",
+    "marketplaceAllocations": "Abonnementen & toewijzingen"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +465,8 @@
       "open": "openstaande tickets",
       "overdue": "achterstallig",
       "overdueTag": "achterstallig",
-      "unassigned": "Niet toegewezen"
+      "unassigned": "Niet toegewezen",
+      "summaryLink": "Serviceoverzicht"
     },
     "sla": {
       "atRisk": "SLA loopt risico",
@@ -1684,6 +1687,7 @@
         "status": "Status"
       },
       "empty": "Geen interacties komen overeen met deze filters.",
+      "incompleteEmpty": "Er zijn nog meer interacties om te doorzoeken.",
       "loading": "Interacties laden…",
       "openClient": "Klant {{name}} openen",
       "openContact": "Contact {{name}} openen",
@@ -1777,7 +1781,8 @@
         "agent": "Medewerker",
         "patching": "Patches",
         "coverage": "Dekking",
-        "assignedTo": "Toegewezen aan"
+        "assignedTo": "Toegewezen aan",
+        "heldBy": "In bezit van"
       },
       "details": {
         "local": "Lokaal",
@@ -2118,6 +2123,7 @@
       "otherClient": "Dat facturatieprofiel hoort bij een andere klant.",
       "archived": "Dat facturatieprofiel is gearchiveerd.",
       "selectionNotThisClient": "Een van de geselecteerde facturatieprofielen hoort niet bij deze klant.",
+      "ignoredPaymentTerm": "De onbekende betalingstermijn ‘{{value}}’ is genegeerd.",
       "invalidPaymentTerms": "Kies een van de vermelde betalingstermijnen.",
       "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden."
     },
@@ -2231,5 +2237,76 @@
     "loadError": "Softwareinventaris kon niet worden geladen.",
     "moreAssets": "en {{count}} meer (de eerste {{limit}} op naam)",
     "searchPlaceholder": "Software zoeken..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "De vooraankondiging moet tussen 0 en 30 dagen liggen.",
+    "linkCopied": "Gehoste AlgaPay-instellingslink gekopieerd",
+    "policySaved": "AlgaPay-beleid voor automatische betaling opgeslagen",
+    "revoked": "AlgaPay-toestemming voor automatische betaling ingetrokken",
+    "title": "Opgeslagen AlgaPay-methoden en automatische betaling · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Gehoste instellingslink kopiëren",
+      "revokeConsent": "Toestemming intrekken",
+      "savePolicy": "Beleid opslaan"
+    },
+    "controls": {
+      "cap": "Goedkeuringsmaximum (optioneel)",
+      "noticeDays": "Vooraankondiging (dagen)",
+      "timing": "Moment van afschrijving"
+    },
+    "fields": {
+      "cap": "Goedkeuringsmaximum",
+      "method": "Opgeslagen methode",
+      "nextAttempt": "Volgende poging",
+      "noAttempt": "Geen gepland",
+      "noCap": "Geen maximum",
+      "noMethod": "Geen opgeslagen",
+      "schedule": "Planning en vooraankondiging"
+    },
+    "revokeDialog": {
+      "body": "Het intrekken van de toestemming voor automatische betaling voor {{profile}} stopt toekomstige automatische afschrijvingen onmiddellijk.",
+      "title": "AlgaPay-toestemming voor automatische betaling intrekken"
+    },
+    "setupDialog": {
+      "body": "Deel deze intrekbare gehoste AlgaPay-link zodat uw klant opgeslagen methoden kan beheren en automatische betaling kan machtigen.",
+      "open": "Link openen",
+      "title": "Gehoste AlgaPay-instellingslink"
+    },
+    "status": {
+      "active": "Actief",
+      "none": "Niet aangemeld",
+      "pending": "In afwachting van machtiging",
+      "revoked": "Ingetrokken"
+    },
+    "timing": {
+      "dueDate": "Op vervaldatum",
+      "dueDateSummary": "Op vervaldatum ({{days}} d vooraankondiging)",
+      "finalization": "Bij definitief maken",
+      "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Abonnementen & gedeelde pooltoewijzingen",
+    "description": "Klantspecifieke licentietoewijzingen en directe abonnementen. Niet-toegewezen poolrestanten blijven op poolniveau en worden nooit aan een klant toegekend.",
+    "loading": "Klantabonnementen en toewijzingen laden...",
+    "sharedPoolsHeading": "Gedeelde pooltoewijzingen",
+    "subscriptionsHeading": "Toegewezen abonnementen",
+    "noPoolAllocations": "Er zijn geen gedeelde pooltoewijzingen aan deze klant toegekend.",
+    "noSubscriptions": "Er zijn geen directe leveranciersabonnementen aan deze klant gekoppeld.",
+    "attributed": "Toegekend",
+    "ongoing": "Doorlopend",
+    "columns": {
+      "product": "Product",
+      "pool": "Gedeelde pool",
+      "quantity": "Toegekende hoeveelheid",
+      "window": "Geldigheidsvenster",
+      "source": "Toewijzingsbron",
+      "status": "Status",
+      "subscription": "Abonnement",
+      "provider": "Aanbieder",
+      "term": "Looptijd"
+    },
+    "heldConflictsBadge": "{{count}} geblokkeerd(e) conflict(en) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} toewijzingsconflict(en) met betrekking tot deze klant worden momenteel vastgehouden in afwachting van identiteitsafhandeling en uitgesloten van automatische toewijzing."
   }
 }

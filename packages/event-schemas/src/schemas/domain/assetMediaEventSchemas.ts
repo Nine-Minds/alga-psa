@@ -133,6 +133,7 @@ export const assetCheckedOutEventPayloadSchema = BaseDomainEventPayloadSchema.ex
   note: z.string().optional(),
   transfer: z.boolean().optional(),
   previousCheckoutId: uuidSchema('Previous Checkout ID').optional(),
+  notifyHolder: z.boolean().optional().describe('The dialog asked for a holder receipt email; missing means false'),
 }).describe('Payload for ASSET_CHECKED_OUT');
 
 export type AssetCheckedOutEventPayload = z.infer<typeof assetCheckedOutEventPayloadSchema>;
@@ -157,6 +158,7 @@ export const assetCheckedInEventPayloadSchema = BaseDomainEventPayloadSchema.ext
   previousStatus: z.string().min(1).optional(),
   locationId: clientLocationIdSchema.optional(),
   transfer: z.boolean().optional(),
+  notifyHolder: z.boolean().optional().describe('The dialog asked for a holder receipt email; missing means false'),
 }).describe('Payload for ASSET_CHECKED_IN');
 
 export type AssetCheckedInEventPayload = z.infer<typeof assetCheckedInEventPayloadSchema>;
@@ -199,6 +201,107 @@ export const checkoutDeclinedEventPayloadSchema = BaseDomainEventPayloadSchema.e
 }).describe('Payload for CHECKOUT_DECLINED');
 
 export type CheckoutDeclinedEventPayload = z.infer<typeof checkoutDeclinedEventPayloadSchema>;
+
+export const checkoutRequestedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  quantity: z.number().int().positive().optional(),
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  holderName: z.string().min(1).optional(),
+  expectedCheckinAt: z.string().datetime().optional(),
+  source: checkoutSourceSchema,
+  acceptanceState: checkoutAcceptanceStateSchema,
+  requestedByUserId: userIdSchema.optional(),
+  requestedAt: z.string().datetime(),
+  note: z.string().optional(),
+}).describe('Payload for CHECKOUT_REQUESTED');
+
+export type CheckoutRequestedEventPayload = z.infer<typeof checkoutRequestedEventPayloadSchema>;
+
+export const checkoutApprovedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  quantity: z.number().int().positive().optional(),
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  holderName: z.string().min(1).optional(),
+  expectedCheckinAt: z.string().datetime().optional(),
+  source: checkoutSourceSchema,
+  acceptanceState: checkoutAcceptanceStateSchema,
+  requestedByUserId: userIdSchema.optional(),
+  approvedByUserId: userIdSchema,
+  approvedAt: z.string().datetime(),
+  note: z.string().optional(),
+}).describe('Payload for CHECKOUT_APPROVED');
+
+export type CheckoutApprovedEventPayload = z.infer<typeof checkoutApprovedEventPayloadSchema>;
+
+export const checkoutRejectedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  quantity: z.number().int().positive().optional(),
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  holderName: z.string().min(1).optional(),
+  source: checkoutSourceSchema,
+  requestedByUserId: userIdSchema.optional(),
+  rejectedByUserId: userIdSchema.optional(),
+  rejectedAt: z.string().datetime(),
+  rejectionNote: z.string().optional(),
+}).describe('Payload for CHECKOUT_REJECTED');
+
+export type CheckoutRejectedEventPayload = z.infer<typeof checkoutRejectedEventPayloadSchema>;
+
+export const checkoutCheckinRequestedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  quantity: z.number().int().positive().optional(),
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  holderName: z.string().min(1).optional(),
+  source: checkoutSourceSchema,
+  checkinRequestedByUserId: userIdSchema,
+  checkinRequestedAt: z.string().datetime(),
+}).describe('Payload for CHECKOUT_CHECKIN_REQUESTED');
+
+export type CheckoutCheckinRequestedEventPayload = z.infer<typeof checkoutCheckinRequestedEventPayloadSchema>;
+
+export const ASSET_CHECKIN_DUE_PHASES = ['reminder', 'due', 'overdue'] as const;
+
+/**
+ * Emitted by the `asset.checkin_due` date source (hourly scan, once per phase per expected check-in):
+ * `reminder` on the tenant-local date `reminder_lead_days` before the due date, `due` on the due date (the checkout is
+ * not overdue yet), `overdue` once it is actually overdue and still open (the tenant-local midnight after a date-only
+ * due date, or a timed deadline itself). Only the `overdue` phase feeds the `checkout.overdue` webhook.
+ */
+export const assetCheckinDueEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  holderName: z.string().optional(),
+  expectedCheckinAt: z.string().datetime(),
+  phase: z.enum(ASSET_CHECKIN_DUE_PHASES),
+  daysUntilDue: z.number().int().nonnegative(),
+}).describe('Payload for ASSET_CHECKIN_DUE');
+
+export type AssetCheckinDueEventPayload = z.infer<typeof assetCheckinDueEventPayloadSchema>;
 
 export const fileUploadedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
   fileId: fileIdSchema,

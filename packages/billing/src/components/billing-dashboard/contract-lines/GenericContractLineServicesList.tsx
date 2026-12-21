@@ -2,7 +2,6 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react'; // Added useCallback
-import { Card, Box } from '@radix-ui/themes';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Plus, MoreVertical, Settings } from 'lucide-react';
@@ -68,7 +67,7 @@ interface EnhancedPlanService extends IContractLineService {
   service_type_name?: string; // Changed from service_category
   billing_method?: 'fixed' | 'hourly' | 'usage' | null;
   unit_of_measure?: string;
-  default_rate?: number;
+  default_rate?: number | null;
 }
 
 const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contractLineId, onServicesChanged, disableEditing = false, currencyCode }) => {

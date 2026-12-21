@@ -13,6 +13,7 @@ const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
 const PUBLISHED_WRITERS: Record<string, string> = {
   'packages/clients/src/actions/contact-actions/contactActions.tsx': 'queueContactUpdated',
+  'packages/clients/src/lib/recordsImport/contactRowImporter.ts': 'queueContactUpdated',
   'shared/models/contactCreateCommand.ts': 'queueContactCreated',
   'packages/clients/src/actions/inboundActions.ts': 'queueContactUpdated',
   'packages/clients/src/actions/clientActions.ts': 'trackContactUpdates',
@@ -94,6 +95,8 @@ function insertersOfContacts(): string[] {
  */
 const ACTOR_CREATE_PATHS: Record<string, { call: string; min: number }> = {
   'packages/clients/src/actions/contact-actions/contactActions.tsx': { call: 'createContactAs(trx', min: 3 },
+  // Records import: the actor is the user who started it, loaded again by the worker for every batch.
+  'packages/clients/src/lib/recordsImport/contactRowImporter.ts': { call: 'createContactAs(trx', min: 1 },
   'packages/clients/src/actions/queryActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'packages/integrations/src/actions/clientLookupActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'server/src/lib/api/services/ContactService.ts': { call: 'createContactAs(', min: 1 },

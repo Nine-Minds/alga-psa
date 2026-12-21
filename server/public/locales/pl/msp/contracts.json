@@ -808,7 +808,10 @@
     "invoiceText": {
       "subtitleLabel": "Podtytuł faktury"
     },
-    "frequencyMismatch": "Zapisano jako {{frequency}} — rozlicza w każdym okresie {{cycle}}"
+    "frequencyMismatch": "Zapisano jako {{frequency}} — rozlicza w każdym okresie {{cycle}}",
+    "marketplaceBinding": {
+      "openPanel": "Powiązanie Marketplace, reguły cenowe i podgląd wpływu"
+    }
   },
   "contractLineEdit": {
     "actions": {
@@ -1704,7 +1707,9 @@
       "recurringUnitRateRequired": "Podaj stawkę jednostkową dla każdej usługi cyklicznej.",
       "recurringQuantityWholeNumber": "Ilość cykliczna musi być liczbą całkowitą.",
       "fixedQuantityInvalid": "Ilość musi wynosić zero lub więcej.",
-      "fixedLineNoService": "Linia stała „{{lineName}}\" ma kwotę cykliczną, ale nie ma usługi, na której można ją rozliczyć. Dodaj usługę przed zakończeniem."
+      "fixedLineNoService": "Linia stała „{{lineName}}\" ma kwotę cykliczną, ale nie ma usługi, na której można ją rozliczyć. Dodaj usługę przed zakończeniem.",
+      "productPricingMissing": "Brak ceny katalogowej w walucie {{currency}} oraz nadpisanej ceny jednostkowej dla {{products}}. Wprowadź nadpisaną cenę jednostkową przed kontynuowaniem.",
+      "productPricingUnknown": "Ceny katalogowe w walucie {{currency}} nadal się ładują lub nie udało się ich zweryfikować dla {{products}}. Poczekaj na załadowanie cen lub wprowadź nadpisaną cenę jednostkową przed kontynuowaniem."
     },
     "nav": {
       "back": "Wstecz",
@@ -3324,5 +3329,54 @@
     "clientPeriodWithRate": "Nalicz opłatę za pakiet {{rate}} co {{cycle}} (harmonogram klienta)",
     "clientPeriod": "Fakturuj w każdym okresie {{cycle}} (harmonogram klienta)",
     "bundleRateScope": "Stawki pakietowe nie obejmują usług rozliczanych za jednostkę. Te usługi są naliczane oddzielnie według wybranego harmonogramu."
+  },
+  "marketplaceBinding": {
+    "title": "Powiązanie ilości Marketplace i reguły cenowe",
+    "subtitle": "Ograniczone wyłącznie do tego przypisania kontraktu klienta ({{currency}}). Źródło ilości i zasada cenowa są konfigurowane niezależnie.",
+    "loading": "Ładowanie powiązania Marketplace i ustawień cenowych...",
+    "errors": {
+      "subjectRequired": "Wybierz powiązaną pulę lub subskrypcję dla zakupionego/przypisanego źródła ilości.",
+      "policyRequired": "Wybierz zasadę cenową wielokrotnego użytku dla nadpisania pozycji kontraktu.",
+      "fixedPriceRequired": "Podaj nieujemną stałą cenę jednostkową.",
+      "applyBlocked": "Publikacja ceny kontraktowej została zablokowana przez konflikt weryfikacji."
+    },
+    "toast": {
+      "bindingSaved": "Zapisano powiązanie źródła ilości dla tej pozycji kontraktu klienta.",
+      "pricingSaved": "Zaktualizowano regułę cenową pozycji kontraktu.",
+      "alreadyApplied": "Zmiana ceny kontraktu została już zastosowana (brak zmian).",
+      "applied": "Zaplanowano zmianę ceny kontraktu na kwalifikujący się okres usługi."
+    },
+    "quantitySection": {
+      "title": "1. Powiązanie źródła ilości",
+      "unbound": "Niepowiązane",
+      "authority": "Źródło ilości",
+      "subject": "Powiązana pula / subskrypcja",
+      "offer": "Podstawa kosztowa oferty dostawcy",
+      "measure": "Miara",
+      "unit": "Jednostka miary",
+      "staleHours": "Próg nieaktualności (godziny)",
+      "effectiveStart": "Początek obowiązywania",
+      "effectiveEnd": "Koniec obowiązywania (opcjonalnie)",
+      "save": "Zapisz powiązanie"
+    },
+    "pricingSection": {
+      "title": "2. Kontrola zasad cenowych (niezależnie od ilości)",
+      "mode": "Źródło ceny",
+      "policy": "Zasada cenowa",
+      "timing": "Nadpisanie momentu aktualizacji",
+      "offer": "Podstawa kosztowa oferty dostawcy",
+      "costAuthority": "Nadpisanie źródła kosztu",
+      "fixedRate": "Uzgodniona stała cena jednostkowa",
+      "currency": "Waluta kontraktu",
+      "save": "Zapisz regułę cenową"
+    },
+    "previewSection": {
+      "periodStart": "Początek pierwszego kwalifikującego się okresu",
+      "periodEnd": "Koniec okresu",
+      "runPreview": "Podgląd wpływu na pierwszy kwalifikujący się okres",
+      "quantityHeading": "Uzgodnienie ilości",
+      "pricingHeading": "Wpływ na cenę jednostkową",
+      "apply": "Aktywuj i zastosuj do kwalifikującego okresu"
+    }
   }
 }

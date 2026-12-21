@@ -40,6 +40,7 @@ describe('report catalog product declarations', () => {
     'spend-by-billing-profile': 'billing',
     'deferred-revenue': 'billing',
     'opportunity-pipeline': 'sales',
+    'warranty-aging': 'assets',
   };
 
   it('only offers a report on a product that has the feature it reports on', () => {

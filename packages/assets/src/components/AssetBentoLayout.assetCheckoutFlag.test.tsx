@@ -44,8 +44,14 @@ vi.mock('./checkouts/AssetHolderRow', () => ({
 vi.mock('./checkouts/AssetCheckoutsPanel', () => ({
   AssetCheckoutsPanel: () => <div data-testid="asset-checkouts-panel" />,
 }));
+vi.mock('./licenses/AssetLicenseSeatsCard', () => ({
+  AssetLicenseSeatsCard: () => <div data-testid="asset-license-seats-card" />,
+}));
 vi.mock('./AssetSignedInUserRow', () => ({ AssetSignedInUserRow: () => null }));
 vi.mock('./groups/AssetGroupDrawer', () => ({ AssetGroupDrawer: () => null }));
+vi.mock('./custody/AssetCustodyTimelinePanel', () => ({
+  AssetCustodyTimelinePanel: () => <div data-testid="asset-custody-timeline-panel" />,
+}));
 vi.mock('./AssetTimeline', () => ({ AssetTimeline: () => null }));
 vi.mock('./AssetFormClient', () => ({ default: () => null }));
 vi.mock('./panels/AssetNotesPanel', () => ({ AssetNotesPanel: () => null }));
@@ -131,6 +137,7 @@ describe('AssetBentoLayout asset-checkout feature flag gating (F088 / T039 / F09
     expect(screen.getByTestId('asset-assignee-row')).toBeInTheDocument();
     expect(screen.queryByTestId('asset-holder-row')).not.toBeInTheDocument();
     expect(screen.queryByTestId('asset-checkouts-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('asset-custody-timeline-panel')).not.toBeInTheDocument();
 
     const identityTile = document.getElementById('asset-bento-identity')!;
     expect(within(identityTile).getByText('Location')).toBeInTheDocument();
@@ -156,6 +163,7 @@ describe('AssetBentoLayout asset-checkout feature flag gating (F088 / T039 / F09
 
     expect(screen.getByTestId('asset-holder-row')).toBeInTheDocument();
     expect(screen.getByTestId('asset-checkouts-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('asset-custody-timeline-panel')).toBeInTheDocument();
     expect(screen.queryByTestId('asset-assignee-row')).not.toBeInTheDocument();
 
     const identityTile = document.getElementById('asset-bento-identity')!;
@@ -254,5 +262,13 @@ describe('AssetBentoLayout asset-checkout feature flag gating (F088 / T039 / F09
     cleanup();
     renderLayout({ physical_location: null, location: undefined });
     expect(within(document.getElementById('asset-bento-physical-location')!).getByText('—')).toBeInTheDocument();
+  });
+
+  it('mounts the license seats card independent of the asset-checkout flag (S19 / F049)', () => {
+    mockUseFeatureFlag.mockReturnValue({ enabled: false, loading: false, error: null, resolved: true });
+    renderLayout();
+
+    expect(screen.getByTestId('asset-license-seats-card')).toBeInTheDocument();
+    expect(screen.queryByTestId('asset-checkouts-panel')).not.toBeInTheDocument();
   });
 });

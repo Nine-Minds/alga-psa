@@ -441,8 +441,10 @@
       "CLIENT_NOT_FOUND": "The selected client could not be found. Refresh and try again.",
       "SERVICE_NOT_FOUND": "Service {{serviceId}} could not be found. Refresh and try again.",
       "INVALID_QUANTITY": "Quantity must be greater than zero.",
+      "priceRequired": "This item has no catalog price. Enter a rate before saving.",
       "NO_TAX_RATE": "No active tax rate was found for {{region}} on {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} could not be found for this discount.",
+      "INVALID_PAYMENT_TERM": "This payment term is unavailable. Refresh and choose an active term.",
       "INVOICE_NUMBER_CONFLICT": "This invoice number is already in use.",
       "PERMISSION_DENIED": "You do not have permission to create or update this invoice.",
       "UNEXPECTED": "Something went wrong generating the invoice. Quote reference {{ref}} when contacting support.",
@@ -560,7 +562,8 @@
       "dueDate": "Due Date",
       "status": "Status",
       "actions": "Actions",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finalize",
@@ -632,6 +635,7 @@
       "status": "Status",
       "actions": "Actions",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Auto-pay"
     },
     "actions": {
@@ -896,13 +900,14 @@
       "unfinalize": "Unfinalize",
       "viewSourceQuote": "View Source Quote",
       "applyCredit": "Apply Credit",
-      "driftAccept": "Accept QuickBooks Version",
-      "driftReexport": "Re-export to QuickBooks",
-      "syncNow": "Sync to QuickBooks",
+      "driftAccept": "Accept {{provider}} Version",
+      "driftReexport": "Re-export to {{provider}}",
+      "syncNow": "Sync to {{provider}}",
       "viewInQbo": "View in QuickBooks",
       "voidInvoice": "Void Invoice",
       "delegateTax": "Use accounting system tax",
-      "viewInXero": "View in Xero"
+      "viewInXero": "View in Xero",
+      "driftAcceptTax": "Accept {{provider}} tax"
     },
     "loading": "Loading Preview...",
     "empty": "Select an invoice to preview",
@@ -949,10 +954,13 @@
       "ops": {
         "invoice_finalized": "Finalized",
         "invoice_unfinalized": "Unfinalized",
-        "invoice_deleted": "Deleted"
+        "invoice_deleted": "Deleted",
+        "invoice_tax_refreshed_external": "Tax updated"
       },
       "change": "{{from}} → {{to}}",
-      "none": "none"
+      "none": "none",
+      "taxUpdated": "Tax updated from {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "accounting system"
     },
     "syncFeedback": {
       "synced": "Invoice synced to {{provider}}.",
@@ -969,7 +977,14 @@
       "refusedPaid": "Paid invoices are not synced to {{provider}}.",
       "refusedCancelled": "Voided or cancelled invoices are not synced to {{provider}}.",
       "cycleFailed": "{{provider}} sync failed: {{reason}} The invoice was not sent; it stays queued and is retried on the next sync.",
-      "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync."
+      "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync.",
+      "driftReexportQueued": "Re-export to {{provider}} queued.",
+      "driftAccepted": "{{provider}} version accepted.",
+      "acceptTaxApplied": "{{provider}} tax applied to this invoice.",
+      "acceptTaxRefused": "Tax was not changed. Check the invoice in {{provider}} and try again.",
+      "acceptTaxRefusedPayments": "Tax was not changed: a payment has been recorded on this invoice.",
+      "acceptTaxRefusedCredit": "Tax was not changed: credit has been applied to this invoice.",
+      "acceptTaxRefusedExport": "Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes."
     },
     "paymentLink": {
       "copy": "Copy payment link",
@@ -985,8 +1000,56 @@
         "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",
         "online-payments-off": "Online payments are not enabled for this account, so there is no payment link.",
         "no-public-origin": "No public web address is configured for the client portal, so a payment link cannot be built.",
-        "link-unavailable": "The payment link could not be created right now. Please try again."
-      }
+        "link-unavailable": "The payment link could not be created right now. Please try again.",
+        "algapay-provisioning-pending": "The AlgaPay payment link is still being prepared. Please retry in a moment."
+      },
+      "retry": "Retry"
+    },
+    "algapay": {
+      "title": "AlgaPay Collection",
+      "effectiveBalance": "Effective balance (AlgaPay):",
+      "pendingBalance": "Pending balance (AlgaPSA):",
+      "awaitingConfirmation": "Awaiting confirmation",
+      "activeReservation": "An AlgaPay collection attempt is in progress. Credits, voids, edits, and withdrawals are blocked until the attempt finishes and reconciles. Outside payments can still be recorded and will be flagged for review.",
+      "reconciliationRequired": "Reconciliation required before collection authority can be renewed.",
+      "authorityExpired": "AlgaPay collection authority has expired. New collections and balance amendments are paused; only status checks and in-flight completions are allowed until reconciled and renewed.",
+      "withdrawPending": "Withdrawal from AlgaPay is pending confirmation. Local actions that require completed revocation remain paused until AlgaPay confirms.",
+      "amendPending": "A balance update is queued to sync with AlgaPay. Effective balance reflects what AlgaPay currently holds until sync completes.",
+      "authorityUpdatePending": "Local balance changed while collection authority was expired or unavailable. Withdraw or realign collection before renewing authority.",
+      "refreshStatus": "Refresh Status",
+      "refreshing": "Refreshing...",
+      "statusRefreshed": "AlgaPay status refresh queued.",
+      "markReconciled": "Mark Reconciled",
+      "reconciling": "Saving...",
+      "reconciled": "AlgaPay discrepancy marked reconciled.",
+      "renewAuthority": "Renew Authority",
+      "renewing": "Renewing...",
+      "renewQueued": "AlgaPay collection authority renewal has been queued.",
+      "withdraw": "Withdraw from AlgaPay",
+      "withdrawing": "Withdrawing...",
+      "withdrawQueued": "AlgaPay withdrawal has been queued.",
+      "withdrawDialogTitle": "Withdraw Invoice from AlgaPay",
+      "withdrawDialogBody": "Withdrawing stops AlgaPay collection for this invoice. The invoice remains in AlgaPSA for manual or alternative collection.",
+      "withdrawReasonLabel": "Reason",
+      "withdrawReasonPlaceholder": "e.g. Customer paying by wire transfer",
+      "confirmWithdraw": "Confirm Withdrawal",
+      "reconcileDialogTitle": "Mark AlgaPay Discrepancy Reconciled",
+      "reconcileDialogBody": "Confirm that outside payments and AlgaPay records have been reviewed and reconciled. This clears the renewal hold without issuing automatic refunds or write-offs.",
+      "reconcileNoteLabel": "Resolution note",
+      "reconcileNotePlaceholder": "e.g. Verified check payment against AlgaPay ledger",
+      "confirmReconcile": "Confirm Reconciled",
+      "timelineTitle": "AlgaPay Payment Activity & Timeline",
+      "feesLabel": "AlgaPay fees:",
+      "issueRefund": "Issue Refund",
+      "payoutsLabel": "Linked payouts:",
+      "byActor": "By:",
+      "evidenceDueBy": "Evidence due:",
+      "refundQueued": "AlgaPay refund request submitted."
+    },
+    "acceptTaxDialog": {
+      "title": "Accept {{provider}} tax",
+      "message": "{{provider}} calculated {{tax}} tax for this invoice. The client has already received it, so applying this tax changes the invoice total. The change is recorded in the invoice history.",
+      "confirm": "Apply {{provider}} tax"
     }
   },
   "templateEditor": {
@@ -1245,7 +1308,30 @@
       "scheduleFailed": "Failed to schedule invoice email"
     },
     "invoiceCancelledRefusal": "This invoice has been voided, so it cannot be emailed.",
-    "paidReceiptNotice": "This invoice is paid — the email will be sent as a paid receipt."
+    "paidReceiptNotice": "This invoice is paid — the email will be sent as a paid receipt.",
+    "deliveryMode": {
+      "label": "Delivery Method",
+      "automatic": "Automatic (prefer local sender)",
+      "local": "Local email sender",
+      "delegated": "AlgaPay delegated delivery",
+      "nonpayment": "Local email without payment link"
+    },
+    "resend": {
+      "label": "Send as intentional resend (issues a new delivery)",
+      "hint": "Leave unchecked to safely retry without duplicating an already-sent invoice.",
+      "previousDelivery": "Previous delivery status: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "No configured local email sender is available for this tenant. Configure outbound email settings or choose AlgaPay delegated delivery.",
+      "connectionUnusable": "AlgaPay delegated delivery is unavailable because the AlgaPay connection is not active and ready.",
+      "missingDeliveryGrants": "AlgaPay delegated delivery requires deliveries:write and deliveries:read grants on the AlgaPay connection.",
+      "delegatedDeliveryUnsupported": "AlgaPay delegated delivery is not enabled on this merchant connection.",
+      "delegationNotPublished": "This invoice is still provisioning in AlgaPay. Wait for publication to finish, retry sync, or choose local/nonpayment delivery.",
+      "delegationNotFound": "AlgaPay delegated delivery requires an active AlgaPay delegation for this invoice.",
+      "pdfTransferProhibited": "AlgaPay delegated delivery cannot attach the invoice PDF because PDF sharing consent or the pdf_transfer capability is disabled.",
+      "contactSharingProhibited": "AlgaPay delegated delivery requires recipient contact sharing consent before sending.",
+      "communicationOwnerConflict": "This invoice communication is already owned by another delivery channel and cannot switch owners."
+    }
   },
   "generateTab": {
     "fields": {

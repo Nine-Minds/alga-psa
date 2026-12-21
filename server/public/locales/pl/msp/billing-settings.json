@@ -6,7 +6,8 @@
     "tax": "Podatek",
     "payments": "Płatności",
     "costRates": "Stawki kosztów",
-    "priceBooks": "Cenniki"
+    "priceBooks": "Cenniki",
+    "pricingPolicies": "Zasady cenowe"
   },
   "general": {
     "currency": {
@@ -1219,7 +1220,8 @@
         "assetRoleAccessory": "Akcesorium",
         "assetRoleConsumable": "Materiał eksploatacyjny",
         "assetRoleComponent": "Komponent",
-        "assetRoleSerializedHint": "Wydania produktów z pul zapasów klienta są obsługiwane tylko dla produktów nienumerowanych seryjnie."
+        "assetRoleSerializedHint": "Wydania produktów z pul zapasów klienta są obsługiwane tylko dla produktów nienumerowanych seryjnie.",
+        "requestable": "Można zamówić przez zgłoszenia serwisowe"
       },
       "barcode": {
         "label": "Kod kreskowy (UPC/EAN)"
@@ -1440,6 +1442,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Skonfiguruj co najmniej jedną aktywną stawkę podatku przed utworzeniem domyślnych ustawień podatkowych.",
+      "componentInUse": "Przed usunięciem tego składnika usuń go ze złożonych stawek podatkowych.",
       "componentNotFound": "Nie znaleziono składnika podatku. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
       "bracketNotFound": "Nie znaleziono progu podatkowego. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
       "holidayNotFound": "Nie znaleziono wakacji podatkowych. Mogły zostać zaktualizowane lub usunięte. Odśwież stronę i spróbuj ponownie.",
@@ -2031,7 +2034,27 @@
         "create": "Utwórz pozycję",
         "match": "Dopasuj istniejącą"
       },
-      "resume": "Przejrzyj i wznów zapisany import"
+      "resume": "Przejrzyj i wznów zapisany import",
+      "marketplace": {
+        "destWholesale": "Koszt hurtowy → Koszt datowany oferty dostawcy",
+        "destMsrp": "Sugerowana cena detaliczna (MSRP) → Tylko informacyjnie (nigdy niepublikowana jako cena sprzedaży MSP)",
+        "destSellCurrency": "Cena sprzedaży MSP ({{currency}}) → Cennik katalogowy",
+        "destSell": "Cena sprzedaży MSP → Cennik katalogowy",
+        "destinationsTitle": "Miejsca docelowe kolumn walutowych",
+        "columns": {
+          "product": "Produkt",
+          "offer": "Oferta dostawcy",
+          "wholesale": "Koszt hurtowy (Oferta)",
+          "msrp": "Sugerowana cena detaliczna (Tylko ref.)",
+          "sell": "Cena sprzedaży MSP (Katalog)",
+          "authority": "Źródło nadrzędne"
+        },
+        "competingBadge": "Konkurujące: {{sources}}",
+        "chooseAuthority": "Wybierz źródło nadrzędne",
+        "authorityConflictMessage": "Co najmniej jeden wiersz ma tę samą tożsamość oferty dostawcy co istniejąca obserwacja kosztu z API lub wyciągu. Wybierz źródło nadrzędne przed zastosowaniem; wszystkie konkurujące obserwacje pozostają zachowane do uzgodnienia.",
+        "defaultAuthorityLabel": "Zastosuj zasadę źródła nadrzędnego do wierszy w konflikcie",
+        "rowsTitle": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wierszy)"
+      }
     },
     "reactivate": {
       "confirm": "Utwórz cennik",
@@ -2092,6 +2115,195 @@
       "discarded": "Wersja robocza odrzucona.",
       "reactivated": "Cennik utworzony.",
       "withdrawn": "Cennik wycofany."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "Usługa AlgaPay nie jest włączona dla tego konta.",
+      "permissionDenied": "Brak uprawnień: wymagane jest uprawnienie algapay:manage_connection.",
+      "invalidInput": "Nieprawidłowe żądanie.",
+      "not_found": "Nie znaleziono połączenia AlgaPay.",
+      "no_credentials": "Połączenie AlgaPay nie zawiera danych uwierzytelniających. Uruchom lub ponownie autoryzuj połączenie.",
+      "credentials_rejected": "Usługa AlgaPay odrzuciła zapisane dane uwierzytelniające. Ponownie autoryzuj połączenie.",
+      "invalid_state": "Ta czynność jest niedozwolona w bieżącym stanie połączenia.",
+      "identity_mismatch": "Połączenie AlgaPay nie odpowiada tej instalacji.",
+      "not_connected": "Usługa AlgaPay nie jest połączona.",
+      "connection_unusable": "Połączenie AlgaPay nie nadaje się do wykonania tej operacji.",
+      "remote_revoke_pending": "Poprzednie połączenie AlgaPay wciąż oczekuje na zdalne rozłączenie.",
+      "no_default_merchant": "Dla tego konta nie skonfigurowano aktywnego domyślnego sprzedawcy AlgaPay.",
+      "mapping_not_active": "To mapowanie sprzedawcy nie jest aktywne.",
+      "transfer_reconciliation_pending": "Transfer instalacji oczekuje na uzgodnienie.",
+      "immutable_routing": "Istniejących delegowanych faktur nie można przekierować do innego sprzedawcy ani połączenia.",
+      "missing_grant": "Połączenie AlgaPay nie posiada wymaganego zakresu uprawnień.",
+      "capability_disabled": "Żądana funkcja AlgaPay nie jest włączona dla tego sprzedawcy.",
+      "stale_writer_generation": "Ta instalacja została zastąpiona nowszym autoryzowanym nadawcą zapisów. Zakończ transfer instalacji i uzgodnienie.",
+      "connection_revoked": "To połączenie AlgaPay zostało unieważnione.",
+      "notConfigured": "Usługa AlgaPay nie jest skonfigurowana dla tej instalacji.",
+      "remote": "Nie udało się połączyć z AlgaPay lub żądanie zostało odrzucone. Nie wprowadzono żadnych zmian.",
+      "failed": "Nie udało się wykonać czynności AlgaPay."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "Rdzeń Marketplace nie jest włączony dla tego konta.",
+      "permissionDenied": "Brak uprawnień do konfiguracji marketplace."
+    },
+    "policies": {
+      "title": "Zasady cenowe Marketplace",
+      "description": "Wielokrotnego użytku reguły cenowe z historią wersji dla narzutu, docelowej marży brutto, stałej stawki lub publikacji w katalogu.",
+      "showArchived": "Pokaż zarchiwizowane zasady",
+      "loading": "Ładowanie zasad cenowych...",
+      "autoApply": "Zastosuj automatycznie",
+      "actions": {
+        "new": "Nowa zasada cenowa",
+        "newVersion": "Nowa wersja",
+        "archive": "Archiwizuj",
+        "createPolicy": "Utwórz zasadę",
+        "saveVersion": "Dodaj wersję"
+      },
+      "errors": {
+        "nameRequired": "Nazwa zasady jest wymagana.",
+        "nonNegativeRate": "Podaj nieujemną wartość procentową.",
+        "marginBelow100": "Docelowa marża brutto musi być mniejsza niż 100%.",
+        "fixedAmountRequired": "Podaj nieujemną stałą cenę jednostkową."
+      },
+      "toast": {
+        "versionCreated": "Zapisano nową wersję zasady cenowej.",
+        "created": "Utworzono zasadę cenową.",
+        "archived": "Zarchiwizowano zasadę cenową."
+      },
+      "columns": {
+        "name": "Zasada",
+        "mode": "Reguła",
+        "timing": "Moment aktualizacji ceny",
+        "authority": "Źródło kosztu",
+        "version": "Wersja",
+        "status": "Status",
+        "actions": "Działania"
+      },
+      "modeSummary": {
+        "markup": "Narzut {{rate}}",
+        "targetMargin": "Marża docelowa {{rate}}",
+        "fixedRate": "Stała {{amount}}",
+        "catalogPrice": "Cena katalogowa"
+      },
+      "timing": {
+        "renewalOnly": "Tylko przy odnowieniu",
+        "nextBoundary": "Następna granica okresu usługi"
+      },
+      "authority": {
+        "inheritOffer": "Z oferty"
+      },
+      "dialog": {
+        "versionTitle": "Nowa wersja dla {{name}}",
+        "createTitle": "Utwórz zasadę cenową"
+      },
+      "fields": {
+        "name": "Nazwa zasady",
+        "namePlaceholder": "np. Standardowa marża docelowa 20%",
+        "description": "Opis",
+        "mode": "Tryb wyceny",
+        "currency": "Ograniczenie waluty",
+        "targetMarginPercent": "Docelowa marża brutto (%) — poniżej 100%",
+        "markupPercent": "Procent narzutu (%) — nieujemny",
+        "fixedPrice": "Stała cena jednostkowa sprzedaży",
+        "repricingTiming": "Moment aktualizacji cen",
+        "costAuthority": "Zasada źródła kosztu",
+        "unit": "Ograniczenie jednostki (opcjonalnie)",
+        "unitPlaceholder": "np. stanowisko",
+        "effectiveStart": "Obowiązuje od",
+        "autoApply": "Zezwól na autoryzowaną automatyczną aktualizację cen na kwalifikujących granicach"
+      },
+      "modes": {
+        "markup": "Narzut na koszt (%)",
+        "targetMargin": "Docelowa marża brutto (%)",
+        "fixedRate": "Stała stawka jednostkowa",
+        "catalogPrice": "Cena katalogowa"
+      },
+      "archive": {
+        "title": "Archiwizuj zasadę cenową",
+        "message": "Zarchiwizować „{{name}}”? Istniejące historyczne decyzje cenowe zostaną zachowane."
+      }
+    },
+    "product": {
+      "title": "Oferty dostawców i ceny Marketplace",
+      "subtitle": "Przypisz wiele SKU i warunków dystrybutorów do tego produktu, wybierz źródło kosztu przy rozbieżnościach i sprawdź podgląd cen sprzedaży.",
+      "loading": "Ładowanie ofert dostawców i reguł cenowych...",
+      "actions": {
+        "linkOffer": "Powiąż ofertę dostawcy"
+      },
+      "toast": {
+        "authorityUpdated": "Zaktualizowano zasadę źródła nadrzędnego. Wszystkie konkurujące obserwacje kosztów pozostają zachowane.",
+        "offerLinked": "Oferta dostawcy powiązana z produktem.",
+        "manualCostSaved": "Zapisano przypisany koszt ręczny.",
+        "policyRemoved": "Wyczyszczono zasadę cenową produktu.",
+        "policyAssigned": "Zapisano zasadę cenową produktu.",
+        "alreadyPublished": "Cena katalogowa była już opublikowana (brak zmian).",
+        "published": "Opublikowano cenę katalogową."
+      },
+      "errors": {
+        "invalidCost": "Podaj nieujemny koszt jednostkowy.",
+        "noteRequired": "Podaj notatkę wyjaśniającą ręcznie wprowadzony koszt hurtowy.",
+        "publishBlocked": "Publikacja w katalogu zablokowana przez konflikt weryfikacji."
+      },
+      "offers": {
+        "vendor": "Dostawca",
+        "offer": "Oferta / SKU",
+        "term": "Okres",
+        "effectiveCost": "Efektywny koszt hurtowy",
+        "governing": "Nadrzędne: {{source}}",
+        "competingSources": "Konkurujące: {{sources}}",
+        "msrpRef": "Ref. MSRP: {{amount}}",
+        "authorityPolicy": "Źródło nadrzędne",
+        "authorityUnset": "Nie ustawiono",
+        "recordManualCost": "Koszt ręczny",
+        "empty": "Do tego produktu nie powiązano jeszcze żadnych ofert dostawców Marketplace."
+      },
+      "policy": {
+        "title": "Zasada cenowa produktu",
+        "selectPolicy": "Zasada cenowa",
+        "none": "Brak (ręczna wycena katalogowa)",
+        "costBasisOffer": "Oferta bazowa kosztu",
+        "autoSingleOffer": "Auto (gdy powiązana jest jedna oferta)",
+        "authorityOverride": "Nadpisanie źródła kosztu",
+        "inheritAuthority": "Użyj domyślnego dla oferty / zasady",
+        "timingOverride": "Nadpisanie momentu aktualizacji",
+        "inheritTiming": "Użyj domyślnego dla zasady",
+        "effectiveDate": "Data wejścia w życie publikacji",
+        "saveRule": "Zapisz regułę produktu",
+        "previewPublish": "Podgląd ceny katalogowej"
+      },
+      "preview": {
+        "title": "Podgląd publikacji katalogowej",
+        "proposedPrice": "Proponowana cena sprzedaży:",
+        "effectiveDate": "Data obowiązywania:",
+        "costBasis": "Koszt hurtowy: {{cost}} ({{source}})",
+        "apply": "Zastosuj cenę katalogową"
+      },
+      "linkDialog": {
+        "title": "Powiąż ofertę dostawcy",
+        "save": "Powiąż ofertę",
+        "existingOffer": "Powiąż nieprzypisaną ofertę dostawcy (opcjonalnie)",
+        "createNew": "Utwórz nową ofertę dostawcy",
+        "vendor": "Dostawca / dystrybutor",
+        "noVendor": "Nieokreślony",
+        "offerName": "Nazwa oferty",
+        "offerCode": "SKU dostawcy / kod oferty",
+        "commitmentTerm": "Zobowiązanie",
+        "billingTerm": "Okres rozliczeniowy",
+        "currency": "Waluta",
+        "authority": "Początkowa zasada źródła kosztu"
+      },
+      "manualCost": {
+        "title": "Zapisz ręczny koszt hurtowy — {{offer}}",
+        "save": "Zapisz koszt ręczny",
+        "amount": "Jednostkowy koszt hurtowy",
+        "currency": "Waluta",
+        "unit": "Jednostka miary",
+        "effectiveDate": "Obowiązuje od",
+        "note": "Notatka przypisania (wymagana)",
+        "notePlaceholder": "np. Wycena e-mailowa dystrybutora nr #4412"
+      }
     }
   }
 }

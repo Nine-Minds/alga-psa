@@ -481,6 +481,9 @@ vi.mock('../../../../../packages/billing/src/actions/taxSourceActions', () => ({
   getInitialInvoiceTaxSource: vi.fn(async () => 'internal'),
   shouldUseTaxDelegation: vi.fn(async () => false),
 }));
+vi.mock('../../../../../packages/billing/src/lib/billing/resolveEffectiveTaxSource', () => ({
+  resolveEffectiveTaxSourceForClientInternal: vi.fn(async () => ({ taxSource: 'internal', isOverride: false })),
+}));
 
 const {
   previewInvoice,

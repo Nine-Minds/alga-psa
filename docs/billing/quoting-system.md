@@ -436,6 +436,43 @@ After a client accepts via email link, the quote detail page and activity log sh
 
 ---
 
+## Importing Externally Ordered Quotes
+
+A client may already have ordered from a quote built in an outside quoting tool. Instead of re-keying that quote, sending it and waiting for an acceptance the client has already given, an integration can import it with `POST /api/v1/quotes/import-ordered` (or the `orderedQuoteImport` service in `packages/billing/src/services/orderedQuoteImport`). The import creates the quote **already accepted**, in one transaction, and can create the follow-on records in the same call.
+
+### What the import records
+
+- The quote is created and moved straight from `draft` to `accepted`. The decision is recorded with method `external`, the `accepted_at` time supplied by the source (it may not be in the future), and the person who accepted (`accepted_by.name` and/or `accepted_by.email`) as the signer. The importing user is recorded as the actor, never as the signer.
+- The quote keeps its origin: `source.system` (a lowercase key such as `salesbuildr`), `source.external_quote_id`, and optionally `source.external_number` and `source.url`. The quote detail and quote form show **"Ordered in {source}, #{number}"** with a link back to the source, whatever the quote's later status. The decision and the activity log read "Ordered by … in an external quoting tool"; the signed document labels the method **External order** and does not name the tool.
+- Each line references either a catalog `service_id` or a `product` descriptor (name, SKU, MPN, vendor, manufacturer, cost, serialized). Amounts are integers in minor units. Lines may carry a percentage or fixed discount and, for recurring lines, a `billing_frequency`.
+
+### Follow-on options
+
+| Option | Values | Effect |
+|--------|--------|--------|
+| `one_time_products` | `sales_order`, `ticket_materials`, `project_materials`, `none` (default) | Puts one-time product lines on a draft sales order, or adds them as materials on the ticket (`ticket_id`) or project (`project_id`) that delivers them |
+| `recurring_lines` | `draft_contract`, `none` (default) | Creates a draft contract for the recurring lines |
+| `create_missing_products` | boolean | Adds product descriptors that do not match the catalog as new products (needs `product_service_type_id`). Created products carry **no catalog price**; the response lists them with `needs: "catalog_price"` and the price quoted to this client for reference |
+| `win_opportunity` | boolean | Marks the linked `opportunity_id` as won, using the same close gates as a manual win |
+
+Each step reports its own outcome (`done`, `not_requested`, `nothing_to_do` or `not_done`, with a machine-readable code), and lines a step could not convert are listed under `not_converted`.
+
+### Repeat imports
+
+The import is keyed on `source.system` + `source.external_quote_id`. Sending the same quote again returns `outcome: "already_imported"` (HTTP `200` instead of `201`) and creates nothing new. The response flags `content_differs` when the quote sent now differs from the one imported and `options_differ` when different options were sent — the options of the first import are the ones that count. If `complete` is `false`, a step failed unexpectedly; sending the same quote again runs only the missing steps.
+
+### Permissions
+
+The import needs `billing:create` and `billing:update`, plus a permission for each record its options touch: `service:create` to create missing products (and `inventory:create` for serialized ones), `ticket:update` or `project:update` with record-level access to the target ticket or project, and `opportunities:update` when an opportunity is linked. All checks run before the first write. A ticket or project the caller cannot update is reported as not found. Client-portal users cannot import quotes.
+
+### Unpriced catalog items
+
+Because imported products may have no catalog price, a missing price is treated as "no price", never as `0`, across billing: manual invoice lines, usage presets, the contract line preset picker, product edit and quick add, and the RMA unreturned-unit charge. A manual invoice line and an RMA charge refuse an unpriced item until a price is entered.
+
+Service: `packages/billing/src/services/orderedQuoteImport/orderedQuoteImportService.ts`
+
+---
+
 ## Conversion Workflows
 
 An accepted quote's items convert along three routes, by item kind:
@@ -447,6 +484,13 @@ An accepted quote's items convert along three routes, by item kind:
   conversion — sales order and direct invoicing are mutually exclusive fates
   for the same product line, so nothing double-bills.
 - **Remaining one-time items** → invoice charges.
+
+Quote lines that were already delivered as **ticket or project materials**
+(for example by an [externally ordered quote import](#importing-externally-ordered-quotes)
+with `one_time_products: ticket_materials` or `project_materials`) bill on that
+ticket or project, so contract, sales-order and invoice conversion all skip
+them, and the conversion preview lists them as excluded. This keeps hardware
+from being billed twice.
 
 The UI exposes this as a single **Convert to…** button on an accepted quote.
 It opens the Conversion Preview dialog, and the dialog's footer offers only the

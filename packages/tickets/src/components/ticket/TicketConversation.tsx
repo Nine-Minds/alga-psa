@@ -9,7 +9,7 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { CommentAudienceSelect, audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, usePreferredComposerAudience, type ComposerAudience } from './CommentAudienceControl';
 import { ArrowUpDown } from 'lucide-react';
-import { IComment, ITicket } from '@alga-psa/types';
+import { IComment, ITicket, TicketCommentTimeEntryInput } from '@alga-psa/types';
 import { IDocument } from '@alga-psa/types';
 import { filterHiddenNoiseComments } from '../../lib/commentNoise';
 import { PartialBlock } from '@blocknote/core';
@@ -43,6 +43,8 @@ export const DEFAULT_BLOCK: PartialBlock[] = [{
 }];
 import { useCannedResponseSnippets } from '../cannedResponses/useCannedResponseSnippets';
 import CommentItem from './CommentItem';
+import { CommentTimeLogControl, useCommentTimeLog } from './CommentTimeLogControl';
+import { useFocusComment, type FocusCommentRequest } from './useFocusComment';
 import type { ITicketExternalLinkView } from '../../actions/externalLinks/externalLinkActions';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import styles from './TicketDetails.module.css';
@@ -101,6 +103,7 @@ interface TicketConversationProps {
     schedule?: { publishAt: string; timeZone: string } | null,
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
+    timeEntry?: TicketCommentTimeEntryInput,
   ) => Promise<boolean>;
   onAddReplyComment?: (
     content: PartialBlock[],
@@ -151,6 +154,13 @@ interface TicketConversationProps {
    * component and deliberately leaves it off.
    */
   allowEmailRecipients?: boolean;
+  /** The viewer may log time with a comment (`time_entry:create` on a screen that shows time). */
+  canLogTimeWithComment?: boolean;
+  /** Minutes this ticket has been on screen, suggested when the author logs time. */
+  getSuggestedMinutes?: () => number;
+  /** Opens a time entry logged with one of the viewer's own comments. */
+  onOpenTimeEntry?: (entryId: string) => void;
+  focusComment?: FocusCommentRequest | null;
 }
 
 const ALL_COMMENTS_TAB_ID = 'all-comments';
@@ -196,6 +206,10 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   reactionRefreshVersion = 0,
   externalLinksByCommentId = {},
   allowEmailRecipients = false,
+  canLogTimeWithComment = false,
+  getSuggestedMinutes,
+  onOpenTimeEntry,
+  focusComment,
 }) => {
   const { t } = useTranslation('features/tickets');
   const dataSource = useTicketDataSource();
@@ -241,12 +255,15 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     [statusAfterPostingOptions, statusAfterPostingId]
   );
   const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
+  const showTimeLog = canLogTimeWithComment && !hideInternalTab && !readOnly && dataSource.capabilities.commentTimeEntry;
+  const timeLog = useCommentTimeLog(showTimeLog);
+  const resetTimeLog = timeLog.reset;
   // A resolution closes the ticket through the native path, so it never offers
-  // `shared_it` — and neither does a comment that carries a status change: a
+  // `shared_it` — and neither does a comment that carries a status change or time: a
   // `shared_it` message is written to the shared thread rather than this
   // ticket's own comment seam, which is the only path the paired status write
   // travels on.
-  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingSelection !== NO_STATUS_CHANGE;
+  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingSelection !== NO_STATUS_CHANGE || timeLog.isActive;
   const offeredAudiences = configuredAudiences == null ? [] : composerNeedsNativeAudience ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
   // The author's choice while it is offered; otherwise (none yet, audiences still loading, or a resolution that
   // narrowed the list) the default among what is offered. The author's choice is kept for when it is offered again.
@@ -317,11 +334,12 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   }, [isClosedStatusValue]);
   const handleScheduleToggleChange = (checked: boolean) => {
     setIsScheduleToggle(checked);
-    // A scheduled comment publishes later, so the status cannot ride with it;
-    // the picker is disabled while scheduling and any pick is dropped here
-    // rather than silently ignored at submit time.
+    // A scheduled comment publishes later, so neither a status nor time can ride
+    // with it; both controls are disabled while scheduling and any pick is
+    // dropped here rather than silently ignored at submit time.
     if (checked) {
       setStatusAfterPostingId(NO_STATUS_CHANGE);
+      resetTimeLog();
     }
   };
   const [contactAvatarUrls, setContactAvatarUrls] = useState<Record<string, string | null>>({});
@@ -366,7 +384,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   // The composer remounts empty after a successful submit (editorKey bump).
   useEffect(() => {
     setComposeHasContent(false);
-  }, [editorKey]);
+    resetTimeLog();
+  }, [editorKey, resetTimeLog]);
 
   const discardComposeEditor = React.useCallback(() => {
     onNewCommentContentChange(DEFAULT_BLOCK);
@@ -429,24 +448,24 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     } else if (!hideInternalTab) {
       setIsInternalToggle(activeTab === INTERNAL_TAB_ID || (activeTab === ALL_COMMENTS_TAB_ID && defaultReplyInternal));
     }
-    applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+    // Resolution marking is MSP-only; the portal's Resolution tab is view-only.
+    if (!hideInternalTab) {
+      applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+    }
     setEditorPlacement(placement);
     setShowEditor(true);
   };
   const handleSubmitComment = async () => {
     if (composeUploadSession.isUploading || isSubmittingFromParent || submitInFlightRef.current) return;
     // Fail closed: a co-managed comment with no audience is never sent.
-    if (audienceMissing) return;
+    if (audienceMissing || timeLog.blocksSubmit) return;
     submitInFlightRef.current = true;
     setIsSubmittingComment(true);
     let success = false;
     try {
       if (hideInternalTab) {
-        // Client Portal: Call with false for isInternal and use isResolutionToggle for isResolution
-        success = await onAddNewComment(false, isResolutionToggle);
-        if (success) {
-          setIsResolutionToggle(false);
-        }
+        // Client Portal: never internal, never a resolution (MSP-only).
+        success = await onAddNewComment(false, false);
       } else {
         // Main App: Use toggle states for isInternal and isResolution. The
         // picker carries any status (open or closed); the server tells them
@@ -454,6 +473,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
         // "a closed one was chosen".
         const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
         const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
+        const audienceAndTime: [audienceId?: ComposerAudience | null, timeEntry?: TicketCommentTimeEntryInput] = timeLog.input
+          ? [useAudienceComposer ? chosenAudience : undefined, timeLog.input]
+          : useAudienceComposer ? [chosenAudience] : [];
         success = await onAddNewComment(
           isInternalToggle,
           isResolutionToggle,
@@ -464,7 +486,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             : null,
           // Never sent with an internal note, even though the draft is kept.
           showEmailRecipients && !isInternalToggle ? emailRecipients.payload : undefined,
-          ...(useAudienceComposer ? [chosenAudience] as const : []),
+          ...audienceAndTime,
         );
         if (success) {
           emailRecipients.reset();
@@ -472,6 +494,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           setComposerAudience(defaultAudience);
           setIsResolutionToggle(false);
           setStatusAfterPostingId(NO_STATUS_CHANGE);
+          resetTimeLog();
           setNotificationSuppression(defaultNotificationSuppression());
           setIsScheduleToggle(false);
           setScheduledPublishAt(undefined);
@@ -503,6 +526,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     enabled: !isSubmitting,
   });
 
+  const conversationRef = useRef<HTMLDivElement>(null);
+  useFocusComment(focusComment, conversationRef, () => onTabChange(ALL_COMMENTS_TAB_ID));
+
   const toggleCommentOrder = () => {
     setReverseOrder((previousValue) => {
       const nextValue = !previousValue;
@@ -514,7 +540,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   const handleAddNewComment = async () => {
     if (composeUploadSession.isUploading) return;
     if (hideInternalTab) {
-      await onAddNewComment(false, isResolutionToggle);
+      await onAddNewComment(false, false);
     } else {
       const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
       await onAddNewComment(
@@ -536,7 +562,10 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       if (!hideInternalTab && !useAudienceComposer) {
         setIsInternalToggle(activeTab === INTERNAL_TAB_ID || (activeTab === ALL_COMMENTS_TAB_ID && defaultReplyInternal));
       }
-      applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+      // Resolution marking is MSP-only; the portal's Resolution tab is view-only.
+      if (!hideInternalTab) {
+        applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+      }
     }
     previousComposerTab.current = activeTab;
   }, [activeTab, showEditor, hideInternalTab, defaultReplyInternal, useAudienceComposer, applyResolutionToggle]);
@@ -548,9 +577,10 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   useEffect(() => {
     if (!showEditor) {
       setStatusAfterPostingId(NO_STATUS_CHANGE);
+      resetTimeLog();
       setNotificationSuppression(defaultNotificationSuppression());
     }
-  }, [showEditor]);
+  }, [showEditor, resetTimeLog]);
 
   // ...and drop a pick the screen has stopped offering (the board moved, or a
   // live-edit conflict / bundle lock closed the picker), so the control shows
@@ -714,6 +744,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           userNames={reactionUserNames}
           canViewCommentMetadataDebug={canViewCommentMetadataDebug}
           externalLinks={externalLinksByCommentId[mergedConversation.comment_id || ''] ?? []}
+          onOpenTimeEntry={readOnly ? undefined : onOpenTimeEntry}
         />
         {replyingToCommentId === mergedConversation.comment_id && mergedConversation.comment_id && (
           <InlineReplyComposer
@@ -933,6 +964,18 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   };
 
 
+  // Closed, it sits beside the status select; open, its fields take a row of their own.
+  const timeLogControl = showTimeLog && ticket.ticket_id ? (
+    <CommentTimeLogControl
+      idPrefix={compId}
+      ticketId={ticket.ticket_id}
+      state={timeLog}
+      disabled={isSubmitting}
+      isScheduled={isScheduleToggle}
+      getSuggestedMinutes={getSuggestedMinutes}
+    />
+  ) : null;
+
   // One composer, rendered into whichever sticky slot was asked for.
   const composerBlock = (
     <div className='flex items-start min-w-0 max-w-full'>
@@ -982,21 +1025,23 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               </Label>
             </div>
           )}
-          <div className="flex items-center space-x-2">
-            <Switch
-              id={`${compId}-resolution-toggle`}
-              checked={isResolutionToggle}
-              onCheckedChange={applyResolutionToggle}
-            />
-            <Label htmlFor={`${id}-resolution-toggle`}>
-              {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
-            </Label>
-          </div>
+          {!hideInternalTab && (
+            <div className="flex items-center space-x-2">
+              <Switch
+                id={`${compId}-resolution-toggle`}
+                checked={isResolutionToggle}
+                onCheckedChange={applyResolutionToggle}
+              />
+              <Label htmlFor={`${compId}-resolution-toggle`}>
+                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
+              </Label>
+            </div>
+          )}
 
           {/* Absent where the comment writer cannot carry a status (co-managed shared conversation). */}
           {!hideInternalTab && !readOnly && dataSource.capabilities.commentStatusChange && (
             <div className="flex flex-wrap items-start gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex max-w-fit flex-[1_1_18rem] items-center gap-2">
                 <Label htmlFor={`${compId}-status-after-posting-select`}>
                   {t('tickets.conversation.statusAfterPosting', 'Status after posting')}
                 </Label>
@@ -1015,6 +1060,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
                   disabled={statusAfterPostingOptions.length === 0 || isScheduleToggle}
                 />
               </div>
+              {!timeLog.isActive && timeLogControl}
               {showStatusAfterPostingSuppression && (
                 <TicketNotificationSuppressionControl
                   idPrefix={`${compId}-status-after-posting-suppression`}
@@ -1025,6 +1071,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               )}
             </div>
           )}
+          {(timeLog.isActive || !dataSource.capabilities.commentStatusChange) && timeLogControl}
         </div>
         {!hideInternalTab && !isInternalToggle && isScheduleToggle && (
           <div className="mb-3 ml-2 flex flex-wrap items-center gap-2">
@@ -1097,6 +1144,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               || composeUploadSession.isUploading
               || !scheduleIsValid
               || audienceMissing
+              || timeLog.blocksSubmit
               || (showEmailRecipients && !isInternalToggle && emailRecipients.hasErrors)
             }
           >
@@ -1116,7 +1164,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   );
 
   return (
-    <div {...withDataAutomationId({ id })} className={`${styles['card']}`}>
+    <div {...withDataAutomationId({ id })} ref={conversationRef} className={`${styles['card']}`}>
       <div className="p-6">
         <div ref={headerAnchorRef} className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold">{t('conversation.comments', 'Comments')}</h2>

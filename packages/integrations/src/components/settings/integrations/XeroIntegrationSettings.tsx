@@ -249,12 +249,16 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
       setClientId('');
       setClientSecret('');
       setEditingCredentials(false);
-      setSuccessMessage(
-        t('integrations.xero.settings.credentialsSaved', {
-          defaultValue: 'Xero credentials saved. You can now start the live Xero OAuth flow.'
-        })
-      );
-      await load();
+      // Reload connection status before announcing readiness so the Connect Xero
+      // action is already enabled when the saved confirmation becomes visible.
+      const reloaded = await load();
+      if (reloaded) {
+        setSuccessMessage(
+          t('integrations.xero.settings.credentialsSaved', {
+            defaultValue: 'Xero credentials saved. You can now start the live Xero OAuth flow.'
+          })
+        );
+      }
     } finally {
       setSaving(false);
     }

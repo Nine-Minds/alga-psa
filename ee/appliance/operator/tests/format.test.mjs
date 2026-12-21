@@ -15,7 +15,7 @@ test('formatStatusSummary tolerates null status', () => {
 test('formatStatusReport tolerates null status', () => {
   const report = formatStatusReport(null);
   assert.equal(report.summary[0], 'Site: unknown');
-  assert.equal(report.host[0], 'Status: unknown');
+  assert.deepEqual(report.paths, ['Config dir: unknown', 'kubeconfig: unknown']);
   assert.equal(report.cluster[1], 'Status: unavailable');
   assert.equal(report.release[0], 'Selected release: unknown');
 });
@@ -26,12 +26,11 @@ test('formatStatusReport includes canonical rollup and tier readiness when avail
     nodeIp: '10.0.0.2',
     connectivityMode: 'kubernetes-available',
     topBlocker: { layer: 'none', reason: 'No blocker detected', nextAction: 'No immediate action required.' },
-    host: { status: 'healthy', details: 'Talos API reachable' },
     cluster: { apiReachable: true, status: 'healthy', nodeReadiness: [] },
     flux: { status: 'healthy', helmStatus: 'healthy', sources: [], kustomizations: [], helmReleases: [] },
     workloads: { status: 'degraded', components: [] },
     release: { selectedReleaseVersion: '1.0.0', appUrl: 'https://psa.example.com', appVersion: '1.0.0', manifestDigest: 'sha256:release' },
-    configPaths: { configDir: '/tmp/site', kubeconfig: '/tmp/kubeconfig', talosconfig: '/tmp/talosconfig' },
+    configPaths: { configDir: '/tmp/site', kubeconfig: '/tmp/kubeconfig' },
     canonical: {
       rollup: { state: 'ready_with_background_issues', message: 'Background services need attention.' },
       tiers: {

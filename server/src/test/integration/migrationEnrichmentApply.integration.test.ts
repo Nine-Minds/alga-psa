@@ -11,6 +11,7 @@ import { buildSamplePackage } from '@alga-psa/migration-sdk';
 import type { AmpPackageRows } from '@alga-psa/migration-spec';
 import { reserveAssetNumber } from '@alga-psa/shared/services/assetNumbering';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { DB_SETUP_HOOK_TIMEOUT_MS } from '../../../test-utils/dbSetupHookTimeout';
 import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { MigrationStager } from '../../lib/migrations/MigrationStager';
 import { MigrationPlanner } from '../../lib/migrations/MigrationPlanner';
@@ -20,7 +21,7 @@ import { ApplierContext } from '../../lib/migrations/appliers/context';
 import { AssetMigrationApplier } from '../../lib/migrations/appliers/entityAppliers';
 import type { MigrationJobConfiguration } from '../../lib/migrations/types';
 
-const HOOK_TIMEOUT = 120_000;
+const HOOK_TIMEOUT = DB_SETUP_HOOK_TIMEOUT_MS;
 const NS = 'snipeit:enrich-test';
 
 type ColumnInfoMap = Record<string, unknown>;
@@ -134,7 +135,10 @@ async function createFixture(label = 'enrich'): Promise<Fixture> {
     ...(hasColumn(userColumns, 'updated_at') ? { updated_at: db.fn.now() } : {}),
   });
 
-  await grantUserPermissions(db, tenantId, ownerUserId, [{ resource: 'contact', action: 'create' }]);
+  await grantUserPermissions(db, tenantId, ownerUserId, [
+    { resource: 'contact', action: 'create' },
+    { resource: 'import_export', action: 'manage' },
+  ]);
 
   await tenantTable(tenantId, 'asset_statuses').insert([
     {

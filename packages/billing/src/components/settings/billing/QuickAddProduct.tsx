@@ -3,6 +3,24 @@
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
+
+const ProductMarketplacePanel = dynamic(
+  () =>
+    import('@product/billing/entry').then(
+      (mod) =>
+        (
+          mod as unknown as {
+            ProductMarketplacePanel: React.ComponentType<{
+              serviceId: string;
+              onCatalogPriceApplied?: () => void;
+            }>;
+          }
+        ).ProductMarketplacePanel
+    ),
+  { ssr: false }
+);
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -55,6 +73,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
@@ -82,6 +101,14 @@ interface QuickAddProductProps {
 
 export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: QuickAddProductProps) {
   const { t } = useTranslation('msp/billing-settings');
+  // S41 / F064: the Requestable toggle only exists with `asset-checkout` on.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
+  const marketplaceSubscriptionsFlagState = useFeatureFlag(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { defaultValue: false });
+  const marketplaceSubscriptionsEnabled =
+    !marketplaceSubscriptionsFlagState.loading &&
+    !marketplaceSubscriptionsFlagState.error &&
+    Boolean(marketplaceSubscriptionsFlagState.enabled);
   const defaultAssetTypeOptions = useBuiltinAssetTypeOptions();
   const { money } = useCurrencyFormat();
   const isEditMode = !!product;
@@ -138,6 +165,8 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
     default_asset_type: string;
     default_asset_ownership: 'client' | 'msp';
     asset_role: ProductAssetRole;
+    /** S41 / F064: offered on service-request Equipment fields (flag `asset-checkout`). */
+    requestable: boolean;
     /** flat spec field map (os_type, model, ...) for the selected default asset type */
     default_asset_metadata: AssetSpecValues;
   };
@@ -151,6 +180,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
     default_asset_type: '',
     default_asset_ownership: 'client',
     asset_role: 'none',
+    requestable: false,
     default_asset_metadata: {},
   });
   const [invSectionOpen, setInvSectionOpen] = useState(false);
@@ -183,12 +213,15 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
   useEffect(() => {
     if (isOpen && product) {
       setFormProduct({ ...product });
-      const prices = product.prices && product.prices.length > 0
-        ? product.prices.map((p) => ({ currency_code: p.currency_code, rate: p.rate }))
-        : [{ currency_code: 'USD', rate: product.default_rate ?? 0 }];
+      const hasPrices = Boolean(product.prices && product.prices.length > 0);
+      // An unpriced product (e.g. created by a quote import) opens with an empty
+      // price, never a prefilled 0 that Save would persist.
+      const unpriced = !hasPrices && product.default_rate == null;
+      const prices = hasPrices
+        ? product.prices!.map((p) => ({ currency_code: p.currency_code, rate: p.rate }))
+        : [{ currency_code: unpriced ? defaultCurrency : 'USD', rate: product.default_rate ?? 0 }];
       setFormPrices(prices);
-      const primaryRate = prices.length > 0 ? prices[0].rate : product.default_rate ?? 0;
-      setPriceInput(minorUnitsToRateText(primaryRate, prices[0]?.currency_code ?? defaultCurrency));
+      setPriceInput(unpriced ? '' : minorUnitsToRateText(prices[0].rate, prices[0].currency_code));
       setCostInput(product.cost != null
         ? minorUnitsToRateText(product.cost, product.cost_currency ?? defaultCurrency)
         : '');
@@ -243,6 +276,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               default_asset_type: s.default_asset_type ?? '',
               default_asset_ownership: s.default_asset_ownership ?? 'client',
               asset_role: s.asset_role ?? 'none',
+              requestable: s.requestable === true,
               default_asset_metadata: normalizeAssetSpecValues(s.default_asset_type ?? '', s.default_asset_metadata),
             });
           } else {
@@ -306,6 +340,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           reorder_point: reorderToNum(inv.reorder_point),
           reorder_quantity: reorderToNum(inv.reorder_quantity),
           asset_role: inv.asset_role,
+          requestable: inv.requestable,
         });
         if (isReturnedActionError(result)) {
           toast.error(getErrorMessage(result));
@@ -574,6 +609,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               reorder_point: reorderToNum(inv.reorder_point),
               reorder_quantity: reorderToNum(inv.reorder_quantity),
               asset_role: inv.asset_role,
+              requestable: inv.requestable,
             });
             if (isReturnedActionError(inventoryResult)) {
               toast.error(`Product created, but ${getErrorMessage(inventoryResult)}`);
@@ -1173,6 +1209,25 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                         )}
                       </div>
 
+                      {assetCheckoutEnabled && inv.asset_role !== 'none' && inv.asset_role !== 'component' && (
+                        <label className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
+                          <input
+                            id="quick-add-product-requestable"
+                            type="checkbox"
+                            checked={inv.requestable}
+                            onChange={(e) => {
+                              setInv((prev) => ({ ...prev, requestable: e.target.checked }));
+                              persistInventoryPatch({ requestable: e.target.checked });
+                            }}
+                          />
+                          <span>
+                            {t('quickAddProduct.fields.inventory.requestable', {
+                              defaultValue: 'Requestable through service requests',
+                            })}
+                          </span>
+                        </label>
+                      )}
+
                       <label className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
                         <input
                           id="quick-add-product-creates-asset"
@@ -1362,6 +1417,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               )}
             </div>
           )}
+
+          {marketplaceSubscriptionsEnabled &&
+            isEditMode &&
+            product?.service_id &&
+            (product.item_kind ?? 'product') === 'product' && (
+              <ProductMarketplacePanel
+                serviceId={product.service_id}
+                onCatalogPriceApplied={onProductAdded}
+              />
+            )}
 
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">

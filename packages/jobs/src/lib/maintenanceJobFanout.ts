@@ -33,6 +33,10 @@ import {
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
   telephonyCallArtifactSweepHandler,
 } from './handlers/telephonyCallArtifactHandler';
+import {
+  recheckDeferredAutoTickets,
+  TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+} from './handlers/telephonyDeferredAutoTicketHandler';
 import { teamsMeetingSweepHandler, TEAMS_MEETING_SWEEP_JOB } from './handlers/teamsMeetingSweepHandler';
 import { reconcileThreecxCallControlHandler, THREECX_CALL_CONTROL_RECONCILE_JOB } from './handlers/threecxCallControlReconcileHandler';
 import { backfillThreecxCdrHandler, THREECX_CDR_BACKFILL_JOB } from './handlers/threecxCdrBackfillHandler';
@@ -137,6 +141,29 @@ const tenantsWithThreecxPhonebookSync: TenantSelector = (db) => db
   .whereRaw("config->'phonebook'->>'enabled' = 'true'")
   .distinct('tenant');
 
+// A call whose automatic ticket waits on a technician's claim; without this
+// narrowing the re-check would wake every tenant every five minutes. The same
+// job is what retires and purges the claims themselves, so a tenant with a
+// claim that needs either is woken too — a claim nobody's call ever matched
+// would otherwise keep the caller's number and ids for ever. The interval
+// mirrors CLAIM_RETENTION_DAYS in @alga-psa/telephony.
+const tenantsWithDeferredAutoTickets: TenantSelector = async (db) => {
+  const deferred = await db
+    .unscoped<{ tenant: string }>('telephony_call_records', 'maintenance fanout narrows the deferred auto-ticket re-check to tenants with a deferred call')
+    .where('auto_ticket_state', 'deferred')
+    .distinct('tenant');
+  try {
+    const claims = await db
+      .unscoped<{ tenant: string }>('telephony_call_ticket_claims', 'the deferred auto-ticket sweep also expires and purges call ticket claims')
+      .whereRaw("(status = 'pending' AND expires_at < now()) OR (status <> 'pending' AND updated_at < now() - interval '7 days')")
+      .distinct('tenant');
+    return [...new Map([...deferred, ...claims].map((row) => [row.tenant, row])).values()];
+  } catch {
+    // A missing table (a deployment mid-migration) must not stop the re-check.
+    return deferred;
+  }
+};
+
 const tenantsWithPendingCallArtifacts: TenantSelector = (db) => db
   .unscoped<{ tenant: string }>('telephony_call_records', 'maintenance fanout narrows the call artifact sweep to tenants with calls awaiting artifacts')
   .where('artifact_status', 'pending')
@@ -162,6 +189,7 @@ const MAINTENANCE_JOBS: Record<string, MaintenanceJobDef> = {
   'renew-teams-meeting-artifact-subscriptions': { scope: 'tenant', run: (tenantId) => renewTeamsMeetingArtifactSubscriptions({ tenantId }), tenants: tenantsWithActiveTeams },
   'renew-telephony-call-subscriptions': { scope: 'tenant', run: (tenantId) => renewTelephonyCallSubscriptions({ tenantId }), tenants: tenantsWithActiveTeamsPhone },
   [TELEPHONY_CALL_ARTIFACT_SWEEP_JOB]: { scope: 'tenant', run: (tenantId) => telephonyCallArtifactSweepHandler({ tenantId }), tenants: tenantsWithPendingCallArtifacts },
+  [TELEPHONY_DEFERRED_AUTO_TICKET_JOB]: { scope: 'tenant', run: (tenantId) => recheckDeferredAutoTickets({ tenantId }), tenants: tenantsWithDeferredAutoTickets },
   [TEAMS_MEETING_SWEEP_JOB]: { scope: 'tenant', run: (tenantId) => teamsMeetingSweepHandler({ tenantId }), tenants: tenantsWithTeamsMaintenance },
   [THREECX_CALL_CONTROL_RECONCILE_JOB]: { scope: 'tenant', run: (tenantId) => reconcileThreecxCallControlHandler({ tenantId }), tenants: tenantsWithActiveThreecx },
   [THREECX_CDR_BACKFILL_JOB]: { scope: 'tenant', run: (tenantId) => backfillThreecxCdrHandler({ tenantId }), tenants: tenantsWithThreecxCdrImport },

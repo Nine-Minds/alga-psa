@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   ticket: {} as Record<string, unknown>,
   commentRow: null as Record<string, unknown> | null,
   users: [] as Array<Record<string, unknown>>,
+  // The ticket's resolution comment, as the close handler reads it from the rows.
+  resolutionRow: null as Record<string, unknown> | null,
   // Tenant notification settings: the subtype ids switched off for the tenant.
   disabledSubtypeIds: [] as number[],
 }));
@@ -40,6 +42,9 @@ function rowsFor(table: string, criteria: Record<string, unknown>): unknown[] {
   }
   if (table === 'comments as cm') {
     return state.commentRow ? [state.commentRow] : [];
+  }
+  if (table === 'comments') {
+    return state.resolutionRow ? [state.resolutionRow] : [];
   }
   if (table === 'users') {
     const userId = criteria.user_id;
@@ -68,6 +73,7 @@ function makeBuilder(table: string) {
     },
     whereIn: () => builder,
     whereNot: () => builder,
+    whereNull: () => builder,
     andWhere: () => builder,
     orderBy: () => builder,
     limit: () => builder,
@@ -86,6 +92,9 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
     unscoped: (table: string) => makeBuilder(table),
     tenantJoin: () => undefined,
   }),
+  // The zone resolver lives inside @alga-psa/db and reads through the package's own tenantDb,
+  // which the override above cannot reach; these doubles have no profile or tenant zone.
+  resolveEffectiveTimeZone: async () => 'UTC',
   getConnection: async () => fakeKnex,
   createTenantKnex: async (tenant?: string) => ({ knex: fakeKnex, tenant }),
 }));
@@ -144,11 +153,14 @@ let handleStatusEmail: (event: any) => Promise<void>;
 let handleStatusAlert: (event: any, opts?: any) => Promise<void>;
 let handleTicketUpdated: (event: any) => Promise<void>;
 let handleTicketCommentAdded: (event: any) => Promise<void>;
+let handleTicketClosed: (event: any) => Promise<void>;
 let handleAccumulatedTicketUpdates: (notification: any) => Promise<void>;
 
 // Portal link building validates the tenant is a UUID.
 const TENANT = '33333333-3333-4333-8333-333333333333';
 const AGENT = 'user-agent';
+/** A comment id travels into a uuid column, so the pairing payload carries real uuids. */
+const RESOLUTION_COMMENT_ID = '44444444-4444-4444-8444-444444444441';
 const WAITING_STATUS = 'Waiting on Customer';
 
 function ticketRow(overrides: Record<string, unknown> = {}) {
@@ -223,7 +235,7 @@ const internalSends = () => state.sends.filter((send) => send.to === 'tech@examp
 describe('a comment paired with a status change sends the customer one email', () => {
   beforeAll(async () => {
     ({
-      ticketEmailSubscriberTestHarness: { handleTicketUpdated, handleTicketCommentAdded, handleAccumulatedTicketUpdates, handleTicketStatusChanged: handleStatusEmail },
+      ticketEmailSubscriberTestHarness: { handleTicketUpdated, handleTicketCommentAdded, handleTicketClosed, handleAccumulatedTicketUpdates, handleTicketStatusChanged: handleStatusEmail },
     } = await import('../../../lib/eventBus/subscribers/ticketEmailSubscriber'));
     ({ internalNotificationSubscriberTestHarness: { handleTicketStatusChanged: handleStatusAlert } } =
       await import('../../../lib/eventBus/subscribers/internalNotificationSubscriber'));
@@ -243,6 +255,7 @@ describe('a comment paired with a status change sends the customer one email', (
       comment_contact_email: null,
     };
     state.users = [{ user_id: AGENT, first_name: 'Jane', last_name: 'Smith', user_type: 'internal', email: 'tech@example.com' }];
+    state.resolutionRow = null;
   });
 
   afterEach(() => {
@@ -510,6 +523,85 @@ describe('a comment paired with a status change sends the customer one email', (
     }
     expect(contactSends()).toEqual([]);
     expect(internalSends()).toHaveLength(1);
+  });
+
+  // The resolution that closes the ticket has its own comment email suppressed, so the close
+  // email is the only message that can carry its files: every copy of it must declare which
+  // comment it quotes, or nobody gets the attachments the resolution was written with.
+  it('carries the suppressed resolution as the quoted comment of every close email', async () => {
+    const resolutionNote = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Replaced the fuser unit.' }] }]);
+    state.commentRow!.comment_metadata = { closes_ticket: true };
+    await handleTicketCommentAdded({
+      id: 'event-resolution-comment',
+      eventType: 'TICKET_COMMENT_ADDED',
+      payload: {
+        tenantId: TENANT, ticketId: 'ticket-1', actorUserId: AGENT,
+        comment: { id: RESOLUTION_COMMENT_ID, content: resolutionNote, author: 'Jane Smith', isInternal: false },
+      },
+    });
+    expect(state.sends).toEqual([]);
+
+    state.resolutionRow = { comment_id: RESOLUTION_COMMENT_ID, is_internal: false, note: resolutionNote, metadata: { closes_ticket: true } };
+    await handleTicketClosed({
+      id: 'event-close',
+      eventType: 'TICKET_CLOSED',
+      // The close names the comment it was saved with; that pairing is what carries the files.
+      payload: {
+        tenantId: TENANT, ticketId: 'ticket-1', userId: AGENT, changes: {},
+        closingCommentIds: [RESOLUTION_COMMENT_ID],
+      },
+    });
+
+    const closeSends = state.sends.filter((send) => send.template.startsWith('ticket-closed'));
+    expect(closeSends.length).toBeGreaterThan(0);
+    expect(closeSends.map((send) => send.to).sort()).toEqual(['requester@example.com', 'tech@example.com']);
+    for (const send of closeSends) {
+      expect(send.quotedComment).toEqual({ ticketId: 'ticket-1', commentId: RESOLUTION_COMMENT_ID, contextTarget: 'ticket.resolution' });
+      expect(send.context.ticket.resolution).toContain('Replaced the fuser unit.');
+    }
+  });
+
+  // A resolution that had its own comment email — nothing marks it as closing the ticket — is
+  // text on the close email and nothing more: its files and copied recipients were mailed then.
+  it('quotes nothing when the resolution was not written to close the ticket', async () => {
+    const resolutionNote = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Replaced the fuser unit.' }] }]);
+    state.resolutionRow = { comment_id: RESOLUTION_COMMENT_ID, is_internal: false, note: resolutionNote, metadata: {} };
+
+    await handleTicketClosed({
+      id: 'event-close-later',
+      eventType: 'TICKET_CLOSED',
+      payload: { tenantId: TENANT, ticketId: 'ticket-1', userId: AGENT, changes: {} },
+    });
+
+    const closeSends = state.sends.filter((send) => send.template.startsWith('ticket-closed'));
+    expect(closeSends.length).toBeGreaterThan(0);
+    for (const send of closeSends) {
+      expect(send.quotedComment).toBeUndefined();
+      expect(send.attachments ?? []).toEqual([]);
+      expect(send.context.ticket.resolution).toContain('Replaced the fuser unit.');
+    }
+  });
+
+  // A resolution written to close the ticket has no other message: its comment email is
+  // suppressed, and a close that names nothing — an abandoned close that left the resolution
+  // behind, a later status change from the portal or the API — is still the message that owes it
+  // its files.
+  it('quotes a resolution written to close the ticket that the close did not name', async () => {
+    const resolutionNote = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Replaced the fuser unit.' }] }]);
+    state.resolutionRow = { comment_id: RESOLUTION_COMMENT_ID, is_internal: false, note: resolutionNote, metadata: { closes_ticket: true } };
+
+    await handleTicketClosed({
+      id: 'event-close-unnamed',
+      eventType: 'TICKET_CLOSED',
+      payload: { tenantId: TENANT, ticketId: 'ticket-1', userId: AGENT, changes: {} },
+    });
+
+    const closeSends = state.sends.filter((send) => send.template.startsWith('ticket-closed'));
+    expect(closeSends.length).toBeGreaterThan(0);
+    for (const send of closeSends) {
+      expect(send.quotedComment).toEqual({ ticketId: 'ticket-1', commentId: RESOLUTION_COMMENT_ID, contextTarget: 'ticket.resolution' });
+      expect(send.context.ticket.resolution).toContain('Replaced the fuser unit.');
+    }
   });
 
   it.each([false, true])('board email and in-app recipients honor internal suppression=%s after schema parsing', async (suppressInternalNotifications) => {

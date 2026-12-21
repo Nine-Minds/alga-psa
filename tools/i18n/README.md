@@ -36,6 +36,17 @@ The top section lists files that render JSX yet never import `useTranslation` or
 
 Know what it cannot see. Copy that reaches the UI from outside the scanned roots — server actions, workflow templates, seeded database rows, the billing document templates — is out of range, and a clean report is not evidence that a file is translated. It flags positions it understands (JSX text, props, object values, ternaries, fallbacks, returns, call arguments), so copy assembled at runtime or held in a shape it does not model passes silently. In the other direction the residual false positives are: brand names and enum-like values (`'Google'`, `'Pro'`, `'MSP'`, keyboard key names, grouping keys compared elsewhere), English kept deliberately as the `defaultValue` source for a key (a `FIELD_METADATA_DEFAULTS`-style map read through `t(key, { defaultValue })`), locally-named translate functions (`tDoc(…)`, `tProfile(…)`, `tTickets(…)` — only a call literally named `t` is suppressed), format tokens (`'MMM d, yyyy'`) and TypeScript generics the JSX tokenizer reads as text (`as Partial<Foo>`). Skim before filing work.
 
+## Page-chrome labels
+
+`check-chrome-labels.cjs` keeps Save, Cancel and Back wording in `common.json`. It counts the matching English values in every other namespace and compares them with `chrome-labels-baseline.json`: a count above the ceiling fails, and so does one below it, until the ceiling is lowered. A namespace that is not listed has a ceiling of zero.
+
+```sh
+node tools/i18n/check-chrome-labels.cjs                   # the CI gate
+node tools/i18n/check-chrome-labels.cjs --write-baseline  # record the current counts
+```
+
+CI runs it in `.github/workflows/ext-v2-guard.yml`, which is a required check, and `npm run test:i18n` runs it locally. `--write-baseline` also raises ceilings, so review the diff. The wording rules are in [Page chrome](../../docs/ui/design_guidelines.md#page-chrome).
+
 ## Customer document labels
 
 The `documents` namespace holds the chrome of the documents clients receive — invoices, quotes, sales order confirmations, packing slips and pick lists. Those strings are template content in `packages/billing`, not UI copy, so the hardcoded-English sweep cannot see them and the audits are the only gate that does. They render in the recipient's locale, and the glossaries carry the document-specific decisions (rate versus unit price, neutral tax wording, fulfillment and pick-list terms). See [`docs/billing/document-template-translation.md`](../../docs/billing/document-template-translation.md) before adding or re-wording one.

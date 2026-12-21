@@ -20,6 +20,8 @@ export interface ManualTaxTreatmentResolutionInput {
   /** Rate id echoed in `manual_line_metadata.tax_rate_id`. */
   metadataTaxRateId?: unknown;
   isTaxable?: boolean | null;
+  /** Persisted per-line intent; `non_taxable` is an explicit exemption. */
+  taxTreatment?: 'taxable' | 'non_taxable' | null;
   taxRegion?: string | null;
   serviceId?: string | null;
   /** The selected service's current default rate, if any. */
@@ -41,7 +43,7 @@ export function resolveInitialManualTaxRateId(
 
   // A row explicitly persisted as non-taxable stays non-taxable regardless of
   // the region fallback stored alongside it.
-  if (input.isTaxable === false) return null;
+  if (input.taxTreatment === 'non_taxable' || input.isTaxable === false) return null;
 
   if (input.taxRegion) {
     const storedRateId = input.taxRateByRegion.get(input.taxRegion);

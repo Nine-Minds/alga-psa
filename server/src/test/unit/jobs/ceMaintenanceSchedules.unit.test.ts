@@ -11,6 +11,10 @@ const slaTimerMock = vi.fn();
 const acquireLockMock = vi.fn();
 const releaseMock = vi.fn();
 
+// This suite checks registration and cadence, not worker startup. The runner
+// imports every handler (including external migration adapters) on main.
+vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn() }));
+
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -79,11 +83,28 @@ beforeAll(() => {
 });
 const cronOf = (jobName: string) => catalog.find((e) => e.jobName === jobName)?.cron;
 
-function firesBetween(cron: string, start: string, end: string, tz = 'UTC'): number {
-  const it = parseExpression(cron, { tz, currentDate: new Date(new Date(start).getTime() - 1), endDate: new Date(end) });
+function firesBetween(
+  cron: string,
+  start: string,
+  end: string,
+  tz = 'UTC',
+  maxCount = Number.POSITIVE_INFINITY,
+): number {
+  const endMs = new Date(end).getTime();
+  const it = parseExpression(cron, {
+    tz,
+    currentDate: new Date(new Date(start).getTime() - 1),
+    endDate: new Date(endMs),
+  });
   let n = 0;
-  for (;;) {
-    try { const d = it.next(); if (d.getTime() >= new Date(end).getTime()) break; n += 1; } catch { break; }
+  while (n < maxCount) {
+    try {
+      const d = it.next();
+      if (d.getTime() >= endMs) break;
+      n += 1;
+    } catch {
+      break;
+    }
   }
   return n;
 }
@@ -92,6 +113,7 @@ describe('CE maintenance schedule catalog', () => {
   it('schedules the sub-daily jobs at their cron cadence', () => {
     expect(cronOf('auto-close-tickets')).toBe('*/15 * * * *');
     expect(cronOf('sla-timer')).toBe('*/5 * * * *');
+    expect(cronOf('report-schedule-dispatch')).toBe('*/5 * * * *');
     expect(cronOf('board-unassigned-escalation-sweep')).toBe('*/5 * * * *');
     expect(cronOf('email-webhook-maintenance')).toBe('0 4 * * *');
   });
@@ -104,9 +126,11 @@ describe('CE maintenance schedule catalog', () => {
   });
 
   it('every entry fires at least once a day', () => {
+    // Only need the first firing in [start, end) — counting all 1,440 firings per */1 job is O(minutes/day) and flakes under CI load.
     for (const { jobName, cron } of catalog) {
-      expect(firesBetween(cron, '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'), jobName).toBeGreaterThanOrEqual(1);
+      expect(firesBetween(cron, '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 'UTC', 1), jobName).toBe(1);
     }
+    expect(firesBetween('0 0 2 1 *', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 'UTC', 1)).toBe(0);
   });
 
   it('shares crons with the EE catalog and lists each name once', () => {
@@ -118,6 +142,8 @@ describe('CE maintenance schedule catalog', () => {
     expect(cronOf('co-managed-sla-observation')).toBe('*/1 * * * *');
     expect(new Set(catalog.map((e) => e.jobName)).size).toBe(catalog.length);
     expect(catalog.map((e) => e.jobName)).not.toContain('renew-microsoft-calendar-webhooks');
+    expect(catalog.map((e) => e.jobName)).not.toContain('marketplace-renewal-window-scan');
+    expect(CE_SHARED_MAINTENANCE_JOBS).not.toContain('marketplace-renewal-window-scan');
   });
 
   it('resolves every entry to a registered fan-out definition', () => {

@@ -13,12 +13,14 @@ import MigrationConfigurePanel from './MigrationConfigurePanel';
 import MigrationPreflightPanel from './MigrationPreflightPanel';
 import MigrationRunPanel from './MigrationRunPanel';
 import MigrationResultsPanel from './MigrationResultsPanel';
+import MigrationPullPanel from './MigrationPullPanel';
 import { translateConversionDiagnostic } from './migrationConversionMessages';
 import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_STEPS,
   migrationStepLabel,
   formatMigrationTimestamp,
+  isMigrationPullStage,
   isMigrationStateTransient,
   migrationDiagnosticMessage,
   migrationDisplayErrorMessage,
@@ -107,6 +109,19 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
     await refresh();
   }, [refresh]);
 
+  // Saving does not change the job's state, so move on to preflight by hand.
+  const handleConfigurationSaved = useCallback(async () => {
+    await refresh();
+    setStepOverride('preflight');
+  }, [refresh]);
+
+  // A failed preflight drops the job back to needs_configuration; stay on the
+  // step so its error stays on screen.
+  const handlePreflightChanged = useCallback(async () => {
+    const next = await refresh();
+    setStepOverride(next?.state === 'needs_configuration' ? 'preflight' : null);
+  }, [refresh]);
+
   if (isLoading) {
     return (
       <Card>
@@ -134,6 +149,8 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
   }
 
   const badge = migrationOutcomeBadge(details.state, details.entityCounts, t);
+  const isPullStage = isMigrationPullStage(details);
+  const showPullRecord = details.sourceOrigin === 'pull' && !isPullStage && Boolean(details.pullProgress);
 
   return (
     <div className="space-y-6">
@@ -154,7 +171,11 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
                 ? t('importExport.migration.detail.source', { defaultValue: 'Source: {{system}}', system: details.sourceSystem })
                 : t('importExport.migration.detail.sourceNotDeclared', { defaultValue: 'Source system not declared' })}
               {details.producer ? ` · ${t('importExport.migration.detail.producer', { defaultValue: 'Producer: {{producer}}', producer: details.producer })}` : ''}
-              {` · ${t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
+              {/* Nothing was uploaded to a job that pulls: it began when the
+                  operator connected to the source. */}
+              {` · ${details.sourceOrigin === 'pull'
+                ? t('importExport.migration.detail.started', { defaultValue: 'Started {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })
+                : t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
             </CardDescription>
           </div>
           <Button id="amp-back-to-jobs-button" variant="outline" onClick={onBack} className="w-full md:w-auto">
@@ -162,7 +183,16 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
           </Button>
         </CardHeader>
         <CardContent className="space-y-6">
-          {details.state === 'rejected' ? (
+          {/*
+            A pull precedes the package the stepper describes: while the job is
+            connecting, waiting for the operator or copying there is nothing to
+            inspect, configure or run. The same section stays visible after a
+            failure, because the cause and Try again are what the operator came
+            for, and it reappears below a converted job as the record of what
+            was copied.
+          */}
+          {isPullStage && <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />}
+          {isPullStage ? null : details.state === 'rejected' ? (
             <RejectionPanel details={details} />
           ) : details.state === 'failed' && details.failureCode ? (
             // A preparation failure is not a run that went wrong: there is no
@@ -186,16 +216,21 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
 
               {activeStep === 'inspect' && <InspectPanel details={details} />}
               {activeStep === 'configure' && (
-                <MigrationConfigurePanel details={details} onSaved={handleStateChanged} />
+                <MigrationConfigurePanel details={details} onSaved={handleConfigurationSaved} />
               )}
               {activeStep === 'preflight' && (
-                <MigrationPreflightPanel details={details} onStateChanged={handleStateChanged} />
+                <MigrationPreflightPanel details={details} onStateChanged={handlePreflightChanged} />
               )}
               {activeStep === 'run' && (
                 <MigrationRunPanel details={details} onStateChanged={handleStateChanged} />
               )}
               {activeStep === 'results' && <MigrationResultsPanel details={details} />}
             </>
+          )}
+          {showPullRecord && (
+            <div className="border-t border-border pt-6">
+              <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />
+            </div>
           )}
         </CardContent>
       </Card>
@@ -261,7 +296,9 @@ const InspectPanel = ({ details }: { details: MigrationJobDetails }): React.JSX.
       <Spinner size="sm" />
       <p className="text-sm text-muted-foreground">
         {converting
-          ? t('importExport.migration.detail.converting', { defaultValue: 'The uploaded files are being converted and validated in the background' })
+          ? details.sourceOrigin === 'pull'
+            ? t('importExport.migration.detail.convertingPulled', { defaultValue: 'The copied records are being converted and validated in the background' })
+            : t('importExport.migration.detail.converting', { defaultValue: 'The uploaded files are being converted and validated in the background' })
           : t('importExport.migration.detail.inspecting', { defaultValue: 'The package is being inspected and staged' })}
         {details.packageId ? ` ${t('importExport.migration.detail.packageSuffix', { defaultValue: '(package {{packageId}})', packageId: details.packageId })}` : ''}
         {t('importExport.migration.detail.inspectingRefresh', { defaultValue: '. This view refreshes automatically.' })}
@@ -347,6 +384,7 @@ const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }):
         </AlertDescription>
       </Alert>
       <DiagnosticsList details={details} />
+      <ConversionNotes details={details} />
       {details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}</h4>
@@ -368,7 +406,8 @@ const RejectionPanel = ({ details }: { details: MigrationJobDetails }): React.JS
       </Alert>
       <DiagnosticsList details={details} />
       <ConversionNotes details={details} />
-      {details.error && (
+      {/* The persisted summary repeats the diagnostics in the validator’s language. */}
+      {details.failureDiagnostics.length === 0 && details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.rejectionDetails', { defaultValue: 'Rejection details' })}</h4>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>

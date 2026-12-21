@@ -416,6 +416,36 @@ async function loadContactsByClientAndEmail(
   return { byClientEmail, existingIds };
 }
 
+/** Existing licenses and stock locations by owner and name, so the planner previews the same matches the appliers make. */
+async function loadOwnedNames(
+  knex: Knex,
+  tenant: string,
+  kind: 'license' | 'stock_location',
+): Promise<{ byOwnerAndName: Map<string, TargetCandidate[]>; existingIds: Set<string> }> {
+  const db = tenantDb(knex, tenant);
+  const rows = kind === 'license'
+    ? await db.table('software_licenses').select<Array<{ id: string; name: string; client_id: string | null }>>(
+        'license_id as id', 'name', 'client_id')
+    : await db.table('stock_locations').select<Array<{ id: string; name: string; client_id: string | null }>>(
+        'location_id as id', 'name', 'client_id');
+  const byOwnerAndName = new Map<string, TargetCandidate[]>();
+  const existingIds = new Set<string>();
+  for (const row of rows) {
+    existingIds.add(row.id);
+    const key = ownedNameKey(kind, row.client_id, row.name);
+    const list = byOwnerAndName.get(key) ?? [];
+    list.push({ entityType: kind, entityId: row.id, displayName: row.name });
+    byOwnerAndName.set(key, list);
+  }
+  return { byOwnerAndName, existingIds };
+}
+
+/** Licenses compare names case-insensitively (as the applier does); stock location names are exact. */
+function ownedNameKey(kind: 'license' | 'stock_location', clientId: string | null, name: string): string {
+  const trimmed = name.trim();
+  return `${clientId ?? ''}\0${kind === 'license' ? trimmed.toLowerCase() : trimmed}`;
+}
+
 async function loadProductsBySku(
   knex: Knex,
   tenant: string
@@ -932,6 +962,8 @@ export async function computeReconciliationPlan(
   const hasContacts = stagedTypes.has('contacts');
   const hasAssets = stagedTypes.has('assets');
   const hasProducts = stagedTypes.has('products');
+  const hasLicenses = stagedTypes.has('licenses');
+  const hasStockLocations = stagedTypes.has('stock_locations');
 
   const [
     clientsIndex,
@@ -940,6 +972,8 @@ export async function computeReconciliationPlan(
     assetIndex,
     assetTagClaims,
     productsIndex,
+    licensesIndex,
+    stockLocationsIndex,
   ] = await Promise.all([
     hasOrganizations || hasContacts
       ? loadClientsByNormalizedName(knex, tenant)
@@ -957,6 +991,12 @@ export async function computeReconciliationPlan(
     hasProducts
       ? loadProductsBySku(knex, tenant)
       : Promise.resolve({ bySku: new Map<string, TargetCandidate[]>(), existingIds: new Set<string>() }),
+    hasLicenses
+      ? loadOwnedNames(knex, tenant, 'license')
+      : Promise.resolve({ byOwnerAndName: new Map<string, TargetCandidate[]>(), existingIds: new Set<string>() }),
+    hasStockLocations
+      ? loadOwnedNames(knex, tenant, 'stock_location')
+      : Promise.resolve({ byOwnerAndName: new Map<string, TargetCandidate[]>(), existingIds: new Set<string>() }),
   ]);
 
   const clientsByName = clientsIndex.byName;
@@ -978,6 +1018,10 @@ export async function computeReconciliationPlan(
         return Boolean(assetIndex?.assetsById.has(targetEntityId));
       case 'products':
         return productsIndex.existingIds.has(targetEntityId);
+      case 'licenses':
+        return licensesIndex.existingIds.has(targetEntityId);
+      case 'stock_locations':
+        return stockLocationsIndex.existingIds.has(targetEntityId);
       default:
         return false;
     }
@@ -1156,21 +1200,51 @@ export async function computeReconciliationPlan(
             );
             const matched = normalizedSku ? productsBySku.get(normalizedSku) ?? [] : [];
             result = resolveUniqueOrConflict('sku', matched) ?? newDecisionBase();
+          } else if (entityType === 'licenses' || entityType === 'stock_locations') {
+            // Same name under the same owner (or both ownerless) is the same row; a new owner has no rows yet.
+            const orgPkgId = asNonEmptyString(payload.organization_package_record_id);
+            const ownerId = orgPkgId ? plannedOrgClientIdByPackageRecordId.get(orgPkgId) ?? null : null;
+            const name = asNonEmptyString(payload.name);
+            if (name && (ownerId || !orgPkgId)) {
+              const index = entityType === 'licenses' ? licensesIndex : stockLocationsIndex;
+              const matched = index.byOwnerAndName.get(
+                ownedNameKey(entityType === 'licenses' ? 'license' : 'stock_location', ownerId, name)
+              ) ?? [];
+              result = resolveUniqueOrConflict('name', matched) ?? newDecisionBase();
+            } else {
+              result = newDecisionBase();
+            }
           } else if (entityType === 'checkouts') {
-            // S11 applies open checkouts only; closed checkout history rows pulled
-            // from Snipe-IT activity logs (F099) are skipped cleanly without writing
-            // ledger rows or identity mappings so S12 can apply them later.
+            // Closed checkout history rows import as closed ledger rows (F083 / FR-J J5),
+            // except when their holder could not be packaged (e.g., deleted Snipe-IT user
+            // or skipped location with incomplete address -> null package ref): those
+            // cannot satisfy `checkouts.holder_id NOT NULL` and are skipped cleanly with
+            // a preflight warning (`CHECKOUT_HISTORY_HOLDER_UNRESOLVED`).
             const isClosedHistory =
               payload.is_open === 0 || asNonEmptyString(payload.checked_in_at) !== null;
-            result = isClosedHistory
-              ? {
-                  outcome: 'skipped',
-                  matchKey: null,
-                  targetEntityType: null,
-                  targetEntityId: null,
-                  conflictCandidates: [],
-                }
-              : newDecisionBase();
+            const holderKind = asNonEmptyString(payload.holder_kind);
+            const hasPackagedHolderRef =
+              holderKind === 'user'
+                ? true
+                : holderKind === 'contact'
+                  ? asNonEmptyString(payload.holder_contact_package_record_id) !== null
+                  : holderKind === 'location'
+                    ? asNonEmptyString(payload.holder_location_package_record_id) !== null
+                    : holderKind === 'asset'
+                      ? asNonEmptyString(payload.holder_asset_package_record_id) !== null
+                      : holderKind === 'client'
+                        ? asNonEmptyString(payload.holder_organization_package_record_id) !== null
+                        : false;
+            result =
+              isClosedHistory && !hasPackagedHolderRef
+                ? {
+                    outcome: 'skipped',
+                    matchKey: null,
+                    targetEntityType: null,
+                    targetEntityId: null,
+                    conflictCandidates: [],
+                  }
+                : newDecisionBase();
           } else {
             result = newDecisionBase();
           }

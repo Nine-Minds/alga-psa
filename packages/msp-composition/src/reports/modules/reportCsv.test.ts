@@ -15,6 +15,9 @@ vi.mock('@alga-psa/reporting/actions/helpdeskReportActions', () => ({
 vi.mock('@alga-psa/reporting/actions/projectReportActions', () => ({
   getProjectHoursReport: vi.fn(),
 }));
+vi.mock('@alga-psa/reporting/actions/assetReportActions', () => ({
+  getWarrantyAgingReport: vi.fn(),
+}));
 import { toCsv } from '@alga-psa/ui/lib/csv';
 import type {
   EmailChannelHealthReport,
@@ -25,6 +28,7 @@ import type {
   TimeUtilizationReport,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import type { ProjectHoursReport } from '@alga-psa/reporting/actions/projectReportActions';
+import type { WarrantyAgingReport } from '@alga-psa/reporting/actions/assetReportActions';
 import { buildCsv as buildWorkloadCsv } from './TicketWorkloadReport';
 import { buildCsv as buildAgingCsv } from './TicketAgingReport';
 import { buildCsv as buildEmailCsv } from './EmailChannelHealthReport';
@@ -32,6 +36,7 @@ import { buildCsv as buildTimeCsv } from './TimeUtilizationReport';
 import { buildCsv as buildTeamCsv } from './TeamPerformanceReport';
 import { buildCsv as buildEmployeeCsv } from './EmployeeUtilizationReport';
 import { buildCsv as buildProjectHoursCsv } from '../ProjectHoursReport';
+import { buildCsv as buildWarrantyAgingCsv } from './WarrantyAgingReport';
 import { rangeSubtitle } from './reportShared';
 
 /**
@@ -45,6 +50,13 @@ const t = (key: string, options?: Record<string, unknown>) => {
     options[token] === undefined ? match : String(options[token]),
   );
 };
+
+const translate = (key: string, options?: Record<string, unknown>) => ({
+  'scheduledReports.labels.unassigned': 'Nicht zugewiesen',
+  'scheduledReports.labels.unknownUser': 'Unbekannter Benutzer',
+  'scheduledReports.workTypes.project_task': 'Projektaufgabe',
+  'reportsPage.statusValues.skipped': 'Übersprungen',
+} as Record<string, string>)[key] ?? t(key, options);
 
 const window30 = { rangeDays: 30, range: null } as const;
 
@@ -65,6 +77,12 @@ describe('report CSV builders', () => {
     expect(csv).toContain('Open by status');
     expect(csv).toContain('In Progress,3');
     expect(csv).toContain('Ada Lovelace,4');
+    const localized = toCsv(buildWorkloadCsv({ ...report, byAssignee: [
+      { label: 'Unassigned', labelKey: 'scheduledReports.labels.unassigned', count: 1 },
+      { label: 'Unassigned', count: 2 },
+    ] }, translate));
+    expect(localized).toContain('Nicht zugewiesen,1');
+    expect(localized).toContain('Unassigned,2');
     expect(buildWorkloadCsv(report, t).filename).toBe('ticket-workload-last-30d');
   });
 
@@ -108,6 +126,12 @@ describe('report CSV builders', () => {
     expect(csv).toContain('Billable %,80');
     expect(csv).toContain('Grace Hopper,40,32,21');
     expect(csv).toContain('Managed IT,32');
+    const localized = toCsv(buildTimeCsv({ ...report,
+      byUser: [{ ...report.byUser[0], name: 'Unknown user', nameKey: 'scheduledReports.labels.unknownUser' }],
+      byWorkType: [{ label: 'project_task', labelKey: 'scheduledReports.workTypes.project_task', count: 4 }],
+    }, translate));
+    expect(localized).toContain('Projektaufgabe,4');
+    expect(localized).toContain('Unbekannter Benutzer');
   });
 
   it('team performance: the per-assignee table, with a blank where there is no average', () => {
@@ -157,7 +181,7 @@ describe('report CSV builders', () => {
           billableHours: 10,
           entries: 6,
           capacityHours: null,
-          capacitySource: 'none',
+          capacitySource: null,
           utilizationPercent: null,
         },
       ],
@@ -202,6 +226,8 @@ describe('report CSV builders', () => {
     };
 
     const csv = toCsv(buildEmailCsv(report, t));
+    expect(toCsv(buildEmailCsv({ ...report, byStatus: [{ label: 'skipped', count: 3 }] }, translate)))
+      .toContain('Übersprungen,3');
 
     expect(csv).toContain('Avg. ticket creation time,n/a');
     expect(csv).toContain('support@acme.test,Microsoft 365,connected,100,70,1,2026-02-01T10:00:00.000Z');
@@ -232,6 +258,7 @@ describe('report CSV builders', () => {
           openTasks: 2,
           closedTasks: 8,
           tasksOverEstimate: 1,
+          phases: [],
         },
       ],
       topOverruns: [
@@ -253,6 +280,54 @@ describe('report CSV builders', () => {
     expect(csv).toContain('Migration,Acme,100,80,95,15,119,2,8');
     expect(csv).toContain('Cutover,Migration,Go live,8,20,12');
     expect(buildProjectHoursCsv(report, t).filename).toBe('project-hours-vs-estimates');
+  });
+
+  it('warranty aging: the bucket counts and the devices behind them', () => {
+    const report: WarrantyAgingReport = {
+      asOf: '2026-12-04',
+      summary: { withWarranty: 1, expired: 0, within90Days: 1, clients: 1 },
+      buckets: [
+        { bucket: 'expired', count: 0 },
+        { bucket: 'd30', count: 1 },
+        { bucket: 'd60', count: 0 },
+        { bucket: 'd90', count: 0 },
+        { bucket: 'y1', count: 0 },
+        { bucket: 'm18', count: 0 },
+        { bucket: 'later', count: 0 },
+      ],
+      rows: [
+        {
+          assetId: 'a1',
+          name: 'Emerald Workstation',
+          assetType: 'workstation',
+          serialNumber: 'OZ-1234',
+          assetTag: 'TAG-1',
+          status: 'active',
+          clientId: 'c1',
+          clientName: 'Emerald City',
+          location: 'Throne Room',
+          warrantyEndDate: '2026-12-20',
+          daysRemaining: 16,
+          bucket: 'd30',
+        },
+      ],
+      truncated: false,
+    };
+    // A viewer whose date-format preference is DD/MM/YYYY, so an ISO day leaking into the export is
+    // visible here rather than passing under an identity formatter.
+    const formatDay = (day: string) => day.split('-').reverse().join('/');
+
+    const csv = toCsv(buildWarrantyAgingCsv(report, t, formatDay));
+
+    // Every bucket of the shared scale, the empty ones included, so a reader can see what was asked.
+    expect(csv).toContain('Expired,0');
+    expect(csv).toContain('Within 30 days,1');
+    expect(csv).toContain('Later,0');
+    expect(csv).toContain('Emerald City,Emerald Workstation,Workstation,OZ-1234 / TAG-1,Throne Room,20/12/2026,16,Within 30 days');
+    // No cost, no purchase price: the device columns are an allow-list, as the portal copy is.
+    expect(csv).not.toMatch(/cost|price/i);
+    // The filename keeps the ISO day it measured from, whatever the reader's date format.
+    expect(buildWarrantyAgingCsv(report, t, formatDay).filename).toBe('warranty-aging-2026-12-04');
   });
 
   it('labels a custom window in the filename rather than a preset', () => {

@@ -21,6 +21,47 @@ export { getConnection, withTransaction, createTenantKnex, runWithTenant, runWit
 export { isTenantScopedQuery } from './lib/tenantScopedQuery';
 export type { TenantScopedQuery } from './lib/tenantScopedQuery';
 export { tenantDb } from './lib/tenantDb';
+export { ALGAPAY_TABLES, algapayTables } from './lib/algapayPersistence';
+export type {
+  AlgapayActiveDisputeJson,
+  AlgapayAllocationIdentityRow,
+  AlgapayAttemptReservationRow,
+  AlgapayBillingProfileAuthorizationRow,
+  AlgapayCommandOutboxRow,
+  AlgapayCommandStatus,
+  AlgapayCommunicationKind,
+  AlgapayConnectionGrantsJson,
+  AlgapayConnectionRow,
+  AlgapayConnectionStateJson,
+  AlgapayConnectionStatus,
+  AlgapayConsentStatus,
+  AlgapayDelegationCoordinationStateJson,
+  AlgapayDelegationPendingAction,
+  AlgapayDeliveryMode,
+  AlgapayDeliveryRecordRow,
+  AlgapayDiscrepancyConflictKind,
+  AlgapayDiscrepancyHistoryEntry,
+  AlgapayDiscrepancyStatus,
+  AlgapayDisputeRow,
+  AlgapayDisputeStatus,
+  AlgapayEventCursorRow,
+  AlgapayEventInboxRow,
+  AlgapayCapApprovalStatus,
+  AlgapayFeeKind,
+  AlgapayFeeRecordRow,
+  AlgapayInvoiceCapApprovalRow,
+  AlgapayInvoiceDelegationRow,
+  AlgapayMerchantMappingRow,
+  AlgapayOnlinePaymentMethod,
+  AlgapayOutsideSettlementMismatch,
+  AlgapayPayoutRow,
+  AlgapayPayoutStatus,
+  AlgapayPendingPaymentJson,
+  AlgapayPreferencesJson,
+  AlgapayReconciliationDiscrepancyRow,
+  AlgapayScheduleTiming,
+  AlgapayTransactionIdentityRow,
+} from './lib/algapayPersistence';
 export type { TenantDb, TenantJoinOptions } from './lib/tenantDb';
 export { advanceSeatTicketWork, liveSeatArrangement, prepareTicketAssigneeChange, recordSeatTicketCreated, recordTicketAssigneeChange, registerSeatResponsibilityObserver, releaseSeatTicketOnMove, seatTicketWork } from './lib/seatTicketWork';
 export type { SeatResponsibilityChange } from './lib/seatTicketWork';
@@ -83,7 +124,7 @@ export { auditLog } from './lib/auditLog';
 export { writeAccountingAudit } from './lib/accountingAudit';
 export type { AccountingAuditOperation, AccountingAuditProvider, AccountingAuditParams } from './lib/accountingAudit';
 export { writeInvoiceAudit, listInvoiceAuditHistory, INVOICE_AUDIT_OPERATIONS } from './lib/invoiceAudit';
-export type { InvoiceAuditOperation, InvoiceAuditParams, InvoiceAuditState, InvoiceHistoryEntry } from './lib/invoiceAudit';
+export type { InvoiceAuditOperation, InvoiceAuditParams, InvoiceAuditState, InvoiceHistoryEntry, InvoiceTaxChangeDetails } from './lib/invoiceAudit';
 export * from './lib/workDate';
 
 // Shared invoice external-sync row lock (billing adapters + integrations

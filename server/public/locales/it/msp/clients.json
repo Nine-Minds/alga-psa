@@ -332,7 +332,9 @@
     },
     "audits": "Audit",
     "submitServiceRequest": "Invia richiesta di servizio",
-    "editDetails": "Modifica dettagli"
+    "editDetails": "Modifica dettagli",
+    "serviceSummary": "Riepilogo servizio",
+    "marketplaceAllocations": "Abbonamenti e allocazioni"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +465,8 @@
       "open": "ticket aperti",
       "overdue": "scaduti",
       "overdueTag": "scaduto",
-      "unassigned": "Non assegnato"
+      "unassigned": "Non assegnato",
+      "summaryLink": "Riepilogo servizio"
     },
     "sla": {
       "atRisk": "SLA a rischio",
@@ -1657,6 +1660,7 @@
         "status": "Stato"
       },
       "empty": "Nessuna interazione corrisponde a questi filtri.",
+      "incompleteEmpty": "Restano altre interazioni da cercare.",
       "loading": "Caricamento delle interazioni…",
       "openClient": "Apri cliente {{name}}",
       "openContact": "Apri contatto {{name}}",
@@ -1750,7 +1754,8 @@
         "agent": "Agente",
         "patching": "Patch",
         "coverage": "Copertura",
-        "assignedTo": "Assegnato a"
+        "assignedTo": "Assegnato a",
+        "heldBy": "In carico a"
       },
       "details": {
         "local": "Locale",
@@ -2091,6 +2096,7 @@
       "otherClient": "Questo profilo di fatturazione appartiene a un altro cliente.",
       "archived": "Questo profilo di fatturazione è archiviato.",
       "selectionNotThisClient": "Uno dei profili di fatturazione selezionati non appartiene a questo cliente.",
+      "ignoredPaymentTerm": "Il termine di pagamento sconosciuto «{{value}}» è stato ignorato.",
       "invalidPaymentTerms": "Scegli uno dei termini di pagamento elencati.",
       "invalidPaymentMethod": "Scegli uno dei metodi di pagamento elencati."
     },
@@ -2231,5 +2237,76 @@
     "loadError": "Impossibile caricare l'inventario software.",
     "moreAssets": "e altri {{count}} (primi {{limit}} per nome)",
     "searchPlaceholder": "Cerca software..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Il preavviso deve essere compreso tra 0 e 30 giorni.",
+    "linkCopied": "Link di configurazione ospitato AlgaPay copiato",
+    "policySaved": "Criterio di pagamento automatico AlgaPay salvato",
+    "revoked": "Consenso al pagamento automatico AlgaPay revocato",
+    "title": "Metodi salvati e pagamento automatico AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Copia link di configurazione ospitato",
+      "revokeConsent": "Revoca consenso",
+      "savePolicy": "Salva criterio"
+    },
+    "controls": {
+      "cap": "Limite di approvazione (opzionale)",
+      "noticeDays": "Preavviso (giorni)",
+      "timing": "Tempistica di addebito"
+    },
+    "fields": {
+      "cap": "Limite di approvazione",
+      "method": "Metodo salvato",
+      "nextAttempt": "Prossimo tentativo",
+      "noAttempt": "Nessuno pianificato",
+      "noCap": "Nessun limite",
+      "noMethod": "Nessuno salvato",
+      "schedule": "Pianificazione e preavviso"
+    },
+    "revokeDialog": {
+      "body": "La revoca del consenso al pagamento automatico per {{profile}} interrompe immediatamente i futuri addebiti automatici.",
+      "title": "Revoca consenso al pagamento automatico AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Condividi questo link ospitato AlgaPay revocabile affinché il tuo cliente possa gestire i metodi salvati e autorizzare il pagamento automatico.",
+      "open": "Apri link",
+      "title": "Link di configurazione ospitato AlgaPay"
+    },
+    "status": {
+      "active": "Attivo",
+      "none": "Non iscritto",
+      "pending": "In attesa di autorizzazione",
+      "revoked": "Revocato"
+    },
+    "timing": {
+      "dueDate": "Alla scadenza",
+      "dueDateSummary": "Alla scadenza (preavviso di {{days}} g)",
+      "finalization": "Alla finalizzazione",
+      "finalizationSummary": "Alla finalizzazione (preavviso di {{days}} g)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Abbonamenti e allocazioni da pool condivisi",
+    "description": "Attribuzioni di licenze per cliente e abbonamenti diretti. I residui di pool non allocati restano a livello di pool e non vengono mai attribuiti a un cliente.",
+    "loading": "Caricamento abbonamenti e allocazioni del cliente...",
+    "sharedPoolsHeading": "Allocazioni di pool condivisi",
+    "subscriptionsHeading": "Abbonamenti attribuiti",
+    "noPoolAllocations": "Nessuna allocazione di pool condiviso è attribuita a questo cliente.",
+    "noSubscriptions": "Nessun abbonamento fornitore diretto è associato a questo cliente.",
+    "attributed": "Attribuito",
+    "ongoing": "Continuativo",
+    "columns": {
+      "product": "Prodotto",
+      "pool": "Pool condiviso",
+      "quantity": "Quantità attribuita",
+      "window": "Finestra di validità",
+      "source": "Fonte di attribuzione",
+      "status": "Stato",
+      "subscription": "Abbonamento",
+      "provider": "Fornitore",
+      "term": "Durata"
+    },
+    "heldConflictsBadge": "{{count}} conflitto/i sospeso/i ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} conflitto/i di assegnazione relativi a questo cliente sono attualmente sospesi in attesa di risoluzione dell'identità ed esclusi dall'attribuzione automatica."
   }
 }

@@ -29,6 +29,19 @@
     "invoiceNumber": "Rechnung Nr.",
     "invoiceTitle": "RECHNUNG",
     "issueDate": "Rechnungsdatum",
+    "licenceBreakdown": {
+      "title": "Lizenzaufschlüsselung",
+      "billingPeriod": "Abrechnungszeitraum",
+      "product": "Produkt",
+      "serviceDates": "Leistungszeitraum",
+      "quantity": "Menge",
+      "unitPrice": "Einzelpreis",
+      "amount": "Betrag",
+      "adjustment": "Anpassung innerhalb des Zeitraums",
+      "prorated": "Anteilig",
+      "proratedDays": "Anteilig · {{coveredDays}}/{{periodDays}} Tage",
+      "subtotal": "Zwischensumme Lizenzaufschlüsselung"
+    },
     "locationSubtotal": "Zwischensumme Standort",
     "unassignedLocation": "Gesamtes Angebot",
     "monthly": "Monatlich",
@@ -69,7 +82,8 @@
       "methods": {
         "emailLink": "E-Mail-Link",
         "portal": "Kundenportal",
-        "msp": "Vom MSP erfasst"
+        "msp": "Vom MSP erfasst",
+        "external": "Externe Bestellung"
       }
     },
     "quoteNumber": "Angebot Nr.",

@@ -199,6 +199,7 @@
     "serviceHelp": "Se usa en los partes de tiempo de este proyecto cuando ni la tarea ni su fase definen un servicio."
   },
   "projectDetail": {
+    "permissionDenied": "No tiene permiso para ver este proyecto.",
     "allAgents": "Todos los agentes",
     "primaryAssigneeOnly": "Mostrar solo las tareas donde el agente seleccionado es el asignado principal",
     "taskType": "Tipo de tarea",

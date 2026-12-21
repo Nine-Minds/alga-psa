@@ -2810,6 +2810,32 @@
           },
           "noData": "No hay datos de cumplimiento disponibles",
           "summaryError": "No se pudo cargar el resumen de cumplimiento",
+          "sync": {
+            "details": "Detalles",
+            "endedWithoutResult": "La sincronización terminó sin informar un resultado.",
+            "failed": {
+              "patches": "Error al sincronizar los parches: {{reason}}",
+              "software": "Error al sincronizar el software: {{reason}}"
+            },
+            "failedCount": "Dispositivos con error: {{value}}",
+            "partial": {
+              "patches": "Estado de parches sincronizado con errores",
+              "software": "Inventario de software sincronizado con errores"
+            },
+            "progress": "{{done}} / {{total}} dispositivos",
+            "retry": "Reintentar",
+            "running": {
+              "patches": "Sincronizando estado de parches…",
+              "software": "Sincronizando inventario de software…"
+            },
+            "startFailed": "No se pudo iniciar la sincronización.",
+            "succeeded": {
+              "patches": "Estado de parches sincronizado",
+              "software": "Inventario de software sincronizado"
+            },
+            "truncated": "Mostrando los primeros {{shown}} de {{total}} errores",
+            "updated": "Dispositivos actualizados: {{value}}"
+          },
           "title": "Cumplimiento de la flota"
         }
       },
@@ -5040,6 +5066,20 @@
           "queue": "Una cola para números sin identificar y ambiguos, para que ninguna llamada se atribuya por conjetura.",
           "providers": "Hoy Teams Phone; el mismo núcleo de llamadas sostendrá a los futuros proveedores."
         }
+      },
+      "softphoneLink": {
+        "title": "Enlace para el softphone",
+        "description": "Pegue esto en el ajuste «abrir URL al responder» de su centralita. Abre una pantalla de ticket lista, con quien llama ya identificado. Funciona con cualquier centralita, esté conectada aquí o no.",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "hint": "Sustituya {number} por el marcador que su centralita use para el número de quien llama. También puede añadir &callId= y &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Qué llamadas",
+        "answered_incoming": "Llamadas entrantes atendidas",
+        "missed": "Llamadas perdidas",
+        "outgoing": "Llamadas salientes",
+        "none": "Mientras todas las casillas estén vacías, ninguna llamada crea un ticket automáticamente."
       }
     },
     "qbd": {

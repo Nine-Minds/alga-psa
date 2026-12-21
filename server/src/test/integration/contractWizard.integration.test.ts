@@ -148,7 +148,7 @@ describe('createClientContractFromWizard', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: serviceTypeName,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now()
     });
@@ -1485,7 +1485,7 @@ async function insertServiceType(connection: Knex, tenant: string, billingMethod
     id: serviceTypeId,
     tenant,
     name: `Service Type ${serviceTypeId.slice(0, 8)}`,
-    order_number: Math.floor(Math.random() * 1000000),
+    order_number: Math.floor(Math.random() * 2_000_000_000),
     created_at: connection.fn.now(),
     updated_at: connection.fn.now(),
   });

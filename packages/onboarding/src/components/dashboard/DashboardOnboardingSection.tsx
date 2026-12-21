@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { cn } from '@alga-psa/ui/lib';
@@ -336,7 +336,7 @@ export default function DashboardOnboardingSection({
   initialDismissedStepIds = EMPTY_DISMISSED_STEP_IDS,
 }: DashboardOnboardingSectionProps) {
   const { t } = useTranslation(['msp/dashboard', 'msp/core']);
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const extraHiddenItems = useHiddenCardsExtras();
   const router = useRouter();
   const [dismissedStepIds, setDismissedStepIds] = useState<OnboardingStepId[]>(() =>

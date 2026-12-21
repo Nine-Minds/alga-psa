@@ -52,7 +52,7 @@
       },
       "defaultTimezone": {
         "label": "Domyślna strefa czasowa",
-        "help": "Używana w wiadomościach e-mail i powiadomieniach, gdy użytkownik nie ustawił własnej strefy czasowej."
+        "help": "Używana w wiadomościach e-mail, powiadomieniach oraz godzinach i datach w ewidencji czasu, gdy użytkownik nie ustawił własnej strefy czasowej."
       }
     },
     "actions": {
@@ -173,7 +173,15 @@
       "noLimit": " (Bez limitu)",
       "ofLimit": " z {{limit}}",
       "addLicensePrompt": "Aby dodać nowego użytkownika, należy zakupić dodatkowe licencje",
-      "addLicense": "Dodaj licencję"
+      "addLicense": "Dodaj licencję",
+      "addLicenses": "Dodaj licencje",
+      "limitReached": "Wszystkie licencje użytkowników MSP są w użyciu.",
+      "invitationsHoldSeats_one": "{{count}} oczekujące zaproszenie zajmuje ostatnią wolną licencję, więc nie można wysłać nowego zaproszenia. Odwołaj je lub dodaj licencje.",
+      "invitationsHoldSeats_few": "{{count}} oczekujące zaproszenia zajmują pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "invitationsHoldSeats_many": "{{count}} oczekujących zaproszeń zajmuje pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "invitationsHoldSeats_other": "{{count}} oczekującego zaproszenia zajmuje pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "askAdmin": "Poproś administratora konta o dodanie licencji.",
+      "opensInNewTab": "Otwiera się w nowej karcie, więc wprowadzone tu dane pozostaną bez zmian."
     },
     "search": "Szukaj użytkowników",
     "filter": {
@@ -1528,7 +1536,17 @@
       "invitationValidityUpdated_one": "Nowe zaproszenia będą ważne {{count}} dzień",
       "invitationValidityUpdated_few": "Nowe zaproszenia będą ważne {{count}} dni",
       "invitationValidityUpdated_many": "Nowe zaproszenia będą ważne {{count}} dni",
-      "invitationValidityUpdated_other": "Nowe zaproszenia będą ważne {{count}} dnia"
+      "invitationValidityUpdated_other": "Nowe zaproszenia będą ważne {{count}} dnia",
+      "reportsLabel": "Raporty",
+      "reportsHelp": "Pokazuje klientom sekcję Raporty z wybranymi raportami.",
+      "reportsPermissionHint": "Rola w portalu musi też mieć uprawnienie do każdego raportu (Bezpieczeństwo → Uprawnienia, widok Portal klienta). Godziny i saldo przedpłat wymagają również dostępu do rozliczeń.",
+      "warrantyReportLabel": "Wygaśnięcie gwarancji",
+      "auditReportLabel": "Audyty lokalizacji",
+      "serviceSummaryLabel": "Podsumowanie usług",
+      "serviceSummarySlaLabel": "Uwzględnij poziomy usług",
+      "serviceSummaryHoursLabel": "Uwzględnij godziny i saldo przedpłat",
+      "reportsUpdated": "Zaktualizowano ustawienia raportów portalu klienta",
+      "serviceSummaryTierHint": "Raport podsumowania usług jest częścią planu {{tierLabel}}. Przejdź na wyższy plan, aby udostępnić go w portalu klienta."
     },
     "branding": {
       "title": "Branding i wygląd",
@@ -2330,8 +2348,19 @@
           "sla": "SLA",
           "surveys": "Ankiety",
           "tickets": "Zgłoszenia",
-          "time": "Czas"
+          "time": "Czas",
+          "reports": "Raporty"
         }
+      },
+      "scheduledReport": {
+        "title": "Zaplanowany raport",
+        "recipientName": "Nazwa odbiorcy",
+        "scheduleName": "Nazwa harmonogramu",
+        "reportTitle": "Tytuł raportu",
+        "reportWindow": "Okres raportu",
+        "reportLink": "Link do bieżącego raportu dla odbiorców wewnętrznych",
+        "companyName": "Nazwa firmy",
+        "currentYear": "Bieżący rok"
       }
     }
   },
@@ -2681,12 +2710,16 @@
         "jobNotFound": "Nie znaleziono zadania migracji w tle.",
         "priceBookInvalid": "Nie udało się utworzyć cennika. Sprawdź nazwę, czy data wejścia w życie to dziś lub później oraz czy nazwa nie jest już używana z inną datą.",
         "priceBookPermissionDenied": "Aby zaimportować cennik, potrzebujesz uprawnienia do przeglądania rozliczeń.",
-        "cwFilesInvalid": "Wybierz wszystkie sześć niepustych plików CSV ConnectWise z udokumentowanymi nazwami.",
-        "cwFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko sześciu wymienionych nazw plików CSV ConnectWise.",
-        "mspFilesInvalid": "Wybierz osiem niepustych plików z oryginalnymi nazwami.",
+        "catalogCreatePermissionDenied": "Aby wykonać ten import, potrzebujesz uprawnienia do tworzenia pozycji w katalogu.",
+        "pricesPermissionDenied": "Aby pobrać ceny, potrzebujesz uprawnienia do wyświetlania rozliczeń.",
+        "cwFilesInvalid": "Wybierz pliki CSV ConnectWise dla wybranych typów rekordów. Użyj nazw plików podanych w dokumentacji i sprawdź, czy żaden plik nie jest pusty.",
+        "cwFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko wymienionych nazw plików CSV ConnectWise.",
+        "haloFilesInvalid": "Wybierz razem niepuste pliki CSV z jednego pobrania z HaloPSA, z ich oryginalnymi nazwami.",
+        "haloFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko plików CSV zapisanych podczas pobrania z HaloPSA.",
+        "mspFilesInvalid": "Wybierz niepuste pliki MSP Manager o oryginalnych nazwach dla wybranych typów rekordów lub jeden skoroszyt XLSX z wymaganymi arkuszami.",
         "mspFeedMissing": "Brakujące źródła: {{files}}. Dodaj te pliki i ponownie wybierz pełny zestaw.",
         "mspFeedDuplicate": "Powielone źródła: {{files}}. Wybierz tylko jeden plik na źródło, nawet przy różnych formatach.",
-        "mspFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko ośmiu wymienionych źródeł z oryginalnymi nazwami.",
+        "mspFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko wymienionych źródeł z oryginalnymi nazwami.",
         "sourceFilesUnknown": "Niektóre przesłane pliki nie są już dostępne: {{files}}. Wybierz pliki ponownie i powtórz przesyłanie.",
         "mspAccountInvalid": "Użyj od 1 do 80 liter, cyfr, kropek, podkreśleń lub łączników, zaczynając od litery lub cyfry.",
         "notAuthenticated": "Nie znaleziono uwierzytelnionego użytkownika.",
@@ -2703,6 +2736,16 @@
         "invalidConflictResolution": "Nieprawidłowe rozwiązanie konfliktu.",
         "conflictResolutionState": "Nie można zmieniać rozwiązań konfliktów, gdy zadanie jest w stanie {{state}}.",
         "fieldOverrideState": "Nie można zmieniać nadpisań pól, gdy zadanie jest w stanie {{state}}.",
+        "pullSourceUnsupported": "Z tym źródłem nie można się jeszcze połączyć. Wyeksportuj jego dane i przesłij pliki.",
+        "pullConnectionInvalid": "Sprawdź dane połączenia: czegoś brakuje lub postać nie jest tą, której oczekuje to źródło.",
+        "pullConnectionWithFiles": "Import rozpoczyna się od przesłanych plików albo od połączenia, nie od obu naraz.",
+        "pullConnectionUnknown": "To zapisane połączenie już nie istnieje. Zapisz połączenie ponownie.",
+        "pullConnectionInUse": "Tego połączenia używa import, który nadal trwa. Poczekaj na jego koniec albo go anuluj, a potem usuń połączenie.",
+        "pullConnectionLimit": "To konto przechowuje już tyle zapisanych połączeń, ile wolno. Usuń jedno, które nie jest już potrzebne.",
+        "pullOptionUnsupported": "To źródło nie potrafi ograniczyć danych w taki sposób. Wybierz inne opcje.",
+        "pullStateInvalid": "Ten import jest już dalej, więc ta czynność nie ma zastosowania. Odśwież stronę.",
+        "pullOverLimit": "Wybór jest większy, niż jeden import potrafi przekształcić. Zawęź go późniejszą datą albo pomiń część tablic.",
+        "pullAlreadyRunning": "Inny import tego konta już pobiera dane. Ten rozpocznie się po jego zakończeniu.",
         "snipeItFilesInvalid": "Wybierz niepuste pliki eksportu JSON z Snipe-IT (w tym hardware.json).",
         "snipeItFeedMissing": "Brak wymaganych plików Snipe-IT: {{files}}.",
         "snipeItFeedDuplicate": "Zduplikowane pliki Snipe-IT: {{files}}. Wybierz tylko jeden plik na źródło.",
@@ -2712,7 +2755,9 @@
         "snipeItTokenMissing": "Wprowadź token API Snipe-IT, aby pobrać dane.",
         "snipeItAuthFailed": "Snipe-IT odrzucił token API. Sprawdź token i jego uprawnienia do odczytu.",
         "snipeItRateLimited": "Snipe-IT ograniczył liczbę żądań. Poczekaj chwilę i spróbuj ponownie.",
-        "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API."
+        "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API.",
+        "recordTypeInvalid": "Wybierz typy rekordów dostępne dla tego źródła.",
+        "recordTypeRequired": "Nie można wykluczyć wymaganego typu rekordu."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -2731,6 +2776,8 @@
           "runFailed": "Nie udało się uruchomić kontroli wstępnej.",
           "startMigration": "Nie udało się rozpocząć migracji.",
           "downloadCsv": "Nie udało się pobrać pliku CSV z wynikami kontroli wstępnej.",
+          "downloadPrices": "Nie udało się pobrać cennika w formacie CSV.",
+          "downloadExclusions": "Nie udało się pobrać listy wykluczonych plików w formacie CSV.",
           "downloadJson": "Nie udało się pobrać pliku JSON z wynikami kontroli wstępnej.",
           "loadRecords": "Nie udało się załadować przygotowanych rekordów uzgadniania.",
           "resolveConflict": "Nie udało się zapisać rozwiązania konfliktu.",
@@ -2743,13 +2790,15 @@
         "plan": "Plan",
         "preflightedAt": "Kontrolę wstępną przeprowadzono {{timestamp}}",
         "downloadCsv": "Pobierz CSV",
+        "downloadPrices": "Pobierz cennik w formacie CSV",
+        "downloadExclusions": "Pobierz listę wykluczonych plików w formacie CSV",
         "downloadJson": "Pobierz JSON",
         "columns": {
           "entity": "Encja",
           "staged": "Przygotowane",
           "toCreate": "Do utworzenia",
           "matched": "Dopasowane",
-          "toSkip": "Do pominięcia (już zmigrowane)",
+          "toSkip": "Do pominięcia",
           "conflicts": "Konflikty",
           "blocked": "Zablokowane"
         },
@@ -2894,9 +2943,9 @@
       "results": {
         "skippedSamePackage": "Pominięte rekordy zostały już zmigrowane przez poprzednie uruchomienie tego samego pakietu.",
         "skippedOtherPackage": "Pominięte rekordy dopasowano do encji utworzonych przez wcześniejszą migrację innego pakietu: {{packages}}.",
-        "skippedExistingEntity": "Pominięte rekordy dopasowano do istniejących encji.",
+        "skippedDetails": "Sprawdź pominięte rekordy w tabeli wyników.",
         "nothingImportedTitle": "Nic nie zaimportowano",
-        "nothingImportedBody": "To uruchomienie nie utworzyło żadnych nowych rekordów. Każdy wiersz odpowiadał czemuś, co już istniało, więc nic nie zmieniono.",
+        "nothingImportedBody": "To uruchomienie nie utworzyło żadnych nowych rekordów.",
         "claimedBySamePackage": "Już zmigrowane przez ten pakiet",
         "claimedByOtherPackage": "Już zmigrowane przez {{file}}",
         "claimedByExistingEntity": "Dopasowano do istniejącej encji",
@@ -3016,6 +3065,11 @@
           "description": "Opcjonalnie zmapuj dostawców źródłowych na istniejących dostawców. Pozostaw puste, aby automatycznie dopasować lub utworzyć według nazwy.",
           "empty": "Nie znaleziono dostawców źródłowych."
         },
+        "technicians": {
+          "title": "Technicy we wpisach czasu",
+          "description": "Przypisz każdego technika do aktywnego użytkownika MSP. Nieprzypisane wpisy zostaną pominięte. Importowany czas nigdy nie podlega rozliczeniu.",
+          "empty": "Brak techników do przypisania."
+        },
         "checkouts": {
           "title": "Wydania (personel MSP)",
           "userMappingTitle": "Mapowanie użytkowników MSP",
@@ -3061,6 +3115,7 @@
         "sourceNotDeclared": "Nie określono systemu źródłowego",
         "producer": "Twórca: {{producer}}",
         "uploaded": "Przesłano {{timestamp}}",
+        "started": "Rozpoczęto {{timestamp}}",
         "lifecycleAria": "Cykl życia migracji",
         "inspecting": "Trwa sprawdzanie pakietu i przygotowywanie danych",
         "packageSuffix": "(pakiet {{packageId}})",
@@ -3068,24 +3123,30 @@
         "rejectedBody": "Ten pakiet został odrzucony podczas sprawdzania; nie przygotowano żadnych danych i nic nie zostanie z niego zaimportowane. Popraw pakiet w systemie źródłowym i prześlij nowy.",
         "rejectionDetails": "Szczegóły odrzucenia",
         "converting": "Przesłane pliki są konwertowane i sprawdzane w tle",
+        "convertingPulled": "Skopiowane rekordy są konwertowane i sprawdzane w tle",
         "findings": "Co wykryła walidacja",
         "failureDetails": "Szczegóły błędu",
         "conversionNotes": "Co konwersja pominęła lub zmieniła",
         "conversionNotesMore": "Nie pokazano kolejnych {{notes}}."
       },
       "connectWise": {
-        "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane.",
-        "omissions": "Wpisy czasu, umowy, faktury, załączniki, dokumenty, tablice, technicy i reguły workflow nie są importowane. Przypisz statusy, priorytety i kategorie zgłoszeń podczas konfiguracji.",
+        "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane. Możesz też dołączyć products.csv, agreements.csv, time_entries.csv, attachments.csv.",
+        "omissions": "Pomijane są faktury, dokumenty, tablice, technicy i reguły workflow.",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta ConnectWise, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "mspManager": {
         "source": "Źródło importu",
         "generic": "Pakiet AMP lub standardowy plik CSV/XLSX",
-        "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane.",
+        "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane. Możesz też dołączyć ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Możesz też wybrać jeden skoroszyt programu Excel, który zawiera je w osobnych arkuszach. Arkusze są rozpoznawane po nazwie, a jeśli mają ogólne nazwy, po kolumnach.",
-        "omissions": "Plik Users dostarcza tylko nazwy autorów; użytkownicy Alga nie są tworzeni. Wpisy czasu, załączniki, elementy bazy wiedzy (w tym dane logowania), pozycje usługowe, rachunki, faktury, projekty, kolejki i przypisania techników nie są importowane.",
+        "omissions": "Plik Users dostarcza dane tożsamości, ale nie tworzy kont. Pomijane są elementy bazy wiedzy, rachunki, faktury, projekty, kolejki i przypisania techników.",
         "accountLabel": "Klucz konta źródłowego",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta MSP Manager, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
+      },
+      "haloPsa": {
+        "instructions": "Wybierz razem pliki CSV z jednego pobrania z HaloPSA: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Zachowaj ich oryginalne nazwy. Daty, numery zgłoszeń, autorzy komentarzy i widoczność zostaną zachowane. Możesz też dołączyć Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Pomijane są szanse sprzedaży, oferty, zamówienia, stany magazynowe, faktury, projekty, spotkania, artykuły bazy wiedzy, pola haseł oraz agenci i zespoły jako rekordy. Nieaktywni klienci, lokalizacje i kontakty są importowani jako aktywni.",
+        "accountHelp": "Używaj tego klucza przy każdym imporcie z tego samego konta HaloPSA. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "boardMapping": {
         "selectBoard": "Wybierz tablicę, aby zobaczyć jej dozwolone statusy, priorytety i kategorie.",
@@ -3103,12 +3164,20 @@
         "BOARD_STATUS_INVALID": "Wybrany status jest nieprawidłowy dla tablicy docelowej. Wybierz go ponownie.",
         "BOARD_PRIORITY_INVALID": "Wybrany priorytet jest nieprawidłowy dla tablicy docelowej. Wybierz go ponownie.",
         "BOARD_CATEGORY_INVALID": "Wybrana kategoria jest nieprawidłowa dla tablicy docelowej. Wybierz ją ponownie.",
+        "INTERACTION_TYPE_MISSING": "Przypisany typ interakcji nie istnieje już w tej organizacji.",
         "BOARD_SUBCATEGORY_INVALID": "Podkategoria musi należeć do wybranej kategorii na tablicy docelowej.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Nie można zachować źródłowych dat zgłoszenia: muszą być poprawne, nie mogą przypadać w przyszłości, data zamknięcia nie może być wcześniejsza niż data otwarcia, a obie daty muszą być zgodne ze zmapowanym statusem otwartym lub zamkniętym. Zamiast nich zostanie użyta bieżąca data i godzina.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "Nie można zachować źródłowej daty komentarza: musi być poprawna, nie może przypadać w przyszłości ani być wcześniejsza niż data otwarcia zgłoszenia przyjęta podczas importu. Zamiast niej zostanie użyta bieżąca data i godzina.",
         "CONTACT_LOCATION_NOT_APPLIED": "Lokalizacja kontaktu {{locationId}} nie została zaimportowana. Kontakt zaimportowano bez niej.",
         "SOURCE_NUMBER_CONFLICT": "Numer zgłoszenia źródłowego koliduje z istniejącym powiązaniem. Zgłoszenie zostało zaimportowane bez tego numeru.",
         "PRODUCT_SKU_MATCHED": "Dopasowano istniejący produkt „{{productName}}” na podstawie SKU {{sku}}; nie został zmieniony.",
+        "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "Częstotliwość rozliczeń „{{frequency}}” nie jest obsługiwana. W wersji roboczej umowy ustawiono rozliczenie miesięczne. Sprawdź ją przed aktywacją.",
+        "AMP_PERMISSION_DENIED": "Do wykonania tego importu potrzebujesz uprawnienia {{permission}}.",
+        "TIME_ENTRY_SCOPE_DENIED": "Nie możesz zarejestrować czasu pracy tego technika w tym zgłoszeniu.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Nie zaimportowano organizacji powiązanej z umową.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Nie zaimportowano zgłoszenia powiązanego z wpisem czasu.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Pominięto wpis czasu, ponieważ do technika nie przypisano aktywnego użytkownika MSP.",
+        "CATALOG_PRICES_DEFERRED": "Ceny pozostawiono do osobnej weryfikacji w cennikach.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Zastosowanie migracji wymaga bezpośredniego połączenia z PostgreSQL. Poproś administratora, aby ustawił DB_HOST_ADMIN i DB_PORT_ADMIN na PostgreSQL, a nie na PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Kontakt źródłowy nie został zaimportowany. Komentarz zachowuje nazwę autora ze źródła jako tekst.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Kontakt źródłowy nie został zaimportowany, a źródło nie zawiera nazwy autora. Komentarz nie ma przypisanego autora."
@@ -3125,19 +3194,24 @@
       "conversion": {
         "row": "Wiersz {{row}}",
         "invalidValue": "Nieprawidłowa wartość w kolumnie {{column}}; wartość została pominięta.",
+        "unsupportedBillingFrequency": "Częstotliwość rozliczeń „{{value}}” nie jest obsługiwana. W wersji roboczej umowy zostanie ustawione rozliczenie miesięczne.",
         "emptyRichText": "Tekst sformatowany nie zawiera czytelnej treści i został pominięty.",
         "richText": "Tekst sformatowany przekonwertowano na zwykły tekst. Formatowanie i obrazy osadzone nie są przenoszone.",
-        "noUsers": "Brak eksportu Users. Jako dane autora każdej notatki używana jest nazwa lub adres nadawcy.",
+        "attachmentUnavailable": "Zgłoszenie {{ticket}} — {{name}} ({{size}} B). Zawartość pliku niedostępna.",
         "emptyRow": "Pusty wiersz został pominięty.",
         "missingRequired": "Brak wymaganych pól: {{columns}}. Wiersz został pominięty.",
         "duplicate": "Powtórzony identyfikator rekordu źródłowego został pominięty.",
         "unmapped": "Kolumnę {{column}} zachowano jako wartość pola niestandardowego.",
         "unresolved": "Odwołanie {{column}} nie odpowiada żadnemu wyeksportowanemu rekordowi. Popraw je przed importem.",
         "referenceCleared": "Odwołanie {{column}} wskazuje na pominięty rekord. Odwołanie zostało usunięte.",
+        "referenceMissing": "Odwołanie {{column}} wskazuje {{value}}, którego nie ma w wyeksportowanych plikach. Odwołanie zostało usunięte.",
+        "inactiveAsActive": "Rekordy nieaktywne w źródle: {{count}}. Zostaną zaimportowane jako aktywne.",
+        "visibilityUnknown": "Źródło nie określa, czy klient widzi ten komentarz. Zostanie zaimportowany jako wewnętrzny.",
         "referencedRowSkipped": "Odwołanie {{column}} wskazuje na pominięty rekord. Wiersz został pominięty.",
         "textTruncated": "Tekst w kolumnie {{column}} przekraczał rozmiar dozwolony przy imporcie i został skrócony.",
         "rowIds": "Liczba wierszy bez identyfikatorów źródłowych: {{count}}. Użyto numerów wierszy; nie zmieniaj eksportu.",
-        "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta."
+        "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta.",
+        "excludedReference": "Usunięto powiązania w kolumnie {{column}}, ponieważ wykluczono typ docelowy. Liczba wierszy: {{count}}."
       },
       "entities": {
         "organizations": "Organizacje",
@@ -3163,6 +3237,8 @@
         "work_reactions": "Reakcje na zadania",
         "time_periods": "Okresy",
         "time_sheets": "Arkusze czasu pracy",
+        "contracts": "Umowy",
+        "time_entries": "Wpisy czasu w zgłoszeniach",
         "time_records": "Wpisy czasu",
         "time_comments": "Komentarze do arkuszy czasu pracy",
         "calendar_entries": "Wpisy kalendarza",
@@ -3255,7 +3331,10 @@
         "service_categories": "Kategorie usług",
         "document_folder_rules": "Reguły folderów dokumentów",
         "knowledge_article_clients": "Ograniczenia klientów artykułów bazy wiedzy",
-        "checkouts": "Wydania"
+        "checkouts": "Wydania",
+        "licenses": "Licencje",
+        "stock_locations": "Lokalizacje magazynowe",
+        "product_stock": "Stany magazynowe produktów"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3272,7 +3351,10 @@
         "completed_with_errors": "Ukończono z błędami",
         "failed": "Niepowodzenie",
         "cancelled": "Anulowano",
-        "pending": "Oczekujące"
+        "pending": "Oczekujące",
+        "connecting": "Łączenie",
+        "pull_review": "Gotowe do pobrania",
+        "pulling": "Pobieranie"
       },
       "steps": {
         "inspect": "Sprawdź",
@@ -3303,11 +3385,23 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Niektóre kwoty produktów nie mają waluty, a organizacja nie ma domyślnej waluty rozliczeniowej. Ustaw ją w ustawieniach rozliczeń lub dodaj kolumnę waluty.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Skonfigurowany domyślny klient nie istnieje w tej organizacji.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkty pasujące do istniejącego SKU: {{count}}. Zostaną powiązane i pozostawione bez zmian, bez ponownego tworzenia.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Istniejące produkty, które zostaną objęte śledzeniem stanów z rolą Snipe-IT: {{count}}. Ich stan w powiązanej lokalizacji zostanie ustawiony na ilość z Snipe-IT.",
         "VENDOR_PRODUCT_UNRESOLVED": "Wiersze cennika dostawcy bez istniejącego lub przygotowanego produktu o pasującym SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekordy bez organizacji ({{entity}}): {{count}}. Skonfiguruj dla nich domyślnego klienta.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Lokalizacje pominięte z powodu braku wiersza adresu, miasta lub dwuliterowego kodu kraju: {{count}}. Ich klienci, kontakty, zgłoszenia i zasoby zostaną mimo to zaimportowane.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
-        "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0.",
+        "CATALOG_PRICES_DEFERRED": "Pobierz przygotowane ceny i zaimportuj je w cennikach, aby sprawdzić ich datę wejścia w życie. Ta migracja pomija zmiany cen.",
+        "ATTACHMENT_FILES_EXCLUDED": "Pliki załączników do zgłoszeń są niedostępne. Pobierz listę wykluczeń z nazwami plików, rozmiarami i zgłoszeniami.",
+        "AMP_23_REQUIRED": "Ta tabela wymaga AMP w wersji 2.3.0 lub nowszej.",
+        "CONTRACT_DATE_INVALID": "Użyj prawidłowych dat umowy w formacie YYYY-MM-DD.",
+        "CONTRACT_DATE_ORDER": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
+        "TIME_ENTRY_DURATION_INVALID": "Czas trwania wpisu musi być całkowitą liczbą minut od 0 do 2147483647.",
+        "TIME_ENTRY_INTERVAL_INVALID": "Użyj prawidłowych znaczników czasu UTC we wpisie czasu. Koniec nie może poprzedzać początku.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Przed zastosowaniem importu przypisz każdą umowę do organizacji.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Przed zastosowaniem importu przypisz każdy wpis czasu do zgłoszenia.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Wpisy czasu bez przypisanego aktywnego użytkownika MSP zostaną pominięte.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Umowy są importowane jako nieaktywne wersje robocze i wymagają ręcznej aktywacji.",
+        "AMP_UNKNOWN_TABLE": "AMP nie rozpoznaje tabeli „{{table}}”.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
         "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem."
       },
@@ -3327,10 +3421,170 @@
         "noImportableRecords": "Ten import nie zawierał rekordów, które można przygotować.",
         "checksumMismatch": "Zapisany pakiet zmienił się po walidacji, więc nic nie zostało przygotowane. Prześlij go ponownie.",
         "stagingFailed": "Nie udało się przygotować zwalidowanego pakietu. Spróbuj ponownie.",
-        "unknown": "Nie udało się przygotować tego importu."
+        "unknown": "Nie udało się przygotować tego importu.",
+        "sourceAuthFailed": "System źródłowy odrzucił te dane uwierzytelniające. Sprawdź je w źródle i zapisz połączenie ponownie.",
+        "sourcePermissionMissing": "Źródło przyjęło dane uwierzytelniające, ale nie zwraca danych. Nadaj temu kontu prawo odczytu danych przez API i spróbuj ponownie.",
+        "sourceUnreachable": "System źródłowy nie odpowiedział. Sprawdź adres oraz to, czy przyjmuje połączenia z tej instalacji, i spróbuj ponownie.",
+        "sourceAddressRefused": "Migracja nie może łączyć się z tym adresem. Pobieranie sięga wyłącznie adresów publicznych; dla źródła w sieci prywatnej potrzebna jest zgoda administracji.",
+        "sourceTlsFailed": "Nie udało się ustanowić szyfrowanego połączenia ze źródłem. Sprawdź certyfikat albo zezwól w połączeniu na certyfikat niezweryfikowany.",
+        "sourceFeedMissing": "Część danych potrzebnych do tego importu jest niedostępna w źródle. Sekcja pobierania pokazuje, czego nie udało się odczytać.",
+        "sourceConnectionRemoved": "Zapisane połączenie tego importu zostało usunięte. Zapisz je ponownie, aby kontynuować.",
+        "sourcePullStalled": "Źródło przestało przesyłać dane, więc pobieranie zostało zatrzymane. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
+        "sourcePullFailed": "Nie udało się ukończyć pobierania. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
+        "sourcePullIncomplete": "Części skopiowanych danych nie udało się już znaleźć, więc nie zostały zaimportowane. Spróbuj ponownie, aby skopiować je od początku.",
+        "pullProxyUnavailable": "Ta instalacja kieruje ruch migracji przez serwer proxy, który był nieosiągalny. Poproś administrację o jego sprawdzenie; system źródłowy nie jest przyczyną.",
+        "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone."
+      },
+      "pull": {
+        "dialogTitle": "Rozpocznij migrację",
+        "tabs": {
+          "connect": "Połącz",
+          "upload": "Przesłij pliki"
+        },
+        "connect": {
+          "description": "Alga sama łączy się z systemem źródłowym i pobiera dane. Przed skopiowaniem czegokolwiek zobaczysz, co zawiera źródło i co wybierają ustawione opcje.",
+          "savedLabel": "Użyj zapisanego połączenia",
+          "savedNew": "Nowe połączenie",
+          "nameLabel": "Nazwa tego połączenia",
+          "nameHelp": "Widoczna na liście zapisanych połączeń.",
+          "whatYouNeed": "Co jest potrzebne",
+          "permission": {
+            "generic": "Konto w systemie źródłowym z prawem odczytu danych przez jego API.",
+            "mspmanager-odata": "Konto MSP Manager, którego rola ma uprawnienie „Read data via Public API”.",
+            "connectwise-psa-csv": "Logowanie SQL Server z prawem odczytu bazy ConnectWise oraz reguła zapory, która przepuszcza do niej tę instalację.",
+            "halopsa-rest": "Aplikacja API HaloPSA, która używa identyfikatora i wpisu tajnego klienta, ma tylko uprawnienia do odczytu i jest powiązana z agentem widzącym wszystkich klientów i wszystkie zgłoszenia."
+          },
+          "addresses": "Źródło musi przyjmować połączenia z tych adresów:",
+          "addressesNote": "To adresy, z których obecnie wychodzą importy. Mogą się zmienić po aktualizacji tej instalacji; jeśli kopiowanie zostanie odrzucone, zezwól na adres podany w komunikacie i spróbuj ponownie.",
+          "addressesUnknown": "Ta instalacja nie zgłosiła adresu, z którego wychodzą jej importy. Zapytaj administrację, zanim zezwolisz na połączenia w systemie źródłowym.",
+          "privateAllowed": "Ta instalacja jest skonfigurowana tak, aby sięgać do systemów źródłowych w sieciach prywatnych oraz publicznych.",
+          "credentialNotice": "Wpisane dane uwierzytelniające zapisujemy w magazynie sekretów tego konta, zaszyfrowane, i czyta je tylko import, który ich używa. Pozostają tam do usunięcia połączenia, co można zrobić poniżej, w „Zapisane połączenia”.",
+          "readOnlyAdvice": "Użyj w systemie źródłowym konta tylko do odczytu; możesz odebrać mu prawa tam w dowolnym momencie.",
+          "optional": "(opcjonalnie)",
+          "submit": "Połącz i kontynuuj",
+          "connecting": "Łączenie…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "Adres API",
+            "baseUrlHelp": "Zostaw bez zmian, chyba że N-able podał inny adres OData.",
+            "apiKey": "Klucz API",
+            "apiKeyHelp": "Od użytkownika MSP Manager, którego rola może czytać dane przez publiczne API. Podaj ten klucz albo nazwę użytkownika i hasło.",
+            "username": "Nazwa użytkownika",
+            "password": "Hasło"
+          },
+          "connectwise": {
+            "host": "Adres serwera",
+            "hostHelp": "Nazwa hosta instancji SQL Server, na której znajduje się baza ConnectWise.",
+            "port": "Port",
+            "database": "Nazwa bazy danych",
+            "databaseHelp": "Baza ConnectWise Manage, zwykle cwwebapp_<firma>.",
+            "username": "Nazwa logowania",
+            "password": "Hasło",
+            "encryption": "Szyfrowanie",
+            "encryptionHelp": "Instancje w chmurze wymagają „Ścisłego”; wybierz „Negocjowane” tylko wtedy, gdy ścisłe zostanie odrzucone.",
+            "encryptionStrict": "Ścisłe (TDS 8.0)",
+            "encryptionMandatory": "Negocjowane",
+            "trustServerCertificate": "Przyjmij certyfikat, którego ten serwer nie potrafi potwierdzić",
+            "trustServerCertificateHelp": "Pozostaw wyłączone, chyba że baza używa certyfikatu niepodpisanego przez żaden urząd. Połączenie pozostaje zaszyfrowane w obu przypadkach, ale niezweryfikowany certyfikat nie potwierdza, który serwer odpowiedział."
+          },
+          "halopsa": {
+            "baseUrl": "Serwer zasobów",
+            "baseUrlHelp": "W HaloPSA w sekcji Config > Integrations > Halo API. Adres zwykle kończy się na /api.",
+            "authUrl": "Serwer autoryzacji",
+            "authUrlHelp": "Na tej samej stronie w HaloPSA. Adres zwykle kończy się na /auth.",
+            "tenant": "Organizacja (tenant)",
+            "tenantHelp": "Wymagany dla konta hostowanego przez HaloPSA. W przypadku własnego serwera zostaw puste.",
+            "clientId": "Identyfikator klienta",
+            "clientIdHelp": "Z aplikacji API w HaloPSA, która loguje się identyfikatorem i wpisem tajnym klienta. Nadaj jej tylko uprawnienia do odczytu.",
+            "clientSecret": "Wpis tajny klienta",
+            "scope": "Zakres",
+            "scopeHelp": "Zostaw bez zmian, chyba że HaloPSA odrzuca tę wartość."
+          }
+        },
+        "section": {
+          "title": "Kopiowanie z {{source}}",
+          "connecting": "Łączenie ze źródłem i liczenie jego zawartości. Ten widok odświeża się sam.",
+          "pulling": "Kopiowanie rekordów ze źródła. Ten widok odświeża się sam, a kopiowanie trwa dalej po zamknięciu strony.",
+          "reviewBody": "Wybierz, co przenieść, a potem rozpocznij kopiowanie. Do tego czasu nic nie jest kopiowane ze źródła.",
+          "recordBody": "Co ten import skopiował ze źródła.",
+          "finishedAt": "Zakończono {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Dane",
+          "atSource": "W źródle",
+          "selected": "Wybrane",
+          "received": "Odebrane",
+          "state": "Stan",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Oczekuje",
+          "pulling": "Kopiowanie",
+          "stored": "Skopiowano",
+          "failed": "Niepowodzenie",
+          "excluded": "Wykluczono przez operatora"
+        },
+        "options": {
+          "sinceLabel": "Tylko rekordy zmienione od dnia",
+          "sinceHelp": "Data filtruje tylko zgłoszenia oraz ich komentarze, wpisy czasu i załączniki.",
+          "boardsLabel": "Tablice do pominięcia",
+          "boardOption": "{{board}} ({{count}} zgłoszeń)",
+          "changed": "Liczby powyżej dotyczą poprzedniego wyboru. Zaktualizuj je, aby zobaczyć, co przeniósłby ten wybór.",
+          "since": "Rekordy zmienione od {{date}}",
+          "sinceNone": "Wszystkie daty",
+          "excluded": "Pominięte tablice: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: wybrano {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}.",
+          "package": "Wybrano łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}.",
+          "advice": "Wybierz późniejszą datę albo pomiń więcej tablic, aby wybór zmieścił się w limicie.",
+          "adviceSince": "Wybierz późniejszą datę, aby wybór zmieścił się w limicie.",
+          "adviceBoards": "Pomiń więcej tablic, aby wybór zmieścił się w limicie.",
+          "adviceFixed": "Te rekordy są zawsze kopiowane w całości, więc żadna opcja tutaj ich nie zmniejszy. Tego źródła nie da się jeszcze zaimportować w jednym przebiegu: anuluj ten import i zapytaj wsparcie Alga o przeniesienie go etapami.",
+          "unknown": "{{feed}}: źródło zawiera łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}. Ile z nich wybiorą te opcje, wiadomo dopiero w trakcie kopiowania.",
+          "unknownPackage": "Wybrane źródła mogą wygenerować {{selected}} wierszy. Limit importu wynosi {{limit}} wierszy. Dokładna liczba zależy od skopiowanych rekordów.",
+          "unknownAdvice": "Kopiowanie można rozpocząć. Jeśli przyjdzie więcej rekordów niż limit, przekształcenie je odrzuci i nic nie zostanie zaimportowane, więc węższy wybór jest bezpieczniejszy."
+        },
+        "unreadable": "Tego nie udało się odczytać tym połączeniem: {{feeds}}",
+        "failedFrom": "Próba wyszła z adresu {{address}}. Zezwól na ten adres w systemie źródłowym i spróbuj ponownie.",
+        "actions": {
+          "start": "Rozpocznij kopiowanie",
+          "starting": "Uruchamianie…",
+          "recount": "Zaktualizuj liczby",
+          "recounting": "Liczenie…",
+          "cancel": "Anuluj ten import",
+          "retry": "Spróbuj ponownie",
+          "retrying": "Uruchamianie…",
+          "pullAgain": "Pobierz ponownie",
+          "remove": "Usuń"
+        },
+        "files": {
+          "title": "Pliki, które czyta ten import",
+          "download": "Pobierz",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Zapisane połączenia",
+          "description": "Połączenia z systemami źródłowymi, z których można importować ponownie. Dane uwierzytelniające pozostają zaszyfrowane w magazynie sekretów tego konta do usunięcia połączenia w tym miejscu.",
+          "columns": {
+            "name": "Nazwa",
+            "source": "Źródło",
+            "details": "Połączenie",
+            "createdBy": "Dodane przez",
+            "lastUsed": "Ostatnie użycie",
+            "actions": "Działania"
+          },
+          "never": "Nigdy",
+          "creatorUnknown": "Już nie jest użytkownikiem",
+          "on": "Włączone",
+          "off": "Wyłączone",
+          "inUse": "Z tego połączenia korzysta import."
+        },
+        "trustedCertificate": "To połączenie przyjmuje certyfikat, którego źródło nie potrafi potwierdzić jako własnego. Dane nadal są szyfrowane w przesyle, ale nic nie potwierdza, który serwer odpowiedział."
       },
       "snipeIt": {
-        "instructions": "Połącz się ze Snipe-IT przez API tylko do odczytu, aby pobrać firmy, lokalizacje, użytkowników, kategorie, producentów, modele, etykiety statusów, dostawców, sprzęt z polami niestandardowymi, otwarte wydania oraz historię aktywności — lub prześlij pliki JSON zapisane przez alga-migrate snipeit pull.",
+        "instructions": "Połącz się ze Snipe-IT przez API tylko do odczytu, aby pobrać firmy, lokalizacje, użytkowników, kategorie, producentów, modele, etykiety statusów, dostawców, sprzęt z polami niestandardowymi, otwarte wydania, historię aktywności, licencje ze stanowiskami, akcesoria, materiały eksploatacyjne i komponenty — lub prześlij pliki JSON zapisane przez alga-migrate snipeit pull.",
         "modeLabel": "Metoda importu",
         "modeApi": "Połącz z API Snipe-IT (tylko do odczytu)",
         "modeFiles": "Prześlij pobrane pliki JSON Snipe-IT",
@@ -3338,9 +3592,34 @@
         "apiTokenLabel": "Token API",
         "tokenSecurityHint": "Używany jednorazowo do żądań GET tylko do odczytu podczas tego pobierania. Nigdy nie jest zapisywany, logowany ani dołączany do pakietu migracji.",
         "accountHelp": "Zachowaj ten sam klucz przy ponownych importach z tej instancji Snipe-IT, aby dopasowane zasoby zachowały tożsamość źródłową.",
-        "omissions": "Sprzęt jest uzgadniany z istniejącymi urządzeniami zsynchronizowanymi przez RMM przed zapisem. Licencje, akcesoria, materiały eksploatacyjne i komponenty są importowane osobno.",
+        "omissions": "Sprzęt jest uzgadniany z istniejącymi urządzeniami zsynchronizowanymi przez RMM przed zapisem. Licencje są importowane wraz z posiadaczami stanowisk; akcesoria, materiały eksploatacyjne i komponenty są importowane jako zapas w jednej lokalizacji magazynowej na każdą lokalizację Snipe-IT. Klucze produktów nigdy nie są pobierane.",
         "pulling": "Pobieranie ze Snipe-IT…",
         "connectSubmit": "Pobierz i rozpocznij import"
+      },
+      "selection": {
+        "title": "Typy rekordów do zaimportowania",
+        "preset": "Tylko zgłoszenia i wpisy czasu",
+        "attachments": "Załączniki",
+        "always": "Wymagane dla tego źródła",
+        "requiredBy": "Wymagane przez {{name}}",
+        "excluded": "{{name}} — Wykluczono przez operatora",
+        "excludedCount": "{{name}} — Wykluczono przez operatora ({{atSource}} w źródle)",
+        "leftOut": "Wykluczone typy — {{names}}",
+        "upload": "Prześlij pliki dla wybranych typów. Pliki dla wykluczonych typów można pominąć.",
+        "contractDrafts": "Umowy są importowane jako nieaktywne wersje robocze.",
+        "technicians": "Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu.",
+        "attachmentMetadata": "Metadane załączników wskazują pominięte pliki.",
+        "limit": "Wyklucz typy rekordów, aby ograniczyć wybór, a następnie odśwież liczniki.",
+        "connectWisePullComments": "Pominięcie komentarzy wyklucza z importu notatki, odpowiedzi i opisy zgłoszeń.",
+        "omit": {
+          "tickets": "Po pominięciu — Bez zgłoszeń i ich historii.",
+          "ticket_comments": "Po pominięciu — Bez notatek i odpowiedzi na zgłoszenia.",
+          "time_entries": "Po pominięciu — Bez czasu zarejestrowanego w zgłoszeniach.",
+          "attachments": "Po pominięciu — Bez listy nazw i rozmiarów załączników.",
+          "assets": "Po pominięciu — Bez zasobów i ich powiązań ze zgłoszeniami.",
+          "contracts": "Po pominięciu — Bez wersji roboczych umów i powiązań z pozycjami umów.",
+          "products": "Po pominięciu — Bez produktów i cen jednostkowych."
+        }
       }
     },
     "jobDetails": {
@@ -3803,7 +4082,8 @@
     "categoryHeading": "Integracje {{label}}",
     "loading": {
       "payments": "Ładowanie ustawień płatności...",
-      "hudu": "Ładowanie ustawień integracji z Hudu..."
+      "hudu": "Ładowanie ustawień integracji z Hudu...",
+      "marketplace": "Ładowanie stanu synchronizacji Marketplace..."
     },
     "categories": {
       "accounting": {
@@ -3840,6 +4120,10 @@
       "payments": {
         "label": "Płatności",
         "description": "Przyjmuj płatności online za faktury"
+      },
+      "marketplace": {
+        "label": "Rynek",
+        "description": "Podłącz czytniki dystrybucji i zużycia, monitoruj stan i pokrycie synchronizacji oraz ponawiaj nieudane przebiegi."
       }
     },
     "items": {
@@ -3894,12 +4178,93 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Zapisuj rozmowy jako interakcje, rozpoznawaj dzwoniących i zamieniaj rozmowę w zgłoszenie"
+      },
+      "marketplace": {
+        "name": "Integracje Marketplace",
+        "description": "Podłącz czytniki dystrybucji i zużycia, monitoruj stan i pokrycie synchronizacji oraz ponawiaj nieudane przebiegi."
       }
     },
     "addOnRequired": {
       "heading": "Funkcja {{featureName}} wymaga dodatku {{addOnName}}",
       "manageAddOns": "Zarządzaj dodatkami",
       "entraDescription": "Kup dodatek Enterprise, aby aktywować Microsoft Entra Sync, w tym wykrywanie organizacji, mapowanie klientów, synchronizację kontaktów i workflow uzgadniania danych."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Dodaj połączenie",
+        "addSource": "Dodaj źródło",
+        "close": "Zamknij",
+        "disable": "Wyłącz",
+        "enable": "Włącz",
+        "inspect": "Sprawdź",
+        "refresh": "Odśwież",
+        "retry": "Ponów"
+      },
+      "affectedBindingsLabel": "{{count}} powiązań objętych zmianą",
+      "badges": {
+        "fresh": "Aktualne",
+        "stale": "Nieaktualne"
+      },
+      "description": "Konfiguruj czytniki dystrybucji i zużycia z referencjami sekretów organizacji, monitoruj pokrycie i aktualność, ponawiaj nieudane strony i przeglądaj obserwacje.",
+      "emptyConnections": "Dla tego obszaru roboczego nie skonfigurowano połączeń Marketplace.",
+      "errors": {
+        "inspectFailed": "Nie udało się sprawdzić szczegółów źródła Marketplace.",
+        "loadFailed": "Nie udało się wczytać stanu synchronizacji Marketplace."
+      },
+      "inspection": {
+        "affectedBindings": "Powiązania umów objęte zmianą",
+        "loading": "Ładowanie historii przebiegów, stron roboczych i obserwacji...",
+        "noObservations": "Brak zapisanych obserwacji dla tego źródła.",
+        "noRuns": "Brak zarejestrowanych przebiegów pobierania dla tego źródła.",
+        "noStagedPages": "Brak zapisanych stron roboczych dla wybranego przebiegu.",
+        "observations": "Obserwacje w zakresie",
+        "rowRejections": "Odrzucenia na poziomie wiersza",
+        "runHistory": "Historia przebiegów pobierania",
+        "stagedPages": "Strony robocze",
+        "title": "Inspekcja przebiegu źródła"
+      },
+      "lastSync": "Ostatnia udana synchronizacja: {{time}}",
+      "loading": "Ładowanie stanu synchronizacji źródeł Marketplace...",
+      "noProviders": {
+        "description": "Nowe połączenia będzie można utworzyć po zarejestrowaniu adaptera dostawcy zakupów lub zużycia w rejestrze Enterprise. Istniejące połączenia i dane historyczne pozostają dostępne poniżej.",
+        "title": "Nie zarejestrowano jeszcze żadnych adapterów dostawców Marketplace"
+      },
+      "noSources": "Brak źródeł pobierania skonfigurowanych dla tego połączenia.",
+      "notices": {
+        "connectionCreated": "Połączenie Marketplace zostało utworzone.",
+        "connectionDisabled": "Połączenie wyłączone. Zapisane dane i historia zostały zachowane.",
+        "connectionEnabled": "Połączenie włączone.",
+        "retryCompleted": "Ponowienie zakończone statusem „{{status}}” (zaakceptowano {{accepted}} rekordów).",
+        "sourceCreated": "Strumień źródłowy dodany do połączenia."
+      },
+      "openIssuesLabel": "{{count}} otwartych problemów",
+      "proFeature": {
+        "description": "Stan synchronizacji źródeł Marketplace i kanały subskrypcji wymagają Alga PSA Pro.",
+        "title": "Funkcja Enterprise Edition"
+      },
+      "providerUnregistered": "Adapter niezaładowany",
+      "readOnlyNotice": "Masz dostęp tylko do odczytu stanu synchronizacji Marketplace. Skontaktuj się z administratorem z uprawnieniami edycji ustawień, aby skonfigurować połączenia lub ponowić przebiegi.",
+      "secretRefsLabel": "Referencje sekretów: {{slots}}",
+      "setupDialog": {
+        "title": "Dodaj połączenie Marketplace"
+      },
+      "summary": {
+        "activeConnections": "Aktywne połączenia",
+        "affectedBindings": "Powiązania objęte zmianą",
+        "failingSources": "Błędne źródła",
+        "openIssues": "Otwarte problemy rozliczeniowe",
+        "providers": "Zarejestrowani dostawcy",
+        "staleSources": "Nieaktualne źródła"
+      },
+      "table": {
+        "actions": "Akcje",
+        "affected": "Elementy objęte zmianą",
+        "coverage": "Pokrycie i okres",
+        "health": "Stan i błędy",
+        "lastSync": "Ostatnia udana synchronizacja",
+        "source": "Źródło / Strumień"
+      },
+      "title": "Stan synchronizacji źródeł Marketplace"
     }
   },
   "orgChart": {
@@ -3969,6 +4334,14 @@
       "fetchRoles": "Nie udało się pobrać ról",
       "fetchRolePermissions": "Nie udało się pobrać uprawnień roli",
       "savePermissions": "Nie udało się zapisać uprawnień"
+    },
+    "resources": {
+      "service_summary_report": "Raport podsumowania usług"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Wyświetlanie raportu podsumowania usług w portalu klienta"
+      }
     }
   },
   "sla": {
@@ -5241,6 +5614,42 @@
       "noPrefixes": "Brak prefiksów klientów.",
       "openMenu": "Otwórz menu",
       "inactive": "Nieaktywny"
+    },
+    "checkout": {
+      "title": "Ustawienia wydawania",
+      "description": "Skonfiguruj domyślne okresy wypożyczenia, powiadomienia dla posiadaczy oraz wersjonowaną umowę akceptacji dla wydań zasobów.",
+      "loadFailed": "Nie udało się wczytać ustawień wydawania zasobów.",
+      "saveFailed": "Nie udało się zapisać ustawień wydawania zasobów.",
+      "saved": "Zapisano ustawienia wydawania",
+      "readOnly": "Możesz przeglądać ustawienia wydawania. Ich zmiana wymaga uprawnienia do aktualizowania ustawień systemu.",
+      "defaultPeriodLabel": "Domyślny okres wydania (dni)",
+      "defaultPeriodPlaceholder": "Bezterminowo",
+      "defaultPeriodHelp": "Pozostaw puste dla wydań bezterminowych bez domyślnej daty zwrotu.",
+      "reminderLeadLabel": "Wyprzedzenie przypomnienia (dni przed terminem)",
+      "reminderLeadPlaceholder": "Wyłączone",
+      "reminderLeadHelp": "Wysyłaj przypomnienia o zwrocie na tyle dni przed terminem. Pozostaw puste, aby wyłączyć przypomnienia.",
+      "defaultRequiresAcceptanceLabel": "Domyślnie „Wymaga akceptacji”",
+      "defaultRequiresAcceptanceHelp": "Po włączeniu nowe wydania domyślnie wymagają zaakceptowania umowy przez posiadacza.",
+      "emailOnCheckoutLabel": "Wysyłaj e-mail do posiadaczy przy wydaniu",
+      "emailOnCheckoutHelp": "Wysyłaj potwierdzenie e-mail do kontaktów i pracowników, gdy pozycja zostanie wydana.",
+      "emailOnCheckinLabel": "Wysyłaj e-mail do posiadaczy przy zwrocie",
+      "emailOnCheckinHelp": "Wysyłaj potwierdzenie e-mail do kontaktów i pracowników, gdy pozycja zostanie zwrócona.",
+      "notifyEffectiveHolderLabel": "Powiadamiaj faktycznego posiadacza",
+      "notifyEffectiveHolderHelp": "Dotyczy pozycji przypisanych do zasobów i lokalizacji: powiadamiaj również wyznaczony kontakt faktyczny, jeśli istnieje.",
+      "agreementTextLabel": "Treść umowy akceptacji",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Zaktualizowano {{date}}",
+      "agreementTextPlaceholder": "Wpisz treść umowy wyświetlaną posiadaczom, gdy wymagana jest akceptacja...",
+      "agreementTextHelp": "Edycja treści umowy zwiększa jej wersję. Każda prośba o akceptację zapisuje dokładną wyświetloną wersję i treść.",
+      "validation": {
+        "defaultPeriodRange": "Domyślny okres wydania musi być liczbą całkowitą od 1 do 3650 dni lub pozostać pusty.",
+        "reminderLeadRange": "Wyprzedzenie przypomnienia musi być liczbą całkowitą od 1 do 365 dni lub pozostać puste.",
+        "agreementTooLong": "Treść umowy akceptacji nie może przekraczać 50 000 znaków."
+      },
+      "errors": {
+        "readDenied": "Odmowa uprawnień: nie można wyświetlić ustawień wydawania zasobów",
+        "updateDenied": "Odmowa uprawnień: nie można zaktualizować ustawień wydawania zasobów"
+      }
     }
   },
   "managedRole": {

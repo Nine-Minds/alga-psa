@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Box, Card, Heading } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { MoreVertical, Plus } from 'lucide-react';
@@ -210,7 +210,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
           contract_line_id: selectedPlan,
           service_id: serviceId,
           quantity: 1,
-          custom_rate: addedService.default_rate,
+          custom_rate: addedService.default_rate ?? undefined,
           tenant: tenant!
         };
         const result = await addServiceToContractLine(
@@ -360,7 +360,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
             onChange={(e) =>
               handleUpdatePlanService(record.service_id, Number(e.target.value), record.custom_rate ?? undefined)
             }
-            className="w-24 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+            className="w-24 px-2 py-1 border border-[rgb(var(--color-border-300))] rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
           />
       ),
     },
@@ -395,7 +395,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
             const newValue = e.target.value === '' ? undefined : Number(e.target.value);
             handleUpdatePlanService(record.service_id, record.quantity || 0, newValue);
           }}
-          className="w-24 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+          className="w-24 px-2 py-1 border border-[rgb(var(--color-border-300))] rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
       ),
     },
@@ -445,11 +445,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card size="2">
-          <Box p="4">
-            <Heading as="h3" size="4" mb="4">
+        <Card>
+          <div className="p-4">
+            <h3 className="text-lg font-semibold mb-4">
               {t('list.heading', { defaultValue: 'Contract Lines' })}
-            </Heading>
+            </h3>
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <ContractLineDialog
                 onPlanAdded={(newPlanId) => {
@@ -492,13 +492,13 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
               pagination={false}
               onRowClick={handleContractLineClick}
             />
-          </Box>
+          </div>
         </Card>
-        <Card size="2">
-          <Box p="4">
-            <Heading as="h3" size="4" mb="4">
+        <Card>
+          <div className="p-4">
+            <h3 className="text-lg font-semibold mb-4">
               {t('list.planServices.heading', { defaultValue: 'Plan Services' })}
-            </Heading>
+            </h3>
             {selectedPlan ? (
               <>
                 <div className="flex justify-between items-center mb-4">
@@ -549,7 +549,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
                 })}
               </p>
             )}
-          </Box>
+          </div>
         </Card>
       </div>
       <DeleteEntityDialog

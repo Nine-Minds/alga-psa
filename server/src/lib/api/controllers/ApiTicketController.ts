@@ -1780,10 +1780,17 @@ export class ApiTicketController extends ApiBaseController {
           const knex = await getConnection(apiRequest.context!.tenant);
           const ticketGate = await this.assertTicketMutationAllowed(apiRequest, ticketId, 'update', knex);
           const material = await this.ticketService.addTicketMaterial(ticketId, validatedData, apiRequest.context!);
+          const { warnings, ...record } = material;
 
-          const projection = reprojectUnderDecision(ticketGate, material, TICKET_MATERIAL_SOURCE);
+          const projection = reprojectUnderDecision(ticketGate, record, TICKET_MATERIAL_SOURCE);
 
-          return createSuccessResponse(projection, 201, undefined, apiRequest);
+          // Warnings are not record data, so they are attached after reprojection rather than passed through redaction.
+          return createSuccessResponse(
+            warnings?.length && projection ? { ...projection, warnings } : projection,
+            201,
+            undefined,
+            apiRequest,
+          );
         });
       } catch (error) {
         return handleApiError(error);

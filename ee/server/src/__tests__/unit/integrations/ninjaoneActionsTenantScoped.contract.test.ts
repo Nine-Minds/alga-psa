@@ -75,8 +75,14 @@ describe('NinjaOne action tenant-scoped query contract', () => {
   });
 
   it('uses structural tenant scoping for patch and software sync trigger roots', () => {
-    const section = sectionBetween('export const triggerPatchStatusSync', 'export const searchSoftware');
+    // Both triggers delegate to scheduleInventorySync, which owns the integration lookup.
+    const triggers = sectionBetween('export const triggerPatchStatusSync', 'export const searchSoftware');
+    expect(triggers).toContain("scheduleInventorySync(user, tenant, 'patches'");
+    expect(triggers).toContain("scheduleInventorySync(user, tenant, 'software'");
+    expectNoDirectTenantRoot(triggers);
 
+    const section = sectionBetween('async function scheduleInventorySync', 'export const triggerPatchStatusSync');
+    expect(section).toContain('const db = tenantDb(knex, tenant);');
     expect(section).toContain("db.table('rmm_integrations')");
     expect(section).toContain(".where('provider', 'ninjaone')");
     expectNoDirectTenantRoot(section);

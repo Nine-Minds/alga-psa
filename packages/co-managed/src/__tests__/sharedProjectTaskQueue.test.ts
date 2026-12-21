@@ -19,7 +19,7 @@ vi.mock('../sharedWorkIdentity', async () => {
   const actual = await vi.importActual<typeof import('../sharedWorkIdentity')>('../sharedWorkIdentity');
   return { ...actual, snapshotCoManagedSessionActor: (actor: any) => actor, lockCoManagedSessionIdentity: async () => ({ teamIds: [] }) };
 });
-vi.mock('../sharedWork', async () => ({ withCoManagedSharedWork: async (_db: any, _actor: any, _resource: any, _action: string, work: any) => work({ trx: {}, redactedFields: state.redactedFields }) }));
+vi.mock('../sharedWork', async () => ({ withCoManagedSharedWork: async (_db: any, _actor: any, _resource: any, _action: string, work: any) => work({ trx: {}, actor: _actor, resource: _resource, redactedFields: state.redactedFields }) }));
 
 import { listCoManagedSharedProjectTasks } from '../projectTaskQueue';
 import { CO_MANAGED_ASSIGNEE_NAME_ALIASES } from '../sharedWorkProjection';
@@ -36,23 +36,23 @@ beforeEach(() => { state.tasks = [task(1), task(2), task(3)]; state.references =
 describe('listCoManagedSharedProjectTasks assignee redaction', () => {
   it('with nothing redacted returns names and assignedToMe', async () => {
     const { rows } = await list();
-    expect(rows[0].reference).toEqual({ revision: 1, assigneeName: 'Alex', assignedToMe: true });
-    expect(rows[1].reference).toEqual({ revision: 2, assigneeName: 'Alex', assignedToMe: false });
+    expect(rows[0].reference).toEqual({ revision: 1, isAssigned: true, assigneeName: 'Alex', assignedToMe: true });
+    expect(rows[1].reference).toEqual({ revision: 2, isAssigned: true, assigneeName: 'Alex', assignedToMe: false });
   });
-  it('a redacted assignee_name nulls only the name', async () => {
+  it('a redacted assignee_name hides the name and personal assignment identity while retaining assignment presence', async () => {
     const plain = await list();
     state.redactedFields = ['assignee_name'];
     const { rows } = await list();
     expect(rows).toHaveLength(3);
-    expect(rows[0].reference).toEqual({ revision: 1, assigneeName: null, assignedToMe: true });
-    expect(rows[1].reference).toEqual({ revision: 2, assigneeName: null, assignedToMe: false });
+    expect(rows[0].reference).toEqual({ revision: 1, isAssigned: true, assigneeName: null, assignedToMe: null });
+    expect(rows[1].reference).toEqual({ revision: 2, isAssigned: true, assigneeName: null, assignedToMe: null });
     expect(rows.map(r => [r.taskName, r.dueDate])).toEqual(plain.rows.map(r => [r.taskName, r.dueDate]));
     expect(JSON.stringify(rows)).not.toContain('Alex');
   });
   it('every assignee alias hides the name', async () => {
     for (const alias of [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assignee', 'users', 'teams', 'values.assignee_name']) {
       state.redactedFields = [alias];
-      expect((await list()).rows[0].reference, alias).toMatchObject({ assigneeName: null, revision: 1, assignedToMe: true });
+      expect((await list()).rows[0].reference, alias).toMatchObject({ assigneeName: null, revision: 1, assignedToMe: null });
     }
   });
   it('a redacted task_name still drops the page', async () => {

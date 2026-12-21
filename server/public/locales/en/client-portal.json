@@ -3,7 +3,16 @@
     "paymentMethods": "Payment methods & auto-pay"
   },
   "invoice": {
-    "autopayWillCharge": "Will be charged on {{date}} to {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Will be charged on {{date}} to {{brand}} •••• {{last4}}",
+    "algapayApproved": "Automatic payment approved for this invoice.",
+    "algapayApproveFailed": "Could not approve automatic payment. Please try again.",
+    "algapayCapApprovalNeeded": "Exceeds auto-pay cap ({{cap}}) — payer approval required",
+    "algapayScheduledNotice": "Auto-pay scheduled for {{date}} via {{method}}",
+    "approvalRequiredBadge": "Approval required",
+    "approvedBadge": "Auto-pay approved",
+    "approveAutopayAction": "Approve automatic payment",
+    "algapayAboveCapDetail": "This invoice exceeds your auto-pay cap of {{cap}} ({{method}}). Approve automatic payment for this invoice or pay now via the hosted link.",
+    "algapayScheduledDetail": "Scheduled for automatic payment on {{date}} using {{method}}."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -28,6 +37,8 @@
     "newRequest": "New request",
     "schedule": "Schedule",
     "myDevices": "My devices",
+    "checkouts": "Checkouts",
+    "myEquipment": "My equipment",
     "helpCenter": "Help center",
     "organization": "Organization",
     "supportCard": {
@@ -40,7 +51,8 @@
       "more": "More",
       "apps": "Apps"
     },
-    "licenses": "Licenses"
+    "licenses": "Licenses",
+    "reports": "Reports"
   },
   "sidebar": {
     "goToDashboard": "Go to dashboard",
@@ -50,6 +62,75 @@
     "needHelp": {
       "title": "Need help?",
       "trigger": "Show support contact"
+    }
+  },
+  "equipment": {
+    "pageTitle": "My equipment",
+    "loading": "Loading your equipment…",
+    "loadFailed": "We couldn't load your equipment. Try again in a moment.",
+    "retry": "Try again",
+    "empty": {
+      "title": "No equipment yet",
+      "body": "Equipment, license seats and accessories checked out to you will appear here."
+    },
+    "pending": {
+      "title": "Waiting for your response",
+      "subtitle": "Review and accept the equipment checked out to you.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "dueBy": "Due back {{date}}"
+    },
+    "sections": {
+      "assets": "Assets",
+      "licenseSeats": "License seats",
+      "accessories": "Accessories"
+    },
+    "columns": {
+      "name": "Name",
+      "heldBy": "Held by",
+      "dueDate": "Due back",
+      "acceptance": "Acceptance",
+      "quantity": "Quantity"
+    },
+    "heldBy": {
+      "you": "You",
+      "via": "Through {{name}}"
+    },
+    "noDueDate": "No due date",
+    "overdue": "Overdue",
+    "loaner": "Loaner",
+    "acceptanceStates": {
+      "not_required": "Not required",
+      "pending": "Waiting for you",
+      "pendingOther": "Awaiting acceptance",
+      "accepted": "Accepted",
+      "declined": "Declined"
+    },
+    "dialog": {
+      "acceptTitle": "Accept {{item}}",
+      "declineTitle": "Decline {{item}}",
+      "agreementLabel": "Agreement",
+      "signerLabel": "Type your full name to sign",
+      "signerPlaceholder": "Your full name",
+      "commentLabel": "Comment",
+      "commentPlaceholder": "Tell your provider why you are declining (optional)",
+      "confirmAccept": "Accept equipment",
+      "confirmDecline": "Decline equipment",
+      "cancel": "Cancel",
+      "saving": "Saving…"
+    },
+    "toast": {
+      "accepted": "Thanks, you have accepted this equipment.",
+      "declined": "You have declined this equipment. Your provider has been told."
+    },
+    "errors": {
+      "portalOnly": "Only client portal users can view their equipment.",
+      "permissionDenied": "You don't have permission to view or respond to equipment.",
+      "notFound": "This request could not be found.",
+      "agreementChanged": "The agreement has changed. Reload the page and review it again.",
+      "noLongerPending": "This request is no longer awaiting a decision.",
+      "invalidInput": "Check what you entered and try again.",
+      "decisionFailed": "We couldn't save your response. Try again."
     }
   },
   "devices": {
@@ -91,6 +172,47 @@
     "createTicket": "Create ticket",
     "createTicketForDevice": "Create a ticket for this device",
     "rowActionsLabel": "Row actions"
+  },
+  "checkouts": {
+    "pageTitle": "Checkouts",
+    "loadError": "Failed to load checkouts",
+    "unknownItem": "Unknown item",
+    "notAvailable": "N/A",
+    "holderProviderStaff": "Provider staff",
+    "columns": {
+      "item": "Item",
+      "kind": "Type",
+      "quantity": "Qty",
+      "heldBy": "Held by",
+      "checkedOut": "Checked out",
+      "expectedBack": "Expected back",
+      "checkedIn": "Returned",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "All statuses",
+      "allKinds": "All types"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "License seat",
+      "product": "Product"
+    },
+    "status": {
+      "open": "Open",
+      "overdue": "Overdue",
+      "closed": "Closed"
+    },
+    "acceptance": {
+      "pending": "Acceptance pending",
+      "accepted": "Accepted",
+      "declined": "Declined"
+    },
+    "empty": {
+      "title": "No checkouts yet",
+      "filteredTitle": "No checkouts match these filters",
+      "body": "Equipment, licenses and products lent to your organization will appear here."
+    }
   },
   "dashboard": {
     "title": "Dashboard",
@@ -559,6 +681,63 @@
         "expMonth": "Please enter a valid month (01-12)",
         "expYear": "Please enter a valid year (2024-2099)",
         "cvv": "Please enter a valid CVV"
+      },
+      "algapay": {
+        "cardTitle": "Saved methods & auto-pay · {{profile}}",
+        "hostedNotice": "Payment details are entered and stored exclusively on AlgaPay’s secure hosted surface.",
+        "invalidNoticeDays": "Advance notice must be between 0 and 30 days.",
+        "loading": "Loading AlgaPay payment settings…",
+        "policyError": "Could not update auto-pay preferences.",
+        "policySaved": "Auto-pay preferences updated for {{profile}}.",
+        "revokedSuccess": "Auto-pay consent revoked for {{profile}}.",
+        "revokeError": "Could not revoke auto-pay consent.",
+        "sessionError": "Could not open hosted payment method management. Please try again.",
+        "actions": {
+          "manageHosted": "Manage saved method on AlgaPay",
+          "revokeConsent": "Revoke consent",
+          "savePolicy": "Save auto-pay settings",
+          "setupHosted": "Set up saved method & auto-pay"
+        },
+        "controls": {
+          "advanceNotice": "Advance notice (days)",
+          "approvalCap": "Approval cap (optional)",
+          "approvalCapHelp": "Invoices above this amount require explicit payer approval.",
+          "scheduleTiming": "Charge timing"
+        },
+        "fields": {
+          "approvalCap": "Approval cap",
+          "nextAttempt": "Next scheduled attempt",
+          "noCap": "No cap",
+          "noMethod": "None saved",
+          "noScheduledAttempt": "None scheduled",
+          "savedMethod": "Saved method",
+          "schedule": "Schedule & notice"
+        },
+        "hostedDialog": {
+          "body": "Continue on AlgaPay’s hosted surface to manage saved payment methods and auto-pay authorization for {{profile}}.",
+          "open": "Open hosted page",
+          "title": "AlgaPay hosted setup link"
+        },
+        "method": {
+          "achDebit": "ACH bank debit",
+          "card": "Card"
+        },
+        "revokeDialog": {
+          "body": "Revoking auto-pay consent for {{profile}} stops future automatic debits immediately. You can still pay invoices manually through the hosted payment link.",
+          "title": "Revoke auto-pay consent"
+        },
+        "status": {
+          "active": "Active",
+          "none": "Not enrolled",
+          "pending": "Pending authorization",
+          "revoked": "Revoked"
+        },
+        "timing": {
+          "dueDate": "On invoice due date",
+          "dueDateSummary": "On due date ({{days}}d notice)",
+          "finalization": "Upon finalization",
+          "finalizationSummary": "On finalization ({{days}}d notice)"
+        }
       }
     }
   },
@@ -916,6 +1095,7 @@
     "bellUnreadAria": "Notifications ({{unread}} unread)",
     "unreadDot": "Unread notifications",
     "reconnecting": "Reconnecting...",
+    "toastOpen": "Open",
     "markAsRead": "Mark as read",
     "markAllAsRead": "Mark all as read",
     "noNotifications": "No new notifications",
@@ -1187,7 +1367,11 @@
       "invoiceData": "Unauthorized to access invoice data",
       "billingData": "Unauthorized to access billing data",
       "settingsUpdate": "You do not have permission to update these settings.",
-      "billingSegment": "Unauthorized to access that billing segment"
+      "billingSegment": "Unauthorized to access that billing segment",
+      "warrantyReport": "Permission denied: The warranty report is not enabled for your account",
+      "auditReport": "Permission denied: The site audit report is not enabled for your account",
+      "reports": "Unauthorized to view client portal reports",
+      "reportDisabled": "This report is not available in your portal"
     },
     "billing": {
       "quoteNotFound": "Quote not found or access denied",
@@ -1222,6 +1406,137 @@
     "roles": {
       "lastMspAdmin": "A tenant must keep at least one active MSP Admin user.",
       "lastRole": "A user must keep at least one role. Assign another role first, then remove this one."
+    }
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "Export CSV"
+    },
+    "errors": {
+      "load": "This report could not be loaded. Please try again."
+    },
+    "warranty": {
+      "title": "Warranty expiry",
+      "description": "Your devices grouped by how much warranty cover they have left.",
+      "asOf": "Warranty cover remaining as of {{date}}",
+      "empty": "None of your devices has a warranty date on file yet.",
+      "truncated": "Showing the {{count}} devices closest to expiry; the counts above cover every device.",
+      "buckets": {
+        "expired": "Expired",
+        "d30": "Within 30 days",
+        "d60": "Within 60 days",
+        "d90": "Within 90 days",
+        "y1": "Within 1 year",
+        "m18": "Within 18 months",
+        "later": "Later"
+      },
+      "columns": {
+        "device": "Device",
+        "serial": "Serial / tag",
+        "expiry": "Warranty ends",
+        "timeRemaining": "Time remaining",
+        "devices": "Devices"
+      },
+      "metrics": {
+        "total": "Devices with a warranty",
+        "within90": "Within 90 days",
+        "withoutWarranty": "No warranty date on file"
+      },
+      "sections": {
+        "buckets": "Devices by time remaining",
+        "devices": "Devices by warranty end date"
+      }
+    },
+    "audits": {
+      "title": "Site audits",
+      "description": "What a walk of your site found, what it did not, and what was not expected there.",
+      "detailTitle": "Site audit",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Each audit lists the devices found at a site, and the ones that were not.",
+      "empty": "Your provider has not shared a site audit with you yet.",
+      "emptyRestricted": "A site audit covers every device at a location, so it is shown only to people who can see all of your devices. Your access is limited to some of them.",
+      "truncated": "Showing {{count}} devices, with any missing or unexpected ones first; the counts above cover the whole audit.",
+      "noLocation": "All locations",
+      "auditedOn": "Audited {{date}}",
+      "backToList": "Back to site audits",
+      "unavailable": "This site audit is no longer available.",
+      "sectionEmpty": "Nothing in this list.",
+      "redactedDevice": "A device that is not in your inventory",
+      "sections": {
+        "present": "Devices found",
+        "missing": "Devices not found",
+        "unexpected": "Devices not expected here"
+      },
+      "metrics": {
+        "expected": "Devices expected"
+      },
+      "columns": {
+        "result": "Result",
+        "audited": "Audited"
+      }
+    },
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—",
+      "durationMinutes": "{{minutes}}m",
+      "durationHoursMinutes": "{{hours}}h {{minutes}}m",
+      "durationHours": "{{hours}}h"
+    },
+    "range": {
+      "lastDays": "Last {{count}} days",
+      "from": "From date",
+      "to": "To date",
+      "errors": {
+        "malformed": "The custom date range could not be read. Pick both dates again.",
+        "backwards": "The end date is before the start date.",
+        "tooLong": "A custom date range can cover at most {{maxDays}} days.",
+        "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
+      }
+    },
+    "serviceSummary": {
+      "title": "Service summary",
+      "period": "{{start}} to {{end}}",
+      "sections": {
+        "tickets": "Support requests",
+        "sla": "Service levels",
+        "hours": "Hours by service",
+        "buckets": "Prepaid hours",
+        "projects": "Projects",
+        "csat": "Your feedback"
+      },
+      "metrics": {
+        "opened": "Opened",
+        "closed": "Closed",
+        "openAtEnd": "Still open",
+        "responseRate": "Response on time",
+        "resolutionRate": "Resolved on time",
+        "avgResponse": "Average response",
+        "avgResolution": "Average resolution",
+        "totalHours": "Total hours",
+        "billableHours": "Billable hours",
+        "projectsOpen": "Open projects",
+        "projectsCompleted": "Projects completed in period",
+        "csatPeriod": "Average rating",
+        "csatResponses": "Responses",
+        "csatAllTime": "All-time average"
+      },
+      "bucketLine": "{{used}} used of {{purchased}} — {{remaining}} remaining",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "No hours were logged in this period.",
+        "noBuckets": "You have no prepaid hour pools.",
+        "noProjects": "No projects in this period."
+      },
+      "omitted": "{{section}} is not included in this report.",
+      "hours": {
+        "noService": "Other work"
+      },
+      "description": "Support, service levels, hours and projects for your account.",
+      "noStatus": "No status",
+      "rollover": "Rolled over: {{hours}}",
+      "completedInPeriod": "Completed in period",
+      "periodUsageNote": "Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.",
+      "completionHistoryNote": "Completions use recorded status changes; older projects without history are excluded from the completion count."
     }
   }
 }

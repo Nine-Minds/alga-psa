@@ -2251,6 +2251,7 @@
       "Actor",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       "API",
@@ -2281,6 +2282,7 @@
       "QuickBooks Online",
       "Stripe",
       "NinjaOne",
+      "NinjaOne Remote",
       "Tanium",
       "Datto",
       "Huntress",
@@ -2408,6 +2410,7 @@
       "primary",
       "sk_live_... or sk_test_...",
       "smtp.example.com",
+      "mx.example.net",
       "task_name",
       "token",
       "workflow-id",
@@ -2444,7 +2447,9 @@
       "Lenovo ThinkPad T14",
       "Xcitium",
       "{{devices}}; {{contacts}}.",
-      "Action1"
+      "Action1",
+      "{{kilobytes}} KB",
+      "{{value}} h"
     ],
     "caseInsensitive": [
       "api",

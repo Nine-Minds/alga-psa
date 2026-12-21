@@ -1,4 +1,4 @@
-import { classifyForwardedHeaderField, parseForwardedHeaderBlock } from './forwardedMessage';
+import { FORWARD_MARKER, classifyForwardedHeaderField, parseForwardedHeaderBlock } from './forwardedMessage';
 
 export type ReplyParseConfidence = 'high' | 'medium' | 'low';
 export type ReplyParsingStrategy =
@@ -1059,4 +1059,67 @@ export function parseEmailReply(input: ReplyParserInput, config: Partial<ReplyPa
 
 export function getDefaultReplyParserConfig(): ReplyParserConfig {
   return { ...DEFAULT_CONFIG };
+}
+
+const FORWARD_SEPARATOR_LINE = /^(?:_{5,}|-{5,}|={5,}|\*{5,})$/;
+
+export interface ForwardBoundary {
+  /** First line of the forward (separator, marker, or the From line of the envelope). */
+  index: number;
+  kind: 'marker' | 'header-block';
+  /** Index of the coherent envelope's From line, or null when a marker has no envelope after it. */
+  headerIndex: number | null;
+  /**
+   * True when something other than the envelope itself marks the forward: a marker line or a
+   * separator rule above the envelope. A bare envelope can be evidence pasted into a new mail.
+   */
+  separated: boolean;
+}
+
+/**
+ * First forward boundary in plain-text lines: a forward marker (Gmail dashed, Apple
+ * "Begin forwarded message:", Outlook "-----Original Message-----") or a coherent
+ * From/Sent/To/Subject envelope. Used for new tickets only; the reply path does not call it.
+ */
+export function findForwardBoundary(lines: string[]): ForwardBoundary | null {
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (FORWARD_MARKER.test(line)) {
+      let next = i + 1;
+      while (next < lines.length && !lines[next].trim()) next += 1;
+      const headerIndex = next < lines.length && parseForwardedHeaderBlock(lines, next) ? next : null;
+      return { index: i, kind: 'marker', headerIndex, separated: true };
+    }
+    if (classifyForwardedHeaderField(line) === 'from' && parseForwardedHeaderBlock(lines, i)) {
+      let start = i;
+      while (start > 0 && (!lines[start - 1].trim() || FORWARD_SEPARATOR_LINE.test(lines[start - 1].trim()))) start -= 1;
+      const separated = lines.slice(start, i).some((value) => FORWARD_SEPARATOR_LINE.test(value.trim()));
+      return { index: start, kind: 'header-block', headerIndex: i, separated };
+    }
+  }
+  return null;
+}
+
+/**
+ * Character offset where an HTML forward container starts, or null unless it is recognisable
+ * with confidence: Outlook's `divRplyFwdMsg` (with the `<hr>` that precedes it) or a Gmail
+ * `gmail_quote` container whose visible text opens with the dashed forward marker. A bare
+ * `<b>From:</b>` is deliberately not enough; callers derive the HTML from the trimmed text then.
+ */
+export function findHtmlForwardContainerOffset(html: string): number | null {
+  if (!html) return null;
+  const outlook = /<(?:div|table|p)\b[^>]*\b(?:id|class)\s*=\s*["'][^"']*divRplyFwdMsg[^"']*["'][^>]*>/i.exec(html);
+  if (outlook) {
+    const hr = /<hr\b[^>]*>\s*$/i.exec(html.slice(0, outlook.index));
+    return hr ? hr.index : outlook.index;
+  }
+  const gmail = /<div\b[^>]*\bclass\s*=\s*["'][^"']*gmail_quote[^"']*["'][^>]*>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = gmail.exec(html))) {
+    const firstLine = htmlToVisibleText(html.slice(match.index, match.index + 1500))
+      .split('\n')
+      .find((line) => line.trim());
+    if (firstLine && FORWARD_MARKER.test(firstLine.trim())) return match.index;
+  }
+  return null;
 }
