@@ -95,7 +95,8 @@ const READ_ALLOW_LIST = new Map([
   ['packages/inventory/src/lib/ghostUsage.ts', 'ghost-usage options are grouped; counts, review and classification match through the shared R9 predicate'],
   // Rows that are created by a wizard or an import, not offered as a choice on a ticket.
   ['packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts', 'onboarding wizard: seeds the tenant’s own priorities and categories'],
-  ['packages/tickets/src/actions/ticketImportActions.ts', 'CSV import: creates the rows a column names, then resolves each row through the rules'],
+  ['packages/tickets/src/actions/ticketImportActions.ts', 'CSV import: the dialog matches names itself and offers each board its own family'],
+  ['packages/tickets/src/lib/recordsImport/ticketImportReferences.ts', 'CSV import: finds or creates the row a name in the file stands for; the ticket itself goes through the rules'],
   // Project-task priorities are a different family of rows (item_type 'project_task').
   ['packages/projects/src/actions/phaseTaskImportActions.ts', 'project-task priorities (item_type project_task), not a board’s ticket priorities'],
   ['packages/projects/src/actions/projectTaskExportActions.ts', 'project-task priorities (item_type project_task), not a board’s ticket priorities'],
