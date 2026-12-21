@@ -16,11 +16,11 @@ import {
  * back, stopping, and a user without the right to update. Needs a job runner that delivers: pg-boss in the Community
  * web process, or Temporal with the built worker in Enterprise.
  *
- * RECORDS_IMPORT_ROWS=20000 adds one large Clients import whose counts are compared with the file.
+ * The last case compares the counts of a larger Clients import with its file; RECORDS_IMPORT_ROWS=20000 makes that file big.
  */
 applyPlaywrightAuthEnvDefaults();
 const baseUrl = resolvePlaywrightBaseUrl();
-const LARGE = Number(process.env.RECORDS_IMPORT_ROWS ?? 0);
+const LARGE = Number(process.env.RECORDS_IMPORT_ROWS || 2000);
 
 test.use({ launchOptions: { headless: true } });
 
@@ -212,7 +212,6 @@ test.describe('records import dialogs', () => {
   });
 
   test('a large Clients file ends with the counts of the file', async ({ page }) => {
-    test.skip(!LARGE, 'set RECORDS_IMPORT_ROWS to run it');
     test.setTimeout(45 * 60_000);
     await signIn(page);
     // Of every 1,000 rows one repeats a name in other capitals and one names a country that does not exist.
