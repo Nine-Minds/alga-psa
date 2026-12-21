@@ -161,10 +161,14 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   'packages/billing/src/repositories/contractTemplateLineRepository.ts',
   'server/src/lib/api/openapi/routes/quotesContractsV1.ts',
   'server/src/test/integration/api/contractTemplateLines.integration.test.ts',
-  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application, invoice-protection & workflow-occurrence DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S11/S14)
+  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application, invoice-protection, evidence-snapshot, workflow-occurrence, S16 operations, S17 UI & customer-presentation DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S11/S12/S14/S16/S17/S18)
   // seed contract_lines fixtures carrying billing_cycle_alignment after the pass-0 snapshot.
+  'server/src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts',
   'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
   'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
+  'server/src/test/integration/marketplaceOperationsS16.integration.test.ts',
   'server/src/test/integration/marketplacePricingPolicy.integration.test.ts',
   'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
   'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
@@ -496,14 +500,18 @@ const servicePeriodPostInventoryRefs = new Set([
   // Recurring invoice service-principal API integration test (PR #4651) seeds
   // persisted service-period boundaries to verify preview/generation end to end.
   'server/src/test/integration/api/recurringInvoiceApiKey.integration.test.ts',
-  // Marketplace pricing publication, contract-binding, quantity-application & invoice-protection suites/contracts (plan pl-1c2265e9, S7/S8/S10/S11)
+  // Marketplace pricing publication, contract-binding, quantity-application, invoice-protection, evidence-snapshot, S17 action/auth & customer-presentation suites/contracts (plan pl-1c2265e9, S7/S8/S10/S11/S12/S17/S18)
   // seed or reference persisted service-period / billing-cycle fixtures to verify billed-period, hold, and closed-invoice protection behavior.
+  'packages/ee/src/lib/actions/marketplace/marketplaceClientAndContractActions.ts',
   'packages/ee/src/lib/integrations/marketplace/invoiceProtectionContracts.ts',
   'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
   'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
   'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
   'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
   'server/src/test/unit/integrations/marketplaceInvoiceProtection.test.ts',
+  'server/src/test/unit/integrations/marketplaceS17ActionsAuth.test.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the

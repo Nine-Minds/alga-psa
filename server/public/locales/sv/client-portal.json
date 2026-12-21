@@ -1369,7 +1369,9 @@
       "settingsUpdate": "Du har inte behörighet att uppdatera de här inställningarna.",
       "billingSegment": "Du har inte behörighet att komma åt det faktureringssegmentet",
       "warrantyReport": "Åtkomst nekad: rapporten om garantins slut är inte aktiverad för ditt konto",
-      "auditReport": "Åtkomst nekad: rapporten om inventeringar på plats är inte aktiverad för ditt konto"
+      "auditReport": "Åtkomst nekad: rapporten om inventeringar på plats är inte aktiverad för ditt konto",
+      "reports": "Saknar behörighet att visa rapporter i kundportalen",
+      "reportDisabled": "Rapporten är inte tillgänglig i din portal"
     },
     "billing": {
       "quoteNotFound": "Offerten hittades inte eller åtkomst nekades",
@@ -1471,6 +1473,69 @@
         "result": "Resultat",
         "audited": "Inventerad"
       }
+    },
+    "units": {
+      "hours": "{{value}} tim",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
+    },
+    "range": {
+      "lastDays": "Senaste {{count}} dagarna",
+      "from": "Från datum",
+      "to": "Till datum",
+      "errors": {
+        "malformed": "Det anpassade datumintervallet kunde inte läsas. Välj båda datumen igen.",
+        "backwards": "Slutdatumet ligger före startdatumet.",
+        "tooLong": "Ett anpassat datumintervall kan omfatta högst {{maxDays}} dagar.",
+        "startsInFuture": "Det anpassade datumintervallet börjar efter i dag, så det finns inget att rapportera än."
+      }
+    },
+    "serviceSummary": {
+      "title": "Serviceöversikt",
+      "period": "{{start}} till {{end}}",
+      "sections": {
+        "tickets": "Supportärenden",
+        "sla": "Servicenivåer",
+        "hours": "Timmar per tjänst",
+        "buckets": "Förbetalda timmar",
+        "projects": "Projekt",
+        "csat": "Din återkoppling"
+      },
+      "metrics": {
+        "opened": "Öppnade",
+        "closed": "Avslutade",
+        "openAtEnd": "Fortfarande öppna",
+        "responseRate": "Svar i tid",
+        "resolutionRate": "Löst i tid",
+        "avgResponse": "Genomsnittlig svarstid",
+        "avgResolution": "Genomsnittlig lösningstid",
+        "totalHours": "Totalt antal timmar",
+        "billableHours": "Fakturerbara timmar",
+        "projectsOpen": "Öppna projekt",
+        "projectsCompleted": "Projekt slutförda under perioden",
+        "csatPeriod": "Genomsnittligt betyg",
+        "csatResponses": "Svar",
+        "csatAllTime": "Genomsnitt totalt"
+      },
+      "bucketLine": "{{used}} använda av {{purchased}} — {{remaining}} återstår",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "Inga timmar rapporterades under perioden.",
+        "noBuckets": "Du har inga förbetalda timpotter.",
+        "noProjects": "Inga projekt under perioden."
+      },
+      "omitted": "{{section}} ingår inte i den här rapporten.",
+      "hours": {
+        "noService": "Övrigt arbete"
+      },
+      "description": "Support, servicenivåer, timmar och projekt för ditt konto.",
+      "noStatus": "Ingen status",
+      "rollover": "Överförda: {{hours}}",
+      "completedInPeriod": "Slutfört under perioden",
+      "periodUsageNote": "Förbrukningen gäller den valda perioden. Tilldelningar baseras på aktuell avtalskonfiguration; återstående timmar beräknas vid periodens slut.",
+      "completionHistoryNote": "Slutföranden baseras på registrerade statusändringar. Äldre projekt utan historik ingår inte i antalet slutförda projekt."
     }
   }
 }

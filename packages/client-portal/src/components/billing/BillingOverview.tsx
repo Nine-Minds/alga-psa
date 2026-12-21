@@ -15,6 +15,7 @@ import {
   getCurrentUsage,
   getClientPortalAutopayProfile,
   getClientPortalAlgaPayOverviewAction,
+  type ClientQuoteListItem,
 } from '@alga-psa/client-portal/actions';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -34,11 +35,12 @@ import {
   IService
 } from '@alga-psa/types';
 import { getInvoiceForRendering } from '@alga-psa/billing/actions/invoiceQueries';
-import type { InvoiceViewModel, IQuoteWithClient } from '@alga-psa/types';
+import type { InvoiceViewModel } from '@alga-psa/types';
 import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { usePortalDateFormatter } from './usePortalDateFormatter';
+import type { BucketUsageHistoryService } from './usageExportCsv';
 
 // Lazy load components that aren't immediately visible
 const InvoiceDetailsDialog = dynamic(() => import('./InvoiceDetailsDialog'), {
@@ -127,6 +129,7 @@ const BILLING_TAB_IDS = [
   'hours-by-service',
   'usage-metrics',
 ] as const;
+const USAGE_TAB_IDS: readonly string[] = ['hours-by-service', 'usage-metrics'];
 const isBillingActionError = (
   value: unknown
 ): value is { readonly actionError: string } | { readonly permissionError: string } =>
@@ -161,23 +164,17 @@ export default function BillingOverview() {
   const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
   const [hoursByService, setHoursByService] = useState<ClientHoursByServiceResult[]>([]);
   const [bucketUsage, setBucketUsage] = useState<ClientBucketUsageResult[]>([]);
-  const [bucketUsageHistory, setBucketUsageHistory] = useState<Array<{
-    service_id: string;
-    service_name: string;
-    history: Array<{
-      period_start: string;
-      period_end: string;
-      percentage_used: number;
-      hours_used: number;
-      hours_total: number;
-    }>;
-  }>>([]);
+  const [bucketUsageHistory, setBucketUsageHistory] = useState<BucketUsageHistoryService[]>([]);
   const [usageMetrics, setUsageMetrics] = useState<ClientUsageMetricResult[]>([]);
   const [isBucketUsageLoading, setIsBucketUsageLoading] = useState(false);
   const [isBucketHistoryLoading, setIsBucketHistoryLoading] = useState(false);
   const [isHoursLoading, setIsHoursLoading] = useState(false);
   const [isUsageMetricsLoading, setIsUsageMetricsLoading] = useState(false);
-  const [quotes, setQuotes] = useState<IQuoteWithClient[]>([]);
+  // Client-wide usage is refused to viewers without billing read and to viewers
+  // limited to selected billing profiles. That is not an error or an empty
+  // result: the usage card and tabs are simply not offered.
+  const [usageRestricted, setUsageRestricted] = useState(false);
+  const [quotes, setQuotes] = useState<ClientQuoteListItem[]>([]);
   const [hasInvoiceAccess, setHasInvoiceAccess] = useState(true); // Default to true to avoid hydration mismatch
   // Segment count drives the D6 invisibility rule on the portal (F072/F077): a
   // client with one billing profile sees exactly the portal it saw before.
@@ -296,7 +293,10 @@ export default function BillingOverview() {
           setContractLine(plan);
         }
 
-        if (isBillingActionError(usageData)) {
+        if (isActionPermissionError(usageData)) {
+          setUsage({ bucketUsage: null, services: [] });
+          setUsageRestricted(true);
+        } else if (isActionMessageError(usageData)) {
           setUsage({ bucketUsage: null, services: [] });
           setBillingError((current) => current ?? getErrorMessage(usageData));
         } else {
@@ -359,7 +359,13 @@ export default function BillingOverview() {
         try {
           const bucketUsageData = await getClientBucketUsage();
           if (!isMounted) return;
-          setBucketUsage(bucketUsageData);
+          if (isActionPermissionError(bucketUsageData)) {
+            setUsageRestricted(true);
+          } else if (isActionMessageError(bucketUsageData)) {
+            setBillingError((current) => current ?? getErrorMessage(bucketUsageData));
+          } else {
+            setBucketUsage(bucketUsageData);
+          }
         } catch (error) {
           if (!isMounted) return;
           console.error('Error loading bucket usage data:', error);
@@ -374,7 +380,8 @@ export default function BillingOverview() {
         try {
           const bucketHistoryData = await getClientBucketUsageHistory();
           if (!isMounted) return;
-          setBucketUsageHistory(bucketHistoryData);
+          if (isActionPermissionError(bucketHistoryData)) setUsageRestricted(true);
+          setBucketUsageHistory(isBillingActionError(bucketHistoryData) ? [] : bucketHistoryData);
         } catch (error) {
           if (!isMounted) return;
           console.error('Error loading bucket usage history:', error);
@@ -418,7 +425,8 @@ export default function BillingOverview() {
             groupByServiceType: false
           });
           if (!isMounted) return;
-          setHoursByService(data);
+          if (isActionPermissionError(data)) setUsageRestricted(true);
+          setHoursByService(isBillingActionError(data) ? [] : data);
         } catch (error) {
           if (!isMounted) return;
           console.error('Error loading hours by service data:', error);
@@ -451,7 +459,8 @@ export default function BillingOverview() {
             endDate: dateRange.endDate
           });
           if (!isMounted) return;
-          setUsageMetrics(data);
+          if (isActionPermissionError(data)) setUsageRestricted(true);
+          setUsageMetrics(isBillingActionError(data) ? [] : data);
         } catch (error) {
           if (!isMounted) return;
           console.error('Error loading usage metrics data:', error);
@@ -544,6 +553,7 @@ export default function BillingOverview() {
               quotes={quotes}
               bucketUsage={bucketUsage}
               isBucketUsageLoading={isBucketUsageLoading}
+              isUsageRestricted={usageRestricted}
               isLoading={isLoading}
               formatCurrency={formatCurrency}
               formatDate={formatDate}
@@ -609,7 +619,7 @@ export default function BillingOverview() {
       });
     }
 
-    if (SHOW_USAGE_FEATURES) {
+    if (SHOW_USAGE_FEATURES && !usageRestricted) {
       // Add Hours by Service tab
       tabsArray.push({
         id: 'hours-by-service',
@@ -662,6 +672,7 @@ export default function BillingOverview() {
     hasInvoiceAccess,
     paymentMethodsTabEnabled,
     segmentCount,
+    usageRestricted,
     currentPage,
     hoursByService,
     isHoursLoading,
@@ -710,6 +721,11 @@ export default function BillingOverview() {
     setIsInvoiceDialogOpen(false);
   }, []);
 
+  // A deep link or an early click can select a usage tab before the refusal arrives.
+  const activeTab = usageRestricted && currentTab && USAGE_TAB_IDS.includes(currentTab)
+    ? DEFAULT_BILLING_TAB
+    : currentTab;
+
   return (
     <div id="client-billing-overview" className="space-y-6">
       {billingError && (
@@ -731,7 +747,7 @@ export default function BillingOverview() {
       )}
       <CustomTabs
         tabs={tabs}
-        defaultTab={currentTab || tabs[0]?.id}
+        defaultTab={activeTab || tabs[0]?.id}
         onTabChange={handleTabChange}
       />
 

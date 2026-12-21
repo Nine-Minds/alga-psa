@@ -1354,7 +1354,9 @@
       "settingsUpdate": "U hebt geen rechten om deze instellingen te wijzigen.",
       "billingSegment": "Geen toegang tot dat facturatiesegment",
       "warrantyReport": "Geen toegang: het rapport over het einde van de garantie is niet ingeschakeld voor uw account",
-      "auditReport": "Geen toegang: het rapport over controles op locatie is niet ingeschakeld voor uw account"
+      "auditReport": "Geen toegang: het rapport over controles op locatie is niet ingeschakeld voor uw account",
+      "reports": "Geen toegang tot rapporten in het klantportaal",
+      "reportDisabled": "Dit rapport is niet beschikbaar in uw portaal"
     },
     "billing": {
       "quoteNotFound": "Offerte niet gevonden of toegang geweigerd",
@@ -1471,6 +1473,69 @@
         "result": "Resultaat",
         "audited": "Gecontroleerd op"
       }
+    },
+    "units": {
+      "hours": "{{value}} u",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} u {{minutes}} min",
+      "durationHours": "{{hours}} u"
+    },
+    "range": {
+      "lastDays": "Laatste {{count}} dagen",
+      "from": "Vanaf datum",
+      "to": "Tot datum",
+      "errors": {
+        "malformed": "Het aangepaste datumbereik kon niet worden gelezen. Kies beide datums opnieuw.",
+        "backwards": "De einddatum ligt vóór de begindatum.",
+        "tooLong": "Een aangepast datumbereik kan maximaal {{maxDays}} dagen beslaan.",
+        "startsInFuture": "Het aangepaste datumbereik begint na vandaag, dus er is nog niets te rapporteren."
+      }
+    },
+    "serviceSummary": {
+      "title": "Serviceoverzicht",
+      "period": "{{start}} tot {{end}}",
+      "sections": {
+        "tickets": "Supportverzoeken",
+        "sla": "Serviceniveaus",
+        "hours": "Uren per dienst",
+        "buckets": "Vooruitbetaalde uren",
+        "projects": "Projecten",
+        "csat": "Uw feedback"
+      },
+      "metrics": {
+        "opened": "Geopend",
+        "closed": "Gesloten",
+        "openAtEnd": "Nog open",
+        "responseRate": "Reactie op tijd",
+        "resolutionRate": "Opgelost op tijd",
+        "avgResponse": "Gemiddelde reactietijd",
+        "avgResolution": "Gemiddelde oplostijd",
+        "totalHours": "Totaal aantal uren",
+        "billableHours": "Factureerbare uren",
+        "projectsOpen": "Open projecten",
+        "projectsCompleted": "Projecten voltooid in de periode",
+        "csatPeriod": "Gemiddelde beoordeling",
+        "csatResponses": "Reacties",
+        "csatAllTime": "Gemiddelde aller tijden"
+      },
+      "bucketLine": "{{used}} gebruikt van {{purchased}} — {{remaining}} resterend",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "Er zijn in deze periode geen uren geboekt.",
+        "noBuckets": "U heeft geen vooruitbetaalde urenpools.",
+        "noProjects": "Geen projecten in deze periode."
+      },
+      "omitted": "{{section}} is niet opgenomen in dit rapport.",
+      "hours": {
+        "noService": "Overig werk"
+      },
+      "description": "Ondersteuning, serviceniveaus, uren en projecten voor uw account.",
+      "noStatus": "Geen status",
+      "rollover": "Overgedragen: {{hours}}",
+      "completedInPeriod": "Voltooid in de periode",
+      "periodUsageNote": "Het verbruik betreft de geselecteerde periode. Tegoeden zijn gebaseerd op de huidige contractconfiguratie; resterende uren worden berekend aan het einde van de periode.",
+      "completionHistoryNote": "Voltooiingen zijn gebaseerd op vastgelegde statuswijzigingen. Oudere projecten zonder historie worden niet meegeteld als voltooid."
     }
   }
 }

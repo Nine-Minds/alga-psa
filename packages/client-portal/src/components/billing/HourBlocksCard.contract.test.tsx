@@ -1,6 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
+/// <reference types="@testing-library/jest-dom/vitest" />
+
 import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +18,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({ locale: 'en', dateFormat: countryDateFormat('GB') }),
   useTranslation: () => ({
     t: (key: string, fallback?: string | ({ defaultValue?: string } & Record<string, unknown>)) => {
+      if (key === 'dashboard.prepaidHours') return 'Vorausbezahlte Stunden';
       if (!fallback) return key;
       if (typeof fallback === 'string') return fallback;
       const base = typeof fallback.defaultValue === 'string' ? fallback.defaultValue : key;
@@ -50,6 +53,14 @@ describe('HourBlocksCard contract label', () => {
     getClientHourBlockBurnHistoryMock.mockResolvedValue([]);
   });
   afterEach(() => cleanup());
+
+  it('uses the translated prepaid label for an unnamed service', async () => {
+    getClientHourBlocksMock.mockResolvedValue([
+      { block_id: 'no-name', service_name: '', hours_total: 10, hours_remaining: 5 },
+    ]);
+    render(<HourBlocksCard />);
+    expect(await screen.findByText('Vorausbezahlte Stunden')).toBeInTheDocument();
+  });
 
   it('labels contract blocks with the contract name and leaves ad-hoc blocks unlabeled', async () => {
     render(<HourBlocksCard />);

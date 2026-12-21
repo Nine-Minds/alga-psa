@@ -18,6 +18,7 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useDrawer } from '@alga-psa/ui';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type {
@@ -237,6 +238,15 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   } = useFeatureFlag('contract-simulator', {
     defaultValue: false,
   });
+  const marketplaceSubscriptionsFlag = useFeatureFlag(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, {
+    defaultValue: false,
+  });
+  const marketplaceSubscriptionsEnabled =
+    typeof marketplaceSubscriptionsFlag === 'boolean'
+      ? marketplaceSubscriptionsFlag
+      : !marketplaceSubscriptionsFlag?.loading &&
+        !marketplaceSubscriptionsFlag?.error &&
+        Boolean(marketplaceSubscriptionsFlag?.enabled);
   const contractId = (searchParams?.get('contractId') ?? resolvedContractId ?? null) as string | null;
   const clientContractId = searchParams?.get('clientContractId') ?? resolvedClientContractId ?? null;
   const urlFocusedContractLineId = searchParams?.get('contractLineId') ?? null;
@@ -2793,6 +2803,11 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
           <ContractLines
             contract={contract}
             clientId={primaryAssignment?.client_id ?? contract.owner_client_id ?? null}
+            clientContractId={
+              clientContractId ??
+              (assignments.length === 1 ? assignments[0].client_contract_id : null)
+            }
+            marketplaceSubscriptionsEnabled={marketplaceSubscriptionsEnabled}
             startDate={primaryAssignment?.start_date ? toISODate(toPlainDate(primaryAssignment.start_date)) : null}
             focusContractLineId={focusedContractLineId}
             editIntentLineId={lineFocusRequest?.edit ? lineFocusRequest.lineId : null}

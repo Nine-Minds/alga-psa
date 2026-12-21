@@ -79,7 +79,10 @@
       "warrantyAsOfToday": "Jedes verwaltete Gerät mit Garantiedatum, gemessen ab heute"
     },
     "units": {
-      "daysWithCount": "{{count}} Tage"
+      "daysWithCount": "{{count}} Tage",
+      "durationMinutes": "{{minutes}} Min.",
+      "durationHoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+      "durationHours": "{{hours}} Std."
     },
     "metrics": {
       "created": "Erstellt",
@@ -247,6 +250,10 @@
       "warrantyAging": {
         "title": "Garantiealterung",
         "description": "Verwaltete Geräte, gruppiert nach der verbleibenden Garantiedauer — von bereits abgelaufen bis 18 Monate."
+      },
+      "clientServiceSummary": {
+        "title": "Kundenleistungsübersicht",
+        "description": "Ein Kunde, ein Zeitraum: Tickets, Service-Level, Stunden, Guthaben, Projekte und Zufriedenheit – druckfertig für ein Review-Gespräch."
       }
     },
     "table": {
@@ -387,6 +394,81 @@
         "mobile_device": "Mobilgerät",
         "printer": "Drucker"
       }
+    },
+    "serviceSummary": {
+      "printTitle": "Leistungsübersicht – {{client}}",
+      "pickClient": "Kunde auswählen",
+      "pickClientHint": "Wählen Sie einen Kunden, um dessen Leistungsübersicht zu erstellen.",
+      "bucketLine": "{{used}} von {{purchased}} verbraucht, {{remaining}} übrig",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Service-Level",
+        "hours": "Geleistete Arbeit",
+        "buckets": "Vorausbezahlte Stunden",
+        "projects": "Projekte",
+        "csat": "Zufriedenheit"
+      },
+      "metrics": {
+        "ticketsOpened": "Eröffnete Tickets",
+        "ticketsClosed": "Geschlossene Tickets",
+        "ticketsOpenAtEnd": "Am Periodenende offen",
+        "responseMet": "Reaktionszeit erfüllt",
+        "resolutionMet": "Lösungszeit erfüllt",
+        "avgResponse": "Ø Reaktionszeit",
+        "avgResolution": "Ø Lösungszeit",
+        "projectsOpen": "Offene Projekte",
+        "projectsCompleted": "Im Zeitraum abgeschlossene Projekte",
+        "csatPeriod": "Zufriedenheit",
+        "csatResponses": "Antworten",
+        "csatAllTime": "Durchschnitt insgesamt",
+        "responseRate": "Reaktionsziel erfüllt (%)",
+        "resolutionRate": "Lösungsziel erfüllt (%)",
+        "avgResponseMinutes": "Durchschnittliche Reaktionszeit (Minuten)",
+        "avgResolutionMinutes": "Durchschnittliche Lösungszeit (Minuten)",
+        "responseMissed": "Reaktionsziel verfehlt",
+        "resolutionMissed": "Lösungsziel verfehlt",
+        "targetResponseMinutes": "Zielreaktionszeit (Minuten)",
+        "targetResolutionMinutes": "Ziellösungszeit (Minuten)",
+        "csatResponseRate": "Rücklaufquote (%)"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Titel",
+        "priority": "Priorität",
+        "status": "Status",
+        "opened": "Eröffnet",
+        "closed": "Geschlossen",
+        "project": "Projekt",
+        "start": "Beginn",
+        "end": "Frist",
+        "hoursVsBudget": "Stunden / Budget",
+        "pool": "Stundenkontingent",
+        "purchased": "Gekauft",
+        "used": "Verbraucht",
+        "rollover": "Übertragen",
+        "remaining": "Verbleibend",
+        "service": "Leistung",
+        "noService": "Sonstige Arbeiten",
+        "noStatus": "Kein Status",
+        "projectNumber": "Projektnummer",
+        "completedInPeriod": "Im Zeitraum abgeschlossen",
+        "actualHours": "Erfasste Stunden",
+        "budgetedHours": "Geplante Stunden",
+        "yes": "Ja",
+        "no": "Nein"
+      },
+      "empty": {
+        "noBuckets": "Dieser Kunde hat keine vorausbezahlten Stundenkontingente."
+      },
+      "omitted": {
+        "permission": "{{section}} wird nicht angezeigt: Ihre Rolle umfasst diese Daten nicht.",
+        "setting": "{{section}} wird nicht angezeigt: Es ist für diesen Bericht deaktiviert.",
+        "scope": "{{section}} wird nicht angezeigt: Sie sehen nur einen Teil der Datensätze dieses Kunden."
+      },
+      "incompleteUsage": "Ein Strich bedeutet, dass für die Berechnung dieses Werts zu wenige Nutzungsdaten vorliegen.",
+      "periodUsageNote": "Die Nutzung bezieht sich auf den ausgewählten Zeitraum. Kontingente basieren auf der aktuellen Vertragskonfiguration; verbleibende Stunden werden zum Ende des Zeitraums berechnet.",
+      "completionHistoryNote": "Abschlüsse basieren auf erfassten Statusänderungen. Ältere Projekte ohne Verlauf werden bei der Anzahl der Abschlüsse nicht berücksichtigt."
     }
   },
   "contractReports": {
@@ -696,7 +778,8 @@
         "productUnavailable": "Dieser Bericht ist in diesem Arbeitsbereich nicht verfügbar.",
         "planRequired": "Dieser Bericht ist in Ihrem aktuellen Tarif nicht enthalten.",
         "notPermitted": "Sie haben keine Berechtigung, diesen Bericht anzuzeigen."
-      }
+      },
+      "tierRequired": "Dieser Bericht erfordert den Tarif {{tierLabel}} oder höher."
     }
   },
   "scheduledReports": {

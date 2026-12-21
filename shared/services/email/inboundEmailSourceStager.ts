@@ -20,6 +20,7 @@ import type { EmailMessageDetails } from '../../interfaces/inbound-email.interfa
 import { buildInboundSourceObjectKey, normalizeInboundMessageIdentity } from './inboundEmailIdentity';
 import { deriveReplyIdentity, repairUtf8Mojibake } from './inboundEmailMimeHelpers';
 import type { InboundProviderType } from '../../interfaces/inbound-email.interfaces';
+import { buildSenderAuthEvidenceFromParsedMime } from '../../lib/email/senderAuthVerification';
 import { resolveInboundHeaders } from '../../lib/email/inboundHeaderBag';
 
 export interface StagedInboundSource {
@@ -119,6 +120,8 @@ export async function parseStagedMimeIntoEmailDetails(params: {
   mailbox?: string | null;
   uidValidity?: string | null;
   uid?: string | number | null;
+  /** IMAP only: authserv-ids the mailbox configuration vouches for. Empty = trust nothing. */
+  imapTrustedAuthservIds?: ReadonlyArray<string>;
 }): Promise<ParsedStagedMime> {
   const parsed: any = await simpleParser(params.rawMime, INBOUND_MIME_PARSE_OPTIONS);
   const rfcMessageId = typeof parsed?.messageId === 'string' ? parsed.messageId : null;
@@ -204,6 +207,13 @@ export async function parseStagedMimeIntoEmailDetails(params: {
       : [],
     ...replyIdentity,
     rawMimeBase64: params.rawMime.toString('base64'),
+    // Sender-auth evidence stamped here, at ingestion; the raw headers below are diagnostics.
+    senderAuth: buildSenderAuthEvidenceFromParsedMime({
+      provider: params.providerType,
+      parsed,
+      fromEmail: resolved.from.email,
+      imapTrustedAuthservIds: params.imapTrustedAuthservIds,
+    }),
     headers: resolved.headers,
   };
 

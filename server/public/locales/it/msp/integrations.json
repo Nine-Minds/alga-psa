@@ -4881,6 +4881,28 @@
           "prerequisite": "Configura prima l'integrazione Microsoft Teams: Teams Phone riusa il suo profilo Microsoft.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Registra le chiamate Zoom Phone, identifica i chiamanti e crea ticket dai messaggi vocali.",
+          "accountId": "ID account",
+          "clientId": "ID client",
+          "clientSecret": "Segreto client",
+          "webhookSecret": "Token segreto webhook",
+          "eventUrl": "URL di notifica degli eventi",
+          "copy": "Copia",
+          "copied": "URL copiato",
+          "scopes": "Scope richiesti",
+          "test": "Verifica",
+          "connect": "Connetti",
+          "disconnect": "Disconnetti",
+          "passed": "Connessione a Zoom Phone riuscita.",
+          "voicemail": "Crea ticket per i messaggi vocali riconosciuti",
+          "badCredentials": "Verifica l'ID account, l'ID client e i segreti.",
+          "missingScopes": "Concedi gli scope Zoom Phone richiesti.",
+          "requestFailed": "Richiesta non riuscita. Riprova.",
+          "permission": "È necessario il permesso di gestire le impostazioni di sistema.",
+          "heading": "Zoom Phone · OAuth da server a server"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Registra le chiamate 3CX come interazioni e riconosce i chiamanti nel client 3CX tramite il modello CRM.",
@@ -5027,11 +5049,25 @@
         "resolved": "Risolta"
       },
       "callsPanel": {
-        "title": "Chiamate"
+        "title": "Chiamate",
+        "errors": {
+          "chooseClient": "Questo contatto non è associato a un cliente. Seleziona invece un cliente.",
+          "assignToLink": "Assegna la chiamata a un cliente prima di collegare un ticket.",
+          "ticketClient": "Scegli un ticket dello stesso cliente della chiamata.",
+          "actionDenied": "Non hai i permessi per eseguire questa azione.",
+          "changed": "Il record non è più disponibile. Aggiorna l’elenco e riprova.",
+          "partyMismatch": "Il cliente o il contatto dell’interazione non corrisponde alla chiamata. Correggi l’interazione e riprova.",
+          "alreadyLinked": "L’interazione di questa chiamata è già collegata a un ticket.",
+          "failed": "La richiesta non è riuscita. Riprova.",
+          "permission": "Non hai i permessi per creare ticket.",
+          "assign": "Assegna la chiamata a un cliente prima di creare un ticket.",
+          "board": "Configura una bacheca predefinita e uno stato aperto per i ticket.",
+          "priority": "Imposta una priorità predefinita per la bacheca predefinita."
+        }
       },
       "recentCalls": {
         "title": "Chiamate recenti",
-        "description": "Acquisite al termine di ogni chiamata: Microsoft Graph pubblica i record dopo la chiamata, quindi questa è una cronologia e non un flusso in tempo reale.",
+        "description": "Le chiamate vengono visualizzate qui al termine della conversazione.",
         "empty": "Nessuna chiamata acquisita finora.",
         "createTicket": "Crea ticket",
         "openTicket": "Apri ticket",
@@ -5043,6 +5079,7 @@
         "title": "Chiamate da attribuire",
         "description": "Numeri che non siamo riusciti a riconoscere e numeri condivisi da più contatti. Risolvere una chiamata la archivia nella cronologia giusta.",
         "empty": "Tutte le chiamate acquisite sono attribuite.",
+        "restricted": "Non hai il permesso di visualizzare le chiamate da attribuire.",
         "assignTo": "Assegna a",
         "searchPlaceholder": "Cerca contatti e clienti…",
         "noTargets": "Nessun contatto o cliente corrispondente.",

@@ -124,7 +124,19 @@
     "arrearsTiming": "Z dołu",
     "paymentSummaryServicePeriods": "Płatność rozlicza saldo faktury dla tych cyklicznych okresów usług. Otwórz poniżej szczegóły faktury, aby zobaczyć pełny podział wiersz po wierszu.",
     "creditNote": "Nota kredytowa",
-    "prepayment": "Przedpłata"
+    "prepayment": "Przedpłata",
+    "licenceBreakdown": {
+      "title": "Zestawienie licencji",
+      "billingPeriod": "Okres rozliczeniowy",
+      "product": "Produkt",
+      "serviceDates": "Daty usługi",
+      "quantity": "Ilość",
+      "unitPrice": "Cena jednostkowa",
+      "total": "Suma",
+      "adjustment": "Korekta",
+      "prorated": "Proporcjonalnie",
+      "proratedDays": "Proporcjonalnie · {{coveredDays}}/{{periodDays}} dni"
+    }
   },
   "frequency": {
     "monthly": "Miesięcznie",
@@ -163,6 +175,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Wszystkie usługi",
+    "pool": "Pula godzin",
     "title": "Godziny usługi",
     "remaining": "Pozostałe godziny",
     "used": "Wykorzystane godziny",

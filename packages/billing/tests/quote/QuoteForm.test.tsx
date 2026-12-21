@@ -412,6 +412,17 @@ describe('QuoteForm template instantiation', () => {
     });
   });
 
+  it('keeps "No image" of a template line and makes no choice for the other lines', async () => {
+    const [plain, other] = template.quote_items;
+    actions.getQuote.mockResolvedValue({ ...template, quote_items: [{ ...plain, image_hidden: true }, other] });
+    renderForm({ initialContext: { clientId: 'client-1', sourceTemplateId: 'tmpl-1' } });
+    await waitFor(() => expect(lineItemsEditorMock.current?.items).toHaveLength(2));
+    fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
+    await waitFor(() => expect(actions.createQuoteFromTemplate).toHaveBeenCalledTimes(1));
+    const [, payload] = actions.createQuoteFromTemplate.mock.calls[0];
+    expect(payload.items.map((item: any) => item.image_choice)).toEqual(['none', undefined]);
+  });
+
   it('T003: deep-linked create routes through createQuoteFromTemplate without re-persisting line items', async () => {
     actions.getQuote.mockResolvedValue(template);
     const view = renderForm({ initialContext: { clientId: 'client-1', sourceTemplateId: 'tmpl-1' } });

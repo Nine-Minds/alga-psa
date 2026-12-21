@@ -87,6 +87,7 @@ export interface ReportsHubProps {
   initialRangeDays: ReportRangeDays;
   initialRange: ReportDateRange | null;
   initialMonth: string | null;
+  initialClientId?: string | null;
   initialContext?: ReportLinkContext;
 }
 
@@ -104,12 +105,14 @@ export default function ReportsHub({
   initialRangeDays,
   initialRange,
   initialMonth,
+  initialClientId = null,
   initialContext,
 }: ReportsHubProps) {
   const { t } = useTranslation('msp/reports');
   const formatDay = useFormatDay();
   const formatMonth = useFormatMonth();
 
+  const [clientId, setClientId] = useState<string | null>(initialClientId);
   const [contextState, setContextState] = useState({ reportId: selectedReportId, source: initialContext, value: initialContext });
   const context = contextState.reportId === selectedReportId && contextState.source === initialContext
     ? contextState.value : initialContext;
@@ -205,10 +208,11 @@ export default function ReportsHub({
 
   const hrefFor = useCallback((reportId: string) => {
     const query = new URLSearchParams(windowQuery);
+    if (reportId === 'client-service-summary' && clientId) query.set('clientId', clientId);
     const serialized = reportId === selectedReportId ? serializeReportLinkContext(context) : undefined;
     if (serialized) query.set('context', serialized);
     return `/msp/reports/${reportId}${query.size ? `?${query}` : ''}`;
-  }, [windowQuery, context, selectedReportId]);
+  }, [windowQuery, clientId, context, selectedReportId]);
 
   // Keep the URL describing what is on screen, so the address bar is always a shareable link to it.
   useEffect(() => {
@@ -226,7 +230,7 @@ export default function ReportsHub({
   useEffect(() => {
     setLoadedWindow(null);
     setCsvBuilder(null);
-  }, [selectedReportId, range, month]);
+  }, [selectedReportId, range, month, clientId]);
 
   // Print is only offered once the mounted report has rendered a print region. The print stylesheet
   // keeps nothing outside one, so Print over a report that has none prints a blank sheet — and a
@@ -459,6 +463,8 @@ export default function ReportsHub({
                   <Suspense fallback={<LoadingReport />}>
                     <Module
                       key={`${selected.id}:${serializeReportLinkContext(initialContext) ?? ''}`}
+                      selectedClientId={clientId}
+                      onClientChange={setClientId}
                       context={context}
                       onContextChange={setContext}
                       range={selected.rangeMode === 'days' ? range : undefined}

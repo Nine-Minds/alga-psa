@@ -331,7 +331,9 @@
     },
     "audits": "Auditorias",
     "submitServiceRequest": "Enviar solicitação de serviço",
-    "editDetails": "Editar detalhes"
+    "editDetails": "Editar detalhes",
+    "serviceSummary": "Resumo de serviço",
+    "marketplaceAllocations": "Subscrições e alocações"
   },
   "clientCommandCenter": {
     "cards": {
@@ -462,7 +464,8 @@
       "open": "tickets abertos",
       "overdue": "em atraso",
       "overdueTag": "em atraso",
-      "unassigned": "Sem atribuição"
+      "unassigned": "Sem atribuição",
+      "summaryLink": "Resumo de serviço"
     },
     "sla": {
       "atRisk": "SLA em risco",
@@ -1676,13 +1679,26 @@
       "title": "Interações recentes",
       "statusesLoadFailed": "Não foi possível carregar os status de interação. Tente novamente."
     },
+    "callJournal": {
+      "unknownNumber": "Número desconhecido",
+      "inbound": "Chamada recebida de {{number}}",
+      "outbound": "Chamada efetuada para {{number}}",
+      "missed": "Chamada perdida de {{number}}",
+      "voicemailTitle": "Mensagem de voz de {{number}}",
+      "from": "De",
+      "to": "Para",
+      "duration": "Duração"
+    },
     "callArtifacts": {
-      "sectionTitle": "Gravação e transcrição da chamada",
+      "sectionTitle": "Áudio e transcrições das chamadas",
       "viewTranscript": "Ver transcrição",
       "downloadRecording": "Baixar gravação",
       "transcriptTitle": "Transcrição da chamada",
       "loading": "Carregando a transcrição…",
-      "loadFailed": "Não foi possível carregar a transcrição."
+      "loadFailed": "Não foi possível carregar a transcrição.",
+      "voicemail": "Mensagem de voz",
+      "downloadVoicemail": "Baixar mensagem de voz",
+      "withheld": "Esta chamada tem gravações ou transcrições, mas foi feita com um cliente diferente do desta interação. Defina novamente o cliente original para as ver."
     },
     "details": {
       "title": "Detalhes da interação",
@@ -2166,6 +2182,7 @@
     "pinGrantsHelp": "Um usuário do portal sem restrição de segmento vê hoje todos os perfis do cliente dele. Depois da mesclagem, seriam todos os perfis do cliente de destino. Deixar esta opção ativa registra os segmentos que ele tem hoje.",
     "pinGrantsCount": "{{count}} usuário(s) do portal afetados",
     "groupRenames": "Grupos de visibilidade renomeados para evitar conflito",
+    "callRecords": "Registros de chamadas",
     "previewHeading": "O que será transferido",
     "profilesHeading": "Perfis de faturamento após a mesclagem",
     "confirmLabel": "Digite “{{name}}” para confirmar",
@@ -2276,5 +2293,29 @@
       "finalization": "Na finalização",
       "finalizationSummary": "Na finalização (aviso de {{days}} d)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Subscrições e alocações de pools partilhados",
+    "description": "Atribuições de licenças por cliente e subscrições diretas. Os remanescentes de pool não alocados permanecem ao nível do pool e nunca são atribuídos a um cliente.",
+    "loading": "A carregar subscrições e alocações do cliente...",
+    "sharedPoolsHeading": "Alocações de pools partilhados",
+    "subscriptionsHeading": "Subscrições atribuídas",
+    "noPoolAllocations": "Não existem alocações de pools partilhados atribuídas a este cliente.",
+    "noSubscriptions": "Não existem subscrições diretas de fornecedores associadas a este cliente.",
+    "attributed": "Atribuída",
+    "ongoing": "Contínuo",
+    "columns": {
+      "product": "Produto",
+      "pool": "Pool partilhado",
+      "quantity": "Quantidade atribuída",
+      "window": "Janela de vigência",
+      "source": "Fonte de atribuição",
+      "status": "Estado",
+      "subscription": "Subscrição",
+      "provider": "Fornecedor",
+      "term": "Prazo"
+    },
+    "heldConflictsBadge": "{{count}} conflito(s) retido(s) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} conflito(s) de atribuição envolvendo este cliente encontram-se retidos a aguardar resolução de identidade e excluídos da atribuição automática."
   }
 }

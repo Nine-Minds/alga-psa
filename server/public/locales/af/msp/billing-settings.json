@@ -6,7 +6,8 @@
     "tax": "Belasting",
     "payments": "Betalings",
     "costRates": "Kostetariewe",
-    "priceBooks": "Prysboeke"
+    "priceBooks": "Prysboeke",
+    "pricingPolicies": "Prysbeleide"
   },
   "general": {
     "currency": {
@@ -1222,6 +1223,11 @@
       },
       "barcode": {
         "label": "Strepieskode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Beelde en lêers",
+        "help": "Slegs intern. Gebruik 'n JPEG of PNG vir die produkbeeld; HEIC-lêers kan nie vertoon word nie.",
+        "saveFirst": "Om beelde en lêers by te voeg, skep eers die produk en wysig dit dan."
       }
     },
     "options": {
@@ -2031,7 +2037,27 @@
         "create": "Skep item",
         "match": "Pas by bestaande item"
       },
-      "resume": "Gaan gestoorde invoer na en hervat dit"
+      "resume": "Gaan gestoorde invoer na en hervat dit",
+      "marketplace": {
+        "destWholesale": "Groothandelkoste → Verskafferaanbod se gedateerde koste",
+        "destMsrp": "Voorgestelde kleinhandelprys (MSRP) → Slegs verwysing (nooit as MSP-verkoopprys gepubliseer nie)",
+        "destSellCurrency": "MSP-verkoopprys ({{currency}}) → Katalogusprysboek",
+        "destSell": "MSP-verkoopprys → Katalogusprysboek",
+        "destinationsTitle": "Bestemmings vir geldkolomme",
+        "columns": {
+          "product": "Produk",
+          "offer": "Verskafferaanbod",
+          "wholesale": "Groothandelkoste (Aanbod)",
+          "msrp": "Voorgestelde kleinhandelprys (Slegs verwysing)",
+          "sell": "MSP-verkoopprys (Katalogus)",
+          "authority": "Bron van gesag"
+        },
+        "competingBadge": "Mededingend: {{sources}}",
+        "chooseAuthority": "Kies geldende bron",
+        "authorityConflictMessage": "Een of meer rye deel 'n verskafferaanbod-identiteit met 'n bestaande API- of staatkoste-waarneming. Kies watter bron voorrang geniet voordat u toepas; alle mededingende waarnemings bly behoue vir versoening.",
+        "defaultAuthorityLabel": "Pas bron-van-gesag-beleid toe op botsende rye",
+        "rowsTitle": "Voorskou van groothandel- en verwysingspryse van verskafferaanbiedings ({{count}} rye)"
+      }
     },
     "reactivate": {
       "confirm": "Skep prysboek",
@@ -2118,6 +2144,169 @@
       "notConfigured": "AlgaPay is nie vir hierdie installasie opgestel nie.",
       "remote": "AlgaPay kon nie bereik word nie of het die versoek geweier. Geen wysigings is aangebring nie.",
       "failed": "Die AlgaPay-aksie het misluk."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "Markplek-kern is nie vir hierdie rekening geaktiveer nie.",
+      "permissionDenied": "Toestemming geweier vir markplek-konfigurasie."
+    },
+    "policies": {
+      "title": "Markplek-prysbeleide",
+      "description": "Herbruikbare slegs-byvoegbare prysreëls vir winsopslag, teikenbrutomarge, vaste tarief of kataloguspryspublikasie.",
+      "showArchived": "Wys geargiveerde beleide",
+      "loading": "Laai prysbeleide...",
+      "autoApply": "Pas outomaties toe",
+      "actions": {
+        "new": "Nuwe prysbeleid",
+        "newVersion": "Nuwe weergawe",
+        "archive": "Argiveer",
+        "createPolicy": "Skep beleid",
+        "saveVersion": "Voeg weergawe by"
+      },
+      "errors": {
+        "nameRequired": "Beleidnaam is verpligtend.",
+        "nonNegativeRate": "Voer 'n nie-negatiewe persentasietarief in.",
+        "marginBelow100": "Teikenbrutomarge moet streng onder 100% wees.",
+        "fixedAmountRequired": "Voer 'n nie-negatiewe vaste eenheidsprys in."
+      },
+      "toast": {
+        "versionCreated": "Nuwe prysbeleidweergawe gestoor.",
+        "created": "Prysbeleid geskep.",
+        "archived": "Prysbeleid geargiveer."
+      },
+      "columns": {
+        "name": "Beleid",
+        "mode": "Reël",
+        "timing": "Herprystydsberekening",
+        "authority": "Kostegesag",
+        "version": "Weergawe",
+        "status": "Status",
+        "actions": "Handelinge"
+      },
+      "modeSummary": {
+        "markup": "Opslag {{rate}}",
+        "targetMargin": "Teikenmarge {{rate}}",
+        "fixedRate": "Vas {{amount}}",
+        "catalogPrice": "Katalogusprys"
+      },
+      "timing": {
+        "renewalOnly": "Slegs by hernuwing",
+        "nextBoundary": "Volgende diensperiode-grens"
+      },
+      "authority": {
+        "inheritOffer": "Van aanbod"
+      },
+      "dialog": {
+        "versionTitle": "Nuwe weergawe vir {{name}}",
+        "createTitle": "Skep prysbeleid"
+      },
+      "fields": {
+        "name": "Beleidnaam",
+        "namePlaceholder": "bv. Standaard 20% teikenmarge",
+        "description": "Beskrywing",
+        "mode": "Prysmodus",
+        "currency": "Geldeenheidbeperking",
+        "targetMarginPercent": "Teikenbrutomarge (%) — streng onder 100%",
+        "markupPercent": "Opslagpersentasie (%) — nie-negatief",
+        "fixedPrice": "Vaste eenheidsverkoopprys",
+        "repricingTiming": "Herprystydsberekening",
+        "costAuthority": "Kostegesag-beleid",
+        "unit": "Eenheidbeperking (opsioneel)",
+        "unitPlaceholder": "bv. seat",
+        "effectiveStart": "Geldig vanaf",
+        "autoApply": "Laat gemagtigde outomatiese herprysing op geldige grense toe"
+      },
+      "modes": {
+        "markup": "Koste-opslag (%)",
+        "targetMargin": "Teikenbrutomarge (%)",
+        "fixedRate": "Vaste eenheidstarief",
+        "catalogPrice": "Katalogusprys"
+      },
+      "archive": {
+        "title": "Argiveer prysbeleid",
+        "message": "Argiveer \"{{name}}\"? Bestaande historiese prysbesluite bly behoue."
+      }
+    },
+    "product": {
+      "title": "Verskafferaanbiedings en markplekpryse",
+      "subtitle": "Koppel verskeie verspreider-SKU's en -terme aan hierdie produk, kies kostegesag wanneer bronne meeding en bekyk reëlgedrewe verkooppryse.",
+      "loading": "Laai verskafferaanbiedings en prysreëls...",
+      "actions": {
+        "linkOffer": "Koppel verskafferaanbod"
+      },
+      "toast": {
+        "authorityUpdated": "Bron-van-gesag-beleid opgedateer. Alle mededingende kostewaarnemings bly behoue.",
+        "offerLinked": "Verskafferaanbod aan produk gekoppel.",
+        "manualCostSaved": "Toegeskrewe handmatige koste aangeteken.",
+        "policyRemoved": "Produkprysbeleid verwyder.",
+        "policyAssigned": "Produkprysbeleid gestoor.",
+        "alreadyPublished": "Katalogusprys was reeds gepubliseer (idempotente geen-aksie).",
+        "published": "Katalogusprys gepubliseer."
+      },
+      "errors": {
+        "invalidCost": "Voer 'n nie-negatiewe eenheidskoste in.",
+        "noteRequired": "Verskaf 'n toeskrywingsnota wat die handmatige groothandelkoste verduidelik.",
+        "publishBlocked": "Kataloguspublikasie geblokkeer weens 'n hersieningskonflik."
+      },
+      "offers": {
+        "vendor": "Verskaffer",
+        "offer": "Aanbod / SKU",
+        "term": "Termyn",
+        "effectiveCost": "Geldende groothandelkoste",
+        "governing": "Geldend: {{source}}",
+        "competingSources": "Mededingend: {{sources}}",
+        "msrpRef": "MSRP verw.: {{amount}}",
+        "authorityPolicy": "Bron van gesag",
+        "authorityUnset": "Nie gestel nie",
+        "recordManualCost": "Handmatige koste",
+        "empty": "Geen markplek-verskafferaanbiedings is nog aan hierdie produk gekoppel nie."
+      },
+      "policy": {
+        "title": "Produkprysbeleid",
+        "selectPolicy": "Prysbeleid",
+        "none": "Geen (handmatige kataloguspryse)",
+        "costBasisOffer": "Kostegrondslag-aanbod",
+        "autoSingleOffer": "Outo (wanneer 'n enkele aanbod gekoppel is)",
+        "authorityOverride": "Kostegesag-oorheersing",
+        "inheritAuthority": "Gebruik aanbod- / beleidstandaard",
+        "timingOverride": "Herprystyd-oorheersing",
+        "inheritTiming": "Gebruik beleidstandaard",
+        "effectiveDate": "Publikasie-geldigheidsdatum",
+        "saveRule": "Stoor produkreël",
+        "previewPublish": "Voorskou katalogusprys"
+      },
+      "preview": {
+        "title": "Voorskou van kataloguspublikasie",
+        "proposedPrice": "Voorgestelde verkoopprys:",
+        "effectiveDate": "Geldigheidsdatum:",
+        "costBasis": "Groothandelkoste: {{cost}} ({{source}})",
+        "apply": "Pas katalogusprys toe"
+      },
+      "linkDialog": {
+        "title": "Koppel verskafferaanbod",
+        "save": "Koppel aanbod",
+        "existingOffer": "Koppel 'n ongekoppelde verskafferaanbod (opsioneel)",
+        "createNew": "Skep nuwe verskafferaanbod",
+        "vendor": "Verskaffer / verspreider",
+        "noVendor": "Ongespesifiseer",
+        "offerName": "Aanbodnaam",
+        "offerCode": "Verskaffer-SKU / aanbodkode",
+        "commitmentTerm": "Verbintenis",
+        "billingTerm": "Faktuurtermyn",
+        "currency": "Geldeenheid",
+        "authority": "Aanvanklike kostegesag-beleid"
+      },
+      "manualCost": {
+        "title": "Teken handmatige groothandelkoste aan — {{offer}}",
+        "save": "Teken handmatige koste aan",
+        "amount": "Eenheids-groothandelkoste",
+        "currency": "Geldeenheid",
+        "unit": "Maateenheid",
+        "effectiveDate": "Geldig vanaf",
+        "note": "Toeskrywingsnota (verpligtend)",
+        "notePlaceholder": "bv. Verspreider se e-poskwotasie verw. #4412"
+      }
     }
   }
 }

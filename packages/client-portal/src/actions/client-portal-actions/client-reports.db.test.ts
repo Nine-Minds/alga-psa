@@ -166,6 +166,10 @@ function asPortalUser(contactId: string, clientId: string): Record<string, unkno
   };
 }
 
+async function setPortalSettings(clientPortal: Record<string, boolean>): Promise<void> {
+  await trx('tenant_settings').insert({ tenant, settings: JSON.stringify({ clientPortal }) });
+}
+
 beforeAll(async () => {
   db = createWorkspaceTestDbConnection();
 });
@@ -468,6 +472,36 @@ describe('client portal site audit report', () => {
     const detail = await getClientSharedAudit(auditId) as { permissionError?: string };
     expect(result.permissionError).toContain('Invalid user type for client portal');
     expect(detail.permissionError).toContain('Invalid user type for client portal');
+  });
+});
+
+/** The MSP's portal switches refuse the action itself, not only the page, even for a granted role. */
+describe('portal report switches', () => {
+  const refusals = async () => {
+    const auditId = await addAudit({ clientId: clientA, shared: true });
+    const results = [
+      await getClientWarrantyReport(),
+      await listClientSharedAudits(),
+      await getClientSharedAudit(auditId),
+    ] as Array<{ messageKey?: string } | null>;
+    return results.map((result) => result?.messageKey);
+  };
+  const WARRANTY = 'client-portal:errors.access.warrantyReport';
+  const AUDIT = 'client-portal:errors.access.auditReport';
+
+  it('refuses every report while the Reports section is off', async () => {
+    await setPortalSettings({ reportsEnabled: false });
+    expect(await refusals()).toEqual([WARRANTY, AUDIT, AUDIT]);
+  });
+
+  it('refuses only the report whose own switch is off', async () => {
+    await setPortalSettings({ warrantyReportEnabled: false });
+    expect(await refusals()).toEqual([WARRANTY, undefined, undefined]);
+  });
+
+  it('refuses shared audits, not warranty, when only audits are off', async () => {
+    await setPortalSettings({ auditReportEnabled: false });
+    expect(await refusals()).toEqual([undefined, AUDIT, AUDIT]);
   });
 });
 

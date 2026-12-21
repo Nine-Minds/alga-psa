@@ -504,3 +504,180 @@ The release gate is a draft and final invoice replay plus a real workflow run us
   - `npm run guard:citus-sql` and `npm run guard:ee-import-counterparts` (10,230 files) — **passed**.
   - `npx tsx scripts/validate-tenant-management.ts` against freshly migrated CE+EE DB — **passed** (710 deletion-order tables, 705 DB tenant tables, 1,405 FKs verified).
   - Workspace builds (`packages/types`, `packages/event-schemas`, `packages/db`, `shared`, `ee/packages/workflows`) & typechecks (`packages/types`, `packages/event-schemas`, `shared`, `ee/packages/workflows`, `ee/temporal-workflows`, `server`, `ee/server`, and strict CE stub `packages/ee/src/lib/integrations/marketplace/index.ts`) — **all passed**.
+
+### Slice S16 — Source Sync Health & Billing Issue Queue (F032, F035, T016)
+
+- **Release posture:** Enterprise Edition (Pro) only, gated behind the PostHog feature flag `marketplace-core` (default `false` in `packages/core/src/lib/featureFlagRuntime.ts`, bootstrapped server-side in `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts`, and documented in `docs/features/feature-flags.md`). Zero schema migrations added (reuses S1–S9 tables exclusively via `tenantDb`).
+- **EE Operations Service & CE Inert Counterpart:**
+  - EE: `ee/server/src/lib/integrations/marketplace/operationsService.ts` (exported from `index.ts`) — connection/source setup & enable/disable (validating registered providers and tenant-scoped secret references; rejecting raw credential payloads), per-connection & per-source sync health aggregation (`listMarketplaceScopeHealth` / `evaluateScopeStaleness`), run/staged-page/row-rejection/observation drill-down inspection, CAS-preserving retry via `runMarketplaceReader`, Billing Issue Queue enrichment (resolving human-readable client/contract/product/invoice display names, quantity comparisons, expected pool-residual separation, affected draft invoice & contract & source-evidence deep links, chronological history), and operator `acknowledge` (preserving holds), `resolve`, `retry`, and targeted `mapAndReEvaluateMarketplaceIssue` actions.
+  - CE inert stub: `packages/ee/src/lib/integrations/marketplace/operationsService.ts` (exported from `index.ts`, zero imports from `ee/`, empty reads, `edition_unavailable` on writes).
+- **EE API Routes & Guards:**
+  - `ee/server/src/app/api/integrations/marketplace/_guards.ts` — enforces Enterprise Edition (`403 edition_unavailable` in CE), authentication (`401`), MSP-only access (rejecting client-portal users with `403`), Pro Integrations tier (`assertTierAccess`), `system_settings:read` / `system_settings:update` for Integration Settings routes, and `billing:read` | `invoice:read` / `billing:update` | `invoice:update` for Billing Issue Queue routes.
+  - Integration Settings routes: `ee/server/src/app/api/integrations/marketplace/{health,connections,connections/[connectionId],connections/[connectionId]/sources,connections/[connectionId]/sources/[sourceId],connections/[connectionId]/sources/[sourceId]/retry}/route.ts`.
+  - Billing Issue Queue routes: `ee/server/src/app/api/billing/marketplace/issues/{route.ts,[issueId]/route.ts,[issueId]/acknowledge/route.ts,[issueId]/resolve/route.ts,[issueId]/retry/route.ts,map/route.ts}`.
+- **UI & Shell Gating:**
+  - Integration Settings panel: `ee/server/src/components/settings/integrations/MarketplaceIntegrationSettings.tsx` + CE stub `packages/ee/src/components/settings/integrations/MarketplaceIntegrationSettings.tsx`, dynamically imported into `packages/integrations/src/components/settings/integrations/IntegrationsSettingsPage.tsx` under the `marketplace` category (`packages/integrations/src/lib/calendarAvailability.ts`) only when `isEEAvailable && marketplaceCoreEnabled`.
+  - Billing Issue Queue tab: `ee/server/src/components/billing/MarketplaceBillingIssueQueueTab.tsx` + CE stub `packages/ee/src/components/billing/MarketplaceBillingIssueQueueTab.tsx`, injected via `marketplaceIssuesSlot` from `packages/msp-composition/src/billing/MspBillingDashboardClient.tsx` into `packages/billing/src/components/billing-dashboard/BillingDashboard.tsx` (preserving `enterpriseMarketplaceBridge.ceContract.test.ts` — zero `@enterprise/lib/integrations/marketplace` imports in `packages/billing/src` outside the bridge), with silent permission resolution (`useMarketplaceBillingPermission.ts`), `billingTabsConfig.ts`, `server/src/config/menuConfig.ts`, `server/src/components/layout/SidebarWithFeatureFlags.tsx`, and English locale keys in `server/public/locales/en/msp/{settings,billing,core}.json`.
+- **Verification results:**
+  - Feature-flag bootstrap, permissions/CE API, UI/flag gating, sidebar nav gating, existing marketplace unit & CE-contract, and `IntegrationsSettingsPage` regression tests (**11 files / 74 tests passed**):
+    - `rootFeatureFlagBootstrap.test.ts` (6/6), `marketplaceOperationsPermissionsAndCe.test.ts` (9/9 — including `status` query validation and cross-contract `findMatchingDraftInvoices` unit coverage), `marketplaceS16Ui.test.tsx` (12/12 — including `connectionId`-only deep link auto-inspect and `subject_mapping` Map flow when `supplierOfferId` is null), `marketplaceCoreNavFlag.test.tsx` (5/5), `algaPayNavFlag.test.tsx` (7/7), `calendarAvailability.test.ts` (6/6), `enterpriseMarketplaceBridge.ceContract.test.ts` (8/8), `marketplaceProviderRegistry.test.ts` (6/6), `marketplaceReconciliationIssues.test.ts` (7/7), `IntegrationsSettingsPage.calendar.test.tsx` (3/3), `IntegrationsSettingsPage.entra.test.tsx` (5/5).
+  - Real PostgreSQL `T016` integration test: `REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplaceOperationsS16.integration.test.ts --coverage.enabled=false` — **1 file / 1 end-to-end test passed** (raw-secret rejection, failed/aborted staged page + row rejection + partial/stale inspection, CAS retry to complete coverage with zero page-1 duplication, expected 4-seat pool residual separation, hold preservation on acknowledge, non-current-month 27th–26th period inference on `mapAndReEvaluateMarketplaceIssue` without explicit period bounds leaving unrelated client/draft untouched, cross-contract draft-invoice isolation for same client sharing a product, active `'service'` + `'product'` catalogue lookup options, subject mapping metadata exposure, explicit operator resolve with audit history, and cross-tenant isolation).
+  - Static guards & typechecks: `npm run guard:ee-import-counterparts`, `npm run guard:citus-sql`, `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck`, `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck`, and strict `tsc --noEmit` on touched CE stubs under `packages/ee/src/` — **all passed**.
+
+### Slice S17 — Billing Admins Map Supplier Offers, Set Price Rules, and Preview Contract Bindings (F033, F034, T017)
+
+- **Release posture:** Feature-flagged behind `marketplace-subscriptions` (registered in `DEFAULT_BOOLEAN_FLAGS` as `false`, bootstrapped in `rootFeatureFlagBootstrap.ts`, documented in `docs/features/feature-flags.md`) and strictly behind the `ee/` Enterprise boundary with inert CE stubs in `packages/ee/src/` and `@product/billing/entry` (`oss/entry.tsx` returning `null`). Zero new database migrations required (reuses S1–S8 tables directly).
+- **Implementation files:**
+  - Feature flag & docs: `packages/core/src/lib/featureFlagRuntime.ts`, `packages/billing/src/lib/catalog/marketplaceFlag.ts`, `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts`, `server/src/lib/feature-flags/rootFeatureFlagBootstrap.test.ts`, `docs/features/feature-flags.md`.
+  - Extended Price Book CSV/XLSX import (buy/wholesale cost → S4 supplier offer cost, suggested retail / MSRP → labelled reference-only never published as MSP sell price, MSP sell price → catalogue price book; competing CSV-vs-API source-of-authority choice while preserving both observations):
+    - `packages/migration-connectors/src/csv/{mapping.ts,priceBook.ts,convert.ts,index.ts}`
+    - `ee/server/src/lib/integrations/marketplace/spreadsheetImportService.ts` + CE stub `packages/ee/src/lib/integrations/marketplace/spreadsheetImportService.ts`
+    - `packages/jobs/src/lib/migrations/types.ts`, `packages/jobs/src/lib/migrations/apply/enterpriseMarketplaceSpreadsheetBridge.ts`, `packages/jobs/src/lib/migrations/apply/MigrationDomainApplier.ts`
+    - `packages/billing/src/actions/priceBookActions.ts`, `server/src/app/api/migrations/price-books/{route.ts,inspect/route.ts}`, `server/src/lib/migrations/{migrationActions.ts,priceBookImportActions.ts}`, `server/src/components/settings/billing/{PriceBookImportDialog.tsx,PriceBooksTab.tsx}`, `server/src/app/msp/settings/billing/BillingSettingsBody.tsx`
+  - EE server actions & CE inert stubs:
+    - `ee/server/src/lib/actions/marketplace/{marketplaceCatalogActions.ts,marketplaceClientAndContractActions.ts}`
+    - `packages/ee/src/lib/actions/marketplace/{marketplaceCatalogActions.ts,marketplaceClientAndContractActions.ts}`
+  - EE UI components, CE inert stubs, mount points & i18n:
+    - `ee/server/src/components/marketplace/{marketplaceFormatting.ts,MarketplacePricingPoliciesPanel.tsx,ProductMarketplacePanel.tsx,MarketplacePriceBookPreviewPanel.tsx,ClientMarketplaceAllocationsPanel.tsx,ContractItemMarketplacePanel.tsx}`
+    - `packages/ee/src/components/marketplace/{MarketplacePricingPoliciesPanel.tsx,ProductMarketplacePanel.tsx,MarketplacePriceBookPreviewPanel.tsx,ClientMarketplaceAllocationsPanel.tsx,ContractItemMarketplacePanel.tsx}`
+    - `packages/product-billing/{ee,oss}/entry.tsx`
+    - Mounts (all flag-gated behind `marketplace-subscriptions`, default off): `BillingSettings.tsx` (Price Books reachability + Pricing policies tab), `QuickAddProduct.tsx` (edit mode supplier offers, cost authority, manual cost, product pricing rules & catalogue preview/apply), `ClientDetails.tsx` via cycle-free `ClientCrossFeatureContext.tsx` + `MspClientCrossFeatureProvider.tsx` + `WorkspaceProviders.tsx` (client-scoped subscriptions & shared-pool allocations with held conflicts, zero cross-client leak or residual attribution), `ContractDetail.tsx` & `ContractLines.tsx` (strictly client-contract-scoped binding, independent pricing controls, and first-eligible-period combined reconciliation + pricing preview & idempotent apply).
+    - English locales: `server/public/locales/en/msp/{billing-settings.json,clients.json,contracts.json}`.
+  - Tests: `packages/migration-connectors/tests/marketplacePriceBook.test.ts`, `server/src/test/unit/integrations/marketplaceS17Ui.test.tsx`, `server/src/test/unit/integrations/marketplaceS17ActionsAuth.test.ts`, `server/src/test/unit/migrations/priceBookMarketplacePreviewFailClosed.test.ts`, `server/src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts` (T017).
+- **Review hardening applied:**
+  - Enforced binding-to-contract ownership checks in `deactivateContractItemBindingAction` and `previewContractItemImpactAction`, and restricted `deactivatePricingPolicyAssignmentAction` to `scope_kind === 'product'` with `service:update` + `billing:update`.
+  - Hardened `preparePriceBookReview` in `priceBookImportActions.ts` to swallow only CE `edition_unavailable` errors and fail closed on all other `previewMarketplaceSpreadsheetImport` failures so unresolved authority conflicts cannot be bypassed.
+  - Preserved `renewalDate: null` (never fabricating `servicePeriodStart`) in `buildContractScheduleContext` when a client contract has no `end_date` so `renewal_only` policies surface `missing_renewal_date` / `billed_period_protected`.
+  - Clamped `BillingSettings` active tab against currently enabled flag sections so `?section=pricing-policies` falls back cleanly to `general` when `marketplace-subscriptions` is off.
+- **Notes for downstream slices (S16, S18):**
+  - `MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG` lives in its own module `packages/billing/src/lib/catalog/marketplaceFlag.ts` (separate from `priceBookFlag.ts`) so existing unit tests mocking `priceBookFlag` with only `PRICE_BOOK_FEATURE_FLAG` remain untouched.
+  - Standalone component tests render `PriceBookImportDialog`, `PriceBooksTab`, and `ContractLines` without `<SessionProvider />`, so `marketplaceSubscriptionsEnabled` is evaluated in parent containers (`BillingSettingsBody`, `ContractDetail`) and passed down as an optional boolean prop defaulting to `false`.
+- **Verification results:**
+  - Real PostgreSQL integration suites (`REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts src/test/integration/marketplacePoolAllocation.integration.test.ts src/test/integration/marketplacePricingPublication.integration.test.ts src/test/integration/marketplaceContractBindings.integration.test.ts --coverage.enabled=false`) — **4 files / 20 tests passed** (including full T017 import → competing CSV/API authority → product & contract pricing policies → client-scoped allocations → contract binding reconciliation preview with holds → idempotent double-apply equality assertions, plus S5/T005, S7/T007, S8/T008).
+  - Server unit & component suites (`marketplaceS17ActionsAuth.test.ts`, `marketplaceS17Ui.test.tsx`, `rootFeatureFlagBootstrap.test.ts`, `marketplaceProviderRegistry.test.ts`, `PriceBookImportDialog.recovery.test.tsx`, `PriceBooksTab.i18n.test.tsx`, `priceBookUploadLimits.test.ts`, `marketplaceContractBindings.test.ts`, `marketplacePricingPublication.test.ts`) — **9 files / 71 tests passed**.
+  - Migration-connectors tests & typecheck (`npm -w packages/migration-connectors run test -- tests/priceBook.test.ts tests/priceBookStreaming.test.ts tests/marketplacePriceBook.test.ts && npm -w packages/migration-connectors run typecheck`) — **3 files / 22 tests passed**, typecheck **passed**.
+  - Billing unit & CE contract suites (`enterpriseMarketplaceBridge.ceContract.test.ts`, `ContractDetail.featureFlag.test.tsx`, `contractLines.productPricing.test.tsx`) — **3 files / 26 tests passed**.
+  - Guards: `npm run guard:ee-import-counterparts` (**passed**, 13,595 production source files checked) and `npm run guard:citus-sql` (**passed**).
+  - Builds & typechecks: `packages/core`, `packages/clients`, `packages/billing` rebuilt cleanly; `server`, `ee/server`, `packages/billing`, `packages/clients`, `packages/core`, `packages/migration-connectors`, and CE stubs (`packages/ee/src/lib/integrations/marketplace/*`) typechecks all **passed**.
+
+### Slice S18 — Optional Customer-Safe Invoice Licence Breakdown on PDF & Client Portal (F036, T018)
+
+- **Release posture:** Flagged behind PostHog feature flag `marketplace-core` (default `false` in `packages/core/src/lib/featureFlagRuntime.ts` and `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts`, documented in `docs/features/feature-flags.md` section `### 17. marketplace-core`) and strictly gated by Pro/EE edition (`isEnterpriseMarketplaceBuild()`).
+  - **Flag OFF (default):** Invoice PDF/HTML rendering (`PDFGenerationService.getInvoiceHtml`, `renderInvoiceHtml`, `renderInvoicePreview`, `renderTemplateOnServer`), `getClientInvoiceLicenceBreakdown`, and `InvoiceDetailsDialog` perform zero marketplace snapshot queries and produce identical HTML/PDF/UI output to before.
+  - **CE builds (`EDITION=community` or unset):** Remain completely inert even when `marketplace-core` is forced ON (0 marketplace SQL queries, bridge returns `null`, no breakdown rendered).
+  - **Flag ON (Pro/EE):** Invoices with a saved S12 snapshot (`marketplace_invoice_evidence_snapshots` / `marketplace_invoice_evidence_snapshot_segments`) with one or more segments expose customer-safe `licenseBreakdown` template rows (`WasmInvoiceViewModel.licenseBreakdown`), append a localized print-ready HTML Licence Breakdown appendix when `includeLicenceBreakdownAppendix !== false` and the template does not already bind `licenseBreakdown`, and render the customer-safe Licence Breakdown table inside Client Portal `InvoiceDetailsDialog`. Unbound/legacy invoices (no snapshot or zero segments) emit nothing.
+- **Migrations:** None required — reads strictly from the S12 snapshot tables through `readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge`.
+- **Implementation files:**
+  - EE presenter & print-ready HTML appendix: `ee/server/src/lib/integrations/marketplace/invoiceLicenceBreakdownPresenter.ts` (`buildInvoiceLicenceBreakdownTemplateRowsPure`, `renderInvoiceLicenceBreakdownAppendixHtml`, `appendLicenceBreakdownAppendixToHtmlDocument`, UTC calendar-date & per-currency minor-unit formatting, full HTML escaping, strict allowlist projection) and `ee/server/src/lib/integrations/marketplace/index.ts`.
+  - Inert CE stub (zero `ee/` or `@alga-psa/billing` imports): `packages/ee/src/lib/integrations/marketplace/{invoiceLicenceBreakdownPresenter.ts,index.ts}`.
+  - Single CE-safe bridge: `packages/billing/src/services/enterpriseMarketplaceBridge.ts` (`MARKETPLACE_CORE_FEATURE_FLAG`, `isMarketplaceCoreFlagEnabled`, `buildInvoiceLicenceBreakdownTemplateRowsBridge`, `renderInvoiceLicenceBreakdownAppendixHtmlBridge`, `appendLicenceBreakdownAppendixToHtmlDocumentBridge`).
+  - Invoice template AST, view model & PDF/preview seams:
+    - `packages/types/src/lib/invoice-renderer/types.ts` (`WasmInvoiceLicenseBreakdownSegment`, optional `WasmInvoiceViewModel.licenseBreakdown`).
+    - `packages/billing/src/lib/invoice-template-ast/licenseBreakdown.ts` (`templateBindsLicenseBreakdown`), `standardTemplates.ts` (`licenseBreakdown` collection in `buildInvoiceTemplateBindings`), `evaluator.ts` (optional snapshot collection defaulting to `[]`), and `packages/billing/src/lib/document-templates/standardTemplateI18n.manifest.json`.
+    - `packages/billing/src/services/pdfGenerationService.ts`, `invoicePdfDeliveryService.ts`, `packages/billing/src/actions/invoiceGeneration.ts`, and `packages/billing/src/actions/invoiceTemplates.ts` (actor threading, `users` hydration for background `userId`-only callers, fail-closed portal policy `allowDraftPreviewForInternal: false`, clean omission on `not_finalized`, and duplicate-render suppression when custom templates bind `licenseBreakdown`).
+  - Client portal seam:
+    - `packages/client-portal/src/actions/client-portal-actions/client-billing.ts` (`getClientInvoiceLicenceBreakdown` + actor threading in `downloadClientInvoicePdf`).
+    - `packages/client-portal/src/components/billing/InvoiceDetailsDialog.tsx` (`useFeatureFlag('marketplace-core', { defaultValue: false })`, cancellation-guarded snapshot load, theme-aware `data-automation-id="invoice-licence-breakdown-section"` table).
+  - Locales & docs: `server/public/locales/{en,af,de,es,fr,it,nl,pl,pt,sv,xx,yy}/{documents.json,features/billing.json}`, `docs/features/feature-flags.md`.
+  - Tests:
+    - Unit & CE contract suites: `server/src/test/unit/integrations/marketplaceInvoiceLicenceBreakdown.test.ts` (10 tests), `packages/billing/tests/enterpriseMarketplaceBridge.ceContract.test.ts` (24 tests), `server/src/test/unit/integrations/marketplaceProviderRegistry.test.ts` (6 tests).
+    - Client portal action & dialog suites: `packages/client-portal/src/actions/client-portal-actions/client-billing.licenceBreakdown.test.ts` (6 tests), `packages/client-portal/src/components/billing/InvoiceDetailsDialog.licenceBreakdown.test.tsx` (4 tests), plus updates to `client-billing.invoicePdf.test.ts`, `InvoiceDetailsDialog.bundleRows.test.tsx`, and `InvoiceDetailsDialog.servicePeriods.test.tsx`.
+    - Real-PostgreSQL `T018` integration suite: `server/src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts` (post-finalization immutability across assignment/cost/policy/product/contract mutations, flag-off no-op, standard-template appendix vs custom-template `licenseBreakdown` binding without duplication, PDF/portal parity, Client B / cross-tenant / draft / billing-profile scoping denials, unbound invoice omission, and zero buy-side leakage assertions).
+- **Verification results:**
+  - `npx vitest run --root server src/test/unit/integrations/marketplaceProviderRegistry.test.ts src/test/unit/integrations/marketplaceInvoiceEvidenceSnapshot.test.ts src/test/unit/integrations/marketplaceInvoiceLicenceBreakdown.test.ts ../packages/billing/tests/enterpriseMarketplaceBridge.ceContract.test.ts ../packages/billing/src/actions/invoicePdfGenerationAstWiring.test.ts ../packages/billing/src/lib/document-templates/standardTemplateI18n.test.ts --coverage.enabled=false` — **6 files / 73 tests passed**.
+  - `npx vitest run --root server ../packages/client-portal/src/components/billing/InvoiceDetailsDialog.bundleRows.test.tsx ../packages/client-portal/src/components/billing/InvoiceDetailsDialog.servicePeriods.test.tsx ../packages/client-portal/src/components/billing/InvoiceDetailsDialog.licenceBreakdown.test.tsx ../packages/client-portal/src/actions/client-portal-actions/client-billing.invoicePdf.test.ts ../packages/client-portal/src/actions/client-portal-actions/client-billing.invoicePreview.test.ts ../packages/client-portal/src/actions/client-portal-actions/client-billing.licenceBreakdown.test.ts --coverage.enabled=false` — **6 files / 36 tests passed**.
+  - `REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts --coverage.enabled=false` — **2 files / 9 tests passed** (`T018` + `T012` regression).
+  - `npm run guard:ee-import-counterparts` (10,340 files), `npm run guard:citus-sql` (2 allowlisted sites), and `npm run marketplace:conformance -- --adapter ee/docs/examples/marketplace-adapter/independentFixtureAdapter.ts --mode all` (27/27 checks) — **all passed**.
+  - `npm -w packages/types run build`, strict CE stub `tsc`, and workspace typechecks (`packages/billing`, `packages/client-portal`, `server`, `ee/server`) — **all passed**.
+
+### Slice S20 — Shared-pool cutover rehearsal (F038, T020)
+
+The rehearsal lives in the `ee-integration-tests` Nx project at [`ee/tests/integration/marketplaceSharedPoolCutover.integration.test.ts`](../../../tests/integration/marketplaceSharedPoolCutover.integration.test.ts). Its procurement and directory readers replay deterministic records in an isolated registry. The test creates a disposable PostgreSQL database with the CE and EE migrations and a synthetic tenant. The test process supplies the authenticated actors and enables the invoice appendix only for the synthetic tenant. It carries the real occurrence payload in-process through the workflow event worker, run launcher, and pinned ticket activity. The wire-level Redis and Temporal transports are outside this rehearsal. Use an existing PostgreSQL instance with the integration harness's admin and application roles, database-creation access, and the extensions required by the migrations. The PDF step needs Puppeteer's Chromium with its system dependencies and Poppler's `pdftotext`. Use Node 22, the locked workspace dependencies, and the invoice template WASM build. The integration runner builds the WASM before running the shard assigned T020.
+
+```sh
+npm run build:assemblyscript
+REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 ALGA_USAGE_STATS=false \
+  npx vitest run --root server \
+  ../ee/tests/integration/marketplaceSharedPoolCutover.integration.test.ts \
+  src/test/integration/marketplaceWorkflowOccurrences.integration.test.ts \
+  src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts \
+  --maxWorkers=1 --coverage.enabled=false
+```
+
+#### Rehearsal results
+
+The fixture used the half-open window November 27 to December 27, 2026, covering service through December 26. The supplier reader supplied 25 annual-commit and 15 monthly-commit seats for the same product. The independent directory reader counted 36 assigned seats. The pool showed four unused seats once. The client allocation views excluded those four seats.
+
+| Client | December 12 transfer | Draft and finalized total |
+| --- | --- | --- |
+| Alpha, daily proration | 20 → 19 seats. The baseline was 20 × $100. The lost seat produced a −$50 adjustment for 15 of 30 days. The standing quantity changed to 19 on December 27. | $1,950.00 |
+| Beta, boundary-only | 16 → 17 assigned seats. The invoice held 16 × $96 for this cycle with zero mid-period adjustment. The standing quantity changed to 17 on December 27. | $1,536.00 |
+
+- The first procurement page committed its checkpoint. When the following page failed, scope health reported partial coverage and the pool exposed no funded or residual total. Resume began at the committed checkpoint. Replaying the complete feed accepted zero duplicate records, inferred zero removals, and restored 40 funded seats.
+- A later delayed supplier page kept the projected $80 cost and rates of $100 at 20% target margin and $96 at 20% markup. The unissued fixed agreement also served as a procurement-dependent probe. Reconciliation held its quantity change and proposed no replacement while the feed was partial. After recovery it read 40 available with no quantity hold. Completing that feed projected the $84 observation once and produced $105 and $100.80 respectively. The separate $92.50 fixed agreement retained its rate.
+- A December 28 overlapping directory claim opened one issue on each affected binding. Delivering both occurrences in sequence produced two successful workflow runs and one persisted `tickets.create` invocation and ticket. The fixture configures `step.config.idempotencyKey` from the pool mapping, conflict code, period start and end, and the occurrence timestamp shared by both reconciliations. The test evaluates the same expression with a later opening in the same period and verifies a different key. Repeating directory sync and both binding reconciliations 12 hours later opened no further occurrences, and forced redelivery added no runs or tickets. The December 29 resolution cleared conflicting attribution for both bindings in the subsequent reconciliation window.
+- Both finalized snapshots returned the same customer-safe portal breakdown and extracted Chromium PDF text before and after the later procurement and assignment syncs. Alpha's dated 15/30-day adjustment and Beta's 16-seat standing charge remained stable. The client scope denied Alpha both Beta's portal breakdown and PDF download. The rendered PDF appendix matched the portal's dated quantities and sell totals. Buy-side amounts and policy details were absent from the customer evidence.
+- The focused command above passed all six tests across three files with zero skips. T020 ran on migrated PostgreSQL and rendered and extracted four Chromium PDFs, one issued and one replay PDF per client.
+
+#### Build graph and billing inventory
+
+The standalone test project owns both worker imports. Vitest, the integration runner, and independent shard verification discover T020 at its new path. The fixture leaves alignment to PostgreSQL's existing `contract_lines` default of `start` and still selects the contract-specific policy with `enable_proration`. T002 scans `packages`, `server`, and `shared`. Moving the test outside those roots removes its earlier inventory discrepancy, and the fixture no longer needs a direct alignment reference. The inventory and its baseline are intact.
+
+From each checkout, export fresh Nx project and task metadata.
+
+```sh
+NX_DAEMON=false NX_CACHE_PROJECT_GRAPH=false npx nx graph --file=/tmp/s20-project-graph.json
+NX_DAEMON=false NX_CACHE_PROJECT_GRAPH=false npx nx build-deps server --graph=/tmp/s20-task-graph.json
+node scripts/check-circular-deps.mjs /tmp/s20-project-graph.json --baseline .github/known-cycles.json
+node scripts/guard-keyboard-shortcuts-boundary.mjs --graph /tmp/s20-project-graph.json
+npx vitest run --root server src/test/unit/docs/servicePeriodFirstBillingPlan.contract.test.ts \
+  --maxWorkers=1 --coverage.enabled=false --reporter=verbose
+```
+
+Compared the repair to PR base `9ee96b2b380d335ac1729a109209ee9709d18d33` in clean worktrees and to `c444e7d09c0cf23ec1050031d14043eb55c6a1a6` in the Seattle checkout. The two edges from `server` to the workers moved to `ee-integration-tests`. The clean comparison found the same two pre-existing cyclic components and identical sets of 70 build-deps tasks. Seattle's populated dependencies resolved one additional build-deps task. Both task graphs scheduled only `server:build-deps` for the server and scheduled neither worker. The repository cycle guard detected both new cycles at the starting revision and zero new cycles on the repair. All three baselined cycles remain. The keyboard shortcuts boundary guard passed. The inventory suite passed 66/66, including T002.
+
+#### Verification commands
+
+```sh
+npm run build:assemblyscript:force
+npx vitest list --root server --filesOnly ../ee/tests/integration
+node --test scripts/tests/integration-selection.vitest.test.mjs
+node --test scripts/tests/vitest-inventory-collection.test.mjs
+NODE_OPTIONS=--max-old-space-size=14336 npm -w server run typecheck
+NODE_OPTIONS=--max-old-space-size=14336 npm -w ee/server run typecheck
+NODE_OPTIONS=--max-old-space-size=14336 npx vitest run --root ee/tests \
+  --config vitest.types.config.ts --typecheck.only
+NX_DAEMON=false NX_CACHE_PROJECT_GRAPH=false NODE_OPTIONS=--max-old-space-size=14336 \
+  npx nx run ee-integration-tests:typecheck --output-style=static
+npm run marketplace:conformance -- --adapter ee/docs/examples/marketplace-adapter/independentFixtureAdapter.ts --mode all
+npm run guard:ee-import-counterparts
+npm run guard:citus-sql
+git diff --check
+```
+
+Both standard templates rebuilt. Vitest collected the relocated suite, and the integration selection and inventory tooling tests passed (1/1 and 6/6). The selection regression exercises the template build prerequisite before its synthetic cutover suite executes. The workspace typechecks passed serially. The dedicated rehearsal TypeScript check passed (1/1), both directly and through its Nx target. The test check uses Vitest’s native types and reports diagnostics for the rehearsal file. A deliberately invalid assignment in a disposable copy failed the check. Imported applications and workers retain their own compiler and build settings. The adapter conformance suite passed 27/27 checks across three modes. The EE import guard, Citus SQL guard, and diff check passed.
+
+Use `.env.example` as `server/.env` for the build when no build-time environment is provisioned. The Seattle run used the EE Workflows Build Guard's Webpack command and single page-data worker.
+
+```sh
+export NX_DAEMON=false NX_CACHE_PROJECT_GRAPH=false
+export EDITION=ee NEXT_PUBLIC_EDITION=enterprise USE_PREBUILT=true NEXT_BUILD_CPUS=1
+NX_SKIP_NX_CACHE=true npx nx build-deps server --output-style=static
+(cd server && NODE_OPTIONS=--max-old-space-size=14336 NODE_ENV=production npx next build --webpack)
+node scripts/guard-no-legacy-workflows-shims.mjs
+node scripts/guard-ee-workflows-next-build.mjs server/.next
+```
+
+The uncached dependency build and EE production compilation both exited successfully. Webpack compiled in 20.9 minutes, Next generated all 77 static pages, and trace collection completed. Both EE workflow output guards passed. The temporary sample environment was removed after the build. The final publication change moved the template prerequisite from workflow YAML into the integration runner. Its runner regression and fresh Nx graph were verified after that edit. The application build inputs stayed identical.
+
+#### Seattle source supervision
+
+The user-level `alga-workspace-source.timer` was inactive throughout verification. Source reconciliation can build revision images and recreate the server and workflow-worker containers. Verification used test processes and build-only commands. The evidence site serves artifacts from the disposable rehearsal at `http://100.80.46.77:4320/`. Port 4321 remains stopped. The review artifacts cover the synthetic PostgreSQL run and in-process workflow execution. Live application review and Redis and Temporal wire transport require separate verification.
+
+#### Downstream adapter prerequisites
+
+- Obtain authorized provider sandbox and production access. Confirm the account hierarchy, provider API version, endpoints, read scopes, required admin consent, and authorization per tenant and source scope.
+- Translate provider IDs, term variants, quantity and currency units, status values, rate precision, and effective dates into the versioned provider contract. Establish the cursor, coverage, replay and removal semantics for each endpoint, including delayed pages, invalid credentials, and unsupported measures.
+- Store credentials as tenant-scoped secret references. Implement token exchange, refresh or rotation, error redaction, and provider-specific retry and rate-limit handling.
+- Follow the [adapter author guide](../../guides/marketplace-adapter-author-guide.md), validate the relevant modes using `npm run marketplace:conformance -- --adapter <module> --mode <mode>`, then run provider-specific acceptance with authorized test accounts. Pin the provider's endpoint and fixture revisions in that acceptance evidence.
+- Live attribution in a directory shared by multiple clients depends on the separate shared-directory partition capability. Validate its client resolution, effective dates, and conflict behavior with the directory adapter before using directory assignments for billing.

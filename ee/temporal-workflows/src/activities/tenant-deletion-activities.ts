@@ -59,6 +59,8 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'marketplace_invoice_evidence_snapshot_segments',
+  'marketplace_invoice_evidence_snapshots',
   'marketplace_quantity_applications',
   'marketplace_workflow_occurrences',
   'marketplace_renewal_window_rules',
@@ -88,6 +90,13 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'marketplace_external_identities',
   'marketplace_sources',
   'marketplace_connections',
+  'algapay_adjustment_effects',
+  'algapay_adjustment_attempts',
+  'algapay_adjustment_component_allocations',
+  'algapay_refund_credit_origins',
+  'algapay_adjustment_legs',
+  'algapay_adjustment_components',
+  'algapay_adjustments',
   'algapay_reconciliation_discrepancies',
   'algapay_disputes',
   'algapay_payouts',
@@ -277,6 +286,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'teams_integrations',
   'microsoft_profiles',
   'telephony_call_artifacts',
+  'zoom_phone_pending_media',
   'telephony_call_intents',
   'telephony_call_records',
   'telephony_call_ticket_claims',
@@ -1702,6 +1712,17 @@ async function breakCircularDependencies(
 ): Promise<void> {
   log.info('Breaking circular dependencies for tenant', { tenantId });
   const tenantScopedDb = tenantDb(knex, tenantId);
+
+  // Credit documents refer to a leg through its origin. The adjustment in
+  // turn refers to its source invoice. Clear only the provenance edge during
+  // whole-tenant deletion so origins can be deleted before their legs.
+  for (const table of ['invoices', 'transactions', 'credit_tracking']) {
+    if (await knex.schema.hasColumn(table, 'refund_origin_leg_id')) {
+      await tenantScopedDb.table(table)
+        .whereNotNull('refund_origin_leg_id')
+        .update({ refund_origin_leg_id: null });
+    }
+  }
 
   // Step 1: NULL out account_manager_id in clients to break clients → users dependency
   try {

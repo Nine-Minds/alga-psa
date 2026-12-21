@@ -807,7 +807,10 @@
     "invoiceText": {
       "subtitleLabel": "Faktuursubtitel"
     },
-    "frequencyMismatch": "Ingestel as {{frequency}} — een keer per tydperk ({{cycle}}) gefaktureer"
+    "frequencyMismatch": "Ingestel as {{frequency}} — een keer per tydperk ({{cycle}}) gefaktureer",
+    "marketplaceBinding": {
+      "openPanel": "Markplek-koppeling, prysreëls en impakvoorskou"
+    }
   },
   "contractLineEdit": {
     "actions": {
@@ -3307,5 +3310,54 @@
     "clientPeriodWithRate": "Faktureer die bondel {{cycle}} teen {{rate}} (kliëntskedule)",
     "clientPeriod": "Faktureer {{cycle}} (kliëntskedule)",
     "bundleRateScope": "Bondeltariewe sluit dienste met ’n eenheidsprys uit. Dié dienste word afsonderlik volgens die gekose skedule gehef."
+  },
+  "marketplaceBinding": {
+    "title": "Markplek-hoeveelheidskoppeling en prysreëls",
+    "subtitle": "Streng beperk tot hierdie kliëntkontrak-toewysing ({{currency}}). Hoeveelheidsgesag en prysbeleid word onafhanklik gekonfigureer.",
+    "loading": "Laai markplek-koppeling en pryskontroles...",
+    "errors": {
+      "subjectRequired": "Kies 'n gekoppelde poel- of intekeningkartering vir aangeskafte/toegekende hoeveelheidsgesag.",
+      "policyRequired": "Kies 'n herbruikbare prysbeleid vir die kontrakitem-oorheersing.",
+      "fixedPriceRequired": "Voer 'n nie-negatiewe vaste eenheidsprys in.",
+      "applyBlocked": "Kontrakpryspublikasie is deur 'n hersieningskonflik geblokkeer."
+    },
+    "toast": {
+      "bindingSaved": "Hoeveelheidsgesag-koppeling vir hierdie kliëntkontrak-item gestoor.",
+      "pricingSaved": "Kontrakitem se prysreël opgedateer.",
+      "alreadyApplied": "Kontrakpryswysiging was reeds toegepas (idempotente geen-aksie).",
+      "applied": "Kontrakpryswysiging geskeduleer vir die geldige diensperiode."
+    },
+    "quantitySection": {
+      "title": "1. Hoeveelheidsgesag-koppeling",
+      "unbound": "Nie gekoppel nie",
+      "authority": "Hoeveelheidsgesag",
+      "subject": "Gekoppelde poel / intekening",
+      "offer": "Verskafferaanbod-kostegrondslag",
+      "measure": "Maatstaf",
+      "unit": "Maateenheid",
+      "staleHours": "Verouderingsdrempel (uur)",
+      "effectiveStart": "Geldige begin",
+      "effectiveEnd": "Geldige einde (opsioneel)",
+      "save": "Stoor koppeling"
+    },
+    "pricingSection": {
+      "title": "2. Prysbeleid-beheer (Onafhanklik van hoeveelheid)",
+      "mode": "Prysbron",
+      "policy": "Prysbeleid",
+      "timing": "Herprystyd-oorheersing",
+      "offer": "Verskafferaanbod-kostegrondslag",
+      "costAuthority": "Kostegesag-oorheersing",
+      "fixedRate": "Ooreengekome vaste eenheidsprys",
+      "currency": "Kontrakgeldeenheid",
+      "save": "Stoor prysreël"
+    },
+    "previewSection": {
+      "periodStart": "Begin van eerste geldige periode",
+      "periodEnd": "Periode-einde",
+      "runPreview": "Voorskou impak op eerste geldige periode",
+      "quantityHeading": "Hoeveelheidsversoening",
+      "pricingHeading": "Eenheidsprys-impak",
+      "apply": "Aktiveer en pas toe op geldige periode"
+    }
   }
 }

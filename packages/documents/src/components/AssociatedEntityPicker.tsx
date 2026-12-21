@@ -15,7 +15,7 @@ import {
 
 export type PickerAssociationEntityType = Extract<
   DocumentAssociationEntityType,
-  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity'
+  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity' | 'product'
 >;
 
 interface AssociatedEntityPickerProps {
@@ -43,6 +43,7 @@ const SEARCHABLE_ENTITY_TYPES = new Set<string>([
   'contract',
   'quote',
   'opportunity',
+  'product',
 ]);
 
 const DEFAULT_ENTITY_TYPES: PickerAssociationEntityType[] = [
@@ -54,6 +55,7 @@ const DEFAULT_ENTITY_TYPES: PickerAssociationEntityType[] = [
   'contract',
   'quote',
   'opportunity',
+  'product',
 ];
 
 function formatEntityTypeLabel(entityType: string): string {

@@ -807,7 +807,10 @@
     "invoiceText": {
       "subtitleLabel": "Sottotitolo della fattura"
     },
-    "frequencyMismatch": "Impostata su {{frequency}} — fattura per ogni periodo {{cycle}}"
+    "frequencyMismatch": "Impostata su {{frequency}} — fattura per ogni periodo {{cycle}}",
+    "marketplaceBinding": {
+      "openPanel": "Collegamento Marketplace, regole di prezzo e anteprima impatto"
+    }
   },
   "contractLineEdit": {
     "actions": {
@@ -3307,5 +3310,54 @@
     "clientPeriodWithRate": "Fattura il pacchetto di {{rate}} ogni {{cycle}} (calendario del cliente)",
     "clientPeriod": "Fatturare per ogni periodo {{cycle}} (pianificazione del cliente)",
     "bundleRateScope": "Le tariffe del pacchetto escludono i servizi con prezzo unitario. Questi servizi vengono addebitati separatamente secondo il calendario selezionato."
+  },
+  "marketplaceBinding": {
+    "title": "Collegamento quantità Marketplace e regole di prezzo",
+    "subtitle": "Strettamente limitato a questa assegnazione di contratto cliente ({{currency}}). Autorità di quantità e regola di prezzo sono configurate in modo indipendente.",
+    "loading": "Caricamento collegamento Marketplace e controlli prezzo...",
+    "errors": {
+      "subjectRequired": "Seleziona una mappatura di pool o abbonamento collegata per l'autorità di quantità acquisita/assegnata.",
+      "policyRequired": "Seleziona una regola di prezzo riutilizzabile per la sovrascrittura della voce di contratto.",
+      "fixedPriceRequired": "Inserisci un prezzo unitario fisso non negativo.",
+      "applyBlocked": "La pubblicazione del prezzo contrattuale è stata bloccata da un conflitto di revisione."
+    },
+    "toast": {
+      "bindingSaved": "Collegamento autorità di quantità salvato per questa voce del contratto cliente.",
+      "pricingSaved": "Regola di prezzo della voce di contratto aggiornata.",
+      "alreadyApplied": "La variazione di prezzo contrattuale era già applicata (operazione idempotente).",
+      "applied": "Variazione di prezzo contrattuale pianificata per il periodo di servizio idoneo."
+    },
+    "quantitySection": {
+      "title": "1. Collegamento autorità di quantità",
+      "unbound": "Non collegata",
+      "authority": "Autorità di quantità",
+      "subject": "Pool / abbonamento collegato",
+      "offer": "Base di costo offerta fornitore",
+      "measure": "Misura",
+      "unit": "Unità di misura",
+      "staleHours": "Soglia di obsolescenza (ore)",
+      "effectiveStart": "Inizio validità",
+      "effectiveEnd": "Fine validità (opzionale)",
+      "save": "Salva collegamento"
+    },
+    "pricingSection": {
+      "title": "2. Controllo regole di prezzo (indipendente dalla quantità)",
+      "mode": "Fonte prezzo",
+      "policy": "Regola di prezzo",
+      "timing": "Sovrascrittura tempistica",
+      "offer": "Base di costo offerta fornitore",
+      "costAuthority": "Sovrascrittura autorità di costo",
+      "fixedRate": "Prezzo unitario fisso concordato",
+      "currency": "Valuta del contratto",
+      "save": "Salva regola di prezzo"
+    },
+    "previewSection": {
+      "periodStart": "Inizio del primo periodo idoneo",
+      "periodEnd": "Fine periodo",
+      "runPreview": "Anteprima impatto sul primo periodo idoneo",
+      "quantityHeading": "Riconciliazione quantità",
+      "pricingHeading": "Impatto sul prezzo unitario",
+      "apply": "Attiva e applica al periodo idoneo"
+    }
   }
 }

@@ -121,6 +121,18 @@ process.exit(result.status ?? 1);
   write('server/src/test/integration/tier1.manifest.json', JSON.stringify({ paths: ['src/test/integration/floor.test.js', workerFloor] }));
   base = commit();
   assert.deepEqual(execute(), ['floor.test.js', 'worker.test.js']);
+  const cutover = 'ee/tests/integration/marketplaceSharedPoolCutover.integration.test.ts';
+  write(cutover, `import { existsSync } from 'node:fs';
+test('cutover starts after the invoice template build', () => {
+  expect(existsSync('../output/invoice-template-built')).toBe(true);
+});`);
+  write('package.json', JSON.stringify({ scripts: { 'build:assemblyscript': 'touch output/invoice-template-built' } }));
+  write('server/vitest.config.mjs', 'export default {test:{include:["src/test/integration/**/*.test.js","../ee/temporal-workflows/src/__tests__/integration/**/*.test.js","../ee/tests/integration/**/*.test.ts"],globals:true,maxWorkers:1,fileParallelism:false}};');
+  write('server/src/test/integration/tier1.manifest.json', JSON.stringify({ paths: [`../${cutover}`] }));
+  base = commit();
+  assert.deepEqual(execute(), ['marketplaceSharedPoolCutover.integration.test.ts']);
+  write('server/src/test/integration/tier1.manifest.json', JSON.stringify({ paths: [workerFloor] }));
+  base = commit();
   git('mv', 'ee/temporal-workflows/src/__tests__/integration/worker.test.js', 'ee/temporal-workflows/src/__tests__/integration/renamed.test.js');
   const missingWorker = run('scripts/run-tier1-integration.mjs', {});
   assert.notEqual(missingWorker.status, 0);

@@ -124,7 +124,19 @@
     "arrearsTiming": "Posticipato",
     "paymentSummaryServicePeriods": "Il pagamento salda il saldo della fattura per questi periodi di servizio ricorrenti. Apri i dettagli della fattura di seguito per la ripartizione completa riga per riga.",
     "creditNote": "Nota di credito",
-    "prepayment": "Pagamento anticipato"
+    "prepayment": "Pagamento anticipato",
+    "licenceBreakdown": {
+      "title": "Dettaglio licenze",
+      "billingPeriod": "Periodo di fatturazione",
+      "product": "Prodotto",
+      "serviceDates": "Date di servizio",
+      "quantity": "Quantità",
+      "unitPrice": "Prezzo unitario",
+      "total": "Totale",
+      "adjustment": "Rettifica",
+      "prorated": "Proporzionale",
+      "proratedDays": "Proporzionale · {{coveredDays}}/{{periodDays}} giorni"
+    }
   },
   "frequency": {
     "monthly": "Mensile",
@@ -163,6 +175,8 @@
     "status": "Stato"
   },
   "bucket": {
+    "allServices": "Tutti i servizi",
+    "pool": "Pacchetto ore",
     "title": "Banca ore servizio",
     "remaining": "Ore rimanenti",
     "used": "Ore utilizzate",

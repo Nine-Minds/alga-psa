@@ -1369,7 +1369,9 @@
       "settingsUpdate": "Vous n’avez pas l’autorisation de modifier ces paramètres.",
       "billingSegment": "Accès non autorisé à ce segment de facturation",
       "warrantyReport": "Accès refusé : le rapport d’expiration de la garantie n’est pas activé pour votre compte",
-      "auditReport": "Accès refusé : le rapport d’audits sur site n’est pas activé pour votre compte"
+      "auditReport": "Accès refusé : le rapport d’audits sur site n’est pas activé pour votre compte",
+      "reports": "Non autorisé à consulter les rapports du portail client",
+      "reportDisabled": "Ce rapport n’est pas disponible dans votre portail"
     },
     "billing": {
       "quoteNotFound": "Devis introuvable ou accès refusé",
@@ -1471,6 +1473,69 @@
         "result": "Résultat",
         "audited": "Date de l'audit"
       }
+    },
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
+    },
+    "range": {
+      "lastDays": "{{count}} derniers jours",
+      "from": "Date de début",
+      "to": "Date de fin",
+      "errors": {
+        "malformed": "La période personnalisée n’a pas pu être lue. Choisissez à nouveau les deux dates.",
+        "backwards": "La date de fin est antérieure à la date de début.",
+        "tooLong": "Une période personnalisée peut couvrir au maximum {{maxDays}} jours.",
+        "startsInFuture": "La période personnalisée commence après aujourd’hui, il n’y a donc encore rien à afficher."
+      }
+    },
+    "serviceSummary": {
+      "title": "Synthèse de service",
+      "period": "Du {{start}} au {{end}}",
+      "sections": {
+        "tickets": "Demandes d’assistance",
+        "sla": "Niveaux de service",
+        "hours": "Heures par service",
+        "buckets": "Heures prépayées",
+        "projects": "Projets",
+        "csat": "Vos retours"
+      },
+      "metrics": {
+        "opened": "Ouverts",
+        "closed": "Clôturés",
+        "openAtEnd": "Encore ouverts",
+        "responseRate": "Réponse dans les délais",
+        "resolutionRate": "Résolution dans les délais",
+        "avgResponse": "Réponse moyenne",
+        "avgResolution": "Résolution moyenne",
+        "totalHours": "Heures totales",
+        "billableHours": "Heures facturables",
+        "projectsOpen": "Projets ouverts",
+        "projectsCompleted": "Projets terminés sur la période",
+        "csatPeriod": "Note moyenne",
+        "csatResponses": "Réponses",
+        "csatAllTime": "Moyenne globale"
+      },
+      "bucketLine": "{{used}} consommées sur {{purchased}} — {{remaining}} restantes",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "Aucune heure n’a été enregistrée sur cette période.",
+        "noBuckets": "Vous n’avez aucune réserve d’heures prépayées.",
+        "noProjects": "Aucun projet sur cette période."
+      },
+      "omitted": "{{section}} n’est pas inclus dans ce rapport.",
+      "hours": {
+        "noService": "Autres travaux"
+      },
+      "description": "Assistance, niveaux de service, heures et projets de votre compte.",
+      "noStatus": "Aucun statut",
+      "rollover": "Reportées : {{hours}}",
+      "completedInPeriod": "Terminé sur la période",
+      "periodUsageNote": "La consommation concerne la période sélectionnée. Les quotas reposent sur la configuration actuelle du contrat ; les heures restantes sont calculées à la fin de la période.",
+      "completionHistoryNote": "Les projets terminés sont comptabilisés à partir des changements de statut enregistrés. Les anciens projets sans historique sont exclus de ce décompte."
     }
   }
 }

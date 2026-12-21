@@ -5,7 +5,7 @@ import { Calendar, CalendarCheck, Phone, CreditCard, Plus } from 'lucide-react';
 import { fromZonedTime } from 'date-fns-tz';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
-import { TeamsCallLink, useCallLinkContext } from '@alga-psa/ui/components/CallLink';
+import { TeamsCallLink, ZoomPhoneCallLink, useCallLinkContext } from '@alga-psa/ui/components/CallLink';
 import {
   BentoDateChip,
   BentoRow,
@@ -316,7 +316,7 @@ export function CallsEmailsTile({
   initialData?: Promise<TicketInteractionSummary[]>;
 }) {
   const { t } = useTranslation('features/tickets');
-  const { teamsPhoneConnected } = useCallLinkContext();
+  const { teamsPhoneConnected, zoomPhoneConnected } = useCallLinkContext();
   const { getTicketInteractions } = useTicketDataSource().tiles;
   const { data, error, loading } = useTileData(
     () => getTicketInteractions(ticketId, { limit: 5 }),
@@ -326,7 +326,7 @@ export function CallsEmailsTile({
   );
 
   const showViewAll = Boolean(viewAllHref && data && data.length > 0);
-  const showCall = Boolean(teamsPhoneConnected && callPhoneNumber);
+  const showCall = Boolean((teamsPhoneConnected || zoomPhoneConnected) && callPhoneNumber);
 
   return (
     <BentoTile
@@ -346,7 +346,7 @@ export function CallsEmailsTile({
                 {t('bento.tiles.viewAll', 'View all')}
               </a>
             ) : null}
-            {showCall ? (
+            {showCall && teamsPhoneConnected ? (
               <TeamsCallLink
                 id={`${id}-call`}
                 phoneNumber={callPhoneNumber}
@@ -356,6 +356,17 @@ export function CallsEmailsTile({
                 <Phone className="h-3 w-3" />
                 {t('bento.tiles.call', 'Call')}
               </TeamsCallLink>
+            ) : null}
+            {showCall && zoomPhoneConnected ? (
+              <ZoomPhoneCallLink
+                id={`${id}-call-zoom-phone`}
+                phoneNumber={callPhoneNumber}
+                callIntent={{ ticketId }}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+              >
+                <Phone className="h-3 w-3" />
+                {teamsPhoneConnected ? 'Zoom Phone' : t('bento.tiles.call', 'Call')}
+              </ZoomPhoneCallLink>
             ) : null}
             {onLogInteraction ? (
               <button

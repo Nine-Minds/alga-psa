@@ -10,6 +10,7 @@ import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRu
 import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
+import { restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal ticket actions intentionally compose ticketing feature APIs for client-facing workflows. */
 
@@ -453,6 +454,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
         'd.file_size', 'd.folder_path', 'd.is_client_visible',
       );
       scopedDb.tenantJoin(documentsQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+      await restrictTicketCallDocuments(documentsQuery, scopedDb, ticketId);
       documentsQuery.where({
         'da.entity_id': ticketId,
         'da.entity_type': 'ticket',
@@ -1471,6 +1473,7 @@ export const getClientTicketDocuments = withAuth(async (user, { tenant }, ticket
         'd.file_size', 'd.folder_path', 'd.is_client_visible',
       );
       scopedDb.tenantJoin(documentsQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+      await restrictTicketCallDocuments(documentsQuery, scopedDb, ticketId);
 
       const rows = await documentsQuery
         .where({

@@ -52,7 +52,8 @@
       "serviceCategories": "Service Categories",
       "serviceCatalog": "Services",
       "products": "Products",
-      "payments": "Payments"
+      "payments": "Payments",
+      "marketplaceIssues": "Issue Queue"
     }
   },
   "overview": {
@@ -923,8 +924,10 @@
       "abandonedBody": "The previous onboarding session was abandoned before approval. Restart onboarding whenever you are ready to connect."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verification under review",
+      "reviewDescription": "AlgaPay is reviewing the verification submission. Refresh status to check for an update.",
       "title": "Additional verification required",
-      "description": "Complete the remaining verification requirements in AlgaPay before live payment collection can begin."
+      "description": "Complete the remaining verification requirements in AlgaPay before payment collection can begin."
     },
     "restricted": {
       "title": "Merchant account restricted",
@@ -1232,5 +1235,34 @@
       "queued": "Refund request submitted to AlgaPay.",
       "error": "Could not submit refund request."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "You do not have permission to view the Marketplace Billing Issue Queue.",
+    "actions": {
+      "refresh": "Refresh"
+    },
+    "description": "Compare procurement, assignment/usage, and contract-billed quantities over compatible periods, repair unmapped subjects, and resolve billing holds without disturbing unaffected clients.",
+    "errors": {
+      "loadFailed": "Failed to load marketplace billing issue queue."
+    },
+    "loading": "Loading billing issue queue...",
+    "notices": {
+      "acknowledged": "Issue acknowledged. Any active billing hold remains in effect until underlying evidence is repaired.",
+      "mapped": "Mapping updated. Re-evaluated {{evaluated}} affected binding(s) and cleared {{resolved}} issue(s); unrelated clients and drafts were not modified.",
+      "resolved": "Issue resolved and recorded in audit history.",
+      "retryCleared": "Retry complete: {{count}} issue(s) cleared after re-evaluation.",
+      "retryRefreshed": "Retry complete: issue evidence re-evaluated."
+    },
+    "proFeature": {
+      "description": "The Marketplace billing issue queue requires Alga PSA Pro.",
+      "title": "Enterprise Edition Feature"
+    },
+    "readOnlyNotice": "Read-only view: you can inspect issues, evidence links, and audit history, but billing update permissions are required to map, retry, acknowledge, or resolve exceptions.",
+    "sections": {
+      "actionable": "Actionable Billing Exceptions",
+      "expectedVariances": "Expected Variances & Normal Unused Pool Capacity",
+      "mappingReviews": "Unmapped & Ambiguous Subjects"
+    },
+    "title": "Marketplace Billing Issue Queue"
   }
 }

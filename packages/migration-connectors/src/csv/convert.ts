@@ -11,8 +11,17 @@ import {
 import { AmpPackageBuilder, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { appendEntityRows, type CsvConversionDiagnostic, type StreamingEntityRowsInput } from './engine';
 import { streamSpreadsheet } from './parse';
-import { inferPriceBookMappingFromHeaders, isPriceBookTarget } from './mapping';
-import { streamPriceBookInputs } from './priceBook';
+import {
+  describePriceBookMonetaryDestinations,
+  inferPriceBookMappingFromHeaders,
+  isPriceBookTarget,
+  type PriceBookMonetaryDestination,
+} from './mapping';
+import {
+  extractMarketplacePriceBookRows,
+  streamPriceBookInputs,
+  type MarketplaceSpreadsheetExtraction,
+} from './priceBook';
 import { toRfc3339Seconds } from './values';
 
 /** One source file in a conversion config. */
@@ -302,6 +311,8 @@ export interface PriceBookConvertConfig {
   path: string;
   /** Source header -> price book target (see PRICE_BOOK_TARGETS and `price:<CCY>`). */
   mapping: Record<string, string>;
+  /** Enable marketplace extended targets (wholesale cost, suggested retail reference, supplier offer metadata). */
+  includeMarketplace?: boolean;
 }
 
 /** Convert one price book spreadsheet into an AMP package of items plus catalog prices. */
@@ -318,7 +329,7 @@ export async function convertPriceBookSpreadsheet(
     throw new Error('Price book mapping must be a non-empty object of source header -> price book column.');
   }
   for (const [header, target] of entries) {
-    if (!isPriceBookTarget(target)) {
+    if (!isPriceBookTarget(target, { includeMarketplace: config.includeMarketplace })) {
       throw new Error(`Mapping for source column "${header}" targets "${target}", which is not a price book column.`);
     }
   }
@@ -328,6 +339,7 @@ export async function convertPriceBookSpreadsheet(
     label: config.path,
     defaultCurrency: config.defaultCurrency,
     diagnostics: conversionDiagnostics,
+    includeMarketplace: config.includeMarketplace,
   });
   const result = await runConversion({
     outputPath: resolve(baseDir, config.outputPath),
@@ -346,6 +358,8 @@ export interface SpreadsheetInspection {
   sampleRows: Array<Record<string, string>>;
   /** The proposed price book mapping (header -> target). */
   mapping: Record<string, string>;
+  /** Present when marketplace mode is enabled: labelled destinations for mapped monetary columns. */
+  monetaryDestinations?: PriceBookMonetaryDestination[];
 }
 
 const MAX_SAMPLE_VALUE = 120;
@@ -353,7 +367,7 @@ const MAX_SAMPLE_VALUE = 120;
 /** Headers, a few sample rows and the inferred price book mapping, for the column mapping step. */
 export async function inspectSpreadsheet(
   path: string,
-  options: { sampleRows?: number } = {}
+  options: { sampleRows?: number; includeMarketplace?: boolean } = {}
 ): Promise<SpreadsheetInspection> {
   const sheet = await streamSpreadsheet(path);
   const limit = Math.min(Math.max(options.sampleRows ?? 5, 0), 5);
@@ -365,5 +379,36 @@ export async function inspectSpreadsheet(
       ));
     }
   }
-  return { headers: sheet.headers, sampleRows, mapping: inferPriceBookMappingFromHeaders(sheet.headers) };
+  const mapping = inferPriceBookMappingFromHeaders(sheet.headers, {
+    includeMarketplace: options.includeMarketplace,
+  });
+  return {
+    headers: sheet.headers,
+    sampleRows,
+    mapping,
+    ...(options.includeMarketplace
+      ? { monetaryDestinations: describePriceBookMonetaryDestinations(mapping) }
+      : {}),
+  };
+}
+
+/**
+ * Streams a spreadsheet file and extracts marketplace wholesale cost,
+ * suggested retail reference, and sell price rows with labelled destinations.
+ */
+export async function extractMarketplaceRowsFromSpreadsheet(
+  path: string,
+  mapping: Record<string, string>,
+  options: { defaultCurrency?: string; defaultEffectiveDate?: string } = {}
+): Promise<MarketplaceSpreadsheetExtraction> {
+  const sheet = await streamSpreadsheet(path);
+  const rows: Array<Record<string, string>> = [];
+  for await (const row of sheet.rows) {
+    rows.push(row);
+  }
+  return extractMarketplacePriceBookRows(
+    { headers: sheet.headers, rows },
+    mapping,
+    options
+  );
 }

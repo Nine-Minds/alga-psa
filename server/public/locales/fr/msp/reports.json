@@ -79,7 +79,10 @@
       "warrantyAsOfToday": "Tous les appareils gérés ayant une date de garantie, à compter d’aujourd’hui"
     },
     "units": {
-      "daysWithCount": "{{count}} jours"
+      "daysWithCount": "{{count}} jours",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Créés",
@@ -247,6 +250,10 @@
       "warrantyAging": {
         "title": "Ancienneté des garanties",
         "description": "Appareils gérés regroupés selon la garantie qui leur reste, de déjà expirée à 18 mois."
+      },
+      "clientServiceSummary": {
+        "title": "Synthèse de service client",
+        "description": "Un client, une période : tickets, niveaux de service, heures, solde prépayé, projets et satisfaction — imprimable pour une réunion de bilan."
       }
     },
     "table": {
@@ -387,6 +394,81 @@
         "mobile_device": "Appareil mobile",
         "printer": "Imprimante"
       }
+    },
+    "serviceSummary": {
+      "printTitle": "Synthèse de service — {{client}}",
+      "pickClient": "Sélectionner un client",
+      "pickClientHint": "Choisissez un client pour générer sa synthèse de service.",
+      "bucketLine": "{{used}} sur {{purchased}} consommées, {{remaining}} restantes",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Niveaux de service",
+        "hours": "Travail réalisé",
+        "buckets": "Heures prépayées",
+        "projects": "Projets",
+        "csat": "Satisfaction"
+      },
+      "metrics": {
+        "ticketsOpened": "Tickets ouverts",
+        "ticketsClosed": "Tickets clôturés",
+        "ticketsOpenAtEnd": "Ouverts en fin de période",
+        "responseMet": "Délai de réponse respecté",
+        "resolutionMet": "Délai de résolution respecté",
+        "avgResponse": "Réponse moyenne",
+        "avgResolution": "Résolution moyenne",
+        "projectsOpen": "Projets ouverts",
+        "projectsCompleted": "Projets terminés sur la période",
+        "csatPeriod": "Satisfaction",
+        "csatResponses": "Réponses",
+        "csatAllTime": "Moyenne globale",
+        "responseRate": "Objectif de réponse atteint (%)",
+        "resolutionRate": "Objectif de résolution atteint (%)",
+        "avgResponseMinutes": "Réponse moyenne (minutes)",
+        "avgResolutionMinutes": "Résolution moyenne (minutes)",
+        "responseMissed": "Objectif de réponse manqué",
+        "resolutionMissed": "Objectif de résolution manqué",
+        "targetResponseMinutes": "Objectif de réponse (minutes)",
+        "targetResolutionMinutes": "Objectif de résolution (minutes)",
+        "csatResponseRate": "Taux de réponse (%)"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Titre",
+        "priority": "Priorité",
+        "status": "Statut",
+        "opened": "Ouvert",
+        "closed": "Clôturé",
+        "project": "Projet",
+        "start": "Début",
+        "end": "Échéance",
+        "hoursVsBudget": "Heures / budget",
+        "pool": "Réserve prépayée",
+        "purchased": "Achetées",
+        "used": "Consommées",
+        "rollover": "Reportées",
+        "remaining": "Restantes",
+        "service": "Service",
+        "noService": "Autres travaux",
+        "noStatus": "Aucun statut",
+        "projectNumber": "Numéro de projet",
+        "completedInPeriod": "Terminé sur la période",
+        "actualHours": "Heures saisies",
+        "budgetedHours": "Heures prévues",
+        "yes": "Oui",
+        "no": "Non"
+      },
+      "empty": {
+        "noBuckets": "Ce client n’a aucune réserve d’heures prépayées."
+      },
+      "omitted": {
+        "permission": "{{section}} n’est pas affiché : votre rôle ne couvre pas ces données.",
+        "setting": "{{section}} n’est pas affiché : la section est désactivée pour ce rapport.",
+        "scope": "{{section}} n’est pas affiché : vous ne voyez qu’une partie des enregistrements de ce client."
+      },
+      "incompleteUsage": "Un tiret indique que les données d’utilisation sont insuffisantes pour calculer cette valeur.",
+      "periodUsageNote": "La consommation concerne la période sélectionnée. Les quotas reposent sur la configuration actuelle du contrat ; les heures restantes sont calculées à la fin de la période.",
+      "completionHistoryNote": "Les projets terminés sont comptabilisés à partir des changements de statut enregistrés. Les anciens projets sans historique sont exclus de ce décompte."
     }
   },
   "contractReports": {
@@ -696,7 +778,8 @@
         "productUnavailable": "Ce rapport n’est pas disponible dans cet espace de travail.",
         "planRequired": "Ce rapport n’est pas inclus dans votre offre actuelle.",
         "notPermitted": "Vous n’avez pas l’autorisation de consulter ce rapport."
-      }
+      },
+      "tierRequired": "Ce rapport nécessite l’offre {{tierLabel}} ou supérieure."
     }
   },
   "scheduledReports": {

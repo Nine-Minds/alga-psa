@@ -58,6 +58,7 @@ import type { BuiltWorkflowPayload } from '@alga-psa/event-schemas';
 import { publishEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { OrderingService } from 'server/src/lib/services/orderingService';
 import { SharedNumberingService } from '@shared/services/numberingService';
+import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import {
   buildProjectCreatedPayload,
   buildProjectStatusChangedPayload,
@@ -431,7 +432,9 @@ export class ProjectService extends BaseService<IProject> {
         updated_at: new Date()
       };
 
-      const [project] = await db.table(this.tableName).insert(projectData).returning('*');
+      const [project] = await db.table(this.tableName)
+        .insert(await projectInsertWithCompletion(trx, context.tenant, projectData))
+        .returning('*');
       // Runs in this transaction so a project is never persisted without the
       // task-status mappings its board depends on.
       await this.setupDefaultStatusMappings(project.project_id, context, trx);
@@ -512,7 +515,7 @@ export class ProjectService extends BaseService<IProject> {
   
         const [project] = await db.table(this.tableName)
           .where({ [this.primaryKey]: id })
-          .update(updateData)
+          .update(await projectUpdateWithCompletion(trx, context.tenant, id, updateData))
           .returning('*');
   
         if (!project) {

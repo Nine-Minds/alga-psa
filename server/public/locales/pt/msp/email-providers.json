@@ -410,7 +410,9 @@
         "hostRequired": "O host IMAP é obrigatório",
         "usernameRequired": "O nome de usuário IMAP é obrigatório",
         "oauthInitiateFailed": "Falha ao iniciar IMAP OAuth",
-        "senderDisplayNameInvalid": "O nome de exibição não pode conter aspas, colchetes angulares ou quebras de linha"
+        "senderDisplayNameInvalid": "O nome de exibição não pode conter aspas, colchetes angulares ou quebras de linha",
+        "trustedAuthservIdsInvalid": "Cada authserv-id deve ser um único token sem espaços, \";\" ou \"=\"",
+        "trustedAuthservIdsTooMany": "Muitos authserv-ids"
       },
       "basic": {
         "title": "Configurações básicas",
@@ -454,7 +456,10 @@
         "description": "Escolha pastas e comportamento de processamento.",
         "folderFilters": "Filtros de pasta",
         "folderFiltersPlaceholder": "Caixa de entrada, suporte, tickets",
-        "active": "Ativo"
+        "active": "Ativo",
+        "trustedAuthservIds": "Servidores Authentication-Results confiáveis",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "authserv-ids separados por vírgulas, por exemplo mx.example.net. Se ficar vazio, os cabeçalhos Authentication-Results desta caixa não são confiáveis: apenas respostas de contatos verificadas por DKIM são creditadas e a atribuição a usuários internos permanece desativada. Informe somente o authserv-id do seu próprio MTA receptor, e apenas se esse MTA remover ou sobrescrever cabeçalhos Authentication-Results de entrada que declarem o mesmo id."
       },
       "messages": {
         "reconnectRequired": "As configurações de conexão ou autenticação foram alteradas. Insira novas credenciais ou reconecte o OAuth antes de testar a conexão."
@@ -585,7 +590,10 @@
       "senderDisplayName": "Nome de exibição do remetente",
       "senderDisplayNamePlaceholder": "por exemplo, Suporte Acme",
       "senderDisplayNameHelp": "Nome de exibição mostrado no cabeçalho De em e-mails de ticket de saída (respostas, encerramentos). Aplicado somente quando esta caixa de correio corresponde ao endereço emissor de emissão de tickets do locatário. Deixe em branco para retornar ao nome do quadro do ticket.",
-      "oauthClientSecretHelp": "O segredo do cliente é armazenado com segurança e não será exibido. Deixe em branco para manter o segredo existente."
+      "oauthClientSecretHelp": "O segredo do cliente é armazenado com segurança e não será exibido. Deixe em branco para manter o segredo existente.",
+      "trustedAuthservIds": "Servidores Authentication-Results confiáveis",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "authserv-ids separados por vírgulas, por exemplo mx.example.net. Se ficar vazio, os cabeçalhos Authentication-Results desta caixa não são confiáveis: apenas respostas de contatos verificadas por DKIM são creditadas e a atribuição a usuários internos permanece desativada. Informe somente o authserv-id do seu próprio MTA receptor, e apenas se esse MTA remover ou sobrescrever cabeçalhos Authentication-Results de entrada que declarem o mesmo id."
     },
     "authOptions": {
       "password": "Senha",

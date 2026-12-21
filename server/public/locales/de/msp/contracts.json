@@ -807,7 +807,10 @@
     "invoiceText": {
       "subtitleLabel": "Rechnungsuntertitel"
     },
-    "frequencyMismatch": "Erfasst als {{frequency}} – rechnet pro {{cycle}} Zeitraum ab"
+    "frequencyMismatch": "Erfasst als {{frequency}} – rechnet pro {{cycle}} Zeitraum ab",
+    "marketplaceBinding": {
+      "openPanel": "Marktplatz-Verknüpfung, Preisregeln & Auswirkungsvorschau"
+    }
   },
   "contractLineEdit": {
     "actions": {
@@ -3307,5 +3310,54 @@
     "clientPeriodWithRate": "Paketpreis {{rate}} jeden {{cycle}} abrechnen (Kundenplan)",
     "clientPeriod": "Pro {{cycle}} Zeitraum abrechnen (Kundenplan)",
     "bundleRateScope": "Paketpreise enthalten keine nach Einheiten berechneten Leistungen. Diese Leistungen werden nach dem gewählten Zeitplan zusätzlich berechnet."
+  },
+  "marketplaceBinding": {
+    "title": "Marktplatz-Mengenverknüpfung & Preisregeln",
+    "subtitle": "Strikt auf diese Kundenvertragszuweisung beschränkt ({{currency}}). Mengenautorität und Preisrichtlinie werden unabhängig konfiguriert.",
+    "loading": "Marktplatz-Verknüpfung und Preissteuerung werden geladen...",
+    "errors": {
+      "subjectRequired": "Wählen Sie eine verknüpfte Pool- oder Abonnementzuordnung für beschaffte/zugewiesene Mengenautorität.",
+      "policyRequired": "Wählen Sie eine wiederverwendbare Preisrichtlinie für die Vertragspositions-Überschreibung.",
+      "fixedPriceRequired": "Geben Sie einen nicht-negativen festen Einzelpreis ein.",
+      "applyBlocked": "Vertragspreisveröffentlichung wurde durch einen Prüfkonflikt blockiert."
+    },
+    "toast": {
+      "bindingSaved": "Mengenautoritäts-Verknüpfung für diese Kundenvertragsposition gespeichert.",
+      "pricingSaved": "Preisregel der Vertragsposition aktualisiert.",
+      "alreadyApplied": "Vertragspreisänderung wurde bereits angewendet (idempotenter No-Op).",
+      "applied": "Vertragspreisänderung für die berechtigte Serviceperiode geplant."
+    },
+    "quantitySection": {
+      "title": "1. Verknüpfung der Mengenautorität",
+      "unbound": "Nicht verknüpft",
+      "authority": "Mengenautorität",
+      "subject": "Verknüpfter Pool / Abonnement",
+      "offer": "Lieferantenangebot-Kostenbasis",
+      "measure": "Messgröße",
+      "unit": "Maßeinheit",
+      "staleHours": "Veraltungsschwelle (Stunden)",
+      "effectiveStart": "Gültig ab",
+      "effectiveEnd": "Gültig bis (optional)",
+      "save": "Verknüpfung speichern"
+    },
+    "pricingSection": {
+      "title": "2. Preisrichtlinien-Steuerung (unabhängig von der Menge)",
+      "mode": "Preisquelle",
+      "policy": "Preisrichtlinie",
+      "timing": "Neupreis-Zeitpunkt überschreiben",
+      "offer": "Lieferantenangebot-Kostenbasis",
+      "costAuthority": "Kostenautorität überschreiben",
+      "fixedRate": "Vereinbarter fester Einzelpreis",
+      "currency": "Vertragswährung",
+      "save": "Preisregel speichern"
+    },
+    "previewSection": {
+      "periodStart": "Beginn der ersten berechtigten Periode",
+      "periodEnd": "Periodenende",
+      "runPreview": "Auswirkung auf erste berechtigte Periode prüfen",
+      "quantityHeading": "Mengenabgleich",
+      "pricingHeading": "Auswirkung auf Einzelpreis",
+      "apply": "Aktivieren & auf berechtigte Periode anwenden"
+    }
   }
 }

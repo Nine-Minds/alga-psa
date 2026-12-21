@@ -1369,7 +1369,9 @@
       "settingsUpdate": "No tiene permiso para actualizar esta configuración.",
       "billingSegment": "Sin autorización para acceder a ese segmento de facturación",
       "warrantyReport": "Permiso denegado: el informe de vencimiento de la garantía no está habilitado para su cuenta",
-      "auditReport": "Permiso denegado: el informe de auditorías de sitios no está habilitado para su cuenta"
+      "auditReport": "Permiso denegado: el informe de auditorías de sitios no está habilitado para su cuenta",
+      "reports": "Sin autorización para ver los informes del portal de clientes",
+      "reportDisabled": "Este informe no está disponible en su portal"
     },
     "billing": {
       "quoteNotFound": "Cotización no encontrada o acceso denegado",
@@ -1471,6 +1473,69 @@
         "result": "Resultado",
         "audited": "Fecha de auditoría"
       }
+    },
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
+    },
+    "range": {
+      "lastDays": "Últimos {{count}} días",
+      "from": "Fecha desde",
+      "to": "Fecha hasta",
+      "errors": {
+        "malformed": "No se pudo leer el rango de fechas personalizado. Vuelva a elegir ambas fechas.",
+        "backwards": "La fecha de fin es anterior a la fecha de inicio.",
+        "tooLong": "Un rango de fechas personalizado puede abarcar como máximo {{maxDays}} días.",
+        "startsInFuture": "El rango de fechas personalizado empieza después de hoy, así que aún no hay nada que informar."
+      }
+    },
+    "serviceSummary": {
+      "title": "Resumen de servicio",
+      "period": "Del {{start}} al {{end}}",
+      "sections": {
+        "tickets": "Solicitudes de soporte",
+        "sla": "Niveles de servicio",
+        "hours": "Horas por servicio",
+        "buckets": "Bolsa de horas",
+        "projects": "Proyectos",
+        "csat": "Sus comentarios"
+      },
+      "metrics": {
+        "opened": "Abiertos",
+        "closed": "Cerrados",
+        "openAtEnd": "Aún abiertos",
+        "responseRate": "Respuesta a tiempo",
+        "resolutionRate": "Resolución a tiempo",
+        "avgResponse": "Respuesta promedio",
+        "avgResolution": "Resolución promedio",
+        "totalHours": "Horas totales",
+        "billableHours": "Horas facturables",
+        "projectsOpen": "Proyectos abiertos",
+        "projectsCompleted": "Proyectos completados en el período",
+        "csatPeriod": "Calificación promedio",
+        "csatResponses": "Respuestas",
+        "csatAllTime": "Promedio histórico"
+      },
+      "bucketLine": "{{used}} consumidas de {{purchased}}; quedan {{remaining}}",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "No se registraron horas en este período.",
+        "noBuckets": "No tiene bolsas de horas prepagadas.",
+        "noProjects": "No hay proyectos en este período."
+      },
+      "omitted": "{{section}} no se incluye en este informe.",
+      "hours": {
+        "noService": "Otros trabajos"
+      },
+      "description": "Soporte, niveles de servicio, horas y proyectos de su cuenta.",
+      "noStatus": "Sin estado",
+      "rollover": "Transferidas: {{hours}}",
+      "completedInPeriod": "Completado en el período",
+      "periodUsageNote": "El consumo corresponde al período seleccionado. Los cupos se basan en la configuración actual del contrato; las horas restantes se calculan al final del período.",
+      "completionHistoryNote": "Los proyectos completados se cuentan según los cambios de estado registrados. Los proyectos antiguos sin historial se excluyen del recuento."
     }
   }
 }

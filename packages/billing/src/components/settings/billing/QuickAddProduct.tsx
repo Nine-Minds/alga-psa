@@ -3,6 +3,24 @@
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
+
+const ProductMarketplacePanel = dynamic(
+  () =>
+    import('@product/billing/entry').then(
+      (mod) =>
+        (
+          mod as unknown as {
+            ProductMarketplacePanel: React.ComponentType<{
+              serviceId: string;
+              onCatalogPriceApplied?: () => void;
+            }>;
+          }
+        ).ProductMarketplacePanel
+    ),
+  { ssr: false }
+);
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -28,6 +46,7 @@ import {
   toTaxRateCreateField,
   toTaxRateSelectionValue,
 } from './catalogTaxSelection';
+import { ProductDocumentsSection } from './ProductDocumentsSection';
 import {
   getProductInventorySettings,
   enableInventory,
@@ -86,6 +105,11 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
   // S41 / F064: the Requestable toggle only exists with `asset-checkout` on.
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutEnabled = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
+  const marketplaceSubscriptionsFlagState = useFeatureFlag(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { defaultValue: false });
+  const marketplaceSubscriptionsEnabled =
+    !marketplaceSubscriptionsFlagState.loading &&
+    !marketplaceSubscriptionsFlagState.error &&
+    Boolean(marketplaceSubscriptionsFlagState.enabled);
   const defaultAssetTypeOptions = useBuiltinAssetTypeOptions();
   const { money } = useCurrencyFormat();
   const isEditMode = !!product;
@@ -1395,6 +1419,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             </div>
           )}
 
+          {marketplaceSubscriptionsEnabled &&
+            isEditMode &&
+            product?.service_id &&
+            (product.item_kind ?? 'product') === 'product' && (
+              <ProductMarketplacePanel
+                serviceId={product.service_id}
+                onCatalogPriceApplied={onProductAdded}
+              />
+            )}
+
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
               {t('quickAddProduct.fields.description.label', { defaultValue: 'Description' })}
@@ -1405,6 +1439,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               onChange={(e) => setFormProduct({ ...formProduct, description: e.target.value })}
             />
           </div>
+
+          {product ? (
+            <ProductDocumentsSection productId={product.service_id} />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t('quickAddProduct.fields.documents.saveFirst', {
+                defaultValue: 'To add images and files, create the product first, then edit it.',
+              })}
+            </p>
+          )}
         </div>
       </DialogContent>
     </Dialog>

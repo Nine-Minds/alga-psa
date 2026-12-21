@@ -2345,6 +2345,7 @@
       "XML",
       "Xero",
       "Xero CSV",
+      "Zoom Phone",
       "alert.id",
       "calendar",
       "common (multi-tenant)",
@@ -2399,7 +2400,9 @@
       "Online",
       "Action1",
       "{{kilobytes}} KB",
-      "mx.example.net"
+      "mx.example.net",
+      "{{value}} / 5",
+      "{{value}} h"
     ],
     "caseInsensitive": [
       "account",

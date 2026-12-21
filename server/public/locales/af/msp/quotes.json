@@ -260,7 +260,8 @@
       "resent": "Die kwotasie is weer gestuur.",
       "sent": "Die kwotasie is aan die kliënt gestuur.",
       "submittedForApproval": "Die kwotasie is vir interne goedkeuring ingedien.",
-      "markedAccepted": "Die kwotasie is as aanvaar gemerk."
+      "markedAccepted": "Die kwotasie is as aanvaar gemerk.",
+      "imagesLeftOut": "Die kwotasie is sonder beeld gestuur vir: {{lines}}"
     },
     "readOnlyNotice": "U kan hierdie kwotasie slegs lees. Skep ’n nuwe weergawe om wysigings aan te bring.",
     "validation": {
@@ -604,6 +605,11 @@
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
       "allLocationsInUse": "Elke aktiewe ligging van hierdie kliënt het reeds ’n groep op hierdie kwotasie.",
       "emptyGroup": "Nog geen items vir hierdie ligging nie."
+    },
+    "image": {
+      "afterSave": "Die huidige produkbeeld word ná stoor gebruik.",
+      "none": "Geen beeld",
+      "useProduct": "Gebruik huidige produkbeeld"
     }
   },
   "quoteRecipients": {

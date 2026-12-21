@@ -119,6 +119,7 @@ const READ_ALLOW_LIST = new Map([
   ['packages/co-managed/src/ticketQueue.ts', DISPLAY_JOIN],
   ['packages/ee/src/services/documentAssistContextService.ts', DISPLAY_JOIN],
   ['packages/reporting/src/actions/helpdeskReportActions.ts', DISPLAY_JOIN],
+  ['packages/reporting/src/actions/report-actions/clientServiceSummary.ts', `${DISPLAY_JOIN} (a listed ticket's priority name, left-joined so a ticket with none is still listed)`],
   ['packages/scheduling/src/actions/ticketLookupActions.ts', DISPLAY_JOIN],
   ['packages/sla/src/actions/slaBreachReportActions.ts', `${DISPLAY_JOIN} (a breached ticket's priority name, left-joined so a ticket with none is still listed)`],
   ['packages/sla/src/actions/slaReportingActions.ts', DISPLAY_JOIN],

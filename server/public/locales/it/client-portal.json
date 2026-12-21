@@ -1369,7 +1369,9 @@
       "settingsUpdate": "Non ha l’autorizzazione per modificare queste impostazioni.",
       "billingSegment": "Accesso non autorizzato a questo segmento di fatturazione",
       "warrantyReport": "Permesso negato: il report sulla scadenza della garanzia non è attivo per il tuo account",
-      "auditReport": "Permesso negato: il report sugli audit di sede non è attivo per il tuo account"
+      "auditReport": "Permesso negato: il report sugli audit di sede non è attivo per il tuo account",
+      "reports": "Non autorizzato a visualizzare i report del portale clienti",
+      "reportDisabled": "Questo report non è disponibile nel tuo portale"
     },
     "billing": {
       "quoteNotFound": "Preventivo non trovato o accesso negato",
@@ -1471,6 +1473,69 @@
         "result": "Risultato",
         "audited": "Data della verifica"
       }
+    },
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
+    },
+    "range": {
+      "lastDays": "Ultimi {{count}} giorni",
+      "from": "Data di inizio",
+      "to": "Data di fine",
+      "errors": {
+        "malformed": "Impossibile leggere l'intervallo di date personalizzato. Scegli di nuovo entrambe le date.",
+        "backwards": "La data di fine è precedente alla data di inizio.",
+        "tooLong": "Un intervallo di date personalizzato può coprire al massimo {{maxDays}} giorni.",
+        "startsInFuture": "L'intervallo di date personalizzato inizia dopo oggi, quindi non c'è ancora nulla da riportare."
+      }
+    },
+    "serviceSummary": {
+      "title": "Riepilogo servizio",
+      "period": "Dal {{start}} al {{end}}",
+      "sections": {
+        "tickets": "Richieste di assistenza",
+        "sla": "Livelli di servizio",
+        "hours": "Ore per servizio",
+        "buckets": "Ore prepagate",
+        "projects": "Progetti",
+        "csat": "I tuoi riscontri"
+      },
+      "metrics": {
+        "opened": "Aperti",
+        "closed": "Chiusi",
+        "openAtEnd": "Ancora aperti",
+        "responseRate": "Risposta nei tempi",
+        "resolutionRate": "Risoluzione nei tempi",
+        "avgResponse": "Risposta media",
+        "avgResolution": "Risoluzione media",
+        "totalHours": "Ore totali",
+        "billableHours": "Ore fatturabili",
+        "projectsOpen": "Progetti aperti",
+        "projectsCompleted": "Progetti completati nel periodo",
+        "csatPeriod": "Valutazione media",
+        "csatResponses": "Risposte",
+        "csatAllTime": "Media storica"
+      },
+      "bucketLine": "{{used}} utilizzate su {{purchased}} — {{remaining}} rimanenti",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "Nessuna ora registrata in questo periodo.",
+        "noBuckets": "Non hai pacchetti di ore prepagate.",
+        "noProjects": "Nessun progetto in questo periodo."
+      },
+      "omitted": "{{section}} non è incluso in questo report.",
+      "hours": {
+        "noService": "Altri lavori"
+      },
+      "description": "Assistenza, livelli di servizio, ore e progetti per il suo account.",
+      "noStatus": "Nessuno stato",
+      "rollover": "Riportate: {{hours}}",
+      "completedInPeriod": "Completato nel periodo",
+      "periodUsageNote": "Il consumo si riferisce al periodo selezionato. Le disponibilità si basano sulla configurazione attuale del contratto; le ore residue sono calcolate alla fine del periodo.",
+      "completionHistoryNote": "I completamenti si basano sui cambiamenti di stato registrati. I progetti precedenti senza cronologia sono esclusi dal conteggio dei completamenti."
     }
   }
 }

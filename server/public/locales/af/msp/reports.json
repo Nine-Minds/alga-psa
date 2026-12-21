@@ -79,7 +79,10 @@
       "warrantyAsOfToday": "Elke bestuurde toestel met ’n waarborgdatum, gemeet vanaf vandag"
     },
     "units": {
-      "daysWithCount": "Dae oop ({{count}})"
+      "daysWithCount": "Dae oop ({{count}})",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Geskep",
@@ -247,6 +250,10 @@
       "warrantyAging": {
         "title": "Oorblywende waarborgtyd",
         "description": "Bestuurde toestelle gegroepeer volgens hul oorblywende waarborgdekking, van reeds verval tot 18 maande vooruit."
+      },
+      "clientServiceSummary": {
+        "title": "Kliëntdiensopsomming",
+        "description": "Een kliënt, een tydperk: ondersteuningskaartjies, diensvlakke, ure, vooruitbetaalde saldo, projekte en tevredenheid — kan vir ’n hersieningsvergadering gedruk word."
       }
     },
     "table": {
@@ -387,6 +394,81 @@
         "mobile_device": "Mobiele toestel",
         "printer": "Drukker"
       }
+    },
+    "serviceSummary": {
+      "printTitle": "Diensopsomming — {{client}}",
+      "pickClient": "Kies ’n kliënt",
+      "pickClientHint": "Kies ’n kliënt om sy diensopsomming saam te stel.",
+      "bucketLine": "{{used}} van {{purchased}} gebruik, {{remaining}} oor",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Ondersteuningskaartjies",
+        "sla": "Diensvlakke",
+        "hours": "Werk gelewer",
+        "buckets": "Vooruitbetaalde ure",
+        "projects": "Projekte",
+        "csat": "Tevredenheid"
+      },
+      "metrics": {
+        "ticketsOpened": "Ondersteuningskaartjies geopen",
+        "ticketsClosed": "Ondersteuningskaartjies gesluit",
+        "ticketsOpenAtEnd": "Oop aan die einde van die tydperk",
+        "responseMet": "Reaksiedoel bereik",
+        "resolutionMet": "Oplossingsdoel bereik",
+        "avgResponse": "Gem. reaksietyd",
+        "avgResolution": "Gem. oplossingstyd",
+        "projectsOpen": "Oop projekte",
+        "projectsCompleted": "Projekte wat in die tydperk voltooi is",
+        "csatPeriod": "Tevredenheid",
+        "csatResponses": "Antwoorde",
+        "csatAllTime": "Gemiddeld tot op hede",
+        "responseRate": "Reaksiedoel bereik (%)",
+        "resolutionRate": "Oplossingsdoel bereik (%)",
+        "avgResponseMinutes": "Gemiddelde reaksietyd (minute)",
+        "avgResolutionMinutes": "Gemiddelde oplossingstyd (minute)",
+        "responseMissed": "Reaksiedoel gemis",
+        "resolutionMissed": "Oplossingsdoel gemis",
+        "targetResponseMinutes": "Teikenreaksietyd (minute)",
+        "targetResolutionMinutes": "Teikenoplossingstyd (minute)",
+        "csatResponseRate": "Responskoers (%)"
+      },
+      "table": {
+        "ticketNumber": "Ondersteuningskaartjie",
+        "title": "Titel",
+        "priority": "Prioriteit",
+        "status": "Status",
+        "opened": "Geopen",
+        "closed": "Gesluit",
+        "project": "Projek",
+        "start": "Begin",
+        "end": "Sperdatum",
+        "hoursVsBudget": "Ure / begroting",
+        "pool": "Vooruitbetaalde urepoel",
+        "purchased": "Gekoop",
+        "used": "Gebruik",
+        "rollover": "Oorgedra",
+        "remaining": "Oorblywend",
+        "service": "Diens",
+        "noService": "Ander werk",
+        "noStatus": "Geen status",
+        "projectNumber": "Projeknommer",
+        "completedInPeriod": "Voltooi in die tydperk",
+        "actualHours": "Aangetekende ure",
+        "budgetedHours": "Begrote ure",
+        "yes": "Ja",
+        "no": "Nee"
+      },
+      "empty": {
+        "noBuckets": "Hierdie kliënt het geen vooruitbetaalde urepoele nie."
+      },
+      "omitted": {
+        "permission": "{{section}} word nie gewys nie: u rol sluit nie hierdie data in nie.",
+        "setting": "{{section}} word nie gewys nie: dit is vir hierdie verslag afgeskakel.",
+        "scope": "{{section}} word nie gewys nie: u sien slegs ’n deel van hierdie kliënt se rekords."
+      },
+      "incompleteUsage": "’n Streep beteken dat daar te min gebruiksgeskiedenis is om hierdie waarde te bereken.",
+      "periodUsageNote": "Verbruik is vir die gekose tydperk. Toekennings gebruik die huidige kontrakopstelling; oorblywende ure word aan die einde van die tydperk bereken.",
+      "completionHistoryNote": "Voltooiings is op aangetekende statusveranderings gebaseer. Ouer projekte sonder geskiedenis word van die voltooiingstelling uitgesluit."
     }
   },
   "contractReports": {
@@ -696,7 +778,8 @@
         "productUnavailable": "Hierdie verslag is nie in hierdie werkruimte beskikbaar nie.",
         "planRequired": "Hierdie verslag is nie by u huidige plan ingesluit nie.",
         "notPermitted": "U het nie toestemming om hierdie verslag te bekyk nie."
-      }
+      },
+      "tierRequired": "Hierdie verslag vereis die {{tierLabel}}-plan of hoër."
     }
   },
   "scheduledReports": {

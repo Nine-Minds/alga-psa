@@ -260,7 +260,8 @@
       "resent": "Preventivo inviato di nuovo.",
       "sent": "Preventivo inviato al cliente.",
       "submittedForApproval": "Preventivo inviato per l'approvazione interna.",
-      "markedAccepted": "Preventivo segnato come accettato."
+      "markedAccepted": "Preventivo segnato come accettato.",
+      "imagesLeftOut": "Il preventivo è stato inviato senza immagine per: {{lines}}"
     },
     "readOnlyNotice": "Questo preventivo è di sola lettura. Per apportare modifiche, crea una nuova revisione.",
     "validation": {
@@ -604,6 +605,11 @@
       "needMoreLocations": "Questo cliente ha una sola sede attiva. Aggiungi una seconda sede nelle impostazioni cliente per abilitare i preventivi multi-sede.",
       "allLocationsInUse": "Ogni sede attiva di questo cliente ha già un gruppo in questo preventivo.",
       "emptyGroup": "Ancora nessuna voce per questa sede."
+    },
+    "image": {
+      "afterSave": "L'immagine attuale del prodotto verrà usata dopo il salvataggio.",
+      "none": "Nessuna immagine",
+      "useProduct": "Usa l'immagine attuale del prodotto"
     }
   },
   "quoteRecipients": {

@@ -361,7 +361,9 @@
     },
     "audits": "Audyty",
     "submitServiceRequest": "Prześlij zgłoszenie usługi",
-    "editDetails": "Edytuj szczegóły"
+    "editDetails": "Edytuj szczegóły",
+    "serviceSummary": "Podsumowanie usług",
+    "marketplaceAllocations": "Subskrypcje i alokacje"
   },
   "clientCommandCenter": {
     "cards": {
@@ -516,7 +518,8 @@
       "open": "otwarte zgłoszenia",
       "overdue": "zaległe",
       "overdueTag": "zaległe",
-      "unassigned": "Nieprzypisane"
+      "unassigned": "Nieprzypisane",
+      "summaryLink": "Podsumowanie usług"
     },
     "sla": {
       "atRisk": "SLA zagrożone",
@@ -1736,13 +1739,26 @@
       "title": "Ostatnie interakcje",
       "statusesLoadFailed": "Nie udało się wczytać statusów interakcji. Spróbuj ponownie."
     },
+    "callJournal": {
+      "unknownNumber": "Nieznany numer",
+      "inbound": "Połączenie przychodzące z numeru {{number}}",
+      "outbound": "Połączenie wychodzące na numer {{number}}",
+      "missed": "Nieodebrane połączenie z numeru {{number}}",
+      "voicemailTitle": "Wiadomość głosowa z numeru {{number}}",
+      "from": "Od",
+      "to": "Do",
+      "duration": "Czas trwania"
+    },
     "callArtifacts": {
-      "sectionTitle": "Nagranie i transkrypcja rozmowy",
+      "sectionTitle": "Nagrania i transkrypcje połączeń",
       "viewTranscript": "Zobacz transkrypcję",
       "downloadRecording": "Pobierz nagranie",
       "transcriptTitle": "Transkrypcja rozmowy",
       "loading": "Ładowanie transkrypcji…",
-      "loadFailed": "Nie udało się załadować transkrypcji."
+      "loadFailed": "Nie udało się załadować transkrypcji.",
+      "voicemail": "Wiadomość głosowa",
+      "downloadVoicemail": "Pobierz wiadomość głosową",
+      "withheld": "To połączenie ma nagrania lub transkrypcje, ale dotyczyło innego klienta niż ta interakcja. Przywróć pierwotnego klienta, aby je wyświetlić."
     },
     "details": {
       "title": "Szczegóły interakcji",
@@ -2226,6 +2242,7 @@
     "pinGrantsHelp": "Użytkownik portalu bez ograniczenia segmentów widzi dziś wszystkie profile swojego klienta. Po scaleniu byłyby to wszystkie profile klienta docelowego. Pozostawienie tej opcji zapisuje segmenty, które ma dzisiaj.",
     "pinGrantsCount": "Dotyczy {{count}} użytkowników portalu",
     "groupRenames": "Grupy widoczności zmieniły nazwy, aby uniknąć konfliktu",
+    "callRecords": "Rejestry połączeń",
     "previewHeading": "Co zostanie przeniesione",
     "profilesHeading": "Profile rozliczeniowe po scaleniu",
     "confirmLabel": "Wpisz „{{name}}”, aby potwierdzić",
@@ -2336,5 +2353,29 @@
       "finalization": "Po zatwierdzeniu",
       "finalizationSummary": "Po zatwierdzeniu (powiadomienie {{days}} dni wcześniej)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Subskrypcje i alokacje ze wspólnych pul",
+    "description": "Przypisania licencji do klienta i bezpośrednie subskrypcje. Nieprzydzielone nadwyżki pul pozostają na poziomie puli i nigdy nie są przypisywane do klienta.",
+    "loading": "Ładowanie subskrypcji i alokacji klienta...",
+    "sharedPoolsHeading": "Alokacje ze wspólnych pul",
+    "subscriptionsHeading": "Przypisane subskrypcje",
+    "noPoolAllocations": "Do tego klienta nie przypisano żadnych alokacji ze wspólnych pul.",
+    "noSubscriptions": "Z tym klientem nie powiązano bezpośrednich subskrypcji dostawców.",
+    "attributed": "Przypisano",
+    "ongoing": "Ciągły",
+    "columns": {
+      "product": "Produkt",
+      "pool": "Wspólna pula",
+      "quantity": "Przypisana ilość",
+      "window": "Okno obowiązywania",
+      "source": "Źródło przypisania",
+      "status": "Status",
+      "subscription": "Subskrypcja",
+      "provider": "Dostawca",
+      "term": "Okres"
+    },
+    "heldConflictsBadge": "{{count}} wstrzymane konflikty ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} konflikty przypisania dotyczące tego klienta są obecnie wstrzymane do czasu wyjaśnienia tożsamości i wykluczone z automatycznego przypisywania."
   }
 }

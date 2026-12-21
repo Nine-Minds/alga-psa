@@ -260,7 +260,8 @@
       "resent": "Wycena została wysłana ponownie.",
       "sent": "Wycena wysłana do klienta.",
       "submittedForApproval": "Wycena została przesłana do wewnętrznego zatwierdzenia.",
-      "markedAccepted": "Wycena oznaczona jako zaakceptowana."
+      "markedAccepted": "Wycena oznaczona jako zaakceptowana.",
+      "imagesLeftOut": "Wycena została wysłana bez zdjęcia dla: {{lines}}"
     },
     "readOnlyNotice": "Ta wycena jest tylko do odczytu. Aby wprowadzić zmiany, utwórz nową wersję.",
     "validation": {
@@ -604,6 +605,11 @@
       "needMoreLocations": "Ten klient ma tylko jedną aktywną lokalizację. Dodaj drugą lokalizację w ustawieniach klienta, aby włączyć oferty wielolokalizacyjne.",
       "allLocationsInUse": "Każda aktywna lokalizacja tego klienta ma już grupę w tej ofercie.",
       "emptyGroup": "Brak pozycji dla tej lokalizacji."
+    },
+    "image": {
+      "afterSave": "Bieżące zdjęcie produktu zostanie użyte po zapisaniu.",
+      "none": "Bez zdjęcia",
+      "useProduct": "Użyj bieżącego zdjęcia produktu"
     }
   },
   "quoteRecipients": {

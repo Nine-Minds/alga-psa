@@ -260,7 +260,8 @@
       "resent": "Cotação reenviada.",
       "sent": "Cotação enviada ao cliente.",
       "submittedForApproval": "Cotação submetida para aprovação interna.",
-      "markedAccepted": "Cotação marcada como aceita."
+      "markedAccepted": "Cotação marcada como aceita.",
+      "imagesLeftOut": "A cotação foi enviada sem imagem para: {{lines}}"
     },
     "readOnlyNotice": "Esta cotação é somente leitura. Para fazer alterações, crie uma nova revisão.",
     "validation": {
@@ -604,6 +605,11 @@
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar a cotação de vários sites.",
       "allLocationsInUse": "Todos os locais ativos deste cliente já têm um grupo nesta cotação.",
       "emptyGroup": "Ainda não há itens para este local."
+    },
+    "image": {
+      "afterSave": "A imagem atual do produto será usada depois de salvar.",
+      "none": "Sem imagem",
+      "useProduct": "Usar a imagem atual do produto"
     }
   },
   "quoteRecipients": {

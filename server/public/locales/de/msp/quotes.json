@@ -260,7 +260,8 @@
       "resent": "Angebot erneut gesendet.",
       "sent": "Angebot an den Kunden gesendet.",
       "submittedForApproval": "Angebot zur internen Genehmigung eingereicht.",
-      "markedAccepted": "Angebot als angenommen markiert."
+      "markedAccepted": "Angebot als angenommen markiert.",
+      "imagesLeftOut": "Das Angebot wurde ohne Bild gesendet für: {{lines}}"
     },
     "readOnlyNotice": "Dieses Angebot ist schreibgeschützt. Um Änderungen vorzunehmen, erstellen Sie eine neue Revision.",
     "validation": {
@@ -604,6 +605,11 @@
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um Multi-Site-Angebote zu aktivieren.",
       "allLocationsInUse": "Jeder aktive Standort dieses Kunden hat auf diesem Angebot bereits eine Gruppe.",
       "emptyGroup": "Noch keine Positionen für diesen Standort."
+    },
+    "image": {
+      "afterSave": "Nach dem Speichern wird das aktuelle Produktbild verwendet.",
+      "none": "Kein Bild",
+      "useProduct": "Aktuelles Produktbild verwenden"
     }
   },
   "quoteRecipients": {

@@ -4,6 +4,7 @@ import { route } from '@alga-psa/emulator-host';
 import { ALGAPAY_HEADERS, parseIfMatchRevision } from '@alga-psa/shared/lib/algapay';
 import { ALGAPAY_API_PREFIX, AlgaPayWireError } from './core';
 import type { AlgaPayEmulatorCore, AuthContext } from './core';
+import { wireHostedOnboarding } from './hostedOnboarding';
 
 function headerStr(req: Request, name: string): string | undefined {
   const value = req.headers[name.toLowerCase()];
@@ -46,6 +47,7 @@ function requireAuth(req: AuthedRequest): AuthContext {
 }
 
 export function wire(router: Router, core: AlgaPayEmulatorCore): void {
+  wireHostedOnboarding(router, core);
   router.use(express.json({ limit: '5mb' }));
 
   const api = express.Router();
