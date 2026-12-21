@@ -924,6 +924,8 @@
       "abandonedBody": "Die vorherige Onboarding-Sitzung wurde vor der Freigabe abgebrochen. Starten Sie das Onboarding neu, sobald Sie bereit zur Verbindung sind."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verifizierung wird geprüft",
+      "reviewDescription": "AlgaPay prüft die eingereichten Verifizierungsunterlagen. Aktualisieren Sie den Status, um den neuesten Stand zu sehen.",
       "title": "Zusätzliche Verifizierung erforderlich",
       "description": "Erfüllen Sie die verbleibenden Verifizierungsanforderungen in AlgaPay, bevor der produktive Zahlungseinzug beginnen kann."
     },

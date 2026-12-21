@@ -924,6 +924,8 @@
       "abandonedBody": "Den tidigare anslutningssessionen övergavs före godkännande. Starta om anslutningen när du är redo att ansluta."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verifieringen granskas",
+      "reviewDescription": "AlgaPay granskar de inskickade verifieringsuppgifterna. Uppdatera statusen för att se om det finns något nytt.",
       "title": "Ytterligare verifiering krävs",
       "description": "Slutför återstående verifieringskrav i AlgaPay innan skarp betalningsinsamling kan börja."
     },
