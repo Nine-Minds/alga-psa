@@ -14,8 +14,8 @@
  *     tenant+invoice, so the owner is pinned):
  *       a. an initial credit hold blocks direct collection. Recovery records
  *          the winning provider before making any amount collectible;
- *       b. for other delegations, an outstanding direct attempt/session or
- *          an enabled mandate for the invoice's effective profile pins direct;
+ *       b. a release to direct or an outstanding direct attempt/session
+ *          pins direct. An enabled mandate alone pins only legacy delegations;
  *       c. otherwise `algapay`.
  *  3. Check / bank-transfer snapshot -> `offline` (ignored for `purpose: 'autopay'`:
  *     today's auto-pay is driven by enrollment alone).
@@ -61,10 +61,10 @@ export interface InvoiceCollectionOwnerResolution {
 }
 
 export interface CollectionOwnerDeps {
-  /** A held or released initial publication has a fixed owner. Other delegations keep legacy precedence. */
+  /** Distinguishes unresolved credit, committed release, and legacy precedence. */
   getDelegationCollectionState(
     tenantId: string, invoiceId: string, knex?: unknown,
-  ): Promise<'direct' | 'algapay' | 'legacy' | undefined>;
+  ): Promise<'held' | 'direct' | 'algapay' | 'legacy' | undefined>;
   /** Is a direct attempt/session already outstanding for this invoice? */
   hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** Does an enabled direct auto-pay mandate (billing_profile_autopay) exist for the invoice's profile? Fails soft. */
@@ -165,7 +165,7 @@ const defaultDeps: CollectionOwnerDeps = {
       }>('d.state', 'd.coordination_state', held.as('initial_credit_hold'));
 
     if (!row) return undefined;
-    if (row.initial_credit_hold) return 'algapay';
+    if (row.initial_credit_hold) return 'held';
     if (row.coordination_state?.initial_credit_released_to_direct) return 'direct';
     if (row.coordination_state?.initial_credit_resolved && row.state !== 'withdrawn') return 'algapay';
     return 'legacy';
@@ -301,12 +301,12 @@ export async function resolveInvoiceCollectionOwner(
       // Unreadable delegation state must not change today's behavior.
       logger.warn('[billing/invoiceCollectionOwner] delegation lookup unavailable; treating as none', { tenantId, invoiceId, error });
     }
-    if (delegation === 'algapay') return { owner: 'algapay', reason: 'delegated' };
+    if (delegation === 'held') return { owner: 'algapay', reason: 'delegated' };
     if (delegation === 'direct') {
       if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct' };
       return probeDirectProvider(deps, tenantId, 'pinned-direct');
     }
-    if (delegation === 'legacy') {
+    if (delegation === 'legacy' || delegation === 'algapay') {
       let pinnedDirect = false;
       try {
         pinnedDirect = await deps.hasOutstandingDirect(tenantId, invoiceId, knex);
@@ -316,7 +316,7 @@ export async function resolveInvoiceCollectionOwner(
           return { owner: 'none', reason: 'provider-error', providerError: error };
         }
       }
-      if (!pinnedDirect) {
+      if (!pinnedDirect && delegation === 'legacy') {
         try {
           pinnedDirect = await deps.hasDirectMandate(tenantId, invoiceId, knex);
         } catch (error) {
