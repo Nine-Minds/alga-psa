@@ -168,7 +168,7 @@ const TABLE_COLUMNS: Record<string, Set<string>> = {
     'is_shipping_address', 'is_default', 'phone', 'fax', 'email', 'notes',
     'phone_extension', 'fax_extension', 'is_active', 'created_at', 'updated_at',
   ]),
-  tenant_payment_terms: new Set(['payment_term_id', 'name', 'is_active', 'kind', 'days']),
+  tenant_payment_terms: new Set(['payment_term_id', 'name', 'is_active', 'kind', 'days', 'sort_order']),
   default_billing_settings: new Set(['tenant', 'default_currency_code']),
   tenants: new Set(['tenant', 'product_code']),
   countries: new Set(['code', 'name', 'is_active', 'created_at', 'updated_at']),
@@ -219,8 +219,18 @@ function fakeConn(table: string) {
     rows().filter(row => Object.entries(criteria).every(([key, value]) => (row[key] ?? null) === value));
 
   let filters = {};
+  const listQuery = () => {
+    const chain: any = {
+      orderBy: () => chain,
+      orderByRaw: () => chain,
+      then: (resolve: (value: any) => any, reject?: (reason: any) => any) =>
+        Promise.resolve(matching(filters)).then(resolve, reject),
+    };
+    return chain;
+  };
   return {
-    orderBy: async () => matching(filters),
+    orderBy: () => listQuery(),
+    orderByRaw: () => listQuery(),
     where(criteria: Record<string, any>) {
       filters = criteria;
       const orderings: Array<{ column: string; direction: 'asc' | 'desc' }> = [];

@@ -53,7 +53,8 @@
       "serviceCategories": "Servicecategorieën",
       "serviceCatalog": "Diensten",
       "products": "Producten",
-      "payments": "Betalingen"
+      "payments": "Betalingen",
+      "marketplaceIssues": "Probleemwachtrij"
     }
   },
   "overview": {
@@ -287,7 +288,8 @@
       "fixedAmount": "Vast bedrag"
     },
     "errors": {
-      "serviceRequired": "Wijs een dienst toe aan deze kostenpost voordat u opslaat."
+      "serviceRequired": "Wijs een dienst toe aan deze kostenpost voordat u opslaat.",
+      "priceRequired": "Dit artikel heeft geen catalogusprijs. Voer een tarief in voordat u opslaat."
     }
   },
   "contractLineServices": {
@@ -923,6 +925,8 @@
       "abandonedBody": "De vorige onboardingsessie is afgebroken vóór goedkeuring. Start onboarding opnieuw wanneer u klaar bent om te verbinden."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verificatie wordt beoordeeld",
+      "reviewDescription": "AlgaPay beoordeelt de ingediende verificatiegegevens. Vernieuw de status om te zien of er een update is.",
       "title": "Aanvullende verificatie vereist",
       "description": "Voltooi de resterende verificatievereisten in AlgaPay voordat live betalingsincasso kan starten."
     },
@@ -1232,5 +1236,34 @@
       "queued": "Terugbetalingsverzoek ingediend bij AlgaPay.",
       "error": "Kan terugbetalingsverzoek niet indienen."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "U heeft geen machtiging om de Marketplace-factureringsprobleemwachtrij te bekijken.",
+    "actions": {
+      "refresh": "Vernieuwen"
+    },
+    "description": "Vergelijk ingekochte, toegewezen/verbruikte en contractueel gefactureerde aantallen over compatibele periodes, herstel niet-gekoppelde objecten en los factureringsblokkades op zonder andere klanten te verstoren.",
+    "errors": {
+      "loadFailed": "Kon de Marketplace-factureringsprobleemwachtrij niet laden."
+    },
+    "loading": "Factureringsprobleemwachtrij laden...",
+    "notices": {
+      "acknowledged": "Probleem bevestigd. Een actieve factureringsblokkade blijft van kracht totdat het onderliggende bewijs is hersteld.",
+      "mapped": "Koppeling bijgewerkt. {{evaluated}} betrokken koppeling(en) opnieuw geëvalueerd en {{resolved}} probleem/problemen opgelost; andere klanten en concepten zijn niet gewijzigd.",
+      "resolved": "Probleem opgelost en vastgelegd in de auditgeschiedenis.",
+      "retryCleared": "Opnieuw proberen voltooid: {{count}} probleem/problemen opgelost na herbeoordeling.",
+      "retryRefreshed": "Opnieuw proberen voltooid: probleembewijs opnieuw geëvalueerd."
+    },
+    "proFeature": {
+      "description": "De Marketplace-factureringsprobleemwachtrij vereist Alga PSA Pro.",
+      "title": "Enterprise Edition-functie"
+    },
+    "readOnlyNotice": "Alleen-lezen weergave: u kunt problemen, bewijslinks en auditgeschiedenis inzien, maar rechten voor factureringsbewerking zijn vereist om uitzonderingen te koppelen, opnieuw te proberen, te bevestigen of op te lossen.",
+    "sections": {
+      "actionable": "Actievereisende factureringsuitzonderingen",
+      "expectedVariances": "Verwachte afwijkingen en normale ongebruikte poolcapaciteit",
+      "mappingReviews": "Niet-gekoppelde en dubbelzinnige objecten"
+    },
+    "title": "Marketplace-factureringsprobleemwachtrij"
   }
 }

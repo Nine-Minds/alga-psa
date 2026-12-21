@@ -505,6 +505,7 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
   // contract assignments have just moved, so a row left behind would be released
   // from its draft and then never be eligible for any invoice again.
   { table: 'contract_recurring_unit_adjustments', label: 'recurring quantity true-up' },
+  { table: 'contract_recurring_unit_adjustment_segments', label: 'recurring quantity true-up segment' },
   // Prepaid hours carry no profile column, so the segment they were bought for
   // cannot be preserved; moving makes them spendable across the parent, which is
   // still better than stranding them on a client that will never file a ticket.

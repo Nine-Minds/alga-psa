@@ -123,6 +123,7 @@ interface TicketPropertiesProps {
   timeEntriesRefreshKey?: number;
   onEditTimeEntry?: (entry: { entry_id: string }) => void;
   onDeleteTimeEntry?: (entry: { entry_id: string; user_name: string | null }) => void;
+  onOpenSourceComment?: (commentId: string) => void;
   hideTimeEntry?: boolean;
   /** Rendered next to the time summary: inside the Time Entry card, or in its own Time card when the native time panel is hidden (for example an effort split). */
   timeSummarySlot?: React.ReactNode;
@@ -204,6 +205,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   timeEntriesRefreshKey = 0,
   onEditTimeEntry,
   onDeleteTimeEntry,
+  onOpenSourceComment,
   hideTimeEntry = false,
   timeSummarySlot = null,
   hideMaterials = false,
@@ -628,6 +630,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               refreshKey={timeEntriesRefreshKey}
               onEditEntry={onEditTimeEntry}
               onDeleteEntry={onDeleteTimeEntry}
+              onOpenSourceComment={onOpenSourceComment}
             />
           )}
 

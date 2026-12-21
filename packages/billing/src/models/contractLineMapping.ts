@@ -218,15 +218,16 @@ const ContractLineMapping = {
    * Unlink a contract line from a contract.
    * After migration 20251028090000, this sets contract_id to NULL in contract_lines.
    */
-  removeContractLine: async (contractId: string, contractLineId: string): Promise<void> => {
-    const { knex: db, tenant } = await createTenantKnex();
-
-    if (!tenant) {
-      throw new Error('Tenant context is required for removing contract line link');
-    }
-
+  removeContractLine: async (
+    db: Knex.Transaction,
+    tenant: string,
+    contractId: string,
+    contractLineId: string,
+  ): Promise<void> => {
     try {
-      const isLinked = await ContractLineMapping.isContractLineAttached(contractId, contractLineId);
+      const isLinked = await tenantScopedTable(db, tenant, 'contract_lines')
+        .where({ contract_id: contractId, contract_line_id: contractLineId })
+        .first('contract_line_id');
       if (!isLinked) {
         throw new Error(`Contract line ${contractLineId} is not linked to contract ${contractId}`);
       }

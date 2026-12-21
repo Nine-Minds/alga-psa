@@ -1,4 +1,5 @@
 import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../../../../billingClients/paymentTermRules';
+import { lockTenantBilling } from '../../../../billingClients/billingMutationLock';
 import { assertPaymentTermAssignment } from '../../../../billingClients/paymentTermValidation';
 import { deactivateClientScopedChecklistTemplates } from '../../../../lib/ticketChecklists/clientDeletion';
 import { deactivateClientScopedTicketTemplates } from '../../../../lib/ticketTemplates/clientDeletion';
@@ -37,6 +38,7 @@ import {
   requirePermission,
   writeRunAudit,
   throwActionError,
+  validateInteractionTypeId,
   rethrowAsStandardError,
   parseJsonMaybe,
   normalizePhoneDigits,
@@ -1708,6 +1710,8 @@ export function registerClientActions(): void {
       withTenantTransaction(ctx, async (tx) => {
         await requirePermission(ctx, tx, { resource: 'client', action: 'delete' });
 
+        // Deletion locks the client row, and billing writers lock billing first.
+        await lockTenantBilling(tx.trx, tx.tenantId);
         const client = await tenantScopedTable(tx, 'clients')
           .where('client_id', input.client_id)
           .select('client_id')
@@ -2312,6 +2316,7 @@ export function registerClientActions(): void {
           }
         }
 
+        await validateInteractionTypeId(ctx, tx, input.type_id, 'type_id');
         const statusId = input.status_id ?? (await getDefaultInteractionStatusId(ctx, tx));
         const interactionDate = input.interaction_date ?? new Date().toISOString();
 

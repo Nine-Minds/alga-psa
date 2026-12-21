@@ -89,6 +89,7 @@ async function failAbandoned(knex: Knex, tenant: string, abandoned: AbandonedSta
   return tenantDb(knex, tenant)
     .table('migration_jobs')
     .where({ state: abandoned.state })
+    .whereNull('records_import') // put back in the queue instead, by maintainRecordsImports
     .where('updated_at', '<=', new Date(Date.now() - (abandoned.abandonedMs ?? PREPARE_ABANDONED_MS)))
     .update({
       state: 'failed',

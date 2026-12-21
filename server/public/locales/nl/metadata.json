@@ -115,6 +115,9 @@
       "audits": {
         "title": "Controles op locatie",
         "detailTitle": "Controle op locatie"
+      },
+      "serviceSummary": {
+        "title": "Serviceoverzicht"
       }
     }
   },

@@ -197,6 +197,9 @@
       "audits": {
         "title": "Site audits",
         "detailTitle": "Site audit"
+      },
+      "serviceSummary": {
+        "title": "Service summary"
       }
     }
   },

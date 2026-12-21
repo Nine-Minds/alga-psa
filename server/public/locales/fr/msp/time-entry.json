@@ -154,7 +154,8 @@
       "durationSameDay": "La durée doit se terminer le même jour",
       "endSameDay": "L'heure de fin doit être le même jour que l'heure de début",
       "invalidTimeRange": "Saisissez une plage horaire valide",
-      "billableExceedsDuration": "La durée facturable ne peut pas dépasser la durée totale"
+      "billableExceedsDuration": "La durée facturable ne peut pas dépasser la durée totale",
+      "servicesLoadFailed": "Impossible de charger les services. Fermez ce panneau et réessayez."
     },
     "serviceSource": {
       "task": "Par défaut depuis la tâche",
@@ -473,6 +474,7 @@
     "timeEntry": {
       "notFoundRefresh": "Entrée de temps introuvable. Elle a peut-être été supprimée. Veuillez actualiser la page et réessayer.",
       "serviceRequired": "Sélectionnez un service avant d’enregistrer cette entrée de temps.",
+      "operationalNoBilling": "Votre temps est enregistré sans service ni données de facturation. Veuillez actualiser la page et réessayer.",
       "alreadyInvoiced": "Cette entrée de temps a déjà été facturée et ne peut pas être modifiée.",
       "workItemTypeUnsupported": "Le type d’élément de travail sélectionné n’est pas pris en charge pour les entrées de temps.",
       "bucketUpdateFailed": "Impossible de mettre à jour la consommation du forfait d’heures pour cette entrée de temps. Veuillez actualiser la page et réessayer.",

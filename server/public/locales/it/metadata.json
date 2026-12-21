@@ -115,6 +115,9 @@
       "audits": {
         "title": "Audit di sede",
         "detailTitle": "Audit di sede"
+      },
+      "serviceSummary": {
+        "title": "Riepilogo servizio"
       }
     }
   },

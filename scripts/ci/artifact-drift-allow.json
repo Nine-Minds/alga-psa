@@ -1333,5 +1333,35 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1clients~1{id}/put/requestBody/content/application~1json/schema/properties/payment_terms/type",
     "reason": "Named payment terms widen the client request field from string to string or null. Null explicitly clears the assignment to inherit the tenant default. The field remains optional."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1quotes~1{id}~1convert/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "The convert body was documented as a free-form object. It now names conversion_type, which the endpoint has always required, and adds the sales_order value. The endpoint accepts everything it accepted before."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1quotes~1{id}~1convert/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "The convert response was documented as a free-form object. It now names the ids the endpoint already returned and adds sales_order_id and so_number for the new conversion type."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/ProductCatalogEntry/properties/default_rate/type",
+    "reason": "A product created by an ordered-quote import has no catalog price yet. Null says so; 0 would be a price. No existing product changes: every other write path still stores a number."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1quotes~1{id}~1convert/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "The convert body was documented as a free-form object. It now names conversion_type, which the endpoint has always required, and adds the sales_order value. The endpoint accepts everything it accepted before."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1quotes~1{id}~1convert/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "The convert response was documented as a free-form object. It now names the ids the endpoint already returned and adds sales_order_id and so_number for the new conversion type."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/ProductCatalogEntry/properties/default_rate/type",
+    "reason": "A product created by an ordered-quote import has no catalog price yet. Null says so; 0 would be a price. No existing product changes: every other write path still stores a number."
   }
 ]

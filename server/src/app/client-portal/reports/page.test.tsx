@@ -26,6 +26,7 @@ vi.mock('@alga-psa/client-portal/components', async () => {
     ClientWarrantyReport: () => null,
     ClientAuditReportList: () => null,
     ClientAuditReportDetail: (props: Record<string, unknown>) => props,
+    ServiceSummaryReport: (props: Record<string, unknown>) => props,
   };
 });
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
@@ -36,10 +37,12 @@ import ClientPortalReportsPage from './page';
 import ClientPortalWarrantyReportPage from './warranty/page';
 import ClientPortalAuditReportsPage from './audits/page';
 import ClientPortalAuditReportPage from './audits/[audit_id]/page';
+import ClientPortalServiceSummaryPage from './service-summary/page';
 
 const none = {
   hasWarrantyReportAccess: false,
   hasAuditReportAccess: false,
+  hasServiceSummaryReportAccess: false,
 };
 
 /**
@@ -54,7 +57,7 @@ describe('client portal report route guards', () => {
     redirectMock.mockClear();
   });
 
-  it('calls notFound() on the bare path when neither report is granted', async () => {
+  it('calls notFound() on the bare path when no report is granted', async () => {
     permsMock.mockResolvedValue(none);
     await expect(ClientPortalReportsPage()).rejects.toThrow('NEXT_NOT_FOUND');
     expect(notFoundMock).toHaveBeenCalled();
@@ -103,5 +106,24 @@ describe('client portal report route guards', () => {
     expect(detail.props.selectedKey).toBe('audits');
     expect(detail.props.children.props.auditId).toBe('au-1');
     expect(notFoundMock).not.toHaveBeenCalled();
+  });
+
+  it('gates the service summary route on its own access flag and keeps the custom window', async () => {
+    const query = { from: '2026-09-01', to: '2026-09-30' };
+    permsMock.mockResolvedValue({ ...none, hasWarrantyReportAccess: true, hasAuditReportAccess: true });
+    await expect(ClientPortalServiceSummaryPage({ searchParams: Promise.resolve(query) }))
+      .rejects.toThrow('NEXT_NOT_FOUND');
+
+    permsMock.mockResolvedValue({ ...none, hasServiceSummaryReportAccess: true });
+    await expect(ClientPortalReportsPage())
+      .rejects.toThrow('NEXT_REDIRECT:/client-portal/reports/service-summary');
+    const page: any = await ClientPortalServiceSummaryPage({ searchParams: Promise.resolve(query) });
+    expect(page.props).toMatchObject({
+      hasWarrantyReportAccess: false,
+      hasServiceSummaryReportAccess: true,
+      initialRange: query,
+    });
+    const preset: any = await ClientPortalServiceSummaryPage({ searchParams: Promise.resolve({ days: '7' }) });
+    expect(preset.props.initialRange).toBe(7);
   });
 });

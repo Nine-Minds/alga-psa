@@ -181,7 +181,7 @@ async function seedHourlyClient(contractStart = '2024-12-01'): Promise<Fixture> 
     id: serviceTypeId,
     tenant: tenantId,
     name: `Late Hourly ${serviceTypeId.slice(0, 8)}`,
-    order_number: Math.floor(Math.random() * 1000000),
+    order_number: Math.floor(Math.random() * 2_000_000_000),
     created_at: db.fn.now(),
     updated_at: db.fn.now(),
   });
@@ -244,7 +244,7 @@ async function seedHourlyClient(contractStart = '2024-12-01'): Promise<Fixture> 
     name: `Late Open ${statusId.slice(0, 6)}`,
     status_type: 'ticket',
     is_closed: false,
-    order_number: Math.floor(Math.random() * 1000000),
+    order_number: Math.floor(Math.random() * 2_000_000_000),
     created_at: db.fn.now(),
   });
   const boardId = uuidv4();

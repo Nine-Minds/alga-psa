@@ -333,6 +333,8 @@
     "audits": "Audits",
     "submitServiceRequest": "Serviceaanvraag indienen",
     "editDetails": "Details bewerken",
+    "serviceSummary": "Serviceoverzicht",
+    "marketplaceAllocations": "Abonnementen & toewijzingen",
     "individuals": "Individuen",
     "groups": "Groepen"
   },
@@ -465,7 +467,8 @@
       "open": "openstaande tickets",
       "overdue": "achterstallig",
       "overdueTag": "achterstallig",
-      "unassigned": "Niet toegewezen"
+      "unassigned": "Niet toegewezen",
+      "summaryLink": "Serviceoverzicht"
     },
     "sla": {
       "atRisk": "SLA loopt risico",
@@ -1706,13 +1709,26 @@
       "title": "Recente interacties",
       "statusesLoadFailed": "Interactiestatussen konden niet worden geladen. Probeer het opnieuw."
     },
+    "callJournal": {
+      "unknownNumber": "Onbekend nummer",
+      "inbound": "Inkomend gesprek van {{number}}",
+      "outbound": "Uitgaand gesprek naar {{number}}",
+      "missed": "Gemist gesprek van {{number}}",
+      "voicemailTitle": "Voicemailbericht van {{number}}",
+      "from": "Van",
+      "to": "Aan",
+      "duration": "Duur"
+    },
     "callArtifacts": {
-      "sectionTitle": "Gespreksopname en transcript",
+      "sectionTitle": "Gespreksaudio en transcripties",
       "viewTranscript": "Transcript bekijken",
       "downloadRecording": "Opname downloaden",
       "transcriptTitle": "Gesprekstranscript",
       "loading": "Transcript wordt geladen…",
-      "loadFailed": "Het transcript kon niet worden geladen."
+      "loadFailed": "Het transcript kon niet worden geladen.",
+      "voicemail": "Voicemailbericht",
+      "downloadVoicemail": "Voicemailbericht downloaden",
+      "withheld": "Dit gesprek heeft opnamen of transcripties, maar was met een andere klant dan die van deze interactie. Stel de oorspronkelijke klant weer in om ze te bekijken."
     },
     "details": {
       "title": "Interactiedetails",
@@ -2176,6 +2192,7 @@
     "pinGrantsHelp": "Een portaalgebruiker zonder segmentbeperking ziet nu alle profielen van zijn klant. Na het samenvoegen zouden dat alle profielen van de doelklant zijn. Laat u dit aan staan, dan worden de segmenten die hij vandaag heeft expliciet vastgelegd.",
     "pinGrantsCount": "{{count}} portaalgebruiker(s) betrokken",
     "groupRenames": "Zichtbaarheidsgroepen hernoemd om een naamconflict te voorkomen",
+    "callRecords": "Gespreksgegevens",
     "previewHeading": "Wat er wordt overgezet",
     "profilesHeading": "Facturatieprofielen na het samenvoegen",
     "confirmLabel": "Typ ‘{{name}}’ om te bevestigen",
@@ -2286,5 +2303,29 @@
       "finalization": "Bij definitief maken",
       "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Abonnementen & gedeelde pooltoewijzingen",
+    "description": "Klantspecifieke licentietoewijzingen en directe abonnementen. Niet-toegewezen poolrestanten blijven op poolniveau en worden nooit aan een klant toegekend.",
+    "loading": "Klantabonnementen en toewijzingen laden...",
+    "sharedPoolsHeading": "Gedeelde pooltoewijzingen",
+    "subscriptionsHeading": "Toegewezen abonnementen",
+    "noPoolAllocations": "Er zijn geen gedeelde pooltoewijzingen aan deze klant toegekend.",
+    "noSubscriptions": "Er zijn geen directe leveranciersabonnementen aan deze klant gekoppeld.",
+    "attributed": "Toegekend",
+    "ongoing": "Doorlopend",
+    "columns": {
+      "product": "Product",
+      "pool": "Gedeelde pool",
+      "quantity": "Toegekende hoeveelheid",
+      "window": "Geldigheidsvenster",
+      "source": "Toewijzingsbron",
+      "status": "Status",
+      "subscription": "Abonnement",
+      "provider": "Aanbieder",
+      "term": "Looptijd"
+    },
+    "heldConflictsBadge": "{{count}} geblokkeerd(e) conflict(en) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} toewijzingsconflict(en) met betrekking tot deze klant worden momenteel vastgehouden in afwachting van identiteitsafhandeling en uitgesloten van automatische toewijzing."
   }
 }

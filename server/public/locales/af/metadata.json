@@ -197,6 +197,9 @@
       "audits": {
         "title": "Vestigingsoudits",
         "detailTitle": "Vestigingsoudit"
+      },
+      "serviceSummary": {
+        "title": "Diensopsomming"
       }
     }
   },

@@ -30,6 +30,8 @@ import {
   usePrintColumnSelection,
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
+import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -112,6 +114,17 @@ function mergeContactsById(
   return [...merged, ...importedById.values()];
 }
 
+/**
+ * The clients saved views may name when the list opens. Only the opening view's clients were checked
+ * on the server; the rest count as known until the list has looked them up.
+ */
+function initialKnownClientIds({ listViews, verifiedClientIds }: ContactsPageData): Set<string> {
+  const known = new Set(listViews.collection.views.flatMap((view) => view.settings.filters?.clientIds ?? []));
+  (listViews.view?.settings.filters?.clientIds ?? []).forEach((id) => known.delete(id));
+  verifiedClientIds.forEach((id) => known.add(id));
+  return known;
+}
+
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
@@ -157,8 +170,9 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>(initialPage?.live.filters.tags ?? []);
+  const [selectedClientIds, setSelectedClientIds] = useState<string[]>(initialPage?.live.filters.clientIds ?? []);
   const [currentPage, setCurrentPage] = useState(1);
-  const [isFiltered, setIsFiltered] = useState(filterStatus !== 'active' || selectedTags.length > 0);
+  const isFiltered = searchTerm !== '' || selectedTags.length > 0 || selectedClientIds.length > 0 || filterStatus !== 'active';
   const [sortBy, setSortBy] = useState<string>(initialPage?.live.sort.by ?? 'full_name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(initialPage?.live.sort.direction ?? 'asc');
   const openQuickAddContact = useCallback(() => setIsQuickAddOpen(true), []);
@@ -183,6 +197,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     sortDirection,
     search: searchTerm.trim(),
     tags: selectedTags,
+    clientIds: selectedClientIds,
   };
   const { result, current: pageResultCurrent, loading: pageLoading, loadError } = useContactsListPage(
     paginated ? initialPage : undefined,
@@ -517,17 +532,25 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initialPage?.live.columnSizing);
 
   const listViewLive = useMemo<ContactListLiveState>(() => ({
-    filters: { status: filterStatus, tags: selectedTags },
+    filters: { status: filterStatus, tags: selectedTags, clientIds: selectedClientIds },
     sort: { by: sortBy, direction: sortDirection },
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
     columnSizing,
-  }), [filterStatus, selectedTags, sortBy, sortDirection, pageSize, columnSizing]);
+  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing]);
+
+  const { searchClients } = useClientPickerSearch();
+  /** Undefined until checked: nothing is dropped. */
+  const [knownClientIds, setKnownClientIds] = useState<ReadonlySet<string> | undefined>(
+    () => initialPage && initialKnownClientIds(initialPage),
+  );
+  const checkedClientIdsRef = useRef(new Set(initialPage?.listViews.view?.settings.filters?.clientIds));
 
   const contactListViewAdapter = useMemo(() => createContactListViewAdapter({
     defaultPageSize: DEFAULT_CONTACTS_PAGE_SIZE,
     // Tags load after the contacts; until then nothing is dropped.
     knownTags: tagChoices.tags && tagChoices.tags.length > 0 ? new Set(tagChoices.tags.map((tag) => tag.tag_text)) : undefined,
-  }), [tagChoices.tags]);
+    knownClientIds,
+  }), [tagChoices.tags, knownClientIds]);
 
   const handleListViewApply = useCallback((next: ContactListLiveState) => {
     const status = next.filters.status ?? 'active';
@@ -536,7 +559,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     setSearchTerm('');
     setFilterStatus(status);
     setSelectedTags(tags);
-    setIsFiltered(tags.length > 0 || status !== 'active');
+    setSelectedClientIds(next.filters.clientIds ?? []);
     setSortBy(next.sort.by);
     setSortDirection(next.sort.direction);
     setPageSize(paginated ? Math.min(next.pageSize, 100) : next.pageSize);
@@ -547,9 +570,49 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const listViews = useListViews({
     adapter: contactListViewAdapter,
     live: listViewLive,
+    searchText: searchTerm,
     onApply: handleListViewApply,
     initial: initialPage?.listViews,
   });
+
+  // Saved views name clients by id. Look up only those ids, so a view that points at a deleted or
+  // unreadable client drops it when applied.
+  useEffect(() => {
+    if (listViews.isLoading) return;
+    const referenced = new Set(listViews.views.flatMap((view) => view.settings.filters?.clientIds ?? []));
+    const unchecked = Array.from(referenced).filter((id) => !checkedClientIdsRef.current.has(id));
+    if (unchecked.length === 0) return;
+    // Until the answer is in (or when it cannot be had) a reference is kept, never dropped.
+    setKnownClientIds((previous) => new Set([...(previous ?? []), ...unchecked]));
+    if (!searchClients) return;
+    let cancelled = false;
+    void (async () => {
+      const existing = new Set<string>();
+      try {
+        // The picker's `ids` lookup takes at most 100 per call.
+        for (let i = 0; i < unchecked.length; i += 100) {
+          const { clients } = await searchClients({ ids: unchecked.slice(i, i + 100) });
+          clients.forEach((client) => existing.add(client.client_id));
+        }
+      } catch (error) {
+        console.error('Error checking the clients named by saved views:', error);
+        return;
+      }
+      if (cancelled) return;
+      unchecked.forEach((id) => checkedClientIdsRef.current.add(id));
+      const missing = new Set(unchecked.filter((id) => !existing.has(id)));
+      if (missing.size > 0) {
+        setKnownClientIds((previous) => new Set([...(previous ?? [])].filter((id) => !missing.has(id))));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [listViews.isLoading, listViews.views, searchClients]);
+
+  const handleClientFilterChange = (clientIds: string[]) => {
+    setSelectedClientIds(clientIds);
+    setCurrentPage(1);
+    setKnownClientIds((previous) => previous && new Set([...previous, ...clientIds]));
+  };
 
 
   const columns: ColumnDefinition<IContact>[] = [
@@ -826,9 +889,12 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         )
       );
 
-      return matchesSearch && matchesStatus && matchesTags;
+      const matchesClient = selectedClientIds.length === 0 ||
+        (!!contact.client_id && selectedClientIds.includes(contact.client_id));
+
+      return matchesSearch && matchesStatus && matchesTags && matchesClient;
     });
-  }, [contacts, paginated, searchTerm, filterStatus, selectedTags, indexedSearchContactIds, contactTags]);
+  }, [contacts, paginated, searchTerm, filterStatus, selectedTags, selectedClientIds, indexedSearchContactIds, contactTags]);
 
   // Memoize the data transformation for DataTable
   const tableData = useMemo(() => filteredContacts.map((contact) => ({
@@ -1000,14 +1066,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                   })}
                   className="w-64"
                   value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                    setIsFiltered(e.target.value !== '' || selectedTags.length > 0 || filterStatus !== 'active');
-                  }}
-                  onClear={() => {
-                    setSearchTerm('');
-                    setIsFiltered(selectedTags.length > 0 || filterStatus !== 'active');
-                  }}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onClear={() => setSearchTerm('')}
                 />
 
                 <TagFilter
@@ -1016,25 +1076,28 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                   selectedTags={selectedTags}
                   onToggleTag={(tag: string) => {
                     setCurrentPage(1);
-                    setSelectedTags(prev => {
-                      const newTags = prev.includes(tag)
-                        ? prev.filter(t => t !== tag)
-                        : [...prev, tag];
-                      setIsFiltered(searchTerm !== '' || newTags.length > 0 || filterStatus !== 'active');
-                      return newTags;
-                    });
+                    setSelectedTags(prev => prev.includes(tag)
+                      ? prev.filter(t => t !== tag)
+                      : [...prev, tag]);
                   }}
                   onClearTags={() => { setSelectedTags([]); setCurrentPage(1); }}
+                />
+
+                <AsyncClientPicker
+                  id="contacts-client-filter"
+                  selectedClientIds={selectedClientIds}
+                  onSelectedClientIdsChange={handleClientFilterChange}
+                  placeholder={t('contactsPage.clientFilter.placeholder', { defaultValue: 'All clients' })}
+                  fitContent
+                  triggerButtonClassName="max-w-[16rem]"
                 />
 
                 <CustomSelect
                   id='filter-status'
                   value={filterStatus}
                   onValueChange={(value) => {
-                    const newStatus = value as 'all' | 'active' | 'inactive';
                     setCurrentPage(1);
-                    setFilterStatus(newStatus);
-                    setIsFiltered(searchTerm !== '' || selectedTags.length > 0 || newStatus !== 'active');
+                    setFilterStatus(value as 'all' | 'active' | 'inactive');
                   }}
                   options={statusOptions}
                   className="min-w-[180px]"
@@ -1047,9 +1110,9 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                   onClick={() => {
                     setSearchTerm('');
                     setSelectedTags([]);
+                    setSelectedClientIds([]);
                     setCurrentPage(1);
                     setFilterStatus('active');
-                    setIsFiltered(false);
                   }}
                   disabled={!isFiltered}
                 >

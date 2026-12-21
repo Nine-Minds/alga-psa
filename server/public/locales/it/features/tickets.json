@@ -631,6 +631,14 @@
       "attachments_other": "{{count}} allegati",
       "show": "Mostra e-mail originale",
       "hide": "Nascondi e-mail originale"
+    },
+    "timeLog": {
+      "logTime": "Registra tempo",
+      "remove": "Non registrare tempo",
+      "fromStopwatch": "Dal cronometro. La pubblicazione lo ferma.",
+      "fromTicketView": "Tempo su questo ticket. Modificalo se necessario.",
+      "chip": "Tempo registrato con questo commento",
+      "unavailableScheduled": "Non è possibile registrare tempo con un commento pianificato"
     }
   },
   "responseState": {
@@ -2133,7 +2141,8 @@
       "hr": "h",
       "hrs": "h",
       "min": "min"
-    }
+    },
+    "fromComment": "Dal commento"
   },
   "liveUpdates": {
     "editing": {

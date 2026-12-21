@@ -211,7 +211,7 @@ export function BaseServiceConfigPanel({
               value={configuration.custom_rate == null ? '' : configuration.custom_rate.toString()} // Display as decimal
               onChange={handleCustomRateChange}
               placeholder={
-                service?.default_rate !== undefined
+                service?.default_rate != null
                   ? t('serviceConfig.fields.customRate.placeholderDefault', {
                       rate: service.default_rate.toFixed(2),
                       defaultValue: 'Default: {{rate}}',
@@ -229,7 +229,7 @@ export function BaseServiceConfigPanel({
               <p className="text-sm text-red-500 mt-1">{validationErrors.custom_rate}</p>
             ) : (
               <p className="text-sm text-muted-foreground mt-1">
-                {service?.default_rate !== undefined
+                {service?.default_rate != null
                   ? t('serviceConfig.fields.customRate.helpUseDefault', {
                       rate: service.default_rate.toFixed(2),
                       defaultValue: 'Leave blank to use default rate ({{rate}})',

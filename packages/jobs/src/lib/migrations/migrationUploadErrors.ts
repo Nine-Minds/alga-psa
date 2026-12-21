@@ -14,6 +14,10 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_CW_FEED_MISSING',
   'AMP_CW_FEED_DUPLICATE',
   'AMP_CW_FEED_UNKNOWN',
+  'AMP_HALO_FILES_INVALID',
+  'AMP_HALO_FEED_MISSING',
+  'AMP_HALO_FEED_DUPLICATE',
+  'AMP_HALO_FEED_UNKNOWN',
   'AMP_MSP_ACCOUNT_INVALID',
   'AMP_MSP_FEED_MISSING',
   'AMP_MSP_FEED_DUPLICATE',
@@ -59,6 +63,8 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_PULL_CONNECTION_LIMIT',
   /** A since date or an excluded board the source cannot apply. */
   'AMP_PULL_OPTION_UNSUPPORTED',
+  'AMP_PULL_RECORD_TYPE_INVALID',
+  'AMP_PULL_RECORD_TYPE_REQUIRED',
   /** The job is not in a state this pull action applies to. */
   'AMP_PULL_STATE_INVALID',
   /** The selection is larger than conversion can currently take (FR26). */

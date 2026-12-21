@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Het geselecteerde interactietype is niet beschikbaar. Kies een ander type.",
     "common": {
       "emptyValue": "—"
     },

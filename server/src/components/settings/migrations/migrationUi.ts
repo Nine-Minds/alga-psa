@@ -296,6 +296,12 @@ export const MIGRATION_ENTITY_LABELS = {
   document_folder_rules: 'Document folder rules',
 } satisfies Record<AmpEntityType, string>;
 
+export function recordTypeLabel(type: string, t: MigrationTranslate): string {
+  return type === 'attachments'
+    ? t('importExport.migration.selection.attachments', { defaultValue: 'Attachments' })
+    : migrationEntityLabel(type, t);
+}
+
 export function migrationEntityLabel(entityType: string, translate: MigrationTranslate): string {
   const label = Object.hasOwn(MIGRATION_ENTITY_LABELS, entityType) ? MIGRATION_ENTITY_LABELS[entityType as AmpEntityType] : undefined;
   return label ? translate(`importExport.migration.entities.${entityType}`, { defaultValue: label }) : entityType;
@@ -598,7 +604,7 @@ export interface MigrationUploadErrorCopy {
 const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUploadErrorCopy> = {
   AMP_CW_FILES_INVALID: {
     key: 'importExport.migration.errors.cwFilesInvalid',
-    defaultValue: 'Select all six non-empty ConnectWise CSV files with their documented filenames.',
+    defaultValue: 'Select the ConnectWise CSV files for the selected record types. Use the documented filenames and check that no file is empty.',
   },
   AMP_CW_FEED_MISSING: {
     key: 'importExport.migration.errors.mspFeedMissing',
@@ -612,13 +618,29 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.cwFeedUnknown',
     defaultValue: 'Unrecognized files: {{files}}. Use only the listed ConnectWise CSV filenames.',
   },
+  AMP_HALO_FILES_INVALID: {
+    key: 'importExport.migration.errors.haloFilesInvalid',
+    defaultValue: 'Select the non-empty CSV files of one HaloPSA pull together, with their original filenames.',
+  },
+  AMP_HALO_FEED_MISSING: {
+    key: 'importExport.migration.errors.mspFeedMissing',
+    defaultValue: 'Missing feeds: {{files}}. Add these files and select the complete set again.',
+  },
+  AMP_HALO_FEED_DUPLICATE: {
+    key: 'importExport.migration.errors.mspFeedDuplicate',
+    defaultValue: 'Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.',
+  },
+  AMP_HALO_FEED_UNKNOWN: {
+    key: 'importExport.migration.errors.haloFeedUnknown',
+    defaultValue: 'Unrecognized files: {{files}}. Use only the CSV files a HaloPSA pull writes.',
+  },
   AMP_MSP_ACCOUNT_INVALID: {
     key: 'importExport.migration.errors.mspAccountInvalid',
     defaultValue: 'Use 1–80 letters, digits, dots, underscores or hyphens for the source account key, starting with a letter or digit.',
   },
   AMP_MSP_FILES_INVALID: {
     key: 'importExport.migration.errors.mspFilesInvalid',
-    defaultValue: "Select the eight non-empty feed files with their original filenames.",
+    defaultValue: 'Select non-empty MSP Manager files with their original names for the selected record types, or one XLSX workbook with the required sheets.',
   },
   AMP_MSP_FEED_MISSING: {
     key: 'importExport.migration.errors.mspFeedMissing',
@@ -767,6 +789,14 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   AMP_PULL_CONNECTION_LIMIT: {
     key: 'importExport.migration.errors.pullConnectionLimit',
     defaultValue: 'This account already keeps as many saved connections as it may. Remove one you no longer need.',
+  },
+  AMP_PULL_RECORD_TYPE_INVALID: {
+    key: 'importExport.migration.errors.recordTypeInvalid',
+    defaultValue: 'Choose record types available for this source.',
+  },
+  AMP_PULL_RECORD_TYPE_REQUIRED: {
+    key: 'importExport.migration.errors.recordTypeRequired',
+    defaultValue: 'A required record type cannot be excluded.',
   },
   AMP_PULL_OPTION_UNSUPPORTED: {
     key: 'importExport.migration.errors.pullOptionUnsupported',
@@ -950,6 +980,7 @@ export const MIGRATION_SOURCE_PICKER: ReadonlyArray<{
   { sourceType: 'snipeit', brand: 'Snipe-IT' },
   { sourceType: 'mspmanager-odata', brand: 'N-able MSP Manager' },
   { sourceType: 'connectwise-psa-csv', brand: 'ConnectWise PSA (Manage)' },
+  { sourceType: 'halopsa-rest', brand: 'HaloPSA' },
 ];
 
 /** What to call a source on screen; its own name, or the generic label. */

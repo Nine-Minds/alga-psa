@@ -417,6 +417,7 @@
       "CLIENT_NOT_FOUND": "Der ausgewählte Kunde wurde nicht gefunden. Aktualisiere die Seite und versuche es erneut.",
       "SERVICE_NOT_FOUND": "Der Dienst {{serviceId}} wurde nicht gefunden. Aktualisiere die Seite und versuche es erneut.",
       "INVALID_QUANTITY": "Die Menge muss größer als null sein.",
+      "priceRequired": "Für diesen Artikel gibt es keinen Katalogpreis. Geben Sie vor dem Speichern einen Preis ein.",
       "NO_TAX_RATE": "Für {{region}} wurde am {{date}} kein aktiver Steuersatz gefunden.",
       "DISCOUNT_TARGET_NOT_FOUND": "Der Dienst {{serviceId}} für diesen Rabatt wurde nicht gefunden.",
       "INVALID_PAYMENT_TERM": "Diese Zahlungsbedingung ist nicht verfügbar. Aktualisieren Sie die Seite und wählen Sie eine aktive Zahlungsbedingung.",

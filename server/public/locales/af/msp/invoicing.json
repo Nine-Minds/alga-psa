@@ -417,6 +417,7 @@
       "CLIENT_NOT_FOUND": "Die gekose kliënt kon nie gevind word nie. Verfris en probeer weer.",
       "SERVICE_NOT_FOUND": "Diens {{serviceId}} kon nie gevind word nie. Verfris en probeer weer.",
       "INVALID_QUANTITY": "Die hoeveelheid moet groter as nul wees.",
+      "priceRequired": "Hierdie item het geen katalogusprys nie. Voer ’n tarief in voordat u stoor.",
       "NO_TAX_RATE": "Geen aktiewe belastingtarief is vir {{region}} op {{date}} gevind nie.",
       "DISCOUNT_TARGET_NOT_FOUND": "Diens {{serviceId}} kon nie vir hierdie afslag gevind word nie.",
       "INVALID_PAYMENT_TERM": "Hierdie betalingsvoorwaarde is nie beskikbaar nie. Verfris die bladsy en kies ’n aktiewe voorwaarde.",

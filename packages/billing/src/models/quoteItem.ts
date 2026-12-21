@@ -105,6 +105,8 @@ function normalizeCatalogDescription(value: unknown): string | null {
  */
 export type QuoteItemCreateOptions = {
   catalogDescriptionSnapshot?: string | null;
+  /** The cost the order was placed at (ordered-quote import). Replaces the catalog cost snapshot on a product line. */
+  costSnapshot?: { cost: number; cost_currency: string };
 };
 
 /** Payload accepted by `QuoteItem.create`. `catalog_description` is excluded:
@@ -280,6 +282,10 @@ const QuoteItem = {
         ...resolvedItem,
         catalog_description: snapshotFromOptions !== undefined ? snapshotFromOptions : null,
       };
+    }
+
+    if (options.costSnapshot) {
+      resolvedItem = { ...resolvedItem, ...options.costSnapshot };
     }
 
     // Always explicit on insert: the column default (true) must never be the

@@ -417,6 +417,7 @@
       "CLIENT_NOT_FOUND": "Le client sélectionné est introuvable. Actualisez la page et réessayez.",
       "SERVICE_NOT_FOUND": "Le service {{serviceId}} est introuvable. Actualisez la page et réessayez.",
       "INVALID_QUANTITY": "La quantité doit être supérieure à zéro.",
+      "priceRequired": "Cet article n’a pas de prix catalogue. Saisissez un tarif avant d’enregistrer.",
       "NO_TAX_RATE": "Aucun taux de taxe actif n'a été trouvé pour {{region}} à la date du {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Le service {{serviceId}} associé à cette remise est introuvable.",
       "INVALID_PAYMENT_TERM": "Cette condition de paiement est indisponible. Actualisez la page et choisissez une condition active.",

@@ -252,6 +252,12 @@ async function main(): Promise<void> {
       logger.error('Failed to register the billing catalog context loader:', error);
     }
 
+    try {
+      await import('@ee/lib/integrations/marketplace/spreadsheetImportWorkerRegistration');
+    } catch (error) {
+      logger.error('Failed to register the marketplace spreadsheet applier:', error);
+    }
+
     // Run startup validations
     try {
       await validateStartup();

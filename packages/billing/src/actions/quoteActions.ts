@@ -30,6 +30,7 @@ import { buildQuoteReviewLink, canBuildQuoteReviewLink } from '../lib/quoteRevie
 import { mint as mintQuoteAccessLink, revoke as revokeQuoteAccessLinks } from '../services/quoteAccessLinks';
 import { createQuoteItemSchema, createQuoteSchema, updateQuoteItemSchema, updateQuoteSchema } from '../schemas/quoteSchemas';
 import { buildQuoteConversionPreview, convertQuoteToDraftContract, convertQuoteToDraftContractAndInvoice, convertQuoteToDraftInvoice, convertQuoteToDraftSalesOrder, createPDFGenerationService } from '../services';
+import { loadQuoteExternalSource } from '../services/orderedQuoteImport/mappingRepository';
 import {
   BuiltinAuthorizationKernelProvider,
   BundleAuthorizationKernelProvider,
@@ -1027,6 +1028,8 @@ export const getQuote = withAuth(async (
   } catch {
     // Non-blocking
   }
+
+  quote.external_source = await loadQuoteExternalSource(knex, tenant, quote.quote_id);
 
   return quote;
 });

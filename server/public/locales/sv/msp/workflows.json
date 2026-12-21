@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Den valda interaktionstypen är inte tillgänglig. Välj en annan typ.",
     "common": {
       "emptyValue": "—"
     },

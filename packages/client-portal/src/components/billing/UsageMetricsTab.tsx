@@ -15,6 +15,7 @@ import type { ClientUsageMetricResult } from '@alga-psa/client-portal/actions';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import BucketUsageHistoryChart from './BucketUsageHistoryChart';
+import { unnamedPoolLabel } from './bucketUsageMeter';
 import {
   csvFilename,
   downloadCsv,
@@ -60,9 +61,17 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
   formatDate
 }) => {
   const { t } = useTranslation('client-portal');
+  const { t: billingT } = useTranslation('features/billing');
   // Keep action/permission errors out of screen, CSV and print row consumers.
   const usageMetrics = useMemo(() => Array.isArray(usageMetricsResult) ? usageMetricsResult : [], [usageMetricsResult]);
-  const bucketUsageHistory = useMemo(() => Array.isArray(bucketUsageHistoryResult) ? bucketUsageHistoryResult : [], [bucketUsageHistoryResult]);
+  // Named once here so the chart, the printed table and the CSV agree.
+  const bucketUsageHistory = useMemo(
+    () => (Array.isArray(bucketUsageHistoryResult) ? bucketUsageHistoryResult : []).map((pool) => ({
+      ...pool,
+      service_name: pool.service_name || unnamedPoolLabel(pool, billingT)
+    })),
+    [bucketUsageHistoryResult, billingT]
+  );
   // State for pagination
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;

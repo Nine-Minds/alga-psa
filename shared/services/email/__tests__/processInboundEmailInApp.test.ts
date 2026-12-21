@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stampSenderAuth } from '../../../lib/email/__tests__/senderAuthFixtures';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,7 +74,7 @@ const emailSendingLogsState: { row: unknown } = { row: undefined };
 function buildEmailData(
   overrides: Partial<EmailMessageDetails> = {}
 ): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'email-1',
     provider: 'google',
     providerId: 'provider-1',
@@ -86,7 +87,7 @@ function buildEmailData(
     attachments: [],
     headers: { 'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com' },
     ...overrides,
-  };
+  });
 }
 
 function makeQueryBuilder(firstResult: unknown) {
@@ -402,7 +403,7 @@ describe('processInboundEmailInApp', () => {
     const result = await processInboundEmailInApp({
       tenantId: 'tenant-1',
       providerId: 'provider-1',
-      emailData: {
+      emailData: stampSenderAuth({
         id: 'email-1',
         provider: 'google',
         providerId: 'provider-1',
@@ -414,7 +415,7 @@ describe('processInboundEmailInApp', () => {
         body: { text: 'Hello from client', html: undefined },
         attachments: [],
         headers: { 'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com' },
-      } as any,
+      } as any),
     });
 
     expect(result).toMatchObject({

@@ -37,6 +37,11 @@ export interface ClientAuditsRenderProps {
   clientId: string;
 }
 
+export interface ClientServiceSummaryRenderProps {
+  clientId: string;
+  clientName: string;
+}
+
 export interface LocationEquipmentRenderProps {
   locationId: string;
   locationName?: string | null;
@@ -210,6 +215,20 @@ export interface ClientCrossFeatureCallbacks {
    */
   hasClientAuditsAccess?: () => Promise<boolean>;
   /**
+   * Optional: the client service summary report, pre-filtered to this client.
+   * Owned by the reporting package via the composition layer. Absent in
+   * AlgaDesk and in the quick view.
+   */
+  renderClientServiceSummary?: (props: ClientServiceSummaryRenderProps) => ReactNode;
+  /**
+   * Access probe for the Service summary tab: internal user, reports:read,
+   * the tenant's tier, and this client being inside the viewer's client scope.
+   * Asking the server (rather than inferring it from the renderer being
+   * supplied) keeps a portfolio-restricted user from opening a tab onto a
+   * refusal for a client they may not read.
+   */
+  hasClientServiceSummaryAccess?: (clientId: string) => Promise<boolean>;
+  /**
    * Optional: client-level software inventory (aggregate across the client's assets).
    * Owned by the assets package, which the clients package must not depend on.
    * Absent in AlgaDesk, where the Software surface is not offered.
@@ -250,6 +269,11 @@ export interface ClientCrossFeatureCallbacks {
    * ordinary client renders with no feature slots.
    */
   renderClientCoManagedIntegration?: RenderClientCoManagedIntegration;
+  /**
+   * Optional: Enterprise marketplace attributed subscriptions & shared-pool
+   * allocations panel (`marketplace-subscriptions` flag, Pro/EE only). Absent in CE/AlgaDesk.
+   */
+  renderClientMarketplaceAllocations?: (props: { clientId: string }) => ReactNode;
 }
 
 const ClientCrossFeatureContext = createContext<ClientCrossFeatureCallbacks | null>(null);

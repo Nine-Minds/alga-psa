@@ -333,6 +333,8 @@
     "audits": "Audits",
     "submitServiceRequest": "Soumettre une demande de service",
     "editDetails": "Modifier les détails",
+    "serviceSummary": "Synthèse de service",
+    "marketplaceAllocations": "Abonnements et allocations",
     "individuals": "Individus",
     "groups": "Groupes"
   },
@@ -465,7 +467,8 @@
       "open": "tickets ouverts",
       "overdue": "en retard",
       "overdueTag": "en retard",
-      "unassigned": "Non attribué"
+      "unassigned": "Non attribué",
+      "summaryLink": "Synthèse de service"
     },
     "sla": {
       "atRisk": "SLA à risque",
@@ -1679,13 +1682,26 @@
       "title": "Interactions récentes",
       "statusesLoadFailed": "Impossible de charger les statuts d'interaction. Réessayez."
     },
+    "callJournal": {
+      "unknownNumber": "Numéro inconnu",
+      "inbound": "Appel entrant de {{number}}",
+      "outbound": "Appel sortant vers {{number}}",
+      "missed": "Appel manqué de {{number}}",
+      "voicemailTitle": "Message vocal de {{number}}",
+      "from": "De",
+      "to": "À",
+      "duration": "Durée"
+    },
     "callArtifacts": {
-      "sectionTitle": "Enregistrement et transcription de l'appel",
+      "sectionTitle": "Audio et transcriptions des appels",
       "viewTranscript": "Voir la transcription",
       "downloadRecording": "Télécharger l'enregistrement",
       "transcriptTitle": "Transcription de l'appel",
       "loading": "Chargement de la transcription…",
-      "loadFailed": "La transcription n'a pas pu être chargée."
+      "loadFailed": "La transcription n'a pas pu être chargée.",
+      "voicemail": "Message vocal",
+      "downloadVoicemail": "Télécharger le message vocal",
+      "withheld": "Cet appel comporte des enregistrements ou des transcriptions, mais il concernait un autre client que celui de cette interaction. Rétablissez le client d’origine pour les afficher."
     },
     "details": {
       "title": "Détails de l'interaction",
@@ -2176,6 +2192,7 @@
     "pinGrantsHelp": "Un utilisateur du portail sans restriction de segment voit aujourd'hui tous les profils de son client. Après la fusion, ce serait tous les profils du client de destination. En laissant cette option activée, les segments dont il dispose aujourd'hui sont enregistrés explicitement.",
     "pinGrantsCount": "{{count}} utilisateur(s) du portail concerné(s)",
     "groupRenames": "Groupes de visibilité renommés pour éviter un conflit",
+    "callRecords": "Journaux d’appels",
     "previewHeading": "Ce qui sera transféré",
     "profilesHeading": "Profils de facturation après la fusion",
     "confirmLabel": "Saisissez « {{name}} » pour confirmer",
@@ -2286,5 +2303,29 @@
       "finalization": "À la finalisation",
       "finalizationSummary": "À la finalisation (préavis de {{days}} j)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Abonnements et allocations de pools partagés",
+    "description": "Attributions de licences par client et abonnements directs. Les reliquats non alloués restent au niveau du pool et ne sont jamais imputés à un client.",
+    "loading": "Chargement des abonnements et allocations du client...",
+    "sharedPoolsHeading": "Allocations de pools partagés",
+    "subscriptionsHeading": "Abonnements attribués",
+    "noPoolAllocations": "Aucune allocation de pool partagé n'est attribuée à ce client.",
+    "noSubscriptions": "Aucun abonnement fournisseur direct n'est associé à ce client.",
+    "attributed": "Attribuée",
+    "ongoing": "En cours",
+    "columns": {
+      "product": "Produit",
+      "pool": "Pool partagé",
+      "quantity": "Quantité attribuée",
+      "window": "Fenêtre d'effet",
+      "source": "Source d'attribution",
+      "status": "Statut",
+      "subscription": "Abonnement",
+      "provider": "Fournisseur",
+      "term": "Durée"
+    },
+    "heldConflictsBadge": "{{count}} conflit(s) retenu(s) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} conflit(s) d'affectation impliquant ce client sont actuellement retenus en attente de résolution d'identité et exclus de l'attribution automatique."
   }
 }

@@ -9,6 +9,7 @@ import { surveyContracts } from './contracts/surveys';
 import { emailContracts } from './contracts/email';
 import { notificationContracts } from './contracts/notifications';
 import { integrationContracts } from './contracts/integrations';
+import { marketplaceContracts } from './contracts/marketplace';
 import { inventoryContracts } from './contracts/inventory';
 import { assetContracts } from './contracts/assets';
 import { opportunityContracts } from './contracts/opportunities';
@@ -46,6 +47,7 @@ export const emitterContracts: EmitterContracts = {
   ...emailContracts,
   ...notificationContracts,
   ...integrationContracts,
+  ...marketplaceContracts,
   ...assetContracts,
   ...inventoryContracts,
   ...projectBillingContracts,

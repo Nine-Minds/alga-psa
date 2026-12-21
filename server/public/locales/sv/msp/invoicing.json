@@ -417,6 +417,7 @@
       "CLIENT_NOT_FOUND": "Den valda kunden hittades inte. Ladda om sidan och försök igen.",
       "SERVICE_NOT_FOUND": "Tjänsten {{serviceId}} hittades inte. Ladda om sidan och försök igen.",
       "INVALID_QUANTITY": "Antalet måste vara större än noll.",
+      "priceRequired": "Artikeln har inget katalogpris. Ange ett pris innan du sparar.",
       "NO_TAX_RATE": "Ingen aktiv skattesats hittades för {{region}} den {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Tjänsten {{serviceId}} för den här rabatten hittades inte.",
       "INVALID_PAYMENT_TERM": "Det här betalningsvillkoret är inte tillgängligt. Uppdatera sidan och välj ett aktivt villkor.",

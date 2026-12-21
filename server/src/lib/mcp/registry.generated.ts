@@ -64955,6 +64955,692 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "post-_api_v1_quotes_importordered",
+    "method": "post",
+    "path": "/api/v1/quotes/import-ordered",
+    "displayName": "Import an ordered quote",
+    "summary": "Import an ordered quote",
+    "description": "Imports one quote the client already ordered in an outside quoting tool via importOrdered(): an accepted quote (nothing is emailed), then, as the options ask, a draft contract, a sales order or materials, and a won opportunity. Idempotent on source.system + source.external_quote_id: a repeat returns the first result with 200 and runs only steps that did not finish. Requires billing:create and billing:update, plus what the chosen options need.",
+    "tags": [
+      "Quotes & Contracts v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "object",
+          "properties": {
+            "system": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{1,49}$",
+              "description": "Key of the outside tool, e.g. \"salesbuildr\". With external_quote_id it identifies the import: the same pair is imported once."
+            },
+            "external_quote_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Quote id in the outside tool."
+            },
+            "external_number": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255,
+              "description": "Quote number people see in the outside tool; shown on the quote."
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000,
+              "format": "uri",
+              "description": "http(s) link back to the quote; shown on the quote."
+            }
+          },
+          "required": [
+            "system",
+            "external_quote_id"
+          ],
+          "additionalProperties": false
+        },
+        "client_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contact_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Must belong to the client."
+        },
+        "opportunity_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Must belong to the client. The quote is linked to it, which records evidence and locks its values. Needs opportunities:update."
+        },
+        "currency_code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "description": "ISO 4217 code of every amount in the body. May differ from the client currency."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "po_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "accepted_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the client accepted, with a UTC offset. Not in the future."
+        },
+        "accepted_by": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 320,
+              "format": "email"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Who accepted at the client. At least one of name and email."
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "service_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "Catalog item. Send this or product, not both."
+              },
+              "product": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255,
+                    "description": "Matched against product SKUs, then service SKUs."
+                  },
+                  "mpn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255,
+                    "description": "Matched against product SKUs after sku; becomes the SKU of a created product without one."
+                  },
+                  "cost": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Integer in minor units (e.g. cents) of the quote currency. Used when the line has no cost. Never stored on the catalog."
+                  },
+                  "vendor": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255,
+                    "description": "Stored as text on a created product."
+                  },
+                  "manufacturer": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255,
+                    "description": "Stored as text on a created product."
+                  },
+                  "serialized": {
+                    "type": "boolean",
+                    "description": "A created product is tracked by serial number. Needs inventory:create. Defaults to false."
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "description": "A product to find in the catalog, or to create when options.create_missing_products is true."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "unit_price": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Integer in minor units (e.g. cents) of the quote currency. Before discount. Kept on the quote line only; catalog prices are never changed."
+              },
+              "cost": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Integer in minor units (e.g. cents) of the quote currency. Cost per unit, kept on the quote line only."
+              },
+              "discount": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "percentage"
+                        ]
+                      },
+                      "percentage": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 100
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "percentage"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "fixed"
+                        ]
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Integer in minor units (e.g. cents) of the quote currency. Off the whole line."
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "is_recurring": {
+                "type": "boolean",
+                "description": "Defaults to false."
+              },
+              "billing_frequency": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "weekly",
+                  "bi-weekly",
+                  "monthly",
+                  "quarterly",
+                  "semi-annually",
+                  "annually",
+                  null
+                ],
+                "description": "Required on a recurring line, and only there."
+              }
+            },
+            "required": [
+              "description",
+              "quantity",
+              "unit_price"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 500
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "one_time_products": {
+              "type": "string",
+              "enum": [
+                "sales_order",
+                "ticket_materials",
+                "project_materials",
+                "none"
+              ],
+              "description": "What to do with one-time product lines. Defaults to none."
+            },
+            "ticket_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Required with ticket_materials. Needs ticket:update and access to the ticket."
+            },
+            "project_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Required with project_materials. Needs project:update and access to the project."
+            },
+            "recurring_lines": {
+              "type": "string",
+              "enum": [
+                "draft_contract",
+                "none"
+              ],
+              "description": "What to do with recurring lines. Defaults to none."
+            },
+            "create_missing_products": {
+              "type": "boolean",
+              "description": "Create a product that matches nothing in the catalog. Needs service:create. It gets no catalog price; products_created lists what still needs one. Defaults to false, which fails the import naming the line."
+            },
+            "product_service_type_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Service type of created products. Required when create_missing_products is true."
+            },
+            "win_opportunity": {
+              "type": "boolean",
+              "description": "Mark the linked opportunity won. A close gate can refuse; the import still succeeds and says why. Defaults to false."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "source",
+        "client_id",
+        "currency_code",
+        "title",
+        "accepted_at",
+        "accepted_by",
+        "lines"
+      ],
+      "additionalProperties": false,
+      "description": "Unknown keys are rejected with 400."
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "imported",
+                "already_imported"
+              ]
+            },
+            "complete": {
+              "type": "boolean",
+              "description": "False when a step failed unexpectedly. Send the same quote again to run what is missing."
+            },
+            "content_differs": {
+              "type": "boolean",
+              "description": "The quote was imported before with other content. Nothing was changed; the first result is returned."
+            },
+            "options_differ": {
+              "type": "boolean",
+              "description": "The quote was imported before with other options. The first options count."
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "system": {
+                  "type": "string"
+                },
+                "external_quote_id": {
+                  "type": "string"
+                },
+                "external_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "system",
+                "external_quote_id",
+                "external_number",
+                "url"
+              ]
+            },
+            "quote": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {},
+              "description": "quote_id, quote_number, status, currency_code, subtotal, discount_total, tax, total_amount. Null when the API key may not read the quote; the other detail is then left out too."
+            },
+            "products_created": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line": {
+                    "type": "integer",
+                    "description": "Index into lines."
+                  },
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "needs": {
+                    "type": "string",
+                    "enum": [
+                      "catalog_price"
+                    ]
+                  },
+                  "quoted_unit_price": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "For reference only; not stored on the catalog."
+                  },
+                  "currency_code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line",
+                  "service_id",
+                  "name",
+                  "sku",
+                  "needs",
+                  "quoted_unit_price",
+                  "currency_code"
+                ]
+              }
+            },
+            "contract": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "contract_id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "contract_id"
+              ]
+            },
+            "sales_order": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "so_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "so_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "so_id",
+                "so_number"
+              ]
+            },
+            "materials": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "material_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quote_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer"
+                  },
+                  "rate": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "parent_type": {
+                    "type": "string",
+                    "enum": [
+                      "ticket",
+                      "project"
+                    ]
+                  },
+                  "parent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "material_id",
+                  "quote_item_id",
+                  "service_id",
+                  "quantity",
+                  "rate",
+                  "parent_type",
+                  "parent_id"
+                ]
+              }
+            },
+            "opportunity": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "opportunity_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "opportunity_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "opportunity_id",
+                "opportunity_number",
+                "status"
+              ]
+            },
+            "steps": {
+              "type": "object",
+              "properties": {
+                "contract": {
+                  "$ref": "#/components/schemas/ImportOrderedQuoteStepV1"
+                },
+                "products": {
+                  "$ref": "#/components/schemas/ImportOrderedQuoteStepV1"
+                },
+                "opportunity": {
+                  "$ref": "#/components/schemas/ImportOrderedQuoteStepV1"
+                }
+              },
+              "required": [
+                "contract",
+                "products",
+                "opportunity"
+              ]
+            },
+            "not_converted": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line": {
+                    "type": "integer",
+                    "description": "Index into lines."
+                  },
+                  "quote_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "e.g. one_time_service, not_requested, insufficient_stock, needs_serial_number."
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line",
+                  "quote_item_id",
+                  "description",
+                  "code",
+                  "reason"
+                ]
+              },
+              "description": "Lines that are still only on the accepted quote; convert them in AlgaPSA."
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "outcome",
+            "complete",
+            "content_differs",
+            "options_differ",
+            "quote"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_quotes_id",
     "method": "get",
     "path": "/api/v1/quotes/{id}",
@@ -65406,7 +66092,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}/convert",
     "displayName": "Convert quote",
     "summary": "Convert quote",
-    "description": "Converts quote to downstream entities via convert().",
+    "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -65426,8 +66112,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see quote/contract controller schemas for exact required fields."
+      "properties": {
+        "conversion_type": {
+          "type": "string",
+          "enum": [
+            "contract",
+            "invoice",
+            "both",
+            "sales_order"
+          ],
+          "description": "contract: recurring lines to a draft contract. invoice: one-time lines to a draft invoice. both: the two together. sales_order: one-time product lines to a draft sales order (needs billing:create and billing:update); those lines are then left out of an invoice conversion."
+        }
+      },
+      "required": [
+        "conversion_type"
+      ]
     },
     "responseBodySchema": {
       "type": "object",

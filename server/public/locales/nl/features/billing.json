@@ -28,7 +28,20 @@
     "restore": "Berekende datum herstellen",
     "term": "Betalingsvoorwaarden",
     "partialMatch": "De betalingstermijn wordt geëxporteerd als beide regels dezelfde vervaldatum opleveren. Anders wordt alleen de vervaldatum geëxporteerd.",
-    "incompatible": "De gekoppelde regel wijkt af of is onbekend. Alleen de vervaldatum wordt geëxporteerd. Controleer of de regels overeenkomen en sla de koppeling opnieuw op."
+    "incompatible": "De gekoppelde regel wijkt af of is onbekend. Alleen de vervaldatum wordt geëxporteerd. Controleer of de regels overeenkomen en sla de koppeling opnieuw op.",
+    "moveUp": "Omhoog",
+    "moveDown": "Omlaag",
+    "reorderInvalid": "Kies een geldige lijst met aangepaste betalingstermijnen om te herschikken.",
+    "legacyTitle": "Niet-herkende oudere betalingstermijnen",
+    "legacyHelp": "Deze waarden vallen momenteel terug op uw standaard betalingstermijnen. Koppel ze aan een actieve termijn of wis ze om de standaard te erven. Uitgegeven facturen worden niet gewijzigd.",
+    "legacyCounts": "{{clients}} klanten, {{profiles}} factureringsprofielen",
+    "legacyTargetLabel": "Koppelen aan",
+    "legacyTargetPlaceholder": "Kies betalingstermijn...",
+    "legacyClearOption": "Wissen (standaard erven)",
+    "legacyMapButton": "Koppelen",
+    "legacyMapSuccess": "Oudere betalingstermijn gekoppeld voor toekomstige facturen.",
+    "legacyMapFailed": "Kan de oudere betalingstermijn niet koppelen.",
+    "legacyMapInvalid": "Kies een geldige betalingstermijn om deze oudere waarde te koppelen."
   },
   "title": "Facturatie",
   "overview": "Overzicht",
@@ -111,7 +124,19 @@
     "arrearsTiming": "Achteraf",
     "paymentSummaryServicePeriods": "Betaling vereffent het factuursaldo voor deze terugkerende serviceperioden. Open hieronder de factuurdetails voor de volledige uitsplitsing per regel.",
     "creditNote": "Creditnota",
-    "prepayment": "Vooruitbetaling"
+    "prepayment": "Vooruitbetaling",
+    "licenceBreakdown": {
+      "title": "Licentiespecificatie",
+      "billingPeriod": "Factureringsperiode",
+      "product": "Product",
+      "serviceDates": "Servicedatums",
+      "quantity": "Aantal",
+      "unitPrice": "Stukprijs",
+      "total": "Totaal",
+      "adjustment": "Aanpassing",
+      "prorated": "Naar rato",
+      "proratedDays": "Naar rato · {{coveredDays}}/{{periodDays}} dagen"
+    }
   },
   "frequency": {
     "monthly": "Maandelijks",
@@ -150,6 +175,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alle diensten",
+    "pool": "Urenbundel",
     "title": "Service-uren",
     "remaining": "Resterende uren",
     "used": "Gebruikte uren",

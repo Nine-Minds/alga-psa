@@ -36,7 +36,10 @@ export type CsvTranslate = (
 /** One bucket-hours service as the usage tab receives it. */
 export interface BucketUsageHistoryService {
   service_id: string;
+  /** Empty for a pool with no name and no member service; the tab names it. */
   service_name: string;
+  contract_line_name?: string;
+  covers_all_services?: boolean;
   history: Array<{
     period_start: string;
     period_end: string;

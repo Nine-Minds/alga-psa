@@ -40,6 +40,9 @@
     "addContact": "⟦+ Ȧḓḓ Ƈȯƞŧȧƈŧ⟧",
     "actions": "⟦Ȧƈŧīȯƞş⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ ƈȯƞŧȧƈŧş, ƞȯŧḗş, ȧƞḓ īƞŧḗřȧƈŧīȯƞş⟧",
+    "clientFilter": {
+      "placeholder": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧"
+    },
     "resetFilters": "⟦Řḗşḗŧ⟧",
     "loadFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ŀȯȧḓ ƈȯƞŧȧƈŧş.⟧",
     "unknownClient": "⟦Ŭƞķƞȯẇƞ Ƈŀīḗƞŧ⟧",

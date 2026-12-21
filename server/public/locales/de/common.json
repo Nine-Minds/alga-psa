@@ -1955,13 +1955,16 @@
   },
   "callLink": {
     "teamsCall": "In Microsoft Teams anrufen",
+    "zoomPhoneCall": "Über Zoom Phone anrufen",
     "threecxCall": "Über 3CX anrufen",
     "threecxDialing": "Wählvorgang von Ihrer 3CX-Nebenstelle",
     "threecxFailed": "Die PBX konnte den Anruf nicht aufbauen",
     "yeastarCall": "Über Yeastar anrufen",
     "yeastarDialing": "Wählvorgang von Ihrer Yeastar-Nebenstelle",
     "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen",
-    "callMenu": "Diese Nummer anrufen"
+    "callMenu": "Diese Nummer anrufen",
+    "notFiled": "Dieser Anruf wird dem Ticket nicht hinzugefügt",
+    "notFiledOtherClient": "Die Nummer gehört zu einem anderen Kunden."
   },
   "unsavedChangesGuard": {
     "title": "Nicht gespeicherte Änderungen verwerfen?",
@@ -2030,7 +2033,17 @@
       "visibilityLabel": "Wer sie sehen kann",
       "privateHint": "Nur Sie können diese Ansicht sehen.",
       "sharedHint": "Alle, die diese Liste öffnen können, können sie sehen und anwenden.",
-      "sharedDisabledHint": "Sie haben keine Berechtigung, Ansichten zu teilen."
+      "sharedDisabledHint": "Sie haben keine Berechtigung, Ansichten zu teilen.",
+      "keepsTitle": "Diese Ansicht speichert",
+      "keeps": {
+        "filters": "Filter",
+        "sort": "Sortierreihenfolge",
+        "pageSize": "Seitengröße",
+        "columnWidths": "Spaltenbreiten",
+        "columns": "Angezeigte Spalten und ihre Reihenfolge",
+        "density": "Zeilendichte"
+      },
+      "searchNotSaved": "Ihre Suche „{{search}}“ wird nicht gespeichert. Ansichten speichern nie den Suchtext; verwenden Sie einen Filter, um diese Eingrenzung beizubehalten."
     },
     "deleteDialog": {
       "title": "Ansicht löschen",
@@ -2060,7 +2073,8 @@
       "deleteFailed": "Die Ansicht konnte nicht gelöscht werden.",
       "defaultFailed": "Ihre Standardansicht konnte nicht geändert werden.",
       "copyFailed": "Der Link konnte nicht kopiert werden."
-    }
+    },
+    "searchNotSavedNote": "Ansichten speichern Ihren Suchtext nicht."
   },
   "unitOfMeasure": {
     "labels": {

@@ -169,8 +169,8 @@ export const saveContractLineEdit = withAuth(async (
         return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
       }
 
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       const lineRow = await db.table('contract_lines')
         .where({ contract_line_id: contractLineId }).forUpdate().first();
       if (!lineRow) throw new Error(`Contract Line with ID ${contractLineId} not found.`);
@@ -344,7 +344,7 @@ export const saveContractLineEdit = withAuth(async (
       let updatedLine: IContractLine = lineRow as IContractLine;
       let updatedFields: string[] = [];
       if (Object.keys(linePatch).length > 0) {
-        const res = await updateContractLineInTransaction(trx, tenant, contractLineId, linePatch);
+        const res = await updateContractLineInTransaction(trx, tenant, contractLineId, linePatch, 'live');
         updatedLine = res.line;
         updatedFields = res.updatedFields;
       }
@@ -375,7 +375,7 @@ export const saveContractLineEdit = withAuth(async (
         await applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, contractLineId, {
           additions,
           removals: removedIds,
-        });
+        }, 'live');
       }
 
       // 5. Bucket overlays (after memberships so an added service has its configuration).

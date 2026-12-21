@@ -28,7 +28,20 @@
     "restore": "Berechnetes Datum wiederherstellen",
     "term": "Zahlungsbedingungen",
     "partialMatch": "Die Zahlungsbedingung wird exportiert, wenn beide Regeln dasselbe Fälligkeitsdatum ergeben. Andernfalls wird nur das Fälligkeitsdatum exportiert.",
-    "incompatible": "Die zugeordnete Regel ist abweichend oder unbekannt. Nur das Fälligkeitsdatum wird exportiert. Prüfen Sie, ob die Regeln übereinstimmen, und speichern Sie die Zuordnung erneut."
+    "incompatible": "Die zugeordnete Regel ist abweichend oder unbekannt. Nur das Fälligkeitsdatum wird exportiert. Prüfen Sie, ob die Regeln übereinstimmen, und speichern Sie die Zuordnung erneut.",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "reorderInvalid": "Wählen Sie eine gültige Liste benutzerdefinierter Zahlungsbedingungen zum Sortieren.",
+    "legacyTitle": "Nicht erkannte ältere Zahlungsbedingungen",
+    "legacyHelp": "Diese Werte fallen derzeit auf Ihre Standard-Zahlungsbedingungen zurück. Ordnen Sie sie einer aktiven Bedingung zu oder löschen Sie sie, um den Standard zu übernehmen. Ausgestellte Rechnungen werden nicht geändert.",
+    "legacyCounts": "{{clients}} Kunden, {{profiles}} Abrechnungsprofile",
+    "legacyTargetLabel": "Zuordnen zu",
+    "legacyTargetPlaceholder": "Zahlungsbedingung wählen...",
+    "legacyClearOption": "Leeren (Standard übernehmen)",
+    "legacyMapButton": "Zuordnen",
+    "legacyMapSuccess": "Ältere Zahlungsbedingung für zukünftige Rechnungen zugeordnet.",
+    "legacyMapFailed": "Die ältere Zahlungsbedingung konnte nicht zugeordnet werden.",
+    "legacyMapInvalid": "Wählen Sie eine gültige Zahlungsbedingung für diesen älteren Wert."
   },
   "title": "Abrechnung",
   "overview": "Übersicht",
@@ -111,7 +124,19 @@
     "arrearsTiming": "Nachträglich",
     "paymentSummaryServicePeriods": "Die Zahlung begleicht den Rechnungssaldo für diese wiederkehrenden Leistungszeiträume. Öffnen Sie unten die Rechnungsdetails für die vollständige zeilenweise Aufschlüsselung.",
     "creditNote": "Gutschrift",
-    "prepayment": "Vorauszahlung"
+    "prepayment": "Vorauszahlung",
+    "licenceBreakdown": {
+      "title": "Lizenzaufschlüsselung",
+      "billingPeriod": "Abrechnungszeitraum",
+      "product": "Produkt",
+      "serviceDates": "Leistungszeitraum",
+      "quantity": "Menge",
+      "unitPrice": "Einzelpreis",
+      "total": "Gesamt",
+      "adjustment": "Anpassung",
+      "prorated": "Anteilig",
+      "proratedDays": "Anteilig · {{coveredDays}}/{{periodDays}} Tage"
+    }
   },
   "frequency": {
     "monthly": "Monatlich",
@@ -150,6 +175,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alle Leistungen",
+    "pool": "Stundenpool",
     "title": "Service-Stunden",
     "remaining": "Verbleibende Stunden",
     "used": "Genutzte Stunden",

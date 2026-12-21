@@ -51,6 +51,13 @@ const t = (key: string, options?: Record<string, unknown>) => {
   );
 };
 
+const translate = (key: string, options?: Record<string, unknown>) => ({
+  'scheduledReports.labels.unassigned': 'Nicht zugewiesen',
+  'scheduledReports.labels.unknownUser': 'Unbekannter Benutzer',
+  'scheduledReports.workTypes.project_task': 'Projektaufgabe',
+  'reportsPage.statusValues.skipped': 'Übersprungen',
+} as Record<string, string>)[key] ?? t(key, options);
+
 const window30 = { rangeDays: 30, range: null } as const;
 
 describe('report CSV builders', () => {
@@ -70,6 +77,12 @@ describe('report CSV builders', () => {
     expect(csv).toContain('Open by status');
     expect(csv).toContain('In Progress,3');
     expect(csv).toContain('Ada Lovelace,4');
+    const localized = toCsv(buildWorkloadCsv({ ...report, byAssignee: [
+      { label: 'Unassigned', labelKey: 'scheduledReports.labels.unassigned', count: 1 },
+      { label: 'Unassigned', count: 2 },
+    ] }, translate));
+    expect(localized).toContain('Nicht zugewiesen,1');
+    expect(localized).toContain('Unassigned,2');
     expect(buildWorkloadCsv(report, t).filename).toBe('ticket-workload-last-30d');
   });
 
@@ -113,6 +126,12 @@ describe('report CSV builders', () => {
     expect(csv).toContain('Billable %,80');
     expect(csv).toContain('Grace Hopper,40,32,21');
     expect(csv).toContain('Managed IT,32');
+    const localized = toCsv(buildTimeCsv({ ...report,
+      byUser: [{ ...report.byUser[0], name: 'Unknown user', nameKey: 'scheduledReports.labels.unknownUser' }],
+      byWorkType: [{ label: 'project_task', labelKey: 'scheduledReports.workTypes.project_task', count: 4 }],
+    }, translate));
+    expect(localized).toContain('Projektaufgabe,4');
+    expect(localized).toContain('Unbekannter Benutzer');
   });
 
   it('team performance: the per-assignee table, with a blank where there is no average', () => {
@@ -162,7 +181,7 @@ describe('report CSV builders', () => {
           billableHours: 10,
           entries: 6,
           capacityHours: null,
-          capacitySource: 'none',
+          capacitySource: null,
           utilizationPercent: null,
         },
       ],
@@ -207,6 +226,8 @@ describe('report CSV builders', () => {
     };
 
     const csv = toCsv(buildEmailCsv(report, t));
+    expect(toCsv(buildEmailCsv({ ...report, byStatus: [{ label: 'skipped', count: 3 }] }, translate)))
+      .toContain('Übersprungen,3');
 
     expect(csv).toContain('Avg. ticket creation time,n/a');
     expect(csv).toContain('support@acme.test,Microsoft 365,connected,100,70,1,2026-02-01T10:00:00.000Z');
@@ -237,6 +258,7 @@ describe('report CSV builders', () => {
           openTasks: 2,
           closedTasks: 8,
           tasksOverEstimate: 1,
+          phases: [],
         },
       ],
       topOverruns: [

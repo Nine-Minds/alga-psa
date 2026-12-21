@@ -1668,6 +1668,7 @@
       "selectedMany": "{{count}} unités sélectionnées",
       "selectedOne": "{{count}} unité sélectionnée",
       "shortStockNote": "Un stock insuffisant génère un avertissement mais ne bloque jamais — cohérent avec la facturation automatique des matériels.",
+      "nonStockNote": "Cet article ne suit pas les stocks ; aucun stock n'est consommé.",
       "softAllocatedOther": "Alloué de façon souple à une autre commande",
       "sourceLocation": "Emplacement source",
       "title": "Livrer — {{name}}"

@@ -288,6 +288,7 @@ export class ContractLineServiceConfigurationService {
     
     // Use transaction to ensure all operations succeed or fail together
     return await this.knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, this.tenant);
       // Create models with transaction
       const planServiceConfigModel = new ContractLineServiceConfiguration(trx, this.tenant);
       const fixedConfigModel = new ContractLineServiceFixedConfig(trx, this.tenant);
@@ -931,11 +932,11 @@ export class ContractLineServiceConfigurationService {
   /**
    * Get configuration for a specific service within a plan
    */
-  async getConfigurationForService(contractLineId: string, serviceId: string): Promise<IContractLineServiceConfiguration | null> {
+  async getConfigurationForService(contractLineId: string, serviceId: string, mode: 'auto' | 'live' = 'auto'): Promise<IContractLineServiceConfiguration | null> {
     await this.initKnex();
 
     // LEVERAGE: pattern template-vs-live-branch — template lines live in separate tables keyed by template_line_id
-    if (await this.findTemplateLine(this.knex, contractLineId)) {
+    if (mode === 'auto' && await this.findTemplateLine(this.knex, contractLineId)) {
       const row = await this.templateTable(this.knex, 'contract_template_line_service_configuration')
         .where({ template_line_id: contractLineId, service_id: serviceId })
         .orderByRaw(`CASE WHEN configuration_type = 'Bucket' THEN 1 ELSE 0 END`)

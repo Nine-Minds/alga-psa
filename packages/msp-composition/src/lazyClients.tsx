@@ -65,6 +65,10 @@ export const LazyMspAssetAudits = dynamic(
   () => import('./assets/MspAssetAudits').then((m) => m.MspAssetAudits),
   { loading: InlineFallback }
 );
+export const LazyClientServiceSummaryTab = dynamic(
+  () => import('./reports/ClientServiceSummaryReport').then((m) => m.ClientServiceSummaryTab),
+  { loading: InlineFallback }
+);
 export const LazyHolderEquipmentSection = dynamic(
   () => import('@alga-psa/assets/components/equipment/HolderEquipmentSection').then((m) => m.HolderEquipmentSection),
   { loading: InlineFallback }

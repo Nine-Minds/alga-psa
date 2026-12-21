@@ -106,7 +106,7 @@ describe('document SQL adapter', () => {
   });
 
   it('a subject with an empty portfolio reads no client-owned document', () => {
-    expect(sqlFor('client_portfolio', { portfolioClientIds: [] }).sql).toMatch(/where 1 = 0$/);
+    expect(sqlFor('client_portfolio', { portfolioClientIds: [] }).sql).toMatch(/where 1 = 0 and not exists /);
   });
 
   it('own is a user association, or (with none) the contact match, or the creator', () => {

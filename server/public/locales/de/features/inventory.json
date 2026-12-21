@@ -1668,6 +1668,7 @@
       "selectedMany": "{{count}} Einheiten ausgewählt",
       "selectedOne": "{{count}} Einheit ausgewählt",
       "shortStockNote": "Bestandsmangel wird gewarnt, aber nie blockiert — konsistent mit der automatischen Materialabrechnung.",
+      "nonStockNote": "Dieser Artikel führt keine Bestandsverfolgung; es wird kein Bestand verbraucht.",
       "softAllocatedOther": "Einem anderen Auftrag weich zugeordnet",
       "sourceLocation": "Quellstandort",
       "title": "Ausliefern — {{name}}"

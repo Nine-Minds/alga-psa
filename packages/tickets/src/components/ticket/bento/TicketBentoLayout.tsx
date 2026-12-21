@@ -2,6 +2,7 @@
 
 import { assignableAgentsOf } from '../../../lib/assignableAgents';
 import type { ComposerAudience } from '../CommentAudienceControl';
+import type { FocusCommentRequest } from '../useFocusComment';
 import React, { Suspense, useRef } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { User, Clock, Users, Pencil, ClipboardList } from 'lucide-react';
@@ -29,6 +30,7 @@ import type {
   IUser,
   IUserWithRoles,
   ITeam,
+  TicketCommentTimeEntryInput,
 } from '@alga-psa/types';
 import type { CommentUserAuthor, CommentContactAuthor } from '../../../lib/commentAuthorResolution';
 import type { PartyDisplayTags } from '../../../lib/partyDisplayTags';
@@ -162,9 +164,19 @@ export interface TicketBentoLayoutProps {
     schedule?: { publishAt: string; timeZone: string } | null,
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
+    timeEntry?: TicketCommentTimeEntryInput,
   ) => Promise<boolean>;
   /** Every status of the ticket's board (open and closed), minus the current one. Backs the composer's "status after posting" picker. */
   statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
+  /** The viewer may log time with a comment. */
+  canLogTimeWithComment?: boolean;
+  /** Minutes this ticket has been on screen, suggested when the author logs time. */
+  getSuggestedMinutes?: () => number;
+  /** Opens a time entry logged with one of the viewer's own comments. */
+  onOpenTimeEntry?: (entryId: string) => void;
+  /** Brings a comment into view; set by the time list's "From comment" link. */
+  focusComment?: FocusCommentRequest | null;
+  onOpenSourceComment?: (commentId: string) => void;
   // Comment affordances on timeline nodes (reactions, edit, delete).
   currentUser?: { id: string; name: string; email?: string } | null;
   isEditing: boolean;
@@ -513,6 +525,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             refreshKey={props.timeEntriesRefreshKey}
             onEditEntry={props.onEditTimeEntry}
             onDeleteEntry={props.onDeleteTimeEntry}
+            onOpenSourceComment={props.onOpenSourceComment}
             initialSummary={props.bentoStreams?.timeEntries}
           />
         </Suspense>
@@ -1251,6 +1264,10 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             onNewCommentContentChange={props.onNewCommentContentChange}
             onAddNewComment={props.onAddNewComment}
             statusAfterPostingOptions={props.statusAfterPostingOptions}
+            canLogTimeWithComment={props.canLogTimeWithComment}
+            getSuggestedMinutes={props.getSuggestedMinutes}
+            onOpenTimeEntry={props.onOpenTimeEntry}
+            focusComment={props.focusComment}
             onAddReplyComment={props.onAddReplyComment}
             currentUser={props.currentUser}
             isEditing={props.isEditing}

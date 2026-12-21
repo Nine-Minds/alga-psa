@@ -47,7 +47,7 @@
       "§2",
       "§6 S2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F006",
@@ -57,7 +57,7 @@
       "§2",
       "§6 S2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F007",
@@ -67,7 +67,7 @@
       "§2",
       "§6 S2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",
@@ -77,7 +77,7 @@
       "§2",
       "§6 S2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F009",
@@ -87,7 +87,7 @@
       "§2",
       "§6 S2"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F010",
@@ -127,7 +127,7 @@
       "§3",
       "§6 S3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F014",
@@ -137,7 +137,7 @@
       "§3",
       "§6 S3"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F015",
@@ -147,7 +147,7 @@
       "§4",
       "§6 S4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F016",
@@ -157,7 +157,7 @@
       "§4",
       "§6 S4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F017",
@@ -167,7 +167,7 @@
       "§4",
       "§6 S4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F018",
@@ -177,7 +177,7 @@
       "§4",
       "§6 S4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F019",
@@ -187,7 +187,7 @@
       "§4",
       "§6 S4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F020",
@@ -197,7 +197,7 @@
       "§4",
       "§6 S5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F021",
@@ -207,7 +207,7 @@
       "§4",
       "§6 S5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F022",
@@ -217,7 +217,7 @@
       "§4",
       "§6 S5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F023",
@@ -227,7 +227,7 @@
       "§4",
       "§6 S5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F024",
@@ -237,7 +237,7 @@
       "§4",
       "§6 S5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F025",
@@ -247,7 +247,7 @@
       "§4",
       "§6 S5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F026",
@@ -257,7 +257,7 @@
       "§5",
       "§6 S6"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F027",
@@ -267,7 +267,7 @@
       "§5",
       "§6 S6"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F028",
@@ -277,7 +277,7 @@
       "§5",
       "§6 S6"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F029",
@@ -287,7 +287,7 @@
       "§5",
       "§6 S7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F030",
@@ -297,7 +297,7 @@
       "§5",
       "§6 S7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F031",
@@ -307,7 +307,7 @@
       "§5",
       "§6 S7"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F032",
@@ -317,7 +317,7 @@
       "§5",
       "§6 S8"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F033",
@@ -327,7 +327,7 @@
       "§5",
       "§6 S8"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F034",
@@ -337,7 +337,7 @@
       "§5",
       "§6 S8"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F035",
@@ -347,7 +347,7 @@
       "§5",
       "§6 S8"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F036",
@@ -357,7 +357,7 @@
       "§5",
       "§6 S8"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F037",
@@ -367,7 +367,7 @@
       "§7",
       "§6 S9"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F038",
@@ -377,6 +377,6 @@
       "§7",
       "§6 S9"
     ],
-    "implemented": false
+    "implemented": true
   }
 ]

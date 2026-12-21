@@ -808,7 +808,10 @@
     "invoiceText": {
       "subtitleLabel": "Fakturarubrik (undertitel)"
     },
-    "frequencyMismatch": "Angiven som {{frequency}} – faktureras varje {{cycle}} period"
+    "frequencyMismatch": "Angiven som {{frequency}} – faktureras varje {{cycle}} period",
+    "marketplaceBinding": {
+      "openPanel": "Marknadsplatskoppling, prisregler och konsekvensförhandsgranskning"
+    }
   },
   "contractLineEdit": {
     "actions": {
@@ -3310,5 +3313,54 @@
     "clientPeriodWithRate": "Fakturera paketet på {{rate}} varje {{cycle}} (kundens schema)",
     "clientPeriod": "Fakturera varje {{cycle}} period (kundens schema)",
     "bundleRateScope": "Paketpriser inkluderar inte tjänster med styckpris. Dessa tjänster debiteras separat enligt det valda schemat."
+  },
+  "marketplaceBinding": {
+    "title": "Marknadsplatsens kvantitetskoppling och prisregler",
+    "subtitle": "Strikt begränsat till denna kundavtalstilldelning ({{currency}}). Kvantitetsauktoritet och prispolicy konfigureras oberoende av varandra.",
+    "loading": "Läser in marknadsplatskoppling och priskontroller...",
+    "errors": {
+      "subjectRequired": "Välj en kopplad pool- eller prenumerationsmappning för anskaffad/tilldelad kvantitetsauktoritet.",
+      "policyRequired": "Välj en återanvändbar prispolicy för åsidosättning på avtalsposten.",
+      "fixedPriceRequired": "Ange ett icke-negativt fast enhetspris.",
+      "applyBlocked": "Publicering av avtalspris blockerades av en granskningskonflikt."
+    },
+    "toast": {
+      "bindingSaved": "Kvantitetsauktoritetskoppling sparad för denna kundavtalspost.",
+      "pricingSaved": "Prisregel för avtalspost uppdaterad.",
+      "alreadyApplied": "Avtalsprisändringen hade redan tillämpats (idempotent utan åtgärd).",
+      "applied": "Avtalsprisändring schemalagd för den berättigade tjänsteperioden."
+    },
+    "quantitySection": {
+      "title": "1. Koppling av kvantitetsauktoritet",
+      "unbound": "Inte kopplad",
+      "authority": "Kvantitetsauktoritet",
+      "subject": "Kopplad pool / prenumeration",
+      "offer": "Kostnadsbas för leverantörserbjudande",
+      "measure": "Mått",
+      "unit": "Måttenhet",
+      "staleHours": "Tröskel för inaktuella data (timmar)",
+      "effectiveStart": "Giltig från",
+      "effectiveEnd": "Giltig till (valfritt)",
+      "save": "Spara koppling"
+    },
+    "pricingSection": {
+      "title": "2. Prispolicystyrning (oberoende av kvantitet)",
+      "mode": "Priskälla",
+      "policy": "Prispolicy",
+      "timing": "Åsidosättning av omprissättningstid",
+      "offer": "Kostnadsbas för leverantörserbjudande",
+      "costAuthority": "Åsidosättning av kostnadsauktoritet",
+      "fixedRate": "Avtalat fast enhetspris",
+      "currency": "Avtalsvaluta",
+      "save": "Spara prisregel"
+    },
+    "previewSection": {
+      "periodStart": "Start för första berättigade period",
+      "periodEnd": "Periodslut",
+      "runPreview": "Förhandsgranska konsekvens för första berättigade period",
+      "quantityHeading": "Kvantitetsavstämning",
+      "pricingHeading": "Påverkan på enhetspris",
+      "apply": "Aktivera och tillämpa på berättigad period"
+    }
   }
 }

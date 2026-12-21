@@ -688,7 +688,7 @@ export default function Header({
     : '';
 
   return (
-    <header className="flex items-center justify-between border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm">
+    <header className="flex flex-wrap items-center justify-between gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm md:flex-nowrap">
       <div className="flex min-w-0 items-center gap-3">
         <nav aria-label={t('header.breadcrumb.label', { defaultValue: 'Breadcrumb' })} className="min-w-0">
           <ol className="flex min-w-0 items-center space-x-2">
@@ -730,7 +730,7 @@ export default function Header({
         </nav>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex max-w-full flex-wrap items-center gap-2 md:flex-nowrap md:gap-3">
         <PaymentFailedBanner />
         <TrialBanner />
         <TenantBadge tenant={userData?.tenant} ariaLabel={tenantBadgeAriaLabel} />

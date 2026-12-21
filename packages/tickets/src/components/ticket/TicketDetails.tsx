@@ -25,7 +25,8 @@ import {
     IUserWithRoles,
     ITeam,
     ITicketResource,
-    ITicketCategory
+    ITicketCategory,
+    TicketCommentTimeEntryInput
 } from "@alga-psa/types";
 import { ITag } from "@alga-psa/types";
 import { TagManager } from "@alga-psa/tags/components";
@@ -55,7 +56,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useDrawer } from "@alga-psa/ui";
 import { useCatalogShortcut } from "@alga-psa/ui/keyboard-shortcuts";
-import { useSchedulingCallbacks } from '@alga-psa/ui/context';
+import { useSchedulingCallbacks, useStopwatch } from '@alga-psa/ui/context';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { EMPTY_PARTY_DISPLAY_TAGS, type PartyDisplayTags } from '../../lib/partyDisplayTags';
 import { usePartyDisplayTags } from './usePartyDisplayTags';
@@ -125,7 +126,9 @@ import {
 import { isBoardLiveTicketTimerEnabled } from '../../lib/boardLiveTicketTimer';
 import { pickCloseRulePendingFields } from '../../lib/closeRuleConstants';
 import { hasAdminSettingsViewAccess } from './commentMetadataDebug';
-import { hasChecklistTemplateApplyAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasTimeEntryCreateAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
+import type { FocusCommentRequest } from './useFocusComment';
+import { useTicketVisibleTime } from './useTicketVisibleTime';
 import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
 import { normalizeTicketLiveField, type TicketLiveConflictState } from './ticketLiveFields';
 import TicketResolutionDialog from './TicketResolutionDialog';
@@ -150,6 +153,8 @@ interface PendingResolutionClose {
     audienceId?: NativeComposerAudience | null;
     /** Typed in the conversation composer, whose draft is cleared once the write lands. */
     fromComposer?: boolean;
+    /** Time to log with the resolution; an override re-submit still carries it. */
+    timeEntry?: TicketCommentTimeEntryInput;
 }
 
 /**
@@ -473,10 +478,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const [canApplyChecklistTemplates, setCanApplyChecklistTemplates] = useState(
         bootstrap?.canApplyChecklistTemplates ?? false,
     );
+    const [canCreateTimeEntries, setCanCreateTimeEntries] = useState(
+        bootstrap?.canCreateTimeEntries ?? false,
+    );
     const [createWorkflowOpen, setCreateWorkflowOpen] = useState(false);
     const bootstrapSkips = useRef({
         permissions: bootstrap?.canViewCommentMetadataDebug != null && bootstrap?.canManageWorkflows != null
-            && bootstrap?.canApplyChecklistTemplates != null,
+            && bootstrap?.canApplyChecklistTemplates != null && bootstrap?.canCreateTimeEntries != null,
         checklist: bootstrap?.checklistItems != null || bootstrap?.autoCloseState != null,
         layout: bootstrap?.layoutPreference != null,
         teams: bootstrap?.teams != null,
@@ -497,6 +505,9 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const effectiveHideBilling = hideBilling || !capabilities.billing;
     const effectiveHideScheduling = hideScheduling || !capabilities.scheduling;
     const effectiveHideTimeEntry = hideTimeEntry || !capabilities.timeEntry;
+    const { launchTimeEntry, deleteTimeEntry, launchScheduleEntry, renderCommentTimeLog } = useSchedulingCallbacks();
+    const canLogTimeWithComment = canCreateTimeEntries && capabilities.commentTimeEntry && !effectiveHideTimeEntry
+        && Boolean(renderCommentTimeLog);
     const effectiveHideMaterials = hideMaterials || !capabilities.materials;
     const effectiveSurveySummaryCard = capabilities.survey ? surveySummaryCard : undefined;
     const effectiveAssociatedAssets = capabilities.assets ? associatedAssets : null;
@@ -523,6 +534,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 setCanViewCommentMetadataDebug(hasAdminSettingsViewAccess(perms));
                 setCanManageWorkflows(hasWorkflowManageAccess(perms));
                 setCanApplyChecklistTemplates(hasChecklistTemplateApplyAccess(perms));
+                setCanCreateTimeEntries(hasTimeEntryCreateAccess(perms));
             }
         });
         return () => {
@@ -733,7 +745,9 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         overrideCloseRulesReason: closeOverrideReason.trim() || null,
                         ...closeSuppressionAfterPosting(pendingResolution.suppression),
                     },
+                    pendingResolution.timeEntry,
                 );
+                refreshAfterCommentTime(pendingResolution.timeEntry, saved);
                 if (!saved) {
                     return;
                 }
@@ -843,6 +857,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         emailRecipients?: CommentEmailRecipientsPayload,
         audienceId?: NativeComposerAudience | null,
         statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
+        timeEntry?: TicketCommentTimeEntryInput,
     ): Promise<boolean> => {
         const ticketId = ticket.ticket_id;
         if (!ticketId) {
@@ -866,6 +881,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         emailRecipients,
                         audienceId,
                         statusAfterPosting ?? null,
+                        ...(timeEntry ? [timeEntry] as const : []),
                     );
                     if (isReturnedActionError(result)) {
                         throw result;
@@ -1634,6 +1650,26 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const [timeDescription, setTimeDescription] = useState('');
     const [timeEntriesRefreshKey, setTimeEntriesRefreshKey] = useState(0);
+    const { refresh: refreshStopwatch, session: stopwatchSession } = useStopwatch();
+    const timeWorkItem = resolveTicketTimeWorkItem(dataSource, ticket);
+    const { getMinutes: getSuggestedMinutes, restart: restartVisibleTime } = useTicketVisibleTime({
+        userId,
+        ticketId: ticket.ticket_id,
+        enabled: canLogTimeWithComment,
+        stopwatchSessionId: stopwatchSession?.work_item_type === timeWorkItem.workItemType
+            && stopwatchSession.work_item_id === timeWorkItem.workItemId ? stopwatchSession.session_id : null,
+    });
+    // A refused submit refreshes the stopwatch too: its session may have been logged elsewhere.
+    const refreshAfterCommentTime = (timeEntry: TicketCommentTimeEntryInput | undefined, saved: boolean) => {
+        if (!timeEntry) return;
+        if (saved) {
+            setTimeEntriesRefreshKey((value) => value + 1);
+            restartVisibleTime();
+        }
+        if (timeEntry.stopwatchSessionId) void refreshStopwatch();
+    };
+    const [focusComment, setFocusComment] = useState<FocusCommentRequest | null>(null);
+    const handleOpenSourceComment = useCallback((commentId: string) => setFocusComment({ commentId }), []);
     const [scheduleRefreshKey, setScheduleRefreshKey] = useState(0);
     const [tags, setTags] = useState<ITag[]>(bootstrap?.tags ?? []);
     const { tags: allTags } = useTags();
@@ -1685,7 +1721,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     // NOTE: ITIL categories are now managed through the unified category system
 
     const { openDrawer, closeDrawer, replaceDrawer } = useDrawer();
-    const { launchTimeEntry, deleteTimeEntry, launchScheduleEntry } = useSchedulingCallbacks();
 
     const resetTicketDeleteState = useCallback(() => {
         if (isTicketDeleteProcessing) return;
@@ -2276,7 +2311,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         schedule?: { publishAt: string; timeZone: string } | null,
         emailRecipients?: CommentEmailRecipientsPayload,
         audienceId?: ComposerAudience | null,
+        requestedTimeEntry?: TicketCommentTimeEntryInput,
     ): Promise<boolean> => {
+        // Time never rides with a scheduled comment, nor on a source whose writer drops it. An internal
+        // note's text never becomes the entry's notes, so the typed work description goes along.
+        const timeEntry = requestedTimeEntry && !schedule && canLogTimeWithComment
+            ? { ...requestedTimeEntry, ...(timeDescription.trim() ? { workDescription: timeDescription.trim() } : {}) }
+            : undefined;
         // Check if content is empty
         const contentStr = JSON.stringify(newCommentContent);
         const hasContent = contentStr !== JSON.stringify([{
@@ -2375,6 +2416,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 try {
                     const check = await checkTicketClosure(ticket.ticket_id!, closeStatusId!, null, {
                         resolutionComment: isResolution,
+                        ...(timeEntry ? { timeEntry: true } : {}),
                     });
                     if (check.wouldClose && !check.allowed) {
                         setCloseOverrideReason('');
@@ -2393,6 +2435,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 // of its own values.
                                 audienceId: (audienceId ?? null) as NativeComposerAudience | null,
                                 fromComposer: true,
+                                timeEntry,
                             },
                         });
                         // Nothing is written; the draft stays in the composer until the override
@@ -2444,7 +2487,9 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // A close carries its suppression on `statusAfterPosting`: the comment's own email
                 // is skipped entirely, so nothing is left for the comment flags to govern.
                 openStatusChangeRequested ? options : undefined,
+                ...(timeEntry ? [timeEntry] as const : []),
             );
+            refreshAfterCommentTime(timeEntry, confirmed);
             // An unconfirmed publish (rejected or unknown outcome) has already been
             // reported by the handler; keep the composer and its draft intact.
             if (!confirmed) {
@@ -2834,6 +2879,7 @@ const handleClose = () => {
                 }),
                 onComplete: () => {
                     setTimeEntriesRefreshKey((value) => value + 1);
+                    restartVisibleTime();
                 },
             });
         } catch (error) {
@@ -2866,6 +2912,20 @@ const handleClose = () => {
     const handleScheduleWork = () => openScheduleEntryEditor();
     const handleOpenScheduleEntry = (entryId: string) => openScheduleEntryEditor(entryId);
 
+    // A comment shows the minutes logged with it; re-read them when one of those entries changes.
+    const refreshLinkedComments = async (entryId: string) => {
+        if (!ticket.ticket_id
+            || !conversations.some((comment) => comment.time_entries?.some((entry) => entry.entry_id === entryId))) {
+            return;
+        }
+        try {
+            const updatedComments = await findCommentsByTicketId(ticket.ticket_id);
+            if (!isReturnedActionError(updatedComments)) setConversations(updatedComments);
+        } catch (error) {
+            console.error('Failed to refresh comments after a time entry change:', error);
+        }
+    };
+
     const handleEditTimeEntry = async (entry: { entry_id: string }) => {
         try {
             if (!ticket.ticket_id) {
@@ -2886,12 +2946,15 @@ const handleClose = () => {
                 existingEntryId: entry.entry_id,
                 onComplete: () => {
                     setTimeEntriesRefreshKey((value) => value + 1);
+                    void refreshLinkedComments(entry.entry_id);
                 },
             });
         } catch (error) {
             handleTicketActionError(error, t('messages.prepareTimeEntryFailed'));
         }
     };
+
+    const handleOpenTimeEntry = (entryId: string) => { void handleEditTimeEntry({ entry_id: entryId }); };
 
     const handleRequestDeleteTimeEntry = (entry: { entry_id: string; user_name: string | null }) => {
         setPendingDeleteTimeEntry(entry);
@@ -2910,6 +2973,7 @@ const handleClose = () => {
             }
             toast.success(t('messages.timeEntryDeleted', { defaultValue: 'Time entry deleted' }));
             setTimeEntriesRefreshKey((value) => value + 1);
+            void refreshLinkedComments(pendingDeleteTimeEntry.entry_id);
         } catch (error) {
             handleTicketActionError(error, t('messages.deleteTimeEntryFailed', { defaultValue: 'Failed to delete time entry' }));
         } finally {
@@ -5020,6 +5084,11 @@ const handleClose = () => {
                     onNewCommentContentChange={setNewCommentContent}
                     onAddNewComment={handleAddNewComment}
                     statusAfterPostingOptions={statusAfterPostingOptions}
+                    canLogTimeWithComment={canLogTimeWithComment}
+                    getSuggestedMinutes={getSuggestedMinutes}
+                    onOpenTimeEntry={handleOpenTimeEntry}
+                    focusComment={focusComment}
+                    onOpenSourceComment={handleOpenSourceComment}
                     onAddReplyComment={handleAddReplyComment}
                     bentoStreams={bootstrap?.streams ?? undefined}
                     currentUser={currentUser ? {
@@ -5190,6 +5259,10 @@ const handleClose = () => {
                                     } : session?.user}
                                     activeTab={activeTab}
                                     statusAfterPostingOptions={statusAfterPostingOptions}
+                                    canLogTimeWithComment={canLogTimeWithComment}
+                                    getSuggestedMinutes={getSuggestedMinutes}
+                                    onOpenTimeEntry={handleOpenTimeEntry}
+                                    focusComment={focusComment}
                                     isEditing={isEditing}
                                     currentComment={currentComment}
                                     editorKey={editorKey}
@@ -5334,6 +5407,7 @@ const handleClose = () => {
                                     timeEntriesRefreshKey={timeEntriesRefreshKey}
                                     onEditTimeEntry={handleEditTimeEntry}
                                     onDeleteTimeEntry={handleRequestDeleteTimeEntry}
+                                    onOpenSourceComment={handleOpenSourceComment}
                                     onLiveDirtyFieldsChange={setTicketPropertiesDirtyFields}
                                     liveHighlightedFields={liveHighlightedFields}
                                     liveFieldConflicts={liveFieldConflicts}

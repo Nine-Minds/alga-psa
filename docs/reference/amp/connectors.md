@@ -99,10 +99,54 @@ with source row numbers, validates the finished package, and returns the
 validation outcome with per-entity counts — an invalid result is returned,
 never silently discarded. See [cli.md](cli.md) for exit codes.
 
+### Choosing record types
+
+Choose record types before connecting or uploading an export. You can
+change the selection during pull review and update the counts.
+**Tickets and time entries only** keeps tickets, comments and time entries
+along with organizations, locations and contacts. These three core types are
+always required. MSP Manager also needs the `Users` lookup, and HaloPSA `Agents.csv`. Map technicians
+in Configure to import their time.
+
+| Type to exclude | ConnectWise PSA | MSP Manager | HaloPSA |
+| --- | --- | --- | --- |
+| `assets` | configurations.csv | AssetsView | Assets.csv |
+| `contracts` | agreements.csv | ServiceItems and ServiceItemRates | Contracts.csv |
+| `products` | products.csv, including unit prices | Unavailable | Items.csv and ItemSuppliers.csv, including prices and supplier offers |
+| `attachments` | attachments.csv | TicketsAttachments | Attachments.csv |
+| `time_entries` | time_entries.csv | TicketTimeEntriesView | The time on the actions. Actions.csv is still needed for the comments |
+| `ticket_comments` | ticket_notes.csv and the first problem note used as the description on direct pulls | TicketsNotes and TicketsResponses | Actions.csv |
+| `tickets` | service_tickets.csv | TicketsView | Tickets.csv |
+
+To clear tickets, first clear comments, time entries and attachments. In HaloPSA
+one action holds both the comment and its time, so clear time entries before
+comments. Contract
+drafts and nonbillable time entries do not require catalog products. Excluding
+assets or contracts clears corresponding export links with a conversion warning.
+
+Excluded feeds are counted where possible during review and skipped during
+download. HaloPSA has no count without a record, so nothing is requested for an
+excluded type. Their files may be absent from uploads. Conversion ignores them
+even if present. Configure and Preflight show **Excluded by operator** and
+any known source count. To import a type later, create another job with the
+same source account key, include that type and cover the desired dates.
+Existing identity mappings prevent duplicate imports.
+
+For `POST /api/migrations/jobs`, send `"excludeRecordTypes": ["assets", "contracts"]`
+alongside the file IDs or connection. For pull recount and start requests,
+send the field at the top level or inside `pullOptions`. Omitted options keep
+their saved values. Set `since` to `null` to clear the date, or send an empty
+array to clear `excludeBoards` or `excludeRecordTypes`.
+
+Downloading a source file that can contain rates requires `billing:read`, like
+the deferred prices CSV. This covers ConnectWise products and agreements, MSP
+Manager service items and rates, combined MSP Manager workbooks, HaloPSA items,
+item suppliers and contracts, AMP packages, and every file of an unknown source.
+
 ### `connectwise-psa-csv`
 
 In Settings > Migrations, choose **Upload package → ConnectWise PSA (Manage)**
-and select the six required CSV exports together: `companies.csv`, `sites.csv`,
+and, for the default selection, supply the six required CSV exports together: `companies.csv`, `sites.csv`,
 `contacts.csv`, `service_tickets.csv`, `ticket_notes.csv`, and `configurations.csv`.
 Use the documented connector headers. Keep the source account key unchanged for
 later exports from that instance; already imported records are skipped. The
@@ -118,13 +162,13 @@ See `packages/migration-connectors/src/connectwise/README.md` for the columns.
 Statuses, priorities, and boards travel as names and are resolved by the
 operator during AlgaPSA preflight. Agreement additions, active billing
 assignments, invoices and other billing records stay in ConnectWise. SQL
-cannot read the file store. See [existing-tenant imports](#existing-tenant-imports-from-both-psas)
+cannot read the file store. See [existing-tenant imports](#existing-tenant-imports-from-external-psas)
 for how Alga handles drafts, time, prices and attachments.
 
 ### `mspmanager-odata`
 
 In **Settings → Migrations → Upload package**, choose **N-able MSP Manager**.
-Select the eight required feeds and any optional feeds together. Upload one
+For the default selection, supply the eight required feeds and any optional feeds together. Upload one
 CSV, XLSX or OData JSON file per feed, or a single Excel workbook with one
 worksheet per feed. The workbook can have any file name. The connector reads
 worksheets by feed name, recognizes generically named worksheets by their
@@ -156,7 +200,7 @@ checked again on save, preflight, and apply. Unmapped source category names
 remain in ticket attributes. Generic single-entity CSV/XLSX and AMP uploads
 remain available under the other import-source option.
 
-The required feeds are `Customers`, `Locations`, `Contacts`, `AssetsView`,
+The default required feeds are `Customers`, `Locations`, `Contacts`, `AssetsView`,
 `TicketsView`, `TicketsNotes`, `TicketsResponses` and `Users`. Include `Users`
 even when empty. The connector uses it to identify authors and technicians.
 See `packages/migration-connectors/src/mspmanager/README.md`
@@ -224,9 +268,39 @@ fixtures; a run against a real MSP Manager account is still owed, and the
 descriptor's `sourceSystemVersions` should be narrowed to the account's
 version once one has been done.
 
-### Existing-tenant imports from both PSAs
+### `halopsa-rest`
 
-Both connectors export `contracts` and `time_entries` as core AMP records that
+In **Settings → Migrations → Upload package**, choose **HaloPSA**. **Connect**
+pulls the account with a HaloPSA API application. **Upload files** takes the CSV
+files of an earlier pull. For the default selection, seven are required: `Clients.csv`, `Sites.csv`,
+`Users.csv`, `Agents.csv`, `Tickets.csv`, `Actions.csv` and `Assets.csv`. Four
+are optional: `Attachments.csv`, `Items.csv`, `ItemSuppliers.csv` and
+`Contracts.csv`.
+
+Notable mapping decisions:
+
+- Halo users are a client's contacts. Agents only name authors and technicians.
+- An action becomes a comment, and also a time entry when it has time taken. An
+  action that does not say whether the customer can see it imports as internal.
+- An id that names a record missing from the files is cleared and reported.
+- Asset statuses are mapped in **Configure**. An inactive asset is matched to an
+  archived status. Inactive clients, sites and users import as active, because
+  AMP has no status column for them. Their number is reported.
+- Contracts import as inactive drafts without lines. Item prices wait for review
+  in Price Books. Supplier offers need `vendor:update`, and `vendor:create` for
+  a new vendor.
+- After the import, the Alga record for a Halo id is found in
+  `migration_identity_mappings` by `source_record_id`. The package also carries
+  the ids in `external_identifiers`, which the import does not store.
+
+**Verified against the published API documentation and fixtures only.** It has
+not been run against a HaloPSA account. The questions the documentation leaves
+open are listed in `packages/migration-connectors/src/halopsa/README.md`, with
+the columns of every file.
+
+### Existing-tenant imports from external PSAs
+
+The three PSA connectors export `contracts` and `time_entries` as core AMP records that
 can be staged in an existing tenant. Without a fresh installation and all
 workspace safety policies, `MigrationStager` rejects packages containing
 `attachments` rows or rows in workspace tables such as `time_records`.
@@ -246,7 +320,7 @@ workspace safety policies, `MigrationStager` rejects packages containing
 - Download unit prices and service rates in **Preflight** for separate review.
   Apply skips these catalog prices even when Price Books is enabled.
 - Each available attachment metadata row produces an `attachment_unreadable`
-  entry in `exclusions` with the ticket, file name and size. Neither connector
+  entry in `exclusions` with the ticket, file name and size. No connector
   exports attachment files. If metadata is unavailable, there is no inventory.
   Transfer files separately.
 

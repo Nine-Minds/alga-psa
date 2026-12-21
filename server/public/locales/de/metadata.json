@@ -115,6 +115,9 @@
       "audits": {
         "title": "Standortinventuren",
         "detailTitle": "Standortinventur"
+      },
+      "serviceSummary": {
+        "title": "Leistungsübersicht"
       }
     }
   },

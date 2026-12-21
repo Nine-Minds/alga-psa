@@ -8,6 +8,8 @@ import {
   AVANAN_LOWER_BLOCK,
 } from '../../../lib/email/__tests__/gatewayFixtures';
 import { verifyArcSeal } from '../inboundAuthTrust';
+import { buildSenderAuthEvidence } from '../../../lib/email/senderAuthVerification';
+import { GOOGLE_TRUSTED_AUTHSERV_IDS } from '../../../lib/email/trustedAuthservIds';
 import type { InboundAuthTrustPolicy } from '../../../lib/email/authResultsChain';
 
 const withAdminTransactionMock = vi.fn();
@@ -243,7 +245,18 @@ describe('processInboundEmailInApp', () => {
     return processInboundEmailInApp({
       tenantId: 'tenant-1',
       providerId: 'provider-1',
-      emailData: buildEmailData({ headers, ...emailOverrides }),
+      emailData: buildEmailData({
+        headers,
+        // Ingestion stamps the evidence (here as the Gmail adapter would: Google's authserv-id is
+        // the only one vouched for); the gate never re-reads the raw header.
+        senderAuth: buildSenderAuthEvidence({
+          provider: 'google',
+          authenticationResults: (headers['authentication-results'] ?? '').split('\n'),
+          fromEmail: FROM_ADDRESS,
+          trustedAuthservIds: GOOGLE_TRUSTED_AUTHSERV_IDS,
+        }),
+        ...emailOverrides,
+      }),
       inboundAuthTrust: inboxPolicy ? { policy: inboxPolicy, arcSeal } : undefined,
     }, { collectDiagnostics: true });
   }
@@ -302,11 +315,16 @@ describe('processInboundEmailInApp', () => {
     });
 
     it('mta-arc-pass: kept when the top block reports arc=pass, dropped otherwise', async () => {
-      await run({ topBlock: 'spf=none; dkim=none; dmarc=fail header.from=domotz.com; arc=pass (i=1 spf=pass dkim=pass)' }, policy('mta-arc-pass'));
+      await run({ topBlock: 'mx.google.com; spf=none; dkim=none; dmarc=fail header.from=domotz.com; arc=pass (i=1 spf=pass dkim=pass)' }, policy('mta-arc-pass'));
       expect(ticketArgs().contact_id).toBe('contact-phill');
 
       createTicketFromEmailMock.mockClear();
       await run({}, policy('mta-arc-pass'));
+      expect(ticketArgs().contact_id).not.toBe('contact-phill');
+    });
+
+    it('mta-arc-pass: an arc=pass claim in a block from an untrusted authserv-id is ignored', async () => {
+      await run({ topBlock: 'evil.example; spf=none; arc=pass (i=1 spf=pass dkim=pass)' }, policy('mta-arc-pass'));
       expect(ticketArgs().contact_id).not.toBe('contact-phill');
     });
 
@@ -430,7 +448,7 @@ describe('processInboundEmailInApp', () => {
 
     it('mta-arc-pass: kept when the receiving MTA reports arc=pass', async () => {
       await runStaged(
-        { topBlock: 'spf=none; dkim=none; dmarc=fail header.from=domotz.com; arc=pass (i=1 spf=pass dkim=pass)' },
+        { topBlock: 'mx.google.com; spf=none; dkim=none; dmarc=fail header.from=domotz.com; arc=pass (i=1 spf=pass dkim=pass)' },
         policy('mta-arc-pass')
       );
       expect(ticketArgs().contact_id).toBe('contact-phill');

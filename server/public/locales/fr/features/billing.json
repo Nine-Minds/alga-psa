@@ -28,7 +28,20 @@
     "restore": "Rétablir la date calculée",
     "term": "Conditions de paiement",
     "partialMatch": "La condition de paiement est exportée si les deux règles donnent la même date d’échéance. Sinon, seule la date d’échéance est exportée.",
-    "incompatible": "La règle associée est différente ou inconnue. Seule la date d’échéance sera exportée. Vérifiez que les règles correspondent, puis enregistrez de nouveau l’association."
+    "incompatible": "La règle associée est différente ou inconnue. Seule la date d’échéance sera exportée. Vérifiez que les règles correspondent, puis enregistrez de nouveau l’association.",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "reorderInvalid": "Choisissez une liste valide de conditions de paiement personnalisées à réorganiser.",
+    "legacyTitle": "Conditions de paiement héritées non reconnues",
+    "legacyHelp": "Ces valeurs utilisent actuellement vos conditions de paiement par défaut. Associez-les à une condition active ou effacez-les pour hériter de la valeur par défaut. Les factures émises ne sont pas modifiées.",
+    "legacyCounts": "{{clients}} clients, {{profiles}} profils de facturation",
+    "legacyTargetLabel": "Associer à",
+    "legacyTargetPlaceholder": "Choisir une condition de paiement...",
+    "legacyClearOption": "Effacer (hériter par défaut)",
+    "legacyMapButton": "Associer",
+    "legacyMapSuccess": "Condition de paiement héritée associée pour les futures factures.",
+    "legacyMapFailed": "Impossible d'associer la condition de paiement héritée.",
+    "legacyMapInvalid": "Choisissez une condition de paiement valide pour associer cette valeur héritée."
   },
   "title": "Facturation",
   "overview": "Aperçu",
@@ -111,7 +124,19 @@
     "arrearsTiming": "À terme échu",
     "paymentSummaryServicePeriods": "Le paiement règle le solde de la facture pour ces périodes de service récurrentes. Ouvrez les détails de la facture ci-dessous pour le détail complet ligne par ligne.",
     "creditNote": "Avoir",
-    "prepayment": "Prépaiement"
+    "prepayment": "Prépaiement",
+    "licenceBreakdown": {
+      "title": "Détail des licences",
+      "billingPeriod": "Période de facturation",
+      "product": "Produit",
+      "serviceDates": "Dates de service",
+      "quantity": "Quantité",
+      "unitPrice": "Prix unitaire",
+      "total": "Total",
+      "adjustment": "Ajustement",
+      "prorated": "Au prorata",
+      "proratedDays": "Au prorata · {{coveredDays}}/{{periodDays}} jours"
+    }
   },
   "frequency": {
     "monthly": "Mensuel",
@@ -150,6 +175,8 @@
     "status": "Statut"
   },
   "bucket": {
+    "allServices": "Tous les services",
+    "pool": "Forfait d’heures",
     "title": "Heures de service",
     "remaining": "Heures restantes",
     "used": "Heures utilisées",
