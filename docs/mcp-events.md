@@ -1,0 +1,120 @@
+# MCP event subscriptions
+
+An MCP client can ask AlgaPSA to call it when something happens to tickets on one board. The client talks
+to the remote MCP server (`POST /api/mcp`, Enterprise) with the credential it already uses for tools, and
+AlgaPSA posts matching events to the client's callback URL. The wire format is the MCP events extension
+([SEP-3415](https://modelcontextprotocol.io/seps/3415-events-extension)), webhook delivery only.
+
+Subscriptions are rows of the outbound webhook system (`webhooks` with `owner_kind` other than `tenant`).
+Fan-out, retries, signing and the delivery log are shared with ordinary webhooks. The code that creates,
+renews and removes the rows is in `ee/server/src/lib/mcp/events/`.
+
+## Switching it on
+
+Events are off in every workspace until an Admin turns them on:
+
+```
+PUT /api/v1/mcp/events/settings
+{ "enabled": true }
+```
+
+The switch is stored at `tenant_settings.settings.mcp.events.enabled` and each change is written to
+`audit_logs`. Turning it off pauses every MCP subscription of the workspace. Turning it on again resumes
+none of them.
+
+## Methods
+
+| Method | Result |
+|---|---|
+| `events/list` | The ticket events of `WEBHOOK_EVENT_REGISTRY`, with argument and payload schemas |
+| `events/subscribe` | Creates a subscription, or renews the one with the same owner, URL, event and arguments |
+| `events/unsubscribe` | `{}`, whether or not there was a subscription |
+
+`events/subscribe` takes `name`, `arguments`, `delivery { mode: "webhook", url, secret }` and an optional
+`ttlMs`. It returns `id`, `refreshBefore`, `cursor` (always `null`, these events have no replay) and
+`truncated` (always `false`). A renewal also returns `deliveryStatus.active`. The `id` is the value of
+`X-MCP-Subscription-Id` on every delivery.
+
+### Arguments
+
+`board_id` is required. `ticket_id`, `client_id`, `status_id`, `priority_id` and `assigned_to` are optional
+and narrow the subscription further; all of them must match. A `ticket_id` must be on the given board.
+
+`ticket.comment.added` also takes `comment_author_type` (`client`, `internal`, `unknown`) and
+`comment_is_internal`. With neither, only public customer replies are sent, from the portal or by email, so an
+agent does not wake itself with its own reply.
+
+### Payload
+
+Deliveries carry ids only: `ticket_id`, `board_id`, and `comment_id` for comment events. The client reads the
+record through the MCP tools, under its own permissions.
+
+## What a subscription needs
+
+`events/subscribe` checks, in this order:
+
+1. The switch is on.
+2. The caller holds `mcp_event:subscribe`.
+3. The caller may read the board, and the ticket when one is given.
+4. The URL is public `https`, without credentials or a fragment, at most 2048 characters.
+5. The secret is `whsec_` followed by base64 of 24 to 64 bytes.
+6. There is room: 50 subscriptions per owner user, 500 per workspace. Paused ones count, expired ones do not.
+7. The callback echoes a signed challenge. A success is remembered for 24 hours per owner and URL. A caller
+   may cause ten challenges in a row, then one a minute.
+
+Access is checked again before each delivery.
+
+## Lifetime, renewal and pauses
+
+The default lifetime is 7 days and the maximum 30. `ttlMs: null` gets 30 days, and anything under a minute
+becomes a minute. An expired subscription receives nothing; subscribing again creates it anew.
+
+Renewing with a different secret replaces it. For five minutes deliveries are signed with both.
+
+| Pause | Lifted by a renewal |
+|---|---|
+| Automatic, after 24 hours of failed deliveries | Yes |
+| By a person, by the workspace switch, or because the owner lost access | No, a person has to resume it |
+
+An owner can replace a paused subscription by unsubscribing and subscribing again. To stop an owner for
+good, revoke the connection or the permission, or turn the switch off.
+
+## Dialects
+
+ChatGPT differs from the SEP in two places, so each subscription stores a dialect.
+
+| | `spec` | `chatgpt` |
+|---|---|---|
+| Failed callback | `-32027` | `-32015` |
+| `webhook-id` on events | random, per message | the event id |
+
+The dialect comes from the client capabilities in the request's `_meta`
+(`io.modelcontextprotocol/clientCapabilities`): the events extension means `spec`, the older `events` key
+alone means `chatgpt`. A client that says neither gets `spec`, or keeps the stored dialect on a renewal. The
+client's name is never used. The signals of each call are logged as `[McpEvents] Client signals`.
+
+## Errors
+
+| Code | Meaning |
+|---|---|
+| `-32601` | Events are off for this workspace |
+| `-32602` | Invalid arguments, URL or secret |
+| `-32023` | Unknown event name |
+| `-32024` | Not permitted. The answer never says which check failed |
+| `-32025` | Limit reached; `data.limit` is `subscriptions` or `verifications` |
+| `-32026` | A delivery mode other than webhook |
+| `-32027` / `-32015` | Callback failed; `data.reason` is `connection_refused`, `timeout`, `tls_error`, `http_4xx`, `http_5xx` or `challenge_failed` |
+
+## Audit
+
+Every subscribe, renewal and unsubscribe, allowed or refused, is written to `audit_logs`
+(`mcp_events.subscribe`, `.renew`, `.unsubscribe`) for OAuth users, agents and API keys. Agent calls also
+appear in the agent audit. The URL, the secret and the arguments are never recorded.
+
+## Known limits
+
+- A client on a protocol older than 2026-07-28 states its capabilities only at `initialize`, and the server
+  keeps no connection state. Such a client usually gets the `spec` dialect.
+- `server/discover` moves clients that know both protocol generations to 2026-07-28 for tools too. The `Mcp-Name`
+  and `Mcp-Method` headers are not validated, the HTTP status rules of that version are not applied, and
+  tool results carry no `resultType`.
