@@ -408,7 +408,7 @@ describe('delta runs', () => {
     core.armFault({ operation: 'PUT /company/:id', status: 400, message: 'website must be a URL', retryAfterSeconds: null, loseResponse: false, remaining: 1 });
     expect(await sync()).toMatchObject({ outcome: 'completed', results: { client: { failed: 1, pushed: 1 } } });
     const { rows } = await call('listSalesbuildrRecords', { entity: 'client', filter: 'attention' });
-    expect(rows).toEqual([expect.objectContaining({ status: 'error', error: expect.objectContaining({ code: 'rejected', status: 400, message: 'website must be a URL' }) })]);
+    expect(rows).toEqual([expect.objectContaining({ status: 'error', error: expect.objectContaining({ code: 'rejected', status: 400, detail: 'website must be a URL' }) })]);
     await sync();
     expect(writes()).toEqual([]);
     await call('decideSalesbuildrRecord', { entity: 'client', algaId: rows[0].algaId, decision: { type: 'retry' } });
