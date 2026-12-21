@@ -19,3 +19,39 @@ export type {
   EntraMappingPartitionCriteria,
   EntraMappingPartitionCriteriaInput,
 } from '../../../interfaces/entra.interfaces';
+
+export {
+  projectClientLicenseHolders,
+  projectDirectoryLicenseHolders,
+  readClientLicenseHolders,
+  readClientLicenseHoldersWithDb,
+  readDirectoryLicenseHolders,
+  readDirectoryLicenseHoldersWithDb,
+  selectClientLicenseHolderProjection,
+  toResolverPartitionCriteria,
+  toResolverSiblingMappingRule,
+} from './projection';
+
+export type {
+  EntraBillingProfileClassificationInput,
+  EntraBillingProfileClassificationResult,
+  EntraBillingProfileClassifier,
+  EntraClientLicenseHolder,
+  EntraClientLicenseHolderProjection,
+  EntraDirectoryLicenseHolderProjection,
+  EntraLicenseHolderProjectionKey,
+  EntraLicenseProjectionDirectoryCounts,
+  EntraLicenseProjectionIncompleteReason,
+  EntraLicenseProjectionSpecificIncompleteReason,
+  EntraLicenseProjectionUnresolvedCounts,
+  EntraPersistedMappingForProjection,
+  EntraPersistedPartitionCriteria,
+  EntraPriorOwnershipContext,
+  EntraPriorOwnershipLookup,
+  EntraResolverPartitionCriteria,
+  EntraSnapshotReadOptions,
+  ProjectClientLicenseHoldersInput,
+  ProjectDirectoryLicenseHoldersInput,
+  ReadClientLicenseHoldersInput,
+  ReadDirectoryLicenseHoldersInput,
+} from './projection';
