@@ -576,6 +576,39 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
     expect(voidAfterFail).toEqual({ success: true });
   });
 
+  it.each([
+    { invoice_type: 'prepayment', is_prepayment: false },
+    { invoice_type: 'standard', is_prepayment: true },
+  ])('T023 defers automatic debit for a fully credited prepayment %j', async (representation) => {
+    const tenant = await createTenant(db, 'S12 prepayment confirmation');
+    authContext.tenant = tenant;
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant);
+    const invoice = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 15_000 });
+    await db('invoices').where({ tenant, invoice_id: invoice.invoiceId }).update(representation);
+    await seedClientCredit(tenant, invoice.clientId, 15_000);
+    const engine = makeEngine();
+    await engine.pollEvents(tenant, connectionId);
+    await applyCreditToInvoiceInternal(
+      tenant, { user_id: authContext.userId } as any, invoice.clientId, invoice.invoiceId, 15_000,
+    );
+
+    // The provider can request confirmation before it learns of the withdrawal.
+    const { attempt } = await control('algapay/actions/request-confirmation', {
+      connectionId: remoteConnectionId,
+      requestId: invoice.remoteRequestId,
+    });
+    await engine.pollEvents(tenant, connectionId);
+    expect(await db('invoices').where({ tenant, invoice_id: invoice.invoiceId }).first())
+      .toMatchObject({ status: 'paid' });
+    expect(await db('algapay_attempt_reservations').where({ tenant, attempt_ref: attempt.attempt_id }))
+      .toHaveLength(0);
+    expect(await db('algapay_command_outbox').where({
+      tenant, delegation_id: invoice.delegationId, operation: ALGAPAY_OPERATION_CONFIRMATION_DEFER,
+    })).toHaveLength(1);
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    expect(await findRemotePaymentsForRequest(invoice.remoteRequestId)).toHaveLength(0);
+  });
+
   it('T004 — race & staleness gates: stale revision, outside check payment, TOCTOU race, voided invoice, replay, lost HTTP response, and stuck/expired reservation reconciliation', async () => {
     const tenant = await createTenant(db, 's10-races');
     authContext.tenant = tenant;

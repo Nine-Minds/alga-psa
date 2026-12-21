@@ -1,4 +1,5 @@
 import { isAlgaPayFlagEnabled } from '../algapay/hostedLinkResolver';
+import { isAlgaPaySettlementEligibleInvoice } from '../algapay/publishPolicy';
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
@@ -143,6 +144,7 @@ type InvoiceRow = {
   currency_code: string | null;
   finalized_at: Date | string | null;
   invoice_type: string | null;
+  payment_method: string | null;
 };
 
 export const NON_PAYABLE_INVOICE_STATUSES = ['cancelled', 'draft', 'void'] as const;
@@ -154,7 +156,7 @@ export function isNonPayableInvoiceStatus(status: string | null | undefined): bo
 async function getInvoice(knex: Knex, tenantId: string, invoiceId: string): Promise<InvoiceRow | undefined> {
   return tenantDb(knex, tenantId).table('invoices')
     .where({ invoice_id: invoiceId })
-    .select('invoice_id', 'client_id', 'status', 'total_amount', 'credit_applied', 'currency_code', 'finalized_at', 'invoice_type')
+    .select('invoice_id', 'client_id', 'status', 'total_amount', 'credit_applied', 'currency_code', 'finalized_at', 'invoice_type', 'payment_method')
     .first<InvoiceRow | undefined>();
 }
 
@@ -686,8 +688,8 @@ export async function reverseExternalPayment(
       .returning('payment_id');
 
     const paid = await sumPayments(trx, tenantId, input.invoiceId);
-    const settleFullyCredited = reversalDelegated && Boolean(effectiveInvoice.finalized_at) &&
-      !['credit_note', 'prepayment'].includes(effectiveInvoice.invoice_type ?? '') && algaPayEnabled;
+    const settleFullyCredited = algaPayEnabled && reversalDelegated &&
+      isAlgaPaySettlementEligibleInvoice(effectiveInvoice);
     const status = await applyStatus(trx, tenantId, effectiveInvoice, paid, settleFullyCredited);
 
     await insertTransaction(trx, tenantId, {

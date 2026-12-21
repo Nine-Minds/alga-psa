@@ -7,7 +7,7 @@ import { getInvoiceForRendering } from './invoiceQueries';
 import { createPDFGenerationService, publishGeneratedDocumentsToClient } from '../services/pdfGenerationService';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
-import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
+import { formatCurrency, formatCurrencyFromMinorUnits, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import Handlebars from 'handlebars';
 import { withAuth } from '@alga-psa/auth';
@@ -15,7 +15,8 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getClientById } from '@alga-psa/shared/billingClients/clients';
 import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipientService';
-import { ensureInvoiceEmailLinks } from '../services/ensureInvoiceEmailLinks';
+import { ensureInvoiceEmailLinks, insertBeforeBodyClose } from '../services/ensureInvoiceEmailLinks';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
 import {
   getAlgaPayInvoiceEmailCollection,
@@ -444,14 +445,17 @@ const PAID_RECEIPT_TEMPLATE: InvoiceEmailTemplate = {
   subject: 'Receipt for paid invoice {{invoice.number}} from {{company.name}}',
   html_content: `
     <p>Dear {{recipient.name}},</p>
-    <p>Invoice {{invoice.number}} for {{invoice.amount}} has been paid. Thank you! Your receipt is attached.</p>
+    <p>Invoice {{invoice.number}}{{#unless invoice.verifiedReceipt}} for {{invoice.amount}}{{/unless}} has been paid. Thank you! Your receipt is attached.</p>
+    {{#if invoice.verifiedReceipt}}<p>Amount Paid: {{invoice.amount}}</p>{{/if}}
     {{#if customMessage}}<p><strong>Note:</strong> {{customMessage}}</p>{{/if}}
     <p>Best regards,<br>{{company.name}}</p>
   `,
   text_content: `Dear {{recipient.name}},
 
-Invoice {{invoice.number}} for {{invoice.amount}} has been paid. Thank you! Your receipt is attached.
+Invoice {{invoice.number}}{{#unless invoice.verifiedReceipt}} for {{invoice.amount}}{{/unless}} has been paid. Thank you! Your receipt is attached.
 
+{{#if invoice.verifiedReceipt}}Amount Paid: {{invoice.amount}}
+{{/if}}
 {{#if customMessage}}Note: {{customMessage}}{{/if}}
 
 Best regards,
@@ -885,18 +889,19 @@ export const sendInvoiceEmailAction = withAuth(async (
       if (currentCollection?.delegation && linkContext.paymentUrl !== currentCollection.delegation.hosted_url) {
         linkContext.paymentUrl = undefined;
       }
-      const emailAmountMinor = isPaidReceipt && currentCollection?.balanceDue != null
-        ? invoice.total_amount
-        : currentCollection?.balanceDue ?? (invoice.total_amount - (invoice.credit_applied ?? 0));
-      const totalAmount = formatCurrency(
-        emailAmountMinor / 100,
-        recipientLocale,
-        currencyCode,
-      );
+      const receiptAmounts = currentCollection?.receiptAmounts;
+      const totalAmount = receiptAmounts
+        ? formatCurrencyFromMinorUnits(receiptAmounts.totalPaid, recipientLocale, currencyCode)
+        : formatCurrency(
+            (currentCollection?.balanceDue ?? (invoice.total_amount - (invoice.credit_applied ?? 0))) / 100,
+            recipientLocale,
+            currencyCode,
+          );
       const templateContext = {
         invoice: {
           number: invoice.invoice_number,
           amount: totalAmount,
+          verifiedReceipt: Boolean(receiptAmounts),
           invoiceDate,
           dueDate,
           paymentUrl: linkContext.paymentUrl || '',
@@ -918,8 +923,18 @@ export const sendInvoiceEmailAction = withAuth(async (
       // Subject and plain-text are not HTML — disable Handlebars' HTML escape
       // so characters like `"` in client/invoice names don't render as `&quot;`.
       const subject = Handlebars.compile(emailTemplate.subject, { noEscape: true })(templateContext);
-      const renderedHtml = Handlebars.compile(emailTemplate.html_content)(templateContext);
-      const renderedText = Handlebars.compile(emailTemplate.text_content, { noEscape: true })(templateContext);
+      let renderedHtml = Handlebars.compile(emailTemplate.html_content)(templateContext);
+      let renderedText = Handlebars.compile(emailTemplate.text_content, { noEscape: true })(templateContext);
+      if (receiptAmounts && receiptAmounts.creditApplied > 0) {
+        const { t } = await getServerTranslation(recipientLocale, 'msp/credits');
+        const creditLine = t('expiration.creditsAppliedToInvoice', {
+          amount: formatCurrencyFromMinorUnits(receiptAmounts.creditApplied, recipientLocale, currencyCode),
+        });
+        renderedHtml = insertBeforeBodyClose(renderedHtml, `<p>${Handlebars.escapeExpression(creditLine)}</p>`);
+        renderedText = `${renderedText}
+
+${creditLine}`;
+      }
 
       // Tenant-authored templates may not reference the new variables. Append
       // missing CTAs so the email still carries the payment/portal links.

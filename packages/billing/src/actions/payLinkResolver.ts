@@ -121,10 +121,15 @@ export async function resolvePayLink(
     // Only a direct-owned invoice may mint a Checkout session. An AlgaPay-owned
     // invoice never calls getCheckoutUrl; when `alga-pay` is enabled it redirects
     // safely to its stored hosted_url (or falls back `unavailable` while pending).
-    const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, invoice, skipProviderProbe: true });
+    const checkAlgaPayEnabled = deps.isAlgaPayEnabled ?? defaultDeps.isAlgaPayEnabled!;
+    const algaPayEnabled = await checkAlgaPayEnabled(tenantId);
+    const { owner, reason } = await resolveInvoiceCollectionOwner({
+      tenantId, invoiceId, invoice, skipProviderProbe: true,
+      failClosedOnDirectLookupError: algaPayEnabled,
+    });
+    if (algaPayEnabled && reason === 'provider-error') return fallback('unavailable');
     if (owner === 'algapay') {
-      const checkAlgaPayEnabled = deps.isAlgaPayEnabled ?? defaultDeps.isAlgaPayEnabled!;
-      if (!(await checkAlgaPayEnabled(tenantId))) {
+      if (!algaPayEnabled) {
         return fallback('not_payable');
       }
       const resolveAlgaPayUrl = deps.getAlgaPayHostedUrl ?? defaultDeps.getAlgaPayHostedUrl!;

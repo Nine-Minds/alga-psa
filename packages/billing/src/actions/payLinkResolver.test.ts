@@ -5,11 +5,20 @@ vi.mock('./paymentActions', () => ({
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
 }));
 vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainStatusForTenant: vi.fn() }));
-const delegation = vi.hoisted(() => ({ row: null as null | Record<string, unknown> }));
+const delegation = vi.hoisted(() => ({ row: null as null | Record<string, unknown>, fail: false }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),
   tenantDb: vi.fn(() => ({ table: () => ({ where: () => ({ whereIn: () => ({ first: async () => undefined }), first: async () => undefined }) }) })),
-  algapayTables: vi.fn(() => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => delegation.row }) }) })),
+  algapayTables: vi.fn(() => ({
+    invoiceDelegations: () => ({
+      where: () => ({
+        first: async () => {
+          if (delegation.fail) throw new Error('Initial delegation lookup failed');
+          return delegation.row;
+        },
+      }),
+    }),
+  })),
 }));
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -44,13 +53,38 @@ function deps(overrides: Partial<PayLinkDeps> = {}): PayLinkDeps {
 const token = (hours = 168) => issuePaymentLinkToken({ tenantId: TENANT, invoiceId: INVOICE, lifetimeHours: hours }, NOW).token;
 
 describe('resolvePayLink', () => {
-  beforeEach(() => { process.env.NEXTAUTH_SECRET = 'unit-test-secret'; delegation.row = null; });
+  beforeEach(() => {
+    process.env.NEXTAUTH_SECRET = 'unit-test-secret';
+    delegation.row = null;
+    delegation.fail = false;
+  });
 
   it('redirects to the provider session for an eligible invoice, scoped to the token tenant', async () => {
     const d = deps();
     expect(await resolvePayLink(token(), d)).toEqual({ kind: 'redirect', url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
     expect(d.loadInvoice).toHaveBeenCalledWith(TENANT, INVOICE);
     expect(d.getCheckoutUrl).toHaveBeenCalledWith(TENANT, INVOICE);
+  });
+
+  it.each([true, false])('handles a failed delegation lookup with alga-pay enabled=%s', async (enabled) => {
+    const d = deps({
+      isAlgaPayEnabled: vi.fn(async () => enabled),
+      getAlgaPayHostedUrl: vi.fn(async () => 'https://sandbox.pay.algapay.example/checkout'),
+    });
+    delegation.fail = true;
+    const result = await resolvePayLink(token(), d);
+    if (enabled) {
+      expect(result).toEqual({ kind: 'fallback', reason: 'unavailable', portalUrl: PORTAL });
+      expect(d.getCheckoutUrl).not.toHaveBeenCalled();
+    } else {
+      expect(result).toMatchObject({ kind: 'redirect' });
+      expect(d.getCheckoutUrl).toHaveBeenCalledOnce();
+    }
+    expect(d.getAlgaPayHostedUrl).not.toHaveBeenCalled();
+
+    delegation.fail = false;
+    expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'redirect' });
+    expect(d.getCheckoutUrl).toHaveBeenCalledTimes(enabled ? 1 : 2);
   });
 
   it.each(['paid', 'cancelled', 'draft'])('falls back to the portal for a %s invoice without creating a session', async (status) => {

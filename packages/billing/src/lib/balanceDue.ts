@@ -43,9 +43,8 @@ export interface InvoiceStatusInputs extends InvoiceBalanceInputs {
  * recorded payments and the current lifecycle state.
  *
  * - draft / cancelled / void are lifecycle states and are returned unchanged.
- * - `paid` requires net payments > 0, so a credit note, negative-total or
- *   prepayment invoice with no payments is never turned `paid` just because
- *   its balance is <= 0.
+ * - Positive net payments settle a zero or negative balance.
+ * - Eligible AlgaPay invoices can also settle entirely through applied credit.
  * - Net payments above the balance still yield `paid` (negative balance due).
  * - No net payments: `sent` (covers a full reversal and a fresh finalize).
  */

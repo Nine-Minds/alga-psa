@@ -270,7 +270,12 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
   async function seedAndPublishDelegatedInvoice(
     tenant: string,
     connectionId: string,
-    opts: { totalAmount?: number; currencyCode?: string; clientId?: string } = {},
+    opts: {
+      totalAmount?: number;
+      currencyCode?: string;
+      clientId?: string;
+      representation?: { invoice_type: string; is_prepayment: boolean };
+    } = {},
   ): Promise<{
     invoiceId: string;
     clientId: string;
@@ -301,6 +306,7 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
       invoice_type: 'standard',
       client_id: clientId,
       currency_code: currencyCode,
+      ...opts.representation,
       tax_source: 'internal',
       algapay_preferences: JSON.stringify({ enabled: true } satisfies AlgapayPreferencesJson),
     });
@@ -318,6 +324,12 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     });
 
     await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, { internalValidation: true });
+
+    if (opts.representation) {
+      // Finalization normally normalizes document identity. Preserve each
+      // supported stored representation independently for collection coverage.
+      await db('invoices').where({ tenant, invoice_id: invoiceId }).update(opts.representation);
+    }
 
     const engine = makeEngine();
     await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
@@ -430,6 +442,36 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     if (db) await db.destroy().catch(() => undefined);
   });
 
+  async function expectCreditSettlementAfterCashRefunds(tenant: string, invoiceId: string, status: 'paid' | 'sent') {
+    // A real outside settlement is recorded even after credit settles the
+    // invoice. Refunding the overpayment leaves the applied credit in place.
+    const recordOverpayment = async () => {
+      const payment = await recordExternalPayment(db, tenant, { invoiceId, provider: 'check', amount: 5_000 });
+      expect(payment.success).toBe(true);
+      return payment.paymentId;
+    };
+    const assertStatus = async () => {
+      const invoice = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+      expect(invoice.status).toBe(status);
+      expect(Number(invoice.credit_applied)).toBe(15_000);
+      const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId }).sum('amount as total').first();
+      expect(Number(payments?.total)).toBe(0);
+    };
+
+    const paymentId = await recordOverpayment();
+    expect((await reverseExternalPayment(db, tenant, {
+      invoiceId, amount: 5_000, provider: 'check', reversedPaymentRowId: paymentId,
+    })).success).toBe(true);
+    await assertStatus();
+
+    await recordOverpayment();
+    await makeInvoiceService(tenant).recordRefund(
+      { invoice_id: invoiceId, refund_amount: 5_000, reason: 'Synthetic overpayment refund' } as any,
+      makeRestContext(tenant),
+    );
+    await assertStatus();
+  }
+
   it('partial credit amends remote PaymentRequest with If-Match and full credit withdraws it', async () => {
     const tenant = await createTenant(db, 's9-credit');
     authContext.tenant = tenant;
@@ -497,12 +539,16 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     expect(localAfterFullCredit.pending_amount_minor).toBeNull();
   });
 
-  it('T023: stale hosted links are invalidated on balance changes, partial credit stays collectible after amend, and full credit settles zero cash as paid', async () => {
+  it.each([
+    { invoice_type: 'standard', is_prepayment: false },
+    { invoice_type: 'prepayment', is_prepayment: false },
+    { invoice_type: 'standard', is_prepayment: true },
+  ])('T023 refreshes collection and settles full credit for %j', async (representation) => {
     const tenant = await createTenant(db, 's12-t023-current-amount');
     authContext.tenant = tenant;
     const { connectionId } = await connectTenant(tenant);
     const { invoiceId, clientId, delegationId, remoteRequestId } =
-      await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 15_000 });
+      await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 15_000, representation });
     await seedClientCredit(tenant, clientId, 15_000);
 
     // Ready hosted link before any local change.
@@ -562,6 +608,25 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoiceId, db)).toEqual({
       status: 'not_found',
     });
+    await expectCreditSettlementAfterCashRefunds(tenant, invoiceId, 'paid');
+
+    const reversed = await db.transaction(async (trx) => {
+      await trx('invoices').where({ tenant, invoice_id: invoiceId }).forUpdate().first();
+      return reverseCreditApplicationsForInvoice(
+        trx, tenant, invoiceId, authContext.userId, 'credit_unapplied', true,
+      );
+    });
+    expect(reversed.totalRestored).toBe(15_000);
+    const reopenedInvoice = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+    expect(reopenedInvoice.status).toBe('sent');
+    expect(Number(reopenedInvoice.credit_applied)).toBe(0);
+    const reopened = await db('algapay_invoice_delegations').where({ tenant, delegation_id: delegationId }).first();
+    expect(Number(reopened.pending_amount_minor)).toBe(15_000);
+    expect(reopened).toMatchObject({
+      hosted_url: null,
+      coordination_state: { reconciliation_required: true, blocked_reason: 'withdrawn_with_local_balance' },
+    });
+    expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoiceId, db)).toEqual({ status: 'not_found' });
   });
 
   it('T023 restores exactly the actual reversed allocation and supersedes an unsent withdrawal', async () => {
@@ -765,11 +830,15 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     expect(await lookupAlgaPayInvoiceHostedLink(tenant, unpaid.invoiceId, db)).toEqual({ status: 'not_found' });
   });
 
-  it('keeps zero-cash credit status legacy after flag rollback and still withdraws the accepted request', async () => {
+  it.each([
+    { invoice_type: 'standard', is_prepayment: false },
+    { invoice_type: 'prepayment', is_prepayment: false },
+    { invoice_type: 'standard', is_prepayment: true },
+  ])('keeps zero-cash credit status legacy after flag rollback for %j', async (representation) => {
     const tenant = await createTenant(db, 's12-flag-rollback');
     authContext.tenant = tenant;
     const { connectionId } = await connectTenant(tenant);
-    const invoice = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 15_000 });
+    const invoice = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 15_000, representation });
     await seedClientCredit(tenant, invoice.clientId, 15_000);
     featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
     await applyCreditToInvoiceInternal(
@@ -779,6 +848,7 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
       .toMatchObject({ status: 'sent' });
     await makeEngine().dispatchOutbox(tenant, connectionId, { limit: 10 });
     expect((await findRemoteRequest(invoice.remoteRequestId))?.state).toBe('withdrawn');
+    await expectCreditSettlementAfterCashRefunds(tenant, invoice.invoiceId, 'sent');
   });
 
   it('active attempt reservation blocks credits, voids, unfinalize, reversals, REST refunds, and bulk status updates leaving AR untouched', async () => {

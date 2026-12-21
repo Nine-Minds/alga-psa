@@ -229,8 +229,12 @@ async function resolveAlgaPayPaymentLink(
     );
 
   if (!invoice) {
-    // Missing invoice: never serve an AlgaPay link; if delegated, refuse without
-    // falling through to direct Stripe. Non-delegated calls preserve legacy behavior.
+    const algaPayEnabled = await isAlgaPayFlagEnabled({
+      tenantId,
+      userId: options.currentUser?.user_id,
+    });
+    if (algaPayEnabled) return { handled: true, result: null };
+    // Preserve legacy direct behavior for nondelegated invoices.
     const { owner } = await resolveInvoiceCollectionOwner({
       tenantId,
       invoiceId,
@@ -276,20 +280,30 @@ async function resolveAlgaPayPaymentLink(
     return { handled: true, result: null };
   }
 
-  const { owner } = await resolveInvoiceCollectionOwner({
+  const algaPayEnabled = await isAlgaPayFlagEnabled({
+    tenantId,
+    userId: options.currentUser?.user_id,
+  });
+  const { owner, reason } = await resolveInvoiceCollectionOwner({
     tenantId,
     invoiceId,
     invoice,
     knex,
     skipProviderProbe: true,
+    failClosedOnDirectLookupError: algaPayEnabled,
   });
+  if (algaPayEnabled && reason === 'provider-error') {
+    if (options.throwOnPending) {
+      throw new PaymentLinkError(
+        'payment_link_creation_failed',
+        'We could not start the payment. Please try again.',
+      );
+    }
+    return { handled: true, result: null };
+  }
   if (owner !== 'algapay') {
     return { handled: false };
   }
-  const algaPayEnabled = await isAlgaPayFlagEnabled({
-    tenantId,
-    userId: options.currentUser?.user_id,
-  });
   if (!algaPayEnabled) {
     return { handled: true, result: null };
   }

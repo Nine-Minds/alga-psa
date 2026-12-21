@@ -44,6 +44,7 @@ import {
 } from '@alga-psa/billing/actions/invoiceGeneration.constants';
 import { BillingEngine } from '@alga-psa/billing/services';
 import { isAlgaPayFlagEnabled } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import { isAlgaPaySettlementEligibleInvoice } from '@alga-psa/billing/services/algapay/publishPolicy';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
@@ -2187,8 +2188,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         creditApplied: Number(invoice.credit_applied || 0),
         totalPaid: netPaid,
         currentStatus: invoice.status,
-        settleFullyCredited: refundGuard.delegated === true && Boolean(invoice.finalized_at) &&
-          !['credit_note', 'prepayment'].includes(invoice.invoice_type ?? '') && algaPayEnabled,
+        settleFullyCredited: algaPayEnabled && refundGuard.delegated === true &&
+          isAlgaPaySettlementEligibleInvoice(invoice),
       });
 
       await tenantDb(trx, context.tenant).table('invoices')

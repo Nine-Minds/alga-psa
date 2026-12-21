@@ -199,16 +199,23 @@ export function getAlgaPayCollectionBlock(
   return null;
 }
 
-export function computeVerifiedAlgaPayBalance(
+function computeVerifiedAlgaPayAmounts(
   invoice: { total_amount: unknown; credit_applied?: unknown },
   totalPaidValue: unknown,
-): number | null {
+): { balanceDue: number; creditApplied: number; totalPaid: number } | null {
   const totalAmount = minorOrNull(invoice.total_amount);
   const creditApplied = invoice.credit_applied == null ? 0 : minorOrNull(invoice.credit_applied);
   const totalPaid = totalPaidValue === null ? 0 : minorOrNull(totalPaidValue);
   if (totalAmount === null || creditApplied === null || totalPaid === null) return null;
-  const due = computeBalanceDue({ totalAmount, creditApplied, totalPaid });
-  return Number.isSafeInteger(due) ? due : null;
+  const balanceDue = computeBalanceDue({ totalAmount, creditApplied, totalPaid });
+  return Number.isSafeInteger(balanceDue) ? { balanceDue, creditApplied, totalPaid } : null;
+}
+
+export function computeVerifiedAlgaPayBalance(
+  invoice: { total_amount: unknown; credit_applied?: unknown },
+  totalPaidValue: unknown,
+): number | null {
+  return computeVerifiedAlgaPayAmounts(invoice, totalPaidValue)?.balanceDue ?? null;
 }
 
 type CollectionInvoice = {
@@ -233,18 +240,18 @@ async function readCollectionInvoice(
     );
 }
 
-async function readCurrentInvoiceBalance(
+async function readCurrentInvoiceAmounts(
   conn: Knex | Knex.Transaction,
   tenantId: string,
   invoiceId: string,
   invoice: CollectionInvoice,
-): Promise<number | null> {
+) {
   const payments = await tenantDb(conn, tenantId)
     .table('invoice_payments')
     .where({ invoice_id: invoiceId })
     .sum('amount as total')
     .first();
-  return computeVerifiedAlgaPayBalance(invoice, payments?.total);
+  return computeVerifiedAlgaPayAmounts(invoice, payments?.total);
 }
 
 export type AlgaPayPromptSuppressionReason = AlgaPayHostedLinkUnavailableReason;
@@ -258,6 +265,7 @@ export async function getAlgaPayInvoiceEmailCollection(
 ): Promise<{
   balanceDue: number | null;
   isPaidReceipt: boolean;
+  receiptAmounts?: { creditApplied: number; totalPaid: number };
   reason: AlgaPayPromptSuppressionReason | null;
   delegation?: Pick<AlgapayInvoiceDelegationRow, 'delegation_id' | 'revision' | 'hosted_url'>;
 }> {
@@ -280,18 +288,20 @@ export async function getAlgaPayInvoiceEmailCollection(
     const unverified = { balanceDue: null, isPaidReceipt, reason: 'balance_refresh_pending' } as const;
     if (!invoice) return unverified;
     if (communicationKind === 'receipt' && !isPaidReceipt) return unverified;
-    if (!delegation && !fullyCreditedBeforePublication) {
+    if (!isPaidReceipt && !delegation && !fullyCreditedBeforePublication) {
       return { balanceDue: null, isPaidReceipt, reason: null };
     }
     if (!isPaidReceipt && !isAlgaPayCollectibleInvoice(invoice)) {
       return { balanceDue: 0, isPaidReceipt, reason: 'nothing_due' } as const;
     }
-    const balanceDue = await readCurrentInvoiceBalance(trx, tenant, invoiceId, invoice);
-    if (balanceDue === null) return unverified;
+    const amounts = await readCurrentInvoiceAmounts(trx, tenant, invoiceId, invoice);
+    if (!amounts) return unverified;
+    const { balanceDue, creditApplied, totalPaid } = amounts;
     if (isPaidReceipt) {
       return {
         balanceDue,
         isPaidReceipt,
+        receiptAmounts: { creditApplied, totalPaid },
         reason: balanceDue <= 0 ? null : 'balance_refresh_pending',
       } as const;
     }
@@ -366,8 +376,9 @@ export async function lookupAlgaPayInvoiceHostedLink(
   try {
     if (!invoice) return { ...unavailable, reason: 'balance_refresh_pending' };
     if (!isAlgaPayCollectibleInvoice(invoice)) return { ...unavailable, reason: 'nothing_due' };
-    const balanceDue = await readCurrentInvoiceBalance(conn, tenantId, invoiceId, invoice);
-    if (balanceDue === null) return { ...unavailable, reason: 'balance_refresh_pending' };
+    const amounts = await readCurrentInvoiceAmounts(conn, tenantId, invoiceId, invoice);
+    if (!amounts) return { ...unavailable, reason: 'balance_refresh_pending' };
+    const { balanceDue } = amounts;
     if (row.state === 'pending' && !row.remote_request_id && balanceDue > 0 &&
         !row.coordination_state?.pending_action && !row.coordination_state?.reconciliation_required) {
       return { status: 'pending', delegationId: row.delegation_id, connectionId: row.connection_id };

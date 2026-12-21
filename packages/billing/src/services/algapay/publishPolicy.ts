@@ -43,17 +43,25 @@ function isCollectibleInvoiceStatus(status: string | null | undefined): boolean 
   return Boolean(normalized) && !INELIGIBLE_INVOICE_STATUSES.has(normalized);
 }
 
-/** Applies equally to standard invoices and both stored representations of prepayments. */
-export function isAlgaPayCollectibleInvoice(invoice: {
+type AlgaPayInvoiceEligibility = {
   finalized_at?: unknown;
   status?: string | null;
   invoice_type?: string | null;
   payment_method?: string | null;
-}): boolean {
+};
+
+/** Applies equally to standard invoices and both stored representations of prepayments. */
+export function isAlgaPayCollectibleInvoice(invoice: AlgaPayInvoiceEligibility): boolean {
   return Boolean(invoice.finalized_at) &&
     isCollectibleInvoiceStatus(invoice.status) &&
     String(invoice.invoice_type ?? '').trim().toLowerCase() !== 'credit_note' &&
     !isOfflinePaymentMethod(invoice.payment_method);
+}
+
+/** Recompute settlement for online invoices, including an already-paid invoice after a reversal. */
+export function isAlgaPaySettlementEligibleInvoice(invoice: AlgaPayInvoiceEligibility): boolean {
+  const status = invoice.status?.trim().toLowerCase();
+  return isAlgaPayCollectibleInvoice({ ...invoice, status: status === 'paid' ? 'sent' : status });
 }
 
 export const AlgaPayDeliveryModeSchema = z.enum(['automatic', 'local', 'delegated', 'nonpayment']);

@@ -109,19 +109,20 @@ export const getInvoicePaymentLinkAction = withAuth(async (
     return refuse('nothing-due');
   }
   try {
+    const algaPayEnabled = await isAlgaPayFlagEnabled({
+      tenantId: tenant,
+      userId: user.user_id,
+    });
     const resolution = await resolveInvoiceCollectionOwner({
       tenantId: tenant,
       invoiceId: invoice.invoice_id,
       invoice: eligibilityFields,
       knex,
       deps: { getPaymentService },
+      failClosedOnDirectLookupError: algaPayEnabled,
     });
     if (resolution.owner === 'offline') return refuse('offline-payment-method');
     if (resolution.owner === 'algapay') {
-      const algaPayEnabled = await isAlgaPayFlagEnabled({
-        tenantId: tenant,
-        userId: user.user_id,
-      });
       if (!algaPayEnabled) {
         return refuse('online-payments-off');
       }
@@ -212,8 +213,10 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
       invoice: eligibilityFields,
       knex,
       skipProviderProbe: true,
+      failClosedOnDirectLookupError: true,
     });
     if (resolution.owner === 'offline') return refuse('offline-payment-method');
+    if (resolution.reason === 'provider-error') return refuse('link-unavailable');
     if (resolution.owner !== 'algapay') return refuse('online-payments-off');
 
     const initial = await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoice_id, knex);

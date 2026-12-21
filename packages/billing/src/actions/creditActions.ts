@@ -1,6 +1,7 @@
 'use server'
 
 import { isAlgaPayFlagEnabled } from '../services/algapay/hostedLinkResolver';
+import { isAlgaPaySettlementEligibleInvoice } from '../services/algapay/publishPolicy';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
@@ -926,7 +927,7 @@ export async function applyCreditToInvoiceInternal(
                 invoice_id: invoiceId,
                 tenant
             })
-            .select('client_id', 'status', 'credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id', 'finalized_at', 'invoice_type')
+            .select('client_id', 'status', 'credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id', 'finalized_at', 'invoice_type', 'payment_method')
             .forUpdate()
             .first();
 
@@ -1311,8 +1312,8 @@ export async function applyCreditToInvoiceInternal(
             creditApplied: alreadyAppliedCredit + totalAppliedAmount,
             totalPaid: Number(paymentTotal?.total ?? 0),
             currentStatus: invoice.status,
-            settleFullyCredited: algapayGuard.delegated === true && Boolean(invoice.finalized_at) &&
-                !['credit_note', 'prepayment'].includes(invoice.invoice_type) && algaPayEnabled,
+            settleFullyCredited: algaPayEnabled && algapayGuard.delegated === true &&
+                isAlgaPaySettlementEligibleInvoice(invoice),
         });
         if (derivedStatus !== invoice.status) {
             await tenantScopedTable(trx, tenant, 'invoices')
