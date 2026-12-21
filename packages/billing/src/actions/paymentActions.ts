@@ -207,7 +207,7 @@ export async function hasEnabledPaymentProvider(): Promise<boolean> {
 async function resolveAlgaPayPaymentLink(
   tenantId: string,
   invoiceId: string,
-  options: { currentUser?: IUserWithRoles | null; throwOnPending: boolean },
+  options: { currentUser?: IUserWithRoles | null; throwOnPending: boolean; allowDirectCheckoutRecovery?: boolean },
 ): Promise<{ handled: false; algaPayEnabled?: boolean; verifiedBalanceDue?: number } | { handled: true; result: PaymentLinkResult | null }> {
   const { knex } = await createTenantKnex(tenantId);
   const db = tenantDb(knex, tenantId);
@@ -291,6 +291,7 @@ async function resolveAlgaPayPaymentLink(
     knex,
     skipProviderProbe: true,
     failClosedOnDirectLookupError: algaPayEnabled,
+    allowDirectCheckoutRecovery: options.allowDirectCheckoutRecovery,
   });
   if (algaPayEnabled && (reason === 'provider-error' || reason === 'algapay-collection-conflict')) {
     if (options.throwOnPending) {
@@ -363,6 +364,7 @@ export async function getOrCreateInvoicePaymentLink(
   const algaPay = await resolveAlgaPayPaymentLink(currentUser.tenant, invoiceId, {
     currentUser,
     throwOnPending: true,
+    allowDirectCheckoutRecovery: true,
   });
   if (algaPay.handled === true) {
     return algaPay.result;

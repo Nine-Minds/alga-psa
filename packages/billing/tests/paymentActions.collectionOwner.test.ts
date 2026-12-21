@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   enabled: false,
   failDelegationLookup: false,
   directLink: false,
+  pendingCheckout: false,
   directMandate: false,
   reservation: null as 'reserved' | 'confirmed' | null,
   failConflictLookup: false,
@@ -24,13 +25,18 @@ vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({ isTransaction: true })),
   tenantDb: vi.fn(() => ({
     table: (name: string) => ({
-      where: () => {
+      where: (filters: { status?: string }) => {
         const query = {
           forUpdate: () => query,
           sum: () => query,
           whereIn: () => query,
           first: async () => {
-            if (name === 'invoice_payment_links') return mocks.directLink ? { link_id: 'link-1' } : undefined;
+            if (name === 'invoice_payment_links') {
+              const found = filters.status === 'expire_pending'
+                ? mocks.pendingCheckout
+                : mocks.directLink || (filters.status === undefined && mocks.pendingCheckout);
+              return found ? { link_id: 'link-1' } : undefined;
+            }
             if (name === 'billing_profile_autopay') return mocks.directMandate ? { billing_profile_id: 'profile-1' } : undefined;
             if (name === 'invoice_payments') {
               if (mocks.failBalanceLookup) throw new Error('Balance unavailable');
@@ -102,6 +108,7 @@ describe('paymentActions collection-owner guard', () => {
     mocks.enabled = false;
     mocks.failDelegationLookup = false;
     mocks.directLink = false;
+    mocks.pendingCheckout = false;
     mocks.directMandate = false;
     mocks.reservation = null;
     mocks.failConflictLookup = false;
@@ -196,6 +203,19 @@ describe('paymentActions collection-owner guard', () => {
     expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBe('https://checkout.test/current');
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
     expect(mocks.getOrCreatePaymentLink).toHaveBeenLastCalledWith('inv-1', { verifyCollection: true });
+
+    // Passive reads remain held. An authenticated Pay Now request reaches the
+    // provider service, which retries the expiration before creating a session.
+    mocks.pendingCheckout = true;
+    mocks.getActivePaymentLink.mockClear();
+    mocks.getOrCreatePaymentLink.mockClear();
+    expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBeNull();
+    expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBeNull();
+    expect(mocks.getActivePaymentLink).not.toHaveBeenCalled();
+    expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
+    await getOrCreateInvoicePaymentLink('inv-1');
+    expect(mocks.getOrCreatePaymentLink).toHaveBeenCalledExactlyOnceWith('inv-1', { verifyCollection: true });
+    mocks.pendingCheckout = false;
 
     mocks.enabled = false;
     mocks.reservation = 'confirmed';

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const stripeCharge = vi.fn();
+const isAlgaPayFlagEnabled = vi.fn();
 const retrieveAttemptPaymentIntent = vi.fn();
 const recordAutoPaySuccess = vi.fn();
 const expireActiveLinksForInvoice = vi.fn();
@@ -12,6 +13,10 @@ const buildDurablePaymentUrl = vi.fn();
 const buildPortalInvoiceUrl = vi.fn();
 const currentPaymentMethod = { payment_method_id: 'pm-new', external_payment_method_id: 'stripe-pm-new', external_customer_id: 'cus-1' };
 
+vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...await importOriginal(),
+  isAlgaPayFlagEnabled: (...args: unknown[]) => isAlgaPayFlagEnabled(...args),
+}));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(),
   tenantDb: vi.fn((knex: any) => ({ table: (name: string) => knex.table(name) })),
@@ -65,6 +70,7 @@ function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent') {
 describe('AutopayService single-attempt executor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    isAlgaPayFlagEnabled.mockResolvedValue(false);
     const { knex } = makeKnex();
     vi.mocked(getConnection).mockResolvedValue(knex);
     stripeCharge.mockResolvedValue({ status: 'succeeded', paymentIntentId: 'pi-1' });
@@ -94,15 +100,18 @@ describe('AutopayService single-attempt executor', () => {
     expect(recordAutoPaySuccess).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps a successful Stripe debit processing until local posting succeeds', async () => {
+  it.each([true, false])('reconciles failed local posting with AlgaPay enabled=%s', async (enabled) => {
+    isAlgaPayFlagEnabled.mockResolvedValue(enabled);
     const { knex, updates } = makeKnex();
     vi.mocked(getConnection).mockResolvedValue(knex);
     retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi-1', status: 'succeeded', amount_received: 5000 });
     recordAutoPaySuccess.mockResolvedValueOnce({ success: false, error: 'Posting unavailable' });
     const service = await AutopayService.create('tenant-1');
 
-    await expect(service.reconcileAttempt('attempt-1')).rejects.toThrow('Posting unavailable');
-    expect(updates).toHaveLength(0);
+    if (enabled) {
+      await expect(service.reconcileAttempt('attempt-1')).rejects.toThrow('Posting unavailable');
+      expect(updates).toHaveLength(0);
+    }
     await expect(service.reconcileAttempt('attempt-1')).resolves.toEqual({ status: 'succeeded' });
     expect(updates).toMatchObject([{ values: { status: 'succeeded', payment_intent_id: 'pi-1' } }]);
     expect(stripeCharge).not.toHaveBeenCalled();

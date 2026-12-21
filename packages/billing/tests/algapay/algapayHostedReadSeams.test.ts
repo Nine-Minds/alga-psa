@@ -64,12 +64,14 @@ vi.mock('@alga-psa/db', () => {
   tenantDb: vi.fn(() => ({
     tenantJoin: () => undefined,
     table: (name: string) => {
+      let requestedStatus: string | undefined;
       const firstResult = async () => {
         if (name === 'invoices') return state.invoice && { ...state.invoice, billing_profile_id: 'bp-1' };
         if (name === 'invoice_autopay_attempts' && state.directAttempt === 'processing') {
           return { attempt_id: 'direct-attempt' };
         }
-        if (name === 'invoice_payment_links' && state.directPin === 'link') return { link_id: 'direct-link' };
+        if (name === 'invoice_payment_links' && state.directPin === 'link' &&
+            (requestedStatus === undefined || requestedStatus === 'active')) return { link_id: 'direct-link' };
         if (name === 'billing_profile_autopay' && state.directPin === 'mandate') return { billing_profile_id: 'bp-1' };
         if (name === 'contacts') {
           return state.contactClientId ? { client_id: state.contactClientId } : undefined;
@@ -77,7 +79,10 @@ vi.mock('@alga-psa/db', () => {
         return undefined;
       };
       const query: any = {
-        where: () => query,
+        where: (filters?: { status?: string }) => {
+          requestedStatus = filters?.status;
+          return query;
+        },
         forUpdate: () => query,
         sum: () => ({
           first: async () => {

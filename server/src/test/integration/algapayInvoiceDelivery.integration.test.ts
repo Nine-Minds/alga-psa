@@ -197,6 +197,8 @@ import {
   type AlgaPayServerConfig,
 } from '@alga-psa/billing/services/algapay';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
+import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { getAlgaPayPortalInvoiceContexts } from '@alga-psa/billing/services/algapay/payerAutopayService';
 import { sendInvoiceEmailAction } from '@alga-psa/billing/actions/invoiceJobActions';
 import { InvoiceEmailHandler, type InvoiceEmailJobData } from 'server/src/lib/jobs/handlers/invoiceEmailHandler';
@@ -1151,6 +1153,17 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         if (pin === 'active link') {
           const directLink = db('invoice_payment_links').where({ tenant, invoice_id: invoice.invoiceId });
           await directLink.clone().update({ status: 'expire_pending' });
+          const readEmailLink = async () => {
+            const row = await db('invoices').where({ tenant, invoice_id: invoice.invoiceId }).first();
+            return runWithTenant(tenant, () => getInvoiceEmailLinkContext(tenant, row, { knex: db }));
+          };
+          expect(await copyLink()).toMatchObject({ reason: 'link-unavailable' });
+          expect((await readEmailLink()).paymentUrl).toBeUndefined();
+          expect(await resolveInvoiceCollectionOwner({
+            tenantId: tenant, invoiceId: invoice.invoiceId, knex: db, purpose: 'autopay',
+            failClosedOnDirectLookupError: true, directAutopay: {},
+          })).toMatchObject({ owner: 'none', reason: 'algapay-collection-conflict' });
+
           testRuntime.directCheckout.mockClear();
           testRuntime.directCheckout.mockRejectedValueOnce(new Error('Provider could not expire this session'));
           expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
@@ -1173,6 +1186,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           const aligned = await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoice.invoiceId }).first();
           expect(Number(aligned.effective_amount_minor)).toBe(10_000);
           expect(await resolvePayLink(token)).toEqual({ kind: 'redirect', url: aligned.hosted_url });
+          expect(await copyLink()).toEqual({ url: aligned.hosted_url });
+          expect((await readEmailLink()).paymentUrl).toBe(aligned.hosted_url);
           expect(testRuntime.directCheckout).toHaveBeenCalledOnce();
         }
       }

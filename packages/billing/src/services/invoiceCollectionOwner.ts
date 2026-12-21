@@ -106,6 +106,8 @@ export interface ResolveInvoiceCollectionOwnerInput {
    * on CE still resolve cleanly to "no direct mandate / no outstanding direct".
    */
   failClosedOnDirectLookupError?: boolean;
+  /** Use only before an operation that retries direct provider expiration. */
+  allowDirectCheckoutRecovery?: boolean;
   /** Verify a direct charge under the AlgaPay flag. An executing attempt may exclude itself. */
   directAutopay?: { attemptId?: string };
   deps?: Partial<CollectionOwnerDeps>;
@@ -289,7 +291,11 @@ export async function resolveInvoiceCollectionOwner(
       let verifiedBalanceDue: number | undefined;
       if (failClosed && (!autopay || input.directAutopay)) {
         const balance = await verifyDirectDelegatedCollection(
-          await connectionFor(knex), tenantId, invoiceId, input.directAutopay?.attemptId,
+          await connectionFor(knex), tenantId, invoiceId,
+          {
+            ownAttemptId: input.directAutopay?.attemptId,
+            allowDirectCheckoutRecovery: input.allowDirectCheckoutRecovery,
+          },
         );
         if (balance === null) return { owner: 'none', reason: 'algapay-collection-conflict' };
         verifiedBalanceDue = balance;

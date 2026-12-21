@@ -128,6 +128,7 @@ export async function resolvePayLink(
     const { owner, reason } = await resolveInvoiceCollectionOwner({
       tenantId, invoiceId, invoice, skipProviderProbe: true,
       failClosedOnDirectLookupError: algaPayEnabled,
+      allowDirectCheckoutRecovery: algaPayEnabled,
     });
     if (algaPayEnabled && (reason === 'provider-error' || reason === 'algapay-collection-conflict')) {
       return fallback('unavailable');

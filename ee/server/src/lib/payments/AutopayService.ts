@@ -139,7 +139,7 @@ export class AutopayService {
     }
   }
 
-  private async verifyCollection(invoiceId: string, attemptId?: string) {
+  private async verifyCollection(invoiceId: string, attemptId?: string, allowDirectCheckoutRecovery = false) {
     return resolveInvoiceCollectionOwner({
       tenantId: this.tenantId,
       invoiceId,
@@ -147,6 +147,7 @@ export class AutopayService {
       knex: this.knex,
       failClosedOnDirectLookupError: true,
       directAutopay: { attemptId },
+      allowDirectCheckoutRecovery,
     });
   }
 
@@ -218,7 +219,7 @@ export class AutopayService {
       if (claimed !== 1 && attempt?.status !== 'processing') return this.outcomeForExistingAttempt(attemptId, attempt);
     }
     const collection = verifyCollection
-      ? await this.verifyCollection(attempt.invoice_id, attemptId)
+      ? await this.verifyCollection(attempt.invoice_id, attemptId, claimedHere)
       : await resolveInvoiceCollectionOwner({ tenantId: this.tenantId, invoiceId: attempt.invoice_id, purpose: 'autopay', knex: this.knex });
     const { owner } = collection;
     if (verifyCollection && !claimedHere && (owner !== 'direct' || collection.verifiedBalanceDue !== undefined)) {
@@ -394,7 +395,9 @@ export class AutopayService {
         invoiceId: attempt.invoice_id, amount: Number(intent.amount_received || intent.amount),
         currency: attempt.currency, paymentIntentId: intent.id, attemptId,
       });
-      if (!landed.success) throw new Error(landed.error ?? 'Unable to record auto-pay payment');
+      if (!landed.success && await isAlgaPayFlagEnabled({ tenantId: this.tenantId })) {
+        throw new Error(landed.error ?? 'Unable to record auto-pay payment');
+      }
       await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' }).update({ status: 'succeeded', payment_intent_id: intent.id, processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
       return { status: 'succeeded' };
     }

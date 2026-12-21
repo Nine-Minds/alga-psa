@@ -179,7 +179,7 @@ export async function verifyDirectDelegatedCollection(
   conn: Knex | Knex.Transaction,
   tenant: string,
   invoiceId: string,
-  ownAttemptId?: string,
+  options?: { ownAttemptId?: string; allowDirectCheckoutRecovery?: boolean },
 ): Promise<number | null> {
   const read = async (trx: Knex.Transaction) => {
     // Use the same invoice -> delegation lock order as mutation and confirmation.
@@ -190,7 +190,7 @@ export async function verifyDirectDelegatedCollection(
     if (!delegation) return null;
     const amounts = await readCurrentInvoiceAmounts(trx, tenant, invoiceId, invoice);
     if (!amounts) return null;
-    const block = await verifyAlgaPayCollection(trx, tenant, delegation, amounts.balanceDue, undefined, { ownAttemptId, allowDirectCheckoutRecovery: true });
+    const block = await verifyAlgaPayCollection(trx, tenant, delegation, amounts.balanceDue, undefined, options);
     return block ? null : amounts.balanceDue;
   };
   return conn.isTransaction ? read(conn as Knex.Transaction) : conn.transaction(read);
