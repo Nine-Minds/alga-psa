@@ -2,6 +2,18 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-19 — `POST /api/v1/invoices/manual` returns the full invoice, billed to the selected billing profile
+
+**Affected endpoint:** `POST /api/v1/invoices/manual`
+
+The response to a REST manual invoice used to be assembled by hand and could differ from the same invoice created in the web app: it did not reflect who the invoice was billed to when a billing profile supplied the bill-to name or address.
+
+**Changes:**
+
+- **Response.** The `201` response is now the same full invoice view the web app uses for a manual invoice. `client.name` and `client.address` come from the selected billing profile's bill-to name and bill-to location when it has them, and `billing_profile_id` is the profile that was used.
+- **Billing profile and terms.** The request field is `billingProfileId` (camelCase, like `clientId`; there is no `billing_profile_id` alias on this endpoint), and it must be a UUID. When it is omitted, the client's default billing profile is used. The due date and payment terms are resolved from that profile first, then from the client, so a client on `net_30` with a `net_7` default profile gets a due date 7 days out.
+- **Errors.** A `billingProfileId` that does not belong to the client or is inactive returns `400` with `BILLING_PROFILE_NOT_FOUND`, and no invoice is created.
+
 ## 2026-12-18 — Import quotes already ordered in an outside quoting tool
 
 **Affected endpoints:** new `POST /api/v1/quotes/import-ordered`; `GET /api/v1/quotes/{id}/convert/preview`, `POST /api/v1/quotes/{id}/convert`

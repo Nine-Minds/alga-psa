@@ -879,6 +879,12 @@
       "message": "Weet u zeker dat u wilt annuleren? Alle niet-opgeslagen wijzigingen gaan verloren.",
       "confirm": "Wijzigingen verwerpen",
       "cancel": "Doorgaan met bewerken"
+    },
+    "productImage": {
+      "current": "Productafbeelding",
+      "deleteMessage": "Weet u zeker dat u \"{{name}}\" wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt. Offertes die deze afbeelding al gebruiken, blijven die tonen.",
+      "use": "Gebruiken als productafbeelding",
+      "setFailed": "De productafbeelding kan niet worden ingesteld"
     }
   },
   "fields": {

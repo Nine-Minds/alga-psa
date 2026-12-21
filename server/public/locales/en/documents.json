@@ -221,6 +221,9 @@
       "typeNotAllowed": "This file type is not allowed.",
       "contentMismatch": "This file's contents don't match its file type, so it was not uploaded. Check that you picked the right file.",
       "sessionRequired": "Your session is required to upload documents. Please sign in again."
+    },
+    "productImage": {
+      "notAnImage": "Only a JPEG, PNG or another readable image can be the product image."
     }
   },
   "time": {
