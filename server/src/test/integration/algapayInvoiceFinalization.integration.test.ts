@@ -18,7 +18,7 @@ const authContext = vi.hoisted(() => ({
   userId: '00000000-0000-4000-8000-000000000001',
 }));
 
-const ownershipFault = vi.hoisted(() => ({ enabled: false }));
+const ownershipFault = vi.hoisted(() => ({ enabled: false, enrollment: false }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -26,14 +26,18 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     ...actual,
     tenantDb: (...args: Parameters<typeof actual.tenantDb>) => {
       const scoped = actual.tenantDb(...args);
-      if (!ownershipFault.enabled) return scoped;
+      if (!ownershipFault.enabled && !ownershipFault.enrollment) return scoped;
       const table = scoped.table.bind(scoped);
       scoped.table = ((name: string) => {
         const query = table(name);
         // Fail the real PostgreSQL ownership SELECT, including its hold subquery.
-        return name === 'algapay_invoice_delegations as d'
-          ? query.whereRaw('d.unavailable_credit_hold_lookup IS NULL')
-          : query;
+        if (ownershipFault.enabled && name === 'algapay_invoice_delegations as d') {
+          return query.whereRaw('d.unavailable_credit_hold_lookup IS NULL');
+        }
+        if (ownershipFault.enrollment && name === 'billing_profile_autopay') {
+          return query.whereRaw('unavailable_enrollment_lookup IS NULL');
+        }
+        return query;
       }) as typeof scoped.table;
       return scoped;
     },
@@ -44,12 +48,14 @@ const directPayment = vi.hoisted(() => ({
   charge: vi.fn(async (_input: { amount: number }) => ({
     status: 'succeeded', paymentIntentId: 'pi_t022_synthetic',
   })),
+  retrieveIntent: vi.fn(),
 }));
 
 vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', () => ({
   createStripePaymentProvider: () => ({
     capabilities: () => ({ supportedCurrencies: ['USD'] }),
     chargeSavedPaymentMethod: directPayment.charge,
+    retrieveAttemptPaymentIntent: directPayment.retrieveIntent,
   }),
 }));
 
@@ -1325,6 +1331,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await providerMigration.up(db);
       await autopayMigration.up(db);
       directPayment.charge.mockClear();
+      directPayment.retrieveIntent.mockReset();
     });
 
     afterEach(async () => {
@@ -1372,9 +1379,19 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       return { tenant, connectionId, remoteConnectionId, invoiceId, invoice, profileId, creditId, ...enrollment };
     }
 
-    it.each([true, false])('T022 preserves the held invoice on a lookup failure and resumes its attempt (flag %s)', async (flagEnabled) => {
+    it.each([
+      { flagEnabled: true, scenario: 'unchanged' },
+      { flagEnabled: false, scenario: 'unchanged' },
+      { flagEnabled: true, scenario: 'different card' },
+      { flagEnabled: true, scenario: 'same card' },
+      { flagEnabled: false, scenario: 'same card' },
+      { flagEnabled: true, scenario: 'revoked' },
+      { flagEnabled: true, scenario: 'no enrollment at recovery' },
+      { flagEnabled: true, scenario: 'same card before recovery' },
+      { flagEnabled: true, scenario: 'processing' },
+    ])('T022 preserves the held invoice on a lookup failure and resumes its attempt ($scenario, flag $flagEnabled)', async ({ flagEnabled, scenario }) => {
       const { tenant, connectionId, remoteConnectionId, invoiceId, invoice, profileId, creditId,
-        autopay, paymentMethodId } = await seedHeldDirectInvoice();
+        autopay, paymentMethodId, createCard, enroll } = await seedHeldDirectInvoice();
       const attempts = () => db('invoice_autopay_attempts').where({ tenant, invoice_id: invoiceId });
       const engine = makeEngine();
       setEnv('NEXTAUTH_SECRET', 't022-test-token-secret');
@@ -1419,16 +1436,92 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         ownershipFault.enabled = false;
       }
 
+      const enrollment = () => db('billing_profile_autopay').where({ tenant, billing_profile_id: profileId });
+      const originalAuthorization = await enrollment().first(db.raw('extract(epoch from authorized_at)::text as epoch'));
+      const revokeAndMaybeEnroll = async () => {
+        await autopay.disenroll(profileId!, 'test_revoked', null);
+        if (scenario.startsWith('revoked')) return;
+        await enroll(scenario === 'different card' || scenario === 'processing' ? await createCard() : paymentMethodId);
+        expect((await enrollment().first(db.raw('extract(epoch from authorized_at)::text as epoch'))).epoch)
+          .not.toBe(originalAuthorization.epoch);
+      };
+      if (scenario === 'unchanged') {
+        ownershipFault.enrollment = true;
+        try {
+          await engine.runTenantSync(tenant);
+        } finally {
+          ownershipFault.enrollment = false;
+        }
+        const held = await db('algapay_command_outbox').where({ tenant }).first();
+        expect(held).toMatchObject({
+          status: 'held_for_credit', attempt_count: 0, last_error_code: 'automatic_credit_resolution_failed',
+        });
+        expect(held.payload).not.toHaveProperty('amount');
+        expect(await attempts().first()).toMatchObject({ status: 'scheduled' });
+        expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        expect(await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        expect(directPayment.charge).not.toHaveBeenCalled();
+        expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+        host.clock.advance(60_001);
+      }
+      const changedBeforeRecovery = scenario === 'same card before recovery';
+      const missingAtRecovery = scenario === 'no enrollment at recovery';
+      if (changedBeforeRecovery) await revokeAndMaybeEnroll();
+      if (missingAtRecovery) await autopay.disenroll(profileId!, 'test_revoked', null);
       await engine.runTenantSync(tenant);
       expect.soft(await autopay.listAutopayReconcileWork()).toEqual([{ invoiceId, hasOpenAttempt: true }]);
-      expect(await autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+      expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({
+        status: 'cancelled', attempt_count: 0, last_error_code: 'direct_collection_before_publish',
+      });
+      const release = await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId }).first();
+      expect(release.coordination_state).toMatchObject({ initial_credit_released_to_direct: true });
+      if (missingAtRecovery) {
+        expect(release.coordination_state).not.toHaveProperty('initial_credit_direct_enrollment');
+      } else {
+        const currentAuthorization = await enrollment().first(db.raw('extract(epoch from authorized_at)::text as epoch'));
+        expect(release.coordination_state.initial_credit_direct_enrollment).toEqual({
+          billing_profile_id: profileId, payment_method_id: paymentMethodId, authorized_at_epoch: currentAuthorization.epoch,
+        });
+      }
+      const collects = scenario === 'unchanged' || scenario === 'processing';
+      if (scenario === 'processing') {
+        directPayment.charge.mockResolvedValueOnce({ status: 'processing', paymentIntentId: 'pi_t022_synthetic' });
+        expect(await autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+        await revokeAndMaybeEnroll();
+        expect(await autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+        expect(await attempts().first()).toMatchObject({
+          status: 'processing', payment_method_id: paymentMethodId, payment_intent_id: 'pi_t022_synthetic',
+        });
+        directPayment.retrieveIntent.mockResolvedValueOnce({
+          id: 'pi_t022_synthetic', status: 'succeeded', amount_received: 45_000,
+        });
+        expect(await autopay.reconcileAttempt(attemptId)).toEqual({ status: 'succeeded' });
+        expect(directPayment.retrieveIntent).toHaveBeenCalledExactlyOnceWith(attemptId);
+      } else if (collects) {
+        expect(await autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+      } else {
+        if (missingAtRecovery) await enroll(paymentMethodId);
+        else if (!changedBeforeRecovery) await revokeAndMaybeEnroll();
+        expect.soft(await autopay.evaluateEnrollmentForInvoice(attemptId)).toEqual({ status: 'none' });
+        expect.soft(await autopay.executeAttempt(attemptId)).toEqual({ status: 'cancelled', reason: 'no_chargeable_method' });
+      }
       await engine.runTenantSync(tenant);
-      expect(await autopay.listAutopayReconcileWork()).toEqual([]);
-      expect(await autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
-      expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 45_000 }));
+      const status = collects ? 'succeeded' : 'cancelled';
+      expect.soft(await autopay.executeAttempt(attemptId)).toMatchObject({ status });
+      expect.soft(await attempts()).toMatchObject([{ status, payment_method_id: paymentMethodId }]);
+      if (collects) {
+        expect(await autopay.listAutopayReconcileWork()).toEqual([]);
+        expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          attemptId, amount: 45_000, paymentMethodId: `pm_${paymentMethodId}`,
+        }));
+      } else {
+        expect.soft(directPayment.charge).not.toHaveBeenCalled();
+      }
       expect((await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).map((row) => Number(row.amount))).toEqual([5_000]);
-      expect((await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).map((row) => Number(row.amount))).toEqual([45_000]);
+      expect.soft((await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).map((row) => Number(row.amount)))
+        .toEqual(collects ? [45_000] : []);
       expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
     });
 
     it.each(['revoked', 'different card', 'same card', 'replaced after discovery', 'legacy marker'])(

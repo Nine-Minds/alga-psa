@@ -243,9 +243,10 @@ export class AutopayService {
     const settings = (config?.settings ?? {}) as Record<string, any>;
     const binding = creditRelease?.enrollment;
     const enrollment = settings.autopayEnabled === true
-      ? await this.enabledEnrollment(attempt.billing_profile_id, binding).first()
+      ? await this.enrollmentForAttempt(attempt, binding).first()
       : null;
-    if ((binding && (!enrollment || await this.effectiveProfileId(invoice) !== binding.billing_profile_id))
+    if ((creditRelease && !binding && !creditRelease.legacyMandate)
+        || (binding && (!enrollment || await this.effectiveProfileId(invoice) !== binding.billing_profile_id))
         || (creditRelease?.legacyMandate && !(await this.invoicesWithEligibleReconcileEnrollment({
           profileId: attempt.billing_profile_id, asOf: attempt.created_at,
         })
@@ -320,7 +321,8 @@ export class AutopayService {
       tenantId: this.tenantId, invoiceId: attempt.invoice_id, purpose: 'autopay', knex: this.knex,
     });
     if (reason === 'provider-error') throw new Error('Unable to establish invoice collection ownership', { cause: providerError });
-    const enrollment = await this.enabledEnrollment(attempt.billing_profile_id, creditRelease?.enrollment).first();
+    if (creditRelease && !creditRelease.enrollment && !creditRelease.legacyMandate) return { status: 'none' };
+    const enrollment = await this.enrollmentForAttempt(attempt, creditRelease?.enrollment).first();
     if (!enrollment) return { status: 'none' };
     const method = await this.table('payment_methods').where({ payment_method_id: enrollment.payment_method_id, billing_profile_id: attempt.billing_profile_id, is_deleted: false, status: 'active' }).first();
     if (!method?.external_payment_method_id || !method.external_customer_id) return { status: 'none' };
@@ -421,6 +423,22 @@ export class AutopayService {
         .whereRaw('extract(epoch from authorized_at)::text = ?', [binding.authorized_at_epoch]);
     }
     return query;
+  }
+
+  private enrollmentForAttempt(
+    attempt: { attempt_id: string; billing_profile_id: string; payment_method_id: string },
+    binding?: DirectAutopayEnrollmentBinding,
+  ) {
+    const enrollment = this.enabledEnrollment(attempt.billing_profile_id, binding);
+    if (binding) {
+      // Recovery may have captured consent granted after the attempt was scheduled.
+      // Compare in PostgreSQL so a same-card replacement within a millisecond is visible.
+      const scheduledUnder = this.table('invoice_autopay_attempts')
+        .where({ attempt_id: attempt.attempt_id }).select('created_at');
+      enrollment.where({ payment_method_id: attempt.payment_method_id })
+        .where('authorized_at', '<=', scheduledUnder);
+    }
+    return enrollment;
   }
 
   private invoicesWithEligibleReconcileEnrollment({ profileId, asOf }: { profileId?: string; asOf?: Date } = {}) {

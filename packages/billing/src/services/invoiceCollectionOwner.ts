@@ -277,9 +277,9 @@ export async function getDirectCollectionPin(
   invoiceId: string,
   knex: unknown,
 ): Promise<{ enrollment?: DirectAutopayEnrollmentBinding } | undefined> {
-  if (await defaultDeps.hasOutstandingDirect(tenantId, invoiceId, knex)) return {};
+  const outstanding = await defaultDeps.hasOutstandingDirect(tenantId, invoiceId, knex);
   const mandate = await findDirectMandate(tenantId, invoiceId, knex, true);
-  if (!mandate) return undefined;
+  if (!mandate) return outstanding ? {} : undefined;
   if (!mandate.authorized_at_epoch || !mandate.payment_method_id) return {};
   return {
     enrollment: {
