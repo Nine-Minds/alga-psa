@@ -4,6 +4,11 @@ const mocks = vi.hoisted(() => ({
   sendEmail: vi.fn(async () => ({ success: true, queued: false })),
   generateAndStore: vi.fn(async () => ({ file_id: 'file-invoice-1' })),
   invoiceStatus: 'finalized',
+  totalAmount: 10000,
+  creditApplied: 0,
+  resolveInitialInvoiceEmailBalance: vi.fn<() => Promise<{ held: false; balanceDueMinor?: number }>>(
+    async () => ({ held: false }),
+  ),
   locale: 'en',
   lookups: [] as Array<{ table: string; name: string; language_code: string }>,
   missing: new Set<string>(),
@@ -65,13 +70,17 @@ vi.mock('../src/services/pdfGenerationService', () => ({
 vi.mock('../src/actions/invoiceQueries', () => ({
   getInvoiceForRendering: vi.fn(async () => ({
     invoice_id: 'invoice-1', invoice_number: 'INV-1', client_id: 'client-1', status: mocks.invoiceStatus,
-    finalized_at: '2026-01-01T00:00:00Z', invoice_type: 'standard', total_amount: 10000,
-    credit_applied: 0, currencyCode: 'USD', invoice_date: new Date(2026, 0, 1),
+    finalized_at: '2026-01-01T00:00:00Z', invoice_type: 'standard', total_amount: mocks.totalAmount,
+    credit_applied: mocks.creditApplied, currencyCode: 'USD', invoice_date: new Date(2026, 0, 1),
     due_date: new Date(2026, 0, 31), payment_method: null,
   })),
 }));
 vi.mock('../src/services/ensureInvoiceEmailLinks', () => ({
   ensureInvoiceEmailLinks: ({ html, text }: { html: string; text: string }) => ({ html, text }),
+}));
+vi.mock('../src/services/algapay/invoiceDeliveryService', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/services/algapay/invoiceDeliveryService')>(),
+  resolveInitialInvoiceEmailBalance: mocks.resolveInitialInvoiceEmailBalance,
 }));
 vi.mock('../src/actions/invoiceEmailLinkContext', () => ({
   getInvoiceEmailLinkContext: vi.fn(async () => ({ paymentUrl: null, portalUrl: null })),
@@ -84,6 +93,9 @@ describe('sendInvoiceEmailAction status gate', () => {
     mocks.sendEmail.mockClear();
     mocks.generateAndStore.mockClear();
     mocks.invoiceStatus = 'finalized';
+    mocks.totalAmount = 10000;
+    mocks.creditApplied = 0;
+    mocks.resolveInitialInvoiceEmailBalance.mockReset().mockResolvedValue({ held: false });
     mocks.locale = 'en';
     mocks.lookups = [];
     mocks.missing = new Set();
@@ -125,6 +137,19 @@ describe('sendInvoiceEmailAction status gate', () => {
     const sent: any = (mocks.sendEmail.mock.calls[0] as any[])[0];
     expect(sent.subject).toMatch(/^Receipt for paid invoice INV-1/);
     expect(sent.html).toContain('has been paid');
+  });
+
+  it('prints the paid amount on a receipt after initial credit resolution', async () => {
+    mocks.invoiceStatus = 'paid';
+    mocks.totalAmount = 50_000;
+    mocks.creditApplied = 5_000;
+    mocks.missing.add('invoice-receipt-email');
+    mocks.resolveInitialInvoiceEmailBalance.mockResolvedValue({ held: false, balanceDueMinor: 0 });
+
+    expect(await sendInvoiceEmailAction(['invoice-1'])).toMatchObject({ successCount: 1 });
+    const [sent] = mocks.sendEmail.mock.calls[0] as unknown as [{ html: string; text: string }];
+    expect(sent.html).toContain('for $450.00 has been paid');
+    expect(sent.text).toContain('for $450.00 has been paid');
   });
 
   it('keeps the normal invoice message for an open invoice', async () => {

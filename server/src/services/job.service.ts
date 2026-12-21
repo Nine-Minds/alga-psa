@@ -266,22 +266,26 @@ export class JobService {
     });
   }
 
-  async getJobDetails(jobId: string, knexOrTrx?: Knex | Knex.Transaction): Promise<JobDetail[]> {
+  async getJobDetails(
+    jobId: string,
+    knexOrTrx?: Knex | Knex.Transaction,
+    tenantId?: string,
+  ): Promise<JobDetail[]> {
     const db = knexOrTrx || (await createTenantKnex()).knex;
-    const job = await tenantDb(db, '__job_details_tenant_discovery__')
+    const tenant = tenantId ?? (await tenantDb(db, '__job_details_tenant_discovery__')
       .unscoped<{ tenant: string }>(
         'jobs',
         'job details lookup resolves the tenant from job_id before reading job_details'
       )
       .where('job_id', jobId)
-      .first('tenant');
+      .first('tenant'))?.tenant;
 
-    if (!job?.tenant) {
+    if (!tenant) {
       return [];
     }
 
     // Get job details from job_details table with correct column names
-    const details = await tenantDb(db, job.tenant).table<any>('job_details')
+    const details = await tenantDb(db, tenant).table<any>('job_details')
       .select(
         'detail_id as id',
         'step_name as stepName',

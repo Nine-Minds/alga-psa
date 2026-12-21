@@ -827,7 +827,7 @@ export const sendInvoiceEmailAction = withAuth(async (
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails
       // do), so only separators/symbol placement change. The currency code stays
       // the invoice's, keeping the amount unambiguous. Dates use the same locale.
-      const totalAmount = initialBalance.balanceDueMinor === undefined
+      const totalAmount = isPaidReceipt || initialBalance.balanceDueMinor === undefined
         ? formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode)
         : formatCurrencyFromMinorUnits(initialBalance.balanceDueMinor, recipientLocale, currencyCode);
 

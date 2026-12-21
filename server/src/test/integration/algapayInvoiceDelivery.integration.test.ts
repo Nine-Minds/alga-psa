@@ -24,6 +24,7 @@ const testRuntime = vi.hoisted(() => ({
     providerMessageId: `re_msg_${Math.random().toString(36).slice(2, 10)}`,
   })),
   pdfGeneratedFor: [] as string[],
+  useRealJobService: false,
   recipientLocaleByEmail: new Map<string, string>(),
 }));
 
@@ -67,15 +68,21 @@ vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
   getTenantDefaultLocale: vi.fn(async () => 'en'),
 }));
 
-vi.mock('server/src/services/job.service', () => ({
-  JobService: {
-    create: vi.fn(async () => ({
-      createJobDetail: vi.fn(async () => randomUUID()),
-      updateJobDetailRecord: vi.fn(async () => undefined),
-      updateJobStatus: vi.fn(async () => undefined),
-    })),
-  },
-}));
+vi.mock('server/src/services/job.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('server/src/services/job.service')>();
+  return {
+    JobService: {
+      create: vi.fn(async () => testRuntime.useRealJobService
+        ? new actual.JobService({} as never)
+        : {
+            getJobDetails: vi.fn(async () => []),
+            createJobDetail: vi.fn(async () => randomUUID()),
+            updateJobDetailRecord: vi.fn(async () => undefined),
+            updateJobStatus: vi.fn(async () => undefined),
+          }),
+    },
+  };
+});
 
 vi.mock('@alga-psa/billing/services/pdfGenerationService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/billing/services/pdfGenerationService')>();
@@ -459,6 +466,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
     testRuntime.sentEmails = [];
     testRuntime.pdfGeneratedFor = [];
+    testRuntime.useRealJobService = false;
     testRuntime.recipientLocaleByEmail.clear();
     testRuntime.sendEmailBehavior.mockReset();
     testRuntime.sendEmailBehavior.mockImplementation(async () => ({
@@ -543,8 +551,6 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(held).toMatchObject({
       results: [{ success: false, reason: 'algapay-credit-resolution-pending' }],
     });
-    const job = buildJobData(tenant, userId, [invoiceId], { deliveryMode: 'local' });
-    await expect(InvoiceEmailHandler.handle('pg-t022-held', job)).rejects.toThrow(/credit is still being resolved/i);
     // Nonpayment delivery still renders an amount in the existing templates.
     const nonpayment = await sendInvoiceEmailAction([invoiceId], undefined, undefined, { deliveryMode: 'nonpayment' });
     expect(nonpayment).toMatchObject({
@@ -562,6 +568,29 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(testRuntime.pdfGeneratedFor).toHaveLength(0);
     expect(await db('algapay_delivery_records').where({ tenant })).toHaveLength(0);
 
+    // Put the held invoice first and use an unrelated invoice with no AlgaPay
+    // delivery record. Its actual job detail is the only retry checkpoint.
+    const unrelated = await seedDraftInvoice(tenant, {
+      billingEmail: 'unrelated@example.test',
+      algapayPreferences: { enabled: false },
+    });
+    await finalizeInvoiceWithKnex(unrelated.invoiceId, db, tenant, null);
+    const job = buildJobData(tenant, userId, [invoiceId, unrelated.invoiceId], {
+      deliveryMode: 'local', isResend: true,
+    });
+    await db('jobs').insert({
+      tenant, job_id: job.jobServiceId, user_id: userId, type: 'invoice_email', status: 'processing',
+    });
+    testRuntime.useRealJobService = true;
+    await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects.toThrow(/credit is still being resolved/i);
+    expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
+    expect(testRuntime.pdfGeneratedFor).toEqual([unrelated.invoiceId]);
+    expect(await db('job_details').where({
+      tenant, job_id: job.jobServiceId, step_name: `Email ${unrelated.invoiceId}`, status: 'completed',
+    }).first()).toBeDefined();
+    await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects.toThrow(/credit is still being resolved/i);
+    expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
+
     // The action has already read the $500 invoice by the time the worker
     // commits recovery. The email must use the committed balance anyway.
     testRuntime.afterInvoiceRead = async () => {
@@ -569,10 +598,15 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       await makeEngine().dispatchOutbox(tenant, connectionId);
     };
     expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({ successCount: 1 });
-    await InvoiceEmailHandler.handle('pg-t022-recovered', { ...job, isResend: true });
+    await InvoiceEmailHandler.handle('pg-t022-batch', job);
 
-    expect(testRuntime.sentEmails).toHaveLength(2);
-    for (const email of testRuntime.sentEmails) {
+    expect(await db('jobs').where({ tenant, job_id: job.jobServiceId }).first()).toMatchObject({
+      status: 'completed',
+    });
+    expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([
+      unrelated.invoiceId, invoiceId, invoiceId,
+    ]);
+    for (const email of testRuntime.sentEmails.filter((send) => send.entityId === invoiceId)) {
       const { html, text } = email.templateProcessor ?? email;
       expect(html).toContain('$450.00');
       expect(text).toContain('$450.00');

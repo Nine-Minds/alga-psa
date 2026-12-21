@@ -135,13 +135,29 @@ export class InvoiceEmailHandler {
     // Use the factory function to create the PDF generation service
     const pdfService = createPDFGenerationService(tenantId);
 
+    const emailSteps = new Map(invoiceIds.map((id, index) => [id, steps[index * 2 + 1]?.stepName]));
+    const completedInvoices = new Set<string>();
+    let hasHeldInvoice = false;
+
     try {
+      // The runner retries the same job. Email step completion is durable even
+      // for invoices that do not have an AlgaPay delivery record.
+      for (const detail of await jobService.getJobDetails(jobServiceId, undefined, tenantId)) {
+        const invoiceId = detail.metadata?.invoiceId;
+        if (detail.status === 'completed' && typeof invoiceId === 'string'
+          && emailSteps.get(invoiceId) === detail.stepName) {
+          completedInvoices.add(invoiceId);
+        }
+      }
+
       // Process each invoice
       for (let i = 0; i < invoiceIds.length; i++) {
         // Track job detail IDs for error handling for this invoice only
         let pdfDetailId: string | undefined;
         let emailDetailId: string | undefined;
         const invoiceId = invoiceIds[i];
+        if (completedInvoices.has(invoiceId)) continue;
+
         const pdfStep = steps[i * 2]; // PDF generation step
         const emailStep = steps[i * 2 + 1]; // Email sending step
 
@@ -179,7 +195,8 @@ export class InvoiceEmailHandler {
 
           const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenantId, invoiceId);
           if (initialBalance.held) {
-            throw new Error(INITIAL_CREDIT_EMAIL_HOLD_MESSAGE);
+            hasHeldInvoice = true;
+            continue;
           }
 
           // Resolve the billing recipient with the shared precedence used by
@@ -392,6 +409,7 @@ export class InvoiceEmailHandler {
               'completed',
               emailCompleteDetails,
             );
+            emailDetailId = undefined;
 
             await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
               tenantId,
@@ -449,6 +467,7 @@ export class InvoiceEmailHandler {
                 'completed',
                 emailCompleteDetails,
               );
+              emailDetailId = undefined;
 
               await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
                 tenantId,
@@ -587,6 +606,7 @@ export class InvoiceEmailHandler {
               'completed',
               emailCompleteDetails
             );
+            emailDetailId = undefined;
 
             await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
               tenantId,
@@ -648,13 +668,14 @@ export class InvoiceEmailHandler {
         }
       }
 
-      // All invoices processed successfully
-      await jobService.updateJobStatus(jobServiceId, JobStatus.Completed, {
-        tenantId,
-        pgBossJobId,
-        forwardedExecutionId: data.forwardedExecutionId,
-        details: `Successfully processed ${invoiceIds.length} invoice(s)`
-      });
+      if (!hasHeldInvoice) {
+        await jobService.updateJobStatus(jobServiceId, JobStatus.Completed, {
+          tenantId,
+          pgBossJobId,
+          forwardedExecutionId: data.forwardedExecutionId,
+          details: `Successfully processed ${invoiceIds.length} invoice(s)`
+        });
+      }
 
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -666,6 +687,11 @@ export class InvoiceEmailHandler {
         forwardedExecutionId: data.forwardedExecutionId,
       });
       throw error;
+    }
+
+    // Request the normal runner retry after sending the rest of the batch.
+    if (hasHeldInvoice) {
+      throw new Error(INITIAL_CREDIT_EMAIL_HOLD_MESSAGE);
     }
   }
 }

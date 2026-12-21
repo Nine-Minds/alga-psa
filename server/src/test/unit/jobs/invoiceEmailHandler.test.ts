@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   // JobService instance collaborators
   createJobDetail: vi.fn(),
+  getJobDetails: vi.fn(),
   updateJobDetailRecord: vi.fn(),
   updateJobStatus: vi.fn(),
   jobServiceCreate: vi.fn(),
@@ -50,6 +51,11 @@ vi.mock('@alga-psa/billing/services', () => ({
   publishGeneratedDocumentsToClient: mocks.publishGeneratedDocumentsToClient,
   PDFGenerationService: class {},
   resolveInvoiceBillingRecipient: mocks.resolveInvoiceBillingRecipient,
+}));
+
+vi.mock('@alga-psa/billing/services/algapay', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/billing/services/algapay')>(),
+  resolveInitialInvoiceEmailBalance: vi.fn(async () => ({ held: false })),
 }));
 
 vi.mock('@alga-psa/email', () => ({
@@ -175,9 +181,11 @@ describe('InvoiceEmailHandler', () => {
 
     mocks.jobServiceCreate.mockResolvedValue({
       createJobDetail: mocks.createJobDetail,
+      getJobDetails: mocks.getJobDetails,
       updateJobDetailRecord: mocks.updateJobDetailRecord,
       updateJobStatus: mocks.updateJobStatus,
     });
+    mocks.getJobDetails.mockResolvedValue([]);
     mocks.createJobDetail
       .mockResolvedValueOnce('pdf-detail-1')
       .mockResolvedValueOnce('email-detail-1');
