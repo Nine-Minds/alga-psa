@@ -1080,8 +1080,14 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     }
   }, HOOK_TIMEOUT);
 
-  it.each(['failed', 'processing', 'succeeded'])('holds manual credits through the direct debit boundary and handles %s', async (outcome) => {
-    const { clientId, invoiceId, profileId, rows } = await seedDirectCollectionInvoice(false);
+  it.each([
+    ['failed', false], ['processing', false], ['succeeded', false],
+    ['failed', true], ['processing', true], ['succeeded', true],
+  ] as const)('holds manual credits through a %s direct debit (delegated=%s)', async (outcome, delegated) => {
+    const { clientId, invoiceId, profileId, delegationId, rows } = await seedDirectCollectionInvoice(delegated);
+    if (delegated) {
+      expect(await rows('algapay_attempt_reservations').where({ delegation_id: delegationId })).toHaveLength(0);
+    }
     const { creditId } = await seedClientCredit(db, tenantId, clientId, 15_000);
     await rows('credit_tracking').where({ credit_id: creditId }).update({ billing_profile_id: profileId });
     setActiveActor({ user_id: MSP_ACTOR_USER_ID, tenant: tenantId, roles: [{ role_name: 'Admin' }] });
@@ -1119,6 +1125,18 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         expect(await autopay.executeAttempt(attempt.attemptId)).toMatchObject({ status: 'succeeded' });
         expect((await rows('invoice_payments').where({ invoice_id: invoiceId })).map((row) => Number(row.amount))).toEqual([15_000]);
       } else {
+        if (delegated) {
+          featureFlags.setOverride('alga-pay', false);
+          // The wire emulator has no PaymentIntent search endpoint. Keep the
+          // recovery decision real and supply an inconclusive search result.
+          const lookup = vi.spyOn(StripePaymentProvider.prototype, 'retrieveAttemptPaymentIntent').mockResolvedValueOnce(null);
+          try {
+            expect(await autopay.reconcileAttempt(attempt.attemptId, true)).toMatchObject({ status: 'unresolved' });
+            expect(lookup).toHaveBeenCalledExactlyOnceWith(attempt.attemptId);
+          } finally {
+            lookup.mockRestore();
+          }
+        }
         expect(await applyCreditToInvoice(clientId, invoiceId, 15_000)).toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
       }
       expect(charge).toHaveBeenCalledTimes(1);
