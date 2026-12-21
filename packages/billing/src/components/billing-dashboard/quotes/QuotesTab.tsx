@@ -589,6 +589,7 @@ const QuotesTab: React.FC = () => {
           : isTemplateParam
             ? router.push('/msp/billing?tab=quote-business-templates')
             : router.push('/msp/billing?tab=quotes')}
+        backTo={opportunityId ? 'opportunity' : isTemplateParam ? 'quoteTemplates' : 'quotes'}
         onSaved={(savedQuoteId) => {
           // Reload the list when it is shown again. Starting server actions here
           // can interrupt this navigation and remount a blank new-quote form.

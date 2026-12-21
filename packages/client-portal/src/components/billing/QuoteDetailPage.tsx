@@ -252,7 +252,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   if (error || !quote) {
     return (
       <div className="space-y-4 py-4">
-        <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="quotes" />
+        <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="portalQuotes" />
         <Card className="p-6">
           <p className="text-destructive">{error || t('quotes.detail.notFound', { defaultValue: 'Quote not found' })}</p>
         </Card>
@@ -263,7 +263,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   return (
     <div className="space-y-6 py-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="quotes" />
+        <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="portalQuotes" />
         <Button
           id="quote-detail-download-pdf"
           variant="outline"

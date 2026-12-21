@@ -5,7 +5,7 @@ import { toast } from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
-import BackNav from '@alga-psa/ui/components/BackNav';
+import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -84,6 +84,8 @@ interface QuoteFormProps {
     sourceTemplateId?: string;
   };
   onCancel: () => void;
+  /** Where `onCancel` leads; defaults to the quote or quote template list. */
+  backTo?: BackToKey;
   onSaved: (quoteId: string) => void;
   /**
    * Notifies the owning list that a successful in-form workflow action changed
@@ -223,6 +225,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   initialIsTemplate = false,
   initialContext,
   onCancel,
+  backTo,
   onSaved,
   onQuoteStatusChanged,
 }) => {
@@ -1694,7 +1697,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         <BackNav
           id="quote-form-back-to-list"
           onBack={onCancel}
-          backTo={isTemplate ? 'quoteTemplates' : 'quotes'}
+          backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
         />
 
         {/* ============ TOP HEADER BAR ============ */}
