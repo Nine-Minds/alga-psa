@@ -535,7 +535,8 @@ export class StripePaymentProvider implements PaymentProvider {
       expires_at: expiresAt.toISOString(),
       metadata: {
         stripe_customer_id: customerId,
-        payment_intent: session.payment_intent,
+        payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null,
+        collection_guarded: Boolean(reservationId),
       },
     };
 

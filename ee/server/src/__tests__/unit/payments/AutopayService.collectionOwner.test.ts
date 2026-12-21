@@ -58,6 +58,7 @@ vi.mock('../../../lib/temporal/invoiceAutopay', () => ({
 vi.mock('../../../lib/payments/stripeWebhookEvents', () => ({ reconcileStripeWebhookEvents: vi.fn() }));
 vi.mock('@alga-psa/billing/services/directCollectionState', () => ({
   hasDirectCheckoutExposure: vi.fn(async () => mocks.pendingCheckout),
+  hasGuardedActiveDirectCheckout: vi.fn(async () => false),
   hasPendingDirectCheckout: vi.fn(async () => mocks.pendingCheckout),
 }));
 vi.mock('@alga-psa/email', () => ({ getSystemEmailService: vi.fn() }));

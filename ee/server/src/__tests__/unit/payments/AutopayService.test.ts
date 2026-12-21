@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/billing/services/directCollectionState', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/billing/services/directCollectionState')>(),
+  hasGuardedActiveDirectCheckout: async () => false,
+}));
+
 const stripeCharge = vi.fn();
 const isAlgaPayFlagEnabled = vi.fn();
 const retrieveAttemptPaymentIntent = vi.fn();

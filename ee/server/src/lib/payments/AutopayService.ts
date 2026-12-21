@@ -1,4 +1,4 @@
-import { hasDirectCheckoutExposure, hasPendingDirectCheckout } from '@alga-psa/billing/services/directCollectionState';
+import { hasDirectCheckoutExposure, hasGuardedActiveDirectCheckout, hasPendingDirectCheckout } from '@alga-psa/billing/services/directCollectionState';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
@@ -163,7 +163,8 @@ export class AutopayService {
 
   private async requiresCollectionVerification(invoiceId: string): Promise<boolean> {
     if (await isAlgaPayFlagEnabled({ tenantId: this.tenantId }) ||
-        await hasPendingDirectCheckout(this.knex, this.tenantId, invoiceId, false)) return true;
+        await hasPendingDirectCheckout(this.knex, this.tenantId, invoiceId, false) ||
+        await hasGuardedActiveDirectCheckout(this.knex, this.tenantId, invoiceId, true)) return true;
     const { reason } = await resolveInvoiceCollectionOwner({
       tenantId: this.tenantId, invoiceId, purpose: 'autopay', knex: this.knex,
       failClosedOnDirectLookupError: true,
@@ -198,7 +199,11 @@ export class AutopayService {
       return { attemptId: open.attempt_id, scheduledFor: new Date(open.scheduled_for).toISOString(),
         processingStartedAt: open.status === 'processing' ? new Date(open.updated_at).toISOString() : undefined };
     }
-    if (!invoice || invoice.status !== 'sent' || invoice.invoice_type === 'credit_note') return { status: 'skip', reason: 'invoice_ineligible' };
+    const verifiedRemainder = (collection?.verifiedBalanceDue ?? 0) > 0 &&
+      invoice?.status === 'partially_applied' && Boolean(invoice.finalized_at);
+    if (!invoice || (invoice.status !== 'sent' && !verifiedRemainder) || invoice.invoice_type === 'credit_note') {
+      return { status: 'skip', reason: 'invoice_ineligible' };
+    }
     if (await hasAlgaPayPendingPayment(this.knex, this.tenantId, invoiceId)) {
       return { status: 'skip', reason: 'algapay_payment_pending' };
     }
@@ -216,7 +221,7 @@ export class AutopayService {
     if (!method?.external_payment_method_id || !method.external_customer_id) return { status: 'skip', reason: 'no_chargeable_method' };
     const amount = collection?.verifiedBalanceDue ?? computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0), totalPaid: Number(payments?.total ?? 0) });
     const currency = String(invoice.currency_code ?? 'USD').toUpperCase();
-    if (!shouldScheduleAutopay({ invoiceExists: true, finalized: invoice.status === 'sent', creditNote: invoice.invoice_type === 'credit_note',
+    if (!shouldScheduleAutopay({ invoiceExists: true, finalized: true, creditNote: invoice.invoice_type === 'credit_note',
       tenantEnabled: settings.autopayEnabled === true, enrolled: !!enrollment, chargeableMethod: !!method?.external_payment_method_id && !!method?.external_customer_id,
       providerEnabled: !!config, balanceCents: amount, currencySupported: currency.length === 3 && createStripePaymentProvider(this.tenantId).capabilities().supportedCurrencies.includes(currency),
       hasOpenAttempt: !!open })) {

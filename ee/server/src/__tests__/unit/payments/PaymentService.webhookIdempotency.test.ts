@@ -73,6 +73,18 @@ function makeBuilder(table: string, predicates: Array<(row: Row) => boolean> = [
       predicates.push((row) => values.includes(row[column]));
       return builder;
     },
+    whereRaw(sql: string, bindings: string[] = []) {
+      if (sql.includes('COALESCE')) {
+        predicates.push((row) => (row.metadata?.payment_intent ?? bindings[0]) === bindings[1]);
+      } else if (sql.endsWith('IS NULL')) {
+        predicates.push((row) => row.metadata?.payment_intent == null);
+      } else if (sql === "metadata->>'payment_intent' = ?") {
+        predicates.push((row) => row.metadata?.payment_intent === bindings[0]);
+      } else {
+        throw new Error(`Unexpected test predicate: ${sql}`);
+      }
+      return builder;
+    },
     select: () => builder,
     orderBy: () => builder,
     forUpdate: () => builder,
@@ -100,7 +112,7 @@ function makeBuilder(table: string, predicates: Array<(row: Row) => boolean> = [
       for (const row of targets) {
         for (const [key, value] of Object.entries(patch)) {
           if (value === undefined) continue;
-          row[key] = value;
+          row[key] = key === 'metadata' ? { ...row[key], ...value } : value;
         }
       }
       pending = () => targets.length;
@@ -121,7 +133,8 @@ function makeBuilder(table: string, predicates: Array<(row: Row) => boolean> = [
 const knexStub = vi.hoisted(() => ({
   transaction: (work: (conn: unknown) => unknown) => work(knexStub),
   fn: { now: () => 'now()' },
-  raw: vi.fn(),
+  raw: vi.fn((sql: string, bindings: string[] = []) =>
+    sql.includes('to_regclass') ? undefined : JSON.parse(bindings[0] ?? '{}')),
 }));
 
 vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOriginal) => ({
@@ -153,6 +166,7 @@ const recordExternalPayment = vi.hoisted(() => vi.fn(async (_knex: unknown, _ten
     amount: input.amount,
     payment_method: input.provider,
     reference_number: input.referenceNumber,
+    status: 'completed',
   });
   const totalPaid = rows('invoice_payments')
     .filter((row) => row.invoice_id === input.invoiceId)
@@ -280,7 +294,10 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
 
   it('recovers a held checkout when the sibling PaymentIntent webhook posts first', async () => {
     store.algaPayEnabled = true;
-    const link = { invoice_id: INVOICE, external_link_id: 'cs_live_1', provider_type: 'stripe', status: 'expire_pending' };
+    const link = {
+      invoice_id: INVOICE, external_link_id: 'cs_live_1', provider_type: 'stripe',
+      status: 'expire_pending', amount: 100, currency: 'USD',
+    };
     const otherLink = { ...link, external_link_id: 'cs_other' };
     store.tables.invoice_payment_links = [link, otherLink];
     const retirement = service as unknown as {
@@ -289,7 +306,14 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
     };
     retirement.provider = {
       expirePaymentLink: vi.fn().mockRejectedValue(new Error('Session is already closed')),
-      getPaymentLinkStatus: vi.fn().mockResolvedValue({ status: 'succeeded', paymentId: PAYMENT_INTENT }),
+      getPaymentLinkStatus: vi.fn().mockResolvedValue({
+        status: 'succeeded', paymentId: PAYMENT_INTENT, amount: link.amount, currency: link.currency,
+        metadata: { tenant_id: TENANT, invoice_id: INVOICE },
+        checkout: {
+          sessionId: link.external_link_id, status: 'complete', paymentStatus: 'paid',
+          metadata: { tenant_id: TENANT, invoice_id: INVOICE },
+        },
+      }),
     };
 
     await expect(service.processWebhookEvent(paymentIntentSucceeded())).resolves.toMatchObject({ success: true });

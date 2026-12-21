@@ -131,6 +131,8 @@ With `alga-pay` enabled, a direct debit stays on hold when Stripe reports succes
 
 An uncertain direct Stripe Checkout create request stays held across flag rollback. The local payment link UUID is sent in Checkout metadata. A verified expiry for that exact session can resolve the hold. An unpaid, completed asynchronous Checkout remains held until the matching payment is recorded or Stripe confirms definitive failure. Existing Stripe endpoints can use the payment settings webhook reconciliation to subscribe to `checkout.session.async_payment_failed` and `checkout.session.async_payment_succeeded`.
 
+Stripe Checkout links created under the collection guard retain that ownership when `alga-pay` is disabled. PSA blocks manual credit while a guarded or unclassified active Stripe session could still settle. A guarded successful session records its exact PaymentIntent. For older confirmed links missing the intent, a Checkout retry or refund delivery checks Stripe's session and the posted payment before repairing the reference. A missing or unrelated payment leaves collection held.
+
 ### Collect a restored balance after AlgaPay confirms withdrawal
 
 A withdrawn request is terminal. AlgaPay v1 has no supported reopen or replace operation that ties a fresh collection request to the same PSA invoice, fences the previous checkout, and preserves correlation for late payments. PSA keeps the original request for reconciliation. Collect the restored receivable offline against the same invoice.

@@ -81,6 +81,19 @@ export async function hasDirectCheckoutExposure(conn: Knex, tenant: string, invo
       .where({ invoice_id: invoiceId, status: 'active' }).first('link_id'));
 }
 
+export async function hasGuardedActiveDirectCheckout(
+  conn: Knex, tenant: string, invoiceId: string, includeUnclassified = false,
+): Promise<boolean> {
+  if (!(await eeTableExists(conn, 'invoice_payment_links'))) return false;
+  const query = tenantDb(conn, tenant).table('invoice_payment_links')
+    .where({ invoice_id: invoiceId, provider_type: 'stripe', status: 'active' });
+  // Older rows have no local evidence of how Checkout was admitted.
+  query.whereRaw(includeUnclassified
+    ? "metadata->>'collection_guarded' IS DISTINCT FROM 'false'"
+    : "metadata->>'collection_guarded' = 'true'");
+  return Boolean(await query.first('link_id'));
+}
+
 export const STRIPE_REFUND_RECONCILIATION = 'stripe_refund_reconciliation_required';
 
 export async function hasUnreconciledStripeRefund(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
