@@ -1183,7 +1183,6 @@
     }
   },
   "contactGroupDetail": {
-    "backToGroups": "Volver a grupos",
     "memberCount_one": "{{count}} miembro",
     "memberCount_other": "{{count}} miembros",
     "clientFallback": "Cliente",

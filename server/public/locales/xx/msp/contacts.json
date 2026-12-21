@@ -1183,7 +1183,6 @@
     }
   },
   "contactGroupDetail": {
-    "backToGroups": "⟦Ɓȧƈķ ŧȯ Ɠřȯŭƥş⟧",
     "memberCount_one": "⟦{{count}} ḿḗḿƀḗř⟧",
     "memberCount_other": "⟦{{count}} ḿḗḿƀḗřş⟧",
     "clientFallback": "⟦Ƈŀīḗƞŧ⟧",

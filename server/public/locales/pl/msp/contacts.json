@@ -1193,7 +1193,6 @@
     }
   },
   "contactGroupDetail": {
-    "backToGroups": "Wróć do grup",
     "memberCount_one": "{{count}} członek",
     "memberCount_few": "{{count}} członków",
     "memberCount_many": "{{count}} członka",

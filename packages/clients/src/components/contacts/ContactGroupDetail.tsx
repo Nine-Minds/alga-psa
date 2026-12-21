@@ -109,7 +109,7 @@ export function ContactGroupDetail({
         group={group}
         leading={(
           <BackNav href="/msp/contacts/groups">
-            {t('contactGroupDetail.backToGroups', { defaultValue: 'Back to Groups' })}
+            ← {t('contactGroupsPage.heading', { defaultValue: 'Groups' })}
           </BackNav>
         )}
         trailing={(

@@ -1183,7 +1183,6 @@
     }
   },
   "contactGroupDetail": {
-    "backToGroups": "Tillbaka till grupper",
     "memberCount_one": "{{count}} medlem",
     "memberCount_other": "{{count}} medlemmar",
     "clientFallback": "Kund",
