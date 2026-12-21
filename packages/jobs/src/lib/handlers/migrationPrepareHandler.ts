@@ -65,6 +65,7 @@ import {
   isPullPartName,
 } from '../migrations/pullPartAssembly';
 import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
+import { validateHaloPsaFiles } from '../migrations/haloPsaUpload';
 import { validateSnipeItFiles } from '../migrations/snipeItUpload';
 import { packageDigest } from '../migrations/packageFile';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
@@ -428,7 +429,9 @@ async function conversionFor(
     ? validateConnectWiseFiles
     : sourceType === 'snipeit'
       ? validateSnipeItFiles
-      : validateMspManagerFiles;
+      : sourceType === 'halopsa-rest'
+        ? validateHaloPsaFiles
+        : validateMspManagerFiles;
   if (rows.some((row) => isPullPartName(row.name))) {
     // A pulled job's sources are the part objects a pull stored (FR22), so the
     // feed the connector reads is the assembly of its parts. The file set is

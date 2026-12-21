@@ -1526,7 +1526,17 @@
       "invitationValidityOption_one": "{{count}} dag",
       "invitationValidityOption_other": "{{count}} dagen",
       "invitationValidityUpdated_one": "Nieuwe uitnodigingen blijven {{count}} dag geldig",
-      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig"
+      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig",
+      "reportsLabel": "Rapporten",
+      "reportsHelp": "Toont klanten een sectie Rapporten met de geselecteerde rapporten.",
+      "reportsPermissionHint": "Een portaalrol heeft daarnaast de permissie voor elk rapport nodig (Beveiliging → Permissies, weergave Klantportaal). Voor uren en vooruitbetaald saldo is ook facturatietoegang nodig.",
+      "warrantyReportLabel": "Einde van de garantie",
+      "auditReportLabel": "Controles op locatie",
+      "serviceSummaryLabel": "Serviceoverzicht",
+      "serviceSummarySlaLabel": "Serviceniveaus opnemen",
+      "serviceSummaryHoursLabel": "Uren en vooruitbetaald saldo opnemen",
+      "reportsUpdated": "Rapportinstellingen van het klantportaal bijgewerkt",
+      "serviceSummaryTierHint": "Het serviceoverzichtsrapport hoort bij het abonnement {{tierLabel}}. Upgrade om het in het klantenportaal aan te bieden."
     },
     "branding": {
       "title": "Huisstijl en uiterlijk",
@@ -2694,6 +2704,8 @@
         "pricesPermissionDenied": "U hebt toestemming nodig om facturering te bekijken om prijzen te downloaden.",
         "cwFilesInvalid": "Selecteer de CSV-bestanden van ConnectWise voor de gekozen recordtypen. Gebruik de bestandsnamen uit de documentatie en controleer of geen enkel bestand leeg is.",
         "cwFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de vermelde ConnectWise CSV-bestandsnamen.",
+        "haloFilesInvalid": "Selecteer de niet-lege CSV-bestanden van één HaloPSA-export tegelijk, met hun oorspronkelijke bestandsnamen.",
+        "haloFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de CSV-bestanden van een HaloPSA-export.",
         "mspFilesInvalid": "Selecteer voor de gekozen recordtypen niet-lege MSP Manager-bestanden met hun oorspronkelijke namen of één XLSX-werkmap met de vereiste werkbladen.",
         "mspFeedMissing": "Ontbrekende feeds: {{files}}. Voeg deze bestanden toe en selecteer de volledige set opnieuw.",
         "mspFeedDuplicate": "Dubbele feeds: {{files}}. Selecteer slechts één bestand per feed, ook als de formaten verschillen.",
@@ -3113,6 +3125,11 @@
         "accountLabel": "Sleutel van bronaccount",
         "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde MSP Manager-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
       },
+      "haloPsa": {
+        "instructions": "Selecteer de CSV-bestanden van één HaloPSA-export tegelijk: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Gebruik de oorspronkelijke namen. Datums, ticketnummers, auteurs van reacties en zichtbaarheid blijven behouden. Optionele bestanden zijn Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Verkoopkansen, offertes, orders, voorraadniveaus, facturen, projecten, afspraken, kennisbankartikelen, wachtwoordvelden en agenten en teams als records zijn uitgesloten. Inactieve klanten, locaties en contactpersonen worden als actief geïmporteerd.",
+        "accountHelp": "Gebruik deze sleutel voor elke import uit hetzelfde HaloPSA-account. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
+      },
       "boardMapping": {
         "selectBoard": "Selecteer een bord om de geldige statussen, prioriteiten en categorieën te zien.",
         "reset": "Bord gewijzigd. Selecteer de koppelingen en standaardwaarden voor statussen, prioriteiten en categorieën opnieuw.",
@@ -3169,6 +3186,9 @@
         "unmapped": "Kolom {{column}} is behouden als aangepaste veldwaarde.",
         "unresolved": "Verwijzing {{column}} komt niet overeen met een geëxporteerd record. Los dit op vóór het importeren.",
         "referenceCleared": "Verwijzing {{column}} wijst naar een overgeslagen record. De verwijzing is verwijderd.",
+        "referenceMissing": "Verwijzing {{column}} noemt {{value}}, maar die staat niet in de geëxporteerde bestanden. De verwijzing is verwijderd.",
+        "inactiveAsActive": "Records die in de bron inactief zijn: {{count}}. Ze worden als actief geïmporteerd.",
+        "visibilityUnknown": "De bron geeft niet aan of de klant deze reactie kan zien. De reactie wordt als intern geïmporteerd.",
         "referencedRowSkipped": "Verwijzing {{column}} wijst naar een overgeslagen record. De rij is overgeslagen.",
         "textTruncated": "De tekst in {{column}} was langer dan de import toestaat en is ingekort.",
         "rowIds": "Bron-ID’s ontbraken voor {{count}} rijen. Rijnummers zijn gebruikt; laat de export ongewijzigd.",
@@ -3413,7 +3433,8 @@
           "permission": {
             "generic": "Een account op de bron dat de gegevens via de API mag lezen.",
             "mspmanager-odata": "Een MSP Manager-account met een rol die de rechten „Read data via Public API” heeft.",
-            "connectwise-psa-csv": "Een SQL Server-aanmelding die de ConnectWise-database mag lezen, en een firewallregel die deze installatie erbij laat."
+            "connectwise-psa-csv": "Een SQL Server-aanmelding die de ConnectWise-database mag lezen, en een firewallregel die deze installatie erbij laat.",
+            "halopsa-rest": "Een HaloPSA API-toepassing die client-ID en geheim gebruikt, alleen leesrechten heeft en gekoppeld is aan een agent die alle klanten en tickets ziet."
           },
           "addresses": "De bron moet verbindingen vanaf deze adressen aanvaarden:",
           "addressesNote": "Dit zijn de adressen waarvan imports op dit moment vertrekken. Ze kunnen veranderen nadat deze installatie is bijgewerkt; wordt een kopie geweigerd, sta dan het adres toe dat in de melding staat en probeer het opnieuw.",
@@ -3448,6 +3469,19 @@
             "encryptionMandatory": "Onderhandeld",
             "trustServerCertificate": "Een certificaat aanvaarden dat deze server niet kan aantonen",
             "trustServerCertificateHelp": "Laat dit uit, tenzij de database een certificaat gebruikt dat geen autoriteit heeft ondertekend. De verbinding blijft in beide gevallen versleuteld, maar een niet-gecontroleerd certificaat toont niet aan welke server antwoordde."
+          },
+          "halopsa": {
+            "baseUrl": "Resourceserver",
+            "baseUrlHelp": "In HaloPSA onder Config > Integrations > Halo API. Het adres eindigt meestal op /api.",
+            "authUrl": "Autorisatieserver",
+            "authUrlHelp": "Op dezelfde pagina in HaloPSA. Het adres eindigt meestal op /auth.",
+            "tenant": "Tenant",
+            "tenantHelp": "Nodig voor een account dat HaloPSA host. Laat dit leeg voor een eigen server.",
+            "clientId": "Client-ID",
+            "clientIdHelp": "Van een API-toepassing in HaloPSA die zich aanmeldt met client-ID en geheim. Geef alleen leesrechten.",
+            "clientSecret": "Clientgeheim",
+            "scope": "Bereik",
+            "scopeHelp": "Laat dit staan, tenzij HaloPSA het weigert."
           }
         },
         "section": {
@@ -4030,7 +4064,8 @@
     "categoryHeading": "{{label}}-integraties",
     "loading": {
       "payments": "Betalingsinstellingen laden...",
-      "hudu": "Instellingen voor de Hudu-integratie laden..."
+      "hudu": "Instellingen voor de Hudu-integratie laden...",
+      "marketplace": "Synchronisatiestatus van Marketplace laden..."
     },
     "categories": {
       "accounting": {
@@ -4067,6 +4102,10 @@
       "payments": {
         "label": "Betalingen",
         "description": "Accepteer online betalingen voor facturen"
+      },
+      "marketplace": {
+        "label": "Marktplaats",
+        "description": "Koppel distributie- en verbruikslezers, bewaak synchronisatiestatus en dekking en herhaal mislukte uitvoeringen."
       }
     },
     "items": {
@@ -4121,12 +4160,93 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Leg gesprekken vast als interacties, herken de beller en maak van een gesprek een ticket"
+      },
+      "marketplace": {
+        "name": "Marketplace-integraties",
+        "description": "Koppel distributie- en verbruikslezers, bewaak synchronisatiestatus en dekking en herhaal mislukte uitvoeringen."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} vereist de add-on {{addOnName}}",
       "manageAddOns": "Add-ons beheren",
       "entraDescription": "Schaf de Enterprise-add-on aan om Microsoft Entra Sync te activeren, inclusief tenantdetectie, klantkoppeling, contactsynchronisatie en afstemmingsworkflows."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Verbinding toevoegen",
+        "addSource": "Bron toevoegen",
+        "close": "Sluiten",
+        "disable": "Uitschakelen",
+        "enable": "Inschakelen",
+        "inspect": "Inspecteren",
+        "refresh": "Vernieuwen",
+        "retry": "Opnieuw proberen"
+      },
+      "affectedBindingsLabel": "{{count}} betrokken koppelingen",
+      "badges": {
+        "fresh": "Actueel",
+        "stale": "Verouderd"
+      },
+      "description": "Configureer distributie- en verbruikslezers met tenant-gebonden geheimverwijzingen, bewaak dekking en veroudering, herhaal mislukte pagina’s en inspecteer waarnemingen.",
+      "emptyConnections": "Er zijn geen Marketplace-verbindingen geconfigureerd voor deze werkruimte.",
+      "errors": {
+        "inspectFailed": "Kon details van de Marketplace-bron niet inspecteren.",
+        "loadFailed": "Kon synchronisatiestatus van Marketplace niet laden."
+      },
+      "inspection": {
+        "affectedBindings": "Betrokken contractkoppelingen",
+        "loading": "Uitvoeringsgeschiedenis, klaargezette pagina’s en waarnemingen laden...",
+        "noObservations": "Nog geen waarnemingen opgeslagen voor deze bron.",
+        "noRuns": "Nog geen opname-uitvoeringen vastgelegd voor deze bron.",
+        "noStagedPages": "Geen klaargezette pagina’s vastgelegd voor de geselecteerde uitvoering.",
+        "observations": "Waarnemingen binnen bereik",
+        "rowRejections": "Afwijzingen op rijniveau",
+        "runHistory": "Geschiedenis van opname-uitvoeringen",
+        "stagedPages": "Klaargezette pagina’s",
+        "title": "Inspectie van bronuitvoering"
+      },
+      "lastSync": "Laatste geslaagde synchronisatie: {{time}}",
+      "loading": "Synchronisatiestatus van Marketplace-bronnen laden...",
+      "noProviders": {
+        "description": "Nieuwe verbindingen kunnen worden gemaakt zodra een inkoop- of verbruiksadapter is geregistreerd in het Enterprise-providerregister. Bestaande verbindingen en historisch bewijs blijven hieronder inzichtelijk.",
+        "title": "Er zijn nog geen Marketplace-provideradapters geregistreerd"
+      },
+      "noSources": "Geen opnamebronnen geconfigureerd op deze verbinding.",
+      "notices": {
+        "connectionCreated": "Marketplace-verbinding aangemaakt.",
+        "connectionDisabled": "Verbinding uitgeschakeld. Bewaard bewijs en geschiedenis blijven behouden.",
+        "connectionEnabled": "Verbinding ingeschakeld.",
+        "retryCompleted": "Opnieuw proberen voltooid met status \"{{status}}\" ({{accepted}} records geaccepteerd).",
+        "sourceCreated": "Bronstroom toegevoegd aan verbinding."
+      },
+      "openIssuesLabel": "{{count}} openstaande problemen",
+      "proFeature": {
+        "description": "Marketplace-bronsynchronisatie en abonnementsfeeds vereisen Alga PSA Pro.",
+        "title": "Enterprise Edition-functie"
+      },
+      "providerUnregistered": "Adapter niet geladen",
+      "readOnlyNotice": "U heeft alleen-lezen toegang tot de Marketplace-synchronisatiestatus. Neem contact op met een beheerder met rechten voor instellingen om verbindingen te configureren of uitvoeringen te herhalen.",
+      "secretRefsLabel": "Geheimverwijzingen: {{slots}}",
+      "setupDialog": {
+        "title": "Marketplace-verbinding toevoegen"
+      },
+      "summary": {
+        "activeConnections": "Actieve verbindingen",
+        "affectedBindings": "Betrokken koppelingen",
+        "failingSources": "Falende bronnen",
+        "openIssues": "Openstaande factureringsproblemen",
+        "providers": "Geregistreerde providers",
+        "staleSources": "Verouderde bronnen"
+      },
+      "table": {
+        "actions": "Acties",
+        "affected": "Betrokken items",
+        "coverage": "Dekking en periode",
+        "health": "Status en fouten",
+        "lastSync": "Laatste geslaagde synchronisatie",
+        "source": "Bron / Stroom"
+      },
+      "title": "Synchronisatiestatus van Marketplace-bronnen"
     }
   },
   "orgChart": {
@@ -4192,6 +4312,14 @@
       "fetchRoles": "Rollen konden niet worden opgehaald",
       "fetchRolePermissions": "Rolmachtigingen konden niet worden opgehaald",
       "savePermissions": "Machtigingen konden niet worden opgeslagen"
+    },
+    "resources": {
+      "service_summary_report": "Serviceoverzichtsrapport"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Het serviceoverzichtsrapport in het klantportaal bekijken"
+      }
     }
   },
   "sla": {

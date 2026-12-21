@@ -156,4 +156,55 @@ describe('ImapProviderForm', () => {
 
     expect(mockOnSuccess).not.toHaveBeenCalled();
   });
+
+  describe('trusted authserv-ids', () => {
+    const withTrusted = (ids: string[]) => ({
+      ...pausedImapProvider,
+      imapConfig: { ...pausedImapProvider.imapConfig, trusted_authserv_ids: ids },
+    });
+
+    it('loads the saved list and explains what empty means', () => {
+      renderWithProviders(<ImapProviderForm {...defaultProps} provider={withTrusted(['mx.corp.example', 'mx2.corp.example']) as any} />);
+      expect(screen.getByLabelText(/Trusted Authentication-Results Servers/i)).toHaveValue('mx.corp.example, mx2.corp.example');
+      expect(screen.getByText(/Leave empty and Authentication-Results headers on this mailbox are not trusted/)).toBeInTheDocument();
+      expect(screen.getByText(/only DKIM-verified contact replies are credited, and internal-user attribution stays off/)).toBeInTheDocument();
+      expect(screen.getByText(/strips or overrides inbound Authentication-Results headers/)).toBeInTheDocument();
+    });
+
+    it('submits the saved list unchanged when the field is not touched', async () => {
+      vi.mocked(emailProviderActions.updateEmailProvider).mockResolvedValueOnce({ provider: pausedImapProvider } as any);
+      const user = userEvent.setup();
+      renderWithProviders(<ImapProviderForm {...defaultProps} provider={withTrusted(['mx.corp.example']) as any} />);
+      await user.click(screen.getByRole('button', { name: /update provider/i }));
+      await waitFor(() => expect(emailProviderActions.updateEmailProvider).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(emailProviderActions.updateEmailProvider).mock.calls[0][1].imapConfig.trusted_authserv_ids).toEqual(['mx.corp.example']);
+    });
+
+    it('submits an edited list and an explicitly cleared list', async () => {
+      vi.mocked(emailProviderActions.updateEmailProvider).mockResolvedValue({ provider: pausedImapProvider } as any);
+      const user = userEvent.setup();
+      renderWithProviders(<ImapProviderForm {...defaultProps} provider={withTrusted(['mx.corp.example']) as any} />);
+      const field = screen.getByLabelText(/Trusted Authentication-Results Servers/i);
+      await user.clear(field);
+      await user.type(field, 'MX.New.Example, mail.new.example');
+      await user.click(screen.getByRole('button', { name: /update provider/i }));
+      await waitFor(() => expect(emailProviderActions.updateEmailProvider).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(emailProviderActions.updateEmailProvider).mock.calls[0][1].imapConfig.trusted_authserv_ids)
+        .toEqual(['MX.New.Example', 'mail.new.example']);
+
+      await user.clear(field);
+      await user.click(screen.getByRole('button', { name: /update provider/i }));
+      await waitFor(() => expect(emailProviderActions.updateEmailProvider).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(emailProviderActions.updateEmailProvider).mock.calls[1][1].imapConfig.trusted_authserv_ids).toEqual([]);
+    });
+
+    it('blocks submit on an implausible authserv-id', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<ImapProviderForm {...defaultProps} provider={withTrusted([]) as any} />);
+      await user.type(screen.getByLabelText(/Trusted Authentication-Results Servers/i), 'mx.example; dkim=pass');
+      await user.click(screen.getByRole('button', { name: /update provider/i }));
+      expect(await screen.findByText(/single token with no spaces/)).toBeInTheDocument();
+      expect(emailProviderActions.updateEmailProvider).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -7,6 +7,14 @@ Freeze examples and error responses in a versioned contract fixture suite before
 2. GET /connections/current gives the authorized merchant, permissions, verification state, enabled capabilities, fee schedule when available, active terms reference and connection health. Each connection binds one installation tenant to one merchant. Multiple mappings in either direction are valid. Require reauthorization on transfer, rotate the active writer generation and fence stale copies. Never trust a client-supplied tier, merchant or scope.
 3. Gate operations on grants, capability, consent and local permissions. Remove access immediately on revoke. Preserve financial history. Suspend new attempts and resolve pending money through authorized reconciliation. Never silently move a live request to another merchant, provider or deployment.
 
+## First exchange retry in sandbox
+
+For a first sandbox connection, the installation can generate a random 32-byte verifier, encoded as unpadded base64url, and send its SHA-256 digest as the lowercase hex `exchange_challenge` on `POST /connections`. Persist the verifier with the returned poll handle in the installation secret store before polling. Send `exchange_verifier` with `poll_handle` on every `POST /connections/exchange`. Both fields are confidential in transit and must be excluded from telemetry. The browser approval link carries neither field.
+
+The service binds the challenge to the original onboarding record, including its installation and tenant. A missing or incorrect verifier on a bound handle returns 404, including after exchange. Pending polls have no side effects. The first approved exchange commits one connection and credential set. Until the original approval expires, the same handle and verifier can retrieve the committed credentials and current connection snapshot as long as the credentials remain current and the connection is still authorized. The retry cannot approve a browser link again, repeat the grant, renew credentials, or return credentials for a revoked, rotated or transferred connection. Unbound requests keep the existing single-exchange behavior. Recovery and transfer use their existing protocols.
+
+Deploy this v1 extension on the sandbox service before using it from Billing. An approval already consumed without a challenge cannot gain the retry binding retroactively.
+
 ## Connection fees and revocation · v1 decision, 2026-12-13
 
 This section is adopted for v1. Its rules govern the PSA client, sandbox simulator and AlgaPay service. Use the same versioned fixtures in all three.

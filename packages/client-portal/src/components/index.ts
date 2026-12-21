@@ -42,6 +42,7 @@ export { ClientDevicesPage } from './assets/ClientDevicesPage';
 export { ClientEquipmentPage } from './assets/ClientEquipmentPage';
 
 // Fixed portal reports; each one is off until the MSP grants its permission.
+export { default as ServiceSummaryReport } from './reports/ServiceSummaryReport';
 export { ClientReportsShell, type ClientReportsShellProps } from './reports/ClientReportsShell';
 export {
   CLIENT_PORTAL_REPORTS,

@@ -332,7 +332,9 @@
     },
     "audits": "Inventeringar",
     "submitServiceRequest": "Skicka in servicebegäran",
-    "editDetails": "Redigera detaljer"
+    "editDetails": "Redigera detaljer",
+    "serviceSummary": "Serviceöversikt",
+    "marketplaceAllocations": "Prenumerationer & tilldelningar"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +465,8 @@
       "open": "öppna ärenden",
       "overdue": "försenade",
       "overdueTag": "försenat",
-      "unassigned": "Ej tilldelat"
+      "unassigned": "Ej tilldelat",
+      "summaryLink": "Serviceöversikt"
     },
     "sla": {
       "atRisk": "Risk för SLA-brott",
@@ -1705,13 +1708,26 @@
       "title": "Senaste interaktioner",
       "statusesLoadFailed": "Det gick inte att läsa in interaktionsstatusarna. Försök igen."
     },
+    "callJournal": {
+      "unknownNumber": "Okänt nummer",
+      "inbound": "Inkommande samtal från {{number}}",
+      "outbound": "Utgående samtal till {{number}}",
+      "missed": "Missat samtal från {{number}}",
+      "voicemailTitle": "Röstmeddelande från {{number}}",
+      "from": "Från",
+      "to": "Till",
+      "duration": "Längd"
+    },
     "callArtifacts": {
-      "sectionTitle": "Samtalsinspelning och transkription",
+      "sectionTitle": "Samtalsljud och transkriptioner",
       "viewTranscript": "Visa transkription",
       "downloadRecording": "Ladda ner inspelning",
       "transcriptTitle": "Samtalstranskription",
       "loading": "Läser in transkription…",
-      "loadFailed": "Det gick inte att läsa in transkriptionen."
+      "loadFailed": "Det gick inte att läsa in transkriptionen.",
+      "voicemail": "Röstmeddelande",
+      "downloadVoicemail": "Ladda ner röstmeddelande",
+      "withheld": "Samtalet har inspelningar eller transkriptioner, men det var med en annan kund än den här interaktionen. Ställ tillbaka interaktionen till den ursprungliga kunden för att se dem."
     },
     "details": {
       "title": "Interaktionsdetaljer",
@@ -2181,6 +2197,7 @@
     "pinGrantsHelp": "En portalanvändare utan begränsning till faktureringssegment ser i dag alla profiler hos sin kund. Efter sammanslagningen skulle det bli alla profiler hos målkunden. Om du lämnar detta påslaget registreras de segment användaren har i dag.",
     "pinGrantsCount": "{{count}} portalanvändare berörs",
     "groupRenames": "Synlighetsgrupper har bytt namn för att undvika namnkrock",
+    "callRecords": "Samtalsloggar",
     "previewHeading": "Detta flyttas",
     "profilesHeading": "Faktureringsprofiler efter sammanslagningen",
     "confirmLabel": "Skriv ”{{name}}” för att bekräfta",
@@ -2291,5 +2308,29 @@
       "finalization": "Vid fastställande",
       "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Prenumerationer och tilldelningar från delade pooler",
+    "description": "Kundspecifika licenstilldelningar och direkta prenumerationer. Otilldelade poolrester stannar på poolnivå och tillskrivs aldrig en kund.",
+    "loading": "Läser in kundens prenumerationer och tilldelningar...",
+    "sharedPoolsHeading": "Tilldelningar från delade pooler",
+    "subscriptionsHeading": "Tillskrivna prenumerationer",
+    "noPoolAllocations": "Inga delade pooltilldelningar är tillskrivna den här kunden.",
+    "noSubscriptions": "Inga direkta leverantörsprenumerationer är mappade till den här kunden.",
+    "attributed": "Tillskriven",
+    "ongoing": "Löpande",
+    "columns": {
+      "product": "Produkt",
+      "pool": "Delad pool",
+      "quantity": "Tilldelad kvantitet",
+      "window": "Giltighetsfönster",
+      "source": "Tillskrivningskälla",
+      "status": "Status",
+      "subscription": "Prenumeration",
+      "provider": "Leverantör",
+      "term": "Period"
+    },
+    "heldConflictsBadge": "{{count}} spärrad(e) konflikt(er) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} tilldelningskonflikt(er) som berör denna kund hålls kvar i väntan på identitetsutredning och undantas från automatisk tillskrivning."
   }
 }

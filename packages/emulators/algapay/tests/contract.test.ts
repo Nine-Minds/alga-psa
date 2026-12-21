@@ -717,15 +717,14 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
     );
 
     // Transfer / reauthorization rotates writer_generation 1 -> 2.
-    const reauth = await oldWriterClient.reauthorizeConnection({
-      installation_reference: 'inst_sandbox_beta_002',
-      reason: 'transfer',
-    });
+    const reauth = await oldWriterClient.reauthorizeConnection(ALGAPAY_V1_FIXTURES.connections.reauthorizeRequest);
+    expect(new URL(reauth.approval_url).origin).toBe(new URL(ALGAPAY_V1_FIXTURES.connections.reauthorizeResponse.approval_url).origin);
     await controlPost('algapay/actions/approve-onboarding', { pollHandle: reauth.poll_handle });
     const rotated = await oldWriterClient.exchangeConnection({ poll_handle: reauth.poll_handle });
     expect(rotated.status).toBe('approved');
     if (rotated.status !== 'approved') throw new Error('expected approved');
     expect(rotated.connection.writer_generation).toBe(2);
+    expect(rotated.connection.installation_reference).toBe(ALGAPAY_V1_FIXTURES.connections.reauthorizeRequest.installation_reference);
 
     // Restored stale appliance (writer_generation 1) is fenced with 403 stale_writer_generation.
     await expectRejects(

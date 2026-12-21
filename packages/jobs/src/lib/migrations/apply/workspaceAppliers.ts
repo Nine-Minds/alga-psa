@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
 import { AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
@@ -139,7 +140,8 @@ class WorkspaceApplier implements EntityApplier {
     if (!info.updated_at) delete native.updated_at;
     // Native catalogs (categories, severities, urgencies, impacts...) require an author; the import actor owns them.
     if (info.created_by && native.created_by == null) native.created_by = context.actorUserId;
-    await own.table(mapping.table).insert(native);
+    await own.table(mapping.table).insert(this.entityType === 'projects'
+      ? await projectInsertWithCompletion(trx, context.tenant, native) : native);
     return { targetEntityType: this.targetEntityType, targetEntityId: String(native[mapping.key] ?? id) };
   }
 }

@@ -150,7 +150,57 @@ export interface EmailMessage {
   ingressSkipReasons?: EmailIngressSkipReason[];
 }
 
+export type SenderAuthVerdict = 'pass' | 'fail' | 'neutral' | 'none' | 'temperror' | 'permerror';
+
+/** Parsed SPF/DKIM/DMARC verdicts plus whether each aligns with the From domain. */
+export interface SenderAuthResults {
+  spf: SenderAuthVerdict | null;
+  dkim: SenderAuthVerdict | null;
+  dmarc: SenderAuthVerdict | null;
+  aligned: { spf: boolean; dkim: boolean; dmarc: boolean };
+}
+
+/**
+ * Sender-authentication evidence stamped by the ingestion path (never by the sender).
+ * `trusted` is true only when the topmost Authentication-Results block was written by an
+ * authserv-id that the provider (or the mailbox's own configuration) vouches for.
+ * `results` is populated only when `trusted`; consumers must treat anything else as
+ * "no authentication evidence" and fail closed.
+ */
+export interface SenderAuthEvidence {
+  provider: UnifiedInboundEmailProvider;
+  /** authserv-id of the topmost block, lower-cased; null when the block has none. */
+  authservId: string | null;
+  trusted: boolean;
+  /** Lower-cased From domain the alignment in `results` was evaluated against. */
+  fromDomain: string | null;
+  results: SenderAuthResults | null;
+  /**
+   * The trusted topmost block's own `arc=` verdict (set by an MTA that validated an ARC
+   * chain). Populated only when the block's authserv-id is vouched for; otherwise null.
+   */
+  arc?: SenderAuthVerdict | null;
+  /**
+   * Independent DKIM verification over the original raw MIME (IMAP only). Deliberately NOT
+   * part of `results` / SenderAuthResults: it may widen CONTACT attribution only, through
+   * `contactDkimAlignedFromEvidence`. Internal-user attribution never reads it.
+   */
+  contactDkim?: ContactDkimEvidence;
+}
+
+/** Result of `verifyContactDkim`; computed from raw MIME bytes only, never from header text. */
+export interface ContactDkimEvidence {
+  /** A strict-mode DKIM signature over the whole body passed. */
+  verified: boolean;
+  /** d= of the passing signature (the aligned one when present), lower-cased. */
+  signingDomain: string | null;
+  /** The signing domain is the From domain or a subdomain, and the signed From is that address. */
+  aligned: boolean;
+}
+
 export interface EmailMessageDetails extends EmailMessage {
+  /** Provider-stamped sender authentication; absent means unauthenticated. */
+  senderAuth?: SenderAuthEvidence;
   /** Provider-assigned identity, kept separate from the RFC 5322 display id. */
   providerIdentity?: string;
   /** SHA-256 of the exact raw MIME bytes used to construct this message. */

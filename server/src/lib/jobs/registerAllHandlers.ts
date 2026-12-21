@@ -123,6 +123,9 @@ import {
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
 } from '@alga-psa/jobs/handlers/telephonyCallArtifactHandler';
 import {
+  processZoomPhoneEvent, ZoomPhoneEventJobData, ZOOM_PHONE_EVENT_JOB,
+} from '@alga-psa/jobs/handlers/zoomPhoneEventHandler';
+import {
   recheckDeferredAutoTickets,
   TelephonyDeferredAutoTicketJobData,
   TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
@@ -825,6 +828,14 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    // Register the EE marketplace spreadsheet applier for pg-boss/server-side
+    // migration apply runs without statically pulling ee/server/src into @alga-psa/jobs.
+    void import('@enterprise/lib/integrations/marketplace/spreadsheetImportWorkerRegistration').catch(
+      (error) => {
+        logger.warn('Failed to register marketplace spreadsheet applier', { error });
+      }
+    );
+
     // Marketplace subscription renewal-window scan (EE-only; runs on the
     // maintenance-fanout:marketplace-renewal-window-scan schedule across tenants
     // with active renewal rules or pending renewal-window occurrences).
@@ -968,6 +979,17 @@ export async function registerAllJobHandlers(
           await telephonyCallArtifactSweepHandler(data);
         },
         retry: { maxAttempts: 2 },
+      },
+      registerOpts
+    );
+
+    JobHandlerRegistry.register<ZoomPhoneEventJobData & BaseJobData>(
+      {
+        name: ZOOM_PHONE_EVENT_JOB,
+        handler: async (_jobId, data) => {
+          await processZoomPhoneEvent(data);
+        },
+        retry: { maxAttempts: 3 },
       },
       registerOpts
     );
@@ -1330,7 +1352,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, TELEPHONY_DEFERRED_AUTO_TICKET_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
+        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, ZOOM_PHONE_EVENT_JOB, TELEPHONY_DEFERRED_AUTO_TICKET_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
         : []
     ),
     // SLA

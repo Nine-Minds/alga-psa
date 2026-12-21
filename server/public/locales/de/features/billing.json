@@ -124,7 +124,19 @@
     "arrearsTiming": "Nachträglich",
     "paymentSummaryServicePeriods": "Die Zahlung begleicht den Rechnungssaldo für diese wiederkehrenden Leistungszeiträume. Öffnen Sie unten die Rechnungsdetails für die vollständige zeilenweise Aufschlüsselung.",
     "creditNote": "Gutschrift",
-    "prepayment": "Vorauszahlung"
+    "prepayment": "Vorauszahlung",
+    "licenceBreakdown": {
+      "title": "Lizenzaufschlüsselung",
+      "billingPeriod": "Abrechnungszeitraum",
+      "product": "Produkt",
+      "serviceDates": "Leistungszeitraum",
+      "quantity": "Menge",
+      "unitPrice": "Einzelpreis",
+      "total": "Gesamt",
+      "adjustment": "Anpassung",
+      "prorated": "Anteilig",
+      "proratedDays": "Anteilig · {{coveredDays}}/{{periodDays}} Tage"
+    }
   },
   "frequency": {
     "monthly": "Monatlich",
@@ -163,6 +175,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alle Leistungen",
+    "pool": "Stundenpool",
     "title": "Service-Stunden",
     "remaining": "Verbleibende Stunden",
     "used": "Genutzte Stunden",

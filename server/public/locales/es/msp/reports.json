@@ -79,7 +79,10 @@
       "warrantyAsOfToday": "Todos los dispositivos gestionados con fecha de garantía, medidos desde hoy"
     },
     "units": {
-      "daysWithCount": "{{count}} días"
+      "daysWithCount": "{{count}} días",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Creados",
@@ -247,6 +250,10 @@
       "warrantyAging": {
         "title": "Antigüedad de garantías",
         "description": "Dispositivos gestionados agrupados según la garantía que les queda, desde ya vencida hasta 18 meses."
+      },
+      "clientServiceSummary": {
+        "title": "Resumen de servicio del cliente",
+        "description": "Un cliente, un período: tickets, niveles de servicio, horas, bolsa de horas, proyectos y satisfacción, listo para imprimir para una reunión de revisión."
       }
     },
     "table": {
@@ -387,6 +394,81 @@
         "mobile_device": "Dispositivo móvil",
         "printer": "Impresora"
       }
+    },
+    "serviceSummary": {
+      "printTitle": "Resumen de servicio: {{client}}",
+      "pickClient": "Seleccione un cliente",
+      "pickClientHint": "Elija un cliente para generar su resumen de servicio.",
+      "bucketLine": "{{used}} de {{purchased}} consumidas, quedan {{remaining}}",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Niveles de servicio",
+        "hours": "Trabajo realizado",
+        "buckets": "Bolsa de horas",
+        "projects": "Proyectos",
+        "csat": "Satisfacción"
+      },
+      "metrics": {
+        "ticketsOpened": "Tickets abiertos",
+        "ticketsClosed": "Tickets cerrados",
+        "ticketsOpenAtEnd": "Abiertos al cierre del período",
+        "responseMet": "Respuesta cumplida",
+        "resolutionMet": "Resolución cumplida",
+        "avgResponse": "Respuesta promedio",
+        "avgResolution": "Resolución promedio",
+        "projectsOpen": "Proyectos abiertos",
+        "projectsCompleted": "Proyectos completados en el período",
+        "csatPeriod": "Satisfacción",
+        "csatResponses": "Respuestas",
+        "csatAllTime": "Promedio histórico",
+        "responseRate": "Respuesta cumplida (%)",
+        "resolutionRate": "Resolución cumplida (%)",
+        "avgResponseMinutes": "Respuesta media (minutos)",
+        "avgResolutionMinutes": "Resolución media (minutos)",
+        "responseMissed": "Respuesta incumplida",
+        "resolutionMissed": "Resolución incumplida",
+        "targetResponseMinutes": "Objetivo de respuesta (minutos)",
+        "targetResolutionMinutes": "Objetivo de resolución (minutos)",
+        "csatResponseRate": "Tasa de respuesta (%)"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Título",
+        "priority": "Prioridad",
+        "status": "Estado",
+        "opened": "Abierto",
+        "closed": "Cerrado",
+        "project": "Proyecto",
+        "start": "Inicio",
+        "end": "Fecha límite",
+        "hoursVsBudget": "Horas / presupuesto",
+        "pool": "Bolsa de horas",
+        "purchased": "Contratadas",
+        "used": "Consumidas",
+        "rollover": "Trasladadas",
+        "remaining": "Restantes",
+        "service": "Servicio",
+        "noService": "Otros trabajos",
+        "noStatus": "Sin estado",
+        "projectNumber": "Número de proyecto",
+        "completedInPeriod": "Completado en el período",
+        "actualHours": "Horas registradas",
+        "budgetedHours": "Horas presupuestadas",
+        "yes": "Sí",
+        "no": "No"
+      },
+      "empty": {
+        "noBuckets": "Este cliente no tiene bolsas de horas prepagadas."
+      },
+      "omitted": {
+        "permission": "{{section}} no se muestra: su rol no incluye estos datos.",
+        "setting": "{{section}} no se muestra: está desactivado para este informe.",
+        "scope": "{{section}} no se muestra: usted solo ve parte de los registros de este cliente."
+      },
+      "incompleteUsage": "Un guion indica que no hay suficientes datos de uso para calcular este valor.",
+      "periodUsageNote": "El consumo corresponde al período seleccionado. Los cupos se basan en la configuración actual del contrato; las horas restantes se calculan al final del período.",
+      "completionHistoryNote": "Los proyectos completados se cuentan según los cambios de estado registrados. Los proyectos antiguos sin historial se excluyen del recuento."
     }
   },
   "contractReports": {
@@ -696,7 +778,8 @@
         "productUnavailable": "Este informe no está disponible en este espacio de trabajo.",
         "planRequired": "Este informe no está incluido en su plan actual.",
         "notPermitted": "No tiene permiso para ver este informe."
-      }
+      },
+      "tierRequired": "Este informe requiere el plan {{tierLabel}} o superior."
     }
   },
   "scheduledReports": {
@@ -786,7 +869,6 @@
       "unavailableRecipient": "Destinatario no disponible ({{id}}) — desmarque para eliminarlo"
     },
     "actions": {
-      "cancel": "Cancelar",
       "save": "Guarde la programación",
       "sendNow": "Envíe ahora",
       "pause": "Ponga en pausa",

@@ -373,6 +373,7 @@ export default function ClientCommandCenter({
               onOpen={focusOpener('tickets')}
               onOpenTicket={(ticketId) => navigateToRef('ticket', ticketId)}
               onNewTicket={onNewTicket}
+              onOpenServiceSummary={tabIds.has('service-summary') ? focusOpener('service-summary') : null}
               className={SPAN_HERO}
               t={t}
             />

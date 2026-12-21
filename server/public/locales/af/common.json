@@ -1961,7 +1961,10 @@
     "yeastarCall": "Bel via Yeastar",
     "yeastarDialing": "Nommer word vanaf u Yeastar-bynommer geskakel",
     "yeastarFailed": "Die PBX kon nie die oproep maak nie.",
-    "callMenu": "Bel hierdie nommer"
+    "callMenu": "Bel hierdie nommer",
+    "zoomPhoneCall": "Bel via Zoom Phone",
+    "notFiled": "Hierdie oproep sal nie by die ondersteuningskaartjie gevoeg word nie",
+    "notFiledOtherClient": "Die nommer behoort aan ’n ander kliënt."
   },
   "unsavedChangesGuard": {
     "title": "Wil u die wysigings wat nog nie gestoor is nie, verwerp?",

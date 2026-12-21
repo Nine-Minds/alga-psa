@@ -16,25 +16,29 @@ export async function authorizeDocumentsForAction<T extends IDocument>(
   documents: T[],
   action: DocumentAuthorizationAction,
   identify: () => Promise<MeetingDocumentActor>,
-  verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>
+  verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
+  callInteractionClientId?: string
 ): Promise<T[]> {
   const admitted = await admitMeetingDocumentsForBrowser(trx, tenant, identify, documents);
-  const authorized = await authorizeDocumentRowsForAction(trx, tenant, user, admitted.documents, action, verifiedRecipientLifecycleAccess);
+  const authorized = await authorizeDocumentRowsForAction(trx, tenant, user, admitted.documents, action, verifiedRecipientLifecycleAccess,
+    undefined, callInteractionClientId);
   await admitted.assertCurrent?.();
   return authorized;
 }
 
 /** Load a tenant-scoped document through product, meeting, relationship and redaction policy.
  * Callers remain responsible for the operation's RBAC gate.
+ * `callInteractionClientId`: see `authorizeAndRedactDocumentsForAction`.
  */
 export async function getAuthorizedDocumentById(
   trx: Knex.Transaction,
   tenant: string,
   user: IUser,
   documentId: string,
-  identify: () => Promise<MeetingDocumentActor>
+  identify: () => Promise<MeetingDocumentActor>,
+  callInteractionClientId?: string
 ): Promise<IDocument | null> {
-  return loadAuthorizedDocumentById(trx, tenant, user, documentId, 'read', identify);
+  return loadAuthorizedDocumentById(trx, tenant, user, documentId, 'read', identify, callInteractionClientId);
 }
 
 export async function loadAuthorizedDocumentById(
@@ -43,7 +47,8 @@ export async function loadAuthorizedDocumentById(
   user: IUser,
   documentId: string,
   action: DocumentAuthorizationAction,
-  identify: () => Promise<MeetingDocumentActor>
+  identify: () => Promise<MeetingDocumentActor>,
+  callInteractionClientId?: string
 ): Promise<IDocument | null> {
   const document = await tenantDb(trx, tenant).table('documents')
     .modify(query => applyDocumentProductReadScope(query, trx, user))
@@ -54,6 +59,7 @@ export async function loadAuthorizedDocumentById(
     return null;
   }
 
-  const [authorizedDocument] = await authorizeDocumentsForAction(trx, tenant, user, [document as IDocument], action, identify);
+  const [authorizedDocument] = await authorizeDocumentsForAction(trx, tenant, user, [document as IDocument], action, identify,
+    undefined, callInteractionClientId);
   return authorizedDocument ?? null;
 }

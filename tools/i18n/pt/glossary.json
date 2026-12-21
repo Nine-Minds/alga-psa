@@ -2603,6 +2603,7 @@
       "AI",
       "API",
       "CSV",
+      "Chat",
       "Dashboard",
       "Datto RMM",
       "Email",
@@ -2661,6 +2662,7 @@
       "Horizontal",
       "Normal",
       "Zoom",
+      "Zoom Phone",
       "Xero",
       "Xero CSV",
       "T&M",
@@ -2761,7 +2763,9 @@
       "Online",
       "Action1",
       "{{kilobytes}} KB",
-      "mx.example.net"
+      "mx.example.net",
+      "{{value}} / 5",
+      "{{value}} h"
     ],
     "caseInsensitive": [
       "api",
