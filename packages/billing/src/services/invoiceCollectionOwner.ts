@@ -106,6 +106,8 @@ export interface ResolveInvoiceCollectionOwnerInput {
    * on CE still resolve cleanly to "no direct mandate / no outstanding direct".
    */
   failClosedOnDirectLookupError?: boolean;
+  /** Require readable Checkout ownership and verify a prior delegation during rollback. */
+  verifyDelegatedCheckout?: boolean;
   /** Use only before an operation that retries direct provider expiration. */
   allowDirectCheckoutRecovery?: boolean;
   /** Verify a direct charge under the AlgaPay flag. An executing attempt may exclude itself. */
@@ -251,6 +253,7 @@ export async function resolveInvoiceCollectionOwner(
   const deps: CollectionOwnerDeps = { ...defaultDeps, ...input.deps };
   const autopay = purpose === 'autopay';
   const failClosed = input.failClosedOnDirectLookupError === true;
+  const requireKnownOwner = failClosed || input.verifyDelegatedCheckout === true;
 
   try {
     if (!autopay && invoice && !isEligible(invoice)) return { owner: 'none', reason: 'not-eligible' };
@@ -259,7 +262,7 @@ export async function resolveInvoiceCollectionOwner(
     try {
       delegated = await deps.hasDelegation(tenantId, invoiceId, knex);
     } catch (error) {
-      if (failClosed) {
+      if (requireKnownOwner) {
         logger.warn('[billing/invoiceCollectionOwner] delegation lookup failed under fail-closed mode', { tenantId, invoiceId, error });
         return { owner: 'none', reason: 'provider-error', providerError: error };
       }
@@ -276,7 +279,7 @@ export async function resolveInvoiceCollectionOwner(
         pinnedDirect = await deps.hasOutstandingDirect(tenantId, invoiceId, knex, failClosed);
       } catch (error) {
         logger.warn('[billing/invoiceCollectionOwner] direct-attempt lookup failed', { tenantId, invoiceId, error });
-        if (failClosed) {
+        if (requireKnownOwner) {
           return { owner: 'none', reason: 'provider-error', providerError: error };
         }
       }
@@ -285,19 +288,19 @@ export async function resolveInvoiceCollectionOwner(
           pinnedDirect = await deps.hasDirectMandate(tenantId, invoiceId, knex);
         } catch (error) {
           logger.warn('[billing/invoiceCollectionOwner] direct-mandate lookup failed', { tenantId, invoiceId, error });
-          if (failClosed) {
+          if (requireKnownOwner) {
             return { owner: 'none', reason: 'provider-error', providerError: error };
           }
         }
       }
       if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
       let verifiedBalanceDue: number | undefined;
-      if (failClosed && (!autopay || input.directAutopay)) {
+      if (requireKnownOwner && (!autopay || input.directAutopay)) {
         const balance = await verifyDirectDelegatedCollection(
           await connectionFor(knex), tenantId, invoiceId,
           {
             ownAttemptId: input.directAutopay?.attemptId,
-            allowDirectCheckoutRecovery: input.allowDirectCheckoutRecovery,
+            allowDirectCheckoutRecovery: failClosed && input.allowDirectCheckoutRecovery,
           },
         );
         if (balance === null) return { owner: 'none', reason: 'algapay-collection-conflict' };
@@ -312,10 +315,11 @@ export async function resolveInvoiceCollectionOwner(
         : resolution;
     }
 
-    if (failClosed && (!autopay || input.directAutopay) &&
+    if (requireKnownOwner && (!autopay || input.directAutopay) &&
         await hasUnresolvedDirectCollection(await connectionFor(knex), tenantId, invoiceId, {
           ownAttemptId: input.directAutopay?.attemptId,
-          allowDirectCheckoutRecovery: input.allowDirectCheckoutRecovery,
+          allowDirectCheckoutRecovery: failClosed && input.allowDirectCheckoutRecovery,
+          includeReplaced: failClosed,
         })) {
       return { owner: 'none', reason: 'algapay-collection-conflict' };
     }

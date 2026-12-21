@@ -1,4 +1,4 @@
-import { hasDirectCheckoutExposure } from '@alga-psa/billing/services/directCollectionState';
+import { hasDirectCheckoutExposure, hasPendingDirectCheckout } from '@alga-psa/billing/services/directCollectionState';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
@@ -134,7 +134,7 @@ export class AutopayService {
     if (event.eventType === 'payment_intent.payment_failed') {
       const raw = event.payload as any;
       let intent = raw?.data?.object ?? {};
-      if (await isAlgaPayFlagEnabled({ tenantId: this.tenantId })) {
+      if (await this.requiresCollectionVerification(attempt.invoice_id)) {
         const paymentIntentId = attempt.payment_intent_id ?? event.paymentIntentId;
         if (!paymentIntentId || (event.paymentIntentId && event.paymentIntentId !== paymentIntentId)) return;
         const current = await createStripePaymentProvider(this.tenantId)
@@ -161,16 +161,32 @@ export class AutopayService {
     });
   }
 
+  private async requiresCollectionVerification(invoiceId: string): Promise<boolean> {
+    if (await isAlgaPayFlagEnabled({ tenantId: this.tenantId }) ||
+        await hasPendingDirectCheckout(this.knex, this.tenantId, invoiceId, false)) return true;
+    const { reason } = await resolveInvoiceCollectionOwner({
+      tenantId: this.tenantId, invoiceId, purpose: 'autopay', knex: this.knex,
+      failClosedOnDirectLookupError: true,
+    });
+    return reason === 'pinned-direct' || reason === 'provider-error' || reason === 'algapay-collection-conflict';
+  }
+
   async prepareInvoiceAutopay(invoiceId: string): Promise<{ status: 'skip'; reason: string } | { attemptId: string; scheduledFor: string; processingStartedAt?: string }> {
-    const { owner } = await resolveInvoiceCollectionOwner({ tenantId: this.tenantId, invoiceId, purpose: 'autopay', knex: this.knex });
-    if (!ownerPermitsDirectAutopay(owner)) {
+    const { owner, reason } = await resolveInvoiceCollectionOwner({
+      tenantId: this.tenantId, invoiceId, purpose: 'autopay', knex: this.knex, failClosedOnDirectLookupError: true,
+    });
+    if (!ownerPermitsDirectAutopay(owner) || reason === 'provider-error' || reason === 'algapay-collection-conflict') {
       logger.info('[AutopayService] Skipping prepareInvoiceAutopay for non-direct owner', { tenantId: this.tenantId, invoiceId, owner });
       return { status: 'skip', reason: 'not_direct_owner' };
     }
     const invoice = await this.table('invoices').where({ invoice_id: invoiceId }).first();
     const open = await this.table('invoice_autopay_attempts').where({ invoice_id: invoiceId }).whereIn('status', ['scheduled', 'processing']).first();
     // Existing debits must stay visible to the settlement/reconciliation workflow.
-    const verifyCollection = await isAlgaPayFlagEnabled({ tenantId: this.tenantId });
+    const verifyCollection = reason === 'pinned-direct' || await isAlgaPayFlagEnabled({ tenantId: this.tenantId });
+    if (!verifyCollection && open?.status !== 'processing' &&
+        await hasPendingDirectCheckout(this.knex, this.tenantId, invoiceId, false)) {
+      return { status: 'skip', reason: 'not_direct_owner' };
+    }
     const collection = verifyCollection && open?.status !== 'processing'
       ? await this.verifyCollection(invoiceId)
       : undefined;
@@ -219,7 +235,7 @@ export class AutopayService {
     if (!attempt) throw new Error(`Auto-pay attempt ${attemptId} does not exist`);
     if (attempt.status === 'failed' || attempt.status === 'requires_action') return this.reconcileAttempt(attemptId);
     if (!['scheduled', 'processing'].includes(attempt.status)) return attempt.status === 'succeeded' ? { status: 'succeeded' } : { status: 'cancelled', reason: 'invoice_settled' };
-    const verifyCollection = await isAlgaPayFlagEnabled({ tenantId: this.tenantId });
+    const verifyCollection = await this.requiresCollectionVerification(attempt.invoice_id);
     let claimedHere = false;
     let submissionPossible = false;
     try {
@@ -400,7 +416,7 @@ export class AutopayService {
     const existingRetry = await this.table('invoice_autopay_attempts').where({ invoice_id: previous.invoice_id,
       attempt_number: Number(previous.attempt_number) + 1 }).whereIn('status', ['scheduled', 'processing']).first();
     if (existingRetry) return { attemptId: existingRetry.attempt_id, scheduledFor: new Date(existingRetry.scheduled_for).toISOString() };
-    const collection = await isAlgaPayFlagEnabled({ tenantId: this.tenantId })
+    const collection = await this.requiresCollectionVerification(previous.invoice_id)
       ? await this.verifyCollection(previous.invoice_id)
       : undefined;
     if (collection && collection.owner !== 'direct') return { status: 'skip' };
@@ -424,7 +440,7 @@ export class AutopayService {
       const nextRetryAt = retryAt(new Date(), retryDays, Number(attempt.attempt_number));
       return { status: attempt.status, retryAt: classification.retryable && !classification.hardDecline ? nextRetryAt?.toISOString() ?? null : null, hard: classification.hardDecline };
     }
-    const verifyCollection = await isAlgaPayFlagEnabled({ tenantId: this.tenantId });
+    const verifyCollection = await this.requiresCollectionVerification(attempt.invoice_id);
     const stripe = createStripePaymentProvider(this.tenantId);
     const intent = verifyCollection && attempt.payment_intent_id
       ? await stripe.retrieveAttemptPaymentIntent(attemptId, attempt.payment_intent_id)
@@ -452,7 +468,7 @@ export class AutopayService {
   }
 
   async finishAutopayWithFallback(invoiceId: string, attemptId: string | undefined, reason: string): Promise<void> {
-    const verifyCollection = await isAlgaPayFlagEnabled({ tenantId: this.tenantId });
+    const verifyCollection = await this.requiresCollectionVerification(invoiceId);
     if (verifyCollection && await getAlgaPayDelegationPromptSuppression(this.knex, this.tenantId, invoiceId)) return;
     if (attemptId) await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId })
       .whereIn('status', verifyCollection ? ['scheduled'] : ['scheduled', 'processing'])

@@ -20,6 +20,10 @@ vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOr
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(),
   tenantDb: vi.fn((knex: any) => ({ table: (name: string) => knex.table(name) })),
+  algapayTables: (knex: any) => ({
+    invoiceDelegations: () => knex.table('algapay_invoice_delegations'),
+    billingProfileAuthorizations: () => knex.table('algapay_billing_profile_authorizations'),
+  }),
 }));
 vi.mock('../../../lib/payments/PaymentService', () => ({ PaymentService: { create: vi.fn(async () => ({ recordAutoPaySuccess, expireActiveLinksForInvoice, getOrCreatePaymentLink, getPaymentSettings })) } }));
 vi.mock('../../../lib/payments/StripePaymentProvider', () => ({ createStripePaymentProvider: vi.fn(() => ({ chargeSavedPaymentMethod: stripeCharge, retrieveAttemptPaymentIntent })) }));

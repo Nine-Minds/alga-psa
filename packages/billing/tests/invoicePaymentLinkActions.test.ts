@@ -21,7 +21,10 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
-  getConnection: vi.fn(async () => ({})),
+  getConnection: vi.fn(async () => ({
+    // This CE fixture has a provider bridge but no persisted EE collection tables.
+    raw: vi.fn(async () => ({ rows: [{ exists: false }] })),
+  })),
   algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
   tenantDb: (_knex: unknown, tenant: string) => ({
     table: (name: string) => {

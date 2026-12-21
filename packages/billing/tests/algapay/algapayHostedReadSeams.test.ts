@@ -64,14 +64,14 @@ vi.mock('@alga-psa/db', () => {
   tenantDb: vi.fn(() => ({
     tenantJoin: () => undefined,
     table: (name: string) => {
-      let requestedStatus: string | undefined;
+      let linkStatuses: string[] = [];
       const firstResult = async () => {
         if (name === 'invoices') return state.invoice && { ...state.invoice, billing_profile_id: 'bp-1' };
         if (name === 'invoice_autopay_attempts' && state.directAttempt === 'processing') {
           return { attempt_id: 'direct-attempt' };
         }
         if (name === 'invoice_payment_links' && state.directPin === 'link' &&
-            (requestedStatus === undefined || requestedStatus === 'active')) return { link_id: 'direct-link' };
+            linkStatuses.includes('active')) return { link_id: 'direct-link' };
         if (name === 'billing_profile_autopay' && state.directPin === 'mandate') return { billing_profile_id: 'bp-1' };
         if (name === 'contacts') {
           return state.contactClientId ? { client_id: state.contactClientId } : undefined;
@@ -79,8 +79,21 @@ vi.mock('@alga-psa/db', () => {
         return undefined;
       };
       const query: any = {
-        where: (filters?: { status?: string }) => {
-          requestedStatus = filters?.status;
+        where: (filters?: { status?: string } | ((this: object) => void)) => {
+          if (name !== 'invoice_payment_links') return query;
+          if (typeof filters === 'function') {
+            const checkoutStates = {
+              whereIn: (_column: string, statuses: string[]) => {
+                linkStatuses = statuses;
+                return checkoutStates;
+              },
+              // This fixture has no completed or locally replaced Checkout.
+              orWhere: () => checkoutStates,
+            };
+            filters.call(checkoutStates);
+          } else if (filters?.status) {
+            linkStatuses = [filters.status];
+          }
           return query;
         },
         forUpdate: () => query,

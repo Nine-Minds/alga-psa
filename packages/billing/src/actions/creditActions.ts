@@ -28,7 +28,7 @@ import {
 import { enqueueCreditApplication } from '../services/accountingSync/syncProducers';
 import { getAccountingSyncSettings } from '../services/accountingSync/accountingSyncSettings';
 import { resolveConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
-import { hasDirectCheckoutExposure, hasProcessingDirectDebit, hasUnreconciledStripeRefund } from '../services/directCollectionState';
+import { hasDirectCheckoutExposure, hasProcessingDirectDebit, hasUnresolvedDirectCollection } from '../services/directCollectionState';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
 import {
@@ -1217,9 +1217,8 @@ export async function applyCreditToInvoiceInternal(
             return;
         }
 
-        if (algaPayEnabled && (await hasProcessingDirectDebit(trx, tenant, invoiceId) ||
-            await hasDirectCheckoutExposure(trx, tenant, invoiceId) ||
-            await hasUnreconciledStripeRefund(trx, tenant, invoiceId))) {
+        if (await hasUnresolvedDirectCollection(trx, tenant, invoiceId, { includeReplaced: algaPayEnabled }) ||
+            (algaPayEnabled && await hasDirectCheckoutExposure(trx, tenant, invoiceId))) {
             throw new Error(DIRECT_COLLECTION_IN_PROGRESS);
         }
 

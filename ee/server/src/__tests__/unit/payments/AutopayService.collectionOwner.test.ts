@@ -58,6 +58,7 @@ vi.mock('../../../lib/temporal/invoiceAutopay', () => ({
 vi.mock('../../../lib/payments/stripeWebhookEvents', () => ({ reconcileStripeWebhookEvents: vi.fn() }));
 vi.mock('@alga-psa/billing/services/directCollectionState', () => ({
   hasDirectCheckoutExposure: vi.fn(async () => mocks.pendingCheckout),
+  hasPendingDirectCheckout: vi.fn(async () => mocks.pendingCheckout),
 }));
 vi.mock('@alga-psa/email', () => ({ getSystemEmailService: vi.fn() }));
 vi.mock('@alga-psa/billing/services/invoiceBillingRecipientService', () => ({ resolveInvoiceBillingRecipient: vi.fn() }));
@@ -297,7 +298,6 @@ describe('AutopayService collection-owner guard', () => {
     const service = await AutopayService.create('t1');
     if (scenario.startsWith('stripe-')) {
       vi.mocked(createStripePaymentProvider)
-        .mockImplementationOnce((tenantId) => new StripePaymentProvider(tenantId))
         .mockImplementationOnce((tenantId) => new StripePaymentProvider(tenantId));
       mocks.getSecretProviderInstance.mockResolvedValue({ getAppSecret: async () => 'synthetic-test-value' });
       if (scenario === 'stripe-conflict-during-initialization') {
@@ -314,6 +314,7 @@ describe('AutopayService collection-owner guard', () => {
         return;
       }
       const failsInitialization = scenario.startsWith('stripe-initialization-retry');
+      vi.mocked(createStripePaymentProvider).mockImplementationOnce((tenantId) => new StripePaymentProvider(tenantId));
       if (failsInitialization) {
         mocks.getSecretProviderInstance.mockRejectedValueOnce(new Error('Stripe configuration temporarily unavailable'));
       }
@@ -380,7 +381,8 @@ describe('AutopayService collection-owner guard', () => {
         failClosedOnDirectLookupError: true, directAutopay: { attemptId: 'att-direct' },
       }));
     }
-    if (scenario.startsWith('reserved') || scenario === 'lookup-failed' || scenario === 'checkout-awaiting-settlement') {
+    if (scenario.startsWith('reserved') || scenario === 'lookup-failed' ||
+        scenario === 'checkout-awaiting-settlement' || scenario === 'checkout-hold-flag-off') {
       expect(result).toEqual({ status: 'cancelled', reason: 'not_direct_owner' });
       expect(mocks.chargeSavedPaymentMethod).not.toHaveBeenCalled();
       expect(updates.some(({ patch }) => patch.status === 'cancelled')).toBe(true);

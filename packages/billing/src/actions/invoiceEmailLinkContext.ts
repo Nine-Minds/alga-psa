@@ -109,6 +109,7 @@ export async function getInvoiceEmailLinkContext(
     knex: options.knex,
     deps: { getPaymentService },
     failClosedOnDirectLookupError: algaPayEnabled,
+    verifyDelegatedCheckout: true,
   });
 
   if (resolution.owner === 'algapay') {

@@ -123,13 +123,13 @@ When an appliance loses connectivity to AlgaPay:
 
 ### AlgaPay dependency: withdrawing does not cancel an open checkout
 
-AlgaPay v1 has no verified API for cancelling an already-open hosted checkout. The emulator returned `409 active_collection_attempt` when PSA attempted withdrawal during an active checkout. **AlgaPay must cancel obsolete checkout sessions or reject their authorization against the current request revision and collection authority.** Authorization-time stale-session rejection remains unverified in the live sandbox.
+AlgaPay v1 has no verified API for cancelling an already-open hosted checkout. The emulator returned `409 active_collection_attempt` when PSA attempted withdrawal during an active checkout. **Keep the release blocked for existing customers until the provider confirms cancellation of already-open sessions or rejects authorization against the current request authority, revision and collectible amount.** The release block applies to sessions opened before deployment, before a credit, or before a flag change.
 
-PSA invalidates stored links when a balance changes and blocks new collection while a mutation, payment attempt or reconciliation remains unresolved.
+PSA invalidates stored links when a balance changes and blocks new collection while a mutation, payment attempt or reconciliation remains unresolved. Removing the stored link, disabling `alga-pay` and queuing an amendment or withdrawal all leave the provider's already-open browser session outside PSA's control. The provider can still report an in-flight settlement. Keep ingesting outcomes against the original request and reconcile them before accepting another payment.
 
 With `alga-pay` enabled, a direct debit stays on hold when Stripe reports success and PSA has yet to post the payment. If a Stripe intent lookup has no result, continue reconciling the original attempt. A lookup with no result does not establish that the debit failed.
 
-With the flag enabled, a direct Checkout create request with an uncertain outcome stays held. The local payment link UUID is included in Stripe Checkout metadata as `payment_link_id`. A verified expiry for that session can resolve the hold. An unpaid, completed asynchronous Checkout remains held until the matching payment is recorded or Stripe confirms definitive failure. Existing Stripe endpoints can use the payment settings webhook reconciliation to subscribe to `checkout.session.async_payment_failed` and `checkout.session.async_payment_succeeded`.
+An uncertain direct Stripe Checkout create request stays held across flag rollback. The local payment link UUID is sent in Checkout metadata. A verified expiry for that exact session can resolve the hold. An unpaid, completed asynchronous Checkout remains held until the matching payment is recorded or Stripe confirms definitive failure. Existing Stripe endpoints can use the payment settings webhook reconciliation to subscribe to `checkout.session.async_payment_failed` and `checkout.session.async_payment_succeeded`.
 
 ### Collect a restored balance after AlgaPay confirms withdrawal
 

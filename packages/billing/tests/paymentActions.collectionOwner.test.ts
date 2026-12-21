@@ -27,15 +27,29 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: vi.fn(() => ({
     table: (name: string) => ({
       where: (filters: { status?: string }) => {
+        let linkStatuses = filters.status ? [filters.status] : [];
         const query = {
+          where: (group: (this: object) => void) => {
+            if (name === 'invoice_payment_links') {
+              const checkoutStates = {
+                whereIn: (_column: string, statuses: string[]) => {
+                  linkStatuses = statuses;
+                  return checkoutStates;
+                },
+                // This fixture has no completed or locally replaced Checkout.
+                orWhere: () => checkoutStates,
+              };
+              group.call(checkoutStates);
+            }
+            return query;
+          },
           forUpdate: () => query,
           sum: () => query,
           whereIn: () => query,
           first: async () => {
             if (name === 'invoice_payment_links') {
-              const found = filters.status === 'expire_pending'
-                ? mocks.pendingCheckout
-                : mocks.directLink || (filters.status === undefined && mocks.pendingCheckout);
+              const found = (linkStatuses.includes('active') && mocks.directLink) ||
+                (linkStatuses.includes('expire_pending') && mocks.pendingCheckout);
               return found ? { link_id: 'link-1' } : undefined;
             }
             if (name === 'billing_profile_autopay') return mocks.directMandate ? { billing_profile_id: 'profile-1' } : undefined;
@@ -147,7 +161,8 @@ describe('paymentActions collection-owner guard', () => {
     expect(mocks.getHostedLink).not.toHaveBeenCalled();
 
     mocks.enabled = false;
-    expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
+    await expect(getOrCreateInvoicePaymentLink('inv-1')).rejects.toMatchObject({ code: 'payment_link_creation_failed' });
+    expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -228,6 +243,8 @@ describe('paymentActions collection-owner guard', () => {
 
     mocks.enabled = false;
     mocks.reservation = 'confirmed';
+    await expect(getOrCreateInvoicePaymentLink('inv-1')).rejects.toMatchObject({ code: 'payment_link_creation_failed' });
+    mocks.reservation = null;
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
   });
 

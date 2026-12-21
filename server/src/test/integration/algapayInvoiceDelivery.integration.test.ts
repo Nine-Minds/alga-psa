@@ -1022,12 +1022,14 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       .toMatchObject({ active_attempt_id: null });
 
     featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+    expect(await followLink(direct.invoiceId)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
+    expect(testRuntime.directCheckout).not.toHaveBeenCalled();
+    testRuntime.failCollectionOwnershipLookup = false;
     expect(await followLink(direct.invoiceId))
       .toEqual({ kind: 'redirect', url: 'https://checkout.example.test/session' });
     expect(testRuntime.directCheckout).toHaveBeenCalledOnce();
 
     featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
-    testRuntime.failCollectionOwnershipLookup = false;
     expect(await followLink(direct.invoiceId))
       .toEqual({ kind: 'redirect', url: 'https://checkout.example.test/session' });
 
@@ -1141,7 +1143,9 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         expect(testRuntime.directCheckout).not.toHaveBeenCalled();
 
         featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
-        expect(await resolvePayLink(token)).toEqual({ kind: 'redirect', url: 'https://checkout.example.test/session' });
+        expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
+        expect(await copyLink()).toMatchObject({ reason: 'link-unavailable' });
+        expect(testRuntime.directCheckout).not.toHaveBeenCalled();
         featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
         testRuntime.directCheckout.mockClear();
 
@@ -1176,6 +1180,28 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
 
         if (pin === 'active link') {
           const directLink = db('invoice_payment_links').where({ tenant, invoice_id: invoice.invoiceId });
+          const currentPaymentLink = await copyLink();
+          expect(currentPaymentLink).toMatchObject({ url: expect.stringContaining('/pay/') });
+          for (const status of ['creating', 'checkout_creating']) {
+            await directLink.clone().update({ status });
+            expect(await copyLink()).toMatchObject({ reason: 'link-unavailable' });
+            expect(await resolveInvoiceCollectionOwner({
+              tenantId: tenant, invoiceId: invoice.invoiceId, knex: db, purpose: 'autopay',
+              failClosedOnDirectLookupError: true, directAutopay: {},
+            })).toMatchObject({ owner: 'none', reason: 'algapay-collection-conflict' });
+          }
+          const { hasPendingDirectCheckout } = await import('@alga-psa/billing/services/directCollectionState');
+          const payment = { tenant, invoice_id: invoice.invoiceId, payment_id: randomUUID() };
+          await directLink.clone().update({
+            status: 'completed', metadata: { expire_state: 'confirmed', payment_intent: 'pi_expected' },
+          });
+          await db('invoice_payments').insert({
+            ...payment, payment_method: 'stripe', status: 'completed', amount: 5_000, reference_number: 'pi_unrelated',
+          });
+          expect(await hasPendingDirectCheckout(db, tenant, invoice.invoiceId)).toBe(true);
+          await db('invoice_payments').where(payment).update({ reference_number: 'pi_expected' });
+          expect(await hasPendingDirectCheckout(db, tenant, invoice.invoiceId)).toBe(false);
+          await db('invoice_payments').where(payment).delete();
           await directLink.clone().update({ status: 'expire_pending' });
           const readEmailLink = async () => {
             const row = await db('invoices').where({ tenant, invoice_id: invoice.invoiceId }).first();
@@ -1242,7 +1268,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       expect(testRuntime.sentEmails).toHaveLength(beforeSend);
 
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
-      expect(await resolvePayLink(token)).toMatchObject({ kind: 'redirect' });
+      expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
       await send();
       await job();
       expect(testRuntime.sentEmails).toHaveLength(beforeSend + 2);

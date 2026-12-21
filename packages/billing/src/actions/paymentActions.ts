@@ -240,8 +240,9 @@ async function resolveAlgaPayPaymentLink(
       invoiceId,
       knex,
       skipProviderProbe: true,
+      verifyDelegatedCheckout: true,
     });
-    return owner === 'algapay' ? { handled: true, result: null } : { handled: false };
+    return owner === 'direct' ? { handled: false } : { handled: true, result: null };
   }
 
   // Enforce caller authorization before disclosing any hosted payment link:
@@ -291,9 +292,10 @@ async function resolveAlgaPayPaymentLink(
     knex,
     skipProviderProbe: true,
     failClosedOnDirectLookupError: algaPayEnabled,
+    verifyDelegatedCheckout: true,
     allowDirectCheckoutRecovery: options.allowDirectCheckoutRecovery,
   });
-  if (algaPayEnabled && (reason === 'provider-error' || reason === 'algapay-collection-conflict')) {
+  if (reason === 'algapay-collection-conflict' || reason === 'provider-error') {
     if (options.throwOnPending) {
       throw new PaymentLinkError(
         'payment_link_creation_failed',
@@ -374,7 +376,7 @@ export async function getOrCreateInvoicePaymentLink(
   if (!configured) return null;
 
   return runPaymentServiceCall('Failed to create payment link', () =>
-    algaPay.algaPayEnabled
+    algaPay.algaPayEnabled || algaPay.verifiedBalanceDue !== undefined
       ? configured.service.getOrCreatePaymentLink(invoiceId, { verifyCollection: true })
       : configured.service.getOrCreatePaymentLink(invoiceId)
   );
@@ -418,7 +420,7 @@ export async function getActiveInvoicePaymentLinkUrl(
   if (!configured) return null;
 
   const link = await runPaymentServiceCall('Failed to get active payment link', () =>
-    algaPay.algaPayEnabled
+    algaPay.algaPayEnabled || algaPay.verifiedBalanceDue !== undefined
       ? configured.service.getActivePaymentLink(invoiceId, { verifyCollection: true })
       : configured.service.getActivePaymentLink(invoiceId)
   );
@@ -448,7 +450,7 @@ export async function getInvoicePaymentLinkUrlForEmail(
   if (!settings?.paymentLinksInEmails) return null;
 
   const link = await runPaymentServiceCall('Failed to create payment link', () =>
-    algaPay.algaPayEnabled
+    algaPay.algaPayEnabled || algaPay.verifiedBalanceDue !== undefined
       ? configured.service.getOrCreatePaymentLink(invoiceId, { verifyCollection: true })
       : configured.service.getOrCreatePaymentLink(invoiceId)
   );

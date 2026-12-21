@@ -97,7 +97,7 @@ export interface PaymentLinkResult {
  * It transitions to `expired` only after the provider confirms the session is
  * closed.
  */
-export type PaymentLinkStatus = 'active' | 'checkout_creating' | 'expire_pending' | 'expired' | 'completed' | 'cancelled';
+export type PaymentLinkStatus = 'active' | 'creating' | 'checkout_creating' | 'expire_pending' | 'expired' | 'completed' | 'cancelled';
 
 // =============================================================================
 // Payment Details & Status

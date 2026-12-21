@@ -908,7 +908,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         tenant uuid NOT NULL,
         link_id uuid NOT NULL,
         invoice_id uuid NOT NULL,
-        status text NOT NULL
+        status text NOT NULL,
+        provider_type text NOT NULL DEFAULT 'stripe',
+        metadata jsonb
       )
     `);
     try {

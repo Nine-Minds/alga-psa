@@ -629,6 +629,38 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoiceId, db)).toEqual({ status: 'not_found' });
   });
 
+  it.each([5_000, 15_000])('holds PSA collection when an older hosted attempt remains in flight after %i minor units of credit', async (credit) => {
+    const tenant = await createTenant(db, 's12-hosted-attempt-rollback');
+    authContext.tenant = tenant;
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant);
+    const invoice = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 15_000 });
+    expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoiceId, db)).toMatchObject({ status: 'ready' });
+    const { attempt } = await control('algapay/actions/start-guest-checkout', {
+      connectionId: remoteConnectionId, requestId: invoice.remoteRequestId, method: 'card',
+    });
+    await seedClientCredit(tenant, invoice.clientId, 15_000);
+    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+    try {
+      await applyCreditToInvoiceInternal(
+        tenant, { user_id: authContext.userId } as any, invoice.clientId, invoice.invoiceId, credit,
+      );
+      await makeEngine().dispatchOutbox(tenant, connectionId, { limit: 10 });
+      expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoiceId, db)).toMatchObject({ status: 'unavailable' });
+      expect(await findRemoteRequest(invoice.remoteRequestId)).toMatchObject({
+        revision: invoice.revision, amount_remaining: 15_000, active_attempt_id: attempt.attempt_id,
+      });
+      // This emulator action settles an already in-flight attempt. It does
+      // not model a fresh authorization from a browser tab after withdrawal.
+      const completed = await control('algapay/actions/complete-collection-attempt', {
+        connectionId: remoteConnectionId, attemptId: attempt.attempt_id,
+      });
+      expect(completed.payment).toMatchObject({ amount: 15_000, status: 'succeeded' });
+      expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoiceId, db)).toMatchObject({ status: 'unavailable' });
+    } finally {
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+    }
+  });
+
   it('T023 restores exactly the actual reversed allocation and supersedes an unsent withdrawal', async () => {
     const tenant = await createTenant(db, 's12-t023-allocation-reversal');
     authContext.tenant = tenant;

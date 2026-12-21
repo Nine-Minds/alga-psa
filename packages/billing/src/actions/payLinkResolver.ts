@@ -128,9 +128,10 @@ export async function resolvePayLink(
     const { owner, reason } = await resolveInvoiceCollectionOwner({
       tenantId, invoiceId, invoice, skipProviderProbe: true,
       failClosedOnDirectLookupError: algaPayEnabled,
+      verifyDelegatedCheckout: true,
       allowDirectCheckoutRecovery: algaPayEnabled,
     });
-    if (algaPayEnabled && (reason === 'provider-error' || reason === 'algapay-collection-conflict')) {
+    if (reason === 'algapay-collection-conflict' || reason === 'provider-error') {
       return fallback('unavailable');
     }
     if (owner === 'algapay') {
@@ -153,7 +154,7 @@ export async function resolvePayLink(
     }
     if (owner !== 'direct') return fallback('not_payable');
 
-    const url = algaPayEnabled
+    const url = algaPayEnabled || reason === 'pinned-direct'
       ? await deps.getCheckoutUrl(tenantId, invoiceId, { verifyCollection: true })
       : await deps.getCheckoutUrl(tenantId, invoiceId);
     if (!url) return fallback('not_payable');

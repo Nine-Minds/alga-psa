@@ -120,6 +120,7 @@ export const getInvoicePaymentLinkAction = withAuth(async (
       knex,
       deps: { getPaymentService },
       failClosedOnDirectLookupError: algaPayEnabled,
+      verifyDelegatedCheckout: true,
     });
     if (resolution.owner === 'offline') return refuse('offline-payment-method');
     if (resolution.owner === 'algapay') {

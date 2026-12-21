@@ -1,6 +1,10 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
+// S11 and S12 persisted different creation states and request metadata.
+// Both reserve the invoice. Recovery must use the original writer's request.
+export const DIRECT_CHECKOUT_CREATING_STATUSES = ['creating', 'checkout_creating'] as const;
+
 /**
  * Checks whether an EE-only table exists on `conn` via `to_regclass` before querying it.
  *
@@ -37,14 +41,26 @@ export async function hasProcessingDirectDebit(
  * Includes historical replacements whose local cancellation did not close Stripe.
  * Keep the query CE-safe through the callers' table-existence checks.
  */
-export function directCheckoutHolds(conn: Knex, tenant: string, invoiceId: string) {
-  return tenantDb(conn, tenant).table('invoice_payment_links')
+export function directCheckoutHolds(conn: Knex, tenant: string, invoiceId: string, includeReplaced = true) {
+  const db = tenantDb(conn, tenant);
+  return db.table('invoice_payment_links')
     .where({ invoice_id: invoiceId })
     .where(function () {
-      this.whereIn('status', ['checkout_creating', 'expire_pending'])
+      this.whereIn('status', [...DIRECT_CHECKOUT_CREATING_STATUSES, 'expire_pending'])
         .orWhere(function () {
+          this.where({ status: 'completed', provider_type: 'stripe' })
+            .whereRaw("metadata->>'expire_state' = 'confirmed'")
+            .whereNotExists(db.table('invoice_payments')
+              .where({ invoice_id: invoiceId, payment_method: 'stripe', status: 'completed' })
+              .where('amount', '>', 0)
+              .whereRaw("reference_number = invoice_payment_links.metadata->>'payment_intent'")
+              .select('payment_id'));
+        });
+      if (includeReplaced) {
+        this.orWhere(function () {
           this.where({ status: 'cancelled' }).whereRaw("metadata->>'replaced' = 'true'");
         });
+      }
     });
 }
 
@@ -52,9 +68,10 @@ export async function hasPendingDirectCheckout(
   conn: Knex,
   tenant: string,
   invoiceId: string,
+  includeReplaced = true,
 ): Promise<boolean> {
   if (!(await eeTableExists(conn, 'invoice_payment_links'))) return false;
-  return Boolean(await directCheckoutHolds(conn, tenant, invoiceId).first('link_id'));
+  return Boolean(await directCheckoutHolds(conn, tenant, invoiceId, includeReplaced).first('link_id'));
 }
 
 export async function hasDirectCheckoutExposure(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
@@ -82,9 +99,9 @@ export async function hasUnresolvedDirectCollection(
   conn: Knex,
   tenant: string,
   invoiceId: string,
-  options?: { ownAttemptId?: string; allowDirectCheckoutRecovery?: boolean },
+  options?: { ownAttemptId?: string; allowDirectCheckoutRecovery?: boolean; includeReplaced?: boolean },
 ): Promise<boolean> {
   return await hasProcessingDirectDebit(conn, tenant, invoiceId, options?.ownAttemptId) ||
     await hasUnreconciledStripeRefund(conn, tenant, invoiceId) ||
-    (!options?.allowDirectCheckoutRecovery && await hasPendingDirectCheckout(conn, tenant, invoiceId));
+    (!options?.allowDirectCheckoutRecovery && await hasPendingDirectCheckout(conn, tenant, invoiceId, options?.includeReplaced));
 }
