@@ -23,6 +23,7 @@ const recycleForks = process.env.VITEST_RECYCLE_FORKS === '1';
 
 const SERVER_UNIT_INCLUDE = [
   '../ee/temporal-workflows/src/__tests__/integration/**/*.test.ts',
+  '../ee/tests/integration/**/*.integration.test.ts',
   'src/**/*.{test,spec}.?(c|m)[jt]s?(x)',
   'migrations/__tests__/**/*.{test,spec}.?(c|m)[jt]s?(x)',
   '../packages/**/*.{test,spec}.?(c|m)[jt]s?(x)',

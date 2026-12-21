@@ -12,11 +12,11 @@ import { createPDFGenerationService } from '@alga-psa/billing/services';
 import { syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { applyMarketplaceContractItemQuantity } from '@ee/lib/integrations/marketplace/quantityApplicationService';
-import { browserPoolService } from '../../../../packages/billing/src/services/browserPoolService';
+import { browserPoolService } from '../../../packages/billing/src/services/browserPoolService';
 import {
   downloadClientInvoicePdf,
   getClientInvoiceLicenceBreakdown,
-} from '../../../../packages/client-portal/src/actions/client-portal-actions/client-billing';
+} from '../../../packages/client-portal/src/actions/client-portal-actions/client-billing';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import {
   FIXTURE_CONSUMPTION_SNAPSHOT_STREAM,
@@ -52,19 +52,19 @@ import {
   upsertSupplierOffer,
   type MarketplaceNormalizedRecord,
 } from '@ee/lib/integrations/marketplace';
-import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
-import { getSecret } from '../../lib/utils/getSecret';
-import { describeWithDb } from '../../../test-utils/requireDb';
-import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../server/test-utils/dbConfig';
+import { getSecret } from '../../../server/src/lib/utils/getSecret';
+import { describeWithDb } from '../../../server/test-utils/requireDb';
+import { createClient, createTenant, createUser } from '../../../server/test-utils/testDataFactory';
 import {
   ensureDefaultBillingSettings,
   generateInvoiceForCycle,
   setupClientTaxConfiguration,
   unwrapInvoiceResult,
-} from '../../../test-utils/billingTestHelpers';
-import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
-import { useNativeCoManagedVerdict } from '../../../../shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
-import { seedBillingCycle } from '../../../test-utils/billingProfileTestHelpers';
+} from '../../../server/test-utils/billingTestHelpers';
+import { grantUserPermissions } from '../../../server/test-utils/rbacTestHelpers';
+import { useNativeCoManagedVerdict } from '../../../shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
+import { seedBillingCycle } from '../../../server/test-utils/billingProfileTestHelpers';
 
 interface InvoiceActor {
   user_id: string;
@@ -173,7 +173,7 @@ function costRecord(unitAmount: string, effectiveAt: string): MarketplaceNormali
   } as const;
   return { ...record, contentFingerprint: computeMarketplaceContentFingerprint(record) };
 }
-const repoRoot = path.resolve(__dirname, '../../../..');
+const repoRoot = path.resolve(__dirname, '../../..');
 const databaseName = `marketplace_s20_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
 
 function seatRecord(
@@ -614,7 +614,6 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
         is_active: true,
         billing_timing: 'advance',
         enable_proration: prorates,
-        billing_cycle_alignment: 'start',
         cadence_owner: 'client',
       });
       const item = {
@@ -1030,9 +1029,9 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
       executeWorkflowRuntimeV2ActionStep,
       loadWorkflowRuntimeV2PinnedDefinition,
       completeWorkflowRuntimeV2Run,
-    } = await import('../../../../ee/temporal-workflows/src/activities/workflow-runtime-v2-activities');
+    } = await import('../../temporal-workflows/src/activities/workflow-runtime-v2-activities');
     const { WorkflowRuntimeV2EventStreamWorker } =
-      await import('../../../../services/workflow-worker/src/v2/WorkflowRuntimeV2EventStreamWorker');
+      await import('../../../services/workflow-worker/src/v2/WorkflowRuntimeV2EventStreamWorker');
     initializeWorkflowRuntimeV2();
     const worker = new WorkflowRuntimeV2EventStreamWorker('marketplace-cutover', {
       recordLaunch: vi.fn(),
@@ -1052,7 +1051,7 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
         tenantId: tenant,
         stepId: action.id,
         stepPath: 'root.steps[0]',
-        step: action,
+        step: { type: action.type, config: action.config },
         scopes: pinned.initialScopes,
       });
       await completeWorkflowRuntimeV2Run({ runId: run.runId, tenantId: tenant, status: 'SUCCEEDED' });
@@ -1082,7 +1081,7 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
     expect(payloads.map((payload) => payload.bindingId).sort()).toEqual(
       [bindings.get(alpha), bindings.get(beta)].sort(),
     );
-    const { evaluateExpressionSource } = await import('../../../../shared/workflow/runtime/expressionEngine');
+    const { evaluateExpressionSource } = await import('../../../shared/workflow/runtime/expressionEngine');
     const sharedKey = [
       's20-pool-conflict',
       poolSubjectMappingId,
