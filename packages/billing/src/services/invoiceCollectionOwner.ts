@@ -29,6 +29,7 @@ import logger from '@alga-psa/core/logger';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { getConnection, tenantDb, algapayTables, type AlgapayDelegationCoordinationStateJson, type DirectAutopayEnrollmentBinding } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
+import { isAlgaPayPaymentPending } from './algapay/hostedLinkResolver';
 import { listOutstandingInvoicePaymentLinks } from './accountingSync/invoiceTerminalStatusHandlers';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
@@ -50,6 +51,7 @@ export interface InvoiceCollectionOwnerResolution {
     | 'pinned-direct'
     | 'delegated'
     | 'credit-held'
+    | 'collection-pending'
     | 'offline-method'
     | 'direct-provider'
     | 'direct-assumed'
@@ -60,6 +62,8 @@ export interface InvoiceCollectionOwnerResolution {
   /** Set (owner `none`) when a lookup or provider probe fails. */
   providerError?: unknown;
   creditRelease?: DirectCreditRelease;
+  /** Durable history used by Stripe recovery regardless of current flag state. */
+  initialCreditResolved?: true;
 }
 
 interface DirectCreditRelease {
@@ -72,7 +76,7 @@ export interface CollectionOwnerDeps {
   /** Distinguishes unresolved credit, committed release, and legacy precedence. */
   getDelegationCollectionState(
     tenantId: string, invoiceId: string, knex?: unknown,
-  ): Promise<'held' | 'algapay' | 'legacy' | DirectCreditRelease | undefined>;
+  ): Promise<'held' | 'algapay' | 'legacy' | 'resolved-withdrawn' | 'collection-pending-after-credit' | DirectCreditRelease | undefined>;
   /** Is a direct attempt/session already outstanding for this invoice? */
   hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** Does an enabled direct auto-pay mandate (billing_profile_autopay) exist for the invoice's profile? */
@@ -201,10 +205,20 @@ const defaultDeps: CollectionOwnerDeps = {
         state: string;
         coordination_state: AlgapayDelegationCoordinationStateJson | null;
         initial_credit_hold: string | null;
-      }>('d.state', 'd.coordination_state', held.as('initial_credit_hold'));
+        connection_id: string;
+        delegation_id: string;
+      }>('d.state', 'd.coordination_state', 'd.connection_id', 'd.delegation_id', held.as('initial_credit_hold'));
 
     if (!row) return undefined;
     if (row.initial_credit_hold) return 'held';
+    if (row.coordination_state?.initial_credit_resolved || row.coordination_state?.initial_credit_released_to_direct) {
+      if (isAlgaPayPaymentPending(row)) return 'collection-pending-after-credit';
+      const reservation = await db.table('algapay_attempt_reservations')
+        .where({ connection_id: row.connection_id, delegation_id: row.delegation_id })
+        .whereIn('status', ['reserved', 'confirmed'])
+        .first('reservation_id');
+      if (reservation) return 'collection-pending-after-credit';
+    }
     if (row.coordination_state?.initial_credit_released_to_direct) {
       return {
         owner: 'direct',
@@ -212,7 +226,9 @@ const defaultDeps: CollectionOwnerDeps = {
         legacyMandate: row.coordination_state.initial_credit_released_to_direct_autopay,
       };
     }
-    if (row.coordination_state?.initial_credit_resolved && row.state !== 'withdrawn') return 'algapay';
+    if (row.coordination_state?.initial_credit_resolved) {
+      return row.state === 'withdrawn' ? 'resolved-withdrawn' : 'algapay';
+    }
     return 'legacy';
   },
   async hasOutstandingDirect(tenantId, invoiceId, knex) {
@@ -324,16 +340,28 @@ export async function resolveInvoiceCollectionOwner(
     // lookup can establish that the invoice has no delegation.
     const delegation = await deps.getDelegationCollectionState(tenantId, invoiceId, knex);
     if (delegation === 'held') return { owner: 'algapay', reason: 'credit-held' };
-    if (typeof delegation === 'object') {
-      if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct', creditRelease: delegation };
-      return probeDirectProvider(deps, tenantId, 'pinned-direct');
+    if (delegation === 'collection-pending-after-credit') {
+      // Confirmation dispatch rechecks ownership of its own reservation.
+      // Leave it with AlgaPay unless there is outstanding direct activity.
+      if (await deps.hasOutstandingDirect(tenantId, invoiceId, knex)) {
+        return { owner: 'none', reason: 'collection-pending', initialCreditResolved: true };
+      }
+      return { owner: 'algapay', reason: 'delegated', initialCreditResolved: true };
     }
-    if (delegation === 'legacy' || delegation === 'algapay') {
+    if (typeof delegation === 'object') {
+      const result = autopay || input.skipProviderProbe
+        ? { owner: 'direct' as const, reason: 'pinned-direct' as const }
+        : await probeDirectProvider(deps, tenantId, 'pinned-direct');
+      return { ...result, creditRelease: delegation, initialCreditResolved: true };
+    }
+    if (delegation) {
+      const legacy = delegation === 'legacy' || delegation === 'resolved-withdrawn';
+      const history = delegation === 'legacy' ? {} : { initialCreditResolved: true as const };
       const pinnedDirect = (await deps.hasOutstandingDirect(tenantId, invoiceId, knex))
-        || (delegation === 'legacy' && await deps.hasDirectMandate(tenantId, invoiceId, knex));
-      if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
-      if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct' };
-      return probeDirectProvider(deps, tenantId, 'pinned-direct');
+        || (legacy && await deps.hasDirectMandate(tenantId, invoiceId, knex));
+      if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated', ...history };
+      if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct', ...history };
+      return { ...await probeDirectProvider(deps, tenantId, 'pinned-direct'), ...history };
     }
 
     if (autopay) {

@@ -35,6 +35,7 @@ vi.mock('@alga-psa/billing/lib/payments/invoicePaymentUrls', () => ({ buildDurab
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(), publishEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 
 import { getConnection } from '@alga-psa/db';
+import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { AutopayService } from '../../../lib/payments/AutopayService';
 
@@ -97,7 +98,10 @@ describe('AutopayService single-attempt executor', () => {
     buildPortalInvoiceUrl.mockResolvedValue('https://app.example.test/client-portal/billing?tab=invoices&invoiceId=invoice-1');
   });
 
-  it('leaves an attempt with a known intent for reconciliation without using the current enrolled card', async () => {
+  it('leaves a recovered attempt with a known intent for reconciliation without using the current enrolled card', async () => {
+    vi.mocked(resolveInvoiceCollectionOwner).mockResolvedValueOnce({
+      owner: 'direct', reason: 'pinned-direct', initialCreditResolved: true,
+    });
     const { knex, attempt, updates } = makeKnex();
     Object.assign(attempt, { payment_intent_id: 'pi-previous' });
     vi.mocked(getConnection).mockResolvedValue(knex);

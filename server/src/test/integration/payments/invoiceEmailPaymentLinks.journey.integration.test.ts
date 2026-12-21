@@ -1636,6 +1636,55 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       });
     }, HOOK_TIMEOUT);
 
+    it('holds recovered Checkout until the successful Stripe session posts locally', async () => {
+      await resetSharedState();
+      const clientId = uuidv4();
+      const invoiceId = uuidv4();
+      const connectionId = uuidv4();
+      const mappingId = uuidv4();
+      await seedClientWithBillingContact(db, tenantId, clientId, 'recovered-checkout@acme.test');
+      await seedFinalizedInvoice(db, tenantId, clientId, invoiceId, 50_000);
+      await tenantTable(db, tenantId, 'invoices').where({ invoice_id: invoiceId }).update({ credit_applied: 5_000 });
+      await upsertProviderConfig(db, tenantId);
+      await tenantTable(db, tenantId, 'algapay_connections').insert({
+        tenant: tenantId, connection_id: connectionId, installation_ref: 'checkout-test', tenant_ref: tenantId,
+      });
+      await tenantTable(db, tenantId, 'algapay_merchant_mappings').insert({
+        tenant: tenantId, connection_id: connectionId, mapping_id: mappingId, merchant_ref: 'checkout-test', provider: 'stripe',
+      });
+      await tenantTable(db, tenantId, 'algapay_invoice_delegations').insert({
+        tenant: tenantId, connection_id: connectionId, mapping_id: mappingId, invoice_id: invoiceId,
+        merchant_ref: 'checkout-test', provider: 'stripe', state: 'withdrawn',
+        coordination_state: { initial_credit_resolved: true, initial_credit_released_to_direct: true },
+      });
+
+      const { PaymentService } = await import('@ee/lib/payments');
+      const service = await PaymentService.create(tenantId);
+      const link = await service.getOrCreatePaymentLink(invoiceId);
+      expect(link?.externalLinkId).toMatch(/^cs_/);
+      const [session] = await emulatorState('checkout-sessions');
+      expect(session).toMatchObject({ id: link?.externalLinkId, amount_total: 45_000, status: 'open' });
+      await controlPost('actions/complete-session', { sessionId: session.id });
+      const [completed] = await emulatorState('checkout-sessions');
+
+      expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      expect(await emulatorState('checkout-sessions')).toHaveLength(1);
+      const row = await tenantTable(db, tenantId, 'invoice_payment_links')
+        .where({ invoice_id: invoiceId }).first();
+      expect(row).toMatchObject({ status: 'completed', metadata: {
+        expire_state: 'confirmed', payment_intent: completed.payment_intent,
+      } });
+      expect(await tenantTable(db, tenantId, 'invoice_payments').where({ invoice_id: invoiceId })).toHaveLength(0);
+      expect(await service.processWebhookEvent({
+        eventId: 'evt_recovered_checkout', eventType: 'checkout.session.completed',
+        provider: 'stripe', status: 'succeeded', payload: {}, invoiceId,
+        amount: 45_000, currency: 'USD', paymentIntentId: completed.payment_intent, externalLinkId: session.id,
+      })).toMatchObject({ success: true, paymentRecorded: true });
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      expect(await emulatorState('checkout-sessions')).toHaveLength(1);
+    });
+
     it('finalizes the webhook-settled link as completed even when its stored payment_intent is null (real Stripe defers PaymentIntent creation)', async () => {
       await resetSharedState();
       const clientId = uuidv4();

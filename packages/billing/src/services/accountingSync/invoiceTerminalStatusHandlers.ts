@@ -180,7 +180,7 @@ export function listOutstandingInvoicePaymentLinks(knex: Knex, tenantId: string,
   return db.table('invoice_payment_links as link')
     .where({ 'link.invoice_id': invoiceId })
     .where((query) => query
-      .whereIn('link.status', ['active', 'expire_pending'])
+      .whereIn('link.status', ['creating', 'active', 'expire_pending'])
       .orWhere((completed) => completed
         .where({ 'link.status': 'completed', 'link.provider_type': 'stripe' })
         .whereRaw("link.metadata->>'expire_state' = 'confirmed'")

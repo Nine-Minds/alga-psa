@@ -118,6 +118,7 @@ function makeBuilder(table: string) {
 
 const knexStub = vi.hoisted(() => ({
   fn: { now: () => 'now()' },
+  raw: (_sql: string, [paymentIntent]: [string]) => ({ expire_state: 'confirmed', payment_intent: paymentIntent }),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -157,6 +158,9 @@ vi.mock('@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers
   registerInvoiceTerminalStatusHandler: vi.fn(),
   listActiveInvoicePaymentLinks: vi.fn(async () => []),
   listPendingInvoicePaymentLinks: vi.fn(async () => []),
+}));
+vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
+  resolveInvoiceCollectionOwner: vi.fn(async () => ({ owner: 'direct', reason: 'pinned-direct', initialCreditResolved: true })),
 }));
 vi.mock('@alga-psa/billing/services/invoiceBillingRecipientService', () => ({
   resolveInvoiceBillingRecipient: vi.fn(async () => null),
@@ -214,8 +218,8 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
       payment_webhook_events: [],
       invoice_payments: [],
       invoice_payment_links: [
-        { invoice_id: INVOICE, status: 'active', external_link_id: 'cs_live_1' },
-        { invoice_id: INVOICE, status: 'active', external_link_id: 'cs_live_2' },
+        { link_id: 'link-1', invoice_id: INVOICE, provider_type: 'stripe', status: 'active', external_link_id: 'cs_live_1' },
+        { link_id: 'link-2', invoice_id: INVOICE, provider_type: 'stripe', status: 'active', external_link_id: 'cs_live_2' },
       ],
       invoices: [
         {

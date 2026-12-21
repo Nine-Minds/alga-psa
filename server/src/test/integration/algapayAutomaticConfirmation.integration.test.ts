@@ -1175,7 +1175,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
         await expectDirectActivityBlocksConfirmation(invAttempt.invoiceId, invAttempt.remoteRequestId);
       }
 
-      for (const status of ['active', 'expire_pending', 'completed']) {
+      for (const status of ['creating', 'active', 'expire_pending', 'completed']) {
         const invLink = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 11_500 });
         await db('invoice_payment_links').insert({
           tenant,
@@ -1201,7 +1201,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
         purpose: 'autopay',
         knex: db,
       });
-      expect(ownerRes).toEqual({ owner: 'algapay', reason: 'delegated' });
+      expect(ownerRes).toEqual({ owner: 'algapay', reason: 'delegated', initialCreditResolved: true });
       expect(ownerPermitsDirectAutopay(ownerRes.owner)).toBe(false);
 
       const { attempt: okAtt } = await control('algapay/actions/request-confirmation', {

@@ -282,7 +282,11 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
   v1.get('/checkout/sessions/:id', route((req, res) => {
     checkFault(core, 'checkout.sessions.retrieve');
     const session = core.getCheckoutSession(String(req.params.id));
-    res.json(sessionResponse(core, session, req.query.expand ?? (req.query as Record<string, unknown>)['expand[]']));
+    // The Stripe SDK sends indexed array keys through Express's simple query parser.
+    const indexedExpand = Object.entries(req.query)
+      .filter(([key]) => /^expand\[\d+\]$/.test(key))
+      .map(([, value]) => value);
+    res.json(sessionResponse(core, session, req.query.expand ?? req.query['expand[]'] ?? indexedExpand));
   }));
 
   v1.get('/checkout/sessions', route((req, res) => {

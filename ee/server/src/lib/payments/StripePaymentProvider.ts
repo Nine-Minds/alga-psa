@@ -426,8 +426,7 @@ export class StripePaymentProvider implements PaymentProvider {
   /**
    * Creates a payment link (Stripe Checkout Session) for an invoice.
    */
-  async createPaymentLink(request: CreatePaymentLinkRequest): Promise<PaymentLinkResult> {
-    const stripe = await this.getStripe();
+  async prepareCheckoutSession(request: CreatePaymentLinkRequest): Promise<Stripe.Checkout.SessionCreateParams> {
     const knex = await getConnection();
 
     // Get or create customer
@@ -444,8 +443,7 @@ export class StripePaymentProvider implements PaymentProvider {
     const expiresAt = request.expiresAt || new Date(Date.now() + 24 * 60 * 60 * 1000);
     const expiresAtUnix = Math.floor(expiresAt.getTime() / 1000);
 
-    // Create Stripe Checkout Session
-    const session = await stripe.checkout.sessions.create({
+    return {
       mode: 'payment',
       customer: customerId,
       line_items: [
@@ -478,7 +476,55 @@ export class StripePaymentProvider implements PaymentProvider {
           client_id: request.clientId,
         },
       },
-    });
+    };
+  }
+
+  /**
+   * Recover the exact session reserved by PSA. The fixed expiry bounds how
+   * long any in-flight request can create a session, even after Stripe prunes
+   * the idempotency key. Search the reserved customer before releasing it.
+   */
+  async submitReservedCheckout(
+    params: Stripe.Checkout.SessionCreateParams,
+    reservationId: string,
+    reconcileOnly = false,
+  ): Promise<Stripe.Checkout.Session | null> {
+    const stripe = await this.getStripe();
+    const expiresAt = params.expires_at!;
+    const expiryReached = () => Date.now() >= expiresAt * 1000;
+    const lookup = async () => {
+      const customer = await stripe.customers.retrieve(params.customer!);
+      if (customer.deleted) throw new Error('Reserved Checkout customer was deleted');
+      for await (const session of stripe.checkout.sessions.list({ customer: customer.id, limit: 100 })) {
+        if (session.metadata?.psa_checkout_reservation === reservationId) return session;
+      }
+      return null;
+    };
+    if (expiryReached()) return lookup();
+    if (reconcileOnly) {
+      const found = await lookup();
+      if (found) return found;
+      throw new Error('Stripe Checkout creation is still pending');
+    }
+    try {
+      const created = await stripe.checkout.sessions.create(params, { idempotencyKey: `invoice-checkout:${reservationId}` });
+      // A replay can return the original open snapshot after the session settled.
+      return await stripe.checkout.sessions.retrieve(created.id);
+    } catch (error) {
+      const found = await lookup();
+      if (found) return found;
+      // Keep the reservation if this lookup started before the fixed expiry.
+      throw error;
+    }
+  }
+
+  async createPaymentLink(request: CreatePaymentLinkRequest): Promise<PaymentLinkResult> {
+    const stripe = await this.getStripe();
+    const knex = await getConnection();
+    const params = await this.prepareCheckoutSession(request);
+    const session = await stripe.checkout.sessions.create(params);
+    const customerId = params.customer;
+    const expiresAt = request.expiresAt || new Date(params.expires_at! * 1000);
 
     // Store the payment link
     const linkRecord: Partial<IInvoicePaymentLink> = {

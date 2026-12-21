@@ -9,7 +9,9 @@
  * - Recording payments and updating invoice status
  */
 
+import { randomUUID } from 'node:crypto';
 import { Knex } from 'knex';
+import type Stripe from 'stripe';
 import { mergePaymentSettings } from '@alga-psa/types';
 import { getConnection, tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
@@ -34,6 +36,7 @@ import { signalInvoiceAutopay } from '../temporal/invoiceAutopay';
 import { recordTransaction } from 'server/src/lib/utils/transactionUtils';
 // LEVERAGE: friction — importing the billing services barrel pulls UI, notification, and inventory modules into the Temporal worker graph.
 import { recordExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
+import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoiceBillingRecipientService';
 import {
   registerInvoiceTerminalStatusHandler,
@@ -75,6 +78,11 @@ interface ClientData {
 
 /** Stripe Checkout Sessions last at most 24h; independent of the tenant's link-lifetime setting. */
 export const CHECKOUT_SESSION_TTL_HOURS = 24;
+
+type CheckoutCreation = Omit<IInvoicePaymentLink, 'status' | 'metadata'> & {
+  status: 'creating';
+  metadata: { request: Stripe.Checkout.SessionCreateParams };
+};
 
 export class PaymentService {
   private tenantId: string;
@@ -165,6 +173,13 @@ export class PaymentService {
         invoiceId,
       });
       return null;
+    }
+
+    const ownership = await this.readCollectionOwner(invoiceId);
+    if (ownership.reason === 'credit-held' || (ownership.initialCreditResolved && ownership.owner !== 'direct')) return null;
+    if (ownership.initialCreditResolved) {
+      const link = await this.getRecoveredCheckout(invoiceId, true);
+      return link ? this.toPaymentLinkResult(link) : null;
     }
 
     // Retire any link whose provider expiration previously failed
@@ -264,6 +279,20 @@ export class PaymentService {
       await this.expireStalePaymentLink(existingLink, balanceDue);
     }
 
+    const request = await this.buildCheckoutRequest(invoice, balanceDue);
+    const result = await this.provider.createPaymentLink(request);
+
+    logger.info('[PaymentService] Created payment link', {
+      tenantId: this.tenantId,
+      invoiceId,
+      paymentLinkId: result.paymentLinkId,
+    });
+
+    return result;
+  }
+
+  private async buildCheckoutRequest(invoice: InvoiceData, balanceDue: number): Promise<CreatePaymentLinkRequest> {
+    const invoiceId = invoice.invoice_id;
     const client = await this.getClient(invoice.client_id, invoice.billing_profile_id ?? null);
     if (!client) {
       throw new Error(`Client not found: ${invoice.client_id}`);
@@ -285,7 +314,7 @@ export class PaymentService {
     const cancelUrl = `${baseUrl}/client-portal/billing?tab=invoices&invoiceId=${encodeURIComponent(invoiceId)}`;
 
     // Create payment link
-    const request: CreatePaymentLinkRequest = {
+    return {
       invoiceId,
       amount: balanceDue,
       currency: invoice.currency_code || 'USD',
@@ -303,16 +332,159 @@ export class PaymentService {
       successUrl,
       cancelUrl,
     };
+  }
 
-    const result = await this.provider.createPaymentLink(request);
-
-    logger.info('[PaymentService] Created payment link', {
-      tenantId: this.tenantId,
-      invoiceId,
-      paymentLinkId: result.paymentLinkId,
+  private readCollectionOwner(invoiceId: string, knex: Knex = this.knex) {
+    return resolveInvoiceCollectionOwner({
+      tenantId: this.tenantId, invoiceId, knex, skipProviderProbe: true,
+    }).then((result) => {
+      if (result.reason === 'provider-error') {
+        throw new Error('Unable to establish invoice collection ownership', { cause: result.providerError });
+      }
+      return result;
     });
+  }
 
-    return result;
+  private toPaymentLinkResult(link: IInvoicePaymentLink): PaymentLinkResult {
+    return {
+      paymentLinkId: link.link_id,
+      externalLinkId: link.external_link_id,
+      url: link.url,
+      expiresAt: link.expires_at ? new Date(link.expires_at) : undefined,
+      provider: link.provider_type,
+    };
+  }
+
+  private async getRecoveredCheckout(invoiceId: string, allowCreate: boolean): Promise<IInvoicePaymentLink | null> {
+    const stripe = createStripePaymentProvider(this.tenantId);
+    let prepared: { invoice: InvoiceData; amount: number; request: Stripe.Checkout.SessionCreateParams } | undefined;
+    let verifiedActiveLink: string | undefined;
+
+    for (;;) {
+      // Provider reads and expiration run outside the transaction. The locked
+      // decision below checks the durable rows again before reuse or admission.
+      await this.finalizePendingExpirations(invoiceId);
+      await this.recoverCompletedCheckoutReferences(invoiceId);
+      const decision = await this.knex.transaction(async (trx) => {
+        const db = tenantDb(trx, this.tenantId);
+        const invoice = await db.table<InvoiceData>('invoices').where({ invoice_id: invoiceId }).forUpdate().first();
+        const ownership = await this.readCollectionOwner(invoiceId, trx);
+        if (!invoice || ownership.owner !== 'direct' || !ownership.initialCreditResolved) return null;
+
+        const processing = await db.table('invoice_autopay_attempts')
+          .where({ invoice_id: invoiceId, status: 'processing' }).first('attempt_id');
+        if (processing) return null;
+        const links = await listOutstandingInvoicePaymentLinks(trx, this.tenantId, invoiceId).select('link.*');
+        if (links.some((link) => link.status === 'completed' || link.status === 'expire_pending')) return null;
+
+        const payments = await db.table('invoice_payments').where({ invoice_id: invoiceId }).sum('amount as total').first();
+        const amount = Number(invoice.total_amount) - Number(invoice.credit_applied ?? 0) - Number(payments?.total ?? 0);
+        const payable = amount > 0 && invoice.finalized_at && invoice.invoice_type !== 'credit_note'
+          && !['draft', 'paid', 'void', 'cancelled'].includes(invoice.status);
+        const creation = links.find((link) => link.status === 'creating') as unknown as CheckoutCreation | undefined;
+        if (creation) {
+          if (!allowCreate) return null;
+          const reconcileOnly = !payable || Number(creation.amount) !== amount
+            || creation.currency !== (invoice.currency_code || 'USD').toUpperCase();
+          return { kind: 'submit' as const, creation, reconcileOnly };
+        }
+
+        const active = links.filter((link) => link.status === 'active') as unknown as IInvoicePaymentLink[];
+        if (active.length) {
+          const reusable = payable ? active.find((link) => link.provider_type === 'stripe'
+            && Number(link.amount) === amount && new Date(link.expires_at ?? 0).getTime() > Date.now()) : undefined;
+          const stale = active.find((link) => link.link_id !== reusable?.link_id);
+          if (stale) return { kind: 'expire' as const, link: stale, amount };
+          if (reusable) return { kind: reusable.link_id === verifiedActiveLink ? 'return' as const : 'verify' as const, link: reusable };
+        }
+        if (!payable || !allowCreate) return null;
+        if (!prepared || prepared.amount !== amount || prepared.invoice.currency_code !== invoice.currency_code
+            || prepared.invoice.billing_profile_id !== invoice.billing_profile_id
+            || prepared.invoice.client_id !== invoice.client_id) return { kind: 'prepare' as const, invoice, amount };
+
+        const id = randomUUID();
+        const request = {
+          ...prepared.request,
+          metadata: { ...prepared.request.metadata, psa_checkout_reservation: id },
+        };
+        const [reserved] = await db.table<CheckoutCreation>('invoice_payment_links').insert({
+          tenant: this.tenantId,
+          invoice_id: invoiceId,
+          link_id: id,
+          provider_type: 'stripe',
+          external_link_id: id,
+          url: '',
+          amount,
+          currency: request.line_items![0].price_data!.currency.toUpperCase(),
+          status: 'creating',
+          expires_at: new Date(request.expires_at! * 1000).toISOString(),
+          metadata: { request },
+        }).returning('*');
+        return { kind: 'submit' as const, creation: reserved, reconcileOnly: false };
+      });
+
+      if (!decision) return null;
+      switch (decision.kind) {
+        case 'return':
+          return decision.link;
+        case 'verify': {
+          const payment = await this.providerSessionStatus(decision.link.external_link_id);
+          if (payment?.status === 'succeeded' && payment.paymentId) {
+            await this.finalizeCompleted(decision.link, payment.paymentId, true);
+            break;
+          }
+          if (payment?.status === 'cancelled') {
+            await this.finalizeExpiredByExternalId(decision.link.external_link_id);
+            break;
+          }
+          if (payment?.status !== 'pending' && payment?.status !== 'requires_action') return null;
+          verifiedActiveLink = decision.link.link_id;
+          break;
+        }
+        case 'expire':
+          await this.expireStalePaymentLink(decision.link, decision.amount);
+          break;
+        case 'prepare':
+          prepared = { ...decision, request: await stripe.prepareCheckoutSession(
+            await this.buildCheckoutRequest(decision.invoice, decision.amount),
+          ) };
+          break;
+        case 'submit':
+          await this.finishCheckoutCreation(decision.creation, decision.reconcileOnly);
+          // A definitive no-effect recovery can be followed by a fresh claim.
+          prepared = undefined;
+          break;
+      }
+    }
+  }
+
+  private async finishCheckoutCreation(creation: CheckoutCreation, reconcileOnly: boolean): Promise<void> {
+    const stripe = createStripePaymentProvider(this.tenantId);
+    const session = await stripe.submitReservedCheckout(creation.metadata.request, creation.link_id, reconcileOnly);
+    const intent = typeof session?.payment_intent === 'string' ? session.payment_intent : session?.payment_intent?.id;
+    const settled = session?.payment_status === 'paid';
+    if (settled && !intent) throw new Error('Paid Stripe Checkout session has no payment intent');
+    if (session?.status === 'open' && !session.url) throw new Error('Open Stripe Checkout session has no URL');
+    const status = settled ? 'completed'
+      : !session || session.status === 'expired' ? 'expired'
+      : session.status === 'open' ? 'active' : 'expire_pending';
+    await this.tenantTable('invoice_payment_links')
+      .where({ link_id: creation.link_id, status: 'creating' })
+      .update({
+        external_link_id: session?.id ?? creation.external_link_id,
+        url: session?.url ?? '',
+        status,
+        completed_at: settled ? this.knex.fn.now() : null,
+        metadata: { payment_intent: intent ?? null, ...(settled ? { expire_state: 'confirmed' } : {}) },
+      });
+  }
+
+  /** A crashed Checkout creator can be reconciled after its fixed provider expiry. */
+  async recoverExpiredCheckoutCreations(invoiceId: string): Promise<void> {
+    const creations = await this.tenantTable<CheckoutCreation>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, status: 'creating' })
+      .where('expires_at', '<=', this.knex.fn.now());
+    for (const creation of creations) await this.finishCheckoutCreation(creation, true);
   }
 
   /**
@@ -485,12 +657,18 @@ export class PaymentService {
       return { success: true, paymentRecorded: false };
     }
 
-    // Record the payment
-    const result = await this.recordPaymentFromWebhook(event);
+    const ownership = await this.readCollectionOwner(event.invoiceId);
+    if (ownership.initialCreditResolved && event.externalLinkId && event.paymentIntentId) {
+      // Persist provider success before posting. This also keeps a failed
+      // posting visible to both collection paths across webhook redelivery.
+      const link = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+        .where({ invoice_id: event.invoiceId, provider_type: 'stripe', external_link_id: event.externalLinkId }).first();
+      if (link) await this.finalizeCompleted(link, event.paymentIntentId, true);
+    }
 
-    // A posted payment only closes the Checkout session that collected it.
-    if (result.success && event.externalLinkId) {
-      await this.updatePaymentLinkStatus(event.invoiceId, 'completed', event.externalLinkId);
+    const result = await this.recordPaymentFromWebhook(event);
+    if (!ownership.initialCreditResolved) {
+      await this.updatePaymentLinkStatus(event.invoiceId, 'completed');
     }
 
     return result;
@@ -1249,9 +1427,10 @@ export class PaymentService {
    * and any non-payment metadata (invoice_not_payable / stale_balance) recorded
    * by the blocking transition is stripped so a settled link is never mislabeled.
    */
-  private async finalizeCompleted(link: IInvoicePaymentLink, paymentIntentId: string): Promise<void> {
+  private async finalizeCompleted(link: IInvoicePaymentLink, paymentIntentId: string, includeActive = false): Promise<void> {
     await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-      .where({ link_id: link.link_id, status: 'expire_pending' })
+      .where({ link_id: link.link_id })
+      .whereIn('status', includeActive ? ['active', 'expire_pending'] : ['expire_pending'])
       .update({
         status: 'completed',
         completed_at: this.knex.fn.now(),
@@ -1354,6 +1533,9 @@ export class PaymentService {
    * Gets the active payment link for an invoice.
    */
   async getActivePaymentLink(invoiceId: string): Promise<IInvoicePaymentLink | null> {
+    const ownership = await this.readCollectionOwner(invoiceId);
+    if (ownership.reason === 'credit-held' || (ownership.initialCreditResolved && ownership.owner !== 'direct')) return null;
+    if (ownership.initialCreditResolved) return this.getRecoveredCheckout(invoiceId, false);
     const result = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
       .where({
         invoice_id: invoiceId,
