@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "{{count}} fout:",
-    "errorCount_other": "{{count}} foute:",
-    "warningCount_one": "{{count}} waarskuwing:",
-    "warningCount_other": "{{count}} waarskuwings:",
     "unmatchedPriorities_one": "{{count}} prioriteit",
     "unmatchedPriorities_other": "{{count}} prioriteite",
     "unmatchedStatuses_one": "{{count}} status",
     "unmatchedStatuses_other": "{{count}} statusse",
     "unmatchedCategories_one": "{{count}} kategorie",
     "unmatchedCategories_other": "{{count}} kategorieë",
-    "skippedCount_one": "{{count}} ondersteuningskaartjie is oorgeslaan.",
-    "skippedCount_other": "{{count}} ondersteuningskaartjies is oorgeslaan.",
     "importTickets_one": "Voer {{count}} ondersteuningskaartjie in",
     "importTickets_other": "Voer {{count}} ondersteuningskaartjies in",
     "unmatchedClients_one": "{{count}} kliënt",
@@ -30,20 +24,12 @@
     "ticketCount_other": "({{count}} ondersteuningskaartjies)",
     "skipDropped_one": "Slaan oor ({{count}} ondersteuningskaartjie weggelaat)",
     "skipDropped_other": "Slaan oor ({{count}} ondersteuningskaartjies weggelaat)",
-    "createdSuccess_one": "{{count}} ondersteuningskaartjie is suksesvol geskep.",
-    "createdSuccess_other": "{{count}} ondersteuningskaartjies is suksesvol geskep.",
     "rowLimitExceeded": "Rylimiet oorskry:",
     "rowLimitDescription": "U CSV-lêer het {{original}} rye, maar net die eerste {{kept}} rye sal ingevoer word. Verdeel die oorblywende rye in kleiner lêers om dit in te voer.",
-    "createdSuccess_few": "{{count}} ondersteuningskaartjies is suksesvol geskep.",
-    "createdSuccess_many": "{{count}} ondersteuningskaartjies is suksesvol geskep.",
-    "errorCount_few": "{{count}} foute:",
-    "errorCount_many": "{{count}} foute:",
     "importTickets_few": "Voer {{count}} ondersteuningskaartjies in",
     "importTickets_many": "Voer {{count}} ondersteuningskaartjies in",
     "skipDropped_few": "Slaan oor ({{count}} ondersteuningskaartjies weggelaat)",
     "skipDropped_many": "Slaan oor ({{count}} ondersteuningskaartjies weggelaat)",
-    "skippedCount_few": "{{count}} ondersteuningskaartjies is oorgeslaan.",
-    "skippedCount_many": "{{count}} ondersteuningskaartjies is oorgeslaan.",
     "ticketCount_few": "({{count}} ondersteuningskaartjies)",
     "ticketCount_many": "({{count}} ondersteuningskaartjies)",
     "unmatchedAgents_few": "{{count}} agente",
@@ -64,15 +50,13 @@
     "unmatchedTeams_many": "{{count}} spanne",
     "unmatchedValuesIntro_few": "Daar kon nie outomaties passings vir {{count}} waardes in u CSV-lêer gevind word nie.",
     "unmatchedValuesIntro_many": "Daar kon nie outomaties passings vir {{count}} waardes in u CSV-lêer gevind word nie.",
-    "warningCount_few": "{{count}} waarskuwings:",
-    "warningCount_many": "{{count}} waarskuwings:",
     "title": "Voer ondersteuningskaartjies in",
     "errors": {
       "readCsv": "Kon nie die CSV-lêer lees nie.",
       "selectDefaultBoard": "Kies ’n verstekbord.",
       "requiredFieldNotMapped": "Die verpligte veld “{{field}}” is nie gekarteer nie.",
       "processCsv": "Kon nie die CSV-data verwerk nie.",
-      "importTickets": "Kon nie die ondersteuningskaartjies invoer nie."
+      "rowTooLarge": "Hierdie ry is te lank om in te voer. Verkort die beskrywing."
     },
     "unnamedBoard": "Naamlose bord",
     "boardOptionDefault": "{{board}} (verstek)",
@@ -181,20 +165,14 @@
           "ymdDot": "Jaar.maand.dag",
           "dmyDot": "Dag.maand.jaar"
         }
-      }
+      },
+      "createNotPermitted": "Geen toestemming om te skep nie",
+      "tooManyNewNames": "Een lêer kan hoogstens {{max}} nuwe statusse, {{max}} nuwe prioriteite en {{max}} nuwe kategorieë skep. Koppel sommige aan bestaande waardes, of kyk of die regte kolomme gekoppel is."
     },
-    "importing": {
-      "title": "Voer tans ondersteuningskaartjies in...",
-      "help": "Dit kan ’n rukkie duur as u baie data invoer."
-    },
-    "complete": {
-      "heading": "Invoer voltooi",
-      "ticketNumbers": "Nommers van ondersteuningskaartjies:",
-      "andMore": "... en nog {{count}}",
-      "failedHeading": "Invoer het misluk",
-      "noneCreated": "Geen ondersteuningskaartjies is geskep nie.",
-      "allSkipped_one": "Die {{count}} ondersteuningskaartjie is weens foute oorgeslaan.",
-      "allSkipped_other": "Al {{count}} ondersteuningskaartjies is weens foute oorgeslaan."
+    "rowCreated": "Ondersteuningskaartjie {{number}} geskep",
+    "repeatedFile": {
+      "title": "Dit lyk soos die lêer wat u laas ingevoer het",
+      "help": "Dit het dieselfde naam en dieselfde aantal ondersteuningskaartjies. Ek verstaan dat elke ondersteuningskaartjie weer geskep sal word."
     }
   },
   "title": "Ondersteuningskaartjies",
@@ -1955,16 +1933,26 @@
     },
     "import": {
       "saveRowFailed": "Kon nie hierdie invoerry stoor nie. Gaan die verpligte velde en gekarteerde verwysings na.",
-      "teamLeadMissingRow": "Ry {{row}}: Die span “{{team}}” het geen spanleier nie.",
-      "rowCreateFailed": "Ry {{row}}: Kon nie die ondersteuningskaartjie “{{title}}” skep nie: {{reason}}",
       "invalidValue": "Een van die ingevoerde waardes vir die ondersteuningskaartjie is ongeldig. Verfris die verwysingsdata en probeer weer.",
       "conflict": "’n Invoerrekord vir ’n ondersteuningskaartjie bots met ’n bestaande rekord. Kyk of daar duplikaatkliënte, -kontakpersone, -statusse, -prioriteite, -kategorieë of -etikette is.",
       "referenceMissing": "’n Kliënt, kontakpersoon, bord, status, prioriteit, kategorie, span of gebruiker waarna verwys word, is nie gevind nie. Verfris die verwysingsdata en probeer weer.",
-      "missingValue": "’n Verpligte invoerwaarde ontbreek.",
       "missingValueNamed": "’n Verpligte invoerwaarde ontbreek: {{field}}.",
       "invalidForField": "Een van die ingevoerde waardes is ongeldig vir hierdie veld.",
-      "boardFieldRow": "Ry {{row}}: Kan nie “{{title}}” invoer nie — {{reason}}",
-      "noBoardPriorityRow": "Ry {{row}}: Kan nie “{{title}}” invoer nie — geen prioriteit pas by die bestemmingsbord nie."
+      "titleMissing": "’n Titel word vereis",
+      "clientMissing": "’n Kliënt word vereis",
+      "clientAmbiguous": "Verskeie kliënte heet {{name}} met verskillende hoofletters",
+      "contactCleared": "Die kontakpersoon behoort aan ’n ander kliënt, daarom is die ondersteuningskaartjie daarsonder ingevoer.",
+      "statusNotOnBoard": "Die gekose status behoort nie aan die bord van hierdie invoer nie",
+      "noStatuses": "Die bord van hierdie invoer het geen kaartjiestatusse nie. Voeg eers een by die bord.",
+      "noClosedStatus": "Hierdie ondersteuningskaartjie is gesluit, maar die bord van hierdie invoer het geen geslote status nie. Voeg een by die bord of kies ’n ander bord.",
+      "noBoardPriority": "Geen prioriteit pas by die bord van hierdie invoer nie",
+      "teamLeadMissing": "Die span “{{team}}” het geen spanleier nie",
+      "nameNotConfirmed": "“{{name}}” bestaan nie, en die skep daarvan is nie bevestig nie",
+      "createNotPermitted": "U het nie toestemming om “{{name}}” te skep nie. Die ry is nie ingevoer nie.",
+      "priorityOnItilBoard": "Die prioriteit “{{name}}” kan nie geskep word op ’n bord wat ITIL-prioriteite gebruik nie",
+      "categoryOnItilBoard": "Die kategorie “{{name}}” kan nie geskep word op ’n bord wat die standaard-ITIL-kategorieë gebruik nie",
+      "closedBeforeEntered": "Die sluitingsdatum is voor die skeppingsdatum.",
+      "dateInFuture": "Die skeppingsdatum of die sluitingsdatum is in die toekoms."
     },
     "checklist": {
       "invalidReference": "Die gekose kontrolelysitem, sjabloon of reël is ongeldig. Verfris en probeer weer.",

@@ -2210,7 +2210,7 @@ export class TicketService extends BaseService<ITicket> {
 
         // A ticket imported already closed never passes through the close-rule
         // gates; record the bypass on boards that have gates enabled.
-        // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the CSV import (ticketImportActions.ts)
+        // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the CSV import (ticketRowImporter.ts)
         if (isHistorical && fullTicket.is_closed) {
           await auditCloseRulesBypassIfGated(
             trx,

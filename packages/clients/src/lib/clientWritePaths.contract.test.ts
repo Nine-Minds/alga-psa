@@ -42,7 +42,7 @@ const SILENT_WRITERS: Record<string, string> = {
     'KNOWN GAP: service-request answer mapping updates clients through ClientModel.updateClient (is_inactive is a mappable field) and publishes no client.updated for any field; user-reachable via admin-configured mappings. Follow-up, out of scope for the reactivation fix',
 };
 // ee/temporal-workflows/src/db/tenant-operations.ts and
-// packages/tickets/src/actions/ticketImportActions.ts moved for the same
+// packages/tickets/src/lib/recordsImport/ticketImportReferences.ts moved for the same
 // reason as the two PUBLISHED_WRITERS above: both now create through
 // createClientWithDefaults, so the scanner no longer finds them here either.
 

@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "{{count}} fel:",
-    "errorCount_other": "{{count}} fel:",
-    "warningCount_one": "{{count}} varning:",
-    "warningCount_other": "{{count}} varningar:",
     "unmatchedPriorities_one": "{{count}} prioritet",
     "unmatchedPriorities_other": "{{count}} prioriteter",
     "unmatchedStatuses_one": "{{count}} status",
     "unmatchedStatuses_other": "{{count}} statusar",
     "unmatchedCategories_one": "{{count}} kategori",
     "unmatchedCategories_other": "{{count}} kategorier",
-    "skippedCount_one": "{{count}} ärende hoppades över.",
-    "skippedCount_other": "{{count}} ärenden hoppades över.",
     "importTickets_one": "Importera {{count}} ärende",
     "importTickets_other": "Importera {{count}} ärenden",
     "unmatchedClients_one": "{{count}} kund",
@@ -30,8 +24,6 @@
     "ticketCount_other": "({{count}} ärenden)",
     "skipDropped_one": "Hoppa över ({{count}} ärende utelämnas)",
     "skipDropped_other": "Hoppa över ({{count}} ärenden utelämnas)",
-    "createdSuccess_one": "{{count}} ärende har skapats.",
-    "createdSuccess_other": "{{count}} ärenden har skapats.",
     "rowLimitExceeded": "Radgränsen har överskridits:",
     "rowLimitDescription": "Din CSV-fil har {{original}} rader, men endast de första {{kept}} raderna importeras. Dela upp de återstående raderna i mindre filer.",
     "title": "Importera ärenden",
@@ -40,7 +32,7 @@
       "selectDefaultBoard": "Välj en standardtavla",
       "requiredFieldNotMapped": "Det obligatoriska fältet ”{{field}}” är inte mappat",
       "processCsv": "Det gick inte att bearbeta CSV-data",
-      "importTickets": "Det gick inte att importera ärenden"
+      "rowTooLarge": "Raden är för lång för att importeras. Korta ner beskrivningen."
     },
     "unnamedBoard": "Tavla utan namn",
     "boardOptionDefault": "{{board}} (standard)",
@@ -149,20 +141,14 @@
           "ymdDot": "År.månad.dag",
           "dmyDot": "Dag.månad.år"
         }
-      }
+      },
+      "createNotPermitted": "Behörighet att skapa saknas",
+      "tooManyNewNames": "En fil kan skapa högst {{max}} nya statusar, {{max}} nya prioriteter och {{max}} nya kategorier. Koppla några av dem till befintliga värden eller kontrollera att rätt kolumner är kopplade."
     },
-    "importing": {
-      "title": "Importerar ärenden…",
-      "help": "Det kan ta en stund vid stora importer."
-    },
-    "complete": {
-      "heading": "Importen är klar",
-      "ticketNumbers": "Ärendenummer:",
-      "andMore": "… och {{count}} till",
-      "failedHeading": "Det gick inte att importera",
-      "noneCreated": "Inga ärenden skapades.",
-      "allSkipped_one": "{{count}} ärende hoppades över på grund av fel.",
-      "allSkipped_other": "Alla {{count}} ärenden hoppades över på grund av fel."
+    "rowCreated": "Ärende {{number}} har skapats",
+    "repeatedFile": {
+      "title": "Det här ser ut som den fil du importerade senast",
+      "help": "Den har samma namn och samma antal ärenden. Jag förstår att alla ärenden skapas igen."
     }
   },
   "title": "Supportärenden",
@@ -1817,16 +1803,26 @@
     },
     "import": {
       "saveRowFailed": "Det gick inte att spara denna importrad. Kontrollera obligatoriska fält och mappade referenser.",
-      "teamLeadMissingRow": "Rad {{row}}: teamet ”{{team}}” har ingen teamledare",
-      "rowCreateFailed": "Rad {{row}}: det gick inte att skapa ärendet ”{{title}}”: {{reason}}",
       "invalidValue": "Ett av de importerade ärendevärdena är ogiltigt. Uppdatera referensdata och försök igen.",
       "conflict": "En post i ärendeimporten står i konflikt med en befintlig post. Granska dubbletter av kunder, kontakter, statusar, prioriteter, kategorier eller taggar.",
       "referenceMissing": "En refererad kund, kontakt, tavla, status, prioritet, kategori, team eller användare hittades inte. Uppdatera referensdata och försök igen.",
-      "missingValue": "Ett obligatoriskt importvärde saknas.",
       "missingValueNamed": "Ett obligatoriskt importvärde saknas: {{field}}.",
       "invalidForField": "Ett av de importerade värdena är ogiltigt för det här fältet.",
-      "boardFieldRow": "Rad {{row}}: det går inte att importera ”{{title}}” — {{reason}}",
-      "noBoardPriorityRow": "Rad {{row}}: det går inte att importera ”{{title}}” — ingen prioritet passar måltavlan"
+      "titleMissing": "Titel krävs",
+      "clientMissing": "Kund krävs",
+      "clientAmbiguous": "Flera kunder heter {{name}} med olika versaler och gemener",
+      "contactCleared": "Kontakten tillhör en annan kund, så ärendet importerades utan den.",
+      "statusNotOnBoard": "Den valda statusen tillhör inte tavlan för den här importen",
+      "noStatuses": "Tavlan för den här importen har inga ärendestatusar. Lägg först till en på tavlan.",
+      "noClosedStatus": "Ärendet är stängt, men tavlan för den här importen har ingen stängd status. Lägg till en på tavlan eller välj en annan tavla.",
+      "noBoardPriority": "Ingen prioritet passar tavlan för den här importen",
+      "teamLeadMissing": "Teamet ”{{team}}” har ingen teamledare",
+      "nameNotConfirmed": "”{{name}}” finns inte, och att skapa det har inte bekräftats",
+      "createNotPermitted": "Du har inte behörighet att skapa ”{{name}}”. Raden importerades inte.",
+      "priorityOnItilBoard": "Prioriteten ”{{name}}” kan inte skapas på en tavla som använder ITIL-prioriteter",
+      "categoryOnItilBoard": "Kategorin ”{{name}}” kan inte skapas på en tavla som använder ITIL:s standardkategorier",
+      "closedBeforeEntered": "Stängningsdatumet är före datumet då ärendet skapades.",
+      "dateInFuture": "Datumet då ärendet skapades eller stängdes ligger i framtiden."
     },
     "checklist": {
       "invalidReference": "Den valda checklistpunkten, mallen eller regeln är ogiltig. Ladda om sidan och försök igen.",

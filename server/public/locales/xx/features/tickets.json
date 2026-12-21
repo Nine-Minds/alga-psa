@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "⟦{{count}} ḗřřȯř:⟧",
-    "errorCount_other": "⟦{{count}} ḗřřȯřş:⟧",
-    "warningCount_one": "⟦{{count}} ẇȧřƞīƞɠ:⟧",
-    "warningCount_other": "⟦{{count}} ẇȧřƞīƞɠş:⟧",
     "unmatchedPriorities_one": "⟦{{count}} ƥřīȯřīŧẏ⟧",
     "unmatchedPriorities_other": "⟦{{count}} ƥřīȯřīŧīḗş⟧",
     "unmatchedStatuses_one": "⟦{{count}} şŧȧŧŭş⟧",
     "unmatchedStatuses_other": "⟦{{count}} şŧȧŧŭşḗş⟧",
     "unmatchedCategories_one": "⟦{{count}} ƈȧŧḗɠȯřẏ⟧",
     "unmatchedCategories_other": "⟦{{count}} ƈȧŧḗɠȯřīḗş⟧",
-    "skippedCount_one": "⟦{{count}} ŧīƈķḗŧ ẇȧş şķīƥƥḗḓ.⟧",
-    "skippedCount_other": "⟦{{count}} ŧīƈķḗŧş ẇḗřḗ şķīƥƥḗḓ.⟧",
     "importTickets_one": "⟦Īḿƥȯřŧ {{count}} Ŧīƈķḗŧ⟧",
     "importTickets_other": "⟦Īḿƥȯřŧ {{count}} Ŧīƈķḗŧş⟧",
     "unmatchedClients_one": "⟦{{count}} ƈŀīḗƞŧ⟧",
@@ -30,20 +24,12 @@
     "ticketCount_other": "⟦({{count}} ŧīƈķḗŧş)⟧",
     "skipDropped_one": "⟦Şķīƥ ({{count}} ŧīƈķḗŧ ḓřȯƥƥḗḓ)⟧",
     "skipDropped_other": "⟦Şķīƥ ({{count}} ŧīƈķḗŧş ḓřȯƥƥḗḓ)⟧",
-    "createdSuccess_one": "⟦Şŭƈƈḗşşƒŭŀŀẏ ƈřḗȧŧḗḓ {{count}} ŧīƈķḗŧ.⟧",
-    "createdSuccess_other": "⟦Şŭƈƈḗşşƒŭŀŀẏ ƈřḗȧŧḗḓ {{count}} ŧīƈķḗŧş.⟧",
     "rowLimitExceeded": "⟦Řȯẇ ŀīḿīŧ ḗẋƈḗḗḓḗḓ:⟧",
     "rowLimitDescription": "⟦Ẏȯŭř ƇŞṼ ħȧş {{original}} řȯẇş, ƀŭŧ ȯƞŀẏ ŧħḗ ƒīřşŧ {{kept}} řȯẇş ẇīŀŀ ƀḗ īḿƥȯřŧḗḓ. Ƥŀḗȧşḗ şƥŀīŧ ẏȯŭř ƒīŀḗ īƞŧȯ şḿȧŀŀḗř ƀȧŧƈħḗş ƒȯř ŧħḗ řḗḿȧīƞīƞɠ řȯẇş.⟧",
-    "createdSuccess_few": "⟦Şŭƈƈḗşşƒŭŀŀẏ ƈřḗȧŧḗḓ {{count}} ŧīƈķḗŧş.⟧",
-    "createdSuccess_many": "⟦Şŭƈƈḗşşƒŭŀŀẏ ƈřḗȧŧḗḓ {{count}} ŧīƈķḗŧş.⟧",
-    "errorCount_few": "⟦{{count}} ḗřřȯřş:⟧",
-    "errorCount_many": "⟦{{count}} ḗřřȯřş:⟧",
     "importTickets_few": "⟦Īḿƥȯřŧ {{count}} Ŧīƈķḗŧş⟧",
     "importTickets_many": "⟦Īḿƥȯřŧ {{count}} Ŧīƈķḗŧş⟧",
     "skipDropped_few": "⟦Şķīƥ ({{count}} ŧīƈķḗŧş ḓřȯƥƥḗḓ)⟧",
     "skipDropped_many": "⟦Şķīƥ ({{count}} ŧīƈķḗŧş ḓřȯƥƥḗḓ)⟧",
-    "skippedCount_few": "⟦{{count}} ŧīƈķḗŧş ẇḗřḗ şķīƥƥḗḓ.⟧",
-    "skippedCount_many": "⟦{{count}} ŧīƈķḗŧş ẇḗřḗ şķīƥƥḗḓ.⟧",
     "ticketCount_few": "⟦({{count}} ŧīƈķḗŧş)⟧",
     "ticketCount_many": "⟦({{count}} ŧīƈķḗŧş)⟧",
     "unmatchedAgents_few": "⟦{{count}} ȧɠḗƞŧş⟧",
@@ -64,15 +50,13 @@
     "unmatchedTeams_many": "⟦{{count}} ŧḗȧḿş⟧",
     "unmatchedValuesIntro_few": "⟦{{count}} ṽȧŀŭḗş ƒřȯḿ ẏȯŭř ƇŞṼ ƈȯŭŀḓƞ'ŧ ƀḗ ȧŭŧȯḿȧŧīƈȧŀŀẏ ḿȧŧƈħḗḓ.⟧",
     "unmatchedValuesIntro_many": "⟦{{count}} ṽȧŀŭḗş ƒřȯḿ ẏȯŭř ƇŞṼ ƈȯŭŀḓƞ'ŧ ƀḗ ȧŭŧȯḿȧŧīƈȧŀŀẏ ḿȧŧƈħḗḓ.⟧",
-    "warningCount_few": "⟦{{count}} ẇȧřƞīƞɠş:⟧",
-    "warningCount_many": "⟦{{count}} ẇȧřƞīƞɠş:⟧",
     "title": "⟦Īḿƥȯřŧ Ŧīƈķḗŧş⟧",
     "errors": {
       "readCsv": "⟦Ḗřřȯř řḗȧḓīƞɠ ƇŞṼ ƒīŀḗ⟧",
       "selectDefaultBoard": "⟦Ƥŀḗȧşḗ şḗŀḗƈŧ ȧ ḓḗƒȧŭŀŧ ƀȯȧřḓ⟧",
       "requiredFieldNotMapped": "⟦Řḗʠŭīřḗḓ ƒīḗŀḓ \"{{field}}\" īş ƞȯŧ ḿȧƥƥḗḓ⟧",
       "processCsv": "⟦Ḗřřȯř ƥřȯƈḗşşīƞɠ ƇŞṼ ḓȧŧȧ⟧",
-      "importTickets": "⟦Ḗřřȯř īḿƥȯřŧīƞɠ ŧīƈķḗŧş⟧"
+      "rowTooLarge": "⟦Ŧħīş řȯẇ īş ŧȯȯ ŀȯƞɠ ŧȯ īḿƥȯřŧ. Şħȯřŧḗƞ īŧş ḓḗşƈřīƥŧīȯƞ.⟧"
     },
     "unnamedBoard": "⟦Ŭƞƞȧḿḗḓ Ɓȯȧřḓ⟧",
     "boardOptionDefault": "⟦{{board}} (ḓḗƒȧŭŀŧ)⟧",
@@ -181,20 +165,14 @@
           "ymdDot": "⟦Ẏḗȧř.Ḿȯƞŧħ.Ḓȧẏ⟧",
           "dmyDot": "⟦Ḓȧẏ.Ḿȯƞŧħ.Ẏḗȧř⟧"
         }
-      }
+      },
+      "createNotPermitted": "⟦Ƞȯ ƥḗřḿīşşīȯƞ ŧȯ ƈřḗȧŧḗ⟧",
+      "tooManyNewNames": "⟦Ȯƞḗ ƒīŀḗ ƈȧƞ ƈřḗȧŧḗ ȧŧ ḿȯşŧ {{max}} ƞḗẇ şŧȧŧŭşḗş, {{max}} ƞḗẇ ƥřīȯřīŧīḗş ȧƞḓ {{max}} ƞḗẇ ƈȧŧḗɠȯřīḗş. Ḿȧƥ şȯḿḗ ȯƒ ŧħḗḿ ŧȯ ḗẋīşŧīƞɠ ȯƞḗş, ȯř ƈħḗƈķ ŧħȧŧ ŧħḗ řīɠħŧ ƈȯŀŭḿƞş ȧřḗ ḿȧƥƥḗḓ.⟧"
     },
-    "importing": {
-      "title": "⟦Īḿƥȯřŧīƞɠ ŧīƈķḗŧş...⟧",
-      "help": "⟦Ŧħīş ḿȧẏ ŧȧķḗ ȧ ḿȯḿḗƞŧ ƒȯř ŀȧřɠḗ īḿƥȯřŧş.⟧"
-    },
-    "complete": {
-      "heading": "⟦Īḿƥȯřŧ Ƈȯḿƥŀḗŧḗ⟧",
-      "ticketNumbers": "⟦Ŧīƈķḗŧ ƞŭḿƀḗřş:⟧",
-      "andMore": "⟦... ȧƞḓ {{count}} ḿȯřḗ⟧",
-      "failedHeading": "⟦Īḿƥȯřŧ Ƒȧīŀḗḓ⟧",
-      "noneCreated": "⟦Ƞȯ ŧīƈķḗŧş ẇḗřḗ ƈřḗȧŧḗḓ.⟧",
-      "allSkipped_one": "⟦Ȧŀŀ {{count}} ŧīƈķḗŧ ẇȧş şķīƥƥḗḓ ḓŭḗ ŧȯ ḗřřȯřş.⟧",
-      "allSkipped_other": "⟦Ȧŀŀ {{count}} ŧīƈķḗŧş ẇḗřḗ şķīƥƥḗḓ ḓŭḗ ŧȯ ḗřřȯřş.⟧"
+    "rowCreated": "⟦Ŧīƈķḗŧ {{number}} ƈřḗȧŧḗḓ⟧",
+    "repeatedFile": {
+      "title": "⟦Ŧħīş ŀȯȯķş ŀīķḗ ŧħḗ ƒīŀḗ ẏȯŭ īḿƥȯřŧḗḓ ŀȧşŧ⟧",
+      "help": "⟦Īŧ ħȧş ŧħḗ şȧḿḗ ƞȧḿḗ ȧƞḓ ŧħḗ şȧḿḗ ƞŭḿƀḗř ȯƒ ŧīƈķḗŧş. Ī ŭƞḓḗřşŧȧƞḓ ŧħȧŧ ḗṽḗřẏ ŧīƈķḗŧ ẇīŀŀ ƀḗ ƈřḗȧŧḗḓ ȧɠȧīƞ.⟧"
     }
   },
   "title": "⟦Şŭƥƥȯřŧ Ŧīƈķḗŧş⟧",
@@ -1955,16 +1933,26 @@
     },
     "import": {
       "saveRowFailed": "⟦Ŭƞȧƀŀḗ ŧȯ şȧṽḗ ŧħīş īḿƥȯřŧ řȯẇ. Ƈħḗƈķ řḗʠŭīřḗḓ ƒīḗŀḓş ȧƞḓ ḿȧƥƥḗḓ řḗƒḗřḗƞƈḗş.⟧",
-      "teamLeadMissingRow": "⟦Řȯẇ {{row}}: ŧḗȧḿ \"{{team}}\" ħȧş ƞȯ ŧḗȧḿ ŀḗȧḓ⟧",
-      "rowCreateFailed": "⟦Řȯẇ {{row}}: Ƒȧīŀḗḓ ŧȯ ƈřḗȧŧḗ ŧīƈķḗŧ \"{{title}}\": {{reason}}⟧",
       "invalidValue": "⟦Ȯƞḗ ȯƒ ŧħḗ īḿƥȯřŧḗḓ ŧīƈķḗŧ ṽȧŀŭḗş īş īƞṽȧŀīḓ. Ƥŀḗȧşḗ řḗƒřḗşħ řḗƒḗřḗƞƈḗ ḓȧŧȧ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
       "conflict": "⟦Ȧ ŧīƈķḗŧ īḿƥȯřŧ řḗƈȯřḓ ƈȯƞƒŀīƈŧş ẇīŧħ ȧƞ ḗẋīşŧīƞɠ řḗƈȯřḓ. Řḗṽīḗẇ ḓŭƥŀīƈȧŧḗ ƈŀīḗƞŧş, ƈȯƞŧȧƈŧş, şŧȧŧŭşḗş, ƥřīȯřīŧīḗş, ƈȧŧḗɠȯřīḗş, ȯř ŧȧɠş.⟧",
       "referenceMissing": "⟦Ȧ řḗƒḗřḗƞƈḗḓ ƈŀīḗƞŧ, ƈȯƞŧȧƈŧ, ƀȯȧřḓ, şŧȧŧŭş, ƥřīȯřīŧẏ, ƈȧŧḗɠȯřẏ, ŧḗȧḿ, ȯř ŭşḗř ẇȧş ƞȯŧ ƒȯŭƞḓ. Řḗƒřḗşħ řḗƒḗřḗƞƈḗ ḓȧŧȧ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
-      "missingValue": "⟦Ḿīşşīƞɠ řḗʠŭīřḗḓ īḿƥȯřŧ ṽȧŀŭḗ.⟧",
       "missingValueNamed": "⟦Ḿīşşīƞɠ řḗʠŭīřḗḓ īḿƥȯřŧ ṽȧŀŭḗ: {{field}}.⟧",
       "invalidForField": "⟦Ȯƞḗ ȯƒ ŧħḗ īḿƥȯřŧḗḓ ṽȧŀŭḗş īş īƞṽȧŀīḓ ƒȯř ŧħīş ƒīḗŀḓ.⟧",
-      "boardFieldRow": "⟦Řȯẇ {{row}}: Ƈȧƞƞȯŧ īḿƥȯřŧ \"{{title}}\" — {{reason}}⟧",
-      "noBoardPriorityRow": "⟦Řȯẇ {{row}}: Ƈȧƞƞȯŧ īḿƥȯřŧ \"{{title}}\" — ƞȯ ƥřīȯřīŧẏ ƒīŧş ŧħḗ ḓḗşŧīƞȧŧīȯƞ ƀȯȧřḓ⟧"
+      "titleMissing": "⟦Ŧīŧŀḗ īş řḗʠŭīřḗḓ⟧",
+      "clientMissing": "⟦Ƈŀīḗƞŧ īş řḗʠŭīřḗḓ⟧",
+      "clientAmbiguous": "⟦Şḗṽḗřȧŀ ƈŀīḗƞŧş ȧřḗ ƞȧḿḗḓ {{name}} ẇīŧħ ḓīƒƒḗřḗƞŧ ƈȧƥīŧȧŀş⟧",
+      "contactCleared": "⟦Ŧħḗ ƈȯƞŧȧƈŧ ƀḗŀȯƞɠş ŧȯ ȧƞȯŧħḗř ƈŀīḗƞŧ, şȯ ŧħḗ ŧīƈķḗŧ ẇȧş īḿƥȯřŧḗḓ ẇīŧħȯŭŧ īŧ.⟧",
+      "statusNotOnBoard": "⟦Ŧħḗ şḗŀḗƈŧḗḓ şŧȧŧŭş ḓȯḗş ƞȯŧ ƀḗŀȯƞɠ ŧȯ ŧħḗ ƀȯȧřḓ ȯƒ ŧħīş īḿƥȯřŧ⟧",
+      "noStatuses": "⟦Ŧħḗ ƀȯȧřḓ ȯƒ ŧħīş īḿƥȯřŧ ħȧş ƞȯ ŧīƈķḗŧ şŧȧŧŭşḗş. Ȧḓḓ ȯƞḗ ŧȯ ŧħḗ ƀȯȧřḓ ƒīřşŧ.⟧",
+      "noClosedStatus": "⟦Ŧħīş ŧīƈķḗŧ īş ƈŀȯşḗḓ, ƀŭŧ ŧħḗ ƀȯȧřḓ ȯƒ ŧħīş īḿƥȯřŧ ħȧş ƞȯ ƈŀȯşḗḓ şŧȧŧŭş. Ȧḓḓ ȯƞḗ ŧȯ ŧħḗ ƀȯȧřḓ, ȯř ƈħȯȯşḗ ȧƞȯŧħḗř ƀȯȧřḓ.⟧",
+      "noBoardPriority": "⟦Ƞȯ ƥřīȯřīŧẏ ƒīŧş ŧħḗ ƀȯȧřḓ ȯƒ ŧħīş īḿƥȯřŧ⟧",
+      "teamLeadMissing": "⟦Ŧḗȧḿ \"{{team}}\" ħȧş ƞȯ ŧḗȧḿ ŀḗȧḓ⟧",
+      "nameNotConfirmed": "⟦\"{{name}}\" ḓȯḗş ƞȯŧ ḗẋīşŧ, ȧƞḓ ƈřḗȧŧīƞɠ īŧ ẇȧş ƞȯŧ ƈȯƞƒīřḿḗḓ⟧",
+      "createNotPermitted": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ƈřḗȧŧḗ \"{{name}}\". Ŧħḗ řȯẇ ẇȧş ƞȯŧ īḿƥȯřŧḗḓ.⟧",
+      "priorityOnItilBoard": "⟦Ƥřīȯřīŧẏ \"{{name}}\" ƈȧƞƞȯŧ ƀḗ ƈřḗȧŧḗḓ ȯƞ ȧ ƀȯȧřḓ ŧħȧŧ ŭşḗş ĪŦĪĿ ƥřīȯřīŧīḗş⟧",
+      "categoryOnItilBoard": "⟦Ƈȧŧḗɠȯřẏ \"{{name}}\" ƈȧƞƞȯŧ ƀḗ ƈřḗȧŧḗḓ ȯƞ ȧ ƀȯȧřḓ ŧħȧŧ ŭşḗş ŧħḗ şŧȧƞḓȧřḓ ĪŦĪĿ ƈȧŧḗɠȯřīḗş⟧",
+      "closedBeforeEntered": "⟦Ŧħḗ ƈŀȯşḗḓ ḓȧŧḗ īş ƀḗƒȯřḗ ŧħḗ ƈřḗȧŧḗḓ ḓȧŧḗ.⟧",
+      "dateInFuture": "⟦Ŧħḗ ƈřḗȧŧḗḓ ḓȧŧḗ ȯř ŧħḗ ƈŀȯşḗḓ ḓȧŧḗ īş īƞ ŧħḗ ƒŭŧŭřḗ.⟧"
     },
     "checklist": {
       "invalidReference": "⟦Ŧħḗ şḗŀḗƈŧḗḓ ƈħḗƈķŀīşŧ īŧḗḿ, ŧḗḿƥŀȧŧḗ, ȯř řŭŀḗ īş īƞṽȧŀīḓ. Ƥŀḗȧşḗ řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",

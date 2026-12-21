@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "{{count}} fout:",
-    "errorCount_other": "{{count}} fouten:",
-    "warningCount_one": "{{count}} waarschuwing:",
-    "warningCount_other": "{{count}} waarschuwingen:",
     "unmatchedPriorities_one": "{{count}} prioriteit",
     "unmatchedPriorities_other": "{{count}} prioriteiten",
     "unmatchedStatuses_one": "{{count}} status",
     "unmatchedStatuses_other": "{{count}} statussen",
     "unmatchedCategories_one": "{{count}} categorie",
     "unmatchedCategories_other": "{{count}} categorieën",
-    "skippedCount_one": "{{count}} ticket is overgeslagen.",
-    "skippedCount_other": "{{count}} tickets zijn overgeslagen.",
     "importTickets_one": "{{count}} ticket importeren",
     "importTickets_other": "{{count}} tickets importeren",
     "unmatchedClients_one": "{{count}} klant",
@@ -30,8 +24,6 @@
     "ticketCount_other": "({{count}} tickets)",
     "skipDropped_one": "Overslaan ({{count}} ticket vervalt)",
     "skipDropped_other": "Overslaan ({{count}} tickets vervallen)",
-    "createdSuccess_one": "{{count}} ticket succesvol aangemaakt.",
-    "createdSuccess_other": "{{count}} tickets succesvol aangemaakt.",
     "rowLimitExceeded": "Rijlimiet overschreden:",
     "rowLimitDescription": "Uw CSV heeft {{original}} rijen, maar alleen de eerste {{kept}} worden geïmporteerd. Splits het bestand in kleinere batches voor de overige rijen.",
     "title": "Tickets importeren",
@@ -40,7 +32,7 @@
       "selectDefaultBoard": "Selecteer een standaardbord",
       "requiredFieldNotMapped": "Het verplichte veld \"{{field}}\" is niet toegewezen",
       "processCsv": "Fout bij het verwerken van de CSV-gegevens",
-      "importTickets": "Fout bij het importeren van tickets"
+      "rowTooLarge": "Deze rij is te lang om te importeren. Kort de beschrijving in."
     },
     "unnamedBoard": "Naamloos bord",
     "boardOptionDefault": "{{board}} (standaard)",
@@ -149,31 +141,14 @@
           "ymdDot": "Jaar.maand.dag",
           "dmyDot": "Dag.maand.jaar"
         }
-      }
+      },
+      "createNotPermitted": "Geen toestemming om aan te maken",
+      "tooManyNewNames": "Eén bestand kan hoogstens {{max}} nieuwe statussen, {{max}} nieuwe prioriteiten en {{max}} nieuwe categorieën aanmaken. Koppel er enkele aan bestaande waarden of controleer of de juiste kolommen zijn gekoppeld."
     },
-    "importing": {
-      "title": "Tickets importeren...",
-      "help": "Bij grote imports kan dit even duren."
-    },
-    "complete": {
-      "heading": "Import voltooid",
-      "ticketNumbers": "Ticketnummers:",
-      "andMore": "... en nog {{count}}",
-      "failedHeading": "Import mislukt",
-      "noneCreated": "Er zijn geen tickets aangemaakt.",
-      "allSkipped_one": "{{count}} ticket is overgeslagen vanwege fouten.",
-      "allSkipped_other": "Alle {{count}} tickets zijn overgeslagen vanwege fouten."
-    },
-    "createdSuccess_few": "{{count}} tickets succesvol aangemaakt.",
-    "createdSuccess_many": "{{count}} tickets succesvol aangemaakt.",
-    "errorCount_few": "{{count}} fouten:",
-    "errorCount_many": "{{count}} fouten:",
     "importTickets_few": "{{count}} tickets importeren",
     "importTickets_many": "{{count}} tickets importeren",
     "skipDropped_few": "Overslaan ({{count}} tickets vervallen)",
     "skipDropped_many": "Overslaan ({{count}} tickets vervallen)",
-    "skippedCount_few": "{{count}} tickets zijn overgeslagen.",
-    "skippedCount_many": "{{count}} tickets zijn overgeslagen.",
     "ticketCount_few": "({{count}} tickets)",
     "ticketCount_many": "({{count}} tickets)",
     "unmatchedAgents_few": "{{count}} medewerkers",
@@ -194,8 +169,11 @@
     "unmatchedTeams_many": "{{count}} teams",
     "unmatchedValuesIntro_few": "{{count}} waarden uit uw CSV konden niet automatisch worden gekoppeld.",
     "unmatchedValuesIntro_many": "{{count}} waarden uit uw CSV konden niet automatisch worden gekoppeld.",
-    "warningCount_few": "{{count}} waarschuwingen:",
-    "warningCount_many": "{{count}} waarschuwingen:"
+    "rowCreated": "Ticket {{number}} aangemaakt",
+    "repeatedFile": {
+      "title": "Dit lijkt het bestand dat u het laatst hebt geïmporteerd",
+      "help": "Het heeft dezelfde naam en hetzelfde aantal tickets. Ik begrijp dat elk ticket opnieuw wordt aangemaakt."
+    }
   },
   "title": "Supporttickets",
   "subtitle": "Bekijk en beheer uw supporttickets",
@@ -1955,16 +1933,26 @@
     },
     "import": {
       "saveRowFailed": "Deze importrij kan niet worden opgeslagen. Controleer de verplichte velden en gekoppelde verwijzingen.",
-      "teamLeadMissingRow": "Rij {{row}}: team \"{{team}}\" heeft geen teamleider",
-      "rowCreateFailed": "Rij {{row}}: ticket \"{{title}}\" kon niet worden aangemaakt: {{reason}}",
       "invalidValue": "Een van de geïmporteerde ticketwaarden is ongeldig. Vernieuw de referentiegegevens en probeer het opnieuw.",
       "conflict": "Een ticketimportrecord is in conflict met een bestaand record. Controleer dubbele klanten, contactpersonen, statussen, prioriteiten, categorieën of labels.",
       "referenceMissing": "Een gerefereerde klant, contactpersoon, bord, status, prioriteit, categorie, team of gebruiker is niet gevonden. Vernieuw de referentiegegevens en probeer het opnieuw.",
-      "missingValue": "Er ontbreekt een verplichte importwaarde.",
       "missingValueNamed": "Er ontbreekt een verplichte importwaarde: {{field}}.",
       "invalidForField": "Een van de geïmporteerde waarden is ongeldig voor dit veld.",
-      "boardFieldRow": "Rij {{row}}: kan \"{{title}}\" niet importeren — {{reason}}",
-      "noBoardPriorityRow": "Rij {{row}}: kan \"{{title}}\" niet importeren — geen prioriteit past bij het doelbord"
+      "titleMissing": "De titel is verplicht",
+      "clientMissing": "Het bedrijf is verplicht",
+      "clientAmbiguous": "Meerdere klanten heten {{name}}, met verschillende hoofdletters",
+      "contactCleared": "De contactpersoon hoort bij een andere klant. Het ticket is daarom zonder contactpersoon geïmporteerd.",
+      "statusNotOnBoard": "De geselecteerde status hoort niet bij het bord van deze import",
+      "noStatuses": "Het bord van deze import heeft geen ticketstatussen. Voeg er eerst een toe aan het bord.",
+      "noClosedStatus": "Dit ticket is gesloten, maar het bord van deze import heeft geen gesloten status. Voeg er een toe aan het bord of kies een ander bord.",
+      "noBoardPriority": "Geen prioriteit past bij het bord van deze import",
+      "teamLeadMissing": "Team \"{{team}}\" heeft geen teamleider",
+      "nameNotConfirmed": "\"{{name}}\" bestaat niet en het aanmaken ervan is niet bevestigd",
+      "createNotPermitted": "U hebt geen toestemming om \"{{name}}\" aan te maken. De rij is niet geïmporteerd.",
+      "priorityOnItilBoard": "Prioriteit \"{{name}}\" kan niet worden aangemaakt op een bord dat ITIL-prioriteiten gebruikt",
+      "categoryOnItilBoard": "Categorie \"{{name}}\" kan niet worden aangemaakt op een bord dat de standaard ITIL-categorieën gebruikt",
+      "closedBeforeEntered": "De sluitingsdatum ligt vóór de aanmaakdatum.",
+      "dateInFuture": "De aanmaakdatum of de sluitingsdatum ligt in de toekomst."
     },
     "checklist": {
       "invalidReference": "Het geselecteerde checklistitem, de sjabloon of de regel is ongeldig. Vernieuw de pagina en probeer het opnieuw.",

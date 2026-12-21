@@ -30,10 +30,8 @@ export default function TicketImportDialogRouteClient({
       onClose={close}
       initialBoards={initialBoards}
       initialUsers={initialUsers}
-      onImportComplete={() => {
-        router.refresh();
-        close();
-      }}
+      // Also called when the dialog opens on an import that has ended, so it must not close the dialog.
+      onImportComplete={() => router.refresh()}
     />
   );
 }

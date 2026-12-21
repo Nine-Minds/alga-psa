@@ -53,12 +53,16 @@ const referenceData: ITicketImportReferenceData = {
   contactLookupByClient: {},
   statusLookupByBoard: { [BOARD_OWN]: { open: 'status-own' }, [BOARD_ITIL]: { open: 'status-itil' } },
   categoryLookupByBoard: { [BOARD_OWN]: {}, [BOARD_ITIL]: {} },
+  canCreate: { clients: true, contacts: true, priorities: true, ticketSettings: true },
 };
 
 vi.mock('../actions/ticketImportActions', () => ({
   getTicketImportReferenceData: vi.fn(async () => referenceData),
   generateTicketCSVTemplate: vi.fn(async () => ''),
-  importTickets: vi.fn(),
+}));
+
+vi.mock('@alga-psa/ui/components/recordsImport/useRecordsImport', () => ({
+  useRecordsImport: () => ({ shown: false, ready: true, previous: null, upload: null, status: null, error: null, start: vi.fn() }),
 }));
 
 vi.mock('../actions/clientLookupActions', () => ({

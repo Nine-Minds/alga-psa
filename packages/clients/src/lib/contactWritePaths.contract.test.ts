@@ -19,7 +19,6 @@ const PUBLISHED_WRITERS: Record<string, string> = {
   'packages/clients/src/actions/clientActions.ts': 'trackContactUpdates',
   'packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts': 'trackContactUpdates',
   'packages/portal-shared/src/actions/portalInvitationActions.ts': 'queueContactCreated',
-  'packages/tickets/src/actions/ticketImportActions.ts': 'queueContactCreated',
   'packages/marketing/src/lib/capture.ts': 'queueContactUpdated',
   'packages/client-portal/src/actions/client-portal-actions/clientUserActions.ts': 'trackContactUpdates',
   'server/src/lib/api/services/ContactService.ts': 'CONTACT_UPDATED',
@@ -100,7 +99,8 @@ const ACTOR_CREATE_PATHS: Record<string, { call: string; min: number }> = {
   'packages/clients/src/actions/queryActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'packages/integrations/src/actions/clientLookupActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'server/src/lib/api/services/ContactService.ts': { call: 'createContactAs(', min: 1 },
-  'packages/tickets/src/actions/ticketImportActions.ts': { call: 'createContactAs(', min: 1 },
+  // Background CSV import, like the contact importer above.
+  'packages/tickets/src/lib/recordsImport/ticketImportReferences.ts': { call: 'createContactAs(trx', min: 1 },
   'shared/workflow/runtime/actions/businessOperations/contacts.ts': { call: 'createContactAs(', min: 2 },
   // Operator completion of a pending 3CX contact: the admin's `withAuth` user (telephonyActions) is the actor.
   'ee/packages/threecx/src/lib/pendingContact.ts': { call: 'createContactAs(trx', min: 1 },
