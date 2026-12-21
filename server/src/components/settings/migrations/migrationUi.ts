@@ -1,5 +1,5 @@
 import type { AssetTypeFieldKind } from '@alga-psa/types';
-import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_ENTITY_REFERENCES, type AmpAuxiliaryTable, type AmpEntityType } from '@alga-psa/migration-spec';
 import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_UPLOAD_ERROR_CODES,
@@ -21,7 +21,16 @@ import type {
   MigrationSkipProvenance,
   MigrationSourceOrigin,
   MigrationSourceType,
+  TenantExportExclusion,
+  TenantExportFailureCode,
+  TenantExportLimitOverage,
+  TenantExportState,
 } from '@/lib/migrations/types';
+import { FULL_TRANSFER_MINIMUM_MINOR } from '@/lib/migrations/types';
+import { UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
+
+/** AMP minor version a full tenant transfer reads, for product copy. */
+export const AMP_TRANSFER_VERSION = `2.${FULL_TRANSFER_MINIMUM_MINOR}`;
 
 /** Visual tone + label for every migration job state. */
 export interface MigrationStateBadge {
@@ -294,7 +303,68 @@ export const MIGRATION_ENTITY_LABELS = {
   service_policy_alerts: 'Service policy alerts',
   service_categories: 'Service categories',
   document_folder_rules: 'Document folder rules',
+  billing_contracts: 'Billing contracts',
+  client_contracts: 'Client contracts',
+  contract_lines: 'Contract lines',
+  contract_line_services: 'Contract line services',
+  contract_line_service_configs: 'Contract line service configuration',
+  tax_regions: 'Tax regions',
+  tax_rates: 'Tax rates',
+  tax_rate_components: 'Tax rate components',
+  price_books: 'Price books',
+  service_prices: 'Service prices',
+  client_billing_cycles: 'Client billing cycles',
+  client_billing_settings: 'Client billing settings',
+  invoices: 'Invoices',
+  invoice_charges: 'Invoice charges',
+  invoice_charge_details: 'Invoice charge details',
+  quotes: 'Quotes',
+  quote_items: 'Quote items',
+  billing_profiles: 'Billing profiles',
+  invoice_payments: 'Invoice payments',
+  financial_transactions: 'Financial transactions',
+  credits: 'Credits',
+  credit_allocations: 'Credit allocations',
+  client_tax_settings: 'Client tax settings',
+  client_tax_rates: 'Client tax rates',
+  recurring_periods: 'Recurring service periods',
+  usage_records: 'Usage records',
+  invoice_usage_links: 'Invoice usage links',
+  invoice_time_links: 'Invoice time links',
+  payment_terms: 'Payment terms',
+  units_of_measure: 'Units of measure',
+  service_mode_prices: 'Service prices by billing mode',
+  labor_cost_rates: 'Labor cost rates',
+  contract_price_schedules: 'Contract price schedules',
+  invoice_charge_fixed_details: 'Fixed-fee invoice details',
+  invoice_notes: 'Invoice notes',
+  quote_activities: 'Quote activity',
+  quote_decisions: 'Quote decisions',
+  hour_blocks: 'Prepaid hour blocks',
+  hour_block_allocations: 'Prepaid hours used',
+  hour_block_services: 'Services covered by prepaid hours',
+  hour_block_history: 'Prepaid hour block history',
+  project_billing_configs: 'Project billing settings',
+  project_billing_entries: 'Project billing milestones',
+  project_billing_caps: 'Project billing caps',
+  project_phase_rates: 'Project phase rates',
+  ticket_fixed_fees: 'Fixed-fee ticket services',
+
 } satisfies Record<AmpEntityType, string>;
+
+/**
+ * The auxiliary tables of a package are rows too — a declared inventory
+ * attribute is the tenant's own data — and an export's record counts name them.
+ * Without a label they rendered as raw snake_case beside translated entity
+ * names on every screen.
+ */
+export const MIGRATION_AUXILIARY_LABELS = {
+  external_identifiers: 'Source identifiers',
+  custom_field_values: 'Custom field values',
+  package_diagnostics: 'Package notes',
+  attachments: 'Attachments',
+  exclusions: 'Exclusions',
+} satisfies Record<AmpAuxiliaryTable, string>;
 
 export function recordTypeLabel(type: string, t: MigrationTranslate): string {
   return type === 'attachments'
@@ -303,7 +373,11 @@ export function recordTypeLabel(type: string, t: MigrationTranslate): string {
 }
 
 export function migrationEntityLabel(entityType: string, translate: MigrationTranslate): string {
-  const label = Object.hasOwn(MIGRATION_ENTITY_LABELS, entityType) ? MIGRATION_ENTITY_LABELS[entityType as AmpEntityType] : undefined;
+  const label = Object.hasOwn(MIGRATION_ENTITY_LABELS, entityType)
+    ? MIGRATION_ENTITY_LABELS[entityType as AmpEntityType]
+    : Object.hasOwn(MIGRATION_AUXILIARY_LABELS, entityType)
+      ? MIGRATION_AUXILIARY_LABELS[entityType as AmpAuxiliaryTable]
+      : undefined;
   return label ? translate(`importExport.migration.entities.${entityType}`, { defaultValue: label }) : entityType;
 }
 
@@ -459,6 +533,22 @@ export function formatMigrationSince(value: string | null | undefined, locale: s
   return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString(migrationIntlLocale(locale), { timeZone: 'UTC' });
 }
 
+/** File sizes use the same binary scale as storage limits, with localized units. */
+export function formatMigrationBytes(bytes: number, locale: string): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—';
+  const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'petabyte'];
+  const exponent = bytes === 0 ? 0 : Math.max(0, Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024))));
+  return new Intl.NumberFormat(migrationIntlLocale(locale), {
+    style: 'unit', unit: units[exponent], unitDisplay: 'short', maximumFractionDigits: 2,
+  }).format(bytes / 1024 ** exponent);
+}
+
+/** A count as the reader's locale groups it: 1,200,000 rather than 1200000. */
+export function formatMigrationCount(value: number, locale: string): string {
+  const intlLocale = ({ es: 'es-419', pt: 'pt-BR', xx: 'en', yy: 'en' } as Record<string, string>)[locale] ?? locale;
+  return value.toLocaleString(intlLocale);
+}
+
 const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: string }> = {
   'No authenticated user found': {
     key: 'importExport.migration.errors.notAuthenticated',
@@ -508,6 +598,22 @@ const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: strin
     key: 'importExport.migration.errors.invalidConflictResolution',
     defaultValue: 'Invalid conflict resolution.',
   },
+  'Export not found': {
+    key: 'importExport.export.errors.notFound',
+    defaultValue: 'Export not found.',
+  },
+  'An export is already running for this tenant. Wait for it to finish, or cancel it first.': {
+    key: 'importExport.export.errors.slotTaken',
+    defaultValue: 'An export is already running for this tenant. Wait for it to finish, or cancel it first.',
+  },
+  'Choose at least one export format.': {
+    key: 'importExport.export.errors.noFormat',
+    defaultValue: 'Choose at least one export format.',
+  },
+  'Export scheduling completed without returning a job id.': {
+    key: 'importExport.export.errors.schedulingFailed',
+    defaultValue: 'Export scheduling completed without returning a job id.',
+  },
 };
 
 /** Keep error state untranslated so existing errors follow locale changes. */
@@ -522,7 +628,9 @@ export function migrationDisplayErrorMessage(error: MigrationDisplayError, trans
   const fallback = translate(error.key, { defaultValue: error.defaultValue, ...error.values });
   const reportDownload = error.key === 'importExport.migration.preflight.errors.downloadPrices'
     || error.key === 'importExport.migration.preflight.errors.downloadExclusions';
-  return migrationErrorMessage(error.error, fallback, translate, !reportDownload);
+  // Export surfaces never show unknown exception text either.
+  const exportSurface = error.key.startsWith('importExport.export.');
+  return migrationErrorMessage(error.error, fallback, translate, !reportDownload && !exportSurface);
 }
 
 const MASKED_SERVER_ERROR = /^(Minified React error #\d+|An error occurred in the Server Components render)/;
@@ -537,7 +645,7 @@ function maskedServerErrorReference(error: Error): string | null | undefined {
   return MASKED_SERVER_ERROR.test(error.message) ? null : undefined;
 }
 
-/** Preserve unknown diagnostics by default. Report downloads can surface raw parser errors. */
+/** Preserve unknown diagnostics by default. Report downloads and exports can surface raw errors. */
 export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate, showUnknown = true): string {
   if (!(error instanceof Error) || !error.message) return fallback;
   const reference = maskedServerErrorReference(error);
@@ -567,6 +675,13 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
     if (match && Object.hasOwn(MIGRATION_STATE_BADGES, match[1])) {
       return translate(`importExport.migration.errors.${entry.key}`, { defaultValue: entry.defaultValue, state: migrationStateBadge(match[1] as MigrationJobState, translate).label });
     }
+  }
+  const exportState = error.message.match(/^An export that is (\w+) cannot be cancelled\.$/);
+  if (exportState && Object.hasOwn(TENANT_EXPORT_STATE_BADGES, exportState[1])) {
+    return translate('importExport.export.errors.cancelState', {
+      defaultValue: 'An export that is {{state}} cannot be cancelled.',
+      state: exportStateBadge(exportState[1] as TenantExportState, translate).label,
+    });
   }
   return showUnknown ? error.message : fallback;
 }
@@ -894,6 +1009,10 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.checksumMismatch',
     defaultValue: 'The stored package changed after it was validated, so nothing was staged. Upload it again.',
   },
+  transfer_handoff: {
+    key: 'importExport.migration.failures.transferHandoff',
+    defaultValue: 'This package needs a fresh destination. Give the import job ID and package SHA-256 to your installation operator. This tenant was left unchanged.',
+  },
   staging_failed: {
     key: 'importExport.migration.failures.stagingFailed',
     defaultValue: 'The validated package could not be staged. Please try again.',
@@ -1137,6 +1256,52 @@ export const MIGRATION_TARGET_ENTITIES = {
   sla_notification_thresholds: 'service_policy_alerts',
   service_categories: 'service_categories',
   document_default_folders: 'document_folder_rules',
+  contracts: 'billing_contracts',
+  client_contracts: 'client_contracts',
+  contract_lines: 'contract_lines',
+  contract_line_services: 'contract_line_services',
+  contract_line_service_configuration: 'contract_line_service_configs',
+  tax_regions: 'tax_regions',
+  tax_rates: 'tax_rates',
+  tax_components: 'tax_rate_components',
+  client_tax_settings: 'client_tax_settings',
+  client_tax_rates: 'client_tax_rates',
+  catalog_price_books: 'price_books',
+  service_prices: 'service_prices',
+  client_billing_cycles: 'client_billing_cycles',
+  client_billing_settings: 'client_billing_settings',
+  invoices: 'invoices',
+  invoice_charges: 'invoice_charges',
+  invoice_charge_details: 'invoice_charge_details',
+  quotes: 'quotes',
+  quote_items: 'quote_items',
+  client_billing_profiles: 'billing_profiles',
+  invoice_payments: 'invoice_payments',
+  transactions: 'financial_transactions',
+  credit_tracking: 'credits',
+  credit_allocations: 'credit_allocations',
+  invoice_usage_records: 'invoice_usage_links',
+  recurring_service_periods: 'recurring_periods',
+  usage_tracking: 'usage_records',
+  invoice_time_entries: 'invoice_time_links',
+  tenant_payment_terms: 'payment_terms',
+  tenant_units_of_measure: 'units_of_measure',
+  service_catalog_mode_defaults: 'service_mode_prices',
+  user_cost_rates: 'labor_cost_rates',
+  contract_pricing_schedules: 'contract_price_schedules',
+  invoice_charge_fixed_details: 'invoice_charge_fixed_details',
+  invoice_annotations: 'invoice_notes',
+  quote_activities: 'quote_activities',
+  quote_decisions: 'quote_decisions',
+  hour_blocks: 'hour_blocks',
+  hour_block_time_allocations: 'hour_block_allocations',
+  hour_block_service_scopes: 'hour_block_services',
+  hour_block_audit: 'hour_block_history',
+  project_billing_configs: 'project_billing_configs',
+  project_billing_schedule_entries: 'project_billing_entries',
+  project_billing_cap_usage: 'project_billing_caps',
+  project_phase_rate_overrides: 'project_phase_rates',
+  ticket_fixed_fee_services: 'ticket_fixed_fees',
   clients: 'organizations',
   client_locations: 'locations',
   contacts: 'contacts',
@@ -1195,6 +1360,7 @@ export function migrationFieldKindLabel(kind: AssetTypeFieldKind, translate: Mig
 
 const MIGRATION_DIAGNOSTIC_COPY = {
   AMP_23_REQUIRED: 'This table requires AMP 2.3.0 or later.',
+  AMP_27_REQUIRED: 'This table requires AMP 2.7.0 or later.',
   CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
   CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
   TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
@@ -1223,7 +1389,10 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.',
   ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',
   AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not a recognized AMP table.',
+  BILLING_CARRIED_NOT_APPLIED: 'Billing records carried for reference and not created: {{count}}. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant.',
 };
+/** The diagnostic codes with copy of their own, for contract tests. */
+export const MIGRATION_DIAGNOSTIC_COPY_CODES = Object.keys(MIGRATION_DIAGNOSTIC_COPY);
 
 export const MIGRATION_MATCH_KEY_LABELS: Record<MigrationMatchKey, string> = {
   identity_mapping: 'Already migrated',
@@ -1335,6 +1504,7 @@ export function migrationDiffFieldLabel(field: string, translate: MigrationTrans
   }
   return field;
 }
+
 const COUNTED_DIAGNOSTICS = new Set([
   'PRODUCT_SKU_MATCHES_EXISTING',
   'PRODUCT_INVENTORY_SETTINGS_CHANGE',
@@ -1344,6 +1514,7 @@ const COUNTED_DIAGNOSTICS = new Set([
   'ASSET_CUSTOM_FIELD_REQUIRED_MISSING',
   'RECONCILIATION_CONFLICT',
   'ASSET_TAG_CONFLICT',
+  'BILLING_CARRIED_NOT_APPLIED',
 ]);
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
@@ -1367,4 +1538,275 @@ export function migrationDiagnosticMessage(
     entity: diagnostic.entityType ? migrationEntityLabel(diagnostic.entityType, translate) : undefined,
     table: diagnostic.table,
   });
+}
+
+/** The AMP reference the Imports and Exports empty states both link to. */
+export const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
+
+export const TENANT_EXPORT_STATE_BADGES: Record<TenantExportState, MigrationStateBadge> = {
+  queued: { label: 'Queued', variant: 'info' },
+  running: { label: 'Running', variant: 'info' },
+  completed: { label: 'Completed', variant: 'success' },
+  failed: { label: 'Failed', variant: 'error' },
+  cancelled: { label: 'Cancelled', variant: 'default-muted' },
+  expired: { label: 'Expired', variant: 'default-muted' },
+};
+
+export function exportStateBadge(state: TenantExportState, translate: MigrationTranslate): MigrationStateBadge {
+  const badge = Object.hasOwn(TENANT_EXPORT_STATE_BADGES, state) ? TENANT_EXPORT_STATE_BADGES[state] : undefined;
+  return badge
+    ? { ...badge, label: translate(`importExport.export.states.${state}`, { defaultValue: badge.label }) }
+    : { label: state, variant: 'default' };
+}
+
+/**
+ * Whether an export's artifact list describes what it produced. A failed or
+ * cancelled export may still name bytes its worker could not delete, which
+ * retention sweeps on its next pass: those are not an inventory to show, and
+ * nothing offers them for download.
+ */
+export function exportArtifactsAreContent(record: {
+  state: TenantExportState;
+  artifacts: readonly unknown[];
+}): boolean {
+  return record.artifacts.length > 0 && (record.state === 'completed' || record.state === 'expired');
+}
+
+/** Retention changes stored state later; expiry already forbids downloads. */
+export function exportDisplayState(record: { state: TenantExportState; expiresAt: string | null }, now = Date.now()): TenantExportState {
+  return record.state === 'completed' && record.expiresAt && new Date(record.expiresAt).getTime() <= now
+    ? 'expired' : record.state;
+}
+
+export function exportDownloadError(code: string): MigrationDisplayError {
+  switch (code) {
+    case 'EXPORT_EXPIRED':
+      return { key: 'importExport.export.errors.downloadExpired', defaultValue: 'This export has expired. Run a new export to download your data.' };
+    case 'IMPORT_EXPORT_PERMISSION_DENIED':
+      return { key: 'importExport.export.errors.downloadPermission', defaultValue: 'You no longer have permission to download this export. Sign in with an authorized account.' };
+    case 'EXPORT_REQUIRES_SAME_ORIGIN':
+      return { key: 'importExport.export.errors.downloadSameOrigin', defaultValue: 'Download this export from Settings on this installation.' };
+    case 'EXPORT_NOT_FINISHED':
+      return { key: 'importExport.export.errors.downloadNotReady', defaultValue: 'This export is not ready. Wait for it to finish, then try again.' };
+    case 'EXPORT_NOT_FOUND':
+    case 'EXPORT_ARTIFACT_UNKNOWN':
+    case 'EXPORT_ARTIFACT_NOT_FOUND':
+    case 'EXPORT_ARTIFACT_UNAVAILABLE':
+    case 'EXPORT_CANCELLED':
+    case 'EXPORT_FAILED':
+      return { key: 'importExport.export.errors.downloadUnavailable', defaultValue: 'This download is no longer available. Run a new export.' };
+    default:
+      return { key: 'importExport.export.errors.downloadFailed', defaultValue: 'The download could not start. Try again. If it keeps failing, contact your administrator.' };
+  }
+}
+
+export function exportArtifactLabel(kind: string, translate: MigrationTranslate): string {
+  if (kind === 'amp') return translate('importExport.export.formats.amp', { defaultValue: 'AMP package' });
+  if (kind === 'csv') return translate('importExport.export.formats.csv', { defaultValue: 'CSV bundle' });
+  return kind;
+}
+
+/** Why something was left out, in the tenant's words rather than the spec's code. */
+export function exportExclusionReasonLabel(reason: string, translate: MigrationTranslate): string {
+  const labels: Record<string, string> = {
+    secret: 'Secrets, never exported',
+    commercial: 'Commercial and billing-generated content',
+    msp_private: 'Private to the managing MSP',
+    deferred: 'Not part of this export',
+    attachment_unreadable: 'File could not be read',
+  };
+  const label = Object.hasOwn(labels, reason) ? labels[reason] : undefined;
+  return label ? translate(`importExport.export.exclusionReasons.${reason}`, { defaultValue: label }) : reason;
+}
+
+/**
+ * What an export left out, as a sentence rather than the English prose the
+ * package carries. A statement whose code is unknown here (an older export row,
+ * or a producer-only exclusion) keeps that prose.
+ */
+export const EXPORT_EXCLUSION_COPY = {
+  CREDENTIALS: 'Credential vault material and connection secrets are never exported.',
+  PRODUCT_CATALOG: 'The product catalog and vendor price lists are not part of this export.',
+  PROVIDER_STATE: 'Provider credentials, bindings and provider-only recordings are never exported; connections have to be authorized again.',
+  MSP_PRIVATE_STORES: 'Private conversation stores and authorizations that belong to the managing MSP are not part of this export.',
+  CROSS_TENANT_STORES: 'Conversation stores, authorizations and provider state that belong to another tenant are not part of this export; this tenant’s own private thread content travels with it.',
+  FILES_NOT_REQUESTED: 'This export was records only, so no file content travels with it.',
+  FILE_UNREADABLE: 'A file could not be read, had changed, or was over a size limit.',
+  CONVERSATION_FILE_PRIVATE: 'A conversation attachment private to the managing MSP was left out.',
+  CONVERSATION_FILE_UNLINKED: 'A conversation attachment whose message is not in this export was left out.',
+  CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
+  DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
+  FINANCIAL_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry these billing records or details. They prevent a complete transfer.',
+  FIELDS_NOT_PROVISIONED: '{{entity}}: this installation does not store some details of this record type, so they were left out.',
+  COMMERCIAL_TIME: '{{count}} commercial time record(s) were left out.',
+  ASSET_ATTRIBUTE_UNDECLARED: 'An inventory attribute with no declared field was left out.',
+  DOCUMENTS_COMMERCIAL: '{{count}} billing-generated or commercially linked document(s), and the content that depends on them, were left out.',
+  DOCUMENTS_RESTRICTED: '{{count}} private, draft, commercial or unclassified document(s), and the content that depends on them, were left out.',
+  CREDIT_HISTORY_MISSING: 'Credit allocation history is missing. Repair it at the source and export again.',
+  USAGE_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry this usage or recurring billing history. It prevents a complete transfer.',
+  RECORDS_NOT_CARRIED: '{{entity}}: not part of this export. These records stay in this workspace.',
+  DETAILS_NOT_CARRIED: '{{entity}}: the records travel without these details: {{fields}}.',
+  PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
+  MANAGED_ROLES: '{{count}} role(s) managed by the system were left out. The destination creates them when the feature that uses them is set up.',
+  FOLDER_RULE_UNCLASSIFIED: 'A filing rule for commercial or unclassified content was left out.',
+  THREAD_WITHOUT_ROOT: 'Conversation details with no exported first message were left out; the messages themselves travel.',
+  CONTENT_TOO_LARGE: '{{entity}}: {{count}} content field(s) over the transferable size were left out. The records themselves travel.',
+  TEXT_SHORTENED: '{{entity}}: {{count}} value(s) were longer than the format allows and were shortened. The records themselves travel.',
+  PARENT_UNAVAILABLE: '{{entity}}: records whose required parent is not in this export were left out.',
+  REFERENCE_CLEARED: '{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.',
+};
+
+const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
+const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
+
+/** An exclusion names a record type or, for records AMP has no entity for, a business area. */
+function exclusionSubject(name: string, translate: MigrationTranslate): string {
+  const area = uncarriedArea(name);
+  return area ? translate(`importExport.export.uncarriedAreas.${area.key}`, { defaultValue: area.label }) : migrationEntityLabel(name, translate);
+}
+
+function detailNames(fields: string, translate: MigrationTranslate): string {
+  return fields.split(',').map(field => Object.hasOwn(UNCARRIED_DETAIL_LABELS, field)
+    ? translate(`importExport.export.uncarriedDetails.${field}`, { defaultValue: UNCARRIED_DETAIL_LABELS[field as keyof typeof UNCARRIED_DETAIL_LABELS] })
+    : field).join(', ');
+}
+
+/** What a cleared link pointed at; the column itself means nothing to a reader. */
+function clearedLinkTarget(exclusion: TenantExportExclusion): AmpEntityType | undefined {
+  const entity = exclusion.entity as AmpEntityType;
+  return Object.hasOwn(AMP_ENTITY_REFERENCES, entity)
+    ? AMP_ENTITY_REFERENCES[entity].find(edge => edge.column === exclusion.fields)?.targetTable : undefined;
+}
+
+export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, translate: MigrationTranslate): string {
+  const code = exclusion.code;
+  const known = code != null && Object.hasOwn(EXPORT_EXCLUSION_COPY, code);
+  const target = code === 'REFERENCE_CLEARED' ? clearedLinkTarget(exclusion) : undefined;
+  const complete =
+    known &&
+    (!COUNTED_EXCLUSIONS.has(code!) || exclusion.count != null) &&
+    (!ENTITY_EXCLUSIONS.has(code!) || Boolean(exclusion.entity)) &&
+    (code !== 'REFERENCE_CLEARED' || target != null) &&
+    (code !== 'DETAILS_NOT_CARRIED' || Boolean(exclusion.fields));
+  // An unknown or incomplete code would otherwise render the package's own
+  // English prose to a reader in another language. Say what is known instead,
+  // and keep the producer's statement alongside it rather than as the message.
+  if (!complete) {
+    return translate('importExport.export.exclusionDetails.unknown', {
+      defaultValue: 'This package reports an exclusion this version does not describe: {{detail}}',
+      detail: exclusion.detail,
+    });
+  }
+  const message = translate(`importExport.export.exclusionDetails.${code}`, {
+    defaultValue: EXPORT_EXCLUSION_COPY[code as keyof typeof EXPORT_EXCLUSION_COPY],
+    count: exclusion.count,
+    entity: exclusion.entity ? exclusionSubject(exclusion.entity, translate) : undefined,
+    fields: code === 'DETAILS_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : undefined,
+    target: target ? migrationEntityLabel(target, translate) : undefined,
+  });
+  // A bare count needs no copy of its own: the statement already reads as one line.
+  return (exclusion.occurrences ?? 1) > 1 ? `${message} (${exclusion.occurrences})` : message;
+}
+
+/** Which AMP limit an export would exceed, as a sentence the admin can act on. */
+export function exportLimitMessage(overage: TenantExportLimitOverage, translate: MigrationTranslate, locale = 'en'): string {
+  const keys: Record<TenantExportLimitOverage['limit'], { key: string; defaultValue: string }> = {
+    packageBytes: { key: 'importExport.export.limits.packageBytes', defaultValue: 'The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.' },
+    attachmentBytes: { key: 'importExport.export.limits.attachmentBytes', defaultValue: '{{actual}} file(s) are larger than the {{value}}-byte per-file limit and will be listed as exclusions.' },
+    zipEntries: { key: 'importExport.export.limits.zipEntries', defaultValue: 'This tenant has {{actual}} files, more than the {{value}} a single package may hold.' },
+    rowsPerEntity: { key: 'importExport.export.limits.rowsPerEntity', defaultValue: '{{entity}} has {{actual}} records, more than the {{value}} one entity may hold in a package.' },
+    rowsPerPackage: { key: 'importExport.export.limits.rowsPerPackage', defaultValue: 'This tenant has {{actual}} records, more than the {{value}} a single package may hold.' },
+  };
+  const copy = keys[overage.limit];
+  return translate(copy.key, {
+    defaultValue: copy.defaultValue,
+    actual: formatMigrationCount(overage.actual, locale),
+    value: formatMigrationCount(overage.value, locale),
+    entity: overage.entity ? migrationEntityLabel(overage.entity, translate) : '',
+  });
+}
+
+/**
+ * Why an export failed, as the admin's own language rather than the sentence
+ * the worker wrote. A row that carries no code, or one whose values are
+ * incomplete, falls back to the generic sentence and keeps the server's words
+ * as technical detail — the convention the migration results panel follows.
+ */
+export const EXPORT_FAILURE_COPY = {
+  limitRecords: '{{entity}} has more records than the {{value}} a single package may hold, so this export was stopped.',
+  limitBytes: 'The files of this export passed the {{value}} a single package may hold. Export records only and try again.',
+  limitFiles: 'This export has more files than the {{value}} a single package may hold.',
+  artifactTooLarge: 'The {{format}} of this export came to {{size}}, more than the {{limit}} this installation stores in one file. Export records only, or ask your administrator to raise the storage file-size limit.',
+  tooLarge: 'This export needs about {{required}} of memory, more than the {{available}} this installation gives to exports. {{entity}} is the largest part. Ask your administrator to raise the export memory limit.',
+  runnerLost: 'The worker running this export reported a failure. Nothing was stored; run the export again.',
+  noProgress: 'This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.',
+  unknown: 'The export failed before it could be written. Try again; if it keeps failing, contact support.',
+};
+
+/** Which failure sentence each AMP limit reads as; byte limits are shown as sizes. */
+const EXPORT_LIMIT_FAILURE_KEYS: Record<TenantExportLimitOverage['limit'], keyof typeof EXPORT_FAILURE_COPY> = {
+  rowsPerEntity: 'limitRecords',
+  rowsPerPackage: 'limitRecords',
+  packageBytes: 'limitBytes',
+  attachmentBytes: 'limitBytes',
+  zipEntries: 'limitFiles',
+};
+
+export interface ExportFailureCopy {
+  message: string;
+  /** The server's own sentence, kept only when it is not what `message` says. */
+  detail?: string;
+}
+
+export function exportFailureMessage(
+  record: {
+    error: string | null;
+    errorCode?: TenantExportFailureCode | null;
+    errorValues?: Record<string, string | number> | null;
+  },
+  translate: MigrationTranslate,
+  locale = 'en'
+): ExportFailureCopy | null {
+  if (!record.error && !record.errorCode) return null;
+  const values = record.errorValues ?? {};
+  const copy = (key: keyof typeof EXPORT_FAILURE_COPY, parameters: Record<string, unknown>) =>
+    translate(`importExport.export.failures.${key}`, { defaultValue: EXPORT_FAILURE_COPY[key], ...parameters });
+
+  if (record.errorCode === 'LIMIT' && values.value != null) {
+    const limit = String(values.limit) as TenantExportLimitOverage['limit'];
+    if (Object.hasOwn(EXPORT_LIMIT_FAILURE_KEYS, limit)) {
+      const key = EXPORT_LIMIT_FAILURE_KEYS[limit];
+      return {
+        message: copy(key, {
+          value: key === 'limitBytes' ? formatMigrationBytes(Number(values.value), locale) : formatMigrationCount(Number(values.value), locale),
+          entity: values.entity ? migrationEntityLabel(String(values.entity), translate) : '',
+        }),
+      };
+    }
+  }
+  if (record.errorCode === 'ARTIFACT_TOO_LARGE' && values.size != null && values.limit != null) {
+    return {
+      message: copy('artifactTooLarge', {
+        format: exportArtifactLabel(String(values.kind), translate),
+        size: formatMigrationBytes(Number(values.size), locale),
+        limit: formatMigrationBytes(Number(values.limit), locale),
+      }),
+    };
+  }
+  if (record.errorCode === 'TOO_LARGE' && values.required != null && values.available != null) {
+    return {
+      message: copy('tooLarge', {
+        required: formatMigrationBytes(Number(values.required) * 1024 * 1024, locale),
+        available: formatMigrationBytes(Number(values.available) * 1024 * 1024, locale),
+        entity: values.entity ? migrationEntityLabel(String(values.entity), translate) : '',
+      }),
+    };
+  }
+  if (record.errorCode === 'RUNNER_LOST') return { message: copy('runnerLost', {}) };
+  if (record.errorCode === 'NO_PROGRESS' && values.minutes != null) {
+    return { message: copy('noProgress', { minutes: formatMigrationCount(Number(values.minutes), locale) }) };
+  }
+  // Older jobs may contain arbitrary provider/SQL messages. Never render those
+  // diagnostics, even when their stored code is absent or unrecognized.
+  return { message: copy('unknown', {}) };
 }
