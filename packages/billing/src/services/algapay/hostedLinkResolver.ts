@@ -244,42 +244,27 @@ export async function getAlgaPayInvoiceEmailCollection(
   const read = async (trx: Knex.Transaction) => {
     const invoice = await tenantDb(trx, tenant).table('invoices').where({ invoice_id: invoiceId })
       .forUpdate().first(
-        'invoice_id', 'client_id', 'billing_profile_id', 'status', 'finalized_at', 'invoice_type',
-        'total_amount', 'credit_applied', 'currency_code', 'payment_method', 'is_prepayment', 'algapay_preferences',
+        'status', 'finalized_at', 'invoice_type', 'total_amount', 'credit_applied', 'is_prepayment',
       );
     const delegation = await algapayTables(trx, tenant).invoiceDelegations()
       .where({ invoice_id: invoiceId }).forUpdate().first<AlgapayInvoiceDelegationRow>();
     if (!delegation) {
       const total = minorOrNull(invoice?.total_amount);
       const credit = minorOrNull(invoice?.credit_applied);
-      // Eligible invoices settled by credit at finalization have no request.
+      // Finalization can settle an invoice with credit before publication.
+      // Its settled status and ledger remain authoritative after the connection changes.
       if (invoice?.status !== 'paid' || !invoice.finalized_at || invoice.is_prepayment ||
           ['credit_note', 'prepayment'].includes(invoice.invoice_type) ||
           total === null || total <= 0 || credit === null || credit < total) {
         return { balanceDue: null, reason: null };
       }
-      const { recordAlgaPayFinalizationIntentInTx } = await import('./invoicePublishService');
-      const eligibility = await recordAlgaPayFinalizationIntentInTx({
-        trx,
-        tenant,
-        invoice: { ...invoice, status: 'sent' },
-        totalPaid: 0,
-        checkFullyCredited: true,
-      });
-      if (eligibility.delegated || eligibility.reason !== 'fully_credited') {
-        return { balanceDue: null, reason: null };
-      }
-      const balanceDue = await readCurrentInvoiceBalance(trx, tenant, invoiceId);
-      return {
-        balanceDue,
-        reason: balanceDue === null ? 'balance_refresh_pending' : receipt ? null : 'nothing_due',
-      } as const;
     }
     const balanceDue = await readCurrentInvoiceBalance(trx, tenant, invoiceId);
     if (balanceDue === null) return { balanceDue, reason: 'balance_refresh_pending' } as const;
     if (receipt) {
       return { balanceDue, reason: invoice?.status === 'paid' && balanceDue <= 0 ? null : 'balance_refresh_pending' } as const;
     }
+    if (!delegation) return { balanceDue, reason: 'nothing_due' } as const;
     return { balanceDue, delegation, reason: await verifyAlgaPayCollection(trx, tenant, delegation, balanceDue) };
   };
   // Payment writers and confirmation take the invoice lock first. Release it

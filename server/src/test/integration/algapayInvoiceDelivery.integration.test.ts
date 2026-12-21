@@ -868,13 +868,13 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     }
   });
 
-  it('S12 suppresses reminders for invoices fully credited before publication and still sends receipts', async () => {
+  it('S12 suppresses reminders for invoices fully credited before publication even after the writer is fenced', async () => {
     const tenant = await createTenant(db, 'S12 credit before publication');
     const userId = await seedTenantUser(tenant);
     testRuntime.tenant = tenant;
     testRuntime.userId = userId;
     await seedLocalSmtpSender(tenant);
-    await connectTenant(tenant, { card: true });
+    const { connectionId } = await connectTenant(tenant, { card: true });
 
     const sendBoth = async (invoiceId: string, kind: 'reminder' | 'receipt') => {
       const direct = await sendInvoiceEmailAction([invoiceId], undefined, undefined, {
@@ -894,8 +894,13 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       .toMatchObject({ status: 'paid' });
     expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: eligible.invoiceId }))
       .toHaveLength(0);
-    expect(await sendBoth(eligible.invoiceId, 'reminder')).toMatchObject({ failureCount: 1 });
+    const connection = db('algapay_connections').where({ tenant, connection_id: connectionId });
+    const { capabilities } = await connection.clone().first('capabilities');
+    await connection.update({ capabilities: { ...capabilities, writer_fenced: true } });
+
+    const reminder = await sendBoth(eligible.invoiceId, 'reminder');
     expect(testRuntime.sentEmails).toHaveLength(0);
+    expect(reminder).toMatchObject({ failureCount: 1 });
     expect(await sendBoth(eligible.invoiceId, 'receipt')).toMatchObject({ successCount: 1 });
     expect(testRuntime.sentEmails).toHaveLength(2);
     for (const receipt of testRuntime.sentEmails) {
