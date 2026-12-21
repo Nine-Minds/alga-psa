@@ -1,6 +1,7 @@
 import {
   AMP_ALLOWLISTED_TABLES,
   tablesRequiringAmp23,
+  tablesRequiringAmp27,
   AMP_SCHEMA_SQL,
   AMP_TABLE_COLUMNS,
   AMP_LIMITS,
@@ -19,6 +20,9 @@ import { ZipFileWriter } from './zip';
 export type AmpManifestInput = Omit<AmpManifest, 'content_sha256'>;
 
 export interface AmpAttachmentInput { sha256: string; size: number; filePath: string }
+
+/** A package whose rows are written and whose seal is not: plain data, so another thread can finish it. */
+export interface AmpStagedPackage { directory: string; manifest: AmpManifestInput }
 
 export function canonicalAttachmentsSha256(rows: readonly { sha256: string; size: number }[]): string {
   const unique = new Map<string, number>();
@@ -87,6 +91,24 @@ export class AmpPackageBuilder {
     } finally { this.abort(); }
   }
 
+  /** Give up the written rows without sealing them. The receiver owns the directory. */
+  detach(): AmpStagedPackage {
+    this.stagingDatabase.close();
+    const staged = { directory: this.staging!, manifest: this.manifest! };
+    this.db = undefined;
+    this.staging = undefined;
+    return staged;
+  }
+
+  /** Continue a detached package, typically in a thread that may block while it seals. */
+  static attach(path: string, staged: AmpStagedPackage): AmpPackageBuilder {
+    const builder = new AmpPackageBuilder(path);
+    builder.staging = staged.directory;
+    builder.manifest = staged.manifest;
+    builder.db = openWritableDatabase(join(staged.directory, 'data.sqlite'));
+    return builder;
+  }
+
   abort(): void {
     this.db?.close();
     this.db = undefined;
@@ -113,11 +135,16 @@ export class AmpPackageBuilder {
         attachments_sha256: canonicalAttachmentsSha256([...indexed].map(([sha256, size]) => ({ sha256, size }))),
       };
       // Empty tables contribute nothing to the content hash. Never discard populated ones.
-      for (const table of tablesRequiringAmp23(completedManifest.format_version)) {
-        if (db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()) {
-          throw new Error(`Table "${table}" requires AMP 2.3.0 or later.`);
+      for (const [minimum, tables] of [
+        ['2.3.0', tablesRequiringAmp23(completedManifest.format_version)],
+        ['2.7.0', tablesRequiringAmp27(completedManifest.format_version)],
+      ] as const) {
+        for (const table of tables) {
+          if (db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()) {
+            throw new Error(`Table "${table}" requires AMP ${minimum} or later.`);
+          }
+          db.exec(`DROP TABLE ${table}`);
         }
-        db.exec(`DROP TABLE ${table}`);
       }
       this.insertRow(db, 'amp_manifest', completedManifest as unknown as Record<string, unknown>);
       db.close();

@@ -741,10 +741,13 @@ export async function completeUploadSession(input: CompleteUploadInput): Promise
     const file = await StorageService.recordCommittedUpload(
       tenant,
       { storagePath: storedPath, originalName: session.file_name, mime: session.mime_type, size: session.declared_size },
-      // A migration source is not a document and never becomes one, so it must
-      // not announce itself as one either: no DOCUMENT_UPLOADED for bytes a
-      // tenant's document workflows have no business seeing.
-      { uploaded_by_id: user.user_id, isDerivedArtifact: migrationSource },
+      // Mark the file before recording its session so an overlapping export
+      // cannot read the archive or trigger a file workflow.
+      {
+        uploaded_by_id: user.user_id,
+        isDerivedArtifact: migrationSource,
+        ...(migrationSource ? { migrationSource: true, metadata: { alga_artifact: 'migration-source' } } : {}),
+      },
     );
     fileId = file.file_id;
     if (migrationSource) {

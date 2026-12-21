@@ -61,6 +61,12 @@ export async function resumeTenant(
   tenantId: string,
   reason: TenantSuspensionReason
 ): Promise<boolean> {
+  // Only the installation activation transaction may release a full
+  // transfer. Legacy workspaces retain their existing review path.
+  if (reason === 'amp_workspace_review' && await tenantDb(knex, tenantId).table('migration_jobs')
+    .where({ created_target: true }).whereRaw("target_policies -> 'transfer' IS NOT NULL").first('migration_job_id')) {
+    return false;
+  }
   const updated = await tenantsTable(knex, 'tenant suspension clear')
     .where({ tenant: tenantId, suspended_reason: reason })
     .whereNotNull('suspended_at')

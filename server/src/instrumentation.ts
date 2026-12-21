@@ -39,6 +39,14 @@ export async function register() {
       console.error('Failed to register the co-managed scheduling providers:', error);
     }
 
+    // Tenant exports read conversation files through this registration. Without it an export of a
+    // workspace that has such files fails rather than leaving them out.
+    try {
+      await import('@alga-psa/co-managed/attachmentExport');
+    } catch (error) {
+      console.error('Failed to register the conversation file export reader:', error);
+    }
+
     try {
       const { initializeApp } = await import('./lib/initializeApp');
       await initializeApp();

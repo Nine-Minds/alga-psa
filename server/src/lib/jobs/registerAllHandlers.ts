@@ -30,6 +30,8 @@ import {
 } from '@alga-psa/jobs/handlers/migrationPullHandler';
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
+import { handleTenantExportJob, type TenantExportJobData } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { TENANT_EXPORT_JOB_NAME } from '@alga-psa/jobs/lib/migrations/types';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -634,6 +636,24 @@ export async function registerAllJobHandlers(
       // Community pg-boss expiry. The largest CSV import a screen may start takes about an hour.
       timeoutMs: 4 * 60 * 60 * 1000,
       workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000, // three four-hour activities plus retry backoff
+    },
+    registerOpts
+  );
+
+  // Self-serve tenant data export. Community runs it here, under pg-boss;
+  // Enterprise runs the same handler in the Temporal worker and reads only the
+  // budgets below. Not retried by pg-boss: a failed attempt has recorded its
+  // reason and freed the per-tenant slot, and a server that died under an
+  // export is reported to the admin, who runs it again.
+  JobHandlerRegistry.register<TenantExportJobData & BaseJobData>(
+    {
+      name: TENANT_EXPORT_JOB_NAME,
+      handler: async (jobId, data) => {
+        await handleTenantExportJob({ id: jobId, data } as any);
+      },
+      retry: { maxAttempts: 1 },
+      timeoutMs: 2 * 60 * 60 * 1000, // a whole book of business with files
+      workflowExecutionTimeoutMs: 7 * 60 * 60 * 1000, // three two-hour activities plus retry backoff
     },
     registerOpts
   );

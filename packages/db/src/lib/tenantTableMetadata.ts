@@ -719,6 +719,9 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   tenant_companies: { scope: 'tenant' },
   tenant_email_settings: { scope: 'tenant' },
   tenant_email_templates: { scope: 'tenant' },
+  // Self-serve tenant data export (server/migrations/20261208090000_create_tenant_export_tables.cjs).
+  tenant_export_jobs: { scope: 'tenant' },
+  tenant_export_downloads: { scope: 'tenant' },
   tenant_time_period_settings: { scope: 'tenant' },
   tenant_reactivation_tokens: { scope: 'tenant' },
   tenant_payment_terms: { scope: 'tenant' },

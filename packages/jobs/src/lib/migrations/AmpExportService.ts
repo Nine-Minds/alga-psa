@@ -1,15 +1,33 @@
+import { clientBillingFields, locationBillingFields } from './workspaceBillingSupport';
 import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import { canonicalizeAlgaContent } from './algaContent';
-import { exportWorkspaceRecords, reconcileWorkspaceReferences } from './workspaceExport';
+import {
+  CO_MANAGED_EXPORT_PROFILE,
+  appendRow,
+  declareOwnStoreContent,
+  exportWorkspaceRecords,
+  reconcileWorkspaceReferences,
+  tenantOwnerExportProfile,
+  workspaceId,
+  WorkspaceExportLimitError,
+  type WorkspaceExclude,
+  type WorkspaceExportSignals,
+} from './workspaceExport';
 import { exportWorkspaceFiles } from './workspaceFiles';
 import type { AmpAttachmentInput } from '@alga-psa/migration-sdk';
+import { randomUUID } from 'node:crypto';
 import { rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from './types';
 import {
   AMP_ENTITY_TABLES,
+  AMP_FORMAT_VERSION,
   AMP_LIMITS,
+  ampContentFields,
+  workspaceFields,
   type AmpAssetRecord,
   type AmpContactRecord,
   type AmpLocationRecord,
@@ -17,12 +35,12 @@ import {
   type AmpOrganizationRecord,
   type AmpPackageDiagnosticRecord,
   type AmpPackageRows,
+  type AmpTable,
   type AmpTicketCommentRecord,
   type AmpTicketRecord,
 } from '@alga-psa/migration-spec';
-import { validateAmpPackage } from '@alga-psa/migration-sdk';
-import { writeAlgaExport } from '@alga-psa/migration-connectors';
-import { createAmpTemporaryDirectory } from '@alga-psa/migration-sdk';
+import { runConversionTask } from './conversionWorker';
+import { AmpPackageBuilder, createAmpTemporaryDirectory, type AmpManifestInput, type AmpStagedPackage } from '@alga-psa/migration-sdk';
 
 
 /** A sealed, validated package on private temporary disk. The caller streams it and must call
@@ -34,6 +52,19 @@ export interface AmpExportResult {
   manifest: AmpManifest;
   rowCounts: Record<string, number>;
   dispose: () => Promise<void>;
+}
+
+/**
+ * One repeatable-read snapshot of the workspace: its rows and the file bytes
+ * staged on private temporary disk while that snapshot was open. Every
+ * requested format is written from this one snapshot, so the `.amp` and the CSV
+ * bundle of one export always report the same counts. Valid only inside the
+ * `withTenantOwnerSnapshot` callback — the staged bytes are disposed on return.
+ */
+export interface AmpExportSnapshot {
+  rows: AmpPackageRows;
+  attachments: readonly AmpAttachmentInput[];
+  window: { startedAt: string; completedAt: string };
 }
 
 /**
@@ -67,13 +98,56 @@ export class AmpExportService {
 
   async exportWorkspace(authorize?: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<void>): Promise<AmpExportResult> {
     return this.exportWith(async (trx, records) => {
-      await exportWorkspaceRecords(trx, this.tenant, records);
+      await exportWorkspaceRecords(trx, this.tenant, records, CO_MANAGED_EXPORT_PROFILE);
       if (authorize) await authorize(trx, records);
       return exportWorkspaceFiles(trx, this.tenant, records);
     });
   }
 
+  /**
+   * A tenant exporting its own data. Admission is `import_export:manage` at the
+   * action/route boundary, not the co-managed export-admin boundary, so no
+   * authorize callback narrows the snapshot. The callback receives the snapshot
+   * and may write it in several formats before the staged bytes are released.
+   */
+  async withTenantOwnerSnapshot<T>(
+    options: { includeFiles: boolean; signals?: WorkspaceExportSignals },
+    write: (snapshot: AmpExportSnapshot) => Promise<T>
+  ): Promise<T> {
+    const profile = tenantOwnerExportProfile({ includeFiles: options.includeFiles });
+    return this.withSnapshot(
+      async (trx, records) => {
+        await exportWorkspaceRecords(trx, this.tenant, records, profile, options.signals);
+        declareOwnStoreContent(records, profile);
+        if (profile.includeFiles) {
+          return exportWorkspaceFiles(trx, this.tenant, records, { profile, signals: options.signals });
+        }
+        // Records-only: the file rows have no bytes to point at, so they are
+        // dropped and the omission is declared rather than silently shipped.
+        records.files = [];
+        records.exclusions = [...(records.exclusions ?? []), { package_record_id: 'files-not-requested',
+          reason: 'deferred', detail: 'File content was not requested for this export; records were exported without attachments.' }];
+        return undefined;
+      },
+      write,
+      options.signals, profile.includeBilling
+    );
+  }
+
+  /** Seal one snapshot as an `.amp` package on private temporary disk. */
+  async writeAmpPackage(snapshot: AmpExportSnapshot, signal?: AbortSignal): Promise<AmpExportResult> {
+    return this.writePackage(snapshot.rows, snapshot.attachments, snapshot.window, signal);
+  }
+
   private async exportWith(contribute: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<Awaited<ReturnType<typeof exportWorkspaceFiles>> | undefined>): Promise<AmpExportResult> {
+    return this.withSnapshot(contribute, snapshot => this.writeAmpPackage(snapshot));
+  }
+
+  private async withSnapshot<T>(
+    contribute: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<Awaited<ReturnType<typeof exportWorkspaceFiles>> | undefined>,
+    write: (snapshot: AmpExportSnapshot) => Promise<T>,
+    signals?: WorkspaceExportSignals, includeBilling = false
+  ): Promise<T> {
     const namespace = `alga:${this.tenant}`;
     // The graph is read under one MVCC snapshot; parallel per-table reads must
     // share the same transaction or references can point across two versions.
@@ -82,23 +156,40 @@ export class AmpExportService {
     try {
       const rows = await this.knex.transaction(async (trx) => {
         const db = tenantDb(trx, this.tenant);
-        const records = await this.exportSnapshot(db, namespace);
+        const records = await this.exportSnapshot(db, namespace, signals, includeBilling);
         files = await contribute(trx, records);
-        reconcileWorkspaceReferences(records, (reason, detail) => {
-          records.exclusions = [...(records.exclusions ?? []), { package_record_id: `missing-parent-${records.exclusions?.length}`, reason, detail }];
-        });
+        const exclude = (prefix: string): WorkspaceExclude => (reason, detail, note) => {
+          const packageRecordId = `${prefix}-${records.exclusions?.length}`;
+          appendRow(records, 'exclusions', { package_record_id: packageRecordId, reason, detail });
+          signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
+        };
+        reconcileWorkspaceReferences(records, exclude('missing-parent'));
+        shortenOversizedText(records, exclude('shortened-text'));
         return records;
       }, { isolationLevel: 'repeatable read' });
-      canonicalizeAlgaContent(rows);
-      return await this.writePackage(rows, files?.attachments ?? [], { startedAt, completedAt: new Date().toISOString() });
+      await canonicalizeAlgaContent(rows);
+      return await write({ rows, attachments: files?.attachments ?? [], window: { startedAt, completedAt: new Date().toISOString() } });
     } finally { await files?.dispose(); }
   }
 
-  private async exportSnapshot(db: ReturnType<typeof tenantDb>, namespace: string): Promise<AmpPackageRows> {
-    const [organizations, locations, contacts, tickets, ticketComments, assets] = await Promise.all([
-      this.exportOrganizations(db, namespace), this.exportLocations(db, namespace), this.exportContacts(db, namespace),
-      this.exportTickets(db, namespace), this.exportTicketComments(db, namespace), this.exportAssets(db, namespace),
-    ]);
+  private async exportSnapshot(db: ReturnType<typeof tenantDb>, namespace: string, signals?: WorkspaceExportSignals, includeBilling = false): Promise<AmpPackageRows> {
+    // Read one entity at a time. Each extractor pages within the same snapshot,
+    // so cancellation and progress do not wait for all core tables to load.
+    let completedRows = 0;
+    const extract = async <T>(reader: (signals: WorkspaceExportSignals) => Promise<T[]>): Promise<T[]> => {
+      const records = await reader({
+        ...signals,
+        onProgress: update => signals?.onProgress?.({ ...update, rows: completedRows + (update.rows ?? 0) }),
+      });
+      completedRows += records.length;
+      return records;
+    };
+    const organizations = await extract(progress => this.exportOrganizations(db, namespace, progress, includeBilling));
+    const locations = await extract(progress => this.exportLocations(db, namespace, progress, includeBilling));
+    const contacts = await extract(progress => this.exportContacts(db, namespace, progress, includeBilling));
+    const tickets = await extract(progress => this.exportTickets(db, namespace, progress, includeBilling));
+    const ticketComments = await extract(progress => this.exportTicketComments(db, namespace, progress));
+    const assets = await extract(progress => this.exportAssets(db, namespace, progress, includeBilling));
 
     // Children whose parent rows were filtered (e.g. a comment on a ticket
     // outside the export) would break package referential integrity; drop
@@ -168,27 +259,31 @@ export class AmpExportService {
       ],
     };
 
-    // Producer obligation: emitted values must respect the AMP limits. Live
-    // data can exceed them (e.g. a pasted log in a comment); truncate to the
-    // limit and record the truncation as a package diagnostic.
-    const diagnostics = sanitizeTextLimits(rows);
-    if (diagnostics.length > 0) {
-      rows.package_diagnostics = [...(rows.package_diagnostics ?? []), ...diagnostics];
-    }
-
     return rows;
   }
 
-  private async writePackage(rows: AmpPackageRows, attachments: readonly AmpAttachmentInput[], snapshot: { startedAt: string; completedAt: string }): Promise<AmpExportResult> {
+  private async writePackage(rows: AmpPackageRows, attachments: readonly AmpAttachmentInput[], snapshot: { startedAt: string; completedAt: string }, signal?: AbortSignal): Promise<AmpExportResult> {
     const directory = createAmpTemporaryDirectory('package');
     const dispose = () => rm(directory, { recursive: true, force: true });
+    let staged: AmpStagedPackage | undefined;
     try {
       const packagePath = join(directory, 'export.amp');
-      const manifest = writeAlgaExport(packagePath, rows, this.tenant, attachments, snapshot);
-
-      const validation = validateAmpPackage(packagePath);
-      if (!validation.valid) {
-        const summary = validation.diagnostics
+      staged = await stageRows(packagePath, rows, {
+        format_version: AMP_FORMAT_VERSION,
+        package_id: randomUUID(),
+        created_at: new Date().toISOString(),
+        producer_name: 'alga-export',
+        producer_version: '1.0.0',
+        source_system: 'alga-psa',
+        source_instance_id: this.tenant,
+        export_started_at: snapshot.startedAt,
+        export_completed_at: snapshot.completedAt,
+      }, signal);
+      // Hashing, compressing and validating a package block whichever thread
+      // does them for minutes, so a thread of their own does.
+      const { validation } = await runConversionTask({ kind: 'seal', staged, attachments, outputPath: packagePath }, { signal });
+      if (!validation?.valid || !validation.manifest) {
+        const summary = (validation?.diagnostics ?? [])
           .slice(0, 5)
           .map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`)
           .join(' | ');
@@ -198,44 +293,92 @@ export class AmpExportService {
       const rowCounts = Object.fromEntries(
         Object.entries(rows).map(([table, tableRows]) => [table, tableRows?.length ?? 0])
       );
-      return { path: packagePath, size: (await stat(packagePath)).size, manifest, rowCounts, dispose };
+      return { path: packagePath, size: (await stat(packagePath)).size, manifest: validation.manifest, rowCounts, dispose };
     } catch (error) {
       await dispose();
       throw error;
+    } finally {
+      if (staged) await rm(staged.directory, { recursive: true, force: true });
+    }
+  }
+
+  /** Keyset pages keep native query results bounded, including the one-row
+   * overflow probe. Only mapped records accumulate, under the writer budget.
+   * The caller supplies a tenant-scoped query ordered by its unique key. */
+  private async readCoreRows<T>(
+    query: Knex.QueryBuilder,
+    key: string,
+    entity: string,
+    map: (row: any) => T | null,
+    signals?: WorkspaceExportSignals
+  ): Promise<T[]> {
+    const records: T[] = [];
+    let read = 0;
+    let cursor: string | undefined;
+    const keyColumn = key.split('.').at(-1)!;
+    await signals?.assertNotCancelled?.();
+    await signals?.onProgress?.({ entity, rows: 0 });
+    for (;;) {
+      await signals?.assertNotCancelled?.();
+      const pageSize = Math.min(1000, WORKSPACE_EXPORT_ROWS_PER_ENTITY - read + 1);
+      const pageQuery = query.clone().limit(pageSize);
+      if (cursor !== undefined) pageQuery.where(key, '>', cursor);
+      const page = await pageQuery;
+      await signals?.assertNotCancelled?.();
+      read += page.length;
+      if (read > WORKSPACE_EXPORT_ROWS_PER_ENTITY) {
+        throw new WorkspaceExportLimitError('rowsPerEntity', entity, WORKSPACE_EXPORT_ROWS_PER_ENTITY);
+      }
+      for (const row of page) {
+        const record = map(row);
+        if (record !== null) records.push(record);
+      }
+      await signals?.onProgress?.({ entity, rows: records.length });
+      if (page.length < pageSize) return records;
+      cursor = String(page[page.length - 1][keyColumn]);
     }
   }
 
   private async exportOrganizations(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals, includeBilling = false
   ): Promise<AmpOrganizationRecord[]> {
-    const rows = await db
+    const query = db
       .table('clients')
-      .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at')
-      .orderBy('client_id')
-;
-    return rows.map((row) => ({
+      .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at', ...(includeBilling ? [...clientBillingFields, 'billing_contact_id'] : []))
+      .orderBy('client_id');
+    return this.readCoreRows(query, 'client_id', 'organizations', (row) => ({
       package_record_id: `org-${row.client_id}`,
       source_record_id: row.client_id,
       external_identifier_namespace: namespace,
+      // The nominated billing contact travels as a package identity: a native
+      // UUID would name another installation's row. Invoice delivery reads it
+      // ahead of the client's billing email.
+      ...(includeBilling ? { extension_json: JSON.stringify({ billing: {
+        ...Object.fromEntries(clientBillingFields.map(key => [key, key === 'credit_limit' && row[key] != null ? Number(row[key]) : row[key]])),
+        billing_contact_package_record_id: row.billing_contact_id ? `contact-${row.billing_contact_id}` : null,
+      } }) } : {}),
       name: row.client_name,
       website: row.url || null,
       phone: (row.properties as { phone?: string } | null)?.phone ?? null,
       created_at: toRfc3339(row.created_at) ?? toRfc3339(new Date())!,
       updated_at: toRfc3339(row.updated_at),
-    }));
+    }), signals);
   }
 
   private async exportLocations(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals, includeBilling = false
   ): Promise<AmpLocationRecord[]> {
-    const rows = await db
+    const query = db
       .table('client_locations')
       .select(
         'location_id',
         'client_id',
         'location_name',
+        ...(includeBilling ? ['region_code', 'default_billing_profile_id', ...locationBillingFields] : []),
         'address_line1',
         'address_line2',
         'city',
@@ -247,11 +390,15 @@ export class AmpExportService {
         'updated_at'
       )
       .orderBy('location_id');
-    return rows.map((row) => ({
+    return this.readCoreRows(query, 'location_id', 'locations', (row) => ({
       package_record_id: `loc-${row.location_id}`,
       source_record_id: row.location_id,
       external_identifier_namespace: namespace,
       organization_package_record_id: `org-${row.client_id}`,
+      // Which address is the billing one, which is the default and whether it
+      // is still in use decide where an invoice is sent and what it shows.
+      ...(includeBilling ? { extension_json: JSON.stringify({ region_code: row.region_code,
+        ...Object.fromEntries(locationBillingFields.map(key => [key, row[key] ?? null])), ...billingProfileExtension(row.default_billing_profile_id) }) } : {}),
       name: row.location_name || 'Location',
       address_line1: row.address_line1 || null,
       address_line2: row.address_line2 || null,
@@ -262,18 +409,19 @@ export class AmpExportService {
       phone: row.phone || null,
       created_at: toRfc3339(row.created_at),
       updated_at: toRfc3339(row.updated_at),
-    }));
+    }), signals);
   }
 
   private async exportContacts(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals, includeBilling = false
   ): Promise<AmpContactRecord[]> {
-    const rows = await db
+    const query = db
       .table('contacts')
-      .select('contact_name_id', 'full_name', 'email', 'role', 'client_id', 'created_at', 'updated_at')
+      .select('contact_name_id', 'full_name', 'email', 'role', 'client_id', 'created_at', 'updated_at', ...(includeBilling ? ['is_inactive'] : []))
       .orderBy('contact_name_id');
-    return rows.map((row) => {
+    return this.readCoreRows(query, 'contact_name_id', 'contacts', (row) => {
       const nameParts = String(row.full_name ?? '').trim().split(/\s+/);
       const firstName = nameParts.slice(0, -1).join(' ') || nameParts[0] || null;
       const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : null;
@@ -282,6 +430,7 @@ export class AmpExportService {
         source_record_id: row.contact_name_id,
         external_identifier_namespace: namespace,
         organization_package_record_id: row.client_id ? `org-${row.client_id}` : null,
+        ...(includeBilling ? { extension_json: JSON.stringify({ is_inactive: row.is_inactive }) } : {}),
         first_name: firstName,
         last_name: lastName,
         email: row.email || null,
@@ -289,14 +438,15 @@ export class AmpExportService {
         created_at: toRfc3339(row.created_at),
         updated_at: toRfc3339(row.updated_at),
       };
-    });
+    }, signals);
   }
 
   private async exportTickets(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals, includeBilling = false
   ): Promise<AmpTicketRecord[]> {
-    const rows = await db
+    const query = db
       .table('tickets as t')
       .leftJoin('statuses as s', function join() {
         this.on('s.tenant', 't.tenant').andOn('s.status_id', 't.status_id');
@@ -318,6 +468,7 @@ export class AmpExportService {
         't.client_id',
         't.contact_name_id',
         't.location_id',
+        ...(includeBilling ? ['t.billing_profile_id'] : []),
         this.knex.raw('??::text AS ??', ['t.entered_at', 'entered_at']),
         this.knex.raw('??::text AS ??', ['t.updated_at', 'updated_at']),
         this.knex.raw('??::text AS ??', ['t.closed_at', 'closed_at']),
@@ -326,8 +477,9 @@ export class AmpExportService {
         'c.category_name'
       )
       .orderBy('t.ticket_id');
-    return rows.map((row) => ({
+    return this.readCoreRows(query, 't.ticket_id', 'tickets', (row) => ({
       package_record_id: `ticket-${row.ticket_id}`,
+      ...(includeBilling && row.billing_profile_id ? { extension_json: JSON.stringify(billingProfileExtension(row.billing_profile_id)) } : {}),
       source_record_id: row.ticket_id,
       external_identifier_namespace: namespace,
       organization_package_record_id: row.client_id ? `org-${row.client_id}` : null,
@@ -349,14 +501,15 @@ export class AmpExportService {
       closed_at: toRfc3339(row.closed_at),
       created_at: toRfc3339(row.entered_at),
       updated_at: toRfc3339(row.updated_at),
-    }));
+    }), signals);
   }
 
   private async exportTicketComments(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals
   ): Promise<AmpTicketCommentRecord[]> {
-    const rows = await db
+    const query = db
       .table('comments')
       .select('comment_id', 'ticket_id', 'note', 'is_internal', 'contact_id', 'thread_id', 'user_id', 'parent_comment_id', 'actor_reference_id', 'actor_display_name', 'actor_organization_name', 'publish_state',
         // Read text before pg can round microseconds through JavaScript Date.
@@ -366,9 +519,7 @@ export class AmpExportService {
       .whereNull('deleted_at')
       .whereNotNull('note')
       .orderBy('comment_id');
-    return rows
-      .filter((row) => String(row.note ?? '').trim().length > 0)
-      .map((row) => ({
+    return this.readCoreRows(query, 'comment_id', 'ticket_comments', (row) => String(row.note ?? '').trim().length === 0 ? null : ({
         package_record_id: `comment-${row.comment_id}`,
         source_record_id: row.comment_id,
         external_identifier_namespace: namespace,
@@ -387,14 +538,15 @@ export class AmpExportService {
         is_internal: row.is_internal ? 1 : 0,
         created_at: toRfc3339(row.created_at),
         updated_at: toRfc3339(row.updated_at),
-      }));
+      }), signals);
   }
 
   private async exportAssets(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals, includeBilling = false
   ): Promise<AmpAssetRecord[]> {
-    const rows = await db
+    const query = db
       .table('assets')
       .select(
         'asset_id',
@@ -413,14 +565,16 @@ export class AmpExportService {
         'purchase_date',
         'attributes',
         'created_at',
-        'updated_at'
+        'updated_at',
+        ...(includeBilling ? ['billing_profile_id'] : [])
       )
       .orderBy('asset_id');
-    return rows.map((row) => {
+    return this.readCoreRows(query, 'asset_id', 'assets', (row) => {
       // Pre-20261009 rows kept make/model in attributes; the columns win.
       const attributes = (row.attributes ?? {}) as { manufacturer?: string; model?: string };
       return {
         package_record_id: `asset-${row.asset_id}`,
+        ...(includeBilling && row.billing_profile_id ? { extension_json: JSON.stringify(billingProfileExtension(row.billing_profile_id)) } : {}),
         source_record_id: row.asset_id,
         external_identifier_namespace: namespace,
         organization_package_record_id: row.client_id ? `org-${row.client_id}` : null,
@@ -441,38 +595,73 @@ export class AmpExportService {
         created_at: toRfc3339(row.created_at),
         updated_at: toRfc3339(row.updated_at),
       };
-    });
+    }, signals);
   }
 }
 
-function sanitizeTextLimits(rows: AmpPackageRows): AmpPackageDiagnosticRecord[] {
-  const diagnostics: AmpPackageDiagnosticRecord[] = [];
-  let diagnosticSequence = 0;
+/** Where a record's work is billed, read back by `billingProfileReference`. */
+const billingProfileExtension = (profileId: unknown) => ({ billing_profile_package_record_id: profileId ? workspaceId('billing_profiles', profileId) : null });
 
-  for (const table of AMP_ENTITY_TABLES) {
-    const tableRows = rows[table] as readonly Record<string, unknown>[] | undefined;
-    if (!tableRows) {
-      continue;
+const STAGED_ROWS_PER_TURN = 500;
+
+/** Write the rows in short transactions, so the host keeps answering between them. */
+async function stageRows(path: string, rows: AmpPackageRows, manifest: AmpManifestInput, signal?: AbortSignal): Promise<AmpStagedPackage> {
+  const builder = new AmpPackageBuilder(path).begin(manifest);
+  try {
+    for (const [table, values] of Object.entries(rows)) {
+      const records = (values ?? []) as readonly Record<string, unknown>[];
+      for (let offset = 0; offset < records.length; offset += STAGED_ROWS_PER_TURN) {
+        signal?.throwIfAborted();
+        builder.appendRows(table as AmpTable, records.slice(offset, offset + STAGED_ROWS_PER_TURN));
+        await setImmediate();
+      }
     }
-    for (const row of tableRows) {
+    return builder.detach();
+  } finally {
+    builder.abort();
+  }
+}
+
+/**
+ * Producer obligation: emitted values respect the AMP limits. Live data can
+ * exceed them (a pasted log in a ticket title), so such a value is cut at its
+ * own field's limit — authored content has the larger one — and said so twice:
+ * a diagnostic names each record inside the package, and an exclusion puts the
+ * count on the Exports screen. JSON is left whole; cutting it would corrupt it.
+ */
+function shortenOversizedText(rows: AmpPackageRows, exclude: WorkspaceExclude): void {
+  const diagnostics: AmpPackageDiagnosticRecord[] = [];
+  for (const table of AMP_ENTITY_TABLES) {
+    const content = ampContentFields(table);
+    const fields = workspaceFields(table);
+    const shortened = new Map<string, number>();
+    for (const row of (rows[table] ?? []) as readonly Record<string, unknown>[]) {
       for (const [field, value] of Object.entries(row)) {
-        if (typeof value !== 'string' || Buffer.byteLength(value, 'utf8') <= AMP_LIMITS.textBytes) {
-          continue;
-        }
-        row[field] = truncateUtf8(value, AMP_LIMITS.textBytes);
-        diagnosticSequence += 1;
+        if (typeof value !== 'string' || value.length * 3 <= AMP_LIMITS.textBytes) continue;
+        if (field.endsWith('_json') || fields[field]?.kind === 'json') continue;
+        const limit = content.has(field) ? AMP_LIMITS.contentBytes : AMP_LIMITS.textBytes;
+        if (Buffer.byteLength(value, 'utf8') <= limit) continue;
+        row[field] = truncateUtf8(value, limit);
+        shortened.set(field, (shortened.get(field) ?? 0) + 1);
         diagnostics.push({
-          package_record_id: `truncation-${diagnosticSequence}`,
+          package_record_id: `truncation-${diagnostics.length + 1}`,
           severity: 'warning',
           code: 'TEXT_TRUNCATED',
-          message: `Field "${field}" exceeded the ${AMP_LIMITS.textBytes}-byte text limit and was truncated.`,
+          message: `Field "${field}" exceeded the ${limit}-byte text limit and was truncated.`,
           entity_type: table,
           entity_package_record_id: String(row.package_record_id ?? ''),
         });
       }
     }
+    if (shortened.size) {
+      const count = [...shortened.values()].reduce((total, values) => total + values, 0), names = [...shortened.keys()].join(',');
+      exclude('deferred', `${count} ${table} value(s) (${names}) were longer than the format allows and were shortened.`,
+        { code: 'TEXT_SHORTENED', entity: table, count, fields: names });
+    }
   }
-  return diagnostics;
+  if (diagnostics.length > 0) {
+    rows.package_diagnostics = [...(rows.package_diagnostics ?? []), ...diagnostics];
+  }
 }
 
 function truncateUtf8(value: string, maxBytes: number): string {

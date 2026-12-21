@@ -142,6 +142,9 @@
     "clearSearch": "Rensa sökning",
     "exportCsv": "Exportera CSV"
   },
+  "backTo": {
+    "exports": "Tillbaka till exporter"
+  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Utforska Pro"
