@@ -34,6 +34,7 @@ vi.mock('../../../lib/payments/StripePaymentProvider', () => ({
   createStripePaymentProvider: vi.fn(() => ({
     capabilities: () => ({ supportedCurrencies: ['USD', 'EUR'] }),
     chargeSavedPaymentMethod: mocks.chargeSavedPaymentMethod,
+    retrieveAttemptPaymentIntent: vi.fn(async () => null),
   })),
 }));
 vi.mock('../../../lib/temporal/invoiceAutopay', () => ({
@@ -225,7 +226,8 @@ describe('AutopayService collection-owner guard', () => {
   });
 
   it.each(['flag-off', 'nondelegated', 'aligned', 'reserved-before-execute', 'reserved-during-execute', 'lookup-failed',
-    'checkout-awaiting-settlement', 'checkout-hold-flag-off', 'checkout-recovered'])(
+    'checkout-awaiting-settlement', 'checkout-hold-flag-off', 'checkout-recovered',
+    'pre-charge-retry', 'pre-charge-retry-with-reservation', 'pre-charge-retry-with-ambiguous-response'])(
     'executes a direct-owned attempt with collection state %s', async (scenario) => {
     mocks.enabled = !scenario.endsWith('flag-off');
     mocks.verifiedBalanceDue = scenario === 'nondelegated' ? undefined : 10_000;
@@ -240,12 +242,10 @@ describe('AutopayService collection-owner guard', () => {
     const updates: Array<{ table: string; patch: any }> = [];
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
     mocks.getConnection.mockResolvedValue(knex);
-    let callCount = 0;
     mocks.tenantDb.mockImplementation(() => ({
       table: createChainBuilder(
         {
           invoice_autopay_attempts: () => {
-            callCount += 1;
             return {
               attempt_id: 'att-direct',
               invoice_id: 'inv-direct',
@@ -253,7 +253,7 @@ describe('AutopayService collection-owner guard', () => {
               payment_method_id: 'pm-1',
               idempotency_key: 'idem-1',
               currency: 'USD',
-              status: callCount === 1 ? 'scheduled' : 'processing',
+              status: updates.reduce((status, { patch }) => patch.status ?? status, 'scheduled'),
               updated_at: new Date().toISOString(),
             };
           },
@@ -271,6 +271,34 @@ describe('AutopayService collection-owner guard', () => {
     mocks.ownerByInvoice['inv-direct'] = 'direct';
 
     const service = await AutopayService.create('t1');
+    if (scenario.startsWith('pre-charge-retry')) {
+      mocks.expireActiveLinksForInvoice.mockRejectedValueOnce(new Error('Checkout cleanup unavailable'));
+      await expect(service.executeAttempt('att-direct')).rejects.toThrow('Checkout cleanup unavailable');
+      expect(mocks.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+      expect(updates.at(-1)?.patch).toMatchObject({ status: 'scheduled' });
+
+      mocks.verifiedBalanceDue = 7_500;
+      mocks.collectionConflict = scenario === 'pre-charge-retry-with-reservation';
+      if (scenario === 'pre-charge-retry-with-ambiguous-response') {
+        mocks.chargeSavedPaymentMethod.mockRejectedValueOnce(new Error('Stripe response lost'));
+        await expect(service.executeAttempt('att-direct')).resolves.toMatchObject({ status: 'processing' });
+        await expect(service.executeAttempt('att-direct')).resolves.toMatchObject({ status: 'processing' });
+        await expect(service.reconcileAttempt('att-direct', true)).resolves.toMatchObject({ status: 'unresolved' });
+        expect(updates.filter(({ patch }) => patch.status).at(-1)?.patch).toMatchObject({ status: 'processing' });
+        expect(mocks.chargeSavedPaymentMethod).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 7_500 }));
+        expect(mocks.recordAutoPaySuccess).not.toHaveBeenCalled();
+        return;
+      }
+      if (mocks.collectionConflict) {
+        await expect(service.executeAttempt('att-direct')).resolves.toMatchObject({ status: 'cancelled', reason: 'not_direct_owner' });
+        expect(mocks.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+        return;
+      }
+      await expect(service.executeAttempt('att-direct')).resolves.toEqual({ status: 'succeeded' });
+      expect(mocks.chargeSavedPaymentMethod).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 7_500 }));
+      expect(mocks.recordAutoPaySuccess).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 7_500 }));
+      return;
+    }
     const result = await service.executeAttempt('att-direct');
     if (mocks.enabled) {
       expect(resolveInvoiceCollectionOwner).toHaveBeenCalledWith(expect.objectContaining({
