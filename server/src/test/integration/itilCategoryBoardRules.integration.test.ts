@@ -947,6 +947,8 @@ describe('ITIL categories belong to a board (integration)', () => {
         { title: 'One', client: 'Fixture client', board: 'ITIL One', category: 'Nowhere near standard' },
       ] as any[];
 
+      // The dialog defaults an unmatched category to "skip" from this, never to "create".
+      expect(referenceData.boards.find((board: any) => board.board_id === fixture.boards['ITIL One'])?.category_type).toBe('itil');
       const validation = validateTicketImportData(rows, referenceData, fixture.boards['ITIL One']);
       expect(validation.unmatchedCategories).toEqual(['Nowhere near standard']);
 

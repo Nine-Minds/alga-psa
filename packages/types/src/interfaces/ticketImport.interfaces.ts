@@ -304,7 +304,7 @@ export interface IProcessedTicketData {
  */
 export interface ITicketImportReferenceData {
   // Full objects for dropdowns/pickers
-  boards: Array<{ board_id: string; board_name: string; is_default: boolean; priority_type?: 'custom' | 'itil' }>;
+  boards: Array<{ board_id: string; board_name: string; is_default: boolean; priority_type?: 'custom' | 'itil'; category_type?: 'custom' | 'itil' | null }>;
   users: ITicketImportUser[];
   teams: Array<{ team_id: string; team_name: string }>;
   priorities: Array<{ priority_id: string; priority_name: string; is_from_itil_standard?: boolean }>;

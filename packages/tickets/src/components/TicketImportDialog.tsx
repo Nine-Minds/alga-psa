@@ -471,7 +471,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         // R2: nothing is created on a board that uses the standard ITIL categories.
         const categoryBoardInfo = refData.boards.find(b => b.board_id === defaultBoardId);
         const defaultCategoryAction: CategoryResolutionAction =
-          !canCreate.ticketSettings || (categoryBoardInfo as { category_type?: string } | undefined)?.category_type === 'itil' ? 'skip' : 'create';
+          !canCreate.ticketSettings || categoryBoardInfo?.category_type === 'itil' ? 'skip' : 'create';
         return validation.unmatchedCategories.map(name => {
           const prev = existing.get(name.toLowerCase());
           if (prev) {
@@ -707,9 +707,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   // R2: a board with the standard ITIL categories owns exactly its copy of the standard set, so
   // an unmatched category there is mapped or skipped, never created.
   const isItilCategoryBoard = useMemo(() => {
-    const board = initialBoards.find(b => b.board_id === defaultBoardId);
-    return (board as { category_type?: string } | undefined)?.category_type === 'itil';
-  }, [initialBoards, defaultBoardId]);
+    const board = referenceData?.boards.find(b => b.board_id === defaultBoardId)
+      ?? initialBoards.find(b => b.board_id === defaultBoardId);
+    return (board as { category_type?: string | null } | undefined)?.category_type === 'itil';
+  }, [referenceData?.boards, initialBoards, defaultBoardId]);
 
   // Board categories for category resolution. A category with no board belongs to no board (R2).
   const boardCategories = useMemo(() => {

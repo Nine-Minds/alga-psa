@@ -129,9 +129,9 @@ export const getTicketImportReferenceData = withAuth(async (
     };
 
     const [boards, users, teams, priorities, clients, contacts, allStatuses, allCategories] = await Promise.all([
-      // Active boards (include priority_type for ITIL enforcement)
+      // Active boards (include priority_type and category_type for ITIL enforcement)
       tenantScopedTable('boards')
-        .select('board_id', 'board_name', 'is_default', 'priority_type')
+        .select('board_id', 'board_name', 'is_default', 'priority_type', 'category_type')
         .where('is_inactive', false)
         .orderBy('board_name'),
 
