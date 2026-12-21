@@ -110,6 +110,9 @@ export async function getInvoiceEmailLinkContext(
     deps: { getPaymentService },
     failClosedOnDirectLookupError: algaPayEnabled,
     verifyDelegatedCheckout: true,
+    // Preserve legacy signed URLs. The click verifies provider closure before
+    // returning a usable Checkout session. Existing delegations stay guarded.
+    allowDirectCheckoutRecovery: !algaPayEnabled,
   });
 
   if (resolution.owner === 'algapay') {

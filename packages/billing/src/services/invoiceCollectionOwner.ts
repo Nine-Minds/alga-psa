@@ -108,7 +108,7 @@ export interface ResolveInvoiceCollectionOwnerInput {
   failClosedOnDirectLookupError?: boolean;
   /** Require readable Checkout ownership and verify a prior delegation during rollback. */
   verifyDelegatedCheckout?: boolean;
-  /** Use only before an operation that retries direct provider expiration. */
+  /** Allow the payment entry point to reconcile a direct Checkout before creating another one. */
   allowDirectCheckoutRecovery?: boolean;
   /** Verify a direct charge under the AlgaPay flag. An executing attempt may exclude itself. */
   directAutopay?: { attemptId?: string };
@@ -318,7 +318,7 @@ export async function resolveInvoiceCollectionOwner(
     if (requireKnownOwner && (!autopay || input.directAutopay) &&
         await hasUnresolvedDirectCollection(await connectionFor(knex), tenantId, invoiceId, {
           ownAttemptId: input.directAutopay?.attemptId,
-          allowDirectCheckoutRecovery: failClosed && input.allowDirectCheckoutRecovery,
+          allowDirectCheckoutRecovery: input.allowDirectCheckoutRecovery,
           includeReplaced: failClosed,
         })) {
       return { owner: 'none', reason: 'algapay-collection-conflict' };

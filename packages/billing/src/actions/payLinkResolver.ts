@@ -129,7 +129,7 @@ export async function resolvePayLink(
       tenantId, invoiceId, invoice, skipProviderProbe: true,
       failClosedOnDirectLookupError: algaPayEnabled,
       verifyDelegatedCheckout: true,
-      allowDirectCheckoutRecovery: algaPayEnabled,
+      allowDirectCheckoutRecovery: true,
     });
     if (reason === 'algapay-collection-conflict' || reason === 'provider-error') {
       return fallback('unavailable');
