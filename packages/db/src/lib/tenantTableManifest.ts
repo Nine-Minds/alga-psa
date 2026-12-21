@@ -449,6 +449,12 @@ let manifestIndex: Map<string, TenantTableEntry> | undefined;
  */
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   // AlgaPay local persistence (S2 + S11): children before the connection, delegations, mappings and inbox they reference.
+  { table: 'algapay_adjustment_effects', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_adjustment_attempts', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_adjustment_component_allocations', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_adjustment_legs', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_adjustment_components', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_adjustments', deletion: 'ordered', citus: 'distributed' },
   { table: 'algapay_reconciliation_discrepancies', deletion: 'ordered' },
   { table: 'algapay_disputes', deletion: 'ordered' },
   { table: 'algapay_payouts', deletion: 'ordered' },
@@ -1044,6 +1050,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'user_invitations', deletion: 'ordered' },
   { table: 'client_portal_user_billing_profiles', deletion: 'ordered' },
   { table: 'billing_profile_contacts', deletion: 'ordered' },
+  { table: 'algapay_refund_credit_origins', deletion: 'ordered', citus: 'distributed' },
   { table: 'client_billing_profiles', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'client_merges', deletion: 'ordered' },
   { table: 'client_tax_id_migration_conflicts', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },

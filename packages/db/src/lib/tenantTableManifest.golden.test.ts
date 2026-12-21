@@ -44,10 +44,18 @@ describe('tenant table manifest golden order', () => {
     expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
   });
 
-  it('has 683 unique ordered names, including report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
+  it('orders adjustment effects and refund provenance around the existing billing records', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(683);
-    expect(new Set(order).size).toBe(683);
+    expect(order.indexOf('algapay_adjustment_effects')).toBeLessThan(order.indexOf('algapay_adjustment_attempts'));
+    expect(order.indexOf('algapay_adjustments')).toBeLessThan(order.indexOf('invoices'));
+    expect(order.indexOf('invoices')).toBeLessThan(order.indexOf('algapay_refund_credit_origins'));
+    expect(order.indexOf('algapay_refund_credit_origins')).toBeLessThan(order.indexOf('client_billing_profiles'));
+  });
+
+  it('has 690 unique ordered names, including report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
+    const order = tenantDeletionOrder();
+    expect(order).toHaveLength(690);
+    expect(new Set(order).size).toBe(690);
     expect(order).toContain('contract_assignment_unit_pricing_revisions');
     expect(order).toContain('contract_recurring_unit_adjustment_segments');
     expect(order).toContain('comment_time_entries');
