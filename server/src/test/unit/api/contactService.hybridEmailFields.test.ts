@@ -215,7 +215,8 @@ describe('ContactService hybrid email field forwarding', () => {
         ],
       }),
       'tenant-1',
-      expect.anything()
+      expect.anything(),
+      expect.objectContaining({ source: 'rest_api' })
     );
     expect(updated.primary_email_type).toBe('Escalations');
     expect(updated.additional_email_addresses).toHaveLength(2);

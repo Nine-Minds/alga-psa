@@ -426,7 +426,10 @@ export class ContactService extends BaseService<IContact> {
 
       // ContactModel already dropped the links when the client changed; an explicit `locations`
       // then writes the new set, and an omitted one leaves whatever survived.
-      const updated = await ContactModel.updateContact(id, data, context.tenant, trx);
+      const updated = await ContactModel.updateContact(id, data, context.tenant, trx, {
+        actorUserId: typeof context.userId === 'string' ? context.userId : undefined,
+        source: 'rest_api',
+      });
       const locations = (data as { locations?: ContactLocationInput[] }).locations;
       if (locations !== undefined) {
         await replaceContactLocations(trx, context.tenant, id, locations, {

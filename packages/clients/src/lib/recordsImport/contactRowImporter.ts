@@ -174,7 +174,10 @@ async function updateContact(
   const additional = additionalEmailsForUpdate(row, existing);
   if (additional !== undefined) update.additional_email_addresses = additional;
 
-  const saved = await ContactModel.updateContact(existing.contact_name_id, update, tenant, trx);
+  const saved = await ContactModel.updateContact(existing.contact_name_id, update, tenant, trx, {
+    actorUserId: user.user_id,
+    source: 'records_import',
+  });
   if (values.locations !== undefined) {
     await replaceContactLocations(trx, tenant, saved.contact_name_id, values.locations, { createdBy: user.user_id });
   }

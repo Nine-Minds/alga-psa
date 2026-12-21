@@ -749,6 +749,27 @@ describe('contact workflow runtime DB-backed action handlers', () => {
     ).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
+  it.each([
+    ['contacts.move_to_client', true, (contact_id: string, target_client_id: string) => ({ contact_id, target_client_id })],
+    ['contacts.update', true, (contact_id: string, client_id: string) => ({ contact_id, patch: { client_id } })],
+    ['contacts.add_to_client', false, (contact_id: string, client_id: string) => ({ contact_id, client_id })],
+  ])('%s takes the contact out of its contact group and records it', async (actionId, hadClient, input) => {
+    const tenant = runtimeState.tenantId;
+    const clientA = await createClient(db, tenant, 'Group Client A');
+    const clientB = await createClient(db, tenant, 'Group Client B');
+    const group_id = uuidv4();
+    await db('client_portal_visibility_groups').insert({ tenant, group_id, client_id: clientA, name: 'Approvers' });
+    const contactId = await createContactRaw(db, tenant, { client_id: hadClient ? clientA : null });
+    await db('contacts').where({ tenant, contact_name_id: contactId }).update({ portal_visibility_group_id: group_id });
+
+    await invokeAction(actionId, input(contactId, clientB));
+
+    expect(await db('contacts').where({ tenant, contact_name_id: contactId }).first('client_id', 'portal_visibility_group_id'))
+      .toEqual({ client_id: clientB, portal_visibility_group_id: null });
+    expect(await db('audit_logs').where({ tenant, record_id: contactId, operation: 'contact_group_removed_on_client_change' }).first())
+      .toMatchObject({ user_id: runtimeState.actorUserId, details: { group_name: 'Approvers', source: 'workflow' } });
+  });
+
   it('T007: contacts.assign_to_ticket updates only contact_name_id and enforces client relationship', async () => {
     const clientA = await createClient(db, runtimeState.tenantId, 'Ticket Client A');
     const clientB = await createClient(db, runtimeState.tenantId, 'Ticket Client B');

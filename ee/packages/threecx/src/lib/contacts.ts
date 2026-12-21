@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import { ContactModel, type CreateContactInput } from '@alga-psa/shared/models/contactModel';
+import { ContactModel, clearContactGroupForClientChange, type CreateContactInput } from '@alga-psa/shared/models/contactModel';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContactCreatedPayload } from '@alga-psa/workflow-streams';
@@ -446,12 +446,17 @@ export async function mapThreecxContactToClient(
     await assertClientExists(db, input.clientId);
     const clientId = input.clientId;
     await withTransaction(knex, (trx) =>
-      trackContactUpdates(trx, tenantId, [input.contactId], ['client_id'], () =>
-        tenantDb(trx, tenantId)
-          .table('contacts')
-          .where({ contact_name_id: input.contactId })
-          .update({ client_id: clientId, updated_at: trx.fn.now() })
-      )
+      trackContactUpdates(trx, tenantId, [input.contactId], ['client_id'], async () => {
+        const contacts = () => tenantDb(trx, tenantId).table('contacts').where({ contact_name_id: input.contactId });
+        const current = await contacts().first('client_id');
+        await clearContactGroupForClientChange(trx, tenantId, {
+          contactId: input.contactId,
+          previousClientId: current?.client_id ?? null,
+          nextClientId: clientId,
+          source: 'threecx',
+        });
+        return contacts().update({ client_id: clientId, updated_at: trx.fn.now() });
+      })
     );
   }
 

@@ -6,7 +6,7 @@ import { isEnterprise } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy, withWorkflowRequireOneOf } from '@alga-psa/event-schemas';
-import { ContactModel, clearContactLinksBeforeDelete } from '../../../../models/contactModel';
+import { ContactModel, clearContactGroupForClientChange, clearContactLinksBeforeDelete } from '../../../../models/contactModel';
 import { createContactAs, type ContactCreateActor } from '../../../../models/contactCreateCommand';
 import type {
   ContactEmailAddressInput as ContactModelEmailInput,
@@ -1048,7 +1048,8 @@ export function registerContactActions(): void {
             input.contact_id,
             updatePayload as any,
             tx.tenantId,
-            tx.trx
+            tx.trx,
+            { actorUserId: tx.actorUserId, source: 'workflow' }
           ) as unknown as Record<string, any>;
         } catch (error) {
           rethrowContactModelError(ctx, error);
@@ -1835,6 +1836,13 @@ export function registerContactActions(): void {
         let after = before;
         const noop = previousClientId === input.client_id;
         if (!noop) {
+          await clearContactGroupForClientChange(tx.trx, tx.tenantId, {
+            contactId: input.contact_id,
+            previousClientId,
+            nextClientId: input.client_id,
+            actorUserId: tx.actorUserId,
+            source: 'workflow',
+          });
           await tenantScopedTable(tx, 'contacts')
             .where({ contact_name_id: input.contact_id })
             .update({ client_id: input.client_id, updated_at: new Date().toISOString() });
@@ -1923,6 +1931,13 @@ export function registerContactActions(): void {
         const noop = previousClientId === input.target_client_id;
 
         if (!noop) {
+          await clearContactGroupForClientChange(tx.trx, tx.tenantId, {
+            contactId: input.contact_id,
+            previousClientId,
+            nextClientId: input.target_client_id,
+            actorUserId: tx.actorUserId,
+            source: 'workflow',
+          });
           await tenantScopedTable(tx, 'contacts')
             .where({ contact_name_id: input.contact_id })
             .update({ client_id: input.target_client_id, updated_at: new Date().toISOString() });
