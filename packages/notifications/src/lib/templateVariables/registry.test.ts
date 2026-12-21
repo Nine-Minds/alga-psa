@@ -216,8 +216,11 @@ describe("email template variable registry", () => {
 
   it("shows a sample ticket description but omits it when the ticket came from email", () => {
     const templateName = "ticket-created-client";
+    const entry = inventory.categories.flatMap(({ templates }) => templates)
+      .find((template) => template.templateName === templateName);
+    if (!entry) throw new Error(`Missing template inventory entry: ${templateName}`);
     const template = (
-      require(path.join(repositoryRoot, "server/migrations/utils/templates/email/tickets/ticketCreatedClient.cjs")) as TemplateModule
+      require(path.join(repositoryRoot, entry.sourceFile)) as TemplateModule
     ).getTemplate();
     const preview = template.translations.find((translation) => translation.language === "en")!;
     const sampleData = getSampleDataForPreview(templateName, `${preview.htmlContent}\n${preview.textContent}`);
@@ -231,8 +234,8 @@ describe("email template variable registry", () => {
       ]) {
         expect(replaceTemplateSampleVariables(source, sampleData, show)).toContain(sampleData[descriptionKey]);
       }
-      const emailOrigin = (condition: string) => condition === "ticket.fromEmail";
-      expect(replaceTemplateSampleVariables(source, sampleData, emailOrigin)).not.toContain(sampleData[descriptionKey]);
+      const emailOriginData = { ...sampleData, "ticket.fromEmail": "true" };
+      expect(replaceTemplateSampleVariables(source, emailOriginData)).not.toContain(sampleData[descriptionKey]);
     }
   });
 });

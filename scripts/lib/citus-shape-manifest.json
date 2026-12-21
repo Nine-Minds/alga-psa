@@ -712,6 +712,7 @@
     "ticket_comment_attachment_challenges": "distributed",
     "ticket_comment_attachments": "distributed",
     "ticket_comment_email_deliveries": "distributed",
+    "ticket_email_event_deliveries": "distributed",
     "ticket_entity_links": "local",
     "ticket_fixed_fee_services": "distributed",
     "ticket_materials": "distributed",
