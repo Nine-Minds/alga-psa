@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RequestLocalAuthorizationCache, type BundleNarrowingRule } from '@alga-psa/authorization/kernel';
+import type { ServiceRequestReadScope } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 
 let currentUser: any;
 
@@ -8,6 +10,16 @@ const getVisibilityContextMock = vi.fn();
 const applyTicketVisibilityFilterMock = vi.fn((query) => query);
 const hasPermissionMock = vi.fn(async () => true);
 const hasBillingReadPermissionMock = vi.fn(async () => true);
+const createReadScopeMock = vi.fn();
+
+vi.mock('@alga-psa/authorization/serviceRequestReadAuthorization', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/authorization/serviceRequestReadAuthorization')>(),
+  createServiceRequestReadScope: (...args: unknown[]) => createReadScopeMock(...args),
+}));
+
+vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
+  getTenantDefaultLocale: async () => 'en-US',
+}));
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => async (...args: any[]) =>
@@ -59,6 +71,7 @@ describe('client portal dashboard visibility enforcement', () => {
       tenant: 'tenant-1',
     };
     createTenantKnexMock.mockResolvedValue({ knex: {} as any });
+    mockReadScope();
   });
 
   it('T017: ticket-backed dashboard counts respect the assigned visibility group boards', async () => {
@@ -97,6 +110,7 @@ describe('client portal dashboard visibility enforcement', () => {
           table === 'service_request_submissions'
         ) {
           return {
+            clone: () => chain([]),
             where: vi.fn().mockReturnThis(),
             whereNull: vi.fn().mockReturnThis(),
             andWhere: vi.fn().mockReturnThis(),
@@ -271,50 +285,106 @@ function buildPortalTrx(): string[] {
   return tablesQueried;
 }
 
-it('service request activity never selects or surfaces the raw execution error text', async () => {
-  vi.clearAllMocks();
-  currentUser = { user_id: 'u', user_type: 'client', contact_id: 'contact-1', tenant: 'tenant-1' };
-  createTenantKnexMock.mockResolvedValue({ knex: {} });
-  hasPermissionMock.mockImplementation(async () => true);
-  hasBillingReadPermissionMock.mockImplementation(async () => true);
-  applyTicketVisibilityFilterMock.mockImplementation((query) => query);
-  getVisibilityContextMock.mockResolvedValue({
-    contactId: 'contact-1',
-    clientId: 'client-1',
-    visibilityGroupId: null,
-    visibleBoardIds: [],
-    serviceRequestScope: 'contact',
-    effectiveServiceRequestScope: 'contact',
+describe('dashboard service request authorization', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentUser = { user_id: 'u', user_type: 'client', contact_id: 'contact-1', tenant: 'tenant-1' };
+    createTenantKnexMock.mockResolvedValue({ knex: {} });
+    hasPermissionMock.mockResolvedValue(false);
+    hasBillingReadPermissionMock.mockResolvedValue(false);
+    mockReadScope();
   });
-  let serviceRequestQuery: any;
-  withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) =>
-    callback(Object.assign((table: string) => {
-      if (table === 'contacts') return chain([{ client_id: 'client-1', contact_name_id: 'contact-1' }]);
-      if (table === 'service_request_submissions') {
-        serviceRequestQuery = chain([
-          {
-            submission_id: 'submission-1',
-            client_id: 'client-1',
-            contact_id: 'contact-1',
-            name: 'Access Request',
-            status: 'failed',
-            execution_error_summary: 'duplicate key value violates unique constraint "pk_tickets"',
-            timestamp: '2026-10-01T00:00:00Z',
-          },
-        ]);
-        return serviceRequestQuery;
-      }
-      return chain([]);
-    }, { raw: vi.fn() }))
-  );
 
-  const { getRecentActivity } = await import('./dashboard');
-  const activity = await getRecentActivity();
+  const ownRule: BundleNarrowingRule = {
+    id: 'own', resource: 'service_request_submission', action: 'read', templateKey: 'own',
+  };
+  const own = submission(1, 'Viewer request', 'contact-1', 'u');
+  const other = submission(2, 'Other request', 'contact-2', 'other-user');
 
-  const serviceRequestActivity = (activity as any[]).find((item) => item.type === 'service_request');
-  expect(serviceRequestActivity).toMatchObject({ status: 'failed', description: '' });
-  expect(JSON.stringify(activity)).not.toContain('duplicate key');
-  expect(JSON.stringify(serviceRequestQuery.select.mock.calls)).not.toContain('execution_error_summary');
+  it.each([
+    { label: 'permissive bundle', rules: [], titles: ['Other request', 'Viewer request'] },
+    { label: 'own-only bundle', rules: [ownRule], titles: ['Viewer request'] },
+  ])('counts and displays the same rows under a $label', async ({ rules, titles }) => {
+    const { trx, visibility } = serviceRequestFixture([own, other], 'client');
+    mockReadScope(rules);
+    const { getDashboardMetrics, getRecentActivity } = await import('./dashboard');
+
+    expect(await getDashboardMetrics()).toMatchObject({ serviceRequests: titles.length });
+    expect(getVisibilityContextMock).toHaveBeenCalledExactlyOnceWith(trx, 'tenant-1', 'contact-1');
+    expect(createReadScopeMock).toHaveBeenCalledExactlyOnceWith(trx, 'tenant-1', currentUser, {
+      contactVisibility: visibility,
+    });
+    expect(createReadScopeMock.mock.calls[0][3].contactVisibility).toBe(visibility);
+
+    getVisibilityContextMock.mockClear();
+    createReadScopeMock.mockClear();
+    const activity = await getRecentActivity();
+    expect(activity).toEqual(titles.map(name => expect.objectContaining({ type: 'service_request', name })));
+    expect(getVisibilityContextMock).toHaveBeenCalledExactlyOnceWith(trx, 'tenant-1', 'contact-1');
+    expect(createReadScopeMock).toHaveBeenCalledExactlyOnceWith(trx, 'tenant-1', currentUser, {
+      contactVisibility: visibility,
+    });
+    expect(createReadScopeMock.mock.calls[0][3].contactVisibility).toBe(visibility);
+  });
+
+  it.each([false, true])('narrows before aggregation and pagination with name/status redaction=%s', async (redact) => {
+    const { selectedColumns } = serviceRequestFixture([
+      own,
+      other,
+      submission(3, 'Newer denied request', 'contact-2', 'other-user'),
+      // This requester is the viewer, but the submission owner takes precedence.
+      { ...submission(4, 'Newest denied request', 'contact-2', 'other-user'), requester_user_id: 'u' },
+    ], 'client');
+    mockReadScope([redact ? { ...ownRule, redactedFields: ['request_name', 'execution_status'] } : ownRule]);
+    const { getDashboardMetrics, getRecentActivity } = await import('./dashboard');
+
+    expect(await getDashboardMetrics()).toMatchObject({ serviceRequests: 1 });
+    const activity = await getRecentActivity();
+    expect(activity).toEqual([{
+      type: 'service_request',
+      name: redact ? '' : 'Viewer request',
+      title: redact ? 'Service request' : 'Service request: Viewer request',
+      status: redact ? undefined : 'failed',
+      timestamp: own.created_at,
+      description: '',
+    }]);
+    expect(JSON.stringify(activity)).not.toContain('internal execution error');
+    expect(selectedColumns.flat()).not.toContain('execution_error_summary');
+  });
+
+  it.each([
+    { scope: 'contact', ids: ['contact-1'], group: [], titles: ['Viewer request'] },
+    { scope: 'contact', ids: ['contact-1', 'report'], group: [], titles: ['Report request', 'Viewer request'] },
+    { scope: 'group', ids: ['contact-1', 'report'], group: ['contact-2', 'outside'], titles: ['Report request', 'Other request', 'Viewer request'] },
+    { scope: 'client', ids: [], group: [], titles: ['Other request', 'Viewer request'] },
+  ] satisfies Array<{
+    scope: 'contact' | 'group' | 'client'; ids: string[]; group: string[]; titles: string[];
+  }>)('preserves $scope visibility with reports $ids and group $group', async ({ scope, ids, group, titles }) => {
+    serviceRequestFixture([
+      own,
+      other,
+      ...(ids.includes('report') ? [submission(3, 'Report request', 'report', 'report-user')] : []),
+      { ...submission(4, 'Cross-client request', 'outside', 'outside-user'), client_id: 'other-client' },
+    ], scope, [...ids], [...group]);
+    const { getDashboardMetrics, getRecentActivity } = await import('./dashboard');
+
+    expect(await getDashboardMetrics()).toMatchObject({ serviceRequests: titles.length });
+    expect(await getRecentActivity()).toEqual(titles.map(name => expect.objectContaining({ name })));
+  });
+
+  it('fails closed if authorization resolution rejects', async () => {
+    const { executed } = serviceRequestFixture([own, other], 'client');
+    createReadScopeMock.mockRejectedValue(new Error('Policy resolution failed'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { getDashboardMetrics, getRecentActivity } = await import('./dashboard');
+      await expect(getDashboardMetrics()).rejects.toThrow('Policy resolution failed');
+      await expect(getRecentActivity()).rejects.toThrow('Policy resolution failed');
+      expect(executed).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
 });
 
 it.each([false, true])('dashboard count and activity exclude sibling/NULL tickets unless admin=%s', async (admin) => {
@@ -326,6 +396,7 @@ it.each([false, true])('dashboard count and activity exclude sibling/NULL ticket
   const { applyTicketVisibilityFilter } = await import('../../../../tickets/src/lib/clientPortalVisibility');
   applyTicketVisibilityFilterMock.mockImplementation(applyTicketVisibilityFilter as any);
   getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: admin ? 'client' : 'contact', isClientAdmin: admin, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: 'g', visibleBoardIds: ['board-1'] });
+  mockReadScope();
   withTransactionMock.mockImplementation(async (_db, callback) => callback(Object.assign((table: string) => {
     if (table === 'contacts') return chain([{ client_id: 'client-1', contact_name_id: 'contact-1' }]);
     if (table === 'tickets') return chain([
@@ -348,11 +419,149 @@ it.each([false, true])('dashboard count and activity exclude sibling/NULL ticket
   }
 });
 
+function mockReadScope(rules: BundleNarrowingRule[] = []) {
+  createReadScopeMock.mockImplementation(
+    async (_trx, tenant, user, options): Promise<ServiceRequestReadScope> => ({
+      tenant,
+      subject: rules.length ? { tenant, userId: user.user_id, userType: 'client', clientId: 'client-1' } : null,
+      rules,
+      contactVisibility: options.contactVisibility,
+      requestCache: new RequestLocalAuthorizationCache(),
+    })
+  );
+}
+
+function submission(id: number, name: string, contactId: string, owner: string) {
+  return {
+    tenant: 'tenant-1',
+    submission_id: `submission-${id}`,
+    client_id: 'client-1',
+    contact_id: contactId,
+    submitted_by_user_id: id === 1 ? null : owner,
+    requester_user_id: owner,
+    request_name: name,
+    execution_status: id === 1 ? 'failed' : 'succeeded',
+    execution_error_summary: 'internal execution error',
+    created_at: `2026-10-0${id}T00:00:00Z`,
+  };
+}
+
+function serviceRequestFixture(
+  rows: ReturnType<typeof submission>[],
+  scope: 'contact' | 'group' | 'client',
+  visibleContactIds = ['contact-1'],
+  groupContactIds: string[] = [],
+) {
+  const visibility = {
+    contactId: 'contact-1',
+    clientId: 'client-1',
+    isClientAdmin: scope === 'client' && visibleContactIds.length === 0,
+    visibilityGroupId: scope === 'group' ? 'group-1' : null,
+    serviceRequestScope: scope === 'group' ? 'group' : 'contact',
+    effectiveServiceRequestScope: scope,
+    visibleContactIds,
+    groupContactIds,
+  };
+  const selectedColumns: string[][] = [];
+  const executed = vi.fn();
+  const trx = Object.assign((table: string) => {
+    if (table === 'contacts') return chain([{ client_id: 'client-1', contact_name_id: 'contact-1' }]);
+    if (table === 'service_request_submissions') return requestQuery().where('tenant', 'tenant-1');
+    return chain([]);
+  }, { raw: vi.fn() });
+  getVisibilityContextMock.mockResolvedValue(visibility);
+  withTransactionMock.mockImplementation(async (_db, callback) => callback(trx));
+  return { trx, visibility, selectedColumns, executed };
+
+  // Execute the subset of Knex operations used by the shared helper. Keep
+  // conditions, selected columns and pagination on the builder until execution.
+  type Row = Record<string, unknown>;
+  type Predicate = (row: Row) => boolean;
+  type Condition = string | Record<string, unknown> | ((this: unknown) => void);
+  function requestQuery(initial?: Predicate) {
+    let predicate = initial;
+    let columns: string[] = [];
+    let order: string | undefined;
+    let limit: number | undefined;
+    let count = false;
+    const valueFrom = (row: Row, column: string) => {
+      const [table, field] = column.split('.');
+      if (!field) return row[table];
+      if (table !== 'service_request_submissions') throw new Error(`Unexpected alias: ${table}`);
+      return row[field];
+    };
+    const testCondition = (condition: Condition, value: unknown): Predicate => {
+      if (typeof condition === 'function') {
+        const nested = requestQuery();
+        condition.call(nested);
+        return nested.matches;
+      }
+      const bindings = typeof condition === 'string' ? { [condition]: value } : condition;
+      return row => Object.entries(bindings).every(([column, expected]) => valueFrom(row, column) === expected);
+    };
+    const and = (next: Predicate) => {
+      const previous = predicate;
+      predicate = row => (!previous || previous(row)) && next(row);
+      return query;
+    };
+    const query = {
+      matches: (row: Row): boolean => predicate?.(row) ?? true,
+      where: (condition: Condition, value?: unknown) => and(testCondition(condition, value)),
+      andWhere: (condition: Condition, value?: unknown) => and(testCondition(condition, value)),
+      orWhere: (condition: Condition) => {
+        const previous = predicate;
+        const next = testCondition(condition, undefined);
+        predicate = row => Boolean(previous?.(row)) || next(row);
+        return query;
+      },
+      whereIn: (column: string, values: unknown[]) => and(row => values.includes(valueFrom(row, column))),
+      whereNull: (column: string) => and(row => valueFrom(row, column) == null),
+      whereRaw: (sql: string) => {
+        if (sql !== '1 = 0') throw new Error(`Unexpected raw predicate: ${sql}`);
+        return and(() => false);
+      },
+      clone: () => requestQuery(predicate),
+      clearSelect: () => { columns = []; return query; },
+      clearOrder: () => { order = undefined; return query; },
+      clear: () => { limit = undefined; return query; },
+      distinctOn: () => query, // Fixture submission IDs are unique.
+      select: (selection: string | string[]) => {
+        columns = [selection].flat();
+        selectedColumns.push(columns);
+        return query;
+      },
+      orderBy: (column: string, direction: string) => {
+        expect(direction).toBe('desc');
+        order = column;
+        return query;
+      },
+      limit: (size: number) => { limit = size; return query; },
+      count: () => { count = true; return query; },
+      then: (resolve: (result: Row[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve().then(() => {
+        executed();
+        const matched = rows.filter(query.matches);
+        if (count) return [{ count: matched.length }];
+        const orderBy = order;
+        if (orderBy) matched.sort((a, b) => String(valueFrom(b, orderBy)).localeCompare(String(valueFrom(a, orderBy))));
+        return matched.slice(0, limit ?? matched.length).map(row => {
+          if (columns.includes('service_request_submissions.*')) return row;
+          return Object.fromEntries(columns.map(selection => {
+            const [column, alias] = selection.split(' as ');
+            return [alias ?? column, valueFrom(row, column)];
+          }));
+        });
+      }).then(resolve, reject),
+    };
+    return query;
+  }
+}
+
 function chain(initial: any[]) {
   let rows = initial;
   let first = false;
   let count = false;
   const query: any = {};
+  query.clone = () => chain(rows);
   for (const key of ['select', 'leftJoin', 'join', 'whereNull', 'whereNotNull', 'orWhere', 'orderBy', 'limit', 'groupBy', 'andWhere']) query[key] = vi.fn(() => query);
   query.where = vi.fn((column: any, value: any) => {
     const conditions = typeof column === 'string' ? { [column]: value } : column;
