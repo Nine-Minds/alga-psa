@@ -4,7 +4,7 @@
  * Shared and CE-safe. NOT a 'use server' module (every export of one would be a
  * public server action) and it never imports EE code: the direct provider is
  * probed through ./enterprisePaymentsBridge. It never throws; every lookup that
- * fails degrades to "no delegation / no provider".
+ * fails leaves collection unassigned.
  *
  * PRECEDENCE (first match wins)
  *  1. Ineligible invoice (draft, paid, cancelled, credit note, nothing due,
@@ -23,12 +23,11 @@
  *  5. Anything else (CE, no provider, provider unconnected) -> `none`.
  *
  * With no delegation rows this equals the logic the call sites had before.
- * Nothing in this slice creates delegation rows.
  */
 
 import logger from '@alga-psa/core/logger';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
-import { getConnection, tenantDb, algapayTables, type AlgapayDelegationCoordinationStateJson } from '@alga-psa/db';
+import { getConnection, tenantDb, algapayTables, type AlgapayDelegationCoordinationStateJson, type DirectAutopayEnrollmentBinding } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
@@ -49,6 +48,7 @@ export interface InvoiceCollectionOwnerResolution {
     | 'not-eligible'
     | 'pinned-direct'
     | 'delegated'
+    | 'credit-held'
     | 'offline-method'
     | 'direct-provider'
     | 'direct-assumed'
@@ -56,18 +56,25 @@ export interface InvoiceCollectionOwnerResolution {
     | 'provider-error';
   /** The EE payment service, present only when the provider was probed and the owner is `direct`. */
   paymentService?: any;
-  /** Set (owner `none`) when the EE payment service failed to initialise or probe. */
+  /** Set (owner `none`) when a lookup or provider probe fails. */
   providerError?: unknown;
+  creditRelease?: DirectCreditRelease;
+}
+
+interface DirectCreditRelease {
+  owner: 'direct';
+  enrollment?: DirectAutopayEnrollmentBinding;
+  legacyMandate?: true;
 }
 
 export interface CollectionOwnerDeps {
   /** Distinguishes unresolved credit, committed release, and legacy precedence. */
   getDelegationCollectionState(
     tenantId: string, invoiceId: string, knex?: unknown,
-  ): Promise<'held' | 'direct' | 'algapay' | 'legacy' | undefined>;
+  ): Promise<'held' | 'algapay' | 'legacy' | DirectCreditRelease | undefined>;
   /** Is a direct attempt/session already outstanding for this invoice? */
   hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
-  /** Does an enabled direct auto-pay mandate (billing_profile_autopay) exist for the invoice's profile? Fails soft. */
+  /** Does an enabled direct auto-pay mandate (billing_profile_autopay) exist for the invoice's profile? */
   hasDirectMandate(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** Does an active AlgaPay profile autopay authorization exist for the invoice's profile? */
   hasAlgaPayAutopayAuthorization?(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
@@ -94,13 +101,6 @@ export interface ResolveInvoiceCollectionOwnerInput {
   skipProviderProbe?: boolean;
   /** Optional connection (e.g. the finalize knex). Falls back to the shared connection. */
   knex?: unknown;
-  /**
-   * When true (used by S10 automatic debit confirmation gating), any unexpected DB error
-   * during direct-mandate or outstanding-direct lookups fails closed (`owner: 'none'`)
-   * rather than degrading to `'algapay'`. Missing EE tables on CE still resolve cleanly
-   * to "no direct mandate / no outstanding direct" without aborting an active transaction.
-   */
-  failClosedOnDirectLookupError?: boolean;
   deps?: Partial<CollectionOwnerDeps>;
 }
 
@@ -144,6 +144,41 @@ async function eeTableExists(conn: any, tableName: string): Promise<boolean> {
   return Boolean(row?.exists);
 }
 
+async function findDirectMandate(
+  tenantId: string, invoiceId: string, knex?: unknown, captureEnrollment = false,
+): Promise<{
+  billing_profile_id: string;
+  payment_method_id?: string | null;
+  authorized_at_epoch?: string | null;
+} | undefined> {
+  const conn = await connectionFor(knex);
+  if (!(await eeTableExists(conn, 'billing_profile_autopay'))) return undefined;
+  try {
+    const db = tenantDb(conn, tenantId);
+    const invoice = await db.table('invoices').where({ invoice_id: invoiceId }).first('billing_profile_id', 'client_id');
+    let profileId = invoice?.billing_profile_id ?? null;
+    if (!profileId && invoice?.client_id) {
+      const profile = await db.table('client_billing_profiles')
+        .where({ client_id: invoice.client_id, is_default: true }).first('billing_profile_id');
+      profileId = profile?.billing_profile_id ?? null;
+    }
+    if (!profileId) return undefined;
+
+    const mandate = db.table('billing_profile_autopay')
+      .where({ billing_profile_id: profileId, is_enabled: true });
+    if (captureEnrollment) {
+      return await mandate.forUpdate().first(
+        'billing_profile_id', 'payment_method_id',
+        conn.raw('extract(epoch from authorized_at)::text as authorized_at_epoch'),
+      );
+    }
+    return await mandate.first('billing_profile_id');
+  } catch (error) {
+    if (isMissingRelationError(error)) return undefined;
+    throw error;
+  }
+}
+
 const defaultDeps: CollectionOwnerDeps = {
   async getDelegationCollectionState(tenantId, invoiceId, knex) {
     const db = tenantDb(await connectionFor(knex), tenantId);
@@ -166,7 +201,13 @@ const defaultDeps: CollectionOwnerDeps = {
 
     if (!row) return undefined;
     if (row.initial_credit_hold) return 'held';
-    if (row.coordination_state?.initial_credit_released_to_direct) return 'direct';
+    if (row.coordination_state?.initial_credit_released_to_direct) {
+      return {
+        owner: 'direct',
+        enrollment: row.coordination_state.initial_credit_direct_enrollment,
+        legacyMandate: row.coordination_state.initial_credit_released_to_direct_autopay,
+      };
+    }
     if (row.coordination_state?.initial_credit_resolved && row.state !== 'withdrawn') return 'algapay';
     return 'legacy';
   },
@@ -194,33 +235,7 @@ const defaultDeps: CollectionOwnerDeps = {
     return false;
   },
   async hasDirectMandate(tenantId, invoiceId, knex) {
-    // Mirrors EE AutopayService.prepareInvoiceAutopay's profile lookup. Enrollment alone
-    // pins direct; chargeability is the EE scheduler's call. The table is EE-only, so a
-    // missing table on CE cleanly resolves to "no mandate" without aborting a transaction.
-    const conn = await connectionFor(knex);
-    if (!(await eeTableExists(conn, 'billing_profile_autopay'))) {
-      return false;
-    }
-    try {
-      const db = tenantDb(conn, tenantId);
-      const invoice = await db.table('invoices').where({ invoice_id: invoiceId }).first('billing_profile_id', 'client_id');
-      let profileId = invoice?.billing_profile_id ?? null;
-      if (!profileId && invoice?.client_id) {
-        const def = await db.table('client_billing_profiles')
-          .where({ client_id: invoice.client_id, is_default: true }).first('billing_profile_id');
-        profileId = def?.billing_profile_id ?? null;
-      }
-      if (!profileId) return false;
-      const mandate = await db.table('billing_profile_autopay')
-        .where({ billing_profile_id: profileId, is_enabled: true }).first('billing_profile_id');
-      return !!mandate;
-    } catch (error) {
-      if (isMissingRelationError(error)) {
-        logger.debug('[billing/invoiceCollectionOwner] mandate table unavailable (CE); treating as none', { tenantId, invoiceId, error });
-        return false;
-      }
-      throw error;
-    }
+    return !!(await findDirectMandate(tenantId, invoiceId, knex));
   },
   async hasAlgaPayAutopayAuthorization(tenantId, invoiceId, knex) {
     const conn = await connectionFor(knex);
@@ -256,14 +271,23 @@ const defaultDeps: CollectionOwnerDeps = {
   isEnterpriseBuild,
 };
 
-/** Use the same direct precedence as collection resolution, propagating lookup errors. */
+/** Capture the winning mandate under lock while preserving outstanding direct precedence. */
 export async function getDirectCollectionPin(
   tenantId: string,
   invoiceId: string,
   knex: unknown,
-): Promise<'outstanding' | 'mandate' | undefined> {
-  if (await defaultDeps.hasOutstandingDirect(tenantId, invoiceId, knex)) return 'outstanding';
-  if (await defaultDeps.hasDirectMandate(tenantId, invoiceId, knex)) return 'mandate';
+): Promise<{ enrollment?: DirectAutopayEnrollmentBinding } | undefined> {
+  if (await defaultDeps.hasOutstandingDirect(tenantId, invoiceId, knex)) return {};
+  const mandate = await findDirectMandate(tenantId, invoiceId, knex, true);
+  if (!mandate) return undefined;
+  if (!mandate.authorized_at_epoch || !mandate.payment_method_id) return {};
+  return {
+    enrollment: {
+      billing_profile_id: mandate.billing_profile_id,
+      payment_method_id: mandate.payment_method_id,
+      authorized_at_epoch: mandate.authorized_at_epoch,
+    },
+  };
 }
 
 async function probeDirectProvider(
@@ -289,72 +313,30 @@ export async function resolveInvoiceCollectionOwner(
   const purpose = input.purpose ?? 'checkout';
   const deps: CollectionOwnerDeps = { ...defaultDeps, ...input.deps };
   const autopay = purpose === 'autopay';
-  const failClosed = input.failClosedOnDirectLookupError === true;
 
   try {
     if (!autopay && invoice && !isEligible(invoice)) return { owner: 'none', reason: 'not-eligible' };
 
-    let delegation: Awaited<ReturnType<CollectionOwnerDeps['getDelegationCollectionState']>>;
-    try {
-      delegation = await deps.getDelegationCollectionState(tenantId, invoiceId, knex);
-    } catch (error) {
-      if (failClosed) {
-        logger.warn('[billing/invoiceCollectionOwner] delegation lookup failed under fail-closed mode', { tenantId, invoiceId, error });
-        return { owner: 'none', reason: 'provider-error', providerError: error };
-      }
-      // Unreadable delegation state must not change today's behavior.
-      logger.warn('[billing/invoiceCollectionOwner] delegation lookup unavailable; treating as none', { tenantId, invoiceId, error });
-    }
-    if (delegation === 'held') return { owner: 'algapay', reason: 'delegated' };
-    if (delegation === 'direct') {
-      if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct' };
+    // Even after flag rollback, a committed hold can exist. Only a successful
+    // lookup can establish that the invoice has no delegation.
+    const delegation = await deps.getDelegationCollectionState(tenantId, invoiceId, knex);
+    if (delegation === 'held') return { owner: 'algapay', reason: 'credit-held' };
+    if (typeof delegation === 'object') {
+      if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct', creditRelease: delegation };
       return probeDirectProvider(deps, tenantId, 'pinned-direct');
     }
     if (delegation === 'legacy' || delegation === 'algapay') {
-      let pinnedDirect = false;
-      try {
-        pinnedDirect = await deps.hasOutstandingDirect(tenantId, invoiceId, knex);
-      } catch (error) {
-        logger.warn('[billing/invoiceCollectionOwner] direct-attempt lookup failed', { tenantId, invoiceId, error });
-        if (failClosed) {
-          return { owner: 'none', reason: 'provider-error', providerError: error };
-        }
-      }
-      if (!pinnedDirect && delegation === 'legacy') {
-        try {
-          pinnedDirect = await deps.hasDirectMandate(tenantId, invoiceId, knex);
-        } catch (error) {
-          logger.warn('[billing/invoiceCollectionOwner] direct-mandate lookup failed', { tenantId, invoiceId, error });
-          if (failClosed) {
-            return { owner: 'none', reason: 'provider-error', providerError: error };
-          }
-        }
-      }
+      const pinnedDirect = (await deps.hasOutstandingDirect(tenantId, invoiceId, knex))
+        || (delegation === 'legacy' && await deps.hasDirectMandate(tenantId, invoiceId, knex));
       if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
-      // Pinned to direct: callers that build links need the provider service,
-      // so probe it exactly as an undelegated direct invoice would be.
       if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct' };
       return probeDirectProvider(deps, tenantId, 'pinned-direct');
     }
 
     if (autopay) {
-      let hasAlgaPayAuthz = false;
-      if (deps.hasAlgaPayAutopayAuthorization) {
-        try {
-          hasAlgaPayAuthz = await deps.hasAlgaPayAutopayAuthorization(tenantId, invoiceId, knex);
-        } catch (error) {
-          logger.warn('[billing/invoiceCollectionOwner] algapay-authorization lookup failed', { tenantId, invoiceId, error });
-        }
-      }
-      if (hasAlgaPayAuthz) {
-        let pinnedDirect = false;
-        try {
-          pinnedDirect =
-            (await deps.hasOutstandingDirect(tenantId, invoiceId, knex)) ||
-            (await deps.hasDirectMandate(tenantId, invoiceId, knex));
-        } catch (error) {
-          logger.warn('[billing/invoiceCollectionOwner] direct-mandate lookup failed alongside algapay authz', { tenantId, invoiceId, error });
-        }
+      if (await deps.hasAlgaPayAutopayAuthorization?.(tenantId, invoiceId, knex)) {
+        const pinnedDirect = (await deps.hasOutstandingDirect(tenantId, invoiceId, knex))
+          || (await deps.hasDirectMandate(tenantId, invoiceId, knex));
         if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
         return { owner: 'direct', reason: 'pinned-direct' };
       }
@@ -367,16 +349,11 @@ export async function resolveInvoiceCollectionOwner(
 
     return probeDirectProvider(deps, tenantId, 'direct-provider');
   } catch (error) {
-    logger.error('[billing/invoiceCollectionOwner] unexpected failure; resolving none', { tenantId, invoiceId, error });
+    logger.error('[billing/invoiceCollectionOwner] Unable to establish invoice collection ownership', { tenantId, invoiceId, error });
     return { owner: 'none', reason: 'provider-error', providerError: error };
   }
 }
 
-/**
- * The direct auto-pay scheduler may run only when no other collector owns the
- * invoice. `none` is allowed: for `purpose: 'autopay'` it means "CE / no
- * delegation", and the EE service itself decides whether anything is scheduled.
- */
 export function ownerPermitsDirectAutopay(owner: InvoiceCollectionOwner): boolean {
-  return owner === 'direct' || owner === 'none';
+  return owner === 'direct';
 }

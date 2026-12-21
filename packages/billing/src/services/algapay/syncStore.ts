@@ -627,7 +627,6 @@ function syncReadsFor(
         invoiceId,
         purpose: 'autopay',
         knex: conn,
-        failClosedOnDirectLookupError: true,
       });
     },
     async findDeliveryRecordByCommunication(tenant, connectionId, delegationId, communicationKey) {

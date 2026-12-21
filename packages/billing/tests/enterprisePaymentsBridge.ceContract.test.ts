@@ -12,7 +12,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('@alga-psa/db', () => ({ getConnection: vi.fn(), tenantDb: vi.fn(), algapayTables: vi.fn() }));
+vi.mock('@alga-psa/db', () => ({
+  getConnection: vi.fn(async () => ({ raw: async () => ({ rows: [{ exists: false }] }) })),
+  tenantDb: vi.fn(() => ({
+    table: () => {
+      const query = {
+        where: () => query, whereRaw: () => query, select: () => query,
+        limit: () => query, as: () => query, first: async () => undefined,
+      };
+      return query;
+    },
+  })),
+  algapayTables: vi.fn(),
+}));
 
 const invoice = {
   invoice_id: 'inv-1', status: 'sent', finalized_at: '2026-09-01T00:00:00Z',

@@ -342,6 +342,8 @@ Controls access to the AlgaPay payment connection and collection integration acr
 **Behavior:**
 - With the flag enabled, eligible invoices wait for automatic credit resolution before AlgaPay publishes a payment request or schedules automatic collection. The first request uses the balance after credits and net recorded payments. If automatic application is disabled, AlgaPay publishes the existing balance. A zero balance creates no request. Invoice emails that display an amount wait for credit resolution, then use the balance after credits and net payments. The scheduled AlgaPay sync job retries unsuccessful resolution.
 - With the flag disabled, new finalizations use the usual billing credit policy and create no AlgaPay publication intent. The sync job continues recovering intents accepted while the flag was enabled.
+- If collection ownership cannot be read, Checkout and automatic charges wait for a successful lookup. This also protects existing holds after the flag is turned off.
+- When a direct autopay enrollment wins during credit recovery, automatic scheduling can resume outside the usual reconciliation window while that authorization remains valid. Revocation or reauthorization ends the exception, including when the customer reuses the same card.
 - Recovery applies credit and cancels the unsent AlgaPay intent if direct collection takes precedence. If recovery releases the net amount to AlgaPay, later mandate enrollment alone leaves the request with AlgaPay. An outstanding direct attempt or payment session blocks AlgaPay confirmation.
 - Queued email batches that encounter a hold resume from completed deliveries in the same job, including after flag rollback. Ordinary batches retain their existing retry behavior.
 

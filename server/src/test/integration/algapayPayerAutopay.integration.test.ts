@@ -919,6 +919,8 @@ describeDb(
           t.uuid('tenant').notNullable();
           t.uuid('billing_profile_id').notNullable();
           t.boolean('is_enabled').notNullable().defaultTo(true);
+          t.uuid('payment_method_id');
+          t.timestamp('authorized_at', { useTz: true });
         });
       }
 

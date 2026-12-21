@@ -1,7 +1,6 @@
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
-import { getConnection } from '@alga-psa/db';
+import { getConnection, tenantDb, type DirectAutopayEnrollmentBinding } from '@alga-psa/db';
 import { computeBalanceDue } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { PaymentService } from './PaymentService';
 import { createStripePaymentProvider } from './StripePaymentProvider';
@@ -58,12 +57,17 @@ export class AutopayService {
     const profile = await this.table('client_billing_profiles').where({ billing_profile_id: billingProfileId }).first();
     if (!profile) throw new Error('Billing profile not found');
     await reconcileStripeWebhookEvents(this.tenantId);
-    await this.table('billing_profile_autopay').insert({ tenant: this.tenantId, billing_profile_id: billingProfileId, client_id: profile.client_id,
+    const enrollment = { tenant: this.tenantId, billing_profile_id: billingProfileId, client_id: profile.client_id,
       is_enabled: true, payment_method_id: paymentMethodId, authorized_at: this.knex.fn.now(), authorized_by_user_id: authorization.userId,
       authorization_source: authorization.source, authorization_ip: authorization.ip ?? null, authorization_user_agent: authorization.userAgent ?? null,
       consent_text_version: consentTextVersion, disabled_at: null, disabled_by_user_id: null, disabled_reason: null,
-      created_at: this.knex.fn.now(), updated_at: this.knex.fn.now() })
-      .onConflict(['tenant', 'billing_profile_id']).merge();
+      created_at: this.knex.fn.now(), updated_at: this.knex.fn.now() };
+    await this.table('billing_profile_autopay').insert(enrollment)
+      .onConflict(['tenant', 'billing_profile_id']).merge({
+        ...enrollment,
+        // A reauthorization must get a new identity even if the clock repeats a timestamp.
+        authorized_at: this.knex.raw("greatest(excluded.authorized_at, billing_profile_autopay.authorized_at + interval '1 microsecond')"),
+      });
     await signalProfileAutopayChanged(this.knex, this.tenantId, billingProfileId);
   }
 
@@ -140,12 +144,24 @@ export class AutopayService {
   }
 
   async prepareInvoiceAutopay(invoiceId: string): Promise<{ status: 'skip'; reason: string } | { attemptId: string; scheduledFor: string; processingStartedAt?: string }> {
-    const { owner } = await resolveInvoiceCollectionOwner({ tenantId: this.tenantId, invoiceId, purpose: 'autopay', knex: this.knex });
+    const { owner, reason, providerError, creditRelease } = await resolveInvoiceCollectionOwner({
+      tenantId: this.tenantId, invoiceId, purpose: 'autopay', knex: this.knex,
+    });
+    if (reason === 'provider-error') throw new Error('Unable to establish invoice collection ownership', { cause: providerError });
     if (!ownerPermitsDirectAutopay(owner)) {
       logger.info('[AutopayService] Skipping prepareInvoiceAutopay for non-direct owner', { tenantId: this.tenantId, invoiceId, owner });
       return { status: 'skip', reason: 'not_direct_owner' };
     }
-    const invoice = await this.table('invoices').where({ invoice_id: invoiceId }).first();
+    if (creditRelease) {
+      return this.knex.transaction((trx) => new AutopayService(this.tenantId, trx).prepareDirectAttempt(invoiceId, true));
+    }
+    return this.prepareDirectAttempt(invoiceId, false);
+  }
+
+  private async prepareDirectAttempt(invoiceId: string, creditReleased: boolean): ReturnType<AutopayService['prepareInvoiceAutopay']> {
+    const invoiceQuery = this.table('invoices').where({ invoice_id: invoiceId });
+    if (creditReleased) invoiceQuery.forUpdate();
+    const invoice = await invoiceQuery.first();
     const open = await this.table('invoice_autopay_attempts').where({ invoice_id: invoiceId }).whereIn('status', ['scheduled', 'processing']).first();
     if (open) {
       if (!invoice) throw new Error(`Invoice ${invoiceId} not found`);
@@ -156,15 +172,23 @@ export class AutopayService {
     if (await hasAlgaPayPendingPayment(this.knex, this.tenantId, invoiceId)) {
       return { status: 'skip', reason: 'algapay_payment_pending' };
     }
-    const profileId = invoice.billing_profile_id ?? (await this.table('client_billing_profiles').where({ client_id: invoice.client_id, is_default: true }).first())?.billing_profile_id;
+    const profileId = await this.effectiveProfileId(invoice);
     if (!profileId) return { status: 'skip', reason: 'no_billing_profile' };
+    const enrollmentQuery = this.enabledEnrollment(profileId);
+    if (creditReleased) enrollmentQuery.forUpdate();
     const [config, enrollment, payments] = await Promise.all([
       this.table('payment_provider_configs').where({ provider_type: 'stripe', is_enabled: true }).first(),
-      this.table('billing_profile_autopay').where({ billing_profile_id: profileId, is_enabled: true }).first(),
+      enrollmentQuery.first(),
       this.table('invoice_payments').where({ invoice_id: invoiceId }).sum('amount as total').first(),
     ]);
     const settings = (config?.settings ?? {}) as Record<string, any>;
     if (settings.autopayEnabled !== true || !enrollment) return { status: 'skip', reason: 'not_enrolled' };
+    // Recheck with the enrollment row locked until insertion. Discovery may
+    // have happened under a different authorization.
+    if (creditReleased && !(await this.invoicesWithEligibleReconcileEnrollment({ profileId })
+      .where('invoices.invoice_id', invoiceId).first('invoices.invoice_id'))) {
+      return { status: 'skip', reason: 'enrollment_not_eligible' };
+    }
     const method = await this.table('payment_methods').where({ payment_method_id: enrollment.payment_method_id, billing_profile_id: profileId,
       provider_type: 'stripe', status: 'active', is_deleted: false }).first();
     if (!method?.external_payment_method_id || !method.external_customer_id) return { status: 'skip', reason: 'no_chargeable_method' };
@@ -189,13 +213,19 @@ export class AutopayService {
     if (!attempt) throw new Error(`Auto-pay attempt ${attemptId} does not exist`);
     if (attempt.status === 'failed' || attempt.status === 'requires_action') return this.reconcileAttempt(attemptId);
     if (!['scheduled', 'processing'].includes(attempt.status)) return attempt.status === 'succeeded' ? { status: 'succeeded' } : { status: 'cancelled', reason: 'invoice_settled' };
+    const { owner, reason, providerError, creditRelease } = await resolveInvoiceCollectionOwner({
+      tenantId: this.tenantId, invoiceId: attempt.invoice_id, purpose: 'autopay', knex: this.knex,
+    });
+    if (reason === 'provider-error') throw new Error('Unable to establish invoice collection ownership', { cause: providerError });
+    if (reason === 'credit-held') throw new Error('Invoice credit resolution is still pending');
+    let wasProcessing = attempt.status === 'processing';
     if (attempt.status === 'scheduled') {
       const claimed = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'scheduled' })
         .update({ status: 'processing', updated_at: this.knex.fn.now() });
       attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
       if (claimed !== 1 && attempt?.status !== 'processing') return this.outcomeForExistingAttempt(attemptId, attempt);
+      wasProcessing = claimed !== 1;
     }
-    const { owner } = await resolveInvoiceCollectionOwner({ tenantId: this.tenantId, invoiceId: attempt.invoice_id, purpose: 'autopay', knex: this.knex });
     if (!ownerPermitsDirectAutopay(owner)) {
       logger.info('[AutopayService] Cancelling direct auto-pay attempt for non-direct owner', { tenantId: this.tenantId, invoiceId: attempt.invoice_id, attemptId, owner });
       await this.cancelAttempt(attemptId);
@@ -211,7 +241,21 @@ export class AutopayService {
     const config = await this.table('payment_provider_configs').where({ provider_type: 'stripe', is_enabled: true }).first();
     if (!config) throw new Error('Auto-pay is not configured for this tenant');
     const settings = (config?.settings ?? {}) as Record<string, any>;
-    const enrollment = settings.autopayEnabled === true ? await this.table('billing_profile_autopay').where({ billing_profile_id: attempt.billing_profile_id, is_enabled: true }).first() : null;
+    const binding = creditRelease?.enrollment;
+    const enrollment = settings.autopayEnabled === true
+      ? await this.enabledEnrollment(attempt.billing_profile_id, binding).first()
+      : null;
+    if ((binding && (!enrollment || await this.effectiveProfileId(invoice) !== binding.billing_profile_id))
+        || (creditRelease?.legacyMandate && !(await this.invoicesWithEligibleReconcileEnrollment({
+          profileId: attempt.billing_profile_id, asOf: attempt.created_at,
+        })
+          .where('invoices.invoice_id', attempt.invoice_id).first('invoices.invoice_id')))) {
+      // A processing attempt may already have a provider intent. Keep it
+      // available for read-only provider reconciliation without submitting again.
+      if (wasProcessing) return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
+      await this.cancelAttempt(attemptId);
+      return { status: 'cancelled', reason: 'no_chargeable_method' };
+    }
     const method = enrollment ? await this.table('payment_methods').where({ payment_method_id: enrollment.payment_method_id, billing_profile_id: attempt.billing_profile_id, is_deleted: false, status: 'active' }).first() : null;
     if (!method?.external_payment_method_id || !method.external_customer_id) { await this.cancelAttempt(attemptId); return { status: 'cancelled', reason: 'no_chargeable_method' }; }
     await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' }).update({ payment_method_id: method.payment_method_id });
@@ -272,7 +316,11 @@ export class AutopayService {
     if (!attempt) throw new Error(`Auto-pay attempt ${attemptId} does not exist`);
     const config = await this.table('payment_provider_configs').where({ provider_type: 'stripe', is_enabled: true }).first();
     if ((config?.settings as any)?.autopayEnabled !== true) return { status: 'disabled' };
-    const enrollment = await this.table('billing_profile_autopay').where({ billing_profile_id: attempt.billing_profile_id, is_enabled: true }).first();
+    const { creditRelease, reason, providerError } = await resolveInvoiceCollectionOwner({
+      tenantId: this.tenantId, invoiceId: attempt.invoice_id, purpose: 'autopay', knex: this.knex,
+    });
+    if (reason === 'provider-error') throw new Error('Unable to establish invoice collection ownership', { cause: providerError });
+    const enrollment = await this.enabledEnrollment(attempt.billing_profile_id, creditRelease?.enrollment).first();
     if (!enrollment) return { status: 'none' };
     const method = await this.table('payment_methods').where({ payment_method_id: enrollment.payment_method_id, billing_profile_id: attempt.billing_profile_id, is_deleted: false, status: 'active' }).first();
     if (!method?.external_payment_method_id || !method.external_customer_id) return { status: 'none' };
@@ -361,22 +409,59 @@ export class AutopayService {
       .update({ status: 'cancelled', processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
   }
 
+  private async effectiveProfileId(invoice: { billing_profile_id?: string | null; client_id: string }): Promise<string | undefined> {
+    return invoice.billing_profile_id ?? (await this.table('client_billing_profiles')
+      .where({ client_id: invoice.client_id, is_default: true }).first('billing_profile_id'))?.billing_profile_id;
+  }
+
+  private enabledEnrollment(profileId: string, binding?: DirectAutopayEnrollmentBinding) {
+    const query = this.table('billing_profile_autopay').where({ billing_profile_id: profileId, is_enabled: true });
+    if (binding) {
+      query.where({ billing_profile_id: binding.billing_profile_id, payment_method_id: binding.payment_method_id })
+        .whereRaw('extract(epoch from authorized_at)::text = ?', [binding.authorized_at_epoch]);
+    }
+    return query;
+  }
+
+  private invoicesWithEligibleReconcileEnrollment({ profileId, asOf }: { profileId?: string; asOf?: Date } = {}) {
+    return this.table('invoices').whereExists((enrollment) => enrollment
+      .select(1).from('billing_profile_autopay as ba')
+      .whereRaw('ba.tenant = invoices.tenant')
+      .whereRaw(`ba.billing_profile_id = COALESCE(invoices.billing_profile_id, (
+        SELECT cbp.billing_profile_id FROM client_billing_profiles cbp
+        WHERE cbp.tenant = invoices.tenant AND cbp.client_id = invoices.client_id AND cbp.is_default = true LIMIT 1
+      ))`)
+      .where('ba.is_enabled', true)
+      .modify((query) => {
+        if (profileId) query.where('ba.billing_profile_id', profileId);
+      })
+      .where((eligible) => eligible
+        .where((ordinary) => ordinary.whereRaw("invoices.finalized_at >= COALESCE(?::timestamptz, now()) - interval '7 days'", [asOf ?? null])
+          .whereRaw('ba.authorized_at <= invoices.finalized_at'))
+        .orWhereExists((release) => release.select(1).from('algapay_invoice_delegations as d')
+          .whereRaw('d.tenant = invoices.tenant')
+          .whereRaw('d.invoice_id = invoices.invoice_id')
+          .whereRaw(`d.coordination_state @> jsonb_build_object(
+            'initial_credit_released_to_direct', true,
+            'initial_credit_direct_enrollment', jsonb_build_object(
+              'billing_profile_id', ba.billing_profile_id,
+              'payment_method_id', ba.payment_method_id,
+              'authorized_at_epoch', extract(epoch from ba.authorized_at)::text
+            )
+          )`)
+          .whereExists((method) => method.select(1).from('payment_methods as pm')
+            .whereRaw('pm.tenant = ba.tenant')
+            .whereRaw('pm.billing_profile_id = ba.billing_profile_id')
+            .whereRaw('pm.payment_method_id = ba.payment_method_id')
+            .where({ 'pm.provider_type': 'stripe', 'pm.status': 'active', 'pm.is_deleted': false })
+            .whereRaw("pm.external_customer_id <> '' AND pm.external_payment_method_id <> ''")))));
+  }
+
   async listAutopayReconcileWork(): Promise<Array<{ invoiceId: string; hasOpenAttempt: boolean }>> {
     const open = await this.table('invoice_autopay_attempts').whereIn('status', ['scheduled', 'processing']).select('invoice_id');
-    const missed = await this.table('invoices').where({ 'invoices.status': 'sent' }).whereNotNull('invoices.finalized_at')
+    const missed = await this.invoicesWithEligibleReconcileEnrollment()
+      .where({ 'invoices.status': 'sent' }).whereNotNull('invoices.finalized_at')
       .whereNotExists(function (this: Knex.QueryBuilder) { this.select(1).from('invoice_autopay_attempts as aa').whereRaw('aa.tenant = invoices.tenant').whereRaw('aa.invoice_id = invoices.invoice_id'); })
-      .whereExists((q) => q.select(this.knex.raw('1')).from('billing_profile_autopay as ba').whereRaw('ba.tenant = invoices.tenant')
-        .whereRaw('ba.billing_profile_id = COALESCE(invoices.billing_profile_id, (SELECT cbp.billing_profile_id FROM client_billing_profiles cbp WHERE cbp.tenant = invoices.tenant AND cbp.client_id = invoices.client_id AND cbp.is_default = true LIMIT 1))')
-        .where('ba.is_enabled', true)
-        .where((eligible) => eligible
-          .where((legacy) => legacy.whereRaw("invoices.finalized_at >= now() - interval '7 days'")
-            .whereRaw('ba.authorized_at <= invoices.finalized_at'))
-          // The AlgaPay worker can release to a mandate that appeared during
-          // the hold, when the finalization hook can no longer start direct autopay.
-          .orWhereExists((release) => release.select(this.knex.raw('1')).from('algapay_invoice_delegations as d')
-            .whereRaw('?? = ??', ['d.tenant', 'invoices.tenant'])
-            .whereRaw('?? = ??', ['d.invoice_id', 'invoices.invoice_id'])
-            .whereRaw("d.coordination_state @> '{\"initial_credit_released_to_direct_autopay\":true}'::jsonb"))))
       .select('invoices.invoice_id');
     const result = new Map<string, boolean>();
     for (const row of missed) result.set(row.invoice_id, false);

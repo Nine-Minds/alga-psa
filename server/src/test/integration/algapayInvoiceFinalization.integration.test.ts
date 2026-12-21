@@ -18,6 +18,28 @@ const authContext = vi.hoisted(() => ({
   userId: '00000000-0000-4000-8000-000000000001',
 }));
 
+const ownershipFault = vi.hoisted(() => ({ enabled: false }));
+
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    tenantDb: (...args: Parameters<typeof actual.tenantDb>) => {
+      const scoped = actual.tenantDb(...args);
+      if (!ownershipFault.enabled) return scoped;
+      const table = scoped.table.bind(scoped);
+      scoped.table = ((name: string) => {
+        const query = table(name);
+        // Fail the real PostgreSQL ownership SELECT, including its hold subquery.
+        return name === 'algapay_invoice_delegations as d'
+          ? query.whereRaw('d.unavailable_credit_hold_lookup IS NULL')
+          : query;
+      }) as typeof scoped.table;
+      return scoped;
+    },
+  };
+});
+
 const directPayment = vi.hoisted(() => ({
   charge: vi.fn(async (_input: { amount: number }) => ({
     status: 'succeeded', paymentIntentId: 'pi_t022_synthetic',
@@ -35,6 +57,7 @@ vi.mock('../../../../ee/server/src/lib/temporal/invoiceAutopay', async (importOr
   ...await importOriginal<typeof import('../../../../ee/server/src/lib/temporal/invoiceAutopay')>(),
   startInvoiceAutopay: async () => undefined,
   signalInvoiceAutopay: async () => true,
+  signalProfileAutopayChanged: async () => undefined,
 }));
 
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
@@ -75,6 +98,8 @@ import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoic
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { withdrawAlgaPayInvoiceDelegationAction } from '@alga-psa/billing/actions/algapayDelegationActions';
 import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
+import { issuePaymentLinkToken } from '@alga-psa/billing/lib/payments/paymentLinkToken';
+import { resolvePayLink } from '@alga-psa/billing/actions/payLinkResolver';
 import { getInvoicePaymentLinkAction } from '@alga-psa/billing/actions/invoicePaymentLinkActions';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
@@ -1309,6 +1334,157 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await providerMigration.down(db);
     });
 
+    async function seedHeldDirectInvoice() {
+      const { AutopayService } = await import('../../../../ee/server/src/lib/payments/AutopayService');
+      const tenant = await createTenant(db, 'T022 direct handoff');
+      const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+        enabledCapabilities: { card: true, autopay: true },
+      });
+      const { invoiceId, clientId, profileId, creditId } = await seedCreditInvoice(tenant, { profile: true });
+      await seedAutopayAuthorization(tenant, connectionId, clientId, profileId!);
+      await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      const invoice = db('invoices').where({ tenant, invoice_id: invoiceId });
+      await invoice.clone().update({ finalized_at: db.raw("now() - interval '8 days'") });
+      await db('payment_provider_configs').insert({
+        tenant, provider_type: 'stripe', is_enabled: true, settings: { autopayEnabled: true },
+      });
+      async function createCard() {
+        const paymentMethodId = randomUUID();
+        await db('payment_methods').insert({
+          tenant, client_id: clientId, billing_profile_id: profileId,
+          payment_method_id: paymentMethodId, type: 'credit_card', last4: '4242',
+          provider_type: 'stripe', status: 'active',
+          external_customer_id: 'cus_t022', external_payment_method_id: `pm_${paymentMethodId}`,
+        });
+        return paymentMethodId;
+      }
+      const autopay = await AutopayService.create(tenant);
+      const enroll = (id: string) => autopay.enroll(profileId!, id, {
+        userId: null, source: 'client_portal', consentTextVersion: '1',
+      });
+      const paymentMethodId = await createCard();
+      await enroll(paymentMethodId);
+      return { tenant, connectionId, remoteConnectionId, invoiceId, invoice, profileId, creditId,
+        autopay, paymentMethodId, createCard, enroll };
+    }
+
+    it.each([true, false])('T022 preserves the held invoice on a lookup failure and resumes its attempt (flag %s)', async (flagEnabled) => {
+      const { tenant, connectionId, remoteConnectionId, invoiceId, invoice, profileId, creditId,
+        autopay, paymentMethodId } = await seedHeldDirectInvoice();
+      const attempts = () => db('invoice_autopay_attempts').where({ tenant, invoice_id: invoiceId });
+      const engine = makeEngine();
+      setEnv('NEXTAUTH_SECRET', 't022-test-token-secret');
+      const { token } = issuePaymentLinkToken({ tenantId: tenant, invoiceId, lifetimeHours: 24 });
+      const getCheckoutUrl = vi.fn(async () => 'https://checkout.stripe.com/t022');
+      const attemptId = randomUUID();
+
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, flagEnabled);
+      ownershipFault.enabled = true;
+      try {
+        expect.soft(await resolvePayLink(token, {
+          now: () => new Date(), loadInvoice: () => invoice.clone().first(),
+          buildPortalUrl: async () => null, getCheckoutUrl,
+        })).toMatchObject({ kind: 'fallback' });
+        expect.soft(getCheckoutUrl).not.toHaveBeenCalled();
+        await expect.soft(autopay.prepareInvoiceAutopay(invoiceId)).rejects.toThrow(/collection ownership/);
+        expect.soft(await attempts()).toHaveLength(0);
+        await attempts().delete(); // Keep the existing-attempt check independent of the preparation regression.
+        await db('invoice_autopay_attempts').insert({
+          tenant, attempt_id: attemptId, invoice_id: invoiceId, billing_profile_id: profileId,
+          payment_method_id: paymentMethodId, attempt_number: 1, scheduled_for: new Date(), status: 'scheduled',
+          amount: 50_000, currency: 'USD', provider_type: 'stripe', idempotency_key: attemptId,
+        });
+        expect.soft(await autopay.listAutopayReconcileWork()).toEqual([]);
+        await expect.soft(autopay.executeAttempt(attemptId)).rejects.toThrow(/collection ownership/);
+        expect.soft(await attempts().first()).toMatchObject({ status: 'scheduled' });
+        expect.soft(directPayment.charge).not.toHaveBeenCalled();
+        expect(await engine.dispatchOutbox(tenant, connectionId)).toMatchObject({ claimed: 0 });
+        await engine.pollEvents(tenant, connectionId);
+        expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+        expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+        await expect(control('algapay/actions/request-confirmation', {
+          connectionId: remoteConnectionId, requestId: 'unpublished_t022',
+        })).rejects.toThrow(/not found/i);
+        expect(await db('algapay_command_outbox').where({ tenant }).where('operation', 'like', 'confirmation.%'))
+          .toHaveLength(0);
+        const held = await db('algapay_command_outbox').where({ tenant }).first();
+        expect(held).toMatchObject({ status: 'held_for_credit', attempt_count: 0 });
+        expect(held.payload).not.toHaveProperty('amount');
+        expect(Number((await db('credit_tracking').where({ tenant, credit_id: creditId }).first()).remaining_amount)).toBe(5_000);
+      } finally {
+        ownershipFault.enabled = false;
+      }
+
+      await engine.runTenantSync(tenant);
+      expect.soft(await autopay.listAutopayReconcileWork()).toEqual([{ invoiceId, hasOpenAttempt: true }]);
+      expect(await autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+      await engine.runTenantSync(tenant);
+      expect(await autopay.listAutopayReconcileWork()).toEqual([]);
+      expect(await autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+      expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 45_000 }));
+      expect((await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).map((row) => Number(row.amount))).toEqual([5_000]);
+      expect((await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).map((row) => Number(row.amount))).toEqual([45_000]);
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+    });
+
+    it.each(['revoked', 'different card', 'same card', 'replaced after discovery', 'legacy marker'])(
+      'T022 never confers exceptional eligibility on a %s enrollment',
+      async (scenario) => {
+        const { tenant, remoteConnectionId, invoiceId, profileId, autopay, paymentMethodId, createCard, enroll } =
+          await seedHeldDirectInvoice();
+        await makeEngine().runTenantSync(tenant);
+        expect(await autopay.listAutopayReconcileWork()).toEqual([{ invoiceId, hasOpenAttempt: false }]);
+
+        if (scenario === 'legacy marker') {
+          await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId }).update({
+            coordination_state: {
+              initial_credit_resolved: true,
+              initial_credit_released_to_direct: true,
+              initial_credit_released_to_direct_autopay: true,
+            },
+          });
+        } else {
+          await autopay.disenroll(profileId!, 'test_revoked', null);
+          if (scenario !== 'revoked') {
+            await enroll(scenario === 'same card' ? paymentMethodId : await createCard());
+          }
+        }
+
+        if (scenario !== 'replaced after discovery') {
+          expect.soft(await autopay.listAutopayReconcileWork()).toEqual([]);
+        }
+        expect.soft(await autopay.prepareInvoiceAutopay(invoiceId)).toMatchObject({ status: 'skip' });
+        expect(await db('invoice_autopay_attempts').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        expect(directPayment.charge).not.toHaveBeenCalled();
+        expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      },
+    );
+
+    it('T022 still schedules an ordinary eligible direct invoice with the flag off', async () => {
+      const { tenant, profileId, autopay } = await seedHeldDirectInvoice();
+      const profile = await db('client_billing_profiles').where({ tenant, billing_profile_id: profileId }).first();
+      const ordinary = await seedDraftInvoice(tenant, { clientId: profile.client_id, billingProfileId: profileId });
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      await finalizeInvoiceWithKnex(ordinary.invoiceId, db, tenant, null, {
+        skipAutoApply: true, finalizedAt: new Date().toISOString(),
+      });
+      expect(await autopay.listAutopayReconcileWork()).toEqual([{ invoiceId: ordinary.invoiceId, hasOpenAttempt: false }]);
+      expect(await autopay.prepareInvoiceAutopay(ordinary.invoiceId)).toHaveProperty('attemptId');
+      expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: ordinary.invoiceId })).toHaveLength(0);
+      expect(directPayment.charge).not.toHaveBeenCalled();
+    });
+
+    it('T022 does not submit a scheduled deferred charge after same-card reauthorization', async () => {
+      const { tenant, invoiceId, profileId, autopay, paymentMethodId, enroll } = await seedHeldDirectInvoice();
+      await makeEngine().runTenantSync(tenant);
+      const attempt = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in attempt)) throw new Error(attempt.reason);
+      await autopay.disenroll(profileId!, 'test_revoked', null);
+      await enroll(paymentMethodId);
+      expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'cancelled', reason: 'no_chargeable_method' });
+      expect(directPayment.charge).not.toHaveBeenCalled();
+    });
+
     it('T022 gives a direct mandate enrolled during the hold exclusive collection of $450', async () => {
       const { AutopayService } = await import('../../../../ee/server/src/lib/payments/AutopayService');
 
@@ -1329,6 +1505,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
       // Leave the committed hold behind as an interrupted finalizer would.
       await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      await db('invoices').where({ tenant, invoice_id: invoiceId })
+        .update({ finalized_at: db.raw("now() - interval '8 days'") });
       const ordinary = await seedDraftInvoice(tenant, { clientId, billingProfileId: profileId });
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
       try {

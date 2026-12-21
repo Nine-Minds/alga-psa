@@ -121,7 +121,7 @@ export async function resolveAlgaPayInvoiceCredit(
         coordination_state: {
           ...coordination,
           initial_credit_released_to_direct: true,
-          ...(directPin === 'mandate' ? { initial_credit_released_to_direct_autopay: true } : {}),
+          ...(directPin.enrollment ? { initial_credit_direct_enrollment: directPin.enrollment } : {}),
         },
       });
       return;

@@ -237,6 +237,14 @@ export interface AlgapayActiveDisputeJson {
   opened_at: string;
 }
 
+/** Bound to the tenant and invoice of the enclosing delegation row. */
+export interface DirectAutopayEnrollmentBinding {
+  billing_profile_id: string;
+  payment_method_id: string;
+  /** Exact PostgreSQL epoch seconds, including microseconds. */
+  authorized_at_epoch: string;
+}
+
 /**
  * Non-secret, payer-PII-free delegation coordination state persisted in
  * `algapay_invoice_delegations.coordination_state` (slice S9, F007; extended S11, F011).
@@ -246,8 +254,9 @@ export interface AlgapayDelegationCoordinationStateJson {
   initial_credit_resolved?: true;
   /** Initial AlgaPay publication was cancelled in favor of direct collection. */
   initial_credit_released_to_direct?: true;
-  /** A direct mandate won the initial release and can be scheduled by the EE reconciler. */
+  /** Legacy marker. Carries no authority for exceptional scheduling. */
   initial_credit_released_to_direct_autopay?: true;
+  initial_credit_direct_enrollment?: DirectAutopayEnrollmentBinding;
   pending_action?: AlgapayDelegationPendingAction | null;
   /** Monotonic local mutation counter blocking renewal until synced/reconciled. */
   pending_local_change_version?: number | null;

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /** No double collection: a delegated invoice never mints a direct Checkout session. */
 const mocks = vi.hoisted(() => ({
   delegation: null as null | Record<string, unknown>,
+  delegationLookupFails: false,
+  invoiceExists: false,
   getOrCreatePaymentLink: vi.fn(async () => ({ url: 'https://checkout.test/s' })),
 }));
 
@@ -22,7 +24,13 @@ vi.mock('@alga-psa/db', () => ({
         limit: () => query,
         as: () => query,
         first: async () => {
-          if (name === 'algapay_invoice_delegations as d') return mocks.delegation;
+          if (name === 'algapay_invoice_delegations as d') {
+            if (mocks.delegationLookupFails) throw new Error('ownership lookup interrupted');
+            return mocks.delegation;
+          }
+          if (name === 'invoices' && mocks.invoiceExists) {
+            return { invoice_id: 'inv-1', status: 'sent', finalized_at: new Date(), total_amount: 50_000 };
+          }
           return undefined;
         },
       };
@@ -48,6 +56,8 @@ describe('paymentActions collection-owner guard', () => {
   beforeEach(() => {
     process.env.EDITION = 'ee';
     mocks.delegation = null;
+    mocks.delegationLookupFails = false;
+    mocks.invoiceExists = false;
     mocks.getOrCreatePaymentLink.mockClear();
   });
 
@@ -55,6 +65,14 @@ describe('paymentActions collection-owner guard', () => {
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
     expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBe('https://checkout.test/s');
     expect(mocks.getOrCreatePaymentLink).toHaveBeenCalledTimes(2);
+  });
+
+  it('unreadable ownership never falls through to direct Checkout', async () => {
+    mocks.invoiceExists = true;
+    mocks.delegationLookupFails = true;
+    expect(await getOrCreateInvoicePaymentLink('inv-1')).toBeNull();
+    expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBeNull();
+    expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
   });
 
   it('delegation row: both paths return null and create nothing', async () => {

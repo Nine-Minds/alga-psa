@@ -39,6 +39,7 @@ function deps(overrides: Partial<CollectionOwnerDeps> = {}): Partial<CollectionO
     getDelegationCollectionState: vi.fn(async () => undefined),
     hasOutstandingDirect: vi.fn(async () => false),
     hasDirectMandate: vi.fn(async () => false),
+    hasAlgaPayAutopayAuthorization: vi.fn(async () => false),
     getPaymentService: vi.fn(async () => ({ hasEnabledProvider: vi.fn(async () => true) })),
     isEnterpriseBuild: () => true,
     ...overrides,
@@ -133,9 +134,12 @@ describe('resolveInvoiceCollectionOwner', () => {
       expect(getPaymentService).not.toHaveBeenCalled();
     });
 
-    it('a failing delegation lookup degrades to today\'s behavior', async () => {
-      const r = await resolve(base, deps({ getDelegationCollectionState: async () => { throw new Error('no table'); } }));
-      expect(r.owner).toBe('direct');
+    it.each(['checkout', 'autopay'])('fails closed on a delegation lookup error for %s', async (purpose) => {
+      const error = new Error('delegation lookup failed');
+      const d = deps({ getDelegationCollectionState: async () => { throw error; } });
+      const r = await resolve(base, d, { purpose });
+      expect(r).toEqual({ owner: 'none', reason: 'provider-error', providerError: error });
+      expect(d.getPaymentService).not.toHaveBeenCalled();
     });
   });
 
@@ -154,8 +158,8 @@ describe('resolveInvoiceCollectionOwner', () => {
     });
   });
 
-  it('ownerPermitsDirectAutopay only refuses offline/algapay', () => {
-    expect(['direct', 'none', 'offline', 'algapay'].map((o) => ownerPermitsDirectAutopay(o as any))).toEqual([true, true, false, false]);
+  it('ownerPermitsDirectAutopay requires affirmative direct ownership', () => {
+    expect(['direct', 'none', 'offline', 'algapay'].map((o) => ownerPermitsDirectAutopay(o as any))).toEqual([true, false, false, false]);
   });
 });
 
@@ -188,22 +192,25 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
     expect(d.hasDirectMandate).not.toHaveBeenCalled();
   });
 
-  it('a throwing injected mandate lookup degrades to algapay', async () => {
+  it('a throwing injected mandate lookup leaves ownership indeterminate', async () => {
     const d = delegated({ hasDirectMandate: vi.fn(async () => { throw new Error('boom'); }) });
-    expect((await resolve(base, d)).owner).toBe('algapay');
+    expect(await resolve(base, d)).toMatchObject({ owner: 'none', reason: 'provider-error' });
   });
 
   describe('default lookup (stubbed tenantDb)', () => {
     function stubDb(rows: Record<string, any>, failOn?: string) {
       dbMocks.tenantDb.mockImplementation(() => ({
-        table: (name: string) => collectionTable(name, () => ({
-          where: () => ({
+        table: (name: string) => collectionTable(name, () => {
+          const query = {
+            where: () => query,
+            whereIn: () => query,
             first: async () => {
               if (failOn === name) throw new Error(`relation "${name}" does not exist`);
               return rows[name];
             },
-          }),
-        })),
+          };
+          return query;
+        }),
       }));
     }
     beforeEach(() => {
@@ -299,7 +306,6 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
         invoiceId: 'inv-1',
         purpose: 'autopay',
         knex: ceTrx,
-        failClosedOnDirectLookupError: true,
       });
 
       expect(r).toEqual({ owner: 'algapay', reason: 'delegated' });
@@ -307,7 +313,7 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
       expect(queriedTables).toEqual([]);
     });
 
-    it('failClosedOnDirectLookupError returns none/provider-error on unexpected EE DB failure', async () => {
+    it('returns none/provider-error on unexpected EE DB failure', async () => {
       const boom = Object.assign(new Error('connection reset by peer'), { code: '08006' });
       dbMocks.tenantDb.mockImplementation(() => ({
         table: (name: string) => collectionTable(name, () => ({
@@ -331,7 +337,6 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
         invoiceId: 'inv-1',
         purpose: 'autopay',
         knex: eeTrx,
-        failClosedOnDirectLookupError: true,
       });
 
       expect(r).toEqual({ owner: 'none', reason: 'provider-error', providerError: boom });
