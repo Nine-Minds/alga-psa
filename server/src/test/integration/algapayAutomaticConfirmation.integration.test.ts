@@ -1130,7 +1130,8 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
           tenant uuid NOT NULL,
           link_id uuid NOT NULL,
           invoice_id uuid NOT NULL,
-          status text NOT NULL
+          status text NOT NULL,
+          metadata jsonb
         );
       `);
       createdTables.push('invoice_payment_links');

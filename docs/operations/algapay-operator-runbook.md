@@ -129,6 +129,8 @@ PSA invalidates stored links when a balance changes and blocks new collection wh
 
 With `alga-pay` enabled, a direct debit stays on hold when Stripe reports success and PSA has yet to post the payment. If a Stripe intent lookup has no result, continue reconciling the original attempt. A lookup with no result does not establish that the debit failed.
 
+With the flag enabled, a direct Checkout create request with an uncertain outcome stays held. The local payment link UUID is included in Stripe Checkout metadata as `payment_link_id`. A verified expiry for that session can resolve the hold. An unpaid, completed asynchronous Checkout remains held until the matching payment is recorded or Stripe confirms definitive failure. Existing Stripe endpoints can use the payment settings webhook reconciliation to subscribe to `checkout.session.async_payment_failed` and `checkout.session.async_payment_succeeded`.
+
 ### Collect a restored balance after AlgaPay confirms withdrawal
 
 A withdrawn request is terminal. AlgaPay v1 has no supported reopen or replace operation that ties a fresh collection request to the same PSA invoice, fences the previous checkout, and preserves correlation for late payments. PSA keeps the original request for reconciliation. Collect the restored receivable offline against the same invoice.

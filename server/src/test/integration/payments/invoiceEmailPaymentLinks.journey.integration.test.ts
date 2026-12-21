@@ -35,7 +35,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
 import { EmulatorHost } from '@alga-psa/emulator-host';
-import stripeEmulator from '@alga-psa/emulator-stripe';
+import stripeEmulator, { signStripePayload, type StripeEmulatorCore } from '@alga-psa/emulator-stripe';
 import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
 import { getSecret } from '../../../lib/utils/getSecret';
 
@@ -80,13 +80,15 @@ vi.mock('@alga-psa/db', async () => {
     ...actual,
     createTenantKnex: vi.fn(async () => ({ knex: db, tenant: tenantId })),
     getConnection: vi.fn(async () => db),
-    withTransaction: vi.fn(async (knexOrTrx: Knex, callback: (trx: Knex.Transaction) => Promise<unknown>) =>
-      callback(knexOrTrx as unknown as Knex.Transaction),
-    ),
     requireTenantId: vi.fn(async () => tenantId),
     runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
+
+vi.mock('@alga-psa/db/admin', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/db/admin')>(),
+  getAdminConnection: vi.fn(async () => db),
+}));
 
 vi.mock('server/src/lib/tenant', () => ({
   getTenantForCurrentRequest: vi.fn(async () => tenantId ?? null),
@@ -284,6 +286,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
   let host: EmulatorHost;
   let stripeBase: string;
   let stripeControlUrl: string;
+  let stripeCore: StripeEmulatorCore;
 
   beforeAll(async () => {
     process.env.APP_ENV = process.env.APP_ENV || 'test';
@@ -304,7 +307,10 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
 
     // Start the Stripe-like emulator in-process; its /v1 origin becomes the
     // SDK base URL before any provider is constructed.
-    host = new EmulatorHost({ emulators: [stripeEmulator], controlPort: 0, ports: { stripe: 0 } });
+    host = new EmulatorHost({
+      emulators: [{ ...stripeEmulator, createCore: (env) => (stripeCore = stripeEmulator.createCore(env)) }],
+      controlPort: 0, ports: { stripe: 0 },
+    });
     const { controlPort, ports } = await host.start();
     stripeControlUrl = `http://127.0.0.1:${controlPort}`;
     stripeBase = `http://127.0.0.1:${ports.stripe}`;
@@ -792,7 +798,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     }, HOOK_TIMEOUT);
   });
 
-  it('keeps a direct mandate idle until a competing AlgaPay attempt releases and the balance aligns', async () => {
+  async function seedDirectCollectionInvoice(delegated: boolean) {
     await resetSharedState();
     const clientId = uuidv4();
     const invoiceId = uuidv4();
@@ -801,9 +807,8 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     const connectionId = uuidv4();
     const mappingId = uuidv4();
     const delegationId = uuidv4();
-    const reservationId = uuidv4();
     const rows = (table: string) => tenantTable(db, tenantId, table);
-    await seedClientWithBillingContact(db, tenantId, clientId, 'autopay@example.test');
+    await seedClientWithBillingContact(db, tenantId, clientId, `autopay-${clientId}@example.test`);
     await seedFinalizedInvoice(db, tenantId, clientId, invoiceId, 15_000);
     await upsertProviderConfig(db, tenantId);
     await rows('payment_provider_configs').where({ provider_type: 'stripe' })
@@ -814,22 +819,40 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     await rows('invoices').where({ invoice_id: invoiceId }).update({ billing_profile_id: profileId });
     await rows('payment_methods').insert({
       tenant: tenantId, payment_method_id: methodId, billing_profile_id: profileId, provider_type: 'stripe',
-      type: 'credit_card', last4: '4242', status: 'active', external_payment_method_id: 'pm_fixture', external_customer_id: 'cus_fixture',
+      type: 'credit_card', last4: '4242', status: 'active', external_payment_method_id: `pm_${methodId}`, external_customer_id: `cus_${clientId}`,
     });
     await rows('billing_profile_autopay').insert({
       tenant: tenantId, billing_profile_id: profileId, client_id: clientId, payment_method_id: methodId, is_enabled: true,
     });
-    await rows('algapay_connections').insert({
-      tenant: tenantId, connection_id: connectionId, installation_ref: connectionId, tenant_ref: tenantId, status: 'ready',
+    if (delegated) {
+      await rows('algapay_connections').insert({
+        tenant: tenantId, connection_id: connectionId, installation_ref: connectionId, tenant_ref: tenantId, status: 'ready',
+      });
+      await rows('algapay_merchant_mappings').insert({
+        tenant: tenantId, connection_id: connectionId, mapping_id: mappingId, merchant_ref: mappingId, provider: 'stripe',
+      });
+      await rows('algapay_invoice_delegations').insert({
+        tenant: tenantId, connection_id: connectionId, mapping_id: mappingId, delegation_id: delegationId, invoice_id: invoiceId,
+        merchant_ref: mappingId, provider: 'stripe', state: 'open', remote_request_id: 'request_fixture', revision: 1,
+        effective_amount_minor: 15_000, authority_expires_at: new Date(Date.now() + 3_600_000),
+      });
+    }
+    return { clientId, invoiceId, profileId, connectionId, delegationId, rows };
+  }
+
+  async function acknowledgeFixtureAmendment(delegationId: string, amount: number) {
+    await db.transaction(async (trx) => {
+      await tenantTable(trx, tenantId, 'algapay_command_outbox')
+        .where({ delegation_id: delegationId, operation: 'payment_request.amend', status: 'pending' })
+        .update({ status: 'succeeded' });
+      await tenantTable(trx, tenantId, 'algapay_invoice_delegations').where({ delegation_id: delegationId })
+        .update({ effective_amount_minor: amount, pending_amount_minor: null, revision: 2, coordination_state: {} });
     });
-    await rows('algapay_merchant_mappings').insert({
-      tenant: tenantId, connection_id: connectionId, mapping_id: mappingId, merchant_ref: mappingId, provider: 'stripe',
-    });
-    await rows('algapay_invoice_delegations').insert({
-      tenant: tenantId, connection_id: connectionId, mapping_id: mappingId, delegation_id: delegationId, invoice_id: invoiceId,
-      merchant_ref: mappingId, provider: 'stripe', state: 'open', remote_request_id: 'request_fixture', revision: 1,
-      effective_amount_minor: 15_000, authority_expires_at: new Date(Date.now() + 3_600_000),
-    });
+  }
+
+  it('keeps a direct mandate idle until a competing AlgaPay attempt releases and the balance aligns', async () => {
+    const { invoiceId, connectionId, delegationId, rows } = await seedDirectCollectionInvoice(true);
+    const reservationId = uuidv4();
     await rows('algapay_attempt_reservations').insert({
       tenant: tenantId, connection_id: connectionId, delegation_id: delegationId, reservation_id: reservationId,
       attempt_ref: reservationId, revision: 1, amount_minor: 15_000, currency_code: 'USD',
@@ -906,6 +929,293 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       });
     } finally {
       charge.mockRestore();
+      featureFlags.clearOverride('alga-pay');
+    }
+  }, HOOK_TIMEOUT);
+
+  it('serializes competing authenticated and signed Checkout requests through Stripe submission', async () => {
+    const { clientId, invoiceId, profileId, delegationId, rows } = await seedDirectCollectionInvoice(true);
+    const { PaymentService } = await import('@ee/lib/payments');
+    const { StripePaymentProvider } = await import('@ee/lib/payments/StripePaymentProvider');
+    const { issuePaymentLinkToken } = await import('@alga-psa/billing/lib/payments/paymentLinkToken');
+    const { resolvePayLink } = await import('@alga-psa/billing/actions/payLinkResolver');
+    const { getClientPortalInvoicePaymentLink } = await import('@alga-psa/client-portal/actions/clientPaymentActions');
+    const { applyCreditToInvoice } = await import('@alga-psa/billing/actions/creditActions');
+    const { creditId } = await seedClientCredit(db, tenantId, clientId, 15_000);
+    await rows('credit_tracking').where({ credit_id: creditId }).update({ billing_profile_id: profileId });
+    const contact = await rows('contacts').where({ client_id: clientId }).first();
+    setActiveActor({ user_id: PORTAL_OWNER_USER_ID, tenant: tenantId, contact_id: contact.contact_name_id, roles: [] });
+
+    const boundary = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const create = StripePaymentProvider.prototype.createPaymentLink;
+    const serialized = vi.spyOn(StripePaymentProvider.prototype, 'createPaymentLink').mockImplementationOnce(function (this: InstanceType<typeof StripePaymentProvider>, request) {
+      const reserve = request.reserveCheckout;
+      return create.call(this, {
+        ...request,
+        reserveCheckout: reserve && (async () => {
+          const id = await reserve();
+          boundary.resolve();
+          await resume.promise;
+          return id;
+        }),
+      });
+    });
+    featureFlags.setOverride('alga-pay', true);
+    const pay = getClientPortalInvoicePaymentLink(invoiceId);
+    try {
+      await Promise.race([boundary.promise, pay.then(() => { throw new Error('Checkout never reached Stripe submission'); })]);
+      const { token } = issuePaymentLinkToken({ tenantId, invoiceId, lifetimeHours: 24 });
+      expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback' });
+      expect(await emulatorState('checkout-sessions')).toHaveLength(0);
+      expect(await rows('invoice_payment_links').where({ invoice_id: invoiceId }).first()).toMatchObject({ status: 'checkout_creating' });
+      setActiveActor({ user_id: MSP_ACTOR_USER_ID, tenant: tenantId, roles: [{ role_name: 'Admin' }] });
+      expect(await applyCreditToInvoice(clientId, invoiceId, 5_000))
+        .toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
+      resume.resolve();
+      expect(await pay).toMatchObject({ success: true });
+      const [first] = await emulatorState('checkout-sessions');
+      expect(first).toMatchObject({ status: 'open', amount_total: 15_000 });
+      const [link] = await rows('invoice_payment_links').where({ invoice_id: invoiceId });
+      expect(link.link_id).not.toBe(first.id);
+      expect(link.external_link_id).toBe(first.id);
+
+      setActiveActor({ user_id: MSP_ACTOR_USER_ID, tenant: tenantId, roles: [{ role_name: 'Admin' }] });
+      expect(await applyCreditToInvoice(clientId, invoiceId, 5_000)).toBeUndefined();
+      expect(stripeCore.getCheckoutSession(first.id).status).toBe('expired');
+      expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback' });
+      // Simulate the accepted AlgaPay amendment. Until this acknowledgement
+      // both the signed link and direct checkout are blocked by the guard.
+      await acknowledgeFixtureAmendment(delegationId, 10_000);
+      const reopened = await resolvePayLink(token);
+      expect(reopened).toMatchObject({ kind: 'redirect' });
+      expect((await emulatorState('checkout-sessions')).filter((session) => session.status === 'open'))
+        .toEqual([expect.objectContaining({ amount_total: 10_000 })]);
+      expect(await applyCreditToInvoice(clientId, invoiceId, 10_000)).toBeUndefined();
+      expect((await emulatorState('checkout-sessions')).every((session) => session.status === 'expired')).toBe(true);
+      const paid = await rows('invoices').where({ invoice_id: invoiceId }).first();
+      expect(paid.status).toBe('paid');
+      expect(Number(paid.credit_applied)).toBe(15_000);
+      expect(await (await PaymentService.create(tenantId)).getOrCreatePaymentLink(invoiceId)).toBeNull();
+    } finally {
+      resume.resolve();
+      await pay.catch(() => undefined);
+      serialized.mockRestore();
+      featureFlags.clearOverride('alga-pay');
+    }
+  }, HOOK_TIMEOUT);
+
+  it('keeps a lost Checkout response held until Stripe expires the exact reserved session', async () => {
+    const { invoiceId, rows } = await seedDirectCollectionInvoice(false);
+    const { PaymentService } = await import('@ee/lib/payments');
+    const { StripePaymentProvider } = await import('@ee/lib/payments/StripePaymentProvider');
+    const create = vi.spyOn(StripePaymentProvider.prototype, 'createPaymentLink').mockImplementationOnce(async (request) => {
+      const reservationId = await request.reserveCheckout!();
+      stripeCore.createCheckoutSession({
+        mode: 'payment', line_items: [], amount: request.amount, currency: request.currency,
+        metadata: { ...request.metadata, payment_link_id: reservationId },
+      }, stripeBase);
+      throw new Error('Checkout response lost');
+    });
+
+    featureFlags.setOverride('alga-pay', true);
+    try {
+      const checkout = await PaymentService.create(tenantId);
+      const local = rows('invoice_payment_links').where({ invoice_id: invoiceId });
+      await expect(checkout.getOrCreatePaymentLink(invoiceId)).rejects.toThrow('Checkout response lost');
+      expect(await local.clone().first()).toMatchObject({ status: 'checkout_creating' });
+      expect(await checkout.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      const [open] = await emulatorState('checkout-sessions');
+      expect(open.status).toBe('open');
+
+      const event = stripeCore.expireSession(open.id);
+      expect(await deliverStripeWebhook(event)).toMatchObject({ processed: true });
+      expect(await local.clone().first()).toMatchObject({ external_link_id: open.id, status: 'expired' });
+      expect(await checkout.getOrCreatePaymentLink(invoiceId)).toHaveProperty('url');
+      expect((await emulatorState('checkout-sessions')).filter((session) => session.status === 'open')).toHaveLength(1);
+    } finally {
+      create.mockRestore();
+      featureFlags.clearOverride('alga-pay');
+    }
+  }, HOOK_TIMEOUT);
+
+  it.each(['failed', 'processing', 'succeeded'])('holds manual credits through the direct debit boundary and handles %s', async (outcome) => {
+    const { clientId, invoiceId, profileId, rows } = await seedDirectCollectionInvoice(false);
+    const { creditId } = await seedClientCredit(db, tenantId, clientId, 15_000);
+    await rows('credit_tracking').where({ credit_id: creditId }).update({ billing_profile_id: profileId });
+    setActiveActor({ user_id: MSP_ACTOR_USER_ID, tenant: tenantId, roles: [{ role_name: 'Admin' }] });
+    const { applyCreditToInvoice } = await import('@alga-psa/billing/actions/creditActions');
+    const { AutopayService } = await import('@ee/lib/payments/AutopayService');
+    const { StripePaymentProvider } = await import('@ee/lib/payments/StripePaymentProvider');
+    const boundary = Promise.withResolvers<number | null>();
+    const resume = Promise.withResolvers<void>();
+    const charge = vi.spyOn(StripePaymentProvider.prototype, 'chargeSavedPaymentMethod').mockImplementationOnce(async (_request, verify) => {
+      const amount = await verify!();
+      boundary.resolve(amount);
+      await resume.promise;
+      if (outcome === 'processing') throw new Error('Connection lost after possible Stripe submission');
+      return { status: outcome, paymentIntentId: 'pi_debit_fixture' };
+    });
+
+    featureFlags.setOverride('alga-pay', true);
+    let execution: ReturnType<InstanceType<typeof AutopayService>['executeAttempt']> | undefined;
+    try {
+      const autopay = await AutopayService.create(tenantId);
+      const attempt = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in attempt)) throw new Error('Expected a scheduled debit');
+      execution = autopay.executeAttempt(attempt.attemptId);
+      expect(await Promise.race([boundary.promise, execution.then(() => { throw new Error('Debit never reached Stripe submission'); })])).toBe(15_000);
+      for (const amount of [5_000, 15_000]) {
+        expect(await applyCreditToInvoice(clientId, invoiceId, amount)).toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
+      }
+      expect(Number((await rows('credit_tracking').where({ credit_id: creditId }).first()).remaining_amount)).toBe(15_000);
+      resume.resolve();
+      expect(await execution).toMatchObject({ status: outcome });
+      if (outcome === 'failed') {
+        expect(await applyCreditToInvoice(clientId, invoiceId, 5_000)).toBeUndefined();
+        expect(Number((await rows('invoices').where({ invoice_id: invoiceId }).first()).credit_applied)).toBe(5_000);
+      } else if (outcome === 'succeeded') {
+        expect(await autopay.executeAttempt(attempt.attemptId)).toMatchObject({ status: 'succeeded' });
+        expect((await rows('invoice_payments').where({ invoice_id: invoiceId })).map((row) => Number(row.amount))).toEqual([15_000]);
+      } else {
+        expect(await applyCreditToInvoice(clientId, invoiceId, 15_000)).toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
+      }
+      expect(charge).toHaveBeenCalledTimes(1);
+    } finally {
+      resume.resolve();
+      await execution?.catch(() => undefined);
+      charge.mockRestore();
+      featureFlags.clearOverride('alga-pay');
+    }
+  }, HOOK_TIMEOUT);
+
+  it('releases only a definitively failed asynchronous Checkout and recovers current collection', async () => {
+    const { clientId, invoiceId, profileId, rows } = await seedDirectCollectionInvoice(false);
+    const { creditId } = await seedClientCredit(db, tenantId, clientId, 15_000);
+    await rows('credit_tracking').where({ credit_id: creditId }).update({ billing_profile_id: profileId });
+    setActiveActor({ user_id: MSP_ACTOR_USER_ID, tenant: tenantId, roles: [{ role_name: 'Admin' }] });
+    const { PaymentService } = await import('@ee/lib/payments');
+    const { AutopayService } = await import('@ee/lib/payments/AutopayService');
+    const { StripePaymentProvider } = await import('@ee/lib/payments/StripePaymentProvider');
+    const { getAlgaPayInvoiceEmailCollection } = await import('@alga-psa/billing/services/algapay/hostedLinkResolver');
+    const { applyCreditToInvoice } = await import('@alga-psa/billing/actions/creditActions');
+    featureFlags.setOverride('alga-pay', true);
+    try {
+      const checkout = await PaymentService.create(tenantId);
+      const autopay = await AutopayService.create(tenantId);
+      const provider = new StripePaymentProvider(tenantId);
+      const link = await checkout.getOrCreatePaymentLink(invoiceId);
+      if (!link) throw new Error('Expected direct Checkout');
+      const session = stripeCore.getCheckoutSession(link.externalLinkId);
+      const failed = stripeCore.failSession(session.id);
+      const intent = stripeCore.paymentIntents.get(session.payment_intent!)!;
+      Object.assign(session, { status: 'complete', payment_status: 'unpaid' });
+      intent.status = 'processing';
+      const deliver = (type: string, record = session, id = uuidv4()) => checkout.processWebhookEvent(
+        provider.parseWebhookEvent(JSON.stringify({ id, type, data: { object: record } })),
+      );
+      await deliver('checkout.session.completed');
+      const localLink = rows('invoice_payment_links').where({ link_id: link.paymentLinkId });
+      expect(await localLink.clone().first()).toMatchObject({ status: 'expire_pending' });
+      expect((await getAlgaPayInvoiceEmailCollection(db, tenantId, invoiceId, 'reminder')).reason).toBe('payment_pending');
+      expect(await autopay.prepareInvoiceAutopay(invoiceId)).toMatchObject({ status: 'skip' });
+      for (const amount of [5_000, 15_000]) {
+        expect(await applyCreditToInvoice(clientId, invoiceId, amount)).toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
+      }
+
+      for (const status of ['processing', 'requires_action', 'succeeded'] as const) {
+        intent.status = status;
+        await deliver('checkout.session.async_payment_failed');
+        expect(await localLink.clone().first()).toMatchObject({ status: 'expire_pending' });
+      }
+      intent.status = 'requires_payment_method';
+      await deliver('checkout.session.async_payment_failed', { ...session, payment_intent: 'pi_mismatch' });
+      const otherInvoiceId = uuidv4();
+      await seedFinalizedInvoice(db, tenantId, clientId, otherInvoiceId, 15_000);
+      await deliver('checkout.session.async_payment_failed', { ...session, metadata: { ...session.metadata, invoice_id: otherInvoiceId } });
+      expect(await localLink.clone().first()).toMatchObject({ status: 'expire_pending' });
+      const failureId = uuidv4();
+      await deliver('checkout.session.async_payment_failed', session, failureId);
+      expect(await localLink.clone().first()).toMatchObject({ status: 'expired' });
+      await deliver('checkout.session.async_payment_failed', session, failureId);
+      await deliver('checkout.session.completed');
+      await checkout.processWebhookEvent(provider.parseWebhookEvent(JSON.stringify(failed)));
+      expect(await localLink.clone().first()).toMatchObject({ status: 'expired' });
+
+      expect(await applyCreditToInvoice(clientId, invoiceId, 5_000)).toBeUndefined();
+      expect(await getAlgaPayInvoiceEmailCollection(db, tenantId, invoiceId, 'reminder'))
+        .toMatchObject({ reason: null, balanceDue: 10_000 });
+      expect(await autopay.prepareInvoiceAutopay(invoiceId)).toHaveProperty('attemptId');
+      const retry = await checkout.getOrCreatePaymentLink(invoiceId);
+      if (!retry) throw new Error('Expected replacement Checkout');
+      const settled = stripeCore.completeSession(retry.externalLinkId);
+      const settledSession = stripeCore.getCheckoutSession(retry.externalLinkId);
+      expect(settledSession.amount_total).toBe(10_000);
+      expect(await checkout.processWebhookEvent(provider.parseWebhookEvent(JSON.stringify(settled)))).toMatchObject({ success: true });
+      await deliver('checkout.session.async_payment_failed', settledSession);
+      expect(await rows('invoice_payment_links').where({ link_id: retry.paymentLinkId }).first()).toMatchObject({ status: 'completed' });
+      expect(await rows('invoice_payments').where({ invoice_id: invoiceId })).toHaveLength(1);
+      expect(await checkout.getOrCreatePaymentLink(invoiceId)).toBeNull();
+    } finally {
+      featureFlags.clearOverride('alga-pay');
+    }
+  }, HOOK_TIMEOUT);
+
+  it.each([[true, false], [true, true], [false, true]])(
+    'posts Stripe refunds under the flag-on=%s policy (fully credited=%s)', async (enabled, fullyCredited) => {
+    const { invoiceId, delegationId, rows } = await seedDirectCollectionInvoice(true);
+    const { PaymentService } = await import('@ee/lib/payments');
+    featureFlags.setOverride('alga-pay', true);
+    try {
+      const checkout = await PaymentService.create(tenantId);
+      const link = await checkout.getOrCreatePaymentLink(invoiceId);
+      if (!link) throw new Error('Expected prior Checkout');
+      const cash = fullyCredited ? 5_000 : 15_000;
+      await rows('invoice_payments').insert({
+        tenant: tenantId, invoice_id: invoiceId, amount: cash, payment_method: 'stripe',
+        reference_number: 'pi_refund_fixture', status: 'completed',
+      });
+      await rows('invoices').where({ invoice_id: invoiceId })
+        .update({ status: 'paid', credit_applied: fullyCredited ? 15_000 : 0 });
+
+      const refund = (amount: number, id = uuidv4()) => deliverStripeWebhook({
+        id, type: 'charge.refunded', data: { object: {
+          metadata: { tenant_id: tenantId, invoice_id: invoiceId }, amount_refunded: amount,
+          currency: 'usd', payment_intent: 'pi_refund_fixture',
+        } },
+      });
+      featureFlags.setOverride('alga-pay', enabled);
+      if (enabled) await expect(refund(2_000)).resolves.toMatchObject({ processed: true, paymentRecorded: true });
+      const refundId = uuidv4();
+      await expect(refund(5_000, refundId)).resolves.toMatchObject({ processed: true, paymentRecorded: true });
+      await expect(refund(5_000, refundId)).resolves.toMatchObject({ processed: true, paymentRecorded: false });
+      if (enabled) await expect(refund(4_000)).resolves.toMatchObject({ processed: true, paymentRecorded: false });
+      const ledger = await rows('invoice_payments').where({ invoice_id: invoiceId });
+      expect(ledger.map((row) => Number(row.amount)).sort((a, b) => a - b))
+        .toEqual(enabled ? [-3_000, -2_000, cash] : [-5_000, cash]);
+      expect(await rows('invoices').where({ invoice_id: invoiceId }).first())
+        .toMatchObject({ status: enabled ? (fullyCredited ? 'paid' : 'partially_applied') : 'sent' });
+      const delegation = rows('algapay_invoice_delegations').where({ delegation_id: delegationId });
+      if (!enabled) {
+        expect(await delegation.clone().first()).toMatchObject({ revision: 1, pending_amount_minor: null });
+        expect(stripeCore.getCheckoutSession(link.externalLinkId).status).toBe('open');
+        return;
+      }
+      const updated = await delegation.clone().first();
+      expect(Number(updated.pending_amount_minor)).toBe(fullyCredited ? 0 : 5_000);
+      expect(updated).toMatchObject({
+        hosted_url: null,
+        coordination_state: { pending_local_change_version: 2, last_local_mutation_kind: 'refund' },
+      });
+      expect(stripeCore.getCheckoutSession(link.externalLinkId).status).toBe('expired');
+      expect(await checkout.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      if (!fullyCredited) {
+        await acknowledgeFixtureAmendment(delegationId, 5_000);
+        const refreshed = await checkout.getOrCreatePaymentLink(invoiceId);
+        expect(refreshed?.externalLinkId).toBeTruthy();
+        expect(stripeCore.getCheckoutSession(refreshed!.externalLinkId)).toMatchObject({ amount_total: 5_000, status: 'open' });
+      }
+    } finally {
       featureFlags.clearOverride('alga-pay');
     }
   }, HOOK_TIMEOUT);
@@ -2321,6 +2631,17 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(sessionsAfter[0].status).toBe('expired');
     }, HOOK_TIMEOUT);
   });
+
+  async function deliverStripeWebhook(event: unknown) {
+    const { NextRequest } = await import('next/server');
+    const { POST } = await import('@alga-psa/integrations/webhooks/stripe/paymentsTenantRoute');
+    const body = JSON.stringify(event);
+    const req = new NextRequest(`http://localhost/api/webhooks/stripe/payments/${tenantId}`, {
+      method: 'POST', body, headers: { 'stripe-signature': signStripePayload(body, 'whsec_algasim') },
+    });
+    const response = await POST(req, { params: { tenantId } });
+    return response.json();
+  }
 
   async function emulatorState(view: string): Promise<any[]> {
     const response = await fetch(`${stripeControlUrl}/control/stripe/state/${view}`);

@@ -1,3 +1,4 @@
+import { hasDirectCheckoutExposure } from '@alga-psa/billing/services/directCollectionState';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
@@ -148,12 +149,12 @@ export class AutopayService {
     }
   }
 
-  private async verifyCollection(invoiceId: string, attemptId?: string, allowDirectCheckoutRecovery = false) {
+  private async verifyCollection(invoiceId: string, attemptId?: string, allowDirectCheckoutRecovery = false, conn = this.knex) {
     return resolveInvoiceCollectionOwner({
       tenantId: this.tenantId,
       invoiceId,
       purpose: 'autopay',
-      knex: this.knex,
+      knex: conn,
       failClosedOnDirectLookupError: true,
       directAutopay: { attemptId },
       allowDirectCheckoutRecovery,
@@ -223,8 +224,18 @@ export class AutopayService {
     let submissionPossible = false;
     try {
       if (attempt.status === 'scheduled') {
-        const claimed = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'scheduled' })
-          .update({ status: 'processing', updated_at: this.knex.fn.now() });
+        const claim = (conn: Knex) => tenantDb(conn, this.tenantId).table('invoice_autopay_attempts')
+          .where({ attempt_id: attemptId, status: 'scheduled' })
+          .update({ status: 'processing', updated_at: conn.fn.now() });
+        const claimed = verifyCollection
+          ? await this.knex.transaction(async (trx) => {
+              // Credits and Checkout creation use the same invoice lock. The
+              // committed processing state protects the interval through submission.
+              await tenantDb(trx, this.tenantId).table('invoices')
+                .where({ invoice_id: attempt.invoice_id }).forUpdate().first('invoice_id');
+              return claim(trx);
+            })
+          : await claim(this.knex);
         claimedHere = claimed === 1;
         attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
         if (claimed !== 1 && attempt?.status !== 'processing') return this.outcomeForExistingAttempt(attemptId, attempt);
@@ -264,9 +275,7 @@ export class AutopayService {
       // Retire live Checkout before attempting a saved-method debit.
       await paymentService.expireActiveLinksForInvoice(attempt.invoice_id, 'stale_balance');
       if (verifyCollection) {
-        const pendingLink = await this.table('invoice_payment_links')
-          .where({ invoice_id: attempt.invoice_id, status: 'expire_pending' }).first('link_id');
-        if (pendingLink) {
+        if (await hasDirectCheckoutExposure(this.knex, this.tenantId, attempt.invoice_id)) {
           await this.cancelAttempt(attemptId);
           return { status: 'cancelled', reason: 'not_direct_owner' };
         }
@@ -291,30 +300,32 @@ export class AutopayService {
         }
         return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
       }
-      const verifyBeforeSubmission = async (): Promise<number | null> => {
-        const current = await this.verifyCollection(attempt.invoice_id, attemptId);
+      const verifyBeforeSubmission = (): Promise<number | null> => this.knex.transaction(async (trx) => {
+        const db = tenantDb(trx, this.tenantId);
+        const latestInvoice = await db.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first();
+        if (await hasDirectCheckoutExposure(trx, this.tenantId, attempt.invoice_id)) return null;
+        const current = await this.verifyCollection(attempt.invoice_id, attemptId, false, trx);
         if (current.owner !== 'direct' ||
             (current.verifiedBalanceDue === undefined && collection.verifiedBalanceDue !== undefined)) {
           return null;
         }
         let verifiedAmount = current.verifiedBalanceDue;
         if (verifiedAmount === undefined) {
-          const latestInvoice = await this.table('invoices').where({ invoice_id: attempt.invoice_id }).first();
           if (!latestInvoice?.finalized_at || latestInvoice.invoice_type === 'credit_note' ||
               ['draft', 'paid', 'cancelled', 'void'].includes(latestInvoice.status)) return null;
-          const latestPayments = await this.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
+          const latestPayments = await db.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
           const currentAmount = computeVerifiedAlgaPayBalance(latestInvoice, latestPayments?.total);
           if (currentAmount !== amount) return null;
           verifiedAmount = currentAmount;
         }
         if (verifiedAmount <= 0) return null;
-        const updated = await this.table('invoice_autopay_attempts')
+        const updated = await db.table('invoice_autopay_attempts')
           .where({ attempt_id: attemptId, status: 'processing' }).update({ amount: verifiedAmount });
         if (updated !== 1) return null;
         attempt.amount = verifiedAmount;
         amount = verifiedAmount;
         return verifiedAmount;
-      };
+      });
       const request = {
         amount, currency: attempt.currency,
         customerId: method.external_customer_id, paymentMethodId: method.external_payment_method_id, invoiceId: attempt.invoice_id,

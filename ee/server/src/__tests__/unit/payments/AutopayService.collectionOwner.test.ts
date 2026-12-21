@@ -56,6 +56,9 @@ vi.mock('../../../lib/temporal/invoiceAutopay', () => ({
   signalProfileAutopayChanged: vi.fn(),
 }));
 vi.mock('../../../lib/payments/stripeWebhookEvents', () => ({ reconcileStripeWebhookEvents: vi.fn() }));
+vi.mock('@alga-psa/billing/services/directCollectionState', () => ({
+  hasDirectCheckoutExposure: vi.fn(async () => mocks.pendingCheckout),
+}));
 vi.mock('@alga-psa/email', () => ({ getSystemEmailService: vi.fn() }));
 vi.mock('@alga-psa/billing/services/invoiceBillingRecipientService', () => ({ resolveInvoiceBillingRecipient: vi.fn() }));
 vi.mock('@alga-psa/billing/lib/payments/invoicePaymentUrls', () => ({ buildDurablePaymentUrl: vi.fn(), buildPortalInvoiceUrl: vi.fn() }));
@@ -92,6 +95,7 @@ function createChainBuilder(rowsByTable: Record<string, any>, updates: Array<{ t
         if (arg && typeof arg === 'object') Object.assign(state.where, arg);
         return builder;
       },
+      forUpdate() { return builder; },
       whereIn() { return builder; },
       whereNotNull() { return builder; },
       whereNotExists() { return builder; },
@@ -156,7 +160,7 @@ describe('AutopayService collection-owner guard', () => {
     const inserts: Array<{ table: string; row: any }> = [];
     const updates: Array<{ table: string; patch: any }> = [];
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
-    mocks.getConnection.mockResolvedValue(knex);
+    mocks.getConnection.mockResolvedValue({ ...knex, transaction: (work: (trx: unknown) => unknown) => work(knex) });
     mocks.tenantDb.mockImplementation(() => ({
       table: createChainBuilder({}, updates, inserts),
     }));
@@ -177,7 +181,7 @@ describe('AutopayService collection-owner guard', () => {
     const inserts: Array<{ table: string; row: any }> = [];
     const updates: Array<{ table: string; patch: any }> = [];
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
-    mocks.getConnection.mockResolvedValue(knex);
+    mocks.getConnection.mockResolvedValue({ ...knex, transaction: (work: (trx: unknown) => unknown) => work(knex) });
     mocks.tenantDb.mockImplementation(() => ({
       table: createChainBuilder(
         {
@@ -213,7 +217,7 @@ describe('AutopayService collection-owner guard', () => {
     const inserts: Array<{ table: string; row: any }> = [];
     const updates: Array<{ table: string; patch: any }> = [];
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
-    mocks.getConnection.mockResolvedValue(knex);
+    mocks.getConnection.mockResolvedValue({ ...knex, transaction: (work: (trx: unknown) => unknown) => work(knex) });
     let callCount = 0;
     mocks.tenantDb.mockImplementation(() => ({
       table: createChainBuilder(
@@ -260,7 +264,7 @@ describe('AutopayService collection-owner guard', () => {
     const inserts: Array<{ table: string; row: any }> = [];
     const updates: Array<{ table: string; patch: any }> = [];
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
-    mocks.getConnection.mockResolvedValue(knex);
+    mocks.getConnection.mockResolvedValue({ ...knex, transaction: (work: (trx: unknown) => unknown) => work(knex) });
     let currency = scenario.startsWith('stripe-request-construction-retry') ? null : 'USD';
     mocks.tenantDb.mockImplementation(() => ({
       table: createChainBuilder(
@@ -395,7 +399,7 @@ describe('AutopayService collection-owner guard', () => {
     const inserts: Array<{ table: string; row: any }> = [];
     const updates: Array<{ table: string; patch: any }> = [];
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
-    mocks.getConnection.mockResolvedValue(knex);
+    mocks.getConnection.mockResolvedValue({ ...knex, transaction: (work: (trx: unknown) => unknown) => work(knex) });
     mocks.tenantDb.mockImplementation(() => ({
       table: createChainBuilder(
         {

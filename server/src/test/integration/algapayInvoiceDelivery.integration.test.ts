@@ -1063,6 +1063,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       await db.schema.createTable('invoice_payment_links', (table) => {
         for (const column of ['tenant', 'invoice_id', 'link_id']) table.uuid(column);
         for (const column of ['status', 'provider_type', 'external_link_id', 'url']) table.text(column);
+        table.jsonb('metadata');
         table.integer('amount');
       });
     }
@@ -1296,6 +1297,42 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     for (const email of [directEmail, jobEmail]) {
       expect(email.subject).toMatch(/receipt/i);
       expect(email.html).not.toMatch(/Pay (?:invoice|now)|sandbox\.pay\.algapay/i);
+    }
+  });
+
+  it('S12 delivers legacy queued email subjects and bodies for every kind after flag rollback', async () => {
+    const tenant = await createTenant(db, 'S12 queued flag rollback');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    const invoice = await seedDraftInvoice(tenant, {
+      totalAmount: 15_000, billingEmail: 'rollback@example.test', algapayPreferences: { enabled: false },
+    });
+    await finalizeInvoiceWithKnex(invoice.invoiceId, db, tenant, null, { internalValidation: true });
+    expect((await recordExternalPayment(db, tenant, {
+      invoiceId: invoice.invoiceId, provider: 'check', amount: 15_000,
+    })).success).toBe(true);
+
+    const kinds = ['reminder', 'receipt', 'original', 'revision', undefined] as const;
+    const jobs = kinds.map((communicationKind) => buildJobData(tenant, userId, [invoice.invoiceId], {
+      ...(communicationKind ? { communicationKind } : {}),
+    }));
+    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+    for (const [index, job] of jobs.entries()) {
+      await InvoiceEmailHandler.handle(`s12-rollback-${index}`, job);
+    }
+    expect(testRuntime.sentEmails).toHaveLength(kinds.length);
+    for (const [index, kind] of kinds.entries()) {
+      const { subject, html } = testRuntime.sentEmails[index].templateProcessor;
+      if (kind === 'receipt' || kind === 'reminder') {
+        expect(subject).toMatch(/^Receipt for invoice /);
+        expect(html).toContain('is settled.');
+      } else {
+        expect(subject).toMatch(/^Invoice /);
+        expect(html).toMatch(/Please find attached your invoice .* for \$150\.00/);
+      }
+      expect(html).not.toMatch(/Pay (?:invoice|now)|sandbox\.pay\.algapay/i);
     }
   });
 

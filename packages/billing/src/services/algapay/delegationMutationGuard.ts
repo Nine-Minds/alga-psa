@@ -126,6 +126,8 @@ export interface AlgaPayDelegationMutationGuardInput {
     method?: string | null;
     amountMinor: number;
   };
+  /** A Stripe refund already occurred and must be posted, even during a reservation. */
+  providerConfirmedRefund?: boolean;
   /** Optional updated ISO calendar due date (`YYYY-MM-DD`) for compatible due-date amendments. */
   dueDate?: string | null;
   /** True when a finalized header edit changes incompatible structural terms (profile/method/currency). */
@@ -902,7 +904,9 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
   const creditApplied = Math.round(Number(input.creditApplied ?? 0));
   const totalPaid = Math.round(Number(input.totalPaid ?? 0));
   const rawRemaining = totalAmount - creditApplied - totalPaid;
-  const newBalanceDue = computeBalanceDue({ totalAmount, creditApplied, totalPaid });
+  const balanceDue = computeBalanceDue({ totalAmount, creditApplied, totalPaid });
+  const providerConfirmedRefund = mutationKind === 'refund' && input.providerConfirmedRefund === true;
+  const newBalanceDue = providerConfirmedRefund ? Math.max(0, balanceDue) : balanceDue;
 
   const enqueueAmend = async (params: {
     amount?: number;
@@ -1300,6 +1304,32 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       pendingAmountMinor: newBalanceDue,
       effectiveAmountMinor,
       reconciliationRequired: Boolean(prevCoord.reconciliation_required),
+    };
+  }
+
+  if (providerConfirmedRefund && (hasActiveReservation || isPaymentPending)) {
+    await updateDelegationInTx(trx, tenant, connectionId, delegationId, {
+      pending_amount_minor: newBalanceDue,
+      hosted_url: null,
+      coordination_state: {
+        ...prevCoord,
+        pending_action: 'reconciliation_required',
+        pending_local_change_version: nextChangeVersion,
+        blocked_reason: hasActiveReservation ? 'active_attempt_reservation' : 'collection_pending',
+        reconciliation_required: true,
+        last_local_mutation_kind: mutationKind,
+        last_local_mutation_at: nowIso,
+      },
+    }, now);
+    return {
+      delegated: true,
+      allowed: true,
+      delegationId,
+      connectionId,
+      action: 'flagged_reconciliation',
+      pendingAmountMinor: newBalanceDue,
+      effectiveAmountMinor,
+      reconciliationRequired: true,
     };
   }
 

@@ -31,8 +31,7 @@ function rows(table: string): Row[] {
  * where(obj) / where(col, op, val) / first / insert / returning / update /
  * sum('x as y') / orderBy / select / forUpdate, awaited directly or via first().
  */
-function makeBuilder(table: string) {
-  const predicates: Array<(row: Row) => boolean> = [];
+function makeBuilder(table: string, predicates: Array<(row: Row) => boolean> = []) {
   let aggregate: { column: string; alias: string } | null = null;
   let pending: (() => any) | null = null;
   let returningColumn: string | null = null;
@@ -50,6 +49,7 @@ function makeBuilder(table: string) {
   };
 
   const builder: any = {
+    clone: () => makeBuilder(table, [...predicates]),
     where(a: any, b?: any, c?: any) {
       if (typeof a === 'object' && a !== null) {
         predicates.push((row) => Object.entries(a).every(([key, value]) => row[key] === value));
@@ -119,6 +119,7 @@ function makeBuilder(table: string) {
 }
 
 const knexStub = vi.hoisted(() => ({
+  transaction: (work: (conn: unknown) => unknown) => work(knexStub),
   fn: { now: () => 'now()' },
   raw: vi.fn(),
 }));
@@ -224,7 +225,7 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
       payment_webhook_events: [],
       invoice_payments: [],
       invoice_payment_links: [
-        { invoice_id: INVOICE, status: 'active', payment_link_id: 'link-1' },
+        { invoice_id: INVOICE, provider_type: 'stripe', external_link_id: 'cs_live_1', status: 'active', payment_link_id: 'link-1' },
       ],
       invoices: [
         {
@@ -328,9 +329,14 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
       finalized_at: '2026-01-01', total_amount: 15_000, credit_applied: 5_000,
     });
     const link = {
-      invoice_id: INVOICE, status: 'active', amount: 15_000, expires_at: '2099-01-01', url: 'https://checkout.example.test/old',
+      invoice_id: INVOICE, link_id: 'local-uuid', external_link_id: 'cs_live_1', currency: 'USD', status: 'active', amount: 15_000, expires_at: '2099-01-01', url: 'https://checkout.example.test/old',
     };
     store.tables.invoice_payment_links = [link];
+    (service as any).provider = { getPaymentLinkStatus: vi.fn(async () => ({
+      amount: link.amount,
+      currency: link.currency,
+      checkout: { sessionId: link.external_link_id, status: 'open', paymentStatus: 'unpaid', metadata: { tenant_id: TENANT, invoice_id: INVOICE } },
+    })) };
 
     expect(await service.getActivePaymentLink(INVOICE)).toEqual(enabled ? null : link);
     Object.assign(link, { amount: 10_000, url: 'https://checkout.example.test/current' });

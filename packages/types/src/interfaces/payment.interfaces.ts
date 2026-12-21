@@ -68,6 +68,8 @@ export interface CreatePaymentLinkRequest {
   successUrl: string;
   /** URL to redirect to if payment is cancelled */
   cancelUrl?: string;
+  /** Claim the local Checkout slot immediately before sending the provider request. */
+  reserveCheckout?: () => Promise<string>;
 }
 
 /**
@@ -95,7 +97,7 @@ export interface PaymentLinkResult {
  * It transitions to `expired` only after the provider confirms the session is
  * closed.
  */
-export type PaymentLinkStatus = 'active' | 'expire_pending' | 'expired' | 'completed' | 'cancelled';
+export type PaymentLinkStatus = 'active' | 'checkout_creating' | 'expire_pending' | 'expired' | 'completed' | 'cancelled';
 
 // =============================================================================
 // Payment Details & Status
@@ -127,6 +129,15 @@ export interface PaymentDetails {
   receiptUrl?: string;
   /** Provider-specific metadata */
   metadata?: Record<string, unknown>;
+  /** Provider evidence about the exact Checkout session and its associated intent. */
+  checkout?: {
+    sessionId: string;
+    status: 'open' | 'complete' | 'expired' | null;
+    paymentStatus: 'paid' | 'unpaid' | 'no_payment_required';
+    metadata?: Record<string, unknown>;
+    intentStatus?: string;
+    intentHasFailure?: boolean;
+  };
 }
 
 /**

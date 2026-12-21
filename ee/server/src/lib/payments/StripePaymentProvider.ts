@@ -459,6 +459,15 @@ export class StripePaymentProvider implements PaymentProvider {
     const expiresAt = request.expiresAt || new Date(Date.now() + 24 * 60 * 60 * 1000);
     const expiresAtUnix = Math.floor(expiresAt.getTime() / 1000);
 
+    const reservationId = await request.reserveCheckout?.();
+    const metadata = {
+      ...request.metadata,
+      ...(reservationId ? { payment_link_id: reservationId } : {}),
+      tenant_id: this.tenantId,
+      invoice_id: request.invoiceId,
+      client_id: request.clientId,
+    };
+
     // Create Stripe Checkout Session
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
@@ -476,24 +485,14 @@ export class StripePaymentProvider implements PaymentProvider {
           quantity: 1,
         },
       ],
-      metadata: {
-        ...request.metadata,
-        tenant_id: this.tenantId,
-        invoice_id: request.invoiceId,
-        client_id: request.clientId,
-      },
+      metadata,
       success_url: request.successUrl,
       cancel_url: request.cancelUrl || request.successUrl.replace('/payment-success', ''),
       expires_at: expiresAtUnix,
       payment_intent_data: {
-        metadata: {
-          ...request.metadata,
-          tenant_id: this.tenantId,
-          invoice_id: request.invoiceId,
-          client_id: request.clientId,
-        },
+        metadata,
       },
-    });
+    }, reservationId ? { idempotencyKey: `checkout:${this.tenantId}:${reservationId}` } : undefined);
 
     // Store the payment link
     const linkRecord: Partial<IInvoicePaymentLink> = {
@@ -512,21 +511,27 @@ export class StripePaymentProvider implements PaymentProvider {
       },
     };
 
-    // Check for existing active link and mark it as replaced
-    await tenantDb(knex, this.tenantId).table('invoice_payment_links')
-      .where({
-        tenant: this.tenantId,
-        invoice_id: request.invoiceId,
-        provider_type: 'stripe',
-        status: 'active',
-      })
-      .update({
-        status: 'cancelled',
-        metadata: knex.raw(`metadata || '{"replaced": true}'::jsonb`),
-      });
+    if (reservationId) {
+      const updated = await tenantDb(knex, this.tenantId).table('invoice_payment_links')
+        .where({ invoice_id: request.invoiceId, link_id: reservationId, status: 'checkout_creating' })
+        .update(linkRecord);
+      if (updated !== 1) throw new Error('Unable to associate the Stripe session with its checkout reservation');
+    } else {
+      // Legacy replacement behavior for tenants with the collection guard disabled.
+      await tenantDb(knex, this.tenantId).table('invoice_payment_links')
+        .where({
+          tenant: this.tenantId,
+          invoice_id: request.invoiceId,
+          provider_type: 'stripe',
+          status: 'active',
+        })
+        .update({
+          status: 'cancelled',
+          metadata: knex.raw(`metadata || '{"replaced": true}'::jsonb`),
+        });
 
-    // Insert new link
-    await tenantDb(knex, this.tenantId).table<IInvoicePaymentLink>('invoice_payment_links').insert(linkRecord as any);
+      await tenantDb(knex, this.tenantId).table<IInvoicePaymentLink>('invoice_payment_links').insert(linkRecord as any);
+    }
 
     logger.info('[StripePaymentProvider] Created payment link', {
       tenantId: this.tenantId,
@@ -537,7 +542,7 @@ export class StripePaymentProvider implements PaymentProvider {
     });
 
     return {
-      paymentLinkId: session.id, // Use session ID as link ID
+      paymentLinkId: reservationId ?? session.id,
       externalLinkId: session.id,
       url: session.url!,
       expiresAt,
@@ -596,6 +601,8 @@ export class StripePaymentProvider implements PaymentProvider {
 
     // Extract data based on event type
     switch (event.type) {
+      case 'checkout.session.async_payment_failed':
+      case 'checkout.session.async_payment_succeeded':
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.mode === 'setup') {
@@ -613,9 +620,11 @@ export class StripePaymentProvider implements PaymentProvider {
         // The Checkout Session id is always known (unlike payment_intent, which
         // is null until confirmation under apiVersion 2024-12-18.acacia).
         externalLinkId = session.id;
-        paymentIntentId = session.payment_intent as string;
+        paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
 
-        if (session.payment_status === 'paid') {
+        if (event.type === 'checkout.session.async_payment_failed') {
+          status = 'failed';
+        } else if (session.payment_status === 'paid') {
           status = 'succeeded';
         } else if (session.payment_status === 'unpaid') {
           status = 'pending';
@@ -667,7 +676,7 @@ export class StripePaymentProvider implements PaymentProvider {
         amount = charge.amount_refunded;
         currency = charge.currency?.toUpperCase();
         customerId = charge.customer as string;
-        paymentIntentId = charge.payment_intent as string;
+        paymentIntentId = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
         status = charge.refunded ? 'refunded' : 'partially_refunded';
         break;
       }
@@ -776,6 +785,13 @@ export class StripePaymentProvider implements PaymentProvider {
         expand: ['payment_intent'],
       });
 
+      const checkout = {
+        sessionId: session.id,
+        status: session.status,
+        paymentStatus: session.payment_status,
+        metadata: session.metadata ?? undefined,
+      };
+      if (typeof session.payment_intent === 'string') return null;
       if (!session.payment_intent) {
         // Session exists but no payment yet
         return {
@@ -785,6 +801,7 @@ export class StripePaymentProvider implements PaymentProvider {
           currency: session.currency?.toUpperCase() || 'USD',
           createdAt: new Date(session.created * 1000),
           metadata: session.metadata || undefined,
+          checkout,
         };
       }
 
@@ -800,6 +817,7 @@ export class StripePaymentProvider implements PaymentProvider {
           ? new Date(paymentIntent.created * 1000)
           : undefined,
         metadata: paymentIntent.metadata,
+        checkout: { ...checkout, intentStatus: paymentIntent.status, intentHasFailure: Boolean(paymentIntent.last_payment_error) },
       };
     } catch (error) {
       logger.warn('[StripePaymentProvider] Failed to get payment link status', {

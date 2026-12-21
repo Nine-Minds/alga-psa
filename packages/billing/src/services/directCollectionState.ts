@@ -33,19 +33,39 @@ export async function hasProcessingDirectDebit(
   return Boolean(await query.first('attempt_id'));
 }
 
-/** A direct session stays a collection hold until its closure or payment is verified. */
+/**
+ * Includes historical replacements whose local cancellation did not close Stripe.
+ * Keep the query CE-safe through the callers' table-existence checks.
+ */
+export function directCheckoutHolds(conn: Knex, tenant: string, invoiceId: string) {
+  return tenantDb(conn, tenant).table('invoice_payment_links')
+    .where({ invoice_id: invoiceId })
+    .where(function () {
+      this.whereIn('status', ['checkout_creating', 'expire_pending'])
+        .orWhere(function () {
+          this.where({ status: 'cancelled' }).whereRaw("metadata->>'replaced' = 'true'");
+        });
+    });
+}
+
 export async function hasPendingDirectCheckout(
-  conn: Knex | Knex.Transaction,
+  conn: Knex,
   tenant: string,
   invoiceId: string,
 ): Promise<boolean> {
   if (!(await eeTableExists(conn, 'invoice_payment_links'))) return false;
-  return Boolean(await tenantDb(conn, tenant).table('invoice_payment_links')
-    .where({ invoice_id: invoiceId, status: 'expire_pending' }).first('link_id'));
+  return Boolean(await directCheckoutHolds(conn, tenant, invoiceId).first('link_id'));
+}
+
+export async function hasDirectCheckoutExposure(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
+  if (!(await eeTableExists(conn, 'invoice_payment_links'))) return false;
+  return Boolean(await directCheckoutHolds(conn, tenant, invoiceId).first('link_id')) ||
+    Boolean(await tenantDb(conn, tenant).table('invoice_payment_links')
+      .where({ invoice_id: invoiceId, status: 'active' }).first('link_id'));
 }
 
 export async function hasUnresolvedDirectCollection(
-  conn: Knex | Knex.Transaction,
+  conn: Knex,
   tenant: string,
   invoiceId: string,
   options?: { ownAttemptId?: string; allowDirectCheckoutRecovery?: boolean },

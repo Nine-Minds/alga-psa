@@ -34,7 +34,7 @@ import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentP
 import { getConnection, tenantDb, algapayTables } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
 import { computeVerifiedAlgaPayBalance, verifyDirectDelegatedCollection } from './algapay/hostedLinkResolver';
-import { eeTableExists, hasUnresolvedDirectCollection } from './directCollectionState';
+import { eeTableExists, hasPendingDirectCheckout, hasUnresolvedDirectCollection } from './directCollectionState';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
 
@@ -154,10 +154,9 @@ const defaultDeps: CollectionOwnerDeps = {
     }
     if (await eeTableExists(conn, 'invoice_payment_links')) {
       try {
-        const links = db.table('invoice_payment_links');
-        const link = await (includePendingCheckout
-          ? links.where({ invoice_id: invoiceId }).whereIn('status', ['active', 'expire_pending'])
-          : links.where({ invoice_id: invoiceId, status: 'active' })).first('link_id');
+        if (includePendingCheckout && await hasPendingDirectCheckout(conn, tenantId, invoiceId)) return true;
+        const link = await db.table('invoice_payment_links')
+          .where({ invoice_id: invoiceId, status: 'active' }).first('link_id');
         if (link) return true;
       } catch (error) {
         if (!isMissingRelationError(error)) throw error;
