@@ -12,6 +12,10 @@ import {
 } from '@alga-psa/db';
 import type { PaymentRequest } from '@alga-psa/shared/lib/algapay';
 import { computeBalanceDue } from '../../lib/balanceDue';
+import {
+  listOutstandingInvoicePaymentLinks,
+  listUnresolvedStripeCheckoutLinks,
+} from '../accountingSync/invoiceTerminalStatusHandlers';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import { isValidAlgaPayHostedUrl } from './publishPolicy';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
@@ -847,6 +851,30 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     delegation.remote_request_id === null && Boolean(unsentPublish) && !sentOrInFlightPublish;
 
   const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+  const recoveredCredit = Boolean(prevCoord.initial_credit_resolved || prevCoord.initial_credit_released_to_direct);
+  if (mutationKind === 'credit_apply' && (recoveredCredit || isHeldForCredit)) {
+    // The caller holds the invoice lock also used to claim recovered Stripe
+    // collection. Check for the EE tables without aborting a CE transaction.
+    const { rows: [tables] } = await trx.raw(
+      `SELECT to_regclass('public.invoice_autopay_attempts') IS NOT NULL AS has_attempts,
+              to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links`,
+    );
+    const checkoutLinks = recoveredCredit ? listOutstandingInvoicePaymentLinks : listUnresolvedStripeCheckoutLinks;
+    const directDebit = tables?.has_attempts && await tenantDb(trx, tenant).table('invoice_autopay_attempts')
+      .where({ invoice_id: invoiceId, status: 'processing' }).first('attempt_id');
+    const checkout = tables?.has_links && await checkoutLinks(trx, tenant, invoiceId).first('link.link_id');
+    if (directDebit || checkout) {
+      return {
+        delegated: true,
+        allowed: false,
+        delegationId,
+        connectionId,
+        code: 'payment_pending',
+        message: 'Wait for the direct payment or Checkout session to finish before applying credit.',
+      };
+    }
+  }
+
   const isPaymentPending = isCollectionPending || Boolean(prevCoord.pending_payment);
   if (
     isPaymentPending &&
