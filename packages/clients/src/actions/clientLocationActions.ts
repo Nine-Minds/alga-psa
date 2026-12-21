@@ -6,7 +6,7 @@ import { withAuth } from '@alga-psa/auth';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { revalidatePath } from 'next/cache';
-import { assertMspOrClientPortalOwnClientPermission, assertMspPermission } from '../lib/authHelpers';
+import { assertMspOrClientPortalOwnClientPermission, assertMspPermission, hasMspPermission } from '../lib/authHelpers';
 import {
   createLocation,
   deleteLocation,
@@ -158,6 +158,37 @@ export interface ClientLocationContact {
   is_primary: boolean;
 }
 
+async function readClientLocationContacts(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  locationIds?: string[],
+): Promise<Record<string, ClientLocationContact[]>> {
+  const db = tenantDb(trx, tenant);
+  const query = db.table('contact_locations as cl');
+  db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'cl.contact_name_id');
+  db.tenantJoin(query, 'client_locations as loc', 'loc.location_id', 'cl.location_id');
+
+  if (locationIds) {
+    query.whereIn('cl.location_id', locationIds);
+  }
+
+  const rows = await query
+    .where('loc.client_id', clientId)
+    .select('cl.location_id', 'c.contact_name_id', 'c.full_name', 'cl.is_primary')
+    .orderBy('c.full_name', 'asc') as Array<ClientLocationContact & { location_id: string }>;
+
+  const byLocation: Record<string, ClientLocationContact[]> = {};
+  for (const row of rows) {
+    (byLocation[row.location_id] ??= []).push({
+      contact_name_id: row.contact_name_id,
+      full_name: row.full_name,
+      is_primary: Boolean(row.is_primary),
+    });
+  }
+  return byLocation;
+}
+
 /**
  * Who works at each of a client's locations, in one batched read for the whole Locations tab, so
  * the count chip on every card costs a single query rather than one per card.
@@ -190,25 +221,7 @@ export const getClientLocationContacts = withAuth(async (
         trx
       );
 
-      const db = tenantDb(trx, tenant);
-      const query = db.table('contact_locations as cl');
-      db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'cl.contact_name_id');
-      db.tenantJoin(query, 'client_locations as loc', 'loc.location_id', 'cl.location_id');
-
-      const rows = await query
-        .where('loc.client_id', clientId)
-        .select('cl.location_id', 'c.contact_name_id', 'c.full_name', 'cl.is_primary')
-        .orderBy('c.full_name', 'asc') as Array<ClientLocationContact & { location_id: string }>;
-
-      const byLocation: Record<string, ClientLocationContact[]> = {};
-      for (const row of rows) {
-        (byLocation[row.location_id] ??= []).push({
-          contact_name_id: row.contact_name_id,
-          full_name: row.full_name,
-          is_primary: Boolean(row.is_primary),
-        });
-      }
-      return byLocation;
+      return readClientLocationContacts(trx, tenant, clientId);
     });
   } catch (error) {
     const expected = clientLocationActionErrorFrom(error);
@@ -530,43 +543,27 @@ export const getClientLocationsWithContacts = withAuth(async (
         .orderBy('is_default', 'desc')
         .orderBy('location_name', 'asc');
 
-      let canReadContacts = false;
-      try {
-        await assertMspPermission(
-          user,
-          'contact',
-          'read',
-          'Permission denied: Cannot read contacts',
-          trx
-        );
-        canReadContacts = true;
-      } catch {
-        canReadContacts = false;
-      }
-
-      if (!canReadContacts || locations.length === 0) {
+      if (locations.length === 0) {
         return { locations, contactsByLocation: {} };
       }
 
-      const query = db.table('contact_locations as cl');
-      db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'cl.contact_name_id');
-      db.tenantJoin(query, 'client_locations as loc', 'loc.location_id', 'cl.location_id');
-
-      const rows = await query
-        .where('loc.client_id', clientId)
-        .select('cl.location_id', 'c.contact_name_id', 'c.full_name', 'cl.is_primary')
-        .orderBy('c.full_name', 'asc') as Array<ClientLocationContact & { location_id: string }>;
-
-      const contactsByLocation: Record<string, ClientLocationContact[]> = {};
-      for (const row of rows) {
-        (contactsByLocation[row.location_id] ??= []).push({
-          contact_name_id: row.contact_name_id,
-          full_name: row.full_name,
-          is_primary: Boolean(row.is_primary),
+      // A failed PostgreSQL query aborts its transaction. Roll back the optional
+      // work to a savepoint so the authorized location read can still commit.
+      try {
+        const contactsByLocation = await trx.transaction(async (contactTrx) => {
+          if (!await hasMspPermission(user, 'contact', 'read', contactTrx)) return {};
+          return readClientLocationContacts(
+            contactTrx,
+            tenant,
+            clientId,
+            locations.map((location) => location.location_id),
+          );
         });
+        return { locations, contactsByLocation };
+      } catch (error) {
+        console.warn('[getClientLocationsWithContacts] Optional contact lookup failed', error);
+        return { locations, contactsByLocation: {} };
       }
-
-      return { locations, contactsByLocation };
     });
   } catch (error) {
     const expected = clientLocationActionErrorFrom(error);

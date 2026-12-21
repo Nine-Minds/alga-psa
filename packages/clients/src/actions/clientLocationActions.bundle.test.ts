@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   user: { user_id: 'user-1', user_type: 'internal' } as Record<string, unknown>,
   hasPermission: vi.fn(),
+  queryContacts: vi.fn(),
+  queryLocations: vi.fn(),
   locationsRows: [] as Array<Record<string, unknown>>,
   contactRows: [] as Array<Record<string, unknown>>,
   tenantDbCalls: [] as Array<{ tenant: string; table: string }>,
@@ -16,7 +18,7 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
-  withTransaction: vi.fn(async (_knex: unknown, cb: (trx: unknown) => Promise<unknown>) => cb({})),
+  withTransaction: vi.fn(async (_knex: unknown, cb: (trx: unknown) => Promise<unknown>) => cb({ transaction: async (run: (savepoint: unknown) => Promise<unknown>) => run({}) })),
   tenantDb: (_trx: unknown, tenant: string) => ({
     table: (tableName: string) => {
       mocks.tenantDbCalls.push({ tenant, table: tableName });
@@ -24,7 +26,8 @@ vi.mock('@alga-psa/db', () => ({
         const builder: any = {
           where: () => builder,
           orderBy: () => builder,
-          then: (resolve: (val: unknown) => void) => resolve(mocks.locationsRows),
+          then: (resolve: (val: unknown) => void, reject: (error: unknown) => void) =>
+            mocks.queryLocations().then(resolve, reject),
         };
         return builder;
       }
@@ -32,7 +35,8 @@ vi.mock('@alga-psa/db', () => ({
         const builder: any = {
           where: () => builder,
           select: () => builder,
-          orderBy: () => Promise.resolve(mocks.contactRows),
+          whereIn: () => builder,
+          orderBy: () => mocks.queryContacts(),
         };
         return builder;
       }
@@ -57,6 +61,8 @@ beforeEach(() => {
     { location_id: 'loc-1', contact_name_id: 'c-1', full_name: 'Alice Smith', is_primary: true },
   ];
   mocks.hasPermission.mockResolvedValue(true);
+  mocks.queryContacts.mockResolvedValue(mocks.contactRows);
+  mocks.queryLocations.mockResolvedValue(mocks.locationsRows);
 });
 
 describe('getClientLocationsWithContacts', () => {
@@ -75,6 +81,30 @@ describe('getClientLocationsWithContacts', () => {
     ]);
   });
 
+  it('retains authorized locations when the contact query rejects', async () => {
+    mocks.queryContacts.mockRejectedValueOnce(new Error('contact query failed'));
+
+    await expect(getClientLocationsWithContacts('client-1')).resolves.toEqual({
+      locations: mocks.locationsRows,
+      contactsByLocation: {},
+    });
+    expect(mocks.queryLocations).toHaveBeenCalledBefore(mocks.queryContacts);
+  });
+
+  it('returns a client permission error before querying locations or contacts', async () => {
+    mocks.hasPermission.mockImplementation(async (_user: unknown, resource: string) => resource === 'contact');
+
+    await expect(getClientLocationsWithContacts('client-1')).resolves.toHaveProperty('permissionError');
+    expect(mocks.tenantDbCalls).toHaveLength(0);
+  });
+
+  it('propagates a location read failure', async () => {
+    mocks.queryLocations.mockRejectedValueOnce(new Error('location query failed'));
+
+    await expect(getClientLocationsWithContacts('client-1')).rejects.toThrow('location query failed');
+    expect(mocks.queryContacts).not.toHaveBeenCalled();
+  });
+
   it('returns locations with empty contacts when caller lacks contact:read', async () => {
     mocks.hasPermission.mockImplementation(async (_user: unknown, resource: string) => resource === 'client');
 
@@ -88,7 +118,7 @@ describe('getClientLocationsWithContacts', () => {
   });
 
   it('refuses client-portal callers', async () => {
-    mocks.user = { user_id: 'portal-1', user_type: 'client_user' };
+    mocks.user = { user_id: 'portal-1', user_type: 'client' };
 
     const result = await getClientLocationsWithContacts('client-1');
 
