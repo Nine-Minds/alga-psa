@@ -176,7 +176,7 @@ export const STRIPE_CHECKOUT_CREATION_STATES = [STRIPE_CHECKOUT_CREATING, 'creat
 export function listOutstandingInvoicePaymentLinks(knex: Knex, tenantId: string, invoiceId: string) {
   const db = tenantDb(knex, tenantId);
   const postedPayment = db.table('invoice_payments as payment')
-    .where({ 'payment.invoice_id': invoiceId, 'payment.payment_method': 'stripe' })
+    .where({ 'payment.invoice_id': invoiceId, 'payment.payment_method': 'stripe', 'payment.status': 'completed' })
     .where('payment.amount', '>', 0)
     .whereRaw("payment.reference_number = link.metadata->>'payment_intent'")
     .select('payment.payment_id');

@@ -1664,6 +1664,13 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expire_state: 'confirmed', payment_intent: 'pi_t022_posting_gap',
       } });
       await expectCheckoutLedger(tenant, invoiceId, []);
+      const pendingPaymentId = randomUUID();
+      await db('invoice_payments').insert({
+        tenant, invoice_id: invoiceId, payment_id: pendingPaymentId, amount: 45_000,
+        payment_method: 'stripe', reference_number: 'pi_t022_posting_gap', status: 'pending',
+      });
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      await db('invoice_payments').where({ tenant, payment_id: pendingPaymentId }).delete();
       await postCheckout(tenant, invoiceId, externalLinkId, 'pi_t022_posting_gap');
       expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
       await expectCheckoutLedger(tenant, invoiceId, [45_000]);
