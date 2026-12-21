@@ -298,12 +298,19 @@ export class StripePaymentProvider implements PaymentProvider {
     }
   }
 
-  async chargeSavedPaymentMethod(request: ChargeSavedPaymentMethodRequest): Promise<SavedPaymentMethodChargeResult> {
+  async chargeSavedPaymentMethod(
+    request: ChargeSavedPaymentMethodRequest,
+    verifyAmount?: () => Promise<number | null>,
+  ): Promise<SavedPaymentMethodChargeResult | null> {
     let stripe: Stripe;
     let charge: ReturnType<typeof buildAutopayPaymentIntentRequest>;
     try {
       stripe = await this.getStripe();
-      charge = buildAutopayPaymentIntentRequest(this.tenantId, request);
+      // Complete asynchronous provider setup before the final collection check.
+      // A refused amount means the Stripe submission has not started.
+      const amount = verifyAmount ? await verifyAmount() : request.amount;
+      if (amount === null) return null;
+      charge = buildAutopayPaymentIntentRequest(this.tenantId, { ...request, amount });
     } catch (error) {
       throw new StripeAutopayPreparationError(error);
     }

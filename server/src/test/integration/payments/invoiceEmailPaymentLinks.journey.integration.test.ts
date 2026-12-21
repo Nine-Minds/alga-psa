@@ -792,6 +792,124 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     }, HOOK_TIMEOUT);
   });
 
+  it('keeps a direct mandate idle until a competing AlgaPay attempt releases and the balance aligns', async () => {
+    await resetSharedState();
+    const clientId = uuidv4();
+    const invoiceId = uuidv4();
+    const profileId = uuidv4();
+    const methodId = uuidv4();
+    const connectionId = uuidv4();
+    const mappingId = uuidv4();
+    const delegationId = uuidv4();
+    const reservationId = uuidv4();
+    const rows = (table: string) => tenantTable(db, tenantId, table);
+    await seedClientWithBillingContact(db, tenantId, clientId, 'autopay@example.test');
+    await seedFinalizedInvoice(db, tenantId, clientId, invoiceId, 15_000);
+    await upsertProviderConfig(db, tenantId);
+    await rows('payment_provider_configs').where({ provider_type: 'stripe' })
+      .update({ settings: JSON.stringify({ autopayEnabled: true }) });
+    await rows('client_billing_profiles').insert({
+      tenant: tenantId, billing_profile_id: profileId, client_id: clientId, name: 'Autopay', is_default: true,
+    });
+    await rows('invoices').where({ invoice_id: invoiceId }).update({ billing_profile_id: profileId });
+    await rows('payment_methods').insert({
+      tenant: tenantId, payment_method_id: methodId, billing_profile_id: profileId, provider_type: 'stripe',
+      type: 'credit_card', last4: '4242', status: 'active', external_payment_method_id: 'pm_fixture', external_customer_id: 'cus_fixture',
+    });
+    await rows('billing_profile_autopay').insert({
+      tenant: tenantId, billing_profile_id: profileId, client_id: clientId, payment_method_id: methodId, is_enabled: true,
+    });
+    await rows('algapay_connections').insert({
+      tenant: tenantId, connection_id: connectionId, installation_ref: connectionId, tenant_ref: tenantId, status: 'ready',
+    });
+    await rows('algapay_merchant_mappings').insert({
+      tenant: tenantId, connection_id: connectionId, mapping_id: mappingId, merchant_ref: mappingId, provider: 'stripe',
+    });
+    await rows('algapay_invoice_delegations').insert({
+      tenant: tenantId, connection_id: connectionId, mapping_id: mappingId, delegation_id: delegationId, invoice_id: invoiceId,
+      merchant_ref: mappingId, provider: 'stripe', state: 'open', remote_request_id: 'request_fixture', revision: 1,
+      effective_amount_minor: 15_000, authority_expires_at: new Date(Date.now() + 3_600_000),
+    });
+    await rows('algapay_attempt_reservations').insert({
+      tenant: tenantId, connection_id: connectionId, delegation_id: delegationId, reservation_id: reservationId,
+      attempt_ref: reservationId, revision: 1, amount_minor: 15_000, currency_code: 'USD',
+      status: 'reserved', expires_at: new Date(Date.now() + 3_600_000),
+    });
+
+    const attempts = rows('invoice_autopay_attempts').where({ invoice_id: invoiceId });
+    const reservation = rows('algapay_attempt_reservations').where({ reservation_id: reservationId });
+    const delegation = rows('algapay_invoice_delegations').where({ delegation_id: delegationId });
+    const { AutopayService } = await import('@ee/lib/payments/AutopayService');
+    const { PaymentService } = await import('@ee/lib/payments');
+    const { StripePaymentProvider } = await import('@ee/lib/payments/StripePaymentProvider');
+    // The wire emulator handles Checkout sessions. Emulate the saved-method
+    // Intent here while retaining the service's submission-time verifier.
+    const submit = vi.fn();
+    const charge = vi.spyOn(StripePaymentProvider.prototype, 'chargeSavedPaymentMethod').mockImplementation(async (request, verifyAmount) => {
+      const amount = verifyAmount ? await verifyAmount() : request.amount;
+      if (amount === null) return null;
+      submit(amount);
+      return { status: 'processing', paymentIntentId: 'pi_fixture' };
+    });
+    featureFlags.setOverride('alga-pay', true);
+    try {
+      const service = await AutopayService.create(tenantId);
+      const checkout = await PaymentService.create(tenantId);
+      for (const status of ['reserved', 'confirmed']) {
+        await reservation.clone().update({ status });
+        expect(await service.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
+        expect(await attempts.clone()).toHaveLength(0);
+      }
+      await reservation.clone().update({ status: 'released' });
+      const originalLink = await checkout.getOrCreatePaymentLink(invoiceId);
+      expect(originalLink?.url).toBeTruthy();
+      const scheduled = await service.prepareInvoiceAutopay(invoiceId);
+      expect(scheduled).toHaveProperty('attemptId');
+      if (!('attemptId' in scheduled)) throw new Error('Expected a scheduled direct attempt');
+
+      await rows('algapay_attempt_reservations').insert({
+        tenant: tenantId, connection_id: connectionId, delegation_id: delegationId, attempt_ref: uuidv4(),
+        revision: 1, amount_minor: 15_000, currency_code: 'USD', status: 'confirmed', expires_at: new Date(Date.now() + 3_600_000),
+      });
+      expect(await service.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
+      expect(await checkout.getActivePaymentLink(invoiceId)).toBeNull();
+      expect(await service.executeAttempt(scheduled.attemptId)).toEqual({ status: 'cancelled', reason: 'not_direct_owner' });
+      expect(await attempts.clone().first()).toMatchObject({ status: 'cancelled', amount: 15_000 });
+      expect(charge).not.toHaveBeenCalled();
+
+      await rows('algapay_attempt_reservations').where({ delegation_id: delegationId, status: 'confirmed' }).update({ status: 'released' });
+      await rows('invoices').where({ invoice_id: invoiceId }).update({ credit_applied: 5_000 });
+      expect(await service.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
+      expect(await checkout.getActivePaymentLink(invoiceId)).toBeNull();
+      expect(await checkout.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      expect(await emulatorState('checkout-sessions')).toEqual([expect.objectContaining({ amount_total: 15_000, status: 'open' })]);
+
+      await delegation.clone().update({ effective_amount_minor: 10_000, revision: 2 });
+      expect(await checkout.getActivePaymentLink(invoiceId)).toBeNull();
+      const currentLink = await checkout.getOrCreatePaymentLink(invoiceId);
+      expect(currentLink?.url).toBeTruthy();
+      expect(currentLink?.url).not.toBe(originalLink?.url);
+      expect(await emulatorState('checkout-sessions')).toEqual(expect.arrayContaining([
+        expect.objectContaining({ amount_total: 15_000, status: 'expired' }),
+        expect.objectContaining({ amount_total: 10_000, status: 'open' }),
+      ]));
+      const replacement = await service.prepareInvoiceAutopay(invoiceId);
+      expect(replacement).toHaveProperty('attemptId');
+      if (!('attemptId' in replacement)) throw new Error('Expected a direct attempt for the remainder');
+      expect(await service.executeAttempt(replacement.attemptId)).toMatchObject({ status: 'processing' });
+      expect(await service.executeAttempt(replacement.attemptId)).toMatchObject({ status: 'processing' });
+      expect(submit).toHaveBeenCalledExactlyOnceWith(10_000);
+      expect(await checkout.getActivePaymentLink(invoiceId)).toBeNull();
+      expect(await checkout.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      expect(await attempts.clone().where({ attempt_id: replacement.attemptId }).first()).toMatchObject({
+        status: 'processing', amount: 10_000, payment_intent_id: 'pi_fixture',
+      });
+    } finally {
+      charge.mockRestore();
+      featureFlags.clearOverride('alga-pay');
+    }
+  }, HOOK_TIMEOUT);
+
   describe('terminal-status invalidation and provider-expiration failures', () => {
     it.each([true, false])('uses the current direct checkout balance with AlgaPay enabled=%s', async (enabled) => {
       await resetSharedState();

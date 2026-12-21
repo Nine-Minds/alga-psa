@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   verifiedBalanceDue: undefined as number | undefined,
   startInvoiceAutopay: vi.fn(async () => undefined),
   signalInvoiceAutopay: vi.fn(async () => true),
-  chargeSavedPaymentMethod: vi.fn(async () => ({ status: 'succeeded', paymentIntentId: 'pi_1' })),
+  chargeSavedPaymentMethod: vi.fn(async (_request: Record<string, unknown>) => ({ status: 'succeeded', paymentIntentId: 'pi_1' })),
   recordAutoPaySuccess: vi.fn(async () => ({ success: true })),
   expireActiveLinksForInvoice: vi.fn(async () => {
     if (mocks.conflictAfterExpiration) mocks.collectionConflict = true;
@@ -42,7 +42,11 @@ vi.mock('../../../lib/payments/StripePaymentProvider', async (importOriginal) =>
   ...await importOriginal(),
   createStripePaymentProvider: vi.fn(() => ({
     capabilities: () => ({ supportedCurrencies: ['USD', 'EUR'] }),
-    chargeSavedPaymentMethod: mocks.chargeSavedPaymentMethod,
+    chargeSavedPaymentMethod: async (request: Record<string, unknown>, verifyAmount?: () => Promise<number | null>) => {
+      if (!verifyAmount) return mocks.chargeSavedPaymentMethod(request);
+      const amount = await verifyAmount();
+      return amount === null ? null : mocks.chargeSavedPaymentMethod({ ...request, amount });
+    },
     retrieveAttemptPaymentIntent: vi.fn(async () => null),
   })),
 }));
@@ -71,6 +75,7 @@ vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
 }));
 
 vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', () => ({
+  computeVerifiedAlgaPayBalance: vi.fn((invoice, paid) => Number(invoice.total_amount) - Number(invoice.credit_applied) - Number(paid)),
   isAlgaPayFlagEnabled: vi.fn(async () => mocks.enabled),
   hasAlgaPayPendingPayment: vi.fn(async () => false),
 }));
@@ -240,7 +245,8 @@ describe('AutopayService collection-owner guard', () => {
   it.each(['flag-off', 'nondelegated', 'aligned', 'reserved-before-execute', 'reserved-during-execute', 'lookup-failed',
     'checkout-awaiting-settlement', 'checkout-hold-flag-off', 'checkout-recovered',
     'pre-charge-retry', 'pre-charge-retry-with-reservation', 'pre-charge-retry-with-ambiguous-response',
-    'stripe-initialization-retry', 'stripe-request-construction-retry'])(
+    'stripe-initialization-retry', 'stripe-request-construction-retry', 'stripe-conflict-during-initialization',
+    'stripe-initialization-retry-with-lost-response', 'stripe-request-construction-retry-with-lost-response'])(
     'executes a direct-owned attempt with collection state %s', async (scenario) => {
     mocks.enabled = !scenario.endsWith('flag-off');
     mocks.verifiedBalanceDue = scenario === 'nondelegated' ? undefined : 10_000;
@@ -255,7 +261,7 @@ describe('AutopayService collection-owner guard', () => {
     const updates: Array<{ table: string; patch: any }> = [];
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
     mocks.getConnection.mockResolvedValue(knex);
-    let currency = scenario === 'stripe-request-construction-retry' ? null : 'USD';
+    let currency = scenario.startsWith('stripe-request-construction-retry') ? null : 'USD';
     mocks.tenantDb.mockImplementation(() => ({
       table: createChainBuilder(
         {
@@ -290,19 +296,44 @@ describe('AutopayService collection-owner guard', () => {
         .mockImplementationOnce((tenantId) => new StripePaymentProvider(tenantId))
         .mockImplementationOnce((tenantId) => new StripePaymentProvider(tenantId));
       mocks.getSecretProviderInstance.mockResolvedValue({ getAppSecret: async () => 'synthetic-test-value' });
-      if (scenario === 'stripe-initialization-retry') {
+      if (scenario === 'stripe-conflict-during-initialization') {
+        mocks.getSecretProviderInstance.mockImplementationOnce(async () => {
+          mocks.collectionConflict = true;
+          return { getAppSecret: async () => 'synthetic-test-value' };
+        });
+        mocks.createPaymentIntent.mockResolvedValueOnce({ id: 'pi_unexpected', status: 'succeeded' });
+        await expect(service.executeAttempt('att-direct')).resolves.toEqual({
+          status: 'cancelled', reason: 'not_direct_owner',
+        });
+        expect(mocks.createPaymentIntent).not.toHaveBeenCalled();
+        expect(updates.at(-1)?.patch).toMatchObject({ status: 'cancelled' });
+        return;
+      }
+      const failsInitialization = scenario.startsWith('stripe-initialization-retry');
+      if (failsInitialization) {
         mocks.getSecretProviderInstance.mockRejectedValueOnce(new Error('Stripe configuration temporarily unavailable'));
       }
-      mocks.createPaymentIntent.mockResolvedValueOnce({ id: 'pi_retry', status: 'succeeded' });
 
       await expect(service.executeAttempt('att-direct')).rejects.toThrow(
-        scenario === 'stripe-initialization-retry' ? 'Stripe configuration temporarily unavailable' : 'toLowerCase',
+        failsInitialization ? 'Stripe configuration temporarily unavailable' : 'toLowerCase',
       );
       expect(mocks.createPaymentIntent).not.toHaveBeenCalled();
       expect(updates.at(-1)?.patch).toMatchObject({ status: 'scheduled' });
 
       mocks.verifiedBalanceDue = 7_500;
       currency = 'USD';
+      if (scenario.endsWith('with-lost-response')) {
+        mocks.createPaymentIntent.mockRejectedValueOnce(new Error('Stripe response lost'));
+        await expect(service.executeAttempt('att-direct')).resolves.toMatchObject({ status: 'processing' });
+        await expect(service.executeAttempt('att-direct')).resolves.toMatchObject({ status: 'processing' });
+        expect(mocks.createPaymentIntent).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ amount: 7_500 }), { idempotencyKey: 'idem-1' },
+        );
+        expect(updates.filter(({ patch }) => patch.status).at(-1)?.patch).toMatchObject({ status: 'processing' });
+        expect(mocks.recordAutoPaySuccess).not.toHaveBeenCalled();
+        return;
+      }
+      mocks.createPaymentIntent.mockResolvedValueOnce({ id: 'pi_retry', status: 'succeeded' });
       await expect(service.executeAttempt('att-direct')).resolves.toEqual({ status: 'succeeded' });
       await expect(service.executeAttempt('att-direct')).resolves.toEqual({ status: 'succeeded' });
       expect(mocks.createPaymentIntent).toHaveBeenCalledExactlyOnceWith(

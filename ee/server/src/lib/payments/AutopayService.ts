@@ -16,7 +16,7 @@ import { startInvoiceAutopay, signalInvoiceAutopay, signalProfileAutopayChanged 
 import { getSystemEmailService } from '@alga-psa/email';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoiceBillingRecipientService';
 import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
-import { getAlgaPayDelegationPromptSuppression, hasAlgaPayPendingPayment, isAlgaPayFlagEnabled } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import { computeVerifiedAlgaPayBalance, getAlgaPayDelegationPromptSuppression, hasAlgaPayPendingPayment, isAlgaPayFlagEnabled } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { buildDurablePaymentUrl, buildPortalInvoiceUrl } from '@alga-psa/billing/lib/payments/invoicePaymentUrls';
 
 type Authorization = { userId: string | null; source: 'client_portal' | 'msp'; ip?: string | null; userAgent?: string | null; consentTextVersion: string };
@@ -291,38 +291,30 @@ export class AutopayService {
         }
         return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
       }
-      if (verifyCollection) {
+      const verifyBeforeSubmission = async (): Promise<number | null> => {
         const current = await this.verifyCollection(attempt.invoice_id, attemptId);
         if (current.owner !== 'direct' ||
             (current.verifiedBalanceDue === undefined && collection.verifiedBalanceDue !== undefined)) {
-          await this.cancelAttempt(attemptId);
-          return { status: 'cancelled', reason: 'not_direct_owner' };
+          return null;
         }
-        if (current.verifiedBalanceDue === undefined) {
+        let verifiedAmount = current.verifiedBalanceDue;
+        if (verifiedAmount === undefined) {
           const latestInvoice = await this.table('invoices').where({ invoice_id: attempt.invoice_id }).first();
-          const latestPayments = await this.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
-          const currentAmount = latestInvoice && computeBalanceDue({
-            totalAmount: Number(latestInvoice.total_amount),
-            creditApplied: Number(latestInvoice.credit_applied ?? 0),
-            totalPaid: Number(latestPayments?.total ?? 0),
-          });
-          // A fresh claim may be cancelled when a concurrent settlement changes its amount.
           if (!latestInvoice?.finalized_at || latestInvoice.invoice_type === 'credit_note' ||
-              ['draft', 'paid', 'cancelled', 'void'].includes(latestInvoice.status) || currentAmount !== amount) {
-            await this.cancelAttempt(attemptId);
-            return { status: 'cancelled', reason: 'not_direct_owner' };
-          }
+              ['draft', 'paid', 'cancelled', 'void'].includes(latestInvoice.status)) return null;
+          const latestPayments = await this.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
+          const currentAmount = computeVerifiedAlgaPayBalance(latestInvoice, latestPayments?.total);
+          if (currentAmount !== amount) return null;
+          verifiedAmount = currentAmount;
         }
-        if (current.verifiedBalanceDue !== undefined) {
-          amount = current.verifiedBalanceDue;
-          const updated = await this.table('invoice_autopay_attempts')
-            .where({ attempt_id: attemptId, status: 'processing' }).update({ amount });
-          if (updated !== 1) {
-            return this.outcomeForExistingAttempt(attemptId, await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first());
-          }
-          attempt.amount = amount;
-        }
-      }
+        if (verifiedAmount <= 0) return null;
+        const updated = await this.table('invoice_autopay_attempts')
+          .where({ attempt_id: attemptId, status: 'processing' }).update({ amount: verifiedAmount });
+        if (updated !== 1) return null;
+        attempt.amount = verifiedAmount;
+        amount = verifiedAmount;
+        return verifiedAmount;
+      };
       const request = {
         amount, currency: attempt.currency,
         customerId: method.external_customer_id, paymentMethodId: method.external_payment_method_id, invoiceId: attempt.invoice_id,
@@ -332,13 +324,22 @@ export class AutopayService {
       let provider: ReturnType<typeof createStripePaymentProvider> | undefined;
       try {
         provider = createStripePaymentProvider(this.tenantId);
-        result = await provider.chargeSavedPaymentMethod(request);
+        result = verifyCollection
+          ? await provider.chargeSavedPaymentMethod(request, verifyBeforeSubmission)
+          : await provider.chargeSavedPaymentMethod(request);
       } catch (error) {
         if (verifyCollection && (!provider || error instanceof StripeAutopayPreparationError)) throw error;
         submissionPossible = true;
         // Stripe may have accepted the request before the connection failed. Leave processing for intent lookup; never charge blindly.
         logger.error('[AutopayService] Stripe charge response was lost; attempt left processing for recovery', { tenantId: this.tenantId, attemptId: attempt.attempt_id, error });
         return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
+      }
+      if (!result) {
+        await this.cancelAttempt(attemptId);
+        const latest = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
+        return latest?.status === 'cancelled'
+          ? { status: 'cancelled', reason: 'not_direct_owner' }
+          : this.outcomeForExistingAttempt(attemptId, latest);
       }
       submissionPossible = true;
       if (result.status === 'succeeded') {
