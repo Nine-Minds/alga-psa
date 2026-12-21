@@ -109,7 +109,6 @@ import {
   AlgaPayConnectionService,
   AlgaPaySyncEngine,
   algaPayCredentialsSecretName,
-  algaPayPollHandleSecretName,
   createAlgaPayExternalReferenceResolver,
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
@@ -142,6 +141,7 @@ import { algapaySyncHandler } from '../../lib/jobs/handlers/algapaySyncHandler';
 import { getSecret } from '../../lib/utils/getSecret';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 
 /**
@@ -401,7 +401,7 @@ describeDb('AlgaPay T009 — two-edition connected sandbox certification (Pro EE
   ): Promise<{ connectionId: string; remoteConnectionId: string }> {
     const started = await connService.start(tenant);
     const connectionId = started.view.connectionId;
-    const handle = (await secrets.store.get(tenant, algaPayPollHandleSecretName(connectionId)))!;
+    const handle = await readAlgaPayPollHandle(secrets.store, tenant, connectionId);
     expect(handle).toBeTruthy();
 
     await control('algapay/actions/approve-onboarding', {

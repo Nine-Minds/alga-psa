@@ -4340,7 +4340,8 @@
     "categoryHeading": "{{label}}-Integrationen",
     "loading": {
       "payments": "Zahlungseinstellungen werden geladen...",
-      "hudu": "Hudu-Integrationseinstellungen werden geladen..."
+      "hudu": "Hudu-Integrationseinstellungen werden geladen...",
+      "marketplace": "Marktplatz-Synchronisierungsstatus wird geladen..."
     },
     "categories": {
       "accounting": {
@@ -4377,6 +4378,10 @@
       "payments": {
         "label": "Zahlungen",
         "description": "Akzeptieren Sie Online-Zahlungen für Rechnungen"
+      },
+      "marketplace": {
+        "label": "Marktplatz",
+        "description": "Verbinden Sie Distributions- und Verbrauchsleser, überwachen Sie Synchronisierungsstatus und Abdeckung und wiederholen Sie fehlgeschlagene Läufe."
       }
     },
     "items": {
@@ -4431,12 +4436,93 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Anrufe als Interaktionen protokollieren, Anrufer erkennen und aus einem Anruf ein Ticket erstellen"
+      },
+      "marketplace": {
+        "name": "Marktplatz-Integrationen",
+        "description": "Verbinden Sie Distributions- und Verbrauchsleser, überwachen Sie Synchronisierungsstatus und Abdeckung und wiederholen Sie fehlgeschlagene Läufe."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} erfordert das Add-on {{addOnName}}",
       "manageAddOns": "Add-ons verwalten",
       "entraDescription": "Erwerben Sie das Enterprise-Add-on, um Microsoft Entra Sync zu aktivieren, einschließlich Mandantenerkennung, Kundenzuordnung, Kontaktsynchronisation und Abgleich-Workflows."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Verbindung hinzufügen",
+        "addSource": "Quelle hinzufügen",
+        "close": "Schließen",
+        "disable": "Deaktivieren",
+        "enable": "Aktivieren",
+        "inspect": "Prüfen",
+        "refresh": "Aktualisieren",
+        "retry": "Wiederholen"
+      },
+      "affectedBindingsLabel": "{{count}} betroffene Bindungen",
+      "badges": {
+        "fresh": "Aktuell",
+        "stale": "Veraltet"
+      },
+      "description": "Konfigurieren Sie Distributions- und Verbrauchsleser mit mandantenbezogenen Geheimnisreferenzen, überwachen Sie Abdeckung und Aktualität, wiederholen Sie fehlgeschlagene Seiten und prüfen Sie Beobachtungen.",
+      "emptyConnections": "Für diesen Arbeitsbereich sind keine Marktplatz-Verbindungen konfiguriert.",
+      "errors": {
+        "inspectFailed": "Details der Marktplatz-Quelle konnten nicht geprüft werden.",
+        "loadFailed": "Marktplatz-Synchronisierungsstatus konnte nicht geladen werden."
+      },
+      "inspection": {
+        "affectedBindings": "Betroffene Vertragsbindungen",
+        "loading": "Laufhistorie, zwischengespeicherte Seiten und Beobachtungen werden geladen...",
+        "noObservations": "Für diese Quelle sind noch keine Beobachtungen gespeichert.",
+        "noRuns": "Für diese Quelle wurden noch keine Erfassungsläufe aufgezeichnet.",
+        "noStagedPages": "Für den ausgewählten Lauf wurden keine zwischengespeicherten Seiten aufgezeichnet.",
+        "observations": "Bereichsbezogene Beobachtungen",
+        "rowRejections": "Abgelehnte Zeilen",
+        "runHistory": "Verlauf der Erfassungsläufe",
+        "stagedPages": "Zwischengespeicherte Seiten",
+        "title": "Prüfung des Quellenlaufs"
+      },
+      "lastSync": "Letzte erfolgreiche Synchronisierung: {{time}}",
+      "loading": "Synchronisierungsstatus der Marktplatz-Quellen wird geladen...",
+      "noProviders": {
+        "description": "Neue Verbindungen können erstellt werden, sobald ein Beschaffungs- oder Verbrauchsanbieter-Adapter in der Enterprise-Anbieterregistrierung eingetragen ist. Bestehende Verbindungen und historische Nachweise bleiben unten einsehbar.",
+        "title": "Noch keine Marktplatz-Anbieteradapter registriert"
+      },
+      "noSources": "Für diese Verbindung sind keine Erfassungsquellen konfiguriert.",
+      "notices": {
+        "connectionCreated": "Marktplatz-Verbindung erstellt.",
+        "connectionDisabled": "Verbindung deaktiviert. Gespeicherte Nachweise und Verlauf bleiben erhalten.",
+        "connectionEnabled": "Verbindung aktiviert.",
+        "retryCompleted": "Wiederholung abgeschlossen mit Status „{{status}}“ ({{accepted}} Datensätze akzeptiert).",
+        "sourceCreated": "Quellenstream zur Verbindung hinzugefügt."
+      },
+      "openIssuesLabel": "{{count}} offene Probleme",
+      "proFeature": {
+        "description": "Marktplatz-Synchronisierungsstatus und Abonnement-Feeds erfordern Alga PSA Pro.",
+        "title": "Enterprise-Edition-Funktion"
+      },
+      "providerUnregistered": "Adapter nicht geladen",
+      "readOnlyNotice": "Sie haben schreibgeschützten Zugriff auf den Marktplatz-Synchronisierungsstatus. Wenden Sie sich an einen Administrator mit Einstellungsrechten, um Verbindungen zu konfigurieren oder Läufe zu wiederholen.",
+      "secretRefsLabel": "Geheimnisreferenzen: {{slots}}",
+      "setupDialog": {
+        "title": "Marktplatz-Verbindung hinzufügen"
+      },
+      "summary": {
+        "activeConnections": "Aktive Verbindungen",
+        "affectedBindings": "Betroffene Bindungen",
+        "failingSources": "Fehlerhafte Quellen",
+        "openIssues": "Offene Abrechnungsprobleme",
+        "providers": "Registrierte Anbieter",
+        "staleSources": "Veraltete Quellen"
+      },
+      "table": {
+        "actions": "Aktionen",
+        "affected": "Betroffene Elemente",
+        "coverage": "Abdeckung und Zeitraum",
+        "health": "Status und Fehler",
+        "lastSync": "Letzte erfolgreiche Synchronisierung",
+        "source": "Quelle / Stream"
+      },
+      "title": "Synchronisierungsstatus der Marktplatz-Quellen"
     }
   },
   "orgChart": {

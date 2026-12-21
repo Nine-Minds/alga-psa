@@ -4340,7 +4340,8 @@
     "categoryHeading": "Integrasies vir {{label}}",
     "loading": {
       "payments": "Laai betalingsinstellings…",
-      "hudu": "Laai instellings vir Hudu-integrasie…"
+      "hudu": "Laai instellings vir Hudu-integrasie…",
+      "marketplace": "Laai tans markplek-sinkronisasiegesondheid..."
     },
     "categories": {
       "accounting": {
@@ -4377,6 +4378,10 @@
       "payments": {
         "label": "Betalings",
         "description": "Aanvaar aanlynbetalings vir fakture"
+      },
+      "marketplace": {
+        "label": "Markplek",
+        "description": "Koppel verspreider- en verbruikslesers, monitor bron-sinkronisasiegesondheid en dekking, en herprobeer mislukte innamelopies."
       }
     },
     "items": {
@@ -4431,12 +4436,93 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Teken oproepe as interaksies aan, herken bellers en skep ’n ondersteuningskaartjie uit ’n oproep"
+      },
+      "marketplace": {
+        "name": "Markplek-integrasies",
+        "description": "Koppel verspreider- en verbruikslesers, monitor bron-sinkronisasiegesondheid en dekking, en herprobeer mislukte innamelopies."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} vereis die byvoeging {{addOnName}}",
       "manageAddOns": "Bestuur byvoegings",
       "entraDescription": "Koop die Enterprise-byvoeging om Microsoft Entra Sync te aktiveer, insluitend die opsporing van huurders, kliëntkartering, sinchronisasie van kontakpersone en werkvloeie vir rekonsiliasie."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Voeg verbinding by",
+        "addSource": "Voeg bron by",
+        "close": "Sluit",
+        "disable": "Deaktiveer",
+        "enable": "Aktiveer",
+        "inspect": "Inspekteer",
+        "refresh": "Verfris",
+        "retry": "Herprobeer"
+      },
+      "affectedBindingsLabel": "{{count}} geraakte bindings",
+      "badges": {
+        "fresh": "Vars",
+        "stale": "Verouderd"
+      },
+      "description": "Stel verspreider- en verbruikslesers met huurder-gebaseerde geheimverwysings op, monitor dekking en veroudering, herprobeer mislukte bladsye en inspekteer waarnemings.",
+      "emptyConnections": "Geen markplekverbindings is vir hierdie werkruimte opgestel nie.",
+      "errors": {
+        "inspectFailed": "Kon nie markplekbronbesonderhede inspekteer nie.",
+        "loadFailed": "Kon nie markplek-sinkronisasiegesondheid laai nie."
+      },
+      "inspection": {
+        "affectedBindings": "Geraakte kontrakbindings",
+        "loading": "Laai tans loopgeskiedenis, voorbereide bladsye en waarnemings...",
+        "noObservations": "Geen waarnemings is nog vir hierdie bron gestoor nie.",
+        "noRuns": "Geen innamelopies is nog vir hierdie bron aangeteken nie.",
+        "noStagedPages": "Geen voorbereide bladsye is vir die gekose loop aangeteken nie.",
+        "observations": "Beperkte waarnemings",
+        "rowRejections": "Ryvlak-afkeurings",
+        "runHistory": "Innameloop-geskiedenis",
+        "stagedPages": "Voorbereide bladsye",
+        "title": "Bronloop-inspeksie"
+      },
+      "lastSync": "Laaste suksesvolle sinkronisasie: {{time}}",
+      "loading": "Laai tans markplekbron-sinkronisasiegesondheid...",
+      "noProviders": {
+        "description": "Nuwe verbindings kan geskep word sodra ’n verkrygings- of verbruiksverskaffer-adapter in die Enterprise-verskafferregister geregistreer is. Bestaande verbindings en historiese sinkronisasiebewyse bly hieronder inspekteerbaar.",
+        "title": "Geen markplekverskaffer-adapters is nog geregistreer nie"
+      },
+      "noSources": "Geen innamebronne is op hierdie verbinding opgestel nie.",
+      "notices": {
+        "connectionCreated": "Markplekverbinding geskep.",
+        "connectionDisabled": "Verbinding gedeaktiveer. Behoue bewys en geskiedenis bly bewaar.",
+        "connectionEnabled": "Verbinding geaktiveer.",
+        "retryCompleted": "Herprobeer voltooi met status \"{{status}}\" ({{accepted}} rekords aanvaar).",
+        "sourceCreated": "Bronstroom by verbinding gevoeg."
+      },
+      "openIssuesLabel": "{{count}} oop kwessies",
+      "proFeature": {
+        "description": "Markplekbron-sinkronisasiegesondheid en intekeningstrome vereis Alga PSA Pro.",
+        "title": "Enterprise Edition-funksie"
+      },
+      "providerUnregistered": "Adapter nie gelaai nie",
+      "readOnlyNotice": "U het leesalleen-toegang tot markplek-sinkronisasiegesondheid. Kontak ’n administrateur met instelling-opdateringstoestemmings om verbindings op te stel of lopies te herprobeer.",
+      "secretRefsLabel": "Geheimverwysings: {{slots}}",
+      "setupDialog": {
+        "title": "Voeg markplekverbinding by"
+      },
+      "summary": {
+        "activeConnections": "Aktiewe verbindings",
+        "affectedBindings": "Geraakte bindings",
+        "failingSources": "Mislukkende bronne",
+        "openIssues": "Oop faktureringskwessies",
+        "providers": "Geregistreerde verskaffers",
+        "staleSources": "Verouderde bronne"
+      },
+      "table": {
+        "actions": "Aksies",
+        "affected": "Geraakte items",
+        "coverage": "Dekking en tydperk",
+        "health": "Gesondheid en mislukkings",
+        "lastSync": "Laaste suksesvolle sinkronisasie",
+        "source": "Bron / Stroom"
+      },
+      "title": "Markplekbron-sinkronisasiegesondheid"
     }
   },
   "orgChart": {

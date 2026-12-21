@@ -77,7 +77,8 @@
       "usageTracking": "Seguimiento de uso",
       "reports": "Informes",
       "accountingExports": "Exportaciones contables",
-      "payments": "Pagos"
+      "payments": "Pagos",
+      "marketplaceIssues": "Cola de incidencias"
     },
     "schedule": "Calendario",
     "technicianDispatch": "Despacho de técnicos",

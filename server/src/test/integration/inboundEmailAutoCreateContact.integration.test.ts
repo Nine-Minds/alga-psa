@@ -5,6 +5,7 @@ import { describeWithDb } from '../../../test-utils/requireDb';
 import { tenantDb } from '@alga-psa/db';
 import { createContactForInboundSender } from '../../../../shared/workflow/actions/emailWorkflowActions';
 import { InboundEmailOutboxEventPublisher } from '../../../../shared/workflow/adapters/inboundEmailOutboxEventPublisher';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(), publishEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 
@@ -116,7 +117,7 @@ describeDb('inbound email auto-created contact helper (integration)', () => {
     await scopedDb.table('email_providers').insert({ tenant: tenantId, id: providerId, provider_type: 'google', provider_name: 'Auto-create integration', mailbox, is_active: true, status: 'connected', inbound_ticket_defaults_id: defaults.id, created_at: db.fn.now(), updated_at: db.fn.now() });
     await scopedDb.table('client_inbound_email_domains').insert({ tenant: tenantId, id: domainId, client_id: defaults.client_id, domain, auto_create_contacts: true, created_at: db.fn.now(), updated_at: db.fn.now() });
 
-    const buildEmail = (id: string, senderAddress = sender, authenticationResults = `mx.example; spf=pass smtp.mailfrom=${domain}; dmarc=pass header.from=${domain}`) => ({
+    const buildEmail = (id: string, senderAddress = sender, authenticationResults = `mx.example; spf=pass smtp.mailfrom=${domain}; dmarc=pass header.from=${domain}`) => stampSenderAuth({
       id, provider: 'google', providerId, tenant: tenantId, receivedAt: new Date().toISOString(),
       from: { email: `"Race Sender" <${senderAddress}>`, name: 'Race Sender' }, to: [{ email: mailbox, name: 'Support' }],
       subject: `Parallel inbound ${id}`, body: { text: 'Hello', html: undefined }, attachments: [],

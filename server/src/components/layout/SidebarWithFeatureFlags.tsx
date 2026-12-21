@@ -35,6 +35,7 @@ import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 const CO_MANAGED_ROOT_HREF = '/msp/co-managed';
 const CO_MANAGED_ADMINISTRATION_HREF = '/msp/co-management/administration';
 const ALGA_PAY_BILLING_HREF = '/msp/billing?tab=payments';
+const MARKETPLACE_ISSUES_BILLING_HREF = '/msp/billing?tab=marketplace-issues';
 const ASSET_CHECKOUTS_HREF = '/msp/assets/checkouts';
 /** Menu rows that exist only while the co-managed capability is served. */
 export const CO_MANAGED_GATED_HREFS: ReadonlySet<string> = new Set([CO_MANAGED_ADMINISTRATION_HREF, '/msp/tickets/customer']);
@@ -210,6 +211,11 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
   const algaPayFlag = useFeatureFlag('alga-pay', { defaultValue: false });
   const algaPayEnabled =
     typeof algaPayFlag === 'boolean' ? algaPayFlag : algaPayFlag?.enabled ?? false;
+  const marketplaceCoreFlag = useFeatureFlag('marketplace-core', { defaultValue: false });
+  const marketplaceCoreEnabled =
+    typeof marketplaceCoreFlag === 'boolean'
+      ? marketplaceCoreFlag
+      : Boolean(marketplaceCoreFlag && !marketplaceCoreFlag.loading && marketplaceCoreFlag.enabled);
   const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutEnabled =
     typeof assetCheckoutFlag === 'boolean' ? assetCheckoutFlag : assetCheckoutFlag?.enabled ?? false;
@@ -364,20 +370,22 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
 
   const billingSections = useMemo(
     () => {
-      const flagFiltered = algaPayEnabled
-        ? billingNavigationSections
-        : billingNavigationSections
-            .map((section) => ({
-              ...section,
-              items: section.items.filter((item) => item.href !== ALGA_PAY_BILLING_HREF),
-            }))
-            .filter((section) => section.items.length > 0);
+      const flagFiltered = billingNavigationSections
+        .map((section) => ({
+          ...section,
+          items: section.items.filter((item) => {
+            if (item.href === ALGA_PAY_BILLING_HREF) return algaPayEnabled;
+            if (item.href === MARKETPLACE_ISSUES_BILLING_HREF) return marketplaceCoreEnabled;
+            return true;
+          }),
+        }))
+        .filter((section) => section.items.length > 0);
       return filterNavigationSectionsByPermission(
         filterNavigationSectionsByEdition(flagFiltered, edition),
         userPermissions,
       );
     },
-    [algaPayEnabled, edition, userPermissions],
+    [algaPayEnabled, marketplaceCoreEnabled, edition, userPermissions],
   );
   const extensionsSections = useMemo(
     () => filterNavigationSectionsByEdition(extensionsNavigationSections, edition),
