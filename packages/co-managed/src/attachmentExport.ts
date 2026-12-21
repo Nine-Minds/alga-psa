@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { registerConversationFileExportSource } from '@alga-psa/shared/lib/conversationFileExport';
 import { coManagedAttachmentParent } from './attachmentParent';
 import { assertCoManagedAttachmentPath } from './attachmentStoragePath';
 import { coManagedArchiveStorageProvider } from './archiveStorageProvider';
@@ -77,3 +78,6 @@ export function attachmentRedactionPolicy(attachment: Pick<ConversationDocumentM
     ? { export: false, tombstone: { attachmentId: attachment.attachmentId, fileName: attachment.fileName, reason: 'organization_private' } }
     : { export: true };
 }
+
+// Every host that runs a workspace export loads this module (server boot, Temporal worker).
+registerConversationFileExportSource({ list: listWorkspaceConversationDocumentsForExport, open: openAttachmentStream });

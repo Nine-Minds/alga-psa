@@ -164,11 +164,13 @@ test('questionnaire mapping deletion is required by the Temporal readiness inven
 });
 
 test('tenant deletion regressions remain required in the Temporal readiness lane', () => {
-  const files = ['defaultTaxRate', 'workSchedule', 'teamsObservability', 'coManaged', 'servicePrincipals'].map(name =>
+  const files = ['algapayAdjustment', 'defaultTaxRate', 'workSchedule', 'teamsObservability', 'coManaged', 'servicePrincipals'].map(name =>
     `ee/temporal-workflows/src/activities/__tests__/${name}TenantDeletionOrder.test.ts`);
   files.push('ee/temporal-workflows/src/activities/__tests__/coManagedTenantDeletion.test.ts');
   const candidates = files.filter(file => isAdditionalWorkspaceTest(file, 'temporal-readiness'));
   assert.deepEqual(candidates, files);
+  const config = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  for (const file of files) assert.ok(config.includes(`'${file.replace('ee/temporal-workflows/', '')}'`), file);
   const collected = { runner: 'temporal-readiness', status: 'passed', files };
   assert.equal(inspect({ candidates, collections: [collected] }).status, 'passed');
   for (const missing of files) {

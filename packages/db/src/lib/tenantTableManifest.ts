@@ -25,13 +25,13 @@ export type { TenantTableForeignKey } from './tenantTableForeignKeys';
 export interface TenantTableReference {
   /** The parent table the FK points at. */
   table: string;
-  /** The referencing column on this table (tenant column excluded). */
+  /** Referencing columns, comma-separated for a composite FK, excluding tenant. */
   column: string;
   /** The live rule on the FK ('NONE' where the schema declares no constraint). Informational: the DAG reads the snapshot. */
   onDelete: 'NO ACTION' | 'RESTRICT' | 'CASCADE' | 'SET NULL' | 'NONE';
   /**
-   * `null-before-delete`: the deletion workflow NULLs this column before the loop
-   * runs (`breakCircularDependencies()`), so the edge is not part of the DAG.
+   * `null-before-delete`: the deletion workflow clears a nullable FK column in
+   * `breakCircularDependencies()` before the ordered deletes run.
    */
   resolution: 'null-before-delete';
 }
@@ -449,6 +449,14 @@ let manifestIndex: Map<string, TenantTableEntry> | undefined;
  */
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   // AlgaPay local persistence (S2 + S11): children before the connection, delegations, mappings and inbox they reference.
+  { table: 'algapay_adjustment_effects', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_adjustment_attempts', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_adjustment_component_allocations', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_refund_credit_origins', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_adjustment_legs', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_adjustment_components', deletion: 'ordered', citus: 'distributed' },
+  // The source invoice and billing profile foreign keys bind client_id indirectly.
+  { table: 'algapay_adjustments', deletion: 'ordered', citus: 'distributed', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'algapay_reconciliation_discrepancies', deletion: 'ordered' },
   { table: 'algapay_disputes', deletion: 'ordered' },
   { table: 'algapay_payouts', deletion: 'ordered' },
@@ -693,6 +701,8 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'migration_staged_attachments', deletion: 'ordered' },
   { table: 'migration_jobs', deletion: 'ordered' },
   { table: 'migration_source_connections', deletion: 'ordered' },
+  { table: 'tenant_export_downloads', deletion: 'ordered' },
+  { table: 'tenant_export_jobs', deletion: 'ordered' },
   { table: 'job_details', deletion: 'ordered' },
   { table: 'jobs', deletion: 'ordered' },
   { table: 'audit_logs', deletion: 'ordered' },
@@ -803,7 +813,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'prepaid_balance_alert_deliveries', deletion: 'ordered' },
   { table: 'prepaid_balance_alerts', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'credit_allocations', deletion: 'ordered' },
-  { table: 'credit_tracking', deletion: 'ordered', export: { rank: 21 }, clientKeyed: { by: 'column', column: 'client_id' } },
+  { table: 'credit_tracking', deletion: 'ordered', export: { rank: 21 }, clientKeyed: { by: 'column', column: 'client_id' }, references: [{ table: 'algapay_refund_credit_origins', column: 'refund_origin_leg_id,billing_profile_id', onDelete: 'NO ACTION', resolution: 'null-before-delete' }] },
   { table: 'usage_period_total_requests', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'usage_period_totals', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'usage_measurement_revisions', deletion: 'ordered' },
@@ -817,7 +827,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'bucket_usage', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'bucket_usage_unmappable_archive', deletion: 'ordered', scope: { scope: 'tenant' }, clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'recurring_service_periods', deletion: 'ordered' },
-  { table: 'transactions', deletion: 'ordered', export: { rank: 20 }, clientKeyed: { by: 'column', column: 'client_id' } },
+  { table: 'transactions', deletion: 'ordered', export: { rank: 20 }, clientKeyed: { by: 'column', column: 'client_id' }, references: [{ table: 'algapay_refund_credit_origins', column: 'refund_origin_leg_id,billing_profile_id', onDelete: 'NO ACTION', resolution: 'null-before-delete' }] },
   { table: 'accounting_export_artifacts', deletion: 'ordered' },
   { table: 'accounting_export_errors', deletion: 'ordered' },
   { table: 'accounting_export_lines', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
@@ -998,7 +1008,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'layout_blocks', deletion: 'ordered' },
   { table: 'template_sections', deletion: 'ordered' },
   { table: 'invoice_templates', deletion: 'ordered' },
-  { table: 'invoices', deletion: 'ordered', export: { rank: 16 }, clientKeyed: { by: 'column', column: 'client_id' } },
+  { table: 'invoices', deletion: 'ordered', export: { rank: 16 }, clientKeyed: { by: 'column', column: 'client_id' }, references: [{ table: 'algapay_refund_credit_origins', column: 'refund_origin_leg_id,billing_profile_id', onDelete: 'NO ACTION', resolution: 'null-before-delete' }] },
   { table: 'file_upload_session_files', deletion: 'ordered' },
   { table: 'file_upload_sessions', deletion: 'ordered' },
   { table: 'external_files', deletion: 'ordered' },

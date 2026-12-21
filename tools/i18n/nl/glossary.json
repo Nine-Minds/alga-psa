@@ -2614,7 +2614,10 @@
       "Xcitium",
       "{{devices}}; {{contacts}}.",
       "Segment",
-      "Action1"
+      "Action1",
+      "SHA-256",
+      "Imports",
+      "Exports"
     ],
     "caseInsensitive": [
       "account",

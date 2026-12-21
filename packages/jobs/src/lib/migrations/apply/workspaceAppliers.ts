@@ -3,12 +3,15 @@ import { Readable } from 'node:stream';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
-import { AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
+import { jsonReferenceDocuments } from '../workspaceJsonReferences';
+import { recurringSchedule, workspaceBillingPolicy } from '../workspaceBillingSupport';
+import { pricingRows } from '../workspacePricing';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
-import { DOCUMENT_TARGET_TYPES } from './documentTargetTypes';
+import { folderRuleEntityType, linkedEntityType } from './documentTargetTypes';
 import type { ApplierContext } from './context';
 import type { AppliedTarget, EntityApplier } from './entityAppliers';
 
@@ -20,18 +23,28 @@ class WorkspaceApplier implements EntityApplier {
   async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
     const mapping = WORKSPACE_MAPPING[this.entityType];
     const id = randomUUID();
+    const transfer = context.targetPolicies?.transfer;
+    if (!transfer && AMP_BILLING_TABLES.includes(this.entityType)) throw new Error('Billing requires a fresh transfer destination');
     const native: Record<string, unknown> = { [mapping.key]: id, tenant: context.tenant };
     for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
       const field = workspaceFields(this.entityType)[column];
       const value = payload[column];
       if (field.deferred) continue;
-      // Missing optional values use native defaults; they are not guesses about source semantics.
-      if (value == null) continue;
+      // Names records that may not exist yet; written with the deferred references.
+      if (value != null && jsonReferenceDocuments(this.entityType).includes(column)) continue;
+      // A historical null must not become today's default on a transfer.
+      if (value == null) {
+        if (transfer && AMP_BILLING_TABLES.includes(this.entityType)) native[nativeColumn] = null;
+        continue;
+      }
       if (field.kind === 'reference') {
         const resolved = await context.resolveReference(trx, field.target as AmpEntityType, String(value));
         if (!resolved) throw new Error(`Unapplied dependency: ${this.entityType}.${column}`);
         native[nativeColumn] = resolved;
       } else if (field.kind === 'flag') native[nativeColumn] = value === 1;
+      // A native integer array, not a JSON document: the driver binds the array
+      // itself, and a JSON string would be refused by the column.
+      else if (field.kind === 'json' && nativeColumn === 'credit_expiration_notification_days') native[nativeColumn] = JSON.parse(String(value));
       else if (field.kind === 'json') native[nativeColumn] = JSON.stringify(JSON.parse(String(value)));
       else native[nativeColumn] = value;
     }
@@ -40,6 +53,24 @@ class WorkspaceApplier implements EntityApplier {
     if (payload.updated_at != null) native.updated_at = payload.updated_at;
     const own = tenantDb(trx, context.tenant);
     if (this.entityType === 'workspaces') {
+      const policy = transfer ? workspaceBillingPolicy(payload.extension_json) : null;
+      if (policy?.currency) await own.table('default_billing_settings').insert({ tenant: context.tenant, default_currency_code: policy.currency, ...policy.defaults });
+      if (policy?.taxSource) {
+        // Inherited tax policy, not a provider binding: a source that priced
+        // externally by default must not quietly become internal-tax billing.
+        const tax = { default_tax_source: policy.taxSource,
+          ...(policy.allowExternalTaxOverride == null ? {} : { allow_external_tax_override: policy.allowExternalTaxOverride }) };
+        await own.table('tenant_settings').insert({ tenant: context.tenant, ...tax }).onConflict('tenant').merge(tax);
+      }
+      for (const sequence of policy?.numbering ?? []) {
+        // Restored invoice and quote numbers are history. The allocator starts
+        // where the source left off so the first number issued after activation
+        // cannot collide with a number already on a restored invoice.
+        await own.table('next_number').insert({ tenant: context.tenant, entity_type: sequence.entity_kind,
+          prefix: sequence.prefix, prefix_date_format: sequence.prefix_date_format, padding_length: sequence.padding_length,
+          initial_value: sequence.initial_value, last_number: sequence.last_number })
+          .onConflict(['tenant', 'entity_type']).merge();
+      }
       await own.table('tenants').update({ phone_number: payload.phone ?? null, industry: payload.industry ?? null });
       return { targetEntityType: 'tenants', targetEntityId: context.tenant, matchedExisting: true };
     }
@@ -62,7 +93,7 @@ class WorkspaceApplier implements EntityApplier {
       native.email = native.email || `imported-${id}@invalid`;
       native.hashed_password = randomBytes(64).toString('hex');
       native.is_inactive = true;
-      native.user_type = 'internal';
+      native.user_type = transfer ? payload.principal_type : 'internal';
     }
     if (this.entityType === 'work_boards') native.is_default = false;
     if (this.entityType === 'work_statuses') { native.status_type ??= 'ticket'; native.item_type ??= native.status_type; native.order_number ??= 0; }
@@ -70,10 +101,12 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'project_phases') { native.wbs_code = id; native.status ??= 'pending'; native.order_number ??= 0; }
     if (this.entityType === 'project_states') { native.display_order ??= 0; native.is_standard = false; }
     if (this.entityType === 'work_items') native.wbs_code = id;
-    if (this.entityType === 'documents') { native.user_id = context.actorUserId; native.created_by = context.actorUserId; }
+    if (this.entityType === 'documents') { native.user_id = context.actorUserId; native.created_by ??= context.actorUserId; }
     if (this.entityType === 'historical_people') { native.actor_tenant = randomUUID(); native.actor_user_id = randomUUID(); }
     if (this.entityType === 'document_folder_rules') {
-      const nativeType = Object.entries(DOCUMENT_TARGET_TYPES).reverse().find(([, entity]) => entity === payload.kind)?.[0];
+      // A rule for content AMP has no entity for travels under the native
+      // namespace; the producer's own value is restored as it stood.
+      const nativeType = folderRuleEntityType(payload.kind);
       if (!nativeType) throw new Error('Unsupported document folder rule kind');
       native.entity_type = nativeType;
     }
@@ -88,20 +121,36 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'document_links' || this.entityType === 'asset_links') {
       const targetType = String(payload.target_type) as AmpEntityType;
       const target = await context.resolveReference(trx, targetType, String(payload.target_id));
-      const nativeType = Object.entries(DOCUMENT_TARGET_TYPES).reverse().find(([, entity]) => entity === targetType)?.[0];
+      const nativeType = linkedEntityType(targetType);
       if (!target || !nativeType) throw new Error('Document association has no supported applied owner');
       native.entity_id = target; native.entity_type = nativeType;
     }
     if (this.entityType === 'time_records' || this.entityType === 'calendar_entries') {
-      native.work_item_type = payload.ticket_package_record_id ? 'ticket' : payload.work_item_package_record_id ? 'project_task' : this.entityType === 'calendar_entries' ? 'ad_hoc' : 'non_billable_category';
+      // The discriminator follows whichever typed edge the package carried. A
+      // transfer also carries the kind itself, so an ad-hoc or interaction
+      // entry keeps its own classification instead of being demoted.
+      const carried = this.entityType === 'time_records' && transfer ? String(payload.work_item_kind ?? '') : '';
+      native.work_item_type = payload.ticket_package_record_id ? 'ticket'
+        : payload.work_item_package_record_id ? 'project_task'
+        : payload.calendar_entry_package_record_id || carried === 'ad_hoc' ? 'ad_hoc'
+        : payload.interaction_package_record_id || carried === 'interaction' ? 'interaction'
+        : this.entityType === 'calendar_entries' ? 'ad_hoc' : 'non_billable_category';
       if (this.entityType === 'time_records') {
         native.end_time ??= native.start_time;
         native.work_date ??= String(native.start_time).slice(0, 10);
-        native.work_timezone ??= 'UTC'; native.billable_duration = 0; native.billing_mode = 'operational'; native.service_id = null;
+        native.work_timezone ??= 'UTC';
+        if (!transfer) {
+          native.billable_duration = 0;
+          native.billing_mode = 'operational';
+          native.service_id = null;
+        }
       } else { native.status = 'cancelled'; native.is_recurring = false; }
     }
     if (this.entityType === 'software') native.normalized_name = String(native.name).trim().toLowerCase();
-    if (this.entityType === 'services') native.billing_method = 'fixed';
+    if (this.entityType === 'recurring_periods') native.schedule_key = recurringSchedule(context.tenant, native);
+    if (this.entityType === 'services') native.billing_method ??= 'fixed';
+    // Hold recurring assignment generation until the operator activates the reviewed tenant.
+    if (this.entityType === 'client_contracts') native.is_active = false;
     if (this.entityType === 'meeting_artifacts') native.provider_artifact_id = `amp-history:${id}`;
     if (this.entityType === 'interactions') {
       // A ledger mapping can outlive an unused type between apply attempts.
@@ -131,7 +180,7 @@ class WorkspaceApplier implements EntityApplier {
       const provider = await StorageProviderFactory.createProvider();
       await provider.upload(Readable.from([content.content]), storagePath, { size: Number(content.size), mime_type: String(payload.media_type ?? 'application/octet-stream') });
       native.file_name = id; native.storage_path = storagePath; native.file_size = Number(content.size);
-      native.mime_type ??= 'application/octet-stream'; native.uploaded_by_id = context.actorUserId; native.is_deleted = false;
+      native.mime_type ??= 'application/octet-stream'; native.uploaded_by_id ??= context.actorUserId; native.is_deleted = false;
     }
     // A few native catalogs deliberately have no updated_at/created_at. Only transport-declared
     // business columns are inserted; schema metadata is used solely for optional timestamp support.
@@ -142,8 +191,16 @@ class WorkspaceApplier implements EntityApplier {
     if (info.created_by && native.created_by == null) native.created_by = context.actorUserId;
     await own.table(mapping.table).insert(this.entityType === 'projects'
       ? await projectInsertWithCompletion(trx, context.tenant, native) : native);
-    return { targetEntityType: this.targetEntityType, targetEntityId: String(native[mapping.key] ?? id) };
+    if (this.entityType === 'contract_line_service_configs') {
+      for (const { table, rows } of pricingRows(payload.extension_json)) {
+        if (rows.length) await own.table(table).insert(rows.map(row => ({ ...row, tenant: context.tenant, config_id: id })));
+      }
+    }
+    // Region codes are natural keys. Use a surrogate in the UUID-only ledger.
+    return { targetEntityType: this.targetEntityType, targetEntityId: this.entityType === 'tax_regions' ? id : String(native[mapping.key] ?? id) };
   }
 }
 
-export const WORKSPACE_APPLIERS = Object.fromEntries(AMP_WORKSPACE_TABLES.map(entity => [entity, new WorkspaceApplier(entity)])) as Record<AmpWorkspaceEntity, EntityApplier>;
+export const WORKSPACE_APPLIERS = Object.fromEntries(
+  AMP_WORKSPACE_TABLES.map(entity => [entity, new WorkspaceApplier(entity)])
+) as Record<AmpWorkspaceEntity, EntityApplier>;

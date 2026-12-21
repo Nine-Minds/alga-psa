@@ -15,6 +15,7 @@ import { resolveDocumentTypeForMime } from '../lib/documentTypeLookup';
 import { assertDocumentUploadAllowed } from '../lib/documentUploadAuthorization';
 import { createDocumentFromCommittedFile, ensureEntityFoldersInitializedInternal, publishDocumentUpdatedSearchEvent } from '../lib/createDocumentFromCommittedFile';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { assertFilesCanBackDocument } from '@alga-psa/storage/productArtifacts';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission, checkMultiplePermissions } from '@alga-psa/auth';
 import { createAssetReadContext, isAssetMutationAllowed } from '@alga-psa/authorization/assetReadAuthorization';
@@ -446,6 +447,9 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
         document_id: documentId
       };
 
+      await assertFilesCanBackDocument(trx, tenant, [
+        new_document.file_id, new_document.thumbnail_file_id, new_document.preview_file_id,
+      ]);
       console.log('Adding document:', new_document);
       await tenantScopedTable(trx, 'documents', tenant).insert(new_document);
 
@@ -614,6 +618,7 @@ export const replaceDocumentFile = withAuth(async (user, { tenant }, documentId:
       if (target.file_id === fileId) {
         return { changed: false as const };
       }
+      await assertFilesCanBackDocument(trx, tenant, [fileId]);
 
       // Copy the bytes into a file of the target's own. Sharing one external_files row between two
       // documents lets deleting either of them destroy the other's bytes.
