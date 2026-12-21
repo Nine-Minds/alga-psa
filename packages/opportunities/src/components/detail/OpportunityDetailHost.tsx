@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -252,16 +252,12 @@ export function OpportunityDetailHost({
   return (
     <>
       {isInDrawer ? null : (
-        <Button
+        <BackNav
           id="opportunity-back-to-list"
-          size="sm"
-          variant="ghost"
+          href={`/msp/opportunities?tab=${encodeURIComponent(returnTab ?? 'queue')}`}
+          backTo="opportunities"
           className="mb-3"
-          onClick={() => router.push(`/msp/opportunities?tab=${encodeURIComponent(returnTab ?? 'queue')}`)}
-        >
-          <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden />
-          {t('opportunities.detail.backToList', 'Back to opportunities')}
-        </Button>
+        />
       )}
       <OpportunityDetailView
         detail={detail}

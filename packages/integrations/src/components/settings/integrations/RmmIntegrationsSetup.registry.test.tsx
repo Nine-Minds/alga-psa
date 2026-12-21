@@ -85,7 +85,7 @@ describe('RmmIntegrationsSetup registry rendering', () => {
     expect(screen.getByTestId('tactical-settings')).toBeInTheDocument();
     expect(replaceMock).toHaveBeenCalledWith('/msp/settings?rmmProvider=tacticalrmm', { scroll: false });
 
-    fireEvent.click(screen.getByText('All RMM integrations'));
+    fireEvent.click(screen.getByText('backTo.rmmIntegrations'));
 
     expect(screen.queryByTestId('tactical-settings')).not.toBeInTheDocument();
     expect(screen.getByText('Registry Tactical')).toBeInTheDocument();

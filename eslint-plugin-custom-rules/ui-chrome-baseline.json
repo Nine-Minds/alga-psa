@@ -318,11 +318,7 @@
   "packages/assets/src/components/equipment/HolderEquipmentSection.tsx": {
     "ui-raw-button": 2
   },
-  "packages/assets/src/components/equipment/HolderEquipmentSheet.tsx": {
-    "ui-back-nav": 1
-  },
   "packages/assets/src/components/licenses/LicenseDetail.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1
   },
   "packages/assets/src/components/licenses/LicensesList.tsx": {
@@ -608,7 +604,6 @@
     "ui-raw-button": 1
   },
   "packages/clients/src/components/contacts/ContactDetailsView.tsx": {
-    "ui-back-nav": 1,
     "ui-raw-button": 2
   },
   "packages/clients/src/components/contacts/Contacts.tsx": {
@@ -622,7 +617,6 @@
     "ui-raw-button": 2
   },
   "packages/clients/src/components/interactions/InteractionDetails.tsx": {
-    "ui-back-nav": 1,
     "ui-raw-button": 3
   },
   "packages/clients/src/components/interactions/InteractionsWorkspace.tsx": {
@@ -660,9 +654,6 @@
   },
   "packages/documents/src/components/VisibilityToggle.tsx": {
     "ui-raw-button": 1
-  },
-  "packages/documents/src/components/kb/KBArticleEditor.tsx": {
-    "ui-back-nav": 2
   },
   "packages/documents/src/components/kb/KBCategoryTree.tsx": {
     "ui-raw-button": 1
@@ -731,7 +722,6 @@
     "ui-raw-button": 1
   },
   "packages/integrations/src/components/settings/integrations/RmmIntegrationsSetup.tsx": {
-    "ui-back-nav": 1,
     "ui-raw-button": 1
   },
   "packages/integrations/src/components/settings/integrations/teams/TeamsTroubleshootingPanel.tsx": {
@@ -870,9 +860,6 @@
   "packages/opportunities/src/components/OpportunitiesHub.tsx": {
     "ui-page-heading": 1
   },
-  "packages/opportunities/src/components/detail/OpportunityDetailHost.tsx": {
-    "ui-back-nav": 1
-  },
   "packages/opportunities/src/components/detail/OpportunityDetailView.tsx": {
     "ui-page-heading": 1
   },
@@ -962,7 +949,6 @@
     "ui-page-heading": 1
   },
   "packages/projects/src/components/project-templates/TemplateEditor.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1,
     "ui-raw-button": 1
   },
@@ -985,7 +971,6 @@
     "ui-page-heading": 1
   },
   "packages/scheduling/src/components/schedule/AppointmentRequestsPanel.tsx": {
-    "ui-back-nav": 1,
     "ui-raw-button": 2
   },
   "packages/scheduling/src/components/schedule/SchedulePage.tsx": {
@@ -998,7 +983,6 @@
     "ui-page-heading": 1
   },
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetHeader.tsx": {
-    "ui-back-nav": 1,
     "ui-raw-button": 2
   },
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetTable.tsx": {
@@ -1063,7 +1047,6 @@
     "ui-raw-button": 1
   },
   "packages/tickets/src/components/settings/BoardsSettings.tsx": {
-    "ui-back-nav": 1,
     "ui-raw-button": 4
   },
   "packages/tickets/src/components/templates/TicketTemplateEditor.tsx": {
@@ -1117,7 +1100,6 @@
     "ui-raw-button": 1
   },
   "packages/user-activities/src/components/ActivityDetailViewerDrawer.tsx": {
-    "ui-back-nav": 3,
     "ui-raw-button": 3
   },
   "packages/user-activities/src/components/GroupedActivitiesView.tsx": {

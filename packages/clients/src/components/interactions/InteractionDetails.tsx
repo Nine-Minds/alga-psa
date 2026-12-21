@@ -4,7 +4,7 @@
 
 import React, { useState, useEffect } from 'react';
 import type { IInteraction, ITicket, IWorkItem, WorkItemType } from '@alga-psa/types';
-import { Clock, FileText, ArrowLeft, Plus, Pen, Trash2, Download, ExternalLink, RefreshCw } from 'lucide-react';
+import { Clock, FileText, Plus, Pen, Trash2, Download, ExternalLink, RefreshCw } from 'lucide-react';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { ButtonComponent, ContainerComponent } from '@alga-psa/ui/ui-reflection/types';
@@ -12,6 +12,7 @@ import { useDrawer, useClientDrawer } from "@alga-psa/ui";
 import { useSchedulingCallbacks } from '@alga-psa/ui/context';
 import ContactDetailsView from '@alga-psa/clients/components/contacts/ContactDetailsView';
 import ClientQuickView from '@alga-psa/clients/components/clients/ClientQuickView';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import { QuickAddInteraction } from '@alga-psa/clients/components/interactions/QuickAddInteraction';
@@ -145,12 +146,6 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
     helperText: t('interactions.details.actions.delete.helper', { defaultValue: 'Delete this interaction permanently' })
   });
 
-  const { automationIdProps: backButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
-    id: 'interaction-details-back-button',
-    type: 'button',
-    label: t('interactions.details.actions.back.label', { defaultValue: 'Back' }),
-    helperText: t('interactions.details.actions.back.helper', { defaultValue: 'Go back to previous view' })
-  });
 
   const { automationIdProps: addTicketButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: 'interaction-details-add-ticket-button',
@@ -348,6 +343,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   return (
     <ReflectionContainer id="interaction-details" label={t('interactions.details.title', { defaultValue: 'Interaction Details' })}>
       <div className="p-6 relative bg-[rgb(var(--color-card))] shadow rounded-lg">
+      <BackNav id="interaction-details-back-button" onBack={goBack} backTo="previous" className="mb-2" />
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-2xl font-semibold">{t('interactions.details.title', { defaultValue: 'Interaction Details' })}</h2>
         <div className="flex gap-2">
@@ -369,15 +365,6 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
           >
             <Trash2 className="mr-2 h-4 w-4" />
             {t('interactions.details.actions.deleteShort', { defaultValue: 'Delete' })}
-          </Button>
-          <Button
-            {...backButtonProps}
-            onClick={goBack}
-            variant="ghost"
-            size="sm"
-          >
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t('interactions.details.actions.back.label', { defaultValue: 'Back' })}
           </Button>
         </div>
       </div>
