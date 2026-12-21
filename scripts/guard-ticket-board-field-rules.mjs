@@ -87,6 +87,7 @@ const READ_ALLOW_LIST = new Map([
   ['server/src/lib/migrations/AmpExportService.ts', `${DISPLAY_JOIN} (an export of existing tickets)`],
   // Not our table: a key in another system's API response.
   ['packages/migration-sources/src/halopsa/index.ts', 'HaloPSA API response key (`/Priority`), not the priorities table; the puller has no database access'],
+  ['packages/emulators/salesbuildr/src/register.ts', 'Salesbuildr emulator state view of its own product categories, not the categories table'],
   // Pickers and feeds that list across boards on purpose, through the shared rule or its R9 helper.
   ['packages/tickets/src/actions/optimizedTicketActions.ts', 'ticket feeds: categories through listCategoriesForBoard / standardCategoryFilterOptions, priorities filtered by the client helper'],
   ['packages/tickets/src/actions/ticketActions.ts', 'ticket feeds: display joins and the subcategory parent check beside prepareTicketFieldPatchOrThrow'],
