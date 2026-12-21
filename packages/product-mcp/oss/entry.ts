@@ -155,3 +155,14 @@ export async function checkMcpEventOwnerAccess(
 ): Promise<{ outcome: 'deny'; reason: 'edition_unavailable'; scope: 'tenant' }> {
   return { outcome: 'deny', reason: 'edition_unavailable', scope: 'tenant' };
 }
+
+export async function getMcpEventsSettings(_tenant: string): Promise<{ enabled: boolean }> {
+  return { enabled: false };
+}
+export async function setMcpEventsEnabled(
+  _tenant: string,
+  _enabled: boolean,
+  _actorUserId: string | null,
+): Promise<{ enabled: boolean }> {
+  throw new Error('MCP event subscriptions are an Enterprise feature.');
+}

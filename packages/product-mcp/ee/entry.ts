@@ -37,3 +37,4 @@ export { mcpResource } from '@ee/lib/mcp/oauth/tokens';
 export { listConnectedClients } from '@ee/lib/mcp/oauth/clients';
 export { revokeGrant } from '@ee/lib/mcp/oauth/grants';
 export { checkMcpEventOwnerAccess } from '@ee/lib/mcp/events/access';
+export { getMcpEventsSettings, setMcpEventsEnabled } from '@ee/lib/mcp/events/settings';
