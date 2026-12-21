@@ -21,6 +21,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import { createRequire } from 'node:module';
 import { isPeriodAlreadyInvoiced } from '@alga-psa/billing/lib/billing/pricing/isPeriodAlreadyInvoiced';
 import { BillingEngine } from '@alga-psa/billing/services';
+import { NO_BILLABLE_ACTIVITY_MESSAGE_KEY } from '@alga-psa/billing/actions/invoiceGeneration.constants';
 import { ATTRIBUTION_TABLES } from '@alga-psa/billing/lib/billing/contractLineAttributionWriter';
 import Invoice from '@alga-psa/billing/models/invoice';
 import type { IRecurringServicePeriodRecord } from '@alga-psa/types';
@@ -1410,13 +1411,23 @@ it('T070: hourly recurring charges with no billable time inside the service peri
     windowEnd: '2025-04-08T00:00:00Z',
   });
 
-  const invoice = await generateInvoiceForSelectionInput(selectorInput);
-  expect(invoice).toMatchObject({
-    billing_cycle_id: null,
-    subtotal: 0,
-    total: 0,
+  const result = await generateInvoiceForSelectionInput(selectorInput);
+  expect(result).toMatchObject({
+    messageKey: NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
+    messageParams: {
+      periodStart: '2025-02-08',
+      periodEnd: '2025-03-07',
+    },
   });
-  expect(invoice?.invoice_charges ?? []).toHaveLength(0);
+  const duePeriodsAfter = await tenantTable(db, tenantId, 'recurring_service_periods')
+    .where({ tenant: tenantId, obligation_id: hourlyLine.contractLineId })
+    .whereNotIn('lifecycle_state', ['superseded', 'archived'])
+    .select('lifecycle_state', 'invoice_id');
+  expect(duePeriodsAfter.some((row) => row.lifecycle_state === 'generated' && row.invoice_id === null)).toBe(true);
+  const clientInvoices = await tenantTable(db, tenantId, 'invoices')
+    .where({ tenant: tenantId, client_id: contextLike.clientId })
+    .select('invoice_id');
+  expect(clientInvoices).toHaveLength(0);
 }, HOOK_TIMEOUT);
 
 it('T001/T004: recurring due-work marks a contract-hourly window as approval-blocked when matching uninvoiced time is non-approved, while ignoring already invoiced entries', async () => {
@@ -2197,15 +2208,16 @@ it('excludes zero-billable time entries from recurring hourly charges and leaves
 
   const result = await generateInvoiceForCycle(cycleId);
   expect(result).toBeTruthy();
-  expect(result).toMatchObject({ subtotal: 0 });
-
-  const chargeRows = await tenantTable(db, tenantId, 'invoice_charges')
-    .where({ invoice_id: result!.invoice_id, service_id: hourlyLine.serviceId })
-    .select('item_id');
-  expect(chargeRows).toHaveLength(0);
+  expect(result).toMatchObject({
+    messageKey: NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
+    messageParams: {
+      periodStart: '2025-01-01',
+      periodEnd: '2025-01-31',
+    },
+  });
 
   const mappingRows = await tenantTable(db, tenantId, 'invoice_time_entries')
-    .where({ invoice_id: result!.invoice_id, tenant: tenantId })
+    .where({ tenant: tenantId, entry_id: entry.entry_id })
     .select('entry_id');
   expect(mappingRows).toHaveLength(0);
 
@@ -6053,11 +6065,16 @@ it('T1: time logged after an empty legacy advance hourly period bills on the nex
         && row.invoiceWindowEnd === windowEnd);
   };
 
-  // 1. February advance invoice on Feb 1: no time exists yet.
+  // 1. Legacy state: February advance invoice on Feb 1 was issued empty before empty-window blocking.
   const februaryRow = await findDueRow('2025-02-01', '2025-03-01');
   expect(februaryRow).toBeTruthy();
-  const februaryResult = await generateInvoiceForSelectionInput(februaryRow!.selectorInput);
-  expect(februaryResult).toMatchObject({ invoice_id: expect.any(String) });
+  const februaryInvoiceId = await seedLegacyBilledEmptyAdvancePeriod({
+    clientId,
+    contractLineId: line.contractLineId,
+    servicePeriodStart: '2025-02-01',
+    servicePeriodEnd: '2025-03-01',
+    status: 'draft',
+  });
   const februaryPeriods = await tenantTable(db, tenantId, 'recurring_service_periods')
     .where({ tenant: tenantId, obligation_id: line.contractLineId })
     .orderBy('service_period_start')
@@ -6068,8 +6085,8 @@ it('T1: time logged after an empty legacy advance hourly period bills on the nex
     lifecycle_state: 'billed',
     due_position: 'advance',
     invoice_charge_detail_id: null,
+    invoice_id: februaryInvoiceId,
   });
-  expect(februaryPeriods[0].invoice_id).toBeTruthy();
 
   // 2. Time logged on Feb 15, after the empty invoice.
   const entry = await createApprovedTimeEntryForContractLine({
@@ -6215,6 +6232,52 @@ async function seedLegacyAdvanceHourlyLine(label: string) {
   return { clientId, clientName, line, findDueRow, strandedGaps };
 }
 
+async function seedLegacyBilledEmptyAdvancePeriod(input: {
+  clientId: string;
+  contractLineId: string;
+  servicePeriodStart: string;
+  servicePeriodEnd: string;
+  status?: 'draft' | 'sent';
+}) {
+  const invoiceId = uuidv4();
+  const now = '2025-02-01T00:00:00.000Z';
+  await tenantTable(db, tenantId, 'invoices').insert({
+    invoice_id: invoiceId,
+    tenant: tenantId,
+    client_id: input.clientId,
+    invoice_number: `INV-LEG-${invoiceId.slice(0, 8)}`,
+    invoice_date: now,
+    due_date: now,
+    subtotal: 0,
+    tax: 0,
+    total_amount: 0,
+    status: input.status ?? 'draft',
+    currency_code: 'USD',
+    billing_period_start: input.servicePeriodStart,
+    billing_period_end: input.servicePeriodEnd,
+    created_at: now,
+    updated_at: now,
+  });
+  await tenantTable(db, tenantId, 'recurring_service_periods')
+    .where({
+      tenant: tenantId,
+      obligation_id: input.contractLineId,
+      due_position: 'advance',
+      service_period_start: input.servicePeriodStart,
+      service_period_end: input.servicePeriodEnd,
+    })
+    .whereNotIn('lifecycle_state', ['superseded', 'archived'])
+    .update({
+      lifecycle_state: 'billed',
+      invoice_id: invoiceId,
+      invoice_charge_id: null,
+      invoice_charge_detail_id: null,
+      invoice_linked_at: now,
+      updated_at: db.fn.now(),
+    });
+  return invoiceId;
+}
+
 const runMigrationA = async () => {
   const migrationA = createRequire(import.meta.url)('../../../migrations/20261013120000_hourly_usage_lines_bill_in_arrears.cjs');
   await migrationA.up(db);
@@ -6227,6 +6290,10 @@ it('T10: unbilled advance period before the billed boundary gets an arrears catc
   const febEntry = await createApprovedTimeEntryForContractLine({
     clientId, serviceId: line.serviceId, contractLineId: line.contractLineId,
     startTime: '2025-02-10T10:00:00.000Z', endTime: '2025-02-10T11:00:00.000Z',
+  });
+  await createApprovedTimeEntryForContractLine({
+    clientId, serviceId: line.serviceId, contractLineId: line.contractLineId,
+    startTime: '2025-03-10T10:00:00.000Z', endTime: '2025-03-10T11:00:00.000Z',
   });
   const marchRow = await findDueRow('2025-03-01', '2025-04-01', { from: '2025-03-01', to: '2025-04-01' });
   expect(marchRow).toBeTruthy();
@@ -6283,10 +6350,16 @@ it('T10: unbilled advance period before the billed boundary gets an arrears catc
 it('T11: Generate page reports a billed empty advance Hourly period with later time; Fix all repairs it and the time bills once', async () => {
   setupCommonMocks({ tenantId, userId: 'gap-fix-user', permissionCheck: () => true });
   const { clientId, line, findDueRow, strandedGaps } = await seedLegacyAdvanceHourlyLine('Gap Fix');
-  // February is invoiced empty on the advance schedule, then time is logged in it.
+  // Legacy state: February was invoiced empty on the advance schedule before empty-window blocking, then time is logged in it.
   const februaryRow = await findDueRow('2025-02-01', '2025-03-01', { from: '2025-02-01', to: '2025-03-01' });
   expect(februaryRow).toBeTruthy();
-  expect(await generateInvoiceForSelectionInput(februaryRow!.selectorInput)).toMatchObject({ invoice_id: expect.any(String) });
+  await seedLegacyBilledEmptyAdvancePeriod({
+    clientId,
+    contractLineId: line.contractLineId,
+    servicePeriodStart: '2025-02-01',
+    servicePeriodEnd: '2025-03-01',
+    status: 'draft',
+  });
   const entry = await createApprovedTimeEntryForContractLine({
     clientId, serviceId: line.serviceId, contractLineId: line.contractLineId,
     startTime: '2025-02-15T10:00:00.000Z', endTime: '2025-02-15T11:00:00.000Z',

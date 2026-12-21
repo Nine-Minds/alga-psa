@@ -24,10 +24,18 @@ describe("billingEngine allocation and regression guards", () => {
     ),
     "utf8",
   );
+  const hourlyProbeSource = readFileSync(
+    path.resolve(
+      import.meta.dirname,
+      "../../../../../packages/billing/src/lib/billing/recurringBillableActivityProbe.ts",
+    ),
+    "utf8",
+  );
 
   it("T028: time query has no unconditional null-line fallback and gates null-line allocation by unique service matches", () => {
-    expect(source).toContain(
-      'this.whereNull("time_entries.contract_line_id").whereIn(',
+    expect(source).toContain("applyHourlyBillableTimeEligibilityFilters(query,");
+    expect(hourlyProbeSource).toContain(
+      "this.whereNull('time_entries.contract_line_id').whereIn(",
     );
     expect(source).toContain("uniquelyAssignableServiceIds");
   });
@@ -40,15 +48,19 @@ describe("billingEngine allocation and regression guards", () => {
   });
 
   it("T036: service-membership constraints prevent billing through lines that do not include the service", () => {
-    expect(source).toContain(
-      '.whereIn("time_entries.service_id", configuredServiceIds)',
+    expect(source).toContain("applyHourlyBillableTimeEligibilityFilters(query,");
+    expect(hourlyProbeSource).toContain(
+      ".whereIn('time_entries.service_id', [...configuredServiceIds])",
     );
     // The additive usage record query is scoped to the line's additive
     // services (period-total services bill through usage_period_totals and
     // must never receive dated additive entries); the null-line allocation is
     // still gated by unique service matches (T029).
     expect(source).toContain(
-      '.whereIn("usage_tracking.service_id", additiveServiceIds)',
+      "applyAdditiveUsageBillableFilters(usageRecordQuery,",
+    );
+    expect(hourlyProbeSource).toContain(
+      ".whereIn('usage_tracking.service_id', [...additiveServiceIds])",
     );
   });
 

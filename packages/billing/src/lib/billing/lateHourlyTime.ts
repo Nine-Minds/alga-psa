@@ -88,10 +88,6 @@ export async function loadInvoiceClaimedWindows(
   db.tenantJoin(query, 'invoices as i', 'i.invoice_id', 'rsp.invoice_id', { type: 'left' });
   const rows = await query
     .whereIn('rsp.obligation_id', obligationIds)
-    .whereNotIn('rsp.lifecycle_state', ['superseded', 'archived'])
-    .where((builder: Knex.QueryBuilder) => {
-      builder.where('rsp.lifecycle_state', 'skipped').orWhereNotNull('i.invoice_id');
-    })
     .select(
       'rsp.obligation_id',
       'rsp.lifecycle_state',

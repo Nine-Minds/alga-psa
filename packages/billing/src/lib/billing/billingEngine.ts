@@ -1950,6 +1950,7 @@ export class BillingEngine {
     const contractTaxContexts: Record<string, ChargeComputeTaxContext> = {};
     const resolvedContractCharges: ResolvedLineCharge[] = [];
     const usageServicePeriodStatuses: IUsageServicePeriodStatus[] = [];
+    let hasBucketPool = false;
     for (const clientContractLine of clientContractLines) {
       console.log(
         `Processing contract line: ${clientContractLine.contract_line_name}`,
@@ -1986,6 +1987,7 @@ export class BillingEngine {
       });
       resolvedContractCharges.push(...resolved.charges);
       usageServicePeriodStatuses.push(...resolved.usageStatuses);
+      if (resolved.hasPools) hasBucketPool = true;
     }
 
     // The selected prepaid-block issuances are the client's, not a line's: a
@@ -2238,30 +2240,42 @@ export class BillingEngine {
       ) {
         emptyReason = { code: "USAGE_RECORDS_MISSING" };
       } else if (usageServicePeriodStatuses.length === 0) {
-        const selectedTimings = Object.values(recurringTimingSelections).flatMap(
-          (streamMap) =>
-            Object.values(streamMap).filter(
-              (timing): timing is ResolvedRecurringChargeTiming => Boolean(timing),
-            ),
+        const hasNonActivityObligation = eligibleContractObligations.some(
+          (obligation) =>
+            (obligation.chargeFamily === "fixed" &&
+              obligation.facts.line.contractLineType === "Fixed") ||
+            obligation.chargeFamily === "bucket" ||
+            obligation.chargeFamily === "prepaidBlock" ||
+            obligation.chargeFamily === "cadencePrepaidBlock" ||
+            obligation.chargeFamily === "product" ||
+            obligation.chargeFamily === "license",
         );
-        const periodStart =
-          selectedTimings.length > 0
-            ? selectedTimings
-                .map((timing) => timing.servicePeriodStart)
-                .sort()[0]
-            : billingPeriod.startDate;
-        const periodEnd =
-          selectedTimings.length > 0
-            ? selectedTimings
-                .map((timing) => timing.servicePeriodEnd)
-                .sort()
-                .slice(-1)[0]
-            : toISODate(toPlainDate(billingPeriod.endDate).subtract({ days: 1 }));
-        emptyReason = {
-          code: "NO_BILLABLE_ACTIVITY",
-          periodStart,
-          periodEnd,
-        };
+        if (!hasNonActivityObligation && !hasBucketPool) {
+          const selectedTimings = Object.values(recurringTimingSelections).flatMap(
+            (streamMap) =>
+              Object.values(streamMap).filter(
+                (timing): timing is ResolvedRecurringChargeTiming => Boolean(timing),
+              ),
+          );
+          const periodStart =
+            selectedTimings.length > 0
+              ? selectedTimings
+                  .map((timing) => timing.servicePeriodStart)
+                  .sort()[0]
+              : billingPeriod.startDate;
+          const periodEnd =
+            selectedTimings.length > 0
+              ? selectedTimings
+                  .map((timing) => timing.servicePeriodEnd)
+                  .sort()
+                  .slice(-1)[0]
+              : toISODate(toPlainDate(billingPeriod.endDate).subtract({ days: 1 }));
+          emptyReason = {
+            code: "NO_BILLABLE_ACTIVITY",
+            periodStart,
+            periodEnd,
+          };
+        }
       }
     }
 
@@ -5034,6 +5048,7 @@ export class BillingEngine {
   }): Promise<{
     charges: ResolvedLineCharge[];
     usageStatuses: IUsageServicePeriodStatus[];
+    hasPools: boolean;
   }> {
     await this.initKnex();
     if (!this.tenant) throw new Error("tenant context not found");
@@ -5120,7 +5135,7 @@ export class BillingEngine {
         },
       },
     );
-    const { charges, diagnostics } = await resolveContractLineChargesWithDiagnostics(source, {
+    const { charges, diagnostics, hasPools = false } = await resolveContractLineChargesWithDiagnostics(source, {
       families: input.families,
       pools: input.pools,
     });
@@ -5135,6 +5150,7 @@ export class BillingEngine {
     return {
       charges,
       usageStatuses: source.usageStatuses as IUsageServicePeriodStatus[],
+      hasPools,
     };
   }
 
