@@ -96,6 +96,7 @@
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "De e-mail is overgeslagen omdat er een bankbetaling in behandeling is.",
     "title": "Taakstappen",
     "labels": {
       "processed": "Verwerkt:",

@@ -96,6 +96,7 @@
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "Email non inviata perché è in attesa un pagamento bancario.",
     "title": "Fasi di lavoro",
     "labels": {
       "processed": "Elaborato:",
