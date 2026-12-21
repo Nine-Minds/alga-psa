@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   // JobService instance collaborators
@@ -97,7 +97,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
               ? mocks.dbRows.invoiceQueue.shift()
               : mocks.dbRows.invoice;
           }
-          return mocks.dbRows.client;
+          return name === 'clients as c' ? mocks.dbRows.client : undefined;
         };
         return chain;
       },
@@ -128,6 +128,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 import { InvoiceEmailHandler, type InvoiceEmailJobData } from 'server/src/lib/jobs/handlers/invoiceEmailHandler';
 import { JobStatus } from 'server/src/types/job';
+import { featureFlags } from '@alga-psa/core/server';
 
 const TENANT = 'tenant-1';
 
@@ -170,6 +171,7 @@ function buildClient(overrides: Record<string, unknown> = {}) {
 describe('InvoiceEmailHandler', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    featureFlags.setOverride('alga-pay', false);
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
     mocks.getUserWithRoles.mockResolvedValue({
@@ -225,6 +227,10 @@ describe('InvoiceEmailHandler', () => {
       phone: null,
       logo_url: null,
     });
+  });
+
+  afterEach(() => {
+    featureFlags.clearOverride('alga-pay');
   });
 
   describe('input validation', () => {
@@ -516,11 +522,36 @@ describe('InvoiceEmailHandler', () => {
       expect(mocks.updateJobStatus).toHaveBeenCalledWith('job-service-1', JobStatus.Failed, expect.anything());
     });
 
-    // BUG (reported): pdfDetailId/emailDetailId are declared once outside the per-invoice loop in
-    // server/src/lib/jobs/handlers/invoiceEmailHandler.ts. When a later invoice fails before its own
-    // createJobDetail calls run (e.g. the invoice row lookup returns null), the catch block updates
-    // the PREVIOUS invoice's detail records to 'failed' even though that invoice was already
-    // processed and marked 'completed'. Skipped until the product bug is fixed.
+    it('replays completed deliveries on an ordinary flag-off batch retry', async () => {
+      const data = buildJobData({
+        invoiceIds: ['invoice-1', 'invoice-2'],
+        steps: [
+          ...buildJobData().steps,
+          { stepName: 'PDF Generation 2', type: 'pdf_generation', metadata: { tenantId: TENANT } },
+          { stepName: 'Email Sending 2', type: 'email_sending', metadata: { tenantId: TENANT } },
+        ],
+      });
+      const second = buildInvoice({ invoice_id: 'invoice-2', invoice_number: 'INV-200' });
+      mocks.dbRows.invoiceQueue = [buildInvoice(), second];
+      mocks.sendInvoiceEmail
+        .mockResolvedValueOnce({ success: true })
+        .mockResolvedValueOnce({ success: false, error: 'temporary transport failure' });
+      await expect(InvoiceEmailHandler.handle('pg-1', data)).rejects.toThrow('temporary transport failure');
+
+      mocks.getJobDetails.mockResolvedValue([{
+        stepName: data.steps[1].stepName,
+        status: 'completed',
+        metadata: { invoiceId: 'invoice-1' },
+      }]);
+      mocks.dbRows.invoiceQueue = [buildInvoice(), second];
+      await InvoiceEmailHandler.handle('pg-1', data);
+
+      expect(mocks.sendInvoiceEmail.mock.calls.map(([email]) => email.entityId)).toEqual([
+        'invoice-1', 'invoice-2', 'invoice-1', 'invoice-2',
+      ]);
+      expect(mocks.getJobDetails).not.toHaveBeenCalled();
+    });
+
     it('should not overwrite a completed invoice\'s step details when a later invoice fails early', async () => {
       mocks.dbRows.invoiceQueue = [
         buildInvoice(), // invoice-1 succeeds

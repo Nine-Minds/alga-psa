@@ -568,14 +568,13 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(testRuntime.pdfGeneratedFor).toHaveLength(0);
     expect(await db('algapay_delivery_records').where({ tenant })).toHaveLength(0);
 
-    // Put the held invoice first and use an unrelated invoice with no AlgaPay
-    // delivery record. Its actual job detail is the only retry checkpoint.
+    // Deliver the unrelated invoice before the job encounters the credit hold.
     const unrelated = await seedDraftInvoice(tenant, {
       billingEmail: 'unrelated@example.test',
       algapayPreferences: { enabled: false },
     });
     await finalizeInvoiceWithKnex(unrelated.invoiceId, db, tenant, null);
-    const job = buildJobData(tenant, userId, [invoiceId, unrelated.invoiceId], {
+    const job = buildJobData(tenant, userId, [unrelated.invoiceId, invoiceId], {
       deliveryMode: 'local', isResend: true,
     });
     await db('jobs').insert({
@@ -588,6 +587,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(await db('job_details').where({
       tenant, job_id: job.jobServiceId, step_name: `Email ${unrelated.invoiceId}`, status: 'completed',
     }).first()).toBeDefined();
+    expect(await db('jobs').where({ tenant, job_id: job.jobServiceId }).first()).toMatchObject({
+      metadata: { initialCreditDeliveryHold: true },
+    });
+    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
     await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects.toThrow(/credit is still being resolved/i);
     expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
 
@@ -598,15 +601,18 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       await makeEngine().dispatchOutbox(tenant, connectionId);
     };
     expect(await sendInvoiceEmailAction([invoiceId])).toMatchObject({ successCount: 1 });
+    const [interactiveEmail] = testRuntime.sentEmails.splice(1);
+    expect(interactiveEmail.entityId).toBe(invoiceId);
+    await InvoiceEmailHandler.handle('pg-t022-batch', job);
     await InvoiceEmailHandler.handle('pg-t022-batch', job);
 
     expect(await db('jobs').where({ tenant, job_id: job.jobServiceId }).first()).toMatchObject({
       status: 'completed',
     });
     expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([
-      unrelated.invoiceId, invoiceId, invoiceId,
+      unrelated.invoiceId, invoiceId,
     ]);
-    for (const email of testRuntime.sentEmails.filter((send) => send.entityId === invoiceId)) {
+    for (const email of [interactiveEmail, testRuntime.sentEmails[1]]) {
       const { html, text } = email.templateProcessor ?? email;
       expect(html).toContain('$450.00');
       expect(text).toContain('$450.00');

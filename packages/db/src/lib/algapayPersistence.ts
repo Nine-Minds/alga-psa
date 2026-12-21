@@ -244,6 +244,8 @@ export interface AlgapayActiveDisputeJson {
 export interface AlgapayDelegationCoordinationStateJson {
   /** The initial publication hold completed automatic credit resolution. */
   initial_credit_resolved?: true;
+  /** Initial AlgaPay publication was cancelled in favor of direct collection. */
+  initial_credit_released_to_direct?: true;
   pending_action?: AlgapayDelegationPendingAction | null;
   /** Monotonic local mutation counter blocking renewal until synced/reconciled. */
   pending_local_change_version?: number | null;

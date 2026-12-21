@@ -342,6 +342,8 @@ Controls access to the AlgaPay payment connection and collection integration acr
 **Behavior:**
 - With the flag enabled, eligible invoices wait for automatic credit resolution before AlgaPay publishes a payment request or schedules automatic collection. The first request uses the balance after credits and net recorded payments. If automatic application is disabled, AlgaPay publishes the existing balance. A zero balance creates no request. Invoice emails that display an amount wait for credit resolution, then use the balance after credits and net payments. The scheduled AlgaPay sync job retries unsuccessful resolution.
 - With the flag disabled, new finalizations use the usual billing credit policy and create no AlgaPay publication intent. The sync job continues recovering intents accepted while the flag was enabled.
+- Recovery applies credit and cancels the unsent AlgaPay intent if direct collection takes precedence. If recovery releases the net amount to AlgaPay, the active request retains ownership after later mandate enrollment.
+- Queued email batches that encounter a hold resume from completed deliveries in the same job, including after flag rollback. Ordinary batches retain their existing retry behavior.
 
 - Default is off (`'alga-pay': false` in `DEFAULT_BOOLEAN_FLAGS`).
 - Bootstrapped server-side in `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts` via `evaluateFeatureFlag('alga-pay', { tenantId })` so `FEATURE_FLAG_TENANTS__ALGA_PAY`, `DISABLE_FEATURE_FLAGS`, and PostHog tenant targeting take effect on first paint without rebuilding the client bundle, while still honoring `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=alga-pay:true` in `useFeatureFlag`.

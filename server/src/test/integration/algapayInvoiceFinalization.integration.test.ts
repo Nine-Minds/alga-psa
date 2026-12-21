@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import algapay from '@alga-psa/emulator-algapay';
@@ -16,6 +16,28 @@ import { destroyTenantConnection, type AlgapayPreferencesJson } from '@alga-psa/
 const authContext = vi.hoisted(() => ({
   tenant: '',
   userId: '00000000-0000-4000-8000-000000000001',
+}));
+
+const directPayment = vi.hoisted(() => ({
+  charge: vi.fn(async (_input: { amount: number }) => ({
+    status: 'succeeded', paymentIntentId: 'pi_t022_synthetic',
+  })),
+}));
+
+vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', () => ({
+  createStripePaymentProvider: () => ({
+    capabilities: () => ({ supportedCurrencies: ['USD'] }),
+    chargeSavedPaymentMethod: directPayment.charge,
+  }),
+}));
+
+vi.mock('../../../../ee/server/src/lib/temporal/invoiceAutopay', () => ({
+  signalInvoiceAutopay: async () => true,
+}));
+
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishWorkflowEvent: vi.fn(async () => undefined),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -1267,5 +1289,114 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     expect(await db.schema.hasColumn('client_billing_settings', 'algapay_preferences')).toBe(true);
     expect(await db.schema.hasColumn('client_billing_profiles', 'algapay_preferences')).toBe(true);
     expect(await db.schema.hasColumn('invoices', 'algapay_preferences')).toBe(true);
+  });
+
+  describe('direct autopay around credit recovery', () => {
+    beforeEach(async () => {
+      const providerMigration = await import('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs');
+      const autopayMigration = await import('../../../../ee/server/migrations/20260926091000_create_autopay_tables.cjs');
+      await providerMigration.up(db);
+      await autopayMigration.up(db);
+      directPayment.charge.mockClear();
+    });
+
+    afterEach(async () => {
+      const autopayMigration = await import('../../../../ee/server/migrations/20260926091000_create_autopay_tables.cjs');
+      const providerMigration = await import('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs');
+      await autopayMigration.down(db);
+      await providerMigration.down(db);
+    });
+
+    it('T022 gives a direct mandate enrolled during the hold exclusive collection of $450', async () => {
+      const { AutopayService } = await import('../../../../ee/server/src/lib/payments/AutopayService');
+
+      const tenant = await createTenant(db, 'T022 late direct mandate');
+      authContext.tenant = tenant;
+      const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+        enabledCapabilities: { card: true, autopay: true },
+      });
+      const { invoiceId, clientId, profileId } = await seedCreditInvoice(tenant, { profile: true });
+      await seedAutopayAuthorization(tenant, connectionId, clientId, profileId!);
+      const engine = makeEngine();
+      const autopay = await AutopayService.create(tenant);
+      const owner = () => resolveInvoiceCollectionOwner({
+        tenantId: tenant, invoiceId, purpose: 'autopay', knex: db,
+      });
+      const attempts = () => db('invoice_autopay_attempts').where({ tenant, invoice_id: invoiceId });
+      const allocations = () => db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+
+      // Leave the committed hold behind as an interrupted finalizer would.
+      await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      expect(await engine.dispatchOutbox(tenant, connectionId)).toMatchObject({ claimed: 0 });
+      expect(await autopay.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      expect(await allocations()).toHaveLength(0);
+
+      const paymentMethodId = randomUUID();
+      await db('payment_provider_configs').insert({
+        tenant, provider_type: 'stripe', is_enabled: true, settings: { autopayEnabled: true },
+      });
+      await db('payment_methods').insert({
+        tenant, client_id: clientId, billing_profile_id: profileId,
+        payment_method_id: paymentMethodId, type: 'credit_card', last4: '4242',
+        provider_type: 'stripe', status: 'active',
+        external_customer_id: 'cus_t022', external_payment_method_id: 'pm_t022',
+      });
+      await db('billing_profile_autopay').insert({
+        tenant, client_id: clientId, billing_profile_id: profileId,
+        payment_method_id: paymentMethodId, is_enabled: true, authorized_at: new Date(),
+      });
+      expect(await owner()).toMatchObject({ owner: 'algapay' });
+      expect(await autopay.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
+      expect(await attempts()).toHaveLength(0);
+      expect(directPayment.charge).not.toHaveBeenCalled();
+
+      await recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now());
+      expect(await owner()).toMatchObject({ owner: 'direct' });
+      await engine.runTenantSync(tenant);
+      expect(await owner()).toMatchObject({ owner: 'direct' });
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+      expect(await db('algapay_command_outbox').where({ tenant })).toEqual([
+        expect.objectContaining({ status: 'cancelled', attempt_count: 0 }),
+      ]);
+
+      const prepared = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in prepared)) throw new Error(prepared.reason);
+      expect(await attempts()).toEqual([expect.objectContaining({ amount: 45_000, status: 'scheduled' })]);
+      expect(await autopay.executeAttempt(prepared.attemptId)).toEqual({ status: 'succeeded' });
+
+      await engine.runTenantSync(tenant);
+      expect(await autopay.executeAttempt(prepared.attemptId)).toEqual({ status: 'succeeded' });
+      expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 45_000 }));
+      expect(await autopay.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'invoice_ineligible' });
+      const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+      expect(payments.map((row) => Number(row.amount))).toEqual([45_000]);
+      expect((await allocations()).map((row) => Number(row.amount))).toEqual([5_000]);
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      expect(await db('billing_profile_autopay').where({ tenant }).first()).toMatchObject({ is_enabled: true });
+    });
+
+    it('keeps AlgaPay exclusive when a direct mandate appears after credit recovery commits', async () => {
+      const { AutopayService } = await import('../../../../ee/server/src/lib/payments/AutopayService');
+
+      const tenant = await createTenant(db, 'T022 mandate after release');
+      const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+        enabledCapabilities: { card: true },
+      });
+      const { invoiceId, clientId, profileId } = await seedCreditInvoice(tenant, { profile: true });
+      await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      await recoverAlgaPayInvoiceCredit(db, tenant, host.clock.now());
+
+      await db('billing_profile_autopay').insert({
+        tenant, client_id: clientId, billing_profile_id: profileId, is_enabled: true,
+      });
+      const autopay = await AutopayService.create(tenant);
+      const engine = makeEngine();
+      expect(await autopay.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
+      expect(await engine.dispatchOutbox(tenant, connectionId)).toMatchObject({ succeeded: 1 });
+      expect(await autopay.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
+      expect(await readRequests(remoteConnectionId)).toEqual([expect.objectContaining({ amount_remaining: 45_000 })]);
+    });
   });
 });

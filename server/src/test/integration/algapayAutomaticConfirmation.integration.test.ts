@@ -268,6 +268,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       currencyCode?: string;
       clientId?: string;
       billingProfileId?: string | null;
+      skipAutoApply?: boolean;
     } = {},
   ): Promise<{
     invoiceId: string;
@@ -316,7 +317,10 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       is_manual: true,
     });
 
-    await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, { internalValidation: true });
+    await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, {
+      internalValidation: true,
+      skipAutoApply: opts.skipAutoApply,
+    });
 
     const engine = makeEngine();
     await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
@@ -1104,7 +1108,8 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       const { connectionId, remoteConnectionId } = await connectTenant(tenant);
       const engine = makeEngine();
 
-      // Case 1: Enabled billing_profile_autopay mandate (created after delegation) -> AlgaPay confirmation deferred
+      // Use delegations without an initial credit hold to exercise the legacy
+      // confirmation guard when conflicting direct activity already exists.
       const clientId = await createClient(db, tenant, 'Direct Mandate Client');
       const profileId = randomUUID();
       await db('client_billing_profiles').insert({
@@ -1116,6 +1121,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       });
       const invMandate = await seedAndPublishDelegatedInvoice(tenant, connectionId, {
         totalAmount: 10_000,
+        skipAutoApply: true,
         clientId,
         billingProfileId: profileId,
       });
@@ -1137,7 +1143,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       expect(await findRemotePaymentsForRequest(invMandate.remoteRequestId)).toHaveLength(0);
 
       // Case 2: Open invoice_autopay_attempts (`scheduled`) -> AlgaPay confirmation deferred
-      const invAttempt = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 10_500 });
+      const invAttempt = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 10_500, skipAutoApply: true });
       await db('invoice_autopay_attempts').insert({
         tenant,
         attempt_id: randomUUID(),
@@ -1156,7 +1162,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       expect(await findRemotePaymentsForRequest(invAttempt.remoteRequestId)).toHaveLength(0);
 
       // Case 3: Active invoice_payment_links -> AlgaPay confirmation deferred
-      const invLink = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 11_500 });
+      const invLink = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 11_500, skipAutoApply: true });
       await db('invoice_payment_links').insert({
         tenant,
         link_id: randomUUID(),

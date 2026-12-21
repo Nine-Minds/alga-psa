@@ -5,7 +5,7 @@ import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getConnection } from 'server/src/lib/db/db';
-import { tenantDb, type AlgapayDeliveryRecordRow } from '@alga-psa/db';
+import { tenantDb, withTransaction, type AlgapayDeliveryRecordRow } from '@alga-psa/db';
 import { JobStatus } from 'server/src/types/job';
 import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
 import { hasAlgaPayPendingPayment } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
@@ -135,18 +135,25 @@ export class InvoiceEmailHandler {
     // Use the factory function to create the PDF generation service
     const pdfService = createPDFGenerationService(tenantId);
 
-    const emailSteps = new Map(invoiceIds.map((id, index) => [id, steps[index * 2 + 1]?.stepName]));
     const completedInvoices = new Set<string>();
     let hasHeldInvoice = false;
 
     try {
-      // The runner retries the same job. Email step completion is durable even
-      // for invoices that do not have an AlgaPay delivery record.
-      for (const detail of await jobService.getJobDetails(jobServiceId, undefined, tenantId)) {
-        const invoiceId = detail.metadata?.invoiceId;
-        if (detail.status === 'completed' && typeof invoiceId === 'string'
-          && emailSteps.get(invoiceId) === detail.stepName) {
-          completedInvoices.add(invoiceId);
+      const knex = await getConnection(tenantId);
+      const job = (connection = knex) => tenantDb(connection, tenantId).table('jobs').where({ job_id: jobServiceId });
+      const record = await job().first<{ metadata: { initialCreditDeliveryHold?: boolean } | null }>('metadata');
+      let hasCreditHoldCheckpoint = record?.metadata?.initialCreditDeliveryHold === true;
+
+      if (hasCreditHoldCheckpoint) {
+        // Only a batch that encountered an accepted hold resumes from prior
+        // successes. The job marker survives both credit recovery and flag rollback.
+        const emailSteps = new Map(invoiceIds.map((id, index) => [id, steps[index * 2 + 1]?.stepName]));
+        for (const detail of await jobService.getJobDetails(jobServiceId, knex, tenantId)) {
+          const invoiceId = detail.metadata?.invoiceId;
+          if (detail.status === 'completed' && typeof invoiceId === 'string'
+            && emailSteps.get(invoiceId) === detail.stepName) {
+            completedInvoices.add(invoiceId);
+          }
         }
       }
 
@@ -180,8 +187,6 @@ export class InvoiceEmailHandler {
             throw new Error(`Client not found for Invoice #${invoice.invoice_number}`);
           }
 
-          const knex = await getConnection(tenantId);
-
           // Pending ACH suppression: never send competing payment reminders while
           // an AlgaPay collection attempt is already processing settlement.
           if (await hasAlgaPayPendingPayment(knex, tenantId, invoiceId)) {
@@ -195,6 +200,16 @@ export class InvoiceEmailHandler {
 
           const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenantId, invoiceId);
           if (initialBalance.held) {
+            if (!hasCreditHoldCheckpoint) {
+              await withTransaction(knex, async (trx) => {
+                const current = await job(trx).forUpdate().first('metadata');
+                if (!current) throw new Error(`Job with ID ${jobServiceId} not found`);
+                await job(trx).update({
+                  metadata: JSON.stringify({ ...current.metadata, initialCreditDeliveryHold: true }),
+                });
+              });
+              hasCreditHoldCheckpoint = true;
+            }
             hasHeldInvoice = true;
             continue;
           }
