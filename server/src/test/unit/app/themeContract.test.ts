@@ -866,11 +866,6 @@ describe('element colour contrast', () => {
 });
 
 /**
- * The info fill must be declared by the generator itself. The custom block is
- * spread over the base `html.light`/`html.dark` block in themeTokens(), so a
- * missing declaration would silently inherit the default purple and hide the gap.
- */
-/**
  * Measured: primary-600 on the info fill is below 4.5:1 in shipped pairs
  * (dark/alga 3.83, dark/vice 4.26, light/forest 4.10) and in the derived forest
  * preset (4.13). Reported rather than hidden; no shipped pair was changed, so
@@ -881,6 +876,9 @@ const LINK_MIN = 3;
 describe('alert info fill', () => {
   const modes = ['light', 'dark'] as const;
 
+  // The custom block is spread over the base `html.light`/`html.dark` block in
+  // themeTokens(), so a missing declaration would silently inherit the default
+  // purple and hide the gap. Read the generator's own block instead.
   it('is declared by every generated custom block, not inherited from the base', () => {
     const gaps: string[] = [];
     Object.entries(CUSTOM_THEME_PRESETS).forEach(([id, preset]) => {
