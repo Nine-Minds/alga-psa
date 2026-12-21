@@ -24,12 +24,12 @@ vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => routeSession.perm
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   canReadCommentAttachment, canWriteAttachmentTicket, canAccessAttachmentTicket, reconcileCommentAttachments, expireCommentAttachmentDrafts,
-  listPublishedCommentAttachments, filterReadableCommentAttachments, dispatchCommentPublication, persistCommentPublication,
+  applyPublicCommentAttachmentFilter, listPublishedCommentAttachments, filterReadableCommentAttachments, dispatchCommentPublication, persistCommentPublication,
 } from '@shared/lib/ticketCommentAttachments';
 import { signAttachmentLink, verifyAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
 import {
   prepareCommentAttachmentEmail, claimCommentEmailDelivery, finishCommentEmailDelivery, attachmentSigningSecret,
-  authorizedRecipientCommentDocument,
+  authorizedRecipientCommentDocument, recipientCanReceiveCommentFiles,
 } from '@/lib/notifications/ticketCommentAttachmentEmail';
 import { getAuthorizedDocumentById, getAuthorizedDocumentByFileId } from '@alga-psa/documents/actions/documentActions';
 import { TicketModel } from '@shared/models/ticketModel';
@@ -1540,6 +1540,23 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       expect(await canAccessAttachmentTicket(trx,tenant,ownUser,hidden)).toBe(false);
       expect(await canWriteAttachmentTicket(trx,tenant,ownUser,hidden)).toBe(false);
       expect(await canAccessAttachmentTicket(trx,tenant,ownUser,ownTicket)).toBe(true);
+    });
+
+    it('a group that does not limit the portal gates neither the portal listing nor emailed files', async () => {
+      const other = randomUUID(), guest = randomUUID();
+      await table('boards').insert({tenant,board_id:other,board_name:'Not on the group'});
+      await table('contacts').insert({tenant,contact_name_id:guest,client_id:client,full_name:'Guest',email:'guest-group@example.test',portal_visibility_group_id:group});
+      const offBoard = await publicAttachment(await mkTicket(ownContact, { board_id: other }));
+      const ticketId = (await table('ticket_comment_attachments').where({document_id:offBoard.document}).first()).ticket_id;
+      const listed = async () => (await applyPublicCommentAttachmentFilter(
+        table('documents as d').where('d.document_id', offBoard.document).select('d.document_id'), trx, tenant, ownUser)).length;
+
+      expect(await listed()).toBe(0);
+      expect(await recipientCanReceiveCommentFiles(trx,tenant,ticketId,'guest-group@example.test')).toBe(false);
+
+      await table('client_portal_visibility_groups').where({group_id:group}).update({limits_portal_visibility:false});
+      expect(await listed()).toBe(1);
+      expect(await recipientCanReceiveCommentFiles(trx,tenant,ticketId,'guest-group@example.test')).toBe(true);
     });
 
     it('record-restricted MSP users are denied; unrestricted internal users are allowed', async () => {

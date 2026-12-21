@@ -203,6 +203,11 @@ async function resolveVisibleContactIds(
   return [contactId, ...collectReportContactIds(edges, contactId)];
 }
 
+/** Fails closed: only a stored `false` lifts the restriction; a missing value still limits. */
+export function groupLimitsPortalVisibility(group: { limits_portal_visibility?: boolean | null }): boolean {
+  return group.limits_portal_visibility !== false;
+}
+
 export async function getClientContactVisibilityContext(
   trx: Knex.Transaction,
   tenant: string,
@@ -223,24 +228,26 @@ export async function getClientContactVisibilityContext(
     throw new Error('Contact not associated with a client');
   }
 
+  const unrestrictedContext = async (visibilityGroupId: string | null): Promise<ContactVisibilityContext> => ({
+    ticketScope: 'client',
+    effectiveTicketScope: 'client',
+    isClientAdmin: contact.is_client_admin ?? false,
+    contactId,
+    clientId: contact.client_id!,
+    visibilityGroupId,
+    visibleBoardIds: await resolveVisibleBoardIds(trx, tenant, null),
+    // Client scope already sees every ticket of the client, so a profile
+    // grant could only ever be a no-op here.
+    grantedTicketProfileIds: [],
+    defaultBillingProfileId: null,
+    assetScope: 'client',
+    effectiveAssetScope: 'client',
+    projectScope: 'client',
+    effectiveProjectScope: 'client',
+  });
+
   if (!contact.portal_visibility_group_id) {
-    return {
-      ticketScope: 'client',
-      effectiveTicketScope: 'client',
-      isClientAdmin: contact.is_client_admin ?? false,
-      contactId,
-      clientId: contact.client_id,
-      visibilityGroupId: null,
-      visibleBoardIds: await resolveVisibleBoardIds(trx, tenant, null),
-      // Client scope already sees every ticket of the client, so a profile
-      // grant could only ever be a no-op here.
-      grantedTicketProfileIds: [],
-      defaultBillingProfileId: null,
-      assetScope: 'client',
-      effectiveAssetScope: 'client',
-      projectScope: 'client',
-      effectiveProjectScope: 'client',
-    };
+    return unrestrictedContext(null);
   }
 
   const group = await tenantScopedTable<{
@@ -249,11 +256,12 @@ export async function getClientContactVisibilityContext(
     ticket_scope: 'client' | 'contact';
     asset_scope: 'client' | 'contact' | null;
     project_scope: 'client' | 'contact' | null;
+    limits_portal_visibility: boolean | null;
   }>(trx, 'client_portal_visibility_groups', tenant)
     .where({
       group_id: contact.portal_visibility_group_id
     })
-    .first('group_id', 'client_id', 'ticket_scope', 'asset_scope', 'project_scope');
+    .first('group_id', 'client_id', 'ticket_scope', 'asset_scope', 'project_scope', 'limits_portal_visibility');
 
   if (!group) {
     throw new Error(VISIBILITY_GROUP_MISSING_ERROR);
@@ -261,6 +269,12 @@ export async function getClientContactVisibilityContext(
 
   if (group.client_id !== contact.client_id) {
     throw new Error(VISIBILITY_GROUP_MISMATCH_ERROR);
+  }
+
+  // A non-limiting group is dropped from the restrictions; it is never a grant,
+  // so it cannot widen what another restriction allows.
+  if (!groupLimitsPortalVisibility(group)) {
+    return unrestrictedContext(group.group_id);
   }
 
   if (group.ticket_scope !== 'client' && group.ticket_scope !== 'contact') {

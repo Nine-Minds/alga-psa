@@ -223,6 +223,16 @@ describe('service request audience scoping', () => {
     if (db) await db.destroy();
   });
 
+  it('matches members of a group that does not limit the portal, and nobody else', async () => {
+    const f = await createFixture();
+    await t(f.tenant, 'client_portal_visibility_groups').where({ group_id: f.groupA1 }).update({ limits_portal_visibility: false });
+    const definitionId = await createPublishedDefinition(f.tenant);
+    await scope(f, definitionId, 'scoped', [], [f.groupA1]);
+
+    expect(await catalogIds(f, 'A1')).toEqual([definitionId]);
+    for (const other of ['A2', 'A0', 'B1'] as const) expect(await catalogIds(f, other)).toEqual([]);
+  });
+
   it('defaults to everyone and selected-empty admits nobody', async () => {
     const f = await createFixture(); const id = await createPublishedDefinition(f.tenant);
     expect(await catalogIds(f, 'A1')).toContain(id);

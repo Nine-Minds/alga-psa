@@ -56,6 +56,7 @@ async function recipientMeetsClientFilePolicy(db: Knex, tenant: string, ticketId
   if (contact) {
     if (!contact.portal_visibility_group_id) return true;
     const group = await scoped.table('client_portal_visibility_groups').where({ group_id: contact.portal_visibility_group_id, client_id: ticket.client_id }).first();
+    if (group?.limits_portal_visibility === false) return true;
     return Boolean(group && await scoped.table('client_portal_visibility_group_boards').where({ group_id: group.group_id, board_id: ticket.board_id }).first());
   }
   // Ticket notifications use the default active location when no contact is set.

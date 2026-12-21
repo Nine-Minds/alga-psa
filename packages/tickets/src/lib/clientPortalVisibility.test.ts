@@ -36,7 +36,7 @@ function capturedGroupedPredicate(query: any) {
 
 function buildTrx(params: {
   contact?: { contact_name_id: string; client_id: string | null; portal_visibility_group_id: string | null; is_client_admin?: boolean };
-  group?: { group_id: string; client_id: string; ticket_scope?: string; asset_scope?: string; project_scope?: string };
+  group?: { group_id: string; client_id: string; ticket_scope?: string; asset_scope?: string; project_scope?: string; limits_portal_visibility?: boolean | null };
   boardIds?: string[];
   boards?: Array<{ board_id: string; client_portal_visible: boolean }>;
   profiles?: Array<{ billing_profile_id: string; is_default: boolean }>;
@@ -279,6 +279,41 @@ describe('client portal visibility resolver', () => {
     await expect(
       getClientContactVisibilityContext(trx, 'tenant-1', 'contact-1')
     ).resolves.toMatchObject({ visibilityGroupId: null, visibleBoardIds: ['board-1', 'board-3'] });
+  });
+});
+
+describe('a group that does not limit the portal', () => {
+  const member = { contact_name_id: 'contact-1', client_id: 'client-1', portal_visibility_group_id: 'g' };
+  const named = {
+    group_id: 'g', client_id: 'client-1', ticket_scope: 'contact', asset_scope: 'contact', project_scope: 'contact',
+    limits_portal_visibility: false,
+  };
+  const boards = [{ board_id: 'board-1', client_portal_visible: true }, { board_id: 'board-2', client_portal_visible: false }];
+
+  it.each([[[]], [boards]])('gives the same context as no group, whatever boards and scopes it still stores', async (tenantBoards) => {
+    const none = await getClientContactVisibilityContext(
+      buildTrx({ contact: { ...member, portal_visibility_group_id: null }, boards: tenantBoards }), 'tenant-1', 'contact-1');
+    // No boardIds, reports or grants handlers are consulted: the group is dropped, not combined.
+    const trx = buildTrx({ contact: member, group: named, boards: tenantBoards });
+    const queried: string[] = [];
+    const spy = ((table: string) => { queried.push(table); return trx(table); }) as any;
+
+    const result = await getClientContactVisibilityContext(spy, 'tenant-1', 'contact-1');
+
+    expect(result).toEqual({ ...none, visibilityGroupId: 'g' });
+    expect(queried).toEqual(['contacts', 'client_portal_visibility_groups', 'boards']);
+  });
+
+  it.each([undefined, null, true])('still limits when the stored value is %s', async (limits) => {
+    const result = await getClientContactVisibilityContext(
+      buildTrx({ contact: member, group: { ...named, limits_portal_visibility: limits }, boardIds: [] }), 'tenant-1', 'contact-1');
+    expect(result).toMatchObject({ visibleBoardIds: [], effectiveTicketScope: 'contact' });
+  });
+
+  it('still refuses a group of another client', async () => {
+    await expect(getClientContactVisibilityContext(
+      buildTrx({ contact: member, group: { ...named, client_id: 'client-2' } }), 'tenant-1', 'contact-1'
+    )).rejects.toThrow(VISIBILITY_GROUP_MISMATCH_ERROR);
   });
 });
 

@@ -120,7 +120,9 @@ export function applyPublicCommentAttachmentFilter(query: Knex.QueryBuilder, con
     .whereRaw('?? = ??', ['vg.group_id', 'cp.portal_visibility_group_id']).whereRaw('?? = ??', ['vg.client_id', 'cp.client_id']);
   db.tenantJoin(boards, 'client_portal_visibility_group_boards as vb', 'vb.group_id', 'vg.group_id');
   boards.whereRaw('?? = ??', ['vb.board_id', 'tk.board_id']);
-  publicRows.where(builder => builder.whereNull('cp.portal_visibility_group_id').orWhereExists(boards));
+  const nonLimiting = db.table('client_portal_visibility_groups as vgn').select('vgn.group_id').where('vgn.limits_portal_visibility', false)
+    .whereRaw('?? = ??', ['vgn.group_id', 'cp.portal_visibility_group_id']).whereRaw('?? = ??', ['vgn.client_id', 'cp.client_id']);
+  publicRows.where(builder => builder.whereNull('cp.portal_visibility_group_id').orWhereExists(nonLimiting).orWhereExists(boards));
   return query.where(builder => builder.whereNotExists(managed).orWhereExists(publicRows));
 }
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
