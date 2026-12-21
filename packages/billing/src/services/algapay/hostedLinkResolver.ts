@@ -143,6 +143,35 @@ function hasPendingBalanceRefresh(row: {
   return pending !== null && effective !== null && pending !== effective;
 }
 
+async function readCurrentInvoiceBalance(
+  conn: Knex | Knex.Transaction,
+  tenantId: string,
+  invoiceId: string,
+): Promise<number | null> {
+  const db = tenantDb(conn, tenantId);
+  const invoice = await db
+    .table('invoices')
+    .where({ invoice_id: invoiceId })
+    .first('total_amount', 'credit_applied');
+  const totalAmount = minorOrNull(invoice?.total_amount);
+  if (totalAmount === null) return null;
+
+  const payments = await db
+    .table('invoice_payments')
+    .where({ invoice_id: invoiceId })
+    .sum('amount as total')
+    .first();
+  if (!payments) return null;
+  const totalPaid = payments.total === null ? 0 : minorOrNull(payments.total);
+  if (totalPaid === null) return null;
+
+  return computeBalanceDue({
+    totalAmount,
+    creditApplied: minorOrNull(invoice.credit_applied) ?? 0,
+    totalPaid,
+  });
+}
+
 export type AlgaPayPromptSuppressionReason =
   | 'payment_pending'
   | 'balance_refresh_pending'
@@ -152,7 +181,7 @@ export type AlgaPayPromptSuppressionReason =
 /**
  * Tenant-scoped gate for invoice prompts/reminders: suppresses while an AlgaPay
  * payment is in flight, a local balance change is still awaiting remote sync,
- * or reconciliation holds collection. Fails soft (null) when unavailable.
+ * or reconciliation holds collection. Delegated prompts need a verified balance.
  */
 export async function getAlgaPayDelegationPromptSuppression(
   knex: unknown,
@@ -195,33 +224,14 @@ export async function getAlgaPayDelegationPromptSuppression(
     }
     if (hasPendingBalanceRefresh(row)) return 'balance_refresh_pending';
     try {
-      const db = tenantDb(conn, tenantId);
-      const invoice = (await db
-        .table('invoices')
-        .where({ invoice_id: invoiceId })
-        .first('total_amount', 'credit_applied')) as
-        | { total_amount?: string | number | null; credit_applied?: string | number | null }
-        | undefined;
-      if (invoice) {
-        let totalPaid = 0;
-        const paymentsQuery = db.table('invoice_payments').where({ invoice_id: invoiceId });
-        if (paymentsQuery && typeof (paymentsQuery as { sum?: unknown }).sum === 'function') {
-          const payments = (await (paymentsQuery as any).sum('amount as total').first()) as
-            | { total?: string | number | null }
-            | undefined;
-          totalPaid = minorOrNull(payments?.total) ?? 0;
-        }
-        const balanceDue = computeBalanceDue({
-          totalAmount: minorOrNull(invoice.total_amount) ?? 0,
-          creditApplied: minorOrNull(invoice.credit_applied) ?? 0,
-          totalPaid,
-        });
-        if (balanceDue <= 0) return 'nothing_due';
-      }
+      const balanceDue = await readCurrentInvoiceBalance(conn, tenantId, invoiceId);
+      if (balanceDue === null) return 'balance_refresh_pending';
+      if (balanceDue <= 0) return 'nothing_due';
+      const effective = minorOrNull(row.effective_amount_minor);
+      return effective === balanceDue ? null : 'balance_refresh_pending';
     } catch {
-      // Reduced read mocks may not model invoice/payment tables.
+      return 'balance_refresh_pending';
     }
-    return null;
   } catch {
     return null;
   }
@@ -336,57 +346,6 @@ export async function lookupAlgaPayInvoiceHostedLink(
     };
   }
 
-  // Recheck the live invoice amount due before handing out a hosted checkout:
-  // zero-due invoices get no link, and a delegated balance that no longer matches
-  // the current invoice balance requires refresh. Fails open when the invoice
-  // read is unavailable in a reduced test double.
-  try {
-    const db = tenantDb(conn, tenantId);
-    const invoice = (await db
-      .table('invoices')
-      .where({ invoice_id: invoiceId })
-      .first('total_amount', 'credit_applied')) as
-      | { total_amount?: string | number | null; credit_applied?: string | number | null }
-      | undefined;
-    if (invoice) {
-      let totalPaid = 0;
-      const paymentsQuery = db.table('invoice_payments').where({ invoice_id: invoiceId });
-      if (paymentsQuery && typeof (paymentsQuery as { sum?: unknown }).sum === 'function') {
-        const payments = (await (paymentsQuery as any).sum('amount as total').first()) as
-          | { total?: string | number | null }
-          | undefined;
-        totalPaid = minorOrNull(payments?.total) ?? 0;
-      }
-      const balanceDue = computeBalanceDue({
-        totalAmount: minorOrNull(invoice.total_amount) ?? 0,
-        creditApplied: minorOrNull(invoice.credit_applied) ?? 0,
-        totalPaid,
-      });
-      if (balanceDue <= 0) {
-        return {
-          status: 'unavailable',
-          reason: 'nothing_due',
-          delegationId: row.delegation_id,
-          connectionId: row.connection_id,
-          authorityExpiresAt: validExpiry,
-        };
-      }
-      const effective = minorOrNull(row.effective_amount_minor);
-      if (effective !== null && effective !== balanceDue) {
-        return {
-          status: 'unavailable',
-          reason: 'balance_refresh_pending',
-          delegationId: row.delegation_id,
-          connectionId: row.connection_id,
-          authorityExpiresAt: validExpiry,
-        };
-      }
-    }
-  } catch {
-    // Reduced read mocks may not model invoice/payment tables; keep the
-    // delegation-level checks above authoritative there.
-  }
-
   if (normalizedState === 'expired' || (validExpiry && validExpiry.getTime() <= now.getTime())) {
     return {
       status: 'unavailable',
@@ -395,6 +354,30 @@ export async function lookupAlgaPayInvoiceHostedLink(
       connectionId: row.connection_id,
       authorityExpiresAt: validExpiry,
     };
+  }
+
+  const balanceNotVerified = {
+    status: 'unavailable',
+    reason: 'balance_refresh_pending',
+    delegationId: row.delegation_id,
+    connectionId: row.connection_id,
+    authorityExpiresAt: validExpiry,
+  } as const;
+
+  // The stored link can only be offered after the current balance is verified.
+  try {
+    const balanceDue = await readCurrentInvoiceBalance(conn, tenantId, invoiceId);
+    if (balanceDue === null) return balanceNotVerified;
+    if (balanceDue <= 0) {
+      return { ...balanceNotVerified, reason: 'nothing_due' };
+    }
+
+    const effective = minorOrNull(row.effective_amount_minor);
+    if (effective !== balanceDue && (effective !== null || isValidAlgaPayHostedUrl(row.hosted_url))) {
+      return balanceNotVerified;
+    }
+  } catch {
+    return balanceNotVerified;
   }
 
   if (isValidAlgaPayHostedUrl(row.hosted_url)) {

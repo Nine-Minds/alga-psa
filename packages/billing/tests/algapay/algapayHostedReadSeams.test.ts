@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  paymentTotalReadFails: false,
   flagEnabled: false,
   origin: null as string | null,
   currentUser: {
@@ -60,6 +61,12 @@ vi.mock('@alga-psa/db', () => ({
       };
       const query: any = {
         where: () => query,
+        sum: () => ({
+          first: async () => {
+            if (state.paymentTotalReadFails) throw new Error('Payment total unavailable');
+            return { total: null };
+          },
+        }),
         whereIn: () => ({ first: async () => undefined }),
         select: () =>
           name.startsWith('client_portal_user_billing_profiles')
@@ -115,7 +122,7 @@ import {
   getOrCreateInvoicePaymentLink,
 } from '../../src/actions/paymentActions';
 import { PaymentLinkError } from '../../src/actions/paymentLinkError';
-import { lookupAlgaPayInvoiceHostedLink } from '../../src/services/algapay/hostedLinkResolver';
+import { getAlgaPayDelegationPromptSuppression, lookupAlgaPayInvoiceHostedLink } from '../../src/services/algapay/hostedLinkResolver';
 import { issuePaymentLinkToken } from '../../src/lib/payments/paymentLinkToken';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -129,6 +136,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     process.env.ALGAPAY_ENVIRONMENT = 'sandbox';
     process.env.ALGAPAY_INSTALLATION_ID = 'install-read-seam-test';
     state.flagEnabled = true;
+    state.paymentTotalReadFails = false;
     state.origin = null; // Essentials appliance with NO public PSA origin
     state.currentUser = {
       user_id: 'user-1',
@@ -156,8 +164,29 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       state: 'open',
       remote_request_id: 'pr_1',
       hosted_url: HOSTED_URL,
+      effective_amount_minor: 12500,
       authority_expires_at: new Date('2099-12-15T00:00:00Z'),
     };
+  });
+
+  it('withholds delegated checkout while the payment total is unavailable and recovers on retry', async () => {
+    state.paymentTotalReadFails = true;
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({
+      status: 'unavailable',
+      reason: 'balance_refresh_pending',
+    });
+    expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
+    expect(await getInvoicePaymentLinkAction(INVOICE)).not.toHaveProperty('url');
+    expect(await getAlgaPayDelegationPromptSuppression(undefined, TENANT, INVOICE)).toBe(
+      'balance_refresh_pending',
+    );
+
+    state.paymentTotalReadFails = false;
+    expect(await getAlgaPayDelegationPromptSuppression(undefined, TENANT, INVOICE)).toBeNull();
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({
+      status: 'ready',
+      url: HOSTED_URL,
+    });
   });
 
   it('returns hosted_url from email context and copy-link action with NO public PSA origin configured', async () => {
@@ -209,6 +238,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
         state: 'open',
         remote_request_id: 'pr_1',
         hosted_url: HOSTED_URL,
+        effective_amount_minor: 12500,
         authority_expires_at: new Date('2099-12-15T00:00:00Z'),
       };
       return { succeeded: 1 };
@@ -322,6 +352,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
         state: terminalState,
         remote_request_id: 'pr_1',
         hosted_url: HOSTED_URL,
+        effective_amount_minor: 12500,
         authority_expires_at: new Date('2099-12-15T00:00:00Z'),
       };
       expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toEqual({
