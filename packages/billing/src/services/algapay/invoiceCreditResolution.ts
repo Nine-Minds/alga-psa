@@ -2,7 +2,6 @@ import type { Knex } from 'knex';
 import { algapayTables, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { resolveCreditDrawdownPolicy } from '@alga-psa/shared/billingClients/billingSettings';
-import { applyCreditToInvoiceInternal } from '../../actions/creditActions';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { getAvailableCredit } from '../../lib/creditBalance';
 import { getDirectCollectionPin } from '../invoiceCollectionOwner';
@@ -79,6 +78,8 @@ export async function resolveAlgaPayInvoiceCredit(
           trx, tenant, invoice.client_id, invoice.currency_code, invoice.billing_profile_id,
         );
         if (availableCredit > 0) {
+          // The dashboard loads the sync factory without needing the credit engine.
+          const { applyCreditToInvoiceInternal } = await import('../../actions/creditActions');
           ({ appliedAmount } = await applyCreditToInvoiceInternal(
             tenant, { user_id: actorUserId } as Parameters<typeof applyCreditToInvoiceInternal>[1],
             invoice.client_id, intent.invoiceId, Math.min(due, availableCredit),
