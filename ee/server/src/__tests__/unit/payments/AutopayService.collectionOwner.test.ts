@@ -248,6 +248,7 @@ describe('AutopayService collection-owner guard', () => {
   });
 
   it.each(['flag-off', 'nondelegated', 'aligned', 'reserved-before-execute', 'reserved-during-execute', 'lookup-failed',
+    'lookup-lost-after-claim-flag-off', 'lookup-lost-on-recovery-flag-off',
     'checkout-awaiting-settlement', 'checkout-hold-flag-off', 'checkout-recovered',
     'pre-charge-retry', 'pre-charge-retry-with-reservation', 'pre-charge-retry-with-ambiguous-response',
     'stripe-initialization-retry', 'stripe-request-construction-retry', 'stripe-conflict-during-initialization',
@@ -278,7 +279,8 @@ describe('AutopayService collection-owner guard', () => {
               payment_method_id: 'pm-1',
               idempotency_key: 'idem-1',
               currency,
-              status: updates.reduce((status, { patch }) => patch.status ?? status, 'scheduled'),
+              status: updates.reduce((status, { patch }) => patch.status ?? status,
+                scenario === 'lookup-lost-on-recovery-flag-off' ? 'processing' : 'scheduled'),
               updated_at: new Date().toISOString(),
             };
           },
@@ -375,13 +377,24 @@ describe('AutopayService collection-owner guard', () => {
       expect(mocks.recordAutoPaySuccess).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 7_500 }));
       return;
     }
+    if (scenario.startsWith('lookup-lost-')) {
+      vi.mocked(resolveInvoiceCollectionOwner)
+        .mockResolvedValueOnce({ owner: 'direct', reason: 'direct-assumed' })
+        .mockResolvedValueOnce({ owner: 'none', reason: 'provider-error' });
+    }
     const result = await service.executeAttempt('att-direct');
+    if (scenario === 'lookup-lost-on-recovery-flag-off') {
+      expect(result).toMatchObject({ status: 'processing' });
+      expect(mocks.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+      expect(updates).toHaveLength(0);
+      return;
+    }
     if (mocks.enabled) {
       expect(resolveInvoiceCollectionOwner).toHaveBeenCalledWith(expect.objectContaining({
         failClosedOnDirectLookupError: true, directAutopay: { attemptId: 'att-direct' },
       }));
     }
-    if (scenario.startsWith('reserved') || scenario === 'lookup-failed' ||
+    if (scenario.startsWith('reserved') || scenario === 'lookup-failed' || scenario === 'lookup-lost-after-claim-flag-off' ||
         scenario === 'checkout-awaiting-settlement' || scenario === 'checkout-hold-flag-off') {
       expect(result).toEqual({ status: 'cancelled', reason: 'not_direct_owner' });
       expect(mocks.chargeSavedPaymentMethod).not.toHaveBeenCalled();

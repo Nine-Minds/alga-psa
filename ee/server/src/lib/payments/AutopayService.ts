@@ -262,9 +262,16 @@ export class AutopayService {
       }
       const collection = verifyCollection
         ? await this.verifyCollection(attempt.invoice_id, attemptId, claimedHere)
-        : await resolveInvoiceCollectionOwner({ tenantId: this.tenantId, invoiceId: attempt.invoice_id, purpose: 'autopay', knex: this.knex });
-      const { owner } = collection;
-      if (verifyCollection ? owner !== 'direct' : !ownerPermitsDirectAutopay(owner)) {
+        : await resolveInvoiceCollectionOwner({
+            tenantId: this.tenantId, invoiceId: attempt.invoice_id, purpose: 'autopay', knex: this.knex,
+            failClosedOnDirectLookupError: true,
+          });
+      const { owner, reason } = collection;
+      const collectionBlocked = reason === 'provider-error' || reason === 'algapay-collection-conflict';
+      if (collectionBlocked && !claimedHere) {
+        return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
+      }
+      if (collectionBlocked || (verifyCollection ? owner !== 'direct' : !ownerPermitsDirectAutopay(owner))) {
         logger.info('[AutopayService] Cancelling direct auto-pay attempt for non-direct owner', { tenantId: this.tenantId, invoiceId: attempt.invoice_id, attemptId, owner });
         await this.cancelAttempt(attemptId);
         return { status: 'cancelled', reason: 'not_direct_owner' };
