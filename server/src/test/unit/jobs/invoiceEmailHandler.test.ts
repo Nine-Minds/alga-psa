@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
   // Shared billing-recipient resolver and invoice-email link context
   resolveInvoiceBillingRecipient: vi.fn(),
   getInvoiceEmailLinkContext: vi.fn(),
+  algaPayFlag: vi.fn(async () => false),
+  getCollection: vi.fn(),
   // Direct DB rows served by the fake tenantDb (the handler reads invoices
   // and clients straight from the database — no withAuth actions in jobs).
   dbRows: {
@@ -47,7 +49,11 @@ vi.mock('server/src/services/job.service', () => ({
 
 vi.mock('@alga-psa/billing/services/algapay', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
-  isAlgaPayFlagEnabled: vi.fn(async () => false),
+  isAlgaPayFlagEnabled: mocks.algaPayFlag,
+}));
+vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...await importOriginal<Record<string, unknown>>(),
+  getAlgaPayInvoiceEmailCollection: mocks.getCollection,
 }));
 
 vi.mock('@alga-psa/billing/services', () => ({
@@ -168,6 +174,7 @@ function buildClient(overrides: Record<string, unknown> = {}) {
 
 describe('InvoiceEmailHandler', () => {
   beforeEach(() => {
+    mocks.algaPayFlag.mockResolvedValue(false);
     vi.clearAllMocks();
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
@@ -270,6 +277,17 @@ describe('InvoiceEmailHandler', () => {
   });
 
   describe('happy path', () => {
+    it('withholds a queued reminder when a direct debit is pending', async () => {
+      mocks.algaPayFlag.mockResolvedValue(true);
+      mocks.getCollection.mockResolvedValue({
+        balanceDue: 10_000, isPaidReceipt: false, reason: 'payment_pending', suppressPaymentLink: true,
+      });
+      await InvoiceEmailHandler.handle('pg-1', buildJobData({ communicationKind: 'reminder' }));
+      expect(mocks.getCollection).toHaveBeenCalledWith(expect.anything(), TENANT, 'invoice-1', 'reminder');
+      expect(mocks.generateAndStore).not.toHaveBeenCalled();
+      expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
+    });
+
     it('should generate a PDF, send the email with payment link, and complete the job', async () => {
       await InvoiceEmailHandler.handle('pg-1', buildJobData());
 

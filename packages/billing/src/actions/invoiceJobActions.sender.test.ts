@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   enqueueImmediateJob: vi.fn(async () => ({ jobId: 'job-1', scheduledJobId: 'scheduled-1' })),
   generateAndStore: vi.fn(async () => ({ file_id: 'file-invoice-1' })),
   publish: vi.fn(async () => undefined),
+  flag: vi.fn(async () => false),
+  getCollection: vi.fn(),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -71,6 +73,11 @@ vi.mock('./invoiceQueries', () => ({
     due_date: new Date(2026, 0, 31), payment_method: null,
   })),
 }));
+vi.mock('../services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/algapay/hostedLinkResolver')>(),
+  isAlgaPayFlagEnabled: mocks.flag,
+  getAlgaPayInvoiceEmailCollection: mocks.getCollection,
+}));
 vi.mock('../services/ensureInvoiceEmailLinks', () => ({
   ensureInvoiceEmailLinks: ({ html, text }: { html: string; text: string }) => ({ html, text }),
 }));
@@ -83,8 +90,21 @@ import { scheduleInvoiceEmailAction, sendInvoiceEmailAction } from './invoiceJob
 describe('sendInvoiceEmailAction sender plumbing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.flag.mockResolvedValue(false);
     mocks.hasPermission.mockResolvedValue(true);
     mocks.enqueueImmediateJob.mockResolvedValue({ jobId: 'job-1', scheduledJobId: 'scheduled-1' });
+  });
+
+  it('withholds an immediate reminder when a direct debit is pending', async () => {
+    mocks.flag.mockResolvedValue(true);
+    mocks.getCollection.mockResolvedValue({
+      balanceDue: 10_000, isPaidReceipt: false, reason: 'payment_pending', suppressPaymentLink: true,
+    });
+    const result = await sendInvoiceEmailAction(['invoice-1'], undefined, undefined, { communicationKind: 'reminder' });
+    expect(result).toMatchObject({ successCount: 0, failureCount: 1 });
+    expect(mocks.getCollection).toHaveBeenCalledWith(expect.anything(), 'tenant-test', 'invoice-1', 'reminder');
+    expect(mocks.generateAndStore).not.toHaveBeenCalled();
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 
   it('sends the billing class and selected sender with only the PDF attachment', async () => {

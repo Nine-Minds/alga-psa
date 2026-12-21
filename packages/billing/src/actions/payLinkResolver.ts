@@ -42,7 +42,7 @@ export interface PayLinkDeps {
   now: () => Date;
   loadInvoice: (tenantId: string, invoiceId: string) => Promise<InvoiceLinkEligibilityFields | null>;
   /** Active/new provider session URL, or null when none can be produced. May throw. */
-  getCheckoutUrl: (tenantId: string, invoiceId: string) => Promise<string | null>;
+  getCheckoutUrl: (tenantId: string, invoiceId: string, options?: { verifyCollection: true }) => Promise<string | null>;
   buildPortalUrl: (tenantId: string, invoiceId: string) => Promise<string | null>;
   /** Optional overrides for AlgaPay flag & hosted URL lookup (defaults to live flag + DB lookup). */
   isAlgaPayEnabled?: (tenantId: string) => Promise<boolean>;
@@ -82,11 +82,13 @@ const defaultDeps: PayLinkDeps = {
       );
     return row ?? null;
   },
-  async getCheckoutUrl(tenantId, invoiceId) {
+  async getCheckoutUrl(tenantId, invoiceId, options) {
     const paymentService = await getPaymentService(tenantId);
     if (!paymentService) return null;
     if (!(await paymentService.hasEnabledProvider())) return null;
-    const link = await paymentService.getOrCreatePaymentLink(invoiceId);
+    const link = options
+      ? await paymentService.getOrCreatePaymentLink(invoiceId, options)
+      : await paymentService.getOrCreatePaymentLink(invoiceId);
     return link?.url ?? null;
   },
   buildPortalUrl: buildPortalInvoiceUrl,
@@ -150,7 +152,9 @@ export async function resolvePayLink(
     }
     if (owner !== 'direct') return fallback('not_payable');
 
-    const url = await deps.getCheckoutUrl(tenantId, invoiceId);
+    const url = algaPayEnabled
+      ? await deps.getCheckoutUrl(tenantId, invoiceId, { verifyCollection: true })
+      : await deps.getCheckoutUrl(tenantId, invoiceId);
     if (!url) return fallback('not_payable');
     if (!isSafeCheckoutRedirect(url)) {
       logger.error('[billing/payLinkResolver] Rejected unsafe checkout redirect URL', { tenantId, invoiceId });

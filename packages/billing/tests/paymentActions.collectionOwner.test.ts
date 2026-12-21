@@ -9,8 +9,10 @@ const mocks = vi.hoisted(() => ({
   directMandate: false,
   reservation: null as 'reserved' | 'confirmed' | null,
   failConflictLookup: false,
+  failBalanceLookup: false,
+  openMutation: false,
   getHostedLink: vi.fn(),
-  getActivePaymentLink: vi.fn(async () => ({ url: 'https://checkout.test/s' })),
+  getActivePaymentLink: vi.fn(async () => ({ url: 'https://checkout.test/s', amount: 15_000 })),
   getOrCreatePaymentLink: vi.fn(async () => ({ url: 'https://checkout.test/s' })),
 }));
 
@@ -22,14 +24,23 @@ vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({ isTransaction: true })),
   tenantDb: vi.fn(() => ({
     table: (name: string) => ({
-      where: () => ({
-        whereIn: () => ({ first: async () => undefined }),
-        first: async () => {
-          if (name === 'invoice_payment_links') return mocks.directLink ? { link_id: 'link-1' } : undefined;
-          if (name === 'billing_profile_autopay') return mocks.directMandate ? { billing_profile_id: 'profile-1' } : undefined;
-          return mocks.invoice;
-        },
-      }),
+      where: () => {
+        const query = {
+          forUpdate: () => query,
+          sum: () => query,
+          whereIn: () => query,
+          first: async () => {
+            if (name === 'invoice_payment_links') return mocks.directLink ? { link_id: 'link-1' } : undefined;
+            if (name === 'billing_profile_autopay') return mocks.directMandate ? { billing_profile_id: 'profile-1' } : undefined;
+            if (name === 'invoice_payments') {
+              if (mocks.failBalanceLookup) throw new Error('Balance unavailable');
+              return { total: null };
+            }
+            return name === 'invoices' ? mocks.invoice : undefined;
+          },
+        };
+        return query;
+      },
     }),
   })),
   algapayTables: () => ({
@@ -39,6 +50,14 @@ vi.mock('@alga-psa/db', () => ({
         return mocks.delegation;
       };
       return { where: () => ({ first, forUpdate: () => ({ first }) }) };
+    },
+    commandOutbox: () => {
+      const query = {
+        where: () => query,
+        whereIn: () => query,
+        first: async () => mocks.openMutation ? { command_id: 'mutation' } : undefined,
+      };
+      return query;
     },
     attemptReservations: () => ({
       where: () => ({
@@ -86,6 +105,8 @@ describe('paymentActions collection-owner guard', () => {
     mocks.directMandate = false;
     mocks.reservation = null;
     mocks.failConflictLookup = false;
+    mocks.failBalanceLookup = false;
+    mocks.openMutation = false;
     mocks.getHostedLink.mockClear();
     mocks.getActivePaymentLink.mockClear();
     mocks.getOrCreatePaymentLink.mockClear();
@@ -123,9 +144,13 @@ describe('paymentActions collection-owner guard', () => {
   ])('blocks direct checkout with a conflicting AlgaPay state for %j', async (pin) => {
     mocks.invoice = {
       invoice_id: 'inv-1', status: 'sent', finalized_at: new Date(),
-      total_amount: 10_000, credit_applied: 0, invoice_type: 'standard', billing_profile_id: 'profile-1',
+      total_amount: 15_000, credit_applied: 5_000, invoice_type: 'standard', billing_profile_id: 'profile-1',
     };
-    mocks.delegation = { delegation_id: 'del-1', connection_id: 'conn-1', state: 'open' };
+    mocks.delegation = {
+      invoice_id: 'inv-1', delegation_id: 'del-1', connection_id: 'conn-1', state: 'open',
+      effective_amount_minor: 10_000, revision: 1, remote_request_id: 'request-1',
+      authority_expires_at: new Date('2099-01-01'),
+    };
     mocks.enabled = true;
     Object.assign(mocks, pin);
 
@@ -146,6 +171,7 @@ describe('paymentActions collection-owner guard', () => {
       { pending_payment: {} },
       { reconciliation_required: true },
       { pending_action: 'reconciliation_required' },
+      { pending_action: 'amend_pending' },
       { outside_settlement_mismatches: [{ reconciled_at: null }] },
     ]) {
       mocks.delegation.coordination_state = coordination_state;
@@ -155,8 +181,21 @@ describe('paymentActions collection-owner guard', () => {
     mocks.failConflictLookup = true;
     await expectBlocked();
     mocks.failConflictLookup = false;
+    mocks.failBalanceLookup = true;
+    await expectBlocked();
+    mocks.failBalanceLookup = false;
+    mocks.delegation.effective_amount_minor = 15_000;
+    await expectBlocked();
+    mocks.delegation.effective_amount_minor = 10_000;
+    mocks.openMutation = true;
+    await expectBlocked();
+    mocks.openMutation = false;
+
+    expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBeNull();
+    mocks.getActivePaymentLink.mockResolvedValueOnce({ url: 'https://checkout.test/current', amount: 10_000 });
+    expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBe('https://checkout.test/current');
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
-    expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBe('https://checkout.test/s');
+    expect(mocks.getOrCreatePaymentLink).toHaveBeenLastCalledWith('inv-1', { verifyCollection: true });
 
     mocks.enabled = false;
     mocks.reservation = 'confirmed';

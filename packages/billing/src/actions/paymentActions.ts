@@ -208,7 +208,7 @@ async function resolveAlgaPayPaymentLink(
   tenantId: string,
   invoiceId: string,
   options: { currentUser?: IUserWithRoles | null; throwOnPending: boolean },
-): Promise<{ handled: false } | { handled: true; result: PaymentLinkResult | null }> {
+): Promise<{ handled: false; algaPayEnabled?: boolean; verifiedBalanceDue?: number } | { handled: true; result: PaymentLinkResult | null }> {
   const { knex } = await createTenantKnex(tenantId);
   const db = tenantDb(knex, tenantId);
   const invoice = await db
@@ -284,7 +284,7 @@ async function resolveAlgaPayPaymentLink(
     tenantId,
     userId: options.currentUser?.user_id,
   });
-  const { owner, reason } = await resolveInvoiceCollectionOwner({
+  const { owner, reason, verifiedBalanceDue } = await resolveInvoiceCollectionOwner({
     tenantId,
     invoiceId,
     invoice,
@@ -302,7 +302,8 @@ async function resolveAlgaPayPaymentLink(
     return { handled: true, result: null };
   }
   if (owner !== 'algapay') {
-    return { handled: false };
+    if (algaPayEnabled && owner !== 'direct') return { handled: true, result: null };
+    return { handled: false, algaPayEnabled, verifiedBalanceDue };
   }
   if (!algaPayEnabled) {
     return { handled: true, result: null };
@@ -371,7 +372,9 @@ export async function getOrCreateInvoicePaymentLink(
   if (!configured) return null;
 
   return runPaymentServiceCall('Failed to create payment link', () =>
-    configured.service.getOrCreatePaymentLink(invoiceId)
+    algaPay.algaPayEnabled
+      ? configured.service.getOrCreatePaymentLink(invoiceId, { verifyCollection: true })
+      : configured.service.getOrCreatePaymentLink(invoiceId)
   );
 }
 
@@ -415,6 +418,9 @@ export async function getActiveInvoicePaymentLinkUrl(
   const link = await runPaymentServiceCall('Failed to get active payment link', () =>
     configured.service.getActivePaymentLink(invoiceId)
   );
+  if (algaPay.verifiedBalanceDue !== undefined && Number(link?.amount) !== algaPay.verifiedBalanceDue) {
+    return null;
+  }
   return link?.url || null;
 }
 
@@ -438,7 +444,9 @@ export async function getInvoicePaymentLinkUrlForEmail(
   if (!settings?.paymentLinksInEmails) return null;
 
   const link = await runPaymentServiceCall('Failed to create payment link', () =>
-    configured.service.getOrCreatePaymentLink(invoiceId)
+    algaPay.algaPayEnabled
+      ? configured.service.getOrCreatePaymentLink(invoiceId, { verifyCollection: true })
+      : configured.service.getOrCreatePaymentLink(invoiceId)
   );
   return link?.url || null;
 }

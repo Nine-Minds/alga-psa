@@ -1043,10 +1043,17 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(testRuntime.directCheckout).toHaveBeenCalledTimes(2);
   });
 
-  it('T023 blocks signed checkout and copied links for a direct pin until AlgaPay releases the reservation', async () => {
+  it('T023 blocks either direct ownership pin during a reservation or processing debit', async () => {
     // These tables are EE-only. Supply the checkout columns on the CE test schema.
+    const createdAttempts = !(await db.schema.hasTable('invoice_autopay_attempts'));
     const createdLinks = !(await db.schema.hasTable('invoice_payment_links'));
     const createdMandates = !(await db.schema.hasTable('billing_profile_autopay'));
+    if (createdAttempts) {
+      await db.schema.createTable('invoice_autopay_attempts', (table) => {
+        for (const column of ['tenant', 'invoice_id', 'attempt_id']) table.uuid(column);
+        table.text('status');
+      });
+    }
     if (createdLinks) {
       await db.schema.createTable('invoice_payment_links', (table) => {
         for (const column of ['tenant', 'invoice_id', 'link_id']) table.uuid(column);
@@ -1066,6 +1073,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       testRuntime.tenant = tenant;
       testRuntime.userId = await seedTenantUser(tenant);
       testRuntime.directProviderConfigured = true;
+      await seedLocalSmtpSender(tenant);
       const { connectionId } = await connectTenant(tenant);
 
       for (const pin of ['active link', 'enabled mandate']) {
@@ -1116,8 +1124,32 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         await reservation.clone().update({ status: 'released' });
         expect(await resolvePayLink(token)).toEqual({ kind: 'redirect', url: 'https://checkout.example.test/session' });
         expect(testRuntime.directCheckout).toHaveBeenCalledOnce();
+
+        const directAttempt = { tenant, invoice_id: invoice.invoiceId, attempt_id: randomUUID() };
+        await db('invoice_autopay_attempts').insert({ ...directAttempt, status: 'processing' });
+        testRuntime.directCheckout.mockClear();
+        expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
+        expect(await copyLink()).toMatchObject({ reason: 'link-unavailable' });
+        expect(testRuntime.directCheckout).not.toHaveBeenCalled();
+
+        const beforeSend = testRuntime.sentEmails.length;
+        const sendOptions = { communicationKind: 'reminder', isResend: true } as const;
+        const send = () => sendInvoiceEmailAction([invoice.invoiceId], undefined, undefined, sendOptions);
+        const job = () => InvoiceEmailHandler.handle(
+          's12-processing-direct', buildJobData(tenant, testRuntime.userId, [invoice.invoiceId], sendOptions),
+        );
+        await send();
+        await job();
+        expect(testRuntime.sentEmails).toHaveLength(beforeSend);
+
+        await db('invoice_autopay_attempts').where(directAttempt).update({ status: 'failed' });
+        expect(await resolvePayLink(token)).toMatchObject({ kind: 'redirect' });
+        await send();
+        await job();
+        expect(testRuntime.sentEmails).toHaveLength(beforeSend + 2);
       }
     } finally {
+      if (createdAttempts) await db.schema.dropTable('invoice_autopay_attempts');
       if (createdLinks) await db.schema.dropTable('invoice_payment_links');
       if (createdMandates) await db.schema.dropTable('billing_profile_autopay');
     }

@@ -5,6 +5,8 @@ const state = vi.hoisted(() => ({
   totalPaid: null as number | null,
   delegationReadFails: false,
   liveReservation: false,
+  directAttempt: null as string | null,
+  directPin: null as string | null,
   flagEnabled: false,
   origin: null as string | null,
   currentUser: {
@@ -28,7 +30,10 @@ const state = vi.hoisted(() => ({
   outboxUpdateCalled: false,
   hasPermissionAllowed: true,
   dispatchOutbox: vi.fn(async () => ({ succeeded: 1 })),
-  getPaymentService: vi.fn(async () => null as any),
+  getPaymentService: vi.fn(async () => ({
+    hasEnabledProvider: async () => true,
+    getPaymentSettings: async () => ({ paymentLinksInEmails: true, paymentLinkExpirationHours: 24 }),
+  })),
 }));
 
 vi.mock('@alga-psa/core/server', () => ({
@@ -60,7 +65,12 @@ vi.mock('@alga-psa/db', () => {
     tenantJoin: () => undefined,
     table: (name: string) => {
       const firstResult = async () => {
-        if (name === 'invoices') return state.invoice;
+        if (name === 'invoices') return state.invoice && { ...state.invoice, billing_profile_id: 'bp-1' };
+        if (name === 'invoice_autopay_attempts' && state.directAttempt === 'processing') {
+          return { attempt_id: 'direct-attempt' };
+        }
+        if (name === 'invoice_payment_links' && state.directPin === 'link') return { link_id: 'direct-link' };
+        if (name === 'billing_profile_autopay' && state.directPin === 'mandate') return { billing_profile_id: 'bp-1' };
         if (name === 'contacts') {
           return state.contactClientId ? { client_id: state.contactClientId } : undefined;
         }
@@ -75,7 +85,7 @@ vi.mock('@alga-psa/db', () => {
             return { total: state.totalPaid };
           },
         }),
-        whereIn: () => ({ first: async () => undefined }),
+        whereIn: () => query,
         select: () =>
           name.startsWith('client_portal_user_billing_profiles')
             ? Promise.resolve([])
@@ -127,8 +137,8 @@ vi.mock('@alga-psa/tenancy/lib/tenantPortalUrl', () => ({
   ),
 }));
 vi.mock('../../src/services/enterprisePaymentsBridge', () => ({
-  isEnterpriseBuild: () => false,
-  loadEnterprisePaymentsModule: async () => null,
+  isEnterpriseBuild: () => Boolean(state.directPin || state.directAttempt),
+  loadEnterprisePaymentsModule: async () => ({ PaymentService: { create: state.getPaymentService } }),
 }));
 vi.mock('../../src/lib/authHelpers', () => ({
   getCurrentUserAsync: vi.fn(async () => state.currentUser),
@@ -169,6 +179,8 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     state.totalPaid = null;
     state.delegationReadFails = false;
     state.liveReservation = false;
+    state.directAttempt = null;
+    state.directPin = null;
     state.origin = null; // Essentials appliance with NO public PSA origin
     state.currentUser = {
       user_id: 'user-1',
@@ -200,6 +212,49 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       effective_amount_minor: 12500,
       authority_expires_at: new Date('2099-12-15T00:00:00Z'),
     };
+  });
+
+  it.each(['link', 'mandate'])('withholds signed checkout for an inconsistent delegation pinned by a direct %s', async (pin) => {
+    state.directPin = pin;
+    state.origin = 'https://portal.example.test';
+    const getCheckoutUrl = vi.fn(async () => 'https://checkout.example.test');
+    const token = issuePaymentLinkToken({ tenantId: TENANT, invoiceId: INVOICE, lifetimeHours: 24 }, NOW).token;
+    const resolve = () => resolvePayLink(token, {
+      now: () => NOW,
+      loadInvoice: async () => state.invoice as any,
+      getCheckoutUrl,
+      buildPortalUrl: async () => null,
+    });
+    state.delegation!.coordination_state = { pending_action: 'amend_pending' };
+    expect(await resolve()).toMatchObject({ kind: 'fallback' });
+    expect(await getInvoicePaymentLinkAction(INVOICE)).not.toHaveProperty('url');
+    expect(await getInvoiceEmailLinkContext(TENANT, state.invoice as any)).not.toHaveProperty('paymentUrl');
+    state.delegation!.coordination_state = {};
+    state.invoice!.credit_applied = 2_500;
+    expect(await resolve()).toMatchObject({ kind: 'fallback' });
+    expect(await getInvoicePaymentLinkAction(INVOICE)).not.toHaveProperty('url');
+    expect(await getInvoiceEmailLinkContext(TENANT, state.invoice as any)).not.toHaveProperty('paymentUrl');
+    expect(getCheckoutUrl).not.toHaveBeenCalled();
+    state.delegation!.effective_amount_minor = 10_000;
+    expect(await resolve()).toMatchObject({ kind: 'redirect' });
+    expect(await getInvoicePaymentLinkAction(INVOICE)).toMatchObject({ url: expect.stringContaining('/pay/') });
+    expect(await getInvoiceEmailLinkContext(TENANT, state.invoice as any)).toMatchObject({
+      paymentUrl: expect.stringContaining('/pay/'), durablePaymentLink: true,
+    });
+  });
+
+  it('withholds collection until a processing direct debit definitively fails', async () => {
+    state.directAttempt = 'processing';
+    expect(await getAlgaPayDelegationPromptSuppression(undefined, TENANT, INVOICE)).toBe('payment_pending');
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({
+      status: 'unavailable', reason: 'payment_pending',
+    });
+    await expect(getOrCreateInvoicePaymentLink(INVOICE)).rejects.toMatchObject({ code: 'payment_link_creation_failed' });
+    expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
+    expect(await getInvoicePaymentLinkAction(INVOICE)).not.toHaveProperty('url');
+    state.directAttempt = 'failed';
+    expect(await getAlgaPayDelegationPromptSuppression(undefined, TENANT, INVOICE)).toBeNull();
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({ status: 'ready' });
   });
 
   it('withholds delegated checkout while the payment total is unavailable and recovers on retry', async () => {

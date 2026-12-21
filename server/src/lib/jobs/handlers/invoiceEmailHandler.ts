@@ -185,7 +185,7 @@ export class InvoiceEmailHandler {
           });
           const readCollection = async () => {
             if (!algaPayEnabled) {
-              return { balanceDue: null, isPaidReceipt: legacyPaidReceipt, reason: null, delegation: undefined };
+              return { balanceDue: null, isPaidReceipt: legacyPaidReceipt, reason: null, delegation: undefined, suppressPaymentLink: false };
             }
             return getAlgaPayInvoiceEmailCollection(knex, tenantId, invoiceId, data.communicationKind);
           };
@@ -241,7 +241,7 @@ export class InvoiceEmailHandler {
             },
             senderId: data.senderId,
             options: {
-              deliveryMode: isPaidReceipt ? 'nonpayment' : data.deliveryMode,
+              deliveryMode: isPaidReceipt || initialCollection.suppressPaymentLink ? 'nonpayment' : data.deliveryMode,
               communicationKind: isPaidReceipt ? 'receipt' : data.communicationKind,
               ...(data.isResend ? { isResend: true } : {}),
             },
@@ -394,7 +394,7 @@ export class InvoiceEmailHandler {
               isResend: data.isResend,
               verifyCollection: async () => {
                 const collection = await verifyDelivery();
-                if (collection.reason || collection.delegation?.revision !== activeDeliveryPlan.delegation?.revision) {
+                if (collection.reason || collection.suppressPaymentLink || collection.delegation?.revision !== activeDeliveryPlan.delegation?.revision) {
                   throw new Error('Invoice payment request changed. Refresh the invoice before retrying.');
                 }
               },
@@ -535,7 +535,8 @@ export class InvoiceEmailHandler {
 
             const collection = await verifyDelivery();
             if (collection.reason) throw new Error(`Invoice collection blocked: ${collection.reason}`);
-            if (collection.delegation && linkContext.paymentUrl !== collection.delegation.hosted_url) {
+            if (collection.suppressPaymentLink ||
+                (collection.delegation && !linkContext.durablePaymentLink && linkContext.paymentUrl !== collection.delegation.hosted_url)) {
               linkContext.paymentUrl = undefined;
             }
             const currencyCode = invoice.currencyCode || 'USD';

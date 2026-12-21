@@ -33,7 +33,8 @@ import logger from '@alga-psa/core/logger';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { getConnection, tenantDb, algapayTables } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
-import { hasAlgaPayDirectCheckoutConflict } from './algapay/hostedLinkResolver';
+import { verifyDirectDelegatedCollection } from './algapay/hostedLinkResolver';
+import { eeTableExists } from './directCollectionState';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
 
@@ -63,6 +64,8 @@ export interface InvoiceCollectionOwnerResolution {
   paymentService?: any;
   /** Set (owner `none`) when the EE payment service failed to initialise or probe. */
   providerError?: unknown;
+  /** Present when direct collection was verified against a delegation. */
+  verifiedBalanceDue?: number;
 }
 
 export interface CollectionOwnerDeps {
@@ -98,12 +101,13 @@ export interface ResolveInvoiceCollectionOwnerInput {
   /** Optional connection (e.g. the finalize knex). Falls back to the shared connection. */
   knex?: unknown;
   /**
-   * Fail closed on ownership read errors. For checkout, also verify that a
-   * delegated invoice pinned to direct collection has no conflicting AlgaPay
-   * reservation, pending payment, or reconciliation hold. Missing EE tables
+   * Fail closed on ownership read errors. Verify delegated collectible state
+   * before checkout or when directAutopay is provided. Missing EE tables
    * on CE still resolve cleanly to "no direct mandate / no outstanding direct".
    */
   failClosedOnDirectLookupError?: boolean;
+  /** Verify a direct charge under the AlgaPay flag. An executing attempt may exclude itself. */
+  directAutopay?: { attemptId?: string };
   deps?: Partial<CollectionOwnerDeps>;
 }
 
@@ -126,25 +130,6 @@ function isMissingRelationError(error: unknown): boolean {
   if (code === '42P01') return true;
   const message = (error as { message?: unknown }).message;
   return typeof message === 'string' && /relation\s+"[^"]+"\s+does not exist/i.test(message);
-}
-
-/**
- * Checks whether an EE-only table exists on `conn` via `to_regclass` before querying it.
- *
- * Inside an active PostgreSQL `Knex.Transaction`, querying a missing EE table puts the
- * transaction into `25P02` (aborted) even if JS catches `42P01`. Checking `to_regclass`
- * avoids aborting CE transactions while keeping unit-test stubs without `.raw` working.
- */
-async function eeTableExists(conn: any, tableName: string): Promise<boolean> {
-  if (!conn || typeof conn.raw !== 'function') {
-    return true;
-  }
-  const result = await conn.raw(
-    'SELECT to_regclass(?) IS NOT NULL AS exists',
-    [`public.${tableName}`],
-  );
-  const row = result?.rows?.[0] ?? (Array.isArray(result) ? result[0] : null);
-  return Boolean(row?.exists);
 }
 
 const defaultDeps: CollectionOwnerDeps = {
@@ -299,16 +284,21 @@ export async function resolveInvoiceCollectionOwner(
         }
       }
       if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
-      if (
-        !autopay && failClosed &&
-        await hasAlgaPayDirectCheckoutConflict(await connectionFor(knex), tenantId, invoiceId)
-      ) {
-        return { owner: 'none', reason: 'algapay-collection-conflict' };
+      let verifiedBalanceDue: number | undefined;
+      if (failClosed && (!autopay || input.directAutopay)) {
+        const balance = await verifyDirectDelegatedCollection(
+          await connectionFor(knex), tenantId, invoiceId, input.directAutopay?.attemptId,
+        );
+        if (balance === null) return { owner: 'none', reason: 'algapay-collection-conflict' };
+        verifiedBalanceDue = balance;
       }
-      // Pinned to direct: callers that build links need the provider service,
-      // so probe it exactly as an undelegated direct invoice would be.
-      if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct' };
-      return probeDirectProvider(deps, tenantId, 'pinned-direct');
+
+      const resolution = autopay || input.skipProviderProbe
+        ? { owner: 'direct', reason: 'pinned-direct' } as const
+        : await probeDirectProvider(deps, tenantId, 'pinned-direct');
+      return resolution.owner === 'direct' && verifiedBalanceDue !== undefined
+        ? { ...resolution, verifiedBalanceDue }
+        : resolution;
     }
 
     if (autopay) {
@@ -318,6 +308,7 @@ export async function resolveInvoiceCollectionOwner(
           hasAlgaPayAuthz = await deps.hasAlgaPayAutopayAuthorization(tenantId, invoiceId, knex);
         } catch (error) {
           logger.warn('[billing/invoiceCollectionOwner] algapay-authorization lookup failed', { tenantId, invoiceId, error });
+          if (failClosed) return { owner: 'none', reason: 'provider-error', providerError: error };
         }
       }
       if (hasAlgaPayAuthz) {
@@ -328,6 +319,7 @@ export async function resolveInvoiceCollectionOwner(
             (await deps.hasDirectMandate(tenantId, invoiceId, knex));
         } catch (error) {
           logger.warn('[billing/invoiceCollectionOwner] direct-mandate lookup failed alongside algapay authz', { tenantId, invoiceId, error });
+          if (failClosed) return { owner: 'none', reason: 'provider-error', providerError: error };
         }
         if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
         return { owner: 'direct', reason: 'pinned-direct' };

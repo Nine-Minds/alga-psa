@@ -1,3 +1,8 @@
+import {
+  getAlgaPayDelegationPromptSuppression,
+  lookupAlgaPayInvoiceHostedLink,
+} from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import { getAlgaPayPortalInvoiceContexts } from '@alga-psa/billing/services/algapay/payerAutopayService';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
@@ -1169,6 +1174,25 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
       expect(await findRemotePaymentsForRequest(invMandate.remoteRequestId)).toHaveLength(0);
 
+      const mandateDelegation = { tenant, delegation_id: invMandate.delegationId };
+      const verifyMandate = () => resolveInvoiceCollectionOwner({
+        tenantId: tenant, invoiceId: invMandate.invoiceId, knex: db, purpose: 'autopay',
+        failClosedOnDirectLookupError: true, directAutopay: {},
+      });
+      for (const status of ['reserved', 'confirmed'] as const) {
+        const reservation = { ...mandateDelegation, reservation_id: randomUUID() };
+        await db('algapay_attempt_reservations').insert({
+          ...reservation, connection_id: connectionId, attempt_ref: `s12-direct-mandate-${status}`,
+          revision: invMandate.revision, amount_minor: 10_000, currency_code: 'USD', status,
+          expires_at: new Date(host.clock.now().getTime() + 60_000),
+        });
+        const delegation = await db('algapay_invoice_delegations').where(mandateDelegation).first();
+        expect(delegation.coordination_state?.pending_payment).toBeFalsy();
+        expect(await verifyMandate()).toMatchObject({ owner: 'none', reason: 'algapay-collection-conflict' });
+        await db('algapay_attempt_reservations').where(reservation).update({ status: 'released' });
+        expect(await verifyMandate()).toMatchObject({ owner: 'direct', verifiedBalanceDue: 10_000 });
+      }
+
       // Case 2: Open invoice_autopay_attempts (`scheduled`) -> AlgaPay confirmation deferred
       const invAttempt = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 10_500 });
       await db('invoice_autopay_attempts').insert({
@@ -1176,6 +1200,27 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
         attempt_id: randomUUID(),
         invoice_id: invAttempt.invoiceId,
         status: 'scheduled',
+      });
+      const directRow = { tenant, invoice_id: invAttempt.invoiceId };
+      const checkDirectOwner = (attemptId?: string) => resolveInvoiceCollectionOwner({
+        tenantId: tenant, invoiceId: invAttempt.invoiceId, purpose: 'autopay', knex: db,
+        failClosedOnDirectLookupError: true, directAutopay: { attemptId },
+      });
+      const readPortal = async () => (await getAlgaPayPortalInvoiceContexts({
+        knex: db, tenant, clientId: invAttempt.clientId,
+        invoiceIds: [invAttempt.invoiceId], permittedProfileIds: null,
+      }))[invAttempt.invoiceId];
+      expect(await checkDirectOwner()).toMatchObject({ owner: 'direct', verifiedBalanceDue: 10_500 });
+      expect(await readPortal()).toMatchObject({ canPay: true });
+      expect(await getAlgaPayDelegationPromptSuppression(db, tenant, invAttempt.invoiceId)).toBeNull();
+      await db('invoice_autopay_attempts').where(directRow).update({ status: 'processing' });
+      expect(await checkDirectOwner()).toMatchObject({ owner: 'none', reason: 'algapay-collection-conflict' });
+      expect(await readPortal()).toMatchObject({ canPay: false });
+      const processing = await db('invoice_autopay_attempts').where(directRow).first('attempt_id');
+      expect(await checkDirectOwner(processing.attempt_id)).toMatchObject({ owner: 'direct', verifiedBalanceDue: 10_500 });
+      expect(await getAlgaPayDelegationPromptSuppression(db, tenant, invAttempt.invoiceId)).toBe('payment_pending');
+      expect(await lookupAlgaPayInvoiceHostedLink(tenant, invAttempt.invoiceId, db)).toMatchObject({
+        status: 'unavailable', reason: 'payment_pending',
       });
       const { attempt: directAtt } = await control('algapay/actions/request-confirmation', {
         connectionId: remoteConnectionId,
@@ -1187,6 +1232,15 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
       ).toHaveLength(0);
       await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
       expect(await findRemotePaymentsForRequest(invAttempt.remoteRequestId)).toHaveLength(0);
+      await db('invoice_autopay_attempts').where(directRow).update({ status: 'failed' });
+      expect(await getAlgaPayDelegationPromptSuppression(db, tenant, invAttempt.invoiceId)).toBeNull();
+      expect(await lookupAlgaPayInvoiceHostedLink(tenant, invAttempt.invoiceId, db)).toMatchObject({ status: 'ready' });
+      expect(await readPortal()).toMatchObject({ canPay: true, balanceDueMinor: 10_500 });
+
+      await db('invoices').where(directRow).update({ status: 'paid' });
+      await db('invoice_autopay_attempts').where(directRow).update({ status: 'succeeded' });
+      expect(await readPortal()).toMatchObject({ canPay: false });
+      expect(await getAlgaPayDelegationPromptSuppression(db, tenant, invAttempt.invoiceId)).toBe('nothing_due');
 
       // Case 3: Active invoice_payment_links -> AlgaPay confirmation deferred
       const invLink = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 11_500 });

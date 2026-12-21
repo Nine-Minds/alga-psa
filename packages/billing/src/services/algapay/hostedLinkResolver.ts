@@ -7,6 +7,7 @@ import {
   type AlgapayInvoiceDelegationRow,
 } from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
+import { hasProcessingDirectDebit } from '../directCollectionState';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { ALGAPAY_FEATURE_FLAG } from './connectionConfig';
 import { isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
@@ -173,24 +174,24 @@ function requiresAlgaPayReconciliation(coord: AlgapayDelegationCoordinationState
   );
 }
 
-/** Verify a direct checkout pin against the delegation that still exists for the invoice. */
-export async function hasAlgaPayDirectCheckoutConflict(
+/** Read the verified remainder for direct collection on an already delegated invoice. */
+export async function verifyDirectDelegatedCollection(
   conn: Knex | Knex.Transaction,
   tenant: string,
   invoiceId: string,
-): Promise<boolean> {
+  ownAttemptId?: string,
+): Promise<number | null> {
   const read = async (trx: Knex.Transaction) => {
-    // Confirmation and mutation writers lock this delegation before updating
-    // its collection state or reservations. Release the lock before checkout.
+    // Use the same invoice -> delegation lock order as mutation and confirmation.
+    const invoice = await readCollectionInvoice(trx, tenant, invoiceId);
+    if (!invoice || !isAlgaPayCollectibleInvoice(invoice)) return null;
     const delegation = await algapayTables(trx, tenant).invoiceDelegations()
-      .where({ invoice_id: invoiceId })
-      .forUpdate()
-      .first('connection_id', 'delegation_id', 'state', 'coordination_state');
-    if (!delegation) throw new Error('Delegation changed while verifying direct checkout.');
-
-    return isAlgaPayPaymentPending(delegation) ||
-      requiresAlgaPayReconciliation(delegation.coordination_state) ||
-      await hasLiveAlgaPayReservation(trx, tenant, delegation);
+      .where({ invoice_id: invoiceId }).forUpdate().first<AlgapayInvoiceDelegationRow>();
+    if (!delegation) return null;
+    const amounts = await readCurrentInvoiceAmounts(trx, tenant, invoiceId, invoice);
+    if (!amounts) return null;
+    const block = await verifyAlgaPayCollection(trx, tenant, delegation, amounts.balanceDue, undefined, ownAttemptId);
+    return block ? null : amounts.balanceDue;
   };
   return conn.isTransaction ? read(conn as Knex.Transaction) : conn.transaction(read);
 }
@@ -290,6 +291,7 @@ export async function getAlgaPayInvoiceEmailCollection(
   balanceDue: number | null;
   isPaidReceipt: boolean;
   receiptAmounts?: { creditApplied: number; totalPaid: number };
+  suppressPaymentLink?: boolean;
   reason: AlgaPayPromptSuppressionReason | null;
   delegation?: Pick<AlgapayInvoiceDelegationRow, 'delegation_id' | 'revision' | 'hosted_url'>;
 }> {
@@ -330,6 +332,15 @@ export async function getAlgaPayInvoiceEmailCollection(
       } as const;
     }
     const reason = delegation ? await verifyAlgaPayCollection(trx, tenant, delegation, balanceDue) : 'nothing_due';
+    if (reason === 'direct_payment_pending') {
+      // Original and revised invoice documents can still be delivered locally
+      // without asking the recipient to initiate a second payment.
+      const sendsInvoiceDocument = communicationKind === 'original' || communicationKind === 'revision';
+      return {
+        balanceDue, isPaidReceipt, delegation, suppressPaymentLink: true,
+        reason: sendsInvoiceDocument ? null : 'payment_pending',
+      } as const;
+    }
     return { balanceDue, isPaidReceipt, delegation, reason };
   };
   // Payment writers and confirmation take the invoice lock first. Release it
@@ -340,14 +351,16 @@ export async function getAlgaPayInvoiceEmailCollection(
 export async function verifyAlgaPayCollection(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  delegation: CollectionDelegation & Pick<AlgapayInvoiceDelegationRow, 'connection_id' | 'delegation_id'>,
+  delegation: CollectionDelegation & Pick<AlgapayInvoiceDelegationRow, 'connection_id' | 'delegation_id' | 'invoice_id'>,
   balanceDue: number,
   now?: Date,
-): Promise<AlgaPayHostedLinkUnavailableReason | null> {
+  ownAttemptId?: string,
+): Promise<AlgaPayHostedLinkUnavailableReason | 'direct_payment_pending' | null> {
   const block = getAlgaPayCollectionBlock(delegation, balanceDue, now);
   if (block) return block;
   if (await hasLiveAlgaPayReservation(conn, tenant, delegation)) return 'payment_pending';
   if (await hasOpenAlgaPayCollectionMutation(conn, tenant, delegation)) return 'balance_refresh_pending';
+  if (await hasProcessingDirectDebit(conn, tenant, delegation.invoice_id, ownAttemptId)) return 'direct_payment_pending';
   return null;
 }
 
@@ -405,10 +418,13 @@ export async function lookupAlgaPayInvoiceHostedLink(
     const { balanceDue } = amounts;
     if (row.state === 'pending' && !row.remote_request_id && balanceDue > 0 &&
         !row.coordination_state?.pending_action && !row.coordination_state?.reconciliation_required) {
+      if (await hasProcessingDirectDebit(conn, tenantId, invoiceId)) {
+        return { ...unavailable, reason: 'payment_pending' };
+      }
       return { status: 'pending', delegationId: row.delegation_id, connectionId: row.connection_id };
     }
     const reason = await verifyAlgaPayCollection(conn, tenantId, row, balanceDue, options.now);
-    if (reason) return { ...unavailable, reason };
+    if (reason) return { ...unavailable, reason: reason === 'direct_payment_pending' ? 'payment_pending' : reason };
   } catch {
     return { ...unavailable, reason: 'balance_refresh_pending' };
   }

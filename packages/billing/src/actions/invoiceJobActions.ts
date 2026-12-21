@@ -689,7 +689,9 @@ export const sendInvoiceEmailAction = withAuth(async (
         algaPayEnabled,
         options: isPaidReceipt && algaPayEnabled
           ? { ...deliveryOptions, deliveryMode: 'nonpayment', communicationKind: 'receipt' }
-          : deliveryOptions,
+          : initialCollection?.suppressPaymentLink
+            ? { ...deliveryOptions, deliveryMode: 'nonpayment' }
+            : deliveryOptions,
       });
 
       let activeDeliveryPlan:
@@ -755,7 +757,7 @@ export const sendInvoiceEmailAction = withAuth(async (
           sendReference: deliveryOptions?.sendReference,
           verifyCollection: async () => {
             const current = await verifyDelivery();
-            if (current?.delegation?.revision !== activeDeliveryPlan.delegation?.revision) {
+            if (current?.suppressPaymentLink || current?.delegation?.revision !== activeDeliveryPlan.delegation?.revision) {
               throw new Error('Invoice payment request changed. Refresh the invoice before retrying.');
             }
           },
@@ -886,7 +888,8 @@ export const sendInvoiceEmailAction = withAuth(async (
         isPaidReceipt ? 'invoice-receipt-email' : 'invoice-email',
       );
       const currentCollection = await verifyDelivery();
-      if (currentCollection?.delegation && linkContext.paymentUrl !== currentCollection.delegation.hosted_url) {
+      if (currentCollection?.suppressPaymentLink ||
+          (currentCollection?.delegation && !linkContext.durablePaymentLink && linkContext.paymentUrl !== currentCollection.delegation.hosted_url)) {
         linkContext.paymentUrl = undefined;
       }
       const receiptAmounts = currentCollection?.receiptAmounts;

@@ -4,11 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   ownerByInvoice: {} as Record<string, string>,
   defaultOwner: 'direct' as string,
+  enabled: false,
+  collectionConflict: false,
+  conflictAfterExpiration: false,
+  verifiedBalanceDue: undefined as number | undefined,
   startInvoiceAutopay: vi.fn(async () => undefined),
   signalInvoiceAutopay: vi.fn(async () => true),
   chargeSavedPaymentMethod: vi.fn(async () => ({ status: 'succeeded', paymentIntentId: 'pi_1' })),
   recordAutoPaySuccess: vi.fn(async () => ({ success: true })),
-  expireActiveLinksForInvoice: vi.fn(async () => undefined),
+  expireActiveLinksForInvoice: vi.fn(async () => {
+    if (mocks.conflictAfterExpiration) mocks.collectionConflict = true;
+  }),
   getConnection: vi.fn(),
   tenantDb: vi.fn(),
 }));
@@ -39,12 +45,22 @@ vi.mock('@alga-psa/billing/services/invoiceBillingRecipientService', () => ({ re
 vi.mock('@alga-psa/billing/lib/payments/invoicePaymentUrls', () => ({ buildDurablePaymentUrl: vi.fn(), buildPortalInvoiceUrl: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
-  resolveInvoiceCollectionOwner: vi.fn(async ({ invoiceId }: { invoiceId: string }) => ({
-    owner: mocks.ownerByInvoice[invoiceId] ?? mocks.defaultOwner,
-  })),
+  resolveInvoiceCollectionOwner: vi.fn(async ({ invoiceId, directAutopay }: { invoiceId: string; directAutopay?: { attemptId?: string } }) => {
+    if (directAutopay && mocks.collectionConflict) return { owner: 'none', reason: 'algapay-collection-conflict' };
+    return {
+      owner: mocks.ownerByInvoice[invoiceId] ?? mocks.defaultOwner,
+      verifiedBalanceDue: directAutopay ? mocks.verifiedBalanceDue : undefined,
+    };
+  }),
   ownerPermitsDirectAutopay: (o: string) => o === 'direct' || o === 'none',
 }));
 
+vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', () => ({
+  isAlgaPayFlagEnabled: vi.fn(async () => mocks.enabled),
+  hasAlgaPayPendingPayment: vi.fn(async () => false),
+}));
+
+import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { AutopayService } from '../../../lib/payments/AutopayService';
 
 function createChainBuilder(rowsByTable: Record<string, any>, updates: Array<{ table: string; patch: any }>, inserts: Array<{ table: string; row: any }>) {
@@ -82,6 +98,10 @@ function createChainBuilder(rowsByTable: Record<string, any>, updates: Array<{ t
 describe('AutopayService collection-owner guard', () => {
   beforeEach(() => {
     mocks.defaultOwner = 'direct';
+    mocks.enabled = false;
+    mocks.collectionConflict = false;
+    mocks.conflictAfterExpiration = false;
+    mocks.verifiedBalanceDue = undefined;
     mocks.ownerByInvoice = {};
     mocks.startInvoiceAutopay.mockClear();
     mocks.signalInvoiceAutopay.mockClear();
@@ -123,7 +143,10 @@ describe('AutopayService collection-owner guard', () => {
     expect(inserts).toEqual([]);
   });
 
-  it('prepareInvoiceAutopay still schedules direct-owned invoices with enabled mandate', async () => {
+  it.each(['flag-off', 'aligned', 'blocked'])('prepares a direct mandate with collection state %s', async (scenario) => {
+    mocks.enabled = scenario !== 'flag-off';
+    mocks.collectionConflict = scenario !== 'aligned';
+    mocks.verifiedBalanceDue = 10_000;
     const inserts: Array<{ table: string; row: any }> = [];
     const updates: Array<{ table: string; patch: any }> = [];
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
@@ -146,9 +169,17 @@ describe('AutopayService collection-owner guard', () => {
 
     const service = await AutopayService.create('t1');
     const result = await service.prepareInvoiceAutopay('inv-direct');
+    if (scenario === 'blocked') {
+      expect(result).toEqual({ status: 'skip', reason: 'not_direct_owner' });
+      expect(inserts).toHaveLength(0);
+      return;
+    }
     expect('attemptId' in result).toBe(true);
     expect(inserts).toHaveLength(1);
-    expect(inserts[0].table).toBe('invoice_autopay_attempts');
+    expect(inserts[0]).toMatchObject({
+      table: 'invoice_autopay_attempts',
+      row: { amount: scenario === 'aligned' ? 10_000 : 12_500 },
+    });
   });
 
   it('executeAttempt cancels and never charges Stripe when owner is algapay', async () => {
@@ -184,7 +215,12 @@ describe('AutopayService collection-owner guard', () => {
     expect(updates.some((u) => u.table === 'invoice_autopay_attempts' && u.patch.status === 'cancelled')).toBe(true);
   });
 
-  it('executeAttempt still charges Stripe for a direct-owned attempt', async () => {
+  it.each(['flag-off', 'nondelegated', 'aligned', 'reserved-before-execute', 'reserved-during-execute'])(
+    'executes a direct-owned attempt with collection state %s', async (scenario) => {
+    mocks.enabled = scenario !== 'flag-off';
+    mocks.verifiedBalanceDue = scenario === 'nondelegated' ? undefined : 10_000;
+    mocks.collectionConflict = scenario === 'reserved-before-execute';
+    mocks.conflictAfterExpiration = scenario === 'reserved-during-execute';
     const inserts: Array<{ table: string; row: any }> = [];
     const updates: Array<{ table: string; patch: any }> = [];
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
@@ -220,8 +256,24 @@ describe('AutopayService collection-owner guard', () => {
 
     const service = await AutopayService.create('t1');
     const result = await service.executeAttempt('att-direct');
+    if (mocks.enabled) {
+      expect(resolveInvoiceCollectionOwner).toHaveBeenCalledWith(expect.objectContaining({
+        failClosedOnDirectLookupError: true, directAutopay: { attemptId: 'att-direct' },
+      }));
+    }
+    if (scenario.startsWith('reserved')) {
+      expect(result).toEqual({ status: 'cancelled', reason: 'not_direct_owner' });
+      expect(mocks.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+      expect(updates.some(({ patch }) => patch.status === 'cancelled')).toBe(true);
+      return;
+    }
     expect(result).toEqual({ status: 'succeeded' });
-    expect(mocks.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
+    expect(mocks.chargeSavedPaymentMethod).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      amount: scenario === 'aligned' ? 10_000 : 12_500,
+    }));
+    if (scenario === 'aligned') {
+      expect(updates).toContainEqual({ table: 'invoice_autopay_attempts', patch: { amount: 10_000 } });
+    }
   });
 
   it('listAutopayReconcileWork filters out AlgaPay-owned invoices and preserves direct invoices', async () => {

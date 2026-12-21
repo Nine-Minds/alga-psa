@@ -1,0 +1,34 @@
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+
+/**
+ * Checks whether an EE-only table exists on `conn` via `to_regclass` before querying it.
+ *
+ * Inside an active PostgreSQL `Knex.Transaction`, querying a missing EE table puts the
+ * transaction into `25P02` (aborted) even if JS catches `42P01`. Checking `to_regclass`
+ * avoids aborting CE transactions while keeping unit-test stubs without `.raw` working.
+ */
+export async function eeTableExists(conn: Knex | Knex.Transaction, tableName: string): Promise<boolean> {
+  if (!conn || typeof conn.raw !== 'function') {
+    return true;
+  }
+  const result = await conn.raw(
+    'SELECT to_regclass(?) IS NOT NULL AS exists',
+    [`public.${tableName}`],
+  );
+  const row = result?.rows?.[0] ?? (Array.isArray(result) ? result[0] : null);
+  return Boolean(row?.exists);
+}
+
+export async function hasProcessingDirectDebit(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+  ownAttemptId?: string,
+): Promise<boolean> {
+  if (!(await eeTableExists(conn, 'invoice_autopay_attempts'))) return false;
+  const query = tenantDb(conn, tenant).table('invoice_autopay_attempts')
+    .where({ invoice_id: invoiceId, status: 'processing' });
+  if (ownAttemptId) query.whereNot('attempt_id', ownAttemptId);
+  return Boolean(await query.first('attempt_id'));
+}

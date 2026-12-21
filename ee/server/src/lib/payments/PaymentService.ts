@@ -1,3 +1,5 @@
+import { verifyDirectDelegatedCollection } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 /**
  * PaymentService - Orchestration layer for payment operations
  *
@@ -157,7 +159,7 @@ export class PaymentService {
    * Gets or creates a payment link for an invoice.
    * Returns existing active link if one exists and is not expired.
    */
-  async getOrCreatePaymentLink(invoiceId: string): Promise<PaymentLinkResult | null> {
+  async getOrCreatePaymentLink(invoiceId: string, options?: { verifyCollection: true }): Promise<PaymentLinkResult | null> {
     if (!this.provider) {
       logger.debug('[PaymentService] No payment provider configured', {
         tenantId: this.tenantId,
@@ -223,13 +225,23 @@ export class PaymentService {
       .sum('amount as total')
       .first();
     const priorPayments = parseInt(priorPaymentsRow?.total || '0', 10);
-    const balanceDue = invoice.total_amount - (invoice.credit_applied ?? 0) - priorPayments;
+    let balanceDue = invoice.total_amount - (invoice.credit_applied ?? 0) - priorPayments;
+    const existingLink = await this.findActivePaymentLink(invoiceId);
+    const verifyCollection = async () => resolveInvoiceCollectionOwner({
+      tenantId: this.tenantId, invoiceId, knex: this.knex,
+      skipProviderProbe: true, failClosedOnDirectLookupError: true,
+    });
+    let verifiedBalanceDue: number | undefined;
+    if (options?.verifyCollection) {
+      const resolution = await verifyCollection();
+      if (resolution.owner !== 'direct') return null;
+      verifiedBalanceDue = resolution.verifiedBalanceDue;
+      balanceDue = verifiedBalanceDue ?? balanceDue;
+    }
 
     // Reuse is safe only after the current payable balance has been computed.
     // Credits and prior payments can make an otherwise active Checkout Session
     // stale while its expiration time is still in the future.
-    const existingLink = await this.findActivePaymentLink(invoiceId);
-
     if (balanceDue <= 0) {
       if (existingLink) {
         await this.expireStalePaymentLink(existingLink, balanceDue);
@@ -303,7 +315,29 @@ export class PaymentService {
       cancelUrl,
     };
 
+    // Expiring stale sessions and resolving a recipient can take time. Verify
+    // again before creating a session with the amount selected above.
+    if (options?.verifyCollection) {
+      // This session may be replacing the active link that pinned ownership.
+      // Its retirement does not invalidate the verified direct collection path.
+      if (verifiedBalanceDue !== undefined) {
+        const currentBalance = await verifyDirectDelegatedCollection(this.knex, this.tenantId, invoiceId);
+        if (currentBalance !== verifiedBalanceDue) return null;
+      } else {
+        const resolution = await verifyCollection();
+        if (resolution.owner !== 'direct' || resolution.verifiedBalanceDue !== undefined) return null;
+      }
+    }
     const result = await this.provider.createPaymentLink(request);
+    if (options?.verifyCollection) {
+      const resolution = await verifyCollection();
+      if (resolution.owner !== 'direct' || resolution.verifiedBalanceDue !== verifiedBalanceDue) {
+        const newLink = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+          .where({ invoice_id: invoiceId, link_id: result.paymentLinkId, status: 'active' }).first();
+        if (newLink) await this.expireStalePaymentLink(newLink, resolution.verifiedBalanceDue ?? 0);
+        return null;
+      }
+    }
 
     logger.info('[PaymentService] Created payment link', {
       tenantId: this.tenantId,

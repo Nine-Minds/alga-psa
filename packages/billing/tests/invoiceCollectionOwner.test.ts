@@ -146,6 +146,19 @@ describe('resolveInvoiceCollectionOwner', () => {
       expect(r.owner).toBe('direct');
       expect(d.getPaymentService).not.toHaveBeenCalled();
     });
+    it('strict direct autopay fails closed on unreadable ownership and recovers without a delegation', async () => {
+      const failure = new Error('Delegation lookup failed');
+      const hasDelegation = vi.fn<CollectionOwnerDeps['hasDelegation']>()
+        .mockRejectedValueOnce(failure).mockResolvedValue(false);
+      const d = deps({ hasDelegation, hasAlgaPayAutopayAuthorization: async () => false });
+      const options = { purpose: 'autopay', directAutopay: {}, failClosedOnDirectLookupError: true };
+      expect(await resolve(base, d, options)).toEqual({
+        owner: 'none', reason: 'provider-error', providerError: failure,
+      });
+      expect(await resolve(base, d, options)).toEqual({ owner: 'direct', reason: 'direct-assumed' });
+      expect(d.hasOutstandingDirect).not.toHaveBeenCalled();
+    });
+
     it('is none in CE and algapay when delegated', async () => {
       expect((await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ isEnterpriseBuild: () => false }) })).owner).toBe('none');
       const r = await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ hasDelegation: async () => true }) });
