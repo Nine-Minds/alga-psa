@@ -2176,45 +2176,59 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await expectCheckoutLedger(tenant, invoiceId, paid ? [15_000] : []);
     });
 
-    it('T022 gives an expiration-pending Checkout exclusive direct ownership without an attempt or mandate', async () => {
+    it.each(['definitive closure', 'confirmed posting'])('T022 holds credit behind gross Checkout until %s', async (outcome) => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
-      const tenant = await createTenant(db, 'T022 pending Checkout only');
+      const tenant = await createTenant(db, 'T022 gross Checkout');
       const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
         enabledCapabilities: { card: true, autopay: true },
       });
-      const { invoiceId, clientId, profileId } = await seedCreditInvoice(tenant, { profile: true });
+      const { invoiceId, clientId, profileId, creditId } = await seedCreditInvoice(tenant, { profile: true });
       await seedAutopayAuthorization(tenant, connectionId, clientId, profileId!);
       await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
       await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
       const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'expire_pending');
-      directPayment.expireLink.mockRejectedValue(new Error('Stripe unavailable'));
+      await db('invoice_payment_links').where({ tenant, external_link_id: externalLinkId }).update({ amount: 50_000 });
       const service = await PaymentService.create(tenant);
-      await service.expireActiveLinksForInvoice(invoiceId);
-      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
-
       const engine = makeEngine();
-      await engine.runTenantSync(tenant);
-      expect(await link()).toMatchObject({ status: 'expire_pending' });
-      expect(await db('billing_profile_autopay').where({ tenant })).toHaveLength(0);
-      expect(await db('invoice_autopay_attempts').where({ tenant })).toHaveLength(0);
-      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
-      expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
-      expect(await db('algapay_command_outbox').where({ tenant }).where('operation', 'like', 'confirmation.%'))
-        .toHaveLength(0);
-      expect(await resolveInvoiceCollectionOwner({ tenantId: tenant, invoiceId, purpose: 'autopay', knex: db }))
-        .toMatchObject({ owner: 'direct' });
-      await expectCheckoutLedger(tenant, invoiceId, []);
+      const assertCreditHeld = async () => {
+        await engine.runTenantSync(tenant);
+        expect(await db('algapay_command_outbox').where({ tenant, connection_id: connectionId }).first())
+          .toMatchObject({ status: 'held_for_credit' });
+        expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        expect(Number((await db('invoices').where({ tenant, invoice_id: invoiceId }).first()).credit_applied)).toBe(0);
+        expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      };
 
-      const paymentIntentId = 'pi_t022_pending_owner';
-      reportPaidCheckout(paymentIntentId);
-      await service.expireActiveLinksForInvoice(invoiceId);
-      expect(await link()).toMatchObject({ status: 'completed' });
-      await postCheckout(tenant, invoiceId, externalLinkId, paymentIntentId);
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      await assertCreditHeld();
+      if (outcome === 'confirmed posting') {
+        reportPaidCheckout('pi_t022_gross', 50_000);
+        await service.expireActiveLinksForInvoice(invoiceId);
+        expect(await link()).toMatchObject({ status: 'completed' });
+        host.clock.advance(60_001);
+        await assertCreditHeld();
+        await postCheckout(tenant, invoiceId, externalLinkId, 'pi_t022_gross', 50_000);
+      } else {
+        await service.expireActiveLinksForInvoice(invoiceId);
+        expect(await link()).toMatchObject({ status: 'expired' });
+      }
+
+      host.clock.advance(60_001);
       await engine.runTenantSync(tenant);
-      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
-      expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+      await engine.runTenantSync(tenant);
       expect(directPayment.charge).not.toHaveBeenCalled();
-      await expectCheckoutLedger(tenant, invoiceId, [45_000]);
+      const allocation = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+      const credit = await db('credit_tracking').where({ tenant, credit_id: creditId }).first();
+      if (outcome === 'confirmed posting') {
+        expect(allocation).toHaveLength(0);
+        expect(Number(credit.remaining_amount)).toBe(5_000);
+        expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+        expect(await db('invoices').where({ tenant, invoice_id: invoiceId }).first()).toMatchObject({ status: 'paid' });
+      } else {
+        expect(allocation).toHaveLength(1);
+        expect(Number(credit.remaining_amount)).toBe(0);
+        expect(await readRequests(remoteConnectionId)).toEqual([expect.objectContaining({ amount: 45_000 })]);
+      }
     });
 
     it.each(['checkout expiration', 'Stripe initialization'])('T022 retries preflight on the same attempt after a transient failure in %s', async (stage) => {
