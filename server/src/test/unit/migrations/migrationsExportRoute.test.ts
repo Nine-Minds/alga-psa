@@ -26,7 +26,7 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
   runWithTenant: async (_tenant: string, fn: () => unknown) => fn(),
 }));
-vi.mock('@/lib/migrations/AmpExportService', () => ({
+vi.mock('@alga-psa/jobs/lib/migrations/AmpExportService', () => ({
   AmpExportService: class { async exportTenant() { return mocks.exported; } },
 }));
 

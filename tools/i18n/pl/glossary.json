@@ -2385,7 +2385,9 @@
       "Salesbuildr",
       "Region",
       "Region: {{region}}",
-      "{{kilobytes}} KB"
+      "{{kilobytes}} KB",
+      "SHA-256",
+      "Format"
     ],
     "caseInsensitive": [
       "api",

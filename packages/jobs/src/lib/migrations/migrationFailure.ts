@@ -39,6 +39,8 @@ export const MIGRATION_FAILURE_CODES = [
   'checksum_mismatch',
   /** Staging the validated package into Postgres failed. */
   'staging_failed',
+  /** Validated workspace upload awaiting a separate installation admission. */
+  'transfer_handoff',
   // Pulling from the source system. The same twelve strings are
   // `PULL_FAILURE_CODES` in `@alga-psa/migration-sources`, which is where a
   // puller raises them; they are repeated here rather than imported because

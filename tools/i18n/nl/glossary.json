@@ -2615,7 +2615,10 @@
       "{{devices}}; {{contacts}}.",
       "Segment",
       "Action1",
-      "Salesbuildr"
+      "Salesbuildr",
+      "SHA-256",
+      "Imports",
+      "Exports"
     ],
     "caseInsensitive": [
       "account",

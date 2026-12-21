@@ -680,6 +680,8 @@
     "tenant_companies": "reference",
     "tenant_email_settings": "local",
     "tenant_email_templates": "distributed",
+    "tenant_export_downloads": "distributed",
+    "tenant_export_jobs": "distributed",
     "tenant_extension_install": "local",
     "tenant_extension_install_config": "local",
     "tenant_extension_install_secrets": "local",

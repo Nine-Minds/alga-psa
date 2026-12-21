@@ -84,7 +84,7 @@ const READ_ALLOW_LIST = new Map([
   // Email routing resolves a stored default's row to publish it on the event.
   ['server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts', `${LABEL_LOOKUP} (the email payload’s priority and category names)`],
   // The data-migration export labels existing ticket rows.
-  ['server/src/lib/migrations/AmpExportService.ts', `${DISPLAY_JOIN} (an export of existing tickets)`],
+  ['packages/jobs/src/lib/migrations/AmpExportService.ts', `${DISPLAY_JOIN} (an export of existing tickets)`],
   // Not our table: a key in another system's API response.
   ['packages/migration-sources/src/halopsa/index.ts', 'HaloPSA API response key (`/Priority`), not the priorities table; the puller has no database access'],
   ['packages/emulators/salesbuildr/src/register.ts', 'Salesbuildr emulator state view of its own product categories, not the categories table'],

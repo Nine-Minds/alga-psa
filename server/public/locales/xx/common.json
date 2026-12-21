@@ -142,6 +142,9 @@
     "clearSearch": "⟦Ƈŀḗȧř şḗȧřƈħ⟧",
     "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧"
   },
+  "backTo": {
+    "exports": "⟦Ɓȧƈķ ŧȯ ḗẋƥȯřŧş⟧"
+  },
   "upgradePrompt": {
     "editionLabel": "⟦Ƥřȯ⟧",
     "defaultCta": "⟦Ḗẋƥŀȯřḗ Ƥřȯ⟧"

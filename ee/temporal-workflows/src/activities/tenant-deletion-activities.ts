@@ -347,6 +347,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'migration_staged_attachments',
   'migration_jobs',
   'migration_source_connections',
+  'tenant_export_downloads',
+  'tenant_export_jobs',
   'job_details',
   'jobs',
   'audit_logs',

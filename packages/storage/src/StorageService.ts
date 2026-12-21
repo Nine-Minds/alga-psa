@@ -15,6 +15,7 @@ import { Readable } from 'stream';
 import { v4 as uuidv4 } from 'uuid';
 import { StorageProviderFactory, generateStoragePath } from './StorageProviderFactory';
 import { FileStoreModel } from './models/storage';
+import { EXPORT_ARTIFACT_METADATA_KEY } from './productArtifacts';
 import type { FileStore } from './types/storage';
 import { StorageError, type SeekableInput } from './providers/StorageProvider';
 import { isUploadContentTypeError, isUploadSizeLimitError } from './ingest/errors';
@@ -43,7 +44,7 @@ async function validateUpload(origin: StorageArtifactOrigin | undefined, mimeTyp
     }
     await validateFileConfig(mimeType, fileSize);
 }
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 // Not from @alga-psa/validation: it is exported as TypeScript source, which the plain-node workers cannot load.
 import { isValidUUID } from '@alga-psa/core';
@@ -94,6 +95,15 @@ function changeFileExtension(filename: string, newExtension: string): string {
   }
   return `${nameParts.join('.')}.${newExtension}`;
 }
+
+/** Export packages have their own permission, expiry and download audit boundary. */
+// Narrower than `assertServableFile`: the migration jobs read their own sources
+// and packages through this service.
+function assertOrdinaryFile(file: FileStore): void {
+  if (file.metadata?.[EXPORT_ARTIFACT_METADATA_KEY] === 'tenant-export') {
+    throw new Error('Tenant export artifacts require the export download route');
+  }
+}
  
 export class StorageService {
   async getFileReadStream(fileId: string, range?: { start: number; end: number }): Promise<Readable> {
@@ -102,9 +112,26 @@ export class StorageService {
     if (!file) {
       throw new Error('File not found');
     }
+    assertOrdinaryFile(file);
 
     const provider = await StorageProviderFactory.createProvider();
     return provider.getReadStream(file.storage_path, range);
+  }
+
+  /**
+   * Only for the export route after it authorizes the user and checks the job's
+   * state/expiry. Bind the file to that job and format as well as the tenant
+   * context; generic file APIs must never opt into this access path.
+   */
+  async getTenantExportArtifactReadStream(fileId: string, exportJobId: string, kind: 'amp' | 'csv'): Promise<Readable> {
+    const { knex } = await createTenantKnex();
+    const file = await FileStoreModel.findById(knex, fileId);
+    if (!file || file.metadata?.alga_artifact !== 'tenant-export'
+      || file.metadata.export_job_id !== exportJobId || file.metadata.artifact_kind !== kind) {
+      throw new Error('Export artifact not found');
+    }
+    const provider = await StorageProviderFactory.createProvider();
+    return provider.getReadStream(file.storage_path);
   }
     /**
      * Seekable location of a stored file for external tools (ffmpeg): an absolute path (local)
@@ -116,6 +143,7 @@ export class StorageService {
       if (!file) {
         throw new Error('File not found');
       }
+      assertOrdinaryFile(file);
       const provider = await StorageProviderFactory.createProvider();
       if (!provider.getSeekableInput) {
         throw new Error('Storage provider does not support seekable input');
@@ -153,13 +181,15 @@ export class StorageService {
         throw new Error('Uploaded stream size did not match the declared size');
       }
       const { knex } = await createTenantKnex(tenant);
-      const file = await FileStoreModel.create(knex, {
+      // Metadata rides on the insert: a caller that marks what kind of artifact
+      // this row is (a tenant export package, say) must never see a window in
+      // which the row exists unmarked.
+      return await FileStoreModel.create(knex, {
         fileId, file_name: uploaded.path.split('/').pop()!, original_name: originalName,
         mime_type: uploaded.mime_type, file_size: uploaded.size, storage_path: uploaded.path,
         uploaded_by_id: options.uploaded_by_id,
+        metadata: options.metadata,
       });
-      if (options.metadata) await FileStoreModel.updateMetadata(knex, file.file_id, options.metadata);
-      return file;
     }
 
     /** Stream a non-image upload through size/type/hash stages into a provider write session. */
@@ -214,7 +244,7 @@ export class StorageService {
         /** Null when the bytes were stored in several requests and never passed through one hash stage. */
         sha256: string | null;
       },
-      options: UploadFileOptions,
+      options: UploadFileOptions & { migrationSource?: boolean },
       isEntityImage: boolean,
       uploadStartedAtMs: number
     ): Promise<FileStore> {
@@ -232,6 +262,8 @@ export class StorageService {
         metadata: options.metadata
       });
 
+      // A staged migration archive must never start tenant file workflows.
+      if (options.migrationSource) return fileRecord;
       const publishUploaded = async () => {
         if (!options.isDerivedArtifact) {
           try {
@@ -326,7 +358,7 @@ export class StorageService {
      * bytes arrived in separate requests.
      *
      * `isDerivedArtifact` is for bytes that are deliberately not a document — a
-     * migration source export, say: the file is recorded and FILE_UPLOADED still
+     * generated preview, say: the file is recorded and FILE_UPLOADED still
      * fires, but DOCUMENT_UPLOADED does not, because a tenant workflow on
      * "Document Uploaded" would otherwise run for something no documents row
      * will ever describe.
@@ -334,7 +366,7 @@ export class StorageService {
     static async recordCommittedUpload(
       tenant: string,
       stored: { storagePath: string; originalName: string; mime: string; size: number },
-      options: { uploaded_by_id: string; metadata?: Record<string, any>; isDerivedArtifact?: boolean }
+      options: { uploaded_by_id: string; metadata?: Record<string, any>; isDerivedArtifact?: boolean; migrationSource?: boolean }
     ): Promise<FileStore> {
       if (!options.uploaded_by_id) throw new Error('uploaded_by_id is required');
       return StorageService.recordUpload(tenant, {
@@ -547,6 +579,7 @@ export class StorageService {
             if (!fileRecord) {
                 throw new Error('File not found');
             }
+            assertOrdinaryFile(fileRecord);
 
             // Get storage provider
             const provider = await StorageProviderFactory.createProvider();
@@ -571,6 +604,45 @@ export class StorageService {
     }
 
     /**
+     * Delete a product-generated artifact: the object and its `file_stores`
+     * row, with no `DOCUMENT_DELETED` workflow event. The upload side
+     * (`uploadStream` with `origin: 'system-artifact'`) publishes no document
+     * event either, so an artifact that was never a document does not announce
+     * its deletion to the document indexer or to tenant workflow triggers.
+     *
+     * The tenant is a parameter, not an inherited async context: the callers are
+     * background sweeps (maintenance fan-out calls its handlers directly), and a
+     * row read with no tenant in context throws instead of deleting anything.
+     * Returns false when there is no such row left to delete, so an idempotent
+     * caller can tell "already gone" from "could not be deleted".
+     */
+    static async deleteSystemArtifact(
+        tenant: string,
+        file_id: string,
+        deleted_by_id: string,
+        transaction?: Knex.Transaction
+    ): Promise<boolean> {
+        try {
+            return await runWithTenant(tenant, async () => {
+                const { knex: connection } = await createTenantKnex(tenant);
+                const knex = transaction ?? connection;
+                const fileRecord = await FileStoreModel.findById(knex, file_id);
+                if (!fileRecord) return false;
+                const provider = await StorageProviderFactory.createProvider();
+                // Both supported providers treat deleting an absent path as a success.
+                await provider.delete(fileRecord.storage_path);
+                await FileStoreModel.softDelete(knex, file_id, deleted_by_id);
+                return true;
+            });
+        } catch (error) {
+            if (error instanceof StorageError) {
+                throw error;
+            }
+            throw new Error('Failed to delete file: ' + (error as Error).message);
+        }
+    }
+
+    /**
      * A file marked `kept_for_quotes` stays: a sent quote keeps its picture when the document is
      * replaced, deleted or previewed again. The quote code clears the mark after the last line that
      * shows the file, and then deletes it. The mark alone decides: older previews have no metadata of
@@ -585,6 +657,7 @@ export class StorageService {
             if (!fileRecord) {
                 throw new Error('File not found');
             }
+            assertOrdinaryFile(fileRecord);
 
             const removed = await withTransaction(knex, async (trx) => {
                 // Waits for a quote line that is taking this file right now, then reads its mark.
@@ -668,6 +741,7 @@ export class StorageService {
         if (!file) {
           throw new Error('File not found');
         }
+        assertOrdinaryFile(file);
         return file;
       } catch (error) {
         throw new Error('Failed to get file metadata: ' + (error as Error).message);
@@ -677,6 +751,9 @@ export class StorageService {
     static async updateFileMetadata(fileId: string, metadata: Record<string, unknown>): Promise<void> {
       try {
         const { knex } = await createTenantKnex();
+        const file = await FileStoreModel.findById(knex, fileId);
+        if (!file) throw new Error('File not found');
+        assertOrdinaryFile(file);
         await FileStoreModel.updateMetadata(knex, fileId, metadata);
       } catch (error) {
         throw new Error('Failed to update file metadata: ' + (error as Error).message);
