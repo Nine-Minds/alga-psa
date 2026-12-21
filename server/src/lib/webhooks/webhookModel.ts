@@ -210,6 +210,9 @@ export interface ListWebhooksPageOptions {
   filters?: ListWebhooksFilters;
 }
 
+/** `mcp` is every row owned by an MCP user, agent or API key. */
+export type WebhookOwnerScope = 'tenant' | 'mcp' | 'all';
+
 export interface ListWebhooksFilters {
   /** Case-insensitive substring match on name or url. */
   search?: string;
@@ -224,6 +227,10 @@ export interface ListWebhooksFilters {
   lastDeliveryFrom?: Date;
   lastDeliveryTo?: Date;
   hasFailures?: boolean;
+  /** Omit, like `all`, for every row. */
+  ownerScope?: WebhookOwnerScope;
+  ownerKind?: WebhookOwnerKind;
+  ownerUserId?: string;
 }
 
 export interface CountDeliveriesOptions {
@@ -233,6 +240,8 @@ export interface CountDeliveriesOptions {
   /** Inclusive bounds on attempted_at. */
   attemptedFrom?: Date;
   attemptedTo?: Date;
+  /** Only without `webhookId`. Omit, like `all`, to count for every row. */
+  ownerScope?: WebhookOwnerScope;
 }
 
 export interface ListRetryableDeliveriesOptions {
@@ -427,16 +436,71 @@ async function listForEventType(
   return rows.map(mapWebhookRow);
 }
 
-async function listByTenant(tenant: string): Promise<WebhookRecord[]> {
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+/** The one predicate behind every filtered listing. No filter means every row, MCP-owned ones included. */
+function filteredWebhooks(db: ReturnType<typeof tenantDb>, filters: ListWebhooksFilters) {
+  const query = db.table(WEBHOOKS_TABLE);
+
+  if (filters.search) {
+    const pattern = `%${escapeLike(filters.search)}%`;
+    query.where((qb) => {
+      qb.whereILike('name', pattern).orWhereILike('url', pattern);
+    });
+  }
+  if (filters.name) query.whereILike('name', `%${escapeLike(filters.name)}%`);
+  if (filters.url) query.whereILike('url', `%${escapeLike(filters.url)}%`);
+  if (filters.eventType) query.whereRaw('? = ANY(event_types)', [filters.eventType]);
+  if (filters.isActive !== undefined) query.where('is_active', filters.isActive);
+  if (filters.createdFrom) query.where('created_at', '>=', filters.createdFrom);
+  if (filters.createdTo) query.where('created_at', '<=', filters.createdTo);
+  if (filters.updatedFrom) query.where('updated_at', '>=', filters.updatedFrom);
+  if (filters.updatedTo) query.where('updated_at', '<=', filters.updatedTo);
+  if (filters.lastDeliveryFrom) query.where('last_delivery_at', '>=', filters.lastDeliveryFrom);
+  if (filters.lastDeliveryTo) query.where('last_delivery_at', '<=', filters.lastDeliveryTo);
+  if (filters.hasFailures !== undefined) {
+    query.where('failed_deliveries', filters.hasFailures ? '>' : '=', 0);
+  }
+  if (filters.ownerScope === 'tenant') query.where('owner_kind', 'tenant');
+  if (filters.ownerScope === 'mcp') query.whereNot('owner_kind', 'tenant');
+  if (filters.ownerKind) query.where('owner_kind', filters.ownerKind);
+  if (filters.ownerUserId) query.where('owner_user_id', filters.ownerUserId);
+
+  return query;
+}
+
+async function listByTenant(tenant: string, filters: ListWebhooksFilters = {}): Promise<WebhookRecord[]> {
   const knex = await getConnection(tenant);
-  const rows = await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
+  const rows = await filteredWebhooks(tenantDb(knex, tenant), filters)
     .orderBy('created_at', 'desc');
 
   return rows.map(mapWebhookRow);
 }
 
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+/** `active` leaves out expired subscriptions: they stay stored for a while but receive nothing. */
+async function countByOwnerScope(
+  tenant: string,
+  filters: Pick<ListWebhooksFilters, 'ownerScope' | 'ownerUserId'>,
+): Promise<{ total: number; active: number; autoDisabled: number }> {
+  const knex = await getConnection(tenant);
+  const totals: any = await filteredWebhooks(tenantDb(knex, tenant), filters)
+    .select(
+      knex.raw('count(*)::int as total'),
+      knex.raw(
+        'sum(case when is_active and (expires_at is null or expires_at > ?) then 1 else 0 end)::int as active',
+        [new Date()],
+      ),
+      knex.raw('sum(case when auto_disabled_at is not null then 1 else 0 end)::int as auto_disabled'),
+    )
+    .first();
+
+  return {
+    total: Number(totals?.total ?? 0),
+    active: Number(totals?.active ?? 0),
+    autoDisabled: Number(totals?.auto_disabled ?? 0),
+  };
 }
 
 /**
@@ -459,31 +523,7 @@ async function listPage(
   const knex = await getConnection(tenant);
   const db = tenantDb(knex, tenant);
 
-  const filtered = () => {
-    const query = db.table(WEBHOOKS_TABLE);
-
-    if (filters.search) {
-      const pattern = `%${escapeLike(filters.search)}%`;
-      query.where((qb) => {
-        qb.whereILike('name', pattern).orWhereILike('url', pattern);
-      });
-    }
-    if (filters.name) query.whereILike('name', `%${escapeLike(filters.name)}%`);
-    if (filters.url) query.whereILike('url', `%${escapeLike(filters.url)}%`);
-    if (filters.eventType) query.whereRaw('? = ANY(event_types)', [filters.eventType]);
-    if (filters.isActive !== undefined) query.where('is_active', filters.isActive);
-    if (filters.createdFrom) query.where('created_at', '>=', filters.createdFrom);
-    if (filters.createdTo) query.where('created_at', '<=', filters.createdTo);
-    if (filters.updatedFrom) query.where('updated_at', '>=', filters.updatedFrom);
-    if (filters.updatedTo) query.where('updated_at', '<=', filters.updatedTo);
-    if (filters.lastDeliveryFrom) query.where('last_delivery_at', '>=', filters.lastDeliveryFrom);
-    if (filters.lastDeliveryTo) query.where('last_delivery_at', '<=', filters.lastDeliveryTo);
-    if (filters.hasFailures !== undefined) {
-      query.where('failed_deliveries', filters.hasFailures ? '>' : '=', 0);
-    }
-
-    return query;
-  };
+  const filtered = () => filteredWebhooks(db, filters);
 
   const [rows, totalRow] = await Promise.all([
     filtered().orderBy('created_at', 'desc').orderBy('webhook_id', 'asc').limit(limit).offset(offset),
@@ -849,9 +889,17 @@ async function countDeliveries(
   options: CountDeliveriesOptions = {},
 ): Promise<number> {
   const knex = await getConnection(tenant);
-  const query = tenantDb(knex, tenant).table(WEBHOOK_DELIVERIES_TABLE);
+  const db = tenantDb(knex, tenant);
+  const query = db.table(WEBHOOK_DELIVERIES_TABLE);
 
-  if (options.webhookId) query.where('webhook_id', options.webhookId);
+  if (options.webhookId) {
+    query.where('webhook_id', options.webhookId);
+  } else if (options.ownerScope === 'tenant' || options.ownerScope === 'mcp') {
+    // Read apart instead of joined, which also suits Citus; a tenant has a few hundred of these at most.
+    const mcpWebhookIds: string[] = await filteredWebhooks(db, { ownerScope: 'mcp' }).pluck('webhook_id');
+    if (options.ownerScope === 'mcp') query.whereIn('webhook_id', mcpWebhookIds);
+    else query.whereNotIn('webhook_id', mcpWebhookIds);
+  }
   if (options.status) query.where('status', options.status);
   if (options.attemptedFrom) query.where('attempted_at', '>=', options.attemptedFrom);
   if (options.attemptedTo) query.where('attempted_at', '<=', options.attemptedTo);
@@ -1005,6 +1053,7 @@ export const webhookModel = {
   listForEventType,
   listByTenant,
   listPage,
+  countByOwnerScope,
   insert,
   update,
   renewMcpSubscription,

@@ -64,6 +64,15 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       last_delivery_to: zOpenApi.string().optional(),
       delivery_rate_min: zOpenApi.string().optional(),
       delivery_rate_max: zOpenApi.string().optional(),
+      owner_kind: zOpenApi
+        .enum(['tenant', 'mcp', 'mcp_user', 'mcp_agent', 'mcp_api_key', 'all'])
+        .optional()
+        .describe('Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription.'),
+      owner_user_id: zOpenApi
+        .string()
+        .uuid()
+        .optional()
+        .describe('Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted.'),
       query: zOpenApi.string().optional(),
     }),
   );
@@ -74,6 +83,10 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       webhook_id: zOpenApi.string().guid().optional(),
       date_from: zOpenApi.string().datetime().optional(),
       date_to: zOpenApi.string().datetime().optional(),
+      owner_kind: zOpenApi
+        .enum(['tenant', 'mcp', 'all'])
+        .optional()
+        .describe('Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id.'),
     }),
   );
 
@@ -83,7 +96,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       page: zOpenApi.string().optional(),
       limit: zOpenApi.string().optional(),
       status: zOpenApi
-        .enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned'])
+        .enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned', 'rejected', 'skipped_access'])
         .optional(),
       from_date: zOpenApi.string().datetime().optional(),
       to_date: zOpenApi.string().datetime().optional(),
@@ -313,6 +326,12 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       last_success_at: zOpenApi.string().datetime().nullable().optional(),
       last_failure_at: zOpenApi.string().datetime().nullable().optional(),
       auto_disabled_at: zOpenApi.string().datetime().nullable().optional(),
+      owner_kind: zOpenApi
+        .enum(['tenant', 'mcp_user', 'mcp_agent', 'mcp_api_key'])
+        .describe('Read-only. Anything but tenant is an MCP event subscription, which can only be paused, resumed or deleted.'),
+      owner_user_id: zOpenApi.string().guid().nullable().describe('Read-only. User behind an MCP event subscription.'),
+      expires_at: zOpenApi.string().datetime().nullable().describe('Read-only. When an MCP event subscription ends unless its client renews it.'),
+      delivery_profile: zOpenApi.enum(['alga', 'mcp_events']).describe('Read-only. Wire format of the deliveries.'),
       created_at: zOpenApi.string().datetime(),
       updated_at: zOpenApi.string().datetime(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
@@ -332,7 +351,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       response_status_code: zOpenApi.number().int().nullable(),
       response_headers: zOpenApi.record(zOpenApi.string(), zOpenApi.string()).nullable(),
       response_body: zOpenApi.string().nullable(),
-      status: zOpenApi.enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned']),
+      status: zOpenApi.enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned', 'rejected', 'skipped_access']),
       attempt_number: zOpenApi.number().int(),
       duration_ms: zOpenApi.number().int().nullable(),
       error_message: zOpenApi.string().nullable(),
@@ -940,7 +959,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       handler: 'list',
       action: 'read',
       summary: 'List webhooks',
-      description: 'Lists tenant webhooks with pagination and filter query fields.',
+      description: 'Lists tenant webhooks with pagination and filter query fields. MCP event subscriptions are left out unless owner_kind or owner_user_id asks for them.',
       success: { description: 'Paginated webhook list.', schema: WebhookListResponse },
     },
     {

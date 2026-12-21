@@ -166,3 +166,14 @@ export async function setMcpEventsEnabled(
 ): Promise<{ enabled: boolean }> {
   throw new Error('MCP event subscriptions are an Enterprise feature.');
 }
+
+export interface McpSubscriptionOwnerNames {
+  ownerName: string | null;
+  connectionName: string | null;
+}
+export async function describeMcpSubscriptionOwners(
+  _tenant: string,
+  _rows: unknown[],
+): Promise<Record<string, McpSubscriptionOwnerNames>> {
+  return {};
+}

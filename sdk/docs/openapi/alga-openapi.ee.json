@@ -23031,6 +23031,23 @@
           "delivery_rate_max": {
             "type": "string"
           },
+          "owner_kind": {
+            "type": "string",
+            "enum": [
+              "tenant",
+              "mcp",
+              "mcp_user",
+              "mcp_agent",
+              "mcp_api_key",
+              "all"
+            ],
+            "description": "Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription."
+          },
+          "owner_user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted."
+          },
           "query": {
             "type": "string"
           }
@@ -23050,6 +23067,15 @@
           "date_to": {
             "type": "string",
             "format": "date-time"
+          },
+          "owner_kind": {
+            "type": "string",
+            "enum": [
+              "tenant",
+              "mcp",
+              "all"
+            ],
+            "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id."
           }
         }
       },
@@ -23069,7 +23095,9 @@
               "delivered",
               "failed",
               "retrying",
-              "abandoned"
+              "abandoned",
+              "rejected",
+              "skipped_access"
             ]
           },
           "from_date": {
@@ -24130,6 +24158,40 @@
             ],
             "format": "date-time"
           },
+          "owner_kind": {
+            "type": "string",
+            "enum": [
+              "tenant",
+              "mcp_user",
+              "mcp_agent",
+              "mcp_api_key"
+            ],
+            "description": "Read-only. Anything but tenant is an MCP event subscription, which can only be paused, resumed or deleted."
+          },
+          "owner_user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Read-only. User behind an MCP event subscription."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Read-only. When an MCP event subscription ends unless its client renews it."
+          },
+          "delivery_profile": {
+            "type": "string",
+            "enum": [
+              "alga",
+              "mcp_events"
+            ],
+            "description": "Read-only. Wire format of the deliveries."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -24159,6 +24221,10 @@
           "total_deliveries",
           "successful_deliveries",
           "failed_deliveries",
+          "owner_kind",
+          "owner_user_id",
+          "expires_at",
+          "delivery_profile",
           "created_at",
           "updated_at"
         ]
@@ -24222,7 +24288,9 @@
               "delivered",
               "failed",
               "retrying",
-              "abandoned"
+              "abandoned",
+              "rejected",
+              "skipped_access"
             ]
           },
           "attempt_number": {
@@ -118902,7 +118970,7 @@
     "/api/v1/webhooks": {
       "get": {
         "summary": "List webhooks",
-        "description": "Lists tenant webhooks with pagination and filter query fields.",
+        "description": "Lists tenant webhooks with pagination and filter query fields. MCP event subscriptions are left out unless owner_kind or owner_user_id asks for them.",
         "tags": [
           "Webhooks"
         ],
@@ -119063,6 +119131,35 @@
             },
             "required": false,
             "name": "delivery_rate_max",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "tenant",
+                "mcp",
+                "mcp_user",
+                "mcp_agent",
+                "mcp_api_key",
+                "all"
+              ],
+              "description": "Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription."
+            },
+            "required": false,
+            "description": "Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription.",
+            "name": "owner_kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted."
+            },
+            "required": false,
+            "description": "Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted.",
+            "name": "owner_user_id",
             "in": "query"
           },
           {
@@ -119358,6 +119455,21 @@
             },
             "required": false,
             "name": "date_to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "tenant",
+                "mcp",
+                "all"
+              ],
+              "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id."
+            },
+            "required": false,
+            "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id.",
+            "name": "owner_kind",
             "in": "query"
           },
           {
@@ -121584,6 +121696,21 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "tenant",
+                "mcp",
+                "all"
+              ],
+              "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id."
+            },
+            "required": false,
+            "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id.",
+            "name": "owner_kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "uuid",
               "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
             },
@@ -121747,7 +121874,9 @@
                 "delivered",
                 "failed",
                 "retrying",
-                "abandoned"
+                "abandoned",
+                "rejected",
+                "skipped_access"
               ]
             },
             "required": false,

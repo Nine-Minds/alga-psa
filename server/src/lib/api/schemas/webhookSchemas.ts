@@ -71,7 +71,9 @@ export const deliveryStatusSchema = z.enum([
   'delivered',
   'failed',
   'retrying',
-  'abandoned'
+  'abandoned',
+  'rejected',
+  'skipped_access'
 ]);
 
 // Webhook retry strategies
@@ -245,6 +247,8 @@ export const updateWebhookSchema = createUpdateSchema(createWebhookSchema).exten
   event_types: z.array(storedWebhookEventTypeSchema).min(1, 'At least one event type is required').optional(),
 });
 
+export const webhookOwnerKindSchema = z.enum(['tenant', 'mcp_user', 'mcp_agent', 'mcp_api_key']);
+
 // Webhook response schema
 export const webhookResponseSchema = z.object({
   webhook_id: uuidSchema,
@@ -281,13 +285,27 @@ export const webhookResponseSchema = z.object({
   last_delivery_at: dateSchema,
   last_success_at: dateSchema,
   last_failure_at: dateSchema,
-  
+
+  // Read-only; anything but `tenant` is an MCP event subscription
+  owner_kind: webhookOwnerKindSchema,
+  owner_user_id: uuidSchema.nullable(),
+  expires_at: dateSchema.nullable(),
+  delivery_profile: z.enum(['alga', 'mcp_events']),
+
   created_at: dateSchema,
   updated_at: dateSchema,
   tenant: uuidSchema,
   metadata: metadataSchema,
   tags: z.array(z.string()).optional()
 });
+
+// `mcp` stands for the three MCP owner kinds together
+export const webhookOwnerFilterSchema = z.object({
+  owner_kind: z.enum([...webhookOwnerKindSchema.options, 'mcp', 'all']).optional(),
+  owner_user_id: uuidSchema.optional()
+});
+
+export const webhookOwnerScopeSchema = z.enum(['tenant', 'mcp', 'all']);
 
 // Webhook filter schema
 export const webhookFilterSchema = baseFilterSchema.extend({
@@ -301,7 +319,8 @@ export const webhookFilterSchema = baseFilterSchema.extend({
   last_delivery_to: dateSchema,
   has_failures: booleanTransform.optional(),
   delivery_rate_min: numberTransform.optional(), // Success rate percentage
-  delivery_rate_max: numberTransform.optional()
+  delivery_rate_max: numberTransform.optional(),
+  ...webhookOwnerFilterSchema.shape
 });
 
 // Webhook list query schema

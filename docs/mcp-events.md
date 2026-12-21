@@ -82,6 +82,28 @@ After an automatic pause is lifted, the 24 hours start again: earlier failures n
 An owner can replace a paused subscription by unsubscribing and subscribing again. To stop an owner for
 good, revoke the connection or the permission, or turn the switch off.
 
+## Admin view and REST
+
+Admins see every subscription under Settings > Security > Webhooks > MCP subscriptions, with its owner, client
+connection, expiry and destination URL. They can pause, resume and delete a subscription there. Everything else
+is refused, because the MCP client manages the row. The switch, with the number of active subscriptions, is on
+the MCP Server settings page. Below their connected clients, all users find their own subscriptions, which
+they can pause or stop but not resume.
+
+`GET /api/v1/webhooks` and `GET /api/v1/webhooks/analytics` leave subscriptions out unless a filter asks for them:
+
+| Parameter | Values |
+|---|---|
+| `owner_kind` | `tenant` (default), `mcp` (every subscription), `all`; the list also takes `mcp_user`, `mcp_agent` and `mcp_api_key` |
+| `owner_user_id` | List only. Subscriptions of one user; implies `owner_kind=mcp` when that is omitted |
+
+Analytics for one `webhook_id` ignore `owner_kind`. Webhook records carry the read-only fields `owner_kind`,
+`owner_user_id`, `expires_at` and `delivery_profile`. The delivery log keeps deliveries that were not sent
+because the owner had no access, with the status `skipped_access` and the reason in `error_message`.
+
+A pause made by turning the switch off is not lifted by turning it on again or by a client's renewal. An admin
+has to resume the subscription, or the client has to unsubscribe and subscribe again.
+
 ## Dialects
 
 ChatGPT differs from the SEP in two places, so each subscription stores a dialect.

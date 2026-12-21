@@ -47420,7 +47420,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/webhooks",
     "displayName": "List webhooks",
     "summary": "List webhooks",
-    "description": "Lists tenant webhooks with pagination and filter query fields.",
+    "description": "Lists tenant webhooks with pagination and filter query fields. MCP event subscriptions are left out unless owner_kind or owner_user_id asks for them.",
     "tags": [
       "Webhooks"
     ],
@@ -47566,6 +47566,35 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "required": false,
         "schema": {
           "type": "string"
+        }
+      },
+      {
+        "name": "owner_kind",
+        "in": "query",
+        "required": false,
+        "description": "Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "tenant",
+            "mcp",
+            "mcp_user",
+            "mcp_agent",
+            "mcp_api_key",
+            "all"
+          ],
+          "description": "Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription."
+        }
+      },
+      {
+        "name": "owner_user_id",
+        "in": "query",
+        "required": false,
+        "description": "Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted."
         }
       },
       {
@@ -48091,6 +48120,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "schema": {
           "type": "string",
           "format": "date-time"
+        }
+      },
+      {
+        "name": "owner_kind",
+        "in": "query",
+        "required": false,
+        "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "tenant",
+            "mcp",
+            "all"
+          ],
+          "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id."
         }
       },
       {
@@ -49228,6 +49272,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         }
       },
       {
+        "name": "owner_kind",
+        "in": "query",
+        "required": false,
+        "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "tenant",
+            "mcp",
+            "all"
+          ],
+          "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id."
+        }
+      },
+      {
         "name": "X-Alga-Act-As",
         "in": "header",
         "required": false,
@@ -49305,7 +49364,9 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "delivered",
             "failed",
             "retrying",
-            "abandoned"
+            "abandoned",
+            "rejected",
+            "skipped_access"
           ]
         }
       },
