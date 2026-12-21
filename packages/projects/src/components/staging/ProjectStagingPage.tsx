@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isStockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
@@ -18,7 +19,7 @@ import type { InstallLineResult } from '@alga-psa/inventory/lib/staging';
 import type { IProject } from '@alga-psa/types';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-hot-toast';
-import { Box, FileText, Loader2, Lock, LockOpen, Package, Pencil, Plus, Printer, Trash2, Undo2 } from 'lucide-react';
+import { Box, FileText, Loader2, Lock, LockOpen, Pencil, Plus, Printer, Trash2, Undo2 } from 'lucide-react';
 import { getProject } from '../../actions/projectActions';
 import {
   adjustProjectStagingLine,
@@ -241,50 +242,47 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
   return (
     <ReflectionContainer id="project-staging-page" label={st('title', 'Staging')}>
       <div className="p-6 space-y-6" id="project-staging-page">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
-            <BackNav href={`/msp/projects/${projectId}`} backTo="project" />
-            <h1 className="text-xl font-bold flex items-center gap-2">
-              <Package className="w-5 h-5" />
-              {st('heading', 'Staging')}
-              {project && (
-                <span className="text-base font-normal text-muted-foreground">
-                  {project.project_number} · {project.project_name}
-                </span>
-              )}
-            </h1>
-            <p className="text-sm text-muted-foreground max-w-3xl">
-              {st('intro', 'Reserve and stage equipment ahead of installation, pack it into labelled boxes, then install it. Stock is used, and becomes billable, only when an item is installed.')}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {canUpdate && (
+        <div className="space-y-3">
+          <PageHeader
+            back={<BackNav href={`/msp/projects/${projectId}`} backTo="project" />}
+            title={st('heading', 'Staging')}
+            subtitle={project && `${project.project_number} · ${project.project_name}`}
+            actions={
               <>
-                <Button id="staging-reserve-btn" size="sm" onClick={() => setReserveOpen(true)}>
-                  <Plus className="w-4 h-4 mr-1" />
-                  {st('reserveStock', 'Reserve stock')}
+                {canUpdate && (
+                  <>
+                    <Button id="staging-client-items-btn" size="sm" variant="outline" onClick={() => setClientOpen(true)}>
+                      <Plus className="w-4 h-4 mr-1" />
+                      {st('addClientItem', 'Add client item')}
+                    </Button>
+                    <Button id="staging-new-box-btn" size="sm" variant="outline" onClick={() => setBoxForm({ open: true, box: null })}>
+                      <Box className="w-4 h-4 mr-1" />
+                      {st('newBox', 'New box')}
+                    </Button>
+                  </>
+                )}
+                <Button
+                  id="staging-print-all-btn"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPrintOpen({ open: true, boxIds: null })}
+                  disabled={boxes.length === 0 && !lines.some((l) => l.status === 'staged')}
+                >
+                  <Printer className="w-4 h-4 mr-1" />
+                  {st('printLabels', 'Print labels')}
                 </Button>
-                <Button id="staging-client-items-btn" size="sm" variant="outline" onClick={() => setClientOpen(true)}>
-                  <Plus className="w-4 h-4 mr-1" />
-                  {st('addClientItem', 'Add client item')}
-                </Button>
-                <Button id="staging-new-box-btn" size="sm" variant="outline" onClick={() => setBoxForm({ open: true, box: null })}>
-                  <Box className="w-4 h-4 mr-1" />
-                  {st('newBox', 'New box')}
-                </Button>
+                {canUpdate && (
+                  <Button id="staging-reserve-btn" size="sm" onClick={() => setReserveOpen(true)}>
+                    <Plus className="w-4 h-4 mr-1" />
+                    {st('reserveStock', 'Reserve stock')}
+                  </Button>
+                )}
               </>
-            )}
-            <Button
-              id="staging-print-all-btn"
-              size="sm"
-              variant="outline"
-              onClick={() => setPrintOpen({ open: true, boxIds: null })}
-              disabled={boxes.length === 0 && !lines.some((l) => l.status === 'staged')}
-            >
-              <Printer className="w-4 h-4 mr-1" />
-              {st('printLabels', 'Print labels')}
-            </Button>
-          </div>
+            }
+          />
+          <p className="text-sm text-muted-foreground max-w-3xl">
+            {st('intro', 'Reserve and stage equipment ahead of installation, pack it into labelled boxes, then install it. Stock is used, and becomes billable, only when an item is installed.')}
+          </p>
         </div>
 
         <div className="flex flex-wrap gap-2 text-sm" id="staging-summary">

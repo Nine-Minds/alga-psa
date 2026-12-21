@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getCoManagedSlaPolicyAction, saveCoManagedSlaPriorityMappingsAction } from '@/lib/actions/coManagedSlaActions';
 import { listCoManagedAdministrationWorkspacesAction } from '@/lib/actions/coManagedDelegatedActions';
@@ -69,11 +70,11 @@ export default function CoManagedSlaPolicyPanel({ initialRelationshipId }: { ini
 
   const loadingWorkspaces = workspaces === null && !error;
   return <div id="co-sla-panel" className="min-w-0 space-y-5">
-    <header className="space-y-1">
-      <BackNav id="co-sla-back" href="/msp/co-managed" backTo="coManaged" />
-      <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.sla.title', { defaultValue: 'SLA priority mappings' })}</h1>
-      <p className="max-w-3xl text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.sla.description', { defaultValue: 'When a client\'s IT team escalates a ticket to you, choose which of your priorities it gets, and so which of your SLA targets applies.' })}</p>
-    </header>
+    <PageHeader
+      back={<BackNav id="co-sla-back" href="/msp/co-managed" backTo="coManaged" />}
+      title={t('coManaged.sla.title', { defaultValue: 'SLA priority mappings' })}
+      subtitle={t('coManaged.sla.description', { defaultValue: 'When a client\'s IT team escalates a ticket to you, choose which of your priorities it gets, and so which of your SLA targets applies.' })}
+    />
     {error && <Alert variant="destructive"><AlertDescription>{t(`coManaged.policy.${error}`, { defaultValue: error === 'saveError' ? 'The SLA mapping could not be saved.' : 'The SLA mapping could not be loaded.' })}</AlertDescription></Alert>}
     {saved && <Alert variant="success"><AlertDescription role="status">{t('coManaged.policy.saved', { defaultValue: 'Saved.' })}</AlertDescription></Alert>}
     {loadingWorkspaces && <LoadingIndicator className="py-8" text={t('coManaged.sla.loading', { defaultValue: 'Loading SLA priority mappings…' })} textClassName="text-sm text-[rgb(var(--color-text-500))]" spinnerProps={{ size: 'sm' }} />}

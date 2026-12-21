@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { getContactByContactNameId, getInteractionsForEntity } from '@alga-psa/clients/actions';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import type { Metadata } from 'next';
 import ContactActivityFeed from './ContactActivityFeed';
 
@@ -40,7 +41,7 @@ export default async function ContactActivityPage({ params }: { params: Promise<
 
   return (
       <div className="p-6">
-        <h1 className="text-2xl font-bold mb-4">Activity Feed for {contact.full_name}</h1>
+        <PageHeader className="mb-4" title={`Activity Feed for ${contact.full_name}`} />
         <ContactActivityFeed
           entityId={contact.contact_name_id}
           initialInteractions={interactions}

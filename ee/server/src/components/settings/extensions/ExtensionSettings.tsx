@@ -15,6 +15,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   fetchExtensionById,
   getExtensionApiEndpoints,
@@ -633,37 +634,36 @@ export default function ExtensionSettings() {
   return (
     <ReflectionContainer id={`extension-settings-${extensionId}`} label={t('settings.heading')}>
       <div className="p-6" {...automationIdProps}>
-        <div className="mb-6 flex items-center justify-between">
-          <div className="flex items-center">
+        <PageHeader
+          className="mb-6"
+          back={
             <BackNav
               id="back-to-extension-button"
               href={`/msp/settings/extensions/${extensionId}`}
               backTo="extension"
-              className="mr-2"
             />
-            <h1 className="text-2xl font-semibold text-gray-900">
-              {t('settings.nameSuffix', { name: extension.name })}
-            </h1>
-          </div>
-
-          <div className="flex gap-2">
-            <Button
-              id="reset-to-defaults-button"
-              variant="outline"
-              onClick={handleResetToDefaults}
-              disabled={isLoading}
-            >
-              {t('settings.resetToDefaults')}
-            </Button>
-            <Button
-              id="save-settings-button"
-              onClick={handleSaveSettings}
-              disabled={isLoading || (!hasChanges && !secretChanged)}
-            >
-              {t('settings.saveChanges')}
-            </Button>
-          </div>
-        </div>
+          }
+          title={t('settings.nameSuffix', { name: extension.name })}
+          actions={
+            <>
+              <Button
+                id="reset-to-defaults-button"
+                variant="outline"
+                onClick={handleResetToDefaults}
+                disabled={isLoading}
+              >
+                {t('settings.resetToDefaults')}
+              </Button>
+              <Button
+                id="save-settings-button"
+                onClick={handleSaveSettings}
+                disabled={isLoading || (!hasChanges && !secretChanged)}
+              >
+                {t('settings.saveChanges')}
+              </Button>
+            </>
+          }
+        />
 
         <Card>
           <CardHeader>

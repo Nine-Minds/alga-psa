@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Input } from '@alga-psa/ui/components/Input';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   editCoManagedProjectTaskAction, getCoManagedProjectTaskSnapshotAction, listCoManagedProjectTaskStatusOptionsAction,
@@ -90,7 +91,7 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
   const statusNames = Object.fromEntries(statuses.map(option => [option.statusMappingId, option.name]));
 
   return <div id="co-managed-task-editor" className="min-w-0 space-y-6">
-    <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.sharedTasks.taskHeading', { defaultValue: 'Shared task' })}</h1>
+    <PageHeader title={t('coManaged.sharedTasks.taskHeading', { defaultValue: 'Shared task' })} />
     {!loaded && <p role="status">{t('coManaged.loading')}</p>}
     {loaded && !snapshot && <>
       <Alert><AlertDescription id="co-managed-task-no-reference">
