@@ -67,8 +67,8 @@ const NOBODY: MentionRecipientBatch = { forUser: () => null };
 
 /**
  * Resolves the per-recipient inputs of a mention fan-out (user row, seat boundary,
- * email preference and locale) with one read each for the whole recipient set,
- * so an @everyone mention does not repeat them per internal user.
+ * email preference and locale) with one read each for the whole recipient set.
+ * Pass individually mentioned users only (`individualMentionIds`): `@everyone` is in-app only.
  */
 export async function prefetchMentionRecipients(
   knex: Knex,
@@ -151,6 +151,23 @@ export async function deliverUserMentionEmail(
     return 'sent';
   } catch (error) {
     return handleMentionEmailFailure(error, params, { tenantId, userId, entityType: input.entityType, entityId: input.entityId });
+  }
+}
+
+const MENTION_EMAIL_CONCURRENCY = 5;
+
+/** Mails one comment's mentioned users a few at a time; one failure never stops the others. */
+export async function deliverUserMentionEmails(
+  knex: Knex,
+  tenantId: string,
+  userIds: readonly string[],
+  input: MentionEmailContext,
+  batch: MentionRecipientBatch,
+  renderedComment: MentionEmailComment,
+): Promise<void> {
+  for (let offset = 0; offset < userIds.length; offset += MENTION_EMAIL_CONCURRENCY) {
+    await Promise.allSettled(userIds.slice(offset, offset + MENTION_EMAIL_CONCURRENCY).map((userId) =>
+      deliverUserMentionEmail(knex, tenantId, userId, input, batch, renderedComment)));
   }
 }
 

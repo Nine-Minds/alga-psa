@@ -313,7 +313,17 @@ describe('mention emails for a new ticket comment', () => {
     }
   });
 
-  it('sends @everyone five at a time with one comment render', async () => {
+  it('mails only the user mentioned by name when the comment also has @everyone', async () => {
+    await handleTicketEvent(commentEvent(['@everyone', BOB]));
+    expect(mentionSends()).toEqual(['bob@example.com']);
+  });
+
+  it('sends no mention email for a comment with only @everyone', async () => {
+    await handleTicketEvent(commentEvent(['@everyone']));
+    expect(state.sends.map((send) => [send.to, send.template])).toEqual([['assignee@example.com', 'ticket-comment-added']]);
+  });
+
+  it('sends eleven mentions five at a time with one comment render', async () => {
     state.users = Array.from({ length: 11 }, (_, index) => user(`user-${index}`, `user-${index}`));
     let active = 0;
     let maximum = 0;
@@ -326,7 +336,7 @@ describe('mention emails for a new ticket comment', () => {
       active -= 1;
     });
 
-    await handleTicketEvent(commentEvent(['@everyone']));
+    await handleTicketEvent(commentEvent(state.users.map((mentioned) => mentioned.user_id)));
 
     expect(mentionSends()).toHaveLength(11);
     expect(maximum).toBe(5);

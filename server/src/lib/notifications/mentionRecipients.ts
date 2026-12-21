@@ -61,13 +61,18 @@ export function extractMentionUserIds(content: unknown): string[] {
   return Array.from(new Set(userIds));
 }
 
+/** The users mentioned by name, without `@everyone`: only they get a mention email. */
+export function individualMentionIds(mentionedUserIds: readonly string[]): string[] {
+  return mentionedUserIds.filter(id => id !== '@everyone');
+}
+
 export async function resolveEveryoneMention(
   db: Knex,
   tenantId: string,
   mentionedUserIds: string[],
 ): Promise<string[]> {
   const hasEveryone = mentionedUserIds.includes('@everyone');
-  const regularIds = mentionedUserIds.filter(id => id !== '@everyone');
+  const regularIds = individualMentionIds(mentionedUserIds);
 
   if (hasEveryone) {
     const internalUsers = await tenantDb(db, tenantId).table('users')

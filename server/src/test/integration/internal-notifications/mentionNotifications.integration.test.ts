@@ -20,10 +20,15 @@ const deliverUserMentionEmailMock = vi.hoisted(() => vi.fn<typeof import(
   '../../../lib/notifications/mentionEmailDelivery'
 )['deliverUserMentionEmail']>().mockResolvedValue('sent'));
 
+const lazyMentionRecipientsMock = vi.hoisted(() => vi.fn(
+  (_db: unknown, _tenantId: string, _userIds: readonly string[], _ticketId?: string) =>
+    async () => ({ subtypeId: 1, forUser: () => null }),
+));
+
 vi.mock('../../../lib/notifications/mentionEmailDelivery', () => ({
   deliverUserMentionEmail: deliverUserMentionEmailMock,
   prefetchMentionRecipients: async () => ({ subtypeId: 1, forUser: () => null }),
-  lazyMentionRecipients: () => async () => ({ subtypeId: 1, forUser: () => null }),
+  lazyMentionRecipients: lazyMentionRecipientsMock,
   renderMentionComment: async () => ({ html: '', text: '', attachments: [] }),
 }));
 
@@ -193,6 +198,7 @@ beforeEach(() => {
   eventBus.__reset();
   createNotificationFromTemplateInternalMock.mockReset().mockResolvedValue({ internal_notification_id: 1 });
   deliverUserMentionEmailMock.mockReset().mockResolvedValue('sent');
+  lazyMentionRecipientsMock.mockClear();
   getConnectionMock.mockReset();
 });
 
@@ -375,6 +381,55 @@ describe('Mention notifications via TICKET_COMMENT_ADDED', () => {
       db, tenantId, newUserId, expect.objectContaining({ boardId }), expect.objectContaining({ forUser: expect.any(Function) }),
     );
   });
+
+  it.each(['new ticket comment', 'edited ticket comment', 'document'] as const)(
+    'notifies everyone in-app for @everyone in a %s and leaves only the named user to email', async (source) => {
+      const { internalNotificationSubscriberTestHarness: harness } = await import('../../../lib/eventBus/subscribers/internalNotificationSubscriber');
+      const [tenantId, entityId, authorId, namedUserId, otherUserId] = Array.from({ length: 5 }, () => uuidv4());
+      const content = JSON.stringify([{
+        type: 'paragraph',
+        content: [namedUserId, '@everyone'].map(userId => ({ type: 'mention', props: { userId } })),
+      }]);
+      const db = createConnectionStub({
+        tickets: [{ ticket_id: entityId, ticket_number: 'T-42', title: 'Printer offline', assigned_to: null }],
+        ticket_resources: [[], []],
+        documents: [{ document_id: entityId, document_name: 'Runbook' }],
+        users: [
+          { user_id: authorId, first_name: 'Alice', last_name: 'Author' },
+          [authorId, namedUserId, otherUserId].map(user_id => ({ user_id })),
+          [namedUserId, otherUserId].map(user_id => ({ user_id, user_type: 'internal' })),
+        ],
+      });
+      getConnectionMock.mockResolvedValue(db);
+      const envelope = { id: uuidv4(), timestamp: new Date().toISOString() };
+      const comment = { id: uuidv4(), content, isInternal: true, author: 'Alice Author' };
+
+      if (source === 'new ticket comment') {
+        await harness.handleTicketCommentAdded({
+          ...envelope, eventType: 'TICKET_COMMENT_ADDED',
+          payload: { tenantId, ticketId: entityId, userId: authorId, comment },
+        }, { db, propagateErrors: true });
+      } else if (source === 'edited ticket comment') {
+        await harness.handleTicketCommentUpdated({
+          ...envelope, eventType: 'TICKET_COMMENT_UPDATED',
+          payload: { tenantId, ticketId: entityId, userId: authorId, oldComment: { ...comment, content: '[]' }, newComment: comment },
+        }, { db, propagateErrors: true });
+      } else {
+        await harness.handleInternalNotificationEvent({
+          ...envelope, eventType: 'USER_MENTIONED_IN_DOCUMENT',
+          payload: { tenantId, documentId: entityId, documentName: 'Runbook', userId: authorId, content },
+        });
+      }
+
+      expect(createNotificationFromTemplateInternalMock.mock.calls.map(([, request]) => request.user_id))
+        .toEqual([namedUserId, otherUserId]);
+      if (source === 'new ticket comment') {
+        expect(lazyMentionRecipientsMock).not.toHaveBeenCalled();
+      } else {
+        expect(lazyMentionRecipientsMock).toHaveBeenCalledOnce();
+        expect(lazyMentionRecipientsMock.mock.calls[0][2]).toEqual([namedUserId]);
+      }
+    });
 
   it('does not notify client portal contact for internal comments', async () => {
     await registerInternalNotificationSubscriber();

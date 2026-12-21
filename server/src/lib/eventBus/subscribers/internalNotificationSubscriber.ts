@@ -21,7 +21,7 @@ import type { Knex } from 'knex';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { resolveNotificationLinks } from '../../utils/notificationLinkResolver';
 import { deliverUserMentionEmail, lazyMentionRecipients } from '../../notifications/mentionEmailDelivery';
-import { extractMentionUserIds, resolveEveryoneMention } from '../../notifications/mentionRecipients';
+import { extractMentionUserIds, individualMentionIds, resolveEveryoneMention } from '../../notifications/mentionRecipients';
 import {
   INBOUND_OUTBOX_EVENT_TYPES,
   reserveInboundOutboxEventForConsumer,
@@ -72,7 +72,8 @@ interface InternalNotificationHandlerOptions {
 
 /**
  * Pairs one in-app mention with its email. The in-app result is the caller's to handle, exactly
- * as without the email; the email is best-effort and its failure is only logged.
+ * as without the email; the email is best-effort and its failure is only logged. A user reached
+ * only through `@everyone` is not in the caller's recipient batch, so their email is skipped.
  */
 async function notifyMention(
   notification: Promise<unknown>,
@@ -2020,7 +2021,7 @@ async function handleTaskCommentUpdated(event: TaskCommentUpdatedEvent): Promise
             taskCommentId
           });
 
-          const mentionRecipients = lazyMentionRecipients(db, tenantId, newlyMentionedUsers.map(user => user.user_id));
+          const mentionRecipients = lazyMentionRecipients(db, tenantId, individualMentionIds(newlyMentionedUserIds));
           await Promise.all(newlyMentionedUsers.map(mentionedUser =>
             notifyMention(createNotificationFromTemplateInternal(db, {
               tenant: tenantId,
@@ -2800,7 +2801,7 @@ async function handleTicketCommentUpdated(event: TicketCommentUpdatedEvent, opts
             commentId: newComment?.id
           });
 
-          const mentionRecipients = lazyMentionRecipients(db, tenantId, newlyMentionedUsers.map(user => user.user_id), ticketId);
+          const mentionRecipients = lazyMentionRecipients(db, tenantId, individualMentionIds(newlyMentionedUserIds), ticketId);
           await Promise.all(newlyMentionedUsers.map(mentionedUser =>
             notifyMention(createNotificationFromTemplateInternal(db, {
               tenant: tenantId,
@@ -2946,7 +2947,7 @@ async function handleUserMentionedInDocument(event: UserMentionedInDocumentEvent
     });
 
     // Create notifications for all mentioned users
-    const mentionRecipients = lazyMentionRecipients(db, tenantId, mentionedUsers.map(user => user.user_id));
+    const mentionRecipients = lazyMentionRecipients(db, tenantId, individualMentionIds(mentionedUserIds));
     const notificationPromises = mentionedUsers.map(mentionedUser =>
       notifyMention(createNotificationFromTemplateInternal(db, {
         tenant: tenantId,

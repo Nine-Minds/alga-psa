@@ -96,8 +96,8 @@ import {
   ticketEmailRecipientVariables,
 } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
 import { optionalEmailData } from '../../notifications/optionalEmailData';
-import { deliverUserMentionEmail, prefetchMentionRecipients, renderMentionComment } from '../../notifications/mentionEmailDelivery';
-import { extractMentionUserIds, resolveEveryoneMention } from '../../notifications/mentionRecipients';
+import { deliverUserMentionEmails, prefetchMentionRecipients, renderMentionComment } from '../../notifications/mentionEmailDelivery';
+import { extractMentionUserIds, individualMentionIds } from '../../notifications/mentionRecipients';
 import { readTicketNotificationActor, resolveTicketNotificationActorName } from '../../notifications/ticketNotificationContext';
 import { resolveNotificationLinks } from '../../utils/notificationLinkResolver';
 import { usableDisplayName } from '@alga-psa/shared/lib/ticketRequesterDisplay';
@@ -4128,12 +4128,10 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
   }
 }
 
-const MENTION_EMAIL_CONCURRENCY = 5;
-
 /**
- * Emails the internal users @-mentioned in a new ticket comment, except those its standard email
- * already reached. Best-effort: a failure is logged and never reaches the event handler, because
- * a rethrow would redeliver the event and repeat the standard comment emails.
+ * Emails the internal users mentioned by name in a new ticket comment (`@everyone` is in-app only),
+ * except those its standard email already reached. Best-effort: a failure is logged and never
+ * reaches the event handler, because a rethrow would redeliver the event and repeat those emails.
  */
 async function sendTicketCommentMentionEmails(
   event: TicketCommentAddedEvent,
@@ -4143,15 +4141,12 @@ async function sendTicketCommentMentionEmails(
   const { tenantId, ticketId, comment } = payload;
   try {
     if (!shouldSendTicketCommentNotification(resolveTicketNotificationSuppression(payload), 'internal')) return;
-    const mentionIds = extractMentionUserIds(comment?.content);
-    if (mentionIds.length === 0) return;
+    const actor = readTicketNotificationActor(payload, tenantId, payload.userId);
+    const userIds = individualMentionIds(extractMentionUserIds(comment?.content)).filter((id) => id !== actor.userId);
+    if (userIds.length === 0) return;
 
     const db = await getConnection(tenantId);
     const scopedDb = tenantDb(db, tenantId);
-    const actor = readTicketNotificationActor(payload, tenantId, payload.userId);
-    const userIds = (await resolveEveryoneMention(db, tenantId, mentionIds)).filter((id) => id !== actor.userId);
-    if (userIds.length === 0) return;
-
     const ticket = await scopedDb.table('tickets')
       .select('ticket_id', 'ticket_number', 'title', 'board_id')
       .where({ ticket_id: ticketId })
@@ -4184,20 +4179,17 @@ async function sendTicketCommentMentionEmails(
     const audience = lazyAudience(() => readTicketCommentAudience(db, tenantId, comment?.id));
     const renderedComment = await renderMentionComment(db, tenantId, comment?.content, ticketId);
 
-    for (let offset = 0; offset < recipients.length; offset += MENTION_EMAIL_CONCURRENCY) {
-      await Promise.allSettled(recipients.slice(offset, offset + MENTION_EMAIL_CONCURRENCY).map((userId) =>
-        deliverUserMentionEmail(db, tenantId, userId, {
-          authorName,
-          entityType: 'ticket',
-          entityName: `#${ticket.ticket_number || 'New Ticket'}`,
-          contextName: ticket.title,
-          url: internalUrl,
-          mailClass: 'ticket',
-          entityId: ticket.ticket_id,
-          boardId: ticket.board_id,
-          ticketAudience: { ticketId, audience },
-        }, batch, renderedComment)));
-    }
+    await deliverUserMentionEmails(db, tenantId, recipients, {
+      authorName,
+      entityType: 'ticket',
+      entityName: `#${ticket.ticket_number || 'New Ticket'}`,
+      contextName: ticket.title,
+      url: internalUrl,
+      mailClass: 'ticket',
+      entityId: ticket.ticket_id,
+      boardId: ticket.board_id,
+      ticketAudience: { ticketId, audience },
+    }, batch, renderedComment);
   } catch (error) {
     logger.error('[TicketEmailSubscriber] Mention emails failed', { eventId: event.id, tenantId, ticketId, error });
   }
