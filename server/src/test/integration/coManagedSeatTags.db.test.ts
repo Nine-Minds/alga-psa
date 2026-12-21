@@ -371,7 +371,7 @@ describeDb('co-managed seat tags on real Postgres', { shuffle: false }, () => {
     for (const closed of ['project:update', 'project:create', 'contact:create', 'contact:update', 'tag:delete']) {
       expect(grants.has(closed), closed).toBe(false);
     }
-    // ticketImportActions needs only ticket:create, which a seat holds: it reaches the guarded createTagsForEntityWithTransaction.
+    // The tickets import needs only ticket:create, which a seat holds: its rows reach the guarded writeTagCell.
     expect(grants.has('ticket:create')).toBe(true);
     // The REST TagService is reached by an API key, and a seat technician may not hold one (the key gate refuses it).
     expect(await mayHoldApiCredentials(db, { tenant, userId: tech.user_id })).toBe(false);

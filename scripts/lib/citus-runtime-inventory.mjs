@@ -24,6 +24,7 @@ export const citusRuntimeFiles = Object.freeze([
   'server/src/test/integration/recordsImport/recordsImportActions.integration.test.ts',
   'server/src/test/integration/recordsImport/recordsImportEngine.integration.test.ts',
   'server/src/test/integration/recordsImport/recordsImportRecovery.integration.test.ts',
+  'server/src/test/integration/recordsImport/ticketsRecordsImport.integration.test.ts',
   'server/src/test/integration/authorization/recordsImportScope.integration.test.ts',
   'server/migrations/__tests__/citusShape.integration.test.ts',
   'server/migrations/__tests__/recordsImportMigration.integration.test.ts',

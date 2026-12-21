@@ -932,13 +932,16 @@ describe('ITIL categories belong to a board (integration)', () => {
     it('T098: an unknown category on an ITIL board is reported and no category is created', async () => {
       const fixture = await createFixture([{ name: 'ITIL One', categoryType: 'itil', priorityType: 'itil' }]);
       await seedItilCategories(fixture, fixture.boards['ITIL One']);
-      await insertClient(fixture);
+      const clientId = await insertClient(fixture);
+      await insertStatus(fixture, fixture.boards['ITIL One']);
+      await insertItilPriority(fixture, 3);
       const before = Number(
         (await tt(fixture.tenantId, 'categories').count('* as n').first() as any).n
       );
 
-      const { getTicketImportReferenceData, importTickets } = await import('../../../../packages/tickets/src/actions/ticketImportActions');
-      const { validateTicketImportData, processTicketRows } = await import('../../../../packages/tickets/src/lib/ticketImportUtils');
+      const { getTicketImportReferenceData } = await import('../../../../packages/tickets/src/actions/ticketImportActions');
+      const { validateTicketImportData } = await import('../../../../packages/tickets/src/lib/ticketImportUtils');
+      const { createTicketRowImporter } = await import('../../../../packages/tickets/src/lib/recordsImport/ticketRowImporter');
       const referenceData = (await getTicketImportReferenceData()) as any;
       const rows = [
         { title: 'One', client: 'Fixture client', board: 'ITIL One', category: 'Nowhere near standard' },
@@ -947,20 +950,16 @@ describe('ITIL categories belong to a board (integration)', () => {
       const validation = validateTicketImportData(rows, referenceData, fixture.boards['ITIL One']);
       expect(validation.unmatchedCategories).toEqual(['Nowhere near standard']);
 
-      const processed = processTicketRows(
-        rows, referenceData, fixture.boards['ITIL One'],
-        [], [], [], [], [], [], [], [], false
-      );
-      const result = (await importTickets(
-        processed.tickets,
-        [],
-        [],
-        [],
-        [],
-        [{ originalCategoryName: 'Nowhere near standard', boardId: fixture.boards['ITIL One'], action: 'create' } as any],
-        fixture.boards['ITIL One']
-      )) as any;
-      expect(result.actionError ?? result.message ?? '').toContain('standard ITIL categories');
+      // The dialog offers no "Create new" here; a file that asks for it anyway has its row refused.
+      const importer = createTicketRowImporter({
+        boardId: fixture.boards['ITIL One'],
+        create: { statuses: [], priorities: [], categories: ['Nowhere near standard'] },
+      });
+      const refusal = await db.transaction((trx) => importer.importRow(
+        { trx, tenant: fixture.tenantId, user: userRef.user, existing: 'skip' },
+        { title: 'One', client_id: clientId, new_category: 'Nowhere near standard' },
+      )).then(() => null, (error) => importer.describeError(error));
+      expect(refusal?.key).toBe('features/tickets:errors.import.categoryOnItilBoard');
 
       expect(
         Number((await tt(fixture.tenantId, 'categories').count('* as n').first() as any).n)
