@@ -494,15 +494,18 @@ export class AutopayService {
     if (ownership.reason === 'credit-held' || ownership.reason === 'provider-error'
         || (ownership.initialCreditResolved && !ownerPermitsDirectAutopay(ownership.owner))) return;
     if (attemptId) {
-      const attempt = this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, invoice_id: invoiceId });
-      const processing = await attempt.clone().where({ status: 'processing' }).first();
-      if (processing && (ownership.initialCreditResolved || processing.submission_pending != null)) return;
-      await attempt.where((query) => {
-        query.where({ status: 'scheduled' });
-        if (!ownership.initialCreditResolved) {
-          query.orWhere({ status: 'processing', submission_pending: null });
-        }
-      }).update({ status: 'cancelled', processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
+      const attempt = () => this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, invoice_id: invoiceId });
+      const current = await attempt().first();
+      const processing = current?.status === 'processing';
+      if (processing && (ownership.initialCreditResolved || current.submission_pending != null)) return;
+      if (current?.status === 'scheduled' || processing) {
+        const cancellable = attempt().where({ status: current.status });
+        if (processing) cancellable.where({ submission_pending: null });
+        const cancelled = await cancellable.update({
+          status: 'cancelled', processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now(),
+        });
+        if (cancelled !== 1) return;
+      }
     }
     if (ownership.initialCreditResolved
         && await listUnresolvedStripeCheckoutLinks(this.knex, this.tenantId, invoiceId).first('link.link_id')) return;

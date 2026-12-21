@@ -179,7 +179,7 @@ export class PaymentService {
     }
 
     const ownership = await this.readCollectionOwner(invoiceId);
-    if (ownership.reason === 'credit-held' || (ownership.initialCreditResolved && ownership.owner !== 'direct')) return null;
+    if (ownership.owner !== 'direct') return null;
     if (ownership.initialCreditResolved) {
       const link = await this.getRecoveredCheckout(invoiceId, true);
       return link ? this.toPaymentLinkResult(link) : null;
@@ -1592,7 +1592,7 @@ export class PaymentService {
    */
   async getActivePaymentLink(invoiceId: string): Promise<IInvoicePaymentLink | null> {
     const ownership = await this.readCollectionOwner(invoiceId);
-    if (ownership.reason === 'credit-held' || (ownership.initialCreditResolved && ownership.owner !== 'direct')) return null;
+    if (ownership.owner !== 'direct') return null;
     if (ownership.initialCreditResolved) return this.getRecoveredCheckout(invoiceId, false);
     const result = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
       .where({
