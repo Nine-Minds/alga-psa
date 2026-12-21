@@ -15,7 +15,7 @@ decisions behind each control are in the [leverage ledger](./leverage-ledger.md)
 |---|---|---|
 | 1 | Lint rules, label check, baselines, guidelines, ledger | Merged (#4908) |
 | 2 | Revise `BackNav`: it owns the arrow, takes `href` or `onBack` plus a `backTo` key, and drops `variant` and `size`. Migrate back navigation package by package, billing first. | In review |
-| 3 | `PageHeader` with back slot, title, subtitle and actions; `ListPageHeading` becomes a caller. Migrate list pages, then detail pages. | Not started |
+| 3 | `PageHeader` with back slot, title, subtitle and actions; `ListPageHeading` becomes a caller. Migrate list pages, then detail pages. | In review |
 | 4 | `FormActions`, where `mode="create" \| "edit"` picks the label. Consolidate labels across the 10 locales. | Not started |
 | 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | Not started |
 
@@ -73,7 +73,40 @@ strings of the controls below, and nine keys that no code read before card 2.
 | `InputMappingEditor` | 1 | Not a back control: "←" is part of a tooltip on the auto-map button. |
 | `Sidebar` "Back to Main" | 2 | The settings menu, which is navigation rather than page chrome. |
 | `server/src/context/DrawerContext.tsx` | 1 | The icon in the drawer frame. |
-| `FormBuilder` | 1 | The title bar of a full-screen editor; it shows the name of the parent record. Card 3. |
-| `PaymentSuccessContent`, `PaymentUnavailable` | 2 | The main action at the end of a flow, outside the normal page frame. Card 3 decides. |
+| `FormBuilder` | 1 | The title bar of a full-screen editor; it shows the name of the parent record. |
+| `PaymentSuccessContent`, `PaymentUnavailable` | 2 | The main action at the end of a flow, outside the normal page frame. |
 | Both forgot-password pages | 2 | Same. |
 | `master_terms`, `privacy_policy` | 2 | Same. They are the last callers of `server/src/components/common/BackButton.tsx`. |
+
+## After card 3
+
+| Measure | Start | After card 3 |
+|---|---|---|
+| `ui-page-heading` | 182 in 172 files | 77 in 67 files |
+
+The lint baseline lists 361 files. The other rules and label classes did not change.
+
+`PageHeader` has one title size and no icon slot. Besides back, title, subtitle and
+actions it takes `badges`, for the status badge that detail screens show beside the
+title.
+
+### Page titles left, and why
+
+| Titles | Count | Why they stay |
+|---|---|---|
+| Teams tab cards | 10 | Shown inside Microsoft Teams, outside the normal page frame. |
+| Sign-in, session hand-off, email verification | 6 | No back control or actions; a different frame. |
+| Public acceptance, quote, payment, card setup and survey pages; quick-call pop-ups | 9 | Same. |
+| Error pages, not-found page, redirect notice | 4 | Same. |
+| Print headers of reports | 5 | Styled by `print.css`, shown only on paper. |
+| Client portal page titles and the portal top bar | 15 | The top bar already shows the page title, so these screens show two. The fix is to remove one, which changes the portal frame. |
+| Record summary cards: `TicketDetails`, `TicketInfo`, `ProjectInfo`, `ContractHeader`, `ContactBentoLayout`, `AssetBentoLayout`, `AssetDetailDrawerClient`, `OpportunityDetailView`, `CredentialAuditScreen`, `PlatformUpdateDetail` | 10 | The title is tied to inline editing, tags or status chips and needs its own design. |
+| Chat greeting, flow designer banner, onboarding wizard, licence purchase result and notice cards | 7 | Text inside a card or a wizard step rather than a page header. |
+| Developer and example pages: `msp/test/*`, extension debug console, workflow form examples, `TaskInbox` | 9 | Not customer screens. |
+| `master_terms`, `privacy_policy` | 2 | Legal documents. |
+
+### Open for the burn-down card
+
+About 50 MSP screens write their page title as an `<h2>`, which `ui-page-heading`
+does not count. Card 3 moved one of them, the knowledge base article editor. The
+burn-down card migrates the rest and widens the rule.
