@@ -592,7 +592,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       <Card id="marketplace-actionable-issues-section">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+            <AlertTriangle className="h-4 w-4 text-warning" />
             {t('marketplaceIssues.sections.actionable', {
               defaultValue: 'Actionable Billing Exceptions',
             })}
@@ -710,7 +710,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
                   {/* Acknowledgement / Resolution banner */}
                   {issue.status === 'acknowledged' && issue.acknowledgedReason && (
-                    <div className="rounded-md border border-amber-300 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                    <div className="rounded-md border border-warning bg-alert-warning-bg px-3 py-2 text-xs text-[rgb(var(--color-text-800))]">
                       <strong>Acknowledged</strong> by {issue.acknowledgedBy || 'operator'} on{' '}
                       {formatDateTime(issue.acknowledgedAt)}: &ldquo;{issue.acknowledgedReason}&rdquo;
                       {issue.blocksBilling
@@ -720,7 +720,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   )}
 
                   {issue.status === 'resolved' && issue.resolutionReason && (
-                    <div className="rounded-md border border-emerald-300 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200">
+                    <div className="rounded-md border border-success bg-alert-success-bg px-3 py-2 text-xs text-[rgb(var(--color-text-800))]">
                       <strong>Resolved</strong> ({issue.resolutionKind || 'resolved'}) by{' '}
                       {issue.resolvedBy || 'system'} on {formatDateTime(issue.resolvedAt)}: &ldquo;
                       {issue.resolutionReason}&rdquo;
@@ -977,7 +977,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       <Card id="marketplace-expected-variances-section">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <Info className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+            <Info className="h-4 w-4 text-primary-500" />
             {t('marketplaceIssues.sections.expectedVariances', {
               defaultValue: 'Expected Variances & Normal Unused Pool Capacity',
             })}
