@@ -1,10 +1,11 @@
 'use client';
 
-import { documentTypeLabel } from './documentTypeLabel';
+import { documentLayoutsBackTo, documentTypeLabel } from './documentTypeLabel';
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Editor } from '@monaco-editor/react';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -480,12 +481,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
     >
       <CardHeader className="pb-3 shrink-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button id="document-template-editor-back" variant="soft" onClick={onCancel}>
-            {t('documentTemplates.editor.actions.back', {
-              defaultValue: 'Back to {{type}} Layouts',
-              type: typeLabel,
-            })}
-          </Button>
+          <BackNav id="document-template-editor-back" onBack={onCancel} backTo={documentLayoutsBackTo(documentType)} />
           <h2 className="min-w-0 max-w-[20rem] truncate text-lg font-semibold">
             {isNewTemplate
               ? t('documentTemplates.editor.titles.create', { defaultValue: 'New {{type}} Layout', type: typeLabel })

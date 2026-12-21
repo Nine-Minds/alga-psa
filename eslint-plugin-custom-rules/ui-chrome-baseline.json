@@ -355,9 +355,6 @@
   "packages/billing/src/components/accounting/QboCustomerMappingPanel.tsx": {
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/accounting/QboOnboardingWizard.tsx": {
-    "ui-back-nav": 1
-  },
   "packages/billing/src/components/accounting/QboSyncHealthPanel.tsx": {
     "ui-raw-button": 1
   },
@@ -379,9 +376,6 @@
   "packages/billing/src/components/billing-dashboard/RecurringServicePeriodsTab.tsx": {
     "ui-raw-button": 3
   },
-  "packages/billing/src/components/billing-dashboard/TaxRateDetailPanel.tsx": {
-    "ui-back-nav": 1
-  },
   "packages/billing/src/components/billing-dashboard/contracts/BillingTermsSection.tsx": {
     "ui-raw-button": 1
   },
@@ -392,7 +386,6 @@
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractDetail.tsx": {
-    "ui-back-nav": 2,
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractHeader.tsx": {
@@ -403,9 +396,6 @@
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractOverview.tsx": {
     "ui-raw-button": 7
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractTemplateDetail.tsx": {
-    "ui-back-nav": 2
   },
   "packages/billing/src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx": {
     "ui-raw-button": 1
@@ -428,11 +418,7 @@
   "packages/billing/src/components/billing-dashboard/quotes/QuoteApprovalDashboard.tsx": {
     "ui-page-heading": 1
   },
-  "packages/billing/src/components/billing-dashboard/quotes/QuoteDetail.tsx": {
-    "ui-back-nav": 2
-  },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteForm.tsx": {
-    "ui-back-nav": 1,
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteLineItemsEditor.tsx": {

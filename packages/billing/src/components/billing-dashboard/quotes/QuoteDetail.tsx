@@ -6,6 +6,7 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -31,13 +32,14 @@ import QuoteMarkAcceptedDialog from './QuoteMarkAcceptedDialog';
 import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
 import { QuoteTermsContent } from '@alga-psa/ui/editor';
-import { ArrowLeft } from 'lucide-react';
 import { QuoteSendDialog, type QuoteSendDialogPayload } from './QuoteSendDialog';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
 
 interface QuoteDetailProps {
   quoteId: string;
   onBack: () => void;
+  /** Where onBack leads; the quote list unless the caller says otherwise. */
+  backTo?: BackToKey;
   onEdit?: () => void;
   onSelectVersion?: (quoteId: string) => void;
 }
@@ -164,7 +166,7 @@ function viewedViaEmailLinkRecipient(metadata: unknown): string | null {
   return typeof email === 'string' && email.trim() ? email.trim() : null;
 }
 
-const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSelectVersion }) => {
+const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'quotes', onEdit, onSelectVersion }) => {
   const { t } = useTranslation('msp/quotes');
   const { formatCurrency, formatDate, formatCalendarDate } = useFormatters();
   const router = useRouter();
@@ -1005,10 +1007,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
     return (
       <Card>
         <div className="p-4 space-y-4">
-          <Button id="quote-detail-back-error" variant="soft" size="sm" onClick={onBack} className="gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            {t('quoteDetail.actions.back', { defaultValue: 'Back' })}
-          </Button>
+          <BackNav id="quote-detail-back-error" onBack={onBack} backTo={backTo} />
           <Alert variant="destructive">
             <AlertTitle>{t('quoteDetail.title', { defaultValue: 'Quote Detail' })}</AlertTitle>
             <AlertDescription>{error || t('quoteDetail.errors.notFound', { defaultValue: 'Quote not found' })}</AlertDescription>
@@ -1026,10 +1025,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
   return (
     <Card>
       <div className="p-4 space-y-6">
-        <Button id="quote-detail-back" variant="soft" size="sm" onClick={onBack} className="gap-2">
-          <ArrowLeft className="h-4 w-4" />
-          {t('quoteDetail.actions.back', { defaultValue: 'Back' })}
-        </Button>
+        <BackNav id="quote-detail-back" onBack={onBack} backTo={backTo} />
 
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
