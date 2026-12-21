@@ -21,10 +21,13 @@ export interface PageHeaderProps {
  * the left and the actions on the right. The actions drop under the title when
  * the row is too narrow for both. It owns no strings and uses no hooks, so
  * server components can render it.
+ *
+ * A `<div>`, not a `<header>`: globals.css paints every dark-theme `<header>` as
+ * the app's top bar.
  */
 export function PageHeader({ back, title, badges, subtitle, actions, id, titleId, className }: PageHeaderProps) {
   return (
-    <header id={id} className={cn(className)} data-page-header>
+    <div id={id} className={cn(className)} data-page-header>
       {back ? <div className="mb-2">{back}</div> : null}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         {/* The basis keeps a long title or subtitle from pushing the actions to the next line. */}
@@ -39,7 +42,7 @@ export function PageHeader({ back, title, badges, subtitle, actions, id, titleId
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
       </div>
-    </header>
+    </div>
   );
 }
 

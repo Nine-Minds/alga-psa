@@ -51,8 +51,22 @@ describe('PageHeader', () => {
 
   it('passes ids and spacing through', () => {
     const { container } = render(<PageHeader title="Tickets" id="page" titleId="page-title" className="mb-6" />);
-    expect(container.querySelector('header#page')).toHaveClass('mb-6');
+    expect(container.querySelector('#page')).toHaveClass('mb-6');
     expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('id', 'page-title');
+  });
+
+  it('is not painted as the app top bar in dark theme', () => {
+    const { container } = render(
+      <div className="dark">
+        {/* The element rule of server/src/app/globals.css, with a literal colour. */}
+        <style>{'.dark header { background-color: rgb(8, 47, 73) !important; }'}</style>
+        <PageHeader title="Tickets" back={<button>Back</button>} subtitle="All open" actions={<button>Add</button>} />
+      </div>,
+    );
+    const root = container.querySelector('[data-page-header]')!;
+    [root, ...root.querySelectorAll('div, p, h1')].forEach((element) => {
+      expect(getComputedStyle(element).backgroundColor).not.toBe('rgb(8, 47, 73)');
+    });
   });
 
   it('uses theme tokens rather than palette classes', () => {
