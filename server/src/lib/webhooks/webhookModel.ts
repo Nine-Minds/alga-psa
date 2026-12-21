@@ -1,18 +1,21 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+import type { Knex } from 'knex';
+
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
 
 import { getConnection } from '@/lib/db/db';
 
-import { assertWebhookOperationAllowed, type WebhookOwnerKind } from './ownerGuard';
+import { assertWebhookOperationAllowed, isTenantOwnedWebhook, type WebhookOwnerKind } from './ownerGuard';
 
 const WEBHOOKS_TABLE = 'webhooks';
 const WEBHOOK_DELIVERIES_TABLE = 'webhook_deliveries';
 const WEBHOOK_SIGNING_SECRET_PREFIX = 'webhook_signing_secret_';
 const PREVIOUS_SIGNING_SECRET_SUFFIX = '_previous';
+const SECRET_ROTATION_GRACE_MS = 5 * 60_000;
 
 export type WebhookDeliveryProfileName = 'alga' | 'mcp_events';
 export type WebhookPayloadMode = 'full' | 'ids_only';
@@ -104,6 +107,14 @@ export interface InsertWebhookInput {
   payloadMode?: WebhookPayloadMode;
   subscriptionKey?: string | null;
   subscriptionMeta?: WebhookSubscriptionMeta | null;
+}
+
+export interface RenewMcpSubscriptionInput {
+  tenant: string;
+  webhookId: string;
+  expiresAt: Date;
+  signingSecret: string;
+  meta: Pick<WebhookSubscriptionMeta, 'event_name' | 'arguments' | 'dialect' | 'verified_at'>;
 }
 
 export interface UpdateWebhookInput {
@@ -354,8 +365,9 @@ export function getPreviousSigningSecretName(vaultPath: string): string {
 async function getStoredWebhook(
   webhookId: string,
   tenant: string,
+  trx?: Knex.Transaction,
 ): Promise<StoredWebhookRow | null> {
-  const knex = await getConnection(tenant);
+  const knex = trx ?? await getConnection(tenant);
   const row = await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
     .where({
       webhook_id: webhookId,
@@ -484,7 +496,8 @@ async function listPage(
   };
 }
 
-async function insert(input: InsertWebhookInput): Promise<WebhookRecord> {
+/** With `trx` the row joins the caller's transaction. */
+async function insert(input: InsertWebhookInput, trx?: Knex.Transaction): Promise<WebhookRecord> {
   if (input.ownerKind && input.ownerKind !== 'tenant' && !input.ownerUserId) {
     throw new Error('An MCP-owned webhook requires ownerUserId');
   }
@@ -502,7 +515,7 @@ async function insert(input: InsertWebhookInput): Promise<WebhookRecord> {
 
   await setSigningSecret(input.tenant, signingSecretVaultPath, input.signingSecret);
 
-  const knex = await getConnection(input.tenant);
+  const knex = trx ?? await getConnection(input.tenant);
 
   try {
     const [row] = await tenantDb(knex, input.tenant).table(WEBHOOKS_TABLE)
@@ -581,6 +594,10 @@ async function update(
   if (input.signingSecretVaultPath !== undefined) {
     updatePayload.signing_secret_vault_path = input.signingSecretVaultPath;
   }
+  // A person's pause or resume ends the automatic one, so a later renewal cannot lift a manual pause.
+  if (input.isActive !== undefined && !isTenantOwnedWebhook(existing)) {
+    updatePayload.auto_disabled_at = null;
+  }
   updatePayload.updated_at = new Date();
 
   const knex = await getConnection(tenant);
@@ -623,16 +640,76 @@ async function update(
   }
 }
 
+/**
+ * The owner's renewal of an MCP subscription: expiry, secret and subscription details only. `update`
+ * refuses all of these on an MCP-owned row. Lifts the automatic pause after failed deliveries, never
+ * another one. A replaced secret keeps signing next to the new one for a short grace window.
+ */
+async function renewMcpSubscription(
+  input: RenewMcpSubscriptionInput,
+  trx?: Knex.Transaction,
+): Promise<WebhookRecord | null> {
+  const { tenant, webhookId } = input;
+  const existing = await getStoredWebhook(webhookId, tenant, trx);
+  if (!existing) {
+    return null;
+  }
+  if (isTenantOwnedWebhook(existing)) {
+    throw new Error('Only an MCP-owned webhook can be renewed');
+  }
+
+  const now = new Date();
+  const secretProvider = await getSecretProviderInstance();
+  const currentSecret = await secretProvider.getTenantSecret(
+    tenant,
+    getSigningSecretNameFromVaultPath(existing.signingSecretVaultPath),
+  );
+  const rotates = Boolean(currentSecret) && currentSecret !== input.signingSecret;
+
+  let secretRotation = existing.subscriptionMeta?.secret_rotation ?? null;
+  if (rotates) {
+    await secretProvider.setTenantSecret(
+      tenant,
+      getPreviousSigningSecretName(existing.signingSecretVaultPath),
+      currentSecret!,
+    );
+    secretRotation = { previous_expires_at: new Date(now.getTime() + SECRET_ROTATION_GRACE_MS).toISOString() };
+  } else if (secretRotation && !(new Date(secretRotation.previous_expires_at) > now)) {
+    secretRotation = null;
+  }
+
+  const knex = trx ?? await getConnection(tenant);
+  const [row] = await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
+    .where({ webhook_id: webhookId })
+    .update({
+      expires_at: input.expiresAt,
+      // Merged in SQL: a delivery may be writing its own key at the same time.
+      subscription_meta: knex.raw(`COALESCE(subscription_meta, '{}'::jsonb) || ?::jsonb`, [
+        JSON.stringify({ ...input.meta, secret_rotation: secretRotation }),
+      ]),
+      is_active: knex.raw('is_active OR auto_disabled_at IS NOT NULL'),
+      auto_disabled_at: null,
+      updated_at: now,
+    })
+    .returning('*');
+
+  if (row && currentSecret !== input.signingSecret) {
+    await setSigningSecret(tenant, existing.signingSecretVaultPath, input.signingSecret);
+  }
+  return row ? mapWebhookRow(row) : null;
+}
+
 async function deleteWebhook(
   webhookId: string,
   tenant: string,
+  trx?: Knex.Transaction,
 ): Promise<WebhookRecord | null> {
-  const existing = await getStoredWebhook(webhookId, tenant);
+  const existing = await getStoredWebhook(webhookId, tenant, trx);
   if (!existing) {
     return null;
   }
 
-  const knex = await getConnection(tenant);
+  const knex = trx ?? await getConnection(tenant);
   await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
     .where({
       webhook_id: webhookId,
@@ -914,6 +991,7 @@ export const webhookModel = {
   listPage,
   insert,
   update,
+  renewMcpSubscription,
   delete: deleteWebhook,
   recordDelivery,
   getDeliveryById,
