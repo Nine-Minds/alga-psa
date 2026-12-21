@@ -3,8 +3,8 @@
  *
  * Shared and CE-safe. NOT a 'use server' module (every export of one would be a
  * public server action) and it never imports EE code: the direct provider is
- * probed through ./enterprisePaymentsBridge. It never throws; every lookup that
- * fails degrades to "no delegation / no provider".
+ * probed through ./enterprisePaymentsBridge. Strict callers refuse checkout on
+ * failed ownership reads or conflicting collection state.
  *
  * PRECEDENCE (first match wins)
  *  1. Ineligible invoice (draft, paid, cancelled, credit note, nothing due,
@@ -33,6 +33,7 @@ import logger from '@alga-psa/core/logger';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { getConnection, tenantDb, algapayTables } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
+import { hasAlgaPayDirectCheckoutConflict } from './algapay/hostedLinkResolver';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
 
@@ -51,6 +52,7 @@ export interface InvoiceCollectionOwnerResolution {
   reason:
     | 'not-eligible'
     | 'pinned-direct'
+    | 'algapay-collection-conflict'
     | 'delegated'
     | 'offline-method'
     | 'direct-provider'
@@ -96,10 +98,10 @@ export interface ResolveInvoiceCollectionOwnerInput {
   /** Optional connection (e.g. the finalize knex). Falls back to the shared connection. */
   knex?: unknown;
   /**
-   * When true (used by S10 automatic debit confirmation gating), any unexpected DB error
-   * during direct-mandate or outstanding-direct lookups fails closed (`owner: 'none'`)
-   * rather than degrading to `'algapay'`. Missing EE tables on CE still resolve cleanly
-   * to "no direct mandate / no outstanding direct" without aborting an active transaction.
+   * Fail closed on ownership read errors. For checkout, also verify that a
+   * delegated invoice pinned to direct collection has no conflicting AlgaPay
+   * reservation, pending payment, or reconciliation hold. Missing EE tables
+   * on CE still resolve cleanly to "no direct mandate / no outstanding direct".
    */
   failClosedOnDirectLookupError?: boolean;
   deps?: Partial<CollectionOwnerDeps>;
@@ -297,6 +299,12 @@ export async function resolveInvoiceCollectionOwner(
         }
       }
       if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
+      if (
+        !autopay && failClosed &&
+        await hasAlgaPayDirectCheckoutConflict(await connectionFor(knex), tenantId, invoiceId)
+      ) {
+        return { owner: 'none', reason: 'algapay-collection-conflict' };
+      }
       // Pinned to direct: callers that build links need the provider service,
       // so probe it exactly as an undelegated direct invoice would be.
       if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct' };

@@ -165,6 +165,36 @@ type CollectionDelegation = Pick<
   'effective_amount_minor' | 'pending_amount_minor' | 'coordination_state'
 >;
 
+function requiresAlgaPayReconciliation(coord: AlgapayDelegationCoordinationStateJson | null | undefined): boolean {
+  return Boolean(
+    coord?.reconciliation_required ||
+    coord?.pending_action === 'reconciliation_required' ||
+    coord?.outside_settlement_mismatches?.some((entry) => !entry.reconciled_at)
+  );
+}
+
+/** Verify a direct checkout pin against the delegation that still exists for the invoice. */
+export async function hasAlgaPayDirectCheckoutConflict(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+): Promise<boolean> {
+  const read = async (trx: Knex.Transaction) => {
+    // Confirmation and mutation writers lock this delegation before updating
+    // its collection state or reservations. Release the lock before checkout.
+    const delegation = await algapayTables(trx, tenant).invoiceDelegations()
+      .where({ invoice_id: invoiceId })
+      .forUpdate()
+      .first('connection_id', 'delegation_id', 'state', 'coordination_state');
+    if (!delegation) throw new Error('Delegation changed while verifying direct checkout.');
+
+    return isAlgaPayPaymentPending(delegation) ||
+      requiresAlgaPayReconciliation(delegation.coordination_state) ||
+      await hasLiveAlgaPayReservation(trx, tenant, delegation);
+  };
+  return conn.isTransaction ? read(conn as Knex.Transaction) : conn.transaction(read);
+}
+
 export function getAlgaPayCollectionBlock(
   row: CollectionDelegation,
   balanceDue: number,
@@ -173,13 +203,7 @@ export function getAlgaPayCollectionBlock(
   if (balanceDue <= 0) return 'nothing_due';
   if (isAlgaPayPaymentPending(row)) return 'payment_pending';
   const coord = row.coordination_state;
-  if (
-    coord?.reconciliation_required ||
-    coord?.pending_action === 'reconciliation_required' ||
-    coord?.outside_settlement_mismatches?.some((entry) => !entry.reconciled_at)
-  ) {
-    return 'reconciliation_required';
-  }
+  if (requiresAlgaPayReconciliation(coord)) return 'reconciliation_required';
   if (coord?.pending_action === 'withdraw_pending') return 'withdraw_pending';
   const expiry = row.authority_expires_at ? new Date(row.authority_expires_at).getTime() : NaN;
   if (row.state === 'expired' || !Number.isFinite(expiry) || expiry <= now.getTime()) {

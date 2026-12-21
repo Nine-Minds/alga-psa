@@ -127,7 +127,9 @@ export async function resolvePayLink(
       tenantId, invoiceId, invoice, skipProviderProbe: true,
       failClosedOnDirectLookupError: algaPayEnabled,
     });
-    if (algaPayEnabled && reason === 'provider-error') return fallback('unavailable');
+    if (algaPayEnabled && (reason === 'provider-error' || reason === 'algapay-collection-conflict')) {
+      return fallback('unavailable');
+    }
     if (owner === 'algapay') {
       if (!algaPayEnabled) {
         return fallback('not_payable');

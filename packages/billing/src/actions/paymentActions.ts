@@ -292,7 +292,7 @@ async function resolveAlgaPayPaymentLink(
     skipProviderProbe: true,
     failClosedOnDirectLookupError: algaPayEnabled,
   });
-  if (algaPayEnabled && reason === 'provider-error') {
+  if (algaPayEnabled && (reason === 'provider-error' || reason === 'algapay-collection-conflict')) {
     if (options.throwOnPending) {
       throw new PaymentLinkError(
         'payment_link_creation_failed',

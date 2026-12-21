@@ -1043,6 +1043,86 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(testRuntime.directCheckout).toHaveBeenCalledTimes(2);
   });
 
+  it('T023 blocks signed checkout and copied links for a direct pin until AlgaPay releases the reservation', async () => {
+    // These tables are EE-only. Supply the checkout columns on the CE test schema.
+    const createdLinks = !(await db.schema.hasTable('invoice_payment_links'));
+    const createdMandates = !(await db.schema.hasTable('billing_profile_autopay'));
+    if (createdLinks) {
+      await db.schema.createTable('invoice_payment_links', (table) => {
+        for (const column of ['tenant', 'invoice_id', 'link_id']) table.uuid(column);
+        for (const column of ['status', 'provider_type', 'external_link_id', 'url']) table.text(column);
+        table.integer('amount');
+      });
+    }
+    if (createdMandates) {
+      await db.schema.createTable('billing_profile_autopay', (table) => {
+        for (const column of ['tenant', 'client_id', 'billing_profile_id']) table.uuid(column);
+        table.boolean('is_enabled');
+      });
+    }
+
+    try {
+      const tenant = await createTenant(db, 'S12 competing checkout');
+      testRuntime.tenant = tenant;
+      testRuntime.userId = await seedTenantUser(tenant);
+      testRuntime.directProviderConfigured = true;
+      const { connectionId } = await connectTenant(tenant);
+
+      for (const pin of ['active link', 'enabled mandate']) {
+        const invoice = await seedDraftInvoice(tenant, { totalAmount: 15_000, billingEmail: 'pinned@example.test' });
+        const profileId = pin === 'enabled mandate' ? randomUUID() : null;
+        if (profileId) {
+          await db('client_billing_profiles').insert({
+            tenant, client_id: invoice.clientId, billing_profile_id: profileId, name: 'Checkout profile', is_default: true,
+          });
+          await db('invoices').where({ tenant, invoice_id: invoice.invoiceId }).update({ billing_profile_id: profileId });
+        }
+        const request = await finalizeAndPublish(tenant, connectionId, invoice.invoiceId);
+        if (profileId) {
+          await db('billing_profile_autopay').insert({
+            tenant, client_id: invoice.clientId, billing_profile_id: profileId, is_enabled: true,
+          });
+        } else {
+          await db('invoice_payment_links').insert({
+            tenant, invoice_id: invoice.invoiceId, link_id: randomUUID(), status: 'active',
+            provider_type: 'stripe', external_link_id: randomUUID(),
+            url: 'https://checkout.example.test/session', amount: 15_000,
+          });
+        }
+        const token = issuePaymentLinkToken({ tenantId: tenant, invoiceId: invoice.invoiceId, lifetimeHours: 1 }, new Date()).token;
+        const copyLink = () => runWithTenant(tenant, () => getInvoicePaymentLinkAction(invoice.invoiceId));
+        const reservationId = randomUUID();
+        const reservation = db('algapay_attempt_reservations').where({ tenant, reservation_id: reservationId });
+        await db('algapay_attempt_reservations').insert({
+          tenant, reservation_id: reservationId, connection_id: connectionId,
+          delegation_id: request.delegation_id, attempt_ref: reservationId,
+          revision: request.revision, amount_minor: 15_000, currency_code: 'USD',
+          status: 'reserved', expires_at: new Date(Date.now() + 60_000),
+        });
+
+        testRuntime.directCheckout.mockClear();
+        for (const status of ['reserved', 'confirmed']) {
+          await reservation.clone().update({ status });
+          expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
+          expect(await copyLink()).toMatchObject({ reason: 'link-unavailable' });
+        }
+        expect(testRuntime.directCheckout).not.toHaveBeenCalled();
+
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        expect(await resolvePayLink(token)).toEqual({ kind: 'redirect', url: 'https://checkout.example.test/session' });
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+        testRuntime.directCheckout.mockClear();
+
+        await reservation.clone().update({ status: 'released' });
+        expect(await resolvePayLink(token)).toEqual({ kind: 'redirect', url: 'https://checkout.example.test/session' });
+        expect(testRuntime.directCheckout).toHaveBeenCalledOnce();
+      }
+    } finally {
+      if (createdLinks) await db.schema.dropTable('invoice_payment_links');
+      if (createdMandates) await db.schema.dropTable('billing_profile_autopay');
+    }
+  });
+
   it.each([false, true])('S12 sends receipts for nondelegated cash-paid reminders with the flag enabled=%s', async (enabled) => {
     const tenant = await createTenant(db, 'S12 legacy cash receipt');
     const userId = await seedTenantUser(tenant);

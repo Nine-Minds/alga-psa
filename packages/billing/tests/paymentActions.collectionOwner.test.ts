@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** No double collection: a delegated invoice never mints a direct Checkout session. */
 const mocks = vi.hoisted(() => ({
   delegation: null as null | Record<string, unknown>,
   invoice: undefined as Record<string, unknown> | undefined,
   enabled: false,
   failDelegationLookup: false,
+  directLink: false,
+  directMandate: false,
+  reservation: null as 'reserved' | 'confirmed' | null,
+  failConflictLookup: false,
   getHostedLink: vi.fn(),
-  getActivePaymentLink: vi.fn(),
+  getActivePaymentLink: vi.fn(async () => ({ url: 'https://checkout.test/s' })),
   getOrCreatePaymentLink: vi.fn(async () => ({ url: 'https://checkout.test/s' })),
 }));
 
@@ -15,21 +18,42 @@ vi.mock('@alga-psa/core/logger', () => ({ default: { warn: vi.fn(), error: vi.fn
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('../src/lib/authHelpers', () => ({ getCurrentUserAsync: vi.fn(async () => ({ tenant: 't1', user_type: 'internal' })) }));
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: {} })),
-  getConnection: vi.fn(async () => ({})),
-  tenantDb: vi.fn(() => ({ table: () => ({ where: () => ({ whereIn: () => ({ first: async () => undefined }), first: async () => mocks.invoice }) }) })),
-  algapayTables: () => ({
-    invoiceDelegations: () => ({
+  createTenantKnex: vi.fn(async () => ({ knex: { isTransaction: true } })),
+  getConnection: vi.fn(async () => ({ isTransaction: true })),
+  tenantDb: vi.fn(() => ({
+    table: (name: string) => ({
       where: () => ({
+        whereIn: () => ({ first: async () => undefined }),
         first: async () => {
-          if (mocks.failDelegationLookup) throw new Error('Initial delegation lookup failed');
-          return mocks.delegation;
+          if (name === 'invoice_payment_links') return mocks.directLink ? { link_id: 'link-1' } : undefined;
+          if (name === 'billing_profile_autopay') return mocks.directMandate ? { billing_profile_id: 'profile-1' } : undefined;
+          return mocks.invoice;
         },
+      }),
+    }),
+  })),
+  algapayTables: () => ({
+    invoiceDelegations: () => {
+      const first = async () => {
+        if (mocks.failDelegationLookup) throw new Error('Initial delegation lookup failed');
+        return mocks.delegation;
+      };
+      return { where: () => ({ first, forUpdate: () => ({ first }) }) };
+    },
+    attemptReservations: () => ({
+      where: () => ({
+        whereIn: (_field: string, statuses: string[]) => ({
+          first: async () => {
+            if (mocks.failConflictLookup) throw new Error('Reservation read failed');
+            return mocks.reservation && statuses.includes(mocks.reservation) ? { reservation_id: 'res-1' } : undefined;
+          },
+        }),
       }),
     }),
   }),
 }));
-vi.mock('../src/services/algapay/hostedLinkResolver', () => ({
+vi.mock('../src/services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/services/algapay/hostedLinkResolver')>(),
   isAlgaPayFlagEnabled: vi.fn(async () => mocks.enabled),
   lookupAlgaPayInvoiceHostedLink: mocks.getHostedLink,
 }));
@@ -58,6 +82,10 @@ describe('paymentActions collection-owner guard', () => {
     mocks.invoice = undefined;
     mocks.enabled = false;
     mocks.failDelegationLookup = false;
+    mocks.directLink = false;
+    mocks.directMandate = false;
+    mocks.reservation = null;
+    mocks.failConflictLookup = false;
     mocks.getHostedLink.mockClear();
     mocks.getActivePaymentLink.mockClear();
     mocks.getOrCreatePaymentLink.mockClear();
@@ -86,6 +114,52 @@ describe('paymentActions collection-owner guard', () => {
     expect(mocks.getHostedLink).not.toHaveBeenCalled();
 
     mocks.enabled = false;
+    expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
+  });
+
+  it.each([
+    { directLink: true, directMandate: false },
+    { directLink: false, directMandate: true },
+  ])('blocks direct checkout with a conflicting AlgaPay state for %j', async (pin) => {
+    mocks.invoice = {
+      invoice_id: 'inv-1', status: 'sent', finalized_at: new Date(),
+      total_amount: 10_000, credit_applied: 0, invoice_type: 'standard', billing_profile_id: 'profile-1',
+    };
+    mocks.delegation = { delegation_id: 'del-1', connection_id: 'conn-1', state: 'open' };
+    mocks.enabled = true;
+    Object.assign(mocks, pin);
+
+    const expectBlocked = async () => {
+      await expect(getOrCreateInvoicePaymentLink('inv-1')).rejects.toMatchObject({ code: 'payment_link_creation_failed' });
+      expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBeNull();
+      expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
+      expect(mocks.getActivePaymentLink).not.toHaveBeenCalled();
+      expect(mocks.getHostedLink).not.toHaveBeenCalled();
+    };
+
+    for (const status of ['reserved', 'confirmed'] as const) {
+      mocks.reservation = status;
+      await expectBlocked();
+    }
+    mocks.reservation = null;
+    for (const coordination_state of [
+      { pending_payment: {} },
+      { reconciliation_required: true },
+      { pending_action: 'reconciliation_required' },
+      { outside_settlement_mismatches: [{ reconciled_at: null }] },
+    ]) {
+      mocks.delegation.coordination_state = coordination_state;
+      await expectBlocked();
+    }
+    mocks.delegation.coordination_state = null;
+    mocks.failConflictLookup = true;
+    await expectBlocked();
+    mocks.failConflictLookup = false;
+    expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
+    expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBe('https://checkout.test/s');
+
+    mocks.enabled = false;
+    mocks.reservation = 'confirmed';
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
   });
 

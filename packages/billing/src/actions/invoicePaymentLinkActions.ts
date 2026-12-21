@@ -145,6 +145,7 @@ export const getInvoicePaymentLinkAction = withAuth(async (
     }
     // An initialisation/probe failure surfaces as link-unavailable, as before.
     if (resolution.providerError) throw resolution.providerError;
+    if (resolution.reason === 'algapay-collection-conflict') return refuse('link-unavailable');
     const paymentService = resolution.paymentService;
     if (resolution.owner !== 'direct' || !paymentService) {
       return refuse('online-payments-off');
@@ -216,7 +217,9 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
       failClosedOnDirectLookupError: true,
     });
     if (resolution.owner === 'offline') return refuse('offline-payment-method');
-    if (resolution.reason === 'provider-error') return refuse('link-unavailable');
+    if (resolution.reason === 'provider-error' || resolution.reason === 'algapay-collection-conflict') {
+      return refuse('link-unavailable');
+    }
     if (resolution.owner !== 'algapay') return refuse('online-payments-off');
 
     const initial = await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoice_id, knex);
