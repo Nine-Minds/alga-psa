@@ -25,7 +25,8 @@ import {
 import { evaluateServicePrincipalKeyGate } from '../../service-principals/boundary';
 import { isUserGrantActive } from '../oauth/grants';
 
-type Reader = NonNullable<Awaited<ReturnType<typeof getUserWithRoles>>> & { apiKeyId?: string };
+export type SubscriptionOwner = Pick<OwnerAccessRequest, 'tenant' | 'ownerKind' | 'ownerUserId' | 'ownerConnectionId'>;
+export type Reader = NonNullable<Awaited<ReturnType<typeof getUserWithRoles>>> & { apiKeyId?: string };
 
 const COMMENT_EVENT = 'ticket.comment.added';
 
@@ -44,9 +45,9 @@ export async function checkMcpEventOwnerAccess(request: OwnerAccessRequest): Pro
 }
 
 /** Keyed by the durable credential, never by an agent's short-lived session key. */
-async function isConnectionActive(
+export async function isConnectionActive(
   db: Knex,
-  { tenant, ownerKind, ownerUserId, ownerConnectionId }: OwnerAccessRequest,
+  { tenant, ownerKind, ownerUserId, ownerConnectionId }: SubscriptionOwner,
 ): Promise<boolean> {
   if (!ownerUserId || !ownerConnectionId) return false;
 
@@ -68,7 +69,7 @@ async function isConnectionActive(
   }
 }
 
-async function resolveReader(db: Knex, request: OwnerAccessRequest): Promise<Reader | OwnerAccessDenialReason> {
+export async function resolveReader(db: Knex, request: SubscriptionOwner): Promise<Reader | OwnerAccessDenialReason> {
   const { tenant } = request;
   if (!await isConnectionActive(db, request)) return 'connection_inactive';
   if (await isTenantSuspended(db, tenant)) return 'tenant_suspended';
@@ -93,6 +94,42 @@ async function resolveReader(db: Knex, request: OwnerAccessRequest): Promise<Rea
   return request.ownerKind === 'mcp_api_key' ? { ...user, apiKeyId: request.ownerConnectionId! } : user;
 }
 
+/** The ticket's board and the projection the reader gets of it, or why the reader may not see it. */
+export async function readTicket(db: Knex, user: Reader, tenant: string, ticketId: string) {
+  // No title, description or reply body is loaded: only what the authorization rules read.
+  const ticket = await tenantDb(db, tenant).table('tickets').where({ ticket_id: ticketId }).first(
+    'ticket_id', 'board_id', 'status_id', 'assigned_to', 'entered_by', 'assigned_team_id',
+    'client_id', 'contact_name_id', 'billing_profile_id', 'attributes',
+  );
+  if (!ticket) return 'ticket_missing' as const;
+
+  const boardIds = await resolveOperationBoardIds(db, { tenant, user, action: 'read' });
+  if (boardIds !== null && !boardIds.includes(ticket.board_id)) return 'board_refused' as const;
+
+  const projected = await projectApiResourceRead({
+    knex: db, tenant, user, apiKeyId: user.apiKeyId, kind: 'ticket', record: ticket,
+  });
+  if (!projected?.ticket_id) return 'ticket_refused' as const;
+  try {
+    await authorizeTicketRecordAccess({ trx: db, tenant, user, ticketId, action: 'read', ticketRow: ticket });
+  } catch (error) {
+    if (error instanceof TicketRecordAccessDeniedError) return 'ticket_refused' as const;
+    if (error instanceof TicketRecordNotFoundError) return 'ticket_missing' as const;
+    throw error;
+  }
+  return { boardId: ticket.board_id as string, projected };
+}
+
+/** Whether the reader may subscribe to an active board: the board scope of ticket reads. */
+export async function canReadBoard(db: Knex, user: Reader, tenant: string, boardId: string): Promise<boolean> {
+  const boardIds = await resolveOperationBoardIds(db, { tenant, user, action: 'read' });
+  if (boardIds !== null && !boardIds.includes(boardId)) return false;
+  return Boolean(await tenantDb(db, tenant).table('boards')
+    .where({ board_id: boardId })
+    .where((q) => q.where('is_inactive', false).orWhereNull('is_inactive'))
+    .first('board_id'));
+}
+
 /** Null when the reader may see the event's ticket and, for a comment event, the comment. */
 async function refuseTicketEvent(
   db: Knex,
@@ -106,27 +143,9 @@ async function refuseTicketEvent(
   }
   if (eventType === COMMENT_EVENT && typeof commentId !== 'string') return 'unsupported_event';
 
-  // No title, description or reply body is loaded: only what the authorization rules read.
-  const ticket = await tenantDb(db, tenant).table('tickets').where({ ticket_id: ticketId }).first(
-    'ticket_id', 'board_id', 'status_id', 'assigned_to', 'entered_by', 'assigned_team_id',
-    'client_id', 'contact_name_id', 'billing_profile_id', 'attributes',
-  );
-  if (!ticket) return 'ticket_missing';
-
-  const boardIds = await resolveOperationBoardIds(db, { tenant, user, action: 'read' });
-  if (boardIds !== null && !boardIds.includes(ticket.board_id)) return 'board_refused';
-
-  const projected = await projectApiResourceRead({
-    knex: db, tenant, user, apiKeyId: user.apiKeyId, kind: 'ticket', record: ticket,
-  });
-  if (!projected?.ticket_id) return 'ticket_refused';
-  try {
-    await authorizeTicketRecordAccess({ trx: db, tenant, user, ticketId, action: 'read', ticketRow: ticket });
-  } catch (error) {
-    if (error instanceof TicketRecordAccessDeniedError) return 'ticket_refused';
-    if (error instanceof TicketRecordNotFoundError) return 'ticket_missing';
-    throw error;
-  }
+  const access = await readTicket(db, user, tenant, ticketId);
+  if (typeof access === 'string') return access;
+  const { projected } = access;
 
   if (typeof commentId !== 'string') return null;
   const audience = admitInternalReaderAudienceSql(db, tenant, user);
