@@ -233,8 +233,12 @@ export class StripePaymentProvider implements PaymentProvider {
     return (await this.getStripe()).setupIntents.retrieve(setupIntentId);
   }
 
-  async retrieveAttemptPaymentIntent(attemptId: string): Promise<Stripe.PaymentIntent | null> {
+  async retrieveAttemptPaymentIntent(attemptId: string, paymentIntentId?: string): Promise<Stripe.PaymentIntent | null> {
     const stripe = await this.getStripe();
+    if (paymentIntentId) {
+      const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
+      return intent.metadata.autopay_attempt_id === attemptId ? intent : null;
+    }
     const result = await stripe.paymentIntents.search({ query: `metadata['autopay_attempt_id']:'${attemptId}'`, limit: 1 });
     return result.data[0] ?? null;
   }
@@ -632,6 +636,8 @@ export class StripePaymentProvider implements PaymentProvider {
         invoiceId = session.metadata?.invoice_id;
         customerId = session.customer as string;
         externalLinkId = session.id;
+        paymentIntentId = typeof session.payment_intent === 'string'
+          ? session.payment_intent : session.payment_intent?.id;
         status = 'cancelled';
         break;
       }

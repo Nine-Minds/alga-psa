@@ -55,6 +55,7 @@ function makeBuilder(table: string) {
         predicates.push((row) => Object.entries(a).every(([key, value]) => row[key] === value));
       } else if (c !== undefined) {
         predicates.push((row) => {
+          if (b === '>' && typeof c === 'string') return row[a] > c;
           const left = Number(row[a] ?? 0);
           const right = Number(c);
           if (b === '>') return left > right;
@@ -122,8 +123,12 @@ const knexStub = vi.hoisted(() => ({
   raw: vi.fn(),
 }));
 
-vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', () => ({
+vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...await importOriginal(),
   isAlgaPayFlagEnabled: async () => store.algaPayEnabled,
+}));
+vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
+  resolveInvoiceCollectionOwner: vi.fn(async () => ({ owner: 'direct' })),
 }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => knexStub),
@@ -291,6 +296,45 @@ describe('PaymentService webhook idempotency across the Stripe event pair', () =
     expect(link.status).toBe('completed');
     expect(otherLink.status).toBe('expire_pending');
     expect(paymentRows()).toHaveLength(1);
+  });
+
+  it.each([true, false])('retains a checkout after failed ledger posting and an expiration event with AlgaPay enabled=%s', async (enabled) => {
+    store.algaPayEnabled = enabled;
+    const link = { invoice_id: INVOICE, link_id: 'link-1', external_link_id: 'cs_live_1', provider_type: 'stripe', status: 'active' };
+    store.tables.invoice_payment_links = [link];
+    const provider = vi.fn().mockResolvedValue({ status: 'succeeded', paymentId: PAYMENT_INTENT });
+    (service as any).provider = { getPaymentLinkStatus: provider };
+    recordExternalPayment.mockResolvedValueOnce({ success: false, error: 'Posting unavailable' } as any);
+
+    await expect(service.processWebhookEvent(checkoutSessionCompleted({ eventId: 'evt_failed' })))
+      .resolves.toMatchObject({ success: false });
+    expect(link.status).toBe(enabled ? 'expire_pending' : 'completed');
+    // An expiry for a session with an intent is insufficient when its debit remains unposted.
+    await service.processWebhookEvent(webhookEvent({
+      eventId: 'evt_expired', eventType: 'checkout.session.expired', externalLinkId: link.external_link_id, status: 'cancelled',
+    }));
+    expect(link.status).toBe(enabled ? 'expire_pending' : 'completed');
+    expect(provider).toHaveBeenCalledTimes(enabled ? 1 : 0);
+    expect(paymentRows()).toHaveLength(0);
+
+    await expect(service.processWebhookEvent(checkoutSessionCompleted())).resolves.toMatchObject({ success: true });
+    expect(link.status).toBe('completed');
+    expect(paymentRows()).toHaveLength(1);
+  });
+
+  it.each([true, false])('checks the persisted cached checkout amount with AlgaPay enabled=%s', async (enabled) => {
+    store.algaPayEnabled = enabled;
+    Object.assign(store.tables.invoices[0], {
+      finalized_at: '2026-01-01', total_amount: 15_000, credit_applied: 5_000,
+    });
+    const link = {
+      invoice_id: INVOICE, status: 'active', amount: 15_000, expires_at: '2099-01-01', url: 'https://checkout.example.test/old',
+    };
+    store.tables.invoice_payment_links = [link];
+
+    expect(await service.getActivePaymentLink(INVOICE)).toEqual(enabled ? null : link);
+    Object.assign(link, { amount: 10_000, url: 'https://checkout.example.test/current' });
+    expect(await service.getActivePaymentLink(INVOICE)).toEqual(link);
   });
 
   it('records once when payment_intent.succeeded arrives before checkout.session.completed', async () => {

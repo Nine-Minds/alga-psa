@@ -7,7 +7,7 @@ import {
   type AlgapayInvoiceDelegationRow,
 } from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
-import { hasPendingDirectCheckout, hasProcessingDirectDebit } from '../directCollectionState';
+import { hasUnresolvedDirectCollection } from '../directCollectionState';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { ALGAPAY_FEATURE_FLAG } from './connectionConfig';
 import { isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
@@ -306,19 +306,21 @@ export async function getAlgaPayInvoiceEmailCollection(
     const fullyCreditedBeforePublication = paid && Boolean(invoice?.finalized_at) &&
       !invoice?.is_prepayment && !['credit_note', 'prepayment'].includes(invoice?.invoice_type ?? '') &&
       total !== null && total > 0 && credit !== null && credit >= total;
+    const unresolvedDirectCollection = Boolean(invoice && !delegation && communicationKind !== 'receipt' &&
+      await hasUnresolvedDirectCollection(trx, tenant, invoiceId));
     const isPaidReceipt = isInvoicePaidReceipt(
       invoice?.status,
       communicationKind,
-      Boolean(delegation || fullyCreditedBeforePublication),
+      Boolean(delegation || fullyCreditedBeforePublication || unresolvedDirectCollection),
     );
     const unverified = { balanceDue: null, isPaidReceipt, reason: 'balance_refresh_pending' } as const;
     if (!invoice) return unverified;
     if (communicationKind === 'receipt' && !isPaidReceipt) return unverified;
-    if (!isPaidReceipt && !delegation && !fullyCreditedBeforePublication) {
-      return { balanceDue: null, isPaidReceipt, reason: null };
-    }
-    if (!isPaidReceipt && !isAlgaPayCollectibleInvoice(invoice)) {
-      return { balanceDue: 0, isPaidReceipt, reason: 'nothing_due' } as const;
+    const collectibleInvoice = isAlgaPayCollectibleInvoice(invoice);
+    if (!isPaidReceipt && !collectibleInvoice && !unresolvedDirectCollection) {
+      return delegation || fullyCreditedBeforePublication
+        ? { balanceDue: 0, isPaidReceipt, reason: 'nothing_due' } as const
+        : { balanceDue: null, isPaidReceipt, reason: null };
     }
     const amounts = await readCurrentInvoiceAmounts(trx, tenant, invoiceId, invoice);
     if (!amounts) return unverified;
@@ -331,7 +333,9 @@ export async function getAlgaPayInvoiceEmailCollection(
         reason: balanceDue <= 0 ? null : 'balance_refresh_pending',
       } as const;
     }
-    const reason = delegation ? await verifyAlgaPayCollection(trx, tenant, delegation, balanceDue) : 'nothing_due';
+    const reason = delegation
+      ? await verifyAlgaPayCollection(trx, tenant, delegation, balanceDue)
+      : unresolvedDirectCollection ? 'direct_payment_pending' : balanceDue <= 0 ? 'nothing_due' : null;
     if (reason === 'direct_payment_pending') {
       // Original and revised invoice documents can still be delivered locally
       // without asking the recipient to initiate a second payment.
@@ -360,9 +364,7 @@ export async function verifyAlgaPayCollection(
   if (block) return block;
   if (await hasLiveAlgaPayReservation(conn, tenant, delegation)) return 'payment_pending';
   if (await hasOpenAlgaPayCollectionMutation(conn, tenant, delegation)) return 'balance_refresh_pending';
-  if (await hasProcessingDirectDebit(conn, tenant, delegation.invoice_id, options?.ownAttemptId)) return 'direct_payment_pending';
-  if (!options?.allowDirectCheckoutRecovery &&
-      await hasPendingDirectCheckout(conn, tenant, delegation.invoice_id)) return 'direct_payment_pending';
+  if (await hasUnresolvedDirectCollection(conn, tenant, delegation.invoice_id, options)) return 'direct_payment_pending';
   return null;
 }
 
@@ -420,8 +422,7 @@ export async function lookupAlgaPayInvoiceHostedLink(
     const { balanceDue } = amounts;
     if (row.state === 'pending' && !row.remote_request_id && balanceDue > 0 &&
         !row.coordination_state?.pending_action && !row.coordination_state?.reconciliation_required) {
-      if (await hasProcessingDirectDebit(conn, tenantId, invoiceId) ||
-          await hasPendingDirectCheckout(conn, tenantId, invoiceId)) {
+      if (await hasUnresolvedDirectCollection(conn, tenantId, invoiceId)) {
         return { ...unavailable, reason: 'payment_pending' };
       }
       return { status: 'pending', delegationId: row.delegation_id, connectionId: row.connection_id };

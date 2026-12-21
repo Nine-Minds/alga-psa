@@ -33,6 +33,7 @@ import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 
 import { tenantDb } from '@alga-psa/db';
+import { featureFlags } from '@alga-psa/core/server';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import stripeEmulator from '@alga-psa/emulator-stripe';
 import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
@@ -792,6 +793,71 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
   });
 
   describe('terminal-status invalidation and provider-expiration failures', () => {
+    it.each([true, false])('uses the current direct checkout balance with AlgaPay enabled=%s', async (enabled) => {
+      await resetSharedState();
+      const clientId = uuidv4();
+      const invoiceId = uuidv4();
+      await seedClientWithBillingContact(db, tenantId, clientId, `current-balance-${clientId}@acme.test`);
+      await seedFinalizedInvoice(db, tenantId, clientId, invoiceId, 15_000);
+      await upsertProviderConfig(db, tenantId);
+
+      featureFlags.setOverride('alga-pay', enabled);
+      try {
+        const { PaymentService } = await import('@ee/lib/payments');
+        const service = await PaymentService.create(tenantId);
+        const original = await service.getOrCreatePaymentLink(invoiceId);
+        expect(original?.url).toBeTruthy();
+        expect((await emulatorState('checkout-sessions'))[0]).toMatchObject({ amount_total: 15_000 });
+
+        // Read after the credit commits and before the session retirement callback.
+        await tenantTable(db, tenantId, 'invoices').where({ invoice_id: invoiceId }).update({ credit_applied: 5_000 });
+        const cached = await service.getActivePaymentLink(invoiceId);
+        expect(cached?.url ?? null).toBe(enabled ? null : original!.url);
+
+        const replacement = await service.getOrCreatePaymentLink(invoiceId);
+        expect(replacement?.url).toBeTruthy();
+        expect(replacement?.url).not.toBe(original?.url);
+        expect((await service.getActivePaymentLink(invoiceId))?.url).toBe(replacement?.url);
+        expect(await emulatorState('checkout-sessions')).toEqual(expect.arrayContaining([
+          expect.objectContaining({ amount_total: 15_000, status: 'expired' }),
+          expect.objectContaining({ amount_total: 10_000, status: 'open' }),
+        ]));
+      } finally {
+        featureFlags.clearOverride('alga-pay');
+      }
+    }, HOOK_TIMEOUT);
+
+    it('retires the exact Stripe session when credit commits during checkout creation', async () => {
+      await resetSharedState();
+      const clientId = uuidv4();
+      const invoiceId = uuidv4();
+      await seedClientWithBillingContact(db, tenantId, clientId, `racing-credit-${clientId}@acme.test`);
+      await seedFinalizedInvoice(db, tenantId, clientId, invoiceId, 15_000);
+      await upsertProviderConfig(db, tenantId);
+      const { PaymentService } = await import('@ee/lib/payments');
+      const { StripePaymentProvider } = await import('@ee/lib/payments/StripePaymentProvider');
+      const createLink = StripePaymentProvider.prototype.createPaymentLink;
+      const race = vi.spyOn(StripePaymentProvider.prototype, 'createPaymentLink').mockImplementationOnce(async function (
+        this: InstanceType<typeof StripePaymentProvider>, request,
+      ) {
+        const result = await createLink.call(this, request);
+        await tenantTable(db, tenantId, 'invoices').where({ invoice_id: invoiceId }).update({ credit_applied: 5_000 });
+        return result;
+      });
+      featureFlags.setOverride('alga-pay', true);
+      try {
+        const service = await PaymentService.create(tenantId);
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        const session = (await emulatorState('checkout-sessions'))[0];
+        expect(session).toMatchObject({ amount_total: 15_000, status: 'expired' });
+        expect(await tenantTable(db, tenantId, 'invoice_payment_links')
+          .where({ invoice_id: invoiceId, external_link_id: session.id }).first()).toMatchObject({ status: 'expired' });
+      } finally {
+        race.mockRestore();
+        featureFlags.clearOverride('alga-pay');
+      }
+    }, HOOK_TIMEOUT);
+
     it('retires an active Checkout session before the already-paid return when the invoice is paid outside the webhook path', async () => {
       await resetSharedState();
       const clientId = uuidv4();

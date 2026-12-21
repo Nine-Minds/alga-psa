@@ -155,6 +155,9 @@ describe('resolveInvoiceCollectionOwner', () => {
       expect(await resolve(base, d, options)).toEqual({
         owner: 'none', reason: 'provider-error', providerError: failure,
       });
+      const query = { where: () => query, first: async () => undefined };
+      dbMocks.tenantDb.mockReturnValueOnce({ table: () => query })
+        .mockReturnValueOnce({ table: () => query });
       expect(await resolve(base, d, options)).toEqual({ owner: 'direct', reason: 'direct-assumed' });
       expect(d.hasOutstandingDirect).not.toHaveBeenCalled();
     });

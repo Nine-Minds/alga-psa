@@ -43,3 +43,13 @@ export async function hasPendingDirectCheckout(
   return Boolean(await tenantDb(conn, tenant).table('invoice_payment_links')
     .where({ invoice_id: invoiceId, status: 'expire_pending' }).first('link_id'));
 }
+
+export async function hasUnresolvedDirectCollection(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+  options?: { ownAttemptId?: string; allowDirectCheckoutRecovery?: boolean },
+): Promise<boolean> {
+  return await hasProcessingDirectDebit(conn, tenant, invoiceId, options?.ownAttemptId) ||
+    (!options?.allowDirectCheckoutRecovery && await hasPendingDirectCheckout(conn, tenant, invoiceId));
+}

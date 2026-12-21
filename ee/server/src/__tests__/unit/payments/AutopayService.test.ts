@@ -32,6 +32,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn()
 
 import { getConnection } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import type { PaymentWebhookEvent } from '@alga-psa/types';
 import { AutopayService } from '../../../lib/payments/AutopayService';
 
 function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent') {
@@ -98,6 +99,40 @@ describe('AutopayService single-attempt executor', () => {
     expect(secondCall.idempotencyKey).toBe(firstCall.idempotencyKey);
     expect(firstCall.attemptId).toBe(secondCall.attemptId);
     expect(recordAutoPaySuccess).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a processing debit held after a replay and an inconclusive intent lookup', async () => {
+    isAlgaPayFlagEnabled.mockResolvedValue(true);
+    const { knex, attempt, updates } = makeKnex();
+    Object.assign(attempt, { payment_intent_id: 'pi-1' });
+    vi.mocked(getConnection).mockResolvedValue(knex);
+    const service = await AutopayService.create('tenant-1');
+
+    await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing' });
+    await expect(service.reconcileAttempt('attempt-1', true)).resolves.toMatchObject({ status: 'unresolved' });
+    expect(retrieveAttemptPaymentIntent).toHaveBeenCalledWith('attempt-1', 'pi-1');
+    expect(stripeCharge).not.toHaveBeenCalled();
+    expect(updates).toHaveLength(0);
+  });
+
+  it('releases a processing debit only when the provider confirms the failed intent', async () => {
+    isAlgaPayFlagEnabled.mockResolvedValue(true);
+    const { knex, updates } = makeKnex();
+    vi.mocked(getConnection).mockResolvedValue(knex);
+    const service = await AutopayService.create('tenant-1');
+    const event: PaymentWebhookEvent = {
+      eventId: 'evt-failed', provider: 'stripe', eventType: 'payment_intent.payment_failed',
+      payload: {}, status: 'failed', autopayAttemptId: 'attempt-1', paymentIntentId: 'pi-1',
+    };
+    retrieveAttemptPaymentIntent.mockResolvedValueOnce({ status: 'succeeded', id: 'pi-1' });
+    await service.handleProviderEvent(event);
+    expect(updates).toHaveLength(0);
+
+    retrieveAttemptPaymentIntent.mockResolvedValueOnce({ status: 'requires_payment_method', id: 'pi-1' });
+    await service.handleProviderEvent(event);
+    expect(updates).toContainEqual(expect.objectContaining({
+      table: 'invoice_autopay_attempts', values: expect.objectContaining({ status: 'failed' }),
+    }));
   });
 
   it.each([true, false])('reconciles failed local posting with AlgaPay enabled=%s', async (enabled) => {

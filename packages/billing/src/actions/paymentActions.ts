@@ -418,7 +418,9 @@ export async function getActiveInvoicePaymentLinkUrl(
   if (!configured) return null;
 
   const link = await runPaymentServiceCall('Failed to get active payment link', () =>
-    configured.service.getActivePaymentLink(invoiceId)
+    algaPay.algaPayEnabled
+      ? configured.service.getActivePaymentLink(invoiceId, { verifyCollection: true })
+      : configured.service.getActivePaymentLink(invoiceId)
   );
   if (algaPay.verifiedBalanceDue !== undefined && Number(link?.amount) !== algaPay.verifiedBalanceDue) {
     return null;

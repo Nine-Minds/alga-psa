@@ -33,8 +33,8 @@ import logger from '@alga-psa/core/logger';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { getConnection, tenantDb, algapayTables } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
-import { verifyDirectDelegatedCollection } from './algapay/hostedLinkResolver';
-import { eeTableExists } from './directCollectionState';
+import { computeVerifiedAlgaPayBalance, verifyDirectDelegatedCollection } from './algapay/hostedLinkResolver';
+import { eeTableExists, hasUnresolvedDirectCollection } from './directCollectionState';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
 
@@ -309,6 +309,14 @@ export async function resolveInvoiceCollectionOwner(
         : resolution;
     }
 
+    if (failClosed && (!autopay || input.directAutopay) &&
+        await hasUnresolvedDirectCollection(await connectionFor(knex), tenantId, invoiceId, {
+          ownAttemptId: input.directAutopay?.attemptId,
+          allowDirectCheckoutRecovery: input.allowDirectCheckoutRecovery,
+        })) {
+      return { owner: 'none', reason: 'algapay-collection-conflict' };
+    }
+
     if (autopay) {
       let hasAlgaPayAuthz = false;
       if (deps.hasAlgaPayAutopayAuthorization) {
@@ -336,6 +344,20 @@ export async function resolveInvoiceCollectionOwner(
     }
 
     if (isOfflinePaymentMethod(invoice?.payment_method)) return { owner: 'offline', reason: 'offline-method' };
+
+    if (failClosed && invoice) {
+      const conn = await connectionFor(knex);
+      const payments = await tenantDb(conn, tenantId).table('invoice_payments')
+        .where({ invoice_id: invoiceId }).sum('amount as total').first();
+      const balance = computeVerifiedAlgaPayBalance({
+        total_amount: invoice.total_amount,
+        credit_applied: invoice.credit_applied,
+      }, payments?.total);
+      if (balance === null || invoice.status?.toLowerCase() === 'void') {
+        return { owner: 'none', reason: 'algapay-collection-conflict' };
+      }
+      if (balance <= 0) return { owner: 'none', reason: 'not-eligible' };
+    }
 
     if (input.skipProviderProbe) return { owner: 'direct', reason: 'direct-assumed' };
 

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   directLink: false,
   pendingCheckout: false,
   directMandate: false,
+  processingDebit: false,
   reservation: null as 'reserved' | 'confirmed' | null,
   failConflictLookup: false,
   failBalanceLookup: false,
@@ -38,6 +39,9 @@ vi.mock('@alga-psa/db', () => ({
               return found ? { link_id: 'link-1' } : undefined;
             }
             if (name === 'billing_profile_autopay') return mocks.directMandate ? { billing_profile_id: 'profile-1' } : undefined;
+            if (name === 'invoice_autopay_attempts' && filters.status === 'processing' && mocks.processingDebit) {
+              return { attempt_id: 'direct-attempt' };
+            }
             if (name === 'invoice_payments') {
               if (mocks.failBalanceLookup) throw new Error('Balance unavailable');
               return { total: null };
@@ -110,6 +114,7 @@ describe('paymentActions collection-owner guard', () => {
     mocks.directLink = false;
     mocks.pendingCheckout = false;
     mocks.directMandate = false;
+    mocks.processingDebit = false;
     mocks.reservation = null;
     mocks.failConflictLookup = false;
     mocks.failBalanceLookup = false;
@@ -197,6 +202,10 @@ describe('paymentActions collection-owner guard', () => {
     mocks.openMutation = true;
     await expectBlocked();
     mocks.openMutation = false;
+
+    mocks.processingDebit = true;
+    await expectBlocked();
+    mocks.processingDebit = false;
 
     expect(await getActiveInvoicePaymentLinkUrl('inv-1')).toBeNull();
     mocks.getActivePaymentLink.mockResolvedValueOnce({ url: 'https://checkout.test/current', amount: 10_000 });

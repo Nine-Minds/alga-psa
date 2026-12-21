@@ -31,6 +31,7 @@ import {
 } from './connectionConfig';
 import { deriveAlgaPayInitiatorRef } from './delegationMutationGuard';
 import { computeVerifiedAlgaPayBalance, hasLiveAlgaPayReservation, verifyAlgaPayCollection } from './hostedLinkResolver';
+import { hasUnresolvedDirectCollection } from '../directCollectionState';
 import { AlgaPayPublishGate } from './publishGate';
 import { deriveAlgaPayCustomerRef, isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
 import { createServerAlgaPayPublishGate } from './serverFactory';
@@ -965,7 +966,11 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
     if (balanceDueMinor === null) continue;
     const eligibleInvoice = isAlgaPayCollectibleInvoice(inv) && balanceDueMinor > 0;
     if (!delegation) {
-      result[inv.invoice_id] = { delegated: false, canPay: eligibleInvoice, autopay: null };
+      result[inv.invoice_id] = {
+        delegated: false,
+        canPay: eligibleInvoice && !(await hasUnresolvedDirectCollection(knex, tenant, inv.invoice_id)),
+        autopay: null,
+      };
       continue;
     }
 
@@ -1026,6 +1031,7 @@ export async function getAlgaPayPortalInvoiceContexts(input: {
       !delegation.coordination_state?.pending_action &&
       !delegation.coordination_state?.pending_payment &&
       !delegation.coordination_state?.reconciliation_required &&
+      !(await hasUnresolvedDirectCollection(knex, tenant, inv.invoice_id)) &&
       !(await hasLiveAlgaPayReservation(knex, tenant, delegation));
 
     result[inv.invoice_id] = {

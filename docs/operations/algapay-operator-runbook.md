@@ -127,6 +127,8 @@ AlgaPay v1 has no verified API for cancelling an already-open hosted checkout. T
 
 PSA invalidates stored links when a balance changes and blocks new collection while a mutation, payment attempt or reconciliation remains unresolved.
 
+With `alga-pay` enabled, a direct debit stays on hold when Stripe reports success and PSA has yet to post the payment. If a Stripe intent lookup has no result, continue reconciling the original attempt. A lookup with no result does not establish that the debit failed.
+
 ### Collect a restored balance after AlgaPay confirms withdrawal
 
 A withdrawn request is terminal. AlgaPay v1 has no supported reopen or replace operation that ties a fresh collection request to the same PSA invoice, fences the previous checkout, and preserves correlation for late payments. PSA keeps the original request for reconciliation. Collect the restored receivable offline against the same invoice.

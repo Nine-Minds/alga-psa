@@ -175,7 +175,10 @@ vi.mock('@alga-psa/billing/actions/invoiceQueries', async (importOriginal) => {
 
 import { resolvePayLink } from '@alga-psa/billing/actions/payLinkResolver';
 import { issuePaymentLinkToken } from '@alga-psa/billing/lib/payments/paymentLinkToken';
-import { getInvoicePaymentLinkAction } from '@alga-psa/billing/actions/invoicePaymentLinkActions';
+import {
+  getInvoicePaymentLinkAction,
+  retryAlgaPayInvoicePaymentLinkAction,
+} from '@alga-psa/billing/actions/invoicePaymentLinkActions';
 import { recordExternalPayment, reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
 import { publishGeneratedDocumentsToClientWithDb } from '@alga-psa/billing/services';
@@ -1101,20 +1104,38 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         }
         const token = issuePaymentLinkToken({ tenantId: tenant, invoiceId: invoice.invoiceId, lifetimeHours: 1 }, new Date()).token;
         const copyLink = () => runWithTenant(tenant, () => getInvoicePaymentLinkAction(invoice.invoiceId));
+        const delegation = db('algapay_invoice_delegations').where({ tenant, delegation_id: request.delegation_id });
+        const expectCheckoutBlocked = async () => {
+          expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
+          expect(await copyLink()).toMatchObject({ reason: 'link-unavailable' });
+          expect(await runWithTenant(tenant, () => retryAlgaPayInvoicePaymentLinkAction(invoice.invoiceId)))
+            .toMatchObject({ reason: 'link-unavailable' });
+          expect(testRuntime.directCheckout).not.toHaveBeenCalled();
+        };
         const reservationId = randomUUID();
         const reservation = db('algapay_attempt_reservations').where({ tenant, reservation_id: reservationId });
+        testRuntime.directCheckout.mockClear();
+        await delegation.clone().update({ effective_amount_minor: 10_000 });
+        await expectCheckoutBlocked();
+        await delegation.clone().update({
+          effective_amount_minor: 15_000,
+          coordination_state: { pending_action: 'amend_pending' },
+        });
+        await expectCheckoutBlocked();
+        await delegation.clone().update({ coordination_state: request.coordination_state });
         await db('algapay_attempt_reservations').insert({
           tenant, reservation_id: reservationId, connection_id: connectionId,
           delegation_id: request.delegation_id, attempt_ref: reservationId,
           revision: request.revision, amount_minor: 15_000, currency_code: 'USD',
           status: 'reserved', expires_at: new Date(Date.now() + 60_000),
         });
-
-        testRuntime.directCheckout.mockClear();
         for (const status of ['reserved', 'confirmed']) {
           await reservation.clone().update({ status });
-          expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
-          expect(await copyLink()).toMatchObject({ reason: 'link-unavailable' });
+          await expectCheckoutBlocked();
+          expect(await resolveInvoiceCollectionOwner({
+            tenantId: tenant, invoiceId: invoice.invoiceId, knex: db, purpose: 'autopay',
+            failClosedOnDirectLookupError: true, directAutopay: {},
+          })).toMatchObject({ owner: 'none', reason: 'algapay-collection-conflict' });
         }
         expect(testRuntime.directCheckout).not.toHaveBeenCalled();
 
@@ -1130,9 +1151,11 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         const directAttempt = { tenant, invoice_id: invoice.invoiceId, attempt_id: randomUUID() };
         await db('invoice_autopay_attempts').insert({ ...directAttempt, status: 'processing' });
         testRuntime.directCheckout.mockClear();
-        expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
-        expect(await copyLink()).toMatchObject({ reason: 'link-unavailable' });
-        expect(testRuntime.directCheckout).not.toHaveBeenCalled();
+        await expectCheckoutBlocked();
+        expect(await getAlgaPayPortalInvoiceContexts({
+          knex: db, tenant, clientId: invoice.clientId,
+          invoiceIds: [invoice.invoiceId], permittedProfileIds: null,
+        })).toMatchObject({ [invoice.invoiceId]: { canPay: false } });
 
         const beforeSend = testRuntime.sentEmails.length;
         const sendOptions = { communicationKind: 'reminder', isResend: true } as const;
@@ -1191,6 +1214,45 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           expect(testRuntime.directCheckout).toHaveBeenCalledOnce();
         }
       }
+
+      const direct = await seedDraftInvoice(tenant, {
+        totalAmount: 15_000, billingEmail: 'direct@example.test', algapayPreferences: { enabled: false },
+      });
+      await finalizeInvoiceWithKnex(direct.invoiceId, db, tenant, null, { internalValidation: true });
+      expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: direct.invoiceId })).toHaveLength(0);
+      const attempt = { tenant, invoice_id: direct.invoiceId, attempt_id: randomUUID() };
+      await db('invoice_autopay_attempts').insert({ ...attempt, status: 'processing' });
+      const token = issuePaymentLinkToken({ tenantId: tenant, invoiceId: direct.invoiceId, lifetimeHours: 1 }, new Date()).token;
+      const sendOptions = { communicationKind: 'reminder', isResend: true } as const;
+      const send = () => sendInvoiceEmailAction([direct.invoiceId], undefined, undefined, sendOptions);
+      const job = () => InvoiceEmailHandler.handle(
+        's12-nondelegated-processing', buildJobData(tenant, testRuntime.userId, [direct.invoiceId], sendOptions),
+      );
+      const readPortal = () => getAlgaPayPortalInvoiceContexts({
+        knex: db, tenant, clientId: direct.clientId, invoiceIds: [direct.invoiceId], permittedProfileIds: null,
+      });
+      expect(await readPortal()).toMatchObject({ [direct.invoiceId]: { delegated: false, canPay: false } });
+      expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback', reason: 'unavailable' });
+      expect(await runWithTenant(tenant, () => getInvoicePaymentLinkAction(direct.invoiceId)))
+        .toMatchObject({ reason: 'link-unavailable' });
+      const beforeSend = testRuntime.sentEmails.length;
+      await send();
+      await job();
+      expect(testRuntime.sentEmails).toHaveLength(beforeSend);
+
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      expect(await resolvePayLink(token)).toMatchObject({ kind: 'redirect' });
+      await send();
+      await job();
+      expect(testRuntime.sentEmails).toHaveLength(beforeSend + 2);
+
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+      await db('invoice_autopay_attempts').where(attempt).update({ status: 'failed' });
+      expect(await readPortal()).toMatchObject({ [direct.invoiceId]: { delegated: false, canPay: true } });
+      expect(await resolvePayLink(token)).toMatchObject({ kind: 'redirect' });
+      await send();
+      await job();
+      expect(testRuntime.sentEmails).toHaveLength(beforeSend + 4);
     } finally {
       if (createdAttempts) await db.schema.dropTable('invoice_autopay_attempts');
       if (createdLinks) await db.schema.dropTable('invoice_payment_links');

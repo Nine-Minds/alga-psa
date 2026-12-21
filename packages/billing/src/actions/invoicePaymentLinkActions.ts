@@ -259,6 +259,14 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
       });
     }
 
+    const currentOwner = await resolveInvoiceCollectionOwner({
+      tenantId: tenant,
+      invoiceId: invoice.invoice_id,
+      knex,
+      skipProviderProbe: true,
+      failClosedOnDirectLookupError: true,
+    });
+    if (currentOwner.owner !== 'algapay') return refuse('link-unavailable');
     const refreshed = await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoice_id, knex);
     if (refreshed.status === 'ready') {
       return { url: refreshed.url };
