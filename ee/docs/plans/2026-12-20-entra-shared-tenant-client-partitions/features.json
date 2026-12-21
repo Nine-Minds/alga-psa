@@ -141,7 +141,7 @@
     "prdRefs": [
       "5. Resolver and downstream contract"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F019",
@@ -149,7 +149,7 @@
     "prdRefs": [
       "5. Resolver and downstream contract"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F020",
@@ -157,7 +157,7 @@
     "prdRefs": [
       "5. Resolver and downstream contract"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F021",

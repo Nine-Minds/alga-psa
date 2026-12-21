@@ -79,7 +79,7 @@
       "F020"
     ],
     "description": "Read license holders without creating contacts. Compare clients for duplicate SKU entries, overlap, exclusions, no match, an incomplete snapshot and a move. Assert one owner per SKU, explicit uncertainty and no profile or billing writes.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T008",
