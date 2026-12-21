@@ -1622,13 +1622,6 @@ export const startEntraSync = withAuth(async (
     mappingId?: string;
   }
 ) => {
-  if (!isEnterpriseEdition) {
-    return {
-      success: false,
-      error: 'Microsoft Entra integration is only available in Enterprise Edition.',
-    } as const;
-  }
-
   if (isClientPortalUser(user)) {
     return { success: false, error: 'Forbidden' } as const;
   }
@@ -1636,6 +1629,13 @@ export const startEntraSync = withAuth(async (
   const canUpdate = await hasPermission(user as any, 'system_settings', 'update');
   if (!canUpdate) {
     return { success: false, error: 'Forbidden: insufficient permissions to configure Entra integration' } as const;
+  }
+
+  if (!isEnterpriseEdition) {
+    return {
+      success: false,
+      error: 'Microsoft Entra integration is only available in Enterprise Edition.',
+    } as const;
   }
 
   if (input.scope === 'all-tenants') {
