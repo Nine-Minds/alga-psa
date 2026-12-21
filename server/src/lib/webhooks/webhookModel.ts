@@ -30,6 +30,8 @@ export interface WebhookSubscriptionMeta {
   secret_rotation?: { previous_expires_at: string } | null;
   /** Set when repeated owner refusals paused the row. */
   access_paused_at?: string | null;
+  /** Set when a paused row is resumed: auto-disable ignores failures before it. */
+  failures_counted_from?: string | null;
 }
 
 export interface WebhookRecord {
@@ -563,6 +565,11 @@ async function insert(input: InsertWebhookInput, trx?: Knex.Transaction): Promis
   }
 }
 
+/** Old failures stay in the log for weeks; without this mark the next one would pause a resumed row again. */
+function failuresCountedFrom(resumedAt: Date): string {
+  return JSON.stringify({ failures_counted_from: resumedAt.toISOString() } satisfies WebhookSubscriptionMeta);
+}
+
 async function update(
   webhookId: string,
   tenant: string,
@@ -594,13 +601,20 @@ async function update(
   if (input.signingSecretVaultPath !== undefined) {
     updatePayload.signing_secret_vault_path = input.signingSecretVaultPath;
   }
+  const now = new Date();
+  updatePayload.updated_at = now;
+
+  const knex = await getConnection(tenant);
   // A person's pause or resume ends the automatic one, so a later renewal cannot lift a manual pause.
   if (input.isActive !== undefined && !isTenantOwnedWebhook(existing)) {
     updatePayload.auto_disabled_at = null;
+    if (input.isActive) {
+      updatePayload.subscription_meta = knex.raw(
+        `COALESCE(subscription_meta, '{}'::jsonb) || CASE WHEN is_active THEN '{}'::jsonb ELSE ?::jsonb END`,
+        [failuresCountedFrom(now)],
+      );
+    }
   }
-  updatePayload.updated_at = new Date();
-
-  const knex = await getConnection(tenant);
 
   try {
     const [row] = await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
@@ -684,9 +698,11 @@ async function renewMcpSubscription(
     .update({
       expires_at: input.expiresAt,
       // Merged in SQL: a delivery may be writing its own key at the same time.
-      subscription_meta: knex.raw(`COALESCE(subscription_meta, '{}'::jsonb) || ?::jsonb`, [
-        JSON.stringify({ ...input.meta, secret_rotation: secretRotation }),
-      ]),
+      subscription_meta: knex.raw(
+        `COALESCE(subscription_meta, '{}'::jsonb) || ?::jsonb
+          || CASE WHEN auto_disabled_at IS NULL THEN '{}'::jsonb ELSE ?::jsonb END`,
+        [JSON.stringify({ ...input.meta, secret_rotation: secretRotation }), failuresCountedFrom(now)],
+      ),
       is_active: knex.raw('is_active OR auto_disabled_at IS NOT NULL'),
       auto_disabled_at: null,
       updated_at: now,
