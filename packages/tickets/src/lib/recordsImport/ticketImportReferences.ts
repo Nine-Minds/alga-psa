@@ -10,23 +10,56 @@ import type { RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/ty
 import { ticketImportNameKey, type TicketImportCreateKind, type TicketImportFileRow, type TicketImportOptions } from './fields';
 import { failRow, ticketMessage } from './ticketImportMessages';
 
+interface ResolvedClient {
+  clientId: string;
+  warnings: RecordsImportMessage[];
+}
+
+const MAX_MERGE_HOPS = 10;
+
+/**
+ * Where a client the row names actually lives: a merged client's tickets go to the client it was
+ * merged into. The preview offers active clients only, so a name of a merged or inactive one comes
+ * here as a "new" client; neither is ever filed silently.
+ */
+async function settleClient(
+  db: ReturnType<typeof tenantDb>, access: RowAccess, clientId: string,
+): Promise<ResolvedClient | null> {
+  let client = await db.table('clients').where({ client_id: clientId })
+    .first('client_id', 'client_name', 'is_inactive', 'merged_into_client_id');
+  if (!client || !await access.scope.permits('client', client.client_id)) return null;
+  const named = client.client_name as string;
+  for (let hops = 0; client?.merged_into_client_id && hops < MAX_MERGE_HOPS; hops++) {
+    client = await db.table('clients').where({ client_id: client.merged_into_client_id })
+      .first('client_id', 'client_name', 'is_inactive', 'merged_into_client_id');
+  }
+  if (!client || client.merged_into_client_id || !await access.scope.permits('client', client.client_id)) return null;
+  if (client.is_inactive) {
+    failRow('clientInactive', `The client ${client.client_name} is inactive. Reactivate it, or map these rows to another client.`, { name: client.client_name });
+  }
+  if (client.client_id === clientId) return { clientId, warnings: [] };
+  return {
+    clientId: client.client_id,
+    warnings: [ticketMessage('import.clientMerged', `The client ${named} was merged into ${client.client_name}, so the ticket was filed under ${client.client_name}.`, { name: named, target: client.client_name })],
+  };
+}
+
 /** The row's client. A client the user cannot see and one that does not exist get the same answer. */
 export async function resolveTicketClient(
   { trx, tenant }: RecordsImportRowContext, access: RowAccess, row: TicketImportFileRow,
-): Promise<string> {
+): Promise<ResolvedClient> {
   const db = tenantDb(trx, tenant);
-  if (row.client_id) {
-    const found = await db.table('clients').where({ client_id: row.client_id }).first('client_id');
-    if (!found || !await access.scope.permits('client', row.client_id)) refuseRow();
-    return row.client_id;
-  }
+  if (row.client_id) return await settleClient(db, access, row.client_id) ?? refuseRow();
 
   const name = row.new_client?.trim();
   if (!name) return failRow('clientMissing', 'Client is required');
   // An earlier row may have created it, or somebody else since the preview.
   const matches = await findClientsByName(db, name);
-  const visible: string[] = [];
-  for (const { client_id } of matches) if (await access.scope.permits('client', client_id)) visible.push(client_id);
+  const visible: ResolvedClient[] = [];
+  for (const { client_id } of matches) {
+    const settled = await settleClient(db, access, client_id);
+    if (settled && !visible.some((other) => other.clientId === settled.clientId)) visible.push(settled);
+  }
   if (visible.length > 1) failRow('clientAmbiguous', `Several clients are named ${name} with different capitals`, { name });
   if (visible.length === 1) return visible[0];
   if (matches.length > 0 || !await access.can('client', 'create')) refuseRow();
@@ -35,7 +68,7 @@ export async function resolveTicketClient(
     client_type: row.new_client_type === 'individual' ? 'individual' : 'company',
     is_inactive: false,
   });
-  return created.client_id;
+  return { clientId: created.client_id, warnings: [] };
 }
 
 /** The row's contact, always one of its client. Creates the contact the row names, unless the client has one. */
@@ -55,7 +88,8 @@ export async function resolveTicketContact(
 
   const name = row.new_contact?.trim();
   if (!name) return { contactId: undefined, warnings: [] };
-  const existing = await contacts().where({ client_id: clientId }).whereRaw('lower(full_name) = lower(?)', [name])
+  // An inactive contact of that name is left alone, as the preview does: the row gets a new one.
+  const existing = await contacts().where({ client_id: clientId, is_inactive: false }).whereRaw('lower(full_name) = lower(?)', [name])
     .orderBy('created_at').orderBy('contact_name_id').first('contact_name_id');
   if (existing) {
     if (!await access.scope.permits('contact', existing.contact_name_id)) refuseRow();
@@ -174,8 +208,9 @@ export async function findOrCreateNamed(
   if (!await access.can(...kind.permission)) {
     failRow('createNotPermitted', `You do not have permission to create "${name}". The row was not imported.`, { name });
   }
-  // Another import may be creating the same name, or taking the same place in the order.
-  await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`ticket-import:${tenant}:${kindName}:${boardId}`]);
+  // Another import may be creating the same name, or taking the same place in the order. Priorities
+  // belong to the whole tenant, so the lock covers the rows the name is looked up in, not the board.
+  await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`ticket-import:${tenant}:${kindName}:${JSON.stringify(scope)}`]);
   const meanwhile = await find();
   if (meanwhile) return meanwhile;
   const id = randomUUID();

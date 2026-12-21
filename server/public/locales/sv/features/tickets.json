@@ -1811,6 +1811,8 @@
       "titleMissing": "Titel krävs",
       "clientMissing": "Kund krävs",
       "clientAmbiguous": "Flera kunder heter {{name}} med olika versaler och gemener",
+      "clientInactive": "Kunden {{name}} är inaktiv. Återaktivera den eller koppla de här raderna till en annan kund.",
+      "clientMerged": "Kunden {{name}} har slagits samman med {{target}}, så ärendet registrerades under {{target}}.",
       "contactCleared": "Kontakten tillhör en annan kund, så ärendet importerades utan den.",
       "statusNotOnBoard": "Den valda statusen tillhör inte tavlan för den här importen",
       "noStatuses": "Tavlan för den här importen har inga ärendestatusar. Lägg först till en på tavlan.",

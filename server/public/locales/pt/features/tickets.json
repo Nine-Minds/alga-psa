@@ -1941,6 +1941,8 @@
       "titleMissing": "O título é obrigatório",
       "clientMissing": "O cliente é obrigatório",
       "clientAmbiguous": "Vários clientes se chamam {{name}} com maiúsculas e minúsculas diferentes",
+      "clientInactive": "O cliente {{name}} está inativo. Reative-o ou associe estas linhas a outro cliente.",
+      "clientMerged": "O cliente {{name}} foi mesclado em {{target}}, por isso o ticket foi registrado em {{target}}.",
       "contactCleared": "O contato pertence a outro cliente, por isso o ticket foi importado sem ele.",
       "statusNotOnBoard": "O status selecionado não pertence ao quadro desta importação",
       "noStatuses": "O quadro desta importação não tem status de ticket. Adicione primeiro um ao quadro.",

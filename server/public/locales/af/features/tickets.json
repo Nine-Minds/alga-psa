@@ -1941,6 +1941,8 @@
       "titleMissing": "’n Titel word vereis",
       "clientMissing": "’n Kliënt word vereis",
       "clientAmbiguous": "Verskeie kliënte heet {{name}} met verskillende hoofletters",
+      "clientInactive": "Die kliënt {{name}} is onaktief. Heraktiveer dit, of koppel hierdie rye aan ’n ander kliënt.",
+      "clientMerged": "Die kliënt {{name}} is met {{target}} saamgevoeg, daarom is die ondersteuningskaartjie onder {{target}} geliasseer.",
       "contactCleared": "Die kontakpersoon behoort aan ’n ander kliënt, daarom is die ondersteuningskaartjie daarsonder ingevoer.",
       "statusNotOnBoard": "Die gekose status behoort nie aan die bord van hierdie invoer nie",
       "noStatuses": "Die bord van hierdie invoer het geen kaartjiestatusse nie. Voeg eers een by die bord.",

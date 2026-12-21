@@ -1949,6 +1949,8 @@
       "titleMissing": "Tytuł jest wymagany",
       "clientMissing": "Klient jest wymagany",
       "clientAmbiguous": "Kilku klientów ma nazwę {{name}}, różniącą się wielkością liter",
+      "clientInactive": "Klient {{name}} jest nieaktywny. Reaktywuj go lub przypisz te wiersze do innego klienta.",
+      "clientMerged": "Klient {{name}} został scalony z {{target}}, dlatego zgłoszenie przypisano do {{target}}.",
       "contactCleared": "Kontakt należy do innego klienta, dlatego zgłoszenie zaimportowano bez niego.",
       "statusNotOnBoard": "Wybrany status nie należy do tablicy tego importu",
       "noStatuses": "Tablica tego importu nie ma statusów zgłoszeń. Najpierw dodaj status do tablicy.",

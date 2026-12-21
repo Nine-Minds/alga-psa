@@ -269,6 +269,42 @@ describe('tickets CSV import', () => {
     expect((await ticket('Wrong contact')).contact_name_id).toBeNull();
   });
 
+  it('files a merged client\'s rows under the client it was merged into, and refuses an inactive client', async () => {
+    const oldAlpha = await createClient(db, tenant, 'Old Alpha');
+    const oldCharlie = await createClient(db, tenant, 'Old Charlie');
+    const dormant = await createClient(db, tenant, 'Dormant');
+    await table('clients').whereIn('client_id', [oldAlpha, oldCharlie, dormant]).update({ is_inactive: true });
+    await table('clients').where({ client_id: oldAlpha }).update({ merged_into_client_id: ids.alpha, merged_at: new Date() });
+    await table('clients').where({ client_id: oldCharlie }).update({ merged_into_client_id: ids.charlie, merged_at: new Date() });
+    // The preview lists active clients only, so these names reach the import as new ones.
+    const before = await counts();
+    const result = await run([
+      { title: 'Merged by name', new_client: 'Old Alpha' },
+      { title: 'Merged by id', client_id: oldAlpha },
+      { title: 'x', new_client: 'Dormant' },
+      { title: 'x', client_id: dormant },
+    ]);
+    expect(told(result)).toEqual(['created', 'created', key('clientInactive'), key('clientInactive')]);
+    expect(result.rows[0].warnings).toEqual([expect.objectContaining({ key: key('clientMerged'), params: { name: 'Old Alpha', target: 'Alpha' } })]);
+    expect((await ticket('Merged by name')).client_id).toBe(ids.alpha);
+    expect((await ticket('Merged by id')).client_id).toBe(ids.alpha);
+    expect(await counts()).toEqual({ ...before, tickets: before.tickets + 2 });
+
+    // A merged client the user cannot see: the same answer as a missing one.
+    const hidden = await run([{ title: 'x', new_client: 'Old Charlie' }, { title: 'x', client_id: oldCharlie }], { userId: restrictedId });
+    expect(hidden.rows.map((row) => [row.outcome, row.message])).toEqual(Array(2).fill(['failed', NOT_PERMITTED]));
+  });
+
+  it('creates a new contact rather than reusing an inactive one of the same name', async () => {
+    const dormantContact = randomUUID();
+    await db('contacts').insert({ tenant, contact_name_id: dormantContact, full_name: 'Bo', client_id: ids.alpha, email: 'bo@x.example', is_inactive: true });
+    const result = await run([{ title: 'For Bo', client_id: ids.alpha, new_contact: 'Bo' }]);
+    expect(result.rows[0].outcome).toBe('created');
+    const contactId = (await ticket('For Bo')).contact_name_id;
+    expect(contactId).not.toBe(dormantContact);
+    expect(await table('contacts').where({ contact_name_id: contactId }).first()).toMatchObject({ full_name: 'Bo', is_inactive: false });
+  });
+
   it('gives a limited user one answer for a hidden and a missing client or contact', async () => {
     const before = await counts();
     const rows = [

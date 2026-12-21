@@ -1941,6 +1941,8 @@
       "titleMissing": "Title is required",
       "clientMissing": "Client is required",
       "clientAmbiguous": "Several clients are named {{name}} with different capitals",
+      "clientInactive": "The client {{name}} is inactive. Reactivate it, or map these rows to another client.",
+      "clientMerged": "The client {{name}} was merged into {{target}}, so the ticket was filed under {{target}}.",
       "contactCleared": "The contact belongs to another client, so the ticket was imported without it.",
       "statusNotOnBoard": "The selected status does not belong to the board of this import",
       "noStatuses": "The board of this import has no ticket statuses. Add one to the board first.",

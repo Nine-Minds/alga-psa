@@ -1941,6 +1941,8 @@
       "titleMissing": "Il titolo è obbligatorio",
       "clientMissing": "L'azienda è obbligatoria",
       "clientAmbiguous": "Più clienti si chiamano {{name}} con maiuscole e minuscole diverse",
+      "clientInactive": "Il cliente {{name}} è inattivo. Riattivalo oppure associa queste righe a un altro cliente.",
+      "clientMerged": "Il cliente {{name}} è stato unito a {{target}}, quindi il ticket è stato registrato sotto {{target}}.",
       "contactCleared": "Il contatto appartiene a un altro cliente, quindi il ticket è stato importato senza contatto.",
       "statusNotOnBoard": "Lo stato selezionato non appartiene alla bacheca di questa importazione",
       "noStatuses": "La bacheca di questa importazione non ha stati per i ticket. Aggiungine prima uno alla bacheca.",

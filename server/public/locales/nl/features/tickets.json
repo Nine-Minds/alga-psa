@@ -1941,6 +1941,8 @@
       "titleMissing": "De titel is verplicht",
       "clientMissing": "Het bedrijf is verplicht",
       "clientAmbiguous": "Meerdere klanten heten {{name}}, met verschillende hoofdletters",
+      "clientInactive": "De klant {{name}} is inactief. Heractiveer de klant of koppel deze rijen aan een andere klant.",
+      "clientMerged": "De klant {{name}} is samengevoegd met {{target}}. Het ticket is daarom onder {{target}} geregistreerd.",
       "contactCleared": "De contactpersoon hoort bij een andere klant. Het ticket is daarom zonder contactpersoon geïmporteerd.",
       "statusNotOnBoard": "De geselecteerde status hoort niet bij het bord van deze import",
       "noStatuses": "Het bord van deze import heeft geen ticketstatussen. Voeg er eerst een toe aan het bord.",

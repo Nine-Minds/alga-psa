@@ -57,7 +57,7 @@ export function createTicketRowImporter(options: TicketImportOptions): RecordsIm
       const title = row.title?.trim() || failRow('titleMissing', 'Title is required');
 
       const access = await createRowAccess(context);
-      const clientId = await resolveTicketClient(context, access, row);
+      const { clientId, warnings: clientWarnings } = await resolveTicketClient(context, access, row);
       // Before anything else is written: a row for a client, board or assignee outside the user's scope is refused.
       await assertTicketCreateAllowed(trx, tenant, user, {
         client_id: clientId,
@@ -76,7 +76,8 @@ export function createTicketRowImporter(options: TicketImportOptions): RecordsIm
       const categoryId = row.new_category
         ? await findOrCreateNamed(context, access, options, 'category', row.new_category)
         : row.category_id || undefined;
-      const { contactId, warnings } = await resolveTicketContact(context, access, row, clientId);
+      const { contactId, warnings: contactWarnings } = await resolveTicketContact(context, access, row, clientId);
+      const warnings = [...clientWarnings, ...contactWarnings];
 
       const now = new Date().toISOString();
       // A closed ticket without an open date was opened no later than it was closed.

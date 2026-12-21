@@ -17,6 +17,11 @@ it was refused.
 - Importing the same file twice still creates the tickets twice. The dialog now asks first when the file has the same name and
   the same number of tickets as the user's last import.
 - A row for a client or contact the user may not see is refused, with the same answer as one that does not exist.
+- A client name that belongs to a merged client puts the ticket under the client it was merged into, and the row says so. A
+  client name that belongs to an inactive client is refused with its own reason. Before, both rows were refused with a
+  duplicate-name error. A contact name that matches only an inactive contact gets a new contact, as before.
+- On a board with the standard ITIL categories, a category that matches nothing defaults to "Skip" in the dialog, as it already
+  did for ITIL priorities.
 - A ticket whose tags the user may not add is refused as a whole.
 - Rows of a client the user chose to skip, and invalid rows, are counted in the dialog before the import and are not in the
   results list.
@@ -42,6 +47,9 @@ This PR is stacked on `feature/client_contact_import_dialogs` and shows its chan
   `boardFieldPolicy: 'refuse'`, and its refusal, with key and names, becomes the row's message.
 - **New names.** `findOrCreateNamed` looks a name up for every row and creates it once, under an advisory lock and in the row's
   transaction. It keeps no ids in memory, so a rolled-back row cannot leave a stale one. A name the user did not confirm is refused.
+- **Clients by name or id** follow `merged_into_client_id` to the surviving client (warning `clientMerged`) and refuse an inactive
+  one (`clientInactive`). Scope is checked on the client named and on the survivor. `getTicketImportReferenceData` now returns the
+  board's `category_type`, which the dialog's default for unmatched categories read and never got.
 - **Dialog.** It uses `useRecordsImport`, `RecordsImportProgress` and `RecordsImportFooter` as they are. A row that would exceed the
   engine's size limit is marked invalid in the preview, because one such row refuses the whole file.
 - **Route wrapper.** `TicketImportDialogRouteClient` closed the dialog when the import completed. The shared hook also reports an

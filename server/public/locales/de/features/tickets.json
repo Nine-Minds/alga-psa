@@ -1811,6 +1811,8 @@
       "titleMissing": "Der Titel ist erforderlich",
       "clientMissing": "Das Unternehmen ist erforderlich",
       "clientAmbiguous": "Mehrere Kunden heißen {{name}}, nur mit anderer Groß- und Kleinschreibung",
+      "clientInactive": "Der Kunde {{name}} ist inaktiv. Reaktivieren Sie ihn oder ordnen Sie diese Zeilen einem anderen Kunden zu.",
+      "clientMerged": "Der Kunde {{name}} wurde in {{target}} zusammengeführt. Das Ticket wurde daher unter {{target}} abgelegt.",
       "contactCleared": "Der Kontakt gehört zu einem anderen Kunden. Das Ticket wurde daher ohne ihn importiert.",
       "statusNotOnBoard": "Der ausgewählte Status gehört nicht zum Board dieses Imports",
       "noStatuses": "Das Board dieses Imports hat keine Ticketstatus. Fügen Sie dem Board zuerst einen hinzu.",
