@@ -3,8 +3,14 @@ import { commercialTimeEntryRowFilter } from '../../../../test-utils/commercialT
 import {
   applyHourlyBillableTimeEligibilityFilters,
   applyHourlyBillableTimeWindowFilters,
+  classifyRecurringBillableActivityOutcome,
+  classifyUsageServicePeriodStatus,
   isHourlyTimeEntryEligibleForWindow,
+  isProbeOutcomeNoBillableActivity,
+  resolveUsageBilledServiceIds,
   type HourlyTimeEligibilityFixtureRow,
+  type UsagePeriodTotalFixtureRow,
+  type UsageTrackingFixtureRow,
 } from '../../../../../packages/billing/src/lib/billing/recurringBillableActivityProbe';
 
 /**
@@ -314,5 +320,266 @@ describe('recurringBillableActivityProbe: shared hourly predicate parity (T006)'
     expect(probeMatchedIds).toEqual(expectedIds);
     expect(engineMatchedIds).toEqual(expectedIds);
     expect(probeMatchedIds).toEqual(engineMatchedIds);
+  });
+});
+
+describe('recurringBillableActivityProbe: usage classification parity with BillingEngine', () => {
+  const baseUsageParams = {
+    clientId: 'client-1',
+    contractLineId: 'line-usage-1',
+    serviceId: 'svc-usage-1',
+    servicePeriodStart: '2025-01-01',
+    servicePeriodEndExclusive: '2025-02-01',
+  };
+
+  it('mirrors BillingEngine usageBilledServiceIds selection (system default exclusion, explicit config precedence, Usage-line fallback)', () => {
+    expect(
+      resolveUsageBilledServiceIds({
+        isSystemManagedDefault: true,
+        contractLineType: 'Usage',
+        explicitUsageConfigServiceIds: ['svc-1'],
+        lineServiceIds: ['svc-1', 'svc-2'],
+      }),
+    ).toEqual([]);
+
+    expect(
+      resolveUsageBilledServiceIds({
+        isSystemManagedDefault: false,
+        contractLineType: 'Hourly',
+        explicitUsageConfigServiceIds: ['svc-usage-explicit'],
+        lineServiceIds: ['svc-hourly', 'svc-usage-explicit'],
+      }),
+    ).toEqual(['svc-usage-explicit']);
+
+    expect(
+      resolveUsageBilledServiceIds({
+        isSystemManagedDefault: false,
+        contractLineType: 'Usage',
+        explicitUsageConfigServiceIds: [],
+        lineServiceIds: ['svc-fallback-1', 'svc-fallback-2'],
+      }),
+    ).toEqual(['svc-fallback-1', 'svc-fallback-2']);
+
+    expect(
+      resolveUsageBilledServiceIds({
+        isSystemManagedDefault: false,
+        contractLineType: 'Fixed',
+        explicitUsageConfigServiceIds: [],
+        lineServiceIds: ['svc-fixed-only'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('classifies period_total with no usage_period_totals row as unreported -> usage_records_missing (NOT noBillableActivity)', () => {
+    const serviceStatus = classifyUsageServicePeriodStatus({
+      ...baseUsageParams,
+      measurementMode: 'period_total',
+      isUniquelyAssignable: true,
+      usagePeriodTotalRows: [],
+    });
+    expect(serviceStatus).toBe('unreported');
+
+    const outcome = classifyRecurringBillableActivityOutcome({
+      hasHourlyBillableActivity: false,
+      usageServiceStatuses: [serviceStatus],
+    });
+    expect(outcome).toBe('usage_records_missing');
+    expect(isProbeOutcomeNoBillableActivity(outcome)).toBe(false);
+  });
+
+  it('classifies period_total with a recorded row as billable -> billable_activity (NOT noBillableActivity)', () => {
+    const totals: UsagePeriodTotalFixtureRow[] = [
+      {
+        client_id: 'client-1',
+        client_contract_line_id: 'line-usage-1',
+        service_id: 'svc-usage-1',
+        lifecycle_state: 'recorded',
+        period_start: '2025-01-01',
+        period_end: '2025-01-31',
+      },
+    ];
+    const serviceStatus = classifyUsageServicePeriodStatus({
+      ...baseUsageParams,
+      measurementMode: 'period_total',
+      isUniquelyAssignable: true,
+      usagePeriodTotalRows: totals,
+    });
+    expect(serviceStatus).toBe('billable');
+
+    const outcome = classifyRecurringBillableActivityOutcome({
+      hasHourlyBillableActivity: false,
+      usageServiceStatuses: [serviceStatus],
+    });
+    expect(outcome).toBe('billable_activity');
+    expect(isProbeOutcomeNoBillableActivity(outcome)).toBe(false);
+  });
+
+  it('classifies period_total with only a billed row as already_invoiced (NOT noBillableActivity)', () => {
+    const totals: UsagePeriodTotalFixtureRow[] = [
+      {
+        client_id: 'client-1',
+        client_contract_line_id: 'line-usage-1',
+        service_id: 'svc-usage-1',
+        lifecycle_state: 'billed',
+        period_start: '2025-01-01',
+        period_end: '2025-01-31',
+      },
+    ];
+    const serviceStatus = classifyUsageServicePeriodStatus({
+      ...baseUsageParams,
+      measurementMode: 'period_total',
+      isUniquelyAssignable: true,
+      usagePeriodTotalRows: totals,
+    });
+    expect(serviceStatus).toBe('already_invoiced');
+
+    const outcome = classifyRecurringBillableActivityOutcome({
+      hasHourlyBillableActivity: false,
+      usageServiceStatuses: [serviceStatus],
+    });
+    expect(outcome).toBe('already_invoiced');
+    expect(isProbeOutcomeNoBillableActivity(outcome)).toBe(false);
+  });
+
+  it('classifies additive with no usage_tracking rows as missing_usage -> usage_records_missing (NOT noBillableActivity)', () => {
+    const serviceStatus = classifyUsageServicePeriodStatus({
+      ...baseUsageParams,
+      measurementMode: 'additive',
+      isUniquelyAssignable: true,
+      usageTrackingRows: [],
+    });
+    expect(serviceStatus).toBe('missing_usage');
+
+    const outcome = classifyRecurringBillableActivityOutcome({
+      hasHourlyBillableActivity: false,
+      usageServiceStatuses: [serviceStatus],
+    });
+    expect(outcome).toBe('usage_records_missing');
+    expect(isProbeOutcomeNoBillableActivity(outcome)).toBe(false);
+  });
+
+  it('classifies additive with ambiguous unassigned usage_tracking across multiple lines as attribution_excluded (NOT noBillableActivity)', () => {
+    const trackingRows: UsageTrackingFixtureRow[] = [
+      {
+        client_id: 'client-1',
+        service_id: 'svc-usage-1',
+        contract_line_id: null,
+        invoiced: false,
+        usage_date: '2025-01-15T12:00:00.000Z',
+      },
+    ];
+    const serviceStatus = classifyUsageServicePeriodStatus({
+      ...baseUsageParams,
+      measurementMode: 'additive',
+      isUniquelyAssignable: false,
+      usageTrackingRows: trackingRows,
+    });
+    expect(serviceStatus).toBe('attribution_excluded');
+
+    const outcome = classifyRecurringBillableActivityOutcome({
+      hasHourlyBillableActivity: false,
+      usageServiceStatuses: [serviceStatus],
+    });
+    expect(outcome).toBe('attribution_excluded');
+    expect(isProbeOutcomeNoBillableActivity(outcome)).toBe(false);
+  });
+
+  it('classifies additive with eligible uninvoiced usage_tracking (explicit or uniquely assignable) as billable -> billable_activity', () => {
+    const explicitRows: UsageTrackingFixtureRow[] = [
+      {
+        client_id: 'client-1',
+        service_id: 'svc-usage-1',
+        contract_line_id: 'line-usage-1',
+        invoiced: false,
+        usage_date: '2025-01-10T00:00:00.000Z',
+      },
+    ];
+    expect(
+      classifyUsageServicePeriodStatus({
+        ...baseUsageParams,
+        measurementMode: 'additive',
+        isUniquelyAssignable: false,
+        usageTrackingRows: explicitRows,
+      }),
+    ).toBe('billable');
+
+    const uniqueUnassignedRows: UsageTrackingFixtureRow[] = [
+      {
+        client_id: 'client-1',
+        service_id: 'svc-usage-1',
+        contract_line_id: null,
+        invoiced: false,
+        usage_date: '2025-01-10T00:00:00.000Z',
+      },
+    ];
+    const uniqueStatus = classifyUsageServicePeriodStatus({
+      ...baseUsageParams,
+      measurementMode: 'additive',
+      isUniquelyAssignable: true,
+      usageTrackingRows: uniqueUnassignedRows,
+    });
+    expect(uniqueStatus).toBe('billable');
+
+    const outcome = classifyRecurringBillableActivityOutcome({
+      hasHourlyBillableActivity: false,
+      usageServiceStatuses: [uniqueStatus],
+    });
+    expect(outcome).toBe('billable_activity');
+    expect(isProbeOutcomeNoBillableActivity(outcome)).toBe(false);
+  });
+
+  it('classifies additive with only invoiced eligible usage_tracking as already_invoiced (NOT noBillableActivity)', () => {
+    const invoicedRows: UsageTrackingFixtureRow[] = [
+      {
+        client_id: 'client-1',
+        service_id: 'svc-usage-1',
+        contract_line_id: 'line-usage-1',
+        invoiced: true,
+        usage_date: '2025-01-10T00:00:00.000Z',
+      },
+    ];
+    const serviceStatus = classifyUsageServicePeriodStatus({
+      ...baseUsageParams,
+      measurementMode: 'additive',
+      isUniquelyAssignable: true,
+      usageTrackingRows: invoicedRows,
+    });
+    expect(serviceStatus).toBe('already_invoiced');
+
+    const outcome = classifyRecurringBillableActivityOutcome({
+      hasHourlyBillableActivity: false,
+      usageServiceStatuses: [serviceStatus],
+    });
+    expect(outcome).toBe('already_invoiced');
+    expect(isProbeOutcomeNoBillableActivity(outcome)).toBe(false);
+  });
+
+  it('emits no_billable_activity only when there is no hourly activity and no usage service statuses', () => {
+    const emptyOutcome = classifyRecurringBillableActivityOutcome({
+      hasHourlyBillableActivity: false,
+      usageServiceStatuses: [],
+    });
+    expect(emptyOutcome).toBe('no_billable_activity');
+    expect(isProbeOutcomeNoBillableActivity(emptyOutcome)).toBe(true);
+
+    // Mixed usage statuses: billable takes precedence over unreported, unreported over attribution_excluded/already_invoiced
+    expect(
+      classifyRecurringBillableActivityOutcome({
+        hasHourlyBillableActivity: false,
+        usageServiceStatuses: ['unreported', 'billable'],
+      }),
+    ).toBe('billable_activity');
+    expect(
+      classifyRecurringBillableActivityOutcome({
+        hasHourlyBillableActivity: false,
+        usageServiceStatuses: ['already_invoiced', 'missing_usage'],
+      }),
+    ).toBe('usage_records_missing');
+    expect(
+      classifyRecurringBillableActivityOutcome({
+        hasHourlyBillableActivity: false,
+        usageServiceStatuses: ['already_invoiced', 'attribution_excluded'],
+      }),
+    ).toBe('attribution_excluded');
   });
 });

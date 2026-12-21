@@ -363,7 +363,10 @@
       "confirmAction": "Ignorar período",
       "errors": {
         "failed": "Não foi possível ignorar este período de serviço. Tente novamente.",
-        "hasBillableActivity": "Este período de serviço tem agora atividade faturável aprovada e não pode ser ignorado. Atualize e reveja o período antes de faturar."
+        "hasBillableActivity": "Este período de serviço tem agora atividade faturável aprovada e não pode ser ignorado. Atualize e reveja o período antes de faturar.",
+        "usageRecordsMissing": "Este período de serviço baseado em uso tem serviços não reportados e não pode ser ignorado como vazio. Em vez disso, registre o uso (ou um registro explícito de uso zero) para este período.",
+        "usageAttributionExcluded": "Este período de serviço baseado em uso tem uso não atribuído compartilhado entre várias linhas de contrato e não pode ser ignorado. Em vez disso, resolva a atribuição da linha de contrato para esses registros de uso.",
+        "usageAlreadyInvoiced": "Este período de serviço baseado em uso já tem registros de uso faturados e não pode ser ignorado. Atualize e revise o período."
       }
     }
   },

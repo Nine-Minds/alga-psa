@@ -1257,10 +1257,29 @@ export const skipRecurringServicePeriod = withAuth(async (
             servicePeriodEndExclusive: (record.activityWindow?.end ?? record.servicePeriod.end) as ISO8601String,
           },
         ]);
-        if (probeResult.get(record.recordId) === true) {
+        const outcome = probeResult.get(record.recordId);
+        if (outcome === 'billable_activity') {
           return actionError(
             'This service period now has approved billable activity and cannot be skipped. Refresh and review the period before invoicing.',
             'msp/invoicing:automaticInvoices.skip.errors.hasBillableActivity',
+          );
+        }
+        if (outcome === 'usage_records_missing') {
+          return actionError(
+            'This usage service period has unreported services and cannot be skipped as empty. Record usage (or an explicit zero-usage entry) for this period instead.',
+            'msp/invoicing:automaticInvoices.skip.errors.usageRecordsMissing',
+          );
+        }
+        if (outcome === 'attribution_excluded') {
+          return actionError(
+            'This usage service period has unassigned usage shared across multiple contract lines and cannot be skipped. Resolve contract-line attribution for those usage records instead.',
+            'msp/invoicing:automaticInvoices.skip.errors.usageAttributionExcluded',
+          );
+        }
+        if (outcome === 'already_invoiced') {
+          return actionError(
+            'This usage service period already has invoiced usage records and cannot be skipped. Refresh and review the period.',
+            'msp/invoicing:automaticInvoices.skip.errors.usageAlreadyInvoiced',
           );
         }
       }

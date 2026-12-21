@@ -65,6 +65,7 @@ import {
 import { BillingEngine, createFixedChargePreviewSession } from '../lib/billing/billingEngine';
 import { findLateApprovedHourlyTime } from '../lib/billing/lateHourlyTime';
 import {
+    isProbeOutcomeNoBillableActivity,
     probeRecurringBillableActivity,
     type BillableActivityProbeTarget,
 } from '../lib/billing/recurringBillableActivityProbe';
@@ -2135,15 +2136,15 @@ async function attachNoBillableActivityFlagsToCandidates(
         return candidates;
     }
 
-    const activityByKey = await probeRecurringBillableActivity(knex, tenant, targets);
-    if (activityByKey.size === 0) {
+    const outcomeByKey = await probeRecurringBillableActivity(knex, tenant, targets);
+    if (outcomeByKey.size === 0) {
         return candidates;
     }
 
     return candidates.map((candidate) => {
         const nextMembers = candidate.members.map((member) => {
-            const hasActivity = activityByKey.get(member.executionIdentityKey);
-            if (hasActivity === false) {
+            const outcome = outcomeByKey.get(member.executionIdentityKey);
+            if (isProbeOutcomeNoBillableActivity(outcome)) {
                 return { ...member, noBillableActivity: true };
             }
             return member;

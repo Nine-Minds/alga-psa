@@ -363,7 +363,10 @@
       "confirmAction": "Ignorer la période",
       "errors": {
         "failed": "Impossible d'ignorer cette période de service. Veuillez réessayer.",
-        "hasBillableActivity": "Cette période de service comporte désormais une activité facturable approuvée et ne peut pas être ignorée. Actualisez et vérifiez la période avant de facturer."
+        "hasBillableActivity": "Cette période de service comporte désormais une activité facturable approuvée et ne peut pas être ignorée. Actualisez et vérifiez la période avant de facturer.",
+        "usageRecordsMissing": "Cette période de service à l'usage comporte des services non déclarés et ne peut pas être ignorée comme vide. Enregistrez plutôt l'usage (ou une saisie explicite d'usage nul) pour cette période.",
+        "usageAttributionExcluded": "Cette période de service à l'usage comporte un usage non attribué partagé entre plusieurs lignes de contrat et ne peut pas être ignorée. Résolvez plutôt l'attribution de la ligne de contrat pour ces enregistrements d'usage.",
+        "usageAlreadyInvoiced": "Cette période de service à l'usage comporte déjà des enregistrements d'usage facturés et ne peut pas être ignorée. Actualisez et vérifiez la période."
       }
     }
   },

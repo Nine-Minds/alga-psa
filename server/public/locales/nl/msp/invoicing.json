@@ -363,7 +363,10 @@
       "confirmAction": "Periode overslaan",
       "errors": {
         "failed": "Deze serviceperiode kon niet worden overgeslagen. Probeer het opnieuw.",
-        "hasBillableActivity": "Deze serviceperiode heeft nu goedgekeurde factureerbare activiteit en kan niet worden overgeslagen. Vernieuw en controleer de periode voordat u factureert."
+        "hasBillableActivity": "Deze serviceperiode heeft nu goedgekeurde factureerbare activiteit en kan niet worden overgeslagen. Vernieuw en controleer de periode voordat u factureert.",
+        "usageRecordsMissing": "Deze gebruiksserviceperiode bevat niet-gerapporteerde diensten en kan niet als leeg worden overgeslagen. Registreer in plaats daarvan het gebruik (of een expliciete nulgebruiksregistratie) voor deze periode.",
+        "usageAttributionExcluded": "Deze gebruiksserviceperiode bevat niet-toegewezen gebruik dat wordt gedeeld tussen meerdere contractregels en kan niet worden overgeslagen. Los in plaats daarvan de toewijzing aan de contractregel voor die gebruiksregistraties op.",
+        "usageAlreadyInvoiced": "Deze gebruiksserviceperiode bevat al gefactureerde gebruiksregistraties en kan niet worden overgeslagen. Vernieuw en controleer de periode."
       }
     }
   },

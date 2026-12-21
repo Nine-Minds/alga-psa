@@ -363,7 +363,10 @@
       "confirmAction": "Skip period",
       "errors": {
         "failed": "Could not skip this service period. Please try again.",
-        "hasBillableActivity": "This service period now has approved billable activity and cannot be skipped. Refresh and review the period before invoicing."
+        "hasBillableActivity": "This service period now has approved billable activity and cannot be skipped. Refresh and review the period before invoicing.",
+        "usageRecordsMissing": "This usage service period has unreported services and cannot be skipped as empty. Record usage (or an explicit zero-usage entry) for this period instead.",
+        "usageAttributionExcluded": "This usage service period has unassigned usage shared across multiple contract lines and cannot be skipped. Resolve contract-line attribution for those usage records instead.",
+        "usageAlreadyInvoiced": "This usage service period already has invoiced usage records and cannot be skipped. Refresh and review the period."
       }
     }
   },

@@ -363,7 +363,10 @@
       "confirmAction": "Salta periodo",
       "errors": {
         "failed": "Impossibile saltare questo periodo di servizio. Riprova.",
-        "hasBillableActivity": "Questo periodo di servizio ora contiene attività fatturabili approvate e non può essere saltato. Aggiorna e verifica il periodo prima di fatturare."
+        "hasBillableActivity": "Questo periodo di servizio ora contiene attività fatturabili approvate e non può essere saltato. Aggiorna e verifica il periodo prima di fatturare.",
+        "usageRecordsMissing": "Questo periodo di servizio a consumo presenta servizi non rendicontati e non può essere saltato come vuoto. Registra invece il consumo (o una voce esplicita di consumo zero) per questo periodo.",
+        "usageAttributionExcluded": "Questo periodo di servizio a consumo presenta consumi non assegnati condivisi tra più righe di contratto e non può essere saltato. Risolvi invece l'attribuzione della riga di contratto per questi record di consumo.",
+        "usageAlreadyInvoiced": "Questo periodo di servizio a consumo contiene già record di consumo fatturati e non può essere saltato. Aggiorna e verifica il periodo."
       }
     }
   },

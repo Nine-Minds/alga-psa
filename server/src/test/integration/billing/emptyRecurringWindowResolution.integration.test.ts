@@ -15,7 +15,10 @@ import {
   generateInvoiceForCycle,
 } from '../../../../test-utils/billingTestHelpers';
 import { seedBillingCycle } from '../../../../test-utils/billingProfileTestHelpers';
-import { NO_BILLABLE_ACTIVITY_MESSAGE_KEY } from '@alga-psa/billing/actions/invoiceGeneration.constants';
+import {
+  NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
+  USAGE_RECORDS_MISSING_ACK_REQUIRED_MESSAGE_KEY,
+} from '@alga-psa/billing/actions/invoiceGeneration.constants';
 
 /**
  * DB integration suite for Resolve Empty Recurring Invoice Windows (T001–T005).
@@ -148,6 +151,7 @@ vi.mock('../../../../../packages/billing/src/lib/authHelpers', () => ({
 const HOOK_TIMEOUT = 180_000;
 const HOURLY_RATE_CENTS = 15000;
 const FIXED_RATE_CENTS = 50000;
+const USAGE_RATE_CENTS = 2500;
 
 type ClientFixture = {
   clientId: string;
@@ -158,6 +162,213 @@ type ClientFixture = {
   ticketId: string;
   cycleIds: { january: string; february: string };
 };
+
+type UsageClientFixture = {
+  clientId: string;
+  clientName: string;
+  usageServiceId: string;
+  usageLineId: string;
+  fixedServiceId?: string;
+  fixedLineId?: string;
+  secondUsageLineId?: string;
+  cycleIds: { january: string; february: string };
+};
+
+async function seedUsageClient(options: {
+  measurementMode: 'additive' | 'period_total';
+  withFixedLine?: boolean;
+  withSecondSharedUsageLine?: boolean;
+  contractStart?: string;
+}): Promise<UsageClientFixture> {
+  const contractStart = options.contractStart ?? '2024-12-01';
+  const clientId = uuidv4();
+  const clientName = `EmptyWin usage ${options.measurementMode} ${clientId.slice(0, 8)}`;
+  await tenantTable(db, tenantId, 'clients').insert({
+    tenant: tenantId,
+    client_id: clientId,
+    client_name: clientName,
+    billing_cycle: 'monthly',
+    is_tax_exempt: false,
+    created_at: db.fn.now(),
+    updated_at: db.fn.now(),
+  });
+  await tenantTable(db, tenantId, 'client_locations').insert({
+    location_id: uuidv4(),
+    tenant: tenantId,
+    client_id: clientId,
+    location_name: 'Billing',
+    address_line1: '10 Usage Window Rd',
+    city: 'Testville',
+    state_province: 'NY',
+    postal_code: '10001',
+    country_code: 'US',
+    country_name: 'United States',
+    email: `${clientId.slice(0, 8)}@usage-win.test`,
+    is_default: true,
+    is_billing_address: true,
+    created_at: db.fn.now(),
+    updated_at: db.fn.now(),
+  });
+
+  const contextLike = { db, tenantId, clientId } as const;
+  await ensureDefaultBillingSettings(contextLike as any);
+  await ensureClientPlanBundlesTable(contextLike as any);
+  await setupClientTaxConfiguration(contextLike as any, {
+    regionCode: 'US-NY',
+    regionName: 'New York',
+    description: 'New York Tax',
+    startDate: '2024-01-01T00:00:00.000Z',
+    taxPercentage: 0,
+  });
+
+  const cycleIds = { january: uuidv4(), february: uuidv4() };
+  for (const [cycleId, start, end] of [
+    [cycleIds.january, '2025-01-01', '2025-02-01'],
+    [cycleIds.february, '2025-02-01', '2025-03-01'],
+  ] as const) {
+    await seedBillingCycle(db, tenantId, {
+      billing_cycle_id: cycleId,
+      tenant: tenantId,
+      client_id: clientId,
+      billing_cycle: 'monthly',
+      effective_date: `${start}T00:00:00Z`,
+      period_start_date: `${start}T00:00:00Z`,
+      period_end_date: `${end}T00:00:00Z`,
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+  }
+
+  const serviceTypeId = uuidv4();
+  await tenantTable(db, tenantId, 'service_types').insert({
+    id: serviceTypeId,
+    tenant: tenantId,
+    name: `UsageWin Type ${serviceTypeId.slice(0, 8)}`,
+    order_number: Math.floor(Math.random() * 1000000),
+    created_at: db.fn.now(),
+    updated_at: db.fn.now(),
+  });
+
+  const usageServiceId = uuidv4();
+  await tenantTable(db, tenantId, 'service_catalog').insert({
+    tenant: tenantId,
+    service_id: usageServiceId,
+    service_name: options.measurementMode === 'period_total' ? 'Backup Storage GB' : 'Metered API Calls',
+    description: `${options.measurementMode} usage test service`,
+    default_rate: USAGE_RATE_CENTS,
+    unit_of_measure: 'unit',
+    billing_method: 'per_unit',
+    custom_service_type_id: serviceTypeId,
+    tax_rate_id: null,
+    category_id: null,
+  });
+  await tenantTable(db, tenantId, 'service_prices').insert({
+    tenant: tenantId,
+    service_id: usageServiceId,
+    currency_code: 'USD',
+    rate: USAGE_RATE_CENTS,
+  });
+
+  let fixedServiceId: string | undefined;
+  if (options.withFixedLine) {
+    fixedServiceId = uuidv4();
+    await tenantTable(db, tenantId, 'service_catalog').insert({
+      tenant: tenantId,
+      service_id: fixedServiceId,
+      service_name: 'Managed Fixed Plan',
+      description: 'fixed companion test service',
+      default_rate: FIXED_RATE_CENTS,
+      unit_of_measure: 'month',
+      billing_method: 'fixed',
+      custom_service_type_id: serviceTypeId,
+      tax_rate_id: null,
+      category_id: null,
+    });
+    await tenantTable(db, tenantId, 'service_prices').insert({
+      tenant: tenantId,
+      service_id: fixedServiceId,
+      currency_code: 'USD',
+      rate: FIXED_RATE_CENTS,
+    });
+  }
+  await assignServiceTaxRate(contextLike as any, '*', 'US-NY', { onlyUnset: true });
+
+  const wizardResult = await createClientContractFromWizard({
+    contract_name: options.withFixedLine ? 'Mixed Fixed + Usage Contract' : 'Usage Billing Contract',
+    description: `${options.measurementMode} usage contract`,
+    client_id: clientId,
+    start_date: contractStart,
+    end_date: null,
+    billing_frequency: 'monthly',
+    enable_proration: false,
+    fixed_services: fixedServiceId ? [{ service_id: fixedServiceId, rate: FIXED_RATE_CENTS, quantity: 1 }] : [],
+    hourly_services: [],
+    usage_services: [{ service_id: usageServiceId, unit_rate: USAGE_RATE_CENTS, unit_of_measure: 'unit' }],
+    po_required: false,
+  });
+
+  const contractLines = (await tenantTable(db, tenantId, 'contract_lines')
+    .where({ contract_id: wizardResult.contract_id })
+    .select('contract_line_id', 'contract_line_type')) as Array<{
+    contract_line_id: string;
+    contract_line_type: string;
+  }>;
+  const usageLine = contractLines.find((line) => line.contract_line_type === 'Usage');
+  const fixedLine = contractLines.find((line) => line.contract_line_type === 'Fixed');
+  expect(usageLine?.contract_line_id).toBeDefined();
+  const usageLineId = usageLine!.contract_line_id;
+
+  if (options.measurementMode === 'period_total') {
+    const configRow = (await tenantTable(db, tenantId, 'contract_line_service_configuration')
+      .where({ contract_line_id: usageLineId, service_id: usageServiceId, configuration_type: 'Usage' })
+      .first('config_id')) as { config_id: string } | undefined;
+    expect(configRow?.config_id).toBeDefined();
+    await tenantTable(db, tenantId, 'contract_line_service_usage_config')
+      .where({ config_id: configRow!.config_id })
+      .update({ measurement_mode: 'period_total' });
+  }
+
+  let secondUsageLineId: string | undefined;
+  if (options.withSecondSharedUsageLine) {
+    const secondWizard = await createClientContractFromWizard({
+      contract_name: 'Second Shared Usage Contract',
+      description: 'Second usage contract sharing the same service',
+      client_id: clientId,
+      start_date: contractStart,
+      end_date: null,
+      billing_frequency: 'monthly',
+      enable_proration: false,
+      fixed_services: [],
+      hourly_services: [],
+      usage_services: [{ service_id: usageServiceId, unit_rate: USAGE_RATE_CENTS, unit_of_measure: 'unit' }],
+      po_required: false,
+    });
+    secondUsageLineId = secondWizard.contract_line_id!;
+    expect(secondUsageLineId).toBeDefined();
+  }
+
+  const linesToSync = [usageLineId, ...(fixedLine ? [fixedLine.contract_line_id] : []), ...(secondUsageLineId ? [secondUsageLineId] : [])];
+  await db.transaction(async (trx) => {
+    for (const lineId of linesToSync) {
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: tenantId,
+        contractLineId: lineId,
+        sourceRunPrefix: 'empty-window-usage-test',
+      });
+    }
+  });
+
+  return {
+    clientId,
+    clientName,
+    usageServiceId,
+    usageLineId,
+    fixedServiceId,
+    fixedLineId: fixedLine?.contract_line_id,
+    secondUsageLineId,
+    cycleIds,
+  };
+}
 
 async function seedClient(kind: 'hourly' | 'fixed', contractStart = '2024-12-01'): Promise<ClientFixture> {
   const clientId = uuidv4();
@@ -602,6 +813,196 @@ describe('Resolve empty recurring invoice windows (T001–T005)', () => {
       .where({ entry_id: lateEntry.entry_id })
       .select('invoice_id');
     expect(allLinks).toHaveLength(1);
+  }, HOOK_TIMEOUT);
+
+  it('T008: standalone period_total unreported usage window is not flagged noBillableActivity, previews USAGE_RECORDS_MISSING, and cannot be skipped while unreported', async () => {
+    const fixture = await seedUsageClient({ measurementMode: 'period_total' });
+    const decUsage = await findDueCandidateForPeriod(fixture.clientName, '2024-12-01');
+    expect(decUsage).toBeDefined();
+    expect(decUsage.noBillableActivity).not.toBe(true);
+    expect(decUsage.members[0].noBillableActivity).not.toBe(true);
+
+    const preview = await previewInvoiceForSelectionInput(decUsage.members[0].selectorInput);
+    expect(preview.success).toBe(false);
+    if (preview.success) throw new Error('expected preview failure');
+    expect(preview.code).toBe('USAGE_RECORDS_MISSING');
+
+    const recordId = decUsage.members[0].recordId as string;
+    const skipResult = (await skipRecurringServicePeriod(recordId)) as any;
+    expect(skipResult.actionError).toBeDefined();
+    expect(skipResult.messageKey).toBe('msp/invoicing:automaticInvoices.skip.errors.usageRecordsMissing');
+
+    const persistedRow = (await tenantTable(db, tenantId, 'recurring_service_periods')
+      .where({ record_id: recordId })
+      .first()) as any;
+    expect(persistedRow.lifecycle_state).toBe('generated');
+  }, HOOK_TIMEOUT);
+
+  it('T009: standalone additive missing usage window is not flagged noBillableActivity, previews USAGE_RECORDS_MISSING, and cannot be skipped while missing usage', async () => {
+    const fixture = await seedUsageClient({ measurementMode: 'additive' });
+    const decUsage = await findDueCandidateForPeriod(fixture.clientName, '2024-12-01');
+    expect(decUsage).toBeDefined();
+    expect(decUsage.noBillableActivity).not.toBe(true);
+    expect(decUsage.members[0].noBillableActivity).not.toBe(true);
+
+    const preview = await previewInvoiceForSelectionInput(decUsage.members[0].selectorInput);
+    expect(preview.success).toBe(false);
+    if (preview.success) throw new Error('expected preview failure');
+    expect(preview.code).toBe('USAGE_RECORDS_MISSING');
+
+    const recordId = decUsage.members[0].recordId as string;
+    const skipResult = (await skipRecurringServicePeriod(recordId)) as any;
+    expect(skipResult.actionError).toBeDefined();
+    expect(skipResult.messageKey).toBe('msp/invoicing:automaticInvoices.skip.errors.usageRecordsMissing');
+
+    const persistedRow = (await tenantTable(db, tenantId, 'recurring_service_periods')
+      .where({ record_id: recordId })
+      .first()) as any;
+    expect(persistedRow.lifecycle_state).toBe('generated');
+  }, HOOK_TIMEOUT);
+
+  it('T010: additive usage with ambiguous unassigned usage_tracking (attribution_excluded) is not flagged noBillableActivity and cannot be skipped', async () => {
+    const fixture = await seedUsageClient({
+      measurementMode: 'additive',
+      withSecondSharedUsageLine: true,
+    });
+
+    await tenantTable(db, tenantId, 'usage_tracking').insert({
+      tenant: tenantId,
+      usage_id: uuidv4(),
+      client_id: fixture.clientId,
+      service_id: fixture.usageServiceId,
+      contract_line_id: null,
+      contract_line_source: 'unresolved',
+      contract_line_unresolved_reason: 'ambiguous',
+      usage_date: '2024-12-15T12:00:00Z',
+      quantity: 5,
+      invoiced: false,
+      tax_region: 'US-NY',
+    });
+
+    const dueWork = (await getAvailableRecurringDueWork({
+      page: 1,
+      pageSize: 50,
+      dateRange: { from: '2024-12-01', to: '2025-03-01' },
+      clientName: fixture.clientName,
+    })) as any;
+    expect(dueWork?.permissionError).toBeUndefined();
+    const matchesLine = (member: any, lineId: string | undefined) =>
+      Boolean(lineId) &&
+      (member.contractLineId === lineId || String(member.scheduleKey ?? '').includes(lineId!));
+
+    const decCandidate = (dueWork.invoiceCandidates ?? []).find(
+      (c: any) =>
+        c.windowStart === '2025-01-01' &&
+        c.members.some((m: any) => matchesLine(m, fixture.usageLineId)),
+    );
+    expect(decCandidate).toBeDefined();
+    expect(decCandidate.noBillableActivity).not.toBe(true);
+
+    const usageMember = decCandidate.members.find(
+      (m: any) => matchesLine(m, fixture.usageLineId),
+    );
+    expect(usageMember).toBeDefined();
+    expect(usageMember.noBillableActivity).not.toBe(true);
+
+    const skipResult = (await skipRecurringServicePeriod(usageMember.recordId)) as any;
+    expect(skipResult.actionError).toBeDefined();
+    expect(skipResult.messageKey).toBe('msp/invoicing:automaticInvoices.skip.errors.usageAttributionExcluded');
+
+    const persistedRow = (await tenantTable(db, tenantId, 'recurring_service_periods')
+      .where({ record_id: usageMember.recordId })
+      .first()) as any;
+    expect(persistedRow.lifecycle_state).toBe('generated');
+  }, HOOK_TIMEOUT);
+
+  it('T011: mixed Fixed + unreported Usage candidate leaves Usage unflagged, requires USAGE_RECORDS_MISSING_ACK_REQUIRED on generation, and succeeds when acknowledged', async () => {
+    const fixture = await seedUsageClient({
+      measurementMode: 'period_total',
+      withFixedLine: true,
+    });
+
+    const dueWork = (await getAvailableRecurringDueWork({
+      page: 1,
+      pageSize: 50,
+      dateRange: { from: '2024-12-01', to: '2025-03-01' },
+      clientName: fixture.clientName,
+    })) as any;
+    expect(dueWork?.permissionError).toBeUndefined();
+
+    const matchesLine = (member: any, lineId: string | undefined) =>
+      Boolean(lineId) &&
+      (member.contractLineId === lineId || String(member.scheduleKey ?? '').includes(lineId!));
+
+    // Invoice window 2025-01-01..2025-02-01 holds both Jan Fixed (advance) and Dec Usage (arrears)
+    const mixedCandidate = (dueWork.invoiceCandidates ?? []).find(
+      (c: any) =>
+        c.windowStart === '2025-01-01' &&
+        c.members.some((m: any) => matchesLine(m, fixture.fixedLineId)) &&
+        c.members.some((m: any) => matchesLine(m, fixture.usageLineId)),
+    );
+    expect(mixedCandidate).toBeDefined();
+    expect(mixedCandidate.noBillableActivity).not.toBe(true);
+
+    const fixedMember = mixedCandidate.members.find((m: any) => matchesLine(m, fixture.fixedLineId));
+    const usageMember = mixedCandidate.members.find((m: any) => matchesLine(m, fixture.usageLineId));
+    expect(fixedMember.noBillableActivity).not.toBe(true);
+    expect(usageMember.noBillableActivity).not.toBe(true);
+
+    const selectorInputs = [fixedMember.selectorInput, usageMember.selectorInput];
+
+    // 1. Direct generation without acknowledgement fails with USAGE_RECORDS_MISSING_ACK_REQUIRED
+    const unackedGen = (await generateInvoiceForSelectionInputs(selectorInputs)) as any;
+    expect(unackedGen?.actionError).toBeDefined();
+    expect(unackedGen?.messageKey).toBe(USAGE_RECORDS_MISSING_ACK_REQUIRED_MESSAGE_KEY);
+    expect(await tenantTable(db, tenantId, 'invoices').where({ client_id: fixture.clientId })).toHaveLength(0);
+
+    // 2. Grouped recurring run without acknowledgement reports the ack-required failure and creates 0 invoices
+    const unackedRun = (await generateGroupedInvoicesAsRecurringBillingRun({
+      groupedTargets: [
+        {
+          groupKey: mixedCandidate.candidateKey,
+          selectorInputs,
+          billingCycleId: fixture.cycleIds.january,
+        },
+      ],
+    })) as any;
+    expect(unackedRun).toMatchObject({
+      invoicesCreated: 0,
+      failedCount: 1,
+      failures: [
+        expect.objectContaining({
+          code: 'USAGE_RECORDS_MISSING',
+          params: expect.objectContaining({
+            acknowledgeRequired: 'true',
+          }),
+        }),
+      ],
+    });
+    expect(await tenantTable(db, tenantId, 'invoices').where({ client_id: fixture.clientId })).toHaveLength(0);
+
+    // 3. Retrying with acknowledgeUnreportedUsage: true succeeds and creates the Fixed invoice
+    const ackedRun = (await generateGroupedInvoicesAsRecurringBillingRun({
+      groupedTargets: [
+        {
+          groupKey: mixedCandidate.candidateKey,
+          selectorInputs,
+          billingCycleId: fixture.cycleIds.january,
+        },
+      ],
+      acknowledgeUnreportedUsage: true,
+    })) as any;
+    expect(ackedRun).toMatchObject({
+      invoicesCreated: 1,
+      failedCount: 0,
+      failures: [],
+    });
+
+    const createdInvoices = await tenantTable(db, tenantId, 'invoices').where({
+      client_id: fixture.clientId,
+    });
+    expect(createdInvoices).toHaveLength(1);
+    expect(Number((createdInvoices[0] as any).subtotal)).toBe(FIXED_RATE_CENTS);
   }, HOOK_TIMEOUT);
 });
 

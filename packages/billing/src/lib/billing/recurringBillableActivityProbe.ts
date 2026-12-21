@@ -18,6 +18,52 @@ import { lookbackCutoff, type ClaimedServiceWindow } from './lateHourlyTime';
 
 export const APPROVED_TIME_ENTRY_STATUS = 'APPROVED';
 export const RECORDED_USAGE_PERIOD_TOTAL_STATE = 'recorded';
+export const BILLED_USAGE_PERIOD_TOTAL_STATE = 'billed';
+
+export type UsageMeasurementMode = 'additive' | 'period_total';
+
+export type UsageProbeServiceStatus =
+  | 'billable'
+  | 'unreported'
+  | 'missing_usage'
+  | 'attribution_excluded'
+  | 'already_invoiced';
+
+export type RecurringBillableActivityProbeOutcome =
+  | 'billable_activity'
+  | 'usage_records_missing'
+  | 'attribution_excluded'
+  | 'already_invoiced'
+  | 'no_billable_activity';
+
+export interface UsageTrackingFixtureRow {
+  client_id: string;
+  service_id: string;
+  contract_line_id: string | null;
+  invoiced: boolean;
+  usage_date: Date | string;
+}
+
+export interface UsagePeriodTotalFixtureRow {
+  client_id: string;
+  client_contract_line_id: string;
+  service_id: string;
+  lifecycle_state: string;
+  period_start: Date | string;
+  period_end: Date | string;
+}
+
+export interface UsageServiceStatusFixtureParams {
+  clientId: string;
+  contractLineId: string;
+  serviceId: string;
+  measurementMode: UsageMeasurementMode;
+  isUniquelyAssignable: boolean;
+  servicePeriodStart: ISO8601String;
+  servicePeriodEndExclusive: ISO8601String;
+  usageTrackingRows?: ReadonlyArray<UsageTrackingFixtureRow>;
+  usagePeriodTotalRows?: ReadonlyArray<UsagePeriodTotalFixtureRow>;
+}
 
 export interface HourlyBillableTimeEligibilityParams {
   tenant: string;
@@ -347,26 +393,180 @@ export function isHourlyTimeEntryEligibleForWindow(
   return false;
 }
 
-function normalizeDateOnly(value: ISO8601String): ISO8601String {
+function normalizeDateOnly(value: Date | ISO8601String): ISO8601String {
+  if (value instanceof Date) {
+    return toISODate(toPlainDate(value.toISOString().slice(0, 10)));
+  }
   return toISODate(toPlainDate(String(value).slice(0, 10)));
 }
 
 /**
+ * Mirrors `BillingEngine.loadUsageBasedObligation` (lines 6573–6580):
+ * - System-managed default contracts are attribution-only catch-alls and never
+ *   carry authored usage commitments.
+ * - Explicit `Usage` service configs (with a `contract_line_service_usage_config`
+ *   row) define the usage-billed services when present.
+ * - Otherwise, only `contract_line_type === 'Usage'` lines fall back to
+ *   `contract_line_services`.
+ */
+export function resolveUsageBilledServiceIds(params: {
+  isSystemManagedDefault?: boolean | null;
+  contractLineType?: string | null;
+  explicitUsageConfigServiceIds: ReadonlyArray<string>;
+  lineServiceIds: ReadonlyArray<string>;
+}): string[] {
+  if (params.isSystemManagedDefault === true) {
+    return [];
+  }
+  if (params.explicitUsageConfigServiceIds.length > 0) {
+    return Array.from(new Set(params.explicitUsageConfigServiceIds));
+  }
+  if (params.contractLineType === 'Usage') {
+    return Array.from(new Set(params.lineServiceIds));
+  }
+  return [];
+}
+
+/**
+ * Pure predicate matching the per-service classification in both
+ * `BillingEngine.loadUsageBasedObligation` (lines 6613–7061) and the SQL
+ * `usage_service_statuses` CTE in `probeRecurringBillableActivity`.
+ */
+export function classifyUsageServicePeriodStatus(
+  params: UsageServiceStatusFixtureParams,
+): UsageProbeServiceStatus {
+  const periodStart = normalizeDateOnly(params.servicePeriodStart);
+  const periodEndExclusive = normalizeDateOnly(params.servicePeriodEndExclusive);
+  const periodEndInclusive = toISODate(
+    toPlainDate(periodEndExclusive).subtract({ days: 1 }),
+  );
+
+  if (params.measurementMode === 'period_total') {
+    const matchingTotals = (params.usagePeriodTotalRows ?? []).filter(
+      (row) =>
+        row.client_id === params.clientId &&
+        row.client_contract_line_id === params.contractLineId &&
+        row.service_id === params.serviceId &&
+        normalizeDateOnly(row.period_start) === periodStart &&
+        normalizeDateOnly(row.period_end) === periodEndInclusive,
+    );
+    if (matchingTotals.some((row) => row.lifecycle_state === RECORDED_USAGE_PERIOD_TOTAL_STATE)) {
+      return 'billable';
+    }
+    if (matchingTotals.some((row) => row.lifecycle_state === BILLED_USAGE_PERIOD_TOTAL_STATE)) {
+      return 'already_invoiced';
+    }
+    return 'unreported';
+  }
+
+  const periodStartMs = toTimestampMs(periodStart);
+  const periodEndExclusiveMs = toTimestampMs(periodEndExclusive);
+  const matchingTracking = (params.usageTrackingRows ?? []).filter((row) => {
+    if (row.client_id !== params.clientId || row.service_id !== params.serviceId) {
+      return false;
+    }
+    const usageMs = toTimestampMs(row.usage_date);
+    return usageMs >= periodStartMs && usageMs < periodEndExclusiveMs;
+  });
+
+  const matchesLine = (row: UsageTrackingFixtureRow): boolean =>
+    row.contract_line_id === params.contractLineId ||
+    (row.contract_line_id == null && params.isUniquelyAssignable);
+
+  if (matchingTracking.some((row) => !row.invoiced && matchesLine(row))) {
+    return 'billable';
+  }
+  if (
+    !params.isUniquelyAssignable &&
+    matchingTracking.some((row) => !row.invoiced && row.contract_line_id == null)
+  ) {
+    return 'attribution_excluded';
+  }
+  if (matchingTracking.some((row) => row.invoiced && matchesLine(row))) {
+    return 'already_invoiced';
+  }
+  return 'missing_usage';
+}
+
+/**
+ * Rolls per-target hourly presence and per-service usage statuses up to the
+ * canonical probe outcome, mirroring `BillingEngine.calculateBilling`
+ * (lines 2184–2230): `no_billable_activity` is emitted ONLY when there is no
+ * billable activity AND no usage service statuses exist.
+ */
+export function classifyRecurringBillableActivityOutcome(input: {
+  hasHourlyBillableActivity: boolean;
+  usageServiceStatuses: ReadonlyArray<UsageProbeServiceStatus>;
+}): RecurringBillableActivityProbeOutcome {
+  if (
+    input.hasHourlyBillableActivity ||
+    input.usageServiceStatuses.includes('billable')
+  ) {
+    return 'billable_activity';
+  }
+  if (
+    input.usageServiceStatuses.some(
+      (status) => status === 'unreported' || status === 'missing_usage',
+    )
+  ) {
+    return 'usage_records_missing';
+  }
+  if (input.usageServiceStatuses.includes('attribution_excluded')) {
+    return 'attribution_excluded';
+  }
+  if (input.usageServiceStatuses.includes('already_invoiced')) {
+    return 'already_invoiced';
+  }
+  return 'no_billable_activity';
+}
+
+export function isProbeOutcomeNoBillableActivity(
+  outcome: RecurringBillableActivityProbeOutcome | undefined,
+): boolean {
+  return outcome === 'no_billable_activity';
+}
+
+function parseUsageServiceStatuses(value: unknown): UsageProbeServiceStatus[] {
+  const rawItems = Array.isArray(value)
+    ? value
+    : typeof value === 'string' && value.startsWith('{') && value.endsWith('}')
+      ? value.slice(1, -1).split(',').filter(Boolean)
+      : [];
+  return rawItems.filter(
+    (item): item is UsageProbeServiceStatus =>
+      item === 'billable' ||
+      item === 'unreported' ||
+      item === 'missing_usage' ||
+      item === 'attribution_excluded' ||
+      item === 'already_invoiced',
+  );
+}
+
+/**
  * Probes a batch of `(contractLineId, serviceWindow)` pairs in a **single SQL
- * query** to determine whether each target has any approved, uninvoiced,
- * billable time (including carried-forward windows from billed or skipped
- * periods within the lookback) or recorded usage.
+ * query** to classify each target's recurring billable-activity outcome in
+ * parity with `BillingEngine`:
+ * - `'billable_activity'`: approved uninvoiced billable time (including carried
+ *   windows from billed or skipped periods within lookback) or recorded usage.
+ * - `'usage_records_missing'`: configured usage service(s) are `unreported`
+ *   (`period_total`) or `missing_usage` (`additive`) — matches `BillingEngine`'s
+ *   `USAGE_RECORDS_MISSING`, never `NO_BILLABLE_ACTIVITY`.
+ * - `'attribution_excluded'`: ambiguous unassigned additive `usage_tracking`
+ *   exists for a shared service — never `NO_BILLABLE_ACTIVITY`.
+ * - `'already_invoiced'`: usage evidence exists as already billed/invoiced —
+ *   never `NO_BILLABLE_ACTIVITY`.
+ * - `'no_billable_activity'`: matches `BillingEngine`'s `NO_BILLABLE_ACTIVITY`
+ *   (`charges.length === 0 && usageServicePeriodStatuses.length === 0`).
  *
- * Returns a map of `targetKey -> hasBillableActivity`. When called against an
- * in-memory unit-test Knex stub that does not execute raw SQL, returns an empty
- * map so callers fall back safely without throwing.
+ * When called against an in-memory unit-test Knex stub that does not execute
+ * raw SQL, returns an empty map so callers fall back safely without throwing.
  */
 export async function probeRecurringBillableActivity(
   knex: Knex,
   tenant: string,
   targets: ReadonlyArray<BillableActivityProbeTarget>,
-): Promise<Map<string, boolean>> {
-  const results = new Map<string, boolean>();
+): Promise<Map<string, RecurringBillableActivityProbeOutcome>> {
+  const results = new Map<string, RecurringBillableActivityProbeOutcome>();
   const activeTargets = targets.filter(
     (target) => target.probeHourly || target.probeUsage,
   );
@@ -445,22 +645,36 @@ export async function probeRecurringBillableActivity(
     usage_line_services AS (
       SELECT
         t.target_key,
+        t.client_id,
         t.contract_line_id,
+        t.period_start,
+        t.period_end_exclusive,
+        t.period_end_inclusive,
         clsc.service_id,
-        COALESCE(
-          (
-            SELECT umr.measurement_mode
-            FROM usage_measurement_revisions umr
-            WHERE umr.tenant = ?
-              AND umr.config_id = clsc.config_id
-              AND umr.effective_period_start <= t.period_start
-            ORDER BY umr.effective_period_start DESC
-            LIMIT 1
-          ),
-          clsu.measurement_mode,
-          'additive'
-        ) AS measurement_mode
+        CASE
+          WHEN COALESCE(
+            (
+              SELECT umr.measurement_mode
+              FROM usage_measurement_revisions umr
+              WHERE umr.tenant = ?
+                AND umr.config_id = clsc.config_id
+                AND umr.effective_period_start <= t.period_start
+              ORDER BY umr.effective_period_start DESC
+              LIMIT 1
+            ),
+            clsu.measurement_mode,
+            'additive'
+          ) = 'period_total' THEN 'period_total'
+          ELSE 'additive'
+        END AS measurement_mode
       FROM targets t
+      JOIN contract_lines cl
+        ON cl.tenant = ?
+       AND cl.contract_line_id = t.contract_line_id
+      JOIN contracts c
+        ON c.tenant = ?
+       AND c.contract_id = cl.contract_id
+       AND COALESCE(c.is_system_managed_default, false) = false
       JOIN contract_line_service_configuration clsc
         ON clsc.tenant = ?
        AND clsc.contract_line_id = t.contract_line_id
@@ -469,17 +683,29 @@ export async function probeRecurringBillableActivity(
         ON cls.tenant = ?
        AND cls.contract_line_id = clsc.contract_line_id
        AND cls.service_id = clsc.service_id
-      LEFT JOIN contract_line_service_usage_config clsu
+      JOIN contract_line_service_usage_config clsu
         ON clsu.tenant = ?
        AND clsu.config_id = clsc.config_id
       WHERE t.probe_usage
       UNION
       SELECT
         t.target_key,
+        t.client_id,
         t.contract_line_id,
+        t.period_start,
+        t.period_end_exclusive,
+        t.period_end_inclusive,
         cls.service_id,
         'additive' AS measurement_mode
       FROM targets t
+      JOIN contract_lines cl
+        ON cl.tenant = ?
+       AND cl.contract_line_id = t.contract_line_id
+       AND cl.contract_line_type = 'Usage'
+      JOIN contracts c
+        ON c.tenant = ?
+       AND c.contract_id = cl.contract_id
+       AND COALESCE(c.is_system_managed_default, false) = false
       JOIN contract_line_services cls
         ON cls.tenant = ?
        AND cls.contract_line_id = t.contract_line_id
@@ -487,6 +713,13 @@ export async function probeRecurringBillableActivity(
         AND NOT EXISTS (
           SELECT 1
           FROM contract_line_service_configuration clsc
+          JOIN contract_line_services cls2
+            ON cls2.tenant = ?
+           AND cls2.contract_line_id = clsc.contract_line_id
+           AND cls2.service_id = clsc.service_id
+          JOIN contract_line_service_usage_config clsu
+            ON clsu.tenant = ?
+           AND clsu.config_id = clsc.config_id
           WHERE clsc.tenant = ?
             AND clsc.contract_line_id = t.contract_line_id
             AND clsc.configuration_type = 'Usage'
@@ -514,6 +747,105 @@ export async function probeRecurringBillableActivity(
       GROUP BY t.target_key, t.contract_line_id, cls.service_id
       HAVING COUNT(DISTINCT cl.contract_line_id) = 1
          AND MIN(cl.contract_line_id::text) = t.contract_line_id::text
+    ),
+    usage_service_statuses AS (
+      SELECT
+        u.target_key,
+        u.service_id,
+        CASE
+          WHEN u.measurement_mode = 'period_total' THEN
+            CASE
+              WHEN EXISTS (
+                SELECT 1
+                FROM usage_period_totals upt
+                WHERE upt.tenant = ?
+                  AND upt.client_id = u.client_id
+                  AND upt.client_contract_line_id = u.contract_line_id
+                  AND upt.service_id = u.service_id
+                  AND upt.lifecycle_state = '${RECORDED_USAGE_PERIOD_TOTAL_STATE}'
+                  AND upt.period_start = u.period_start
+                  AND upt.period_end = u.period_end_inclusive
+              ) THEN 'billable'
+              WHEN EXISTS (
+                SELECT 1
+                FROM usage_period_totals upt
+                WHERE upt.tenant = ?
+                  AND upt.client_id = u.client_id
+                  AND upt.client_contract_line_id = u.contract_line_id
+                  AND upt.service_id = u.service_id
+                  AND upt.lifecycle_state = '${BILLED_USAGE_PERIOD_TOTAL_STATE}'
+                  AND upt.period_start = u.period_start
+                  AND upt.period_end = u.period_end_inclusive
+              ) THEN 'already_invoiced'
+              ELSE 'unreported'
+            END
+          ELSE
+            CASE
+              WHEN EXISTS (
+                SELECT 1
+                FROM usage_tracking ut
+                WHERE ut.tenant = ?
+                  AND ut.client_id = u.client_id
+                  AND ut.invoiced = false
+                  AND ut.service_id = u.service_id
+                  AND ut.usage_date >= u.period_start
+                  AND ut.usage_date < u.period_end_exclusive
+                  AND (
+                    ut.contract_line_id = u.contract_line_id
+                    OR (
+                      ut.contract_line_id IS NULL
+                      AND EXISTS (
+                        SELECT 1
+                        FROM unique_line_services uls
+                        WHERE uls.target_key = u.target_key
+                          AND uls.service_id = u.service_id
+                      )
+                    )
+                  )
+              ) THEN 'billable'
+              WHEN NOT EXISTS (
+                SELECT 1
+                FROM unique_line_services uls
+                WHERE uls.target_key = u.target_key
+                  AND uls.service_id = u.service_id
+              )
+              AND EXISTS (
+                SELECT 1
+                FROM usage_tracking ut
+                WHERE ut.tenant = ?
+                  AND ut.client_id = u.client_id
+                  AND ut.invoiced = false
+                  AND ut.contract_line_id IS NULL
+                  AND ut.service_id = u.service_id
+                  AND ut.usage_date >= u.period_start
+                  AND ut.usage_date < u.period_end_exclusive
+              ) THEN 'attribution_excluded'
+              WHEN EXISTS (
+                SELECT 1
+                FROM usage_tracking ut
+                WHERE ut.tenant = ?
+                  AND ut.client_id = u.client_id
+                  AND ut.invoiced = true
+                  AND ut.service_id = u.service_id
+                  AND ut.usage_date >= u.period_start
+                  AND ut.usage_date < u.period_end_exclusive
+                  AND (
+                    ut.contract_line_id = u.contract_line_id
+                    OR (
+                      ut.contract_line_id IS NULL
+                      AND EXISTS (
+                        SELECT 1
+                        FROM unique_line_services uls
+                        WHERE uls.target_key = u.target_key
+                          AND uls.service_id = u.service_id
+                      )
+                    )
+                  )
+              ) THEN 'already_invoiced'
+              ELSE 'missing_usage'
+            END
+        END AS service_status
+      FROM usage_line_services u
     ),
     carried_windows AS (
       SELECT
@@ -546,154 +878,123 @@ export async function probeRecurringBillableActivity(
     SELECT
       t.target_key,
       (
-        (
-          t.probe_hourly AND EXISTS (
-            SELECT 1
-            FROM time_entries te
-            ${ticketProjectAttributionJoin('te')}
-            LEFT JOIN project_tasks pt
-              ON pt.tenant = ?
-             AND te.work_item_id = pt.task_id
-            LEFT JOIN project_phases pp
-              ON pp.tenant = ?
-             AND pt.phase_id = pp.phase_id
-            LEFT JOIN projects proj
-              ON proj.tenant = ?
-             AND ${ticketProjectIdExpression('pp')} = proj.project_id
-            LEFT JOIN tickets tk
-              ON tk.tenant = ?
-             AND te.work_item_id = tk.ticket_id
-            WHERE te.tenant = ?
-              AND te.invoiced = false
-              AND ${commercialTimeEntrySql('te')}
-              AND te.billable_duration > 0
-              AND te.approval_status = '${APPROVED_TIME_ENTRY_STATUS}'
-              AND EXISTS (
-                SELECT 1
-                FROM hourly_line_services hls
-                WHERE hls.contract_line_id = t.contract_line_id
-                  AND hls.service_id = te.service_id
+        t.probe_hourly AND EXISTS (
+          SELECT 1
+          FROM time_entries te
+          ${ticketProjectAttributionJoin('te')}
+          LEFT JOIN project_tasks pt
+            ON pt.tenant = ?
+           AND te.work_item_id = pt.task_id
+          LEFT JOIN project_phases pp
+            ON pp.tenant = ?
+           AND pt.phase_id = pp.phase_id
+          LEFT JOIN projects proj
+            ON proj.tenant = ?
+           AND ${ticketProjectIdExpression('pp')} = proj.project_id
+          LEFT JOIN tickets tk
+            ON tk.tenant = ?
+           AND te.work_item_id = tk.ticket_id
+          WHERE te.tenant = ?
+            AND te.invoiced = false
+            AND ${commercialTimeEntrySql('te')}
+            AND te.billable_duration > 0
+            AND te.approval_status = '${APPROVED_TIME_ENTRY_STATUS}'
+            AND EXISTS (
+              SELECT 1
+              FROM hourly_line_services hls
+              WHERE hls.contract_line_id = t.contract_line_id
+                AND hls.service_id = te.service_id
+            )
+            AND (
+              te.contract_line_id = t.contract_line_id
+              OR (
+                te.contract_line_id IS NULL
+                AND EXISTS (
+                  SELECT 1
+                  FROM unique_line_services uls
+                  WHERE uls.target_key = t.target_key
+                    AND uls.service_id = te.service_id
+                )
               )
-              AND (
+            )
+            AND (
+              (te.work_item_type = 'project_task' AND pt.task_id IS NOT NULL)
+              OR (te.work_item_type = 'ticket' AND tk.ticket_id IS NOT NULL)
+            )
+            AND (proj.client_id = t.client_id OR tk.client_id = t.client_id)
+            AND (
+              proj.project_id IS NULL
+              OR proj.project_id NOT IN (SELECT project_id FROM fixed_price_projects)
+            )
+            AND (
+              (te.start_time >= t.period_start AND te.end_time < t.period_end_exclusive)
+              OR (
                 te.contract_line_id = t.contract_line_id
-                OR (
-                  te.contract_line_id IS NULL
-                  AND EXISTS (
-                    SELECT 1
-                    FROM unique_line_services uls
-                    WHERE uls.target_key = t.target_key
-                      AND uls.service_id = te.service_id
-                  )
+                AND EXISTS (
+                  SELECT 1
+                  FROM carried_windows cw
+                  WHERE cw.target_key = t.target_key
+                    AND te.start_time >= cw.win_start
+                    AND te.start_time < cw.win_end
                 )
               )
-              AND (
-                (te.work_item_type = 'project_task' AND pt.task_id IS NOT NULL)
-                OR (te.work_item_type = 'ticket' AND tk.ticket_id IS NOT NULL)
-              )
-              AND (proj.client_id = t.client_id OR tk.client_id = t.client_id)
-              AND (
-                proj.project_id IS NULL
-                OR proj.project_id NOT IN (SELECT project_id FROM fixed_price_projects)
-              )
-              AND (
-                (te.start_time >= t.period_start AND te.end_time < t.period_end_exclusive)
-                OR (
-                  te.contract_line_id = t.contract_line_id
-                  AND EXISTS (
-                    SELECT 1
-                    FROM carried_windows cw
-                    WHERE cw.target_key = t.target_key
-                      AND te.start_time >= cw.win_start
-                      AND te.start_time < cw.win_end
-                  )
-                )
-              )
-          )
+            )
         )
-        OR
+      ) AS has_hourly_billable_activity,
+      COALESCE(
         (
-          t.probe_usage AND (
-            EXISTS (
-              SELECT 1
-              FROM usage_tracking ut
-              WHERE ut.tenant = ?
-                AND ut.client_id = t.client_id
-                AND ut.invoiced = false
-                AND ut.usage_date >= t.period_start
-                AND ut.usage_date < t.period_end_exclusive
-                AND EXISTS (
-                  SELECT 1
-                  FROM usage_line_services uls
-                  WHERE uls.target_key = t.target_key
-                    AND uls.service_id = ut.service_id
-                    AND uls.measurement_mode <> 'period_total'
-                )
-                AND (
-                  ut.contract_line_id = t.contract_line_id
-                  OR (
-                    ut.contract_line_id IS NULL
-                    AND EXISTS (
-                      SELECT 1
-                      FROM unique_line_services uls
-                      WHERE uls.target_key = t.target_key
-                        AND uls.service_id = ut.service_id
-                    )
-                  )
-                )
-            )
-            OR EXISTS (
-              SELECT 1
-              FROM usage_period_totals upt
-              WHERE upt.tenant = ?
-                AND upt.client_id = t.client_id
-                AND upt.client_contract_line_id = t.contract_line_id
-                AND upt.lifecycle_state = '${RECORDED_USAGE_PERIOD_TOTAL_STATE}'
-                AND upt.period_start = t.period_start
-                AND upt.period_end = t.period_end_inclusive
-                AND EXISTS (
-                  SELECT 1
-                  FROM usage_line_services uls
-                  WHERE uls.target_key = t.target_key
-                    AND uls.service_id = upt.service_id
-                    AND uls.measurement_mode = 'period_total'
-                )
-            )
-          )
-        )
-      ) AS has_billable_activity
+          SELECT array_agg(uss.service_status)
+          FROM usage_service_statuses uss
+          WHERE uss.target_key = t.target_key
+        ),
+        ARRAY[]::text[]
+      ) AS usage_service_statuses
     FROM targets t
   `;
 
   // Count the `?` placeholders in order:
   // 1: jsonb_to_recordset payload
   // 2..5: hourly_line_services (4 tenant params)
-  // 6..11: usage_line_services (6 tenant params)
-  // 12..15: unique_line_services (4 tenant params)
-  // 16..17: carried_windows (2 tenant params)
-  // 18..19: fixed_price_projects (2 tenant params)
-  // 20..24: time_entries EXISTS (5 tenant params)
-  // 25: usage_tracking EXISTS (1 tenant param)
-  // 26: usage_period_totals EXISTS (1 tenant param)
+  // 6..17: usage_line_services (12 tenant params: 6 explicit + 6 fallback)
+  // 18..21: unique_line_services (4 tenant params)
+  // 22..26: usage_service_statuses (5 tenant params)
+  // 27..28: carried_windows (2 tenant params)
+  // 29..30: fixed_price_projects (2 tenant params)
+  // 31..35: time_entries EXISTS (5 tenant params)
   const bindings = [
     JSON.stringify(payload),
     tenant, tenant, tenant, tenant,
     tenant, tenant, tenant, tenant, tenant, tenant,
+    tenant, tenant, tenant, tenant, tenant, tenant,
     tenant, tenant, tenant, tenant,
+    tenant, tenant, tenant, tenant, tenant,
     tenant, tenant,
     tenant, tenant,
     tenant, tenant, tenant, tenant, tenant,
-    tenant,
-    tenant,
   ];
 
   const rawResult = await knex.raw(sql, bindings);
-  const rows = (rawResult as { rows?: Array<{ target_key: string; has_billable_activity: boolean }> } | null)?.rows;
+  const rows = (
+    rawResult as {
+      rows?: Array<{
+        target_key: string;
+        has_hourly_billable_activity: boolean;
+        usage_service_statuses: unknown;
+      }>;
+    } | null
+  )?.rows;
   if (!Array.isArray(rows)) {
     return results;
   }
 
   for (const row of rows) {
-    results.set(row.target_key, Boolean(row.has_billable_activity));
+    results.set(
+      row.target_key,
+      classifyRecurringBillableActivityOutcome({
+        hasHourlyBillableActivity: Boolean(row.has_hourly_billable_activity),
+        usageServiceStatuses: parseUsageServiceStatuses(row.usage_service_statuses),
+      }),
+    );
   }
   return results;
 }

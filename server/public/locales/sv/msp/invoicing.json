@@ -363,7 +363,10 @@
       "confirmAction": "Hoppa över period",
       "errors": {
         "failed": "Kunde inte hoppa över denna tjänsteperiod. Försök igen.",
-        "hasBillableActivity": "Denna tjänsteperiod har nu godkänd fakturerbar aktivitet och kan inte hoppas över. Uppdatera och granska perioden före fakturering."
+        "hasBillableActivity": "Denna tjänsteperiod har nu godkänd fakturerbar aktivitet och kan inte hoppas över. Uppdatera och granska perioden före fakturering.",
+        "usageRecordsMissing": "Denna förbrukningsbaserade tjänsteperiod har orapporterade tjänster och kan inte hoppas över som tom. Registrera i stället förbrukning (eller en uttrycklig nollförbrukningspost) för perioden.",
+        "usageAttributionExcluded": "Denna förbrukningsbaserade tjänsteperiod har otilldelad förbrukning som delas mellan flera avtalsrader och kan inte hoppas över. Lös i stället tilldelningen till avtalsrad för dessa förbrukningsposter.",
+        "usageAlreadyInvoiced": "Denna förbrukningsbaserade tjänsteperiod har redan fakturerade förbrukningsposter och kan inte hoppas över. Uppdatera och granska perioden."
       }
     }
   },

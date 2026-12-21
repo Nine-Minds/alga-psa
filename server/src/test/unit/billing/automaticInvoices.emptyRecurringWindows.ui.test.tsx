@@ -167,7 +167,37 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
-  ConfirmationDialog: () => null,
+  ConfirmationDialog: ({
+    id,
+    isOpen,
+    title,
+    message,
+    confirmLabel = 'Confirm',
+    cancelLabel = 'Cancel',
+    onConfirm,
+    onClose,
+  }: {
+    id?: string;
+    isOpen: boolean;
+    title?: React.ReactNode;
+    message?: React.ReactNode;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    onConfirm?: () => void;
+    onClose?: () => void;
+  }) =>
+    isOpen ? (
+      <div role="dialog" data-testid={id ?? 'confirmation-dialog'} aria-label={typeof title === 'string' ? title : 'Confirm'}>
+        {title ? <h2>{title}</h2> : null}
+        <div>{message}</div>
+        <button type="button" onClick={onClose}>
+          {cancelLabel}
+        </button>
+        <button type="button" onClick={onConfirm}>
+          {confirmLabel}
+        </button>
+      </div>
+    ) : null,
 }));
 
 vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
@@ -188,7 +218,7 @@ function buildCandidate(overrides: {
   lineId: string;
   lineName: string;
   recordId: string;
-  chargeType: 'Hourly' | 'Fixed';
+  chargeType: 'Hourly' | 'Fixed' | 'Usage';
   amountCents?: number | null;
   noBillableActivity?: boolean;
 }): IRecurringDueWorkInvoiceCandidate {
@@ -594,5 +624,124 @@ describe('AutomaticInvoices empty recurring windows UI (T007)', () => {
       2,
       '55555555-5555-4555-8555-555555555552',
     );
+  });
+
+  it('retains both Fixed and unreported Usage members via Select All and Generate so the USAGE_RECORDS_MISSING acknowledgement flow triggers', async () => {
+    const fixedMemberCandidate = buildCandidate({
+      clientId: 'client-mixed-usage',
+      clientName: 'Mixed Usage Co',
+      lineId: 'line-mixed-fixed',
+      lineName: 'Managed Fixed Plan',
+      recordId: '66666666-6666-4666-8666-666666666661',
+      chargeType: 'Fixed',
+      amountCents: 75000,
+      noBillableActivity: false,
+    });
+    const usageMemberCandidate = buildCandidate({
+      clientId: 'client-mixed-usage',
+      clientName: 'Mixed Usage Co',
+      lineId: 'line-mixed-usage',
+      lineName: 'Cloud Backup Usage',
+      recordId: '66666666-6666-4666-8666-666666666662',
+      chargeType: 'Usage',
+      noBillableActivity: false,
+    });
+    const mixedCandidate: IRecurringDueWorkInvoiceCandidate = {
+      ...fixedMemberCandidate,
+      memberCount: 2,
+      noBillableActivity: false,
+      members: [
+        fixedMemberCandidate.members[0],
+        usageMemberCandidate.members[0],
+      ],
+    };
+
+    mocks.getAvailableRecurringDueWork.mockResolvedValue({
+      invoiceCandidates: [mixedCandidate],
+      materializationGaps: [],
+      total: 1,
+      page: 1,
+      pageSize: 10,
+      totalPages: 1,
+    });
+    mocks.generateGroupedInvoicesAsRecurringBillingRun
+      .mockResolvedValueOnce({
+        runId: 'run-mixed-ack-1',
+        selectionKey: 'sel-mixed-ack-1',
+        retryKey: 'retry-mixed-ack-1',
+        invoicesCreated: 0,
+        nothingToBillCount: 0,
+        failedCount: 1,
+        failures: [
+          {
+            executionIdentityKey: fixedMemberCandidate.members[0].executionIdentityKey,
+            executionWindowKind: 'client_cadence_window',
+            billingCycleId: fixedMemberCandidate.members[0].billingCycleId,
+            code: 'USAGE_RECORDS_MISSING',
+            params: {
+              services: 'Cloud Backup Usage',
+              serviceIds: 'svc-cloud-backup',
+              periodStart: '2025-01-01',
+              periodEnd: '2025-01-31',
+              acknowledgeRequired: 'true',
+            },
+            errorMessage: 'Unreported usage requires acknowledgement',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        runId: 'run-mixed-ack-2',
+        selectionKey: 'sel-mixed-ack-2',
+        retryKey: 'retry-mixed-ack-2',
+        invoicesCreated: 1,
+        nothingToBillCount: 0,
+        failedCount: 0,
+        failures: [],
+      });
+
+    const onGenerateSuccess = vi.fn();
+    render(<AutomaticInvoices onGenerateSuccess={onGenerateSuccess} />);
+
+    const table = await screen.findByTestId('automatic-invoices-table');
+    expect(within(table).getAllByTestId('automatic-invoices-table-row')).toHaveLength(1);
+
+    // Select All selects the mixed parent candidate (2 members: Fixed + Usage)
+    const selectAll = document.getElementById('select-all') as HTMLInputElement;
+    fireEvent.click(selectAll);
+
+    const generateButton = await screen.findByRole('button', { name: /Generate Invoices \(2\)/i });
+    fireEvent.click(generateButton);
+
+    // First submission includes BOTH selector inputs (Fixed + unreported Usage)
+    await waitFor(() => {
+      expect(mocks.generateGroupedInvoicesAsRecurringBillingRun).toHaveBeenCalledTimes(1);
+    });
+    const firstSubmission = mocks.generateGroupedInvoicesAsRecurringBillingRun.mock.calls[0][0];
+    expect(firstSubmission.groupedTargets).toHaveLength(1);
+    expect(firstSubmission.groupedTargets[0].selectorInputs).toEqual([
+      fixedMemberCandidate.members[0].selectorInput,
+      usageMemberCandidate.members[0].selectorInput,
+    ]);
+    expect(firstSubmission.acknowledgeUnreportedUsage).toBeUndefined();
+
+    // Omission acknowledgement dialog opens showing the unreported usage service
+    const ackDialog = await screen.findByTestId('unreported-usage-omission-confirm');
+    expect(within(ackDialog).getByTestId('unreported-usage-omission-list').textContent).toContain(
+      'Cloud Backup Usage',
+    );
+
+    // Confirming retries with both selector inputs AND acknowledgeUnreportedUsage: true
+    fireEvent.click(within(ackDialog).getByRole('button', { name: /Generate without unreported usage/i }));
+
+    await waitFor(() => {
+      expect(mocks.generateGroupedInvoicesAsRecurringBillingRun).toHaveBeenCalledTimes(2);
+    });
+    const retrySubmission = mocks.generateGroupedInvoicesAsRecurringBillingRun.mock.calls[1][0];
+    expect(retrySubmission.acknowledgeUnreportedUsage).toBe(true);
+    expect(retrySubmission.groupedTargets[0].selectorInputs).toEqual([
+      fixedMemberCandidate.members[0].selectorInput,
+      usageMemberCandidate.members[0].selectorInput,
+    ]);
+    expect(onGenerateSuccess).toHaveBeenCalledTimes(1);
   });
 });

@@ -400,7 +400,10 @@
       "confirmAction": "Omitir período",
       "errors": {
         "failed": "No se pudo omitir este período de servicio. Inténtelo de nuevo.",
-        "hasBillableActivity": "Este período de servicio ahora tiene actividad facturable aprobada y no se puede omitir. Actualice y revise el período antes de facturar."
+        "hasBillableActivity": "Este período de servicio ahora tiene actividad facturable aprobada y no se puede omitir. Actualice y revise el período antes de facturar.",
+        "usageRecordsMissing": "Este período de servicio basado en uso tiene servicios sin informar y no se puede omitir como vacío. En su lugar, registre el uso (o un registro explícito de uso cero) para este período.",
+        "usageAttributionExcluded": "Este período de servicio basado en uso tiene uso sin asignar compartido entre varias líneas de contrato y no se puede omitir. En su lugar, resuelva la asignación de línea de contrato para esos registros de uso.",
+        "usageAlreadyInvoiced": "Este período de servicio basado en uso ya tiene registros de uso facturados y no se puede omitir. Actualice y revise el período."
       }
     }
   },

@@ -383,7 +383,10 @@
       "confirmAction": "Pomiń okres",
       "errors": {
         "failed": "Nie udało się pominąć tego okresu usługi. Spróbuj ponownie.",
-        "hasBillableActivity": "Ten okres usługi zawiera teraz zatwierdzoną rozliczalną aktywność i nie może zostać pominięty. Odśwież i sprawdź okres przed fakturowaniem."
+        "hasBillableActivity": "Ten okres usługi zawiera teraz zatwierdzoną rozliczalną aktywność i nie może zostać pominięty. Odśwież i sprawdź okres przed fakturowaniem.",
+        "usageRecordsMissing": "Ten okres usługi rozliczanej według zużycia zawiera niezaraportowane usługi i nie może zostać pominięty jako pusty. Zamiast tego zarejestruj zużycie (lub jawny wpis zerowego zużycia) dla tego okresu.",
+        "usageAttributionExcluded": "Ten okres usługi rozliczanej według zużycia zawiera nieprzypisane zużycie współdzielone między wieloma pozycjami umowy i nie może zostać pominięty. Zamiast tego rozstrzygnij przypisanie pozycji umowy dla tych wpisów zużycia.",
+        "usageAlreadyInvoiced": "Ten okres usługi rozliczanej według zużycia zawiera już zafakturowane wpisy zużycia i nie może zostać pominięty. Odśwież i sprawdź okres."
       }
     }
   },

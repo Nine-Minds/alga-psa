@@ -363,7 +363,10 @@
       "confirmAction": "Zeitraum überspringen",
       "errors": {
         "failed": "Dieser Leistungszeitraum konnte nicht übersprungen werden. Bitte versuchen Sie es erneut.",
-        "hasBillableActivity": "Für diesen Leistungszeitraum liegt inzwischen freigegebene abrechenbare Aktivität vor und er kann nicht übersprungen werden. Aktualisieren und prüfen Sie den Zeitraum vor der Abrechnung."
+        "hasBillableActivity": "Für diesen Leistungszeitraum liegt inzwischen freigegebene abrechenbare Aktivität vor und er kann nicht übersprungen werden. Aktualisieren und prüfen Sie den Zeitraum vor der Abrechnung.",
+        "usageRecordsMissing": "Dieser nutzungsbasierte Leistungszeitraum enthält nicht gemeldete Leistungen und kann nicht als leer übersprungen werden. Erfassen Sie stattdessen die Nutzung (oder einen ausdrücklichen Nullnutzungseintrag) für diesen Zeitraum.",
+        "usageAttributionExcluded": "Dieser nutzungsbasierte Leistungszeitraum enthält nicht zugeordnete Nutzung, die auf mehrere Vertragspositionen verteilt ist, und kann nicht übersprungen werden. Klären Sie stattdessen die Zuordnung dieser Nutzungseinträge zu den Vertragspositionen.",
+        "usageAlreadyInvoiced": "Dieser nutzungsbasierte Leistungszeitraum enthält bereits abgerechnete Nutzungseinträge und kann nicht übersprungen werden. Aktualisieren und prüfen Sie den Zeitraum."
       }
     }
   },
