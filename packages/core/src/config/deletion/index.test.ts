@@ -1,6 +1,10 @@
 import type { Knex } from 'knex';
 import { describe, expect, it, vi } from 'vitest';
 import { releaseClientMemberships } from './clientDeletionGuard';
+import { removeClientContactGroups } from './contactGroupCleanup';
+
+vi.mock('./clientDeletionGuard', () => ({ releaseClientMemberships: vi.fn() }));
+vi.mock('./contactGroupCleanup', () => ({ removeClientContactGroups: vi.fn() }));
 import { DELETION_CONFIGS, getDeletionConfig } from './index';
 
 const capabilityServed = vi.hoisted(() => vi.fn(async () => true));
@@ -41,8 +45,27 @@ function makeJoinTrx(count = 0) {
 }
 
 describe('deletion configs', () => {
-  it('releases memberships and refuses the default client before a client delete', () => {
-    expect(DELETION_CONFIGS.client.beforeDelete).toBe(releaseClientMemberships);
+  it('releases memberships, then removes the client\'s contact groups before a client delete', async () => {
+    const trx = {} as Knex.Transaction;
+    const options = { tenant: 'tenant-1', entityId: 'client-1' };
+    vi.mocked(releaseClientMemberships).mockResolvedValue(undefined);
+
+    await expect(DELETION_CONFIGS.client.beforeDelete!(trx, options)).resolves.toBeUndefined();
+
+    expect(releaseClientMemberships).toHaveBeenCalledWith(trx, options);
+    expect(removeClientContactGroups).toHaveBeenCalledWith(trx, { tenant: 'tenant-1', clientId: 'client-1' });
+    expect(releaseClientMemberships).toHaveBeenCalledBefore(vi.mocked(removeClientContactGroups));
+  });
+
+  it('keeps contact groups when the delete is refused, and never lists them as a dependency', async () => {
+    vi.mocked(removeClientContactGroups).mockClear();
+    vi.mocked(releaseClientMemberships).mockResolvedValue({ code: 'IS_DEFAULT', message: 'default' });
+
+    await expect(DELETION_CONFIGS.client.beforeDelete!({} as Knex.Transaction, { tenant: 'tenant-1', entityId: 'client-1' }))
+      .resolves.toMatchObject({ code: 'IS_DEFAULT' });
+
+    expect(removeClientContactGroups).not.toHaveBeenCalled();
+    expect(DELETION_CONFIGS.client.dependencies.map((dep) => dep.table)).not.toContain('client_portal_visibility_groups');
   });
 
   it('T019: client config has correct foreign keys', () => {

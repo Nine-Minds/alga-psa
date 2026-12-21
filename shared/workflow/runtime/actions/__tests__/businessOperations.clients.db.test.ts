@@ -712,6 +712,17 @@ describe('client workflow runtime DB-backed action handlers', () => {
     ).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
+  it('clients.delete takes the client\'s contact groups with it', async () => {
+    const tenant = runtimeState.tenantId;
+    const clientId = await createClient(db, tenant, 'Client With Group');
+    const [{ group_id }] = await tenantTable(db, tenant, 'client_portal_visibility_groups')
+      .insert({ tenant, client_id: clientId, name: 'Approvers' }).returning('group_id');
+
+    await expect(invokeAction('clients.delete', { client_id: clientId, confirm: true })).resolves.toEqual({ deleted: true, client_id: clientId });
+
+    expect(await tenantTable(db, tenant, 'client_portal_visibility_groups').where({ group_id }).first()).toBeUndefined();
+  });
+
   it('T007: clients.duplicate copies safe fields/tags, copies locations only when requested, and does not copy contacts', async () => {
     const sourceClientId = await createClient(db, runtimeState.tenantId, 'Source Client', {
       billing_email: 'billing@example.com',

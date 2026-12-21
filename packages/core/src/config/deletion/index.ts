@@ -3,11 +3,13 @@ import type { EntityDeletionConfig } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { isCapabilityServed } from '../../lib/capability';
 import { releaseClientMemberships } from './clientDeletionGuard';
+import { removeClientContactGroups } from './contactGroupCleanup';
 import { countLiveCoManagedSeatArrangementsForClient } from './seatArrangementClientGuard';
 
 export {
   assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError, countLiveCoManagedSeatArrangementsForClient,
 } from './seatArrangementClientGuard';
+export { readContactGroupUsage, removeContactGroup, type ContactGroupRemoval, type ContactGroupUsage } from './contactGroupCleanup';
 
 // Raw tenant scoping (not @alga-psa/db's tenantDb) so @alga-psa/core does not
 // depend on @alga-psa/db — that import direction creates a core<->db build cycle.
@@ -547,7 +549,11 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
     supportsInactive: true,
     supportsArchive: false,
     tagEntityType: 'client',
-    beforeDelete: releaseClientMemberships,
+    beforeDelete: async (trx, options) => {
+      const refusal = await releaseClientMemberships(trx, options);
+      if (refusal) return refusal;
+      await removeClientContactGroups(trx, { tenant: options.tenant, clientId: options.entityId });
+    },
     dependencies: [
       { type: 'contact', table: 'contacts', foreignKey: 'client_id', label: 'contact' },
       {
