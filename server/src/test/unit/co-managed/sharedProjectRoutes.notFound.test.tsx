@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   notFound: () => { throw new Error('NEXT_NOT_FOUND'); },
   redirect: (to: string) => { state.redirected = to; throw new Error('NEXT_REDIRECT'); },
+  useRouter: () => ({ push: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('next/link', () => ({ default: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@alga-psa/auth', () => ({ getSession: async () => ({ user: { tenant: state.tenant, id: 'u1' } }) }));

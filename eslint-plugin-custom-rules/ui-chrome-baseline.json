@@ -26,21 +26,16 @@
   "ee/packages/workflows/src/components/workflow/ConditionalFormExample.tsx": {
     "ui-page-heading": 1
   },
-  "ee/packages/workflows/src/components/workflow/EmbeddedTaskInbox.tsx": {
-    "ui-back-nav": 1
-  },
   "ee/packages/workflows/src/components/workflow/FormExample.tsx": {
     "ui-page-heading": 1
   },
   "ee/packages/workflows/src/components/workflow/TaskInbox.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1
   },
   "ee/packages/workflows/src/components/workflow/TaskInboxExample.tsx": {
     "ui-page-heading": 1
   },
   "ee/server/src/app/msp/licenses/purchase/page.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1
   },
   "ee/server/src/app/msp/licenses/purchase/success/page.tsx": {
@@ -88,9 +83,6 @@
   },
   "ee/server/src/components/credentials/CredentialAuditScreen.tsx": {
     "ui-page-heading": 1
-  },
-  "ee/server/src/components/credentials/CredentialsScreen.tsx": {
-    "ui-back-nav": 1
   },
   "ee/server/src/components/credentials/EntityCredentialsSection.tsx": {
     "ui-raw-button": 2
@@ -153,7 +145,6 @@
     "ui-raw-button": 1
   },
   "ee/server/src/components/settings/extensions/ExtensionDetails.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1,
     "ui-raw-button": 4
   },
@@ -161,7 +152,6 @@
     "ui-raw-button": 4
   },
   "ee/server/src/components/settings/extensions/ExtensionSettings.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1,
     "ui-raw-button": 1
   },
@@ -187,7 +177,6 @@
     "ui-raw-button": 1
   },
   "ee/server/src/components/settings/policy/PolicyManagement.tsx": {
-    "ui-back-nav": 1,
     "ui-raw-button": 2
   },
   "ee/server/src/components/settings/policy/UserClientPortfolioEditor.tsx": {
@@ -244,7 +233,6 @@
     "ui-raw-button": 1
   },
   "ee/server/src/components/workflow-run-studio/RunStudioShell.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1,
     "ui-raw-button": 1
   },
@@ -1190,7 +1178,6 @@
     "ui-page-heading": 1
   },
   "server/src/app/msp/licenses/purchase/page.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1
   },
   "server/src/app/msp/licenses/purchase/success/page.tsx": {
@@ -1214,14 +1201,10 @@
   "server/src/app/msp/service-requests/submit/SubmitOnBehalfPage.tsx": {
     "ui-page-heading": 1
   },
-  "server/src/app/msp/settings/integrations/entra/EntraIntegrationRouteBody.tsx": {
-    "ui-back-nav": 1
-  },
   "server/src/app/msp/settings/notifications/page.tsx": {
     "ui-page-heading": 1
   },
   "server/src/app/msp/settings/sla/page.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1
   },
   "server/src/app/msp/test/onboarding/page.tsx": {
@@ -1264,7 +1247,6 @@
     "ui-page-heading": 1
   },
   "server/src/components/co-managed/CoManagedArchive.tsx": {
-    "ui-back-nav": 2,
     "ui-page-heading": 1
   },
   "server/src/components/co-managed/CoManagedCustomerShell.tsx": {
@@ -1285,9 +1267,6 @@
   "server/src/components/co-managed/CoManagedProjectTaskQueue.tsx": {
     "ui-page-heading": 1
   },
-  "server/src/components/co-managed/CoManagedProviderSetup.tsx": {
-    "ui-back-nav": 1
-  },
   "server/src/components/co-managed/CoManagedSeatTrialSection.tsx": {
     "ui-page-heading": 1
   },
@@ -1295,7 +1274,6 @@
     "ui-raw-button": 1
   },
   "server/src/components/co-managed/CoManagedSlaPolicyPanel.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1
   },
   "server/src/components/co-managed/CustomerTicketsUnavailable.tsx": {
@@ -1334,7 +1312,6 @@
     "ui-page-heading": 1
   },
   "server/src/components/platform-updates/PlatformUpdateDetail.tsx": {
-    "ui-back-nav": 1,
     "ui-page-heading": 1
   },
   "server/src/components/search/CommandPalette.tsx": {
@@ -1389,7 +1366,6 @@
     "ui-raw-button": 1
   },
   "server/src/components/settings/security/AdminWebhooksSetup.tsx": {
-    "ui-back-nav": 2,
     "ui-raw-button": 3
   },
   "server/src/components/settings/security/MspSsoAdvancedSection.tsx": {
