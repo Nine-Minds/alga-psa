@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@alga-psa/billing/services/directCollectionState', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@alga-psa/billing/services/directCollectionState')>(),
+vi.mock(import('@alga-psa/billing/services/directCollectionState'), async (importOriginal) => ({
+  ...await importOriginal(),
   hasGuardedActiveDirectCheckout: async () => false,
 }));
 

@@ -822,12 +822,13 @@ export class StripePaymentProvider implements PaymentProvider {
       };
       if (typeof session.payment_intent === 'string') return null;
       if (!session.payment_intent) {
+        if (session.amount_total === null || !session.currency) return null;
         // Session exists but no payment yet
         return {
           paymentId: session.id,
           status: session.status === 'expired' ? 'cancelled' : 'pending',
-          amount: session.amount_total || 0,
-          currency: session.currency?.toUpperCase() || 'USD',
+          amount: session.amount_total,
+          currency: session.currency.toUpperCase(),
           createdAt: new Date(session.created * 1000),
           metadata: session.metadata || undefined,
           checkout,

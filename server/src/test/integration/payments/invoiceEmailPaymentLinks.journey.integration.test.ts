@@ -1166,6 +1166,17 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       const link = await checkout.getOrCreatePaymentLink(invoiceId);
       if (!link) throw new Error('Expected direct Checkout');
       const session = stripeCore.getCheckoutSession(link.externalLinkId);
+      const localLink = rows('invoice_payment_links').where({ link_id: link.paymentLinkId });
+      if (rollback) {
+        featureFlags.setOverride('alga-pay', false);
+        expect(await applyCreditToInvoice(clientId, invoiceId, 5_000))
+          .toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
+        // Simulate a guarded session issued before the local marker was added.
+        await localLink.clone().update({ metadata: { payment_intent: null } });
+        expect(await applyCreditToInvoice(clientId, invoiceId, 5_000))
+          .toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
+        expect(stripeCore.getCheckoutSession(session.id).status).toBe('open');
+      }
       const failed = stripeCore.failSession(session.id);
       const intent = stripeCore.paymentIntents.get(session.payment_intent!)!;
       Object.assign(session, { status: 'complete', payment_status: 'unpaid' });
@@ -1174,17 +1185,10 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         provider.parseWebhookEvent(JSON.stringify({ id, type, data: { object: record } })),
       );
       if (rollback) {
-        featureFlags.setOverride('alga-pay', false);
-        expect(await applyCreditToInvoice(clientId, invoiceId, 5_000))
-          .toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
-        // Simulate a guarded session issued before the local marker was added.
-        await rows('invoice_payment_links').where({ link_id: link.paymentLinkId })
-          .update({ metadata: { payment_intent: null } });
         expect(await applyCreditToInvoice(clientId, invoiceId, 5_000))
           .toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
       }
       await deliver('checkout.session.completed');
-      const localLink = rows('invoice_payment_links').where({ link_id: link.paymentLinkId });
       expect(await localLink.clone().first()).toMatchObject({ status: 'expire_pending' });
       expect((await getAlgaPayInvoiceEmailCollection(db, tenantId, invoiceId, 'reminder')).reason).toBe('payment_pending');
       expect(await autopay.prepareInvoiceAutopay(invoiceId)).toMatchObject({ status: 'skip' });
@@ -2759,6 +2763,88 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
   });
 
   describe('credit application reconciles active Checkout links through the real UI action', () => {
+    async function seedLegacyOpenCheckout() {
+      const { clientId, invoiceId, profileId, rows } = await seedDirectCollectionInvoice(false);
+      const { creditId } = await seedClientCredit(db, tenantId, clientId, 15_000);
+      await rows('credit_tracking').where({ credit_id: creditId }).update({ billing_profile_id: profileId });
+      setActiveActor({ user_id: MSP_ACTOR_USER_ID, tenant: tenantId, roles: [{ role_name: 'Admin' }] });
+      const { PaymentService } = await import('@ee/lib/payments');
+      const checkout = await PaymentService.create(tenantId);
+      const link = await checkout.getOrCreatePaymentLink(invoiceId);
+      if (!link) throw new Error('Expected a Stripe Checkout link');
+      const session = stripeCore.getCheckoutSession(link.externalLinkId);
+      expect(session).toMatchObject({ status: 'open', payment_status: 'unpaid', payment_intent: null });
+      expect(session.metadata).toMatchObject({ tenant_id: tenantId, invoice_id: invoiceId });
+      expect(session.metadata).not.toHaveProperty('payment_link_id');
+      expect(session.metadata).not.toHaveProperty('psa_checkout_reservation');
+      const localLink = rows('invoice_payment_links').where({ invoice_id: invoiceId, external_link_id: session.id });
+      // Main's pre-deployment writer recorded just the customer and the deferred intent.
+      const legacyMetadata = { stripe_customer_id: session.customer, payment_intent: null };
+      await localLink.clone().update({ metadata: legacyMetadata });
+      expect((await localLink.clone().first()).metadata).toEqual(legacyMetadata);
+      return { clientId, invoiceId, checkout, session, localLink, rows };
+    }
+
+    it.each([5_000, 15_000])('applies %i cents of flag-off credit after retiring a verified legacy Checkout', async (amount) => {
+      featureFlags.setOverride('alga-pay', false);
+      try {
+        const { clientId, invoiceId, checkout, session, localLink, rows } = await seedLegacyOpenCheckout();
+        const { applyCreditToInvoice } = await import('@alga-psa/billing/actions/creditActions');
+        expect(await applyCreditToInvoice(clientId, invoiceId, amount)).toBeUndefined();
+        expect(await localLink.clone().first()).toMatchObject({ status: 'expired' });
+        expect(stripeCore.getCheckoutSession(session.id)).toMatchObject({ status: 'expired', payment_status: 'unpaid' });
+        const invoice = await rows('invoices').where({ invoice_id: invoiceId }).first();
+        expect(Number(invoice.credit_applied)).toBe(amount);
+        expect(await rows('invoice_payments').where({ invoice_id: invoiceId })).toHaveLength(0);
+
+        const replacement = await checkout.getOrCreatePaymentLink(invoiceId);
+        if (amount === 15_000) {
+          expect(replacement).toBeNull();
+        } else {
+          expect(replacement?.externalLinkId).toBeTruthy();
+          expect(replacement?.externalLinkId).not.toBe(session.id);
+          expect(stripeCore.getCheckoutSession(replacement!.externalLinkId))
+            .toMatchObject({ status: 'open', amount_total: 10_000 });
+        }
+      } finally {
+        featureFlags.clearOverride('alga-pay');
+      }
+    }, HOOK_TIMEOUT);
+
+    it.each([false, true])('holds flag-off credit through uncertain legacy expiry (payment starts before retry=%s)', async (processing) => {
+      featureFlags.setOverride('alga-pay', false);
+      try {
+        const { clientId, invoiceId, session, localLink, rows } = await seedLegacyOpenCheckout();
+        const { applyCreditToInvoice } = await import('@alga-psa/billing/actions/creditActions');
+        const held = { actionError: expect.stringMatching(/direct payment/i) };
+
+        await controlPost('faults/operation-fault/arm', {
+          operation: 'checkout.sessions.expire', status: 500, code: 'api_error',
+          message: 'Simulated Stripe outage', remaining: 5,
+        });
+        expect(await applyCreditToInvoice(clientId, invoiceId, 5_000)).toMatchObject(held);
+        expect(await localLink.clone().first()).toMatchObject({ status: 'expire_pending' });
+        expect(stripeCore.getCheckoutSession(session.id).status).toBe('open');
+        await controlPost('faults/operation-fault/disarm', {});
+
+        if (processing) {
+          stripeCore.failSession(session.id);
+          Object.assign(session, { status: 'complete', payment_status: 'unpaid' });
+          stripeCore.paymentIntents.get(session.payment_intent!)!.status = 'processing';
+          expect(await applyCreditToInvoice(clientId, invoiceId, 15_000)).toMatchObject(held);
+          expect(await localLink.clone().first()).toMatchObject({ status: 'expire_pending' });
+        } else {
+          expect(await applyCreditToInvoice(clientId, invoiceId, 15_000)).toBeUndefined();
+          expect(await localLink.clone().first()).toMatchObject({ status: 'expired' });
+          expect(stripeCore.getCheckoutSession(session.id).status).toBe('expired');
+        }
+        expect(Number((await rows('invoices').where({ invoice_id: invoiceId }).first()).credit_applied))
+          .toBe(processing ? 0 : 15_000);
+      } finally {
+        featureFlags.clearOverride('alga-pay');
+      }
+    }, HOOK_TIMEOUT);
+
     it('retires the active Checkout link when credit pays the invoice off through applyCreditToInvoice', async () => {
       await resetSharedState();
       const clientId = uuidv4();

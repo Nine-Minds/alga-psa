@@ -28,7 +28,7 @@ import {
 import { enqueueCreditApplication } from '../services/accountingSync/syncProducers';
 import { getAccountingSyncSettings } from '../services/accountingSync/accountingSyncSettings';
 import { resolveConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
-import { hasDirectCheckoutExposure, hasGuardedActiveDirectCheckout, hasProcessingDirectDebit, hasUnresolvedDirectCollection } from '../services/directCollectionState';
+import { hasDirectCheckoutExposure, hasGuardedActiveDirectCheckout, hasPendingDirectCheckout, hasProcessingDirectDebit, hasUnresolvedDirectCollection } from '../services/directCollectionState';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
 import {
@@ -872,8 +872,11 @@ export async function applyCreditToInvoiceInternal(
 ): Promise<{ appliedAmount: number }> {
     const { knex } = await createTenantKnex();
     const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId: tenant }).catch(() => false);
-    if (algaPayEnabled && requestedAmount > 0 &&
-        await hasDirectCheckoutExposure(knex, tenant, invoiceId) &&
+    if (requestedAmount > 0 &&
+        (algaPayEnabled
+            ? await hasDirectCheckoutExposure(knex, tenant, invoiceId)
+            : await hasGuardedActiveDirectCheckout(knex, tenant, invoiceId, true) ||
+              await hasPendingDirectCheckout(knex, tenant, invoiceId, false)) &&
         !await hasProcessingDirectDebit(knex, tenant, invoiceId)) {
         const invoice = await tenantDb(knex, tenant).table('invoices')
             .where({ invoice_id: invoiceId, client_id: clientId }).first('status');
@@ -882,6 +885,7 @@ export async function applyCreditToInvoiceInternal(
             // under the lock before changing the balance, including new sessions.
             await notifyInvoiceTerminalStatus({
                 knex, tenantId: tenant, invoiceId, newStatus: String(invoice.status), balanceDue: 0,
+                verifyLegacyCheckoutBeforeCredit: !algaPayEnabled,
             });
         }
     }

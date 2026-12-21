@@ -30,6 +30,8 @@ export interface InvoiceTerminalStatusParams {
    * credit application must not leave a full-balance Checkout session live.
    */
   balanceDue?: number;
+  /** During flag-off credit preflight, retire only provider-verified legacy sessions. */
+  verifyLegacyCheckoutBeforeCredit?: boolean;
   /**
    * The payment reference that just settled. EE handlers use it as a secondary
    * match for the settling Stripe session's own link (its

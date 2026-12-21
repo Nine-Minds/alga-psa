@@ -1420,6 +1420,42 @@ export class PaymentService {
     return { retired, pending };
   }
 
+  async retireVerifiedLegacyCheckoutBeforeCredit(invoiceId: string): Promise<void> {
+    if (this.provider?.providerType !== 'stripe') return;
+    const links = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe' })
+      .whereRaw("metadata->>'collection_guarded' IS NULL")
+      .where(function () {
+        this.where({ status: 'active' }).whereRaw("metadata->>'payment_intent' IS NULL")
+          .orWhere(function () {
+            this.where({ status: 'expire_pending' }).whereRaw("metadata->>'legacy_credit_expiration' = 'true'");
+          });
+      });
+
+    for (const link of links) {
+      if (link.status === 'expire_pending') {
+        await this.confirmProviderExpiration(link);
+        continue;
+      }
+      const payment = await this.readProviderSession(link.external_link_id);
+      const session = payment?.checkout;
+      const metadata = session?.metadata;
+      // An unclassified row only takes the legacy path when Stripe confirms
+      // the exact session and there is no reservation or payment intent.
+      if (payment?.paymentId !== link.external_link_id || session?.sessionId !== link.external_link_id ||
+          (session.status !== 'open' && session.status !== 'expired') || session.paymentStatus !== 'unpaid' ||
+          metadata?.tenant_id !== this.tenantId || metadata.invoice_id !== invoiceId ||
+          'payment_link_id' in metadata || 'psa_checkout_reservation' in metadata ||
+          payment.amount !== Number(link.amount) || payment.currency !== link.currency) continue;
+
+      if (await this.markExpirePending(link, {
+        stale_balance: true, stored_amount: Number(link.amount), expire_state: 'pending', legacy_credit_expiration: true,
+      }, true)) {
+        await this.confirmProviderExpiration(link, true);
+      }
+    }
+  }
+
   /**
    * Retires only the active links whose stored amount no longer matches the
    * remaining payable balance. Used by non-terminal balance mutations (partial
@@ -1543,17 +1579,21 @@ export class PaymentService {
    */
   private async markExpirePending(
     link: IInvoicePaymentLink,
-    metadata: Record<string, unknown>
+    metadata: Record<string, unknown>,
+    unclassifiedOnly = false,
   ): Promise<boolean> {
-    const updated = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-      .where({ link_id: link.link_id, status: 'active' })
-      .update({
-        status: 'expire_pending',
-        metadata: this.knex.raw(
-          `COALESCE(metadata, '{}'::jsonb) || ?::jsonb`,
-          [JSON.stringify(metadata)]
-        ),
-      });
+    const query = this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ link_id: link.link_id, external_link_id: link.external_link_id, status: 'active' });
+    if (unclassifiedOnly) {
+      query.whereRaw("metadata->>'collection_guarded' IS NULL").whereRaw("metadata->>'payment_intent' IS NULL");
+    }
+    const updated = await query.update({
+      status: 'expire_pending',
+      metadata: this.knex.raw(
+        `COALESCE(metadata, '{}'::jsonb) || ?::jsonb`,
+        [JSON.stringify(metadata)]
+      ),
+    });
     return Number(updated) > 0;
   }
 
@@ -1568,7 +1608,8 @@ export class PaymentService {
    * `expire_pending` for a later retry and nothing is created on top.
    */
   private async confirmProviderExpiration(link: IInvoicePaymentLink, forceVerification = false): Promise<void> {
-    const strict = forceVerification || link.metadata?.collection_guarded === true || await isAlgaPayFlagEnabled({ tenantId: this.tenantId });
+    const strict = forceVerification || link.metadata?.collection_guarded === true ||
+      link.metadata?.legacy_credit_expiration === true || await isAlgaPayFlagEnabled({ tenantId: this.tenantId });
     if (!this.provider?.expirePaymentLink && strict) throw new Error('Provider checkout expiration is unavailable');
 
     let expirationError: unknown;
@@ -1807,6 +1848,10 @@ export class PaymentService {
 // link cleanup, and cleanup is tenant-scoped by construction.
 registerInvoiceTerminalStatusHandler(async (params) => {
   const service = await PaymentService.create(params.tenantId);
+  if (params.verifyLegacyCheckoutBeforeCredit) {
+    await service.retireVerifiedLegacyCheckoutBeforeCredit(params.invoiceId);
+    return;
+  }
   const terminal =
     params.newStatus === 'paid' || params.newStatus === 'cancelled' || params.newStatus === 'void';
 
