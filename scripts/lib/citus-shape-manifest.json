@@ -774,6 +774,7 @@
     "workflow_task_definitions": "distributed",
     "workflow_task_history": "distributed",
     "workflow_tasks": "distributed",
-    "workstation_assets": "distributed"
+    "workstation_assets": "distributed",
+    "zoom_phone_pending_media": "distributed"
   }
 }

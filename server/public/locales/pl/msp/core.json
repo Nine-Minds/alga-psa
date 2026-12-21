@@ -886,6 +886,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Połączenie",
+        "Email": "E-mail",
+        "Meeting": "Spotkanie",
+        "Note": "Notatka",
+        "General": "Ogólne",
+        "Chat": "Czat",
+        "OnlineMeeting": "Spotkanie online",
+        "MarketingPostPublished": "Opublikowano wpis marketingowy",
+        "MarketingEmailSent": "Wysłano e-mail marketingowy",
+        "MarketingEmailOpened": "Otwarto e-mail marketingowy",
+        "MarketingEmailClicked": "Kliknięto link w e-mailu marketingowym",
+        "MarketingFormSubmitted": "Przesłano formularz marketingowy"
+      },
       "title": "Połączenie przychodzące",
       "unknownCaller": "Nieznany dzwoniący",
       "noNumber": "Brak identyfikatora dzwoniącego",
@@ -957,6 +971,7 @@
       "saveAndClose": "Zapisz i zamknij",
       "saveFailed": "Nie udało się zapisać rozmowy.",
       "ticketExists": "Zgłoszenie {{number}} jest zapisane — naciśnij Zapisz, aby dokończyć resztę.",
+      "callNotLinked": "Zgłoszenie zapisano. Rozmowa nie jest z nim powiązana, ponieważ należy do innego klienta.",
       "alreadyTicketed": "Ta rozmowa ma już zgłoszenie. Notatki i czas zostaną do niego dodane.",
       "signInRequired": "Zaloguj się, aby zapisać tę rozmowę.",
       "noTicketPermission": "Nie masz uprawnień do tworzenia zgłoszeń.",

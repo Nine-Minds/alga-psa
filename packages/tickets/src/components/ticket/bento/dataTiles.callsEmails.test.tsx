@@ -33,7 +33,22 @@ vi.mock('../../../actions/ticketBentoActions', () => ({
 }));
 
 describe('CallsEmailsTile ticket actions', () => {
-  it('shows Call only for connected Teams Phone and opens an interaction row', async () => {
+  it('offers Zoom Phone alone and records the originating ticket', async () => {
+    const record = vi.fn();
+    render(
+      <CallLinkProvider teamsCallEnabled={false} zoomPhoneConnected recordCallIntent={record}>
+        <CallsEmailsTile id="zoom-tile" ticketId="ticket-1" callPhoneNumber="+1 555 123 4567" />
+      </CallLinkProvider>,
+    );
+    await screen.findByText('Discussed the outage');
+    const link = document.getElementById('zoom-tile-call-zoom-phone')!;
+    expect(link).toHaveAttribute('href', 'zoomphonecall://+15551234567');
+    link.addEventListener('click', event => event.preventDefault());
+    fireEvent.click(link);
+    expect(record).toHaveBeenCalledWith({ provider: 'zoom-phone', ticketId: 'ticket-1', phoneNumber: '+15551234567' });
+  });
+
+  it('shows Call for connected Teams Phone and opens an interaction row', async () => {
     const onInteractionClick = vi.fn();
     const { rerender } = render(
       <CallLinkProvider teamsCallEnabled teamsPhoneConnected={false}>
