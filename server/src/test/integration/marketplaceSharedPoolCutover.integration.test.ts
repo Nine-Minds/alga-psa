@@ -769,10 +769,12 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
         finalizedAt: end,
         marketplaceVersionExpectation: { versionToken: version.stamp!.versionToken },
       });
-      expect(await scoped.table('invoices').where({ invoice_id: draft.invoice_id }).first()).toMatchObject({
+      const finalizedRow = await scoped.table('invoices').where({ invoice_id: draft.invoice_id }).first();
+      expect(finalizedRow).toMatchObject({
         status: 'sent',
         finalized_at: expect.anything(),
       });
+      expect(Number(finalizedRow?.total_amount)).toBe(expectedTotal);
       issued.set(agreement.clientId, draft.invoice_id);
     }
     vi.stubEnv('FEATURE_FLAG_TENANTS__MARKETPLACE_CORE', tenant);
@@ -921,6 +923,7 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
     // A duplicate directory claim arrives after issuance. Preserve the conflict interval
     // and clear it with an effective-dated resolution before the next eligible window.
     const conflictAt = '2026-12-28T00:00:00.000Z';
+    const repeatedSyncAt = '2026-12-28T12:00:00.000Z';
     const resolvedAt = '2026-12-29T00:00:00.000Z';
     consumption = consumption.map((record) =>
       record.subject.externalId === 'transfer-seat'
@@ -1115,8 +1118,8 @@ describeDb('T020 shared-pool cutover rehearsal', () => {
     expect(initialRuns).toHaveLength(conflicts.length);
     expect(initialRuns.map((run) => run.status)).toEqual(initialRuns.map(() => 'SUCCEEDED'));
 
-    expect(await sync(usage, conflictAt, 10)).toMatchObject({ status: 'completed', recordsAccepted: 0 });
-    for (const replayed of await syncIssues(end, followingBoundary, conflictAt)) {
+    expect(await sync(usage, repeatedSyncAt, 10)).toMatchObject({ status: 'completed', recordsAccepted: 0 });
+    for (const replayed of await syncIssues(end, followingBoundary, repeatedSyncAt)) {
       expect(replayed.committedOccurrences).toHaveLength(0);
     }
     await deliverConflicts(true);
