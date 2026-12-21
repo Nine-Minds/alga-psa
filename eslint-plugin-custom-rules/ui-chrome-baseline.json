@@ -498,7 +498,6 @@
     "ui-page-heading": 1
   },
   "packages/client-portal/src/components/appointments/AppointmentRequestDetailsPage.tsx": {
-    "ui-back-nav": 2,
     "ui-page-heading": 1
   },
   "packages/client-portal/src/components/appointments/AppointmentsCalendar.tsx": {
@@ -524,9 +523,6 @@
     "ui-back-nav": 1,
     "ui-page-heading": 1
   },
-  "packages/client-portal/src/components/billing/QuoteDetailPage.tsx": {
-    "ui-back-nav": 2
-  },
   "packages/client-portal/src/components/billing/QuoteDocumentView.tsx": {
     "ui-page-heading": 1
   },
@@ -534,7 +530,6 @@
     "ui-raw-button": 2
   },
   "packages/client-portal/src/components/kb/ClientKBArticleView.tsx": {
-    "ui-back-nav": 2,
     "ui-page-heading": 1
   },
   "packages/client-portal/src/components/kb/ClientKBPage.tsx": {
@@ -558,17 +553,11 @@
   "packages/client-portal/src/components/projects/ClientKanbanBoard.tsx": {
     "ui-raw-button": 1
   },
-  "packages/client-portal/src/components/projects/ProjectDetailsContainer.tsx": {
-    "ui-back-nav": 1
-  },
   "packages/client-portal/src/components/projects/ProjectTasksSection.tsx": {
     "ui-raw-button": 1
   },
   "packages/client-portal/src/components/projects/TaskDocumentUpload.tsx": {
     "ui-raw-button": 7
-  },
-  "packages/client-portal/src/components/reports/ClientAuditReportDetail.tsx": {
-    "ui-back-nav": 1
   },
   "packages/client-portal/src/components/reports/reportChrome.tsx": {
     "ui-page-heading": 1
@@ -584,9 +573,6 @@
   },
   "packages/client-portal/src/components/tickets/TicketDetails.tsx": {
     "ui-raw-button": 1
-  },
-  "packages/client-portal/src/components/tickets/TicketDetailsContainer.tsx": {
-    "ui-back-nav": 1
   },
   "packages/client-portal/src/components/tickets/TicketList.tsx": {
     "ui-raw-button": 1

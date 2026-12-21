@@ -2,12 +2,12 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { computeQuoteTotals, isOptional, isQuoteItemIncluded } from '@alga-psa/core';
-import { useRouter } from 'next/navigation';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { ArrowLeft, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { Card } from '@alga-psa/ui/components/Card';
 import type { IQuote } from '@alga-psa/types';
 import {
@@ -32,7 +32,6 @@ interface QuoteDetailPageProps {
 }
 
 const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
-  const router = useRouter();
   const { t } = useTranslation('features/billing');
   const [quote, setQuote] = useState<IQuote | null>(null);
   const [clientLocations, setClientLocations] = useState<ClientPortalLocationSummary[]>([]);
@@ -253,10 +252,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   if (error || !quote) {
     return (
       <div className="space-y-4 py-4">
-        <Button id="quote-detail-back" variant="outline" onClick={() => router.push('/client-portal/billing?tab=quotes')}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t('quotes.detail.backToQuotes', { defaultValue: 'Back to Quotes' })}
-        </Button>
+        <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="quotes" />
         <Card className="p-6">
           <p className="text-destructive">{error || t('quotes.detail.notFound', { defaultValue: 'Quote not found' })}</p>
         </Card>
@@ -267,10 +263,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   return (
     <div className="space-y-6 py-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Button id="quote-detail-back" variant="outline" onClick={() => router.push('/client-portal/billing?tab=quotes')}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t('quotes.detail.backToQuotes', { defaultValue: 'Back to Quotes' })}
-        </Button>
+        <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="quotes" />
         <Button
           id="quote-detail-download-pdf"
           variant="outline"
