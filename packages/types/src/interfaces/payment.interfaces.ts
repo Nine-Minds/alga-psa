@@ -398,7 +398,7 @@ export interface IInvoicePaymentLink extends TenantEntity {
   currency: string;
   status: PaymentLinkStatus;
   expires_at?: ISO8601String;
-  completed_at?: ISO8601String;
+  completed_at?: ISO8601String | null;
   metadata?: Record<string, unknown>;
   created_at: ISO8601String;
 }
