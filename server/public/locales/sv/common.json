@@ -142,9 +142,6 @@
     "clearSearch": "Rensa sökning",
     "exportCsv": "Exportera CSV"
   },
-  "backTo": {
-    "exports": "Tillbaka till exporter"
-  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Utforska Pro"
@@ -2440,6 +2437,7 @@
     "webhooks": "Tillbaka till webhookar",
     "inboundWebhooks": "Tillbaka till inkommande webhookar",
     "migrations": "Tillbaka till migreringar",
+    "exports": "Tillbaka till exporter",
     "coManaged": "Tillbaka till samförvaltad IT",
     "archives": "Tillbaka till arkiv",
     "workflows": "Tillbaka till arbetsflöden",
