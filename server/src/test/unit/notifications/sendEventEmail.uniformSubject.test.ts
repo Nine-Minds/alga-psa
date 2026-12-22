@@ -88,10 +88,17 @@ describe('sendEventEmail uniform customer-facing ticket subject', () => {
     expect(sendEmail.mock.calls[0][0].templateProcessor.subject).toBe('[Ticket #1042] Printer down');
   });
 
-  it('supersedes a tenant-customised subject so every event still threads as one conversation', async () => {
+  it('keeps a tenant-customised subject and only tags it', async () => {
+    systemRow = { id: 's', name: 'ticket-updated', html_content: '<p>x</p>', subject: 'Ticket Updated: {{ticket.title}}' };
+    tenantRow = { id: 't', name: 'ticket-updated', html_content: '<p>x</p>', subject: 'Acme update: {{ticket.title}}', system_template_id: 's' };
+    await send('ticket-updated');
+    expect(sendEmail.mock.calls[0][0].templateProcessor.subject).toBe('[Ticket #1042] Acme update: Printer down');
+  });
+
+  it('treats a tenant subject as custom (tag-only) when no system row is found', async () => {
     tenantRow = { id: 't', name: 'ticket-updated', html_content: '<p>x</p>', subject: 'Acme update: {{ticket.title}}' };
     await send('ticket-updated');
-    expect(sendEmail.mock.calls[0][0].templateProcessor.subject).toBe('[Ticket #1042] Printer down');
+    expect(sendEmail.mock.calls[0][0].templateProcessor.subject).toBe('[Ticket #1042] Acme update: Printer down');
   });
 
   it('treats a tenant row with an empty subject as a default subject', async () => {
