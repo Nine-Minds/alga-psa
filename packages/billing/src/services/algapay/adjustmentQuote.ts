@@ -65,6 +65,14 @@ function readPendingRefunds(
     const postedId = postedRefundIds.get(txn);
     return postedId === undefined ? refundReferences(txn.metadata).filter(Boolean) : [postedId];
   };
+  // A verified posting can be linked directly to the ledger without a command.
+  const failedRefundKeys = new Set(transactions
+    .filter(txn => txn.transaction_kind === 'refund_failed' && txn.applied_at)
+    .flatMap(txn => referencesFor(txn).map(reference => JSON.stringify([txn.connection_id, reference]))));
+  requireEvidence([...postedRefundIds].every(([txn, reference]) => !failedRefundKeys.has(
+    JSON.stringify([txn.connection_id, reference]),
+  )), 'Reconcile a posted refund with a conflicting failure.');
+
   const groups = new Set<RefundGroup>();
   const byAlias = new Map<string, RefundGroup>();
   for (const command of commands) {
@@ -144,6 +152,7 @@ function readPendingRefunds(
     const { source, amount } = commitment;
     if (outcome) {
       requireEvidence(outcome.original_transaction_id === source.transactionId
+        && (outcome.delegation_id == null || outcome.delegation_id === source.delegationId)
         && (!outcome.metadata?.payment_id || outcome.metadata.payment_id === source.remotePaymentId)
         && outcome.currency_code === currency && outcome.applied_at
         && minor(outcome.amount_minor, 'ingested refund', 1) === amount
@@ -292,6 +301,11 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
           'Reconcile conflicting refund identities on the transaction and negative payment.');
         postedRefundIds.set(txn, refundId);
       }
+    } else if (txn.transaction_kind === 'dispute_lost') {
+      const { algapay_dispute_id: paymentDisputeId, dispute_outcome: paymentOutcome } = reversalPayment.metadata;
+      requireEvidence((paymentDisputeId == null || paymentDisputeId === txn.metadata?.algapay_dispute_id)
+        && (paymentOutcome == null || paymentOutcome === 'lost'),
+      'Reconcile the dispute identity and outcome on the negative payment.');
     }
     const remoteRef = txn.transaction_kind === 'refund' ? postedRefundIds.get(txn)
       : txn.transaction_kind === 'dispute_lost' ? txn.metadata?.algapay_dispute_id : txn.metadata?.reversal_id;

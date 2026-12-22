@@ -734,13 +734,31 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const { metadata } = await transaction.clone().first();
     const req = request('credit', 1000, 0, f.itemId);
 
-    expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 3000, pending: 0, remaining: 47000 });
+    const before = success(await f.quote(req));
+    expect(before.capacity.payment).toMatchObject({ original: 50000, reversed: 3000, pending: 0, remaining: 47000 });
+    const failureId = randomUUID();
+    const transactions = f.db.table('algapay_transaction_identities');
+    const failureMetadata = { refund_id: ` ${refund.refundId} `, payment_id: f.ids.remotePaymentId, status: 'failed' };
+    await transactions.clone().insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, delegation_id: f.delegation,
+      transaction_id: failureId, original_transaction_id: f.ids.transactionId,
+      transaction_kind: 'refund_failed', amount_minor: 3000, currency_code: currency, applied_at: date,
+      metadata: failureMetadata,
+    });
+    const conflict = await f.quote(req);
+    expect.soft(conflict).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    expect.soft(conflict).not.toHaveProperty('quote');
+
+    await transactions.where({ connection_id: f.ids.connectionId, transaction_id: failureId })
+      .update({ metadata: { ...failureMetadata, refund_id: randomUUID() } });
+    expect(success(await f.quote(req))).toEqual(before);
     await transaction.update({ metadata: { ...metadata, payment_id: other.remotePaymentId } });
     expect(await f.quote(req)).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
   });
 
   it('holds an unidentified refund acknowledgment until a matching failure is ingested', async () => {
     const f = await fixture();
+    const { otherDelegation } = await addInvoiceOnConnection(f);
     const commandId = await f.command(3000, 'succeeded');
     const req = request('credit', 47000, 0, f.itemId);
     const payload = {
@@ -755,7 +773,16 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     });
     expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 0, pending: 3000, remaining: 47000 });
     await f.db.table('algapay_command_outbox').where({ command_id: commandId }).update({ payload });
-    expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 0, pending: 0, remaining: 50000 });
+    const released = success(await f.quote(req));
+    expect(released.capacity.payment).toMatchObject({ reversed: 0, pending: 0, remaining: 50000 });
+    const failure = f.db.table('algapay_transaction_identities')
+      .where({ connection_id: f.ids.connectionId, transaction_id: payload.remote_transaction_id });
+    await failure.clone().update({ delegation_id: null });
+    expect(success(await f.quote(req))).toEqual(released);
+    await failure.update({ delegation_id: otherDelegation });
+    const result = await f.quote(req);
+    expect.soft(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    expect.soft(result).not.toHaveProperty('quote');
   });
 
   it('caps an adjustment at the allocated portion of a settlement after prior and pending refunds', async () => {
@@ -933,6 +960,31 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(success(await f.quote(req)).capacity.payment).toMatchObject({ original: 50000, reversed: 5000, remaining: 45000 });
     await payment.update({ metadata: { ...metadata, algapay_payment_id: other.remotePaymentId } });
     expect(await f.quote(req)).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+  });
+
+  it.each([
+    ['algapay_dispute_id', 'another-dispute'],
+    ['dispute_outcome', 'won'],
+  ] as const)('rejects conflicting %s on the negative payment for a posted dispute loss', async (field, value) => {
+    const f = await fixture();
+    const { disputeId, transactionId } = await recordResolution(f, 'lost');
+    const allocation = await f.db.table('algapay_allocation_identities')
+      .where({ connection_id: f.ids.connectionId, transaction_id: transactionId }).first();
+    const payment = f.db.table('invoice_payments').where({ payment_id: allocation.alga_payment_id });
+    const { metadata } = await payment.clone().first();
+    const req = request('credit', 45000, 0, f.itemId);
+    const consistentMetadata = { ...metadata, algapay_dispute_id: disputeId, dispute_outcome: 'lost' };
+    await payment.clone().update({ metadata: consistentMetadata });
+    const before = success(await f.quote(req));
+    expect(before.capacity.payment).toMatchObject({ original: 50000, reversed: 5000, remaining: 45000 });
+
+    await payment.clone().update({ metadata: { ...consistentMetadata, [field]: value } });
+    const result = await f.quote(req);
+    expect.soft(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    expect.soft(result).not.toHaveProperty('quote');
+
+    await payment.update({ metadata });
+    expect(success(await f.quote(req))).toEqual(before);
   });
 
   it.each([
