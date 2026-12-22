@@ -2,10 +2,15 @@
  * @vitest-environment jsdom
  */
 import '@testing-library/jest-dom/vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import locale from '../../../../../../server/public/locales/en/msp/clients.json';
+
+// Read, not imported: an import would make nx treat this package as depending on server.
+const locale = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../../../../../../server/public/locales/en/msp/clients.json'), 'utf8'));
 
 const actions = vi.hoisted(() => ({
   listClientContactGroups: vi.fn(),
