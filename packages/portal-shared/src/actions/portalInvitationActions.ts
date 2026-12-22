@@ -1515,8 +1515,22 @@ export async function completePortalSetup(
     const contact = verificationResult.contact;
     const prelinkedOAuth = (verificationResult.invitation?.metadata?.entraPrelink ??
       null) as PortalInvitationEntraPrelink | null;
+    const trimmedPrelinkedMicrosoftAccountId =
+      prelinkedOAuth?.provider === 'microsoft' &&
+      typeof prelinkedOAuth.providerAccountId === 'string'
+        ? prelinkedOAuth.providerAccountId.trim()
+        : '';
+    const prelinkedMicrosoft: {
+      trimmedProviderAccountId: string;
+      normalizedProviderAccountId: string;
+    } | null = trimmedPrelinkedMicrosoftAccountId.length > 0
+      ? {
+          trimmedProviderAccountId: trimmedPrelinkedMicrosoftAccountId,
+          normalizedProviderAccountId: trimmedPrelinkedMicrosoftAccountId.toLowerCase(),
+        }
+      : null;
     const normalizedPassword = typeof password === 'string' ? password : '';
-    const hasPrelinkedOAuth = Boolean(prelinkedOAuth?.providerAccountId);
+    const hasPrelinkedOAuth = prelinkedMicrosoft !== null;
 
     if (!hasPrelinkedOAuth && !normalizedPassword) {
       return {
@@ -1555,28 +1569,10 @@ export async function completePortalSetup(
         } as CompleteSetupResult;
       }
 
-      const getPrelinkedMicrosoftAccountId = (): {
-        trimmedProviderAccountId: string;
-        normalizedProviderAccountId: string;
-      } | null => {
-        if (!prelinkedOAuth?.providerAccountId || prelinkedOAuth.provider !== 'microsoft') {
-          return null;
-        }
-        const trimmedProviderAccountId = prelinkedOAuth.providerAccountId.trim();
-        if (!trimmedProviderAccountId) {
-          return null;
-        }
-        return {
-          trimmedProviderAccountId,
-          normalizedProviderAccountId: trimmedProviderAccountId.toLowerCase(),
-        };
-      };
-
       const assertMicrosoftOAuthLinkAvailable = async (
         userId: string,
         db: DbConnection = knex
       ) => {
-        const prelinkedMicrosoft = getPrelinkedMicrosoftAccountId();
         if (!prelinkedMicrosoft) {
           return;
         }
@@ -1630,7 +1626,6 @@ export async function completePortalSetup(
       };
 
       const acquireMicrosoftOAuthLinkLock = async (userId: string, db: DbConnection = knex) => {
-        const prelinkedMicrosoft = getPrelinkedMicrosoftAccountId();
         if (!prelinkedMicrosoft) {
           return;
         }
@@ -1658,7 +1653,6 @@ export async function completePortalSetup(
       };
 
       const upsertMicrosoftOAuthLink = async (userId: string, trx: DbConnection = knex) => {
-        const prelinkedMicrosoft = getPrelinkedMicrosoftAccountId();
         if (!prelinkedMicrosoft) {
           return;
         }

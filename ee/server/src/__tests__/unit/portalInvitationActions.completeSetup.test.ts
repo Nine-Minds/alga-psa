@@ -787,4 +787,49 @@ describe('completePortalSetup', () => {
     );
     expect(markTokenAsUsedMock).toHaveBeenCalledWith('token-fresh-new');
   });
+
+  it('S9: rejects a whitespace-only Microsoft prelink when no password is provided without entering tenant setup or mutating state', async () => {
+    const harness = buildKnexHarness({
+      existingContactUser: null,
+      emailOwner: null,
+      createdUserId: 'should-not-be-created',
+    });
+    harness.transactionMock.mockImplementation(
+      async (callback: (trx: any) => Promise<unknown>) => callback(harness.knexMock)
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: harness.knexMock, tenant: 'tenant-1' });
+    markTokenAsUsedMock.mockResolvedValue(true);
+    verifyTokenMock.mockResolvedValue({
+      valid: true,
+      tenant: 'tenant-1',
+      contact: contactPayload,
+      invitation: {
+        metadata: {
+          entraPrelink: {
+            provider: 'microsoft',
+            providerAccountId: '   ',
+          },
+        },
+      },
+    });
+
+    const { completePortalSetup } = await import(
+      '../../../../../packages/portal-shared/src/actions/portalInvitationActions'
+    );
+    const result = await completePortalSetup('token-blank-prelink');
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Token and password are required',
+      errorCode: 'TOKEN_AND_PASSWORD_REQUIRED',
+    });
+    expect(runWithTenantMock).not.toHaveBeenCalled();
+    expect(harness.transactionMock).not.toHaveBeenCalled();
+    expect(harness.usersInsertMock).not.toHaveBeenCalled();
+    expect(harness.usersUpdateMock).not.toHaveBeenCalled();
+    expect(harness.oauthInsertMock).not.toHaveBeenCalled();
+    expect(harness.oauthMergeMock).not.toHaveBeenCalled();
+    expect(markTokenAsUsedMock).not.toHaveBeenCalled();
+    expect(portalRoleFixture.roleWrites).toEqual([]);
+  });
 });
