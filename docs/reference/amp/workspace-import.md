@@ -37,6 +37,9 @@ Workspace admission records machine-owned target provenance on the migration job
 configuration cannot claim the four safety policies or authorize a workspace package in an existing
 tenant. The installation operator must use a database-owner connection; customer browser sessions
 cannot create target tenants. The package hash and target UUID bind retries to the same workspace.
+An admin who is signed in to an existing new tenant can restore a tenant-owner export into it without an
+operator; that is a separate admission with its own rules, described in
+[Import a full export into a new tenant](#import-a-full-export-into-a-new-tenant-from-settings).
 
 Inline file and document links are resolved through the new tenant's identity ledger after record
 and attachment creation. Unavailable targets become explicit unavailable-content links. The original
@@ -127,7 +130,7 @@ commercial time records, payments, credits and transaction history. The co-manag
 customer-admin export reads none of it and declares no exclusion for it: its
 record content and its declared exclusions stay exactly what they were.
 Ordinary partial imports report supported billing payloads as carried, not
-applied; this is not a complete tenant transfer. Use the authorized transfer procedure below to restore billing. In partial imports, a deferred edge into the billing domain
+applied; this is not a complete tenant transfer. To restore billing, import the package into a new tenant or use the operator's transfer procedure, both below. In partial imports, a deferred edge into the billing domain
 (`time_records.contract_line_package_record_id`,
 `time_records.tax_rate_package_record_id`) is left empty rather than failing the
 import.
@@ -386,7 +389,84 @@ storage recovery/retention remains enabled as housekeeping. Completion does not 
 Only the admitted transfer apply attempt can bypass the dispatch gate.
 Use the reviewed activation command below for transfers.
 
-## Transfer an Alga tenant with billing
+## Import a full export into a new tenant from Settings
+
+An admin of tenant A exports on **Settings > Import/Export > Exports** (AMP, with files). An admin of
+tenant B, which exists already and is new, uploads that `.amp` on **Settings > Import/Export > Imports**,
+reads the review, starts the import and confirms the result. No command line, no database-owner access,
+and no tenant is created. It runs on the same stager, ledger, appliers, reconciliation and
+`migration_apply` job as every other AMP import.
+
+**Who.** An internal user who holds `import_export:manage` and may also create and update users
+(`user:create`, `user:update`) and roles (`security_settings:create`, `security_settings:update`), because
+the package creates both. The check is made from the session when the import is started, resumed and
+confirmed, and again by the worker before it writes. The target is always the session's tenant.
+
+**States.** `tenantImportStage.ts` derives what the screens show from the job row and its reports.
+
+| On the screen | Job | What it means |
+| --- | --- | --- |
+| Checking | `uploaded` to `inspecting` | `migration_prepare` validates the package and compares it with the tenant. |
+| Ready to review | `transfer_review` | Nothing is staged. The review waits for the admin. |
+| Workspace in use | `transfer_review` | The tenant holds work of its own; the review names it. **Check again** repeats the check. |
+| Cannot be imported | `blocked` | The package is damaged or does not add up; the review says which part. |
+| Importing | `uploaded` to `applying` | Started. The tenant is held from the first write on. |
+| Stopped | `failed`, `cancelled`, `blocked` | **Resume** continues with the same package; nothing is imported twice. |
+| Waiting for you to confirm | `completed` | Everything is restored and reconciled; the tenant is still held. |
+| Imported in part, Imported | `completed` | Confirmed. In part when anything was left behind. |
+
+**What the new tenant may hold.** Everything that creating a tenant and onboarding write, and any users,
+teams, clients, contacts and services made during setup. Refused, with the records named: the tenant's own
+tickets, projects, time entries, calendar entries, interactions, appointments, meetings, assets, documents
+(other than logos and avatars), knowledge articles, contracts, invoices, quotes, payments, credits, usage,
+prepaid hours, price books, custom payment terms, opportunities, sales and purchase orders, vendor bills,
+stock movements, marketing campaigns and service requests. `tenantImportFreshness.ts` holds the decision for
+every table an import writes to, and `tenantImportFreshness.test.ts` fails when a new one has none. The
+check runs for the review, when the import is started, and once more under the tenant's advisory lock (the
+one the operator command takes) right before the first write. AlgaDesk tenants are refused.
+
+**What does not travel never blocks it.** The review lists every omission the package declares, billing
+first and unreadable files by name, and the admin accepts the list before starting. Who accepted it, when,
+and the list itself are stored in the admission (`migration_jobs.target_policies`) and repeated in the
+`transfer` report. Such an import is always called partial, also after it is confirmed. An export made
+without files can be imported the same way. The operator command keeps its stricter rule, below.
+
+**How packaged records meet the ones that are there** (`apply/seededRowMatching.ts`):
+
+| Records | Rule |
+| --- | --- |
+| People | Matched by email within the same user type. The existing account keeps its fields, password, activity and roles. Everybody else arrives inactive. |
+| Roles | Matched by name and side (staff or client portal). A matched role takes the packaged permissions; the staff Admin role and the roles of the importing admin only gain. |
+| Permissions | Only those this installation already has. Others, grants that do not fit a role's side, and assignments to matched people are set aside and counted in the result. |
+| Boards, statuses, priorities, categories, tax regions and rates, service types, asset types, default folders and similar settings | Matched by name or code; the rest are created. A new status takes the next free position on its board. |
+| Billing defaults, tax source, number sequences | Replaced by the source's. |
+| Clients, contacts, teams, services | Never matched. The review warns about equal names. A client whose name is taken gets "(imported)" after it; a contact email that is taken here is left off the imported contact. |
+
+A record is matched only to a row that was there when the import started (`transfer_baseline` report),
+never to another record of the package.
+
+**While it runs** the tenant is suspended with reason `amp_tenant_import`: no email, scheduled job, API key
+or webhook runs for it, and only the admitted `migration_apply` passes the dispatch gates. Everyone signed
+in sees a banner. Records somebody makes meanwhile are kept and listed in the result; they do not prevent
+the confirmation. No other import can be started until this one is confirmed.
+
+**Confirming** compares every record the package carried once more (counts, amounts, links, file hashes).
+A difference refuses the confirmation. Then the suspension is lifted, contract assignments that were active
+at the source become active, and an `activation` report records who confirmed. Still off, on purpose:
+imported people, imported workflows, connections, and automatic invoicing. The screen links to each.
+An imported internal user cannot be activated while somebody is active under the same email in another
+tenant of the installation. An active user takes a license as usual.
+
+There is no undo. A tenant whose import is given up on stays held until somebody resumes and confirms it.
+
+The package is treated as hostile input: `tenantImport.db.test.ts` covers a package that names another
+tenant, a reserved role, unknown permissions, staff rights for portal users, and the importing admin's own
+account, next to the whole round for tenants created by both editions.
+
+## Transfer an Alga tenant with billing, as the installation operator
+
+This is the procedure for a destination that does not exist yet. For one that does, see
+[Import a full export into a new tenant](#import-a-full-export-into-a-new-tenant-from-settings).
 
 The two installations can use different editions. Hosting describes who
 operates the destination. The deployed reader, schema, private storage and job
@@ -409,10 +489,11 @@ does not carry subsequent changes.
    The package contains private business data. Avoid public links.
 3. Where a receiving account exists, use **Settings > Import/Export > Imports**
    to upload the AMP through the chunked uploader. Background preparation
-   validates the stored file. The receiving job stops with `transfer_handoff`
-   in the failed state. Give the operator the receiving tenant UUID, import job
-   UUID and original digest. The account is only a holding location. No domain
-   records are applied there. Without an account, use the secure file handoff.
+   validates the stored file and leaves it for review; do not start it there. Give
+   the operator the receiving tenant UUID, import job UUID and original digest. The
+   account is only a holding location. No domain records are applied there unless its
+   admin starts the import. Without an account, use the secure file handoff. (Jobs from
+   earlier releases stopped with `transfer_handoff`; the command accepts them too.)
    The archive that job retains is the whole source tenant, so it is served
    only to an internal user who still holds `import_export:manage`, every read
    of it is audited, and the maintenance sweep deletes the archive itself once
