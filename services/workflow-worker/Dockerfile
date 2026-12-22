@@ -104,6 +104,7 @@ RUN npm config set legacy-peer-deps true && PUPPETEER_SKIP_DOWNLOAD=true npm ins
 
 # Copy source code for shared + server workspaces
 COPY ee/packages/workflows/ ./ee/packages/workflows/
+COPY ee/packages/salesbuildr/ ./ee/packages/salesbuildr/
 COPY ee/temporal-workflows/ ./ee/temporal-workflows/
 COPY ee/server/ ./ee/server/
 COPY shared/ ./shared/
