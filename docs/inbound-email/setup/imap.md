@@ -82,6 +82,40 @@ When no trusted result is present on an IMAP mailbox:
   DNS or parse errors. DKIM evidence is never used for internal-user
   attribution.
 
+## Replies sent from the connected mailbox
+
+When the owner of the connected mailbox answers a ticket email from their own
+mail program, the sent copy can appear in the monitored folder. On Gmail this
+happens when the folder is a label that the conversation carries. AlgaPSA
+records that reply on the ticket as a public comment by the internal user with
+that address. If no active internal user has the address (a shared mailbox),
+the comment is named after the mailbox instead.
+
+This works only on servers that support Gmail's IMAP extension
+(`X-GM-EXT-1`), because the reply needs proof that the mailbox itself sent it:
+
+- Gmail returns its `\Sent` system label for the message, **and**
+- the message has none of the headers that Gmail adds to delivered mail
+  (`Authentication-Results`, `ARC-Authentication-Results`, `Received-SPF`,
+  `Delivered-To`, `X-Received`).
+
+Other IMAP servers offer no such proof, so their messages stay skipped.
+`trusted_authserv_ids` does not change this.
+
+What happens to the ticket:
+
+- People who were in To or Cc of the original email are not mailed again. Other
+  contacts, watchers and assigned staff get the normal new-comment email.
+- A reply to an internal note is stored as an internal note.
+- A closed ticket stays closed.
+- The message never creates a ticket and never adds watchers.
+
+These messages from the mailbox address are still skipped as
+`self_notification`: automated mail, forwards, mail without a reply subject
+prefix such as `Re:`, replies that match no ticket, and replies in which no
+recipient is on the client side of the ticket. The skip reason is stored in
+`email_processed_messages.metadata.ownerReply.failedGate`.
+
 ## Private mail servers
 
 IMAP connections are checked against an outbound-target policy before any

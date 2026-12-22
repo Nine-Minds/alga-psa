@@ -235,6 +235,27 @@ Microsoft documents the distinction between
 [`Mail.Read.Shared`](https://learn.microsoft.com/graph/permissions-reference#mailreadshared)
 and [Exchange Full Access](https://learn.microsoft.com/exchange/recipients-in-exchange-online/manage-permissions-for-recipients).
 
+## Replies sent from the connected mailbox
+
+When the owner of the connected mailbox answers a ticket email from Outlook and
+the reply also reaches the watched folder (for example through a group in Cc),
+AlgaPSA records it on the ticket as a public comment by the internal user with
+that address. If no active internal user has the address (a shared mailbox),
+the comment is named after the mailbox instead.
+
+The proof of sender is Exchange's `X-MS-Exchange-Organization-AuthAs: Internal`
+header. Exchange Online removes this header from outside mail, so a forged From
+address does not qualify and the message stays skipped.
+
+People who were in To or Cc of the original email are not mailed again. A closed
+ticket stays closed, a reply to an internal note stays internal, and the message
+never creates a ticket or a watcher. Automated mail, forwards, replies that
+match no ticket, and replies with no recipient on the client side of the ticket
+stay skipped as `self_notification`.
+
+Replies that exist only in **Sent Items** are not seen, because AlgaPSA watches
+only the folders in **Folder Filters**.
+
 ## Webhooks, subscriptions, and polling
 
 For a user mailbox, AlgaPSA attempts to create a `changeType: created`
