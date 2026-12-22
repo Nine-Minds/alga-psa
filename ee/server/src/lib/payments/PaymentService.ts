@@ -100,6 +100,8 @@ type CheckoutExpirationProtection = {
   creditProtected?: boolean;
 };
 
+const PROTECTED_EXPIRATION_SESSION = 'psa_credit_protected_checkout_session';
+
 export class PaymentService {
   private tenantId: string;
   private knex!: Knex;
@@ -616,17 +618,17 @@ export class PaymentService {
     for (const creation of creations) await this.finishCheckoutCreation(creation, true);
   }
 
+  private webhookEventRow(event: PaymentWebhookEvent) {
+    return this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events')
+      .where({ provider_type: event.provider, external_event_id: event.eventId });
+  }
+
   /**
    * Processes a payment webhook event.
    */
   async processWebhookEvent(event: PaymentWebhookEvent): Promise<WebhookProcessingResult> {
     // Check for duplicate event (idempotency)
-    const existingEvent = await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events')
-      .where({
-        provider_type: event.provider,
-        external_event_id: event.eventId,
-      })
-      .first();
+    const existingEvent = await this.webhookEventRow(event).first();
 
     if (existingEvent?.processed) {
       logger.debug('[PaymentService] Webhook event already processed', {
@@ -640,30 +642,43 @@ export class PaymentService {
       };
     }
 
-    // Store the event for tracking
+    const expiration: CheckoutExpirationProtection | undefined =
+      event.eventType === 'checkout.session.expired' ? {} : undefined;
+    const stripeExpiration = expiration && event.provider === 'stripe';
+    if (stripeExpiration && event.externalLinkId &&
+        existingEvent?.event_data?.[PROTECTED_EXPIRATION_SESSION] === event.externalLinkId) {
+      expiration.creditProtected = true;
+    }
+
+    // Store the event for tracking. The protection marker is local processing evidence.
+    let eventData = event.payload as Record<string, unknown>;
+    if (stripeExpiration && eventData && typeof eventData === 'object' && PROTECTED_EXPIRATION_SESSION in eventData) {
+      eventData = { ...eventData };
+      delete eventData[PROTECTED_EXPIRATION_SESSION];
+    }
     const eventRecord: Partial<IPaymentWebhookEvent> = {
       tenant: this.tenantId,
       provider_type: event.provider,
       external_event_id: event.eventId,
       event_type: event.eventType,
-      event_data: event.payload as Record<string, unknown>,
+      event_data: eventData,
       invoice_id: event.invoiceId,
       processed: false,
       processing_status: 'processing',
     };
 
-    if (!existingEvent) {
-      await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events').insert(eventRecord as any);
-    } else {
-      await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events')
-        .where({ event_id: existingEvent.event_id })
-        .update({ processing_status: 'processing' });
-    }
-
-    const expiration: CheckoutExpirationProtection | undefined =
-      event.eventType === 'checkout.session.expired' ? {} : undefined;
+    let processingStarted = false;
     let result: WebhookProcessingResult | undefined;
     try {
+      if (!existingEvent) {
+        await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events').insert(eventRecord as any);
+      } else {
+        await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events')
+          .where({ event_id: existingEvent.event_id, processed: false })
+          .update({ processing_status: 'processing' });
+      }
+      processingStarted = true;
+
       result = expiration
         ? await this.handleCheckoutExpired(event, expiration)
         : await this.handleWebhookEvent(event);
@@ -672,15 +687,7 @@ export class PaymentService {
       // has to agree with the processed:false answer the route gives Stripe.
       // Left unprocessed (like the throw path) so a retry can reprocess it.
       if (!result.success) {
-        await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events')
-          .where({
-            provider_type: event.provider,
-            external_event_id: event.eventId,
-          })
-          .update({
-            processing_status: 'failed',
-            processing_error: result.error ?? 'Unknown error',
-          });
+        await this.recordWebhookFailure(event, result.error ?? 'Unknown error', result.retryDelivery);
 
         logger.error('[PaymentService] Webhook processing rejected', {
           tenantId: this.tenantId,
@@ -693,11 +700,7 @@ export class PaymentService {
       }
 
       // Update event as processed
-      await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events')
-        .where({
-          provider_type: event.provider,
-          external_event_id: event.eventId,
-        })
+      await this.webhookEventRow(event)
         .update({
           processed: true,
           processing_status: 'completed',
@@ -708,18 +711,9 @@ export class PaymentService {
 
       return result;
     } catch (error) {
+      const retryDelivery = expiration?.creditProtected || result?.retryDelivery;
+      if (!processingStarted && !retryDelivery) throw error;
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-
-      // Update event as failed
-      await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events')
-        .where({
-          provider_type: event.provider,
-          external_event_id: event.eventId,
-        })
-        .update({
-          processing_status: 'failed',
-          processing_error: errorMessage,
-        });
 
       logger.error('[PaymentService] Webhook processing failed', {
         tenantId: this.tenantId,
@@ -728,11 +722,25 @@ export class PaymentService {
         error: errorMessage,
       });
 
+      await this.recordWebhookFailure(event, errorMessage, retryDelivery);
       return {
         success: false,
         error: errorMessage,
-        ...(expiration?.creditProtected || result?.retryDelivery ? { retryDelivery: true } : {}),
+        ...(retryDelivery ? { retryDelivery: true } : {}),
       };
+    }
+  }
+
+  private async recordWebhookFailure(event: PaymentWebhookEvent, errorMessage: string, retryDelivery?: boolean) {
+    try {
+      await this.webhookEventRow(event)
+        .where({ processed: false })
+        .update({ processing_status: 'failed', processing_error: errorMessage });
+    } catch (error) {
+      if (!retryDelivery) throw error;
+      logger.error('[PaymentService] Could not record webhook processing failure', {
+        tenantId: this.tenantId, eventId: event.eventId, eventType: event.eventType, error,
+      });
     }
   }
 
@@ -929,6 +937,27 @@ export class PaymentService {
       .whereIn('external_link_id', [claimId, `creating:${claimId}`]);
   }
 
+  private async hasProtectedCheckoutOwner(invoiceId: string): Promise<boolean> {
+    const ownership = await this.readCollectionOwner(invoiceId);
+    return Boolean(ownership.initialCreditResolved || ownership.reason === 'credit-held');
+  }
+
+  private async protectCheckoutExpiration(event: PaymentWebhookEvent, protection: CheckoutExpirationProtection) {
+    if (protection.creditProtected) return;
+    protection.creditProtected = true;
+    if (event.provider !== 'stripe' || !event.externalLinkId) return;
+
+    // A replay may find the session closed or its recovery obligation cleared.
+    // Keep the decision with this event before changing either piece of evidence.
+    await this.webhookEventRow(event)
+      .where({ processed: false })
+      .update({
+        event_data: this.knex.raw('event_data || ?::jsonb', [
+          JSON.stringify({ [PROTECTED_EXPIRATION_SESSION]: event.externalLinkId }),
+        ]),
+      });
+  }
+
   /**
    * Handles checkout.session.expired event.
    *
@@ -950,7 +979,12 @@ export class PaymentService {
       if (event.externalLinkId && event.provider === 'stripe') {
         const sessionId = event.externalLinkId;
         const claim = this.checkoutClaimForEvent(event);
-        if (claim && session?.status === 'expired') {
+        if (claim && session?.status === 'expired' && event.invoiceId && await claim.clone().first('link_id')) {
+          if (protection.creditProtected ?? await this.hasProtectedCheckoutOwner(event.invoiceId)) {
+            await this.protectCheckoutExpiration(event, protection);
+          } else {
+            protection.creditProtected = false;
+          }
           await claim.update({
             external_link_id: sessionId,
             status: noPayment ? 'expired' : 'expire_pending',
@@ -967,10 +1001,17 @@ export class PaymentService {
               .whereIn('status', ['active', 'expire_pending'])))
           .orderByRaw("(credit_recovery_checkout->>'session_id' = ?) DESC NULLS LAST", [sessionId])
           .first();
-        if (!link) return { success: true, paymentRecorded: false };
+        if (!link) {
+          // A concurrent delivery can record protection and close the session
+          // after this invocation reads the event but before it finds the link.
+          if (protection.creditProtected === undefined) {
+            const receipt = await this.webhookEventRow(event).first('event_data');
+            protection.creditProtected = receipt?.event_data?.[PROTECTED_EXPIRATION_SESSION] === sessionId;
+          }
+          return { success: true, paymentRecorded: false };
+        }
         if (link.credit_recovery_checkout?.session_id === sessionId) {
-          protection.creditProtected = true;
-          return await this.handleLegacyCheckoutExpiration(link, link.credit_recovery_checkout, intent);
+          return await this.handleLegacyCheckoutExpiration(event, protection, link, link.credit_recovery_checkout, intent);
         }
       } else if (!event.invoiceId || event.externalLinkId) {
         return { success: true, paymentRecorded: false };
@@ -978,25 +1019,28 @@ export class PaymentService {
 
       const invoiceId = link?.invoice_id ?? event.invoiceId;
       if (!invoiceId) return { success: true, paymentRecorded: false };
-      const ownership = await this.readCollectionOwner(invoiceId);
-      const creditProtected = ownership.initialCreditResolved || ownership.reason === 'credit-held';
-      protection.creditProtected = creditProtected;
+      const creditProtected = protection.creditProtected ?? await this.hasProtectedCheckoutOwner(invoiceId);
+      const awaitingOutcome = link?.metadata?.expire_state === 'awaiting_checkout_outcome';
+      const storedIntent = link?.metadata?.payment_intent;
+      if ((creditProtected || awaitingOutcome) && intent && storedIntent && intent !== storedIntent) {
+        return { success: false, error: 'Checkout expiration refers to a different payment intent' };
+      }
+      if (creditProtected) {
+        await this.protectCheckoutExpiration(event, protection);
+      } else {
+        protection.creditProtected = false;
+      }
 
       if (!link) {
         if (!creditProtected && event.invoiceId) await this.updatePaymentLinkStatus(event.invoiceId, 'expired');
         return { success: true, paymentRecorded: false };
       }
 
-      const awaitingOutcome = link.metadata?.expire_state === 'awaiting_checkout_outcome';
       if (!creditProtected && !awaitingOutcome) {
         await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
           .whereRaw("metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
           .update({ status: 'expired' });
       } else {
-        const storedIntent = link.metadata?.payment_intent;
-        if (intent && storedIntent && intent !== storedIntent) {
-          return { success: false, error: 'Checkout expiration refers to a different payment intent' };
-        }
         if (noPayment && !storedIntent && !awaitingOutcome) {
           await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
             .whereRaw("metadata->>'payment_intent' IS NULL AND metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
@@ -1025,6 +1069,8 @@ export class PaymentService {
   }
 
   private async handleLegacyCheckoutExpiration(
+    event: PaymentWebhookEvent,
+    protection: CheckoutExpirationProtection,
     link: CreditRecoveryLink,
     obligation: CreditRecoveryCheckout,
     intent?: string,
@@ -1035,6 +1081,7 @@ export class PaymentService {
       return { success: true, paymentRecorded: false };
     }
 
+    await this.protectCheckoutExpiration(event, protection);
     await this.reconcileLegacyCheckoutForCredit(link, obligation, intent);
     const unresolved = await this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
       .where({ invoice_id: link.invoice_id, link_id: link.link_id, provider_type: link.provider_type })
