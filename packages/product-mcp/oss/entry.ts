@@ -148,3 +148,32 @@ export async function listConnectedClients(
 export async function revokeGrant(_params: { tenant: string; userId: string; grantId?: string; clientId?: string }): Promise<number> {
   return 0;
 }
+
+/** CE has no MCP connections, so no owner may receive events. */
+export async function checkMcpEventOwnerAccess(
+  _request: unknown,
+): Promise<{ outcome: 'deny'; reason: 'edition_unavailable'; scope: 'tenant' }> {
+  return { outcome: 'deny', reason: 'edition_unavailable', scope: 'tenant' };
+}
+
+export async function getMcpEventsSettings(_tenant: string): Promise<{ enabled: boolean }> {
+  return { enabled: false };
+}
+export async function setMcpEventsEnabled(
+  _tenant: string,
+  _enabled: boolean,
+  _actorUserId: string | null,
+): Promise<{ enabled: boolean }> {
+  throw new Error('MCP event subscriptions are an Enterprise feature.');
+}
+
+export interface McpSubscriptionOwnerNames {
+  ownerName: string | null;
+  connectionName: string | null;
+}
+export async function describeMcpSubscriptionOwners(
+  _tenant: string,
+  _rows: unknown[],
+): Promise<Record<string, McpSubscriptionOwnerNames>> {
+  return {};
+}

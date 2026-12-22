@@ -5476,6 +5476,43 @@
         "load": "Det gick inte att läsa in tillåtna nedladdningsvärdar.",
         "save": "Det gick inte att spara ändringen."
       }
+    },
+    "events": {
+      "title": "Händelseaviseringar",
+      "description": "Slå på detta för att låta MCP-klienter ta emot aviseringar om ärendehändelser på sin egen callback-URL. Den adressen ligger utanför AlgaPSA.",
+      "switch": "Tillåt händelseaviseringar",
+      "active": "Aktiva prenumerationer: {{total}}",
+      "view": "Visa prenumerationer",
+      "errors": {
+        "load": "Det gick inte att läsa in inställningen för händelseaviseringar.",
+        "save": "Det gick inte att ändra inställningen för händelseaviseringar."
+      },
+      "disableDialog": {
+        "title": "Stäng av händelseaviseringar",
+        "message": "Alla MCP-prenumerationer i den här arbetsytan pausas. De återupptas varken när aviseringarna slås på igen eller när klienten förnyar dem. En administratör måste återuppta var och en, eller så måste klienten avsluta prenumerationen och prenumerera på nytt.",
+        "confirm": "Stäng av"
+      }
+    },
+    "subscriptions": {
+      "title": "Dina händelseprenumerationer",
+      "description": "Ärendehändelser som dina MCP-klienter tar emot som dig. Om du vill starta om en pausad prenumeration avslutar du den i klienten och prenumererar på nytt.",
+      "expires": "Går ut {{date}}",
+      "pause": "Pausa",
+      "stop": "Stoppa",
+      "status": {
+        "active": "Aktiv",
+        "paused": "Pausad",
+        "expired": "Utgången"
+      },
+      "errors": {
+        "load": "Det gick inte att läsa in dina händelseprenumerationer.",
+        "change": "Det gick inte att ändra prenumerationen."
+      },
+      "stopDialog": {
+        "title": "Stoppa prenumeration",
+        "message": "Vill du stoppa ”{{event}}”? Klienten får inga fler händelser förrän den prenumererar på nytt.",
+        "confirm": "Stoppa"
+      }
     }
   },
   "errors": {

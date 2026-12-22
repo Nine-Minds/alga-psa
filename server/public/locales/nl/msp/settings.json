@@ -5476,6 +5476,43 @@
         "load": "Kan de toegestane downloadhosts niet laden.",
         "save": "Kan de wijziging niet opslaan."
       }
+    },
+    "events": {
+      "title": "Gebeurtenismeldingen",
+      "description": "Schakel dit in om MCP-clients meldingen over ticketgebeurtenissen te laten ontvangen op hun eigen callback-URL. Dat adres ligt buiten AlgaPSA.",
+      "switch": "Gebeurtenismeldingen toestaan",
+      "active": "Actieve abonnementen: {{total}}",
+      "view": "Abonnementen bekijken",
+      "errors": {
+        "load": "Kan de instelling voor gebeurtenismeldingen niet laden.",
+        "save": "Kan de instelling voor gebeurtenismeldingen niet wijzigen."
+      },
+      "disableDialog": {
+        "title": "Gebeurtenismeldingen uitschakelen",
+        "message": "Alle MCP-abonnementen in deze werkruimte worden gepauzeerd. Meldingen opnieuw inschakelen hervat ze niet, en een verlenging door de client ook niet. Een beheerder moet elk abonnement hervatten, of de client moet het opzeggen en zich opnieuw abonneren.",
+        "confirm": "Uitschakelen"
+      }
+    },
+    "subscriptions": {
+      "title": "Uw abonnementen op gebeurtenissen",
+      "description": "Ticketgebeurtenissen die uw MCP-clients namens u ontvangen. Als u een gepauzeerd abonnement opnieuw wilt starten, zegt u het op in de client en abonneert u zich opnieuw.",
+      "expires": "Verloopt op {{date}}",
+      "pause": "Pauzeren",
+      "stop": "Stoppen",
+      "status": {
+        "active": "Actief",
+        "paused": "Gepauzeerd",
+        "expired": "Verlopen"
+      },
+      "errors": {
+        "load": "Kan uw abonnementen op gebeurtenissen niet laden.",
+        "change": "Kan het abonnement niet wijzigen."
+      },
+      "stopDialog": {
+        "title": "Abonnement stoppen",
+        "message": "\"{{event}}\" stoppen? De client ontvangt geen gebeurtenissen meer totdat deze zich opnieuw abonneert.",
+        "confirm": "Stoppen"
+      }
     }
   },
   "errors": {

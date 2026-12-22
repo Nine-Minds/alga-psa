@@ -5,7 +5,7 @@ import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { queueContactCreated, trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
-import { normalizeEntraId } from '../ownership/criteria';
+import { compareCanonical, normalizeEntraId } from '../ownership/criteria';
 import { toNullableBooleanValue } from '../entraRowMappers';
 import {
   clearExcludedContactRetainedDiscrepanciesBatchWithDb,
@@ -20,6 +20,7 @@ import {
   acquireEntraIdentityTransitionLock,
   assertNotPendingReconciliation,
   assertSnapshotFreshness,
+  isEntraContactLinkGuardError,
   lockAndValidateManagedDirectoryMappings,
   mergeSnapshotWatermarkIntoLinkMetadata,
   selectCanonicalEntraLinkForUpdate,
@@ -471,11 +472,12 @@ export async function preflightEntraContactTransferDestinationInTrx(
  * Executes every A -> B ownership transfer inside one atomic database boundary
  * (PostgreSQL savepoint when invoked on a caller-owned transaction, or a fresh
  * transaction otherwise), acquiring locks in canonical order:
- *   1. `entra_managed_tenants` (`FOR UPDATE`)
- *   2. `entra_client_tenant_mappings` (`FOR UPDATE`, `mapping_id ASC`)
+ *   1. `entra_managed_tenants` (`FOR SHARE`)
+ *   2. `entra_client_tenant_mappings` (`FOR SHARE`, `mapping_id ASC`)
  *   3. Per-identity `pg_advisory_xact_lock`
  *   4. `entra_contact_links` (`FOR UPDATE`)
- *   5. `entra_contact_reconciliation_queue` (`queue_item_id ASC`)
+ *   5. `contacts` (`FOR NO KEY UPDATE`, `contact_name_id ASC`)
+ *   6. `entra_contact_reconciliation_queue` (`queue_item_id ASC`)
  *
  * Destination eligibility (history, email match, ambiguity, `CONTACT_CLIENT_MISMATCH`,
  * `FOREIGN_OWNER`, missing email) is preflighted read-only before touching client A.
@@ -819,13 +821,64 @@ export async function executeEntraContactTransferWithDb(
 
       // 3. Apply A's effective deactivateExcludedContacts policy.
       //    Always preserve A's contact row, tickets, history, and billing records untouched.
-      const sourceContact = await db
+      //    Strict total lock order Step 5: lock all involved existing `contacts` rows
+      //    ([fromContactNameId] when creating, or deduplicated [fromContactNameId,
+      //    destPreflight.destinationContactId] when reusing an existing destination contact)
+      //    in a SINGLE ascending `contact_name_id ASC` `FOR NO KEY UPDATE` pass (after
+      //    `entra_contact_links FOR UPDATE` and before any contact write or `planEffectsInTrx`).
+      //    This prevents opposite-direction cross-transfer deadlocks (40P01) and serializes
+      //    against concurrent `inviteCoManagedSeatTechnician` (`contacts FOR SHARE`) without
+      //    blocking FK `FOR KEY SHARE` checks.
+      const contactIdsToLock = Array.from(
+        new Set(
+          destPreflight.status === 'existing'
+            ? [fromContactNameId, destPreflight.destinationContactId]
+            : [fromContactNameId]
+        )
+      ).sort(compareCanonical);
+
+      const lockedContactRows = (await db
         .table('contacts')
-        .where({
-          contact_name_id: fromContactNameId,
-          client_id: fromClientId,
-        })
-        .first(['contact_name_id', 'email', 'is_inactive', 'entra_sync_status_reason']);
+        .whereIn('contact_name_id', contactIdsToLock)
+        .orderBy('contact_name_id', 'asc')
+        .forNoKeyUpdate()
+        .select([
+          'contact_name_id',
+          'client_id',
+          'email',
+          'is_inactive',
+          'entra_sync_status_reason',
+          'contact_kind',
+        ])) as PreflightDestContactRow[];
+
+      const lockedContactsById = new Map<string, PreflightDestContactRow>();
+      for (const row of lockedContactRows) {
+        if (row?.contact_name_id) {
+          lockedContactsById.set(String(row.contact_name_id), row);
+        }
+      }
+
+      const lockedSourceRow = lockedContactsById.get(fromContactNameId);
+      const sourceContact =
+        lockedSourceRow && String(lockedSourceRow.client_id ?? '') === fromClientId
+          ? lockedSourceRow
+          : undefined;
+
+      let lockedDestContactRow: PreflightDestContactRow | undefined;
+      if (destPreflight.status === 'existing') {
+        const candidateDest = lockedContactsById.get(destPreflight.destinationContactId);
+        if (
+          !candidateDest?.contact_name_id ||
+          String(candidateDest.client_id ?? '') !== toClientId
+        ) {
+          throw new EntraContactLinkGuardError(
+            'CONTACT_CLIENT_MISMATCH',
+            `Destination contact ${destPreflight.destinationContactId} does not belong to client ${toClientId}.`,
+            { toClientId, contactNameId: destPreflight.destinationContactId }
+          );
+        }
+        lockedDestContactRow = candidateDest;
+      }
 
       let sourceDeactivated = false;
       if (actualIsActive && effectiveDeactivateSource) {
@@ -887,7 +940,7 @@ export async function executeEntraContactTransferWithDb(
       if (destPreflight.status === 'existing') {
         destinationContactId = destPreflight.destinationContactId;
         destinationResolution = destPreflight.destinationResolution;
-        destContactRow = destPreflight.destContactRow;
+        destContactRow = lockedDestContactRow!;
       } else {
         // Under contacts(tenant, email) uniqueness, if the transferring source contact in A
         // holds this exact email, release A's primary email claim atomically inside this
@@ -968,7 +1021,7 @@ export async function executeEntraContactTransferWithDb(
         snapshotRevision: input.snapshotRevision ?? null,
         syncRunId: input.syncRunId ?? null,
       };
-      const plannedEffects = effectRegistry.planEffects(effectPlanContext);
+      const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
       const hasPendingEffects = plannedEffects.length > 0;
       const finalLinkStatus: 'active' | 'pending_reconciliation' = hasPendingEffects
         ? ENTRA_PENDING_RECONCILIATION_LINK_STATUS
@@ -1248,8 +1301,30 @@ export async function executeEntraContactTransfer(
   });
 }
 
+export type EntraTransferDestinationPreviewBlockedCode =
+  | 'FOREIGN_OWNER'
+  | 'CONTACT_CLIENT_MISMATCH'
+  | 'MISSING_EMAIL';
+
+export type EntraTransferDestinationPreviewResult =
+  | {
+      bucket: 'create' | 'link' | 'needs_decision';
+      willReactivate: boolean;
+      blocked?: false;
+    }
+  | {
+      bucket: 'no_change';
+      willReactivate: false;
+      blocked: true;
+      blockedCode: EntraTransferDestinationPreviewBlockedCode;
+      message: string;
+    };
+
 /**
  * Strictly read-only classification of an incoming transfer destination for `dryRun: true`.
+ * Reuses `preflightEntraContactTransferDestinationInTrx` so `prior_history`, single
+ * `email_match`, `CONTACT_CLIENT_MISMATCH`, `FOREIGN_OWNER`, and missing-email checks
+ * match real transfer execution identically.
  */
 export async function previewEntraContactTransferDestinationWithDb(
   knex: Knex,
@@ -1257,68 +1332,74 @@ export async function previewEntraContactTransferDestinationWithDb(
     tenantId: string;
     toClientId: string;
     user: EntraSyncUser;
+    actualLinkId?: string | null;
   }
-): Promise<{ bucket: 'create' | 'link' | 'needs_decision'; willReactivate: boolean }> {
-  const priorBContact = await findPriorVerifiedContactInClientFromHistory(knex, {
-    tenantId: params.tenantId,
-    clientId: params.toClientId,
-    entraTenantId: params.user.entraTenantId,
-    entraObjectId: params.user.entraObjectId,
-  });
+): Promise<EntraTransferDestinationPreviewResult> {
+  try {
+    const preflight = await preflightEntraContactTransferDestinationInTrx(knex, {
+      tenantId: params.tenantId,
+      toClientId: params.toClientId,
+      user: params.user,
+      actualLinkId: params.actualLinkId,
+    });
 
-  if (priorBContact) {
+    if (preflight.status === 'ambiguous') {
+      return { bucket: 'needs_decision', willReactivate: false };
+    }
+    if (preflight.status === 'create') {
+      return { bucket: 'create', willReactivate: false };
+    }
+
     return {
       bucket: 'link',
       willReactivate: canReactivateEntraContactOnSync(
         {
-          isInactive: priorBContact.isInactive,
-          entraSyncStatusReason: priorBContact.entraSyncStatusReason,
-          contactKind: priorBContact.contactKind,
-        },
-        params.user
-      ),
-    };
-  }
-
-  const localCandidates = await findLocalEmailMatchesInTrx(
-    knex,
-    params.tenantId,
-    params.toClientId,
-    params.user
-  );
-  if (localCandidates.length > 1) {
-    return { bucket: 'needs_decision', willReactivate: false };
-  }
-  if (localCandidates.length === 1) {
-    const row = await tenantDb(knex, params.tenantId)
-      .table('contacts')
-      .where({
-        contact_name_id: localCandidates[0].contactNameId,
-        client_id: params.toClientId,
-      })
-      .first(['is_inactive', 'entra_sync_status_reason', 'contact_kind']);
-    return {
-      bucket: 'link',
-      willReactivate: canReactivateEntraContactOnSync(
-        {
-          isInactive: Boolean(row?.is_inactive),
-          entraSyncStatusReason: row?.entra_sync_status_reason
-            ? String(row.entra_sync_status_reason)
+          isInactive: Boolean(preflight.destContactRow.is_inactive),
+          entraSyncStatusReason: preflight.destContactRow.entra_sync_status_reason
+            ? String(preflight.destContactRow.entra_sync_status_reason)
             : null,
-          contactKind: row?.contact_kind ? String(row.contact_kind) : null,
+          contactKind: preflight.destContactRow.contact_kind
+            ? String(preflight.destContactRow.contact_kind)
+            : null,
         },
         params.user
       ),
     };
+  } catch (error) {
+    if (
+      isEntraContactLinkGuardError(error) &&
+      (error.code === 'FOREIGN_OWNER' || error.code === 'CONTACT_CLIENT_MISMATCH')
+    ) {
+      return {
+        bucket: 'no_change',
+        willReactivate: false,
+        blocked: true,
+        blockedCode: error.code,
+        message: error.message,
+      };
+    }
+    if (
+      error instanceof Error &&
+      error.message.includes('Cannot create destination contact for Entra transfer without email/UPN.')
+    ) {
+      return {
+        bucket: 'no_change',
+        willReactivate: false,
+        blocked: true,
+        blockedCode: 'MISSING_EMAIL',
+        message: error.message,
+      };
+    }
+    throw error;
   }
-  return { bucket: 'create', willReactivate: false };
 }
 
 export async function previewEntraContactTransferDestination(params: {
   tenantId: string;
   toClientId: string;
   user: EntraSyncUser;
-}): Promise<{ bucket: 'create' | 'link' | 'needs_decision'; willReactivate: boolean }> {
+  actualLinkId?: string | null;
+}): Promise<EntraTransferDestinationPreviewResult> {
   return runWithTenant(params.tenantId, async () => {
     const { knex } = await createTenantKnex();
     return previewEntraContactTransferDestinationWithDb(knex, params);
