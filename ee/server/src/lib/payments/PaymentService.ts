@@ -96,6 +96,10 @@ type CreditRecoveryLink = IInvoicePaymentLink & {
   credit_recovery_checkout: CreditRecoveryCheckout | null;
 };
 
+type CheckoutExpirationProtection = {
+  creditProtected?: boolean;
+};
+
 export class PaymentService {
   private tenantId: string;
   private knex!: Knex;
@@ -656,9 +660,13 @@ export class PaymentService {
         .update({ processing_status: 'processing' });
     }
 
+    const expiration: CheckoutExpirationProtection | undefined =
+      event.eventType === 'checkout.session.expired' ? {} : undefined;
     let result: WebhookProcessingResult | undefined;
     try {
-      result = await this.handleWebhookEvent(event);
+      result = expiration
+        ? await this.handleCheckoutExpired(event, expiration)
+        : await this.handleWebhookEvent(event);
 
       // A rejected-but-handled event must not be filed as 'completed': the row
       // has to agree with the processed:false answer the route gives Stripe.
@@ -693,7 +701,7 @@ export class PaymentService {
         .update({
           processed: true,
           processing_status: 'completed',
-          ...(event.eventType === 'checkout.session.expired' ? { processing_error: this.knex.raw('NULL') } : {}),
+          ...(expiration ? { processing_error: this.knex.raw('NULL') } : {}),
           processed_at: this.knex.fn.now(),
           invoice_id: event.invoiceId || result.invoiceId,
         });
@@ -723,7 +731,7 @@ export class PaymentService {
       return {
         success: false,
         error: errorMessage,
-        ...(result?.retryDelivery ? { retryDelivery: true } : {}),
+        ...(expiration?.creditProtected || result?.retryDelivery ? { retryDelivery: true } : {}),
       };
     }
   }
@@ -761,9 +769,6 @@ export class PaymentService {
 
       case 'payment_intent.payment_failed':
         return this.handlePaymentFailed(event);
-
-      case 'checkout.session.expired':
-        return this.handleCheckoutExpired(event);
 
       case 'charge.refunded':
         return this.handleChargeRefunded(event);
@@ -931,13 +936,15 @@ export class PaymentService {
    * webhook, never the whole invoice: a delayed old-session webhook must not
    * expire a newer replacement row while its provider session is still open.
    */
-  private async handleCheckoutExpired(event: PaymentWebhookEvent): Promise<WebhookProcessingResult> {
+  private async handleCheckoutExpired(
+    event: PaymentWebhookEvent,
+    protection: CheckoutExpirationProtection,
+  ): Promise<WebhookProcessingResult> {
     const session = (event.payload as Stripe.Event | undefined)?.data?.object as Stripe.Checkout.Session | undefined;
     const intent = (typeof session?.payment_intent === 'string' ? session.payment_intent : session?.payment_intent?.id)
       ?? event.paymentIntentId;
     const noPayment = session?.status === 'expired' && session.id === event.externalLinkId
       && session.payment_status === 'unpaid' && !intent;
-    let creditProtected: boolean | undefined;
     try {
       let link: CreditRecoveryLink | undefined;
       if (event.externalLinkId && event.provider === 'stripe') {
@@ -962,7 +969,7 @@ export class PaymentService {
           .first();
         if (!link) return { success: true, paymentRecorded: false };
         if (link.credit_recovery_checkout?.session_id === sessionId) {
-          creditProtected = true;
+          protection.creditProtected = true;
           return await this.handleLegacyCheckoutExpiration(link, link.credit_recovery_checkout, intent);
         }
       } else if (!event.invoiceId || event.externalLinkId) {
@@ -972,7 +979,8 @@ export class PaymentService {
       const invoiceId = link?.invoice_id ?? event.invoiceId;
       if (!invoiceId) return { success: true, paymentRecorded: false };
       const ownership = await this.readCollectionOwner(invoiceId);
-      creditProtected = ownership.initialCreditResolved || ownership.reason === 'credit-held';
+      const creditProtected = ownership.initialCreditResolved || ownership.reason === 'credit-held';
+      protection.creditProtected = creditProtected;
 
       if (!link) {
         if (!creditProtected && event.invoiceId) await this.updatePaymentLinkStatus(event.invoiceId, 'expired');
@@ -1010,7 +1018,7 @@ export class PaymentService {
       }
       return { success: true, paymentRecorded: false };
     } catch (error) {
-      if (creditProtected === false) throw error;
+      if (protection.creditProtected === false) throw error;
       // Both known protection and a failed protection lookup require redelivery.
       return { success: false, error: error instanceof Error ? error.message : String(error), retryDelivery: true };
     }

@@ -25,6 +25,7 @@ const authContext = vi.hoisted(() => ({
 
 const ownershipFault = vi.hoisted(() => ({
   enabled: false, enrollment: false, checkoutOnce: false, expirationLink: false, expirationLinkOnce: false,
+  expirationCompletionOnce: false,
 }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
@@ -34,7 +35,8 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     tenantDb: (...args: Parameters<typeof actual.tenantDb>) => {
       const scoped = actual.tenantDb(...args);
       if (!ownershipFault.enabled && !ownershipFault.enrollment && !ownershipFault.checkoutOnce &&
-          !ownershipFault.expirationLink && !ownershipFault.expirationLinkOnce) return scoped;
+          !ownershipFault.expirationLink && !ownershipFault.expirationLinkOnce &&
+          !ownershipFault.expirationCompletionOnce) return scoped;
       const table = scoped.table.bind(scoped);
       scoped.table = ((name: string) => {
         const query = table(name);
@@ -48,6 +50,10 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
         if ((ownershipFault.expirationLink || ownershipFault.expirationLinkOnce) && name === 'invoice_payment_links') {
           ownershipFault.expirationLinkOnce = false;
           return query.whereRaw('unavailable_expiration_link_lookup IS NULL');
+        }
+        if (ownershipFault.expirationCompletionOnce && name === 'payment_webhook_events') {
+          ownershipFault.expirationCompletionOnce = false;
+          return query.whereRaw('unavailable_expiration_completion IS NULL');
         }
         if (ownershipFault.checkoutOnce && name === 'invoice_payment_links as link') {
           ownershipFault.checkoutOnce = false;
@@ -1952,6 +1958,57 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
         },
       );
+
+      it.each([
+        { protection: 'protected', status: 503 },
+        { protection: 'ordinary', status: 200 },
+      ])('reports the $protection expiration completion write failure with HTTP $status', async ({ protection, status }) => {
+        const tenant = await createTenant(db, 'Stripe expiration completion write failure');
+        if (protection === 'protected') await connectTenant(tenant, { enabledCapabilities: { card: true } });
+        const { invoiceId } = await seedCreditInvoice(tenant);
+        if (protection === 'protected') {
+          await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+          expect(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({ status: 'held_for_credit' });
+        }
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'expire_pending');
+        const intent = 'pi_completion_write_failure';
+        await link().update({ metadata: { expire_state: 'awaiting_checkout_outcome', payment_intent: intent } });
+        const { deliver, events } = await expirationDelivery(tenant, invoiceId, externalLinkId, intent);
+        directPayment.linkStatus.mockImplementationOnce(async () => {
+          // The next event write marks completion. The failed-event update can still succeed.
+          ownershipFault.expirationCompletionOnce = true;
+          return {
+            paymentId: intent, status: 'cancelled', amount: 45_000, currency: 'USD', createdAt: new Date(),
+            checkout: {
+              sessionId: externalLinkId, status: 'expired', paymentStatus: 'unpaid', intentStatus: 'canceled',
+              metadata: { tenant_id: tenant, invoice_id: invoiceId },
+            },
+          };
+        });
+        let failure;
+        try {
+          failure = await deliver();
+        } finally {
+          ownershipFault.expirationCompletionOnce = false;
+        }
+        expect(await link()).toMatchObject({ status: 'expired' });
+        expect(await events()).toMatchObject([{
+          processed: false, processing_status: 'failed',
+          processing_error: expect.stringMatching(/^update "payment_webhook_events".*unavailable_expiration_completion/),
+        }]);
+        expect(failure.status).toBe(status);
+        expect(await failure.json()).toMatchObject({ received: true, processed: false });
+
+        const replay = await deliver();
+        expect(replay.status).toBe(200);
+        expect(await replay.json()).toMatchObject({ received: true, processed: true, paymentRecorded: false });
+        expect(await events()).toMatchObject([{ processed: true, processing_status: 'completed', processing_error: null }]);
+        expect(directPayment.linkStatus).toHaveBeenCalledExactlyOnceWith(externalLinkId);
+        expect(await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+      });
 
       it.each([
         'no obligation', 'different session', 'different tenant', 'different invoice',
