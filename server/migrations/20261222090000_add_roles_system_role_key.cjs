@@ -142,6 +142,7 @@ exports.up = async function up(knex) {
   `, [KEY]);
 
   for (const { tenant, role_id: roleId } of picks.rows) {
+    // migration-lint: allow 5 - one UPDATE per tenant touching exactly one row by primary key (tenant, role_id); the loop is bounded by the tenant count, so no statement scans or locks more than one row
     await knex.raw(
       'UPDATE roles SET system_role_key = ? WHERE tenant = ? AND role_id = ? AND system_role_key IS NULL',
       [KEY, tenant, roleId]

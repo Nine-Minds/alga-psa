@@ -17,6 +17,7 @@ function fakeDb() {
       whereNot: () => { isDuplicateLookup = true; return chain; },
       whereRaw: () => { isDuplicateLookup = true; return chain; },
       andWhere: () => chain,
+      whereNull: () => chain,
       select: async () => [],
       first: async () => (table === 'roles' ? (isDuplicateLookup ? duplicateRow : roleRow) : undefined),
       insert: (values: Record<string, unknown>) => ({

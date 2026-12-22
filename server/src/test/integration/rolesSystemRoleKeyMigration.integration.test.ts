@@ -1,5 +1,5 @@
 /**
- * alga-2026-0003730: migration 20261222120000_add_roles_system_role_key against real Postgres.
+ * alga-2026-0003730: migration 20261222090000_add_roles_system_role_key against real Postgres.
  *
  * The migration runs with transaction:false (CREATE INDEX CONCURRENTLY), so it cannot run inside
  * the usual rolled-back transaction. It runs in a scratch database with minimal roles /
@@ -15,7 +15,7 @@ import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 
 const require = createRequire(import.meta.url);
-const migration = require('../../../migrations/20261222120000_add_roles_system_role_key.cjs') as {
+const migration = require('../../../migrations/20261222090000_add_roles_system_role_key.cjs') as {
   up: (knex: Knex) => Promise<void>;
   config: { transaction: boolean };
 };

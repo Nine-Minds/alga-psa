@@ -236,6 +236,8 @@ export const createRole = withAuth(async (user, { tenant }, roleName: string, de
                 if (msp) portals.orWhere('msp', true);
                 if (client) portals.orWhere('client', true);
             })
+            // A managed role's identity is refused by the write-admission guard (managedRole message).
+            .whereNull('managed_by')
             .first();
         if (duplicate) {
             return actionError(

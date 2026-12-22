@@ -2,7 +2,9 @@
  * alga-2026-0003730 repair round: REST role validation.
  *  - create/update schemas reject whitespace-only role_name (and trim the stored value)
  *  - PermissionRoleService.updateRole's duplicate check is case-insensitive
- *  - rename to a reserved built-in name (including AlgaDesk "agent") is rejected
+ *  - rename to a reserved built-in name (including AlgaDesk "agent") is rejected for MSP roles
+ *  - client-portal roles stay renameable (the client "Admin" rename converges contact flags),
+ *    duplicates are per portal, and managed identities are left to the write-admission guard
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +23,14 @@ function buildRoles() {
   const b: any = {
     where: (col: string, val: unknown) => { preds.push((r) => r[col] === val); return b; },
     whereNot: (col: string, val: unknown) => { preds.push((r) => r[col] !== val); return b; },
+    whereNull: (col: string) => { preds.push((r) => r[col] == null); return b; },
+    andWhere: (group: (q: any) => void) => {
+      const any: Array<(r: Row) => boolean> = [];
+      const q: any = { orWhere: (col: string, val: unknown) => { any.push((r) => r[col] === val); return q; } };
+      group(q);
+      preds.push((r) => any.some((p) => p(r)));
+      return b;
+    },
     whereRaw: (sql: string, [val]: [string]) => {
       if (sql !== 'LOWER(role_name) = ?') throw new Error(`unexpected whereRaw: ${sql}`);
       preds.push((r) => String(r.role_name).toLowerCase() === val);
@@ -66,8 +76,13 @@ describe('PermissionRoleService.updateRole rename', () => {
   beforeEach(() => {
     state.updates = [];
     state.rows = [
-      { role_id: 'r-help', role_name: 'Helpdesk', system_role_key: null },
-      { role_id: 'r-other', role_name: 'Other', system_role_key: null },
+      { role_id: 'r-help', role_name: 'Helpdesk', msp: true, client: false, system_role_key: null, managed_by: null },
+      { role_id: 'r-other', role_name: 'Other', msp: true, client: false, system_role_key: null, managed_by: null },
+      { role_id: 'r-msp-admin', role_name: 'Admin', msp: true, client: false, system_role_key: 'msp_admin', managed_by: null },
+      { role_id: 'r-msp-tech', role_name: 'Technician', msp: true, client: false, system_role_key: null, managed_by: null },
+      { role_id: 'r-client-admin', role_name: 'Admin', msp: false, client: true, system_role_key: null, managed_by: null },
+      { role_id: 'r-client-custom', role_name: 'Portal Helpers', msp: false, client: true, system_role_key: null, managed_by: null },
+      { role_id: 'r-seat', role_name: 'Seat Technician', msp: true, client: false, system_role_key: null, managed_by: 'co-managed-seat' },
     ];
   });
 
@@ -94,6 +109,28 @@ describe('PermissionRoleService.updateRole rename', () => {
       name: 'ConflictError',
     });
     expect(state.updates).toEqual([]);
+  });
+
+  it('refuses to rename the keyed MSP Admin role and MSP built-in roles', async () => {
+    const svc = await service();
+    await expect(svc.updateRole('r-msp-admin', { role_name: 'Former Admin' }, context)).rejects.toMatchObject({ name: 'ConflictError' });
+    await expect(svc.updateRole('r-msp-tech', { role_name: 'Field Crew' }, context)).rejects.toMatchObject({ name: 'ConflictError' });
+    expect(state.updates).toEqual([]);
+  });
+
+  it('keeps client-portal roles renameable, including the client "Admin" role and back to "ADMIN"', async () => {
+    const svc = await service();
+    await svc.updateRole('r-client-admin', { role_name: 'Former Admin' }, context);
+    state.rows.find((r) => r.role_id === 'r-client-admin').role_name = 'Former Admin';
+    await svc.updateRole('r-client-admin', { role_name: 'ADMIN' }, context);
+    await svc.updateRole('r-client-custom', { role_name: 'Technician' }, context);
+    expect(state.updates.map((u) => u.role_name)).toEqual(['Former Admin', 'ADMIN', 'Technician']);
+  });
+
+  it('leaves a managed role\'s identity to the write-admission guard instead of a name ConflictError', async () => {
+    const svc = await service();
+    await svc.updateRole('r-other', { role_name: 'seat technician' }, context);
+    expect(state.updates).toEqual([{ role_name: 'seat technician' }]);
   });
 
   it('allows a rename to an unused name', async () => {

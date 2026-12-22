@@ -83,7 +83,7 @@ function assertTransaction(trx: Knex.Transaction | Knex, caller: string): assert
 
 /**
  * `roles.system_role_key` value that marks a tenant's built-in MSP Admin role.
- * Set at tenant creation and by migration 20261222120000; never accepted from a
+ * Set at tenant creation and by migration 20261222090000; never accepted from a
  * caller and never changed afterwards.
  */
 export const MSP_ADMIN_SYSTEM_ROLE_KEY = 'msp_admin';
