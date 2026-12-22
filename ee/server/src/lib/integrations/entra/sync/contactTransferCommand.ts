@@ -1,18 +1,34 @@
+import { randomUUID } from 'crypto';
 import type { ContactPhoneNumberInput } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { queueContactCreated, trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
-import { toNullableBooleanValue } from '../entraRowMappers';
 import { normalizeEntraId } from '../ownership/criteria';
+import { toNullableBooleanValue } from '../entraRowMappers';
 import {
   clearExcludedContactRetainedDiscrepanciesBatchWithDb,
   queueAmbiguousEntraMatchWithDb,
 } from '../reconciliationQueueService';
 import { buildContactFieldSyncPatch, buildEntraContactPhoneNumbers } from './contactFieldSync';
 import { EntraContactLinkGuardError } from './contactLinkRepository';
-import { lockEntraIdentityAdvisoryInTrx } from './identityLock';
+import {
+  ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+  type EntraExpectedSiblingMapping,
+  type EntraSnapshotFreshnessGuard,
+  acquireEntraIdentityTransitionLock,
+  assertNotPendingReconciliation,
+  assertSnapshotFreshness,
+  lockAndValidateManagedDirectoryMappings,
+  mergeSnapshotWatermarkIntoLinkMetadata,
+  selectCanonicalEntraLinkForUpdate,
+} from './transitionCommitGuards';
+import {
+  type EntraTransitionEffectRegistry,
+  defaultEntraTransitionEffectRegistry,
+  persistPlannedEntraTransitionEffectsInTrx,
+} from './transitionEffectsLedger';
 import {
   canAutoLinkEntraUserByEmail,
   type EntraContactMatchCandidate,
@@ -53,11 +69,18 @@ export interface ExecuteEntraContactTransferInput {
   toClientId: string;
   toMappingId?: string | null;
   expectedToMappingRevision?: number;
+  expectedSiblingMappings?: readonly EntraExpectedSiblingMapping[];
+  expectedPriorLinkStatus?: string | null;
   user: EntraSyncUser;
   fieldSyncConfig?: Record<string, unknown>;
   snapshotId?: string | null;
   snapshotRevision?: string | null;
+  snapshotCollectedAt?: string | null;
+  snapshotComplete?: boolean;
+  maxSnapshotAgeMs?: number | null;
+  nowMs?: number;
   syncRunId?: string | null;
+  effectRegistry?: EntraTransitionEffectRegistry;
   /**
    * Internal flag for multi-link callers (e.g. `remapEntraMappingWithDb`) that defer
    * `excluded_contact_retained` queue cleanup to a single transaction-wide ascending
@@ -69,6 +92,7 @@ export interface ExecuteEntraContactTransferInput {
 export interface EntraContactTransferAppliedResult {
   action: 'transferred';
   linkId: string;
+  linkStatus: 'active' | 'pending_reconciliation';
   transitionId: string;
   fromClientId: string;
   fromContactNameId: string;
@@ -78,6 +102,7 @@ export interface EntraContactTransferAppliedResult {
   sourceDeactivated: boolean;
   reactivatedDestinationContact: boolean;
   fieldsUpdated: boolean;
+  pendingEffectIds: string[];
 }
 
 export interface EntraContactTransferAmbiguousResult {
@@ -496,122 +521,24 @@ export async function executeEntraContactTransferWithDb(
     return await runAtomic(async (trx) => {
       const db = tenantDb(trx, input.tenantId);
 
-      // 1a. Resolve managed_tenant_id (unlocked if not provided) and lock
-      //     entra_managed_tenants FOR UPDATE FIRST (canonical lock order step 1).
-      const requestedManagedTenantId =
-        typeof input.managedTenantId === 'string' ? input.managedTenantId.trim() : '';
+      // Strict total lock order Steps 1 & 2: lock entra_managed_tenants (FOR SHARE) and
+      // active confirmed entra_client_tenant_mappings (ORDER BY mapping_id ASC, FOR SHARE)
+      // BEFORE the per-identity advisory lock and entra_contact_links (FOR UPDATE).
+      const { managedTenantId: resolvedManagedTenantId, activeMappings } =
+        await lockAndValidateManagedDirectoryMappings(trx, {
+          tenantId: input.tenantId,
+          managedTenantId: input.managedTenantId,
+          entraTenantId: input.user.entraTenantId,
+          expectedSiblingMappings: input.expectedSiblingMappings,
+        });
+
       const toMappingIdInput =
         typeof input.toMappingId === 'string' ? input.toMappingId.trim() : '';
-      const fromMappingIdInput =
-        typeof input.fromMappingId === 'string' ? input.fromMappingId.trim() : '';
-
-      let candidateManagedTenantId = requestedManagedTenantId;
-      if (!candidateManagedTenantId) {
-        const lookupQuery = db
-          .table('entra_client_tenant_mappings as m')
-          .where({
-            'm.client_id': toClientId,
-            'm.is_active': true,
-            'm.mapping_state': 'mapped',
-            't.entra_tenant_id': input.user.entraTenantId,
-          })
-          .select({ managed_tenant_id: 'm.managed_tenant_id' });
-        db.tenantJoin(
-          lookupQuery,
-          'entra_managed_tenants as t',
-          'm.managed_tenant_id',
-          't.managed_tenant_id'
-        );
-        if (toMappingIdInput) {
-          lookupQuery.andWhere('m.mapping_id', toMappingIdInput);
-        }
-        const lookupRow = (await lookupQuery.first()) as
-          | { managed_tenant_id?: string }
-          | undefined;
-        candidateManagedTenantId = lookupRow?.managed_tenant_id
-          ? String(lookupRow.managed_tenant_id)
-          : '';
-      }
-
-      if (!candidateManagedTenantId) {
-        throw new EntraContactLinkGuardError(
-          'INACTIVE_MAPPING',
-          `No active confirmed destination Entra mapping exists for client ${toClientId}.`,
-          {
-            toClientId,
-            toMappingId: toMappingIdInput || null,
-            managedTenantId: input.managedTenantId ?? null,
-          }
-        );
-      }
-
-      const managedTenantQuery = db
-        .table('entra_managed_tenants')
-        .where({ managed_tenant_id: candidateManagedTenantId });
-      const managedTenantRow = (await (
-        typeof managedTenantQuery.forUpdate === 'function'
-          ? managedTenantQuery.forUpdate()
-          : managedTenantQuery
-      ).first(['managed_tenant_id', 'entra_tenant_id'])) as
-        | { managed_tenant_id?: string; entra_tenant_id?: string }
-        | undefined;
-
-      if (
-        !managedTenantRow?.managed_tenant_id ||
-        normalizeEntraId(String(managedTenantRow.entra_tenant_id ?? '')) !==
-          normalizeEntraId(input.user.entraTenantId)
-      ) {
-        throw new EntraContactLinkGuardError(
-          'INACTIVE_MAPPING',
-          `No active confirmed destination Entra mapping exists for client ${toClientId}.`,
-          {
-            toClientId,
-            toMappingId: toMappingIdInput || null,
-            managedTenantId: candidateManagedTenantId,
-          }
-        );
-      }
-
-      const resolvedManagedTenantId = String(managedTenantRow.managed_tenant_id);
-
-      // 1b. Lock active destination & source entra_client_tenant_mappings rows
-      //     in deterministic mapping_id ASC order (canonical lock order step 2).
-      const activeMappingsQuery = db
-        .table('entra_client_tenant_mappings')
-        .where({
-          managed_tenant_id: resolvedManagedTenantId,
-          is_active: true,
-          mapping_state: 'mapped',
-        })
-        .whereIn('client_id', [fromClientId, toClientId]);
-      if (typeof activeMappingsQuery.orderBy === 'function') {
-        activeMappingsQuery.orderBy('mapping_id', 'asc');
-      }
-      const lockedMappings = (await (
-        typeof activeMappingsQuery.forUpdate === 'function'
-          ? activeMappingsQuery.forUpdate()
-          : activeMappingsQuery
-      ).select([
-        'mapping_id',
-        'managed_tenant_id',
-        'client_id',
-        'revision',
-        'deactivate_excluded_contacts',
-      ])) as Array<{
-        mapping_id: string;
-        managed_tenant_id: string;
-        client_id: string;
-        revision: unknown;
-        deactivate_excluded_contacts?: unknown;
-      }>;
-
-      const toMappingRow = lockedMappings.find(
-        (row) =>
-          String(row.client_id) === toClientId &&
-          (!toMappingIdInput || String(row.mapping_id) === toMappingIdInput)
+      const toMappingRow = activeMappings.find(
+        (row) => row.clientId === toClientId && (!toMappingIdInput || row.mappingId === toMappingIdInput)
       );
 
-      if (!toMappingRow?.mapping_id) {
+      if (!toMappingRow) {
         throw new EntraContactLinkGuardError(
           'INACTIVE_MAPPING',
           `No active confirmed destination Entra mapping exists for client ${toClientId}.`,
@@ -623,7 +550,7 @@ export async function executeEntraContactTransferWithDb(
         );
       }
 
-      const actualToRevision = Number(toMappingRow.revision);
+      const actualToRevision = toMappingRow.revision;
       if (
         input.expectedToMappingRevision !== undefined &&
         (!Number.isInteger(actualToRevision) || actualToRevision !== input.expectedToMappingRevision)
@@ -633,26 +560,28 @@ export async function executeEntraContactTransferWithDb(
           `Destination Entra mapping revision ${actualToRevision} does not match expected revision ${input.expectedToMappingRevision}.`,
           {
             toClientId,
-            toMappingId: String(toMappingRow.mapping_id),
+            toMappingId: toMappingRow.mappingId,
             expectedMappingRevision: input.expectedToMappingRevision,
             actualMappingRevision: actualToRevision,
           }
         );
       }
 
-      const resolvedToMappingId = String(toMappingRow.mapping_id);
+      const resolvedToMappingId = toMappingRow.mappingId;
 
-      const fromMappingRow = lockedMappings.find(
+      const fromMappingIdInput =
+        typeof input.fromMappingId === 'string' ? input.fromMappingId.trim() : '';
+      const fromMappingRow = activeMappings.find(
         (row) =>
-          String(row.client_id) === fromClientId &&
-          (!fromMappingIdInput || String(row.mapping_id) === fromMappingIdInput)
+          row.clientId === fromClientId &&
+          (!fromMappingIdInput || row.mappingId === fromMappingIdInput)
       );
 
       if (
         input.expectedFromMappingRevision !== undefined &&
         input.expectedFromMappingRevision !== null
       ) {
-        if (!fromMappingRow?.mapping_id) {
+        if (!fromMappingRow) {
           throw new EntraContactLinkGuardError(
             'INACTIVE_MAPPING',
             `Expected active source Entra mapping for client ${fromClientId} is no longer active.`,
@@ -662,7 +591,7 @@ export async function executeEntraContactTransferWithDb(
             }
           );
         }
-        const actualFromRevision = Number(fromMappingRow.revision);
+        const actualFromRevision = fromMappingRow.revision;
         if (
           !Number.isInteger(actualFromRevision) ||
           actualFromRevision !== input.expectedFromMappingRevision
@@ -672,7 +601,7 @@ export async function executeEntraContactTransferWithDb(
             `Source Entra mapping revision ${actualFromRevision} does not match expected revision ${input.expectedFromMappingRevision}.`,
             {
               fromClientId,
-              fromMappingId: String(fromMappingRow.mapping_id),
+              fromMappingId: fromMappingRow.mappingId,
               expectedMappingRevision: input.expectedFromMappingRevision,
               actualMappingRevision: actualFromRevision,
             }
@@ -697,22 +626,29 @@ export async function executeEntraContactTransferWithDb(
           .first(['mapping_id', 'deactivate_excluded_contacts']);
       }
 
-      // 1c. Acquire per-identity advisory lock (canonical lock order step 3).
-      await lockEntraIdentityAdvisoryInTrx(trx, {
+      // Strict total lock order Step 3: per-identity transaction-scoped advisory lock
+      // (delegates to canonical lockEntraIdentityAdvisoryInTrx shared with S14).
+      await acquireEntraIdentityTransitionLock(trx, {
         tenantId: input.tenantId,
         entraTenantId: input.user.entraTenantId,
         entraObjectId: input.user.entraObjectId,
       });
 
-      // 1d. Lock canonical entra_contact_links row and verify expected source ownership
-      //     (canonical lock order step 4).
-      const linkQuery = db.table('entra_contact_links').where({
-        entra_tenant_id: input.user.entraTenantId,
-        entra_object_id: input.user.entraObjectId,
+      // Strict total lock order Step 4: lock canonical entra_contact_links row (FOR UPDATE).
+      const existingLink = await selectCanonicalEntraLinkForUpdate(
+        trx,
+        input.tenantId,
+        input.user.entraTenantId,
+        input.user.entraObjectId
+      );
+
+      // Refuse normal transitions when identity is mid-recovery.
+      await assertNotPendingReconciliation(trx, {
+        tenantId: input.tenantId,
+        entraTenantId: input.user.entraTenantId,
+        entraObjectId: input.user.entraObjectId,
+        existingLink,
       });
-      const existingLink = await (
-        typeof linkQuery.forUpdate === 'function' ? linkQuery.forUpdate() : linkQuery
-      ).first(['link_id', 'client_id', 'contact_name_id', 'is_active', 'link_status']);
 
       if (!existingLink?.link_id) {
         throw new EntraContactLinkGuardError(
@@ -733,6 +669,7 @@ export async function executeEntraContactTransferWithDb(
         : null;
       const actualLinkId = String(existingLink.link_id);
       const actualIsActive = Boolean(existingLink.is_active);
+      const actualLinkStatus = existingLink.link_status ? String(existingLink.link_status) : null;
 
       if (
         actualClientId !== fromClientId ||
@@ -747,6 +684,23 @@ export async function executeEntraContactTransferWithDb(
             expectedFromContactNameId: fromContactNameId,
             actualClientId,
             actualContactNameId,
+          }
+        );
+      }
+
+      if (
+        input.expectedPriorLinkStatus !== undefined &&
+        actualLinkStatus !== input.expectedPriorLinkStatus
+      ) {
+        throw new EntraContactLinkGuardError(
+          'PRIOR_OWNER_MISMATCH',
+          `Canonical Entra link ${actualLinkId} status ${actualLinkStatus ?? 'none'} does not match expected ${input.expectedPriorLinkStatus ?? 'none'}.`,
+          {
+            fromClientId,
+            fromContactNameId,
+            linkId: actualLinkId,
+            expectedPriorLinkStatus: input.expectedPriorLinkStatus,
+            actualLinkStatus,
           }
         );
       }
@@ -777,18 +731,41 @@ export async function executeEntraContactTransferWithDb(
         );
       }
 
-      const resolvedFromMappingId = fromMappingRow?.mapping_id
-        ? String(fromMappingRow.mapping_id)
-        : retiredSourceMappingRow?.mapping_id
-          ? String(retiredSourceMappingRow.mapping_id)
-          : fromMappingIdInput || null;
-      const effectiveSourcePolicyRow = fromMappingRow ?? retiredSourceMappingRow;
-      const sourceMappingOverride = effectiveSourcePolicyRow
-        ? toNullableBooleanValue(
-            effectiveSourcePolicyRow.deactivate_excluded_contacts,
-            'deactivate_excluded_contacts'
-          )
-        : null;
+      const snapshotFreshness: EntraSnapshotFreshnessGuard | undefined =
+        input.snapshotId !== undefined ||
+        input.snapshotRevision !== undefined ||
+        input.snapshotCollectedAt !== undefined ||
+        input.snapshotComplete !== undefined ||
+        input.maxSnapshotAgeMs !== undefined
+          ? {
+              snapshotId: input.snapshotId,
+              snapshotRevision: input.snapshotRevision,
+              snapshotCollectedAt: input.snapshotCollectedAt,
+              snapshotComplete: input.snapshotComplete,
+              maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+              nowMs: input.nowMs,
+            }
+          : undefined;
+
+      assertSnapshotFreshness({
+        existingMetadata: existingLink.metadata,
+        freshness: snapshotFreshness,
+        entraTenantId: input.user.entraTenantId,
+        entraObjectId: input.user.entraObjectId,
+      });
+
+      const resolvedFromMappingId =
+        fromMappingRow?.mappingId ??
+        (retiredSourceMappingRow?.mapping_id ? String(retiredSourceMappingRow.mapping_id) : null) ??
+        (fromMappingIdInput || null);
+      const sourceMappingOverride = fromMappingRow
+        ? fromMappingRow.deactivateExcludedContacts
+        : retiredSourceMappingRow
+          ? toNullableBooleanValue(
+              retiredSourceMappingRow.deactivate_excluded_contacts,
+              'deactivate_excluded_contacts'
+            )
+          : null;
 
       const effectiveDeactivateSource = actualIsActive
         ? await resolveEffectiveSourceDeactivationPolicy(trx, {
@@ -959,7 +936,52 @@ export async function executeEntraContactTransferWithDb(
         destContactRow = createdRow;
       }
 
-      // 5. Re-bind the sole canonical entra_contact_links row to client B & destinationContactId.
+      // 5. Plan cross-boundary effects and re-bind the sole canonical
+      //    entra_contact_links row to client B & destinationContactId.
+      //    Invariant: whenever any cross-boundary effects are planned (block and/or
+      //    enable), destination B stays safely in is_active = false,
+      //    link_status = 'pending_reconciliation' until ALL required block and
+      //    enable effects complete (never active in both A and B, and never active
+      //    before enable succeeds).
+      const transitionId = randomUUID();
+      const effectRegistry = input.effectRegistry ?? defaultEntraTransitionEffectRegistry;
+      const effectPlanContext = {
+        tenantId: input.tenantId,
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: input.user.entraTenantId,
+        entraObjectId: input.user.entraObjectId,
+        transitionKind: 'transfer' as const,
+        transitionId,
+        linkId: actualLinkId,
+        sourceClientId: fromClientId,
+        sourceContactNameId: fromContactNameId,
+        sourceMappingId: resolvedFromMappingId,
+        destinationClientId: toClientId,
+        destinationContactNameId: destinationContactId,
+        destinationMappingId: resolvedToMappingId,
+        sourceDeactivated,
+        reason:
+          destinationResolution === 'prior_history'
+            ? 'transferred_return'
+            : 'ownership_transfer',
+        snapshotId: input.snapshotId ?? null,
+        snapshotRevision: input.snapshotRevision ?? null,
+        syncRunId: input.syncRunId ?? null,
+      };
+      const plannedEffects = effectRegistry.planEffects(effectPlanContext);
+      const hasPendingEffects = plannedEffects.length > 0;
+      const finalLinkStatus: 'active' | 'pending_reconciliation' = hasPendingEffects
+        ? ENTRA_PENDING_RECONCILIATION_LINK_STATUS
+        : 'active';
+      const finalLinkIsActive = !hasPendingEffects;
+      const nextLinkMetadata = mergeSnapshotWatermarkIntoLinkMetadata(
+        existingLink.metadata,
+        snapshotFreshness,
+        hasPendingEffects
+          ? { pendingReconciliationTransitionId: transitionId }
+          : { pendingReconciliationTransitionId: undefined }
+      );
+
       await db
         .table('entra_contact_links')
         .where({
@@ -970,10 +992,11 @@ export async function executeEntraContactTransferWithDb(
         .update({
           client_id: toClientId,
           contact_name_id: destinationContactId,
-          is_active: true,
-          link_status: 'active',
+          is_active: finalLinkIsActive,
+          link_status: finalLinkStatus,
           last_seen_at: nowIso,
           last_synced_at: nowIso,
+          metadata: trx.raw('?::jsonb', [JSON.stringify(nextLinkMetadata)]),
           updated_at: nowIso,
         });
 
@@ -1130,8 +1153,10 @@ export async function executeEntraContactTransferWithDb(
         });
       }
 
-      // 7. Record additive transfer transition history inside the same transaction.
-      const { transitionId } = await recordEntraContactLinkTransition(trx, {
+      // 7. Record additive transfer transition history and persist any planned
+      //    cross-boundary effects atomically inside the same transaction.
+      await recordEntraContactLinkTransition(trx, {
+        transitionId,
         tenantId: input.tenantId,
         linkId: actualLinkId,
         managedTenantId: resolvedManagedTenantId,
@@ -1160,13 +1185,21 @@ export async function executeEntraContactTransferWithDb(
           sourcePolicyDeactivate: effectiveDeactivateSource,
           returnedToPriorClient: destinationResolution === 'prior_history',
           priorLinkWasActive: actualIsActive,
+          pendingReconciliation: hasPendingEffects,
+          ...(input.snapshotCollectedAt ? { snapshotCollectedAt: input.snapshotCollectedAt } : {}),
           ...(releasedSourceEmail ? { releasedSourceEmail } : {}),
         },
+      });
+
+      const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
+        context: effectPlanContext,
+        plannedEffects,
       });
 
       return {
         action: 'transferred' as const,
         linkId: actualLinkId,
+        linkStatus: finalLinkStatus,
         transitionId,
         fromClientId,
         fromContactNameId,
@@ -1176,6 +1209,7 @@ export async function executeEntraContactTransferWithDb(
         sourceDeactivated,
         reactivatedDestinationContact,
         fieldsUpdated,
+        pendingEffectIds: persistedEffects.insertedEffectIds,
       };
     });
   } catch (error) {

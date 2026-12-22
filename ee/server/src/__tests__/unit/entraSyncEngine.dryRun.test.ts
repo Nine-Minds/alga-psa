@@ -823,9 +823,15 @@ describe('executeEntraSync inactivation is inside the dry-run guard', () => {
       disabledIdentities: disabled,
     });
 
-    expect(markDisabledEntraUsersInactiveMock).toHaveBeenCalledWith('tenant-333', 'client-333', [
-      { entraTenantId: 'entra-tenant-111', entraObjectId: 'entra-object-disabled' },
-    ]);
+    expect(markDisabledEntraUsersInactiveMock).toHaveBeenCalledWith(
+      'tenant-333',
+      'client-333',
+      [{ entraTenantId: 'entra-tenant-111', entraObjectId: 'entra-object-disabled' }],
+      expect.objectContaining({
+        managedTenantId: 'managed-333',
+        onPendingReconciliation: expect.any(Function),
+      })
+    );
     expect(selectLinkedEntraIdentitiesMock).not.toHaveBeenCalled();
     expect(result.counters.inactivated).toBe(1);
     expect(result.preview).toBeUndefined();

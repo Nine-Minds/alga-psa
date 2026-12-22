@@ -31,10 +31,14 @@ interface QueueHarnessConfig {
   contactActiveLinkRow?: Record<string, unknown> | null;
 }
 
-function buildQueueTrxHarness(config: QueueHarnessConfig) {
+function buildQueueTrxHarness(config: QueueHarnessConfig & {
+  lockedQueueRow?: Record<string, unknown> | null;
+}) {
   const queueUpdateMock = vi.fn(async () => 1);
   const lockOrder: string[] = [];
+  const detailedLockOrder: string[] = [];
   const advisoryLockKeys: string[] = [];
+  let queueReadCount = 0;
   const mappingRow =
     config.mappingRow === undefined && config.queueRow
       ? {
@@ -42,12 +46,13 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
           managed_tenant_id: config.queueRow.managed_tenant_id ?? 'managed-default',
           client_id: config.queueRow.client_id,
           revision: 1,
+          deactivate_excluded_contacts: null,
         }
       : config.mappingRow;
   const managedTenantRow =
-    config.managedTenantRow === undefined && config.queueRow?.managed_tenant_id
+    config.managedTenantRow === undefined && config.queueRow
       ? {
-          managed_tenant_id: config.queueRow.managed_tenant_id,
+          managed_tenant_id: config.queueRow.managed_tenant_id ?? 'managed-default',
           entra_tenant_id: config.queueRow.entra_tenant_id,
         }
       : config.managedTenantRow;
@@ -55,12 +60,21 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
   const trxMock = Object.assign(
     vi.fn((table: string) => {
       if (table === 'entra_contact_reconciliation_queue') {
+        let isForUpdate = false;
         const chain: any = {
           forUpdate: vi.fn(() => {
+            isForUpdate = true;
             lockOrder.push('entra_contact_reconciliation_queue');
+            detailedLockOrder.push('entra_contact_reconciliation_queue:FOR_UPDATE');
             return chain;
           }),
-          first: vi.fn(async () => config.queueRow),
+          first: vi.fn(async () => {
+            queueReadCount += 1;
+            if (isForUpdate && config.lockedQueueRow !== undefined) {
+              return config.lockedQueueRow ?? undefined;
+            }
+            return config.queueRow ?? undefined;
+          }),
           update: queueUpdateMock,
         };
         return withTenantScope({
@@ -70,13 +84,23 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
 
       if (table.startsWith('entra_client_tenant_mappings')) {
         const query: any = {
+          whereNotNull: vi.fn(() => query),
           select: vi.fn(async () => config.activeMappingRows ?? (mappingRow ? [mappingRow] : [])),
           join: vi.fn(() => query),
           andWhere: vi.fn(() => query),
           whereIn: vi.fn(() => query),
-          orderBy: vi.fn(() => query),
+          orderBy: vi.fn((col: string, dir: string) => {
+            detailedLockOrder.push(`entra_client_tenant_mappings:ORDER_BY_${col}_${dir}`);
+            return query;
+          }),
+          forShare: vi.fn(() => {
+            lockOrder.push('entra_client_tenant_mappings');
+            detailedLockOrder.push('entra_client_tenant_mappings:FOR_SHARE');
+            return query;
+          }),
           forUpdate: vi.fn(() => {
             lockOrder.push('entra_client_tenant_mappings');
+            detailedLockOrder.push('entra_client_tenant_mappings:FOR_UPDATE');
             return query;
           }),
           first: vi.fn(async () => mappingRow ?? undefined),
@@ -89,8 +113,14 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
       if (table === 'entra_managed_tenants') {
         const query: any = {
           orderBy: vi.fn(() => query),
+          forShare: vi.fn(() => {
+            lockOrder.push('entra_managed_tenants');
+            detailedLockOrder.push('entra_managed_tenants:FOR_SHARE');
+            return query;
+          }),
           forUpdate: vi.fn(() => {
             lockOrder.push('entra_managed_tenants');
+            detailedLockOrder.push('entra_managed_tenants:FOR_UPDATE');
             return query;
           }),
           first: vi.fn(async () => managedTenantRow ?? undefined),
@@ -107,6 +137,7 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
             const chain: any = {
               forUpdate: vi.fn(() => {
                 lockOrder.push('entra_contact_links');
+                detailedLockOrder.push('entra_contact_links:FOR_UPDATE');
                 return chain;
               }),
               first: vi.fn(async () => {
@@ -136,6 +167,7 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
       raw: vi.fn((sql: string, args: unknown[] = []) => {
         if (typeof sql === 'string' && sql.includes('pg_advisory_xact_lock')) {
           lockOrder.push('pg_advisory_xact_lock');
+          detailedLockOrder.push('pg_advisory_xact_lock');
           if (typeof args[0] === 'string') {
             advisoryLockKeys.push(args[0]);
           }
@@ -152,7 +184,14 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
     },
   });
 
-  return { trxMock, queueUpdateMock, lockOrder, advisoryLockKeys };
+  return {
+    trxMock,
+    queueUpdateMock,
+    lockOrder,
+    detailedLockOrder,
+    advisoryLockKeys,
+    getQueueReadCount: () => queueReadCount,
+  };
 }
 
 describe('reconciliationQueueService resolve flows', () => {
@@ -784,6 +823,91 @@ describe('reconciliationQueueService resolve flows', () => {
     expect(missingClientHarness.queueUpdateMock).not.toHaveBeenCalled();
   });
 
+  it('S8 lock order: acquires directory FOR SHARE -> sorted mappings FOR SHARE -> advisory lock -> link FOR UPDATE -> queue FOR UPDATE last, and re-verifies open status under lock', async () => {
+    const {
+      dismissEntraQueueItem,
+      resolveEntraQueueToExistingContact,
+      resolveEntraQueueToNewContact,
+    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+
+    const baseQueueRow = {
+      queue_item_id: 'queue-lock-order',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-tenant-1',
+      entra_object_id: 'entra-object-1',
+      user_principal_name: 'user@example.com',
+      display_name: 'User',
+      email: 'user@example.com',
+      status: 'open',
+    };
+
+    const expectedOrder = [
+      'entra_managed_tenants:FOR_SHARE',
+      'entra_client_tenant_mappings:ORDER_BY_mapping_id_asc',
+      'entra_client_tenant_mappings:FOR_SHARE',
+      'pg_advisory_xact_lock',
+      'entra_contact_links:FOR_UPDATE',
+      'entra_contact_reconciliation_queue:FOR_UPDATE',
+    ];
+
+    const resolveExistingHarness = buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      contactRow: { contact_name_id: 'contact-a', client_id: 'client-a' },
+    });
+    await resolveEntraQueueToExistingContact({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-lock-order',
+      contactNameId: 'contact-a',
+    });
+    expect(resolveExistingHarness.detailedLockOrder).toEqual(expectedOrder);
+
+    createContactMock.mockResolvedValue({ contact_name_id: 'contact-new' });
+    const resolveNewHarness = buildQueueTrxHarness({ queueRow: baseQueueRow });
+    await resolveEntraQueueToNewContact({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-lock-order',
+      actor,
+    });
+    expect(resolveNewHarness.detailedLockOrder).toEqual(expectedOrder);
+
+    const dismissHarness = buildQueueTrxHarness({ queueRow: baseQueueRow });
+    await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-lock-order',
+      userId: 'op-1',
+    });
+    expect(dismissHarness.detailedLockOrder).toEqual(expectedOrder);
+
+    // If a concurrent writer closed the queue row before Step 5 FOR UPDATE, resolve throws QUEUE_ITEM_NOT_FOUND
+    // (rolling back the transaction) and dismiss returns the already-closed status without mutating.
+    const racedResolveHarness = buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      lockedQueueRow: { ...baseQueueRow, status: 'resolved' },
+      contactRow: { contact_name_id: 'contact-a', client_id: 'client-a' },
+    });
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-lock-order',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({ code: 'QUEUE_ITEM_NOT_FOUND' });
+    expect(racedResolveHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    const racedDismissHarness = buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      lockedQueueRow: { ...baseQueueRow, status: 'resolved' },
+    });
+    const dismissRes = await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-lock-order',
+      userId: 'op-1',
+    });
+    expect(dismissRes).toEqual({ queueItemId: 'queue-lock-order', status: 'resolved' });
+    expect(racedDismissHarness.queueUpdateMock).not.toHaveBeenCalled();
+  });
+
   it('checks obsolete mapping retirement before UNSUPPORTED_QUEUE_ITEM_REASON across dismiss, resolve-existing, and resolve-new and enforces canonical lock order', async () => {
     const {
       ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
@@ -1026,7 +1150,6 @@ describe('reconciliationQueueService resolve flows', () => {
               return withTenantScope({ where: vi.fn(() => chain) });
             }
             if (table === 'entra_client_tenant_mappings') {
-              const rows = params.activeMappingsByAttempt?.[currentAttempt] ?? [];
               const mappingRow =
                 params.mappingRowByAttempt?.[currentAttempt] !== undefined
                   ? params.mappingRowByAttempt[currentAttempt]
@@ -1036,7 +1159,14 @@ describe('reconciliationQueueService resolve flows', () => {
                       client_id: 'client-a',
                       revision: 1,
                     };
+              const rows =
+                params.activeMappingsByAttempt !== undefined
+                  ? (params.activeMappingsByAttempt[currentAttempt] ?? [])
+                  : mappingRow
+                    ? [mappingRow]
+                    : [];
               const chain: any = {
+                whereNotNull: vi.fn(() => chain),
                 andWhere: vi.fn(() => chain),
                 whereIn: vi.fn(() => chain),
                 orderBy: vi.fn(() => chain),

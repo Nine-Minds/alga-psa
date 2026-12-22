@@ -189,3 +189,77 @@ export type {
   EntraDirectorySyncPlan,
   EntraClientSyncPlanSlice,
 } from './sync/syncPlanner';
+
+export {
+  DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS,
+  ENTRA_IDENTITY_TRANSITION_LOCK_PREFIX,
+  ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+  ENTRA_STALE_TRANSITION_ERROR_CODES,
+  EntraContactLinkGuardError,
+  isEntraContactLinkGuardError,
+  isEntraStaleTransitionError,
+  doesStaleErrorRequireFreshSnapshot,
+  buildExpectedSiblingMappings,
+  areExpectedSiblingMappingsEqual,
+  acquireEntraIdentityTransitionLock,
+  selectCanonicalEntraLinkForUpdate,
+  extractSnapshotWatermarkFromLinkMetadata,
+  mergeSnapshotWatermarkIntoLinkMetadata,
+  assertSnapshotFreshness,
+  assertNotPendingReconciliation,
+  lockAndValidateManagedDirectoryMappings,
+} from './sync/transitionCommitGuards';
+
+export type {
+  EntraContactLinkGuardErrorCode,
+  EntraExpectedSiblingMapping,
+  EntraSnapshotFreshnessGuard,
+  EntraLinkSnapshotWatermark,
+  ExistingCanonicalEntraContactLinkRow,
+  LockedActiveEntraMappingRow,
+} from './sync/transitionCommitGuards';
+
+export {
+  DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS,
+  DEFAULT_ENTRA_TRANSITION_EFFECT_BACKOFF_BASE_MS,
+  DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS,
+  EntraTransitionEffectRegistry,
+  defaultEntraTransitionEffectRegistry,
+  persistPlannedEntraTransitionEffectsInTrx,
+  drainPendingEntraTransitionEffectsWithDb,
+  drainPendingEntraTransitionEffects,
+  listIncompleteEntraTransitionReconciliationsWithDb,
+  listIncompleteEntraTransitionReconciliations,
+} from './sync/transitionEffectsLedger';
+
+export type {
+  EntraTransitionEffectKind,
+  EntraTransitionEffectPhase,
+  EntraTransitionEffectStatus,
+  EntraTransitionEffectPlanContext,
+  EntraPlannedTransitionEffect,
+  EntraPersistedTransitionEffect,
+  EntraTransitionEffectExecuteContext,
+  EntraTransitionEffectHandler,
+  PersistPlannedEntraTransitionEffectsResult,
+  DrainPendingEntraTransitionEffectsInput,
+  DrainedEntraTransitionEffectOutcome,
+  DrainPendingEntraTransitionEffectsResult,
+  ListIncompleteEntraTransitionReconciliationsInput,
+  IncompleteEntraTransitionReconciliationSummary,
+} from './sync/transitionEffectsLedger';
+
+export {
+  DEFAULT_MAX_ENTRA_STALE_REEVALUATIONS,
+  EntraStaleDirectorySyncExhaustedError,
+  isEntraStaleDirectorySyncExhaustedError,
+  executeManagedDirectorySyncWithReevaluation,
+  runManagedDirectorySyncWithDb,
+} from './sync/directorySyncOrchestrator';
+
+export type {
+  ExecuteManagedDirectorySyncWithReevaluationInput,
+  ExecuteManagedDirectorySyncWithReevaluationOutput,
+  RunManagedDirectorySyncWithDbInput,
+  RunManagedDirectorySyncWithDbResult,
+} from './sync/directorySyncOrchestrator';

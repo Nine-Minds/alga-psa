@@ -4426,6 +4426,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
           managedTenantId: dir.managedTenantId,
           snapshotId: 'snap-excl-fk-1',
           snapshotRevision: 'rev-excl-fk-1',
+          snapshotCollectedAt: '2026-12-22T12:00:00.000Z',
           transition: {
             kind: 'exclusion',
             identity: { entraTenantId: dir.entraTenantId, entraObjectId },

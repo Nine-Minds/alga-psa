@@ -108,6 +108,12 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
               ) {
                 continue;
               }
+              if (
+                baseFilter.managed_tenant_id !== undefined &&
+                m.managed_tenant_id !== baseFilter.managed_tenant_id
+              ) {
+                continue;
+              }
               let matched = true;
               for (const [col, val] of extraFilters) {
                 if (col === 'managed_tenant_id' && m.managed_tenant_id !== val) {
@@ -140,8 +146,53 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
         let baseFilter: Record<string, unknown> = {};
         const extraFilters: Array<[string, unknown]> = [];
         const whereInFilters: Array<[string, unknown[]]> = [];
+        const filterMappings = () =>
+          mappings.filter((m) => {
+            if (m.tenant !== scoped.scopedTenant) return false;
+            const managedTenantFilter =
+              baseFilter['m.managed_tenant_id'] ?? baseFilter.managed_tenant_id;
+            if (managedTenantFilter !== undefined && m.managed_tenant_id !== managedTenantFilter) {
+              return false;
+            }
+            const clientIdFilter = baseFilter['m.client_id'] ?? baseFilter.client_id;
+            if (clientIdFilter !== undefined && m.client_id !== clientIdFilter) {
+              return false;
+            }
+            const isActiveFilter = baseFilter['m.is_active'] ?? baseFilter.is_active;
+            if (isActiveFilter !== undefined && m.is_active !== isActiveFilter) {
+              return false;
+            }
+            const stateFilter = baseFilter['m.mapping_state'] ?? baseFilter.mapping_state;
+            if (stateFilter !== undefined && m.mapping_state !== stateFilter) {
+              return false;
+            }
+            if (
+              baseFilter['t.entra_tenant_id'] !== undefined &&
+              m.entra_tenant_id !== baseFilter['t.entra_tenant_id']
+            ) {
+              return false;
+            }
+            for (const [col, val] of extraFilters) {
+              if ((col === 'm.mapping_id' || col === 'mapping_id') && m.mapping_id !== val) {
+                return false;
+              }
+              if (
+                (col === 'm.managed_tenant_id' || col === 'managed_tenant_id') &&
+                m.managed_tenant_id !== val
+              ) {
+                return false;
+              }
+            }
+            for (const [col, vals] of whereInFilters) {
+              if (col === 'managed_tenant_id' && !vals.includes(m.managed_tenant_id)) {
+                return false;
+              }
+            }
+            return true;
+          });
         const query: any = {
-          select: vi.fn(() => query),
+          whereNotNull: vi.fn(() => query),
+          select: vi.fn(async () => filterMappings().map((m) => ({ ...m }))),
           join: vi.fn(() => query),
           orderBy: vi.fn(() => query),
           forUpdate: vi.fn(() => {
@@ -158,44 +209,7 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
             return query;
           }),
           first: vi.fn(async () => {
-            const match = mappings.find((m) => {
-              if (m.tenant !== scoped.scopedTenant) return false;
-              const clientIdFilter = baseFilter['m.client_id'] ?? baseFilter.client_id;
-              if (clientIdFilter !== undefined && m.client_id !== clientIdFilter) {
-                return false;
-              }
-              const isActiveFilter = baseFilter['m.is_active'] ?? baseFilter.is_active;
-              if (isActiveFilter !== undefined && m.is_active !== isActiveFilter) {
-                return false;
-              }
-              const stateFilter = baseFilter['m.mapping_state'] ?? baseFilter.mapping_state;
-              if (stateFilter !== undefined && m.mapping_state !== stateFilter) {
-                return false;
-              }
-              if (
-                baseFilter['t.entra_tenant_id'] !== undefined &&
-                m.entra_tenant_id !== baseFilter['t.entra_tenant_id']
-              ) {
-                return false;
-              }
-              for (const [col, val] of extraFilters) {
-                if ((col === 'm.mapping_id' || col === 'mapping_id') && m.mapping_id !== val) {
-                  return false;
-                }
-                if (
-                  (col === 'm.managed_tenant_id' || col === 'managed_tenant_id') &&
-                  m.managed_tenant_id !== val
-                ) {
-                  return false;
-                }
-              }
-              for (const [col, vals] of whereInFilters) {
-                if (col === 'managed_tenant_id' && !vals.includes(m.managed_tenant_id)) {
-                  return false;
-                }
-              }
-              return true;
-            });
+            const match = filterMappings()[0];
             return match ? { ...match } : undefined;
           }),
         };

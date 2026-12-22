@@ -1232,6 +1232,15 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
             return withTenantScope(chain);
           }
 
+          if (table === 'entra_transition_pending_effects') {
+            const chain: any = {
+              whereIn: vi.fn(() => chain),
+              first: vi.fn(async () => undefined),
+              select: vi.fn(async () => []),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
           if (table === 'entra_contact_reconciliation_queue') {
             const chain: any = {
               whereIn: vi.fn(() => chain),
@@ -1431,6 +1440,15 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
               }),
               select: vi.fn(async () => []),
               update: vi.fn(async () => 1),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (table === 'entra_transition_pending_effects') {
+            const chain: any = {
+              whereIn: vi.fn(() => chain),
+              first: vi.fn(async () => undefined),
+              select: vi.fn(async () => []),
             };
             return withTenantScope({ where: vi.fn(() => chain) });
           }

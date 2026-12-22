@@ -98,6 +98,7 @@ export function canReactivateEntraContactOnSync(
 }
 
 export interface RecordEntraContactLinkTransitionInput {
+  transitionId?: string | null;
   tenantId: string;
   linkId?: string | null;
   managedTenantId?: string | null;
@@ -123,7 +124,10 @@ export async function recordEntraContactLinkTransition(
   trx: Knex.Transaction,
   input: RecordEntraContactLinkTransitionInput
 ): Promise<{ transitionId: string }> {
-  const transitionId = randomUUID();
+  const transitionId =
+    typeof input.transitionId === 'string' && input.transitionId.trim().length > 0
+      ? input.transitionId.trim()
+      : randomUUID();
   const now = trx.fn.now();
   const db = tenantDb(trx, input.tenantId);
 
