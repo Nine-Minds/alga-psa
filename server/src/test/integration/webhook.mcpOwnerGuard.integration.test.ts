@@ -294,6 +294,58 @@ describe('MCP-owned webhook rows', () => {
     });
   });
 
+  describe('owner renewal', () => {
+    const NEXT_SECRET = `whsec_${Buffer.alloc(32, 2).toString('base64')}`;
+    const THIRD_SECRET = `whsec_${Buffer.alloc(32, 3).toString('base64')}`;
+    const renew = (signingSecret = SECRET, webhookId = mcpId) => webhookModel.renewMcpSubscription({
+      tenant: state.tenant,
+      webhookId,
+      expiresAt: new Date(Date.now() + 48 * HOUR),
+      signingSecret,
+      meta: { verified_at: '2026-12-21T00:00:00.000Z' },
+    });
+    const secretsAt = (now?: Date) => webhookModel.getSigningSecrets(mcpId, state.tenant, now);
+
+    it('moves the expiry and touches nothing else', async () => {
+      const before = (await webhookModel.getById(mcpId, state.tenant))!;
+      const after = (await renew())!;
+      expect(after.expiresAt!.getTime()).toBeGreaterThan(before.expiresAt!.getTime());
+      expect(after.subscriptionMeta).toMatchObject({ event_name: 'ticket_created', dialect: 'spec', verified_at: '2026-12-21T00:00:00.000Z' });
+      const { expiresAt: _e, subscriptionMeta: _m, updatedAt: _u, ...rest } = before;
+      expect(after).toMatchObject(rest);
+      expect(await secretsAt()).toEqual([SECRET]);
+    });
+
+    it('signs with both secrets for five minutes after a rotation', async () => {
+      await renew(NEXT_SECRET);
+      expect(await secretsAt()).toEqual([NEXT_SECRET, SECRET]);
+      expect(await secretsAt(new Date(Date.now() + 6 * 60_000))).toEqual([NEXT_SECRET]);
+      // Renewing with the same secret keeps the window open; another rotation starts a new one.
+      await renew(NEXT_SECRET);
+      expect(await secretsAt()).toEqual([NEXT_SECRET, SECRET]);
+      await renew(THIRD_SECRET);
+      expect(await secretsAt()).toEqual([THIRD_SECRET, NEXT_SECRET]);
+    });
+
+    it('lifts an automatic pause but keeps a manual one, also after a resumed auto-disable', async () => {
+      await state.db('webhooks').where({ tenant: state.tenant, webhook_id: mcpId })
+        .update({ is_active: false, auto_disabled_at: new Date() });
+      expect(await renew()).toMatchObject({ isActive: true, autoDisabledAt: null });
+
+      await state.db('webhooks').where({ tenant: state.tenant, webhook_id: mcpId })
+        .update({ is_active: false, auto_disabled_at: new Date() });
+      await setWebhookActiveState(mcpId, true);
+      await setWebhookActiveState(mcpId, false);
+      expect(await renew()).toMatchObject({ isActive: false });
+    });
+
+    it('refuses a tenant webhook and leaves the general guard as it was', async () => {
+      await expect(renew(NEXT_SECRET, tenantRowId)).rejects.toThrow('MCP-owned');
+      expect(await webhookModel.getSigningSecret(tenantRowId, state.tenant)).toBe(SECRET);
+      await expect(webhookModel.update(mcpId, state.tenant, { signingSecret: NEXT_SECRET })).rejects.toMatchObject({ code: 'WEBHOOK_MANAGED_BY_MCP' });
+    });
+  });
+
   it('auto-disable ignores rejected and access-skipped deliveries, then disables without an email', async () => {
     const attemptedAt = new Date(Date.now() - 25 * HOUR);
     await state.db('webhook_deliveries').where({ tenant: state.tenant, webhook_id: mcpId }).del();

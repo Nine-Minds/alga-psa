@@ -649,7 +649,27 @@
         "noResponseBody": "Nenhum corpo de resposta capturado.",
         "retry": "Tentar novamente",
         "previous": "Anterior",
-        "next": "Próximo"
+        "next": "Próximo",
+        "skipReasons": {
+          "connection_inactive": "O cliente foi desconectado ou sua chave não é mais válida.",
+          "user_inactive": "A conta do proprietário está inativa.",
+          "user_type_refused": "Este tipo de usuário não pode receber eventos.",
+          "principal_tier": "O plano atual não cobre este principal de serviço.",
+          "principal_archived": "O principal de serviço está arquivado.",
+          "credentials_refused": "O proprietário não pode mais usar credenciais de API.",
+          "ticket_read_refused": "O proprietário não pode mais ler tickets.",
+          "edition_unavailable": "O MCP não está disponível nesta edição.",
+          "events_disabled": "As notificações de eventos MCP foram desativadas.",
+          "tenant_suspended": "O espaço de trabalho está suspenso.",
+          "tenant_awaiting_acceptance": "O espaço de trabalho cogerenciado ainda não foi aceito.",
+          "product_unavailable": "Os tickets não estão disponíveis neste produto.",
+          "unsupported_event": "As assinaturas MCP não são compatíveis com este tipo de evento.",
+          "ticket_missing": "O ticket não existe mais.",
+          "board_refused": "O proprietário não pode ler o quadro deste ticket.",
+          "ticket_refused": "O proprietário não pode ler este ticket.",
+          "comment_refused": "O proprietário não pode ler este comentário.",
+          "subscription_expired": "A assinatura havia expirado."
+        }
       },
       "messages": {
         "loadFailed": "Falha ao carregar as configurações do webhook.",
@@ -688,7 +708,37 @@
         "delivered": "entregue",
         "retrying": "tentando novamente",
         "abandoned": "abandonado",
-        "pending": "pendente"
+        "pending": "pendente",
+        "failed": "falhou",
+        "rejected": "rejeitado",
+        "skipped_access": "ignorado, sem acesso"
+      },
+      "mcp": {
+        "title": "Assinaturas MCP",
+        "description": "Notificações de eventos de tickets solicitadas por clientes MCP. O AlgaPSA as envia ao endereço exibido em cada assinatura, que fica fora do seu espaço de trabalho.",
+        "total": "Total de assinaturas",
+        "empty": "Nenhuma assinatura MCP.",
+        "ownerFilter": "Proprietário",
+        "allOwners": "Todos os proprietários",
+        "unknownOwner": "Proprietário desconhecido",
+        "expired": "Expirou em {{date}}",
+        "readOnly": "Um cliente MCP gerencia esta assinatura. Você pode pausá-la, retomá-la ou excluí-la, mas não alterá-la.",
+        "accessPaused": "Pausada em {{date}} porque o proprietário perdeu o acesso. Restaure o acesso antes de retomá-la.",
+        "scope": {
+          "label": "Tipo de webhook",
+          "webhooks": "Webhooks",
+          "subscriptions": "Assinaturas MCP"
+        },
+        "columns": {
+          "owner": "Proprietário",
+          "connection": "Conexão do cliente",
+          "expires": "Expira"
+        },
+        "ownerKind": {
+          "mcp_user": "Usuário",
+          "mcp_agent": "Agente",
+          "mcp_api_key": "Chave de API"
+        }
       }
     },
     "apiKeys": {
