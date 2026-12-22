@@ -135,17 +135,17 @@ export async function executeManagedDirectorySyncWithReevaluation<TResult>(
     input.maxReevaluations ?? DEFAULT_MAX_ENTRA_STALE_REEVALUATIONS
   );
 
-  const preDrainResult =
-    !dryRun && input.drainPendingEffects
-      ? await input.drainPendingEffects('before_plan', 0)
-      : null;
-
   const staleErrorCodesEncountered: EntraContactLinkGuardErrorCode[] = [];
   let cachedSnapshot: EntraDirectorySnapshot | null = null;
   let previousSiblingVector: EntraExpectedSiblingMapping[] | null = null;
   let needFreshSnapshot = true;
+  let preDrainResult: DrainPendingEntraTransitionEffectsResult | null = null;
 
   for (let attempt = 0; attempt <= maxReevaluations; attempt += 1) {
+    if (!dryRun && input.drainPendingEffects) {
+      preDrainResult = await input.drainPendingEffects('before_plan', attempt);
+    }
+
     const context = await input.loadContext(attempt);
     if (!context) {
       return {
@@ -250,6 +250,7 @@ export interface RunManagedDirectorySyncWithDbInput {
   readonly nowMs?: number;
   readonly effectRegistry?: EntraTransitionEffectRegistry;
   readonly ignoreDrainBackoff?: boolean;
+  readonly inProgressLeaseMs?: number;
   /**
    * Optional initial sibling mapping override (e.g., to exercise or enforce
    * caller-supplied revisions on attempt 0). Re-evaluations on attempt >= 1
@@ -304,6 +305,7 @@ export async function runManagedDirectorySyncWithDb(
         managedTenantId: input.managedTenantId,
         registry: input.effectRegistry,
         ignoreBackoff: input.ignoreDrainBackoff,
+        inProgressLeaseMs: input.inProgressLeaseMs,
         nowMs: input.nowMs,
       }),
     onStaleReevaluation: input.onStaleReevaluation,

@@ -169,6 +169,7 @@ export type {
 export {
   DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS,
   DEFAULT_ENTRA_TRANSITION_EFFECT_BACKOFF_BASE_MS,
+  DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS,
   EntraTransitionEffectRegistry,
   defaultEntraTransitionEffectRegistry,
   persistPlannedEntraTransitionEffectsInTrx,

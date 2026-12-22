@@ -789,24 +789,47 @@ export async function executeEntraSync(
         }
       } else {
         for (const departureTransition of input.departureTransitions) {
-          const outcome = await applyEntraContactDeparture({
-            tenantId: input.tenantId,
-            managedTenantId: input.managedTenantId,
-            clientId: input.clientId,
-            transition: departureTransition,
-            expectedSiblingMappings: input.expectedSiblingMappings,
-            markInactiveWhenDisabled: inactivationEnabled,
-            snapshotId: input.snapshotId,
-            snapshotRevision: input.snapshotRevision,
-            snapshotCollectedAt: input.snapshotCollectedAt,
-            snapshotComplete: input.snapshotComplete,
-            maxSnapshotAgeMs: input.maxSnapshotAgeMs,
-            nowMs: input.nowMs,
-            syncRunId: input.syncRunId ?? null,
-            effectRegistry: input.effectRegistry,
-          });
-          if (outcome.deactivated) {
-            counters.increment('inactivated');
+          try {
+            const outcome = await applyEntraContactDeparture({
+              tenantId: input.tenantId,
+              managedTenantId: input.managedTenantId,
+              clientId: input.clientId,
+              transition: departureTransition,
+              expectedSiblingMappings: input.expectedSiblingMappings,
+              markInactiveWhenDisabled: inactivationEnabled,
+              snapshotId: input.snapshotId,
+              snapshotRevision: input.snapshotRevision,
+              snapshotCollectedAt: input.snapshotCollectedAt,
+              snapshotComplete: input.snapshotComplete,
+              maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+              nowMs: input.nowMs,
+              syncRunId: input.syncRunId ?? null,
+              effectRegistry: input.effectRegistry,
+            });
+            if (outcome.deactivated) {
+              counters.increment('inactivated');
+            }
+          } catch (error) {
+            if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
+              throw error;
+            }
+            counters.increment('failed');
+            const message = error instanceof Error ? error.message : String(error);
+            userIssues.push({
+              severity: 'failure',
+              stage: 'link',
+              entraObjectId: departureTransition.user.entraObjectId,
+              userPrincipalName: departureTransition.user.userPrincipalName,
+              displayName: departureTransition.user.displayName,
+              contactNameId: departureTransition.priorOwner?.contactNameId ?? null,
+              message,
+            });
+            logger.warn('Entra sync: departure transition failed, continuing', {
+              tenantId: input.tenantId,
+              clientId: input.clientId,
+              entraObjectId: departureTransition.user.entraObjectId,
+              error: message,
+            });
           }
         }
       }
@@ -931,23 +954,46 @@ export async function executeEntraSync(
         }
       } else {
         for (const transition of deactivatableTransitions) {
-          const outcome = await applyEntraContactExclusion({
-            tenantId: input.tenantId,
-            managedTenantId: input.managedTenantId,
-            transition,
-            expectedSiblingMappings: input.expectedSiblingMappings,
-            snapshotId: input.snapshotId,
-            snapshotRevision: input.snapshotRevision,
-            snapshotCollectedAt: input.snapshotCollectedAt,
-            snapshotComplete: input.snapshotComplete,
-            maxSnapshotAgeMs: input.maxSnapshotAgeMs,
-            nowMs: input.nowMs,
-            syncRunId: input.syncRunId ?? null,
-            effectRegistry: input.effectRegistry,
-          });
-          if (outcome.deactivated) {
-            counters.increment('inactivated');
-            excludedContactsOutOfScope += 1;
+          try {
+            const outcome = await applyEntraContactExclusion({
+              tenantId: input.tenantId,
+              managedTenantId: input.managedTenantId,
+              transition,
+              expectedSiblingMappings: input.expectedSiblingMappings,
+              snapshotId: input.snapshotId,
+              snapshotRevision: input.snapshotRevision,
+              snapshotCollectedAt: input.snapshotCollectedAt,
+              snapshotComplete: input.snapshotComplete,
+              maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+              nowMs: input.nowMs,
+              syncRunId: input.syncRunId ?? null,
+              effectRegistry: input.effectRegistry,
+            });
+            if (outcome.deactivated) {
+              counters.increment('inactivated');
+              excludedContactsOutOfScope += 1;
+            }
+          } catch (error) {
+            if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
+              throw error;
+            }
+            counters.increment('failed');
+            const message = error instanceof Error ? error.message : String(error);
+            userIssues.push({
+              severity: 'failure',
+              stage: 'link',
+              entraObjectId: transition.user.entraObjectId,
+              userPrincipalName: transition.user.userPrincipalName,
+              displayName: transition.user.displayName,
+              contactNameId: transition.priorOwner?.contactNameId ?? null,
+              message,
+            });
+            logger.warn('Entra sync: exclusion transition failed, continuing', {
+              tenantId: input.tenantId,
+              clientId: input.clientId,
+              entraObjectId: transition.user.entraObjectId,
+              error: message,
+            });
           }
         }
       }
@@ -960,23 +1006,46 @@ export async function executeEntraSync(
         excludedContactsOutOfScope += retainedSurfacedCount;
       } else {
         for (const transition of retainedTransitions) {
-          const outcome = await applyEntraContactExclusion({
-            tenantId: input.tenantId,
-            managedTenantId: input.managedTenantId,
-            transition,
-            expectedSiblingMappings: input.expectedSiblingMappings,
-            snapshotId: input.snapshotId,
-            snapshotRevision: input.snapshotRevision,
-            snapshotCollectedAt: input.snapshotCollectedAt,
-            snapshotComplete: input.snapshotComplete,
-            maxSnapshotAgeMs: input.maxSnapshotAgeMs,
-            nowMs: input.nowMs,
-            syncRunId: input.syncRunId ?? null,
-            effectRegistry: input.effectRegistry,
-          });
-          if (outcome.discrepancySurfaced) {
-            retainedSurfacedCount += 1;
-            excludedContactsOutOfScope += 1;
+          try {
+            const outcome = await applyEntraContactExclusion({
+              tenantId: input.tenantId,
+              managedTenantId: input.managedTenantId,
+              transition,
+              expectedSiblingMappings: input.expectedSiblingMappings,
+              snapshotId: input.snapshotId,
+              snapshotRevision: input.snapshotRevision,
+              snapshotCollectedAt: input.snapshotCollectedAt,
+              snapshotComplete: input.snapshotComplete,
+              maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+              nowMs: input.nowMs,
+              syncRunId: input.syncRunId ?? null,
+              effectRegistry: input.effectRegistry,
+            });
+            if (outcome.discrepancySurfaced) {
+              retainedSurfacedCount += 1;
+              excludedContactsOutOfScope += 1;
+            }
+          } catch (error) {
+            if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
+              throw error;
+            }
+            counters.increment('failed');
+            const message = error instanceof Error ? error.message : String(error);
+            userIssues.push({
+              severity: 'failure',
+              stage: 'link',
+              entraObjectId: transition.user.entraObjectId,
+              userPrincipalName: transition.user.userPrincipalName,
+              displayName: transition.user.displayName,
+              contactNameId: transition.priorOwner?.contactNameId ?? null,
+              message,
+            });
+            logger.warn('Entra sync: retained exclusion transition failed, continuing', {
+              tenantId: input.tenantId,
+              clientId: input.clientId,
+              entraObjectId: transition.user.entraObjectId,
+              error: message,
+            });
           }
         }
       }

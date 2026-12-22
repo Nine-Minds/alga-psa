@@ -1116,7 +1116,13 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
     expect(ok.staleErrorCodesEncountered).toEqual(['STALE_SIBLING_MAPPINGS']);
     expect(ok.result).toEqual({ ok: true, attempt: 1 });
     expect(collectSnapshot).toHaveBeenCalledTimes(2);
-    expect(drainPendingEffects).toHaveBeenCalledTimes(2); // before_plan + after_apply
+    // Drains before_plan on attempt 0, before_plan again on retry attempt 1, and after_apply on attempt 1
+    expect(drainPendingEffects).toHaveBeenCalledTimes(3);
+    expect(drainPendingEffects.mock.calls).toEqual([
+      ['before_plan', 0],
+      ['before_plan', 1],
+      ['after_apply', 1],
+    ]);
 
     // Bounded exhaustion surfaces retryable EntraStaleDirectorySyncExhaustedError
     const alwaysStale = vi.fn(async () => {
@@ -1169,5 +1175,372 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
       })
     ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
     expect(pendingApply).toHaveBeenCalledTimes(1);
+  });
+
+  it('protects active in_progress effects within lease and reclaims crashed in_progress effects after inProgressLeaseMs', async () => {
+    const executed: string[] = [];
+    const effects: Array<Record<string, unknown>> = [
+      {
+        effect_id: 'eff-crashed-block',
+        tenant: 'tenant-1',
+        transition_id: 'tr-crash',
+        link_id: 'link-crash',
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-crash',
+        transition_kind: 'transfer',
+        effect_type: 'block_crashed',
+        phase: 'block',
+        dedupe_key: 'k-crash-block',
+        payload: {},
+        status: 'in_progress',
+        attempt_count: 1,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: '2026-12-22T12:00:00.000Z',
+        created_at: '2026-12-22T11:59:00.000Z',
+        updated_at: '2026-12-22T12:00:00.000Z',
+      },
+      {
+        effect_id: 'eff-crashed-enable',
+        tenant: 'tenant-1',
+        transition_id: 'tr-crash',
+        link_id: 'link-crash',
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-crash',
+        transition_kind: 'transfer',
+        effect_type: 'enable_after_crash',
+        phase: 'enable',
+        dedupe_key: 'k-crash-enable',
+        payload: {},
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: null,
+        created_at: '2026-12-22T11:59:01.000Z',
+        updated_at: '2026-12-22T11:59:01.000Z',
+      },
+      {
+        effect_id: 'eff-exhausted-inprogress',
+        tenant: 'tenant-1',
+        transition_id: 'tr-ex',
+        link_id: 'link-ex',
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-exhausted',
+        transition_kind: 'transfer',
+        effect_type: 'block_crashed',
+        phase: 'block',
+        dedupe_key: 'k-exhausted',
+        payload: {},
+        status: 'in_progress',
+        attempt_count: 5,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: '2026-12-22T11:00:00.000Z',
+        created_at: '2026-12-22T10:59:00.000Z',
+        updated_at: '2026-12-22T11:00:00.000Z',
+      },
+    ];
+
+    const links: Array<Record<string, unknown>> = [
+      {
+        link_id: 'link-crash',
+        tenant: 'tenant-1',
+        client_id: 'client-b',
+        contact_name_id: 'contact-b',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-crash',
+        is_active: false,
+        link_status: 'pending_reconciliation',
+        metadata: { pendingReconciliationTransitionId: 'tr-crash' },
+      },
+    ];
+
+    const knexMock: any = vi.fn((table: string) => {
+      if (table === 'entra_managed_tenants') {
+        return withTenantScope({
+          where: vi.fn(() => ({
+            first: vi.fn(async () => ({ entra_tenant_id: 'dir-1' })),
+          })),
+        });
+      }
+      if (table === 'entra_transition_pending_effects') {
+        let filters: Record<string, unknown> = {};
+        let inFilter: { col: string; vals: unknown[] } | null = null;
+        const matches = (row: Record<string, unknown>) => {
+          for (const [k, v] of Object.entries(filters)) {
+            if (k === 'tenant') continue;
+            if (row[k] !== v) return false;
+          }
+          if (inFilter && !inFilter.vals.includes(row[inFilter.col])) return false;
+          return true;
+        };
+        const chain: any = {
+          where: vi.fn((f: Record<string, unknown>) => {
+            filters = { ...filters, ...f };
+            return chain;
+          }),
+          andWhere: vi.fn((col: string, val: unknown) => {
+            filters[col] = val;
+            return chain;
+          }),
+          whereIn: vi.fn((col: string, vals: unknown[]) => {
+            inFilter = { col, vals };
+            return chain;
+          }),
+          orderBy: vi.fn(() => chain),
+          limit: vi.fn(() => chain),
+          forUpdate: vi.fn(() => chain),
+          select: vi.fn(async () => effects.filter(matches).map((r) => ({ ...r }))),
+          first: vi.fn(async () => {
+            const found = effects.find(matches);
+            return found ? { ...found } : undefined;
+          }),
+          update: vi.fn(async (patch: Record<string, unknown>) => {
+            const found = effects.find(matches);
+            if (found) {
+              Object.assign(found, patch);
+              return 1;
+            }
+            return 0;
+          }),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_contact_links') {
+        let filters: Record<string, unknown> = {};
+        const matches = (row: Record<string, unknown>) => {
+          for (const [k, v] of Object.entries(filters)) {
+            if (k === 'tenant') continue;
+            if (row[k] !== v) return false;
+          }
+          return true;
+        };
+        const chain: any = {
+          where: vi.fn((f: Record<string, unknown>) => {
+            filters = { ...filters, ...f };
+            return chain;
+          }),
+          andWhere: vi.fn((col: string, val: unknown) => {
+            filters[col] = val;
+            return chain;
+          }),
+          whereRaw: vi.fn(() => chain),
+          forUpdate: vi.fn(() => chain),
+          select: vi.fn(async () => links.filter(matches).map((r) => ({ ...r }))),
+          first: vi.fn(async () => {
+            const found = links.find(matches);
+            return found ? { ...found } : undefined;
+          }),
+          update: vi.fn(async (patch: Record<string, unknown>) => {
+            const found = links.find(matches);
+            if (found) {
+              Object.assign(found, patch);
+              return 1;
+            }
+            return 0;
+          }),
+        };
+        return withTenantScope(chain);
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+    knexMock.raw = vi.fn(async () => ({ rows: [] }));
+    knexMock.fn = { now: vi.fn(() => 'now') };
+    knexMock.transaction = vi.fn(async (cb: (trx: any) => Promise<unknown>) => cb(knexMock));
+
+    const registry = new EntraTransitionEffectRegistry();
+    registry.register({
+      effectType: 'block_crashed',
+      plan: () => [],
+      execute: async (e) => {
+        executed.push(`block:${e.effectId}`);
+      },
+    });
+    registry.register({
+      effectType: 'enable_after_crash',
+      plan: () => [],
+      execute: async (e) => {
+        executed.push(`enable:${e.effectId}`);
+      },
+    });
+
+    // 1. Within lease (2 min after last_attempted_at with 5 min lease): active in_progress is NOT double-claimed
+    const withinLease = await drainPendingEntraTransitionEffectsWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      registry,
+      inProgressLeaseMs: 5 * 60_000,
+      nowMs: Date.parse('2026-12-22T12:02:00.000Z'),
+    });
+    expect(withinLease.processed).toBe(0);
+    expect(withinLease.skipped).toBe(2); // active in_progress + exhausted in_progress
+    expect(withinLease.linksPromoted).toBe(0);
+    expect(withinLease.blockedByIncompleteBlockPhase).toBe(1);
+    expect(executed).toEqual([]);
+    expect(links[0].link_status).toBe('pending_reconciliation');
+
+    // 2. After lease expiry (6 min after last_attempted_at): stranded block effect IS reclaimed,
+    //    link promotes to active, enable runs once; exhausted effect (attemptCount === maxAttempts) stays skipped.
+    const afterLease = await drainPendingEntraTransitionEffectsWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      registry,
+      inProgressLeaseMs: 5 * 60_000,
+      nowMs: Date.parse('2026-12-22T12:06:00.000Z'),
+    });
+    expect(afterLease.processed).toBe(2);
+    expect(afterLease.completed).toBe(2);
+    expect(afterLease.skipped).toBe(1); // exhausted row remains skipped
+    expect(afterLease.linksPromoted).toBe(1);
+    expect(executed).toEqual(['block:eff-crashed-block', 'enable:eff-crashed-enable']);
+    expect(effects[0].attempt_count).toBe(2);
+    expect(effects[0].status).toBe('completed');
+    expect(effects[2].status).toBe('in_progress');
+    expect(links[0].is_active).toBe(true);
+    expect(links[0].link_status).toBe('active');
+  });
+
+  it('scopes pending_reconciliation link scans by managedTenantId and transitionId so draining M1 never promotes M2 or unrelated transitions', async () => {
+    const links: Array<Record<string, unknown>> = [
+      {
+        link_id: 'link-m1-t1',
+        tenant: 'tenant-1',
+        client_id: 'client-1',
+        contact_name_id: 'contact-1',
+        entra_tenant_id: 'dir-m1',
+        entra_object_id: 'obj-1',
+        is_active: false,
+        link_status: 'pending_reconciliation',
+        metadata: { pendingReconciliationTransitionId: 'tr-1' },
+      },
+      {
+        link_id: 'link-m1-t2',
+        tenant: 'tenant-1',
+        client_id: 'client-1',
+        contact_name_id: 'contact-2',
+        entra_tenant_id: 'dir-m1',
+        entra_object_id: 'obj-2',
+        is_active: false,
+        link_status: 'pending_reconciliation',
+        metadata: { pendingReconciliationTransitionId: 'tr-2' },
+      },
+      {
+        link_id: 'link-m2-t3',
+        tenant: 'tenant-1',
+        client_id: 'client-2',
+        contact_name_id: 'contact-3',
+        entra_tenant_id: 'dir-m2',
+        entra_object_id: 'obj-3',
+        is_active: false,
+        link_status: 'pending_reconciliation',
+        metadata: { pendingReconciliationTransitionId: 'tr-3' },
+      },
+    ];
+
+    const knexMock: any = vi.fn((table: string) => {
+      if (table === 'entra_managed_tenants') {
+        let managedId: unknown;
+        const chain: any = {
+          where: vi.fn((f: Record<string, unknown>) => {
+            managedId = f.managed_tenant_id;
+            return chain;
+          }),
+          first: vi.fn(async () =>
+            managedId === 'mt-1'
+              ? { entra_tenant_id: 'dir-m1' }
+              : managedId === 'mt-2'
+                ? { entra_tenant_id: 'dir-m2' }
+                : undefined
+          ),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_transition_pending_effects') {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          andWhere: vi.fn(() => chain),
+          whereIn: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          limit: vi.fn(() => chain),
+          select: vi.fn(async () => []),
+          first: vi.fn(async () => undefined),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_contact_links') {
+        let filters: Record<string, unknown> = {};
+        let transitionFilter: string | null = null;
+        const matches = (row: Record<string, unknown>) => {
+          for (const [k, v] of Object.entries(filters)) {
+            if (k === 'tenant') continue;
+            if (row[k] !== v) return false;
+          }
+          if (transitionFilter) {
+            const meta = row.metadata as Record<string, unknown> | undefined;
+            if (meta?.pendingReconciliationTransitionId !== transitionFilter) return false;
+          }
+          return true;
+        };
+        const chain: any = {
+          where: vi.fn((f: Record<string, unknown>) => {
+            filters = { ...filters, ...f };
+            return chain;
+          }),
+          andWhere: vi.fn((col: string, val: unknown) => {
+            filters[col] = val;
+            return chain;
+          }),
+          whereRaw: vi.fn((_sql: string, args: unknown[]) => {
+            if (Array.isArray(args) && args.length === 1) {
+              transitionFilter = String(args[0]);
+            }
+            return chain;
+          }),
+          forUpdate: vi.fn(() => chain),
+          select: vi.fn(async () => links.filter(matches).map((r) => ({ ...r }))),
+          first: vi.fn(async () => {
+            const found = links.find(matches);
+            return found ? { ...found } : undefined;
+          }),
+          update: vi.fn(async (patch: Record<string, unknown>) => {
+            const found = links.find(matches);
+            if (found) {
+              Object.assign(found, patch);
+              return 1;
+            }
+            return 0;
+          }),
+        };
+        return withTenantScope(chain);
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+    knexMock.raw = vi.fn(async () => ({ rows: [] }));
+    knexMock.fn = { now: vi.fn(() => 'now') };
+    knexMock.transaction = vi.fn(async (cb: (trx: any) => Promise<unknown>) => cb(knexMock));
+
+    // Drain scoped to mt-1 + tr-1: ONLY link-m1-t1 promotes; link-m1-t2 and link-m2-t3 stay pending!
+    const scopedByTransition = await drainPendingEntraTransitionEffectsWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      transitionId: 'tr-1',
+    });
+    expect(scopedByTransition.linksPromoted).toBe(1);
+    expect(links[0].link_status).toBe('active');
+    expect(links[1].link_status).toBe('pending_reconciliation');
+    expect(links[2].link_status).toBe('pending_reconciliation');
+
+    // Drain scoped to mt-1 (without transitionId): promotes link-m1-t2, STILL leaves link-m2-t3 untouched!
+    const scopedByManagedTenant = await drainPendingEntraTransitionEffectsWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+    });
+    expect(scopedByManagedTenant.linksPromoted).toBe(1);
+    expect(links[1].link_status).toBe('active');
+    expect(links[2].link_status).toBe('pending_reconciliation');
   });
 });

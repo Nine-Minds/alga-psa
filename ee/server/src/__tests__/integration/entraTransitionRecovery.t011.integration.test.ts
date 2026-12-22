@@ -50,6 +50,7 @@ import {
   runManagedDirectorySyncWithDb,
 } from '@ee/lib/integrations/entra/sync/directorySyncOrchestrator';
 import { loadManagedDirectorySyncContextWithDb } from '@ee/lib/integrations/entra/sync/syncPlanner';
+import { executeEntraSync } from '@ee/lib/integrations/entra/sync/syncEngine';
 import type {
   EntraDirectorySnapshot,
   EntraDirectorySnapshotUser,
@@ -1253,5 +1254,313 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     expect(isEntraStaleTransitionError(new EntraContactLinkGuardError('STALE_SNAPSHOT', 'x'))).toBe(
       true
     );
+  }, HOOK_TIMEOUT);
+
+  it('T011 / F031: reclaims crashed in_progress block effect after lease expiry, scopes drainage by managedTenantId/transitionId across directories, and isolates PENDING_RECONCILIATION in departure/exclusion slices', async () => {
+    // 1. Seed two directories (M1 and M2) under the SAME PSA tenant to verify directory/transition drain scoping.
+    const env1 = await seedSharedDirectory();
+    const managedTenant2 = randomUUID();
+    const entraTenant2 = `entra-s8-m2-${randomUUID().slice(0, 8)}`;
+    const clientM2 = randomUUID();
+    const mappingM2 = randomUUID();
+
+    await db('clients').insert({
+      tenant: env1.tenantId,
+      client_id: clientM2,
+      client_name: 'Client M2',
+    });
+    await db('entra_managed_tenants').insert({
+      tenant: env1.tenantId,
+      managed_tenant_id: managedTenant2,
+      entra_tenant_id: entraTenant2,
+      display_name: 'Second Directory M2',
+    });
+    await db('entra_client_tenant_mappings').insert({
+      tenant: env1.tenantId,
+      mapping_id: mappingM2,
+      managed_tenant_id: managedTenant2,
+      client_id: clientM2,
+      mapping_state: 'mapped',
+      is_active: true,
+      revision: 1,
+      partition_criteria: null,
+      deactivate_excluded_contacts: null,
+    });
+
+    // Insert a pending_reconciliation canonical link in M2 whose block effects are already completed (crash right before promotion).
+    const m2ContactId = randomUUID();
+    const m2LinkId = randomUUID();
+    const m2TransitionId = randomUUID();
+    await db('contacts').insert({
+      tenant: env1.tenantId,
+      contact_name_id: m2ContactId,
+      client_id: clientM2,
+      full_name: 'M2 Pending Contact',
+      email: 'm2.pending@shared.test',
+      is_inactive: false,
+    });
+    await db('entra_contact_links').insert({
+      tenant: env1.tenantId,
+      link_id: m2LinkId,
+      contact_name_id: m2ContactId,
+      client_id: clientM2,
+      entra_tenant_id: entraTenant2,
+      entra_object_id: 'obj-m2-pending',
+      link_status: 'pending_reconciliation',
+      is_active: false,
+      metadata: db.raw('?::jsonb', [
+        JSON.stringify({ pendingReconciliationTransitionId: m2TransitionId }),
+      ]),
+    });
+
+    // 2. Seed M1 user on Client A and transfer to Client B with block + enable effects, then simulate worker crash
+    //    leaving the block effect stranded in `status = 'in_progress'`.
+    const crashObjId = 'obj-crash-lease';
+    const crashEmail = 'crash.lease@shared.test';
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env1.tenantId,
+      managedTenantId: env1.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env1.managedTenantId,
+          env1.entraTenantId,
+          [buildSnapshotUser(env1.entraTenantId, crashObjId, crashEmail)],
+          {
+            groupMemberships: {
+              'grp-a': {
+                status: 'known',
+                groupId: 'grp-a',
+                memberObjectIds: [crashObjId],
+                pages: 1,
+              },
+              'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const sourceLink = await db('entra_contact_links')
+      .where({ tenant: env1.tenantId, entra_object_id: crashObjId })
+      .first();
+
+    const executed: string[] = [];
+    const registry = new EntraTransitionEffectRegistry();
+    registry.register({
+      effectType: 'crash_block',
+      plan: (ctx) =>
+        ctx.transitionKind === 'transfer'
+          ? [
+              {
+                effectType: 'crash_block',
+                phase: 'block',
+                dedupeKey: `${ctx.transitionId}:crash_block`,
+              },
+            ]
+          : [],
+      execute: async (effect) => {
+        executed.push(`block:${effect.effectId}`);
+      },
+    });
+    registry.register({
+      effectType: 'crash_enable',
+      plan: (ctx) =>
+        ctx.transitionKind === 'transfer'
+          ? [
+              {
+                effectType: 'crash_enable',
+                phase: 'enable',
+                dedupeKey: `${ctx.transitionId}:crash_enable`,
+              },
+            ]
+          : [],
+      execute: async (effect) => {
+        executed.push(`enable:${effect.effectId}`);
+      },
+    });
+
+    const transfer = await executeEntraContactTransferWithDb(db, {
+      tenantId: env1.tenantId,
+      managedTenantId: env1.managedTenantId,
+      fromClientId: env1.clientA,
+      fromContactNameId: String(sourceLink.contact_name_id),
+      fromLinkId: String(sourceLink.link_id),
+      fromMappingId: env1.mappingA,
+      expectedFromMappingRevision: 1,
+      toClientId: env1.clientB,
+      toMappingId: env1.mappingB,
+      expectedToMappingRevision: 1,
+      user: buildSnapshotUser(env1.entraTenantId, crashObjId, crashEmail),
+      snapshotId: 'snap-crash',
+      snapshotRevision: 'rev-crash',
+      snapshotCollectedAt: '2026-12-22T14:00:00.000Z',
+      snapshotComplete: true,
+      effectRegistry: registry,
+    });
+    expect(transfer.action).toBe('transferred');
+    if (transfer.action !== 'transferred') throw new Error('expected transferred');
+
+    // Simulate worker crash mid-handler: block row is stuck in_progress at 14:00:00Z.
+    const crashTimeIso = '2026-12-22T14:00:00.000Z';
+    await db('entra_transition_pending_effects')
+      .where({
+        tenant: env1.tenantId,
+        transition_id: transfer.transitionId,
+        phase: 'block',
+      })
+      .update({
+        status: 'in_progress',
+        attempt_count: 1,
+        last_attempted_at: crashTimeIso,
+        updated_at: crashTimeIso,
+      });
+
+    // 2a. Drain within lease (14:02Z, lease 5 min) scoped to M1:
+    //     - Does NOT double-claim M1's active in_progress block effect.
+    //     - Does NOT promote M2's pending_reconciliation link!
+    const drainWithinLease = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: env1.tenantId,
+      managedTenantId: env1.managedTenantId,
+      registry,
+      inProgressLeaseMs: 5 * 60_000,
+      nowMs: Date.parse('2026-12-22T14:02:00.000Z'),
+    });
+    expect(drainWithinLease.processed).toBe(0);
+    expect(drainWithinLease.linksPromoted).toBe(0);
+    expect(drainWithinLease.blockedByIncompleteBlockPhase).toBe(1);
+    expect(executed).toEqual([]);
+
+    const m2LinkStillPending = await db('entra_contact_links')
+      .where({ tenant: env1.tenantId, link_id: m2LinkId })
+      .first();
+    expect(m2LinkStillPending.link_status).toBe('pending_reconciliation');
+    expect(m2LinkStillPending.is_active).toBe(false);
+
+    // 3. Before reclaiming M1's crashed block effect, prove per-item isolation in executeEntraSync:
+    //    Seed a healthy sibling user in Client B, then run a departure slice containing BOTH
+    //    the pending_reconciliation user AND the healthy sibling -> healthy sibling deactivates cleanly
+    //    while pending_reconciliation is recorded in failed + userIssues without aborting the slice!
+    const healthySiblingObjId = 'obj-healthy-dep';
+    const healthySiblingEmail = 'healthy.dep@shared.test';
+    const healthyContactId = randomUUID();
+    const healthyLinkId = randomUUID();
+    await db('contacts').insert({
+      tenant: env1.tenantId,
+      contact_name_id: healthyContactId,
+      client_id: env1.clientB,
+      full_name: 'Healthy Sibling',
+      email: healthySiblingEmail,
+      is_inactive: false,
+    });
+    await db('entra_contact_links').insert({
+      tenant: env1.tenantId,
+      link_id: healthyLinkId,
+      contact_name_id: healthyContactId,
+      client_id: env1.clientB,
+      entra_tenant_id: env1.entraTenantId,
+      entra_object_id: healthySiblingObjId,
+      link_status: 'active',
+      is_active: true,
+    });
+
+    const departureSliceResult = await executeEntraSync({
+      tenantId: env1.tenantId,
+      clientId: env1.clientB,
+      managedTenantId: env1.managedTenantId,
+      users: [],
+      dryRun: false,
+      throwOnStaleTransitionError: true,
+      departureTransitions: [
+        {
+          kind: 'departure',
+          identity: { entraTenantId: env1.entraTenantId, entraObjectId: crashObjId },
+          departureReason: 'disabled',
+          targetClientId: env1.clientB,
+          targetMappingId: env1.mappingB,
+          targetMappingRevision: 1,
+          priorOwner: {
+            linkId: transfer.linkId,
+            contactNameId: transfer.toContactNameId,
+            clientId: env1.clientB,
+            entraTenantId: env1.entraTenantId,
+            entraObjectId: crashObjId,
+            isActive: false,
+            linkStatus: 'pending_reconciliation',
+          },
+          user: buildSnapshotUser(env1.entraTenantId, crashObjId, crashEmail, {
+            accountEnabled: false,
+          }),
+        },
+        {
+          kind: 'departure',
+          identity: { entraTenantId: env1.entraTenantId, entraObjectId: healthySiblingObjId },
+          departureReason: 'disabled',
+          targetClientId: env1.clientB,
+          targetMappingId: env1.mappingB,
+          targetMappingRevision: 1,
+          priorOwner: {
+            linkId: healthyLinkId,
+            contactNameId: healthyContactId,
+            clientId: env1.clientB,
+            entraTenantId: env1.entraTenantId,
+            entraObjectId: healthySiblingObjId,
+            isActive: true,
+            linkStatus: 'active',
+          },
+          user: buildSnapshotUser(env1.entraTenantId, healthySiblingObjId, healthySiblingEmail, {
+            accountEnabled: false,
+          }),
+        },
+      ],
+    });
+
+    expect(departureSliceResult.counters.failed).toBe(1);
+    expect(departureSliceResult.counters.inactivated).toBe(1);
+    expect(departureSliceResult.userIssues.map((i) => i.entraObjectId)).toEqual([crashObjId]);
+    const healthyContactAfter = await db('contacts')
+      .where({ tenant: env1.tenantId, contact_name_id: healthyContactId })
+      .first();
+    expect(healthyContactAfter.is_inactive).toBe(true);
+
+    // 2b. Now drain M1 AFTER lease expiry (14:06Z > 14:00Z + 5m):
+    //     - Reclaims M1's stranded in_progress block effect, promotes M1's link, runs M1's enable.
+    //     - STILL leaves M2's pending_reconciliation link completely untouched!
+    const drainAfterLease = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: env1.tenantId,
+      managedTenantId: env1.managedTenantId,
+      registry,
+      inProgressLeaseMs: 5 * 60_000,
+      nowMs: Date.parse('2026-12-22T14:06:00.000Z'),
+    });
+    expect(drainAfterLease.completed).toBe(2);
+    expect(drainAfterLease.linksPromoted).toBe(1);
+    expect(executed).toHaveLength(2);
+    expect(executed[0]).toMatch(/^block:/);
+    expect(executed[1]).toMatch(/^enable:/);
+
+    const m1LinkAfter = await db('entra_contact_links')
+      .where({ tenant: env1.tenantId, link_id: transfer.linkId })
+      .first();
+    expect(m1LinkAfter.is_active).toBe(true);
+    expect(m1LinkAfter.link_status).toBe('active');
+
+    const m2LinkAfterM1Drain = await db('entra_contact_links')
+      .where({ tenant: env1.tenantId, link_id: m2LinkId })
+      .first();
+    expect(m2LinkAfterM1Drain.is_active).toBe(false);
+    expect(m2LinkAfterM1Drain.link_status).toBe('pending_reconciliation');
+
+    // Draining M2 explicitly with transitionId promotes M2's link cleanly.
+    const drainM2 = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: env1.tenantId,
+      managedTenantId: managedTenant2,
+      transitionId: m2TransitionId,
+      registry,
+    });
+    expect(drainM2.linksPromoted).toBe(1);
+    const m2LinkPromoted = await db('entra_contact_links')
+      .where({ tenant: env1.tenantId, link_id: m2LinkId })
+      .first();
+    expect(m2LinkPromoted.is_active).toBe(true);
+    expect(m2LinkPromoted.link_status).toBe('active');
   }, HOOK_TIMEOUT);
 });

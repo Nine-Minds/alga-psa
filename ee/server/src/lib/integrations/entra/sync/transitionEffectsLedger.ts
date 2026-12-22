@@ -29,6 +29,7 @@ export type EntraTransitionEffectStatus =
 
 export const DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS = 5;
 export const DEFAULT_ENTRA_TRANSITION_EFFECT_BACKOFF_BASE_MS = 30_000;
+export const DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS = 5 * 60_000;
 
 export interface EntraTransitionEffectPlanContext {
   readonly tenantId: string;
@@ -388,6 +389,12 @@ export interface DrainPendingEntraTransitionEffectsInput {
   readonly registry?: EntraTransitionEffectRegistry;
   /** When true (explicit recovery/replay), ignores `next_attempt_at` backoff. */
   readonly ignoreBackoff?: boolean;
+  /**
+   * Lease timeout (in milliseconds) after which a stranded `in_progress` row
+   * (e.g., from a crashed worker) becomes eligible to be reclaimed.
+   * Defaults to 5 minutes (`DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS`).
+   */
+  readonly inProgressLeaseMs?: number;
   readonly limit?: number;
   readonly backoffBaseMs?: number;
   readonly nowMs?: number;
@@ -419,21 +426,32 @@ export interface DrainPendingEntraTransitionEffectsResult {
 function isEligibleForExecution(
   effect: EntraPersistedTransitionEffect,
   nowMs: number,
-  ignoreBackoff: boolean
+  ignoreBackoff: boolean,
+  inProgressLeaseMs: number
 ): boolean {
-  if (effect.status !== 'pending' && effect.status !== 'failed') {
-    return false;
-  }
   if (effect.attemptCount >= effect.maxAttempts) {
     return false;
   }
-  if (!ignoreBackoff && effect.nextAttemptAt) {
-    const nextMs = Date.parse(effect.nextAttemptAt);
-    if (!Number.isNaN(nextMs) && nextMs > nowMs) {
-      return false;
+  if (effect.status === 'pending' || effect.status === 'failed') {
+    if (!ignoreBackoff && effect.nextAttemptAt) {
+      const nextMs = Date.parse(effect.nextAttemptAt);
+      if (!Number.isNaN(nextMs) && nextMs > nowMs) {
+        return false;
+      }
     }
+    return true;
   }
-  return true;
+  if (effect.status === 'in_progress') {
+    if (!effect.lastAttemptedAt) {
+      return true;
+    }
+    const lastAttemptedMs = Date.parse(effect.lastAttemptedAt);
+    if (Number.isNaN(lastAttemptedMs)) {
+      return true;
+    }
+    return lastAttemptedMs <= nowMs - inProgressLeaseMs;
+  }
+  return false;
 }
 
 function extractErrorCode(error: unknown): string | null {
@@ -454,6 +472,7 @@ async function claimEffectForExecution(
     nowIso: string;
     nowMs: number;
     ignoreBackoff: boolean;
+    inProgressLeaseMs: number;
   }
 ): Promise<EntraPersistedTransitionEffect | null> {
   return withTransaction(knex, async (trx) => {
@@ -476,7 +495,14 @@ async function claimEffectForExecution(
     }
 
     const mapped = mapPendingEffectRow(row, params.tenantId);
-    if (!isEligibleForExecution(mapped, params.nowMs, params.ignoreBackoff)) {
+    if (
+      !isEligibleForExecution(
+        mapped,
+        params.nowMs,
+        params.ignoreBackoff,
+        params.inProgressLeaseMs
+      )
+    ) {
       return null;
     }
 
@@ -619,6 +645,16 @@ async function checkBlockBarrierAndPromoteLink(
       return { blockPhaseComplete: true, linkPromoted: false };
     }
 
+    const linkMetadata = normalizeJsonbObject(link.metadata);
+    if (
+      params.transitionId &&
+      typeof linkMetadata.pendingReconciliationTransitionId === 'string' &&
+      linkMetadata.pendingReconciliationTransitionId.trim().length > 0 &&
+      linkMetadata.pendingReconciliationTransitionId.trim() !== params.transitionId
+    ) {
+      return { blockPhaseComplete: true, linkPromoted: false };
+    }
+
     // Protect ux_entra_contact_links_active_contact before activating.
     const conflictingActive = await db
       .table('entra_contact_links')
@@ -632,7 +668,7 @@ async function checkBlockBarrierAndPromoteLink(
       return { blockPhaseComplete: false, linkPromoted: false };
     }
 
-    const updatedMetadata = normalizeJsonbObject(link.metadata);
+    const updatedMetadata = { ...linkMetadata };
     delete updatedMetadata.pendingReconciliationTransitionId;
     updatedMetadata.lastReconciledAt = params.nowIso;
 
@@ -672,6 +708,10 @@ export async function drainPendingEntraTransitionEffectsWithDb(
 ): Promise<DrainPendingEntraTransitionEffectsResult> {
   const registry = input.registry ?? defaultEntraTransitionEffectRegistry;
   const ignoreBackoff = Boolean(input.ignoreBackoff);
+  const inProgressLeaseMs = Math.max(
+    0,
+    input.inProgressLeaseMs ?? DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS
+  );
   const limit = Math.max(1, Math.min(input.limit ?? 200, 1000));
   const backoffBaseMs = Math.max(
     1,
@@ -711,20 +751,49 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     .map((row) => mapPendingEffectRow(row, input.tenantId));
 
   // Also include any canonical links stuck in pending_reconciliation whose block
-  // effects already completed (e.g., crash right after block completion).
-  const pendingLinksQuery = db
-    .table('entra_contact_links')
-    .where({ link_status: ENTRA_PENDING_RECONCILIATION_LINK_STATUS });
-  if (input.entraTenantId) {
-    pendingLinksQuery.andWhere('entra_tenant_id', input.entraTenantId);
+  // effects already completed (e.g., crash right after block completion), strictly
+  // scoped by managedTenantId (via entra_managed_tenants.entra_tenant_id),
+  // entraTenantId, entraObjectId, and transitionId so draining one directory or
+  // transition never promotes pending links belonging to another.
+  let scopedEntraTenantId =
+    typeof input.entraTenantId === 'string' && input.entraTenantId.trim().length > 0
+      ? input.entraTenantId.trim()
+      : null;
+
+  let canScanPendingLinks = true;
+  if (!scopedEntraTenantId && input.managedTenantId) {
+    const managedTenantRow = (await db
+      .table('entra_managed_tenants')
+      .where({ managed_tenant_id: input.managedTenantId })
+      .first(['entra_tenant_id'])) as { entra_tenant_id?: unknown } | undefined;
+    if (managedTenantRow?.entra_tenant_id) {
+      scopedEntraTenantId = String(managedTenantRow.entra_tenant_id);
+    } else {
+      canScanPendingLinks = false;
+    }
   }
-  if (input.entraObjectId) {
-    pendingLinksQuery.andWhere('entra_object_id', input.entraObjectId);
+
+  let rawPendingLinks: Array<{ entra_tenant_id?: unknown; entra_object_id?: unknown }> = [];
+  if (canScanPendingLinks) {
+    const pendingLinksQuery = db
+      .table('entra_contact_links')
+      .where({ link_status: ENTRA_PENDING_RECONCILIATION_LINK_STATUS });
+    if (scopedEntraTenantId) {
+      pendingLinksQuery.andWhere('entra_tenant_id', scopedEntraTenantId);
+    }
+    if (input.entraObjectId) {
+      pendingLinksQuery.andWhere('entra_object_id', input.entraObjectId);
+    }
+    if (input.transitionId) {
+      pendingLinksQuery.whereRaw("metadata->>'pendingReconciliationTransitionId' = ?", [
+        input.transitionId,
+      ]);
+    }
+    rawPendingLinks = (await pendingLinksQuery.select([
+      'entra_tenant_id',
+      'entra_object_id',
+    ])) as Array<{ entra_tenant_id?: unknown; entra_object_id?: unknown }>;
   }
-  const rawPendingLinks = (await pendingLinksQuery.select([
-    'entra_tenant_id',
-    'entra_object_id',
-  ])) as Array<{ entra_tenant_id?: unknown; entra_object_id?: unknown }>;
 
   interface IdentityEffectGroup {
     entraTenantId: string;
@@ -793,6 +862,7 @@ export async function drainPendingEntraTransitionEffectsWithDb(
       nowIso,
       nowMs,
       ignoreBackoff,
+      inProgressLeaseMs,
     });
 
     if (!claimed) {
