@@ -682,7 +682,7 @@ export async function convergeSchedule(
     singletonKey: string;
     eligible: boolean;
     desiredCron: string;
-    data: RmmAlertReconciliationJobData | HuntressIncidentPollJobData | RmmDeviceSyncJobData;
+    data: { tenantId: string; integrationId: string } & Record<string, unknown>;
   },
   findExisting: FindExistingRecurringJob = findExistingRecurringJob
 ): Promise<ReconcileOutcome> {

@@ -18,10 +18,12 @@ import { reconcileTransfer } from '@alga-psa/jobs/lib/migrations/apply/reconcile
 import { ApplierContext } from '@alga-psa/jobs/lib/migrations/apply/context';
 import { MigrationLedger } from '@alga-psa/jobs/lib/migrations/apply/MigrationLedger';
 import { MigrationPlanner } from '@alga-psa/jobs/lib/migrations/apply/MigrationPlanner';
+import { configureTicketReferences } from '@alga-psa/jobs/lib/migrations/transferTicketReferences';
+import { restoreActiveAssignments } from '@alga-psa/jobs/lib/migrations/tenantImportAdmission';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
-import { migrationTargetPolicies, type MigrationJobConfiguration, type MigrationTargetPolicies } from '@alga-psa/jobs/lib/migrations/types';
+import { migrationTargetPolicies, type MigrationJobConfiguration, type OperatorTargetPolicies } from '@alga-psa/jobs/lib/migrations/types';
 
-export const WORKSPACE_TARGET_POLICIES: MigrationTargetPolicies = Object.freeze({
+export const WORKSPACE_TARGET_POLICIES: OperatorTargetPolicies = Object.freeze({
   createTargetTenant: true, deactivateImportedUsers: true, requireReauthForConnections: true, pauseDispatch: true,
 });
 
@@ -134,7 +136,7 @@ export class AmpWorkspaceImportService {
       if (job.state === 'completed') return { targetTenant: input.targetTenant, migrationJobId: job.migration_job_id, state: 'completed', resumed: true };
       const staged = await new MigrationStager(this.knex, input.targetTenant).stage(job.migration_job_id, input.packagePath);
       if (staged.rejected) throw new Error('AMP staging rejected the package');
-      await this.configureTicketReferences(input.targetTenant, job.migration_job_id);
+      await configureTicketReferences(this.knex, input.targetTenant, job.migration_job_id);
       if (transfer) {
         const plan = await new MigrationPlanner(this.knex, input.targetTenant).preflight(job.migration_job_id);
         if (plan.state !== 'ready') throw new Error(JSON.stringify(plan.issues));
@@ -198,46 +200,11 @@ export class AmpWorkspaceImportService {
       }
       const context = new ApplierContext(tenant, jobId, 0, job.owner_user_id, {}, new MigrationLedger(tenant), policies);
       const summary = await reconcileTransfer(trx, context);
-      const assignments = own.table('migration_identity_mappings as m')
-        .join('migration_staged_records as s', function () {
-          this.on('s.tenant', 'm.tenant').andOn('s.migration_job_id', 'm.migration_job_id')
-            .andOn('s.entity_type', 'm.entity_type').andOn('s.namespace', 'm.namespace').andOn('s.source_record_id', 'm.source_record_id');
-        }).where({ 'm.migration_job_id': jobId, 'm.entity_type': 'client_contracts' })
-        .whereRaw("s.payload->>'active' = '1'").select('m.target_entity_id');
-      await own.table('client_contracts').whereIn('client_contract_id', assignments).update({ is_active: true });
+      await restoreActiveAssignments(trx, tenant, jobId);
       await own.table('tenants').update({ suspended_at: null, suspended_reason: null });
       await own.table('migration_reports').insert({ tenant, migration_job_id: jobId, report_type: 'activation',
         summary: JSON.stringify({ digest, authorizedBy: (await trx.raw('SELECT current_user AS actor')).rows[0].actor }) });
       return { state: 'activated', tenant, jobId, summary };
     }, { isolationLevel: 'serializable' });
-  }
-
-  private async configureTicketReferences(tenant: string, jobId: string) {
-    await this.knex.transaction(async trx => {
-      const own = tenantDb(trx, tenant);
-      const job = await own.table('migration_jobs').where({ migration_job_id: jobId }).forUpdate().first();
-      const configuration = typeof job.configuration === 'string' ? JSON.parse(job.configuration) : job.configuration;
-      const tickets = await own.table('migration_staged_records').where({ migration_job_id: jobId, entity_type: 'tickets' }).select('payload');
-      const payloads = tickets.map(row => (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as Record<string, unknown>);
-      for (const [field, table, key, nameColumn, mapping, reference] of [
-        ['status_name', 'statuses', 'status_id', 'name', 'statusMapping', 'status_package_record_id'],
-        ['priority_name', 'priorities', 'priority_id', 'priority_name', 'priorityMapping', 'priority_package_record_id'],
-      ]) {
-        // Name-mapped placeholders are only a fallback for tickets without a packaged catalog reference;
-        // a workspace package carries its own statuses/priorities, which the workspace appliers create.
-        const names = new Set(payloads.filter(payload => payload[reference] == null).map(payload => String(payload[field] ?? '')).filter(Boolean));
-        // Ticket statuses are unique per (board, order_number): each placeholder takes the next position.
-        let position = table === 'statuses'
-          ? Number((await own.table('statuses').where({ board_id: configuration.tickets.boardId, status_type: 'ticket' }).max('order_number as max').first())?.max ?? 0)
-          : 0;
-        for (const name of names) {
-          if (configuration.tickets[mapping][name]) continue;
-          const id = randomUUID();
-          await own.table(table).insert({ tenant, [key]: id, [nameColumn]: name, ...(table === 'statuses' ? { status_type: 'ticket', item_type: 'ticket', order_number: ++position, board_id: configuration.tickets.boardId } : {}) });
-          configuration.tickets[mapping][name] = id;
-        }
-      }
-      await own.table('migration_jobs').where({ migration_job_id: jobId }).update({ configuration: JSON.stringify(configuration) });
-    });
   }
 }

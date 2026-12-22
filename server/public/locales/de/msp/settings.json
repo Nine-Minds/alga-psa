@@ -2648,12 +2648,12 @@
     "export": {
       "home": {
         "title": "Exporte",
-        "description": "Exportieren Sie die Datensätze und Dateien dieses Mandanten als AMP-Paket, CSV-ZIP oder beides. Downloads laufen nach sieben Tagen ab. Geheimnisse sind ausgeschlossen. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-{{version}}-Kompatibilität und Ausschlüsse prüfen.",
+        "description": "Exportieren Sie die Datensätze und Dateien dieses Arbeitsbereichs als AMP-Paket, als CSV-ZIP oder beides. Downloads laufen nach sieben Tagen ab. Geheimnisse sind ausgeschlossen. Für den Umzug in einen neuen Arbeitsbereich schließen Sie die Dateien ein und laden dort das AMP-{{version}}-Paket unter Einstellungen > Import/Export hoch.",
         "activeExplanation": "Es läuft immer nur ein Export. Warten Sie, bis der aktuelle fertig ist, oder brechen Sie ihn ab.",
         "progress": "{{entity}} · {{rows}} Datensätze · {{files}} Dateien",
         "empty": {
           "title": "Noch keine Exporte",
-          "amp": "AMP ist ein validiertes Archiv von Datensätzen und Dateien. Der Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-{{version}}-Kompatibilität und Ausschlüsse prüfen.",
+          "amp": "AMP ist ein geprüftes Archiv aus Datensätzen und Dateien. Ein Administrator kann ein AMP-{{version}}-Paket mit Dateien in einen neuen Arbeitsbereich importieren. Der Export nennt, was zurückbleiben würde.",
           "csv": "Ein CSV-Paket ist ein ZIP mit einer Tabelle pro Datensatzart, um dieselben Daten außerhalb von Alga zu lesen.",
           "docsLink": "AMP-Paketreferenz lesen"
         }
@@ -2695,7 +2695,7 @@
         "recordsOnlyOffer": "Exportieren Sie nur Datensätze, dann passt der Export. Die Dateien werden als Ausschluss aufgeführt, damit nichts stillschweigend verloren geht.",
         "formatLabel": "Format",
         "formatBoth": "AMP-Paket und CSV-Paket",
-        "formatHelp": "Der AMP-Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-{{version}}-Kompatibilität und Ausschlüsse prüfen. CSV enthält eine Tabelle pro Datensatzart.",
+        "formatHelp": "Wählen Sie AMP {{version}} mit Dateien, um die Daten in einen neuen Arbeitsbereich zu importieren. CSV liefert eine Tabelle pro Datensatztyp und kann nicht wieder importiert werden.",
         "includeFilesLabel": "Dateien einschließen",
         "includeFilesHelp": "Dokument- und Anhangsinhalte reisen mit den Datensätzen. Schalten Sie dies aus, um nur Datensätze zu exportieren.",
         "start": "Export starten",
@@ -2734,14 +2734,14 @@
         "CONVERSATION_FILE_UNLINKED": "Ein Konversationsanhang, dessen Nachricht nicht in diesem Export enthalten ist, wurde ausgelassen.",
         "CONVERSATION_FILE_UNREADABLE": "Ein Konversationsanhang war nicht lesbar oder überschritt eine Größengrenze.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: Diese Installation verfügt nicht über diesen Datensatztyp.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: Das Format überträgt diese Abrechnungsdatensätze oder -angaben nicht. Sie verhindern eine vollständige Übertragung.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: Das Format überträgt diese Abrechnungsdatensätze nicht. Sie bleiben im exportierten Arbeitsbereich.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: Diese Installation speichert einige Angaben dieses Datensatztyps nicht; sie wurden ausgelassen.",
         "COMMERCIAL_TIME": "{{count}} kommerzielle Zeiteinträge wurden ausgelassen.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Ein Inventarattribut ohne deklariertes Feld wurde ausgelassen.",
         "DOCUMENTS_COMMERCIAL": "{{count}} aus der Abrechnung erzeugte oder kommerziell verknüpfte Dokumente und die davon abhängigen Inhalte wurden ausgelassen.",
         "DOCUMENTS_RESTRICTED": "{{count}} private, als Entwurf vorliegende, kommerzielle oder nicht klassifizierte Dokumente und die davon abhängigen Inhalte wurden ausgelassen.",
         "CREDIT_HISTORY_MISSING": "Der Verlauf der Gutschriftzuordnung fehlt. Korrigieren Sie die Quelldaten und exportieren Sie sie erneut.",
-        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: Das Format überträgt diese Verlaufsdaten zu Verbrauch oder wiederkehrender Abrechnung nicht. Sie verhindern eine vollständige Übertragung.",
+        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: Das Format überträgt diesen Verbrauchs- oder wiederkehrenden Abrechnungsverlauf nicht. Er bleibt im exportierten Arbeitsbereich.",
         "PRODUCT_ARTIFACTS": "{{count}} Export- oder Migrationsdateien ausgeschlossen.",
         "MANAGED_ROLES": "{{count}} vom System verwaltete Rolle(n) wurden ausgelassen. Das Ziel legt sie an, sobald die zugehörige Funktion eingerichtet wird.",
         "FOLDER_RULE_UNCLASSIFIED": "Eine Ablageregel für kommerzielle oder nicht klassifizierte Inhalte wurde ausgelassen.",
@@ -2750,9 +2750,16 @@
         "TEXT_SHORTENED": "{{entity}}: {{count}} Wert(e) waren länger, als das Format zulässt, und wurden gekürzt. Die Datensätze selbst reisen mit.",
         "PARENT_UNAVAILABLE": "{{entity}}: Datensätze, deren erforderlicher übergeordneter Datensatz nicht in diesem Export enthalten ist, wurden ausgelassen.",
         "REFERENCE_CLEARED": "{{entity}}: Die Verknüpfung mit „{{target}}“ wurde entfernt, weil ihr Ziel nicht in diesem Export enthalten ist. Die Datensätze selbst wandern mit.",
-        "RECORDS_NOT_CARRIED": "{{entity}}: nicht Teil dieses Exports. Diese Datensätze bleiben in diesem Arbeitsbereich.",
+        "RECORDS_NOT_CARRIED": "{{entity}}: nicht Teil dieses Exports. Diese Datensätze bleiben im exportierten Arbeitsbereich.",
         "DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden ohne diese Angaben übertragen: {{fields}}.",
-        "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}"
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): kommen abgesagt an, und wiederkehrende wiederholen sich nicht mehr.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kommen abgesagt an.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): kommen als beendet an; eine Teilnahme ist nicht mehr möglich.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): kommen ausgeschaltet an.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): werden nur im Prüfprotokoll aufbewahrt und erscheinen nicht als Aufgaben.",
+        "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden übertragen, einige ihrer Abrechnungsangaben jedoch nicht. Diese Angaben bleiben im exportierten Arbeitsbereich.",
+        "FOLDER_OWNER_UNAVAILABLE": "{{count}} Dokumentordner von Datensätzen, die gelöscht wurden oder nicht in diesem Export enthalten sind, wurden ausgelassen."
       },
       "uncarriedAreas": {
         "contract_pricing": "Vertragskontingente, Blockpläne und Stückpreise",
@@ -2819,6 +2826,7 @@
         "response_state": "Antwortstatus",
         "opened_closed_by": "wer eröffnet und geschlossen hat",
         "resolution": "Lösungsmarkierung",
+        "scheduled_publication": "geplante Veröffentlichung (noch nicht veröffentlichte Kommentare kommen abgebrochen an)",
         "purchase": "Anschaffungskosten und Bestellung",
         "holder": "Eigentum, Inhaber und Prüfdaten",
         "number": "Projektnummer",
@@ -2826,7 +2834,19 @@
         "settings": "Anzeigeeinstellungen und Standardwerte",
         "conditions": "Bedingungen",
         "opportunity": "verknüpfte Verkaufschance",
-        "additional_fields": "weitere Felder"
+        "additional_fields": "weitere Felder",
+        "billing_layout": "gewähltes Layout",
+        "contract_template": "ursprüngliche Vertragsvorlage",
+        "refund_origin": "Verknüpfung mit der Online-Erstattung",
+        "prepaid_origin": "Verknüpfung mit dem Kauf des Stundenkontingents",
+        "pricing_snapshot": "gespeicherte Preisberechnung",
+        "adjustment_source": "Verknüpfung mit der angepassten Position",
+        "sales_order_line": "Verknüpfung mit dem Verkaufsauftrag",
+        "custom_field_values": "Werte benutzerdefinierter Felder",
+        "line_images": "Bilder",
+        "catalog_information": "Angaben zu Hersteller, Lieferant, Barcode und Lizenz",
+        "record_links": "einige Verknüpfungen mit anderen Datensätzen",
+        "work_link": "Verknüpfung mit der zugehörigen Interaktion, Terminanfrage oder dem Verkaufschancen-Schritt"
       },
       "limits": {
         "packageBytes": "Die Dateien dieses Mandanten umfassen {{actual}} Bytes, mehr als die {{value}} Bytes, die ein Paket aufnehmen kann.",
@@ -2843,6 +2863,7 @@
         "tooLarge": "Dieser Export benötigt etwa {{required}} Arbeitsspeicher, mehr als die {{available}}, die diese Installation für Exporte bereitstellt. Den größten Teil macht {{entity}} aus. Bitten Sie Ihre Administratorin oder Ihren Administrator, die Speichergrenze für Exporte zu erhöhen.",
         "runnerLost": "Der Worker, der diesen Export ausgeführt hat, hat einen Fehler gemeldet. Es wurde nichts gespeichert; führen Sie den Export erneut aus.",
         "noProgress": "Dieser Export hat länger als {{minutes}} Minuten keinen Fortschritt gemeldet und wurde als fehlgeschlagen markiert. Führen Sie ihn erneut aus.",
+        "tenantImportActive": "Ein vollständiger Import in diesen Arbeitsbereich ist nicht abgeschlossen, daher kann kein Export ausgeführt werden. Setzen Sie den Import unter Einstellungen > Import/Export > Importe fort oder bestätigen Sie ihn, und starten Sie dann den Export erneut.",
         "unknown": "Der Export ist fehlgeschlagen, bevor er geschrieben werden konnte. Versuchen Sie es erneut; wenn es weiterhin fehlschlägt, wenden Sie sich an den Support."
       },
       "errors": {
@@ -2861,6 +2882,16 @@
         "downloadNotReady": "Dieser Export ist noch nicht fertig. Warten Sie, bis er abgeschlossen ist, und versuchen Sie es erneut.",
         "downloadUnavailable": "Dieser Download ist nicht mehr verfügbar. Starten Sie einen neuen Export.",
         "downloadFailed": "Der Download konnte nicht gestartet werden. Versuchen Sie es erneut. Falls das Problem weiterhin auftritt, wenden Sie sich an Ihre Administration."
+      },
+      "restore": {
+        "title": "Import in einen anderen Arbeitsbereich",
+        "noneText": "Dieser Export enthält kein AMP-Paket und kann deshalb nicht wieder importiert werden. Starten Sie dafür einen Export mit AMP-Paket.",
+        "fullText": "Ein Administrator kann das AMP-Paket in einen neuen Arbeitsbereich importieren und erhält alles zurück, außer Zugangsdaten und Verbindungen.",
+        "partialText": "Ein Administrator kann das AMP-Paket in einen neuen Arbeitsbereich importieren, aber nicht alles kommt so zurück, wie es war. Behalten Sie diesen Arbeitsbereich, solange Sie ihn benötigen.",
+        "switchedOff": "Nach einem Import sind Personen inaktiv, Workflows pausiert und die automatische Rechnungsstellung ausgeschaltet, bis ein Administrator sie einschaltet.",
+        "full": "Kann wiederhergestellt werden",
+        "partial": "Kann teilweise wiederhergestellt werden",
+        "none": "Kann nicht wiederhergestellt werden"
       }
     },
     "templates": {
@@ -2962,7 +2993,8 @@
         "snipeItRateLimited": "Snipe-IT hat die Abrufanfrage gedrosselt. Warten Sie einen Moment und versuchen Sie es erneut.",
         "snipeItPullFailed": "Daten konnten nicht von Snipe-IT abgerufen werden. Prüfen Sie Basis-URL, Verbindung und API-Token.",
         "recordTypeInvalid": "Wählen Sie Datensatztypen aus, die für diese Quelle verfügbar sind.",
-        "recordTypeRequired": "Ein erforderlicher Datensatztyp kann nicht ausgeschlossen werden."
+        "recordTypeRequired": "Ein erforderlicher Datensatztyp kann nicht ausgeschlossen werden.",
+        "tenantImportActive": "Ein vollständiger Import in diesen Arbeitsbereich ist nicht abgeschlossen. Öffnen Sie ihn unter Einstellungen > Import/Export > Importe, um ihn fortzusetzen oder zu bestätigen, und starten Sie dann einen anderen Import."
       },
       "carried": {
         "title": "Übernommene Historie",
@@ -3604,7 +3636,8 @@
         "pending": "Ausstehend",
         "connecting": "Verbindung wird aufgebaut",
         "pull_review": "Bereit zum Abrufen",
-        "pulling": "Daten werden abgerufen"
+        "pulling": "Daten werden abgerufen",
+        "transfer_review": "Bereit zur Prüfung"
       },
       "steps": {
         "inspect": "Prüfen",
@@ -3672,7 +3705,7 @@
         "unsupportedFormat": "Dieses Paket verwendet ein älteres AMP-Format (eine reine SQLite-Datei, AMP 1.x), das nicht mehr unterstützt wird. Exportieren Sie es erneut als AMP-2-Paket.",
         "noImportableRecords": "Dieser Import enthielt keine Datensätze, die bereitgestellt werden konnten.",
         "checksumMismatch": "Das gespeicherte Paket hat sich nach der Prüfung verändert, daher wurde nichts bereitgestellt. Laden Sie es erneut hoch.",
-        "transferHandoff": "Dieses Paket benötigt ein neues Ziel. Geben Sie die Importauftrags-ID und den SHA-256-Wert des Pakets an den Betreiber der Installation weiter. Dieser Mandant blieb unverändert.",
+        "transferHandoff": "Dieses Paket enthält einen ganzen Arbeitsbereich und wurde hochgeladen, bevor solche Pakete hier importiert werden konnten. Laden Sie es erneut hoch, um es zu prüfen und zu importieren. Dieser Arbeitsbereich blieb unverändert.",
         "stagingFailed": "Das geprüfte Paket konnte nicht bereitgestellt werden. Bitte versuchen Sie es erneut.",
         "unknown": "Dieser Import konnte nicht vorbereitet werden.",
         "sourceAuthFailed": "Das Quellsystem hat diese Anmeldedaten abgelehnt. Prüfen Sie sie im Quellsystem und speichern Sie die Verbindung erneut.",
@@ -3925,7 +3958,179 @@
         "refreshHistory": "Importverlauf konnte nicht aktualisiert werden"
       }
     },
-    "selectJobHint": "Wählen Sie einen Importauftrag aus, um die Ergebnisse zu untersuchen."
+    "selectJobHint": "Wählen Sie einen Importauftrag aus, um die Ergebnisse zu untersuchen.",
+    "tenantImport": {
+      "actions": {
+        "recheck": "Erneut prüfen",
+        "start": "Import starten",
+        "pause": "Anhalten",
+        "resume": "Import fortsetzen",
+        "confirm": "Import bestätigen"
+      },
+      "checking": "Das Paket wird mit diesem Arbeitsbereich abgeglichen. Es wurde noch nichts importiert.",
+      "blocked": {
+        "title": "Dieses Paket kann nicht importiert werden",
+        "description": "Es wurde nichts importiert, und dieser Arbeitsbereich ist unverändert."
+      },
+      "notFresh": {
+        "title": "Dieser Arbeitsbereich enthält bereits eigene Arbeit",
+        "description": "Ein vollständiger Import ist für einen neuen Arbeitsbereich vorgesehen. Benutzer, Teams, Kunden, Kontakte und Dienste aus der Einrichtung dürfen bleiben. Entfernen Sie, was hier aufgeführt ist, und prüfen Sie erneut, oder verwenden Sie einen anderen neuen Arbeitsbereich."
+      },
+      "review": {
+        "intro": "Dieses Paket enthält einen ganzen Arbeitsbereich, exportiert am {{date}}. Lesen Sie, was es enthält und was zurückbleibt, und starten Sie dann den Import.",
+        "gaps": "Was nicht unverändert übernommen wird",
+        "counts": "Was importiert wird",
+        "people": "Personen und Zugriff",
+        "arriving": "Personen, die inaktiv ankommen, bis Sie sie aktivieren: {{number}}.",
+        "matched": "Haben hier bereits ein Konto; es bleibt unverändert und übernimmt ihre importierte Arbeit: {{names}}.",
+        "activeElsewhere": "Noch in einem anderen Arbeitsbereich aktiv. Deaktivieren Sie sie dort, bevor Sie sie hier aktivieren: {{names}}.",
+        "roles": "Diese Rollen erhalten die Berechtigungen aus dem exportierten Arbeitsbereich. Der Zugriff von Personen, die sie hier haben, kann sich dadurch ändern: {{names}}. Die Rolle Admin und Ihre eigenen Rollen erhalten nur Berechtigungen hinzu.",
+        "portalRole": "{{name}} (Kundenportal)",
+        "duplicates": "Mögliche Duplikate",
+        "duplicatesText": "Diese Namen gibt es hier bereits. Beide Datensätze bleiben erhalten; nach Namen wird nichts zusammengeführt.",
+        "before": "Bevor Sie beginnen",
+        "noUndo": "Ein Import kann nicht rückgängig gemacht werden. Wenn er anhält, setzen Sie ihn fort; nichts wird doppelt importiert.",
+        "hold": "Vom Start bis zu Ihrer Bestätigung des Ergebnisses sendet dieser Arbeitsbereich keine E-Mails, und geplante Aufträge, API-Schlüssel und Webhooks sind außer Betrieb. Alle angemeldeten Personen sehen einen Hinweis.",
+        "ownCompany": "Das Unternehmen, dem der exportierte Arbeitsbereich gehört, kommt als gewöhnlicher Kunde an. Ihr eigener Unternehmensdatensatz bleibt.",
+        "accept": "Ich habe gelesen, was nicht unverändert übernommen wird, und akzeptiere es. Der Import bleibt als teilweise gekennzeichnet."
+      },
+      "running": "Die Datensätze werden importiert. Sie können diese Seite verlassen; der Import läuft weiter. Bitte erstellen oder ändern Sie keine Datensätze, bis er bestätigt ist.",
+      "stopped": "Der Import wurde vor dem Ende angehalten. Was bisher importiert wurde, bleibt erhalten. Setzen Sie ihn fort: Er macht dort weiter, wo er aufgehört hat, und nichts wird doppelt importiert.",
+      "stop": {
+        "RECORDS_FAILED": "Einige Datensätze konnten nicht importiert werden. Sie sind unten mit dem Grund aufgeführt.",
+        "NOT_RECONCILED": "Das Importierte stimmt nicht mit dem Paket überein.",
+        "BLOCKED": "Die letzte Prüfung vor dem Import hat ergeben, dass das Paket hier nicht importiert werden kann:",
+        "INTERRUPTED": "Der Hintergrundprozess des Imports wurde unterbrochen, zum Beispiel durch einen Neustart des Servers.",
+        "OTHER": "Ein unerwarteter Fehler hat den Import angehalten. Wenn er nach dem Fortsetzen erneut anhält, senden Sie die technischen Details unten an den Support.",
+        "technical": "Technische Details für den Support"
+      },
+      "failures": {
+        "DEPENDENCY": "ein Datensatz, zu dem er gehört, wurde nicht importiert",
+        "DUPLICATE": "ein Datensatz mit derselben Nummer, demselben Namen oder einem anderen eindeutigen Wert ist hier bereits vorhanden",
+        "MISSING_VALUE": "ein hier erforderlicher Wert fehlt",
+        "INVALID_VALUE": "ein Wert darin wird hier nicht akzeptiert",
+        "FILE": "die Datei konnte nicht gelesen oder gespeichert werden",
+        "OTHER": "ein unerwarteter Fehler ist aufgetreten; siehe technische Details",
+        "title": "Noch nicht importierte Datensätze",
+        "more": "Hier nicht genannt: {{number}}"
+      },
+      "confirm": {
+        "intro": "Die Datensätze im Paket wurden mit diesem Arbeitsbereich verglichen; Anzahl, Beträge und Verknüpfungen stimmen überein. Sehen Sie das Ergebnis durch und bestätigen Sie es, um den Arbeitsbereich für den normalen Betrieb zu öffnen.",
+        "made": "Während des Imports hier erstellt",
+        "madeText": "Diese Datensätze stammen nicht aus dem Paket. Sie bleiben erhalten.",
+        "gaps": "Was nicht unverändert übernommen wurde",
+        "acceptedBy": "Akzeptiert von {{name}} am {{date}}.",
+        "counts": "Was importiert wurde",
+        "kept": "Von vor dem Import erhalten"
+      },
+      "finished": {
+        "partial": "Dieser Arbeitsbereich wurde teilweise importiert. Was zurückgeblieben ist oder verändert ankam, steht unten.",
+        "complete": "Alles aus dem exportierten Arbeitsbereich wurde importiert. Was noch ausgeschaltet ist, steht unter „Nächste Schritte“.",
+        "confirmedBy": "Bestätigt von {{name}} am {{date}}."
+      },
+      "startDialog": {
+        "title": "Diesen Arbeitsbereich importieren?",
+        "message": "Die Datensätze werden dem Arbeitsbereich hinzugefügt, bei dem Sie angemeldet sind. Dies kann nicht rückgängig gemacht werden."
+      },
+      "pauseDialog": {
+        "title": "Import anhalten?",
+        "message": "Er hält nach den Datensätzen an, die gerade bearbeitet werden. Der Arbeitsbereich bleibt gesperrt, bis Sie den Import fortsetzen und bestätigen."
+      },
+      "gaps": {
+        "money": "Abrechnung und Geld: Prüfen Sie dies vor der nächsten Rechnung",
+        "changed": "Kommt abgesagt oder ausgeschaltet an: Richten Sie dies wieder ein, bevor sich jemand darauf verlässt",
+        "files": "Dateien",
+        "records": "Weitere Datensätze und Angaben",
+        "unknown": "Außerdem vom Paket angegeben, im Originalwortlaut"
+      },
+      "progress": {
+        "records": "Datensätze",
+        "done": "Erledigt",
+        "total": "Im Paket"
+      },
+      "money": {
+        "total": "In Rechnung gestellt",
+        "tax": "Davon Steuern",
+        "paid": "Bezahlt",
+        "credit": "Angerechnetes Guthaben",
+        "outstanding": "Offen",
+        "title": "Rechnungssummen, identisch mit dem Paket",
+        "currency": "Währung"
+      },
+      "adjustments": {
+        "title": "An diesen Arbeitsbereich angepasst",
+        "clients": "Kunden, deren Name hier vergeben ist, wurden mit dem Zusatz „(imported)“ importiert: {{names}}.",
+        "emails": "E-Mail-Adressen, die hier bereits ein anderer Kontakt verwendet, wurden beim importierten Kontakt weggelassen: {{names}}.",
+        "access": "Berechtigungen und Rollenzuweisungen, die hier nicht gelten oder ein bestehendes Konto geändert hätten, wurden nicht übernommen: {{number}}.",
+        "tickets": "Tickets, deren Nummer hier vergeben ist, haben eine freie Nummer erhalten: {{names}}.",
+        "folders": "Dokumentordner, deren Datensatz nicht im Paket enthalten ist, wurden ausgelassen ({{number}}): {{names}}.",
+        "workflowVersions": "Versionen von Workflows, die hier bereits vorhanden sind, wurden ausgelassen, weil die Workflows hier ihre eigenen behalten: {{number}}.",
+        "costRates": "Arbeitskostensätze von Personen, die hier bereits eigene haben, wurden ausgelassen: {{number}}.",
+        "timeSheets": "Stundenzettel, die hier bereits vorhanden waren, behalten ihren eigenen Status, der von dem im Paket abweicht: {{names}}."
+      },
+      "next": {
+        "title": "Nächste Schritte",
+        "users": "Aktivieren Sie die Personen, die Sie benötigen",
+        "usersText": "({{number}} kamen inaktiv an; ein aktiver Benutzer belegt eine Lizenz)",
+        "usersElsewhere": "Deaktivieren Sie zuerst diese Personen in ihrem anderen Arbeitsbereich: {{names}}.",
+        "integrations": "Verbinden Sie E-Mail, Kalender und andere Integrationen neu",
+        "workflows": "Prüfen Sie die importierten Workflows und setzen Sie die benötigten fort",
+        "billing": "Prüfen Sie die Abrechnung und schalten Sie dann die automatische Rechnungsstellung für jeden Kunden wieder ein",
+        "schedule": "Planen Sie anstehende Kalendereinträge, Termine und Besprechungen neu",
+        "rules": "Schalten Sie die benötigten Checklisten-, Asset-Wartungs- und Zeitraumregeln ein"
+      },
+      "banner": {
+        "message": "Hier werden Daten aus einem anderen Arbeitsbereich importiert. Bitte erstellen oder ändern Sie keine Datensätze, bis ein Administrator den Import bestätigt hat. E-Mails, geplante Aufträge, API-Schlüssel und Webhooks sind ausgeschaltet.",
+        "open": "Import öffnen"
+      },
+      "blockers": {
+        "unknown": "Das Paket passt nicht zu diesem Arbeitsbereich ({{code}}). Exportieren Sie den Arbeitsbereich erneut und wenden Sie sich an den Support, wenn dies bestehen bleibt.",
+        "TENANT_SUSPENDED": "Dieser Arbeitsbereich ist gesperrt, oder ein anderer vollständiger Import ist noch nicht abgeschlossen. Öffnen Sie diesen Import in der Liste, um ihn fortzusetzen oder zu bestätigen.",
+        "SOURCE_ALREADY_IMPORTED": "Dieser Arbeitsbereich hat bei einem früheren Import bereits Datensätze aus derselben Quelle erhalten. Ein zweiter Import daraus kann hier nicht abgeschlossen werden, auch wenn diese Datensätze gelöscht wurden. Erstellen Sie einen weiteren neuen Arbeitsbereich und importieren Sie das Paket dort.",
+        "TENANT_PRODUCT_UNSUPPORTED": "Dieser Arbeitsbereich verwendet AlgaDesk. Ein vollständiger Import benötigt einen Arbeitsbereich mit AlgaPSA.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "Das Paket stammt nicht aus dem Export eines Alga-Arbeitsbereichs. Exportieren Sie den Arbeitsbereich erneut unter Einstellungen > Import/Export > Exporte.",
+        "TRANSFER_SOURCE_EQUALS_TARGET": "Das Paket wurde aus genau diesem Arbeitsbereich exportiert. Melden Sie sich beim neuen Arbeitsbereich an und laden Sie es dort hoch.",
+        "TRANSFER_CAPABILITY_MISSING": "Das Paket wurde mit einer älteren Version erstellt, und es fehlt, was ein vollständiger Import benötigt. Aktualisieren Sie die exportierte Installation und exportieren Sie erneut.",
+        "TRANSFER_DEFAULTS_MISSING": "Abrechnungseinstellungen von Kunden, Standorten oder Kontakten fehlen im Paket oder sind beschädigt. Exportieren Sie den Arbeitsbereich erneut.",
+        "TRANSFER_PRINCIPAL_UNSUPPORTED": "Eine Person im Paket hat keinen unterstützten Benutzertyp, keinen Aktivitätsstatus oder keinen Kontakt für ihr Portalkonto. Korrigieren Sie diesen Benutzer im exportierten Arbeitsbereich und exportieren Sie erneut.",
+        "TRANSFER_TAX_OWNER": "Eine Steuereinstellung gehört zum Abrechnungsprofil oder Standort eines anderen Kunden. Korrigieren Sie die Steuereinstellungen im exportierten Arbeitsbereich und exportieren Sie erneut.",
+        "TRANSFER_PERIOD_INVOICE": "Wiederkehrende Abrechnungszeiträume und die zugehörigen Rechnungen stimmen nicht überein. Korrigieren Sie sie im exportierten Arbeitsbereich und exportieren Sie erneut.",
+        "TRANSFER_PERIOD_UNSUPPORTED": "Ein wiederkehrender Abrechnungszeitraum hat eine Form, die diese Version nicht lesen kann. Bringen Sie beide Installationen auf dieselbe Version und exportieren Sie erneut.",
+        "TRANSFER_USAGE_QUANTITY": "Ein Verbrauchsdatensatz hat keine gültige Menge. Korrigieren Sie ihn im exportierten Arbeitsbereich und exportieren Sie erneut.",
+        "TRANSFER_CREDIT_HISTORY": "Guthaben und die Rechnungen, auf die sie angerechnet wurden, stimmen nicht überein. Korrigieren Sie den Guthabenverlauf im exportierten Arbeitsbereich und exportieren Sie erneut.",
+        "TRANSFER_PRICING_MISSING": "Preise von Diensten in einem Vertrag fehlen im Paket oder sind beschädigt. Exportieren Sie den Arbeitsbereich erneut.",
+        "TRANSFER_OWNER_MISSING": "{{entity}}: Einige Datensätze haben keinen Kunden, hier benötigt aber jeder einen. Weisen Sie sie im exportierten Arbeitsbereich einem Kunden zu und exportieren Sie erneut.",
+        "TRANSFER_ROLE_RESERVED": "Eine Rolle im Paket verwendet einen Namen, der dem System vorbehalten ist. Benennen Sie sie im exportierten Arbeitsbereich um und exportieren Sie erneut.",
+        "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: Ein vollständiger Import kann diese Datensätze nicht aufnehmen. Exportieren Sie den Arbeitsbereich erneut mit dieser Version.",
+        "TRANSFER_DOMAIN_MISSING": "{{entity}}: Diese Installation kennt diesen Datensatztyp nicht. Importieren Sie in eine Installation derselben Edition und Version.",
+        "TRANSFER_FIELDS_MISSING": "Diese Installation ist älter als das Paket. Aktualisieren Sie sie und prüfen Sie dann erneut.",
+        "TRANSFER_STATEMENTS_UNREADABLE": "Das Paket wurde nach dem Export verändert. Laden Sie es genau so hoch, wie es heruntergeladen wurde."
+      },
+      "errors": {
+        "PERMISSION_DENIED": "Sie benötigen die Berechtigung, Importe, Benutzer, Rollen und Sicherheitseinstellungen zu verwalten, um einen ganzen Arbeitsbereich zu importieren.",
+        "NOT_FOUND": "Dieser Import wurde nicht gefunden.",
+        "CHANGED": "Die Prüfung hat sich geändert, seit Sie sie geöffnet haben. Lesen Sie sie erneut und starten Sie dann den Import.",
+        "NOT_ACCEPTED": "Akzeptieren Sie, was nicht übernommen wird, bevor Sie den Import starten.",
+        "NOT_FRESH": "Seit der Prüfung wurden in diesem Arbeitsbereich Datensätze erstellt. Sie sind unten aufgeführt.",
+        "ON_HOLD": "Es wurde nichts gestartet, weil dieser Arbeitsbereich gesperrt ist oder ein anderer vollständiger Import noch nicht abgeschlossen ist. Schließen Sie zuerst diesen Import ab und prüfen Sie dann dieses Paket erneut.",
+        "NOT_READY": "Der Import ist inzwischen weiter. Sein aktueller Stand steht unten.",
+        "NOT_RECONCILED": "Importierte Datensätze stimmen nicht mehr mit dem Paket überein, daher kann der Import nicht bestätigt werden. Machen Sie die Änderungen an importierten Datensätzen rückgängig und bestätigen Sie erneut.",
+        "firstDifference": "Die erste Abweichung: {{record}}.",
+        "FAILED": "Etwas ist schiefgelaufen. Prüfen Sie den Stand unten und versuchen Sie es erneut."
+      },
+      "stages": {
+        "checking": "Wird geprüft",
+        "review": "Bereit zur Prüfung",
+        "not_fresh": "Arbeitsbereich in Benutzung",
+        "blocked": "Kann nicht importiert werden",
+        "failed": "Fehlgeschlagen",
+        "running": "Wird importiert",
+        "stopped": "Angehalten",
+        "confirm": "Wartet auf Ihre Bestätigung",
+        "partial": "Teilweise importiert",
+        "complete": "Importiert"
+      }
+    }
   },
   "email": {
     "title": "E-Mail-Konfiguration",
@@ -4336,6 +4541,7 @@
     "loading": {
       "payments": "Zahlungseinstellungen werden geladen...",
       "hudu": "Hudu-Integrationseinstellungen werden geladen...",
+      "salesbuildr": "Salesbuildr-Einstellungen werden geladen...",
       "marketplace": "Marktplatz-Synchronisierungsstatus wird geladen..."
     },
     "categories": {
@@ -4373,6 +4579,10 @@
       "payments": {
         "label": "Zahlungen",
         "description": "Akzeptieren Sie Online-Zahlungen für Rechnungen"
+      },
+      "salesQuoting": {
+        "label": "Vertrieb & Angebote",
+        "description": "Verbinden Sie Angebots- und Shop-Tools mit Ihren Kunden, Produkten und Beständen."
       },
       "marketplace": {
         "label": "Marktplatz",
@@ -4431,6 +4641,10 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Anrufe als Interaktionen protokollieren, Anrufer erkennen und aus einem Anruf ein Ticket erstellen"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Firmen, Kontakte, Produkte und Bestand in Salesbuildr aus AlgaPSA aktuell halten."
       },
       "marketplace": {
         "name": "Marktplatz-Integrationen",
@@ -5362,6 +5576,7 @@
       "missingFieldNamed": "Erforderliches Feld der Benutzerrolle fehlt: {{field}}.",
       "nameRequired": "Rollenname ist erforderlich.",
       "builtInRename": "Integrierte Rollen können nicht umbenannt werden.",
+      "builtInReserved": "Namen integrierter Rollen sind reserviert.",
       "duplicateName": "Eine Rolle mit dem Namen „{{name}}“ existiert für dieses Portal bereits.",
       "lastMspAdmin": "Ein Mandant muss mindestens einen aktiven MSP-Admin-Benutzer behalten.",
       "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese.",

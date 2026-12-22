@@ -5,6 +5,7 @@ import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { assertPublicUrl, UnsafeUrlError, type SafeFetchDeps } from '@alga-psa/core/net/safeFetch';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { isHeldForTenantImport, TenantImportActiveError, unlessHeld } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   MspManagerUploadError,
@@ -107,6 +108,8 @@ export async function createSnipeItApiMigrationJob(
   // Validates key format and throws AMP_MSP_ACCOUNT_INVALID on bad characters.
   mspManagerImportNamespace(tenant, accountKey);
 
+  if (await isHeldForTenantImport(knex, tenant)) throw new TenantImportActiveError();
+
   // When no test fetchImpl is injected, verify SSRF safety up front before pulling.
   if (!input.fetchImpl) {
     try {
@@ -171,7 +174,7 @@ export async function createSnipeItApiMigrationJob(
   await initializeJobRunner();
   const runner = await getJobRunner();
 
-  const [inserted] = await tenantDb(knex, tenant)
+  const [inserted] = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant)
     .table('migration_jobs')
     .insert({
       tenant,
@@ -184,7 +187,11 @@ export async function createSnipeItApiMigrationJob(
       entity_type: null,
       state: 'uploaded',
     })
-    .returning('migration_job_id');
+    .returning('migration_job_id')).catch(async (error: unknown) => {
+    // A hold can begin while the source is read. No job will name the copy, so it goes.
+    await Promise.allSettled(uploadedFileIds.map((fileId) => StorageService.deleteSystemArtifact(tenant, fileId, userId)));
+    throw error;
+  });
   const migrationJobId = inserted.migration_job_id ?? inserted;
 
   try {

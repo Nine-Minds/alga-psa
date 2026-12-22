@@ -18,6 +18,7 @@ import {
 } from './webhook/webhookProjectPayload';
 import { applyPayloadAllowlist, webhookEntityForEventType } from '../../webhooks/payloadFields';
 import { matchesEventFilter } from '../../webhooks/eventFilter';
+import { buildIdsOnlyPayload } from '../../webhooks/idsOnlyPayload';
 import { fetchTagTextsForEntity } from '../../webhooks/entityTags';
 import { webhookModel } from '../../webhooks/webhookModel';
 import { WebhookDeliveryQueue } from '../../webhooks/WebhookDeliveryQueue';
@@ -147,9 +148,10 @@ export async function handleProjectEvent(event: unknown): Promise<void> {
       };
 
       const wantsFieldFor = (
-        sub: { payloadFields: Record<string, string[] | null> | null | undefined },
+        sub: { payloadFields: Record<string, string[] | null> | null | undefined; payloadMode?: string },
         field: string,
       ) => {
+        if (sub.payloadMode === 'ids_only') return false;
         const fields = allowlistFor(sub);
         return fields === null || fields.includes(field);
       };
@@ -177,12 +179,14 @@ export async function handleProjectEvent(event: unknown): Promise<void> {
           !taskEvent && wantsFieldFor(subscriber, 'phases') ? phases ?? undefined : undefined,
           !taskEvent && wantsFieldFor(subscriber, 'task_counts') ? taskCounts ?? undefined : undefined,
         );
-        const subscriberPayload = applyPayloadAllowlist(
-          entity,
-          payloadWithOptIns,
-          allowlistFor(subscriber),
-          taskEvent ? ['task_id'] : [],
-        );
+        const subscriberPayload = subscriber.payloadMode === 'ids_only'
+          ? buildIdsOnlyPayload(publicEventType, { ...basePayload })
+          : applyPayloadAllowlist(
+            entity,
+            payloadWithOptIns,
+            allowlistFor(subscriber),
+            taskEvent ? ['task_id'] : [],
+          );
 
         await WebhookDeliveryQueue.getInstance().enqueue({
           webhookId: subscriber.webhookId,

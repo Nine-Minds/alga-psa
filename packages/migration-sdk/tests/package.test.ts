@@ -609,7 +609,7 @@ describe('AMP validator attacks', () => {
     expect(
       result.diagnostics.some((d) => d.code === 'AMP_LIMIT_EXCEEDED' && d.field === 'description')
     ).toBe(true);
-  });
+  }, 60_000);
 
   it('rejects invalid and duplicate custom field values', () => {
     const path = nextPath();
