@@ -71,6 +71,13 @@ function makeBuilder(table: string) {
       predicates.push((row) => values.includes(row[column]));
       return builder;
     },
+    whereRaw(expression: string, [intent]: [string]) {
+      if (expression !== "(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)") {
+        throw new Error(`Unexpected SQL predicate: ${expression}`);
+      }
+      predicates.push((row) => row.metadata?.payment_intent == null || row.metadata.payment_intent === intent);
+      return builder;
+    },
     select: () => builder,
     orderBy: () => builder,
     forUpdate: () => builder,

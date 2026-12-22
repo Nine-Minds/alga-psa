@@ -19,6 +19,14 @@ import { hasAlgaPayPendingPayment } from '@alga-psa/billing/services/algapay/hos
 import { buildDurablePaymentUrl, buildPortalInvoiceUrl } from '@alga-psa/billing/lib/payments/invoicePaymentUrls';
 
 type Authorization = { userId: string | null; source: 'client_portal' | 'msp'; ip?: string | null; userAgent?: string | null; consentTextVersion: string };
+type AutopayAttemptIdentity = {
+  attempt_id: string;
+  attempt_number: number;
+  invoice_id: string;
+  billing_profile_id: string;
+  payment_method_id: string;
+  provider_type: string;
+};
 type AutopayCancellationReason = 'invoice_settled' | 'no_balance' | 'no_chargeable_method' | 'not_direct_owner';
 
 export class AutopayService {
@@ -259,10 +267,7 @@ export class AutopayService {
       : null;
     if ((creditRelease && !binding && !creditRelease.legacyMandate)
         || (binding && (!enrollment || await this.effectiveProfileId(invoice) !== binding.billing_profile_id))
-        || (initialCreditResolved && !(await this.invoicesWithEligibleReconcileEnrollment({
-          profileId: attempt.billing_profile_id, asOf: attempt.created_at,
-        })
-          .where('invoices.invoice_id', attempt.invoice_id).first('invoices.invoice_id')))) {
+        || (initialCreditResolved && !await this.hasEligibleOriginalEnrollment(attempt))) {
       return this.cancelAttempt(attempt, 'no_chargeable_method');
     }
     const method = enrollment ? await this.table('payment_methods').where({ payment_method_id: enrollment.payment_method_id, billing_profile_id: attempt.billing_profile_id, is_deleted: false, status: 'active' }).first() : null;
@@ -318,9 +323,7 @@ export class AutopayService {
         .where({ provider_type: 'stripe', is_enabled: true }).forUpdate().first('settings');
       if ((refreshed.creditRelease && !refreshed.creditRelease.enrollment && !refreshed.creditRelease.legacyMandate)
           || !lockedEnrollment || !lockedMethod || lockedConfig?.settings?.autopayEnabled !== true
-          || !(await guarded.invoicesWithEligibleReconcileEnrollment({
-            profileId: current.billing_profile_id, asOf: current.created_at,
-          }).where('invoices.invoice_id', attempt.invoice_id).first('invoices.invoice_id'))) {
+          || !await guarded.hasEligibleOriginalEnrollment(current)) {
         await claim.update({
           status: 'cancelled', submission_pending: false, processed_at: trx.fn.now(), updated_at: trx.fn.now(),
         });
@@ -561,22 +564,43 @@ export class AutopayService {
   }
 
   private enrollmentForAttempt(
-    attempt: { attempt_id: string; billing_profile_id: string; payment_method_id: string },
+    attempt: AutopayAttemptIdentity,
     binding?: DirectAutopayEnrollmentBinding,
   ) {
     const enrollment = this.enabledEnrollment(attempt.billing_profile_id, binding);
     if (binding) {
       // Recovery may have captured consent granted after the attempt was scheduled.
       // Compare in PostgreSQL so a same-card replacement within a millisecond is visible.
-      const scheduledUnder = this.table('invoice_autopay_attempts')
-        .where({ attempt_id: attempt.attempt_id }).select('created_at');
       enrollment.where({ payment_method_id: attempt.payment_method_id })
-        .where('authorized_at', '<=', scheduledUnder);
+        .where('authorized_at', '<=', this.originalAttemptScheduledAt(attempt));
     }
     return enrollment;
   }
 
-  private invoicesWithEligibleReconcileEnrollment({ profileId, asOf }: { profileId?: string; asOf?: Date } = {}) {
+  private originalAttemptScheduledAt(attempt: AutopayAttemptIdentity) {
+    const original = this.table('invoice_autopay_attempts').where({
+      invoice_id: attempt.invoice_id, billing_profile_id: attempt.billing_profile_id,
+      payment_method_id: attempt.payment_method_id, provider_type: attempt.provider_type, attempt_number: 1,
+    });
+    if (Number(attempt.attempt_number) === 1) original.where({ attempt_id: attempt.attempt_id });
+    // Retries retain this lineage. Missing or ambiguous roots supply no scheduling evidence.
+    return original.min('created_at').havingRaw('count(*) = 1');
+  }
+
+  private async hasEligibleOriginalEnrollment(attempt: AutopayAttemptIdentity): Promise<boolean> {
+    return Boolean(await this.invoicesWithEligibleReconcileEnrollment({
+      profileId: attempt.billing_profile_id, paymentMethodId: attempt.payment_method_id,
+      originalScheduledAt: this.originalAttemptScheduledAt(attempt),
+    }).where('invoices.invoice_id', attempt.invoice_id).first('invoices.invoice_id'));
+  }
+
+  private invoicesWithEligibleReconcileEnrollment(
+    { profileId, paymentMethodId, originalScheduledAt }: {
+      profileId?: string;
+      paymentMethodId?: string;
+      originalScheduledAt?: Knex.QueryBuilder;
+    } = {},
+  ) {
     return this.table('invoices').whereExists((enrollment) => enrollment
       .select(this.knex.raw('1')).from('billing_profile_autopay as ba')
       .whereRaw('ba.tenant = invoices.tenant')
@@ -587,8 +611,14 @@ export class AutopayService {
       .where('ba.is_enabled', true)
       .modify((query) => {
         if (profileId) query.where('ba.billing_profile_id', profileId);
+        if (paymentMethodId) query.where('ba.payment_method_id', paymentMethodId);
+        if (originalScheduledAt) {
+          query.whereRaw("invoices.finalized_at >= (?) - interval '7 days'", [originalScheduledAt])
+            .where('ba.authorized_at', '<=', originalScheduledAt);
+        } else {
+          query.whereRaw("invoices.finalized_at >= now() - interval '7 days'");
+        }
       })
-      .whereRaw("invoices.finalized_at >= COALESCE(?::timestamptz, now()) - interval '7 days'", [asOf ?? null])
       .whereRaw('ba.authorized_at <= invoices.finalized_at'));
   }
 

@@ -257,8 +257,10 @@ export async function handlePaymentsWebhookDelivery(
       eventId, eventType, tenantId: dispatchTenantId, error: processed.error, processingTimeMs,
     });
     logDelivery({ route, tenantId: dispatchTenantId, secretSource, outcome: 'dispatch_failed', eventId, eventType }, 'error');
-    // 200 so Stripe does not retry immediately; the failure is logged.
-    return NextResponse.json({ received: true, processed: false, error: 'Processing failed (logged)' });
+    // An expired session can still have an unsettled payment. Redelivery lets
+    // the same event reconcile that session after the provider outcome changes.
+    const status = event.type === 'checkout.session.expired' ? 503 : 200;
+    return NextResponse.json({ received: true, processed: false, error: 'Processing failed (logged)' }, { status });
   } catch (error) {
     logger.error('[Stripe Payment Webhook] Unexpected error:', {
       error: error instanceof Error ? error.message : String(error),

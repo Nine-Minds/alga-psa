@@ -88,6 +88,20 @@ describe('Stripe payments webhook routes', () => {
     expect(await res.json()).toMatchObject({ received: true, processed: false, error: 'Processing failed (logged)' });
   });
 
+  it.each(['legacy', 'tenant'])('retries a failed Checkout expiration on the %s route', async (route) => {
+    const raw = body({}, 'checkout.session.expired');
+    const deliver = () => route === 'legacy'
+      ? legacyPOST(req(raw, SECRETS[A]))
+      : tenantPOST(req(raw, SECRETS[A]), tenantCtx(A));
+    processWebhookEvent.mockResolvedValueOnce({ success: false, paymentRecorded: false });
+    const uncertain = await deliver();
+    expect(uncertain.status).toBe(503);
+    expect(await uncertain.json()).toMatchObject({ processed: false });
+    const resolved = await deliver();
+    expect(resolved.status).toBe(200);
+    expect(await resolved.json()).toMatchObject({ processed: true });
+  });
+
   it('payload tagged B signed with A secret: 200 ignored, nothing dispatched (both routes)', async () => {
     const raw = body({ tenant_id: B });
     for (const res of [await legacyPOST(req(raw, SECRETS[A])), await tenantPOST(req(raw, SECRETS[A]), tenantCtx(A))]) {

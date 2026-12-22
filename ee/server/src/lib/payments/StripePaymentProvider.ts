@@ -581,7 +581,11 @@ export class StripePaymentProvider implements PaymentProvider {
    */
   async expirePaymentLink(externalLinkId: string): Promise<void> {
     const stripe = await this.getStripe();
-    await stripe.checkout.sessions.expire(externalLinkId);
+    const session = await stripe.checkout.sessions.expire(externalLinkId);
+    // Session closure alone does not establish that an associated payment cannot settle.
+    if (session.id !== externalLinkId || session.status !== 'expired' || session.payment_status !== 'unpaid' || session.payment_intent) {
+      throw new Error('Stripe Checkout expiration requires payment verification');
+    }
   }
 
   /**
