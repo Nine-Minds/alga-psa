@@ -4507,4 +4507,261 @@ describe('Entra co-managed invitation and seat lifecycle reconciliation (S11 —
       ).toBe('revoked');
     }
   }, HOOK_TIMEOUT);
+
+  it('Turn-4 Audit Fix (session DateStyle/TimeZone-independent monotonic transition timestamps): recordEntraContactLinkTransition under SQL, DMY and Europe/Dublin preserves exact +1 microsecond UTC monotonicity on summer IST instants and keeps transferred-away Client A invitation admission blocked', async () => {
+    const env = await seedSharedDirectoryWithSeats({
+      poolCapacity: 2,
+      clientASeats: 2,
+      clientADeactivateExcluded: false,
+    });
+
+    const objId = `obj-tz-dublin-${randomUUID().slice(0, 6)}`;
+    const email = `tz.dublin.${randomUUID().slice(0, 6)}@shared.test`;
+    const contactAId = await seedReplacementContact(
+      env.tenantId,
+      env.clientA,
+      email,
+      'Dublin Summer Contact'
+    );
+    const contactBId = await seedReplacementContact(
+      env.tenantId,
+      env.clientB,
+      `dest.${email}`,
+      'Dublin Dest Contact'
+    );
+
+    // Active link is now on Client B while Client A source contact remains locally active.
+    const linkId = randomUUID();
+    await db('entra_contact_links').insert({
+      tenant: env.tenantId,
+      link_id: linkId,
+      client_id: env.clientB,
+      contact_name_id: contactBId,
+      entra_tenant_id: env.entraTenantId,
+      entra_object_id: objId,
+      is_active: true,
+      link_status: 'active',
+    });
+
+    // Future northern-hemisphere summer instant (July 5, day != month so DMY is exercised)
+    // guaranteed > clock_timestamp() so MAX(applied_at) + interval '1 microsecond' wins
+    // GREATEST(...) and would render with the ambiguous "IST" abbreviation under
+    // DateStyle = 'SQL, DMY' + TimeZone = 'Europe/Dublin'.
+    const futureSummerYear = new Date().getUTCFullYear() + 1;
+    const futureSummerUtcIso = `${futureSummerYear}-07-05T12:00:00.000000Z`;
+    const returnTransitionId = randomUUID();
+    await db('entra_contact_link_transitions').insert({
+      tenant: env.tenantId,
+      transition_id: returnTransitionId,
+      link_id: linkId,
+      managed_tenant_id: env.managedTenantId,
+      entra_tenant_id: env.entraTenantId,
+      entra_object_id: objId,
+      transition_kind: 'return',
+      reason: 'summer_ist_fixture',
+      to_client_id: env.clientA,
+      to_contact_name_id: contactAId,
+      applied_at: db.raw('?::timestamptz', [futureSummerUtcIso]),
+      created_at: db.raw('?::timestamptz', [futureSummerUtcIso]),
+    });
+
+    // Record a subsequent transfer away from Client A -> Client B under SQL, DMY + Europe/Dublin.
+    const { transferTransitionId, dublinRenderedText } = await db.transaction(async (trx) => {
+      await trx.raw(`SET LOCAL DateStyle = 'SQL, DMY'`);
+      await trx.raw(`SET LOCAL TimeZone = 'Europe/Dublin'`);
+
+      const rendered = await trx.raw(
+        `SELECT applied_at::text AS rendered
+         FROM entra_contact_link_transitions
+         WHERE tenant = ? AND transition_id = ?`,
+        [env.tenantId, returnTransitionId]
+      );
+
+      const transfer = await recordEntraContactLinkTransition(trx, {
+        tenantId: env.tenantId,
+        linkId,
+        managedTenantId: env.managedTenantId,
+        entraTenantId: env.entraTenantId,
+        entraObjectId: objId,
+        transitionKind: 'transfer',
+        reason: 'ownership_transfer',
+        fromClientId: env.clientA,
+        fromContactNameId: contactAId,
+        toClientId: env.clientB,
+        toContactNameId: contactBId,
+        sourceDeactivated: false,
+      });
+
+      return {
+        transferTransitionId: transfer.transitionId,
+        dublinRenderedText: String(rendered.rows[0]?.rendered ?? ''),
+      };
+    });
+
+    // Confirm the fixture genuinely exercised DMY (05/07/...) and Europe/Dublin summer IST.
+    expect(dublinRenderedText).toBe(`05/07/${futureSummerYear} 13:00:00 IST`);
+
+    // Assert exact +1 microsecond monotonicity and created_at = applied_at in PostgreSQL.
+    const transferCompare = await db.raw(
+      `SELECT (t_tx.applied_at > t_ret.applied_at) AS strictly_greater,
+              (t_tx.applied_at = t_ret.applied_at + interval '1 microsecond') AS exact_plus_1us,
+              (t_tx.created_at = t_tx.applied_at) AS created_equals_applied
+       FROM entra_contact_link_transitions t_ret
+       JOIN entra_contact_link_transitions t_tx
+         ON t_tx.tenant = t_ret.tenant
+       WHERE t_ret.tenant = ?
+         AND t_ret.transition_id = ?
+         AND t_tx.transition_id = ?`,
+      [env.tenantId, returnTransitionId, transferTransitionId]
+    );
+    expect(transferCompare.rows[0]).toMatchObject({
+      strictly_greater: true,
+      exact_plus_1us: true,
+      created_equals_applied: true,
+    });
+
+    // Source contact stayed active locally, yet Client A invitation MUST reject with
+    // CoManagedSeatInvitationError(code: 'CONTACT_AUTHORITY_ENDED') because
+    // ORDER BY applied_at DESC sees the transfer as latest.
+    const sourceContact = await db('contacts')
+      .where({ tenant: env.tenantId, contact_name_id: contactAId })
+      .first();
+    expect(sourceContact.is_inactive).toBe(false);
+
+    const inviteError = await inviteCoManagedSeatTechnician(db, {
+      sponsorTenant: env.tenantId,
+      arrangementId: env.arrangementAId,
+      contactId: contactAId,
+    }).catch((err: unknown) => err);
+    expect(inviteError).toBeInstanceOf(CoManagedSeatInvitationError);
+    expect(inviteError).toMatchObject({
+      name: 'CoManagedSeatInvitationError',
+      code: 'CONTACT_AUTHORITY_ENDED',
+    });
+
+    // Record another consecutive transition under the same SQL, DMY + Europe/Dublin settings
+    // and verify strict +1 microsecond advancement again.
+    const consecutive = await db.transaction(async (trx) => {
+      await trx.raw(`SET LOCAL DateStyle = 'SQL, DMY'`);
+      await trx.raw(`SET LOCAL TimeZone = 'Europe/Dublin'`);
+
+      return recordEntraContactLinkTransition(trx, {
+        tenantId: env.tenantId,
+        linkId,
+        managedTenantId: env.managedTenantId,
+        entraTenantId: env.entraTenantId,
+        entraObjectId: objId,
+        transitionKind: 'transfer',
+        reason: 'consecutive_monotonic_check',
+        fromClientId: env.clientA,
+        fromContactNameId: contactAId,
+        toClientId: env.clientB,
+        toContactNameId: contactBId,
+        sourceDeactivated: false,
+      });
+    });
+
+    const consecutiveCompare = await db.raw(
+      `SELECT (t_tx2.applied_at > t_tx.applied_at) AS strictly_greater,
+              (t_tx2.applied_at = t_tx.applied_at + interval '1 microsecond') AS exact_plus_1us,
+              (t_tx2.created_at = t_tx2.applied_at) AS created_equals_applied
+       FROM entra_contact_link_transitions t_tx
+       JOIN entra_contact_link_transitions t_tx2
+         ON t_tx2.tenant = t_tx.tenant
+       WHERE t_tx.tenant = ?
+         AND t_tx.transition_id = ?
+         AND t_tx2.transition_id = ?`,
+      [env.tenantId, transferTransitionId, consecutive.transitionId]
+    );
+    expect(consecutiveCompare.rows[0]).toMatchObject({
+      strictly_greater: true,
+      exact_plus_1us: true,
+      created_equals_applied: true,
+    });
+
+    // Verify current-clock (non-future) round-trip stability under SQL, DMY + Europe/Dublin
+    // for an independent contact identity with no prior transitions.
+    const currentClockObjId = `obj-tz-now-${randomUUID().slice(0, 6)}`;
+    const currentClockContactAId = await seedReplacementContact(
+      env.tenantId,
+      env.clientA,
+      `tz.now.a.${randomUUID().slice(0, 6)}@shared.test`,
+      'Dublin Now Contact A'
+    );
+    const currentClockContactBId = await seedReplacementContact(
+      env.tenantId,
+      env.clientB,
+      `tz.now.b.${randomUUID().slice(0, 6)}@shared.test`,
+      'Dublin Now Contact B'
+    );
+    const currentClockResult = await db.transaction(async (trx) => {
+      await trx.raw(`SET LOCAL DateStyle = 'SQL, DMY'`);
+      await trx.raw(`SET LOCAL TimeZone = 'Europe/Dublin'`);
+
+      const beforeClock = await trx.raw(
+        `SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ts`
+      );
+      const first = await recordEntraContactLinkTransition(trx, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        entraTenantId: env.entraTenantId,
+        entraObjectId: currentClockObjId,
+        transitionKind: 'return',
+        reason: 'current_clock_check',
+        toClientId: env.clientA,
+        toContactNameId: currentClockContactAId,
+      });
+      const second = await recordEntraContactLinkTransition(trx, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        entraTenantId: env.entraTenantId,
+        entraObjectId: currentClockObjId,
+        transitionKind: 'transfer',
+        reason: 'current_clock_transfer',
+        fromClientId: env.clientA,
+        fromContactNameId: currentClockContactAId,
+        toClientId: env.clientB,
+        toContactNameId: currentClockContactBId,
+        sourceDeactivated: false,
+      });
+      const afterClock = await trx.raw(
+        `SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ts`
+      );
+      return {
+        beforeTs: String(beforeClock.rows[0].ts),
+        afterTs: String(afterClock.rows[0].ts),
+        firstId: first.transitionId,
+        secondId: second.transitionId,
+      };
+    });
+
+    const currentClockCompare = await db.raw(
+      `SELECT (t1.applied_at >= ?::timestamptz AND t1.applied_at <= ?::timestamptz) AS t1_within_clock_window,
+              (t2.applied_at > t1.applied_at) AS t2_strictly_after_t1,
+              (t2.applied_at <= ?::timestamptz + interval '1 millisecond') AS t2_within_clock_window,
+              (t1.created_at = t1.applied_at) AS t1_created_equals_applied,
+              (t2.created_at = t2.applied_at) AS t2_created_equals_applied
+       FROM entra_contact_link_transitions t1
+       JOIN entra_contact_link_transitions t2
+         ON t2.tenant = t1.tenant
+       WHERE t1.tenant = ?
+         AND t1.transition_id = ?
+         AND t2.transition_id = ?`,
+      [
+        currentClockResult.beforeTs,
+        currentClockResult.afterTs,
+        currentClockResult.afterTs,
+        env.tenantId,
+        currentClockResult.firstId,
+        currentClockResult.secondId,
+      ]
+    );
+    expect(currentClockCompare.rows[0]).toMatchObject({
+      t1_within_clock_window: true,
+      t2_strictly_after_t1: true,
+      t2_within_clock_window: true,
+      t1_created_equals_applied: true,
+      t2_created_equals_applied: true,
+    });
+  }, HOOK_TIMEOUT);
 });

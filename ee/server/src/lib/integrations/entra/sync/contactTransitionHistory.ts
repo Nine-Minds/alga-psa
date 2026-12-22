@@ -156,15 +156,20 @@ async function computeMonotonicTransitionAppliedAt(
   addContactPair(input.fromClientId, input.fromContactNameId);
   addContactPair(input.toClientId, input.toContactNameId);
 
-  // Compute a strictly monotonic write-time application timestamp in PostgreSQL,
-  // cast to ::text so pg preserves full 6-digit microsecond precision instead of
-  // truncating to millisecond JS Date precision. Standalone SELECT + bound param
+  // Compute a strictly monotonic write-time application timestamp in PostgreSQL
+  // and format it with to_char(..., 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') in UTC so
+  // pg preserves full 6-digit microsecond precision independently of session
+  // DateStyle and TimeZone (avoiding timestamptz::text ambiguities such as
+  // Europe/Dublin summer IST under SQL, DMY). Standalone SELECT + bound param
   // in INSERT is Citus-safe (no VOLATILE expression in UPDATE / DO UPDATE).
   const result = (await trx.raw(
-    `SELECT GREATEST(
-       clock_timestamp(),
-       COALESCE(MAX(applied_at) + interval '1 microsecond', clock_timestamp())
-     )::text AS applied_at
+    `SELECT to_char(
+       GREATEST(
+         clock_timestamp(),
+         COALESCE(MAX(applied_at) + interval '1 microsecond', clock_timestamp())
+       ) AT TIME ZONE 'UTC',
+       'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
+     ) AS applied_at
      FROM entra_contact_link_transitions
      WHERE tenant = ?
        AND (${predicates.join(' OR ')})`,
