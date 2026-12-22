@@ -117,7 +117,7 @@
     "duplicate": "Duplicate",
     "openMenu": "Open menu",
     "confirmDeletion": "Confirm Deletion",
-    "saving": "Saving...",
+    "saving": "Saving…",
     "print": "Print",
     "printSelected_one": "Print selected ({{count}})",
     "printSelected_other": "Print selected ({{count}})",
@@ -128,7 +128,7 @@
     "continue": "Continue",
     "printSelected": "Print selected ({{count}})",
     "removeTag": "Remove tag",
-    "saveChanges": "Save Changes",
+    "saveChanges": "Save changes",
     "printSelected_few": "Print selected ({{count}})",
     "printSelected_many": "Print selected ({{count}})",
     "saveSettings": "Save Settings",
@@ -206,7 +206,6 @@
   },
   "status": {
     "loading": "Loading...",
-    "saving": "Saving...",
     "processing": "Processing...",
     "success": "Success",
     "error": "Error",
@@ -915,7 +914,6 @@
       "searchPlaceholder": "Search documents...",
       "foldersLabel": "Folders",
       "folderHint": "in folder \"{{folder}}\"",
-      "saving": "Saving...",
       "selectDocument": "Select Document",
       "associateSelected": "Associate Selected",
       "errors": {
@@ -1043,9 +1041,7 @@
       "edit": "Edit",
       "upload": "Upload",
       "closePreview": "Close preview",
-      "cancel": "Cancel",
-      "save": "Save",
-      "saving": "Saving..."
+      "cancel": "Cancel"
     },
     "viewMode": {
       "grid": "Grid",
@@ -1134,7 +1130,6 @@
         },
         "actions": {
           "create": "Create template",
-          "save": "Save changes",
           "delete": "Delete template"
         }
       },
@@ -1196,7 +1191,6 @@
         },
         "actions": {
           "create": "Create trigger",
-          "save": "Save changes",
           "delete": "Delete trigger"
         },
         "triggerTypes": {
@@ -1367,7 +1361,6 @@
     "loading": "Loading...",
     "uploading": "Uploading...",
     "error": "An error occurred",
-    "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
     "edit": "Edit",
@@ -1405,8 +1398,7 @@
     "deleteCommentConfirmation": "Are you sure you want to delete this comment? This action cannot be undone.",
     "update": "Update",
     "create": "Create",
-    "replyComment": "Reply to comment",
-    "saving": "Saving..."
+    "replyComment": "Reply to comment"
   },
   "sessionManagement": {
     "title": "Active Sessions",
@@ -2026,7 +2018,6 @@
       "setDefault": "Set as my default",
       "clearDefault": "Clear my default",
       "copyLink": "Copy link",
-      "saveChanges": "Save changes",
       "saveChangesTo": "Save changes to \"{{name}}\"",
       "saveAsNew": "Save as new view…",
       "discardChanges": "Discard changes"

@@ -117,7 +117,7 @@
     "duplicate": "Duplizieren",
     "openMenu": "Menü öffnen",
     "confirmDeletion": "Löschung bestätigen",
-    "saving": "Speichern...",
+    "saving": "Wird gespeichert…",
     "print": "Drucken",
     "printSelected_one": "Auswahl drucken ({{count}})",
     "printSelected_other": "Auswahl drucken ({{count}})",
@@ -148,7 +148,6 @@
   },
   "status": {
     "loading": "Wird geladen...",
-    "saving": "Wird gespeichert...",
     "success": "Erfolg",
     "error": "Fehler",
     "warning": "Warnung",
@@ -738,7 +737,6 @@
       "searchPlaceholder": "Dokumente durchsuchen...",
       "foldersLabel": "Ordner",
       "folderHint": "im Ordner \"{{folder}}\"",
-      "saving": "Wird gespeichert...",
       "selectDocument": "Dokument auswählen",
       "associateSelected": "Auswahl verknüpfen",
       "errors": {
@@ -866,9 +864,7 @@
       "edit": "Bearbeiten",
       "upload": "Hochladen",
       "closePreview": "Vorschau schließen",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
-      "saving": "Wird gespeichert..."
+      "cancel": "Abbrechen"
     },
     "viewMode": {
       "grid": "Raster",
@@ -1076,7 +1072,6 @@
         },
         "actions": {
           "create": "Vorlage erstellen",
-          "save": "Änderungen speichern",
           "delete": "Vorlage löschen"
         }
       },
@@ -1138,7 +1133,6 @@
         },
         "actions": {
           "create": "Auslöser erstellen",
-          "save": "Änderungen speichern",
           "delete": "Auslöser löschen"
         },
         "triggerTypes": {
@@ -1386,7 +1380,6 @@
     "inactive": "Inaktiv",
     "loading": "Wird geladen...",
     "error": "Ein Fehler ist aufgetreten",
-    "save": "Speichern",
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "edit": "Bearbeiten",
@@ -1425,8 +1418,7 @@
     "deleteCommentConfirmation": "Möchten Sie diesen Kommentar wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
     "update": "Aktualisieren",
     "create": "Erstellen",
-    "replyComment": "Auf Kommentar antworten",
-    "saving": "Wird gespeichert..."
+    "replyComment": "Auf Kommentar antworten"
   },
   "enums": {
     "locale": {
@@ -2024,7 +2016,6 @@
       "setDefault": "Als meinen Standard festlegen",
       "clearDefault": "Meinen Standard entfernen",
       "copyLink": "Link kopieren",
-      "saveChanges": "Änderungen speichern",
       "saveChangesTo": "Änderungen in „{{name}}“ speichern",
       "saveAsNew": "Als neue Ansicht speichern…",
       "discardChanges": "Änderungen verwerfen"

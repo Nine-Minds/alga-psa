@@ -117,7 +117,7 @@
     "duplicate": "Duplicar",
     "openMenu": "Abrir menu",
     "confirmDeletion": "Confirmar exclusão",
-    "saving": "Salvando...",
+    "saving": "Salvando…",
     "print": "Imprimir",
     "printSelected_one": "Imprimir selecionado ({{count}})",
     "printSelected_other": "Imprimir selecionado ({{count}})",
@@ -206,7 +206,6 @@
   },
   "status": {
     "loading": "Carregando...",
-    "saving": "Salvando...",
     "processing": "Processamento...",
     "success": "Sucesso",
     "error": "Erro",
@@ -915,7 +914,6 @@
       "searchPlaceholder": "Pesquisar documentos...",
       "foldersLabel": "Pastas",
       "folderHint": "na pasta \"{{folder}}\"",
-      "saving": "Salvando...",
       "selectDocument": "Selecione o documento",
       "associateSelected": "Associado selecionado",
       "errors": {
@@ -1043,9 +1041,7 @@
       "edit": "Editar",
       "upload": "Carregar",
       "closePreview": "Fechar visualização",
-      "cancel": "Cancelar",
-      "save": "Salvar",
-      "saving": "Salvando..."
+      "cancel": "Cancelar"
     },
     "viewMode": {
       "grid": "Grade",
@@ -1134,7 +1130,6 @@
         },
         "actions": {
           "create": "Criar modelo",
-          "save": "Salvar alterações",
           "delete": "Excluir modelo"
         }
       },
@@ -1196,7 +1191,6 @@
         },
         "actions": {
           "create": "Criar gatilho",
-          "save": "Salvar alterações",
           "delete": "Excluir gatilho"
         },
         "triggerTypes": {
@@ -1367,7 +1361,6 @@
     "loading": "Carregando...",
     "uploading": "Fazendo upload...",
     "error": "Ocorreu um erro",
-    "save": "Salvar",
     "cancel": "Cancelar",
     "delete": "Excluir",
     "edit": "Editar",
@@ -1405,8 +1398,7 @@
     "deleteCommentConfirmation": "Tem certeza de que deseja excluir este comentário? Esta ação não pode ser desfeita.",
     "update": "Atualizar",
     "create": "Criar",
-    "replyComment": "Responder ao comentário",
-    "saving": "Salvando..."
+    "replyComment": "Responder ao comentário"
   },
   "sessionManagement": {
     "title": "Sessões ativas",
@@ -2026,7 +2018,6 @@
       "setDefault": "Definir como minha padrão",
       "clearDefault": "Remover minha padrão",
       "copyLink": "Copiar link",
-      "saveChanges": "Salvar alterações",
       "saveChangesTo": "Salvar alterações em \"{{name}}\"",
       "saveAsNew": "Salvar como nova visualização…",
       "discardChanges": "Descartar alterações"
