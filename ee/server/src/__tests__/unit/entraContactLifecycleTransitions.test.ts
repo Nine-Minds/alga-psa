@@ -1175,6 +1175,17 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
 
           if (table === 'contacts') {
             let filter: Record<string, unknown> = {};
+            let whereInIds: string[] | null = null;
+            let orderedAscById = false;
+            const sourceContactRow = {
+              contact_name_id: 'contact-a',
+              client_id: 'client-a',
+              full_name: 'User One',
+              email: 'u-1@shared.test',
+              is_inactive: false,
+              entra_sync_status_reason: null,
+              contact_kind: 'person',
+            };
             const emailMatches = [
               {
                 contact_name_id: 'contact-b',
@@ -1186,30 +1197,49 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
                 contact_kind: 'person',
               },
             ];
+            const allContacts = [sourceContactRow, emailMatches[0]];
             const chain: any = {
               whereRaw: vi.fn(() => chain),
               andWhereRaw: vi.fn(() => chain),
-              orderBy: vi.fn(() => Promise.resolve(emailMatches)),
-              select: vi.fn(() => chain),
+              forNoKeyUpdate: vi.fn(() => {
+                lockOrder.push(
+                  orderedAscById && whereInIds
+                    ? `contacts:forNoKeyUpdate:${whereInIds.join(',')}`
+                    : 'contacts:forNoKeyUpdate'
+                );
+                return chain;
+              }),
+              orderBy: vi.fn((col?: string, dir?: string) => {
+                if (col === 'contact_name_id' && String(dir).toLowerCase() === 'asc') {
+                  orderedAscById = true;
+                  return chain;
+                }
+                return Promise.resolve(emailMatches);
+              }),
+              select: vi.fn(() => {
+                if (whereInIds) {
+                  return Promise.resolve(
+                    allContacts.filter((row) => whereInIds!.includes(row.contact_name_id))
+                  );
+                }
+                return chain;
+              }),
               first: vi.fn(async () => {
                 if (filter.client_id === 'client-b') {
                   return emailMatches[0];
                 }
-                return {
-                  contact_name_id: 'contact-a',
-                  client_id: 'client-a',
-                  full_name: 'User One',
-                  email: 'u-1@shared.test',
-                  is_inactive: false,
-                  entra_sync_status_reason: null,
-                  contact_kind: 'person',
-                };
+                return sourceContactRow;
               }),
               update: vi.fn(async () => 1),
             };
             return withTenantScope({
               where: vi.fn((f: Record<string, unknown>) => {
                 filter = f;
+                whereInIds = null;
+                return chain;
+              }),
+              whereIn: vi.fn((_col: string, ids: string[]) => {
+                whereInIds = [...ids];
                 return chain;
               }),
             });
@@ -1239,6 +1269,20 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
               select: vi.fn(async () => []),
             };
             return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (table === 'co_managed_seat_assignments as a') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNot: vi.fn(() => chain),
+              whereNotNull: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+                Promise.resolve([]).then(resolve, reject),
+            };
+            return withTenantScope(chain);
           }
 
           if (table === 'entra_contact_reconciliation_queue') {
@@ -1298,6 +1342,7 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
       'entra_client_tenant_mappings',
       'pg_advisory_xact_lock:entra:contact_identity:tenant-1:entra-dir-1:u-1',
       'entra_contact_links',
+      'contacts:forNoKeyUpdate:contact-a,contact-b',
       'entra_contact_reconciliation_queue',
     ]);
 
@@ -1451,6 +1496,20 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
               select: vi.fn(async () => []),
             };
             return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (table === 'co_managed_seat_assignments as a') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNot: vi.fn(() => chain),
+              whereNotNull: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+                Promise.resolve([]).then(resolve, reject),
+            };
+            return withTenantScope(chain);
           }
 
           if (table === 'entra_contact_link_transitions') {

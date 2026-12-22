@@ -400,7 +400,7 @@ export async function applyEntraContactExclusionWithDb(
         snapshotRevision: input.snapshotRevision ?? null,
         syncRunId: input.syncRunId ?? null,
       };
-      const plannedEffects = effectRegistry.planEffects(effectPlanContext);
+      const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
       const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
         context: effectPlanContext,
         plannedEffects,
@@ -986,7 +986,7 @@ export async function applyEntraContactDepartureWithDb(
       snapshotRevision: input.snapshotRevision ?? null,
       syncRunId: input.syncRunId ?? null,
     };
-    const plannedEffects = effectRegistry.planEffects(effectPlanContext);
+    const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
     const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
       context: effectPlanContext,
       plannedEffects,
@@ -1284,7 +1284,7 @@ export async function applyEntraContactReturnWithDb(
       snapshotRevision: input.snapshotRevision ?? null,
       syncRunId: input.syncRunId ?? null,
     };
-    const plannedEffects = effectRegistry.planEffects(effectPlanContext);
+    const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
     const hasPendingEffects = plannedEffects.length > 0;
     const finalLinkStatus: 'active' | 'pending_reconciliation' = hasPendingEffects
       ? ENTRA_PENDING_RECONCILIATION_LINK_STATUS
