@@ -807,9 +807,10 @@ export async function executeEntraContactTransferWithDb(
         const destContactKind = destContactRow.contact_kind
           ? String(destContactRow.contact_kind)
           : null;
+        const destIsInactive = Boolean(destContactRow.is_inactive);
         const canReactivate = canReactivateEntraContactOnSync(
           {
-            isInactive: Boolean(destContactRow.is_inactive),
+            isInactive: destIsInactive,
             entraSyncStatusReason: destReason,
             contactKind: destContactKind,
           },
@@ -889,7 +890,9 @@ export async function executeEntraContactTransferWithDb(
                 client_id: toClientId,
               })
               .update({
-                ...(input.user.mailboxKind === 'shared' ? { contact_kind: 'shared_mailbox' } : {}),
+                ...(input.user.mailboxKind === 'shared' && (!destIsInactive || canReactivate)
+                  ? { contact_kind: 'shared_mailbox' }
+                  : {}),
                 entra_object_id: input.user.entraObjectId,
                 entra_sync_source: 'entra_sync',
                 last_entra_sync_at: now,
@@ -904,15 +907,19 @@ export async function executeEntraContactTransferWithDb(
         reactivatedDestinationContact = canReactivate;
       }
 
-      // 6. Clear any open retained-exclusion discrepancy queue item for this identity.
-      await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
-        tenantId: input.tenantId,
-        entraTenantId: input.user.entraTenantId,
-        entraObjectId: input.user.entraObjectId,
-        clearedReason: 'transferred',
-        snapshotId: input.snapshotId,
-        snapshotRevision: input.snapshotRevision,
-      });
+      // 6. Clear open retained-exclusion discrepancy queue items for the participating
+      // source and destination clients only (never touching unrelated sibling clients).
+      for (const participantClientId of new Set([fromClientId, toClientId])) {
+        await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
+          tenantId: input.tenantId,
+          clientId: participantClientId,
+          entraTenantId: input.user.entraTenantId,
+          entraObjectId: input.user.entraObjectId,
+          clearedReason: 'transferred',
+          snapshotId: input.snapshotId,
+          snapshotRevision: input.snapshotRevision,
+        });
+      }
 
       // 7. Record additive transfer transition history inside the same transaction.
       const { transitionId } = await recordEntraContactLinkTransition(trx, {

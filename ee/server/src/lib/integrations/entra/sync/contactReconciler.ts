@@ -214,13 +214,25 @@ async function upsertContactLink(
     );
   }
 
+  let shouldPromoteSharedMailboxKind = false;
+  if (user.mailboxKind === 'shared') {
+    const currentContact = await tenantDb(trx, tenantId)
+      .table('contacts')
+      .where({
+        contact_name_id: contactNameId,
+        client_id: clientId,
+      })
+      .first(['is_inactive']);
+    shouldPromoteSharedMailboxKind = Boolean(currentContact && !currentContact.is_inactive);
+  }
+
   await tenantDb(trx, tenantId).table('contacts')
     .where({
       contact_name_id: contactNameId,
       client_id: clientId,
     })
     .update({
-      ...(user.mailboxKind === 'shared' ? { contact_kind: 'shared_mailbox' } : {}),
+      ...(shouldPromoteSharedMailboxKind ? { contact_kind: 'shared_mailbox' } : {}),
       entra_object_id: user.entraObjectId,
       entra_sync_source: 'entra_sync',
       last_entra_sync_at: now,

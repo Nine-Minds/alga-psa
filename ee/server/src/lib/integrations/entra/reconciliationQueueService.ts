@@ -166,7 +166,7 @@ export interface ClearExcludedContactRetainedDiscrepanciesInput {
   tenantId: string;
   entraTenantId: string;
   entraObjectId: string;
-  clientId?: string | null;
+  clientId: string;
   clearedReason?: string | null;
   snapshotId?: string | null;
   snapshotRevision?: string | null;
@@ -363,6 +363,61 @@ async function validateQueueItemMappingAndOwnership(
   };
 }
 
+async function validateDirectoryScopedOwnershipConflictDismissal(
+  trx: Knex.Transaction,
+  params: {
+    tenantId: string;
+    queueRow: QueueRow;
+    expectedClientId?: string | null;
+  }
+): Promise<void> {
+  const expectedClientId =
+    typeof params.expectedClientId === 'string' ? params.expectedClientId.trim() : '';
+  if (expectedClientId) {
+    throw new EntraReconciliationQueueError(
+      'CLIENT_MISMATCH',
+      'Directory-scoped ownership conflict queue item does not belong to a single client.',
+      409
+    );
+  }
+
+  const managedTenantId =
+    typeof params.queueRow.managed_tenant_id === 'string'
+      ? params.queueRow.managed_tenant_id.trim()
+      : '';
+  if (!managedTenantId) {
+    throw new EntraReconciliationQueueError(
+      'OBSOLETE_MAPPING',
+      'Directory-scoped ownership conflict queue item does not have an associated managed directory.',
+      409
+    );
+  }
+
+  const db = tenantDb(trx, params.tenantId);
+  const managedTenantQuery = db
+    .table('entra_managed_tenants')
+    .where({
+      managed_tenant_id: managedTenantId,
+    });
+  const managedTenantRow = await (
+    typeof managedTenantQuery.forUpdate === 'function'
+      ? managedTenantQuery.forUpdate()
+      : managedTenantQuery
+  ).first(['managed_tenant_id', 'entra_tenant_id']);
+
+  if (
+    !managedTenantRow?.managed_tenant_id ||
+    normalizeEntraId(String(managedTenantRow.entra_tenant_id ?? '')) !==
+      normalizeEntraId(params.queueRow.entra_tenant_id)
+  ) {
+    throw new EntraReconciliationQueueError(
+      'OBSOLETE_MAPPING',
+      'Directory-scoped ownership conflict queue item is obsolete because its managed directory no longer matches.',
+      409
+    );
+  }
+}
+
 export async function queueAmbiguousEntraMatch(
   input: QueueAmbiguousEntraMatchInput
 ): Promise<{ queueItemId: string }> {
@@ -520,12 +575,25 @@ export async function dismissEntraQueueItem(
         return { queueItemId: input.queueItemId, status: String(existing.status) };
       }
 
-      await validateQueueItemMappingAndOwnership(trx, {
-        tenantId: input.tenantId,
-        queueRow: existing as QueueRow,
-        expectedClientId: input.clientId,
-        expectedMappingRevision: input.expectedMappingRevision,
-      });
+      const existingRow = existing as QueueRow;
+      const existingClientId =
+        typeof existingRow.client_id === 'string' ? existingRow.client_id.trim() : '';
+      const existingPayloadReason = parsePayloadObject(existingRow.payload).reason;
+
+      if (!existingClientId && existingPayloadReason === ENTRA_OWNERSHIP_CONFLICT_REASON) {
+        await validateDirectoryScopedOwnershipConflictDismissal(trx, {
+          tenantId: input.tenantId,
+          queueRow: existingRow,
+          expectedClientId: input.clientId,
+        });
+      } else {
+        await validateQueueItemMappingAndOwnership(trx, {
+          tenantId: input.tenantId,
+          queueRow: existingRow,
+          expectedClientId: input.clientId,
+          expectedMappingRevision: input.expectedMappingRevision,
+        });
+      }
 
       await db
         .table('entra_contact_reconciliation_queue')
@@ -1317,36 +1385,31 @@ export async function clearExcludedContactRetainedDiscrepanciesWithDb(
   knex: Knex | Knex.Transaction,
   input: ClearExcludedContactRetainedDiscrepanciesInput
 ): Promise<{ resolved: number; queueItemIds: string[] }> {
+  const scopedClientId = typeof input.clientId === 'string' ? input.clientId.trim() : '';
   const normalizedEntraTenantId = normalizeEntraId(input.entraTenantId);
   const normalizedEntraObjectId = normalizeEntraId(input.entraObjectId);
-  if (!normalizedEntraTenantId || !normalizedEntraObjectId) {
+  if (!scopedClientId || !normalizedEntraTenantId || !normalizedEntraObjectId) {
     return { resolved: 0, queueItemIds: [] };
   }
 
   const db = tenantDb(knex, input.tenantId);
   const query = db.table('entra_contact_reconciliation_queue').where({
     status: 'open',
+    client_id: scopedClientId,
   });
-  const scopedClientId =
-    typeof input.clientId === 'string' && input.clientId.trim().length > 0
-      ? input.clientId.trim()
-      : null;
-  if (scopedClientId) {
-    query.andWhere('client_id', scopedClientId);
-  } else if (typeof query.whereNotNull === 'function') {
-    query.whereNotNull('client_id');
-  }
   if (typeof query.whereRaw === 'function') {
     query.whereRaw("(payload->>'reason') = ?", [ENTRA_EXCLUDED_CONTACT_RETAINED_REASON]);
   }
 
   const openRows = (await query.select([
     'queue_item_id',
+    'client_id',
     'entra_tenant_id',
     'entra_object_id',
     'payload',
   ])) as Array<{
     queue_item_id: string;
+    client_id?: string | null;
     entra_tenant_id?: string | null;
     entra_object_id?: string | null;
     payload?: unknown;
@@ -1356,6 +1419,9 @@ export async function clearExcludedContactRetainedDiscrepanciesWithDb(
   const resolvedQueueItemIds: string[] = [];
 
   for (const row of openRows) {
+    if (String(row.client_id ?? '').trim() !== scopedClientId) {
+      continue;
+    }
     const existingPayload = parsePayloadObject(row.payload);
     if (existingPayload.reason !== ENTRA_EXCLUDED_CONTACT_RETAINED_REASON) {
       continue;
@@ -1376,7 +1442,7 @@ export async function clearExcludedContactRetainedDiscrepanciesWithDb(
 
     const updatedCount = await db
       .table('entra_contact_reconciliation_queue')
-      .where({ queue_item_id: row.queue_item_id, status: 'open' })
+      .where({ queue_item_id: row.queue_item_id, client_id: scopedClientId, status: 'open' })
       .update({
         status: 'resolved',
         resolution_action: ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,

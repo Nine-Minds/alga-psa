@@ -24,6 +24,7 @@ const actor = { user_id: 'resolver-117', user_type: 'internal', tenant: 'tenant-
 interface QueueHarnessConfig {
   queueRow: Record<string, unknown> | null;
   mappingRow?: Record<string, unknown> | null;
+  managedTenantRow?: Record<string, unknown> | null;
   identityLinkRow?: Record<string, unknown> | null;
   contactRow?: Record<string, unknown> | null;
   contactActiveLinkRow?: Record<string, unknown> | null;
@@ -40,6 +41,13 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
           revision: 1,
         }
       : config.mappingRow;
+  const managedTenantRow =
+    config.managedTenantRow === undefined && config.queueRow?.managed_tenant_id
+      ? {
+          managed_tenant_id: config.queueRow.managed_tenant_id,
+          entra_tenant_id: config.queueRow.entra_tenant_id,
+        }
+      : config.managedTenantRow;
 
   const trxMock = Object.assign(
     vi.fn((table: string) => {
@@ -60,6 +68,16 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
           join: vi.fn(() => query),
           andWhere: vi.fn(() => query),
           first: vi.fn(async () => mappingRow ?? undefined),
+        };
+        return withTenantScope({
+          where: vi.fn(() => query),
+        });
+      }
+
+      if (table === 'entra_managed_tenants') {
+        const query: any = {
+          forUpdate: vi.fn(() => query),
+          first: vi.fn(async () => managedTenantRow ?? undefined),
         };
         return withTenantScope({
           where: vi.fn(() => query),
@@ -666,5 +684,74 @@ describe('reconciliationQueueService resolve flows', () => {
         resolution_action: 'dismissed',
       })
     );
+
+    // Directory-scoped ownership_conflict (client_id: null) CAN be dismissed without a clientId.
+    const conflictDismissHarness = buildQueueTrxHarness({ queueRow: conflictRow });
+    const conflictDismissed = await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-conflict-1',
+      userId: 'operator-1',
+      reason: 'reviewed conflict',
+    });
+    expect(conflictDismissed).toEqual({ queueItemId: 'queue-conflict-1', status: 'dismissed' });
+    expect(conflictDismissHarness.queueUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'dismissed',
+        resolution_action: 'dismissed',
+        resolved_by: 'operator-1',
+      })
+    );
+
+    // Passing a mismatched clientId when dismissing a directory-scoped ownership_conflict rejects with 409 CLIENT_MISMATCH.
+    const conflictMismatchHarness = buildQueueTrxHarness({ queueRow: conflictRow });
+    await expect(
+      dismissEntraQueueItem({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-conflict-1',
+        clientId: 'client-a',
+        userId: 'operator-1',
+      })
+    ).rejects.toMatchObject({
+      code: 'CLIENT_MISMATCH',
+      httpStatus: 409,
+    });
+    expect(conflictMismatchHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    // Missing/obsolete managed directory on ownership_conflict dismissal rejects with 409 OBSOLETE_MAPPING.
+    const conflictObsoleteHarness = buildQueueTrxHarness({
+      queueRow: conflictRow,
+      managedTenantRow: null,
+    });
+    await expect(
+      dismissEntraQueueItem({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-conflict-1',
+        userId: 'operator-1',
+      })
+    ).rejects.toMatchObject({
+      code: 'OBSOLETE_MAPPING',
+      httpStatus: 409,
+    });
+    expect(conflictObsoleteHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    // Non-ownership_conflict rows with client_id: null STILL fail with 400 MISSING_CLIENT_ID.
+    const nonConflictNullClientRow = {
+      ...retainedExclusionRow,
+      queue_item_id: 'queue-null-client-1',
+      client_id: null,
+      payload: { reason: 'multiple_email_matches' },
+    };
+    const missingClientHarness = buildQueueTrxHarness({ queueRow: nonConflictNullClientRow });
+    await expect(
+      dismissEntraQueueItem({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-null-client-1',
+        userId: 'operator-1',
+      })
+    ).rejects.toMatchObject({
+      code: 'MISSING_CLIENT_ID',
+      httpStatus: 400,
+    });
+    expect(missingClientHarness.queueUpdateMock).not.toHaveBeenCalled();
   });
 });

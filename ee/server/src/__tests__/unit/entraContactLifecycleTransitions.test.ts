@@ -429,9 +429,10 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
     expect(rawSqls[0]).toContain("ON CONFLICT (tenant, client_id, entra_tenant_id, entra_object_id)");
     expect(rawSqls[0]).toContain(ENTRA_EXCLUDED_CONTACT_RETAINED_REASON);
 
-    // Clear resolves ONLY the retained-exclusion discrepancy, leaving multiple_email_matches & ownership_conflict open.
+    // Clear resolves ONLY the retained-exclusion discrepancy for client-a, leaving multiple_email_matches & ownership_conflict open.
     const cleared = await clearExcludedContactRetainedDiscrepanciesWithDb(knexMock, {
       tenantId: 'tenant-1',
+      clientId: 'client-a',
       entraTenantId: 'entra-dir-1',
       entraObjectId: 'obj-1',
       clearedReason: 'returned',
@@ -690,5 +691,104 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
         enabledUser
       )
     ).toBe(false);
+  });
+
+  it('clearExcludedContactRetainedDiscrepanciesWithDb strictly scopes by clientId and fails closed when blank', async () => {
+    const rows: Array<Record<string, unknown>> = [
+      {
+        tenant: 'tenant-1',
+        queue_item_id: 'excl-client-a',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-dir-1',
+        entra_object_id: 'obj-shared',
+        status: 'open',
+        payload: { reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON },
+      },
+      {
+        tenant: 'tenant-1',
+        queue_item_id: 'excl-client-b',
+        client_id: 'client-b',
+        entra_tenant_id: 'entra-dir-1',
+        entra_object_id: 'obj-shared',
+        status: 'open',
+        payload: { reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON },
+      },
+    ];
+    const updates: Array<{ id: string; clientId: unknown; patch: Record<string, unknown> }> = [];
+    const tableSpy = vi.fn((table: string) => {
+      if (table !== 'entra_contact_reconciliation_queue') {
+        throw new Error(`Unexpected table ${table}`);
+      }
+      let whereFilter: Record<string, unknown> = {};
+      let requireReason: string | null = null;
+      const chain: any = {
+        where: vi.fn((filter: Record<string, unknown>) => {
+          whereFilter = { ...whereFilter, ...filter };
+          return chain;
+        }),
+        andWhere: vi.fn((col: string, val: unknown) => {
+          whereFilter[col] = val;
+          return chain;
+        }),
+        whereRaw: vi.fn((_sql: string, args: unknown[]) => {
+          if (Array.isArray(args) && args.length === 1) {
+            requireReason = String(args[0]);
+          }
+          return chain;
+        }),
+        select: vi.fn(async () =>
+          rows.filter((r) => {
+            if (requireReason && (r.payload as Record<string, unknown>)?.reason !== requireReason) {
+              return false;
+            }
+            for (const [k, v] of Object.entries(whereFilter)) {
+              if (k === 'tenant') continue;
+              if (r[k] !== v) return false;
+            }
+            return true;
+          })
+        ),
+        update: vi.fn(async (patch: Record<string, unknown>) => {
+          const id = String(whereFilter.queue_item_id ?? '');
+          updates.push({ id, clientId: whereFilter.client_id, patch });
+          const target = rows.find((r) => r.queue_item_id === id && r.client_id === whereFilter.client_id);
+          if (target) {
+            Object.assign(target, patch);
+            return 1;
+          }
+          return 0;
+        }),
+      };
+      return withTenantScope(chain);
+    });
+    const knexMock = Object.assign(tableSpy, {
+      fn: { now: vi.fn(() => 'db-now') },
+      raw: vi.fn((sql: string, args: unknown[] = []) => ({ sql, args })),
+    }) as any;
+
+    // Blank / whitespace clientId fails closed without querying or mutating anything.
+    const blankRes = await clearExcludedContactRetainedDiscrepanciesWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      clientId: '   ',
+      entraTenantId: 'entra-dir-1',
+      entraObjectId: 'obj-shared',
+      clearedReason: 'returned',
+    });
+    expect(blankRes).toEqual({ resolved: 0, queueItemIds: [] });
+    expect(tableSpy).not.toHaveBeenCalled();
+
+    // Scoped clear for client-a resolves ONLY client-a's row, leaving sibling client-b open.
+    const scopedRes = await clearExcludedContactRetainedDiscrepanciesWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      clientId: 'client-a',
+      entraTenantId: 'entra-dir-1',
+      entraObjectId: 'obj-shared',
+      clearedReason: 'disabled_upstream',
+    });
+    expect(scopedRes).toEqual({ resolved: 1, queueItemIds: ['excl-client-a'] });
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ id: 'excl-client-a', clientId: 'client-a' });
+    expect(rows.find((r) => r.queue_item_id === 'excl-client-a')?.status).toBe('resolved');
+    expect(rows.find((r) => r.queue_item_id === 'excl-client-b')?.status).toBe('open');
   });
 });

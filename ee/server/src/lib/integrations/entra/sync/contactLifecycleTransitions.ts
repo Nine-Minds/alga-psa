@@ -450,6 +450,7 @@ export async function applyEntraContactDepartureWithDb(
     ) {
       await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
         tenantId: input.tenantId,
+        clientId,
         entraTenantId: transition.identity.entraTenantId,
         entraObjectId: transition.identity.entraObjectId,
         clearedReason: statusReason,
@@ -497,6 +498,7 @@ export async function applyEntraContactDepartureWithDb(
 
     await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
       tenantId: input.tenantId,
+      clientId,
       entraTenantId: transition.identity.entraTenantId,
       entraObjectId: transition.identity.entraObjectId,
       clearedReason: statusReason,
@@ -837,7 +839,9 @@ export async function applyEntraContactReturnWithDb(
             client_id: clientId,
           })
           .update({
-            ...(input.user.mailboxKind === 'shared' ? { contact_kind: 'shared_mailbox' } : {}),
+            ...(input.user.mailboxKind === 'shared' && (!isInactive || canReactivate)
+              ? { contact_kind: 'shared_mailbox' }
+              : {}),
             entra_object_id: input.user.entraObjectId,
             entra_sync_source: 'entra_sync',
             last_entra_sync_at: now,
@@ -853,6 +857,7 @@ export async function applyEntraContactReturnWithDb(
     // 6. Clear any open retained-exclusion discrepancy for this identity/client.
     await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
       tenantId: input.tenantId,
+      clientId,
       entraTenantId: input.user.entraTenantId,
       entraObjectId: input.user.entraObjectId,
       clearedReason: 'returned',

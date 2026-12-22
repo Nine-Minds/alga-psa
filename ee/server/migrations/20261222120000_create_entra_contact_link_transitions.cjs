@@ -18,6 +18,7 @@
  */
 
 const TABLE_NAME = 'entra_contact_link_transitions';
+const KIND_CHECK_CONSTRAINT_NAME = 'chk_entra_contact_link_transitions_kind';
 const QUEUE_TABLE_NAME = 'entra_contact_reconciliation_queue';
 const RETAINED_EXCLUSION_INDEX_NAME =
   'ux_entra_reconciliation_queue_open_excluded_retained';
@@ -122,10 +123,19 @@ exports.up = async function up(knex) {
       table.primary(['tenant', 'transition_id']);
       table.foreign('tenant').references('tenants.tenant').onDelete('CASCADE');
     });
+  }
 
+  const kindCheckExists = await knex.raw(
+    `SELECT 1
+     FROM pg_constraint
+     WHERE conrelid = 'public.${TABLE_NAME}'::regclass
+       AND conname = ?`,
+    [KIND_CHECK_CONSTRAINT_NAME]
+  );
+  if ((kindCheckExists.rows?.length ?? 0) === 0) {
     await knex.raw(`
       ALTER TABLE ${TABLE_NAME}
-        ADD CONSTRAINT chk_entra_contact_link_transitions_kind
+        ADD CONSTRAINT ${KIND_CHECK_CONSTRAINT_NAME}
         CHECK (transition_kind IN ('transfer', 'exclusion', 'departure', 'return'))
     `);
   }
