@@ -177,6 +177,10 @@ async function fillSource(source: Workspace, sharedEmail: string, options: { gap
   await put('clients', { client_id: id.client, client_name: 'Customer organization', default_currency_code: 'USD', created_at: '2018-04-05T06:07:08.000Z' });
   await put('client_locations', { location_id: id.office, client_id: id.client, location_name: 'Head office', address_line1: '1 Main Street', city: 'New York', country_code: 'US', country_name: 'United States', created_at: '2018-05-06T07:08:09.000Z' });
   await put('contacts', { contact_name_id: id.contact, client_id: id.client, full_name: 'Customer Contact', email: 'primary@example.invalid', created_at: '2019-02-03T04:05:06.000Z' });
+  await put('contact_phone_type_definitions', { contact_phone_type_id: id.phoneLabel, label: 'Night  Desk', normalized_label: 'night desk' });
+  await put('contact_phone_numbers', { contact_name_id: id.contact, phone_number: '+1 555 0199', custom_phone_type_id: id.phoneLabel, is_default: true });
+  await put('contact_email_type_definitions', { contact_email_type_id: id.emailLabel, label: 'Escalation', normalized_label: 'escalation' });
+  await put('contact_additional_email_addresses', { contact_name_id: id.contact, email_address: `escalation-${id.contact}@example.invalid`, custom_email_type_id: id.emailLabel });
   await put('users', { user_id: id.portal, username: id.portal, email: `portal-${id.portal}@example.test`, hashed_password: 'x', user_type: 'client', contact_id: id.contact, is_inactive: false });
   await put('boards', { board_id: id.projectsBoard, board_name: 'Projects desk' });
   await put('statuses', { status_id: id.waiting, name: 'Waiting', status_type: 'ticket', item_type: 'ticket', order_number: 1, board_id: id.projectsBoard });
@@ -216,6 +220,8 @@ async function fillSource(source: Workspace, sharedEmail: string, options: { gap
   await storage.upload(Readable.from([content]), path, { size: content.length, mime_type: 'text/plain' });
   await put('external_files', { file_id: id.file, file_name: id.file, original_name: 'runbook.txt', mime_type: 'text/plain', file_size: content.length, storage_path: path, uploaded_by_id: source.admin });
   await put('documents', { document_id: id.document, document_name: 'Runbook', user_id: source.admin, created_by: source.admin, file_id: id.file, content: 'Runbook body' });
+  await put('documents', { document_id: id.notes, document_name: 'Site notes', user_id: source.admin, created_by: source.admin });
+  await put('document_content', { document_id: id.notes, content: 'The key is under the mat', created_by_id: id.engineer, updated_by_id: source.admin });
 
   await put('default_billing_settings', { default_currency_code: 'USD', credit_expiration_days: 365 });
   await put('client_billing_profiles', { billing_profile_id: id.profile, client_id: id.client, name: 'Main', is_default: true });
@@ -355,6 +361,10 @@ async function book(tenant: string) {
     },
     alerts: (await rows('sla_notification_thresholds', tenant).orderBy('threshold_percent')).map(row => [row.threshold_percent, row.channels]),
     folders: await foldersOf(tenant),
+    labels: [(await rows('contact_phone_type_definitions', tenant)).map(row => [row.label, row.normalized_label]), (await rows('contact_email_type_definitions', tenant)).map(row => [row.label, row.normalized_label])],
+    labelled: [await name('contact_phone_type_definitions', 'contact_phone_type_id', (await only('contact_phone_numbers', tenant, { phone_number: '+1 555 0199' }))?.custom_phone_type_id, 'label'),
+      await name('contact_email_type_definitions', 'contact_email_type_id', (await rows('contact_additional_email_addresses', tenant).whereLike('email_address', 'escalation-%'))[0]?.custom_email_type_id, 'label')],
+    notes: (await only('document_content', tenant))?.content,
     region: (await rows('tax_regions', tenant).orderBy('region_code')).map(row => row.region_code),
   };
 }
@@ -629,6 +639,54 @@ describe('what a tenant admin cannot import, and who cannot', () => {
     expect((await rows('tickets', target.tenant).orderBy('ticket_number')).map(ticket => [ticket.ticket_number, ticket.title])).toEqual([
       ['TIC0077', 'Transferred request'], ['TIC0078', 'Made meanwhile'], ['TIC0079', 'Third request'], ['TIC0080', 'Second request']]);
     expect(await foldersOf(target.tenant)).toEqual([...await foldersOf(source.tenant), '/Attachments/Scans|ticket|Transferred request|false|/Attachments of the same'].sort());
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('keeps settings whose names differ only by case apart, whichever of them comes first', async () => {
+    const origin = await createWorkspace('community', 'Two spellings MSP');
+    await finishTicketing(origin, 'Support');
+    // Records are applied in the order of their ids: the first variant precedes the setting it resembles, the second follows it.
+    const early = () => `00000000${randomUUID().slice(8)}`, late = () => `ffffffff${randomUUID().slice(8)}`;
+    const variant = async (table: string, key: string, id: string, column: string, spelled: string, other: string, more: Record<string, unknown> = {}) => {
+      const { created_at: _created, updated_at: _updated, ...twin } = await only(table, origin.tenant, { [column]: spelled, ...more });
+      await insert(table, origin.tenant, { ...twin, [key]: id, [column]: other, ...('order_number' in twin ? { order_number: Number(twin.order_number ?? 0) + 40 } : {}), ...('is_default' in twin ? { is_default: false } : {}) });
+      return id;
+    };
+    const client = await only('clients', origin.tenant), board = await only('boards', origin.tenant);
+    const priorities = { high: await variant('priorities', 'priority_id', early(), 'priority_name', 'High', 'high'), LOW: await variant('priorities', 'priority_id', late(), 'priority_name', 'Low', 'LOW') };
+    const statuses = { open: await variant('statuses', 'status_id', early(), 'name', 'Open', 'open'), CLOSED: await variant('statuses', 'status_id', late(), 'name', 'Closed', 'CLOSED') };
+    await variant('statuses', 'status_id', early(), 'name', 'To Do', 'TO DO', { status_type: 'project_task' });
+    await insert('service_types', origin.tenant, { id: randomUUID(), name: 'Support', is_active: true });
+    await variant('service_types', 'id', early(), 'name', 'Support', 'SUPPORT');
+    await variant('roles', 'role_id', early(), 'role_name', 'Technician', 'technician', { msp: true });
+    const spelledSo = async (table: string, key: string, column: string, spelled: string) => (await only(table, origin.tenant, { [column]: spelled }))[key];
+    for (const [title, priority_id, status_id] of [['variants', priorities.high, statuses.open], ['more variants', priorities.LOW, statuses.CLOSED],
+      ['originals', await spelledSo('priorities', 'priority_id', 'priority_name', 'High'), await spelledSo('statuses', 'status_id', 'name', 'Open')]]) {
+      await insert('tickets', origin.tenant, { ticket_id: randomUUID(), ticket_number: `S-${title}`, title, client_id: client.client_id, board_id: board.board_id, priority_id, status_id, entered_by: origin.admin });
+    }
+
+    const target = await freshTarget();
+    await insert('service_types', target.tenant, { id: randomUUID(), name: 'Support', is_active: true });
+    const wizardHigh = await only('priorities', target.tenant, { priority_name: 'High' }), technician = await only('roles', target.tenant, { role_name: 'Technician', msp: true });
+    const migrationJobId = await uploadPackage(target, (await exportPackage(origin)).bytes);
+    // Neither spelling of the role changes what the one that is here may do.
+    expect((await getTenantImport(migrationJobId))!.review).toMatchObject({ state: 'ready', blockers: [], rolesChanging: [] });
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, `${job.error} ${JSON.stringify(await failedOutcomes(target))}`).toBe('completed');
+    const names = async (table: string, column: string, tenant: string, where = {}) => (await rows(table, tenant, where)).map(row => row[column]).sort();
+    for (const [table, column, where] of [['priorities', 'priority_name'], ['statuses', 'name', { status_type: 'ticket' }], ['statuses', 'name', { status_type: 'project_task' }], ['service_types', 'name'], ['roles', 'role_name']] as Array<[string, string, object?]>) {
+      expect(await names(table, column, target.tenant, where), table).toEqual(await names(table, column, origin.tenant, where));
+    }
+    const spelling = async (title: string) => {
+      const ticket = await only('tickets', target.tenant, { title });
+      return [(await only('priorities', target.tenant, { priority_id: ticket.priority_id })).priority_name, (await only('statuses', target.tenant, { status_id: ticket.status_id })).name];
+    };
+    expect([await spelling('variants'), await spelling('more variants'), await spelling('originals')]).toEqual([['high', 'open'], ['LOW', 'CLOSED'], ['High', 'Open']]);
+    // The row that was here is the one spelled the same.
+    expect(await only('tickets', target.tenant, { title: 'originals' })).toMatchObject({ priority_id: wizardHigh.priority_id });
+    expect(await only('roles', target.tenant, { role_name: 'Technician', msp: true })).toMatchObject({ role_id: technician.role_id });
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
   });
 

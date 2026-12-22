@@ -136,9 +136,15 @@ async function rolesChanging(knex: Knex, tenant: string,
   const known = new Set(catalog.values());
   const roles = await own.table('roles').whereNull('managed_by').select('role_id', 'role_name', 'msp', 'client');
   const changing: string[] = [];
-  for (const row of rows('roles')) {
-    const role = roles.find(existing => folded(existing.role_name) === folded(row.name) && side(existing.msp, existing.client) === side(row.internal, row.external));
+  // Paired as the import pairs them: the role spelled the same first, and one that is spelled otherwise only when no other is.
+  const incoming = [...rows('roles')], paired = new Set<string>();
+  const sameSide = (existing: Record<string, unknown>, row: Record<string, unknown>) => side(existing.msp, existing.client) === side(row.internal, row.external);
+  const spelledSame = (existing: Record<string, unknown>, row: Record<string, unknown>) => existing.role_name === row.name && sameSide(existing, row);
+  for (const row of incoming) {
+    const role = roles.find(existing => spelledSame(existing, row)) ?? roles.find(existing => folded(existing.role_name) === folded(row.name)
+      && sameSide(existing, row) && !paired.has(existing.role_id) && !incoming.some(other => spelledSame(existing, other)));
     if (!role) continue;
+    paired.add(role.role_id);
     const gainsOnly = role.msp && folded(role.role_name) === 'admin';
     const here = new Set((await own.table('role_permissions').where({ role_id: role.role_id }).pluck('permission_id')).map(id => catalog.get(id)));
     const there = new Set([...(packaged.get(String(row.package_record_id)) ?? [])].filter(permission => known.has(permission)));

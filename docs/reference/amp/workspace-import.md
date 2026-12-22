@@ -452,8 +452,8 @@ command keeps its stricter rule, below.
 | --- | --- |
 | People | Matched by email within the same user type. The existing account keeps its fields, password, activity and roles. Everybody else arrives inactive. |
 | Roles | Matched by name and side (staff or client portal). A matched role takes the packaged permissions; the staff Admin role and the roles of the importing admin only gain. |
-| Permissions | Only those this installation already has. Others, grants that do not fit a role's side, and assignments to matched people are set aside and counted in the result. |
-| Boards, statuses, priorities, categories, tax regions and rates, service types, asset types, default folders and similar settings | Matched by name or code; the rest are created. A new status takes the next free position on its board. |
+| Permissions | Only those this installation already has. Others, grants that do not fit a role's side, and assignments to matched people are set aside and counted in the result. So are versions of a workflow that is already here, and labor cost rates of a person who has their own. |
+| Boards, statuses, priorities, categories, tax regions and rates, service types, asset types, default folders and similar settings | Matched by name or code; the rest are created. Case does not matter, unless the package has the exact spelling too: of "High" and "high", the one spelled as it is here is matched and the other is created. The same holds for roles. A new status takes the next free position on its board. |
 | Billing defaults, tax source, number sequences | Replaced by the source's. |
 | Tickets | Keep their number. When a ticket made here during the import has it, the restored one gets the next free number. |
 | Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |

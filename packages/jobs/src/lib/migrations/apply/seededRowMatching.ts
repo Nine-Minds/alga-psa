@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import type { AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { workspaceFields, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import type { ApplierContext } from './context';
 import type { AppliedTarget } from './entityAppliers';
@@ -13,6 +13,11 @@ import type { AppliedTarget } from './entityAppliers';
  * names a setting of the destination is mapped to that row; the ledger then remembers the
  * match, so a resumed import repeats nothing. Only rows from before the import count: two
  * records of one package never merge into each other.
+ *
+ * Names are compared without case, but the database keeps "High" and "high" apart and so may
+ * the source. A row goes to the record that is spelled the same; another spelling gets it only
+ * when the package has no such record. Otherwise the first of them would take the row, and the
+ * second could not be written beside it.
  *
  * Clients, contacts and teams are never matched. People are matched by email, and the
  * account they are matched to is left exactly as it is.
@@ -28,6 +33,8 @@ export const importNote = (code: ImportNoteCode, subject: string): string => `${
 type Row = Record<string, any>;
 interface MatchRule {
   same: (existing: Row, packaged: Row) => boolean;
+  /** The column with the name, when `same` accepts another spelling of it. */
+  name?: string;
   /** Several packaged records may be this one row. */
   shared?: boolean;
   /** Billing data must read exactly as the source had it, so the row takes the packaged values. */
@@ -36,21 +43,21 @@ interface MatchRule {
 
 const text = (value: unknown): string => String(value ?? '').trim().toLowerCase();
 const flag = (value: unknown): boolean => value === true;
-const byName = (column: string): MatchRule => ({ same: (existing, packaged) => text(existing[column]) === text(packaged[column]) });
+const byName = (column: string): MatchRule => ({ name: column, same: (existing, packaged) => text(existing[column]) === text(packaged[column]) });
 const day = (value: unknown): string => value instanceof Date
   ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}` : String(value ?? '').slice(0, 10);
 
 const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
-  roles: { same: (existing, packaged) => existing.managed_by == null && text(existing.role_name) === text(packaged.role_name)
+  roles: { name: 'role_name', same: (existing, packaged) => existing.managed_by == null && text(existing.role_name) === text(packaged.role_name)
     && flag(existing.msp) === flag(packaged.msp) && flag(existing.client) === flag(packaged.client) },
   permissions: { shared: true, same: (existing, packaged) => existing.resource === packaged.resource && existing.action === packaged.action
     && flag(existing.msp) === flag(packaged.msp) && flag(existing.client) === flag(packaged.client) },
   work_boards: byName('board_name'),
-  work_statuses: { same: (existing, packaged) => text(existing.name) === text(packaged.name) && existing.status_type === packaged.status_type
+  work_statuses: { name: 'name', same: (existing, packaged) => text(existing.name) === text(packaged.name) && existing.status_type === (packaged.status_type ?? 'ticket')
     && (existing.board_id ?? null) === (packaged.board_id ?? null) },
-  work_priorities: { same: (existing, packaged) => text(existing.priority_name) === text(packaged.priority_name)
+  work_priorities: { name: 'priority_name', same: (existing, packaged) => text(existing.priority_name) === text(packaged.priority_name)
     && (existing.item_type ?? 'ticket') === (packaged.item_type ?? 'ticket') },
-  work_categories: { same: (existing, packaged) => text(existing.category_name) === text(packaged.category_name)
+  work_categories: { name: 'category_name', same: (existing, packaged) => text(existing.category_name) === text(packaged.category_name)
     && (existing.board_id ?? null) === (packaged.board_id ?? null) && (existing.parent_category ?? null) === (packaged.parent_category ?? null) },
   work_severities: byName('severity_name'),
   work_urgencies: byName('urgency_name'),
@@ -61,7 +68,7 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
   service_types: byName('name'),
   service_categories: byName('category_name'),
   // Only the service the product itself adds. One the admin made during setup stays beside the restored ones.
-  services: { aligned: true, same: (existing, packaged) => text(existing.service_name) === text(packaged.service_name)
+  services: { name: 'service_name', aligned: true, same: (existing, packaged) => text(existing.service_name) === text(packaged.service_name)
     && text(existing.service_name) === text(MISCELLANEOUS_SERVICE) },
   service_prices: { aligned: true, same: (existing, packaged) => existing.service_id === packaged.service_id
     && existing.currency_code === packaged.currency_code && day(existing.effective_date) === day(packaged.effective_date) },
@@ -72,8 +79,8 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
   document_types: byName('type_name'),
   document_folder_rules: { same: (existing, packaged) => existing.entity_type === packaged.entity_type && existing.folder_path === packaged.folder_path },
   interaction_kinds: byName('type_name'),
-  contact_phone_labels: byName('label'),
-  contact_email_labels: byName('label'),
+  contact_phone_labels: { same: (existing, packaged) => existing.normalized_label === packaged.normalized_label },
+  contact_email_labels: { same: (existing, packaged) => existing.normalized_label === packaged.normalized_label },
   time_period_kinds: byName('type_name'),
   time_periods: { same: (existing, packaged) => day(existing.start_date) === day(packaged.start_date) && day(existing.end_date) === day(packaged.end_date) },
   time_sheets: { same: (existing, packaged) => existing.user_id === packaged.user_id && existing.period_id === packaged.period_id },
@@ -99,11 +106,11 @@ const setAside = (id: string, subject: string): AppliedTarget =>
 
 /**
  * The row a packaged record is mapped to, or null to create it. `native` is the row about to
- * be written, with its references resolved; a clash that needs another position or no default
+ * be written, with its references resolved, and `payload` the record it was made of; a clash that needs another position or no default
  * flag is settled on it.
  */
 export async function matchSeededRow(
-  trx: Knex.Transaction, context: ApplierContext, entity: AmpWorkspaceEntity, id: string, native: Row,
+  trx: Knex.Transaction, context: ApplierContext, entity: AmpWorkspaceEntity, id: string, native: Row, payload: Row,
 ): Promise<AppliedTarget | null> {
   const own = tenantDb(trx, context.tenant);
   const { table, key } = WORKSPACE_MAPPING[entity];
@@ -164,14 +171,16 @@ export async function matchSeededRow(
   const rule = RULES[entity];
   if (rule) {
     const candidates = (await context.rowsFromBefore(trx, table, key)).filter(existing => rule.same(existing, native));
+    const spelledSame = (existing: Row) => !rule.name || existing[rule.name] === native[rule.name];
     // The one spelled the same first: "Open" and "open" may both be here.
     const exact = (existing: Row) => Object.keys(native).filter(column => column !== key && typeof native[column] === 'string' && existing[column] === native[column]).length;
-    candidates.sort((left, right) => exact(right) - exact(left));
+    candidates.sort((left, right) => Number(spelledSame(right)) - Number(spelledSame(left)) || exact(right) - exact(left));
     for (const existing of candidates) {
       const target = String(existing[key]);
       // A region is named by its code; the ledger keeps a surrogate for it.
       if (entity === 'tax_regions') { await align(own, table, key, target, native); return matched(id); }
       if (!rule.shared && await claimed(trx, context, entity, target)) continue;
+      if (!spelledSame(existing) && await spelledSameElsewhere(trx, context, entity, rule, existing, native, payload)) continue;
       if (rule.aligned) await align(own, table, key, target, native);
       if (entity === 'work_statuses' && flag(existing.is_closed) !== flag(native.is_closed) && !(existing.is_default && native.is_closed)) {
         // No ticket uses this status yet, and the restored ones rely on what it means.
@@ -199,6 +208,23 @@ const mappedTargets = (trx: Knex.Transaction, context: ApplierContext, entity: s
 async function claimed(trx: Knex.Transaction, context: ApplierContext, entity: string, target: string): Promise<boolean> {
   return Boolean(await tenantDb(trx, context.tenant).table('migration_identity_mappings')
     .where({ migration_job_id: context.migrationJobId, entity_type: entity, target_entity_id: target }).first('target_entity_id'));
+}
+
+/** Whether the package has a record that is this row and spells its name the same, which `payload` does not. */
+async function spelledSameElsewhere(
+  trx: Knex.Transaction, context: ApplierContext, entity: AmpWorkspaceEntity, rule: MatchRule, existing: Row, native: Row, payload: Row,
+): Promise<boolean> {
+  const columns = Object.entries(WORKSPACE_MAPPING[entity].columns as Record<string, string>), fields = workspaceFields(entity);
+  const named = columns.find(([, nativeColumn]) => nativeColumn === rule.name)![0];
+  const others = await tenantDb(trx, context.tenant).table('migration_staged_records')
+    .where({ migration_job_id: context.migrationJobId, entity_type: entity }).whereRaw('payload->>? = ?', [named, existing[rule.name!]]).select('payload');
+  return others.some(({ payload: stored }) => {
+    const other: Row = typeof stored === 'string' ? JSON.parse(stored) : stored;
+    // What it would be written as. A reference it shares is resolved already; any other cannot be to this row's.
+    return rule.same(existing, Object.fromEntries(columns.map(([column, nativeColumn]) => [nativeColumn,
+      fields[column].kind === 'flag' ? other[column] === 1
+        : fields[column].kind === 'reference' && (other[column] ?? null) === (payload[column] ?? null) ? native[nativeColumn] : other[column]])));
+  });
 }
 
 /** A status takes the position it had, or the next free one on its board or kind. */

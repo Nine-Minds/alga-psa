@@ -118,6 +118,7 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'project_phases') { native.wbs_code = id; native.status ??= 'pending'; native.order_number ??= 0; }
     if (this.entityType === 'project_states') { native.display_order ??= 0; native.is_standard = false; }
     if (this.entityType === 'work_items') native.wbs_code = id;
+    if (this.entityType === 'document_text') { native.created_by_id ??= context.actorUserId; native.updated_by_id = native.created_by_id; }
     if (this.entityType === 'documents') { native.user_id = context.actorUserId; native.created_by ??= context.actorUserId; }
     if (this.entityType === 'historical_people') { native.actor_tenant = randomUUID(); native.actor_user_id = randomUUID(); }
     if (this.entityType === 'document_folder_rules') {
@@ -164,6 +165,8 @@ class WorkspaceApplier implements EntityApplier {
       } else { native.status = 'cancelled'; native.is_recurring = false; }
     }
     if (this.entityType === 'software') native.normalized_name = String(native.name).trim().toLowerCase();
+    // Spaces run together, as when a label is typed on a contact.
+    if (this.entityType === 'contact_phone_labels' || this.entityType === 'contact_email_labels') native.normalized_label = String(native.label).trim().replace(/\s+/g, ' ').toLowerCase();
     if (this.entityType === 'recurring_periods') native.schedule_key = recurringSchedule(context.tenant, native);
     if (this.entityType === 'services') native.billing_method ??= 'fixed';
     // Hold recurring assignment generation until the operator activates the reviewed tenant.
@@ -204,7 +207,7 @@ class WorkspaceApplier implements EntityApplier {
       if (settled) return settled;
     }
     if (context.admittedBy) {
-      const settled = await matchSeededRow(trx, context, this.entityType, id, native);
+      const settled = await matchSeededRow(trx, context, this.entityType, id, native, payload);
       if (settled) return settled;
     }
     // A few native catalogs deliberately have no updated_at/created_at. Only transport-declared
