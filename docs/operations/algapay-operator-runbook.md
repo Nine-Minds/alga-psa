@@ -129,7 +129,11 @@ PSA invalidates stored links when a balance changes and blocks new collection wh
 
 In the AlgaPay emulator, an in-flight $150 attempt settled for $150 after PSA applied either $50 or $150 of credit and disabled the flag. PSA suppressed the link in both cases. This exercise models settlement of existing work and cannot verify the provider's behavior when a previously opened browser tab submits after credit. The v1 contract calls for an authority and revision check on submission. Release requires provider evidence that the existing session is closed or that it cannot authorize an obsolete revision or amount.
 
+When PSA has recorded an in-flight AlgaPay payment, a status refresh alone cannot release the credit application hold. If the request shows a partial settlement before the payment reaches the invoice ledger, wait for the matching payment outcome to post or reconcile it before applying credit to the remaining balance. The hold survives flag rollback.
+
 Keep the merge blocked under the decision recorded on bridge `d622c61a`. Before lifting it, demonstrate isolation that covers both existing customers and their previously opened sessions, or obtain provider evidence that a session opened before a partial or full credit is closed or must revalidate current request authority, revision and amount when it submits. Include sessions opened before deployment and sessions spanning flag rollback in that evidence. The captain must resolve the pending human signoff `d88895a6-7f1b-497c-9a0e-028327e1c0c0` before merge.
+
+Provider certification must cover submission after the credit commits while amendment or withdrawal is still pending, as well as after the provider acknowledges it. Verify from provider authorization records that the old $150 amount cannot be authorized when PSA has $100 or $0 due.
 
 With `alga-pay` enabled, a direct debit stays on hold when Stripe reports success and PSA has yet to post the payment. If a Stripe intent lookup has no result, continue reconciling the original attempt. A lookup with no result does not establish that the debit failed.
 

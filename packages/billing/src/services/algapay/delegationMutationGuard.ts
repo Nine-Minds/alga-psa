@@ -1346,6 +1346,19 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     };
   }
 
+  // A request status refresh can arrive before the payment's ledger event.
+  if (mutationKind === 'credit_apply' && isPaymentPending) {
+    return {
+      delegated: true,
+      allowed: false,
+      delegationId,
+      connectionId,
+      code: 'delegation_state_conflict',
+      message:
+        'Cannot apply credit while an AlgaPay collection is pending settlement. Wait for settlement to complete.',
+    };
+  }
+
   // A withdrawal can have completed remotely before this balance was restored.
   if (isWithdrawn && newBalanceDue > 0 && ['payment_reversal', 'refund', 'credit_reversal'].includes(mutationKind)) {
     await updateDelegationInTx(trx, tenant, connectionId, delegationId, {
@@ -1601,18 +1614,6 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           'This invoice has already been settled in AlgaPay. Reconcile the payment before applying credit.',
       };
     }
-    if (isCollectionPending) {
-      return {
-        delegated: true,
-        allowed: false,
-        delegationId,
-        connectionId,
-        code: 'delegation_state_conflict',
-        message:
-          'Cannot apply credit while an AlgaPay collection is pending settlement. Wait for settlement to complete.',
-      };
-    }
-
     if (isUnsentPrePublish) {
       if (newBalanceDue === 0) {
         await cancelUnsentCommandsInTx(

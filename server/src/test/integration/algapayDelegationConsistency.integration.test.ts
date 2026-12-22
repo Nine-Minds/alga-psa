@@ -65,12 +65,16 @@ import {
   ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_RENEW,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
+  buildAlgaPayReadStatusIdempotencyKey,
   createAlgaPayExternalReferenceResolver,
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
   createKnexAlgaPaySyncStore,
+  createKnexAlgaPaySyncTx,
+  getAlgaPayInvoiceEmailCollection,
   lookupAlgaPayInvoiceHostedLink,
   registerAlgaPayDelegationMutationHandlers,
+  registerAlgaPayMoneyPostingHandlers,
   registerAlgaPayPublishHandlers,
   type AlgaPaySecretStore,
   type AlgaPayServerConfig,
@@ -193,10 +197,11 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
       });
   }
 
-  function makeEngine() {
+  function makeEngine(options?: { postMoney?: boolean }) {
     const registry = registerAlgaPayDelegationMutationHandlers(
       registerAlgaPayPublishHandlers(createAlgaPaySyncHandlerRegistry()),
     );
+    if (options?.postMoney) registerAlgaPayMoneyPostingHandlers(registry);
     return new AlgaPaySyncEngine({
       store: syncStore,
       secrets: secrets.store,
@@ -629,7 +634,14 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoiceId, db)).toEqual({ status: 'not_found' });
   });
 
-  it.each([5_000, 15_000])('holds PSA collection when an older hosted attempt remains in flight after %i minor units of credit', async (credit) => {
+  it.each([
+    { credit: 5_000, rollbackBeforeCredit: false },
+    { credit: 15_000, rollbackBeforeCredit: false },
+    { credit: 5_000, rollbackBeforeCredit: true },
+    { credit: 15_000, rollbackBeforeCredit: true },
+  ])('holds PSA collection after $credit minor units of credit (rollback before credit: $rollbackBeforeCredit)', async ({
+    credit, rollbackBeforeCredit,
+  }) => {
     const tenant = await createTenant(db, 's12-hosted-attempt-rollback');
     authContext.tenant = tenant;
     const { connectionId, remoteConnectionId } = await connectTenant(tenant);
@@ -639,12 +651,25 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
       connectionId: remoteConnectionId, requestId: invoice.remoteRequestId, method: 'card',
     });
     await seedClientCredit(tenant, invoice.clientId, 15_000);
-    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
     try {
+      if (rollbackBeforeCredit) featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
       await applyCreditToInvoiceInternal(
         tenant, { user_id: authContext.userId } as any, invoice.clientId, invoice.invoiceId, credit,
       );
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
       await makeEngine().dispatchOutbox(tenant, connectionId, { limit: 10 });
+      const balanceDue = 15_000 - credit;
+      expect(await getAlgaPayInvoiceEmailCollection(db, tenant, invoice.invoiceId, 'reminder'))
+        .toMatchObject({ balanceDue, reason: balanceDue === 0 ? 'nothing_due' : 'payment_pending' });
+      expect(await db('invoices').where({ tenant, invoice_id: invoice.invoiceId }).first())
+        .toMatchObject({ status: balanceDue === 0 && !rollbackBeforeCredit ? 'paid' : 'sent' });
+      expect(await db('invoice_payments').where({ tenant, invoice_id: invoice.invoiceId }))
+        .toHaveLength(0);
+      expect(await db('algapay_command_outbox').where({
+        tenant,
+        delegation_id: invoice.delegationId,
+        operation: balanceDue === 0 ? ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW : ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+      }).first()).toMatchObject({ status: 'pending', last_error_code: 'active_collection_attempt' });
       expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoiceId, db)).toMatchObject({ status: 'unavailable' });
       expect(await findRemoteRequest(invoice.remoteRequestId)).toMatchObject({
         revision: invoice.revision, amount_remaining: 15_000, active_attempt_id: attempt.attempt_id,
@@ -656,6 +681,64 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
       });
       expect(completed.payment).toMatchObject({ amount: 15_000, status: 'succeeded' });
       expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoiceId, db)).toMatchObject({ status: 'unavailable' });
+    } finally {
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+    }
+  });
+
+  it('blocks credit until a remotely settled hosted payment is posted locally', async () => {
+    const tenant = await createTenant(db, 's12-hosted-payment-awaiting-posting');
+    authContext.tenant = tenant;
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant);
+    const invoice = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 15_000 });
+    const creditId = await seedClientCredit(tenant, invoice.clientId, 15_000);
+    const engine = makeEngine({ postMoney: true });
+    const { attempt } = await control('algapay/actions/start-guest-checkout', {
+      connectionId: remoteConnectionId, requestId: invoice.remoteRequestId, method: 'card', amount: 5_000,
+    });
+    await engine.pollEvents(tenant, connectionId);
+    await control('algapay/actions/complete-collection-attempt', {
+      connectionId: remoteConnectionId, attemptId: attempt.attempt_id,
+    });
+
+    // A request status read can arrive before the matching payment event.
+    await db.transaction(async (trx) => {
+      await createKnexAlgaPaySyncTx(trx, () => host.clock.now()).insertCommand(tenant, {
+        connectionId,
+        delegationId: invoice.delegationId,
+        operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
+        idempotencyKey: buildAlgaPayReadStatusIdempotencyKey(invoice.delegationId, randomUUID()),
+        payload: { version: 1, invoice_id: invoice.invoiceId },
+        nextAttemptAt: host.clock.now(),
+      });
+    });
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    expect(await db('algapay_command_outbox').where({
+      tenant, delegation_id: invoice.delegationId, operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
+    }).first()).toMatchObject({ status: 'succeeded' });
+    expect(await db('algapay_invoice_delegations').where({ tenant, delegation_id: invoice.delegationId }).first())
+      .toMatchObject({
+        state: 'partially_paid',
+        coordination_state: { pending_payment: { attempt_id: attempt.attempt_id } },
+      });
+    expect(await db('invoice_payments').where({ tenant, invoice_id: invoice.invoiceId })).toHaveLength(0);
+
+    const applyCredit = (credit: number) => applyCreditToInvoiceInternal(
+      tenant, { user_id: authContext.userId } as any, invoice.clientId, invoice.invoiceId, credit,
+    );
+    await expect(applyCredit(15_000)).rejects.toThrow(/collection is pending settlement/);
+    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+    try {
+      await expect(applyCredit(15_000)).rejects.toThrow(/collection is pending settlement/);
+      const trackingRow = () => db('credit_tracking').where({ tenant, credit_id: creditId }).first();
+      expect(Number((await trackingRow()).remaining_amount)).toBe(15_000);
+      await engine.pollEvents(tenant, connectionId);
+      const payments = await db('invoice_payments').where({ tenant, invoice_id: invoice.invoiceId });
+      expect(payments.map((payment) => Number(payment.amount))).toEqual([5_000]);
+      expect(await getAlgaPayInvoiceEmailCollection(db, tenant, invoice.invoiceId, 'reminder'))
+        .toMatchObject({ balanceDue: 10_000, reason: null });
+      expect(await applyCredit(10_000)).toMatchObject({ appliedAmount: 10_000 });
+      expect(Number((await trackingRow()).remaining_amount)).toBe(5_000);
     } finally {
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
     }
