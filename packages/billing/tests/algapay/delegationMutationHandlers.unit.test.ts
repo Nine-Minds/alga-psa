@@ -15,7 +15,7 @@ import {
   ALGAPAY_OPERATION_PAYMENT_REQUEST_RENEW,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
 } from '../../src/services/algapay/delegationMutationGuard';
-import { registerAlgaPayDelegationMutationHandlers } from '../../src/services/algapay/delegationMutationHandlers';
+import { createAlgaPayPaymentRequestAmendHandler, registerAlgaPayDelegationMutationHandlers } from '../../src/services/algapay/delegationMutationHandlers';
 import {
   createAlgaPaySyncHandlerRegistry,
   getAlgaPaySyncHandlerRegistry,
@@ -233,6 +233,32 @@ describe('AlgaPay S9 delegation mutation command handlers', () => {
       effective_amount_minor: 7500,
       pending_amount_minor: null,
     });
+  });
+
+  it('parks an amendment when the provider reports a payment outside its pinned ledger balance', async () => {
+    const handler = createAlgaPayPaymentRequestAmendHandler();
+    const remote = makeRemoteRequest({
+      state: 'partially_paid', revision: 5, amount: 15_000, amount_paid: 6_000, amount_remaining: 9_000,
+    });
+    const { ctx, patchPaymentRequest } = makeCtx({
+      operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+      payload: { version: 1, invoice_id: INV_ID, amount: 7_500, expected_amount_paid: 5_000, if_match_revision: 3 },
+      remoteResponse: remote,
+    });
+    const parked = {
+      outcome: 'park',
+      errorCode: 'amend_paid_amount_mismatch',
+      delegationPatch: expect.objectContaining({
+        coordination_state: expect.objectContaining({ reconciliation_required: true }),
+      }),
+    };
+    expect(await handler.execute(ctx)).toMatchObject(parked);
+    expect(patchPaymentRequest).not.toHaveBeenCalled();
+    expect(await handler.onConflict!(
+      ctx,
+      new AlgaPayConflictError({ status: 409, code: 'revision_conflict', message: 'Stale revision' }),
+      remote,
+    )).toMatchObject(parked);
   });
 
   it('T023: payment_request.amend cancels a stale local version or outdated pending amount server-side without calling AlgaPay', async () => {

@@ -61,6 +61,7 @@ import {
   AlgaPayConnectionService,
   AlgaPaySyncEngine,
   ALGAPAY_FEATURE_FLAG,
+  ALGAPAY_OPERATION_CONFIRMATION_APPROVE,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_RENEW,
@@ -73,6 +74,7 @@ import {
   createKnexAlgaPaySyncTx,
   getAlgaPayInvoiceEmailCollection,
   lookupAlgaPayInvoiceHostedLink,
+  registerAlgaPayConfirmationHandlers,
   registerAlgaPayDelegationMutationHandlers,
   registerAlgaPayMoneyPostingHandlers,
   registerAlgaPayPublishHandlers,
@@ -201,7 +203,10 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     const registry = registerAlgaPayDelegationMutationHandlers(
       registerAlgaPayPublishHandlers(createAlgaPaySyncHandlerRegistry()),
     );
-    if (options?.postMoney) registerAlgaPayMoneyPostingHandlers(registry);
+    if (options?.postMoney) {
+      registerAlgaPayMoneyPostingHandlers(registry);
+      registerAlgaPayConfirmationHandlers(registry);
+    }
     return new AlgaPaySyncEngine({
       store: syncStore,
       secrets: secrets.store,
@@ -763,11 +768,62 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
       expect(payments.map((payment) => Number(payment.amount))).toEqual([5_000]);
       expect(await getAlgaPayInvoiceEmailCollection(db, tenant, invoice.invoiceId, 'reminder'))
         .toMatchObject({ balanceDue: 10_000, reason: null });
-      expect(await applyCredit(15_000)).toMatchObject({ appliedAmount: 10_000 });
-      expect(Number((await trackingRow()).remaining_amount)).toBe(5_000);
+      expect(await applyCredit(2_500)).toMatchObject({ appliedAmount: 2_500 });
+      expect(Number((await trackingRow()).remaining_amount)).toBe(12_500);
+      expect(await db('algapay_invoice_delegations').where({
+        tenant, delegation_id: invoice.delegationId,
+      }).first()).toMatchObject({ pending_amount_minor: '7500' });
+      const amendment = () => db('algapay_command_outbox').where({
+        tenant, delegation_id: invoice.delegationId, operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+      }).first();
+      const queued = await amendment();
+      expect(queued.payload).toMatchObject({ amount: 7_500, expected_amount_paid: 5_000 });
+      expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoiceId, db))
+        .toMatchObject({ status: 'unavailable', reason: 'balance_refresh_pending' });
+      if (!pollProcessingFirst) {
+        await control('algapay/faults/lost-response/arm', {
+          operation: 'PATCH /payment-requests/:id', mode: 'destroy', remaining: 1,
+        });
+      }
+      await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+      const amendedRequest = await findRemoteRequest(invoice.remoteRequestId);
+      expect(amendedRequest).toMatchObject({
+        amount: 12_500, amount_paid: 5_000, amount_remaining: 7_500,
+        revision: queued.payload.if_match_revision + 1,
+      });
+      if (!pollProcessingFirst) {
+        expect(await amendment()).toMatchObject({ status: 'pending', attempt_count: 1 });
+        host.clock.advance(5_000);
+        await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+        expect(await findRemoteRequest(invoice.remoteRequestId)).toMatchObject({ revision: amendedRequest!.revision });
+      }
+      expect(await amendment()).toMatchObject({
+        status: 'succeeded', idempotency_key: queued.idempotency_key, payload: queued.payload,
+      });
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+      expect(await getAlgaPayInvoiceEmailCollection(db, tenant, invoice.invoiceId, 'reminder'))
+        .toMatchObject({ balanceDue: 7_500, reason: null });
+      expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoiceId, db))
+        .toMatchObject({ status: 'ready', url: amendedRequest!.hosted_url });
+      const checkout = await control('algapay/actions/start-guest-checkout', {
+        connectionId: remoteConnectionId, requestId: invoice.remoteRequestId, method: 'card',
+      });
+      expect(checkout.attempt.amount).toBe(7_500);
+      await control('algapay/actions/fail-collection-attempt', {
+        connectionId: remoteConnectionId, attemptId: checkout.attempt.attempt_id,
+      });
+      const { attempt: automaticAttempt } = await control('algapay/actions/request-confirmation', {
+        connectionId: remoteConnectionId, requestId: invoice.remoteRequestId,
+      });
+      expect(automaticAttempt.amount).toBe(7_500);
+      await engine.pollEvents(tenant, connectionId);
+      expect(await db('algapay_attempt_reservations').where({
+        tenant, attempt_ref: automaticAttempt.attempt_id,
+      }).first()).toMatchObject({ amount_minor: '7500', status: 'reserved' });
+      await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
       expect(await db('algapay_command_outbox').where({
-        tenant, delegation_id: invoice.delegationId, operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
-      }).first()).toMatchObject({ status: 'pending' });
+        tenant, delegation_id: invoice.delegationId, operation: ALGAPAY_OPERATION_CONFIRMATION_APPROVE,
+      }).first()).toMatchObject({ status: 'succeeded' });
     } finally {
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
     }

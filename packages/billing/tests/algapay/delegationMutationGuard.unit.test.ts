@@ -171,6 +171,7 @@ function createFakeTrx(state: FakeDbState): Knex.Transaction {
     const filters: Array<(row: Record<string, any>) => boolean> = [];
     let pendingInsert: Record<string, any> | null = null;
     let conflictCols: string[] | null = null;
+    let sumAmounts = false;
 
     const matchRows = () => getTable(tableName).filter((row) => filters.every((fn) => fn(row)));
 
@@ -222,7 +223,12 @@ function createFakeTrx(state: FakeDbState): Knex.Transaction {
       select() {
         return builder;
       },
+      sum() {
+        sumAmounts = true;
+        return builder;
+      },
       async first() {
+        if (sumAmounts) return { total: matchRows().reduce((total, row) => total + Number(row.amount), 0) };
         return matchRows()[0];
       },
       update(patch: Record<string, any>) {

@@ -43,6 +43,7 @@ import {
   isDelegationAuthorityExpired,
   normalizeCoordinationState,
   parseMinorAmount,
+  readPostedAlgaPayAmount,
 } from '../services/algapay/delegationMutationGuard';
 import { createServerAlgaPayOutboundSyncEngine } from '../services/algapay/outboundServerFactory';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from '../services/algapay/syncPolicy';
@@ -1145,6 +1146,7 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
                 if_match_revision: Number(delegation.revision ?? 0),
                 local_change_version: nextChangeVersion,
                 amount: localBalanceDue,
+                expected_amount_paid: await readPostedAlgaPayAmount(trx, tenant, invoiceId),
                 reason: 'reconciled_balance_adjustment',
               },
               nextAttemptAt: now,

@@ -16,7 +16,7 @@ import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import { isValidAlgaPayHostedUrl } from './publishPolicy';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import { createKnexAlgaPaySyncTx } from './syncStore';
-import { isAlgaPayConnectionUsable } from './types';
+import { ALGAPAY_PROVIDER, isAlgaPayConnectionUsable } from './types';
 
 const OPERATION_PAYMENT_REQUEST_PUBLISH = 'payment_request.publish';
 
@@ -212,6 +212,20 @@ export function parseMinorAmount(value: string | number | null | undefined): num
   if (value === null || value === undefined) return null;
   const num = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(num) ? Math.round(num) : null;
+}
+
+/** Read the posted AlgaPay portion of the ledger while holding the invoice lock. */
+export async function readPostedAlgaPayAmount(
+  trx: Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+): Promise<number> {
+  const payments = await tenantDb(trx, tenant)
+    .table('invoice_payments')
+    .where({ invoice_id: invoiceId, payment_method: ALGAPAY_PROVIDER })
+    .sum('amount as total')
+    .first();
+  return Number(payments?.total ?? 0);
 }
 
 export function normalizeCoordinationState(
@@ -945,7 +959,10 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       if_match_revision: delegation.revision,
       local_change_version: nextChangeVersion,
       reason: sanitizeSyncDetail(params.reason, 500),
-      ...(params.amount !== undefined ? { amount: params.amount } : {}),
+      ...(params.amount !== undefined ? {
+        amount: params.amount,
+        expected_amount_paid: await readPostedAlgaPayAmount(trx, tenant, invoiceId),
+      } : {}),
       ...(params.dueDate ? { due_date: params.dueDate } : {}),
     };
     const { command } = await syncTx.insertCommand(tenant, {
