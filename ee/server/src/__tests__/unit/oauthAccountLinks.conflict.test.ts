@@ -19,6 +19,7 @@ function buildKnexHarness(
   existingUserProviderAccountId?: string | null
 ) {
   const rawMock = vi.fn(async () => undefined);
+  const reverseRawFilters: Array<{ sql: string; bindings: unknown[] }> = [];
   const insertMock = vi.fn(() => ({
     onConflict: vi.fn(() => ({
       merge: vi.fn(async () => undefined),
@@ -31,6 +32,10 @@ function buildKnexHarness(
     const chain: any = {
       where: vi.fn((filter: Record<string, unknown>) => {
         whereFilter = { ...whereFilter, ...filter };
+        return chain;
+      }),
+      andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
+        reverseRawFilters.push({ sql, bindings });
         return chain;
       }),
       whereNot: vi.fn((_field: string, value: string) => {
@@ -54,11 +59,12 @@ function buildKnexHarness(
   tableMock.fn = { now: vi.fn(() => 'db-now') };
   tableMock.raw = rawMock;
   tableMock.transaction = vi.fn(async (callback: (trx: any) => Promise<unknown>) => callback(tableMock));
-  return { knex: tableMock, insertMock, rawMock };
+  return { knex: tableMock, insertMock, rawMock, reverseRawFilters };
 }
 
 function buildFindHarness(records: Array<Record<string, unknown>>) {
   const filters: Record<string, unknown> = {};
+  let lowerProviderAccountId: string | null = null;
   const tableMock: any = vi.fn(() => {
     const chain: any = {
       where: vi.fn((nextFilters: Record<string, unknown>) => {
@@ -69,6 +75,12 @@ function buildFindHarness(records: Array<Record<string, unknown>>) {
         Object.assign(filters, nextFilters);
         return chain;
       }),
+      andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
+        if (sql.includes('lower(provider_account_id)') && typeof bindings?.[0] === 'string') {
+          lowerProviderAccountId = bindings[0];
+        }
+        return chain;
+      }),
       orderBy: vi.fn(() => chain),
       // The tenant no longer arrives as one of this query's own filters — the
       // tenantDb facade applies it — so it is matched from the recorded scope.
@@ -76,7 +88,9 @@ function buildFindHarness(records: Array<Record<string, unknown>>) {
         records.find(
           (record) =>
             (chain.scopedTenant === null || record.tenant === chain.scopedTenant) &&
-            Object.entries(filters).every(([key, value]) => record[key] === value)
+            Object.entries(filters).every(([key, value]) => record[key] === value) &&
+            (lowerProviderAccountId === null ||
+              String(record.provider_account_id ?? '').toLowerCase() === lowerProviderAccountId)
         )
       ),
     };
@@ -179,6 +193,52 @@ describe('upsertOAuthAccountLink conflict detection', () => {
 
     await expect(
       findOAuthAccountLink('microsoft', 'entra-object-1', 'tenant-2')
+    ).resolves.toEqual(
+      expect.objectContaining({
+        tenant: 'tenant-2',
+        user_id: 'current-tenant-user',
+      })
+    );
+  });
+
+  it('S9: normalizes Microsoft provider_account_id case-insensitively in reverse conflict checks, advisory lock key, and findOAuthAccountLink', async () => {
+    const harness = buildKnexHarness('different-user');
+    getAdminConnectionMock.mockResolvedValue(harness.knex);
+
+    const { upsertOAuthAccountLink, findOAuthAccountLink, OAuthAccountLinkConflictError } =
+      await import('@ee/lib/auth/oauthAccountLinks');
+
+    await expect(
+      upsertOAuthAccountLink({
+        tenant: 'tenant-1',
+        userId: 'target-user',
+        provider: 'microsoft',
+        providerAccountId: 'ENTRA-OBJECT-MIXED',
+      })
+    ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
+
+    expect(harness.insertMock).not.toHaveBeenCalled();
+    expect(harness.rawMock).toHaveBeenCalledWith(
+      'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+      ['oauth_account_link', 'tenant-1:microsoft:entra-object-mixed']
+    );
+    expect(harness.reverseRawFilters).toContainEqual({
+      sql: 'lower(provider_account_id) = ?',
+      bindings: ['entra-object-mixed'],
+    });
+
+    const findHarness = buildFindHarness([
+      {
+        tenant: 'tenant-2',
+        user_id: 'current-tenant-user',
+        provider: 'microsoft',
+        provider_account_id: 'entra-object-mixed',
+      },
+    ]);
+    getAdminConnectionMock.mockResolvedValue(findHarness.knex);
+
+    await expect(
+      findOAuthAccountLink('microsoft', 'ENTRA-OBJECT-MIXED', 'tenant-2')
     ).resolves.toEqual(
       expect.objectContaining({
         tenant: 'tenant-2',

@@ -895,6 +895,57 @@ export async function mapOAuthProfileToExtendedUser(
     const { getAdminConnection } = await import('@alga-psa/db/admin');
     const knex = await getAdminConnection();
 
+    if (provider === 'microsoft' && resolvedUserType === 'client') {
+      const { tenantDb } = await import('@alga-psa/db');
+      const duplicateQuery = tenantDb(knex, tenantId)
+        .table('users')
+        .where({ user_type: 'client' })
+        .andWhereRaw('lower(email) = ?', [normalizedEmail])
+        .select(['user_id', 'contact_id']);
+      if (typeof (duplicateQuery as any).limit === 'function') {
+        const matchingClientUsers = (await (duplicateQuery as any).limit(2)) as Array<
+          Record<string, unknown>
+        >;
+        if (Array.isArray(matchingClientUsers) && matchingClientUsers.length > 1) {
+          logger.warn('[auth] Duplicate client portal users share email during Microsoft sign-in', {
+            email: normalizedEmail,
+            tenant: tenantId,
+            matchedUserIds: matchingClientUsers.map((row) => String(row.user_id ?? '')),
+          });
+          const microsoftObjectId = normalizeEntraIdentifier(
+            pickFirstCandidate([profile.oid, profile.objectId]),
+          );
+          const microsoftTenantId = normalizeEntraIdentifier(
+            pickFirstCandidate([profile.tid, profile.tenantId]),
+          );
+          const meta = parseClientPortalEntraMetadata((user as any).client_portal_entra_metadata);
+          await recordMicrosoftSignInConflictBestEffort(knex, {
+            tenantId,
+            clientId: meta.clientId,
+            mappingId: meta.mappingId,
+            managedTenantId: meta.managedTenantId,
+            entraTenantId: microsoftTenantId ?? meta.entraTenantId,
+            entraObjectId: microsoftObjectId ?? meta.entraObjectId,
+            email: normalizedEmail,
+            displayName: pickFirstCandidate([profile.name, computeDisplayName(user)]),
+            userPrincipalName: pickFirstCandidate([
+              profile.preferred_username,
+              profile.upn,
+              profile.userPrincipalName,
+            ]),
+            conflictType: 'email_conflict',
+            message:
+              'Microsoft sign-in rejected because multiple client portal accounts share this email address.',
+            evidence: {
+              matchedUserIds: matchingClientUsers.map((row) => String(row.user_id ?? '')),
+              matchedCount: matchingClientUsers.length,
+            },
+          });
+          return buildAuthFailureResult('no_matching_user', resolvedUserType, normalizedEmail);
+        }
+      }
+    }
+
     if (resolvedUserType === 'client') {
       const contactContext = await resolveClientPortalContactContext(knex, tenantId, user);
       if (!contactContext.ok || !contactContext.clientId || !contactContext.contactId) {

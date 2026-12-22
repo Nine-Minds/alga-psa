@@ -100,7 +100,15 @@ import {
 } from '@ee/lib/integrations/entra/sync/clientPortalProvisioning';
 import {
   ENTRA_PORTAL_CONFLICT_REASON,
+  queueAmbiguousEntraMatch,
+  resolveEntraQueueToExistingContact,
+  resolveEntraQueueToNewContact,
 } from '@ee/lib/integrations/entra/reconciliationQueueService';
+import {
+  OAuthAccountLinkConflictError,
+  findOAuthAccountLink,
+  upsertOAuthAccountLink,
+} from '@ee/lib/auth/oauthAccountLinks';
 import {
   isOAuthMappingFailure,
   mapOAuthProfileToExtendedUser,
@@ -1180,5 +1188,175 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
     });
     expect(isOAuthMappingFailure(misalignedCanonicalSignIn)).toBe(true);
     expect(misalignedCanonicalSignIn.authFailure?.code).toBe('no_matching_user');
+
+    // 6. Queue collision & contact-resolution rejection for portal_identity_conflict rows:
+    const portalConflictItemId = String(emailConflictQueueRows[0].queue_item_id);
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId,
+        queueItemId: portalConflictItemId,
+        contactNameId: conflictingContactId,
+      })
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED_QUEUE_REASON', httpStatus: 409 });
+
+    await expect(
+      resolveEntraQueueToNewContact({
+        tenantId,
+        queueItemId: portalConflictItemId,
+        actor: state.activeActor,
+      })
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED_QUEUE_REASON', httpStatus: 409 });
+
+    // Queueing an ambiguous contact match for the same identity must not overwrite the open portal conflict row.
+    const dupContactA = randomUUID();
+    const dupContactB = randomUUID();
+    const ambQueueRes = await queueAmbiguousEntraMatch({
+      tenantId,
+      managedTenantId,
+      clientId: clientA,
+      user: buildSnapshotUser(entraTenantId, newOidForSameEmail.toLowerCase(), techEmail),
+      candidates: [
+        { contactNameId: dupContactA, clientId: clientA, email: techEmail, fullName: 'Dup A', isInactive: false },
+        { contactNameId: dupContactB, clientId: clientA, email: techEmail, fullName: 'Dup B', isInactive: false },
+      ],
+    });
+    expect(ambQueueRes.queueItemId).not.toBe(portalConflictItemId);
+    const portalRowStillIntact = await db('entra_contact_reconciliation_queue')
+      .where({ tenant: tenantId, queue_item_id: portalConflictItemId })
+      .first();
+    expect(portalRowStillIntact?.status).toBe('open');
+    expect(portalRowStillIntact?.payload).toMatchObject({
+      reason: ENTRA_PORTAL_CONFLICT_REASON,
+      conflictType: 'email_conflict',
+    });
+
+    // 7. Mixed-case Microsoft OID reverse conflict protection across provisioning, upsertOAuthAccountLink, and findOAuthAccountLink:
+    const mixedCaseTechOid = techOid.toUpperCase();
+    const mixedCaseContactId = randomUUID();
+    const mixedCaseEmail = 'mixed-case-oid@conflict.test';
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: mixedCaseContactId,
+      client_id: clientA,
+      full_name: 'Mixed Case OID Contact',
+      email: mixedCaseEmail,
+      is_inactive: false,
+    });
+    const mixedCaseProvisionResult = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId,
+        clientId: clientA,
+        managedTenantId,
+        mappingId: mappingA,
+        contactNameId: mixedCaseContactId,
+        defaultRoleName: 'User',
+      },
+      {
+        ...buildSnapshotUser(entraTenantId, mixedCaseTechOid, mixedCaseEmail),
+        clientPortalEntitlement: {
+          groupId: 'grp-conflict-a',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      }
+    );
+    expect(mixedCaseProvisionResult).toEqual({
+      outcome: 'skipped_conflict',
+      reason: 'oauth_link_conflict',
+    });
+
+    await expect(
+      upsertOAuthAccountLink(
+        {
+          tenant: tenantId,
+          userId: validPortalUser.user_id,
+          provider: 'microsoft',
+          providerAccountId: mixedCaseTechOid,
+          providerEmail: validEmail,
+        },
+        db
+      )
+    ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
+
+    const foundMixedCaseLink = await findOAuthAccountLink('microsoft', mixedCaseTechOid, tenantId);
+    expect(foundMixedCaseLink?.user_id).toBe(techUserId);
+
+    // 8. Duplicate client-portal email on Microsoft sign-in is rejected & routed to review instead of picking `.first()`:
+    const dupEmail = 'duplicate-client@conflict.test';
+    const dupOid = randomUUID();
+    const dupClientContact1 = randomUUID();
+    const dupClientContact2 = randomUUID();
+    await db('contacts').insert([
+      {
+        tenant: tenantId,
+        contact_name_id: dupClientContact1,
+        client_id: clientA,
+        full_name: 'Dup Client One',
+        email: dupEmail,
+        is_inactive: false,
+      },
+      {
+        tenant: tenantId,
+        contact_name_id: dupClientContact2,
+        client_id: clientB,
+        full_name: 'Dup Client Two',
+        email: 'duplicate-client-contact-2@other.test',
+        is_inactive: false,
+      },
+    ]);
+    await db('users').insert([
+      {
+        tenant: tenantId,
+        user_id: randomUUID(),
+        username: `${dupEmail}-1`,
+        email: dupEmail,
+        hashed_password: 'hashed-password',
+        first_name: 'Dup',
+        last_name: 'One',
+        user_type: 'client',
+        contact_id: dupClientContact1,
+        is_inactive: false,
+      },
+      {
+        tenant: tenantId,
+        user_id: randomUUID(),
+        username: `${dupEmail}-2`,
+        email: dupEmail,
+        hashed_password: 'hashed-password',
+        first_name: 'Dup',
+        last_name: 'Two',
+        user_type: 'client',
+        contact_id: dupClientContact2,
+        is_inactive: false,
+      },
+    ]);
+
+    const duplicateClientSignIn = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: dupEmail,
+      profile: { oid: dupOid, tid: entraTenantId },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(duplicateClientSignIn)).toBe(true);
+    expect(duplicateClientSignIn.authFailure).toEqual({
+      code: 'no_matching_user',
+      providerEmail: dupEmail,
+      userType: 'client',
+    });
+
+    const dupEmailConflictRows = await db('entra_contact_reconciliation_queue')
+      .where({
+        tenant: tenantId,
+        entra_object_id: dupOid.toLowerCase(),
+        status: 'open',
+      })
+      .select('*');
+    expect(dupEmailConflictRows).toHaveLength(1);
+    expect(dupEmailConflictRows[0].payload).toMatchObject({
+      reason: ENTRA_PORTAL_CONFLICT_REASON,
+      conflictType: 'email_conflict',
+      source: 'microsoft_sign_in',
+    });
   }, 60_000);
 });

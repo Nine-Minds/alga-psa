@@ -54,7 +54,8 @@ export type EntraReconciliationQueueErrorCode =
   | 'CONTACT_ALREADY_LINKED'
   | 'IDENTITY_ALREADY_LINKED'
   | 'CLIENT_MISMATCH'
-  | 'MISSING_EMAIL';
+  | 'MISSING_EMAIL'
+  | 'UNSUPPORTED_QUEUE_REASON';
 
 export class EntraReconciliationQueueError extends Error {
   public readonly code: EntraReconciliationQueueErrorCode;
@@ -405,6 +406,12 @@ export async function queueAmbiguousEntraMatch(
       if (!scopedClientId && typeof query.whereNull === 'function') {
         query.whereNull('client_id');
       }
+      if (typeof query.andWhereRaw === 'function') {
+        query.andWhereRaw(
+          "COALESCE(payload->>'reason', '') NOT IN (?, ?)",
+          [ENTRA_PORTAL_CONFLICT_REASON, ENTRA_OWNERSHIP_CONFLICT_REASON]
+        );
+      }
       return query;
     };
 
@@ -640,6 +647,17 @@ async function resolveQueueItem(
     });
 }
 
+function assertContactResolvableQueueItem(queueRow: QueueRow): void {
+  const reason = parsePayloadObject(queueRow.payload).reason;
+  if (reason === ENTRA_PORTAL_CONFLICT_REASON) {
+    throw new EntraReconciliationQueueError(
+      'UNSUPPORTED_QUEUE_REASON',
+      'Portal identity conflict queue items cannot be resolved through contact-match resolution.',
+      409
+    );
+  }
+}
+
 export async function resolveEntraQueueToExistingContact(input: {
   tenantId: string;
   queueItemId: string;
@@ -652,6 +670,7 @@ export async function resolveEntraQueueToExistingContact(input: {
 
     return withTransaction(knex, async (trx) => {
       const queueRow = await loadOpenQueueItem(trx, input.tenantId, input.queueItemId);
+      assertContactResolvableQueueItem(queueRow);
       const validated = await validateQueueItemMappingAndOwnership(trx, {
         tenantId: input.tenantId,
         queueRow,
@@ -749,6 +768,7 @@ export async function resolveEntraQueueToNewContact(input: {
 
     return withTransaction(knex, async (trx) => {
       const queueRow = await loadOpenQueueItem(trx, input.tenantId, input.queueItemId);
+      assertContactResolvableQueueItem(queueRow);
       const validated = await validateQueueItemMappingAndOwnership(trx, {
         tenantId: input.tenantId,
         queueRow,

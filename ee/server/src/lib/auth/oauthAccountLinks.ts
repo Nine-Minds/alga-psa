@@ -46,16 +46,33 @@ function normalizeEmail(email?: string | null): string | null {
   return email.trim().toLowerCase();
 }
 
+function normalizeProviderAccountIdForLookup(
+  provider: OAuthLinkProvider,
+  providerAccountId: string,
+): string {
+  const trimmed = providerAccountId.trim();
+  return provider === 'microsoft' ? trimmed.toLowerCase() : trimmed;
+}
+
 async function assertProviderAccountAvailableForUser(
   knex: KnexLike,
   input: OAuthAccountLinkInput,
 ): Promise<void> {
-  const conflictingLink = await tenantDb(knex, input.tenant)
+  const normalizedAccountId = normalizeProviderAccountIdForLookup(
+    input.provider,
+    input.providerAccountId,
+  );
+  const reverseQuery = tenantDb(knex, input.tenant)
     .table<OAuthAccountLinkRecord>(TABLE_NAME)
-    .where({
-      provider: input.provider,
-      provider_account_id: input.providerAccountId,
-    })
+    .where({ provider: input.provider });
+
+  if (input.provider === 'microsoft' && typeof (reverseQuery as any).andWhereRaw === 'function') {
+    (reverseQuery as any).andWhereRaw('lower(provider_account_id) = ?', [normalizedAccountId]);
+  } else {
+    reverseQuery.where({ provider_account_id: input.providerAccountId });
+  }
+
+  const conflictingLink = await reverseQuery
     .whereNot('user_id', input.userId)
     .first(['user_id']);
 
@@ -98,7 +115,11 @@ async function withProviderAccountLock<T>(
 ): Promise<T> {
   const run = async (trx: KnexLike): Promise<T> => {
     if (typeof (trx as any).raw === 'function') {
-      const lockKey = `${input.tenant}:${input.provider}:${input.providerAccountId}`;
+      const normalizedAccountId = normalizeProviderAccountIdForLookup(
+        input.provider,
+        input.providerAccountId,
+      );
+      const lockKey = `${input.tenant}:${input.provider}:${normalizedAccountId}`;
       await (trx as any).raw(
         'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
         ['oauth_account_link', lockKey]
@@ -189,11 +210,15 @@ export async function findOAuthAccountLink(
           'OAuth account sign-in discovers the owning tenant from provider account id before tenant context exists',
         );
 
-  const record = await query
-    .where({
-      provider,
-      provider_account_id: providerAccountId,
-    })
+  const normalizedAccountId = normalizeProviderAccountIdForLookup(provider, providerAccountId);
+  const filteredQuery = query.where({ provider });
+  if (provider === 'microsoft' && typeof (filteredQuery as any).andWhereRaw === 'function') {
+    (filteredQuery as any).andWhereRaw('lower(provider_account_id) = ?', [normalizedAccountId]);
+  } else {
+    filteredQuery.where({ provider_account_id: providerAccountId });
+  }
+
+  const record = await filteredQuery
     .orderBy('updated_at', 'desc')
     .first();
 

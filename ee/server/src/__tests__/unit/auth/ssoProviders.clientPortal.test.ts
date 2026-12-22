@@ -6,6 +6,7 @@ const findUserByEmailTenantAndTypeMock = vi.fn();
 const queueEntraPortalConflictWithDbMock = vi.fn();
 
 const dbState = vi.hoisted(() => ({
+  clientUsersByEmailRows: [] as Array<Record<string, unknown>>,
   contactsRow: undefined as Record<string, unknown> | undefined,
   authAccountByProviderRow: undefined as Record<string, unknown> | undefined,
   authAccountByUserRow: undefined as Record<string, unknown> | undefined,
@@ -40,6 +41,9 @@ vi.mock('@alga-psa/db/admin', () => ({
           return chain;
         },
         limit: async () => {
+          if (table === 'users') {
+            return dbState.clientUsersByEmailRows;
+          }
           if (table === 'entra_contact_links') {
             return dbState.entraLinkByIdentityRows;
           }
@@ -84,6 +88,7 @@ describe('OAuth profile mapping user boundaries', () => {
   const tenantId = '11111111-1111-4111-8111-111111111111';
   beforeEach(() => {
     vi.clearAllMocks();
+    dbState.clientUsersByEmailRows = [];
     dbState.contactsRow = undefined;
     dbState.authAccountByProviderRow = undefined;
     dbState.authAccountByUserRow = undefined;
@@ -543,5 +548,66 @@ describe('OAuth profile mapping user boundaries', () => {
       code: 'no_matching_user',
       userType: 'internal',
     });
+  });
+
+  it('S9/F035: rejects Microsoft client-portal sign-in and queues email_conflict when duplicate client users share the email', async () => {
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce({
+      user_id: 'portal-dup-1',
+      email: 'dup@alpha.test',
+      username: 'dup@alpha.test',
+      first_name: 'Dup',
+      last_name: 'One',
+      user_type: 'client',
+      tenant: tenantId,
+      is_inactive: false,
+      contact_id: 'contact-dup-1',
+      client_portal_entra_metadata: {
+        managed: true,
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        entraTenantId: 'entra-tid-shared',
+        entraObjectId: 'oid-dup',
+      },
+    });
+    dbState.clientUsersByEmailRows = [
+      { user_id: 'portal-dup-1', contact_id: 'contact-dup-1' },
+      { user_id: 'portal-dup-2', contact_id: 'contact-dup-2' },
+    ];
+    dbState.contactsRow = {
+      contact_name_id: 'contact-dup-1',
+      client_id: 'client-alpha',
+      is_inactive: false,
+    };
+
+    const { isOAuthMappingFailure, mapOAuthProfileToExtendedUser } = await import(
+      '../../../lib/auth/ssoProviders'
+    );
+    const mapped = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'dup@alpha.test',
+      profile: { oid: 'oid-dup', tid: 'entra-tid-shared' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+
+    expect(isOAuthMappingFailure(mapped)).toBe(true);
+    expect(mapped.authFailure).toEqual({
+      code: 'no_matching_user',
+      providerEmail: 'dup@alpha.test',
+      userType: 'client',
+    });
+    expect(queueEntraPortalConflictWithDbMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        tenantId,
+        managedTenantId: 'managed-shared',
+        clientId: 'client-alpha',
+        entraTenantId: 'entra-tid-shared',
+        entraObjectId: 'oid-dup',
+        email: 'dup@alpha.test',
+        conflictType: 'email_conflict',
+        source: 'microsoft_sign_in',
+      })
+    );
   });
 });

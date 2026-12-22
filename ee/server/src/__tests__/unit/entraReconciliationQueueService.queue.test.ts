@@ -308,4 +308,72 @@ describe('queueAmbiguousEntraMatch', () => {
 
     expect(createTenantKnexMock).not.toHaveBeenCalled();
   });
+
+  it('S9: excludes portal_identity_conflict and ownership_conflict rows from open/dismissed ambiguous-match lookups', async () => {
+    const rawFilters: Array<{ sql: string; bindings: unknown[] }> = [];
+    const firstMock = vi.fn(async () => null);
+    const insertMock = vi.fn(async () => 1);
+    const rawMock = vi.fn((sql: string, args: unknown[]) => ({ sql, args }));
+
+    const knexMock = Object.assign(
+      vi.fn(() => {
+        const chain: any = {
+          andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
+            rawFilters.push({ sql, bindings });
+            return chain;
+          }),
+          whereNull: vi.fn(() => chain),
+          first: firstMock,
+        };
+        return withTenantScope({
+          where: vi.fn(() => chain),
+          insert: insertMock,
+        });
+      }),
+      { fn: { now: vi.fn(() => 'db-now') }, raw: rawMock }
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock });
+
+    const {
+      queueAmbiguousEntraMatch,
+      ENTRA_PORTAL_CONFLICT_REASON,
+      ENTRA_OWNERSHIP_CONFLICT_REASON,
+    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+
+    await queueAmbiguousEntraMatch({
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      clientId: 'client-a',
+      user: {
+        entraTenantId: 'entra-tenant-1',
+        entraObjectId: 'entra-object-1',
+        userPrincipalName: 'dup@example.com',
+        email: 'dup@example.com',
+        displayName: 'Dup User',
+        givenName: null,
+        surname: null,
+        accountEnabled: true,
+        jobTitle: null,
+        mobilePhone: null,
+        businessPhones: [],
+        raw: {},
+      },
+      candidates: [
+        { contactNameId: 'c1', clientId: 'client-a', email: 'dup@example.com', fullName: 'C1', isInactive: false },
+        { contactNameId: 'c2', clientId: 'client-a', email: 'dup@example.com', fullName: 'C2', isInactive: false },
+      ],
+    });
+
+    expect(rawFilters).toEqual([
+      {
+        sql: "COALESCE(payload->>'reason', '') NOT IN (?, ?)",
+        bindings: [ENTRA_PORTAL_CONFLICT_REASON, ENTRA_OWNERSHIP_CONFLICT_REASON],
+      },
+      {
+        sql: "COALESCE(payload->>'reason', '') NOT IN (?, ?)",
+        bindings: [ENTRA_PORTAL_CONFLICT_REASON, ENTRA_OWNERSHIP_CONFLICT_REASON],
+      },
+    ]);
+    expect(insertMock).toHaveBeenCalledTimes(1);
+  });
 });

@@ -171,10 +171,16 @@ function setupKnexHarness(params: {
       insert: usersInsertMock,
     };
   });
+  const userAuthAccountsRawFilters: Array<{ sql: string; bindings: unknown[] }> = [];
   const userAuthAccountsWhereMock = vi.fn((filter?: Record<string, unknown>) => {
     let excludedUserId: string | null = null;
     const isByUserIdLookup = Boolean(filter && 'user_id' in filter);
     const chain: any = {
+      where: vi.fn(() => chain),
+      andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
+        userAuthAccountsRawFilters.push({ sql, bindings });
+        return chain;
+      }),
       whereNot: vi.fn((_field: string, value: string) => {
         excludedUserId = value;
         return chain;
@@ -222,7 +228,7 @@ function setupKnexHarness(params: {
     },
   });
 
-  return { updates, inserts, userRoleInserts };
+  return { updates, inserts, userRoleInserts, userAuthAccountsRawFilters };
 }
 
 describe('clientPortalProvisioning built-in mutations', () => {
@@ -864,6 +870,35 @@ describe('clientPortalProvisioning built-in mutations', () => {
 
     expect(oidConflict).toEqual({ outcome: 'skipped_conflict', reason: 'oauth_link_conflict' });
     expect(conflictingObjectHarness.updates).toEqual([]);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9/F035: performs case-insensitive reverse Microsoft OAuth link lookup for mixed-case Entra object IDs', async () => {
+    const harness = setupKnexHarness({
+      existingContactUsers: [],
+      emailMatches: [],
+      existingMicrosoftLinkUserId: 'other-user-mixed-case',
+      roleIdForDefaultRole: 'role-user-s9',
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    const result = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-s9',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'User',
+      },
+      buildUser({ entraObjectId: 'ENTRA-OBJ-MIXED-CASE', email: 'mixed@example.com' })
+    );
+
+    expect(result).toEqual({ outcome: 'skipped_conflict', reason: 'oauth_link_conflict' });
+    expect(harness.userAuthAccountsRawFilters).toContainEqual({
+      sql: 'lower(provider_account_id) = ?',
+      bindings: ['entra-obj-mixed-case'],
+    });
+    expect(harness.inserts).toEqual([]);
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
   });
 });

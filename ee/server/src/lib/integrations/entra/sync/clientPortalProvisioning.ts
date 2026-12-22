@@ -431,12 +431,24 @@ export async function handleEligibleClientPortalProvisioning(
           }
         }
 
+        const normalizedExpectedObjectId = normalizeEntraId(user.entraObjectId);
         const existingMicrosoftLinkQuery = trx('user_auth_accounts')
           .where({
             tenant: context.tenantId,
             provider: 'microsoft',
+          });
+        if (
+          normalizedExpectedObjectId &&
+          typeof existingMicrosoftLinkQuery.andWhereRaw === 'function'
+        ) {
+          existingMicrosoftLinkQuery.andWhereRaw('lower(provider_account_id) = ?', [
+            normalizedExpectedObjectId,
+          ]);
+        } else {
+          existingMicrosoftLinkQuery.where({
             provider_account_id: user.entraObjectId,
           });
+        }
         if (userId) {
           existingMicrosoftLinkQuery.whereNot('user_id', userId);
         }
