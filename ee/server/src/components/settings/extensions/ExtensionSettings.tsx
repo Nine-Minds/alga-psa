@@ -12,6 +12,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
@@ -654,13 +655,13 @@ export default function ExtensionSettings() {
               >
                 {t('settings.resetToDefaults')}
               </Button>
-              <Button
-                id="save-settings-button"
-                onClick={handleSaveSettings}
-                disabled={isLoading || (!hasChanges && !secretChanged)}
-              >
-                {t('settings.saveChanges')}
-              </Button>
+              <FormActions
+                id="extension-settings"
+                saveId="save-settings-button"
+                mode="edit"
+                saveDisabled={isLoading || !hasChanges && !secretChanged}
+                onSave={handleSaveSettings}
+              />
             </>
           }
         />
@@ -981,7 +982,7 @@ export default function ExtensionSettings() {
                                     await refreshSchedules();
                                   }}
                                 >
-                                  {t('settings.schedules.save')}
+                                  {t('common:actions.save')}
                                 </Button>
                                 <Button
                                   id={`cancel-edit-schedule-${s.id}`}

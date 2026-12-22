@@ -854,7 +854,7 @@ export function BusinessHoursSettings() {
               id="schedule-dialog-save"
             >
               {isSavingSchedule
-                ? t('sla.businessHours.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : (editingScheduleId ? t('sla.businessHours.actions.update', { defaultValue: 'Update' }) : t('sla.businessHours.actions.create', { defaultValue: 'Create' }))}
             </Button>
           </div>

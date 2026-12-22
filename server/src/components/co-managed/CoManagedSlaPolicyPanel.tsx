@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
@@ -102,10 +103,9 @@ export default function CoManagedSlaPolicyPanel({ initialRelationshipId }: { ini
           options={[{ value: NONE, label: t('coManaged.sla.unmapped', { defaultValue: 'Not mapped' }) },
             ...screen.mspPriorities.map(row => ({ value: row.priority_id, label: row.priority_name }))]}
           onValueChange={value => { setSaved(false); setValues(current => ({ ...current, [priority.priority_id]: value })); }} />)}
-        <div className="flex items-center gap-2 pt-2">
-          <Button id="co-sla-save" disabled={busy || !screen.canWrite} onClick={() => void save()}>{t('coManaged.policy.save', { defaultValue: 'Save' })}</Button>
-          <Button id="co-sla-reload" variant="ghost" disabled={busy} onClick={() => { setSaved(false); void load(); }}>{t('coManaged.sla.discard', { defaultValue: 'Discard changes' })}</Button>
-        </div>
+        <FormActions id="co-sla" mode="edit" isSaving={busy} saveDisabled={!screen.canWrite} onSave={() => void save()} className="justify-start pt-2">
+          <Button id="co-sla-reload" variant="outline" disabled={busy} onClick={() => { setSaved(false); void load(); }}>{t('coManaged.sla.discard', { defaultValue: 'Discard changes' })}</Button>
+        </FormActions>
       </CardContent>
     </Card>}
   </div>;

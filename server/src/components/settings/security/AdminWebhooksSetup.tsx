@@ -1945,7 +1945,7 @@ function InboundWebhooksListView() {
           >
             {t(
               identityForm.inboundWebhookId
-                ? 'security.webhooks.inbound.dialog.save'
+                ? 'common:actions.saveChanges'
                 : 'security.webhooks.inbound.dialog.create',
             )}
           </Button>
@@ -2784,9 +2784,9 @@ function OutboundWebhooksSetup() {
             disabled={saving}
           >
             {saving
-              ? t('security.webhooks.form.saving')
+              ? t('common:actions.saving')
               : formState.webhookId
-                ? t('security.webhooks.form.save')
+                ? t('common:actions.saveChanges')
                 : t('security.webhooks.form.create')}
           </Button>
         </DialogFooter>

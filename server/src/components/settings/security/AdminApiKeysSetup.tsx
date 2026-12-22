@@ -378,7 +378,7 @@ export default function AdminApiKeysSetup() {
                     onClick={() => handleSaveRateLimit(record.api_key_id)}
                     disabled={isSaving}
                   >
-                    {t('security.apiKeys.rateLimit.actions.save')}
+                    {t('common:actions.save')}
                   </Button>
                   <Button
                     id={`cancel-api-rate-limit-${record.api_key_id}`}

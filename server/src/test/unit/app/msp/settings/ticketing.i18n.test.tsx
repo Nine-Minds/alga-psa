@@ -322,7 +322,7 @@ describe('/msp/settings ticketing i18n integration', () => {
     expect(screen.queryByText('Show Tags')).not.toBeInTheDocument();
     expect(screen.queryByText('Display under Title')).not.toBeInTheDocument();
     expect(screen.queryByText('Display in separate column')).not.toBeInTheDocument();
-    expect(screen.queryByText('Save')).not.toBeInTheDocument();
+    expect(screen.queryByText('Save changes')).not.toBeInTheDocument();
   });
 
   it('keeps outbound sender route labels in the admin namespace', () => {

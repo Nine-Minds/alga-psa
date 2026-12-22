@@ -296,7 +296,7 @@ vi.mock('@alga-psa/msp-composition/tickets/MspTicketDetailsContainerClient', asy
       return (
         <section data-testid="ticket-detail-frame">
           <div data-testid="ticket-info">
-            <span>{t('info.unsavedChanges', 'You have unsaved changes. Click "Save Changes" to apply them.')}</span>
+            <span>{t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}</span>
             <span>{t('info.saveChanges', 'Save Changes')}</span>
             <span>{t('info.discardChangesTitle', 'Discard Changes')}</span>
             <span>{t('fields.description', 'Description')}</span>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -208,11 +209,13 @@ export default function OpportunitiesSettingsBody() {
   };
 
   const saveRow = (
-    <div className="flex justify-end">
-      <Button id="opportunities-settings-save" size="sm" onClick={save} disabled={saving}>
-        {t('common.saveChanges', 'Save changes')}
-      </Button>
-    </div>
+    <FormActions
+      id="opportunities-settings"
+      mode="edit"
+      isSaving={saving}
+      onSave={save}
+      size="sm"
+    />
   );
 
   const tabs: TabContent[] = [
@@ -415,26 +418,23 @@ export default function OpportunitiesSettingsBody() {
                   setVoice({ ...voice, steering_instructions: e.target.value })
                 }
               />
-              <div className="flex justify-end">
-                <Button
-                  id="opportunities-settings-voice-save"
-                  size="sm"
-                  disabled={savingVoice}
-                  onClick={async () => {
-                    setSavingVoice(true);
-                    try {
-                      await saveOpportunityVoiceProfile(voice);
-                      toast.success(t('opportunities.settings.voiceSaved', 'Drafting style saved'));
-                    } catch (err) {
-                      toast.error(err instanceof Error ? err.message : String(err));
-                    } finally {
-                      setSavingVoice(false);
-                    }
-                  }}
-                >
-                  {t('common.saveChanges', 'Save changes')}
-                </Button>
-              </div>
+              <FormActions
+                id="opportunities-settings-voice"
+                mode="edit"
+                isSaving={savingVoice}
+                onSave={async () => {
+                  setSavingVoice(true);
+                  try {
+                    await saveOpportunityVoiceProfile(voice);
+                    toast.success(t('opportunities.settings.voiceSaved', 'Drafting style saved'));
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : String(err));
+                  } finally {
+                    setSavingVoice(false);
+                  }
+                }}
+                size="sm"
+              />
             </div>
           </SettingsCard>
         </div>

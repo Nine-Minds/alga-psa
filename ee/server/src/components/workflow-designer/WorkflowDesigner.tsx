@@ -4313,7 +4313,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   onClick={handleSaveMetadata}
                   disabled={isSavingMetadata || !activeWorkflowId}
                 >
-                  {isSavingMetadata ? t('designer.form.saving', { defaultValue: 'Saving...' }) : t('designer.form.saveSettings', { defaultValue: 'Save Settings' })}
+                  {isSavingMetadata ? t('common:actions.saving') : t('designer.form.saveSettings', { defaultValue: 'Save Settings' })}
                 </Button>
               </Card>
             )}
@@ -6053,7 +6053,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     disabled={isSaving || !activeDefinition}
                   >
                     {isSaving
-                      ? t('designer.toolbar.saving', { defaultValue: 'Saving...' })
+                      ? t('common:actions.saving')
                       : t('designer.toolbar.saveDraft', { defaultValue: 'Save Draft' })}
                   </Button>
                 )}

@@ -529,7 +529,7 @@ test.describe('Workflow Designer UI - basic', () => {
       workflowName = await workflowPage.nameInput.inputValue();
 
       await workflowPage.saveDraftButton.click();
-      await expect(workflowPage.saveDraftButton).toHaveText('Saving...');
+      await expect(workflowPage.saveDraftButton).toHaveText('Saving…');
       await expect(workflowPage.saveDraftButton).toBeDisabled();
       await expect(workflowPage.saveDraftButton).toHaveText('Save Draft');
     } finally {
