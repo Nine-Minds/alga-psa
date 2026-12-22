@@ -1,5 +1,0 @@
-#!/bin/bash
-if [[ "$1" == run && "$4" == --name && "$5" == amp-native-redis-mc3-* ]]; then
-  set -- "${@:1:4}" "${5/mc3-/mc13-}" "${@:6}"
-fi
-exec /opt/homebrew/bin/docker "$@"
