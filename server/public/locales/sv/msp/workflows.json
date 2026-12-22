@@ -570,8 +570,7 @@
       "exportCsv": "Exportera CSV",
       "exportJson": "Exportera JSON",
       "close": "Stäng",
-      "viewRunDetails": "Visa körningsdetaljer",
-      "backToEvents": "Tillbaka till händelser"
+      "viewRunDetails": "Visa körningsdetaljer"
     },
     "table": {
       "schemaConflict": "katalog ≠ inskickat",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Uppdatera",
-      "loadMore": "Läs in fler",
-      "backToList": "Tillbaka till dead letter"
+      "loadMore": "Läs in fler"
     },
     "table": {
       "columns": {
@@ -724,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Tillbaka till arbetsflöden",
       "newWorkflow": "Nytt arbetsflöde",
       "saveDraft": "Spara utkast",
       "saving": "Sparar…",
@@ -1720,7 +1717,6 @@
   },
   "taskInbox": {
     "title": "Uppgiftsinkorg",
-    "backToList": "← Tillbaka till uppgiftslistan",
     "tabs": {
       "pending": "Väntande",
       "claimed": "Påtagna",
@@ -1815,8 +1811,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mina uppgifter",
-    "viewAll": "Visa alla",
-    "backToTasks": "← Tillbaka till uppgifter"
+    "viewAll": "Visa alla"
   },
   "actionButton": {
     "processing": "Bearbetar…",
@@ -2418,8 +2413,7 @@
       "workflows": "Arbetsflöden",
       "runs": "Körningar",
       "currentRunOf": "Körning av {{workflow}}",
-      "currentRun": "Körning {{id}}",
-      "backToWorkflow": "Tillbaka till arbetsflödet"
+      "currentRun": "Körning {{id}}"
     },
     "title": "Studio för arbetsflödeskörningar",
     "communityEdition": {

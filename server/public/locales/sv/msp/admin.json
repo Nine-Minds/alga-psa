@@ -467,7 +467,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Tillbaka till biblioteket",
       "updatedWithAssignments": "Uppdaterat {{date}} · Aktiva tilldelningar: {{count}}",
       "eyebrow": "Paketets arbetsyta",
       "fallbackBundleName": "Valt paket",

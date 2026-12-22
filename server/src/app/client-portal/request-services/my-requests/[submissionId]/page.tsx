@@ -78,9 +78,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
   return (
     <div className="space-y-4">
       <div className="mb-1">
-        <BackNav href="/client-portal/request-services/my-requests">
-          {t('submissionDetail.backToMyRequests')}
-        </BackNav>
+        <BackNav href="/client-portal/request-services/my-requests" backTo="myRequests" />
       </div>
       <div>
         <h1 className="text-2xl font-semibold">{submission.request_name}</h1>

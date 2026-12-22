@@ -175,7 +175,6 @@
       "internalHelper": "Hoppar även över deras e-postmeddelanden och aviseringar i appen"
     }
   },
-  "backToTickets": "Tillbaka till ärenden",
   "createNew": "Skapa nytt ärende",
   "createButton": "Skapa supportärende",
   "viewAll": "Visa alla ärenden",
@@ -577,8 +576,7 @@
         "audienceUnresolved": "Välj vem som kan se den här kommentaren innan du publicerar den.",
         "unknownOutcome": "Vi kunde inte bekräfta att kommentaren publicerades. Kontrollera konversationen innan du skickar den igen."
       },
-      "unavailable": "Det här ärendet är inte tillgängligt.",
-      "back": "Tillbaka till kundärenden"
+      "unavailable": "Det här ärendet är inte tillgängligt."
     },
     "opener": {
       "openedBy": "Öppnad via e-post från {{sender}}",
@@ -1627,8 +1625,7 @@
   "navigation": {
     "previousTicket": "Föregående ärende",
     "nextTicket": "Nästa ärende",
-    "backTo": "Tillbaka till",
-    "tickets": "Ärenden"
+    "backTo": "Tillbaka till"
   },
   "debug": {
     "commentMetadata": "Kommentarsmetadata",
@@ -2647,7 +2644,6 @@
     "editor": {
       "created": "Det återkommande ärendet har skapats. Lägg till de kunder det ska gälla för.",
       "saved": "Det återkommande ärendet har sparats",
-      "back": "Återkommande ärenden",
       "newTitle": "Nytt återkommande ärende",
       "archivedNotice": "Det här återkommande ärendet är arkiverat och kan inte längre ändras.",
       "clientsAfterSave": "Spara först det återkommande ärendet och lägg sedan till de kunder det ska gälla för.",
@@ -2973,7 +2969,6 @@
       "add": "Lägg till fält"
     },
     "editor": {
-      "back": "Ärendemallar",
       "newTitle": "Ny ärendemall",
       "created": "Mallen har skapats",
       "saved": "Mallen har sparats",
@@ -3124,7 +3119,6 @@
     },
     "loading": "Läser in…",
     "editor": {
-      "back": "Färdiga svar",
       "newTitle": "Nytt färdigt svar",
       "save": "Spara",
       "saving": "Sparar…",

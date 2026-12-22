@@ -1458,7 +1458,6 @@
       "truncated": "Vengono mostrati {{count}} dispositivi, prima quelli mancanti e inattesi; i conteggi sopra riguardano l’intero audit.",
       "noLocation": "Tutte le sedi",
       "auditedOn": "Verificato il {{date}}",
-      "backToList": "Torna agli audit di sede",
       "unavailable": "Questo audit di sede non è più disponibile.",
       "sectionEmpty": "Niente in questo elenco.",
       "redactedDevice": "Un dispositivo che non fa parte del tuo inventario",

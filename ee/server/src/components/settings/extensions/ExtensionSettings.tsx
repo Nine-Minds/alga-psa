@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { ChevronLeft, Plus, Trash2, Lock, Eye, EyeOff } from 'lucide-react';
+import { useParams } from 'next/navigation';
+import { Plus, Trash2, Lock, Eye, EyeOff } from 'lucide-react';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -10,6 +10,7 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -41,7 +42,6 @@ const automationId = (id: string) => ({ 'data-automation-id': id });
 export default function ExtensionSettings() {
   const { t } = useTranslation('msp/extensions');
   const params = useParams();
-  const router = useRouter();
   const extensionId = params?.id as string;
 
   const [isLoading, setIsLoading] = useState(true);
@@ -619,17 +619,10 @@ export default function ExtensionSettings() {
   if (!extension) {
     return (
       <div className="p-6">
+        <BackNav id="back-to-extensions-button" href="/msp/settings/extensions" backTo="extensions" />
         <div className="text-center">
           <h2 className="text-xl font-medium">{t('settings.notFound')}</h2>
           <p className="text-gray-500 mt-2">{t('settings.notFoundDescription')}</p>
-          <Button
-            id="back-to-extensions-button"
-            variant="outline"
-            className="mt-4"
-            onClick={() => router.push('/msp/settings/extensions')}
-          >
-            {t('settings.backToExtensions')}
-          </Button>
         </div>
       </div>
     );
@@ -642,15 +635,12 @@ export default function ExtensionSettings() {
       <div className="p-6" {...automationIdProps}>
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center">
-            <Button
+            <BackNav
               id="back-to-extension-button"
-              variant="ghost"
-              size="sm"
+              href={`/msp/settings/extensions/${extensionId}`}
+              backTo="extension"
               className="mr-2"
-              onClick={() => router.push(`/msp/settings/extensions/${extensionId}`)}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
+            />
             <h1 className="text-2xl font-semibold text-gray-900">
               {t('settings.nameSuffix', { name: extension.name })}
             </h1>

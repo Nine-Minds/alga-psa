@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   tagCalls: [] as { name: string; args: unknown[] }[],
   search: '' as string,
   redirected: null as string | null,
+  pushed: [] as string[],
   toasts: [] as string[],
   edit: null as null | ((...a: any[]) => Promise<any>),
   read: null as any,
@@ -38,7 +39,7 @@ vi.mock('next/navigation', () => ({
   redirect: (to: string) => { h.redirected = to; throw new Error('NEXT_REDIRECT'); },
   useSearchParams: () => new URLSearchParams(h.search),
   usePathname: () => '/msp/co-management/projects/c/r/p1',
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push: (to: string) => { h.pushed.push(to); }, replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
 }));
 vi.mock('next/link', () => ({ default: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'u1', tenant: 't1' } }, status: 'authenticated' }) }));
@@ -114,7 +115,7 @@ const readModel = (name = 'Patch servers') => ({
   redactedFields: [], hiddenTaskFields: [],
 });
 
-beforeEach(() => { h.nativeCalls = []; h.tagCalls = []; h.search = ''; h.redirected = null; h.toasts = []; h.read = readModel(); });
+beforeEach(() => { h.nativeCalls = []; h.tagCalls = []; h.search = ''; h.redirected = null; h.pushed = []; h.toasts = []; h.read = readModel(); });
 
 const renderRoute = async () => {
   const element = await ProjectRoute({ params: Promise.resolve({ customerTenant: 'c', relationshipId: 'r', projectId: 'p1' }) });
@@ -127,7 +128,7 @@ describe('shared project screen renders through the real provider stack', () => 
   it('project route: board renders, with no native action and no tag lookup for a customer id', async () => {
     await renderRoute();
     expect((await screen.findAllByText('Patch servers', {}, { timeout: 8000 })).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: /back to shared tasks/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'backTo.sharedTasks' })).toBeInTheDocument();
     expect((await screen.findAllByText('To Do')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('In Progress')).length).toBeGreaterThan(0);
     expect(h.nativeCalls).toEqual([]);
@@ -138,7 +139,8 @@ describe('shared project screen renders through the real provider stack', () => 
     h.read = null;
     await renderRoute();
     expect(await screen.findByText('This project is not available. It may no longer be shared with you.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /back to shared tasks/i })).toHaveAttribute('href', '/msp/co-management/tasks');
+    fireEvent.click(screen.getByRole('button', { name: 'backTo.sharedTasks' }));
+    expect(h.pushed).toEqual(['/msp/co-management/tasks']);
   });
 
   it('project route: list view renders the task', async () => {

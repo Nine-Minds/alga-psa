@@ -207,7 +207,6 @@
       "internalHelper": "Slaat ook hun e-mails en in-app-meldingen over"
     }
   },
-  "backToTickets": "Terug naar tickets",
   "createNew": "Nieuw ticket aanmaken",
   "createButton": "Supportticket aanmaken",
   "viewAll": "Alle tickets bekijken",
@@ -619,8 +618,7 @@
         "audienceUnresolved": "Kies wie deze opmerking kan zien voordat u hem plaatst.",
         "unknownOutcome": "We konden niet bevestigen dat de opmerking is geplaatst. Controleer de conversatie voordat u hem opnieuw verstuurt."
       },
-      "unavailable": "Dit ticket is niet beschikbaar.",
-      "back": "Terug naar klanttickets"
+      "unavailable": "Dit ticket is niet beschikbaar."
     },
     "opener": {
       "openedBy": "Geopend via e-mail door {{sender}}",
@@ -1765,8 +1763,7 @@
   "navigation": {
     "previousTicket": "Vorige ticket",
     "nextTicket": "Volgende ticket",
-    "backTo": "Terug naar",
-    "tickets": "Tickets"
+    "backTo": "Terug naar"
   },
   "debug": {
     "commentMetadata": "Reactiemetadata",
@@ -2793,7 +2790,6 @@
     "editor": {
       "created": "Terugkerend ticket aangemaakt. Voeg de klanten toe waarvoor het moet worden uitgevoerd.",
       "saved": "Terugkerend ticket opgeslagen",
-      "back": "Terugkerende tickets",
       "newTitle": "Nieuw terugkerend ticket",
       "archivedNotice": "Dit terugkerende ticket is gearchiveerd en kan niet meer worden gewijzigd.",
       "clientsAfterSave": "Sla het terugkerende ticket eerst op en voeg daarna de klanten toe waarvoor het moet worden uitgevoerd.",
@@ -3119,7 +3115,6 @@
       "add": "Veld toevoegen"
     },
     "editor": {
-      "back": "Ticketsjablonen",
       "newTitle": "Nieuw ticketsjabloon",
       "created": "Sjabloon gemaakt",
       "saved": "Sjabloon opgeslagen",
@@ -3270,7 +3265,6 @@
     },
     "loading": "Laden…",
     "editor": {
-      "back": "Standaardantwoorden",
       "newTitle": "Nieuw standaardantwoord",
       "save": "Opslaan",
       "saving": "Opslaan…",

@@ -1,9 +1,8 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { EntraIntegrationPage } from '@alga-psa/integrations/entra/components/entry';
 import { FEATURE_MINIMUM_TIER, TIER_FEATURES } from '@alga-psa/types';
@@ -22,14 +21,11 @@ export default function EntraIntegrationRouteBody(): React.JSX.Element {
 
   return (
     <div className="space-y-4">
-      <Link
-        href="/msp/settings/integrations?category=identity"
+      <BackNav
         id="entra-back-to-integrations"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t('integrations.entra.summary.backToIntegrations')}
-      </Link>
+        href="/msp/settings/integrations?category=identity"
+        backTo="integrations"
+      />
 
       {canUseEntraSync ? (
         <EntraIntegrationPage canUseCipp={canUseCipp} />

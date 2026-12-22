@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -22,7 +23,6 @@ import {
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   Save,
-  ArrowLeft,
   Eye,
   ThumbsUp,
   ThumbsDown,
@@ -409,14 +409,13 @@ export default function KBArticleEditor({
 
   if (!article) {
     return (
-      <div className="text-center py-12">
-        <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
+      <div>
         {onBack && (
-          <Button id="kb-editor-back" variant="outline" onClick={onBack} className="mt-4">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {t('editor.header.back', { defaultValue: 'Back' })}
-          </Button>
+          <BackNav id="kb-editor-back" onBack={onBack} backTo="knowledgeBase" />
         )}
+        <div className="text-center py-12">
+          <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
+        </div>
       </div>
     );
   }
@@ -426,13 +425,11 @@ export default function KBArticleEditor({
       {/* Main Editor */}
       <div className="flex-1 min-w-0">
         {/* Header */}
+        {onBack && (
+          <BackNav id="kb-editor-back-nav" onBack={onBack} backTo="knowledgeBase" className="mb-2" />
+        )}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            {onBack && (
-              <Button id="kb-editor-back-nav" variant="ghost" size="sm" onClick={onBack}>
-                <ArrowLeft className="w-4 h-4" />
-              </Button>
-            )}
             <div>
               <h2 className="text-lg font-semibold">{title || t('editor.header.untitled', { defaultValue: 'Untitled Article' })}</h2>
               <div className="flex items-center gap-2 mt-1">

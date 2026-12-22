@@ -245,6 +245,21 @@ describe('QuotesTab sent quote actions', () => {
     });
   });
 
+  it.each([
+    ['tab=quotes&quoteId=new&mode=edit&opportunityId=opp-1', 'opportunity', '/msp/opportunities/opp-1'],
+    ['tab=quotes&quoteId=new&mode=edit&isTemplate=true', 'quoteTemplates', '/msp/billing?tab=quote-business-templates'],
+    ['tab=quotes&quoteId=new&mode=edit', 'quotes', '/msp/billing?tab=quotes'],
+  ])('names the page the form goes back to (%s)', async (query, backTo, href) => {
+    navigationMocks.searchParams = query;
+
+    render(<QuotesTab />);
+
+    await waitFor(() => expect(quoteFormPropsMock.current).not.toBeNull());
+    expect(quoteFormPropsMock.current?.backTo).toBe(backTo);
+    (quoteFormPropsMock.current?.onCancel as () => void)();
+    expect(navigationMocks.push).toHaveBeenCalledWith(href);
+  });
+
   it('T002: a detail-view status change refreshes the list in the background without a loading flash', async () => {
     navigationMocks.searchParams = 'tab=quotes&quoteId=quote-draft-1&mode=detail';
     const refreshDeferred = createDeferred<{ data: unknown[] }>();

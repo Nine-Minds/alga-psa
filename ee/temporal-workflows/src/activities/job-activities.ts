@@ -1,3 +1,4 @@
+import { admittedTransferDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
 import { Context } from '@temporalio/activity';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
@@ -37,6 +38,12 @@ import {
 // stays responsive while a large export converts.
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { handleMigrationPullJob } from '@alga-psa/jobs/handlers/migrationPullHandler';
+import {
+  TenantExportInterruptedError,
+  WorkspaceExportCancelledError,
+  handleTenantExportJob,
+} from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { registerConversationFileExport } from './co-managed-export-files.js';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
@@ -56,6 +63,7 @@ const MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB = 'marketplace-renewal-window-scan';
 const MIGRATION_APPLY_JOB = 'migration_apply';
 const MIGRATION_PREPARE_JOB = 'migration_prepare';
 const MIGRATION_PULL_JOB = 'migration_pull';
+const TENANT_EXPORT_JOB = 'tenant_export';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
@@ -73,8 +81,8 @@ const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
  * the failures a second conversion could survive (a missing source, a timeout,
  * a host with no worker file) and records every terminal one itself, so its
  * declared two attempts are exactly what should happen here — and the pg-boss
- * runner in CE already retries the same codes. Native apply rethrows only
- * activity/session interruptions, preserving terminal domain failures.
+ * runner in CE already retries the same codes. Native apply and tenant export
+ * rethrow only activity/session interruptions, preserving terminal failures.
  */
 const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
@@ -85,6 +93,13 @@ const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   // retry is how it resumes: it continues from its checkpoint and re-downloads
   // nothing already stored (FR24).
   MIGRATION_PULL_JOB,
+  TENANT_EXPORT_JOB,
+]);
+
+/** Jobs of that set whose handler reports an interruption by type; its other errors are terminal. */
+const INTERRUPTION_ERRORS: ReadonlyMap<string, new (...args: never[]) => Error> = new Map<string, new (...args: never[]) => Error>([
+  [MIGRATION_APPLY_JOB, MigrationApplyInterruptedError],
+  [TENANT_EXPORT_JOB, TenantExportInterruptedError],
 ]);
 
 // Configure logger
@@ -422,6 +437,39 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     });
     throw error;
   }
+  // A tenant data export is native too: it holds a whole workspace in memory and
+  // can run for an hour, which is no work for a web pod. It opens its own tenant
+  // context and transaction. A worker that shuts down or loses its lease ends
+  // the attempt and Temporal starts the export over; only a cancellation asked
+  // of the workflow ends the export itself.
+  selfTenantedJobHandlers.add(TENANT_EXPORT_JOB);
+  registerJobHandlerForActivities(TENANT_EXPORT_JOB, async (jobId, data) => {
+    const activity = Context.current();
+    const controller = new AbortController();
+    const interrupt = () => controller.abort(activity.cancellationDetails?.cancelRequested
+      ? new WorkspaceExportCancelledError()
+      : new TenantExportInterruptedError());
+    activity.cancellationSignal.addEventListener('abort', interrupt, { once: true });
+    if (activity.cancellationSignal.aborted) interrupt();
+    logNativeMigration(activity, 'handleTenantExportJob', jobId);
+    const heartbeat = () => {
+      try { activity.heartbeat({ exportJobId: data.exportJobId }); }
+      catch { interrupt(); }
+    };
+    heartbeat();
+    const timer = setInterval(heartbeat, 30_000);
+    timer.unref();
+    try {
+      await registerConversationFileExport();
+      await handleTenantExportJob({ id: jobId, data } as never, {
+        signal: controller.signal,
+        restart: activity.info.attempt > 1,
+      });
+    } finally {
+      clearInterval(timer);
+      activity.cancellationSignal.removeEventListener('abort', interrupt);
+    }
+  });
   // Teams meeting Graph cleanup (cancel/decline): the handler imports
   // src-consumed vertical packages (@alga-psa/clients + EE Teams lib), so the
   // worker forwards it to the server like the polling jobs above. The
@@ -608,6 +656,9 @@ export async function executeJobHandler(input: {
         error: probeError instanceof Error ? probeError.message : String(probeError),
       });
     }
+    if (suspended && jobName === MIGRATION_APPLY_JOB) {
+      suspended = !await admittedTransferDelivery(await getAdminConnection(), tenantId, data);
+    }
     if (suspended) {
       logger.info('Skipping job handler for suspended tenant', {
         jobId,
@@ -648,8 +699,8 @@ export async function executeJobHandler(input: {
       error: errorMessage,
       stack: error instanceof Error ? error.stack : undefined,
     });
-    if (ACTIVITY_RETRYING_JOBS.has(jobName)
-      && (jobName !== MIGRATION_APPLY_JOB || error instanceof MigrationApplyInterruptedError)) {
+    const interruption = INTERRUPTION_ERRORS.get(jobName);
+    if (ACTIVITY_RETRYING_JOBS.has(jobName) && (!interruption || error instanceof interruption)) {
       throw error;
     }
     return { success: false, error: errorMessage };

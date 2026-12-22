@@ -20,6 +20,7 @@ const {
 vi.mock('next/navigation', () => ({
   useParams: () => ({ appointmentRequestId: 'appointment-1' }),
   useRouter: () => ({ push: pushMock }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@alga-psa/client-portal/actions', () => ({

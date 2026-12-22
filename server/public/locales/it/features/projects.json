@@ -1474,7 +1474,6 @@
     "errorWithMessage": "Errore: {{message}}",
     "notFoundOrNoAccess": "Progetto non trovato oppure non hai accesso a questo progetto."
   },
-  "backToProjects": "Torna ai Progetti",
   "invalidProjectData": "Dati del progetto non validi",
   "viewDetails": "Visualizza dettagli →",
   "details": "Dettagli",
@@ -2113,7 +2112,6 @@
     "actionFailed": "Non ha funzionato. Riprova.",
     "installed": "{{count}} articolo/i installato/i. Ora sono materiali di progetto.",
     "installFailed": "Installazione non riuscita.",
-    "backToProject": "← Torna al progetto",
     "title": "Allestimento",
     "heading": "Allestimento",
     "intro": "Riserva e allestisci l'attrezzatura prima dell'installazione, imballala in scatole etichettate, quindi installala. Lo stock viene utilizzato, e diventa fatturabile, solo quando un articolo viene installato.",
@@ -2276,6 +2274,5 @@
         "inventoryStock": "Hai bisogno dell'accesso all'inventario per vedere i livelli di stock."
       }
     }
-  },
-  "backToSharedTasks": "← Torna alle attività condivise"
+  }
 }

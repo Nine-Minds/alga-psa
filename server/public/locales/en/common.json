@@ -142,6 +142,9 @@
     "clearSearch": "Clear search",
     "exportCsv": "Export CSV"
   },
+  "backTo": {
+    "exports": "Back to exports"
+  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Explore Pro"
@@ -1056,6 +1059,12 @@
       "message": "Are you sure you want to cancel? Any unsaved changes will be lost.",
       "confirm": "Discard changes",
       "cancel": "Continue editing"
+    },
+    "productImage": {
+      "current": "Product image",
+      "deleteMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone. Quotes that already use this picture keep showing it.",
+      "use": "Use as product image",
+      "setFailed": "Failed to set the product image"
     }
   },
   "surveys": {
@@ -2373,5 +2382,70 @@
       "enter": "Focus mode",
       "exit": "Exit focus mode"
     }
+  },
+  "backTo": {
+    "previous": "Back",
+    "tickets": "Back to Tickets",
+    "cannedResponses": "Back to Canned responses",
+    "ticketTemplates": "Back to Ticket templates",
+    "recurringTickets": "Back to Recurring tickets",
+    "customerTickets": "Back to Customer tickets",
+    "boards": "Back to Boards",
+    "clients": "Back to Clients",
+    "contacts": "Back to Contacts",
+    "assets": "Back to Assets",
+    "siteAudits": "Back to Site audits",
+    "licenses": "Back to Licenses",
+    "projects": "Back to Projects",
+    "project": "Back to Project",
+    "sharedTasks": "Back to Shared tasks",
+    "projectTemplates": "Back to Project templates",
+    "contracts": "Back to Contracts",
+    "contractTemplates": "Back to Contract templates",
+    "contractLinePresets": "Back to Contract line presets",
+    "invoiceLayouts": "Back to Invoice layouts",
+    "quoteLayouts": "Back to Quote layouts",
+    "salesOrderLayouts": "Back to Sales order layouts",
+    "packingSlipLayouts": "Back to Packing slip layouts",
+    "pickListLayouts": "Back to Pick list layouts",
+    "workTagLayouts": "Back to Work tag and label layouts",
+    "rmaReturnSlipLayouts": "Back to RMA return slip layouts",
+    "packingManifestLayouts": "Back to Packing manifest layouts",
+    "documentLayouts": "Back to Document layouts",
+    "quotes": "Back to Quotes",
+    "portalQuotes": "Back to Quotes",
+    "quoteTemplates": "Back to Quote templates",
+    "quoteApprovals": "Back to Quote approvals",
+    "taxRates": "Back to Tax rates",
+    "quickBooksSettings": "Back to QuickBooks settings",
+    "serviceRequests": "Back to Service requests",
+    "myRequests": "Back to My requests",
+    "knowledgeBase": "Back to Knowledge base",
+    "articles": "Back to Articles",
+    "appointments": "Back to Appointments",
+    "appointmentRequests": "Back to Appointment requests",
+    "timeEntry": "Back to Time entry",
+    "opportunities": "Back to Opportunities",
+    "opportunity": "Back to Opportunity",
+    "notification": "Back to Notification",
+    "dashboard": "Back to Dashboard",
+    "integrations": "Back to Integrations",
+    "rmmIntegrations": "Back to RMM integrations",
+    "emailSettings": "Back to Email settings",
+    "extensions": "Back to Extensions",
+    "extension": "Back to Extension",
+    "credentials": "Back to Passwords",
+    "authorizationBundles": "Back to Authorization bundles",
+    "slaPolicies": "Back to SLA policies",
+    "webhooks": "Back to Webhooks",
+    "inboundWebhooks": "Back to Inbound webhooks",
+    "migrations": "Back to Migrations",
+    "coManaged": "Back to Co-managed IT",
+    "archives": "Back to Archives",
+    "workflows": "Back to Workflows",
+    "workflow": "Back to Workflow",
+    "workflowEvents": "Back to Events",
+    "deadLetter": "Back to Dead letter",
+    "tasks": "Back to Tasks"
   }
 }

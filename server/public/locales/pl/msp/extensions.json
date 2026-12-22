@@ -39,7 +39,6 @@
     "heading": "Ustawienia rozszerzenia",
     "notFound": "Nie znaleziono rozszerzenia",
     "notFoundDescription": "Rozszerzenie, którego szukasz, nie istnieje albo nie masz do niego dostępu.",
-    "backToExtensions": "Powrót do rozszerzeń",
     "nameSuffix": "Ustawienia rozszerzenia {{name}}",
     "resetToDefaults": "Przywróć domyślne",
     "saveChanges": "Zapisz zmiany",
@@ -340,7 +339,6 @@
   "clientPortal": {
     "loadError": "Nie udało się załadować informacji o środowisku uruchomieniowym rozszerzenia",
     "notFoundTitle": "Nie znaleziono rozszerzenia.",
-    "backToDashboard": "Powrót do pulpitu",
     "bundleUnavailableTitle": "Pakiet rozszerzenia jest niedostępny.",
     "bundleUnavailableDescription": "Brakuje pakietu rozszerzenia albo nie został przesłany.",
     "runtimeDomainUnavailableTitle": "Domena środowiska uruchomieniowego rozszerzenia jest niedostępna.",

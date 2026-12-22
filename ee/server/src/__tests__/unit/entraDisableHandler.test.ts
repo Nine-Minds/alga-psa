@@ -15,8 +15,9 @@ vi.mock('@alga-psa/shared/models/contactModel', () => ({
   ContactModel: { getContactById: getContactByIdMock },
 }));
 
-function buildDbMocks() {
-  const linksSelectMock = vi.fn(async () => [{ contact_name_id: 'contact-103' }]);
+function buildDbMocks(ownerClientId = 'client-1') {
+  const linkWhereFilters: Array<Record<string, unknown>> = [];
+  const contactWhereFilters: Array<Record<string, unknown>> = [];
   const contactsUpdateMock = vi.fn(async () => 1);
   const linkUpdateMock = vi.fn(async () => 1);
   const contactsDeleteMock = vi.fn(async () => 0);
@@ -28,25 +29,49 @@ function buildDbMocks() {
       vi.fn((table: string) => {
         if (table === 'entra_contact_links') {
           return withTenantScope({
-            where: vi.fn(() => {
+            where: vi.fn((filter: Record<string, unknown>) => {
+              linkWhereFilters.push(filter);
               linkTableCalls += 1;
+              const matchesClient = filter.client_id === ownerClientId;
               return linkTableCalls === 1
-                ? { select: linksSelectMock, del: linksDeleteMock, delete: linksDeleteMock }
-                : { whereIn: vi.fn(function(this: any) { return this; }), update: linkUpdateMock, del: linksDeleteMock, delete: linksDeleteMock };
+                ? {
+                    select: vi.fn(async () =>
+                      matchesClient ? [{ contact_name_id: 'contact-103' }] : []
+                    ),
+                    del: linksDeleteMock,
+                    delete: linksDeleteMock,
+                  }
+                : {
+                    whereIn: vi.fn(function (this: any) {
+                      return this;
+                    }),
+                    update: linkUpdateMock,
+                    del: linksDeleteMock,
+                    delete: linksDeleteMock,
+                  };
             }),
           });
         }
 
         if (table === 'contacts') {
-          // tenantDb already scoped the builder, so the handler calls whereIn on it directly.
+          let currentFilter: Record<string, unknown> = {};
           const query: any = {
+            whereIn: vi.fn(() => query),
             whereRaw: vi.fn(() => query),
-            select: vi.fn(async () => [{ contact_name_id: 'contact-103' }]),
+            select: vi.fn(async () =>
+              currentFilter.client_id === ownerClientId
+                ? [{ contact_name_id: 'contact-103' }]
+                : []
+            ),
             update: contactsUpdateMock,
           };
           return withTenantScope({
+            where: vi.fn((filter: Record<string, unknown>) => {
+              currentFilter = filter;
+              contactWhereFilters.push(filter);
+              return query;
+            }),
             whereIn: vi.fn(() => query),
-            where: vi.fn(() => query),
             del: contactsDeleteMock,
             delete: contactsDeleteMock,
           });
@@ -74,6 +99,8 @@ function buildDbMocks() {
     linkUpdateMock,
     contactsDeleteMock,
     linksDeleteMock,
+    linkWhereFilters,
+    contactWhereFilters,
   };
 }
 
@@ -89,15 +116,21 @@ describe('disableHandler', () => {
     runWithTenantMock.mockImplementation(async (_tenant: string, fn: () => Promise<unknown>) => fn());
   });
 
-  it('T103: disabled upstream users mark linked contacts inactive with disabled reason', async () => {
-    const { createTenantKnexValue, contactsUpdateMock, linkUpdateMock } = buildDbMocks();
+  it('T103: disabled upstream users mark linked contacts inactive with disabled reason and client scope', async () => {
+    const {
+      createTenantKnexValue,
+      contactsUpdateMock,
+      linkUpdateMock,
+      linkWhereFilters,
+      contactWhereFilters,
+    } = buildDbMocks('client-103');
     createTenantKnexMock.mockResolvedValue(createTenantKnexValue);
 
     const { markDisabledEntraUsersInactive } = await import(
       '@ee/lib/integrations/entra/sync/disableHandler'
     );
 
-    const updated = await markDisabledEntraUsersInactive('tenant-103', [
+    const updated = await markDisabledEntraUsersInactive('tenant-103', 'client-103', [
       {
         entraTenantId: 'entra-tenant-103',
         entraObjectId: 'entra-object-103',
@@ -105,6 +138,8 @@ describe('disableHandler', () => {
     ]);
 
     expect(updated).toBe(1);
+    expect(linkWhereFilters.every((filter) => filter.client_id === 'client-103')).toBe(true);
+    expect(contactWhereFilters.every((filter) => filter.client_id === 'client-103')).toBe(true);
     expect(contactsUpdateMock).toHaveBeenCalledWith(
       expect.objectContaining({
         is_inactive: true,
@@ -123,14 +158,14 @@ describe('disableHandler', () => {
   });
 
   it('T104: deleted upstream users mark linked contacts inactive with deleted reason', async () => {
-    const { createTenantKnexValue, contactsUpdateMock } = buildDbMocks();
+    const { createTenantKnexValue, contactsUpdateMock } = buildDbMocks('client-104');
     createTenantKnexMock.mockResolvedValue(createTenantKnexValue);
 
     const { markDeletedEntraUsersInactive } = await import(
       '@ee/lib/integrations/entra/sync/disableHandler'
     );
 
-    const updated = await markDeletedEntraUsersInactive('tenant-104', [
+    const updated = await markDeletedEntraUsersInactive('tenant-104', 'client-104', [
       {
         entraTenantId: 'entra-tenant-104',
         entraObjectId: 'entra-object-104',
@@ -148,20 +183,20 @@ describe('disableHandler', () => {
   });
 
   it('T105: disabled/deleted handlers never delete contacts or contact-link rows', async () => {
-    const { createTenantKnexValue, contactsDeleteMock, linksDeleteMock } = buildDbMocks();
+    const { createTenantKnexValue, contactsDeleteMock, linksDeleteMock } = buildDbMocks('client-105');
     createTenantKnexMock.mockResolvedValue(createTenantKnexValue);
 
     const { markDisabledEntraUsersInactive, markDeletedEntraUsersInactive } = await import(
       '@ee/lib/integrations/entra/sync/disableHandler'
     );
 
-    await markDisabledEntraUsersInactive('tenant-105', [
+    await markDisabledEntraUsersInactive('tenant-105', 'client-105', [
       {
         entraTenantId: 'entra-tenant-105',
         entraObjectId: 'entra-object-105-a',
       },
     ]);
-    await markDeletedEntraUsersInactive('tenant-105', [
+    await markDeletedEntraUsersInactive('tenant-105', 'client-105', [
       {
         entraTenantId: 'entra-tenant-105',
         entraObjectId: 'entra-object-105-b',
@@ -170,5 +205,28 @@ describe('disableHandler', () => {
 
     expect(contactsDeleteMock).not.toHaveBeenCalled();
     expect(linksDeleteMock).not.toHaveBeenCalled();
+  });
+
+  it('does not touch sibling-client contacts or links when called for another clientId', async () => {
+    const { createTenantKnexValue, contactsUpdateMock, linkUpdateMock } = buildDbMocks('client-a');
+    createTenantKnexMock.mockResolvedValue(createTenantKnexValue);
+
+    const { markDisabledEntraUsersInactive, markDeletedEntraUsersInactive } = await import(
+      '@ee/lib/integrations/entra/sync/disableHandler'
+    );
+
+    expect(
+      await markDisabledEntraUsersInactive('tenant-1', 'client-b', [
+        { entraTenantId: 'entra-tenant-1', entraObjectId: 'entra-object-1' },
+      ])
+    ).toBe(0);
+    expect(
+      await markDeletedEntraUsersInactive('tenant-1', 'client-b', [
+        { entraTenantId: 'entra-tenant-1', entraObjectId: 'entra-object-1' },
+      ])
+    ).toBe(0);
+
+    expect(contactsUpdateMock).not.toHaveBeenCalled();
+    expect(linkUpdateMock).not.toHaveBeenCalled();
   });
 });

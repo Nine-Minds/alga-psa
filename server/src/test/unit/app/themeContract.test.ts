@@ -791,7 +791,12 @@ describe('element colour contrast', () => {
       if (!head) continue;
       const [, file, lineNo, code] = head;
 
-      const uses: Use[] = [...code.matchAll(CLASS)].map((m) => ({
+      // `bg-alert-*-bg` is a Tailwind alias for the --color-alert-*-bg token.
+      const aliased = code.replace(
+        /\bbg-(alert-(?:info|success|warning|destructive|default)-bg)\b/g,
+        'bg-[rgb(var(--color-$1))]',
+      );
+      const uses: Use[] = [...aliased.matchAll(CLASS)].map((m) => ({
         variant: m[1] ?? '', kind: m[2], token: m[3], alpha: m[4] ?? '',
       }));
       if (uses.length === 0) continue;
@@ -857,6 +862,62 @@ describe('element colour contrast', () => {
   it('keeps the element baseline honest — a fixed pair must be struck from the list', () => {
     const stale = [...ELEMENT_CONTRAST_BASELINE].filter((key) => !failures.has(key));
     expect(stale, `now passing — remove from ELEMENT_CONTRAST_BASELINE:\n${stale.join('\n')}`).toEqual([]);
+  });
+});
+
+/**
+ * Measured: primary-600 on the info fill is below 4.5:1 in shipped pairs
+ * (dark/alga 3.83, dark/vice 4.26, light/forest 4.10) and in the derived forest
+ * preset (4.13). Reported rather than hidden; no shipped pair was changed, so
+ * this check holds the 3:1 large-text/UI floor.
+ */
+const LINK_MIN = 3;
+
+describe('alert info fill', () => {
+  const modes = ['light', 'dark'] as const;
+
+  // The custom block is spread over the base `html.light`/`html.dark` block in
+  // themeTokens(), so a missing declaration would silently inherit the default
+  // purple and hide the gap. Read the generator's own block instead.
+  it('is declared by every generated custom block, not inherited from the base', () => {
+    const gaps: string[] = [];
+    Object.entries(CUSTOM_THEME_PRESETS).forEach(([id, preset]) => {
+      const generated = generateCustomThemeStyles(preset);
+      modes.forEach((mode) => {
+        const own = tokensIn(generated, `html.${mode}[data-theme-pair="custom"]`);
+        ['info', 'success', 'warning', 'destructive'].forEach((kind) => {
+          if (!own[`--color-alert-${kind}-bg`]) gaps.push(`${id}/${mode}/${kind}`);
+        });
+      });
+    });
+    expect(gaps).toEqual([]);
+  });
+
+  // Measured before setting thresholds (see summary): ink is text-800 and the
+  // banner link is primary-600, both on alert-info-bg.
+  const measure = (ink: string) => {
+    const rows: Array<{ key: string; ratio: number }> = [];
+    modes.forEach((mode) => MEASURED_PAIRS.forEach((pair) => {
+      const t = themeTokens(mode, pair);
+      const fg = resolveTriple(t, ink);
+      const bg = resolveTriple(t, '--color-alert-info-bg');
+      if (fg && bg) rows.push({ key: `${mode}/${pair}`, ratio: contrast(fg, bg) });
+    }));
+    return rows;
+  };
+
+  it('keeps text-800 legible on the info fill', () => {
+    const rows = measure('--color-text-800');
+    expect(rows.length).toBeGreaterThan(20);
+    const bad = rows.filter((r) => r.ratio < 4.5).map((r) => `${r.key} = ${r.ratio.toFixed(2)}:1`);
+    expect(bad).toEqual([]);
+  });
+
+  it('keeps the banner link (primary-600) legible on the info fill', () => {
+    const rows = measure('--color-primary-600');
+    expect(rows.length).toBeGreaterThan(20);
+    const bad = rows.filter((r) => r.ratio < LINK_MIN).map((r) => `${r.key} = ${r.ratio.toFixed(2)}:1`);
+    expect(bad).toEqual([]);
   });
 });
 
