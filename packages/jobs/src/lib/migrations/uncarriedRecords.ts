@@ -99,7 +99,8 @@ export const ACCEPTABLE_AREAS = {
   saved_views: { label: 'Custom reports and saved views', tables: ['custom_reports', 'list_views'] },
   report_schedules: { label: 'Scheduled reports', tables: ['report_schedules', 'report_schedule_runs'] },
   email_setup: { label: 'Email templates and inbound email rules', tables: [
-    'tenant_email_templates', 'inbound_email_rules', 'inbound_ticket_defaults', 'email_sender_routes', 'email_sender_addresses'] },
+    'tenant_email_templates', 'inbound_email_rules', 'inbound_ticket_defaults', 'email_sender_routes', 'email_sender_addresses',
+    'email_blocked_recipients'] },
   notification_settings: { label: 'Notification settings', tables: [
     'notification_settings', 'tenant_notification_category_settings', 'tenant_notification_subtype_settings',
     'tenant_internal_notification_category_settings', 'tenant_internal_notification_subtype_settings'] },
