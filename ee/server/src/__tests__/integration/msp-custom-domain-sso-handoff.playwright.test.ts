@@ -25,14 +25,25 @@ import {
  * HOW TO RUN (dev stack, app already running on the canonical host; this worktree uses :3081):
  *   1. App started with PLAYWRIGHT_FAKE_GOOGLE_OAUTH=true and NEXT_PUBLIC_PLAYWRIGHT_FAKE_GOOGLE_OAUTH=true.
  *   2. cd ee/server && \
- *        PW_WEBSERVER=false NEXTAUTH_URL=http://<canonical-host>:3081 \
- *        T001_CUSTOM_HOSTNAME=oz-msp.localhost \
- *        DB_HOST=127.0.0.1 DB_PORT=5474 DB_NAME_SERVER=server \
+ *        PW_WEBSERVER=false PW_KEEP_DEPS=true \
+ *        EE_BASE_URL=http://<canonical-host>:3081 NEXTAUTH_URL=http://<canonical-host>:3081 \
+ *        T001_CUSTOM_HOSTNAME=t001-msp.localhost [T001_TENANT_ID=<tenant uuid>] \
+ *        PLAYWRIGHT_DB_HOST=127.0.0.1 PLAYWRIGHT_DB_PORT=5474 PLAYWRIGHT_DB_PORT_LOCKED=true \
+ *        PLAYWRIGHT_DB_NAME=server DB_PASSWORD_ADMIN=<dev-stack postgres password> \
+ *        NEXTAUTH_SECRET=<the app's secret> \
  *        npx playwright test src/__tests__/integration/msp-custom-domain-sso-handoff.playwright.test.ts \
  *        --project=chromium --workers=1
- *      (PW_WEBSERVER=false stops Playwright starting its own app. DB_* point at the dev-stack
- *      Postgres directly (not pgbouncer). EE_BASE_URL/PLAYWRIGHT_BASE_URL also select the canonical host. T001_CUSTOM_HOSTNAME defaults to msp.custom-sso.test; any name
- *      Chromium maps to loopback works, including *.localhost.)
+ *      (PW_WEBSERVER=false stops Playwright starting its own app. The config overrides DB_*, so the
+ *      PLAYWRIGHT_DB_* variables point it at the dev-stack Postgres directly (not pgbouncer);
+ *      PLAYWRIGHT_DB_PORT_LOCKED stops the config probing for a free port because the dev DB already
+ *      holds that one. EE_BASE_URL must be set, otherwise the config defaults it to localhost:3300.
+ *      NEXTAUTH_SECRET must match the app's so the seeded password verifies. The config's global
+ *      setup also starts a MinIO test container, which this test does not use.
+ *      T001_CUSTOM_HOSTNAME defaults to msp.custom-sso.test. Against `next dev`, use a *.localhost
+ *      name (or list the host in DEV_ALLOWED_ORIGINS): Next dev refuses its client bundles to other
+ *      origins, the page never hydrates and the SSO buttons stay disabled. The name must not
+ *      already be a portal domain. T001_TENANT_ID picks the tenant; by default the first tenant
+ *      with an Admin role. The seeded technician user is left in place.)
  * The spec replaces the seed tenant's portal_domains rows with one active 'both' row for the custom
  * host and restores the original rows afterwards.
  */
@@ -56,8 +67,21 @@ function createPasswordHash(password: string): string {
 }
 
 async function seedCustomDomainAndTechnician(db: ReturnType<typeof createTestDbConnection>) {
-  const tenant = await db('tenants').select('tenant').first();
-  const role = await db('roles').select('role_id').where({ tenant: tenant.tenant, role_name: 'Admin' }).first();
+  // The Playwright seed DB has one tenant. A shared dev DB has many, so pick a tenant that has an
+  // Admin role (or the one named by T001_TENANT_ID) rather than whichever row comes first.
+  const tenantQuery = db('tenants')
+    .join('roles', function joinAdminRole() {
+      this.on('roles.tenant', '=', 'tenants.tenant').andOnVal('roles.role_name', '=', 'Admin');
+    })
+    .select('tenants.tenant')
+    .orderBy('tenants.tenant');
+  if (process.env.T001_TENANT_ID) {
+    tenantQuery.where('tenants.tenant', process.env.T001_TENANT_ID);
+  }
+  const tenant = await tenantQuery.first();
+  const role = tenant
+    ? await db('roles').select('role_id').where({ tenant: tenant.tenant, role_name: 'Admin' }).first()
+    : undefined;
   if (!tenant?.tenant || !role?.role_id) {
     throw new Error('Expected the Playwright seed tenant and Admin role to exist.');
   }
@@ -103,6 +127,20 @@ async function hasSessionCookie(page: Page, base: string): Promise<boolean> {
   return cookies.some((cookie) => /session-token/.test(cookie.name));
 }
 
+/**
+ * Opens the MSP sign-in page and waits until React has hydrated it. Typing before hydration is
+ * lost (the controlled email field keeps its server-rendered empty state, so SSO discovery never
+ * runs and every SSO button stays disabled). The SSO buttons fetch /api/auth/providers from an
+ * effect, which only runs after hydration, so that response marks the page as interactive.
+ */
+async function gotoHydratedSignIn(page: Page, url: string): Promise<void> {
+  const providersLoaded = page.waitForResponse((response) => response.url().includes('/api/auth/providers'), {
+    timeout: 120_000,
+  });
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+  await providersLoaded;
+}
+
 test.describe('MSP SSO on a custom domain', () => {
   test('T001: Google on the custom host runs on the canonical host and ends signed in on the custom host; password sign-in stays in place', async ({ page, browser }) => {
     test.setTimeout(300_000);
@@ -124,10 +162,7 @@ test.describe('MSP SSO on a custom domain', () => {
       });
 
       // --- SSO (fake Google) from the custom host's sign-in page ---
-      await page.goto(`${CUSTOM_BASE}/auth/msp/signin?callbackUrl=${encodeURIComponent('/msp/tickets')}`, {
-        waitUntil: 'domcontentloaded',
-        timeout: 60_000,
-      });
+      await gotoHydratedSignIn(page, `${CUSTOM_BASE}/auth/msp/signin?callbackUrl=${encodeURIComponent('/msp/tickets')}`);
       const loginPage = new LoginPage(page);
       await loginPage.emailInput.fill(email);
       const googleButton = page.locator('#sso-provider-google-button');
@@ -148,7 +183,7 @@ test.describe('MSP SSO on a custom domain', () => {
       const context = await browser.newContext();
       try {
         const passwordPage = await context.newPage();
-        await passwordPage.goto(`${CUSTOM_BASE}/auth/msp/signin`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+        await gotoHydratedSignIn(passwordPage, `${CUSTOM_BASE}/auth/msp/signin`);
         const passwordLogin = new LoginPage(passwordPage);
         await passwordLogin.fillCredentials(email, password);
         await passwordLogin.submitLogin();
