@@ -42,25 +42,29 @@ export const DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
 
 /**
  * Owners of filed billing documents: a sent invoice, a signed quote, an
- * uploaded contract. Only an export that carries the billing domain links to
+ * uploaded contract, a sales order, a product. Only an export that carries the billing domain links to
  * them, and only a full transfer restores the link. Folder rules keep their
  * `native:` spelling for these kinds.
  */
 const BILLING_DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
-  invoice: 'invoices', quote: 'quotes', contract: 'billing_contracts',
+  invoice: 'invoices', quote: 'quotes', contract: 'billing_contracts', sales_order: 'sales_orders',
 };
+/** A product is a service whose `item_kind` says so; the product files documents under its own kind. */
+const PRODUCT = 'product';
 
 export const TENANT_OWNER_DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
   ...DOCUMENT_TARGET_TYPES,
   ...BILLING_DOCUMENT_TARGET_TYPES,
+  [PRODUCT]: 'services',
 };
 
-/** The native `entity_type` behind the AMP entity a document or asset is linked to. */
-export function linkedEntityType(entity: string): string | undefined {
+/** The native `entity_type` behind the AMP entity a document or asset is linked to. `record` is the linked record, when it can be a product. */
+export function linkedEntityType(entity: string, record?: Record<string, unknown>): string | undefined {
+  if (entity === 'services') return record?.item_kind === PRODUCT ? PRODUCT : entity;
   return Object.entries(TENANT_OWNER_DOCUMENT_TARGET_TYPES).reverse().find(([, target]) => target === entity)?.[0];
 }
 
 /** Linkable records AMP has no entity for, by the area of `uncarriedRecords.ts` that declares them. */
 export const UNCARRIED_DOCUMENT_OWNERS: Readonly<Record<string, string>> = {
-  opportunity: 'opportunities', sales_order: 'sales_orders',
+  opportunity: 'opportunities',
 };

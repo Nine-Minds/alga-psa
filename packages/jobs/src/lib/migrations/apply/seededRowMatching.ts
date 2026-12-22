@@ -47,6 +47,12 @@ const byName = (column: string): MatchRule => ({ name: column, same: (existing, 
 const day = (value: unknown): string => value instanceof Date
   ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}` : String(value ?? '').slice(0, 10);
 
+const sameProduct = (existing: Row, packaged: Row): boolean => existing.item_kind === 'product' && packaged.item_kind === 'product'
+  && ((existing.sku != null && existing.sku === packaged.sku) || (existing.barcode != null && existing.barcode === packaged.barcode));
+function sameScope(existing: Row, packaged: Row): boolean {
+  return existing.scope_type === packaged.scope_type && (existing.scope_id ?? null) === (packaged.scope_id ?? null);
+}
+
 const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
   roles: { name: 'role_name', same: (existing, packaged) => existing.managed_by == null && text(existing.role_name) === text(packaged.role_name)
     && flag(existing.msp) === flag(packaged.msp) && flag(existing.client) === flag(packaged.client) },
@@ -67,13 +73,20 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
     && Number(existing.tax_percentage) === Number(packaged.tax_percentage) && text(existing.description) === text(packaged.description) },
   service_types: byName('name'),
   service_categories: byName('category_name'),
-  // Only the service the product itself adds. One the admin made during setup stays beside the restored ones.
-  services: { name: 'service_name', aligned: true, same: (existing, packaged) => text(existing.service_name) === text(packaged.service_name)
-    && text(existing.service_name) === text(MISCELLANEOUS_SERVICE) },
+  // Only the service the product itself adds. One the admin made during setup stays beside the restored ones,
+  // except a product with the same SKU or barcode: a tenant has one of each.
+  services: { name: 'service_name', aligned: true, same: (existing, packaged) => (text(existing.service_name) === text(packaged.service_name)
+    && text(existing.service_name) === text(MISCELLANEOUS_SERVICE)) || sameProduct(existing, packaged) },
   service_prices: { aligned: true, same: (existing, packaged) => existing.service_id === packaged.service_id
     && existing.currency_code === packaged.currency_code && day(existing.effective_date) === day(packaged.effective_date) },
   service_mode_prices: { aligned: true, same: (existing, packaged) => existing.service_id === packaged.service_id
     && existing.billing_mode === packaged.billing_mode && existing.currency_code === packaged.currency_code },
+  // Vendor and location names are unique, and the restored orders and stock hang on them.
+  suppliers: { ...byName('vendor_name'), aligned: true },
+  inventory_locations: { ...byName('name'), aligned: true },
+  inventory_settings: { aligned: true, same: (existing, packaged) => existing.service_id === packaged.service_id },
+  invoice_layout_assignments: { aligned: true, same: sameScope },
+  quote_layout_assignments: { aligned: true, same: sameScope },
   units_of_measure: { aligned: true, same: (existing, packaged) => existing.label === packaged.label },
   asset_kinds: { same: (existing, packaged) => existing.slug === packaged.slug },
   document_types: byName('type_name'),
@@ -101,6 +114,14 @@ export const MAY_BE_SET_ASIDE: ReadonlySet<string> = new Set<AmpWorkspaceEntity>
 /** Whether a matched row takes the packaged values instead of keeping its own. */
 export const isAligned = (entity: string): boolean => Boolean(RULES[entity as AmpWorkspaceEntity]?.aligned) || entity === 'service_policy_settings';
 
+/** A flag only one row of its group may carry. The packaged row that has it takes it from the row that was here before. */
+const ONE_OF_A_KIND: Partial<Record<AmpWorkspaceEntity, { flag: string; within?: string }>> = {
+  inventory_locations: { flag: 'is_default' },
+  invoice_layouts: { flag: 'is_default' },
+  quote_layouts: { flag: 'is_default' },
+  supplier_items: { flag: 'is_preferred', within: 'service_id' },
+};
+
 const setAside = (id: string, subject: string): AppliedTarget =>
   ({ targetEntityType: SET_ASIDE, targetEntityId: id, matchedExisting: true, warnings: [importNote('SET_ASIDE', subject)] });
 
@@ -116,7 +137,23 @@ export async function matchSeededRow(
   const { table, key } = WORKSPACE_MAPPING[entity];
   const matched = (target: string): AppliedTarget => ({ targetEntityType: table, targetEntityId: target, matchedExisting: true });
 
+  const single = ONE_OF_A_KIND[entity];
+  if (single && native[single.flag]) {
+    const flagged = own.table(table).where({ [single.flag]: true });
+    if (single.within) flagged.where({ [single.within]: native[single.within] });
+    else flagged.whereIn(key, (await context.rowsFromBefore(trx, table, key)).map(row => row[key]));
+    await flagged.update({ [single.flag]: false });
+  }
+
   switch (entity) {
+    case 'supplier_items':
+    case 'kit_components':
+    case 'inventory_levels': {
+      // Two identities make the row, and both are known here: the vendor, product or location was matched before.
+      const where = Object.fromEntries((WORKSPACE_MAPPING[entity].identity as readonly string[]).map(column => [column, native[column]]));
+      const { tenant: _tenant, created_at: _created, ...values } = native;
+      return await own.table(table).where(where).update(values) ? matched(native[key]) : null;
+    }
     case 'people': {
       if (!native.email) return null;
       const existing: Row[] = await own.table('users').whereRaw('lower(email) = ?', [text(native.email)]).where({ user_type: native.user_type }).select('user_id');

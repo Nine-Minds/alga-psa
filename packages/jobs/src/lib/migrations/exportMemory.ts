@@ -29,15 +29,6 @@ export const CORE_ENTITY_TABLES = {
   assets: 'assets',
 } as const satisfies Partial<Record<AmpEntityType, string>>;
 
-/** The catalog's own tables. Products share them with services, and only services travel. */
-const CATALOG_ENTITIES: ReadonlySet<string> = new Set(['services', 'service_prices', 'service_mode_prices']);
-
-/** Leaves products and their prices out of a catalog query, as `commercial-catalog-excluded` states. */
-export function withoutProducts(query: Knex.QueryBuilder, own: ReturnType<typeof tenantDb>, entity: string): Knex.QueryBuilder {
-  return CATALOG_ENTITIES.has(entity)
-    ? query.whereIn('service_id', own.table('service_catalog').where({ item_kind: 'service' }).select('service_id')) : query;
-}
-
 /**
  * Heap per byte of row text. Latin text takes one byte per character; a value
  * with any other character takes two.
@@ -96,8 +87,7 @@ export async function estimateExportMemory(
   for (const [entity, table] of sources) {
     await options.assertActive?.();
     if (!await knex.schema.hasTable(table)) continue;
-    const own = tenantDb(knex, tenant);
-    const size = await (options.includeBilling ? withoutProducts(own.table(table), own, entity) : own.table(table))
+    const size = await tenantDb(knex, tenant).table(table)
       .select(knex.raw('count(*) AS row_count'), knex.raw('coalesce(sum(octet_length(??::text)), 0) AS text_bytes', [table]))
       .first();
     const rows = Number(size?.row_count ?? 0);

@@ -88,12 +88,18 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
       if (email && person.principal_type === 'internal' && person.inactive !== 1) internal.push(email);
     }
 
+    // A product with the SKU or barcode of one that is here is restored into it (`seededRowMatching`).
+    const products = await own.table('service_catalog').where({ item_kind: 'product' }).select('sku', 'barcode');
+    const skus = new Set(products.map(product => product.sku).filter(Boolean)), barcodes = new Set(products.map(product => product.barcode).filter(Boolean));
+    const becomesOneProduct = (row: Record<string, unknown>) => row.item_kind === 'product' && (skus.has(row.sku) || barcodes.has(row.barcode));
     const duplicates: NamedRecords[] = [];
     for (const [entity, table, column, name] of [
       ['organizations', 'clients', 'client_name', (row: Record<string, unknown>) => row.name],
       ['contacts', 'contacts', 'full_name', (row: Record<string, unknown>) => [row.first_name, row.last_name].filter(Boolean).join(' ')],
       ['services', 'service_catalog', 'service_name', (row: Record<string, unknown>) => row.name],
       ['teams', 'teams', 'team_name', (row: Record<string, unknown>) => row.name],
+      ['invoice_layouts', 'invoice_templates', 'name', (row: Record<string, unknown>) => row.name],
+      ['quote_layouts', 'quote_document_templates', 'name', (row: Record<string, unknown>) => row.name],
     ] as const) {
       const here = new Set((await own.table(table).pluck(column)).map(folded).filter(Boolean));
       if (!here.size) continue;
@@ -103,7 +109,7 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
       let count = 0;
       for (const row of rows(entity)) {
         const packaged = name(row);
-        if (!here.has(folded(packaged))) continue;
+        if (!here.has(folded(packaged)) || (entity === 'services' && becomesOneProduct(row))) continue;
         count += 1;
         if (names.size < NAMED) names.add(String(packaged));
       }

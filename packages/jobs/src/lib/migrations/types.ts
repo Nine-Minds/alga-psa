@@ -485,12 +485,29 @@ export interface TenantImportReview {
   rolesChanging: Array<ReviewedRole | string>;
 }
 
+/** What stock, orders, bills and materials add up to, as restored; the source adds up to the same. Money is in minor units. */
+export interface CommerceTotals {
+  stock: {
+    onHand: string; reserved: string; held: string;
+    /** Levels that disagree with the movement history. They are copied, not repaired, so both numbers are the same. */
+    levelsOffLedger: { source: number; restored: number };
+  };
+  money: Record<string, {
+    ordered: string; received: string; landedCosts: string;
+    /** Vendor bills, without the void ones. */
+    billed: string;
+    sold: string; soldInvoiced: string; materialsBilled: string; materialsUnbilled: string;
+  }>;
+}
+
 /** `transfer` on a tenant admin's import: what was restored, and everything that was not. */
 export interface TenantImportReport {
   sha256: string;
   packageId: string;
   counts: Record<string, number>;
   currencies: Record<string, { total: string; tax: string; paid: string; appliedCredit: string; outstanding: string }>;
+  /** Absent when the package has none of these records. */
+  commerce?: CommerceTotals;
   /** Something was left out. The import is never called complete. */
   partial: boolean;
   gaps: TransferGap[];
