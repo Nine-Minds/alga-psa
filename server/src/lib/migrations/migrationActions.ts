@@ -12,7 +12,7 @@ import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBook
 import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { catalogImportPolicy, configurationForPriceBookJob } from './priceBookJobIdentity';
 import { isOrphanedQueuedJob, ORPHANED_QUEUED_DISPATCH_STALE_MS } from './queuedDispatchGuard';
-import { databaseTimestampToken, dispatchMigrationApply } from '@alga-psa/jobs/lib/migrations/applyDispatch';
+import { databaseTimestampToken, dispatchMigrationApply, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/applyDispatch';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
@@ -677,7 +677,10 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
   }
 }
 
-export async function executeMigrationJob(migrationJobId: string, reviewedFingerprint?: string): Promise<{ jobId: string }> {
+/** Returned rather than thrown: a production build hides the message of a thrown error. */
+const TENANT_IMPORT_ACTIVE = { error: 'TENANT_IMPORT_ACTIVE' } as const;
+
+export async function executeMigrationJob(migrationJobId: string, reviewedFingerprint?: string): Promise<{ jobId: string } | typeof TENANT_IMPORT_ACTIVE> {
   const { tenant, userId } = await requirePermission('manage');
   await requirePriceBookJobAccess(tenant, migrationJobId, true);
   const { knex } = await createTenantKnex(tenant);
@@ -692,6 +695,8 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
     throw new Error('Migration job not found');
   }
   refuseTenantImport(job);
+  // Checked again when the job is queued; here so a refused retry keeps its saved state.
+  if (await db.table('tenants').where({ suspended_reason: 'amp_tenant_import' }).first('tenant')) return TENANT_IMPORT_ACTIVE;
   const unpublishedBook = job.price_book_id ? await getPriceBook(knex, tenant, String(job.price_book_id)) : null;
   if (job.price_book_id && (
     !reviewedFingerprint || reviewedFingerprint !== job.reviewed_preview_fingerprint ||
@@ -753,15 +758,20 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
     throw new Error('All reconciliation conflicts must be resolved before running the migration.');
   }
 
-  return dispatchMigrationApply(knex, tenant, {
-    migrationJobId,
-    userId,
-    ...(job.price_book_id ? { reviewedFingerprint } : {}),
-    getRunner: async () => {
-      await initializeJobRunner();
-      return getJobRunner();
-    },
-  });
+  try {
+    return await dispatchMigrationApply(knex, tenant, {
+      migrationJobId,
+      userId,
+      ...(job.price_book_id ? { reviewedFingerprint } : {}),
+      getRunner: async () => {
+        await initializeJobRunner();
+        return getJobRunner();
+      },
+    });
+  } catch (error) {
+    if (error instanceof TenantImportActiveError) return TENANT_IMPORT_ACTIVE;
+    throw error;
+  }
 }
 
 export async function cancelMigrationJob(migrationJobId: string): Promise<void> {

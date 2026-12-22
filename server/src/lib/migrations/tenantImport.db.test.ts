@@ -61,6 +61,7 @@ import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBloc
 import { completeUploadSession, createUploadSession, receiveChunk } from '@alga-psa/documents/lib/documentUploadSessions';
 import { createMigrationJob } from './migrationJobCreation';
 import { cancelMigrationJob, executeMigrationJob, saveMigrationConfiguration } from './migrationActions';
+import { applyPriceBookImport, previewPriceBookImport, updatePriceBookJobConfiguration } from './priceBookImportActions';
 import { confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport } from './tenantImportActions';
 import { POST as priceBookUpload } from '@/app/api/migrations/price-books/route';
 import { featureFlags } from '@alga-psa/core/server';
@@ -761,6 +762,73 @@ describe('what a tenant admin cannot import, and who cannot', () => {
     expect(await jobOf(target, partial.migration_job_id)).toMatchObject({ state: 'ready', job_id: null, queued_at: null });
     expect(await jobOf(target, cancelled.migration_job_id)).toMatchObject({ state: 'cancelled' });
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('runs no other prepared import or price book until the full import is confirmed, and both afterwards', async () => {
+    const target = await freshTarget();
+    const flags = vi.spyOn(featureFlags, 'isEnabled').mockResolvedValue(true);
+    try {
+      const partial = { migration_job_id: randomUUID(), owner_user_id: target.admin, source_file_name: 'partial.amp', state: 'ready' };
+      await insert('migration_jobs', target.tenant, partial);
+      const migrationJobId = await uploadPackage(target, bytes);
+      expect(await start(migrationJobId)).toEqual({ ok: true });
+      await work();
+      expect((await jobOf(target, migrationJobId)).state).toBe('completed');
+
+      // A price book makes a tenant not fresh and is refused in a held one, so only one uploaded while the hold is being saved gets here.
+      const holdTenant = (held: boolean) => rows('tenants', target.tenant).update({ suspended_at: held ? new Date() : null, suspended_reason: held ? 'amp_tenant_import' : null });
+      await holdTenant(false);
+      const csv = 'Type,SKU,Name,Price\nproduct,BESIDE,Beside the import,5.00\n';
+      const uploaded = await (await priceBookUpload(new Request('http://localhost/api/migrations/price-books', { method: 'POST', body: csv, headers: {
+        'x-amp-file-name': 'prices.csv', 'x-amp-file-size': String(Buffer.byteLength(csv)), 'x-amp-import-profile': 'price_book',
+        'x-amp-price-book-name': 'Beside', 'x-amp-price-book-effective-date': '2099-01-01', 'x-amp-job-currency': 'USD' } }))).json();
+      const book = uploaded.migrationJobId;
+      expect(book, JSON.stringify(uploaded)).toEqual(expect.any(String));
+      const [type] = await db('service_types').insert({ tenant: target.tenant, name: 'Hardware', is_active: true }).returning('id');
+      await db('default_billing_settings').insert({ tenant: target.tenant, default_currency_code: 'USD' }).onConflict('tenant').merge(['default_currency_code']);
+      expect(await updatePriceBookJobConfiguration(book, { products: { serviceTypeId: type.id } })).toEqual({ success: true });
+      const reviewed = async () => {
+        const preview = await previewPriceBookImport(book);
+        if ('error' in preview) throw new Error(preview.error);
+        expect(preview.state, JSON.stringify(preview.issues)).toBe('ready');
+        return preview.previewFingerprint;
+      };
+      await reviewed();
+      await holdTenant(true);
+
+      const refused = { error: 'TENANT_IMPORT_ACTIVE' };
+      const waiting = async () => {
+        expect(scheduled).toEqual([]);
+        for (const id of [partial.migration_job_id, book]) expect(await jobOf(target, id)).toMatchObject({ state: 'ready', job_id: null, queued_at: null });
+      };
+      expect(await executeMigrationJob(partial.migration_job_id)).toEqual(refused);
+      expect(await applyPriceBookImport(book, await reviewed())).toEqual(refused);
+      await waiting();
+      // A failed import keeps its result: a refused retry is no retry.
+      await rows('migration_jobs', target.tenant, { migration_job_id: partial.migration_job_id }).update({ state: 'failed', error: 'earlier' });
+      expect(await executeMigrationJob(partial.migration_job_id)).toEqual(refused);
+      expect(await jobOf(target, partial.migration_job_id)).toMatchObject({ state: 'failed', error: 'earlier' });
+      await rows('migration_jobs', target.tenant, { migration_job_id: partial.migration_job_id }).update({ state: 'ready', error: null });
+      expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+
+      // A hold that is being written when the run is asked for: the run waits for it, and is refused.
+      const hold = await db.transaction();
+      try {
+        await hold('tenants').where({ tenant: target.tenant }).update({ suspended_at: new Date(), suspended_reason: 'amp_tenant_import' });
+        const run = executeMigrationJob(partial.migration_job_id);
+        expect(await Promise.race([run, new Promise(done => { setTimeout(() => done('waiting'), 1000); })])).toBe('waiting');
+        await hold.commit();
+        expect(await run).toEqual(refused);
+      } finally { if (!hold.isCompleted()) await hold.rollback(); }
+      await waiting();
+      await holdTenant(false);
+
+      expect(await executeMigrationJob(partial.migration_job_id)).toEqual({ jobId: expect.any(String) });
+      expect(await applyPriceBookImport(book, await reviewed())).toEqual({ jobId: expect.any(String) });
+      await work();
+      expect((await jobOf(target, book)).state).toBe('completed');
+      expect((await jobOf(target, partial.migration_job_id)).state).not.toBe('queued');
+    } finally { flags.mockRestore(); }
   });
 
   it('gives a restored ticket a free number when its own is taken, and keeps the folders of a record opened meanwhile', async () => {

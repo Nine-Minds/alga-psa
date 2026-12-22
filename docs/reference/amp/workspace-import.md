@@ -484,7 +484,8 @@ in sees a banner. Records somebody makes meanwhile are kept and listed in the re
 the confirmation. No other import can be started until this one is confirmed,
 including price books and CSV imports of clients or contacts. Imports that were waiting to be prepared when
 the hold began are withdrawn: a reviewed package reads as on hold, and any other upload has to be made again.
-A partial import that was queued goes back to ready and can be run after the hold.
+A partial import that was queued goes back to ready and can be run after the hold; running a ready import or
+price book during the hold is refused (`TENANT_IMPORT_ACTIVE`) and leaves it as it was.
 
 **Confirming** compares every record the package carried once more (counts, amounts, links, file hashes).
 A difference refuses the confirmation and names the first record that differs. Then the suspension is lifted, contract assignments that were active

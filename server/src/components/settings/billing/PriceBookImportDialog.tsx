@@ -131,6 +131,13 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     return () => { responseGeneration.current += 1; };
   }, [isOpen]);
 
+  /** The one refusal of an apply that arrives as a code; the others are sentences. */
+  const applyRefusal = (refusal: string): string => {
+    if (refusal !== 'TENANT_IMPORT_ACTIVE') return refusal;
+    const { key, defaultValue } = migrationUploadErrorCopy(refusal);
+    return tImport(key, { defaultValue });
+  };
+
   const reset = () => {
     responseGeneration.current += 1;
     setBusy(false);
@@ -307,7 +314,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       const queued = await applyPriceBookImport(jobId, preview?.previewFingerprint);
       if (generation !== responseGeneration.current) return;
       if ('error' in queued) {
-        setError(queued.error);
+        setError(applyRefusal(queued.error));
         setStep(returningToResult ? 'result' : 'preview');
         if (/changed after the preview|fresh preview/i.test(queued.error)) await loadPreview(jobId);
         return;
@@ -346,7 +353,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
           resumedOrphan = true;
           const resumed = await resumePriceBookImport(recoverJobId);
           if (expectedGeneration !== responseGeneration.current) return;
-          if ('error' in resumed) { setError(resumed.error); return; }
+          if ('error' in resumed) { setError(applyRefusal(resumed.error)); return; }
           continue;
         }
         if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {

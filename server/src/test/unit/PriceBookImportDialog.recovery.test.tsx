@@ -122,6 +122,23 @@ it.each([
   }
 });
 
+it('says in the reader\'s language that an apply waits for a full import, and stays on the preview', async () => {
+  mocks.locale = 'de';
+  mocks.getReport.mockResolvedValue({ rows: [], counts: {}, jobState: 'ready', bookStatus: 'draft', publicationMessage: null });
+  mocks.preview.mockResolvedValue({
+    state: 'ready', issues: [], priceBookName: 'June rates', effectiveDate: '2027-06-01',
+    counts: { create: 0, update: 1, unchanged: 0, unmatched: 0, ambiguous: 0, conflict: 0, invalid: 0 },
+    rows: [], impact: { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} },
+    createsItems: false, blockedRowCount: 0, previewFingerprint: 'reviewed-fingerprint',
+  });
+  mocks.apply.mockResolvedValue({ error: 'TENANT_IMPORT_ACTIVE' });
+  render(<PriceBookImportDialog isOpen savedJobId="held-job" onClose={vi.fn()} onApplied={mocks.onApplied} />);
+  await waitFor(() => expect(document.getElementById('price-book-apply')).not.toBeNull());
+  fireEvent.click(document.getElementById('price-book-apply')!);
+  await waitFor(() => expect(document.getElementById('price-book-import-error')).toHaveTextContent(deSettings.importExport.migration.errors.tenantImportActive));
+  expect(document.getElementById('price-book-apply')).not.toBeNull();
+});
+
 it('recovers the returned queued job id through completion when an upload resolves to an in-flight job', async () => {
   const queued = { rows: [], counts: {}, jobState: 'queued', bookStatus: 'draft', publicationMessage: null };
   const completed = {
