@@ -1825,6 +1825,18 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               {editingLineId === line.contract_line_id ? (
                                 <div className="flex gap-2">
                                   <Button
+                                    id={`cancel-line-${line.contract_line_id}`}
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handleCancelEdit}
+                                    className="gap-2"
+                                    disabled={isSavingLine}
+                                  >
+                                    <X className="h-4 w-4" />
+                                    {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                                  </Button>
+                                  <Button
                                     id={`save-line-${line.contract_line_id}`}
                                     type="button"
                                     size="sm"
@@ -1843,18 +1855,6 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                         {t('common:actions.save')}
                                       </>
                                     )}
-                                  </Button>
-                                  <Button
-                                    id={`cancel-line-${line.contract_line_id}`}
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={handleCancelEdit}
-                                    className="gap-2"
-                                    disabled={isSavingLine}
-                                  >
-                                    <X className="h-4 w-4" />
-                                    {t('common.actions.cancel', { defaultValue: 'Cancel' })}
                                   </Button>
                                 </div>
                               ) : null}

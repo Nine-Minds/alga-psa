@@ -186,7 +186,8 @@ takes the labels from `common:actions.*`.
 - **In-place editors say "Save".** A field, comment or table row that turns into an
   input where it stands keeps the short label, even though it edits an existing
   value. It is the one exception to "Save changes". Such editors may keep their own
-  small buttons, with `common:actions.save`.
+  small buttons, with `common:actions.save`. The order does not change: Cancel sits
+  left of Save.
 - **Buttons that name the action keep their text:** "Create ticket", "Add charge",
   "Save as draft". Use one when a plain "Save" would not say what happens. Their
   pending text is still `common:actions.saving`.

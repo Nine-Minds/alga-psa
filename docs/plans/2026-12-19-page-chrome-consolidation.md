@@ -144,3 +144,17 @@ The label baseline lists 43 namespaces. 107 Save rows in 103 files use
 | Datto RMM and Tactical RMM settings, `PermissionsMatrix`, `KBArticleEditor`, team details | The row mixes in icons or other actions. |
 | Boards, tickets, contract details, preset services | The "*" for unsaved changes. |
 | Dialogs whose create label is "Create…" or "Add…" | `FormActions` has one create label, "Save". |
+
+### Rows that still put Cancel on the right
+
+Card 4 did not change the wording of these primary buttons, so their order is
+unchanged too. The dialogs-and-forms cards move them.
+
+| Row | Primary button |
+|---|---|
+| `VisibilityGroupsSettings` | "Save group" / "Create group" |
+| `ContactBentoLayout` notes | "Save notes" |
+| `UniFiCredentialsPanel` add key | "Save Configuration" / "Add key" |
+| `AnswerMappingSection` rule form | "Save rule" |
+| `ClientPortalDomainSettings` | "Save Domain" / "Update Domain" |
+| `AddStatusColumnControls` | "Add Status" |

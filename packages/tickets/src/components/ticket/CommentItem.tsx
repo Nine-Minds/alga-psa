@@ -479,18 +479,18 @@ const CommentItem: React.FC<CommentItemProps> = ({
 
         <div className="flex justify-end space-x-2 mt-1 min-w-0 max-w-full">
           <Button
-            id={`${commentId}-save-btn`}
-            onClick={handleSave}
-            disabled={false}
-          >
-            {t('common:actions.save')}
-          </Button>
-          <Button
             id={`${commentId}-cancel-btn`}
             variant="outline"
             onClick={onClose}
           >
             {t('conversation.cancel', 'Cancel')}
+          </Button>
+          <Button
+            id={`${commentId}-save-btn`}
+            onClick={handleSave}
+            disabled={false}
+          >
+            {t('common:actions.save')}
           </Button>
         </div>
       </div>

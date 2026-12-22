@@ -38,7 +38,6 @@ const translations = {
       'settings.display.showTags': 'Tags anzeigen',
       'settings.display.tagsUnderTitle': 'Unter dem Titel anzeigen',
       'settings.display.tagsSeparateColumn': 'In separater Spalte anzeigen',
-      'actions.save': 'Speichern',
     },
   },
 } as const;
@@ -243,7 +242,6 @@ const ticketingSettingsComponentMocks = vi.hoisted(() => async () => {
           <span>{t('settings.display.showTags', 'Show Tags')}</span>
           <span>{t('settings.display.tagsUnderTitle', 'Display under Title')}</span>
           <span>{t('settings.display.tagsSeparateColumn', 'Display in separate column')}</span>
-          <span>{t('actions.save', 'Save')}</span>
         </div>
       );
     },
@@ -309,7 +307,6 @@ describe('/msp/settings ticketing i18n integration', () => {
     expect(screen.getByText('Tags anzeigen')).toBeInTheDocument();
     expect(screen.getByText('Unter dem Titel anzeigen')).toBeInTheDocument();
     expect(screen.getByText('In separater Spalte anzeigen')).toBeInTheDocument();
-    expect(screen.getByText('Speichern')).toBeInTheDocument();
 
     expect(screen.queryByText('Categories')).not.toBeInTheDocument();
     expect(screen.queryByText('All Boards')).not.toBeInTheDocument();
@@ -322,7 +319,6 @@ describe('/msp/settings ticketing i18n integration', () => {
     expect(screen.queryByText('Show Tags')).not.toBeInTheDocument();
     expect(screen.queryByText('Display under Title')).not.toBeInTheDocument();
     expect(screen.queryByText('Display in separate column')).not.toBeInTheDocument();
-    expect(screen.queryByText('Save changes')).not.toBeInTheDocument();
   });
 
   it('keeps outbound sender route labels in the admin namespace', () => {

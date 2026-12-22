@@ -951,6 +951,14 @@ export default function ExtensionSettings() {
                               />
                               <div className="flex gap-2">
                                 <Button
+                                  id={`cancel-edit-schedule-${s.id}`}
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setEditingScheduleId(null)}
+                                >
+                                  {t('settings.schedules.cancel')}
+                                </Button>
+                                <Button
                                   id={`save-schedule-${s.id}`}
                                   size="sm"
                                   variant="outline"
@@ -983,14 +991,6 @@ export default function ExtensionSettings() {
                                   }}
                                 >
                                   {t('common:actions.save')}
-                                </Button>
-                                <Button
-                                  id={`cancel-edit-schedule-${s.id}`}
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setEditingScheduleId(null)}
-                                >
-                                  {t('settings.schedules.cancel')}
                                 </Button>
                               </div>
                             </div>

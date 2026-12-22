@@ -2063,6 +2063,14 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 </div>
                 <div className="flex justify-end space-x-2 mt-2">
                   <Button
+                    id={`${id}-cancel-description-btn`}
+                    disabled={isSubmitting}
+                    variant="outline"
+                    onClick={descriptionUploadSession.requestDiscard}
+                  >
+                    {t('actions.cancel', 'Cancel')}
+                  </Button>
+                  <Button
                     id={`${id}-save-description-btn`}
                     onClick={async () => {
                       try {
@@ -2079,14 +2087,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     {isSubmitting
                       ? t('common:actions.saving')
                       : t('common:actions.save')}
-                  </Button>
-                  <Button
-                    id={`${id}-cancel-description-btn`}
-                    disabled={isSubmitting}
-                    variant="outline"
-                    onClick={descriptionUploadSession.requestDiscard}
-                  >
-                    {t('actions.cancel', 'Cancel')}
                   </Button>
                 </div>
               </div>

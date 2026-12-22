@@ -199,6 +199,14 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                     {isEditing ? (
                       <>
                         <Button
+                          id={`cancel-billing-profile-${profile.billing_profile_id}`}
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setEditingProfileId(null)}
+                        >
+                          {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                        </Button>
+                        <Button
                           id={`save-billing-profile-${profile.billing_profile_id}`}
                           size="sm"
                           variant="default"
@@ -206,14 +214,6 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                           onClick={() => void handleRename(profile)}
                         >
                           {t('common:actions.save')}
-                        </Button>
-                        <Button
-                          id={`cancel-billing-profile-${profile.billing_profile_id}`}
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setEditingProfileId(null)}
-                        >
-                          {t('common.actions.cancel', { defaultValue: 'Cancel' })}
                         </Button>
                       </>
                     ) : (

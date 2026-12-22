@@ -2163,16 +2163,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             {isEditing ? (
                               <div className="flex gap-2">
                                 <Button
-                                  id={`confirm-assignment-${assignment.client_contract_id}`}
-                                  type="button"
-                                  size="sm"
-                                  onClick={handleConfirmEditAssignment}
-                                  className="gap-2"
-                                >
-                                  <Check className="h-4 w-4" />
-                                  {t('common:actions.save')}
-                                </Button>
-                                <Button
                                   id={`cancel-assignment-${assignment.client_contract_id}`}
                                   type="button"
                                   size="sm"
@@ -2182,6 +2172,16 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                 >
                                   <X className="h-4 w-4" />
                                   {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                                </Button>
+                                <Button
+                                  id={`confirm-assignment-${assignment.client_contract_id}`}
+                                  type="button"
+                                  size="sm"
+                                  onClick={handleConfirmEditAssignment}
+                                  className="gap-2"
+                                >
+                                  <Check className="h-4 w-4" />
+                                  {t('common:actions.save')}
                                 </Button>
                               </div>
                             ) : (

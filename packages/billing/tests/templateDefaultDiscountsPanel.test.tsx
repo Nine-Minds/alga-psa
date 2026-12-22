@@ -79,6 +79,7 @@ it('cancels an edit without writing and keeps the form open when the server reje
   render(<TemplateDefaultDiscountsPanel templateId="template" definitions={terms} lines={[]} onSaved={vi.fn()} />);
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
   fireEvent.change(screen.getByLabelText('Value'), { target: { value: '101' } });
+  expect(screen.getByRole('button', { name: 'Cancel' }).nextElementSibling).toBe(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(actions.update).not.toHaveBeenCalled();
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);

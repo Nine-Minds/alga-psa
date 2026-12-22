@@ -361,6 +361,17 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                 </div>
               </div>
               <Button
+                onClick={() => {
+                  setShowAdHocForm(false);
+                  setAdHocTitle('');
+                }}
+                variant="ghost"
+                className="text-sm"
+                id="cancel-adhoc-entry-btn"
+              >
+                {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+              </Button>
+              <Button
                 onClick={async () => {
                   if (!adHocTitle.trim()) return;
                   
@@ -407,17 +418,6 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                 id="save-adhoc-entry-btn"
               >
                 {t('common:actions.save')}
-              </Button>
-              <Button
-                onClick={() => {
-                  setShowAdHocForm(false);
-                  setAdHocTitle('');
-                }}
-                variant="ghost"
-                className="text-sm"
-                id="cancel-adhoc-entry-btn"
-              >
-                {t('common.actions.cancel', { defaultValue: 'Cancel' })}
               </Button>
             </div>
           )}
