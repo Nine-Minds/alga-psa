@@ -711,6 +711,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'user_invitations',
   'client_portal_user_billing_profiles',
   'billing_profile_contacts',
+  'client_invoice_copy_recipients',
   'client_billing_profiles',
   'client_merges',
   'client_tax_id_migration_conflicts',

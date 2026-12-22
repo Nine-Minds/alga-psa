@@ -2779,7 +2779,7 @@
         "canned_responses": "Canned responses",
         "surveys": "Surveys and responses",
         "service_requests": "Service request forms and submissions",
-        "client_relationships": "Contact locations, account portfolios and client aliases",
+        "client_relationships": "Contact locations, invoice copy recipients, account portfolios and client aliases",
         "portal_content": "Client portal visibility groups and notices",
         "asset_tracking": "Asset assignments, check-outs, groups and audits",
         "software_licenses": "Software licenses",

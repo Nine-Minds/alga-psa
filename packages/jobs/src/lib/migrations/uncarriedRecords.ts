@@ -79,8 +79,8 @@ export const ACCEPTABLE_AREAS = {
     'service_request_definitions', 'service_request_definition_versions', 'service_request_answer_mappings',
     'service_request_answer_mapping_versions', 'service_request_submissions', 'service_request_submission_attachments',
     'service_request_submission_applications', 'service_request_submission_application_results'] },
-  client_relationships: { label: 'Contact locations, account portfolios and client aliases', tables: [
-    'contact_locations', 'user_client_portfolios', 'client_name_aliases', 'client_inbound_email_domains'] },
+  client_relationships: { label: 'Contact locations, invoice copy recipients, account portfolios and client aliases', tables: [
+    'contact_locations', 'client_invoice_copy_recipients', 'user_client_portfolios', 'client_name_aliases', 'client_inbound_email_domains'] },
   portal_content: { label: 'Client portal visibility groups and notices', tables: [
     'client_portal_visibility_groups', 'client_portal_visibility_group_boards', 'client_portal_notices', 'client_portal_notice_targets'] },
   asset_tracking: { label: 'Asset assignments, check-outs, groups and audits', tables: [
