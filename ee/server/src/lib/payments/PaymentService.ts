@@ -366,7 +366,7 @@ export class PaymentService {
   private async getRecoveredCheckout(invoiceId: string, allowCreate: boolean): Promise<IInvoicePaymentLink | null> {
     const stripe = createStripePaymentProvider(this.tenantId);
     let prepared: { invoice: InvoiceData; amount: number; request: Stripe.Checkout.SessionCreateParams } | undefined;
-    let verifiedActiveLink: string | undefined;
+    let verifiedActiveLink: IInvoicePaymentLink | undefined;
 
     for (;;) {
       // Provider reads and expiration run outside the transaction. The locked
@@ -387,23 +387,32 @@ export class PaymentService {
 
         const payments = await db.table('invoice_payments').where({ invoice_id: invoiceId }).sum('amount as total').first();
         const amount = Number(invoice.total_amount) - Number(invoice.credit_applied ?? 0) - Number(payments?.total ?? 0);
-        const payable = amount > 0 && invoice.finalized_at && invoice.invoice_type !== 'credit_note'
+        const payable = Number.isSafeInteger(amount) && amount > 0 && invoice.finalized_at && invoice.invoice_type !== 'credit_note'
           && !['draft', 'paid', 'void', 'cancelled'].includes(invoice.status);
+        const currency = (invoice.currency_code || 'USD').toUpperCase();
         const creation = links.find((link) => STRIPE_CHECKOUT_CREATION_STATES.includes(String(link.status))) as unknown as CheckoutCreation | undefined;
         if (creation) {
           if (!allowCreate || !creation.metadata?.request) return null;
           const reconcileOnly = !payable || Number(creation.amount) !== amount
-            || creation.currency !== (invoice.currency_code || 'USD').toUpperCase();
+            || creation.currency !== currency;
           return { kind: 'submit' as const, creation, reconcileOnly };
         }
 
         const active = links.filter((link) => link.status === 'active') as unknown as IInvoicePaymentLink[];
         if (active.length) {
           const reusable = payable ? active.find((link) => link.provider_type === 'stripe'
-            && Number(link.amount) === amount && new Date(link.expires_at ?? 0).getTime() > Date.now()) : undefined;
+            && Number(link.amount) === amount && link.currency === currency
+            && new Date(link.expires_at ?? 0).getTime() > Date.now()) : undefined;
           const stale = active.find((link) => link.link_id !== reusable?.link_id);
           if (stale) return { kind: 'expire' as const, link: stale, amount };
-          if (reusable) return { kind: reusable.link_id === verifiedActiveLink ? 'return' as const : 'verify' as const, link: reusable };
+          if (reusable) {
+            const verified = verifiedActiveLink?.link_id === reusable.link_id
+              && verifiedActiveLink.external_link_id === reusable.external_link_id
+              && verifiedActiveLink.url === reusable.url
+              && Number(verifiedActiveLink.amount) === Number(reusable.amount)
+              && verifiedActiveLink.currency === reusable.currency;
+            return { kind: verified ? 'return' as const : 'verify' as const, link: reusable };
+          }
         }
         if (!payable || !allowCreate) return null;
         if (!prepared || prepared.amount !== amount || prepared.invoice.currency_code !== invoice.currency_code
@@ -437,16 +446,32 @@ export class PaymentService {
           return decision.link;
         case 'verify': {
           const payment = await this.providerSessionStatus(decision.link.external_link_id);
-          if (payment?.status === 'succeeded' && payment.paymentId) {
-            await this.finalizeCompleted(decision.link, payment.paymentId, true);
+          const session = payment?.checkout;
+          const link = decision.link;
+          const metadata = session?.metadata;
+          if (!payment || !session || session.sessionId !== link.external_link_id ||
+              metadata?.tenant_id !== this.tenantId || metadata.invoice_id !== link.invoice_id ||
+              (metadata.payment_link_id !== undefined && metadata.payment_link_id !== link.link_id) ||
+              (metadata.psa_checkout_reservation !== undefined && metadata.psa_checkout_reservation !== link.link_id)) return null;
+
+          if (payment.status === 'succeeded' && session.status === 'complete' &&
+              session.paymentStatus === 'paid' && payment.paymentId) {
+            await this.finalizeCompleted(link, payment.paymentId, true);
             break;
           }
-          if (payment?.status === 'cancelled') {
-            await this.finalizeExpiredByExternalId(decision.link.external_link_id);
+          if (payment.status === 'cancelled' && session.status === 'expired' && session.paymentStatus === 'unpaid') {
+            await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+              .where({ invoice_id: invoiceId, link_id: link.link_id, external_link_id: link.external_link_id, status: 'active' })
+              .update({ status: 'expired' });
             break;
           }
-          if (payment?.status !== 'pending' && payment?.status !== 'requires_action') return null;
-          verifiedActiveLink = decision.link.link_id;
+          // Uncertain or mismatched evidence keeps the existing link in control.
+          if (session.status !== 'open' || session.paymentStatus !== 'unpaid' || !session.url || session.url !== link.url ||
+              (payment.status !== 'pending' && payment.status !== 'requires_action') ||
+              (session.intentStatus !== undefined &&
+                !['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(session.intentStatus)) ||
+              payment.amount !== Number(link.amount) || payment.currency !== link.currency) return null;
+          verifiedActiveLink = link;
           break;
         }
         case 'expire':
@@ -1487,7 +1512,7 @@ export class PaymentService {
    */
   private async finalizeCompleted(link: IInvoicePaymentLink, paymentIntentId: string, includeActive = false): Promise<void> {
     await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-      .where({ link_id: link.link_id })
+      .where({ invoice_id: link.invoice_id, link_id: link.link_id, external_link_id: link.external_link_id })
       .whereIn('status', includeActive ? ['active', 'expire_pending'] : ['expire_pending'])
       .update({
         status: 'completed',

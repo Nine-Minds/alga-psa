@@ -1643,6 +1643,69 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       return { ...fixture, service: await PaymentService.create(tenant), attemptId: prepared.attemptId };
     }
 
+    function openCheckout(tenant: string, invoiceId: string, sessionId: string, amount: number, url: string): PaymentDetails {
+      return {
+        status: 'pending', paymentId: sessionId, amount, currency: 'USD', createdAt: new Date(),
+        checkout: {
+          sessionId, url, status: 'open', paymentStatus: 'unpaid',
+          metadata: { tenant_id: tenant, invoice_id: invoiceId },
+        },
+      };
+    }
+
+    it.each(['create', 'reuse'])('T022 verifies the provider net amount on recovered Checkout %s after rollback', async (operation) => {
+      const { tenant, invoiceId, service } = await recoveredCheckoutFixture();
+      const links = () => db('invoice_payment_links').where({ tenant, invoice_id: invoiceId });
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+      const url = 'https://checkout.stripe.com/verified-recovered';
+      let sessionId = 'cs_t022_verified_recovered';
+      if (operation === 'reuse') {
+        const existing = await seedCheckout(tenant, invoiceId);
+        sessionId = existing.externalLinkId;
+        await links().where({ external_link_id: sessionId }).update({ expires_at: expiresAt, url });
+      }
+      directPayment.reserveLink.mockResolvedValue({ id: sessionId, status: 'open', url });
+      const gross = openCheckout(tenant, invoiceId, sessionId, 50_000, url);
+      directPayment.linkStatus.mockResolvedValue(gross);
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+      const active = await links().first();
+      expect(active).toMatchObject({ external_link_id: sessionId, status: 'active', amount: 45_000 });
+      const net = openCheckout(tenant, invoiceId, sessionId, 45_000, url);
+      const evidence = net.checkout!;
+      for (const invalid of [
+        { ...net, checkout: undefined },
+        { ...net, currency: 'EUR' },
+        { ...net, checkout: { ...evidence, url: 'https://checkout.stripe.com/wrong-url' } },
+        { ...net, checkout: { ...evidence, sessionId: 'cs_other' } },
+        { ...net, checkout: { ...evidence, metadata: { ...evidence.metadata, payment_link_id: randomUUID() } } },
+        { ...net, checkout: { ...evidence, paymentStatus: 'paid' as const } },
+        { ...net, checkout: { ...evidence, intentStatus: 'processing' } },
+        { ...net, status: 'cancelled' as const, checkout: { ...evidence, sessionId: 'cs_other', status: 'expired' as const } },
+      ]) {
+        directPayment.linkStatus.mockResolvedValue(invalid);
+        expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(await links().first()).toMatchObject({ link_id: active.link_id, status: 'active' });
+      }
+      directPayment.linkStatus.mockResolvedValue(net);
+      expect(await service.getActivePaymentLink(invoiceId)).toMatchObject({ link_id: active.link_id, url });
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toMatchObject({ paymentLinkId: active.link_id, url });
+      expect(await links()).toHaveLength(1);
+      expect(directPayment.reserveLink).toHaveBeenCalledTimes(operation === 'create' ? 1 : 0);
+      expect(directPayment.expireLink).not.toHaveBeenCalled();
+
+      directPayment.linkStatus.mockResolvedValue({
+        ...net, status: 'cancelled', checkout: { ...evidence, status: 'expired', url: null },
+      });
+      expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+      expect(await links().first()).toMatchObject({ link_id: active.link_id, status: 'expired' });
+      expect(directPayment.reserveLink).toHaveBeenCalledTimes(operation === 'create' ? 1 : 0);
+      await expectCheckoutLedger(tenant, invoiceId, []);
+    });
+
     function pauseProvider() {
       let release!: () => void;
       let entered!: () => void;
@@ -1699,9 +1762,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       directPayment.reserveLink.mockResolvedValue({
         id: 'cs_t022_remainder', status: 'open', url: 'https://checkout.stripe.com/remainder',
       });
-      directPayment.linkStatus.mockResolvedValue({
-        status: 'pending', paymentId: 'cs_t022_remainder', amount: 30_000, currency: 'USD', createdAt: new Date(),
-      });
+      directPayment.linkStatus.mockResolvedValue(openCheckout(tenant, invoiceId, 'cs_t022_remainder', 30_000, 'https://checkout.stripe.com/remainder'));
       expect(await service.getOrCreatePaymentLink(invoiceId)).toMatchObject({ externalLinkId: 'cs_t022_remainder' });
       expect(directPayment.reserveLink).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ line_items: [{ price_data: { unit_amount: 30_000, currency: 'USD' } }] }),
@@ -1750,9 +1811,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         await gate.wait();
         return { externalLinkId: 'cs_legacy_new', paymentLinkId: 'cs_legacy_new', url: 'https://checkout.stripe.com/legacy', provider: 'stripe' };
       });
-      directPayment.linkStatus.mockResolvedValue({
-        status: 'pending', paymentId: 'cs_t022_reserved', amount: 45_000, currency: 'USD', createdAt: new Date(),
-      });
+      directPayment.linkStatus.mockResolvedValue(openCheckout(tenant, invoiceId, 'cs_t022_reserved', 45_000, 'https://checkout.stripe.com/reserved'));
       const pending = service.getOrCreatePaymentLink(invoiceId);
       await Promise.race([gate.ready, pending.then(() => { throw new Error('Checkout did not start'); })]);
       try {
@@ -1777,9 +1836,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       directPayment.reserveLink
         .mockRejectedValueOnce(new Error('Synthetic lost Checkout response'))
         .mockResolvedValueOnce({ id: 'cs_t022_replayed', status: 'open', url: 'https://checkout.stripe.com/replayed' });
-      directPayment.linkStatus.mockResolvedValue({
-        status: 'pending', paymentId: 'cs_t022_replayed', amount: 45_000, currency: 'USD', createdAt: new Date(),
-      });
+      directPayment.linkStatus.mockResolvedValue(openCheckout(tenant, invoiceId, 'cs_t022_replayed', 45_000, 'https://checkout.stripe.com/replayed'));
 
       await expect(service.getOrCreatePaymentLink(invoiceId)).rejects.toThrow('Synthetic lost Checkout response');
       expect(await db('invoice_payment_links').where({ tenant, invoice_id: invoiceId }).first())
@@ -2084,9 +2141,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       directPayment.reserveLink.mockResolvedValue({
         id: 'cs_t022_after_credit', status: 'open', url: 'https://checkout.stripe.com/confirmed-remainder',
       });
-      directPayment.linkStatus.mockResolvedValue({
-        status: 'pending', paymentId: 'cs_t022_after_credit', amount: 44_000, currency: 'USD', createdAt: new Date(),
-      });
+      directPayment.linkStatus.mockResolvedValue(openCheckout(tenant, invoiceId, 'cs_t022_after_credit', 44_000, 'https://checkout.stripe.com/confirmed-remainder'));
       expect(await service.getOrCreatePaymentLink(invoiceId)).toMatchObject({ externalLinkId: 'cs_t022_after_credit' });
       expect(directPayment.reserveLink).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ line_items: [expect.objectContaining({ price_data: expect.objectContaining({ unit_amount: 44_000 }) })] }),

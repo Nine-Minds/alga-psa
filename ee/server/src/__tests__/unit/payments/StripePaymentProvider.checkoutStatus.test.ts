@@ -10,7 +10,10 @@ describe('Stripe Checkout closure evidence', () => {
     sessionStatus, intentStatus, expected,
   }) => {
     const retrieve = vi.fn().mockResolvedValue({
+      id: 'cs_checkout',
       status: sessionStatus,
+      amount_total: 45_000,
+      currency: 'usd',
       payment_intent: {
         id: 'pi_checkout',
         status: intentStatus,
@@ -27,4 +30,16 @@ describe('Stripe Checkout closure evidence', () => {
     });
     expect(retrieve).toHaveBeenCalledWith('cs_checkout', { expand: ['payment_intent'] });
   });
+
+  it('withholds contradictory amount evidence for a payable Checkout session', async () => {
+    const retrieve = vi.fn().mockResolvedValue({
+      id: 'cs_checkout', status: 'open', payment_status: 'unpaid', amount_total: 45_000, currency: 'usd',
+      payment_intent: { id: 'pi_checkout', status: 'requires_payment_method', amount: 50_000, currency: 'usd' },
+    });
+    const provider = new StripePaymentProvider('tenant_1');
+    Object.assign(provider, { stripe: { checkout: { sessions: { retrieve } } } });
+
+    expect(await provider.getPaymentLinkStatus('cs_checkout')).toBeNull();
+  });
+
 });

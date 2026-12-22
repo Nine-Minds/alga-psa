@@ -127,6 +127,16 @@ export interface PaymentDetails {
   receiptUrl?: string;
   /** Provider-specific metadata */
   metadata?: Record<string, unknown>;
+  /** Provider evidence about the exact Checkout session and its associated intent. */
+  checkout?: {
+    sessionId: string;
+    url?: string | null;
+    status: 'open' | 'complete' | 'expired' | null;
+    paymentStatus: 'paid' | 'unpaid' | 'no_payment_required';
+    metadata?: Record<string, unknown>;
+    intentStatus?: string;
+    intentHasFailure?: boolean;
+  };
 }
 
 /**

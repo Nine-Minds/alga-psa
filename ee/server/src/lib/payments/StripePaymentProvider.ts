@@ -805,19 +805,30 @@ export class StripePaymentProvider implements PaymentProvider {
         expand: ['payment_intent'],
       });
 
+      const checkout = {
+        sessionId: session.id,
+        url: session.url,
+        status: session.status,
+        paymentStatus: session.payment_status,
+        metadata: session.metadata ?? undefined,
+      };
+      if (typeof session.payment_intent === 'string') return null;
       if (!session.payment_intent) {
         // Session exists but no payment yet
         return {
           paymentId: session.id,
           status: session.status === 'expired' ? 'cancelled' : 'pending',
           amount: session.amount_total || 0,
-          currency: session.currency?.toUpperCase() || 'USD',
+          currency: session.currency?.toUpperCase() ?? '',
           createdAt: new Date(session.created * 1000),
           metadata: session.metadata || undefined,
+          checkout,
         };
       }
 
       const paymentIntent = session.payment_intent as Stripe.PaymentIntent;
+      if (session.status === 'open' &&
+          (session.amount_total !== paymentIntent.amount || session.currency !== paymentIntent.currency)) return null;
       const intentStatus = this.mapPaymentIntentStatus(paymentIntent.status);
       // A canceled intent alone doesn't establish that its Checkout session is closed.
       const status = intentStatus === 'cancelled' && session.status !== 'expired' ? 'pending' : intentStatus;
@@ -825,13 +836,14 @@ export class StripePaymentProvider implements PaymentProvider {
       return {
         paymentId: paymentIntent.id,
         status,
-        amount: paymentIntent.amount,
-        currency: paymentIntent.currency.toUpperCase(),
+        amount: session.status === 'open' ? session.amount_total ?? 0 : paymentIntent.amount,
+        currency: session.status === 'open' ? session.currency?.toUpperCase() ?? '' : paymentIntent.currency.toUpperCase(),
         createdAt: new Date(paymentIntent.created * 1000),
         completedAt: paymentIntent.status === 'succeeded'
           ? new Date(paymentIntent.created * 1000)
           : undefined,
         metadata: paymentIntent.metadata,
+        checkout: { ...checkout, intentStatus: paymentIntent.status, intentHasFailure: Boolean(paymentIntent.last_payment_error) },
       };
     } catch (error) {
       logger.warn('[StripePaymentProvider] Failed to get payment link status', {
