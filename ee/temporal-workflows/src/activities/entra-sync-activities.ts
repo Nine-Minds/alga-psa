@@ -24,6 +24,7 @@ import {
   type DirectoryClientTransferContribution,
 } from '@ee/lib/integrations/entra/sync/contactLifecycleTransitions';
 import {
+  DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS,
   type EntraExpectedSiblingMapping,
   isEntraStaleTransitionError,
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
@@ -403,6 +404,7 @@ async function executePlannedClientSyncSlice(params: {
   snapshotId: string;
   snapshotRevision: string;
   snapshotCollectedAt: string;
+  maxSnapshotAgeMs?: number | null;
   expectedSiblingMappings: readonly EntraExpectedSiblingMapping[];
   expectedMappingRevisionOverride?: number;
   enabledSourceUserCount: number;
@@ -539,6 +541,7 @@ async function executePlannedClientSyncSlice(params: {
     snapshotRevision: params.snapshotRevision,
     snapshotCollectedAt: params.snapshotCollectedAt,
     snapshotComplete: params.snapshotComplete,
+    maxSnapshotAgeMs: params.maxSnapshotAgeMs,
     fieldSyncConfig: params.fieldSyncConfig,
     dryRun: params.dryRun,
     disabledIdentities,
@@ -703,6 +706,10 @@ export async function syncManagedDirectoryActivity(
     typeof input.targetClientId === 'string' && input.targetClientId.trim().length > 0
       ? input.targetClientId.trim()
       : null;
+  const maxSnapshotAgeMs =
+    input.maxSnapshotAgeMs !== undefined
+      ? input.maxSnapshotAgeMs
+      : DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS;
 
   const orchestrated = await executeManagedDirectorySyncWithReevaluation<EntraTenantSyncResult[]>({
     tenantId: input.tenantId,
@@ -794,6 +801,7 @@ export async function syncManagedDirectoryActivity(
             syncRunId: input.runId,
             mappingRevisionByClientId,
             expectedSiblingMappings,
+            maxSnapshotAgeMs,
             throwOnStaleTransitionError: true,
           });
           transferContributionsByClientId = transferOutcome.contributionsByClientId;
@@ -836,6 +844,7 @@ export async function syncManagedDirectoryActivity(
             snapshotId: plan.snapshotId,
             snapshotRevision: plan.snapshotRevision,
             snapshotCollectedAt: plan.snapshotCollectedAt,
+            maxSnapshotAgeMs,
             expectedSiblingMappings,
             expectedMappingRevisionOverride: mappingRevisionByClientId[slice.mapping.clientId],
             enabledSourceUserCount: plan.enabledSourceUserCount,

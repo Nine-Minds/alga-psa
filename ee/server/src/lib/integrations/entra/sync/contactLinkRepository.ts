@@ -169,38 +169,7 @@ export async function upsertEntraContactLinkActive(
 
   const db = tenantDb(trx, input.tenantId);
 
-  // Strict lock order Step 1: per-identity transaction-scoped advisory lock.
-  await acquireEntraIdentityTransitionLock(trx, {
-    tenantId: input.tenantId,
-    entraTenantId: input.user.entraTenantId,
-    entraObjectId: input.user.entraObjectId,
-  });
-
-  // Strict lock order Step 2: lock canonical entra_contact_links row (FOR UPDATE).
-  let existing = await selectCanonicalEntraLinkForUpdate(
-    trx,
-    input.tenantId,
-    input.user.entraTenantId,
-    input.user.entraObjectId
-  );
-
-  // Refuse normal transitions while identity is mid-recovery.
-  await assertNotPendingReconciliation(trx, {
-    tenantId: input.tenantId,
-    entraTenantId: input.user.entraTenantId,
-    entraObjectId: input.user.entraObjectId,
-    existingLink: existing,
-    checkPendingEffectsTable: input.checkPendingEffects,
-  });
-
-  // Verify snapshot freshness against committed watermark before mutating.
-  assertSnapshotFreshness({
-    existingMetadata: existing?.metadata,
-    freshness: input.snapshotFreshness,
-    entraTenantId: input.user.entraTenantId,
-    entraObjectId: input.user.entraObjectId,
-  });
-
+  // Unlocked ownership validation before acquiring row locks.
   const contactRow = await db
     .table('contacts')
     .where({
@@ -224,8 +193,9 @@ export async function upsertEntraContactLinkActive(
   const hasMappingId = mappingId.length > 0;
   const hasExpectedRevision = input.expectedMappingRevision !== undefined;
 
-  // Strict lock order Step 3: lock entra_managed_tenants (FOR SHARE) and active
-  // confirmed entra_client_tenant_mappings (ORDER BY mapping_id ASC, FOR SHARE).
+  // Strict total lock order Steps 1 & 2: lock entra_managed_tenants (FOR SHARE) and
+  // active confirmed entra_client_tenant_mappings (ORDER BY mapping_id ASC, FOR SHARE)
+  // BEFORE the per-identity advisory lock and entra_contact_links (FOR UPDATE).
   let resolvedManagedTenantId: string | null = input.managedTenantId ?? null;
   let resolvedMappingId: string | null = hasMappingId ? mappingId : null;
 
@@ -285,7 +255,8 @@ export async function upsertEntraContactLinkActive(
     }
   } else {
     // Backward-compatible path for lightweight unit-test mocks without full
-    // transaction semantics or expectedSiblingMappings.
+    // transaction semantics or expectedSiblingMappings. Still runs before
+    // advisory/link locks to preserve total lock order.
     const mappingQuery = db
       .table('entra_client_tenant_mappings as m')
       .where({
@@ -369,6 +340,38 @@ export async function upsertEntraContactLinkActive(
       );
     }
   }
+
+  // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
+  await acquireEntraIdentityTransitionLock(trx, {
+    tenantId: input.tenantId,
+    entraTenantId: input.user.entraTenantId,
+    entraObjectId: input.user.entraObjectId,
+  });
+
+  // Strict total lock order Step 4: lock canonical entra_contact_links row (FOR UPDATE).
+  let existing = await selectCanonicalEntraLinkForUpdate(
+    trx,
+    input.tenantId,
+    input.user.entraTenantId,
+    input.user.entraObjectId
+  );
+
+  // Refuse normal transitions while identity is mid-recovery.
+  await assertNotPendingReconciliation(trx, {
+    tenantId: input.tenantId,
+    entraTenantId: input.user.entraTenantId,
+    entraObjectId: input.user.entraObjectId,
+    existingLink: existing,
+    checkPendingEffectsTable: input.checkPendingEffects,
+  });
+
+  // Verify snapshot freshness against committed watermark before mutating.
+  assertSnapshotFreshness({
+    existingMetadata: existing?.metadata,
+    freshness: input.snapshotFreshness,
+    entraTenantId: input.user.entraTenantId,
+    entraObjectId: input.user.entraObjectId,
+  });
 
   assertExistingOwnerAllowed(existing, clientId, input);
 

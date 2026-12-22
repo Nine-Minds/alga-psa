@@ -8,6 +8,12 @@ import type { EntraContactMatchCandidate } from './sync/contactMatcher';
 import type { EntraMatchedPartitionCriteria } from './ownership/types';
 import { normalizeEntraId } from './ownership/criteria';
 import { upsertEntraContactLinkActive } from './sync/contactLinkRepository';
+import {
+  acquireEntraIdentityTransitionLock,
+  isEntraContactLinkGuardError,
+  lockAndValidateManagedDirectoryMappings,
+  selectCanonicalEntraLinkForUpdate,
+} from './sync/transitionCommitGuards';
 
 export const ENTRA_OWNERSHIP_CONFLICT_REASON = 'ownership_conflict' as const;
 export const ENTRA_OWNERSHIP_RESOLVED_ACTION = 'ownership_resolved' as const;
@@ -272,43 +278,38 @@ async function validateQueueItemMappingAndOwnership(
     );
   }
 
-  const db = tenantDb(trx, params.tenantId);
   const payloadExpectations = readPayloadMappingExpectations(params.queueRow.payload);
 
-  const mappingQuery = db
-    .table('entra_client_tenant_mappings as m')
-    .where({
-      'm.client_id': clientId,
-      'm.is_active': true,
-      'm.mapping_state': 'mapped',
-      't.entra_tenant_id': params.queueRow.entra_tenant_id,
-    })
-    .select({
-      mapping_id: 'm.mapping_id',
-      managed_tenant_id: 'm.managed_tenant_id',
-      client_id: 'm.client_id',
-      revision: 'm.revision',
+  // Strict total lock order Steps 1 & 2:
+  //   1. entra_managed_tenants (FOR SHARE)
+  //   2. entra_client_tenant_mappings (ORDER BY mapping_id ASC, FOR SHARE)
+  let resolvedManagedTenantId: string;
+  let activeMappings: Awaited<ReturnType<typeof lockAndValidateManagedDirectoryMappings>>['activeMappings'];
+  try {
+    const locked = await lockAndValidateManagedDirectoryMappings(trx, {
+      tenantId: params.tenantId,
+      managedTenantId: params.queueRow.managed_tenant_id,
+      entraTenantId: params.queueRow.entra_tenant_id,
     });
-  db.tenantJoin(
-    mappingQuery,
-    'entra_managed_tenants as t',
-    'm.managed_tenant_id',
-    't.managed_tenant_id'
+    resolvedManagedTenantId = locked.managedTenantId;
+    activeMappings = locked.activeMappings;
+  } catch (error) {
+    if (isEntraContactLinkGuardError(error) && error.code === 'INACTIVE_MAPPING') {
+      throw new EntraReconciliationQueueError(
+        'OBSOLETE_MAPPING',
+        'Reconciliation queue item is obsolete because no active confirmed Entra mapping exists for this client and directory.',
+        409
+      );
+    }
+    throw error;
+  }
+
+  const mappingRow = activeMappings.find(
+    (row) =>
+      row.clientId === clientId &&
+      (!payloadExpectations.mappingId || row.mappingId === payloadExpectations.mappingId)
   );
-
-  if (params.queueRow.managed_tenant_id) {
-    mappingQuery.andWhere('m.managed_tenant_id', String(params.queueRow.managed_tenant_id));
-  }
-  if (payloadExpectations.mappingId) {
-    mappingQuery.andWhere('m.mapping_id', payloadExpectations.mappingId);
-  }
-
-  const lockedMappingQuery =
-    typeof (mappingQuery as { forUpdate?: unknown }).forUpdate === 'function'
-      ? (mappingQuery as Knex.QueryBuilder).forUpdate()
-      : mappingQuery;
-  const mappingRow = await lockedMappingQuery.first();
-  if (!mappingRow?.mapping_id) {
+  if (!mappingRow) {
     throw new EntraReconciliationQueueError(
       'OBSOLETE_MAPPING',
       'Reconciliation queue item is obsolete because no active confirmed Entra mapping exists for this client and directory.',
@@ -329,13 +330,20 @@ async function validateQueueItemMappingAndOwnership(
     );
   }
 
-  const linkQuery = db.table('entra_contact_links').where({
-    entra_tenant_id: params.queueRow.entra_tenant_id,
-    entra_object_id: params.queueRow.entra_object_id,
+  // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
+  await acquireEntraIdentityTransitionLock(trx, {
+    tenantId: params.tenantId,
+    entraTenantId: params.queueRow.entra_tenant_id,
+    entraObjectId: params.queueRow.entra_object_id,
   });
-  const existingLinkRow = await (
-    typeof linkQuery.forUpdate === 'function' ? linkQuery.forUpdate() : linkQuery
-  ).first(['link_id', 'client_id', 'contact_name_id', 'is_active', 'link_status']);
+
+  // Strict total lock order Step 4: canonical entra_contact_links row (FOR UPDATE).
+  const existingLinkRow = await selectCanonicalEntraLinkForUpdate(
+    trx,
+    params.tenantId,
+    params.queueRow.entra_tenant_id,
+    params.queueRow.entra_object_id
+  );
 
   const existingClientId = existingLinkRow?.client_id ? String(existingLinkRow.client_id) : null;
   if (existingLinkRow && existingClientId !== null && existingClientId !== clientId) {
@@ -348,8 +356,8 @@ async function validateQueueItemMappingAndOwnership(
 
   return {
     clientId,
-    managedTenantId: String(mappingRow.managed_tenant_id),
-    mappingId: String(mappingRow.mapping_id),
+    managedTenantId: resolvedManagedTenantId,
+    mappingId: mappingRow.mappingId,
     mappingRevision: actualRevision,
     existingLink: existingLinkRow
       ? {
@@ -394,16 +402,26 @@ async function validateDirectoryScopedOwnershipConflictDismissal(
   }
 
   const db = tenantDb(trx, params.tenantId);
+  // Strict total lock order Step 1: entra_managed_tenants (FOR SHARE) before locking
+  // entra_contact_reconciliation_queue (Step 5).
   const managedTenantQuery = db
     .table('entra_managed_tenants')
     .where({
       managed_tenant_id: managedTenantId,
-    });
-  const managedTenantRow = await (
-    typeof managedTenantQuery.forUpdate === 'function'
-      ? managedTenantQuery.forUpdate()
-      : managedTenantQuery
-  ).first(['managed_tenant_id', 'entra_tenant_id']);
+    }) as Knex.QueryBuilder & {
+    forShare?: () => Knex.QueryBuilder;
+    forUpdate?: () => Knex.QueryBuilder;
+  };
+  const lockedManagedTenantQuery =
+    typeof managedTenantQuery.forShare === 'function'
+      ? managedTenantQuery.forShare()
+      : typeof managedTenantQuery.forUpdate === 'function'
+        ? managedTenantQuery.forUpdate()
+        : managedTenantQuery;
+  const managedTenantRow = await lockedManagedTenantQuery.first([
+    'managed_tenant_id',
+    'entra_tenant_id',
+  ]);
 
   if (
     !managedTenantRow?.managed_tenant_id ||
@@ -548,20 +566,20 @@ export async function dismissEntraQueueItem(
       const db = tenantDb(trx, input.tenantId);
       const now = trx.fn.now();
 
-      const existingQuery = db
+      // Read unlocked first to discover directory/identity scope without locking
+      // entra_contact_reconciliation_queue before directory, mapping, and link locks.
+      const existing = await db
         .table('entra_contact_reconciliation_queue')
-        .where({ queue_item_id: input.queueItemId });
-      const existing = await (
-        typeof existingQuery.forUpdate === 'function' ? existingQuery.forUpdate() : existingQuery
-      ).first([
-        'queue_item_id',
-        'managed_tenant_id',
-        'client_id',
-        'entra_tenant_id',
-        'entra_object_id',
-        'status',
-        'payload',
-      ]);
+        .where({ queue_item_id: input.queueItemId })
+        .first([
+          'queue_item_id',
+          'managed_tenant_id',
+          'client_id',
+          'entra_tenant_id',
+          'entra_object_id',
+          'status',
+          'payload',
+        ]);
 
       if (!existing?.queue_item_id) {
         throw new EntraReconciliationQueueError(
@@ -593,6 +611,29 @@ export async function dismissEntraQueueItem(
           expectedClientId: input.clientId,
           expectedMappingRevision: input.expectedMappingRevision,
         });
+      }
+
+      // Strict total lock order Step 5: lock entra_contact_reconciliation_queue FOR UPDATE
+      // last and re-verify status === 'open' before updating.
+      const lockedQueueQuery = db
+        .table('entra_contact_reconciliation_queue')
+        .where({ queue_item_id: input.queueItemId });
+      const lockedExisting = await (
+        typeof lockedQueueQuery.forUpdate === 'function'
+          ? lockedQueueQuery.forUpdate()
+          : lockedQueueQuery
+      ).first(['queue_item_id', 'status']);
+
+      if (!lockedExisting?.queue_item_id) {
+        throw new EntraReconciliationQueueError(
+          'QUEUE_ITEM_NOT_FOUND',
+          'Queue item does not exist for this tenant.',
+          400
+        );
+      }
+
+      if (String(lockedExisting.status) !== 'open') {
+        return { queueItemId: input.queueItemId, status: String(lockedExisting.status) };
       }
 
       await db
@@ -649,19 +690,18 @@ export async function listOpenEntraReconciliationQueue(
   });
 }
 
-async function loadOpenQueueItem(
+async function loadOpenQueueItemUnlocked(
   trx: Knex.Transaction,
   tenantId: string,
   queueItemId: string
 ): Promise<QueueRow> {
-  const query = tenantDb(trx, tenantId).table('entra_contact_reconciliation_queue')
+  const queueRow = await tenantDb(trx, tenantId)
+    .table('entra_contact_reconciliation_queue')
     .where({
       queue_item_id: queueItemId,
       status: 'open',
-    });
-  const queueRow = await (
-    typeof query.forUpdate === 'function' ? query.forUpdate() : query
-  ).first();
+    })
+    .first();
 
   if (!queueRow) {
     throw new EntraReconciliationQueueError(
@@ -672,6 +712,35 @@ async function loadOpenQueueItem(
   }
 
   return queueRow as QueueRow;
+}
+
+/**
+ * Strict total lock order Step 5: lock `entra_contact_reconciliation_queue`
+ * `FOR UPDATE` AFTER directory, mapping, advisory, and contact-link locks, and
+ * re-verify `status === 'open'` before mutating (throwing `QUEUE_ITEM_NOT_FOUND`
+ * to roll back the transaction if a concurrent writer already closed it).
+ */
+async function lockOpenQueueItemForResolution(
+  trx: Knex.Transaction,
+  tenantId: string,
+  queueItemId: string
+): Promise<QueueRow> {
+  const query = tenantDb(trx, tenantId)
+    .table('entra_contact_reconciliation_queue')
+    .where({ queue_item_id: queueItemId });
+  const lockedRow = await (
+    typeof query.forUpdate === 'function' ? query.forUpdate() : query
+  ).first();
+
+  if (!lockedRow?.queue_item_id || String(lockedRow.status) !== 'open') {
+    throw new EntraReconciliationQueueError(
+      'QUEUE_ITEM_NOT_FOUND',
+      'Reconciliation queue item not found or already resolved.',
+      400
+    );
+  }
+
+  return lockedRow as QueueRow;
 }
 
 function queueRowToSyncUser(queueRow: QueueRow): EntraSyncUser {
@@ -701,6 +770,7 @@ async function resolveQueueItem(
   resolutionAction: 'link_existing' | 'create_new',
   resolvedBy?: string
 ): Promise<void> {
+  await lockOpenQueueItemForResolution(trx, tenantId, queueItemId);
   const now = trx.fn.now();
   await tenantDb(trx, tenantId).table('entra_contact_reconciliation_queue')
     .where({
@@ -741,7 +811,7 @@ export async function resolveEntraQueueToExistingContact(input: {
     const { knex } = await createTenantKnex();
 
     return withTransaction(knex, async (trx) => {
-      const queueRow = await loadOpenQueueItem(trx, input.tenantId, input.queueItemId);
+      const queueRow = await loadOpenQueueItemUnlocked(trx, input.tenantId, input.queueItemId);
       assertManualContactResolutionAllowed(queueRow);
       const validated = await validateQueueItemMappingAndOwnership(trx, {
         tenantId: input.tenantId,
@@ -839,7 +909,7 @@ export async function resolveEntraQueueToNewContact(input: {
     const { knex } = await createTenantKnex();
 
     return withTransaction(knex, async (trx) => {
-      const queueRow = await loadOpenQueueItem(trx, input.tenantId, input.queueItemId);
+      const queueRow = await loadOpenQueueItemUnlocked(trx, input.tenantId, input.queueItemId);
       assertManualContactResolutionAllowed(queueRow);
       const validated = await validateQueueItemMappingAndOwnership(trx, {
         tenantId: input.tenantId,

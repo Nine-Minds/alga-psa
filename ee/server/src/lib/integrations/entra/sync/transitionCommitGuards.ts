@@ -129,6 +129,7 @@ export interface LockedActiveEntraMappingRow {
 
 export const ENTRA_IDENTITY_TRANSITION_LOCK_PREFIX = 'entra_identity_transition:';
 export const ENTRA_PENDING_RECONCILIATION_LINK_STATUS = 'pending_reconciliation';
+export const DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS = 30 * 60_000;
 
 /**
  * Normalizes a JSONB value returned by PostgreSQL/Knex without ever calling
@@ -188,12 +189,14 @@ function normalizeLockKeySegment(value: string): string {
 }
 
 /**
- * Step 1 of the strict deadlock-free lock order for every Entra identity transition:
+ * Step 3 of the strict deadlock-free total lock order across all Entra writers:
  *
- *   1. Per-identity transaction-scoped PostgreSQL advisory lock (`pg_advisory_xact_lock`)
- *   2. `entra_contact_links` row (`FOR UPDATE`)
- *   3. `entra_managed_tenants` (`FOR SHARE`) -> active confirmed `entra_client_tenant_mappings`
- *      (`ORDER BY mapping_id ASC`, `FOR SHARE`)
+ *   1. `entra_managed_tenants` (`FOR SHARE` for sync/queue readers; `FOR UPDATE` for mapping editors)
+ *   2. `entra_client_tenant_mappings` (`ORDER BY mapping_id ASC`, `FOR SHARE` for sync/queue readers;
+ *      `FOR UPDATE` for mapping editors)
+ *   3. Per-identity transaction-scoped PostgreSQL advisory lock (`pg_advisory_xact_lock`)
+ *   4. `entra_contact_links` row (`FOR UPDATE` via `selectCanonicalEntraLinkForUpdate`)
+ *   5. `entra_transition_pending_effects` and `entra_contact_reconciliation_queue` (`FOR UPDATE` / writes)
  *
  * Serializes concurrent workers on the same `(tenantId, entraTenantId, entraObjectId)`
  * even when no `entra_contact_links` row exists yet.
@@ -218,7 +221,7 @@ export async function acquireEntraIdentityTransitionLock(
 }
 
 /**
- * Step 2 of the strict lock order: locks the canonical `entra_contact_links` row
+ * Step 4 of the strict total lock order: locks the canonical `entra_contact_links` row
  * (`FOR UPDATE`) for `(tenant, entra_tenant_id, entra_object_id)` regardless of
  * owning client so prior-owner, foreign-owner, pending-reconciliation, and snapshot
  * watermark checks run against authoritative committed state.
@@ -276,20 +279,37 @@ export function mergeSnapshotWatermarkIntoLinkMetadata(
 ): Record<string, unknown> {
   const merged = normalizeJsonbObject(existingMetadata);
   if (freshness) {
-    if (typeof freshness.snapshotId === 'string' && freshness.snapshotId.trim().length > 0) {
-      merged.lastSnapshotId = freshness.snapshotId.trim();
-    }
-    if (
+    const committed = extractSnapshotWatermarkFromLinkMetadata(existingMetadata);
+    const incomingId =
+      typeof freshness.snapshotId === 'string' && freshness.snapshotId.trim().length > 0
+        ? freshness.snapshotId.trim()
+        : null;
+    const incomingRevision =
       typeof freshness.snapshotRevision === 'string' &&
       freshness.snapshotRevision.trim().length > 0
-    ) {
-      merged.lastSnapshotRevision = freshness.snapshotRevision.trim();
-    }
-    if (
-      typeof freshness.snapshotCollectedAt === 'string' &&
-      freshness.snapshotCollectedAt.trim().length > 0
-    ) {
-      merged.lastSnapshotCollectedAt = freshness.snapshotCollectedAt.trim();
+        ? freshness.snapshotRevision.trim()
+        : null;
+    const isSameSnapshotReplay =
+      incomingId !== null &&
+      incomingRevision !== null &&
+      committed.lastSnapshotId !== null &&
+      committed.lastSnapshotRevision !== null &&
+      incomingId === committed.lastSnapshotId &&
+      incomingRevision === committed.lastSnapshotRevision;
+
+    if (!isSameSnapshotReplay) {
+      if (incomingId) {
+        merged.lastSnapshotId = incomingId;
+      }
+      if (incomingRevision) {
+        merged.lastSnapshotRevision = incomingRevision;
+      }
+      if (
+        typeof freshness.snapshotCollectedAt === 'string' &&
+        freshness.snapshotCollectedAt.trim().length > 0
+      ) {
+        merged.lastSnapshotCollectedAt = freshness.snapshotCollectedAt.trim();
+      }
     }
   }
   if (extraPatch) {
@@ -307,8 +327,12 @@ export function mergeSnapshotWatermarkIntoLinkMetadata(
 /**
  * Enforces snapshot freshness against the committed watermark in
  * `entra_contact_links.metadata`, an optional `maxSnapshotAgeMs` window, and
- * snapshot completeness. Allows idempotent replays of the exact same
- * `(snapshotId, snapshotRevision)` as well as strictly newer snapshots.
+ * snapshot completeness.
+ *
+ * Whenever `freshness` is provided, non-empty `snapshotId`, `snapshotRevision`,
+ * and parseable `snapshotCollectedAt` are required. Distinct snapshots must be
+ * strictly newer (`incomingMs > committedMs`), while exact `(snapshotId,
+ * snapshotRevision)` replays may not regress `collectedAt` (`incomingMs < committedMs`).
  */
 export function assertSnapshotFreshness(params: {
   existingMetadata?: unknown;
@@ -336,14 +360,32 @@ export function assertSnapshotFreshness(params: {
     );
   }
 
+  const incomingId =
+    typeof freshness.snapshotId === 'string' && freshness.snapshotId.trim().length > 0
+      ? freshness.snapshotId.trim()
+      : null;
+  const incomingRevision =
+    typeof freshness.snapshotRevision === 'string' && freshness.snapshotRevision.trim().length > 0
+      ? freshness.snapshotRevision.trim()
+      : null;
   const incomingCollectedAt =
     typeof freshness.snapshotCollectedAt === 'string' &&
     freshness.snapshotCollectedAt.trim().length > 0
       ? freshness.snapshotCollectedAt.trim()
       : null;
 
-  if (!incomingCollectedAt) {
-    return;
+  if (!incomingId || !incomingRevision || !incomingCollectedAt) {
+    throw new EntraContactLinkGuardError(
+      'STALE_SNAPSHOT',
+      'Snapshot-driven Entra transitions require non-empty snapshotId, snapshotRevision, and snapshotCollectedAt.',
+      {
+        entraTenantId: params.entraTenantId ?? null,
+        entraObjectId: params.entraObjectId ?? null,
+        snapshotId: incomingId,
+        snapshotRevision: incomingRevision,
+        snapshotCollectedAt: incomingCollectedAt,
+      }
+    );
   }
 
   const incomingMs = Date.parse(incomingCollectedAt);
@@ -354,8 +396,8 @@ export function assertSnapshotFreshness(params: {
       {
         entraTenantId: params.entraTenantId ?? null,
         entraObjectId: params.entraObjectId ?? null,
-        snapshotId: freshness.snapshotId ?? null,
-        snapshotRevision: freshness.snapshotRevision ?? null,
+        snapshotId: incomingId,
+        snapshotRevision: incomingRevision,
         snapshotCollectedAt: incomingCollectedAt,
       }
     );
@@ -375,8 +417,8 @@ export function assertSnapshotFreshness(params: {
         {
           entraTenantId: params.entraTenantId ?? null,
           entraObjectId: params.entraObjectId ?? null,
-          snapshotId: freshness.snapshotId ?? null,
-          snapshotRevision: freshness.snapshotRevision ?? null,
+          snapshotId: incomingId,
+          snapshotRevision: incomingRevision,
           snapshotCollectedAt: incomingCollectedAt,
           ageMs,
           maxSnapshotAgeMs: freshness.maxSnapshotAgeMs,
@@ -395,25 +437,36 @@ export function assertSnapshotFreshness(params: {
     return;
   }
 
-  const incomingId =
-    typeof freshness.snapshotId === 'string' && freshness.snapshotId.trim().length > 0
-      ? freshness.snapshotId.trim()
-      : null;
-  const incomingRevision =
-    typeof freshness.snapshotRevision === 'string' && freshness.snapshotRevision.trim().length > 0
-      ? freshness.snapshotRevision.trim()
-      : null;
-
   const isSameSnapshotReplay =
-    incomingId !== null &&
     committed.lastSnapshotId !== null &&
+    committed.lastSnapshotRevision !== null &&
     incomingId === committed.lastSnapshotId &&
     incomingRevision === committed.lastSnapshotRevision;
 
-  if (!isSameSnapshotReplay && incomingMs < committedMs) {
+  if (isSameSnapshotReplay) {
+    if (incomingMs < committedMs) {
+      throw new EntraContactLinkGuardError(
+        'STALE_SNAPSHOT',
+        `Entra snapshot replay ${incomingId} (${incomingCollectedAt}) has an older collectedAt than committed watermark (${committed.lastSnapshotCollectedAt}).`,
+        {
+          entraTenantId: params.entraTenantId ?? null,
+          entraObjectId: params.entraObjectId ?? null,
+          incomingSnapshotId: incomingId,
+          incomingSnapshotRevision: incomingRevision,
+          incomingSnapshotCollectedAt: incomingCollectedAt,
+          committedSnapshotId: committed.lastSnapshotId,
+          committedSnapshotRevision: committed.lastSnapshotRevision,
+          committedSnapshotCollectedAt: committed.lastSnapshotCollectedAt,
+        }
+      );
+    }
+    return;
+  }
+
+  if (incomingMs <= committedMs) {
     throw new EntraContactLinkGuardError(
       'STALE_SNAPSHOT',
-      `Entra snapshot ${incomingId ?? 'unknown'} (${incomingCollectedAt}) is older than committed watermark ${committed.lastSnapshotId ?? 'unknown'} (${committed.lastSnapshotCollectedAt}).`,
+      `Entra snapshot ${incomingId} (${incomingCollectedAt}) is not strictly newer than committed watermark ${committed.lastSnapshotId ?? 'unknown'} (${committed.lastSnapshotCollectedAt}).`,
       {
         entraTenantId: params.entraTenantId ?? null,
         entraObjectId: params.entraObjectId ?? null,
@@ -504,13 +557,16 @@ function applyRowShareLock(query: Knex.QueryBuilder): Knex.QueryBuilder {
 }
 
 /**
- * Step 3 of the strict deadlock-free lock order:
- *   - Locks `entra_managed_tenants` (`FOR SHARE`, compatible across concurrent
- *     identity workers while serializing cleanly against `confirmMappingsService`'s
- *     `FOR UPDATE`).
- *   - Locks all active confirmed `entra_client_tenant_mappings` for
- *     `(tenant, managed_tenant_id)` in deterministic `ORDER BY mapping_id ASC`
- *     with `FOR SHARE`.
+ * Steps 1 & 2 of the strict deadlock-free total lock order across all Entra writers:
+ *   1. Locks `entra_managed_tenants` (`FOR SHARE`, compatible across concurrent
+ *      identity/queue workers while serializing cleanly against `confirmMappingsService`'s
+ *      `FOR UPDATE`).
+ *   2. Locks all active confirmed `entra_client_tenant_mappings` for
+ *      `(tenant, managed_tenant_id)` in deterministic `ORDER BY mapping_id ASC`
+ *      with `FOR SHARE`.
+ *   - Must be acquired BEFORE `acquireEntraIdentityTransitionLock` (Step 3),
+ *     `selectCanonicalEntraLinkForUpdate` (Step 4), and any pending-effects or
+ *     reconciliation-queue row lock (Step 5).
  *   - When `expectedSiblingMappings` is provided, verifies an exact set match
  *     on `(mapping_id, client_id, revision)`, throwing `STALE_SIBLING_MAPPINGS`
  *     if any sibling was added, removed, deactivated, retargeted, or revision-bumped.
@@ -542,7 +598,14 @@ export async function lockAndValidateManagedDirectoryMappings(
     'entra_tenant_id',
   ]);
 
-  if (!managedTenantRow?.managed_tenant_id) {
+  if (
+    !managedTenantRow?.managed_tenant_id ||
+    (managedTenantIdInput &&
+      managedTenantRow.entra_tenant_id &&
+      params.entraTenantId &&
+      normalizeEntraId(String(managedTenantRow.entra_tenant_id)) !==
+        normalizeEntraId(params.entraTenantId))
+  ) {
     throw new EntraContactLinkGuardError(
       'INACTIVE_MAPPING',
       `No managed Entra directory found for ${managedTenantIdInput || params.entraTenantId}.`,

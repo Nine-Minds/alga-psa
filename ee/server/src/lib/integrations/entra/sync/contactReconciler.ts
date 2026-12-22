@@ -15,7 +15,11 @@ import {
   upsertEntraContactLinkActive,
   type EntraContactLinkWriteGuard,
 } from './contactLinkRepository';
-import { acquireEntraIdentityTransitionLock } from './transitionCommitGuards';
+import {
+  acquireEntraIdentityTransitionLock,
+  isKnexTransaction,
+  lockAndValidateManagedDirectoryMappings,
+} from './transitionCommitGuards';
 import type { EntraSyncUser } from './types';
 import { buildContactFieldSyncPatch, buildEntraContactPhoneNumbers } from './contactFieldSync';
 import { canReactivateEntraContactOnSync } from './contactTransitionHistory';
@@ -343,6 +347,15 @@ export async function linkExistingMatchedContact(
   const result = await runWithTenant(tenantId, async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
+      // Strict total lock order: Steps 1 & 2 (directory + sorted mappings) before Step 3 (advisory lock).
+      if (isKnexTransaction(trx) || linkGuard?.expectedSiblingMappings !== undefined) {
+        await lockAndValidateManagedDirectoryMappings(trx, {
+          tenantId,
+          managedTenantId: linkGuard?.managedTenantId,
+          entraTenantId: user.entraTenantId,
+          expectedSiblingMappings: linkGuard?.expectedSiblingMappings,
+        });
+      }
       await acquireEntraIdentityTransitionLock(trx, {
         tenantId,
         entraTenantId: user.entraTenantId,
@@ -539,6 +552,15 @@ export async function createContactForEntraUser(
     const normalizedEmail = email.trim().toLowerCase();
 
     return withTransaction(knex, async (trx) => {
+      // Strict total lock order: Steps 1 & 2 (directory + sorted mappings) before Step 3 (advisory lock).
+      if (isKnexTransaction(trx) || linkGuard?.expectedSiblingMappings !== undefined) {
+        await lockAndValidateManagedDirectoryMappings(trx, {
+          tenantId,
+          managedTenantId: linkGuard?.managedTenantId,
+          entraTenantId: user.entraTenantId,
+          expectedSiblingMappings: linkGuard?.expectedSiblingMappings,
+        });
+      }
       await acquireEntraIdentityTransitionLock(trx, {
         tenantId,
         entraTenantId: user.entraTenantId,

@@ -103,6 +103,19 @@ export interface EntraTransitionEffectExecuteContext {
 export interface EntraTransitionEffectHandler {
   readonly effectType: string;
   plan(context: EntraTransitionEffectPlanContext): readonly EntraPlannedTransitionEffect[];
+  /**
+   * Executes the persisted cross-boundary side effect outside any open DB transaction.
+   *
+   * **Idempotency requirement (S10, S11):** Concrete handlers MUST be idempotent
+   * under both:
+   *   1. **Concurrent redelivery** — an attempt stalls past `inProgressLeaseMs`
+   *      and a second worker reclaims and executes the effect while the first
+   *      attempt is still in flight (the first attempt's late completion/failure
+   *      commit is fenced out by `(status = 'in_progress', attempt_count)`).
+   *   2. **Crash-after-side-effect** — the external side effect succeeds, the
+   *      worker crashes before `markEffectCompleted` commits, and a subsequent
+   *      worker reclaims and re-executes the effect after lease expiry.
+   */
   execute(
     effect: EntraPersistedTransitionEffect,
     context: EntraTransitionEffectExecuteContext
@@ -534,18 +547,23 @@ async function markEffectCompleted(
     effectId: string;
     entraTenantId: string;
     entraObjectId: string;
+    attemptCount: number;
     nowIso: string;
   }
-): Promise<void> {
-  await withTransaction(knex, async (trx) => {
+): Promise<boolean> {
+  return withTransaction(knex, async (trx) => {
     await acquireEntraIdentityTransitionLock(trx, {
       tenantId: params.tenantId,
       entraTenantId: params.entraTenantId,
       entraObjectId: params.entraObjectId,
     });
-    await tenantDb(trx, params.tenantId)
+    const updated = await tenantDb(trx, params.tenantId)
       .table('entra_transition_pending_effects')
-      .where({ effect_id: params.effectId })
+      .where({
+        effect_id: params.effectId,
+        status: 'in_progress',
+        attempt_count: params.attemptCount,
+      })
       .update({
         status: 'completed',
         completed_at: params.nowIso,
@@ -554,6 +572,7 @@ async function markEffectCompleted(
         last_error_code: null,
         updated_at: params.nowIso,
       });
+    return Number(updated) > 0;
   });
 }
 
@@ -571,20 +590,24 @@ async function markEffectFailed(
     nowIso: string;
     backoffBaseMs: number;
   }
-): Promise<void> {
+): Promise<boolean> {
   const exponent = Math.max(0, Math.min(params.attemptCount - 1, 10));
   const delayMs = params.backoffBaseMs * Math.pow(2, exponent);
   const nextAttemptAt = new Date(params.nowMs + delayMs).toISOString();
 
-  await withTransaction(knex, async (trx) => {
+  return withTransaction(knex, async (trx) => {
     await acquireEntraIdentityTransitionLock(trx, {
       tenantId: params.tenantId,
       entraTenantId: params.entraTenantId,
       entraObjectId: params.entraObjectId,
     });
-    await tenantDb(trx, params.tenantId)
+    const updated = await tenantDb(trx, params.tenantId)
       .table('entra_transition_pending_effects')
-      .where({ effect_id: params.effectId })
+      .where({
+        effect_id: params.effectId,
+        status: 'in_progress',
+        attempt_count: params.attemptCount,
+      })
       .update({
         status: 'failed',
         next_attempt_at: nextAttemptAt,
@@ -592,25 +615,70 @@ async function markEffectFailed(
         last_error_code: params.errorCode,
         updated_at: params.nowIso,
       });
+    return Number(updated) > 0;
   });
 }
 
 /**
- * Checks whether all `'block'` effects for this identity have completed; if so,
- * promotes any `pending_reconciliation` canonical link for this identity to
- * `is_active = true, link_status = 'active'` under the per-identity advisory lock
- * and `FOR UPDATE` row lock.
+ * Intersects optional `managedTenantId` and `entraTenantId` directory selectors
+ * for a tenant. Whenever `managedTenantId` is provided, its authoritative
+ * `entra_tenant_id` is always resolved from `entra_managed_tenants`; if no row
+ * exists or if `entraTenantId` disagrees with the resolved directory, the
+ * intersection is empty.
  */
-async function checkBlockBarrierAndPromoteLink(
+async function resolveScopedEntraTenantFilter(
+  db: ReturnType<typeof tenantDb>,
+  params: {
+    managedTenantId?: string | null;
+    entraTenantId?: string | null;
+  }
+): Promise<{ empty: boolean; managedTenantId: string | null; entraTenantId: string | null }> {
+  const managedTenantId =
+    typeof params.managedTenantId === 'string' && params.managedTenantId.trim().length > 0
+      ? params.managedTenantId.trim()
+      : null;
+  const requestedEntraTenantId =
+    typeof params.entraTenantId === 'string' && params.entraTenantId.trim().length > 0
+      ? params.entraTenantId.trim()
+      : null;
+
+  if (!managedTenantId) {
+    return { empty: false, managedTenantId: null, entraTenantId: requestedEntraTenantId };
+  }
+
+  const managedTenantRow = (await db
+    .table('entra_managed_tenants')
+    .where({ managed_tenant_id: managedTenantId })
+    .first(['entra_tenant_id'])) as { entra_tenant_id?: unknown } | undefined;
+
+  if (!managedTenantRow?.entra_tenant_id) {
+    return { empty: true, managedTenantId, entraTenantId: null };
+  }
+
+  const resolvedEntraTenantId = String(managedTenantRow.entra_tenant_id);
+  if (
+    requestedEntraTenantId &&
+    normalizeEntraId(resolvedEntraTenantId) !== normalizeEntraId(requestedEntraTenantId)
+  ) {
+    return { empty: true, managedTenantId, entraTenantId: null };
+  }
+
+  return { empty: false, managedTenantId, entraTenantId: resolvedEntraTenantId };
+}
+
+/**
+ * Phase-1 barrier check under the per-identity advisory lock (Step 3 -> Step 5):
+ * verifies that ZERO unfinished `'block'` effects exist for this identity before
+ * any `'enable'` effect may run.
+ */
+async function isBlockPhaseComplete(
   knex: Knex,
   params: {
     tenantId: string;
     entraTenantId: string;
     entraObjectId: string;
-    transitionId?: string | null;
-    nowIso: string;
   }
-): Promise<{ blockPhaseComplete: boolean; linkPromoted: boolean }> {
+): Promise<boolean> {
   return withTransaction(knex, async (trx) => {
     await acquireEntraIdentityTransitionLock(trx, {
       tenantId: params.tenantId,
@@ -630,10 +698,41 @@ async function checkBlockBarrierAndPromoteLink(
       })
       .whereIn('status', ['pending', 'in_progress', 'failed'])
       .first(['effect_id']);
-    if (unfinishedBlock?.effect_id) {
-      return { blockPhaseComplete: false, linkPromoted: false };
-    }
+    return !unfinishedBlock?.effect_id;
+  });
+}
 
+/**
+ * Final link promotion under the strict lock order (Step 3 -> Step 4 -> Step 5):
+ * promotes a `pending_reconciliation` canonical link to `is_active = true,
+ * link_status = 'active'` ONLY AFTER zero unfinished effects remain across
+ * BOTH `'block'` and `'enable'` phases, exact `transitionId` metadata matches
+ * (when scoped), and no active-contact uniqueness conflict exists.
+ */
+async function promotePendingLinkIfReady(
+  knex: Knex,
+  params: {
+    tenantId: string;
+    entraTenantId: string;
+    entraObjectId: string;
+    transitionId?: string | null;
+    nowIso: string;
+  }
+): Promise<boolean> {
+  const scopedTransitionId =
+    typeof params.transitionId === 'string' && params.transitionId.trim().length > 0
+      ? params.transitionId.trim()
+      : null;
+
+  return withTransaction(knex, async (trx) => {
+    // Step 3: per-identity advisory lock.
+    await acquireEntraIdentityTransitionLock(trx, {
+      tenantId: params.tenantId,
+      entraTenantId: params.entraTenantId,
+      entraObjectId: params.entraObjectId,
+    });
+
+    // Step 4: lock canonical entra_contact_links row (FOR UPDATE).
     const link = await selectCanonicalEntraLinkForUpdate(
       trx,
       params.tenantId,
@@ -642,17 +741,32 @@ async function checkBlockBarrierAndPromoteLink(
     );
 
     if (!link?.link_id || link.link_status !== ENTRA_PENDING_RECONCILIATION_LINK_STATUS) {
-      return { blockPhaseComplete: true, linkPromoted: false };
+      return false;
     }
 
     const linkMetadata = normalizeJsonbObject(link.metadata);
-    if (
-      params.transitionId &&
-      typeof linkMetadata.pendingReconciliationTransitionId === 'string' &&
-      linkMetadata.pendingReconciliationTransitionId.trim().length > 0 &&
-      linkMetadata.pendingReconciliationTransitionId.trim() !== params.transitionId
-    ) {
-      return { blockPhaseComplete: true, linkPromoted: false };
+    if (scopedTransitionId) {
+      const pendingMarker =
+        typeof linkMetadata.pendingReconciliationTransitionId === 'string'
+          ? linkMetadata.pendingReconciliationTransitionId.trim()
+          : '';
+      if (pendingMarker !== scopedTransitionId) {
+        return false;
+      }
+    }
+
+    // Step 5: verify ZERO unfinished effects remain across BOTH 'block' and 'enable'.
+    const db = tenantDb(trx, params.tenantId);
+    const unfinishedEffect = await db
+      .table('entra_transition_pending_effects')
+      .where({
+        entra_tenant_id: params.entraTenantId,
+        entra_object_id: params.entraObjectId,
+      })
+      .whereIn('status', ['pending', 'in_progress', 'failed'])
+      .first(['effect_id']);
+    if (unfinishedEffect?.effect_id) {
+      return false;
     }
 
     // Protect ux_entra_contact_links_active_contact before activating.
@@ -665,7 +779,7 @@ async function checkBlockBarrierAndPromoteLink(
       .first(['link_id']);
 
     if (conflictingActive?.link_id && String(conflictingActive.link_id) !== String(link.link_id)) {
-      return { blockPhaseComplete: false, linkPromoted: false };
+      return false;
     }
 
     const updatedMetadata = { ...linkMetadata };
@@ -688,7 +802,7 @@ async function checkBlockBarrierAndPromoteLink(
         updated_at: params.nowIso,
       });
 
-    return { blockPhaseComplete: true, linkPromoted: true };
+    return true;
   });
 }
 
@@ -697,9 +811,13 @@ async function checkBlockBarrierAndPromoteLink(
  * enforcing:
  *   1. Never holds an open DB transaction while executing any effect handler.
  *   2. Strict block-before-enable barrier per identity: ALL `'block'` effects
- *      must reach `status = 'completed'` before promoting a `pending_reconciliation`
- *      canonical link to active OR executing any `'enable'` effect.
- *   3. Idempotent deduplicated retries: already-`'completed'` effects are never
+ *      must reach `status = 'completed'` before any `'enable'` effect executes.
+ *   3. Deferred link activation: a `pending_reconciliation` canonical link is
+ *      promoted to `is_active = true, link_status = 'active'` ONLY AFTER ALL
+ *      required `'block'` AND `'enable'` effects have completed.
+ *   4. Lease-fenced commits: late completion/failure commits after lease loss
+ *      cannot overwrite a newer claim or completed row.
+ *   5. Idempotent deduplicated retries: already-`'completed'` effects are never
  *      re-executed; failed effects record error/backoff and retry cleanly.
  */
 export async function drainPendingEntraTransitionEffectsWithDb(
@@ -717,26 +835,69 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     1,
     input.backoffBaseMs ?? DEFAULT_ENTRA_TRANSITION_EFFECT_BACKOFF_BASE_MS
   );
-  const nowMs = input.nowMs ?? Date.now();
-  const nowIso = new Date(nowMs).toISOString();
+  const currentNowMs = (): number => input.nowMs ?? Date.now();
+  const currentNowIso = (): string => new Date(currentNowMs()).toISOString();
+
+  const scopedTransitionId =
+    typeof input.transitionId === 'string' && input.transitionId.trim().length > 0
+      ? input.transitionId.trim()
+      : null;
 
   const db = tenantDb(knex, input.tenantId);
+
+  // Intersect (managedTenantId, entraTenantId) upfront so conflicting selectors
+  // scan neither pending effects nor pending links and promote nothing.
+  const directoryScope = await resolveScopedEntraTenantFilter(db, {
+    managedTenantId: input.managedTenantId,
+    entraTenantId: input.entraTenantId,
+  });
+  if (directoryScope.empty) {
+    return {
+      processed: 0,
+      completed: 0,
+      failed: 0,
+      skipped: 0,
+      linksPromoted: 0,
+      blockedByIncompleteBlockPhase: 0,
+      outcomes: [],
+    };
+  }
+
+  const scanNowMs = currentNowMs();
+  const scanNowIso = new Date(scanNowMs).toISOString();
+  const leaseCutoffIso = new Date(scanNowMs - inProgressLeaseMs).toISOString();
 
   const effectsQuery = db
     .table('entra_transition_pending_effects')
     .whereIn('status', ['pending', 'in_progress', 'failed']);
 
-  if (input.managedTenantId) {
-    effectsQuery.andWhere('managed_tenant_id', input.managedTenantId);
+  if (directoryScope.managedTenantId) {
+    effectsQuery.andWhere('managed_tenant_id', directoryScope.managedTenantId);
   }
-  if (input.entraTenantId) {
-    effectsQuery.andWhere('entra_tenant_id', input.entraTenantId);
+  if (directoryScope.entraTenantId) {
+    effectsQuery.andWhere('entra_tenant_id', directoryScope.entraTenantId);
   }
   if (input.entraObjectId) {
     effectsQuery.andWhere('entra_object_id', input.entraObjectId);
   }
-  if (input.transitionId) {
-    effectsQuery.andWhere('transition_id', input.transitionId);
+  if (scopedTransitionId) {
+    effectsQuery.andWhere('transition_id', scopedTransitionId);
+  }
+  // Filter ineligible (exhausted, backed-off, or unexpired in_progress lease) rows
+  // before applying batch `limit` so older stalled work cannot starve newer eligible
+  // effects. `claimEffectForExecution` re-checks eligibility authoritatively under FOR UPDATE.
+  if (typeof effectsQuery.whereRaw === 'function') {
+    if (ignoreBackoff) {
+      effectsQuery.whereRaw(
+        `(attempt_count < max_attempts AND (status IN ('pending', 'failed') OR (status = 'in_progress' AND (last_attempted_at IS NULL OR last_attempted_at <= ?))))`,
+        [leaseCutoffIso]
+      );
+    } else {
+      effectsQuery.whereRaw(
+        `(attempt_count < max_attempts AND ((status IN ('pending', 'failed') AND (next_attempt_at IS NULL OR next_attempt_at <= ?)) OR (status = 'in_progress' AND (last_attempted_at IS NULL OR last_attempted_at <= ?))))`,
+        [scanNowIso, leaseCutoffIso]
+      );
+    }
   }
   if (typeof effectsQuery.orderBy === 'function') {
     effectsQuery.orderBy('created_at', 'asc').orderBy('effect_id', 'asc');
@@ -750,50 +911,27 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     .filter((row) => Boolean(row?.effect_id))
     .map((row) => mapPendingEffectRow(row, input.tenantId));
 
-  // Also include any canonical links stuck in pending_reconciliation whose block
-  // effects already completed (e.g., crash right after block completion), strictly
-  // scoped by managedTenantId (via entra_managed_tenants.entra_tenant_id),
-  // entraTenantId, entraObjectId, and transitionId so draining one directory or
-  // transition never promotes pending links belonging to another.
-  let scopedEntraTenantId =
-    typeof input.entraTenantId === 'string' && input.entraTenantId.trim().length > 0
-      ? input.entraTenantId.trim()
-      : null;
-
-  let canScanPendingLinks = true;
-  if (!scopedEntraTenantId && input.managedTenantId) {
-    const managedTenantRow = (await db
-      .table('entra_managed_tenants')
-      .where({ managed_tenant_id: input.managedTenantId })
-      .first(['entra_tenant_id'])) as { entra_tenant_id?: unknown } | undefined;
-    if (managedTenantRow?.entra_tenant_id) {
-      scopedEntraTenantId = String(managedTenantRow.entra_tenant_id);
-    } else {
-      canScanPendingLinks = false;
-    }
+  // Also include any canonical links stuck in pending_reconciliation whose
+  // effects already completed (e.g., crash right after final effect completion),
+  // strictly scoped by intersected directory, entraObjectId, and transitionId.
+  const pendingLinksQuery = db
+    .table('entra_contact_links')
+    .where({ link_status: ENTRA_PENDING_RECONCILIATION_LINK_STATUS });
+  if (directoryScope.entraTenantId) {
+    pendingLinksQuery.andWhere('entra_tenant_id', directoryScope.entraTenantId);
   }
-
-  let rawPendingLinks: Array<{ entra_tenant_id?: unknown; entra_object_id?: unknown }> = [];
-  if (canScanPendingLinks) {
-    const pendingLinksQuery = db
-      .table('entra_contact_links')
-      .where({ link_status: ENTRA_PENDING_RECONCILIATION_LINK_STATUS });
-    if (scopedEntraTenantId) {
-      pendingLinksQuery.andWhere('entra_tenant_id', scopedEntraTenantId);
-    }
-    if (input.entraObjectId) {
-      pendingLinksQuery.andWhere('entra_object_id', input.entraObjectId);
-    }
-    if (input.transitionId) {
-      pendingLinksQuery.whereRaw("metadata->>'pendingReconciliationTransitionId' = ?", [
-        input.transitionId,
-      ]);
-    }
-    rawPendingLinks = (await pendingLinksQuery.select([
-      'entra_tenant_id',
-      'entra_object_id',
-    ])) as Array<{ entra_tenant_id?: unknown; entra_object_id?: unknown }>;
+  if (input.entraObjectId) {
+    pendingLinksQuery.andWhere('entra_object_id', input.entraObjectId);
   }
+  if (scopedTransitionId) {
+    pendingLinksQuery.whereRaw("metadata->>'pendingReconciliationTransitionId' = ?", [
+      scopedTransitionId,
+    ]);
+  }
+  const rawPendingLinks = (await pendingLinksQuery.select([
+    'entra_tenant_id',
+    'entra_object_id',
+  ])) as Array<{ entra_tenant_id?: unknown; entra_object_id?: unknown }>;
 
   interface IdentityEffectGroup {
     entraTenantId: string;
@@ -854,13 +992,15 @@ export async function drainPendingEntraTransitionEffectsWithDb(
   const outcomes: DrainedEntraTransitionEffectOutcome[] = [];
 
   const runEffect = async (effect: EntraPersistedTransitionEffect): Promise<void> => {
+    const claimNowMs = currentNowMs();
+    const claimNowIso = new Date(claimNowMs).toISOString();
     const claimed = await claimEffectForExecution(knex, {
       tenantId: input.tenantId,
       effectId: effect.effectId,
       entraTenantId: effect.entraTenantId,
       entraObjectId: effect.entraObjectId,
-      nowIso,
-      nowMs,
+      nowIso: claimNowIso,
+      nowMs: claimNowMs,
       ignoreBackoff,
       inProgressLeaseMs,
     });
@@ -881,11 +1021,28 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     }
 
     processed += 1;
+    const recordStaleLeaseOutcome = (): void => {
+      skipped += 1;
+      outcomes.push({
+        effectId: claimed.effectId,
+        transitionId: claimed.transitionId,
+        effectType: claimed.effectType,
+        phase: claimed.phase,
+        entraTenantId: claimed.entraTenantId,
+        entraObjectId: claimed.entraObjectId,
+        status: 'skipped',
+        attemptCount: claimed.attemptCount,
+        error: 'Effect lease was lost before attempt outcome could be recorded.',
+        errorCode: 'STALE_EFFECT_LEASE',
+      });
+    };
+
     const handler = registry.get(claimed.effectType);
     if (!handler) {
       const errorMessage = `No Entra transition effect handler is registered for effectType "${claimed.effectType}".`;
       const errorCode = 'UNREGISTERED_EFFECT_HANDLER';
-      await markEffectFailed(knex, {
+      const finishNowMs = currentNowMs();
+      const applied = await markEffectFailed(knex, {
         tenantId: input.tenantId,
         effectId: claimed.effectId,
         entraTenantId: claimed.entraTenantId,
@@ -893,10 +1050,14 @@ export async function drainPendingEntraTransitionEffectsWithDb(
         attemptCount: claimed.attemptCount,
         errorMessage,
         errorCode,
-        nowMs,
-        nowIso,
+        nowMs: finishNowMs,
+        nowIso: new Date(finishNowMs).toISOString(),
         backoffBaseMs,
       });
+      if (!applied) {
+        recordStaleLeaseOutcome();
+        return;
+      }
       failed += 1;
       outcomes.push({
         effectId: claimed.effectId,
@@ -918,13 +1079,18 @@ export async function drainPendingEntraTransitionEffectsWithDb(
         knex,
         tenantId: input.tenantId,
       });
-      await markEffectCompleted(knex, {
+      const applied = await markEffectCompleted(knex, {
         tenantId: input.tenantId,
         effectId: claimed.effectId,
         entraTenantId: claimed.entraTenantId,
         entraObjectId: claimed.entraObjectId,
-        nowIso,
+        attemptCount: claimed.attemptCount,
+        nowIso: currentNowIso(),
       });
+      if (!applied) {
+        recordStaleLeaseOutcome();
+        return;
+      }
       completed += 1;
       outcomes.push({
         effectId: claimed.effectId,
@@ -939,7 +1105,8 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       const errorCode = extractErrorCode(error) ?? 'EFFECT_EXECUTION_FAILED';
-      await markEffectFailed(knex, {
+      const finishNowMs = currentNowMs();
+      const applied = await markEffectFailed(knex, {
         tenantId: input.tenantId,
         effectId: claimed.effectId,
         entraTenantId: claimed.entraTenantId,
@@ -947,10 +1114,14 @@ export async function drainPendingEntraTransitionEffectsWithDb(
         attemptCount: claimed.attemptCount,
         errorMessage,
         errorCode,
-        nowMs,
-        nowIso,
+        nowMs: finishNowMs,
+        nowIso: new Date(finishNowMs).toISOString(),
         backoffBaseMs,
       });
+      if (!applied) {
+        recordStaleLeaseOutcome();
+        return;
+      }
       failed += 1;
       outcomes.push({
         effectId: claimed.effectId,
@@ -976,21 +1147,15 @@ export async function drainPendingEntraTransitionEffectsWithDb(
       await runEffect(blockEffect);
     }
 
-    // Strict phase barrier: verify ALL `'block'` effects for this identity are
-    // completed before promoting a `pending_reconciliation` link or running `'enable'`.
-    const barrier = await checkBlockBarrierAndPromoteLink(knex, {
+    // Strict phase-1 barrier: verify ALL `'block'` effects for this identity are
+    // completed before running any `'enable'` effect or promoting the link.
+    const blockComplete = await isBlockPhaseComplete(knex, {
       tenantId: input.tenantId,
       entraTenantId: group.entraTenantId,
       entraObjectId: group.entraObjectId,
-      transitionId: input.transitionId,
-      nowIso,
     });
 
-    if (barrier.linkPromoted) {
-      linksPromoted += 1;
-    }
-
-    if (!barrier.blockPhaseComplete) {
+    if (!blockComplete) {
       blockedByIncompleteBlockPhase += group.enableEffects.length;
       continue;
     }
@@ -998,6 +1163,19 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     // Phase 2: execute eligible `'enable'` effects strictly after `'block'` barrier clears.
     for (const enableEffect of group.enableEffects) {
       await runEffect(enableEffect);
+    }
+
+    // Final activation: promote `pending_reconciliation` link to active ONLY AFTER
+    // all required `'block'` AND `'enable'` effects have completed.
+    const promoted = await promotePendingLinkIfReady(knex, {
+      tenantId: input.tenantId,
+      entraTenantId: group.entraTenantId,
+      entraObjectId: group.entraObjectId,
+      transitionId: scopedTransitionId,
+      nowIso: currentNowIso(),
+    });
+    if (promoted) {
+      linksPromoted += 1;
     }
   }
 
@@ -1092,6 +1270,18 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
       ? [...input.statuses]
       : [...DEFAULT_INCOMPLETE_STATUSES];
   const limit = Math.max(1, Math.min(input.limit ?? 200, 1000));
+  const scopedTransitionId =
+    typeof input.transitionId === 'string' && input.transitionId.trim().length > 0
+      ? input.transitionId.trim()
+      : null;
+
+  const directoryScope = await resolveScopedEntraTenantFilter(db, {
+    managedTenantId: input.managedTenantId,
+    entraTenantId: input.entraTenantId,
+  });
+  if (directoryScope.empty) {
+    return [];
+  }
 
   const query = db
     .table('entra_transition_pending_effects as e')
@@ -1142,8 +1332,8 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
     rootTenantColumn: 'e.tenant',
   });
 
-  if (input.managedTenantId) {
-    query.andWhere('e.managed_tenant_id', input.managedTenantId);
+  if (directoryScope.managedTenantId) {
+    query.andWhere('e.managed_tenant_id', directoryScope.managedTenantId);
   }
   if (input.clientId) {
     const clientId = input.clientId;
@@ -1151,14 +1341,14 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
       qb.where('e.source_client_id', clientId).orWhere('e.destination_client_id', clientId);
     });
   }
-  if (input.entraTenantId) {
-    query.andWhere('e.entra_tenant_id', input.entraTenantId);
+  if (directoryScope.entraTenantId) {
+    query.andWhere('e.entra_tenant_id', directoryScope.entraTenantId);
   }
   if (input.entraObjectId) {
     query.andWhere('e.entra_object_id', input.entraObjectId);
   }
-  if (input.transitionId) {
-    query.andWhere('e.transition_id', input.transitionId);
+  if (scopedTransitionId) {
+    query.andWhere('e.transition_id', scopedTransitionId);
   }
   if (typeof query.orderBy === 'function') {
     query.orderBy('e.created_at', 'desc').orderBy('e.effect_id', 'asc');
@@ -1167,23 +1357,24 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
     query.limit(limit);
   }
 
-  const rows = (await query) as Array<Record<string, unknown>>;
-  if (!Array.isArray(rows) || rows.length === 0) {
-    return [];
-  }
+  const rawRows = (await query) as Array<Record<string, unknown>>;
+  const rows = Array.isArray(rawRows) ? rawRows : [];
 
   // Determine which identities in the result set have unfinished `'block'` work
   // (checking across all incomplete statuses even if the caller filtered statuses).
   const identityKeysForEnable = new Set<string>();
   const enableEntraObjectIds = new Set<string>();
+  const representedIdentityKeys = new Set<string>();
   for (const row of rows) {
-    if (row.phase === 'enable' && row.entra_tenant_id && row.entra_object_id) {
+    if (row.entra_tenant_id && row.entra_object_id) {
       const et = String(row.entra_tenant_id);
       const eo = String(row.entra_object_id);
-      identityKeysForEnable.add(
-        `${normalizeEntraId(et) ?? et}|${normalizeEntraId(eo) ?? eo}`
-      );
-      enableEntraObjectIds.add(eo);
+      const key = `${normalizeEntraId(et) ?? et}|${normalizeEntraId(eo) ?? eo}`;
+      representedIdentityKeys.add(key);
+      if (row.phase === 'enable') {
+        identityKeysForEnable.add(key);
+        enableEntraObjectIds.add(eo);
+      }
     }
   }
 
@@ -1225,7 +1416,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
     }
   }
 
-  return rows.map((row) => {
+  const summaries: IncompleteEntraTransitionReconciliationSummary[] = rows.map((row) => {
     const entraTenantId = String(row.entra_tenant_id);
     const entraObjectId = String(row.entra_object_id);
     const identityKey = `${normalizeEntraId(entraTenantId) ?? entraTenantId}|${normalizeEntraId(entraObjectId) ?? entraObjectId}`;
@@ -1273,6 +1464,197 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
       updatedAt: toIsoOrNull(row.updated_at) ?? new Date().toISOString(),
     };
   });
+
+  // Also surface canonical links still stuck in `pending_reconciliation` whose
+  // effect rows already completed pre-crash (e.g., crash right before final
+  // link promotion), deduplicated against identities already represented above.
+  const remainingLimit = limit - summaries.length;
+  if (remainingLimit > 0 && statuses.includes('pending')) {
+    const stuckLinksQuery = db
+      .table('entra_contact_links as l')
+      .where({ 'l.link_status': ENTRA_PENDING_RECONCILIATION_LINK_STATUS })
+      .select({
+        link_id: 'l.link_id',
+        client_id: 'l.client_id',
+        contact_name_id: 'l.contact_name_id',
+        entra_tenant_id: 'l.entra_tenant_id',
+        entra_object_id: 'l.entra_object_id',
+        is_active: 'l.is_active',
+        link_status: 'l.link_status',
+        metadata: 'l.metadata',
+        created_at: 'l.created_at',
+        updated_at: 'l.updated_at',
+        destination_client_name: 'dc.client_name',
+        managed_tenant_id: 'mt.managed_tenant_id',
+      });
+
+    db.tenantJoin(stuckLinksQuery, 'clients as dc', 'dc.client_id', 'l.client_id', {
+      type: 'left',
+      rootTenantColumn: 'l.tenant',
+    });
+    db.tenantJoin(
+      stuckLinksQuery,
+      'entra_managed_tenants as mt',
+      'mt.entra_tenant_id',
+      'l.entra_tenant_id',
+      {
+        type: 'left',
+        rootTenantColumn: 'l.tenant',
+      }
+    );
+
+    if (directoryScope.entraTenantId) {
+      stuckLinksQuery.andWhere('l.entra_tenant_id', directoryScope.entraTenantId);
+    }
+    if (input.clientId) {
+      stuckLinksQuery.andWhere('l.client_id', input.clientId);
+    }
+    if (input.entraObjectId) {
+      stuckLinksQuery.andWhere('l.entra_object_id', input.entraObjectId);
+    }
+    if (scopedTransitionId && typeof stuckLinksQuery.whereRaw === 'function') {
+      stuckLinksQuery.whereRaw("l.metadata->>'pendingReconciliationTransitionId' = ?", [
+        scopedTransitionId,
+      ]);
+    }
+    if (typeof stuckLinksQuery.orderBy === 'function') {
+      stuckLinksQuery.orderBy('l.updated_at', 'desc').orderBy('l.link_id', 'asc');
+    }
+    if (typeof stuckLinksQuery.limit === 'function') {
+      stuckLinksQuery.limit(limit);
+    }
+
+    const rawStuckLinks = (await stuckLinksQuery) as Array<Record<string, unknown>>;
+    const candidateStuckLinks = (Array.isArray(rawStuckLinks) ? rawStuckLinks : []).filter(
+      (linkRow) => {
+        if (!linkRow?.link_id || !linkRow?.entra_tenant_id || !linkRow?.entra_object_id) {
+          return false;
+        }
+        const et = String(linkRow.entra_tenant_id);
+        const eo = String(linkRow.entra_object_id);
+        const key = `${normalizeEntraId(et) ?? et}|${normalizeEntraId(eo) ?? eo}`;
+        return !representedIdentityKeys.has(key);
+      }
+    );
+
+    if (candidateStuckLinks.length > 0) {
+      const candidateObjectIds = Array.from(
+        new Set(candidateStuckLinks.map((row) => String(row.entra_object_id)))
+      );
+      const unfinishedForCandidates = (await db
+        .table('entra_transition_pending_effects')
+        .whereIn('status', ['pending', 'in_progress', 'failed'])
+        .whereIn('entra_object_id', candidateObjectIds)
+        .select(['entra_tenant_id', 'entra_object_id'])) as Array<{
+        entra_tenant_id?: unknown;
+        entra_object_id?: unknown;
+      }>;
+
+      const identitiesWithUnfinishedEffects = new Set<string>();
+      for (const eff of Array.isArray(unfinishedForCandidates) ? unfinishedForCandidates : []) {
+        if (eff?.entra_tenant_id && eff?.entra_object_id) {
+          const et = String(eff.entra_tenant_id);
+          const eo = String(eff.entra_object_id);
+          identitiesWithUnfinishedEffects.add(
+            `${normalizeEntraId(et) ?? et}|${normalizeEntraId(eo) ?? eo}`
+          );
+        }
+      }
+
+      const seenStuckLinkIds = new Set<string>();
+      for (const linkRow of candidateStuckLinks) {
+        if (summaries.length >= limit) {
+          break;
+        }
+        const linkId = String(linkRow.link_id);
+        if (seenStuckLinkIds.has(linkId)) {
+          continue;
+        }
+        seenStuckLinkIds.add(linkId);
+
+        const entraTenantId = String(linkRow.entra_tenant_id);
+        const entraObjectId = String(linkRow.entra_object_id);
+        const identityKey = `${normalizeEntraId(entraTenantId) ?? entraTenantId}|${normalizeEntraId(entraObjectId) ?? entraObjectId}`;
+        if (identitiesWithUnfinishedEffects.has(identityKey)) {
+          continue;
+        }
+
+        const linkMeta = normalizeJsonbObject(linkRow.metadata);
+        const pendingTransitionId =
+          typeof linkMeta.pendingReconciliationTransitionId === 'string' &&
+          linkMeta.pendingReconciliationTransitionId.trim().length > 0
+            ? linkMeta.pendingReconciliationTransitionId.trim()
+            : null;
+        if (scopedTransitionId && pendingTransitionId !== scopedTransitionId) {
+          continue;
+        }
+
+        const watermark = extractSnapshotWatermarkFromMetadataObj(linkMeta);
+        summaries.push({
+          effectId: `pending_link_promotion:${linkId}`,
+          transitionId: pendingTransitionId,
+          transitionKind: 'transfer',
+          linkId,
+          linkStatus: linkRow.link_status
+            ? String(linkRow.link_status)
+            : ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+          linkIsActive:
+            linkRow.is_active === undefined || linkRow.is_active === null
+              ? false
+              : Boolean(linkRow.is_active),
+          managedTenantId:
+            directoryScope.managedTenantId ??
+            (linkRow.managed_tenant_id ? String(linkRow.managed_tenant_id) : null),
+          entraTenantId,
+          entraObjectId,
+          phase: 'enable',
+          effectType: 'pending_link_promotion',
+          status: 'pending',
+          attemptCount: 0,
+          maxAttempts: 1,
+          lastError: null,
+          lastErrorCode: null,
+          sourceClientId: null,
+          sourceClientName: null,
+          destinationClientId: linkRow.client_id ? String(linkRow.client_id) : null,
+          destinationClientName: linkRow.destination_client_name
+            ? String(linkRow.destination_client_name)
+            : null,
+          sourceContactNameId: null,
+          destinationContactNameId: linkRow.contact_name_id
+            ? String(linkRow.contact_name_id)
+            : null,
+          snapshotId: watermark.snapshotId,
+          snapshotRevision: watermark.snapshotRevision,
+          syncRunId: null,
+          payload: { reason: 'pending_link_promotion' },
+          blockedByIncompleteBlockPhase: false,
+          nextAttemptAt: null,
+          lastAttemptedAt: null,
+          createdAt: toIsoOrNull(linkRow.created_at) ?? new Date().toISOString(),
+          updatedAt: toIsoOrNull(linkRow.updated_at) ?? new Date().toISOString(),
+        });
+      }
+    }
+  }
+
+  return summaries;
+}
+
+function extractSnapshotWatermarkFromMetadataObj(meta: Record<string, unknown>): {
+  snapshotId: string | null;
+  snapshotRevision: string | null;
+} {
+  return {
+    snapshotId:
+      typeof meta.lastSnapshotId === 'string' && meta.lastSnapshotId.trim().length > 0
+        ? meta.lastSnapshotId.trim()
+        : null,
+    snapshotRevision:
+      typeof meta.lastSnapshotRevision === 'string' && meta.lastSnapshotRevision.trim().length > 0
+        ? meta.lastSnapshotRevision.trim()
+        : null,
+  };
 }
 
 export async function listIncompleteEntraTransitionReconciliations(
