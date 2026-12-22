@@ -903,6 +903,40 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     }
   });
 
+  it.each([false, true])('T013 rejects fractional manual draws with ordinary credit present=%s', async (mixed) => {
+    const f = await setupDrawdown();
+    const { effects } = await f.issue();
+    if (mixed) await addLegacyCredit(f, 1000);
+    await f.db.table('default_billing_settings').update({ credit_application_order: 'oldest_first' });
+    const invoiceId = await f.newInvoice(4000, false);
+    const { financial, ctx } = apiServices(f);
+    const trackingRows = () => f.db.table('credit_tracking').orderBy('credit_id');
+    const before = await trackingRows();
+
+    // The second request would be clamped to whole units by invoice headroom.
+    for (const requestedAmount of [3000.5, 4500.5]) {
+      await expect(financial.applyCreditToInvoice({
+        client_id: f.client.client_id, invoice_id: invoiceId, requested_amount: requestedAmount,
+      }, ctx)).rejects.toMatchObject({ statusCode: 400, message: 'Refund credit applications require whole minor units.' });
+      expect(await trackingRows()).toEqual(before);
+      await expectInvoiceCredit(f, invoiceId, 0);
+      expect(await effects()).toEqual([]);
+    }
+  });
+
+  it('T013 preserves ordinary-credit clamping for a fractional request', async () => {
+    const f = await setupDrawdown();
+    await addLegacyCredit(f, 5000);
+    const invoiceId = await f.newInvoice(3000, false);
+    const { financial, ctx } = apiServices(f);
+
+    const result = await financial.applyCreditToInvoice({
+      client_id: f.client.client_id, invoice_id: invoiceId, requested_amount: 3000.5,
+    }, ctx);
+    expect(result.data).toEqual({ success: true, appliedAmount: 3000 });
+    await expectInvoiceCredit(f, invoiceId, 3000);
+  });
+
   it('T013 serializes competing invoices against the same remaining protected balance', async () => {
     const f = await setupDrawdown();
     const { issued, remaining, effects } = await f.issue();

@@ -43,6 +43,8 @@ import {
 
 export type CreditActionError = ActionMessageError | ActionPermissionError;
 
+const refundCreditPrecisionError = 'Refund credit applications require whole minor units.';
+
 type DbRow = Record<string, any>;
 
 type ClientCreditRow = DbRow & {
@@ -184,6 +186,7 @@ function creditActionErrorFrom(error: unknown): CreditActionError | null {
             'Cannot expire a credit with no remaining amount',
             'Transfer amount must be greater than zero',
             'Cannot transfer from an expired credit',
+            refundCreditPrecisionError,
             'Refund credits do not expire',
             'Refund credits cannot be transferred',
         ]);
@@ -871,6 +874,8 @@ export async function applyCreditToInvoiceInternal(
     } = {}
 ): Promise<{ appliedAmount: number }> {
     const { knex } = await createTenantKnex();
+    // Clamping a request to headroom must not hide invalid input precision.
+    const isWholeMinorUnitRequest = Number.isSafeInteger(requestedAmount);
     let appliedAmountResult = 0;
 
     let creditNoteAppliedEvents: Array<{
@@ -1163,9 +1168,14 @@ export async function applyCreditToInvoiceInternal(
         for (const credit of creditEntries) {
             if (plannedRemaining <= 0) break;
             const available = Number(credit.remaining_amount);
-            const limit = Math.min(plannedRemaining, available);
-            const amount = credit.refund_origin_leg_id ? Math.floor(limit) : limit;
+            const amount = Math.min(plannedRemaining, available);
             if (amount <= 0) continue;
+            if (credit.refund_origin_leg_id && (!isWholeMinorUnitRequest || !Number.isSafeInteger(amount))) {
+                throw Object.assign(new Error(refundCreditPrecisionError), {
+                    statusCode: 400,
+                    code: 'BAD_REQUEST',
+                });
+            }
             draws.push({ credit, amount, available });
             plannedRemaining -= amount;
         }
