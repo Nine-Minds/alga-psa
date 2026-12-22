@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Lägg till",
-      "cancel": "Avbryt",
       "configure": "Konfigurera",
       "delete": "Radera",
       "edit": "Redigera",
       "openMenu": "Öppna meny",
       "remove": "Ta bort",
-      "reset": "Återställ",
-      "save": "Spara",
-      "saveChanges": "Spara ändringar",
-      "saveChangesDirty": "Spara ändringar *",
-      "saving": "Sparar…"
+      "reset": "Återställ"
     },
     "errors": {
       "errorWithMessage": "Fel: {{message}}"
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Avbryt",
       "createPreset": "Skapa förinställning för avtalsrad",
-      "saving": "Sparar…",
       "updatePreset": "Uppdatera förinställning för avtalsrad"
     },
     "basics": {

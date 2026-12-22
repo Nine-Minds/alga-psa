@@ -179,9 +179,9 @@ export default function ScheduleEntryDialog({
       </Button>
       <Button id="billing-entry-save" onClick={handleSave} disabled={saving}>
         {saving
-          ? t('billing.entry.saving', 'Saving...')
+          ? t('common:actions.saving')
           : isEdit
-            ? t('common:actions.save', 'Save')
+            ? t('common:actions.saveChanges')
             : t('billing.entry.add', 'Add entry')}
       </Button>
     </div>

@@ -117,7 +117,7 @@
     "duplicate": "Duplica",
     "openMenu": "Apri menu",
     "confirmDeletion": "Conferma eliminazione",
-    "saving": "Salvataggio...",
+    "saving": "Salvataggio…",
     "print": "Stampa",
     "printSelected_one": "Stampa selezionato ({{count}})",
     "printSelected_other": "Stampa selezionati ({{count}})",
@@ -148,7 +148,6 @@
   },
   "status": {
     "loading": "Caricamento...",
-    "saving": "Salvataggio...",
     "processing": "Elaborazione...",
     "success": "Successo",
     "error": "Errore",
@@ -857,7 +856,6 @@
       "searchPlaceholder": "Cerca documenti...",
       "foldersLabel": "Cartelle",
       "folderHint": "nella cartella \"{{folder}}\"",
-      "saving": "Salvataggio...",
       "selectDocument": "Seleziona documento",
       "associateSelected": "Associa selezionati",
       "errors": {
@@ -985,9 +983,7 @@
       "edit": "Modifica",
       "upload": "Carica",
       "closePreview": "Chiudi anteprima",
-      "cancel": "Annulla",
-      "save": "Salva",
-      "saving": "Salvataggio..."
+      "cancel": "Annulla"
     },
     "viewMode": {
       "grid": "Griglia",
@@ -1076,7 +1072,6 @@
         },
         "actions": {
           "create": "Crea modello",
-          "save": "Salva modifiche",
           "delete": "Elimina modello"
         }
       },
@@ -1138,7 +1133,6 @@
         },
         "actions": {
           "create": "Crea trigger",
-          "save": "Salva modifiche",
           "delete": "Elimina trigger"
         },
         "triggerTypes": {
@@ -1386,7 +1380,6 @@
     "inactive": "Inattivo",
     "loading": "Caricamento...",
     "error": "Si è verificato un errore",
-    "save": "Salva",
     "cancel": "Annulla",
     "delete": "Elimina",
     "edit": "Modifica",
@@ -1425,8 +1418,7 @@
     "deleteCommentConfirmation": "Sei sicuro di voler eliminare questo commento? Questa azione non può essere annullata.",
     "update": "Aggiorna",
     "create": "Crea",
-    "replyComment": "Rispondi al commento",
-    "saving": "Salvataggio..."
+    "replyComment": "Rispondi al commento"
   },
   "enums": {
     "locale": {
@@ -2026,7 +2018,6 @@
       "setDefault": "Imposta come mia predefinita",
       "clearDefault": "Rimuovi la mia predefinita",
       "copyLink": "Copia link",
-      "saveChanges": "Salva modifiche",
       "saveChangesTo": "Salva modifiche in \"{{name}}\"",
       "saveAsNew": "Salva come nuova vista…",
       "discardChanges": "Annulla modifiche"

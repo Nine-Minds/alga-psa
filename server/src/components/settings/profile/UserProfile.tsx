@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { FieldWarnings } from '@alga-psa/ui/components/FieldWarnings';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { PhoneInput } from '@alga-psa/ui/components/PhoneInput';
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
@@ -588,13 +588,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
               {t('profile.messages.error.fillRequiredFields')}
             </span>
           )}
-          <Button
-            id="save-button"
-            onClick={handleSave}
-            variant="default"
-          >
-            {t('profile.actions.saveChanges')}
-          </Button>
+          <FormActions id="user-profile" saveId="save-button" mode="edit" onSave={handleSave} />
         </div>
       )}
     </div>

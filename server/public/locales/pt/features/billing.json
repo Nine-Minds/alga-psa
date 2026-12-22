@@ -18,8 +18,6 @@
     "edit": "Editar",
     "archive": "Arquivar",
     "archived": "Arquivada",
-    "save": "Guardar",
-    "cancel": "Cancelar",
     "invalid": "Escolha um nome único e uma regra válida.",
     "loadFailed": "Não foi possível carregar as condições de pagamento. Verifique o cliente e o perfil de faturação e tente novamente.",
     "failed": "Não foi possível guardar a condição de pagamento.",
@@ -224,7 +222,6 @@
     "locations": {
       "primaryLocationHeading": "Localização da cotação",
       "changeButton": "Mudar",
-      "cancelChange": "Cancelar",
       "notSet": "Nenhum local selecionado",
       "groupHeading": "Localização",
       "pickerPlaceholder": "Selecione um local",
@@ -392,10 +389,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicado",
       "back": "Voltar",
-      "cancel": "Cancelar",
       "previewPdf": "Visualizar PDF",
       "moreActions": "Mais ações",
-      "saving": "Salvando…",
       "saveQuote": "Salvar cotação",
       "saveTemplate": "Salvar modelo",
       "sendToClient": "Enviar para o cliente",
@@ -465,7 +460,6 @@
     },
     "footer": {
       "savedAgo": "Alterações salvas · {{ago}}",
-      "saving": "Salvando…",
       "unsaved": "Alterações não salvas"
     },
     "sidebar": {

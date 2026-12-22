@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -167,10 +168,14 @@ export default function AssetNumberingSettings() {
         ? t('assets.numbering.editPrefixTitle', { defaultValue: 'Edit client prefix' })
         : t('assets.numbering.addPrefixTitle', { defaultValue: 'Add client prefix' })}
       className="max-w-lg"
-      footer={<div className="flex justify-end gap-2">
-        <Button id="asset-prefix-cancel" variant="secondary" onClick={() => setEditor(null)}>{t('actions.cancel', { ns: 'common', defaultValue: 'Cancel' })}</Button>
-        <Button id="asset-prefix-save" disabled={saving || !editor?.clientId || !editor?.prefix.trim()} onClick={() => void savePrefix()}>{t('actions.save', { ns: 'common', defaultValue: 'Save' })}</Button>
-      </div>}
+      footer={<FormActions
+        id="asset-prefix"
+        mode={editor?.editing ? 'edit' : 'create'}
+        isSaving={saving}
+        saveDisabled={!editor?.clientId || !editor?.prefix.trim()}
+        onCancel={() => setEditor(null)}
+        onSave={() => void savePrefix()}
+      />}
     >
       <DialogContent>
         {editor && <div className="space-y-4">

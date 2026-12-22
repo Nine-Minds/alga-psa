@@ -242,7 +242,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** pattern. Frequency is saturated and the shape is stable.
 - **Axis-2 (how to land):** **staged-migration.** Add `PageHeader`, make `ListPageHeading` a caller,
   then migrate list pages followed by detail pages.
-- **Status:** extracting. Card 3 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 3 of `docs/plans/2026-12-19-page-chrome-consolidation.md`:
+  `packages/ui/src/components/PageHeader.tsx`. 77 `<h1>` in 67 files remain, each with its reason in
+  that plan. About 50 MSP screens whose title is an `<h2>` are still open.
 
 ---
 
@@ -259,7 +261,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** pattern. Frequency is saturated, and every copy is translated again in each locale.
 - **Axis-2 (how to land):** **staged-migration.** Add `FormActions`, then move forms over and delete
   their label keys across the 10 locales.
-- **Status:** extracting. Card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. 107 rows use
+  `FormActions`. Outside `common.json` 1 "Save" is left (a column title), no "Save changes" or
+  "Saving…", and 181 "Cancel".
 
 ---
 

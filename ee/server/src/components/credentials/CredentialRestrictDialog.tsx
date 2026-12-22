@@ -181,7 +181,7 @@ export function CredentialRestrictDialog({
             disabled={isSaving || !detailReady}
           >
             {isSaving
-              ? t('credentials.restrict.saving')
+              ? t('common:actions.saving')
               : isLoadingDetail
                 ? t('credentials.restrict.loading')
                 : t('credentials.restrict.save')}

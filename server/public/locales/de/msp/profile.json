@@ -33,9 +33,6 @@
         "label": "Zeitzone"
       }
     },
-    "actions": {
-      "saveChanges": "Änderungen speichern"
-    },
     "notifications": {
       "title": "Benachrichtigungspräferenzen",
       "viewSwitcher": {
@@ -262,7 +259,6 @@
           "editTitle": "Eingehenden Webhook bearbeiten",
           "cancel": "Abbrechen",
           "create": "Webhook erstellen",
-          "save": "Änderungen speichern",
           "saveUnavailable": "Weiter"
         },
         "identity": {
@@ -592,8 +588,6 @@
         "retryConfig": "Retry-Konfig (JSON)",
         "verifySsl": "SSL-Zertifikate prüfen",
         "webhookActive": "Webhook ist aktiv",
-        "save": "Änderungen speichern",
-        "saving": "Wird gespeichert…",
         "create": "Webhook erstellen",
         "clear": "Zurücksetzen",
         "delete": "Löschen",
@@ -757,7 +751,6 @@
         "actions": {
           "edit": "Bearbeiten",
           "override": "Außerkraftsetzen",
-          "save": "Speichern",
           "cancel": "Abbrechen",
           "reset": "Zurücksetzen"
         },

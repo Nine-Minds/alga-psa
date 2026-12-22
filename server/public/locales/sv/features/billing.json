@@ -18,8 +18,6 @@
     "edit": "Redigera",
     "archive": "Arkivera",
     "archived": "Arkiverat",
-    "save": "Spara",
-    "cancel": "Avbryt",
     "invalid": "Välj ett unikt namn och en giltig regel.",
     "loadFailed": "Det gick inte att läsa in betalningsvillkoren. Kontrollera kunden och faktureringsprofilen och försök igen.",
     "failed": "Det gick inte att spara betalningsvillkoret.",
@@ -224,7 +222,6 @@
     "locations": {
       "primaryLocationHeading": "Offertens plats",
       "changeButton": "Ändra",
-      "cancelChange": "Avbryt",
       "notSet": "Ingen plats vald",
       "groupHeading": "Plats",
       "pickerPlaceholder": "Välj en plats",
@@ -392,10 +389,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicera",
       "back": "Tillbaka",
-      "cancel": "Avbryt",
       "previewPdf": "Förhandsgranska PDF",
       "moreActions": "Fler åtgärder",
-      "saving": "Sparar…",
       "saveQuote": "Spara offert",
       "saveTemplate": "Spara mall",
       "sendToClient": "Skicka till kund",
@@ -465,7 +460,6 @@
     },
     "footer": {
       "savedAgo": "Ändringarna har sparats · {{ago}}",
-      "saving": "Sparar…",
       "unsaved": "Osparade ändringar"
     },
     "sidebar": {

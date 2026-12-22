@@ -13,8 +13,6 @@
       "reactivate": "Opnieuw activeren",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "save": "Opslaan",
-      "saving": "Opslaan...",
       "search": "Zoeken",
       "select": "Selecteren",
       "update": "Bijwerken",
@@ -100,8 +98,7 @@
     "description": "Detailweergave van contact met tabbladen, inline bewerken, portaaltoegang, tags en notities",
     "inactiveBadge": "inactief",
     "actions": {
-      "goToContact": "Ga naar contact",
-      "saveChanges": "Wijzigingen opslaan"
+      "goToContact": "Ga naar contact"
     },
     "tabs": {
       "details": "Details",

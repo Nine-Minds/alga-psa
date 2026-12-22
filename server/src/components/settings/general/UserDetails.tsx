@@ -22,6 +22,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -810,22 +811,15 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         )}
       </div>
 
-      <div className="flex justify-end space-x-2 mt-6">
-        <Button
-          id="close-button"
-          onClick={closeDrawer}
-          variant="outline"
-        >
-          {t('userDetails.actions.cancel')}
-        </Button>
-        <Button
-          id='save-changes-btn'
-          onClick={handleSave}
-          variant="default"
-        >
-          {t('userDetails.actions.saveChanges')}
-        </Button>
-      </div>
+      <FormActions
+        id="user-details"
+        cancelId="close-button"
+        saveId="save-changes-btn"
+        mode="edit"
+        onCancel={closeDrawer}
+        onSave={handleSave}
+        className="mt-6"
+      />
     </Card>
   );
 };

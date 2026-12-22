@@ -29,7 +29,6 @@ const translations = {
     'features/tickets': {
       'info.unsavedChanges':
         'Du hast ungespeicherte Änderungen. Klicke auf "Änderungen speichern", um sie anzuwenden.',
-      'info.saveChanges': 'Änderungen speichern',
       'info.discardChangesTitle': 'Änderungen verwerfen',
       'fields.description': 'Beschreibung',
       'itil.impact': 'Auswirkung',
@@ -296,8 +295,7 @@ vi.mock('@alga-psa/msp-composition/tickets/MspTicketDetailsContainerClient', asy
       return (
         <section data-testid="ticket-detail-frame">
           <div data-testid="ticket-info">
-            <span>{t('info.unsavedChanges', 'You have unsaved changes. Click "Save Changes" to apply them.')}</span>
-            <span>{t('info.saveChanges', 'Save Changes')}</span>
+            <span>{t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}</span>
             <span>{t('info.discardChangesTitle', 'Discard Changes')}</span>
             <span>{t('fields.description', 'Description')}</span>
             <span>{t('itil.impact', 'Impact')}</span>
@@ -375,7 +373,6 @@ describe('/msp/tickets/[id] i18n integration', () => {
         'Du hast ungespeicherte Änderungen. Klicke auf "Änderungen speichern", um sie anzuwenden.'
       )
     ).toBeInTheDocument();
-    expect(screen.getByText('Änderungen speichern')).toBeInTheDocument();
     expect(screen.getByText('Änderungen verwerfen')).toBeInTheDocument();
     expect(screen.getByText('Beschreibung')).toBeInTheDocument();
     expect(screen.getByText('Auswirkung')).toBeInTheDocument();
@@ -390,7 +387,6 @@ describe('/msp/tickets/[id] i18n integration', () => {
     expect(screen.getByText('Kontakt')).toBeInTheDocument();
     expect(screen.getByText('Es wurden noch keine Beobachter hinzugefügt.')).toBeInTheDocument();
 
-    expect(screen.queryByText('Save Changes')).not.toBeInTheDocument();
     expect(screen.queryByText('Discard Changes')).not.toBeInTheDocument();
     expect(screen.queryByText('Description')).not.toBeInTheDocument();
     expect(screen.queryByText('Impact')).not.toBeInTheDocument();

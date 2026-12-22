@@ -11,10 +11,6 @@
       "refresh": "Odświeżać",
       "remove": "Usunąć",
       "retry": "Spróbować ponownie",
-      "save": "Ratować",
-      "saveChanges": "Zapisz zmiany",
-      "saveChangesDirty": "Zapisz zmiany *",
-      "saving": "Zapisywanie...",
       "view": "Pogląd",
       "openMenu": "Otwórz menu"
     },
@@ -212,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Anuluj",
         "confirm": "Usuń umowę",
         "deleting": "Usuwanie…",
         "description": "Czy na pewno chcesz usunąć tę umowę? Tej akcji nie można cofnąć.",
@@ -572,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Zapisz zmiany",
-      "saving": "Zapisywanie..."
-    },
     "errors": {
       "failedToUpdateContract": "Nie udało się zaktualizować umowy"
     },
@@ -813,11 +804,6 @@
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Anuluj",
-      "saveChanges": "Zapisz zmiany",
-      "saving": "Zapisywanie..."
-    },
     "errors": {
       "failedToSaveChanges": "Nie udało się zapisać zmian"
     },
@@ -1085,7 +1071,6 @@
       "actions": {
         "addSchedule": "Dodaj harmonogram",
         "cancel": "Anuluj",
-        "saving": "Zapisywanie...",
         "updateSchedule": "Zaktualizuj harmonogram"
       },
       "durationUnits": {
@@ -1714,7 +1699,6 @@
       "skip": "Pomiń",
       "finish": "Zakończ konfigurację",
       "saveDraft": "Zapisz jako wersję roboczą",
-      "saving": "Zapisywanie...",
       "completing": "Kończenie..."
     },
     "simulation": {
@@ -3086,9 +3070,7 @@
       "detach": "Odłącz od tej umowy",
       "toggleActive": "Zmień status rabatu",
       "add": "Dodaj rabat",
-      "cancel": "Anuluj",
-      "save": "Zapisz",
-      "saving": "Zapisywanie…"
+      "cancel": "Anuluj"
     },
     "attachment": {
       "shared": "Przypisanie do umowy",
@@ -3169,8 +3151,6 @@
     "actions": {
       "edit": "Edytuj",
       "remove": "Usuń konfigurację bloku",
-      "cancel": "Anuluj",
-      "save": "Zapisz",
       "issueNext": "Wystaw następny blok"
     },
     "warnings": {

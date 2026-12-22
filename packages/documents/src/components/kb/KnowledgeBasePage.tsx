@@ -5,6 +5,7 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Tabs, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import {
   BookOpen,
@@ -239,20 +240,12 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   return (
     <div className="p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <BookOpen className="w-8 h-8 text-primary" />
-          <div>
-            <h1 className="text-2xl font-bold">
-              {t('page.title', { defaultValue: 'Knowledge Base' })}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
-            </p>
-          </div>
-        </div>
-        {activeTab === 'articles' && (
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className="mb-6"
+        title={t('page.title', { defaultValue: 'Knowledge Base' })}
+        subtitle={t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
+        actions={activeTab === 'articles' && (
+          <>
             <Button
               id="kb-import-articles"
               variant="outline"
@@ -266,9 +259,9 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
               <Plus className="w-4 h-4 mr-2" />
               {t('page.actions.newArticle', { defaultValue: 'New Article' })}
             </Button>
-          </div>
+          </>
         )}
-      </div>
+      />
 
       {userLoadError && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive text-sm">

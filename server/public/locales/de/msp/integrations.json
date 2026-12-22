@@ -95,7 +95,6 @@
         "noKindOptions": "In der verbundenen Organisation wurden keine verwendbaren Datensätze dieses Typs gefunden.",
         "realmIdLabel": "Realm-ID",
         "saveMapping": "Zuordnung speichern",
-        "saving": "Wird gespeichert…",
         "selectPlaceholder": "{{field}} auswählen..."
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Der Zeitplan konnte nicht gespeichert werden.",
           "saved": "Zeitplan gespeichert.",
           "savedPending": "Einstellung gespeichert. Der Zeitplan wird beim nächsten Abgleich des Workers aktualisiert.",
-          "saving": "Wird gespeichert…",
           "title": "Automatische Synchronisierung"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Initiale Synchronisation ausführen",
           "runInitialSyncRunning": "Initiale Synchronisation wird gestartet…",
           "saveFieldSync": "Feldsynchronisationssteuerung speichern",
-          "savingFieldSync": "Wird gespeichert…",
           "syncAll": "Alle Mandanten jetzt synchronisieren",
           "syncAllStarting": "Wird gestartet…"
         },
@@ -1001,7 +998,6 @@
           "save": "Regeln speichern",
           "saveFailed": "Die Feldregeln konnten nicht gespeichert werden.",
           "saved": "Feldregeln gespeichert.",
-          "saving": "Wird gespeichert…",
           "title": "Feldregeln"
         },
         "guidedStep": {
@@ -1260,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Abbrechen",
           "confirmSelected": "Ausgewählte Zuordnungen bestätigen",
           "confirming": "Wird bestätigt…",
           "import": "Als neuen Kunden importieren",
@@ -1351,7 +1346,6 @@
         "invalidPattern": "Ungültiger regulärer Ausdruck.",
         "addPattern": "Muster hinzufügen",
         "remove": "Entfernen",
-        "saving": "Wird gespeichert…",
         "saveFailed": "Importfilter konnte nicht gespeichert werden.",
         "broadGroupWarning": "Dieser Filter schließt eine breite Gruppe wie „Alle Benutzer“ ein oder aus. Prüfen Sie die Auswirkungen vor dem Speichern.",
         "deactivateExcludedContacts": "Verknüpfte Kontakte deaktivieren, die durch diesen Filter ausgeschlossen werden",
@@ -1382,8 +1376,6 @@
           "refresh": "Aktualisieren",
           "resetProviders": "Google-Provider zurücksetzen",
           "resetting": "Wird zurückgesetzt…",
-          "save": "Speichern",
-          "saving": "Speichern…",
           "disconnectProviders": "Google-Anbieter trennen"
         },
         "afterSaveNotice": "Gehen Sie nach dem Speichern zu den Integrationen für eingehende E-Mails und Kalender und autorisieren Sie die Provider erneut. Bestehende Google-Provider werden nicht migriert.",
@@ -1499,7 +1491,6 @@
           "import": "Importieren",
           "importing": "Wird importiert...",
           "save": "Zuordnungen speichern",
-          "saving": "Wird gespeichert...",
           "discard": "Verwerfen"
         },
         "counters": {
@@ -1600,7 +1591,6 @@
           "refresh": "Unternehmen aktualisieren",
           "refreshing": "Wird aktualisiert...",
           "save": "Zuordnungen speichern",
-          "saving": "Wird gespeichert...",
           "discard": "Verwerfen"
         },
         "counters": {
@@ -1676,8 +1666,7 @@
         },
         "excludeOption": "Nicht importieren",
         "buttons": {
-          "save": "Layout-Zuordnung speichern",
-          "saving": "Wird gespeichert..."
+          "save": "Layout-Zuordnung speichern"
         },
         "success": {
           "saved": "Asset-Layout-Zuordnung gespeichert."
@@ -1812,7 +1801,6 @@
           "suggest": "Aus Layout vorschlagen",
           "suggesting": "Wird vorgeschlagen...",
           "save": "Kontaktsynchronisierung speichern",
-          "saving": "Wird gespeichert...",
           "run": "Kontakte jetzt synchronisieren",
           "running": "Wird synchronisiert...",
           "clear": "Verknüpfung lösen",
@@ -1870,7 +1858,6 @@
         },
         "buttons": {
           "save": "Wissensdatenbank-Synchronisierung speichern",
-          "saving": "Wird gespeichert...",
           "run": "Wissensdatenbank jetzt synchronisieren",
           "running": "Wird synchronisiert...",
           "clear": "Verknüpfung lösen",
@@ -2031,7 +2018,6 @@
           "boundProfileLabel": "Gebundenes Profil",
           "createFirst": "Erstellen Sie zuerst ein Profil",
           "needsAttention": "Erfordert Aufmerksamkeit",
-          "saving": "Speichern…",
           "selectProfile": "Profil auswählen",
           "unbound": "Nicht gebunden",
           "noCapablePlaceholder": "No enabled profile"
@@ -2094,8 +2080,6 @@
           "displayName": "Anzeigename",
           "displayNamePlaceholder": "Acme Produktionsmandant",
           "editTitle": "Microsoft-Profil bearbeiten",
-          "saveChanges": "Änderungen speichern",
-          "saving": "Speichern…",
           "setDefault": "Dieses Profil als Standard-Microsoft-Profil festlegen",
           "setDefaultHelp": "Standardprofile stehen für Profilverwaltungs-Workflows und migrations­sichere Metadaten zur Verfügung, jedoch nicht für das Consumer-Routing.",
           "storedSecretHint": "Gespeichertes Secret: {{secret}}. Lassen Sie dieses Feld leer, um es unverändert zu lassen.",
@@ -2232,7 +2216,6 @@
           "reconnect": "QuickBooks erneut verbinden",
           "refresh": "Aktualisieren",
           "saveCredentials": "QuickBooks-Anmeldedaten speichern",
-          "saving": "Speichern…",
           "retryDisconnect": "Trennung wiederholen",
           "forceFinalizeDisconnect": "Abschluss erzwingen"
         },
@@ -2397,7 +2380,6 @@
         "depositAccount": "Einzahlungskonto",
         "makeDefault": "Als Standard festlegen",
         "noDefault": "Kein Standard",
-        "saving": "Speichern…",
         "undepositedFunds": "Nicht eingezahlte Mittel (Standard)",
         "catalogLoadError": "Die Konfigurationsoptionen für die QuickBooks-Synchronisierung konnten nicht geladen werden.",
         "healthCardTitleProvider": "{{provider}}-Synchronisierungsstatus",
@@ -2525,8 +2507,7 @@
           "moveUp": "Nach oben verschieben",
           "savePolling": "Abfrageeinstellungen speichern",
           "saveRule": "Regel speichern",
-          "saveWindow": "Fenster speichern",
-          "saving": "Wird gespeichert…"
+          "saveWindow": "Fenster speichern"
         },
         "days": {
           "sun": "So",
@@ -2749,7 +2730,6 @@
           "clientSecretPlaceholder": "Geben Sie Ihr NinjaOne Client Secret ein",
           "clientSecretUpdatePlaceholder": "Neues Secret eingeben, um zu aktualisieren",
           "secretMaskedLabel": "Schlüssel",
-          "saving": "Wird gespeichert...",
           "save": "Anmeldedaten speichern"
         },
         "region": {
@@ -2860,8 +2840,6 @@
           "ingestSoftware": "Software erfassen",
           "ingesting": "Wird erfasst...",
           "refresh": "Aktualisieren",
-          "save": "Speichern",
-          "saving": "Speichern...",
           "syncAlerts": "Alarme synchronisieren",
           "syncClients": "Kunden synchronisieren",
           "syncDevices": "Geräte synchronisieren",
@@ -3106,8 +3084,6 @@
         "actions": {
           "disconnect": "Trennen",
           "refresh": "Aktualisieren",
-          "saving": "Speichern...",
-          "save": "Speichern",
           "testing": "Wird getestet...",
           "testConnection": "Verbindung testen",
           "disconnecting": "Wird getrennt...",
@@ -3574,8 +3550,7 @@
           "ingestEscalationsHelp": "Eskalationen verwenden dieselben Board-, Kategorie-, Prioritätszuordnungs- und Auto-Schließen-Einstellungen wie Vorfälle. Eine Eskalation, die mehrere Organisationen betrifft, erstellt ein Ticket pro Organisation.",
           "closedStatus": "Status für geschlossene Tickets",
           "selectStatus": "Status auswählen",
-          "save": "Routing-Konfiguration speichern",
-          "saving": "Wird gespeichert…"
+          "save": "Routing-Konfiguration speichern"
         },
         "messages": {
           "connected": "Mit dem Huntress-Konto \"{{account}}\" verbunden. Vervollständigen Sie die Routing-Konfiguration unten, um mit der Ticketerstellung zu beginnen.",
@@ -3641,8 +3616,7 @@
         "lastAnySyncNever": "Es wurde noch keine Gerätesynchronisierung jeglicher Art ausgeführt.",
         "lastSyncError": "Die letzte Synchronisierung ist fehlgeschlagen: {{error}}",
         "actions": {
-          "save": "Synchronisierungszeitplan speichern",
-          "saving": "Wird gespeichert..."
+          "save": "Synchronisierungszeitplan speichern"
         },
         "success": {
           "saved": "Zeitplan für die Gerätesynchronisierung gespeichert. Der Scheduler wendet ihn innerhalb weniger Minuten an."
@@ -3943,7 +3917,6 @@
           "resetChallenge": "Challenge zurücksetzen",
           "revoke": "Widerrufen",
           "saveDomains": "Domänen speichern",
-          "saving": "Speichern…",
           "verify": "Verifizieren"
         },
         "addDomainLabel": "Anmeldedomäne hinzufügen",
@@ -4031,9 +4004,7 @@
             "description": "Für Kunden sichtbare Antwort-Schnellaktionen zulassen.",
             "label": "Auf Kontakt antworten"
           },
-          "saveChanges": "Änderungen speichern",
           "saveDraft": "Entwurf speichern",
-          "saving": "Speichern...",
           "teamsActive": "Teams aktiv",
           "changeStatus": {
             "label": "Status ändern",
@@ -4673,7 +4644,6 @@
           "reconnect": "Xero erneut verbinden",
           "refresh": "Aktualisieren",
           "saveCredentials": "Xero-Anmeldedaten speichern",
-          "saving": "Speichern…",
           "retryDisconnect": "Trennung wiederholen",
           "forceFinalizeDisconnect": "Abschluss erzwingen",
           "disconnectAll": "Alle Xero-Organisationen trennen",

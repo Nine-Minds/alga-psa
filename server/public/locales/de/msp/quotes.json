@@ -19,7 +19,6 @@
       "requestChanges": "Änderungen anfordern",
       "resend": "Erneut senden",
       "revise": "Überarbeiten",
-      "save": "Speichern",
       "saveQuote": "Angebot speichern",
       "saveTemplate": "Vorlage speichern",
       "send": "Schicken",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generieren...",
       "loading": "Laden...",
-      "saving": "Speichern...",
       "sending": "Senden..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "In Rechnung umwandeln",
       "createNewRevision": "Neue Revision erstellen",
       "sendQuote": "Angebot senden",
-      "saving": "Wird gespeichert…",
       "saveTemplate": "Vorlage speichern",
       "saveQuote": "Angebot speichern",
       "requestApproval": "Genehmigung anfordern",
@@ -362,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Änderungen gespeichert · {{ago}}",
-      "saving": "Wird gespeichert…",
       "unsaved": "Nicht gespeicherte Änderungen"
     },
     "sidebar": {

@@ -28,7 +28,6 @@ describe('display settings i18n wiring contract', () => {
 
     expect(source).toContain("t('settings.display.saveSuccess', 'Ticket display settings saved')");
     expect(source).toContain("t('settings.display.saveFailed', 'Failed to save display settings')");
-    expect(source).toContain("t('settings.display.saving', 'Saving…')");
-    expect(source).toContain("t('actions.save', 'Save')");
+    expect(source).toMatch(/<FormActions[^>]*mode="edit"/);
   });
 });

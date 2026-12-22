@@ -468,7 +468,7 @@ export function ClientBillingSchedule(props: {
               data-automation-id="client-billing-save-schedule"
             >
               {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : loadingImpact
                 ? t('clientBillingSchedule.reviewing', { defaultValue: 'Checking impact...' })
                 : cadenceImpact

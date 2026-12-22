@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Create template",
-        "save": "Save changes",
         "delete": "Delete template"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Create trigger",
-        "save": "Save changes",
         "delete": "Delete trigger"
       },
       "noTemplates": "Create a survey template before adding triggers.",

@@ -9,6 +9,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import * as Tooltip from '@radix-ui/react-tooltip'; // Correct Radix UI import
 import { getContractLinePresetById, updateContractLinePreset } from '@alga-psa/billing/actions/contractLinePresetActions';
@@ -360,25 +361,24 @@ export function HourlyPresetConfiguration({
                         </div>
                     </section>
 
-                    <div className="flex justify-end gap-2 pt-4 border-t">
-                        <Button
-                            id="reset-hourly-plan-basics"
-                            variant="outline"
-                            onClick={handleResetPlanBasics}
-                            disabled={isSavingBasics || !isBasicsDirty}
-                        >
-                            {t('common.actions.reset', { defaultValue: 'Reset' })}
-                        </Button>
-                        <Button
-                            id="save-hourly-plan-basics"
-                            onClick={handleSavePlanBasics}
-                            disabled={isSavingBasics || !isBasicsDirty}
-                        >
-                            {isSavingBasics
-                              ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                              : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-                        </Button>
-                    </div>
+                    <FormActions
+                      id="hourly-plan-basics"
+                      saveId="save-hourly-plan-basics"
+                      mode="edit"
+                      isSaving={isSavingBasics}
+                      saveDisabled={!isBasicsDirty}
+                      onSave={handleSavePlanBasics}
+                      className="pt-4 border-t"
+                    >
+                      <Button
+                          id="reset-hourly-plan-basics"
+                          variant="outline"
+                          onClick={handleResetPlanBasics}
+                          disabled={isSavingBasics || !isBasicsDirty}
+                      >
+                          {t('common.actions.reset', { defaultValue: 'Reset' })}
+                      </Button>
+                    </FormActions>
                 </CardContent>
             </Card>
 

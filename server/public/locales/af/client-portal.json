@@ -197,8 +197,7 @@
       "commentPlaceholder": "Sê vir u verskaffer waarom u weier (opsioneel)",
       "confirmAccept": "Aanvaar toerusting",
       "confirmDecline": "Weier toerusting",
-      "cancel": "Kanselleer",
-      "saving": "Stoor tans…"
+      "cancel": "Kanselleer"
     },
     "toast": {
       "accepted": "Dankie, u het hierdie toerusting aanvaar.",
@@ -839,8 +838,6 @@
       "unreadCount_many": "{{count}} ongelese kennisgewings"
     },
     "actions": {
-      "save": "Stoor wysigings",
-      "cancel": "Kanselleer",
       "edit": "Wysig profiel",
       "uploadPhoto": "Laai foto op",
       "removePhoto": "Verwyder foto"
@@ -1017,7 +1014,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Stoor wysigings",
       "failedToLoad": "Die rekeningbesonderhede kon nie gelaai word nie.",
       "updateSuccess": "Die kliëntinstellings is suksesvol bygewerk.",
       "userAdded": "Die gebruiker is suksesvol bygevoeg.",

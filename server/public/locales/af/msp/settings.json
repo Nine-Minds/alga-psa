@@ -143,8 +143,6 @@
       }
     },
     "actions": {
-      "save": "Stoor",
-      "saving": "Stoor tans…",
       "retry": "Probeer weer"
     },
     "loading": "Laai eksperimentele funksies…",
@@ -411,9 +409,7 @@
       "addRole": "Voeg rol by",
       "selectRoleToAdd": "Kies rol om by te voeg",
       "removeRole": "Verwyder",
-      "setPassword": "Stel wagwoord in",
-      "cancel": "Kanselleer",
-      "saveChanges": "Stoor wysigings"
+      "setPassword": "Stel wagwoord in"
     },
     "dialog": {
       "setPassword": {
@@ -484,7 +480,6 @@
       },
       "actions": {
         "discard": "Verwerp",
-        "saveChanges": "Stoor wysigings",
         "saveName": "Stoor naam",
         "saveDescription": "Stoor beskrywing",
         "cancel": "Kanselleer",
@@ -556,10 +551,6 @@
           "label": "Voorskou van volgende ondersteuningskaartjienommer",
           "help": "Hierdie nommer sal aan die volgende ondersteuningskaartjie toegeken word."
         }
-      },
-      "actions": {
-        "saveChanges": "Stoor wysigings",
-        "cancel": "Kanselleer"
       },
       "dialog": {
         "title": "Werk instellings vir ondersteuningskaartjienommers by",
@@ -987,7 +978,6 @@
           "notificationsChatChannelOpenIntegrationSettings": "Instellings → Integrasies → Kommunikasie",
           "notificationsChatChannelsPrivacyNote": "Kanaalkennisgewings plaas ’n opsomming van die ondersteuningskaartjie in ’n gedeelde kanaal. Lidmaatskap word op die kletsplatform bestuur."
         },
-        "saveChanges": "Stoor wysigings",
         "unsaved": "Nog nie gestoor nie",
         "unsavedShort": "Wysigings wat nog nie gestoor is nie",
         "unsavedBanner": "U het wysigings wat nog nie gestoor is nie. Klik op “Stoor wysigings” om dit toe te pas.",
@@ -1348,8 +1338,7 @@
       "actions": {
         "edit": "Wysig",
         "delete": "Skrap",
-        "cancel": "Kanselleer",
-        "save": "Stoor"
+        "cancel": "Kanselleer"
       },
       "fields": {
         "key": "Sleutel",
@@ -1872,7 +1861,6 @@
         "cardTitle": "Drukker by ontvangs is vanlyn",
         "cardBody": "Toegewys aan Dana Reyes",
         "cardMuted": "2 uur gelede bygewerk",
-        "primaryAction": "Stoor",
         "secondaryAction": "Wys toe",
         "ghostAction": "Kanselleer",
         "surface": "Onlangse aktiwiteit"
@@ -2005,8 +1993,6 @@
       },
       "loading": "Laai kennisgewinginstellings…",
       "loadError": "Instellings kon nie gelaai word nie.",
-      "save": "Stoor wysigings",
-      "saving": "Stoor tans…",
       "saveError": "Kennisgewinginstellings kon nie gestoor word nie."
     },
     "emailTemplatesUi": {
@@ -2046,9 +2032,6 @@
         "sending": "Stuur tans…",
         "sendTest": "Stuur toetsboodskap per e-pos",
         "close": "Sluit",
-        "cancel": "Kanselleer",
-        "saving": "Stoor tans…",
-        "save": "Stoor",
         "variableReference": "Naslaanlys van veranderlikes"
       },
       "description": "Elke gebeurtenistipe het ’n standaardsjabloon wat u kan aanpas. U kan die standaardsjabloon gebruik of ’n pasgemaakte weergawe skep.",
@@ -2116,7 +2099,6 @@
       },
       "actions": {
         "save": "Stoor palet",
-        "saving": "Stoor tans…",
         "useSuggested": "Gebruik voorgestelde kleure",
         "adjust": "Pas afgeleide kleure aan",
         "apply": "Pas op sjablone toe",
@@ -2227,8 +2209,6 @@
         "disableDefault": "Deaktiveer verstek",
         "enableDefault": "Aktiveer verstek",
         "discardChanges": "Verwerp wysigings",
-        "saving": "Stoor tans…",
-        "saveChanges": "Stoor wysigings",
         "cancel": "Kanselleer"
       },
       "help": {
@@ -2271,8 +2251,6 @@
         "disableDefault": "Deaktiveer verstek",
         "enableDefault": "Aktiveer verstek",
         "discardChanges": "Verwerp wysigings",
-        "saving": "Stoor tans…",
-        "saveChanges": "Stoor wysigings",
         "cancel": "Kanselleer",
         "resetToDefault": "Stel terug na verstek"
       },
@@ -2551,7 +2529,6 @@
         "create": "Skep geheim",
         "update": "Werk geheim by",
         "delete": "Skrap geheim",
-        "saving": "Stoor tans…",
         "deleting": "Skrap tans…"
       }
     },
@@ -2625,7 +2602,6 @@
         "startingImport": "Begin invoer…",
         "refresh": "Verfris",
         "refreshing": "Verfris tans…",
-        "cancel": "Kanselleer",
         "importSelected": "Voer geselekteerde items in"
       },
       "preview": {
@@ -3282,7 +3258,6 @@
           "clearDefaultClient": "Vee uit"
         },
         "saved": "Opstelling gestoor. Voer die voorafkontrole uit om dit teen die voorbereide rekords te valideer.",
-        "saving": "Stoor tans…",
         "save": "Stoor opstelling",
         "assetStatusMapping": {
           "title": "Batestatuskartering",
@@ -4486,9 +4461,6 @@
         "label": "Tydsone"
       }
     },
-    "actions": {
-      "saveChanges": "Stoor wysigings"
-    },
     "notifications": {
       "title": "Kennisgewingvoorkeure",
       "viewSwitcher": {
@@ -4777,14 +4749,11 @@
       "specialActions": "Spesiale aksies"
     },
     "actions": {
-      "cancel": "Kanselleer",
-      "saveChanges": "Stoor wysigings",
-      "saving": "Stoor tans…"
+      "cancel": "Kanselleer"
     },
     "confirm": {
       "title": "Bevestig wysigings aan toestemmings",
-      "message": "Is u seker u wil hierdie wysigings aan toestemmings stoor?",
-      "confirmLabel": "Stoor wysigings"
+      "message": "Is u seker u wil hierdie wysigings aan toestemmings stoor?"
     },
     "stats": {
       "empty": "Kies ’n rol of hulpbron om toestemmings te bekyk",
@@ -4917,8 +4886,6 @@
         "modifiedCount_other": "{{count}} statusse gewysig",
         "noUnsavedChanges": "Geen wysigings wat nog gestoor moet word nie",
         "resetChanges": "Stel wysigings terug",
-        "saveChanges": "Stoor wysigings",
-        "saving": "Stoor tans…",
         "title": "Onderbrekingsinstellings per status",
         "modifiedCount_few": "{{count}} statusse gewysig",
         "modifiedCount_many": "{{count}} statusse gewysig"
@@ -4928,9 +4895,7 @@
     "policyForm": {
       "actions": {
         "cancel": "Kanselleer",
-        "create": "Skep beleid",
-        "saveChanges": "Stoor wysigings",
-        "saving": "Stoor tans…"
+        "create": "Skep beleid"
       },
       "basics": {
         "assignBoards": "Wys aan borde toe",
@@ -5140,7 +5105,6 @@
         "close": "Sluit",
         "create": "Skep",
         "update": "Werk by",
-        "saving": "Stoor tans…",
         "adding": "Voeg tans by…",
         "createDefault": "Skep verstekskedule",
         "createCustom": "Skep pasgemaakte skedule",
@@ -5219,7 +5183,6 @@
         "edit": "Wysig",
         "delete": "Skrap",
         "cancel": "Kanselleer",
-        "save": "Stoor",
         "create": "Skep",
         "confirmDelete": "Skrap"
       },
@@ -5698,7 +5661,6 @@
     }
   },
   "common": {
-    "saving": "Stoor tans…",
     "cancel": "Kanselleer"
   },
   "loginPolicy": {
@@ -5961,7 +5923,6 @@
       "editTitle": "Wysig diensidentiteit",
       "createTitle": "Nuwe diensidentiteit",
       "cancel": "Kanselleer",
-      "save": "Stoor",
       "name": "Naam",
       "description": "Beskrywing",
       "roles": "Rolle",

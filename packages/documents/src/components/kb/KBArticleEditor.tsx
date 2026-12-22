@@ -11,6 +11,7 @@ import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect
 import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -424,55 +425,75 @@ export default function KBArticleEditor({
     <div className="flex flex-col lg:flex-row gap-6">
       {/* Main Editor */}
       <div className="flex-1 min-w-0">
-        {/* Header */}
-        {onBack && (
-          <BackNav id="kb-editor-back-nav" onBack={onBack} backTo="knowledgeBase" className="mb-2" />
-        )}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <div>
-              <h2 className="text-lg font-semibold">{title || t('editor.header.untitled', { defaultValue: 'Untitled Article' })}</h2>
-              <div className="flex items-center gap-2 mt-1">
-                <Badge className={STATUS_COLORS[article.status]}>
-                  {formatStatus(article.status)}
+        <PageHeader
+          className="mb-4"
+          back={onBack && <BackNav id="kb-editor-back-nav" onBack={onBack} backTo="knowledgeBase" />}
+          title={title || t('editor.header.untitled', { defaultValue: 'Untitled Article' })}
+          badges={
+            <>
+              <Badge className={STATUS_COLORS[article.status]}>
+                {formatStatus(article.status)}
+              </Badge>
+              {isStale && (
+                <Badge className="bg-orange-100 text-orange-700">
+                  <AlertCircle className="w-3 h-3 mr-1" />
+                  {t('editor.badges.reviewOverdue', { defaultValue: 'Review Overdue' })}
                 </Badge>
-                {isStale && (
-                  <Badge className="bg-orange-100 text-orange-700">
-                    <AlertCircle className="w-3 h-3 mr-1" />
-                    {t('editor.badges.reviewOverdue', { defaultValue: 'Review Overdue' })}
-                  </Badge>
-                )}
-              </div>
-            </div>
-          </div>
-          {/* Status Actions */}
-          <div className="flex items-center gap-2">
-            {!isFallbackMode && (
-              <Button
-                id="kb-editor-save-content"
-                variant="outline"
-                size="sm"
-                onClick={() => void saveContent()}
-                disabled={isSavingContent}
-              >
-                <Save className="w-4 h-4 mr-2" />
-                {isSavingContent
-                  ? t('editor.actions.saving', { defaultValue: 'Saving...' })
-                  : t('editor.actions.saveContent', { defaultValue: 'Save' })}
-              </Button>
-            )}
-            {article.status === 'draft' && (
-              <>
+              )}
+            </>
+          }
+          actions={
+            <>
+              {(article.status === 'draft' || article.status === 'archived') && (
                 <Button
-                  id="kb-editor-submit-review"
+                  id="kb-editor-delete"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setDeleteDialogOpen(true)}
+                  disabled={isSaving || isDeleting}
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  {t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
+                </Button>
+              )}
+              {!isFallbackMode && (
+                <Button
+                  id="kb-editor-save-content"
                   variant="outline"
                   size="sm"
-                  onClick={() => handleStatusChange('review')}
-                  disabled={isSaving}
+                  onClick={() => void saveContent()}
+                  disabled={isSavingContent}
                 >
-                  <Send className="w-4 h-4 mr-2" />
-                  {t('editor.actions.submitForReview', { defaultValue: 'Submit for Review' })}
+                  <Save className="w-4 h-4 mr-2" />
+                  {isSavingContent
+                    ? t('common:actions.saving')
+                    : t('common:actions.saveChanges')}
                 </Button>
+              )}
+              {article.status === 'draft' && (
+                <>
+                  <Button
+                    id="kb-editor-submit-review"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleStatusChange('review')}
+                    disabled={isSaving}
+                  >
+                    <Send className="w-4 h-4 mr-2" />
+                    {t('editor.actions.submitForReview', { defaultValue: 'Submit for Review' })}
+                  </Button>
+                  <Button
+                    id="kb-editor-publish"
+                    size="sm"
+                    onClick={() => handleStatusChange('published')}
+                    disabled={isSaving}
+                  >
+                    <CheckCircle className="w-4 h-4 mr-2" />
+                    {t('editor.actions.publish', { defaultValue: 'Publish' })}
+                  </Button>
+                </>
+              )}
+              {article.status === 'review' && (
                 <Button
                   id="kb-editor-publish"
                   size="sm"
@@ -482,45 +503,22 @@ export default function KBArticleEditor({
                   <CheckCircle className="w-4 h-4 mr-2" />
                   {t('editor.actions.publish', { defaultValue: 'Publish' })}
                 </Button>
-              </>
-            )}
-            {article.status === 'review' && (
-              <Button
-                id="kb-editor-publish"
-                size="sm"
-                onClick={() => handleStatusChange('published')}
-                disabled={isSaving}
-              >
-                <CheckCircle className="w-4 h-4 mr-2" />
-                {t('editor.actions.publish', { defaultValue: 'Publish' })}
-              </Button>
-            )}
-            {article.status === 'published' && (
-              <Button
-                id="kb-editor-archive"
-                variant="outline"
-                size="sm"
-                onClick={() => setArchiveDialogOpen(true)}
-                disabled={isSaving}
-              >
-                <Archive className="w-4 h-4 mr-2" />
-                {t('editor.actions.archive', { defaultValue: 'Archive' })}
-              </Button>
-            )}
-            {(article.status === 'draft' || article.status === 'archived') && (
-              <Button
-                id="kb-editor-delete"
-                variant="destructive"
-                size="sm"
-                onClick={() => setDeleteDialogOpen(true)}
-                disabled={isSaving || isDeleting}
-              >
-                <Trash2 className="w-4 h-4 mr-2" />
-                {t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
-              </Button>
-            )}
-          </div>
-        </div>
+              )}
+              {article.status === 'published' && (
+                <Button
+                  id="kb-editor-archive"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setArchiveDialogOpen(true)}
+                  disabled={isSaving}
+                >
+                  <Archive className="w-4 h-4 mr-2" />
+                  {t('editor.actions.archive', { defaultValue: 'Archive' })}
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {/* Document Editor */}
         {isFallbackMode ? (
@@ -755,7 +753,7 @@ export default function KBArticleEditor({
             >
               <Save className="w-4 h-4 mr-2" />
               {isSaving
-                ? t('editor.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('editor.actions.saveMetadata', { defaultValue: 'Save Metadata' })}
             </Button>
           </CardContent>

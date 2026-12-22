@@ -386,7 +386,6 @@
     "uploadFile": "Upload File",
     "changeStatus": "Change Status",
     "confirmStatusChange": "Are you sure you want to change the status of this ticket?",
-    "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
     "confirm": "Confirm",
@@ -544,7 +543,6 @@
     "typeComment": "Type your comment here...",
     "submit": "Submit",
     "cancel": "Cancel",
-    "save": "Save",
     "edit": "Edit",
     "delete": "Delete",
     "reply": "Reply",
@@ -1312,9 +1310,7 @@
   "info": {
     "saveTitle": "Save title",
     "editTitle": "Edit title",
-    "saveChanges": "Save Changes",
-    "saving": "Saving...",
-    "unsavedChanges": "You have unsaved changes. Click \"Save Changes\" to apply them.",
+    "unsavedChanges": "You have unsaved changes. Click \"Save changes\" to apply them.",
     "saveSuccess": "Changes saved successfully!",
     "discardChangesTitle": "Discard Changes",
     "discardChangesMessage": "You have unsaved changes. Are you sure you want to discard them?",
@@ -1542,7 +1538,6 @@
       "displayInSeparateColumn": "Display in separate column",
       "saveSuccess": "Ticket display settings saved",
       "saveFailed": "Failed to save display settings",
-      "saving": "Saving…",
       "preferencesTitle": "Ticket Display Preferences",
       "preferencesDescription": "Configure how your Ticketing dashboard displays columns and timestamps for your team.",
       "columnsTitle": "Ticket List Columns",
@@ -2414,7 +2409,6 @@
       "selectOrChangeContact": "Select or change contact",
       "clearContact": "Clear contact",
       "cancel": "Cancel",
-      "save": "Save",
       "addContact": "Add contact",
       "setClientToAddContact": "Set a client first to add a contact",
       "logInteraction": "Log call or email",
@@ -2564,7 +2558,6 @@
       "edit": "Edit",
       "remove": "Remove",
       "cancel": "Cancel",
-      "save": "Save",
       "menu": "Link actions",
       "openRecord": "Open external record"
     },
@@ -2667,8 +2660,6 @@
     "actions": {
       "done": "Done",
       "cancel": "Cancel",
-      "saving": "Saving…",
-      "save": "Save",
       "pause": "Pause",
       "resume": "Resume",
       "archive": "Archive"
@@ -3118,8 +3109,6 @@
       "newTitle": "New ticket template",
       "created": "Template created",
       "saved": "Template saved",
-      "saving": "Saving…",
-      "save": "Save",
       "fromTicket": "Prefilled from ticket #{{number}}. Nothing is saved until you click Save.",
       "inlineImages": "The description contains images that belong to the source ticket. They may stop displaying if that ticket is deleted. Remove them or re-upload them if the template should outlive the ticket.",
       "viewOnly": "You can view this template but not change it.",
@@ -3266,8 +3255,6 @@
     "loading": "Loading…",
     "editor": {
       "newTitle": "New canned response",
-      "save": "Save",
-      "saving": "Saving…",
       "saved": "Canned response saved",
       "created": "Canned response created",
       "viewOnly": "You can view this canned response but not change it."
@@ -3643,7 +3630,6 @@
   },
   "chargeEdit": {
     "title": "Edit ticket charge",
-    "save": "Save changes",
     "edit": "Edit charge",
     "errors": {
       "save": "Unable to save this charge. Please try again.",

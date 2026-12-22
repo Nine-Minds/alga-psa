@@ -175,7 +175,6 @@
     "searchPlaceholder": "Cerca documenti...",
     "foldersLabel": "Cartelle",
     "folderHint": "nella cartella \"{{folder}}\"",
-    "saving": "Salvataggio...",
     "selectDocument": "Seleziona documento",
     "associateSelected": "Associa selezionati",
     "errors": {
@@ -309,8 +308,6 @@
     "edit": "Modifica",
     "upload": "Carica",
     "closePreview": "Chiudi anteprima",
-    "save": "Salva",
-    "saving": "Salvataggio...",
     "cancel": "Annulla"
   },
   "card": {

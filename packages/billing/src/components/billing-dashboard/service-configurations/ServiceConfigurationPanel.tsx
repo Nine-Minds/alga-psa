@@ -280,7 +280,7 @@ export function ServiceConfigurationPanel({
               disabled={disabled || isSubmitting}
             >
               {isSubmitting
-                ? t('serviceConfig.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('serviceConfig.actions.save', {
                     defaultValue: 'Save Configuration',
                   })}

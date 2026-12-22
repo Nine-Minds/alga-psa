@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import type { TaxSource, IClientTaxSettings } from '@alga-psa/types';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
@@ -318,11 +319,14 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
             </div>
           )}
 
-          <div className="flex justify-end">
-            <Button id="client-tax-save-settings" onClick={handleSubmit} disabled={isSubmitting || !hasChanges}>
-              {isSubmitting ? t('taxSettingsForm.saving', { defaultValue: 'Saving...' }) : t('taxSettingsForm.saveTaxSettings', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="client-tax-save-settings"
+            saveId="client-tax-save-settings"
+            mode="edit"
+            isSaving={isSubmitting}
+            saveDisabled={!hasChanges}
+            onSave={handleSubmit}
+          />
         </CardContent>
       </Card>
     </div>

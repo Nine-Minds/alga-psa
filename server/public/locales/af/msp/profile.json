@@ -34,9 +34,6 @@
         "label": "Tydsone"
       }
     },
-    "actions": {
-      "saveChanges": "Stoor wysigings"
-    },
     "notifications": {
       "title": "Kennisgewingvoorkeure",
       "viewSwitcher": {
@@ -335,7 +332,6 @@
           "editTitle": "Wysig inkomende webhook",
           "cancel": "Kanselleer",
           "create": "Skep webhook",
-          "save": "Stoor wysigings",
           "saveUnavailable": "Gaan voort"
         },
         "identity": {
@@ -665,8 +661,6 @@
         "retryConfig": "Instellings vir herhaalde pogings in JSON",
         "verifySsl": "Verifieer SSL-sertifikate",
         "webhookActive": "Webhook is aktief",
-        "save": "Stoor wysigings",
-        "saving": "Stoor tans…",
         "create": "Skep webhook",
         "clear": "Vee uit",
         "delete": "Skrap",
@@ -830,7 +824,6 @@
         "actions": {
           "edit": "Wysig",
           "override": "Stel eie limiet in",
-          "save": "Stoor",
           "cancel": "Kanselleer",
           "reset": "Stel terug"
         },

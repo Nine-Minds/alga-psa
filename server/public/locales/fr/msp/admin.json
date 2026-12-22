@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Enregistrer les paramètres",
-      "saving": "Enregistrement...",
       "reset": "Réinitialiser",
       "refresh": "Actualiser",
       "close": "Fermer",
@@ -561,8 +559,7 @@
       "groupEmpty": "Aucune affectation {{target}}.",
       "statusActions": {
         "disable": "Désactiver",
-        "enable": "Activer",
-        "saving": "Enregistrement..."
+        "enable": "Activer"
       },
       "statusLabels": {
         "active": "actif",
@@ -676,7 +673,6 @@
       "empty": "Aucun client. Un utilisateur dont le portefeuille est vide se voit refuser tout ce que couvre une règle de portefeuille de clients.",
       "removeClient": "Retirer {{client}}",
       "save": "Enregistrer le portefeuille",
-      "saving": "Enregistrement...",
       "saved": "Portefeuille de clients enregistré.",
       "errors": {
         "load": "Impossible de charger le portefeuille de clients.",
