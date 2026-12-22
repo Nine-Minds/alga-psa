@@ -951,7 +951,8 @@ function orderedEntities(): AmpEntityType[] {
   while (pending.size) {
     let progressed = false;
     for (const entity of pending) {
-      if (AMP_POLYMORPHIC_REFERENCES[entity]?.targetTables.some(target => pending.has(target))) continue;
+      const link = AMP_POLYMORPHIC_REFERENCES[entity];
+      if (link && !link.optional && link.targetTables.some(target => pending.has(target))) continue;
       if (AMP_ENTITY_REFERENCES[entity].some(edge => !edge.deferred && edge.targetTable !== entity && pending.has(edge.targetTable))) continue;
       ordered.push(entity); pending.delete(entity); progressed = true;
     }
