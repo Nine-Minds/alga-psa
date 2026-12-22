@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { algapayAdjustmentTables, tenantDb } from '@alga-psa/db';
 import {
   quoteAlgaPayAdjustment, type AdjustmentQuoteRequest, type AdjustmentQuoteResult, type AdjustmentQuoteSourceIds,
 } from '@alga-psa/billing/services/algapay/adjustmentQuote';
+import { deriveAlgaPayInvoiceExternalRef } from '@alga-psa/billing/services/algapay/publishPolicy';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
@@ -29,7 +30,10 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     conn = await createTestDbConnection({ runSeeds: false, recreate: false });
   });
   beforeEach(async () => { trx = await conn.transaction(); });
-  afterEach(async () => { await trx?.rollback(); });
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await trx?.rollback();
+  });
   afterAll(async () => { await conn?.destroy(); });
 
   async function fixture(paid = 50000, taxed = false) {
@@ -314,41 +318,76 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(await f.quote(req)).toMatchObject({ code: 'unresolved_evidence' });
   });
 
-  it.each((['refund.succeeded', 'dispute.resolved'] as const).flatMap(eventType =>
-    (['invoice', 'invoice with uppercase input', 'delegation', 'unrelated invoice'] as const)
-      .map(reference => ({ eventType, reference })),
-  ))('scopes quarantined $eventType evidence by external reference ($reference)', async ({ eventType, reference }) => {
-    const f = await fixture();
-    const { otherInvoice } = await addInvoiceOnConnection(f);
-    const req = request('credit', 1000, 0, f.itemId);
-    const before = success(await f.quote(req));
-    const uppercaseIds = { ...f.ids, invoiceId: f.ids.invoiceId.toUpperCase() };
-    const source = reference === 'invoice with uppercase input' ? uppercaseIds : f.ids;
-    const eventId = 'external-reference-only';
-    const externalReference = reference === 'delegation' ? f.delegation
-      : reference === 'unrelated invoice' ? otherInvoice : f.ids.invoiceId;
-    await f.db.table('algapay_event_inbox').insert({
-      tenant: f.tenant, connection_id: f.ids.connectionId, event_id: eventId, event_type: eventType,
-      status: 'quarantined', sequence: 1, schema_version: 1, occurred_at: date,
-      external_reference: externalReference, payload: {},
-    });
+  it.each((['refund.succeeded', 'dispute.resolved'] as const).flatMap(eventType => [
+    { reference: 'invoice', blocks: true },
+    { reference: 'invoice with uppercase input', blocks: true },
+    { reference: 'delegation', blocks: true },
+    { reference: 'uppercase invoice', blocks: true },
+    { reference: 'uppercase delegation', blocks: true },
+    { reference: 'padded invoice', blocks: true },
+    { reference: 'padded delegation', blocks: true },
+    { reference: 'opaque invoice', blocks: true },
+    { reference: 'uppercase opaque invoice', blocks: false },
+    { reference: 'null', blocks: false },
+    { reference: 'empty', blocks: false },
+    { reference: 'whitespace only', blocks: false },
+    { reference: 'unrelated invoice', blocks: false },
+  ].map(testCase => ({ eventType, ...testCase }))))(
+    'scopes quarantined $eventType evidence by external reference ($reference)',
+    async ({ eventType, reference, blocks }) => {
+      const config = { installationId: 'adjustment-quote-fixture', environment: 'sandbox' } as const;
+      vi.stubEnv('ALGAPAY_INSTALLATION_ID', config.installationId);
+      vi.stubEnv('ALGAPAY_ENVIRONMENT', config.environment);
+      vi.stubEnv('ALGAPAY_BASE_URL', undefined);
+      const f = await fixture();
+      const { otherInvoice } = await addInvoiceOnConnection(f);
+      const req = request('credit', 1000, 0, f.itemId);
+      const before = success(await f.quote(req));
+      const uppercaseIds = { ...f.ids, invoiceId: f.ids.invoiceId.toUpperCase() };
+      const source = reference === 'invoice with uppercase input' || reference === 'opaque invoice' ? uppercaseIds : f.ids;
+      const eventId = 'external-reference-only';
+      const opaque = deriveAlgaPayInvoiceExternalRef(config, f.tenant, f.ids.invoiceId);
+      const references: Record<string, string | null> = {
+        invoice: f.ids.invoiceId,
+        'invoice with uppercase input': f.ids.invoiceId,
+        delegation: f.delegation,
+        'uppercase invoice': f.ids.invoiceId.toUpperCase(),
+        'uppercase delegation': f.delegation.toUpperCase(),
+        'padded invoice': ` ${f.ids.invoiceId}  `,
+        'padded delegation': `\t${f.delegation}\n`,
+        'opaque invoice': opaque,
+        'uppercase opaque invoice': opaque.toUpperCase(),
+        null: null,
+        empty: '',
+        'whitespace only': '  \t  ',
+        'unrelated invoice': otherInvoice,
+      };
+      await f.db.table('algapay_event_inbox').insert({
+        tenant: f.tenant, connection_id: f.ids.connectionId, event_id: eventId, event_type: eventType,
+        status: 'quarantined', sequence: 1, schema_version: 1, occurred_at: date,
+        external_reference: references[reference], payload: {},
+      });
 
-    const result = await f.quote(req, source);
-    if (reference === 'unrelated invoice') {
-      expect(success(result)).toEqual(before);
-      expect(success(await f.quote(req, uppercaseIds))).toEqual(before);
-      return;
-    }
-    expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
-    expect(result).not.toHaveProperty('quote');
+      const result = await f.quote(req, source);
+      if (!blocks) {
+        expect(success(result)).toEqual(before);
+        expect(success(await f.quote(req, uppercaseIds))).toEqual(before);
+        return;
+      }
+      expect(result).toEqual({
+        kind: 'unavailable', code: 'unresolved_evidence',
+        message: 'Reconcile an unprocessed or quarantined AlgaPay financial event on this settlement.',
+      });
+      expect(result).not.toHaveProperty('quote');
 
-    await f.db.table('algapay_reconciliation_discrepancies').insert({
-      tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
-      event_id: eventId, dedupe_key: eventId, conflict_kind: 'identity', detail: 'Resolved fixture event',
-      status: 'resolved', resolved_at: date,
-    });
-    expect(success(await f.quote(req, source))).toEqual(before);
-  });
+      await f.db.table('algapay_reconciliation_discrepancies').insert({
+        tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
+        event_id: eventId, dedupe_key: eventId, conflict_kind: 'identity', detail: 'Resolved fixture event',
+        status: 'resolved', resolved_at: date,
+      });
+      expect(success(await f.quote(req, source))).toEqual(before);
+    },
+  );
 
   it('blocks an opened dispute until a verified win, then preserves full capacity', async () => {
     const f = await fixture();
@@ -405,25 +444,58 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(result.capacity.payment).toMatchObject({ original: 50000, reversed: 3000, pending: 0, legacyPending: 0, remaining: 47000 });
   });
 
-  it.each(['transaction-only first', 'refund-only first'] as const)(
-    'reconciles a refund ID stored only on the negative payment (%s)', async order => {
+  it.each((['transaction-only first', 'refund-only first'] as const).flatMap(order => [
+    { order, padding: 'neither', padCommand: false, padPosting: false },
+    { order, padding: 'command', padCommand: true, padPosting: false },
+    { order, padding: 'posting', padCommand: false, padPosting: true },
+  ]))(
+    'reconciles a refund ID stored only on the negative payment ($order, padded $padding)', async ({ order, padCommand, padPosting }) => {
       const f = await fixture();
       const refund = await f.settle(3000, 'refund', f.ids);
       await f.db.table('algapay_transaction_identities').where({ transaction_id: refund.transactionId })
         .update({ metadata: { payment_id: f.ids.remotePaymentId, alga_payment_id: refund.paymentId } });
       await f.db.table('invoice_payments').where({ payment_id: refund.paymentId }).update({
-        metadata: trx.raw("metadata || jsonb_build_object('algapay_refund_id', ?::text)", [refund.refundId]),
+        metadata: trx.raw("metadata || jsonb_build_object('algapay_refund_id', ?::text)", [padPosting ? ` ${refund.refundId}\t` : refund.refundId]),
       });
       const transactionOnly = { remote_transaction_id: refund.transactionId };
-      const refundOnly = { remote_refund_id: refund.refundId };
+      const refundOnly = { remote_refund_id: padCommand ? ` ${refund.refundId}\t` : refund.refundId };
       for (const remote of order === 'transaction-only first' ? [transactionOnly, refundOnly] : [refundOnly, transactionOnly]) {
         await f.command(3000, 'succeeded', remote);
       }
 
       const quote = success(await f.quote(request('credit', 1000, 0, f.itemId)));
-      expect(quote.capacity.payment).toMatchObject({ reversed: 3000, pending: 0, legacyPending: 0, remaining: 47000 });
+      expect(quote.capacity.payment).toEqual({
+        original: 50000, reversed: 3000, issuedCredit: 0, reserved: 0,
+        legacyPending: 0, successful: 3000, pending: 0, remaining: 47000,
+      });
     },
   );
+
+  it('groups padded legacy refund aliases and preserves case-sensitive refund IDs', async () => {
+    const f = await fixture();
+    const req = request('credit', 1000, 0, f.itemId);
+    await f.command(3000, 'succeeded', { remote_refund_id: ' Refund-A ' });
+    await f.command(3000, 'succeeded', { remote_refund_id: 'Refund-A' });
+    await f.command(2000, 'succeeded', { remote_refund_id: 'refund-a' });
+    expect(success(await f.quote(req)).capacity.payment).toEqual({
+      original: 50000, reversed: 0, issuedCredit: 0, reserved: 0,
+      legacyPending: 5000, successful: 0, pending: 5000, remaining: 45000,
+    });
+  });
+
+  it('accepts the same refund ID with padding on either posting record', async () => {
+    const f = await fixture();
+    const refund = await f.settle(3000, 'refund', f.ids);
+    await f.db.table('invoice_payments').where({ payment_id: refund.paymentId }).update({
+      metadata: trx.raw("metadata || jsonb_build_object('refund_id', ?::text)", [` ${refund.refundId} `]),
+    });
+    await f.command(3000, 'succeeded', { remote_refund_id: refund.refundId });
+    const quote = success(await f.quote(request('credit', 1000, 0, f.itemId)));
+    expect(quote.capacity.payment).toEqual({
+      original: 50000, reversed: 3000, issuedCredit: 0, reserved: 0,
+      legacyPending: 0, successful: 3000, pending: 0, remaining: 47000,
+    });
+  });
 
   it('rejects different refund IDs on the transaction and negative payment', async () => {
     const f = await fixture();

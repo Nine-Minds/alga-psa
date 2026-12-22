@@ -13,6 +13,8 @@ import {
   readAdjustmentCommitments, type PostedReversal, type RefundCommandEntitlement,
 } from './adjustmentQuoteLedger';
 import { readFinalizedAdjustmentLines } from './adjustmentQuoteLines';
+import { isAlgaPayConfigured, loadAlgaPayServerConfig } from './connectionConfig';
+import { deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
 import { ALGAPAY_PROVIDER } from './types';
 
@@ -26,7 +28,9 @@ const FINANCIAL_EVENTS = [
 ];
 
 function refundReferences(metadata: AlgapayTransactionIdentityRow['metadata']) {
-  return [metadata?.algapay_refund_id, metadata?.refund_id].filter(reference => reference != null);
+  return [metadata?.algapay_refund_id, metadata?.refund_id]
+    .filter(reference => reference != null)
+    .map(reference => typeof reference === 'string' ? reference.trim() : reference);
 }
 
 function readPendingRefunds(
@@ -68,10 +72,11 @@ function readPendingRefunds(
     const amount = minor(payload.amount, 'refund command', 1);
     requireEvidence(!entitlement || entitlement.amount === amount, 'Reconcile the refund command with its reserved entitlement.');
     const remoteTxn = payload.remote_transaction_id;
-    const remoteRefund = payload.remote_refund_id;
+    const refundReference = payload.remote_refund_id;
     requireEvidence((remoteTxn == null || typeof remoteTxn === 'string' && remoteTxn.trim())
-      && (remoteRefund == null || typeof remoteRefund === 'string' && remoteRefund.trim()),
+      && (refundReference == null || typeof refundReference === 'string' && refundReference.trim()),
     'Resolve malformed remote references on an outstanding refund command.');
+    const remoteRefund = refundReference?.trim();
 
     const outcomes = transactions.filter(txn => txn.connection_id === source.connectionId
       && (remoteTxn && txn.transaction_id === remoteTxn || remoteRefund && referencesFor(txn).includes(remoteRefund)));
@@ -259,7 +264,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       const references = [...refundReferences(txn.metadata), ...refundReferences(reversalPayment.metadata)];
       const [refundId] = references;
       if (references.length) {
-        requireEvidence(typeof refundId === 'string' && refundId.trim() && references.every(reference => reference === refundId),
+        requireEvidence(typeof refundId === 'string' && refundId && references.every(reference => reference === refundId),
           'Reconcile conflicting refund identities on the transaction and negative payment.');
         postedRefundIds.set(txn, refundId);
       }
@@ -280,6 +285,10 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     || sources.some(row => row.paymentId === payment.payment_id) || reversals.has(payment.payment_id)),
   'Reconcile an AlgaPay invoice payment with no verifiable settlement or reversal.');
 
+  const opaqueInvoiceRef = isAlgaPayConfigured()
+    ? deriveAlgaPayInvoiceExternalRef(loadAlgaPayServerConfig(), tenant, invoiceId)
+    : undefined;
+  const inboxUuid = "lower(regexp_replace(external_reference, '^[[:space:]]+|[[:space:]]+$', '', 'g'))";
   const [disputes, discrepancies, commands, unresolvedEvents, ledger, lines, policy] = await Promise.all([
     pay.disputes().andWhere(query => query.where({ invoice_id: invoiceId }).orWhereIn('delegation_id', delegationIds)
       .orWhere(q => q.whereIn('connection_id', connectionIds).whereIn('original_transaction_id', transactionIds))),
@@ -295,11 +304,16 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
           .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)])))),
     pay.eventInbox().whereIn('connection_id', connectionIds).whereIn('status', ['received', 'quarantined'])
       .whereIn('event_type', FINANCIAL_EVENTS)
-      .andWhere(query => query.whereIn('request_id', delegations.flatMap(row => row.remote_request_id ?? []))
-        .orWhere('external_reference', invoiceId)
-        .orWhereIn(['connection_id', 'external_reference'], delegations.map(row => [row.connection_id, row.delegation_id]))
-        .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [sources.map(row => row.transactionId)])
-        .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)]))
+      .andWhere(query => {
+        query.whereIn('request_id', delegations.flatMap(row => row.remote_request_id ?? []))
+          .orWhereRaw(`${inboxUuid} = ?`, [invoiceId])
+          .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [sources.map(row => row.transactionId)])
+          .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)]);
+        for (const { connection_id, delegation_id } of delegations) {
+          query.orWhere(match => match.where({ connection_id }).whereRaw(`${inboxUuid} = ?`, [delegation_id]));
+        }
+        if (opaqueInvoiceRef) query.orWhere('external_reference', opaqueInvoiceRef);
+      })
       .select('connection_id', 'event_id'),
     readAdjustmentCommitments(trx, tenant, invoiceId, clientId, profileId, currency, sources, reversals),
     readFinalizedAdjustmentLines(trx, tenant, { ...invoice, gross: invoiceGross, tax: minor(invoice.tax, 'invoice tax') }),
