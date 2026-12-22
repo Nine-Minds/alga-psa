@@ -13,6 +13,7 @@ import { MSPMANAGER_PULL_FEEDS, requirePuller } from '@alga-psa/migration-source
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
+  tenant: {} as Record<string, unknown>,
   job: {} as Record<string, unknown>,
   connection: {} as Record<string, unknown>,
   updates: [] as Array<{ where: Record<string, unknown>; update: Record<string, unknown> }>,
@@ -30,12 +31,15 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' } } })),
+  createTenantKnex: vi.fn(async () => {
+    const knex = { fn: { now: () => 'now()' }, transaction: async (work: (trx: unknown) => unknown) => work(knex) };
+    return { knex };
+  }),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: () => ({
     table: (name: string) => {
       const state: { where: Record<string, unknown>; whereIn?: [string, string[]] } = { where: {} };
-      const row = () => (name === 'migration_source_connections' ? hoisted.connection : hoisted.job);
+      const row = () => ({ tenants: hoisted.tenant, migration_source_connections: hoisted.connection })[name] ?? hoisted.job;
       const matches = (): boolean => {
         for (const [column, value] of Object.entries(state.where)) if (row()[column] !== value) return false;
         if (state.whereIn && !state.whereIn[1].includes(String(row()[state.whereIn[0]]))) return false;
@@ -44,6 +48,7 @@ vi.mock('@alga-psa/db', () => ({
       const builder: Record<string, unknown> = {
         where: (criteria: Record<string, unknown>) => { state.where = { ...state.where, ...criteria }; return builder; },
         whereIn: (column: string, values: string[]) => { state.whereIn = [column, values]; return builder; },
+        forShare: () => builder,
         first: async () => (matches() ? { ...row() } : undefined),
         update: async (update: Record<string, unknown>) => {
           hoisted.beforeUpdate();
@@ -96,6 +101,7 @@ const reviewProgress = (overrides: Record<string, unknown> = {}) => JSON.stringi
 });
 
 beforeEach(() => {
+  hoisted.tenant = { suspended_reason: null };
   hoisted.job = {
     migration_job_id: JOB,
     state: 'pull_review',
@@ -126,6 +132,17 @@ describe('the job page\'s pull actions', () => {
       'migration_pull',
       expect.objectContaining({ migrationJobId: JOB, phase: 'pull', tenantId: 'tenant-1' }),
     ]]);
+  });
+
+  it.each([['start', 'pull_review'], ['recount', 'pull_review'], ['retry', 'failed']])('refuses to %s while a full import holds the tenant', async (action, state) => {
+    hoisted.tenant.suspended_reason = 'amp_tenant_import';
+    hoisted.job.state = state;
+    const response = await post({ action, pullOptions: {} });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+    expect(hoisted.updates).toEqual([]);
+    expect(hoisted.scheduled).toEqual([]);
   });
 
   it('recounts an eight-feed review from before the MSP Manager expansion', async () => {

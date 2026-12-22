@@ -91,11 +91,30 @@ class RecordsImportRun {
 
   private get db() { return tenantDb(this.knex, this.request.tenant); }
 
-  /** The job, as long as this delivery is still the one that applies it. */
-  private held() {
-    const { migrationJobId, runnerJobId, queuedAt } = this.request;
-    return this.db.table('migration_jobs').where({
-      migration_job_id: migrationJobId, job_id: runnerJobId, queued_at: queuedAt, state: 'applying',
+  /**
+   * Writes the job's state and its counts together, as long as this delivery is still the one that applies the import.
+   * The job comes first and locks its row, so a replaced delivery changes nothing, its counts included.
+   */
+  private async save(job: Record<string, unknown>, entityState: string): Promise<{ cancel_requested_at: Date | null } | null> {
+    const { tenant, migrationJobId, runnerJobId, queuedAt, profile } = this.request;
+    return withTransaction(this.knex, async (trx) => {
+      const db = tenantDb(trx, tenant);
+      const [held] = await db.table('migration_jobs')
+        .where({ migration_job_id: migrationJobId, job_id: runnerJobId, queued_at: queuedAt, state: 'applying' })
+        .update({ ...job, updated_at: trx.fn.now() })
+        .returning(['cancel_requested_at']);
+      if (!held) return null;
+      await db.table('migration_job_entities')
+        .where({ migration_job_id: migrationJobId, entity_type: profile.recordType })
+        .update({
+          state: entityState,
+          applied_count: this.counts.created,
+          updated_count: this.counts.updated,
+          skipped_count: this.counts.skipped,
+          failed_count: this.counts.failed,
+          updated_at: trx.fn.now(),
+        });
+      return held;
     });
   }
 
@@ -157,23 +176,8 @@ class RecordsImportRun {
 
   /** Publishes progress and proves this delivery alive. Null once another one took over. */
   private async saveProgress(): Promise<{ cancelRequested: boolean } | null> {
-    const [job] = await this.held().update({ updated_at: this.knex.fn.now() }).returning(['cancel_requested_at']);
-    if (!job) return null;
-    await this.saveCounts('applying');
-    return { cancelRequested: Boolean(job.cancel_requested_at) };
-  }
-
-  private async saveCounts(state: string): Promise<void> {
-    await this.db.table('migration_job_entities')
-      .where({ migration_job_id: this.request.migrationJobId, entity_type: this.request.profile.recordType })
-      .update({
-        state,
-        applied_count: this.counts.created,
-        updated_count: this.counts.updated,
-        skipped_count: this.counts.skipped,
-        failed_count: this.counts.failed,
-        updated_at: this.knex.fn.now(),
-      });
+    const job = await this.save({}, 'applying');
+    return job && { cancelRequested: Boolean(job.cancel_requested_at) };
   }
 
   private async finish(
@@ -181,8 +185,8 @@ class RecordsImportRun {
     failureCode: RecordsImportFailureCode | null = null,
   ): Promise<void> {
     const { tenant, migrationJobId } = this.request;
-    await this.saveCounts(state === 'completed_with_errors' ? 'completed' : state);
-    await this.held().update({ state, failure_code: failureCode, completed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
+    const ended = { state, failure_code: failureCode, completed_at: this.knex.fn.now() };
+    if (!await this.save(ended, state === 'completed_with_errors' ? 'completed' : state)) return;
     logger.info('[records_import] ended', { tenant, migrationJobId, state, failureCode, ...this.counts });
   }
 

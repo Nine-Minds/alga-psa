@@ -623,7 +623,8 @@
       "viewPayments": "Zahlungen"
     },
     "status": {
-      "finalized": "Finalisiert"
+      "finalized": "Finalisiert",
+      "voided": "Storniert"
     },
     "empty": {
       "title": "Keine abgeschlossenen Rechnungen",

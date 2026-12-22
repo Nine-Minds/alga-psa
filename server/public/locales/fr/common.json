@@ -2371,6 +2371,59 @@
       "exit": "Quitter le mode focus"
     }
   },
+  "recordsImport": {
+    "rowFailed": "Cette ligne n’a pas pu être importée en raison d’une erreur inattendue.",
+    "rowNotPermitted": "Vous n’avez pas l’autorisation d’importer cette ligne.",
+    "rowNotProcessed": "Non importée : l’importation s’est terminée avant cette ligne.",
+    "tagsNotPermitted": "Vous n’avez pas l’autorisation de modifier ces étiquettes. La ligne n’a pas été importée.",
+    "tagsNotSaved": "Les étiquettes n’ont pas pu être enregistrées.",
+    "startFailed": "L’importation n’a pas pu démarrer. Veuillez réessayer.",
+    "stopFailed": "L'importation n'a pas pu être arrêtée. Veuillez réessayer.",
+    "statusUnavailable": "La progression n’a pas pu être chargée. L’importation elle-même n’est pas affectée.",
+    "resultsUnavailable": "Les résultats n’ont pas pu être chargés. Veuillez réessayer.",
+    "uploading": "Téléversement du fichier...",
+    "uploadingHint": "Gardez cette page ouverte jusqu'à la fin du téléversement du fichier.",
+    "preparing": "Lecture du fichier...",
+    "queued": "En attente de démarrage : {{total}} lignes",
+    "running": "Importation en cours : {{done}} lignes sur {{total}}",
+    "stopping": "Arrêt en cours...",
+    "backgroundHint": "Vous pouvez fermer cette fenêtre ou quitter la page. L’importation se poursuit et sa progression s’affichera lorsque vous rouvrirez cette fenêtre.",
+    "stop": "Arrêter l’importation",
+    "completed": "Importation terminée",
+    "completedWithErrors": "Importation terminée avec des erreurs",
+    "cancelled": "Importation arrêtée",
+    "failed": "L’importation n’a pas pu se terminer",
+    "summary": "{{created}} créés, {{updated}} mis à jour, {{skipped}} existaient déjà, {{failed}} en échec",
+    "notProcessed": "Lignes non traitées : {{rows}}",
+    "skippedHint": "Les enregistrements déjà existants n’ont pas été modifiés. Pour les modifier, importez à nouveau le fichier en activant la mise à jour des enregistrements existants.",
+    "resultsExpired": "Le détail des lignes de cette importation n’est plus conservé.",
+    "another": "Importer un autre fichier",
+    "showPrevious": "Afficher les résultats de la dernière importation",
+    "onlyProblems": "Afficher uniquement les lignes à vérifier",
+    "noRows": "Aucune ligne à afficher.",
+    "failure": {
+      "requester_unavailable": "L’utilisateur qui l’a lancée n’est plus actif.",
+      "permission_denied": "L’utilisateur qui l’a lancée n’a plus l’autorisation d’importer ces enregistrements.",
+      "interrupted": "Elle a été interrompue trop de fois. Importez à nouveau les lignes restantes.",
+      "unsupported": "Ce type d’importation n’est pas pris en charge.",
+      "file_unreadable": "Le fichier n'a pas pu être lu.",
+      "too_many_rows": "Un fichier peut contenir au maximum 100 000 lignes.",
+      "row_too_large": "Une ligne de ce fichier est trop volumineuse pour être importée."
+    },
+    "errors": {
+      "permission": "Vous n’avez pas l’autorisation d’importer ces enregistrements.",
+      "not_found": "Cette importation n’existe plus.",
+      "already_running": "Une autre importation de ce type est encore en cours. Veuillez attendre qu’elle soit terminée.",
+      "file_too_large": "Ce fichier est trop volumineux pour être importé. Divisez-le en fichiers plus petits."
+    },
+    "table": {
+      "row": "Ligne",
+      "status": "Statut",
+      "imported": "Importée",
+      "notImported": "Non importée",
+      "message": "Message"
+    }
+  },
   "backTo": {
     "previous": "Retour",
     "tickets": "Retour aux tickets",

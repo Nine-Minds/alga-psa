@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EntraDirectorySnapshot } from '@ee/lib/integrations/entra/snapshot/types';
 import { withTenantScope } from '../utils/tenantScopedBuilderDouble';
 
 const createTenantKnexMock = vi.fn();
 const runWithTenantMock = vi.fn();
 const getEntraProviderAdapterMock = vi.fn();
 const getActiveEntraPartnerConnectionMock = vi.fn();
-const filterEntraUsersForManagedTenantMock = vi.fn();
 const executeEntraSyncMock = vi.fn();
 const excludeSharedMailboxEntraIdentitiesMock = vi.fn();
 
@@ -22,10 +22,6 @@ vi.mock('@ee/lib/integrations/entra/connectionRepository', () => ({
   getActiveEntraPartnerConnection: getActiveEntraPartnerConnectionMock,
 }));
 
-vi.mock('@ee/lib/integrations/entra/settingsService', () => ({
-  filterEntraUsersForManagedTenant: filterEntraUsersForManagedTenantMock,
-}));
-
 vi.mock('@ee/lib/integrations/entra/sync/syncEngine', () => ({
   executeEntraSync: executeEntraSyncMock,
 }));
@@ -34,34 +30,68 @@ vi.mock('@ee/lib/integrations/entra/sync/disableHandler', () => ({
   excludeSharedMailboxEntraIdentities: excludeSharedMailboxEntraIdentitiesMock,
 }));
 
-function buildKnexDouble() {
+function buildKnexDouble(options?: {
+  mappingRows?: Array<Record<string, unknown>>;
+  priorLinks?: Array<Record<string, unknown>>;
+  fieldSyncConfig?: Record<string, unknown>;
+  userFilterConfig?: Record<string, unknown>;
+}) {
   const insertMock = vi.fn(async () => [1]);
-  const mappingRow = {
-    managed_tenant_id: 'managed-1',
-    client_id: 'client-1',
-    entra_tenant_id: 'entra-1',
-  };
+  const mappingRows = options?.mappingRows ?? [
+    {
+      mapping_id: 'mapping-1',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-1',
+      revision: 2,
+      partition_criteria: null,
+      deactivate_excluded_contacts: null,
+      entra_tenant_id: 'entra-1',
+      display_name: 'Contoso',
+      primary_domain: 'contoso.com',
+    },
+  ];
+  const priorLinks = options?.priorLinks ?? [];
 
-  // tenantDb.tenantJoin calls builder.join under the hood; the double only has
-  // to stay chainable for the query the service builds.
-  const mappingQuery: Record<string, any> = {
-    select: vi.fn(),
-    andWhere: vi.fn(),
-    orderByRaw: vi.fn(),
-    join: vi.fn(),
-    first: vi.fn(async () => mappingRow),
+  const createChain = (rows: unknown[], firstRow?: unknown) => {
+    const chain: Record<string, any> = {
+      where: vi.fn(() => chain),
+      andWhere: vi.fn(() => chain),
+      whereNotNull: vi.fn(() => chain),
+      whereNull: vi.fn(() => chain),
+      select: vi.fn(() => chain),
+      orderBy: vi.fn(() => chain),
+      orderByRaw: vi.fn(() => chain),
+      join: vi.fn(() => chain),
+      first: vi.fn(async () => (firstRow !== undefined ? firstRow : rows[0])),
+      then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve(rows).then(resolve, reject),
+    };
+    return chain;
   };
-  mappingQuery.select.mockReturnValue(mappingQuery);
-  mappingQuery.andWhere.mockReturnValue(mappingQuery);
-  mappingQuery.orderByRaw.mockReturnValue(mappingQuery);
-  mappingQuery.join.mockReturnValue(mappingQuery);
 
   const knexMock = vi.fn((table: string) => {
     if (table.startsWith('entra_client_tenant_mappings')) {
-      return withTenantScope({ where: vi.fn(() => mappingQuery) });
+      return withTenantScope(createChain(mappingRows));
     }
     if (table === 'entra_sync_settings') {
-      return withTenantScope({ first: vi.fn(async () => ({ field_sync_config: { email: true } })) });
+      return withTenantScope(
+        createChain([], {
+          field_sync_config: options?.fieldSyncConfig ?? { email: true },
+          user_filter_config: options?.userFilterConfig ?? {},
+        })
+      );
+    }
+    if (table === 'entra_managed_tenant_user_filters') {
+      return withTenantScope(createChain([], undefined));
+    }
+    if (table === 'tenant_settings') {
+      return withTenantScope(createChain([], { settings: {} }));
+    }
+    if (table === 'entra_contact_links') {
+      return withTenantScope(createChain(priorLinks));
+    }
+    if (table === 'entra_contact_reconciliation_queue') {
+      return withTenantScope(createChain([]));
     }
     if (table === 'entra_sync_runs') {
       return withTenantScope({ insert: insertMock });
@@ -72,7 +102,79 @@ function buildKnexDouble() {
   knexMock.fn = { now: vi.fn(() => 'db-now') };
   knexMock.raw = vi.fn((sql: string, args: unknown[]) => ({ sql, args }));
 
-  return { knexMock, insertMock, mappingQuery };
+  return { knexMock, insertMock };
+}
+
+function buildSnapshot(overrides?: Partial<EntraDirectorySnapshot>): EntraDirectorySnapshot {
+  return {
+    snapshotId: 'snap-1',
+    revision: 'snap_v1_abc',
+    collectedAt: '2026-12-21T00:00:00.000Z',
+    entraTenantId: 'entra-1',
+    managedTenantId: 'managed-1',
+    connectionType: 'direct',
+    readMode: 'full',
+    membershipMode: 'transitive',
+    deltaLink: null,
+    priorSnapshotRevision: null,
+    requestedGroupIds: [],
+    users: {
+      status: 'complete',
+      pages: 1,
+      reasons: [],
+      items: [
+        {
+          entraTenantId: 'entra-1',
+          entraObjectId: 'o1',
+          userPrincipalName: 'new@contoso.com',
+          email: 'new@contoso.com',
+          displayName: 'New User',
+          givenName: 'New',
+          surname: 'User',
+          accountEnabled: true,
+          userType: 'Member',
+          assignedLicenseCount: 1,
+          jobTitle: null,
+          mobilePhone: null,
+          businessPhones: [],
+          department: null,
+          companyName: null,
+          assignedLicenseSkuIds: ['sku-1'],
+          directoryStatus: 'active',
+          completeness: { status: 'complete' },
+          raw: {},
+        },
+        {
+          entraTenantId: 'entra-1',
+          entraObjectId: 'o2',
+          userPrincipalName: 'disabled@contoso.com',
+          email: 'disabled@contoso.com',
+          displayName: 'Disabled User',
+          givenName: 'Disabled',
+          surname: 'User',
+          accountEnabled: false,
+          userType: 'Member',
+          assignedLicenseCount: 0,
+          jobTitle: null,
+          mobilePhone: null,
+          businessPhones: [],
+          department: null,
+          companyName: null,
+          assignedLicenseSkuIds: [],
+          directoryStatus: 'active',
+          completeness: { status: 'complete' },
+          raw: {},
+        },
+      ],
+    },
+    groups: { status: 'not_requested', groups: [], pages: 0 },
+    groupMemberships: {},
+    sharedMailboxes: { status: 'known', mailboxObjectIds: [] },
+    complete: true,
+    incompleteReasons: [],
+    freshReadIdentityIds: [],
+    ...overrides,
+  };
 }
 
 describe('runEntraPreflight', () => {
@@ -82,7 +184,6 @@ describe('runEntraPreflight', () => {
     runWithTenantMock.mockReset();
     getEntraProviderAdapterMock.mockReset();
     getActiveEntraPartnerConnectionMock.mockReset();
-    filterEntraUsersForManagedTenantMock.mockReset();
     executeEntraSyncMock.mockReset();
     excludeSharedMailboxEntraIdentitiesMock.mockReset();
 
@@ -90,36 +191,21 @@ describe('runEntraPreflight', () => {
     getActiveEntraPartnerConnectionMock.mockResolvedValue({ connection_type: 'direct' });
   });
 
-  it('previews through the real engine with writes disabled, and records the preview as a dry run', async () => {
+  it('previews through the shared snapshot planner and real engine with writes disabled, recording only the dry-run audit row', async () => {
     const { knexMock, insertMock } = buildKnexDouble();
     createTenantKnexMock.mockResolvedValue({ knex: knexMock });
 
-    const listUsersForTenant = vi.fn(async () => [{ entraObjectId: 'o1' }]);
-    getEntraProviderAdapterMock.mockReturnValue({ listUsersForTenant });
-    filterEntraUsersForManagedTenantMock.mockResolvedValue({
-      included: [{ entraObjectId: 'o1' }],
-      unknownFieldCounts: { userType: 0, assignedLicenseCount: 0 },
-      deactivateExcludedContacts: false,
-      excluded: [
-        {
-          reason: 'account_disabled',
-          user: {
-            entraTenantId: 'entra-1',
-            entraObjectId: 'o2',
-            displayName: 'Disabled User',
-            email: 'disabled@contoso.com',
-            userPrincipalName: 'disabled@contoso.com',
-          },
-        },
-        { reason: 'excluded_pattern', user: { entraTenantId: 'entra-1', entraObjectId: 'o3' } },
-      ],
-    });
+    const collectDirectorySnapshot = vi.fn(async () => buildSnapshot());
+    getEntraProviderAdapterMock.mockReturnValue({ collectDirectorySnapshot });
+
     executeEntraSyncMock.mockResolvedValue({
       dryRun: true,
-      counters: { created: 1, linked: 0, updated: 0, ambiguous: 0, inactivated: 1 },
+      counters: { created: 1, linked: 0, updated: 0, ambiguous: 0, inactivated: 1, skipped: 0, failed: 0 },
+      userIssues: [],
+      excludedContactsOutOfScope: 0,
       preview: [
-        { bucket: 'create', entraObjectId: 'o1', displayName: 'New User', email: null, userPrincipalName: null },
-        { bucket: 'mark_inactive', entraObjectId: 'o2', displayName: 'Disabled User', email: null, userPrincipalName: null },
+        { bucket: 'create', entraObjectId: 'o1', displayName: 'New User', email: 'new@contoso.com', userPrincipalName: 'new@contoso.com' },
+        { bucket: 'mark_inactive', reason: 'disabled_upstream', entraObjectId: 'o2', displayName: 'Disabled User', email: 'disabled@contoso.com', userPrincipalName: 'disabled@contoso.com' },
       ],
     });
 
@@ -130,22 +216,23 @@ describe('runEntraPreflight', () => {
       userId: 'user-1',
     });
 
-    // The preview runs the real reconciliation with the flag on, rather than a
-    // parallel implementation that could drift from it.
+    expect(collectDirectorySnapshot).toHaveBeenCalledTimes(1);
     expect(executeEntraSyncMock).toHaveBeenCalledWith(
       expect.objectContaining({
         tenantId: 'tenant-1',
         clientId: 'client-1',
+        managedTenantId: 'managed-1',
+        mappingId: 'mapping-1',
+        expectedMappingRevision: 2,
         dryRun: true,
         fieldSyncConfig: { email: true },
+        users: [expect.objectContaining({ entraObjectId: 'o1' })],
         disabledIdentities: [
           expect.objectContaining({ entraObjectId: 'o2', displayName: 'Disabled User' }),
         ],
       })
     );
 
-    // Only the audit row is written, and it is marked as a preview so nothing
-    // downstream mistakes it for a sync.
     expect(insertMock).toHaveBeenCalledTimes(1);
     const runRow = insertMock.mock.calls[0][0] as Record<string, unknown>;
     expect(runRow).toMatchObject({
@@ -160,8 +247,7 @@ describe('runEntraPreflight', () => {
 
     expect(result.totalIdentities).toBe(2);
     expect(result.counters.inactivated).toBe(1);
-    const createBucket = result.buckets.find((bucket) => bucket.bucket === 'create');
-    expect(createBucket?.count).toBe(1);
+    expect(result.excludedByReason).toEqual({ account_disabled: 1 });
     expect(result.buckets.map((bucket) => bucket.bucket)).toEqual([
       'create',
       'link',
@@ -172,8 +258,7 @@ describe('runEntraPreflight', () => {
   });
 
   it('refuses a scope that matches no confirmed mapping instead of previewing everything', async () => {
-    const { knexMock, mappingQuery } = buildKnexDouble();
-    mappingQuery.first.mockResolvedValue(undefined);
+    const { knexMock } = buildKnexDouble({ mappingRows: [] });
     createTenantKnexMock.mockResolvedValue({ knex: knexMock });
 
     const { runEntraPreflight } = await import('@ee/lib/integrations/entra/sync/preflightService');
@@ -184,32 +269,231 @@ describe('runEntraPreflight', () => {
     expect(executeEntraSyncMock).not.toHaveBeenCalled();
   });
 
-  it('filters stored shared mailboxes from disabled identities when detection is unavailable', async () => {
+  it('filters stored shared mailboxes from disabled identities when snapshot shared-mailbox detection is unavailable', async () => {
     const { knexMock } = buildKnexDouble();
     createTenantKnexMock.mockResolvedValue({ knex: knexMock });
-    getEntraProviderAdapterMock.mockReturnValue({ listUsersForTenant: vi.fn(async () => []) });
-    filterEntraUsersForManagedTenantMock.mockResolvedValue({
-      included: [],
-      excluded: [
-        { reason: 'account_disabled', user: { entraTenantId: 'entra-1', entraObjectId: 'shared-id' } },
-        { reason: 'account_disabled', user: { entraTenantId: 'entra-1', entraObjectId: 'person-id' } },
-      ],
-      sharedMailboxIds: null,
-      warnings: ['Shared mailbox detection is unavailable.'],
-      deactivateExcludedContacts: false,
-      unknownFieldCounts: { userType: 0, assignedLicenseCount: 0 },
+
+    const collectDirectorySnapshot = vi.fn(async () =>
+      buildSnapshot({
+        sharedMailboxes: { status: 'unknown', reason: 'unavailable' },
+        users: {
+          status: 'complete',
+          pages: 1,
+          reasons: [],
+          items: [
+            {
+              entraTenantId: 'entra-1',
+              entraObjectId: 'shared-id',
+              userPrincipalName: 'shared@contoso.com',
+              email: 'shared@contoso.com',
+              displayName: 'Shared Mailbox',
+              givenName: null,
+              surname: null,
+              accountEnabled: false,
+              userType: 'Member',
+              assignedLicenseCount: 0,
+              jobTitle: null,
+              mobilePhone: null,
+              businessPhones: [],
+              department: null,
+              companyName: null,
+              assignedLicenseSkuIds: [],
+              directoryStatus: 'active',
+              completeness: { status: 'complete' },
+              raw: {},
+            },
+            {
+              entraTenantId: 'entra-1',
+              entraObjectId: 'person-id',
+              userPrincipalName: 'person@contoso.com',
+              email: 'person@contoso.com',
+              displayName: 'Person',
+              givenName: null,
+              surname: null,
+              accountEnabled: false,
+              userType: 'Member',
+              assignedLicenseCount: 0,
+              jobTitle: null,
+              mobilePhone: null,
+              businessPhones: [],
+              department: null,
+              companyName: null,
+              assignedLicenseSkuIds: [],
+              directoryStatus: 'active',
+              completeness: { status: 'complete' },
+              raw: {},
+            },
+          ],
+        },
+      })
+    );
+    getEntraProviderAdapterMock.mockReturnValue({ collectDirectorySnapshot });
+    excludeSharedMailboxEntraIdentitiesMock.mockImplementation(
+      async (_tenant: string, _clientId: string, refs: Array<{ entraObjectId: string }>) =>
+        refs.filter((ref) => ref.entraObjectId !== 'shared-id')
+    );
+    executeEntraSyncMock.mockResolvedValue({
+      dryRun: true,
+      counters: { created: 0, linked: 0, updated: 0, ambiguous: 0, inactivated: 0, skipped: 0, failed: 0 },
+      userIssues: [],
+      excludedContactsOutOfScope: 0,
+      preview: [],
     });
-    excludeSharedMailboxEntraIdentitiesMock.mockImplementation(async (_tenant: string, _clientId: string, refs: Array<{ entraObjectId: string }>) => refs.filter((ref) => ref.entraObjectId !== 'shared-id'));
-    executeEntraSyncMock.mockResolvedValue({ dryRun: true, counters: { created: 0, linked: 0, updated: 0, ambiguous: 0, inactivated: 0 }, preview: [] });
 
     const { runEntraPreflight } = await import('@ee/lib/integrations/entra/sync/preflightService');
-    const result = await runEntraPreflight({ tenantId: 'tenant-1', managedTenantId: 'managed-1', userId: 'user-1' });
+    const result = await runEntraPreflight({
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      userId: 'user-1',
+    });
 
-    expect(excludeSharedMailboxEntraIdentitiesMock).toHaveBeenCalledWith('tenant-1', 'client-1', expect.arrayContaining([
-      expect.objectContaining({ entraObjectId: 'shared-id' }),
-      expect.objectContaining({ entraObjectId: 'person-id' }),
-    ]));
-    expect(executeEntraSyncMock).toHaveBeenCalledWith(expect.objectContaining({ disabledIdentities: [expect.objectContaining({ entraObjectId: 'person-id' })] }));
-    expect(result.warnings).toContain('Shared mailbox detection is unavailable.');
+    expect(excludeSharedMailboxEntraIdentitiesMock).toHaveBeenCalledWith(
+      'tenant-1',
+      'client-1',
+      expect.arrayContaining([
+        expect.objectContaining({ entraObjectId: 'shared-id' }),
+        expect.objectContaining({ entraObjectId: 'person-id' }),
+      ])
+    );
+    expect(executeEntraSyncMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        disabledIdentities: [expect.objectContaining({ entraObjectId: 'person-id' })],
+      })
+    );
+    expect(result.warnings).toContain(
+      'Shared mailbox detection is unavailable for this connection; no users were classified as shared mailboxes.'
+    );
+  });
+
+  it('evaluates all active siblings in a shared directory and routes overlapping identities into heldConflicts for dry-run preview', async () => {
+    const { knexMock } = buildKnexDouble({
+      mappingRows: [
+        {
+          mapping_id: 'map-a',
+          managed_tenant_id: 'managed-1',
+          client_id: 'client-a',
+          revision: 3,
+          partition_criteria: { version: 1, emailDomains: ['shared.test'] },
+          deactivate_excluded_contacts: false,
+          entra_tenant_id: 'entra-1',
+        },
+        {
+          mapping_id: 'map-b',
+          managed_tenant_id: 'managed-1',
+          client_id: 'client-b',
+          revision: 4,
+          partition_criteria: { version: 1, emailDomains: ['shared.test'] },
+          deactivate_excluded_contacts: true,
+          entra_tenant_id: 'entra-1',
+        },
+      ],
+      priorLinks: [
+        {
+          link_id: 'link-1',
+          contact_name_id: 'contact-a1',
+          client_id: 'client-a',
+          entra_tenant_id: 'entra-1',
+          entra_object_id: 'o-overlap',
+          is_active: true,
+          link_status: 'active',
+        },
+      ],
+    });
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock });
+
+    const collectDirectorySnapshot = vi.fn(async () =>
+      buildSnapshot({
+        users: {
+          status: 'complete',
+          pages: 1,
+          reasons: [],
+          items: [
+            {
+              entraTenantId: 'entra-1',
+              entraObjectId: 'o-overlap',
+              userPrincipalName: 'alice@shared.test',
+              email: 'alice@shared.test',
+              displayName: 'Overlap Alice',
+              givenName: 'Alice',
+              surname: 'Overlap',
+              accountEnabled: true,
+              userType: 'Member',
+              assignedLicenseCount: 1,
+              jobTitle: null,
+              mobilePhone: null,
+              businessPhones: [],
+              department: null,
+              companyName: null,
+              assignedLicenseSkuIds: ['sku-1'],
+              directoryStatus: 'active',
+              completeness: { status: 'complete' },
+              raw: {},
+            },
+          ],
+        },
+      })
+    );
+    getEntraProviderAdapterMock.mockReturnValue({ collectDirectorySnapshot });
+
+    executeEntraSyncMock.mockResolvedValue({
+      dryRun: true,
+      counters: { created: 0, linked: 0, updated: 0, ambiguous: 1, inactivated: 0, skipped: 0, failed: 0 },
+      userIssues: [],
+      excludedContactsOutOfScope: 0,
+      preview: [
+        {
+          bucket: 'needs_decision',
+          reason: 'ownership_conflict',
+          entraObjectId: 'o-overlap',
+          displayName: 'Overlap Alice',
+          email: 'alice@shared.test',
+          userPrincipalName: 'alice@shared.test',
+        },
+      ],
+    });
+
+    const { runEntraPreflight } = await import('@ee/lib/integrations/entra/sync/preflightService');
+    const result = await runEntraPreflight({
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      clientId: 'client-a',
+      userId: 'user-1',
+    });
+
+    // Snapshot collected ONCE with BOTH siblings' mapped mailDomains criteria.
+    expect(collectDirectorySnapshot).toHaveBeenCalledTimes(1);
+    expect(collectDirectorySnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        siblingMappings: expect.arrayContaining([
+          expect.objectContaining({
+            mappingId: 'map-a',
+            clientId: 'client-a',
+            partitionCriteria: expect.objectContaining({ mailDomains: ['shared.test'] }),
+          }),
+          expect.objectContaining({
+            mappingId: 'map-b',
+            clientId: 'client-b',
+            partitionCriteria: expect.objectContaining({ mailDomains: ['shared.test'] }),
+          }),
+        ]),
+      })
+    );
+
+    expect(executeEntraSyncMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientId: 'client-a',
+        dryRun: true,
+        users: [],
+        heldConflicts: [
+          expect.objectContaining({
+            entraObjectId: 'o-overlap',
+            competingClientIds: ['client-a', 'client-b'],
+            priorClientId: 'client-a',
+          }),
+        ],
+      })
+    );
+    expect(result.counters.ambiguous).toBe(1);
+    expect(result.buckets.find((b) => b.bucket === 'needs_decision')?.count).toBe(1);
   });
 });

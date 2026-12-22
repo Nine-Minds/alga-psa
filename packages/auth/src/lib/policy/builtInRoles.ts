@@ -9,6 +9,8 @@ const BUILT_IN_ROLE_NAMES = new Set([
   'dispatcher',
   'manager',
   'user',
+  // AlgaDesk seeded role (ee/server/seeds/onboarding/algadesk/01_roles.cjs)
+  'agent',
 ]);
 
 export function isBuiltInRoleName(roleName: string): boolean {

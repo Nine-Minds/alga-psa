@@ -623,7 +623,8 @@
       "viewPayments": "Betalings"
     },
     "status": {
-      "finalized": "Gefinaliseer"
+      "finalized": "Gefinaliseer",
+      "voided": "Nietig verklaar"
     },
     "empty": {
       "title": "Geen gefinaliseerde fakture nie",

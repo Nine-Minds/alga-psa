@@ -61,7 +61,7 @@
     "prdRefs": [
       "4. Mapping model and configuration"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F009",
@@ -165,7 +165,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F022",
@@ -197,7 +197,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F026",
@@ -205,7 +205,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F027",
@@ -213,7 +213,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F028",
@@ -221,7 +221,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F029",
@@ -229,7 +229,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F030",
@@ -245,7 +245,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F032",
@@ -285,7 +285,7 @@
     "prdRefs": [
       "7. Portal and co-managed authority"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F037",
@@ -293,7 +293,7 @@
     "prdRefs": [
       "7. Portal and co-managed authority"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F038",
@@ -309,7 +309,7 @@
     "prdRefs": [
       "7. Portal and co-managed authority"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F040",

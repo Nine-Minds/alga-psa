@@ -6,35 +6,44 @@ import { getConnection } from '@/lib/db/db';
 
 import { WebhookRecord } from './webhookModel';
 import { emitWebhookMetric } from './metrics';
+import { isTenantOwnedWebhook } from './ownerGuard';
 
 const AUTO_DISABLE_WINDOW_MS = 24 * 60 * 60 * 1000;
+// `rejected`: the receiver answered 410 for one MCP delivery. `skipped_access`: the owner may not see the record.
+const NON_FAILURE_DELIVERY_STATUSES = ['delivered', 'rejected', 'skipped_access'];
 
 export async function maybeAutoDisable(webhook: WebhookRecord): Promise<void> {
   if (!webhook.isActive || webhook.autoDisabledAt) {
     return;
   }
 
+  const resumedAt = webhook.subscriptionMeta?.failures_counted_from;
+  const countFrom = Math.max(
+    webhook.lastSuccessAt ? new Date(webhook.lastSuccessAt).getTime() : 0,
+    resumedAt ? new Date(resumedAt).getTime() : 0,
+  );
+
   const knex = await getConnection(webhook.tenant);
   const db = tenantDb(knex, webhook.tenant);
-  const firstFailureSinceLastSuccess = await db.table('webhook_deliveries')
+  const firstFailure = await db.table('webhook_deliveries')
     .where({
       webhook_id: webhook.webhookId,
     })
     .modify((query) => {
-      if (webhook.lastSuccessAt) {
-        query.andWhere('attempted_at', '>', webhook.lastSuccessAt);
+      if (countFrom) {
+        query.andWhere('attempted_at', '>', new Date(countFrom));
       }
     })
-    .whereNot('status', 'delivered')
+    .whereNotIn('status', NON_FAILURE_DELIVERY_STATUSES)
     .orderBy('attempted_at', 'asc')
     .select('attempted_at')
     .first<{ attempted_at: Date | string | null }>();
 
-  if (!firstFailureSinceLastSuccess?.attempted_at) {
+  if (!firstFailure?.attempted_at) {
     return;
   }
 
-  const firstFailureAt = new Date(firstFailureSinceLastSuccess.attempted_at);
+  const firstFailureAt = new Date(firstFailure.attempted_at);
   if (Number.isNaN(firstFailureAt.getTime())) {
     return;
   }
@@ -59,6 +68,7 @@ export async function maybeAutoDisable(webhook: WebhookRecord): Promise<void> {
       'tenant',
       'name',
       'created_by_user_id',
+      'owner_kind',
     ]);
 
   if (!updated) {
@@ -69,6 +79,11 @@ export async function maybeAutoDisable(webhook: WebhookRecord): Promise<void> {
     tenant: updated.tenant,
     webhook_id: updated.webhook_id,
   }, 'warn');
+
+  // MCP clients renew or resubscribe themselves; there is nothing for the user to reactivate.
+  if (!isTenantOwnedWebhook({ ownerKind: updated.owner_kind })) {
+    return;
+  }
 
   await notifyWebhookOwner({
     webhookId: updated.webhook_id,

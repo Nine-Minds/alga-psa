@@ -2,6 +2,7 @@ import logger from '@alga-psa/core/logger';
 import type { RedisClientGetter, RedisClientLike } from '@alga-psa/email';
 import { computeBackoff } from './backoff';
 import { emitWebhookMetric } from './metrics';
+import { createWebhookMessageId } from './sign';
 
 export type WebhookDeliveryPayload = Record<string, unknown>;
 
@@ -14,6 +15,8 @@ export type WebhookDeliveryJob = {
   payload: WebhookDeliveryPayload;
   attempt: number;
   deliverAt: number;
+  /** Stable across retries of one delivery; stamped by enqueue() when absent. */
+  messageId?: string;
 };
 
 type StoredWebhookDeliveryJob = WebhookDeliveryJob & {
@@ -41,6 +44,7 @@ const DEFAULT_CONFIG: WebhookDeliveryQueueConfig = {
 export type WebhookDeliveryProcessResult =
   | { outcome: 'delivered' }
   | { outcome: 'retry'; retryDelayMs?: number; errorMessage?: string | null }
+  | { outcome: 'skipped'; reason: string }
   | { outcome: 'abandoned'; errorMessage?: string | null };
 
 export type WebhookDeliveryProcessor = (
@@ -115,6 +119,7 @@ export class WebhookDeliveryQueue {
     const queuedAt = Date.now();
     const storedJob: StoredWebhookDeliveryJob = {
       ...job,
+      messageId: job.messageId ?? createWebhookMessageId(),
       queuedAt,
     };
 
@@ -281,6 +286,17 @@ export class WebhookDeliveryQueue {
         eventId: job.eventId,
         tenantId: job.tenantId,
         attempt: job.attempt,
+      });
+      return;
+    }
+
+    if (result.outcome === 'skipped') {
+      logger.info('[WebhookDeliveryQueue] Skipped queued webhook job', {
+        webhookId: job.webhookId,
+        eventId: job.eventId,
+        tenantId: job.tenantId,
+        attempt: job.attempt,
+        reason: result.reason,
       });
       return;
     }

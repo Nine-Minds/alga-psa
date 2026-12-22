@@ -623,7 +623,8 @@
       "viewPayments": "Betalingen"
     },
     "status": {
-      "finalized": "Afgerond"
+      "finalized": "Afgerond",
+      "voided": "Geannuleerd"
     },
     "empty": {
       "title": "Geen definitieve facturen",

@@ -1,10 +1,213 @@
+import { randomUUID } from 'crypto';
+import type { Knex } from 'knex';
+import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { normalizeEntraId } from '../ownership/criteria';
+import { buildEntraCoManagedSeatEffectDedupeKey } from './coManagedSeatTransitionEffect';
+import { recordEntraContactLinkTransition } from './contactTransitionHistory';
+import {
+  EntraContactLinkGuardError,
+  type EntraExpectedSiblingMapping,
+  acquireEntraIdentityTransitionLock,
+  assertNotPendingReconciliation,
+  isEntraContactLinkGuardError,
+  lockAndValidateManagedDirectoryMappings,
+  normalizeJsonbObject,
+  selectCanonicalEntraLinkForUpdate,
+} from './transitionCommitGuards';
+import {
+  type EntraTransitionEffectRegistry,
+  defaultEntraTransitionEffectRegistry,
+  persistPlannedEntraTransitionEffectsInTrx,
+} from './transitionEffectsLedger';
 
 export interface EntraIdentityRef {
   entraTenantId: string;
   entraObjectId: string;
+}
+
+export interface EntraLegacyInactivationPendingIssue {
+  identity: EntraIdentityRef;
+  code: 'PENDING_RECONCILIATION';
+  message: string;
+  details?: Record<string, unknown>;
+}
+
+export interface EntraLegacyInactivationIdentityError {
+  identity: EntraIdentityRef;
+  operation: 'disabled' | 'deleted' | 'excluded';
+  error: unknown;
+}
+
+export interface EntraLegacyInactivationOptions {
+  managedTenantId?: string | null;
+  mappingId?: string | null;
+  expectedMappingRevision?: number;
+  expectedSiblingMappings?: readonly EntraExpectedSiblingMapping[];
+  effectRegistry?: EntraTransitionEffectRegistry;
+  syncRunId?: string | null;
+  issues?: EntraLegacyInactivationPendingIssue[];
+  onPendingReconciliation?: (issue: EntraLegacyInactivationPendingIssue) => void;
+  onIdentityError?: (failure: EntraLegacyInactivationIdentityError) => void;
+}
+
+const LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD = 'legacyInactivationReplayKeys';
+const MAX_LEGACY_INACTIVATION_REPLAY_KEYS = 25;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value: string | null | undefined): value is string {
+  return typeof value === 'string' && UUID_RE.test(value);
+}
+
+function normalizeLegacySyncRunId(syncRunId: string | null | undefined): string | null {
+  if (typeof syncRunId !== 'string') {
+    return null;
+  }
+  const trimmed = syncRunId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function buildLegacyInactivationReplayKey(params: {
+  syncRunId: string;
+  transitionKind: 'departure' | 'exclusion';
+  entraTenantId: string;
+  entraObjectId: string;
+  clientId: string;
+  contactNameId: string;
+}): string {
+  const normalizedTenant =
+    normalizeEntraId(params.entraTenantId) ?? params.entraTenantId.trim().toLowerCase();
+  const normalizedObject =
+    normalizeEntraId(params.entraObjectId) ?? params.entraObjectId.trim().toLowerCase();
+  return [
+    params.syncRunId.trim(),
+    params.transitionKind,
+    normalizedTenant,
+    normalizedObject,
+    params.clientId.trim(),
+    params.contactNameId.trim(),
+  ].join(':');
+}
+
+function hasLegacyInactivationReplayMarker(metadata: unknown, replayKey: string): boolean {
+  const normalized = normalizeJsonbObject(metadata);
+  const entries = normalized[LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD];
+  return Array.isArray(entries) && entries.includes(replayKey);
+}
+
+function appendLegacyInactivationReplayMarker(
+  metadata: unknown,
+  replayKey: string
+): Record<string, unknown> {
+  const normalized = normalizeJsonbObject(metadata);
+  const existing = Array.isArray(normalized[LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD])
+    ? (normalized[LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD] as unknown[]).filter(
+        (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0
+      )
+    : [];
+  const next = existing.includes(replayKey)
+    ? existing
+    : [...existing, replayKey].slice(-MAX_LEGACY_INACTIVATION_REPLAY_KEYS);
+  return {
+    ...normalized,
+    [LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD]: next,
+  };
+}
+
+/**
+ * Durable replay check for legacy `disableHandler` requests carrying a non-empty
+ * `syncRunId`. Executes strictly plain read-only `SELECT`s (`ACCESS SHARE` only
+ * — never `FOR UPDATE` / `FOR SHARE`) under the caller's Step 3 advisory lock and
+ * Step 4 `entra_contact_links FOR UPDATE` lock.
+ *
+ * Checks:
+ *   1. Fast in-memory marker in `entra_contact_links.metadata.legacyInactivationReplayKeys`.
+ *   2. Durable transition history (`entra_contact_link_transitions`) by replay key
+ *      or UUID `sync_run_id` (protects even contacts that held zero seats on run R1
+ *      and survives eviction beyond 25 JSON metadata markers).
+ *   3. Durable transition effects ledger (`entra_transition_pending_effects`) by
+ *      O(1) `dedupe_key` unique index or UUID `sync_run_id`.
+ */
+async function hasCompletedLegacyInactivationReplayInTrx(
+  trx: Knex.Transaction,
+  params: {
+    tenantId: string;
+    transitionKind: 'departure' | 'exclusion';
+    entraTenantId: string;
+    entraObjectId: string;
+    clientId: string;
+    contactNameId: string;
+    syncRunId: string;
+    replayKey: string;
+    existingLinkMetadata: unknown;
+  }
+): Promise<boolean> {
+  if (hasLegacyInactivationReplayMarker(params.existingLinkMetadata, params.replayKey)) {
+    return true;
+  }
+
+  const db = tenantDb(trx, params.tenantId);
+  const validUuidSyncRunId = isUuid(params.syncRunId) ? params.syncRunId : null;
+
+  const priorTransition = await db
+    .table('entra_contact_link_transitions')
+    .where({
+      entra_tenant_id: params.entraTenantId,
+      entra_object_id: params.entraObjectId,
+      transition_kind: params.transitionKind,
+      from_client_id: params.clientId,
+      from_contact_name_id: params.contactNameId,
+    })
+    .andWhere((qb) => {
+      qb.whereRaw(`metadata->>'legacyInactivationReplayKey' = ?`, [params.replayKey]);
+      if (validUuidSyncRunId) {
+        qb.orWhere('sync_run_id', validUuidSyncRunId);
+      }
+    })
+    .first(['transition_id']);
+  if (priorTransition?.transition_id) {
+    return true;
+  }
+
+  const legacyDedupeKey = buildEntraCoManagedSeatEffectDedupeKey({
+    transitionId: null,
+    transitionKind: params.transitionKind,
+    entraTenantId: params.entraTenantId,
+    entraObjectId: params.entraObjectId,
+    sourceClientId: params.clientId,
+    sourceContactNameId: params.contactNameId,
+    syncRunId: params.syncRunId,
+    metadata: { legacySyncRunReplay: true },
+  });
+
+  const priorEffectByDedupe = await db
+    .table('entra_transition_pending_effects')
+    .where({ dedupe_key: legacyDedupeKey })
+    .first(['effect_id']);
+  if (priorEffectByDedupe?.effect_id) {
+    return true;
+  }
+
+  if (validUuidSyncRunId) {
+    const priorEffectBySyncRun = await db
+      .table('entra_transition_pending_effects')
+      .where({
+        entra_tenant_id: params.entraTenantId,
+        entra_object_id: params.entraObjectId,
+        transition_kind: params.transitionKind,
+        source_client_id: params.clientId,
+        source_contact_name_id: params.contactNameId,
+        sync_run_id: validUuidSyncRunId,
+      })
+      .first(['effect_id']);
+    if (priorEffectBySyncRun?.effect_id) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function requireClientId(clientId: string): string {
@@ -15,13 +218,127 @@ function requireClientId(clientId: string): string {
   return trimmed;
 }
 
+async function lockAndValidateLegacyClientMapping(
+  trx: Knex.Transaction,
+  params: {
+    tenantId: string;
+    clientId: string;
+    entraTenantId: string;
+    options?: EntraLegacyInactivationOptions;
+  }
+): Promise<{ managedTenantId: string | null; mappingId: string }> {
+  const { options } = params;
+  const mappingId = typeof options?.mappingId === 'string' ? options.mappingId.trim() : '';
+  const hasMappingId = mappingId.length > 0;
+  const hasExpectedRevision = options?.expectedMappingRevision !== undefined;
+
+  // Strict total lock order Steps 1 & 2:
+  //   1. entra_managed_tenants (FOR SHARE)
+  //   2. entra_client_tenant_mappings (ORDER BY mapping_id ASC, FOR SHARE)
+  // Acquired BEFORE Step 3 (advisory lock) and Step 4 (entra_contact_links FOR UPDATE).
+  const { managedTenantId, activeMappings } = await lockAndValidateManagedDirectoryMappings(trx, {
+    tenantId: params.tenantId,
+    managedTenantId: options?.managedTenantId,
+    entraTenantId: params.entraTenantId,
+    expectedSiblingMappings: options?.expectedSiblingMappings,
+  });
+
+  const matchingMapping = activeMappings.find(
+    (row) => row.clientId === params.clientId && (!hasMappingId || row.mappingId === mappingId)
+  );
+  if (!matchingMapping) {
+    throw new EntraContactLinkGuardError(
+      'INACTIVE_MAPPING',
+      'No active confirmed Entra mapping matches this client and directory.',
+      {
+        clientId: params.clientId,
+        managedTenantId,
+        mappingId: hasMappingId ? mappingId : null,
+        entraTenantId: params.entraTenantId,
+      }
+    );
+  }
+
+  const actualRevision = matchingMapping.revision;
+  if (hasExpectedRevision) {
+    if (!Number.isInteger(actualRevision) || actualRevision !== options.expectedMappingRevision) {
+      throw new EntraContactLinkGuardError(
+        'STALE_MAPPING_REVISION',
+        `Entra mapping revision ${actualRevision} does not match expected revision ${options.expectedMappingRevision}.`,
+        {
+          clientId: params.clientId,
+          mappingId: matchingMapping.mappingId,
+          expectedMappingRevision: options.expectedMappingRevision,
+          actualMappingRevision: actualRevision,
+        }
+      );
+    }
+  }
+  if (!Number.isInteger(actualRevision) || actualRevision < 1) {
+    throw new EntraContactLinkGuardError(
+      'INACTIVE_MAPPING',
+      `Entra mapping ${matchingMapping.mappingId} has an invalid revision.`,
+      {
+        clientId: params.clientId,
+        mappingId: matchingMapping.mappingId,
+        actualMappingRevision: actualRevision,
+      }
+    );
+  }
+
+  return {
+    managedTenantId: managedTenantId ?? options?.managedTenantId ?? null,
+    mappingId: matchingMapping.mappingId,
+  };
+}
+
+async function runLegacyInactivationIdentity(
+  tenantId: string,
+  clientId: string,
+  identity: EntraIdentityRef,
+  operation: 'disabled' | 'deleted' | 'excluded',
+  options: EntraLegacyInactivationOptions | undefined,
+  run: () => Promise<number>
+): Promise<number> {
+  try {
+    return await run();
+  } catch (error) {
+    if (isEntraContactLinkGuardError(error) && error.code === 'PENDING_RECONCILIATION') {
+      const issue: EntraLegacyInactivationPendingIssue = {
+        identity,
+        code: 'PENDING_RECONCILIATION',
+        message: error.message,
+        ...(error.details ? { details: error.details } : {}),
+      };
+      logger.warn('Entra legacy inactivation skipped identity pending reconciliation', {
+        tenantId,
+        clientId,
+        operation,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+        code: error.code,
+        error: error.message,
+      });
+      options?.issues?.push(issue);
+      options?.onPendingReconciliation?.(issue);
+      return 0;
+    }
+    if (options?.onIdentityError) {
+      options.onIdentityError({ identity, operation, error });
+      return 0;
+    }
+    throw error;
+  }
+}
+
 async function markIdentityInactive(
   tenantId: string,
   clientId: string,
   identity: EntraIdentityRef,
   reason: string,
   accountEnabled = false,
-  protectSharedMailboxes = false
+  protectSharedMailboxes = false,
+  options?: EntraLegacyInactivationOptions
 ): Promise<number> {
   const scopedClientId = requireClientId(clientId);
   return runWithTenant(tenantId, async () => {
@@ -30,33 +347,125 @@ async function markIdentityInactive(
     return withTransaction(knex, async (trx) => {
       const db = tenantDb(trx, tenantId);
       const now = trx.fn.now();
-      const links = await db.table('entra_contact_links')
-        .where({
-          client_id: scopedClientId,
-          entra_tenant_id: identity.entraTenantId,
-          entra_object_id: identity.entraObjectId,
-        })
-        .select(['contact_name_id']);
 
-      if (links.length === 0) {
+      // Strict total lock order Steps 1 & 2: lock managed directory and active
+      // confirmed client mappings (FOR SHARE) and validate live client mapping.
+      const { managedTenantId: resolvedManagedTenantId, mappingId: resolvedMappingId } =
+        await lockAndValidateLegacyClientMapping(trx, {
+          tenantId,
+          clientId: scopedClientId,
+          entraTenantId: identity.entraTenantId,
+          options,
+        });
+
+      // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
+      await acquireEntraIdentityTransitionLock(trx, {
+        tenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+      });
+
+      // Strict total lock order Step 4: lock canonical entra_contact_links row (FOR UPDATE).
+      const existingLink = await selectCanonicalEntraLinkForUpdate(
+        trx,
+        tenantId,
+        identity.entraTenantId,
+        identity.entraObjectId
+      );
+
+      if (!existingLink?.link_id) {
         return 0;
       }
 
-      const linkedContactIds = links.map((row: any) => String(row.contact_name_id));
-      const contactQuery = db.table('contacts')
-        .where({ client_id: scopedClientId })
-        .whereIn('contact_name_id', linkedContactIds);
+      // Refuse legacy mutations while the identity is mid-recovery.
+      await assertNotPendingReconciliation(trx, {
+        tenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+        existingLink,
+      });
+
+      if (String(existingLink.client_id ?? '') !== scopedClientId) {
+        return 0;
+      }
+
+      const contactNameId = String(existingLink.contact_name_id);
+      const normalizedSyncRunId = normalizeLegacySyncRunId(options?.syncRunId);
+      const replayKey = normalizedSyncRunId
+        ? buildLegacyInactivationReplayKey({
+            syncRunId: normalizedSyncRunId,
+            transitionKind: 'departure',
+            entraTenantId: identity.entraTenantId,
+            entraObjectId: identity.entraObjectId,
+            clientId: scopedClientId,
+            contactNameId,
+          })
+        : null;
+      if (
+        normalizedSyncRunId &&
+        replayKey &&
+        (await hasCompletedLegacyInactivationReplayInTrx(trx, {
+          tenantId,
+          transitionKind: 'departure',
+          entraTenantId: identity.entraTenantId,
+          entraObjectId: identity.entraObjectId,
+          clientId: scopedClientId,
+          contactNameId,
+          syncRunId: normalizedSyncRunId,
+          replayKey,
+          existingLinkMetadata: existingLink.metadata,
+        }))
+      ) {
+        return 0;
+      }
+
+      const contactQuery = db
+        .table('contacts')
+        .where({
+          client_id: scopedClientId,
+          contact_name_id: contactNameId,
+        });
       if (protectSharedMailboxes) {
         contactQuery.whereRaw('contact_kind IS DISTINCT FROM ?', ['shared_mailbox']);
       }
-      const contacts = await contactQuery.select(['contact_name_id']);
-      const contactIds = contacts.map((row: any) => String(row.contact_name_id));
-      if (contactIds.length === 0) return 0;
+      const eligibleContact = await contactQuery.first(['contact_name_id']);
+      if (!eligibleContact?.contact_name_id) {
+        return 0;
+      }
 
-      await trackContactUpdates(trx, tenantId, contactIds, ['is_inactive'], () =>
-        db.table('contacts')
-          .where({ client_id: scopedClientId })
-          .whereIn('contact_name_id', contactIds)
+      // Step 4 write before Step 5 write: update entra_contact_links before contacts.
+      await db
+        .table('entra_contact_links')
+        .where({
+          link_id: existingLink.link_id,
+          client_id: scopedClientId,
+          entra_tenant_id: identity.entraTenantId,
+          entra_object_id: identity.entraObjectId,
+          contact_name_id: contactNameId,
+        })
+        .update({
+          is_active: false,
+          link_status: 'inactive',
+          last_synced_at: now,
+          ...(replayKey
+            ? {
+                metadata: trx.raw('?::jsonb', [
+                  JSON.stringify(
+                    appendLegacyInactivationReplayMarker(existingLink.metadata, replayKey)
+                  ),
+                ]),
+              }
+            : {}),
+          updated_at: now,
+        });
+
+      await trackContactUpdates(trx, tenantId, [contactNameId], ['is_inactive'], () =>
+        db
+          .table('contacts')
+          .where({
+            client_id: scopedClientId,
+            contact_name_id: contactNameId,
+          })
           .update({
             is_inactive: true,
             entra_account_enabled: accountEnabled,
@@ -67,21 +476,67 @@ async function markIdentityInactive(
           })
       );
 
-      await db.table('entra_contact_links')
-        .where({
-          client_id: scopedClientId,
-          entra_tenant_id: identity.entraTenantId,
-          entra_object_id: identity.entraObjectId,
-        })
-        .whereIn('contact_name_id', contactIds)
-        .update({
-          is_active: false,
-          link_status: 'inactive',
-          last_synced_at: now,
-          updated_at: now,
-        });
+      const persistedSyncRunId = isUuid(normalizedSyncRunId) ? normalizedSyncRunId : null;
+      const transitionId = randomUUID();
+      await recordEntraContactLinkTransition(trx, {
+        transitionId,
+        tenantId,
+        linkId: String(existingLink.link_id),
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+        transitionKind: 'departure',
+        reason,
+        fromClientId: scopedClientId,
+        fromContactNameId: contactNameId,
+        fromMappingId: resolvedMappingId,
+        toClientId: null,
+        toContactNameId: null,
+        toMappingId: null,
+        sourceDeactivated: true,
+        discrepancySurfaced: false,
+        syncRunId: persistedSyncRunId,
+        metadata: {
+          legacyDisableHandler: true,
+          ...(replayKey
+            ? {
+                legacyInactivationReplayKey: replayKey,
+                legacySyncRunId: normalizedSyncRunId,
+              }
+            : {}),
+        },
+      });
 
-      return contactIds.length;
+      const effectRegistry = options?.effectRegistry ?? defaultEntraTransitionEffectRegistry;
+      const effectPlanContext = {
+        tenantId,
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+        transitionKind: 'departure' as const,
+        transitionId,
+        linkId: String(existingLink.link_id),
+        sourceClientId: scopedClientId,
+        sourceContactNameId: contactNameId,
+        sourceMappingId: resolvedMappingId,
+        destinationClientId: null,
+        destinationContactNameId: null,
+        destinationMappingId: null,
+        sourceDeactivated: true,
+        reason,
+        syncRunId: normalizedSyncRunId,
+        ...(normalizedSyncRunId ? { metadata: { legacySyncRunReplay: true } } : {}),
+      };
+      const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
+      await persistPlannedEntraTransitionEffectsInTrx(trx, {
+        context: {
+          ...effectPlanContext,
+          syncRunId: persistedSyncRunId,
+        },
+        plannedEffects,
+      });
+
+      return 1;
     });
   });
 }
@@ -107,6 +562,7 @@ export async function countEntraIdentityLinkedContacts(
 export interface LinkedEntraIdentity<T extends EntraIdentityRef = EntraIdentityRef> {
   identity: T;
   linkedContactCount: number;
+  contactNameIds?: string[];
 }
 
 /**
@@ -145,7 +601,13 @@ export async function selectLinkedEntraIdentities<T extends EntraIdentityRef>(
         .select('link.contact_name_id');
 
       if (links.length > 0) {
-        linked.push({ identity, linkedContactCount: links.length });
+        linked.push({
+          identity,
+          linkedContactCount: links.length,
+          contactNameIds: links.map((row: { contact_name_id: unknown }) =>
+            String(row.contact_name_id)
+          ),
+        });
       }
     }
 
@@ -210,7 +672,15 @@ export async function selectDeactivatableExcludedEntraIdentities<T extends Entra
         })
         .whereNull('contact.entra_sync_status_reason')
         .select('link.contact_name_id');
-      if (links.length > 0) eligible.push({ identity, linkedContactCount: links.length });
+      if (links.length > 0) {
+        eligible.push({
+          identity,
+          linkedContactCount: links.length,
+          contactNameIds: links.map((row: { contact_name_id: unknown }) =>
+            String(row.contact_name_id)
+          ),
+        });
+      }
     }
     return eligible;
   });
@@ -219,12 +689,29 @@ export async function selectDeactivatableExcludedEntraIdentities<T extends Entra
 export async function markDisabledEntraUsersInactive(
   tenantId: string,
   clientId: string,
-  identities: EntraIdentityRef[]
+  identities: EntraIdentityRef[],
+  options?: EntraLegacyInactivationOptions
 ): Promise<number> {
   const scopedClientId = requireClientId(clientId);
   let updated = 0;
   for (const identity of identities) {
-    updated += await markIdentityInactive(tenantId, scopedClientId, identity, 'disabled_upstream', false, true);
+    updated += await runLegacyInactivationIdentity(
+      tenantId,
+      scopedClientId,
+      identity,
+      'disabled',
+      options,
+      () =>
+        markIdentityInactive(
+          tenantId,
+          scopedClientId,
+          identity,
+          'disabled_upstream',
+          false,
+          true,
+          options
+        )
+    );
   }
   return updated;
 }
@@ -232,61 +719,223 @@ export async function markDisabledEntraUsersInactive(
 export async function markExcludedEntraUsersInactive(
   tenantId: string,
   clientId: string,
-  identities: EntraIdentityRef[]
+  identities: EntraIdentityRef[],
+  options?: EntraLegacyInactivationOptions
 ): Promise<number> {
   const scopedClientId = requireClientId(clientId);
   let updated = 0;
   for (const identity of identities) {
-    updated += await runWithTenant(tenantId, async () => {
-      const { knex } = await createTenantKnex();
-      return withTransaction(knex, async (trx) => {
-        const db = tenantDb(trx, tenantId);
-        const activeLinks = await db.table('entra_contact_links')
-          .where({
-            client_id: scopedClientId,
-            entra_tenant_id: identity.entraTenantId,
-            entra_object_id: identity.entraObjectId,
-            is_active: true,
-          })
-          .select(['contact_name_id']);
-        if (activeLinks.length === 0) return 0;
+    updated += await runLegacyInactivationIdentity(
+      tenantId,
+      scopedClientId,
+      identity,
+      'excluded',
+      options,
+      () =>
+        runWithTenant(tenantId, async () => {
+          const { knex } = await createTenantKnex();
+          return withTransaction(knex, async (trx) => {
+            const db = tenantDb(trx, tenantId);
 
-        const contactIds = activeLinks.map((row: any) => String(row.contact_name_id));
-        const eligibleContacts = await db.table('contacts')
-          .where({ client_id: scopedClientId, is_inactive: false })
-          .whereIn('contact_name_id', contactIds)
-          .whereNull('entra_sync_status_reason')
-          .select(['contact_name_id']);
-        const eligibleIds = eligibleContacts.map((row: any) => String(row.contact_name_id));
-        if (eligibleIds.length === 0) return 0;
+            // Strict total lock order Steps 1 & 2: lock managed directory and active
+            // confirmed client mappings (FOR SHARE) and validate live client mapping.
+            const { managedTenantId: resolvedManagedTenantId, mappingId: resolvedMappingId } =
+              await lockAndValidateLegacyClientMapping(trx, {
+                tenantId,
+                clientId: scopedClientId,
+                entraTenantId: identity.entraTenantId,
+                options,
+              });
 
-        const now = trx.fn.now();
-        await trackContactUpdates(trx, tenantId, eligibleIds, ['is_inactive'], () =>
-          db.table('contacts')
-            .where({ client_id: scopedClientId, is_inactive: false })
-            .whereIn('contact_name_id', eligibleIds)
-            .whereNull('entra_sync_status_reason')
-            .update({
-              is_inactive: true,
-              entra_account_enabled: true,
-              entra_sync_status: 'inactive',
-              entra_sync_status_reason: 'excluded_by_filter',
-              last_entra_sync_at: now,
-              updated_at: now,
-            })
-        );
-        await db.table('entra_contact_links')
-          .where({
-            client_id: scopedClientId,
-            entra_tenant_id: identity.entraTenantId,
-            entra_object_id: identity.entraObjectId,
-            is_active: true,
-          })
-          .whereIn('contact_name_id', eligibleIds)
-          .update({ is_active: false, link_status: 'inactive', last_synced_at: now, updated_at: now });
-        return eligibleIds.length;
-      });
-    });
+            // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
+            await acquireEntraIdentityTransitionLock(trx, {
+              tenantId,
+              entraTenantId: identity.entraTenantId,
+              entraObjectId: identity.entraObjectId,
+            });
+
+            // Strict total lock order Step 4: lock canonical entra_contact_links row (FOR UPDATE).
+            const existingLink = await selectCanonicalEntraLinkForUpdate(
+              trx,
+              tenantId,
+              identity.entraTenantId,
+              identity.entraObjectId
+            );
+
+            if (!existingLink?.link_id) {
+              return 0;
+            }
+
+            // Refuse legacy mutations while the identity is mid-recovery.
+            await assertNotPendingReconciliation(trx, {
+              tenantId,
+              entraTenantId: identity.entraTenantId,
+              entraObjectId: identity.entraObjectId,
+              existingLink,
+            });
+
+            if (
+              String(existingLink.client_id ?? '') !== scopedClientId ||
+              !Boolean(existingLink.is_active)
+            ) {
+              return 0;
+            }
+
+            const contactNameId = String(existingLink.contact_name_id);
+            const normalizedSyncRunId = normalizeLegacySyncRunId(options?.syncRunId);
+            const replayKey = normalizedSyncRunId
+              ? buildLegacyInactivationReplayKey({
+                  syncRunId: normalizedSyncRunId,
+                  transitionKind: 'exclusion',
+                  entraTenantId: identity.entraTenantId,
+                  entraObjectId: identity.entraObjectId,
+                  clientId: scopedClientId,
+                  contactNameId,
+                })
+              : null;
+            if (
+              normalizedSyncRunId &&
+              replayKey &&
+              (await hasCompletedLegacyInactivationReplayInTrx(trx, {
+                tenantId,
+                transitionKind: 'exclusion',
+                entraTenantId: identity.entraTenantId,
+                entraObjectId: identity.entraObjectId,
+                clientId: scopedClientId,
+                contactNameId,
+                syncRunId: normalizedSyncRunId,
+                replayKey,
+                existingLinkMetadata: existingLink.metadata,
+              }))
+            ) {
+              return 0;
+            }
+
+            const eligibleContact = await db
+              .table('contacts')
+              .where({
+                client_id: scopedClientId,
+                contact_name_id: contactNameId,
+                is_inactive: false,
+              })
+              .whereNull('entra_sync_status_reason')
+              .first(['contact_name_id']);
+            if (!eligibleContact?.contact_name_id) {
+              return 0;
+            }
+
+            const now = trx.fn.now();
+
+            // Step 4 write before Step 5 write: update entra_contact_links before contacts.
+            await db
+              .table('entra_contact_links')
+              .where({
+                link_id: existingLink.link_id,
+                client_id: scopedClientId,
+                entra_tenant_id: identity.entraTenantId,
+                entra_object_id: identity.entraObjectId,
+                contact_name_id: contactNameId,
+                is_active: true,
+              })
+              .update({
+                is_active: false,
+                link_status: 'inactive',
+                last_synced_at: now,
+                ...(replayKey
+                  ? {
+                      metadata: trx.raw('?::jsonb', [
+                        JSON.stringify(
+                          appendLegacyInactivationReplayMarker(existingLink.metadata, replayKey)
+                        ),
+                      ]),
+                    }
+                  : {}),
+                updated_at: now,
+              });
+
+            await trackContactUpdates(trx, tenantId, [contactNameId], ['is_inactive'], () =>
+              db
+                .table('contacts')
+                .where({
+                  client_id: scopedClientId,
+                  contact_name_id: contactNameId,
+                  is_inactive: false,
+                })
+                .whereNull('entra_sync_status_reason')
+                .update({
+                  is_inactive: true,
+                  entra_account_enabled: true,
+                  entra_sync_status: 'inactive',
+                  entra_sync_status_reason: 'excluded_by_filter',
+                  last_entra_sync_at: now,
+                  updated_at: now,
+                })
+            );
+
+            const persistedSyncRunId = isUuid(normalizedSyncRunId) ? normalizedSyncRunId : null;
+            const transitionId = randomUUID();
+            await recordEntraContactLinkTransition(trx, {
+              transitionId,
+              tenantId,
+              linkId: String(existingLink.link_id),
+              managedTenantId: resolvedManagedTenantId,
+              entraTenantId: identity.entraTenantId,
+              entraObjectId: identity.entraObjectId,
+              transitionKind: 'exclusion',
+              reason: 'excluded_by_filter',
+              fromClientId: scopedClientId,
+              fromContactNameId: contactNameId,
+              fromMappingId: resolvedMappingId,
+              toClientId: null,
+              toContactNameId: null,
+              toMappingId: null,
+              sourceDeactivated: true,
+              discrepancySurfaced: false,
+              syncRunId: persistedSyncRunId,
+              metadata: {
+                legacyDisableHandler: true,
+                ...(replayKey
+                  ? {
+                      legacyInactivationReplayKey: replayKey,
+                      legacySyncRunId: normalizedSyncRunId,
+                    }
+                  : {}),
+              },
+            });
+
+            const effectRegistry = options?.effectRegistry ?? defaultEntraTransitionEffectRegistry;
+            const effectPlanContext = {
+              tenantId,
+              managedTenantId: resolvedManagedTenantId,
+              entraTenantId: identity.entraTenantId,
+              entraObjectId: identity.entraObjectId,
+              transitionKind: 'exclusion' as const,
+              transitionId,
+              linkId: String(existingLink.link_id),
+              sourceClientId: scopedClientId,
+              sourceContactNameId: contactNameId,
+              sourceMappingId: resolvedMappingId,
+              destinationClientId: null,
+              destinationContactNameId: null,
+              destinationMappingId: null,
+              sourceDeactivated: true,
+              reason: 'excluded_by_filter',
+              syncRunId: normalizedSyncRunId,
+              ...(normalizedSyncRunId ? { metadata: { legacySyncRunReplay: true } } : {}),
+            };
+            const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
+            await persistPlannedEntraTransitionEffectsInTrx(trx, {
+              context: {
+                ...effectPlanContext,
+                syncRunId: persistedSyncRunId,
+              },
+              plannedEffects,
+            });
+
+            return 1;
+          });
+        })
+    );
   }
   return updated;
 }
@@ -294,12 +943,29 @@ export async function markExcludedEntraUsersInactive(
 export async function markDeletedEntraUsersInactive(
   tenantId: string,
   clientId: string,
-  identities: EntraIdentityRef[]
+  identities: EntraIdentityRef[],
+  options?: EntraLegacyInactivationOptions
 ): Promise<number> {
   const scopedClientId = requireClientId(clientId);
   let updated = 0;
   for (const identity of identities) {
-    updated += await markIdentityInactive(tenantId, scopedClientId, identity, 'deleted_upstream');
+    updated += await runLegacyInactivationIdentity(
+      tenantId,
+      scopedClientId,
+      identity,
+      'deleted',
+      options,
+      () =>
+        markIdentityInactive(
+          tenantId,
+          scopedClientId,
+          identity,
+          'deleted_upstream',
+          false,
+          false,
+          options
+        )
+    );
   }
   return updated;
 }

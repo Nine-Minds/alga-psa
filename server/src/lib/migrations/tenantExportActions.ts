@@ -8,6 +8,7 @@ import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
+import { isTenantImportActiveError, unlessHeld } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { CORE_ENTITY_TABLES, withoutProducts } from '@alga-psa/jobs/lib/migrations/exportMemory';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { TenantExportJobRepository, TenantExportSlotTakenError, reconcileTenantExportRunnerFailure, toTenantExportView } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
@@ -132,7 +133,7 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
 export async function startTenantExport(input: {
   formats: TenantExportFormat[];
   includeFiles: boolean;
-}): Promise<{ exportJobId: string }> {
+}): Promise<{ exportJobId: string } | { error: 'TENANT_IMPORT_ACTIVE' }> {
   const { tenant, userId } = await requirePermission('manage');
   const formats = [...new Set(input.formats)].filter((format): format is TenantExportFormat =>
     format === 'amp' || format === 'csv'
@@ -150,8 +151,11 @@ export async function startTenantExport(input: {
 
   let record: TenantExportJobRecord;
   try {
-    record = await repository.create({ requestedBy: userId, formats, includeFiles: input.includeFiles });
+    record = await unlessHeld(knex, tenant, trx =>
+      new TenantExportJobRepository(trx, tenant).create({ requestedBy: userId, formats, includeFiles: input.includeFiles }));
   } catch (error) {
+    // Returned rather than thrown: a production build hides the message of a thrown error.
+    if (isTenantImportActiveError(error)) return { error: error.code };
     if (error instanceof TenantExportSlotTakenError) {
       throw new Error('An export is already running for this tenant. Wait for it to finish, or cancel it first.');
     }
