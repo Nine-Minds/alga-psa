@@ -669,6 +669,10 @@
           "ticket_refused": "De eigenaar kan dit ticket niet lezen.",
           "comment_refused": "De eigenaar kan deze opmerking niet lezen.",
           "subscription_expired": "Het abonnement was verlopen."
+        },
+        "waitReasons": {
+          "rate_limited": "De webhook zat te lang boven de limiet per minuut, dus de gebeurtenis is niet verzonden.",
+          "lease_held": "Een andere levering van dezelfde gebeurtenis hield deze te lang vast, dus deze levering is afgebroken."
         }
       },
       "messages": {
@@ -711,7 +715,8 @@
         "pending": "in afwachting",
         "failed": "mislukt",
         "rejected": "geweigerd",
-        "skipped_access": "overgeslagen, geen toegang"
+        "skipped_access": "overgeslagen, geen toegang",
+        "wait_expired": "niet verzonden, te lang gewacht"
       },
       "mcp": {
         "title": "MCP-abonnementen",

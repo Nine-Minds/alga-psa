@@ -669,6 +669,10 @@
           "ticket_refused": "Der Inhaber darf dieses Ticket nicht lesen.",
           "comment_refused": "Der Inhaber darf diesen Kommentar nicht lesen.",
           "subscription_expired": "Das Abonnement war abgelaufen."
+        },
+        "waitReasons": {
+          "rate_limited": "Der Webhook lag zu lange über seinem Limit pro Minute, daher wurde das Ereignis nicht gesendet.",
+          "lease_held": "Eine andere Zustellung desselben Ereignisses hat es zu lange blockiert, daher wurde diese abgebrochen."
         }
       },
       "messages": {
@@ -711,7 +715,8 @@
         "pending": "ausstehend",
         "failed": "fehlgeschlagen",
         "rejected": "abgelehnt",
-        "skipped_access": "übersprungen, kein Zugriff"
+        "skipped_access": "übersprungen, kein Zugriff",
+        "wait_expired": "nicht gesendet, zu lange gewartet"
       },
       "mcp": {
         "title": "MCP-Abonnements",

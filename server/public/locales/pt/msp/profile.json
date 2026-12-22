@@ -669,6 +669,10 @@
           "ticket_refused": "O proprietário não pode ler este ticket.",
           "comment_refused": "O proprietário não pode ler este comentário.",
           "subscription_expired": "A assinatura havia expirado."
+        },
+        "waitReasons": {
+          "rate_limited": "O webhook ficou acima do limite por minuto por tempo demais, por isso o evento não foi enviado.",
+          "lease_held": "Outra entrega do mesmo evento o reteve por tempo demais, por isso esta foi abandonada."
         }
       },
       "messages": {
@@ -711,7 +715,8 @@
         "pending": "pendente",
         "failed": "falhou",
         "rejected": "rejeitado",
-        "skipped_access": "ignorado, sem acesso"
+        "skipped_access": "ignorado, sem acesso",
+        "wait_expired": "não enviado, esperou demais"
       },
       "mcp": {
         "title": "Assinaturas MCP",

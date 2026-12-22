@@ -671,6 +671,10 @@
           "ticket_refused": "Właściciel nie może odczytać tego zgłoszenia.",
           "comment_refused": "Właściciel nie może odczytać tego komentarza.",
           "subscription_expired": "Subskrypcja wygasła wcześniej."
+        },
+        "waitReasons": {
+          "rate_limited": "Webhook zbyt długo przekraczał limit na minutę, dlatego zdarzenie nie zostało wysłane.",
+          "lease_held": "Inne dostarczenie tego samego zdarzenia blokowało je zbyt długo, dlatego to porzucono."
         }
       },
       "messages": {
@@ -713,7 +717,8 @@
         "pending": "oczekujące",
         "failed": "nieudane",
         "rejected": "odrzucone",
-        "skipped_access": "pominięte, brak dostępu"
+        "skipped_access": "pominięte, brak dostępu",
+        "wait_expired": "nie wysłano, zbyt długie oczekiwanie"
       },
       "mcp": {
         "title": "Subskrypcje MCP",

@@ -742,6 +742,10 @@
           "ticket_refused": "Ägaren får inte läsa det här ärendet.",
           "comment_refused": "Ägaren får inte läsa den här kommentaren.",
           "subscription_expired": "Prenumerationen hade gått ut."
+        },
+        "waitReasons": {
+          "rate_limited": "Webhooken låg över sin gräns per minut för länge, så händelsen skickades inte.",
+          "lease_held": "En annan leverans av samma händelse höll kvar den för länge, så den här övergavs."
         }
       },
       "messages": {
@@ -784,7 +788,8 @@
         "pending": "Väntande",
         "failed": "Misslyckad",
         "rejected": "Avvisad",
-        "skipped_access": "Överhoppad, ingen åtkomst"
+        "skipped_access": "Överhoppad, ingen åtkomst",
+        "wait_expired": "Inte skickad, väntade för länge"
       },
       "mcp": {
         "title": "MCP-prenumerationer",

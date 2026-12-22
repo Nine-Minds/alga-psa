@@ -742,6 +742,10 @@
           "ticket_refused": "Die eienaar kan nie hierdie ondersteuningskaartjie lees nie.",
           "comment_refused": "Die eienaar kan nie hierdie opmerking lees nie.",
           "subscription_expired": "Die intekening het reeds verval."
+        },
+        "waitReasons": {
+          "rate_limited": "Die webhook was te lank bo sy limiet per minuut, daarom is die gebeurtenis nie gestuur nie.",
+          "lease_held": "'n Ander aflewering van dieselfde gebeurtenis het dit te lank vasgehou, daarom is hierdie een gestaak."
         }
       },
       "messages": {
@@ -784,7 +788,8 @@
         "pending": "hangende",
         "failed": "misluk",
         "rejected": "geweier",
-        "skipped_access": "oorgeslaan, geen toegang"
+        "skipped_access": "oorgeslaan, geen toegang",
+        "wait_expired": "nie gestuur nie, te lank gewag"
       },
       "mcp": {
         "title": "MCP-intekeninge",

@@ -327,7 +327,7 @@ function getDeliveryBadgeClasses(status: string): string {
   if (status === 'delivered') {
     return 'bg-green-100 text-green-800';
   }
-  if (status === 'retrying') {
+  if (status === 'retrying' || status === 'wait_expired') {
     return 'bg-amber-100 text-amber-800';
   }
   if (status === 'abandoned') {
@@ -3156,11 +3156,15 @@ function ConfigurationTabBody(props: {
   );
 }
 
-/** A skipped delivery stores the reason as a code. */
+/** Deliveries that were never sent store the reason as a code. */
 function deliveryMessage(delivery: WebhookDeliveryView, t: TFunc): string | null {
-  return delivery.status === 'skipped_access' && delivery.errorMessage
-    ? t(`security.webhooks.deliveries.skipReasons.${delivery.errorMessage}`, { defaultValue: delivery.errorMessage })
-    : delivery.errorMessage;
+  if (delivery.status === 'skipped_access' && delivery.errorMessage) {
+    return t(`security.webhooks.deliveries.skipReasons.${delivery.errorMessage}`, { defaultValue: delivery.errorMessage });
+  }
+  if (delivery.status === 'wait_expired' && delivery.errorMessage) {
+    return t(`security.webhooks.deliveries.waitReasons.${delivery.errorMessage}`, { defaultValue: delivery.errorMessage });
+  }
+  return delivery.errorMessage;
 }
 
 function DeliveriesTabBody(props: {
@@ -3191,7 +3195,7 @@ function DeliveriesTabBody(props: {
   const { locale } = useFormatters();
 
   const hasRetryableDeliveries = (deliveries?.data ?? []).some(
-    (delivery) => !delivery.isTest && (delivery.status === 'failed' || delivery.status === 'abandoned'),
+    (delivery) => !delivery.isTest && ['failed', 'abandoned', 'wait_expired'].includes(delivery.status),
   );
 
   if (!selectedWebhook) return null;
