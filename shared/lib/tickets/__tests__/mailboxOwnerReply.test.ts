@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMailboxOwnerReplyMetadata, mailboxOwnerReplyAuthorName, readMailboxOwnerReply } from '../mailboxOwnerReply';
+import { buildMailboxOwnerReplyMetadata, mailboxOwnerReplyAuthorName, mailboxOwnerReplyRecipients, readMailboxOwnerReply } from '../mailboxOwnerReply';
 
 describe('mailboxOwnerReply metadata', () => {
   it('lists the mailbox and every To/Cc address once, normalized', () => {
@@ -13,6 +13,13 @@ describe('mailboxOwnerReply metadata', () => {
   it('reads back only a real marker', () => {
     expect(readMailboxOwnerReply({ mailboxOwnerReply: { alreadyDelivered: ['a@example.com', 1] } })).toEqual({ alreadyDelivered: ['a@example.com'] });
     for (const metadata of [null, undefined, {}, { mailboxOwnerReply: true }]) expect(readMailboxOwnerReply(metadata)).toBeNull();
+  });
+
+  it('lists who the reply went to, without the mailbox that sent it', () => {
+    const email = { fromAddress: 'support@example.com' };
+    const mailboxOwnerReply = { alreadyDelivered: ['support@example.com', 'client@example.com', 'copied@example.net'] };
+    expect(mailboxOwnerReplyRecipients({ email, mailboxOwnerReply })).toEqual(['client@example.com', 'copied@example.net']);
+    for (const metadata of [null, { email }]) expect(mailboxOwnerReplyRecipients(metadata)).toEqual([]);
   });
 
   it('names only a mailbox-owner reply after the mailbox', () => {

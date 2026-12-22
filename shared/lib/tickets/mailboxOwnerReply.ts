@@ -30,6 +30,14 @@ export function readMailboxOwnerReply(metadata: unknown): MailboxOwnerReplyMetad
   };
 }
 
+/** Who the owner's reply was addressed to: everyone it reached except the mailbox that sent it. */
+export function mailboxOwnerReplyRecipients(metadata: unknown): string[] {
+  const reply = readMailboxOwnerReply(metadata);
+  if (!reply) return [];
+  const from = normalizeEmailAddress((metadata as { email?: { fromAddress?: string } }).email?.fromAddress);
+  return reply.alreadyDelivered.filter((email) => email !== from);
+}
+
 /**
  * Display name of a mailbox-owner reply that no user is the author of (a shared mailbox).
  * Null for every other comment.

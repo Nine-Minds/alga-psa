@@ -595,6 +595,7 @@
     "ccBcc": "Cc/Bcc",
     "cc": "Cc",
     "bcc": "Bcc",
+    "sentTo": "Gestuur aan",
     "ccBccInvalid": "Korrigeer die gemerkte adresse voordat u die boodskap stuur.",
     "ccBccTooMany": "U kan hoogstens {{max}} ontvangers in totaal by Cc en Bcc vir een opmerking insluit.",
     "ccBccNotSentOnInternal": "Ontvangers in Cc en Bcc kry geen kopie van ’n interne nota nie. Skakel “Intern” af om Cc en Bcc te gebruik.",
