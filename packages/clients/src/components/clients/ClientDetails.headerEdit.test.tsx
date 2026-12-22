@@ -12,6 +12,12 @@ const replaceMock = vi.fn();
 const checkCurrentUserPermissionMock = vi.fn();
 const entityImageUploadPropsSpy = vi.fn();
 const commandCenterPropsSpy = vi.fn();
+const findTagsByEntityIdMock = vi.fn();
+const getAllUsersBasicAsyncMock = vi.fn();
+const getSlaPoliciesMock = vi.fn();
+const listClientInboundEmailDomainsMock = vi.fn();
+const listInboundTicketDestinationOptionsMock = vi.fn();
+const listClientNameAliasesMock = vi.fn();
 let currentSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
@@ -25,7 +31,7 @@ vi.mock('@alga-psa/auth/actions', () => ({
 }));
 
 vi.mock('@alga-psa/tags/actions', () => ({
-  findTagsByEntityId: vi.fn().mockResolvedValue([]),
+  findTagsByEntityId: (...args: unknown[]) => findTagsByEntityIdMock(...args),
   isTagActionError: () => false,
 }));
 
@@ -34,7 +40,7 @@ vi.mock('@alga-psa/tags/context', () => ({
 }));
 
 vi.mock('../../lib/usersHelpers', () => ({
-  getAllUsersBasicAsync: vi.fn().mockResolvedValue([]),
+  getAllUsersBasicAsync: (...args: unknown[]) => getAllUsersBasicAsyncMock(...args),
   getCurrentUserAsync: vi.fn().mockResolvedValue(null),
 }));
 
@@ -55,7 +61,7 @@ vi.mock('../../context/ClientCrossFeatureContext', () => ({
     renderClientOpportunities: () => null,
     renderClientTickets: () => null,
     renderClientRecurringTickets: () => null,
-    getSlaPolicies: vi.fn().mockResolvedValue([]),
+    getSlaPolicies: (...args: unknown[]) => getSlaPoliciesMock(...args),
     openTicketDetails: null,
     renderClientCoManagedIntegration: null,
   }),
@@ -73,14 +79,14 @@ vi.mock('@alga-psa/clients/actions', () => ({
   deactivateClientContacts: vi.fn(),
   markClientInactiveWithContacts: vi.fn(),
   markClientActiveWithContacts: vi.fn(),
-  listClientInboundEmailDomains: vi.fn().mockResolvedValue([]),
+  listClientInboundEmailDomains: (...args: unknown[]) => listClientInboundEmailDomainsMock(...args),
   addClientInboundEmailDomain: vi.fn(),
   removeClientInboundEmailDomain: vi.fn(),
   setClientInboundEmailDomainAutoCreateContacts: vi.fn(),
-  listClientNameAliases: vi.fn().mockResolvedValue([]),
+  listClientNameAliases: (...args: unknown[]) => listClientNameAliasesMock(...args),
   addClientNameAlias: vi.fn(),
   removeClientNameAlias: vi.fn(),
-  listInboundTicketDestinationOptions: vi.fn().mockResolvedValue([]),
+  listInboundTicketDestinationOptions: (...args: unknown[]) => listInboundTicketDestinationOptionsMock(...args),
   startClientEntraSync: vi.fn(),
 }));
 
@@ -309,6 +315,12 @@ describe('ClientDetails header edit button and client:update gating', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     currentSearchParams = new URLSearchParams();
+    findTagsByEntityIdMock.mockResolvedValue([]);
+    getAllUsersBasicAsyncMock.mockResolvedValue([]);
+    getSlaPoliciesMock.mockResolvedValue([]);
+    listClientInboundEmailDomainsMock.mockResolvedValue([]);
+    listInboundTicketDestinationOptionsMock.mockResolvedValue([]);
+    listClientNameAliasesMock.mockResolvedValue([]);
   });
 
   it('shows Edit details button when client:update is granted and opens details focus view with ?tab=details', async () => {
@@ -505,5 +517,36 @@ describe('ClientDetails header edit button and client:update gating', () => {
     // Different client_id always syncs regardless of timestamp.
     rerender(<ClientDetails id="client-details" client={otherClient} />);
     expect(screen.getByRole('heading', { name: 'Beta LLC' })).toBeInTheDocument();
+  });
+
+  it('loads Details-tab lookups in quickView mode even with isInDrawer=false and ?tab=tickets', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+    currentSearchParams = new URLSearchParams('tab=tickets');
+
+    render(<ClientDetails id="client-details" client={baseClient} quickView isInDrawer={false} />);
+
+    await waitFor(() => {
+      expect(getAllUsersBasicAsyncMock).toHaveBeenCalledTimes(1);
+      expect(findTagsByEntityIdMock).toHaveBeenCalledWith('client-1', 'client');
+      expect(getSlaPoliciesMock).toHaveBeenCalledTimes(1);
+      expect(listClientInboundEmailDomainsMock).toHaveBeenCalledWith('client-1');
+      expect(listInboundTicketDestinationOptionsMock).toHaveBeenCalledTimes(1);
+      expect(listClientNameAliasesMock).toHaveBeenCalledWith('client-1');
+    });
+  });
+
+  it('defers Details-tab lookups on full overview until the Details tab is active', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+    currentSearchParams = new URLSearchParams();
+
+    render(<ClientDetails id="client-details" client={baseClient} />);
+
+    await waitFor(() => expect(checkCurrentUserPermissionMock).toHaveBeenCalledWith('client', 'update'));
+    expect(getAllUsersBasicAsyncMock).not.toHaveBeenCalled();
+    expect(findTagsByEntityIdMock).not.toHaveBeenCalled();
+    expect(getSlaPoliciesMock).not.toHaveBeenCalled();
+    expect(listClientInboundEmailDomainsMock).not.toHaveBeenCalled();
+    expect(listInboundTicketDestinationOptionsMock).not.toHaveBeenCalled();
+    expect(listClientNameAliasesMock).not.toHaveBeenCalled();
   });
 });
