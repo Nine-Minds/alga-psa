@@ -25,6 +25,9 @@ const STALE = new Date('2020-01-01T00:00:00Z');
 
 let db: Knex;
 let distributed = false;
+// Shard placements on a worker node (group id other than 0, the coordinator). Citus 12 also distributes on a
+// coordinator with no workers by placing every shard on the coordinator, which is not the production topology.
+let workerPlacements = 0;
 
 type Seed = {
   key: string;
@@ -99,8 +102,23 @@ beforeAll(async () => {
     try {
       await db.raw(`SELECT create_distributed_table('${SCHEMA}.portal_domains', 'tenant')`);
       distributed = true;
+      const placement = await db.raw(
+        `SELECT count(DISTINCT s.shardid)::int AS shards,
+                count(*) FILTER (WHERE n.groupid <> 0)::int AS worker_placements,
+                string_agg(DISTINCT n.nodename || ':' || n.nodeport, ',') AS nodes
+           FROM pg_dist_shard s
+           JOIN pg_dist_placement pl USING (shardid)
+           JOIN pg_dist_node n ON n.groupid = pl.groupid
+          WHERE s.logicalrelid = '${SCHEMA}.portal_domains'::regclass`
+      );
+      workerPlacements = placement.rows[0]?.worker_placements ?? 0;
+      console.info(
+        `[portal-domains-migration-test] create_distributed_table succeeded: ${SCHEMA}.portal_domains ` +
+          `distributed by tenant, ${placement.rows[0]?.shards} shards on ${placement.rows[0]?.nodes} ` +
+          `(${workerPlacements} placements on worker nodes)`
+      );
     } catch (error) {
-      // A Citus coordinator with no worker nodes cannot distribute; fall back to a local table.
+      // Fall back to a local table when distribution is not possible here.
       console.warn('[portal-domains-migration-test] could not distribute portal_domains:', (error as Error).message);
     }
   }
@@ -145,6 +163,8 @@ describe('activate pending_redirect_uri portal domains migration (DB-backed)', (
   });
 
   it('leaves rows in other statuses untouched', async () => {
+    // Idempotent; run here too so this holds after the migration whatever order the tests run in.
+    await migration.up(db);
     for (const key of ['activeWithLegacyDetails', 'dnsPending', 'dnsFailed']) {
       const seed = seeds.find((s) => s.key === key)!;
       const row = await rowFor(key);
@@ -159,9 +179,11 @@ describe('activate pending_redirect_uri portal domains migration (DB-backed)', (
     await migration.up(db);
     const remaining = await db('portal_domains').whereRaw(`status::text = 'pending_redirect_uri'`);
     expect(remaining).toHaveLength(0);
-    // Set when the run targets Citus, so a silent fallback to a local table cannot pass as a Citus run.
+    // Set when the run targets Citus, so a silent fallback to a local table, or a coordinator-only
+    // cluster, cannot pass as a run against the production topology (coordinator plus workers).
     if (process.env.PORTAL_DOMAINS_MIGRATION_REQUIRE_CITUS === 'true') {
       expect(distributed).toBe(true);
+      expect(workerPlacements).toBeGreaterThan(0);
     }
   });
 });
