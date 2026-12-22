@@ -41,6 +41,7 @@ import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/
 import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { findCreditTargetInvoice, getAvailableCredit, restrictRefundCreditEligibility } from '@alga-psa/billing/lib/creditBalance';
 import { isAlgaPayDelegationBlockedError } from '@alga-psa/billing/services/algapay/delegationMutationGuard';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
@@ -879,6 +880,9 @@ export class FinancialService extends BaseService<ITransaction> {
       if (!sourceCredit) {
         throw new NotFoundError(`Source credit with ID ${request.source_credit_id} not found`);
       }
+      if (sourceCredit.refund_origin_leg_id) {
+        throw new ConflictError('Refund credits cannot be transferred');
+      }
       if (sourceCredit.is_expired) {
         throw new ConflictError('Cannot transfer from an expired credit');
       }
@@ -975,6 +979,7 @@ export class FinancialService extends BaseService<ITransaction> {
       page = 1,
       limit = 25,
       client_id,
+      invoice_id,
       include_expired = false,
     } = query;
 
@@ -990,6 +995,13 @@ export class FinancialService extends BaseService<ITransaction> {
     let baseQuery = tenantDb(knex, tenant).table('credit_tracking')
       .where('credit_tracking.client_id', client_id);
 
+    if (invoice_id) {
+      const invoice = await findCreditTargetInvoice(knex, tenant, client_id, invoice_id);
+      if (!invoice) throw new NotFoundError('Invoice not found');
+      restrictRefundCreditEligibility(baseQuery, knex, tenant, invoice);
+    } else if (!include_expired) {
+      restrictRefundCreditEligibility(baseQuery, knex, tenant);
+    }
     if (!include_expired) {
       baseQuery = baseQuery.where('credit_tracking.is_expired', false);
     }
@@ -1304,9 +1316,9 @@ export class FinancialService extends BaseService<ITransaction> {
       throw new NotFoundError('Client not found');
     }
 
-    // Get available (non-expired) credits
+    // Current holdings include restricted refund credit.
     const now = new Date().toISOString();
-    const availableCredits = await tenantDb(knex, tenant).table('credit_tracking')
+    const heldCredits = await tenantDb(knex, tenant).table('credit_tracking')
       .where('client_id', clientId)
       .where('is_expired', false)
       .where(function() {
@@ -1325,13 +1337,13 @@ export class FinancialService extends BaseService<ITransaction> {
     const pendingInvoices = (await tenantDb(knex, tenant).table('invoices')
       .where('client_id', clientId)
       .where('status', 'sent')
-      .sum(knex.raw('total_amount - COALESCE(credit_applied, 0) as total'))) as Array<{ total: string | number | null }>;
+      .sum({ total: knex.raw('total_amount - COALESCE(credit_applied, 0)') })) as Array<{ total: string | number | null }>;
 
     // Get overdue invoices
     const overdueInvoices = (await tenantDb(knex, tenant).table('invoices')
       .where('client_id', clientId)
       .where('status', 'overdue')
-      .sum(knex.raw('total_amount - COALESCE(credit_applied, 0) as total'))) as Array<{ total: string | number | null }>;
+      .sum({ total: knex.raw('total_amount - COALESCE(credit_applied, 0)') })) as Array<{ total: string | number | null }>;
 
     // Get last payment
     const lastPayment = await tenantDb(knex, tenant).table('transactions')
@@ -1342,9 +1354,8 @@ export class FinancialService extends BaseService<ITransaction> {
 
     const report: AccountBalanceReport = {
       client_id: clientId,
-      // Derived: current balance IS the available (non-expired) credit.
-      current_balance: Number((availableCredits as Array<{ total: string }>)[0]?.total) || 0,
-      available_credit: Number((availableCredits as Array<{ total: string }>)[0]?.total) || 0,
+      current_balance: Number((heldCredits as Array<{ total: string }>)[0]?.total) || 0,
+      available_credit: await getAvailableCredit(knex, tenant, clientId),
       expired_credit: Number((expiredCredits as Array<{ total: string }>)[0]?.total) || 0,
       pending_invoices: Number(pendingInvoices[0]?.total) || 0,
       overdue_amount: Number(overdueInvoices[0]?.total) || 0,
@@ -1975,6 +1986,9 @@ export class FinancialService extends BaseService<ITransaction> {
               .first();
             if (!credit) {
               throw new NotFoundError('Credit not found');
+            }
+            if (credit.refund_origin_leg_id) {
+              throw new ConflictError('Refund credits do not expire');
             }
             const now = new Date().toISOString();
 
