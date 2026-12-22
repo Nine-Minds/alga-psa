@@ -687,21 +687,22 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
     expect(findOAuthAccountLinkMock).not.toHaveBeenCalled();
 
-    // 5. No id_token at all with providerAccountId matching user.id and an existing Microsoft link keyed by user.id -> DENIED without calling findOAuthAccountLink or upsertOAuthAccountLink.
+    // 5a. No id_token at all with a real existing Microsoft link -> DENIED before extractProviderAccountId (never calls findOAuthAccountLink or upsertOAuthAccountLink).
     findOAuthAccountLinkMock.mockClear();
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockReset();
     decodeOAuthJwtPayloadMock.mockReturnValue(undefined);
     findOAuthAccountLinkMock.mockResolvedValueOnce({
       tenant: 'tenant-1',
       user_id: 'portal-linked-no-id-token',
       provider: 'microsoft',
-      provider_account_id: 'portal-linked-no-id-token',
+      provider_account_id: 'oid-existing-real',
     });
     listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
       {
         tenant: 'tenant-1',
         user_id: 'portal-linked-no-id-token',
         provider: 'microsoft',
-        provider_account_id: 'portal-linked-no-id-token',
+        provider_account_id: 'oid-existing-real',
       },
     ]);
     canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
@@ -721,5 +722,280 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
     expect(linkedNoIdToken).toBe(false);
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
     expect(findOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 5b. No id_token at all with a legacy placeholder (provider_account_id === user.id) on a MAPPED client -> DENIED before extractProviderAccountId.
+    findOAuthAccountLinkMock.mockClear();
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockReset();
+    decodeOAuthJwtPayloadMock.mockReturnValue(undefined);
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'portal-mapped-placeholder-no-id-token',
+        provider: 'microsoft',
+        provider_account_id: 'PORTAL-MAPPED-PLACEHOLDER-NO-ID-TOKEN',
+      },
+    ]);
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(false);
+
+    const mappedPlaceholderNoIdToken = await invokeSignIn(
+      {
+        id: 'portal-mapped-placeholder-no-id-token',
+        email: 'mapped-placeholder@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-mapped-placeholder-no-id-token',
+      }
+    );
+    expect(mappedPlaceholderNoIdToken).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+    expect(findOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 5c. No id_token at all with a legacy placeholder (provider_account_id === user.id) on an UNMAPPED client -> ALLOWED read-only without calling findOAuthAccountLink or upsertOAuthAccountLink.
+    findOAuthAccountLinkMock.mockClear();
+    decodeOAuthJwtPayloadMock.mockReturnValue(undefined);
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'portal-unmapped-placeholder-no-id-token',
+        provider: 'microsoft',
+        provider_account_id: '  PORTAL-UNMAPPED-PLACEHOLDER-NO-ID-TOKEN  ',
+      },
+    ]);
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
+
+    const unmappedPlaceholderNoIdToken = await invokeSignIn(
+      {
+        id: 'portal-unmapped-placeholder-no-id-token',
+        email: 'unmapped-placeholder@standalone.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-unmapped-placeholder-no-id-token',
+      }
+    );
+    expect(unmappedPlaceholderNoIdToken).toBe(true);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+    expect(findOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9/legacy-placeholder: treats legacy Microsoft placeholder rows as unlinked across internal auto-link off/on, explicit link, and client Option B flows while blocking real conflicts', async () => {
+    // 1. Internal user with legacy placeholder (mixed-case) + auto-link OFF -> succeeds without upsert.
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-internal-real', tid: 'entra-tid-1' });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'internal-legacy-1',
+        provider: 'microsoft',
+        provider_account_id: 'INTERNAL-LEGACY-1',
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(false);
+
+    const internalAutoLinkOff = await invokeSignIn(
+      {
+        id: 'internal-legacy-1',
+        email: 'tech@example.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-legacy-1',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(internalAutoLinkOff).toBe(true);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 2. Internal user with legacy placeholder + auto-link ON -> succeeds and upgrades provider_account_id to real oid.
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'internal-legacy-2',
+        provider: 'microsoft',
+        provider_account_id: '  Internal-Legacy-2 ',
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(true);
+
+    const internalAutoLinkOn = await invokeSignIn(
+      {
+        id: 'internal-legacy-2',
+        email: 'tech2@example.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-legacy-2',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(internalAutoLinkOn).toBe(true);
+    expect(upsertOAuthAccountLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant: 'tenant-1',
+        userId: 'internal-legacy-2',
+        provider: 'microsoft',
+        providerAccountId: 'oid-internal-real',
+      })
+    );
+
+    // 3. Explicit signed link with legacy placeholder (SSO_LINK_STATE_COOKIE) + auto-link OFF -> succeeds and upgrades to real oid.
+    upsertOAuthAccountLinkMock.mockClear();
+    const issuedAt = Date.now();
+    const nonce = 'legacy-relink-nonce';
+    const signature = createHmac('sha256', 'unit-test-secret')
+      .update(`portal-legacy-relink:${nonce}:${issuedAt}`)
+      .digest('hex');
+    const encodedCookie = Buffer.from(
+      JSON.stringify({
+        userId: 'portal-legacy-relink',
+        nonce,
+        issuedAt,
+        signature,
+      }),
+      'utf8'
+    ).toString('base64url');
+    cookieGetMock.mockImplementation((name: string) =>
+      name === 'sso-link-state' ? { value: encodedCookie } : undefined
+    );
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-relinked-real', tid: 'entra-tid-1' });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'portal-legacy-relink',
+        provider: 'microsoft',
+        provider_account_id: 'PORTAL-LEGACY-RELINK',
+      },
+    ]);
+
+    const explicitRelink = await invokeSignIn(
+      {
+        id: 'portal-legacy-relink',
+        email: 'relink@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-legacy-relink',
+        id_token: 'mock-id-token',
+      }
+    );
+    cookieGetMock.mockReset();
+    cookieGetMock.mockReturnValue(undefined);
+    expect(explicitRelink).toBe(true);
+    expect(upsertOAuthAccountLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant: 'tenant-1',
+        userId: 'portal-legacy-relink',
+        provider: 'microsoft',
+        providerAccountId: 'oid-relinked-real',
+        metadata: expect.objectContaining({
+          linkMode: 'link',
+          linkNonce: nonce,
+        }),
+      })
+    );
+
+    // 4. Mapped-client portal user with legacy placeholder (auto-link OFF, no canonical link, no explicit link) -> refused fail-closed, no upsert.
+    upsertOAuthAccountLinkMock.mockClear();
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-mapped-client', tid: 'entra-tid-1' });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'portal-mapped-legacy',
+        provider: 'microsoft',
+        provider_account_id: 'portal-mapped-legacy',
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(false);
+    hasVerifiedCanonicalEntraContactLinkMock.mockResolvedValueOnce(false);
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(false);
+
+    const mappedLegacyRefused = await invokeSignIn(
+      {
+        id: 'portal-mapped-legacy',
+        email: 'mapped-legacy@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-mapped-legacy',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(mappedLegacyRefused).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 5. Unmapped-client portal user with legacy placeholder + oid (Option B, auto-link OFF) -> continues read-only without upsert.
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-unmapped-client', tid: 'entra-tid-ext' });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'portal-unmapped-legacy',
+        provider: 'microsoft',
+        provider_account_id: 'PORTAL-UNMAPPED-LEGACY',
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(false);
+    hasVerifiedCanonicalEntraContactLinkMock.mockResolvedValueOnce(false);
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
+
+    const unmappedLegacyWithOid = await invokeSignIn(
+      {
+        id: 'portal-unmapped-legacy',
+        email: 'unmapped-legacy@standalone.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-unmapped-legacy',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(unmappedLegacyWithOid).toBe(true);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 6. Presenting oid already linked to another user -> still refused even when current user holds a legacy placeholder.
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-belongs-to-other', tid: 'entra-tid-1' });
+    findOAuthAccountLinkMock.mockResolvedValueOnce({
+      tenant: 'tenant-1',
+      user_id: 'other-user-id',
+      provider: 'microsoft',
+      provider_account_id: 'oid-belongs-to-other',
+    });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'internal-legacy-3',
+        provider: 'microsoft',
+        provider_account_id: 'internal-legacy-3',
+      },
+    ]);
+
+    const reverseConflict = await invokeSignIn(
+      {
+        id: 'internal-legacy-3',
+        email: 'tech3@example.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-legacy-3',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(reverseConflict).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 import logger from '@alga-psa/core/logger';
+import { resolveEffectiveMicrosoftProviderAccountId } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 
@@ -123,12 +124,13 @@ async function assertProviderAccountAvailableForUser(
     .first(['provider_account_id', 'metadata']);
 
   if (input.provider === 'microsoft') {
-    const storedProviderAccountId =
-      typeof existingUserLink?.provider_account_id === 'string'
-        ? existingUserLink.provider_account_id.trim()
-        : '';
+    const storedProviderAccountId = resolveEffectiveMicrosoftProviderAccountId(
+      existingUserLink?.provider_account_id,
+      input.userId,
+    );
     const incomingProviderAccountId = input.providerAccountId.trim();
     const matchesExisting =
+      storedProviderAccountId !== undefined &&
       storedProviderAccountId.toLowerCase() === incomingProviderAccountId.toLowerCase();
 
     if (storedProviderAccountId && !matchesExisting) {

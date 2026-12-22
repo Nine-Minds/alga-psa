@@ -2198,4 +2198,318 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       .first();
     expect(directRow2?.client_portal_entitlement_membership_mode).toBe('direct');
   }, 60_000);
+
+  it('T014/legacy-placeholder: treats legacy provider_account_id === user_id as unlinked end-to-end in Postgres and upgrades on authorized link while blocking real conflicts', async () => {
+    const fixture = await seedTenantFixture();
+    const { tenantId } = fixture;
+    const externalEntraTid = randomUUID();
+
+    // Helper for internal Microsoft sign-in through the real azure-ad provider + callbacks.signIn.
+    async function runMicrosoftInternalSignInEndToEnd(params: {
+      email: string;
+      userId: string;
+      oid: string;
+      tid: string;
+      setLinkCookieForUserId?: string;
+    }) {
+      state.cookies.clear();
+      const mspCookie = createSignedMspSsoResolutionCookie({
+        provider: 'azure-ad',
+        source: 'tenant',
+        tenantId,
+        userId: params.userId,
+        secret: T014_NEXTAUTH_SECRET,
+      });
+      state.cookies.set(MSP_SSO_RESOLUTION_COOKIE, mspCookie.value);
+      if (params.setLinkCookieForUserId) {
+        setSignedLinkCookie(params.setLinkCookieForUserId);
+      }
+
+      const authOptions = await buildAuthOptions();
+      const azureProvider = (authOptions.providers as any[]).find(
+        (provider) => provider?.id === 'azure-ad'
+      );
+      if (!azureProvider || typeof azureProvider.profile !== 'function') {
+        throw new Error('Expected azure-ad provider with profile() callback to be registered');
+      }
+      const mapped = await azureProvider.profile({
+        email: params.email,
+        oid: params.oid,
+        tid: params.tid,
+      });
+      const signInCallback = authOptions.callbacks?.signIn;
+      if (!signInCallback) {
+        throw new Error('Expected signIn callback to be defined');
+      }
+      const signInResult = await signInCallback({
+        user: { ...mapped } as any,
+        account: {
+          provider: 'azure-ad',
+          providerAccountId: mapped.id || undefined,
+          id_token: buildUnsignedJwt({
+            email: params.email,
+            oid: params.oid,
+            tid: params.tid,
+          }),
+        } as any,
+        credentials: undefined,
+        profile: undefined,
+      } as any);
+      return { mapped, signInResult };
+    }
+
+    // 1. Seed internal user with a legacy uppercase placeholder row (`provider_account_id = user_id.toUpperCase()`).
+    const internalEmail = 'legacy-internal@s9-msp.test';
+    const internalUserId = randomUUID();
+    const internalPlaceholder = internalUserId.toUpperCase();
+    const internalRealOid = randomUUID();
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: internalUserId,
+      username: internalEmail,
+      email: internalEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Legacy',
+      last_name: 'Internal',
+      user_type: 'internal',
+      is_inactive: false,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: internalUserId,
+      provider: 'microsoft',
+      provider_account_id: internalPlaceholder,
+      provider_email: internalEmail,
+      metadata: JSON.stringify({ linkMode: 'login', legacyMarker: 'preserve-me' }),
+    });
+
+    await db('tenant_settings')
+      .where({ tenant: tenantId })
+      .update({
+        settings: JSON.stringify({
+          supportEmail: 'support@s9-msp.test',
+          supportPhone: '+15550100',
+          sso: {
+            autoLink: false,
+            autoLinkInternal: false,
+            autoLinkClient: false,
+          },
+        }),
+      });
+
+    // 1a. autoLink OFF -> sign-in succeeds, placeholder row stays untouched, zero conflicts queued.
+    const internalAutoOff = await runMicrosoftInternalSignInEndToEnd({
+      email: internalEmail,
+      userId: internalUserId,
+      oid: internalRealOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(internalAutoOff.mapped)).toBe(false);
+    expect(internalAutoOff.signInResult).toBe(true);
+    const rowAfterAutoOff = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: internalUserId, provider: 'microsoft' })
+      .first();
+    expect(rowAfterAutoOff?.provider_account_id).toBe(internalPlaceholder);
+    expect(
+      await db('entra_contact_reconciliation_queue').where({
+        tenant: tenantId,
+        status: 'open',
+      })
+    ).toHaveLength(0);
+
+    // 1b. autoLink ON -> sign-in succeeds and upgrades provider_account_id to the real oid while preserving metadata.
+    await db('tenant_settings')
+      .where({ tenant: tenantId })
+      .update({
+        settings: JSON.stringify({
+          supportEmail: 'support@s9-msp.test',
+          supportPhone: '+15550100',
+          sso: {
+            autoLink: true,
+            autoLinkInternal: true,
+            autoLinkClient: false,
+          },
+        }),
+      });
+    const internalAutoOn = await runMicrosoftInternalSignInEndToEnd({
+      email: internalEmail,
+      userId: internalUserId,
+      oid: internalRealOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(internalAutoOn.mapped)).toBe(false);
+    expect(internalAutoOn.signInResult).toBe(true);
+    const rowAfterAutoOn = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: internalUserId, provider: 'microsoft' })
+      .first();
+    expect(rowAfterAutoOn?.provider_account_id).toBe(internalRealOid);
+    expect(rowAfterAutoOn?.metadata).toMatchObject({
+      legacyMarker: 'preserve-me',
+      linkMode: 'auto-link',
+    });
+
+    // 1c. Once upgraded to a real oid, a DIFFERENT oid is refused and queues oauth_link_conflict.
+    const internalConflictingOid = randomUUID();
+    const internalDifferentOid = await runMicrosoftInternalSignInEndToEnd({
+      email: internalEmail,
+      userId: internalUserId,
+      oid: internalConflictingOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(internalDifferentOid.mapped)).toBe(true);
+    expect(internalDifferentOid.mapped.authFailure?.code).toBe('no_matching_user');
+    const internalConflictRows = await db('entra_contact_reconciliation_queue')
+      .where({
+        tenant: tenantId,
+        entra_object_id: internalConflictingOid.toLowerCase(),
+        status: 'open',
+      })
+      .select('*');
+    expect(internalConflictRows).toHaveLength(1);
+    expect(internalConflictRows[0].payload).toMatchObject({
+      reason: ENTRA_PORTAL_CONFLICT_REASON,
+      conflictType: 'oauth_link_conflict',
+      source: 'microsoft_sign_in',
+    });
+
+    // 2. Mapped-client portal user with legacy placeholder + autoLinkClient OFF:
+    //    refused fail-closed on ordinary sign-in; upgraded to real oid via explicit signed link.
+    const mappedClient = await seedClient(tenantId, 'Legacy Mapped Client');
+    const mappedEntraTid = randomUUID();
+    const mappedManagedTenantId = await seedManagedDirectory(
+      tenantId,
+      mappedEntraTid,
+      'Legacy Mapped Entra Dir'
+    );
+    await db('entra_client_tenant_mappings').insert({
+      tenant: tenantId,
+      mapping_id: randomUUID(),
+      managed_tenant_id: mappedManagedTenantId,
+      client_id: mappedClient,
+      mapping_state: 'mapped',
+      is_active: true,
+      client_portal_entra_provisioning_mode: 'built_in',
+    });
+    const mappedEmail = 'legacy-mapped@mapped-client.test';
+    const mappedContactId = randomUUID();
+    const mappedUserId = randomUUID();
+    const mappedRealOid = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: mappedContactId,
+      client_id: mappedClient,
+      full_name: 'Legacy Mapped Contact',
+      email: mappedEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: mappedUserId,
+      username: mappedEmail,
+      email: mappedEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Legacy',
+      last_name: 'Mapped',
+      user_type: 'client',
+      contact_id: mappedContactId,
+      is_inactive: false,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: mappedUserId,
+      provider: 'microsoft',
+      provider_account_id: mappedUserId.toUpperCase(),
+      provider_email: mappedEmail,
+      metadata: JSON.stringify({ linkMode: 'login' }),
+    });
+
+    const mappedRefused = await runMicrosoftClientSignInEndToEnd({
+      email: mappedEmail,
+      tenantId,
+      oid: mappedRealOid,
+      tid: mappedEntraTid,
+    });
+    expect(isOAuthMappingFailure(mappedRefused.mapped)).toBe(false);
+    expect(mappedRefused.signInResult).toBe(false);
+    const mappedRowAfterRefusal = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: mappedUserId, provider: 'microsoft' })
+      .first();
+    expect(mappedRowAfterRefusal?.provider_account_id).toBe(mappedUserId.toUpperCase());
+
+    const mappedExplicitRelink = await runMicrosoftClientSignInEndToEnd({
+      email: mappedEmail,
+      tenantId,
+      oid: mappedRealOid,
+      tid: mappedEntraTid,
+      connectSsoClientUserId: mappedUserId,
+      setLinkCookieForUserId: mappedUserId,
+    });
+    expect(isOAuthMappingFailure(mappedExplicitRelink.mapped)).toBe(false);
+    expect(mappedExplicitRelink.signInResult).toBe(true);
+    const mappedRowAfterRelink = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: mappedUserId, provider: 'microsoft' })
+      .first();
+    expect(mappedRowAfterRelink?.provider_account_id).toBe(mappedRealOid);
+
+    // 3. Unmapped-client portal user with legacy placeholder + autoLinkClient OFF:
+    //    continues read-only (no upsert, placeholder row untouched) both with oid and without oid.
+    const unmappedClient = await seedClient(tenantId, 'Legacy Unmapped Client');
+    const unmappedEmail = 'legacy-unmapped@standalone-client.test';
+    const unmappedContactId = randomUUID();
+    const unmappedUserId = randomUUID();
+    const unmappedRealOid = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: unmappedContactId,
+      client_id: unmappedClient,
+      full_name: 'Legacy Unmapped Contact',
+      email: unmappedEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: unmappedUserId,
+      username: unmappedEmail,
+      email: unmappedEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Legacy',
+      last_name: 'Unmapped',
+      user_type: 'client',
+      contact_id: unmappedContactId,
+      is_inactive: false,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: unmappedUserId,
+      provider: 'microsoft',
+      provider_account_id: unmappedUserId.toUpperCase(),
+      provider_email: unmappedEmail,
+      metadata: JSON.stringify({ linkMode: 'login' }),
+    });
+
+    const unmappedWithOid = await runMicrosoftClientSignInEndToEnd({
+      email: unmappedEmail,
+      tenantId,
+      oid: unmappedRealOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(unmappedWithOid.mapped)).toBe(false);
+    expect(unmappedWithOid.signInResult).toBe(true);
+    const unmappedRowAfterOid = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: unmappedUserId, provider: 'microsoft' })
+      .first();
+    expect(unmappedRowAfterOid?.provider_account_id).toBe(unmappedUserId.toUpperCase());
+
+    const unmappedMissingOid = await runMicrosoftClientSignInEndToEnd({
+      email: unmappedEmail,
+      tenantId,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(unmappedMissingOid.mapped)).toBe(false);
+    expect(unmappedMissingOid.signInResult).toBe(true);
+    const unmappedRowAfterMissingOid = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: unmappedUserId, provider: 'microsoft' })
+      .first();
+    expect(unmappedRowAfterMissingOid?.provider_account_id).toBe(unmappedUserId.toUpperCase());
+  }, 60_000);
 });

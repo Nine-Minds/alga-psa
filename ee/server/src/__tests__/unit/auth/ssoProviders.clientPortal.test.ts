@@ -1117,4 +1117,205 @@ describe('OAuth profile mapping user boundaries', () => {
       contactId: 'contact-missing-oid-1',
     });
   });
+
+  it('S9/legacy-placeholder: treats stored Microsoft provider_account_id matching own user_id as unlinked while still blocking real conflicts', async () => {
+    const {
+      canUseUnmappedMicrosoftClientPortalContinuity,
+      isOAuthMappingFailure,
+      mapOAuthProfileToExtendedUser,
+    } = await import('../../../lib/auth/ssoProviders');
+
+    // 1. Internal user with legacy placeholder (mixed-case/trimmed) -> sign-in succeeds, no conflict queued.
+    findUsersByEmailAndTypeMock.mockResolvedValueOnce([
+      {
+        user_id: 'internal-legacy-1',
+        email: 'legacy-tech@example.com',
+        username: 'legacy-tech@example.com',
+        first_name: 'Legacy',
+        last_name: 'Tech',
+        user_type: 'internal',
+        tenant: tenantId,
+        is_inactive: false,
+      },
+    ]);
+    dbState.authAccountByUserRow = {
+      user_id: 'internal-legacy-1',
+      provider_account_id: '  INTERNAL-LEGACY-1  ',
+    };
+    dbState.authAccountByProviderRow = undefined;
+
+    const internalLegacyResult = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'legacy-tech@example.com',
+      profile: { oid: 'oid-real-internal', tid: 'entra-tid-1' },
+    });
+    expect(isOAuthMappingFailure(internalLegacyResult)).toBe(false);
+    expect(internalLegacyResult).toMatchObject({
+      id: 'internal-legacy-1',
+      user_type: 'internal',
+      tenant: tenantId,
+    });
+    expect(queueEntraPortalConflictWithDbMock).not.toHaveBeenCalled();
+
+    // 2. Unmapped client-portal user with legacy placeholder -> Option B continuity returns true, and sign-in succeeds both with oid and without oid.
+    const unmappedClientUser = {
+      user_id: 'portal-legacy-unmapped-1',
+      email: 'legacy-unmapped@standalone.test',
+      username: 'legacy-unmapped@standalone.test',
+      first_name: 'Legacy',
+      last_name: 'Client',
+      user_type: 'client',
+      tenant: tenantId,
+      is_inactive: false,
+      contact_id: 'contact-legacy-unmapped-1',
+      client_portal_entra_metadata: null,
+    };
+    dbState.userByIdRow = unmappedClientUser;
+    dbState.contactsRow = {
+      contact_name_id: 'contact-legacy-unmapped-1',
+      client_id: 'client-legacy-unmapped',
+      is_inactive: false,
+    };
+    dbState.clientUsersByEmailRows = [{ user_id: 'portal-legacy-unmapped-1' }];
+    dbState.entraClientMappingsRows = [];
+    dbState.entraLinkByContactRow = undefined;
+    dbState.entraLinkByIdentityRows = [];
+    dbState.authAccountByProviderRow = undefined;
+    dbState.authAccountByUserRow = {
+      user_id: 'portal-legacy-unmapped-1',
+      provider_account_id: 'PORTAL-LEGACY-UNMAPPED-1',
+    };
+    dbState.tenantSettingsRow = { settings: { sso: { autoLinkClient: false } } };
+
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({
+        tenant: tenantId,
+        userId: 'portal-legacy-unmapped-1',
+      })
+    ).resolves.toBe(true);
+
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce(unmappedClientUser);
+    const clientWithOid = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'legacy-unmapped@standalone.test',
+      profile: { oid: 'oid-real-client', tid: 'entra-tid-ext' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(clientWithOid)).toBe(false);
+    expect(clientWithOid).toMatchObject({
+      id: 'portal-legacy-unmapped-1',
+      clientId: 'client-legacy-unmapped',
+      contactId: 'contact-legacy-unmapped-1',
+    });
+    expect(queueEntraPortalConflictWithDbMock).not.toHaveBeenCalled();
+
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce(unmappedClientUser);
+    const clientMissingOid = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'legacy-unmapped@standalone.test',
+      profile: { tid: 'entra-tid-ext' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(clientMissingOid)).toBe(false);
+    expect(clientMissingOid).toMatchObject({
+      id: 'portal-legacy-unmapped-1',
+      clientId: 'client-legacy-unmapped',
+      contactId: 'contact-legacy-unmapped-1',
+    });
+
+    // 3. Mapped client-portal user with legacy placeholder -> continuity still fails closed (false) and missing-oid fails closed.
+    dbState.entraClientMappingsRows = [
+      {
+        mapping_id: 'map-active-legacy',
+        client_id: 'client-legacy-unmapped',
+        mapping_state: 'mapped',
+        is_active: true,
+      },
+    ];
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({
+        tenant: tenantId,
+        userId: 'portal-legacy-unmapped-1',
+      })
+    ).resolves.toBe(false);
+
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce(unmappedClientUser);
+    const mappedMissingOid = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'legacy-unmapped@standalone.test',
+      profile: { tid: 'entra-tid-1' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(mappedMissingOid)).toBe(true);
+    expect(mappedMissingOid.authFailure?.code).toBe('no_matching_user');
+
+    // 4. Genuine different oid stored on internal user -> still refused and queues oauth_link_conflict.
+    dbState.entraClientMappingsRows = [];
+    dbState.authAccountByUserRow = {
+      user_id: 'internal-legacy-1',
+      provider_account_id: 'oid-genuine-existing',
+    };
+    findUsersByEmailAndTypeMock.mockResolvedValueOnce([
+      {
+        user_id: 'internal-legacy-1',
+        email: 'legacy-tech@example.com',
+        username: 'legacy-tech@example.com',
+        user_type: 'internal',
+        tenant: tenantId,
+        is_inactive: false,
+      },
+    ]);
+    const genuineConflict = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'legacy-tech@example.com',
+      profile: { oid: 'oid-different-presenting', tid: 'entra-tid-1' },
+    });
+    expect(isOAuthMappingFailure(genuineConflict)).toBe(true);
+    expect(genuineConflict.authFailure?.code).toBe('no_matching_user');
+    expect(queueEntraPortalConflictWithDbMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        conflictType: 'oauth_link_conflict',
+        entraObjectId: 'oid-different-presenting',
+      })
+    );
+
+    // 5. Presenting oid already linked to another user -> still refused even if current user has legacy placeholder.
+    queueEntraPortalConflictWithDbMock.mockClear();
+    dbState.authAccountByUserRow = {
+      user_id: 'internal-legacy-1',
+      provider_account_id: 'internal-legacy-1',
+    };
+    dbState.authAccountByProviderRow = {
+      user_id: 'other-user-99',
+      provider_account_id: 'oid-owned-by-other',
+    };
+    findUsersByEmailAndTypeMock.mockResolvedValueOnce([
+      {
+        user_id: 'internal-legacy-1',
+        email: 'legacy-tech@example.com',
+        username: 'legacy-tech@example.com',
+        user_type: 'internal',
+        tenant: tenantId,
+        is_inactive: false,
+      },
+    ]);
+    const reverseConflict = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'legacy-tech@example.com',
+      profile: { oid: 'oid-owned-by-other', tid: 'entra-tid-1' },
+    });
+    expect(isOAuthMappingFailure(reverseConflict)).toBe(true);
+    expect(reverseConflict.authFailure?.code).toBe('no_matching_user');
+    expect(queueEntraPortalConflictWithDbMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        conflictType: 'oauth_link_conflict',
+        entraObjectId: 'oid-owned-by-other',
+      })
+    );
+  });
 });

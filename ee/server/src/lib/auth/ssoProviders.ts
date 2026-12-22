@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import logger from '@alga-psa/core/logger';
+import { resolveEffectiveMicrosoftProviderAccountId } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import type { IUser } from 'server/src/interfaces/auth.interfaces';
 import { buildTenantPortalSlug, isValidTenantSlug, getSlugParts } from '@shared/utils/tenantSlug';
 
@@ -402,7 +403,11 @@ async function evaluateUnmappedMicrosoftClientPortalContinuityWithDb(params: {
       .select(['user_id', 'provider_account_id'])
       .first();
 
-    if (existingMicrosoftLink) {
+    const effectiveMicrosoftAccountId = resolveEffectiveMicrosoftProviderAccountId(
+      existingMicrosoftLink?.provider_account_id,
+      existingMicrosoftLink?.user_id ?? user.user_id,
+    );
+    if (effectiveMicrosoftAccountId) {
       return false;
     }
 
@@ -627,7 +632,12 @@ async function validateMicrosoftSignInEvidence(params: {
       .select(['user_id', 'provider_account_id'])
       .first();
 
-    const storedProviderAccountId = normalizeEntraIdentifier(existingUserLink?.provider_account_id);
+    const storedProviderAccountId = normalizeEntraIdentifier(
+      resolveEffectiveMicrosoftProviderAccountId(
+        existingUserLink?.provider_account_id,
+        existingUserLink?.user_id ?? user.user_id,
+      ),
+    );
     if (storedProviderAccountId && storedProviderAccountId !== microsoftObjectId) {
       logger.warn('[auth] AlgaPSA user is already linked to a different Microsoft object ID', {
         email: normalizedEmail,

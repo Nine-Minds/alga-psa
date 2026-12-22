@@ -358,4 +358,73 @@ describe('upsertOAuthAccountLink conflict detection', () => {
     ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
     expect(googleReverseHarness.insertMock).not.toHaveBeenCalled();
   });
+
+  it('S9/legacy-placeholder: upgrades a stored Microsoft placeholder equal to user_id (case-insensitive/trimmed) to the real oid while still blocking real conflicts', async () => {
+    const placeholderHarness = buildKnexHarness(null, '  TARGET-USER  ', {
+      linkMode: 'login',
+      legacyNote: 'kept',
+    });
+    getAdminConnectionMock.mockResolvedValue(placeholderHarness.knex);
+
+    const { upsertOAuthAccountLink, OAuthAccountLinkConflictError } = await import(
+      '@ee/lib/auth/oauthAccountLinks'
+    );
+
+    await expect(
+      upsertOAuthAccountLink({
+        tenant: 'tenant-1',
+        userId: 'target-user',
+        provider: 'microsoft',
+        providerAccountId: 'oid-upgraded-real',
+        providerEmail: 'user@example.com',
+        metadata: { linkMode: 'link' },
+      })
+    ).resolves.toBeUndefined();
+
+    expect(placeholderHarness.insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant: 'tenant-1',
+        user_id: 'target-user',
+        provider: 'microsoft',
+        provider_account_id: 'oid-upgraded-real',
+      })
+    );
+    expect(placeholderHarness.mergeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider_account_id: 'oid-upgraded-real',
+        metadata: expect.objectContaining({
+          legacyNote: 'kept',
+          linkMode: 'link',
+        }),
+      })
+    );
+
+    // Reverse conflict still throws even when target user holds a legacy placeholder.
+    const reverseWithPlaceholderHarness = buildKnexHarness('other-user', 'target-user');
+    getAdminConnectionMock.mockResolvedValue(reverseWithPlaceholderHarness.knex);
+
+    await expect(
+      upsertOAuthAccountLink({
+        tenant: 'tenant-1',
+        userId: 'target-user',
+        provider: 'microsoft',
+        providerAccountId: 'oid-owned-by-other',
+      })
+    ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
+    expect(reverseWithPlaceholderHarness.insertMock).not.toHaveBeenCalled();
+
+    // Genuine different stored oid still throws OAuthAccountLinkConflictError.
+    const genuineDifferentHarness = buildKnexHarness(null, 'oid-real-existing');
+    getAdminConnectionMock.mockResolvedValue(genuineDifferentHarness.knex);
+
+    await expect(
+      upsertOAuthAccountLink({
+        tenant: 'tenant-1',
+        userId: 'target-user',
+        provider: 'microsoft',
+        providerAccountId: 'oid-different-new',
+      })
+    ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
+    expect(genuineDifferentHarness.insertMock).not.toHaveBeenCalled();
+  });
 });

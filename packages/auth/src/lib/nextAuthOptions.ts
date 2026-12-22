@@ -33,6 +33,7 @@ import type {
 } from "./sso/types";
 import { isOAuthMappingFailure, OAuthAccountLinkConflictError } from "./sso/types";
 import { SSO_LINK_STATE_COOKIE, SSO_PROFILE_TAB_URL } from "./sso/linkStateCookie";
+import { resolveEffectiveMicrosoftProviderAccountId } from "./sso/microsoftOAuthLinkIdentity";
 import {
     buildMicrosoftSsoEmulatorProvider,
     isMicrosoftSsoEmulatorEnabled,
@@ -1405,7 +1406,18 @@ async function handleMissingMicrosoftClientPortalOid(params: {
                 tenant,
                 linkUserId,
             );
-            if (existingUserLinks.some((link) => link.provider === 'microsoft')) {
+            if (
+                existingUserLinks.some(
+                    (link) =>
+                        link.provider === 'microsoft' &&
+                        Boolean(
+                            resolveEffectiveMicrosoftProviderAccountId(
+                                link.provider_account_id,
+                                link.user_id ?? linkUserId,
+                            ),
+                        ),
+                )
+            ) {
                 console.warn('[oauth] Missing Microsoft oid for already-linked client portal user; failing closed', {
                     providerId,
                     userId: linkUserId,
@@ -1547,7 +1559,10 @@ async function ensureOAuthAccountLink(
             if (link.provider !== 'microsoft') {
                 return false;
             }
-            const storedId = toOptionalString(link.provider_account_id);
+            const storedId = resolveEffectiveMicrosoftProviderAccountId(
+                link.provider_account_id,
+                link.user_id ?? linkUserId,
+            );
             if (!storedId) {
                 return false;
             }
