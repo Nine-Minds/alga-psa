@@ -7,7 +7,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
   BookOpen,
+  Check,
   ChevronRight,
+  Copy,
   ExternalLink,
   HelpCircle,
   Home,
@@ -254,21 +256,54 @@ export const getMenuItemNameByPath = (
   return trail[trail.length - 1].name;
 };
 
-const TenantBadge: React.FC<{
-  tenant?: string | null;
-  ariaLabel: string;
-}> = ({ tenant, ariaLabel }) => {
-  if (!tenant) {
-    return null;
-  }
+const TenantIdCopyBlock: React.FC<{ tenant: string }> = ({ tenant }) => {
+  const { t } = useTranslation('msp/core');
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
+  const handleCopy = async () => {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+      await navigator.clipboard.writeText(tenant);
+      setCopied(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Copy failed (e.g. permission denied); leave the UI unchanged.
+    }
+  };
 
   return (
-    <span
-      className="inline-flex items-center rounded-full bg-slate-100 dark:bg-[rgb(var(--color-border-100))] px-3 py-1 text-xs font-medium text-slate-700 dark:text-[rgb(var(--color-text-600))] border border-slate-200 dark:border-[rgb(var(--color-border-200))]"
-      aria-label={ariaLabel}
-    >
-      {tenant}
-    </span>
+    <div className="px-3 py-2">
+      <p className="text-xs text-[rgb(var(--color-text-500))]">
+        {t('header.tenantId.label', { defaultValue: 'Tenant ID' })}
+      </p>
+      <div className="mt-1 flex items-start gap-2">
+        <span
+          className="min-w-0 flex-1 break-all font-mono text-xs select-all text-[rgb(var(--color-text-700))]"
+          title={tenant}
+        >
+          {tenant}
+        </span>
+        <button
+          type="button"
+          id="user-tenant-id-copy-button"
+          aria-label={t('header.tenantId.copyAriaLabel', { defaultValue: 'Copy tenant ID' })}
+          onClick={handleCopy}
+          onKeyDown={(e) => e.stopPropagation()}
+          className="inline-flex shrink-0 items-center gap-1 rounded border border-[rgb(var(--color-border-200))] px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-500))]"
+        >
+          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+          <span aria-live="polite">
+            {copied ? t('header.tenantId.copied', { defaultValue: 'Copied' }) : ''}
+          </span>
+        </button>
+      </div>
+    </div>
   );
 };
 
@@ -680,12 +715,6 @@ export default function Header({
     return items;
   }, [pathname, t, pageLeaf]);
   const homeLabel = t('header.breadcrumb.home', { defaultValue: 'Home' });
-  const tenantBadgeAriaLabel = userData?.tenant
-    ? t('header.tenantBadge.ariaLabel', {
-        defaultValue: 'Active tenant {{tenant}}',
-        tenant: userData.tenant,
-      })
-    : '';
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm md:flex-nowrap">
@@ -733,7 +762,6 @@ export default function Header({
       <div className="flex max-w-full flex-wrap items-center gap-2 md:flex-nowrap md:gap-3">
         <PaymentFailedBanner />
         <TrialBanner />
-        <TenantBadge tenant={userData?.tenant} ariaLabel={tenantBadgeAriaLabel} />
         {showWorkflowQuickAsk ? (
           <button
             id="workflow-designer-ask-ai"
@@ -790,7 +818,7 @@ export default function Header({
             </Button>
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="min-w-[220px]">
+          <DropdownMenuContent align="end" className="w-72">
             <div className="px-3 py-2">
               <p className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {userData
@@ -801,6 +829,12 @@ export default function Header({
                 {t('header.quickAccess', { defaultValue: 'Quick access to profile & account.' })}
               </p>
             </div>
+            {userData?.tenant && (
+              <>
+                <DropdownMenuSeparator />
+                <TenantIdCopyBlock tenant={userData.tenant} />
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               id="user-profile-menu-item"

@@ -234,7 +234,9 @@ describe('Header i18n wiring', () => {
       'header.breadcrumb.dashboard': 'Tableau de bord FR',
       'nav.tickets': 'Tickets traduits',
       'nav.ticketsAll': 'Tous les tickets traduits',
-      'header.tenantBadge.ariaLabel': 'Locataire actif {{tenant}}',
+      'header.tenantId.label': 'ID du locataire',
+      'header.tenantId.copyAriaLabel': 'Copier l ID du locataire',
+      'header.tenantId.copied': 'Copie',
       'header.themeToggle.ariaLabel': 'Basculer le theme',
       'header.themeToggle.light': 'Clair',
       'header.themeToggle.dark': 'Sombre',
@@ -376,7 +378,7 @@ describe('Header i18n wiring', () => {
     expect(screen.getByRole('button', { name: 'Ouvrir le centre des taches' })).toBeInTheDocument();
   });
 
-  it('T027-T029: breadcrumb home label, translated nav name, and tenant badge aria-label are localized', async () => {
+  it('T027-T029: breadcrumb home label, translated nav name, and tenant ID menu block are localized', async () => {
     render(
       <Header
         sidebarOpen={true}
@@ -389,9 +391,35 @@ describe('Header i18n wiring', () => {
     expect(screen.getByRole('link', { name: 'Accueil fil' })).toBeInTheDocument();
     expect(screen.getByText('Tous les tickets traduits')).toBeInTheDocument();
 
+    // Tenant ID is no longer in the header bar; it lives inside the avatar menu.
+    const headerEl = screen.getByRole('banner');
     await waitFor(() => {
-      expect(screen.getByLabelText('Locataire actif Acme MSP')).toBeInTheDocument();
+      expect(screen.getByText('ID du locataire')).toBeInTheDocument();
     });
+    expect(screen.getByText('Acme MSP')).toHaveAttribute('title', 'Acme MSP');
+    expect(screen.getAllByText('Acme MSP')).toHaveLength(1);
+    expect(headerEl).toContainElement(screen.getByText('ID du locataire'));
+    expect(screen.queryByLabelText('Locataire actif Acme MSP')).not.toBeInTheDocument();
+  });
+
+  it('copies the tenant ID and shows Copied feedback', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    render(
+      <Header
+        sidebarOpen={true}
+        setSidebarOpen={vi.fn()}
+        rightSidebarOpen={false}
+        setRightSidebarOpen={vi.fn()}
+      />
+    );
+
+    const button = await screen.findByRole('button', { name: 'Copier l ID du locataire' });
+    expect(screen.queryByText('Copie')).not.toBeInTheDocument();
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByText('Copie')).toBeInTheDocument());
+    expect(writeText).toHaveBeenCalledWith('Acme MSP');
   });
 
   it('T030: theme toggle labels are translated before being passed to the shared toggle', () => {

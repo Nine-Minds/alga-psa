@@ -277,8 +277,10 @@
       "dashboard": "Dashboard",
       "home": "Startseite"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktiver Mandant {{tenant}}"
+    "tenantId": {
+      "label": "Mandanten-ID",
+      "copyAriaLabel": "Mandanten-ID kopieren",
+      "copied": "Kopiert"
     },
     "themeToggle": {
       "ariaLabel": "Theme umschalten",

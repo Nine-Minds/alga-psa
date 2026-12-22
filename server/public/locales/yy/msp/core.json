@@ -633,8 +633,10 @@
       "dashboard": "〖Ḓȧşħƀȯȧřḓ ····〗",
       "home": "〖Ħȯḿḗ ··〗"
     },
-    "tenantBadge": {
-      "ariaLabel": "〖Ȧƈŧīṽḗ ŧḗƞȧƞŧ {{tenant}} ··········〗"
+    "tenantId": {
+      "label": "〖Ŧḗƞȧƞŧ ĪḒ ····〗",
+      "copyAriaLabel": "〖Ƈȯƥẏ ŧḗƞȧƞŧ ĪḒ ······〗",
+      "copied": "〖Ƈȯƥīḗḓ ···〗"
     },
     "themeToggle": {
       "ariaLabel": "〖Ŧħḗḿḗ ŧȯɠɠŀḗ ·····〗",
