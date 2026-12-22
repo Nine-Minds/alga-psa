@@ -1900,4 +1900,77 @@ describe('S11 dry-run co-managed seat consequence reporting in executeEntraSync 
     expect(sourcePreviewResult.warnings?.[0]).toContain('FOREIGN_OWNER');
     expect(sourcePreviewResult.preview?.[0]?.bucket).toBe('no_change');
   });
+
+  it('Turn-3 Gap 1(b): fail-closed boot guard recovers into real EE coManagedSeatAuthorityRegistration on retry and enforces transferred-away refusal', async () => {
+    const {
+      evaluateCoManagedSeatContactAuthorityGuards,
+      unregisterCoManagedSeatContactAuthorityGuard,
+    } = await import('@alga-psa/co-managed/seatInvitationContactAuthority');
+    const {
+      CoManagedSeatContactAuthorityRegistrationError,
+      registerEntraCoManagedContactAuthorityAtBoot,
+    } = await import('@/lib/co-managed/entraContactAuthorityBoot');
+
+    unregisterCoManagedSeatContactAuthorityGuard(ENTRA_CO_MANAGED_CONTACT_AUTHORITY_GUARD_NAME);
+    try {
+      const loadRegistration = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('initial EE import failure'))
+        .mockRejectedValueOnce(new Error('transient retry failure'))
+        .mockImplementationOnce(
+          () => import('@ee/lib/integrations/entra/sync/coManagedSeatAuthorityRegistration')
+        );
+      const logError = vi.fn();
+
+      const bootResult = await registerEntraCoManagedContactAuthorityAtBoot({
+        loadRegistration,
+        logError,
+      });
+      expect(bootResult.failClosed).toBe(true);
+
+      const transferredAwayTrx = vi.fn((table: string) => {
+        const chain: any = {
+          where: vi.fn((arg: unknown) => {
+            if (typeof arg === 'function') {
+              arg({ where: vi.fn(() => ({ orWhere: vi.fn() })) });
+            }
+            return chain;
+          }),
+          orderBy: vi.fn(() => chain),
+          first: vi.fn(async () =>
+            table === 'entra_contact_links'
+              ? undefined
+              : {
+                  transition_kind: 'transfer',
+                  from_client_id: 'client-a',
+                  from_contact_name_id: 'contact-a',
+                  to_client_id: 'client-b',
+                  to_contact_name_id: 'contact-b',
+                }
+          ),
+        };
+        return withTenantScope(chain);
+      }) as any;
+
+      const ctx = {
+        sponsorTenant: 'tenant-1',
+        arrangementId: 'arr-1',
+        clientId: 'client-a',
+        contactId: 'contact-a',
+        email: 'tech@shared.test',
+      };
+
+      // While retry still fails, evaluation MUST fail closed (never silently return true)
+      await expect(
+        evaluateCoManagedSeatContactAuthorityGuards(transferredAwayTrx, ctx)
+      ).rejects.toBeInstanceOf(CoManagedSeatContactAuthorityRegistrationError);
+
+      // Next retry loads the real EE registration module -> installs real guard -> refuses transferred-away contact!
+      await expect(
+        evaluateCoManagedSeatContactAuthorityGuards(transferredAwayTrx, ctx)
+      ).resolves.toBe(false);
+    } finally {
+      registerEntraCoManagedContactAuthorityGuard();
+    }
+  });
 });

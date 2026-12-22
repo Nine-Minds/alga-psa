@@ -52,6 +52,26 @@ function buildDbMocks(
       user_id?: string | null;
       invitation_id?: string | null;
     }>;
+    priorReplayTransitions?: Array<{
+      transition_id?: string;
+      entra_tenant_id: string;
+      entra_object_id: string;
+      transition_kind: 'departure' | 'exclusion';
+      from_client_id: string;
+      from_contact_name_id: string;
+      sync_run_id?: string | null;
+      legacyInactivationReplayKey?: string | null;
+    }>;
+    priorReplayEffects?: Array<{
+      effect_id?: string;
+      dedupe_key?: string;
+      entra_tenant_id?: string;
+      entra_object_id?: string;
+      transition_kind?: 'departure' | 'exclusion';
+      source_client_id?: string;
+      source_contact_name_id?: string;
+      sync_run_id?: string | null;
+    }>;
   }
 ) {
   const linkStatus = options?.linkStatus ?? 'active';
@@ -75,7 +95,9 @@ function buildDbMocks(
   const contactWhereFilters: Array<Record<string, unknown>> = [];
   const contactUpdateWhereFilters: Array<Record<string, unknown>> = [];
   const insertedPendingEffects: Array<Record<string, unknown>> = [];
+  const insertedTransitions: Array<Record<string, unknown>> = [];
   const coManagedRowLockAttempts: string[] = [];
+  const replayReadRowLockAttempts: string[] = [];
   const operationOrder: string[] = [];
   const contactsUpdateMock = vi.fn(async () => {
     operationOrder.push('update_contact');
@@ -246,14 +268,116 @@ function buildDbMocks(
           return withTenantScope(query);
         }
 
-        if (table === 'entra_transition_pending_effects') {
+        if (table === 'entra_contact_link_transitions') {
           let currentFilter: Record<string, unknown> = {};
+          let replayKeyFilter: string | undefined;
+          let orSyncRunIdFilter: string | undefined;
           const query: any = {
             where: vi.fn((filter: Record<string, unknown>) => {
               currentFilter = { ...currentFilter, ...filter };
               return query;
             }),
-            whereIn: vi.fn(() => query),
+            andWhere: vi.fn((cb: (qb: any) => void) => {
+              if (typeof cb === 'function') {
+                const sub: any = {
+                  whereRaw: vi.fn((_sql: string, bindings?: unknown[]) => {
+                    if (Array.isArray(bindings) && typeof bindings[0] === 'string') {
+                      replayKeyFilter = bindings[0];
+                    }
+                    return sub;
+                  }),
+                  orWhere: vi.fn((col: string, val: unknown) => {
+                    if (col === 'sync_run_id' && typeof val === 'string') {
+                      orSyncRunIdFilter = val;
+                    }
+                    return sub;
+                  }),
+                };
+                cb(sub);
+              }
+              return query;
+            }),
+            forUpdate: vi.fn(() => {
+              replayReadRowLockAttempts.push('entra_contact_link_transitions:forUpdate');
+              return query;
+            }),
+            forShare: vi.fn(() => {
+              replayReadRowLockAttempts.push('entra_contact_link_transitions:forShare');
+              return query;
+            }),
+            insert: vi.fn(async (row: Record<string, unknown>) => {
+              insertedTransitions.push(row);
+              return [1];
+            }),
+            first: vi.fn(async () => {
+              const matched = (options?.priorReplayTransitions ?? []).find((row) => {
+                if (
+                  currentFilter.entra_tenant_id !== undefined &&
+                  row.entra_tenant_id !== currentFilter.entra_tenant_id
+                ) {
+                  return false;
+                }
+                if (
+                  currentFilter.entra_object_id !== undefined &&
+                  row.entra_object_id !== currentFilter.entra_object_id
+                ) {
+                  return false;
+                }
+                if (
+                  currentFilter.transition_kind !== undefined &&
+                  row.transition_kind !== currentFilter.transition_kind
+                ) {
+                  return false;
+                }
+                if (
+                  currentFilter.from_client_id !== undefined &&
+                  row.from_client_id !== currentFilter.from_client_id
+                ) {
+                  return false;
+                }
+                if (
+                  currentFilter.from_contact_name_id !== undefined &&
+                  row.from_contact_name_id !== currentFilter.from_contact_name_id
+                ) {
+                  return false;
+                }
+                const keyMatches =
+                  replayKeyFilter !== undefined &&
+                  row.legacyInactivationReplayKey === replayKeyFilter;
+                const syncRunMatches =
+                  orSyncRunIdFilter !== undefined && row.sync_run_id === orSyncRunIdFilter;
+                return keyMatches || syncRunMatches;
+              });
+              return matched
+                ? { transition_id: matched.transition_id ?? 'tr-prior-replay-1' }
+                : undefined;
+            }),
+          };
+          return withTenantScope(query);
+        }
+
+        if (table === 'entra_transition_pending_effects') {
+          let currentFilter: Record<string, unknown> = {};
+          let statusFilterApplied = false;
+          const query: any = {
+            where: vi.fn((filter: Record<string, unknown>) => {
+              currentFilter = { ...currentFilter, ...filter };
+              return query;
+            }),
+            whereIn: vi.fn((col?: string) => {
+              if (col === 'status') {
+                statusFilterApplied = true;
+              }
+              return query;
+            }),
+            forUpdate: vi.fn(() => {
+              replayReadRowLockAttempts.push('entra_transition_pending_effects:forUpdate');
+              return query;
+            }),
+            forShare: vi.fn(() => {
+              replayReadRowLockAttempts.push('entra_transition_pending_effects:forShare');
+              return query;
+            }),
             insert: vi.fn((row: Record<string, unknown>) => {
               insertedPendingEffects.push(row);
               return {
@@ -265,20 +389,45 @@ function buildDbMocks(
               };
             }),
             first: vi.fn(async () => {
-              const spec = resolveLinkSpec(
-                typeof currentFilter.entra_object_id === 'string'
-                  ? currentFilter.entra_object_id
-                  : undefined
-              );
-              return spec.hasUnfinishedEffect
-                ? {
-                    effect_id: 'eff-pending-1',
-                    effect_type: 'portal_block',
-                    phase: 'block',
-                    status: 'pending',
-                    transition_id: 'tr-pending-1',
-                  }
-                : undefined;
+              if (statusFilterApplied) {
+                const spec = resolveLinkSpec(
+                  typeof currentFilter.entra_object_id === 'string'
+                    ? currentFilter.entra_object_id
+                    : undefined
+                );
+                return spec.hasUnfinishedEffect
+                  ? {
+                      effect_id: 'eff-pending-1',
+                      effect_type: 'portal_block',
+                      phase: 'block',
+                      status: 'pending',
+                      transition_id: 'tr-pending-1',
+                    }
+                  : undefined;
+              }
+              if (typeof currentFilter.dedupe_key === 'string') {
+                const matched = (options?.priorReplayEffects ?? []).find(
+                  (row) => row.dedupe_key === currentFilter.dedupe_key
+                );
+                return matched
+                  ? { effect_id: matched.effect_id ?? 'eff-prior-dedupe-1' }
+                  : undefined;
+              }
+              if (typeof currentFilter.sync_run_id === 'string') {
+                const matched = (options?.priorReplayEffects ?? []).find(
+                  (row) =>
+                    row.sync_run_id === currentFilter.sync_run_id &&
+                    row.entra_tenant_id === currentFilter.entra_tenant_id &&
+                    row.entra_object_id === currentFilter.entra_object_id &&
+                    row.transition_kind === currentFilter.transition_kind &&
+                    row.source_client_id === currentFilter.source_client_id &&
+                    row.source_contact_name_id === currentFilter.source_contact_name_id
+                );
+                return matched
+                  ? { effect_id: matched.effect_id ?? 'eff-prior-syncrun-1' }
+                  : undefined;
+              }
+              return undefined;
             }),
           };
           return withTenantScope(query);
@@ -355,7 +504,9 @@ function buildDbMocks(
     contactWhereFilters,
     contactUpdateWhereFilters,
     insertedPendingEffects,
+    insertedTransitions,
     coManagedRowLockAttempts,
+    replayReadRowLockAttempts,
     operationOrder,
   };
 }
@@ -1096,6 +1247,222 @@ describe('disableHandler', () => {
         transition_kind: tc.expectedKind,
         sync_run_id: `run-custom-${tc.name}`,
       });
+    }
+  });
+
+  it('Turn-3 Gap 2: detects legacy syncRunId replays durably via entra_contact_link_transitions and entra_transition_pending_effects after JSON metadata marker eviction (zero row locks) and records transition history even without live seats', async () => {
+    const {
+      markDisabledEntraUsersInactive,
+      markDeletedEntraUsersInactive,
+      markExcludedEntraUsersInactive,
+    } = await import('@ee/lib/integrations/entra/sync/disableHandler');
+    const { buildEntraCoManagedSeatEffectDedupeKey } = await import(
+      '@ee/lib/integrations/entra/sync/coManagedSeatTransitionEffect'
+    );
+
+    const uuidSyncRunId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const nonUuidSyncRunId = 'legacy-run-non-uuid-1';
+
+    const cases = [
+      {
+        name: 'disabled',
+        fn: markDisabledEntraUsersInactive,
+        expectedKind: 'departure' as const,
+        expectedReason: 'disabled_upstream',
+      },
+      {
+        name: 'deleted',
+        fn: markDeletedEntraUsersInactive,
+        expectedKind: 'departure' as const,
+        expectedReason: 'deleted_upstream',
+      },
+      {
+        name: 'excluded',
+        fn: markExcludedEntraUsersInactive,
+        expectedKind: 'exclusion' as const,
+        expectedReason: 'excluded_by_filter',
+      },
+    ];
+
+    for (const tc of cases) {
+      const entraObjectId = `obj-durable-${tc.name}`;
+
+      // 1. Applying inactivation with NO live seat still inserts a durable transition history row
+      //    (validates UUID sync_run_id vs null for non-UUID syncRunId).
+      const noSeatUuidMocks = buildDbMocks('client-durable', { liveSeatAssignments: [] });
+      createTenantKnexMock.mockResolvedValue(noSeatUuidMocks.createTenantKnexValue);
+      expect(
+        await tc.fn(
+          'tenant-1',
+          'client-durable',
+          [{ entraTenantId: 'entra-tenant-1', entraObjectId }],
+          { syncRunId: uuidSyncRunId }
+        )
+      ).toBe(1);
+      expect(noSeatUuidMocks.insertedPendingEffects).toEqual([]);
+      expect(noSeatUuidMocks.insertedTransitions).toHaveLength(1);
+      expect(noSeatUuidMocks.insertedTransitions[0]).toMatchObject({
+        tenant: 'tenant-1',
+        entra_tenant_id: 'entra-tenant-1',
+        entra_object_id: entraObjectId,
+        transition_kind: tc.expectedKind,
+        reason: tc.expectedReason,
+        from_client_id: 'client-durable',
+        from_contact_name_id: 'contact-103',
+        from_mapping_id: 'mapping-1',
+        to_client_id: null,
+        to_contact_name_id: null,
+        source_deactivated: true,
+        discrepancy_surfaced: false,
+        sync_run_id: uuidSyncRunId,
+      });
+      const uuidTransitionMeta = JSON.parse(
+        String(
+          (noSeatUuidMocks.insertedTransitions[0].metadata as { bindings?: string[] }).bindings?.[0]
+        )
+      );
+      expect(uuidTransitionMeta).toMatchObject({
+        legacyDisableHandler: true,
+        legacySyncRunId: uuidSyncRunId,
+        legacyInactivationReplayKey: `${uuidSyncRunId}:${tc.expectedKind}:entra-tenant-1:${entraObjectId}:client-durable:contact-103`,
+      });
+
+      const noSeatNonUuidMocks = buildDbMocks('client-durable', { liveSeatAssignments: [] });
+      createTenantKnexMock.mockResolvedValue(noSeatNonUuidMocks.createTenantKnexValue);
+      expect(
+        await tc.fn(
+          'tenant-1',
+          'client-durable',
+          [{ entraTenantId: 'entra-tenant-1', entraObjectId }],
+          { syncRunId: nonUuidSyncRunId }
+        )
+      ).toBe(1);
+      expect(noSeatNonUuidMocks.insertedTransitions).toHaveLength(1);
+      expect(noSeatNonUuidMocks.insertedTransitions[0].sync_run_id).toBeNull();
+
+      // 2. Durable replay hit via entra_contact_link_transitions (JSON metadata marker absent/evicted)
+      const replayKey = `${nonUuidSyncRunId}:${tc.expectedKind}:entra-tenant-1:${entraObjectId}:client-durable:contact-103`;
+      const historyReplayMocks = buildDbMocks('client-durable', {
+        linksByObjectId: {
+          [entraObjectId]: {
+            linkId: 'link-103',
+            clientId: 'client-durable',
+            contactNameId: 'contact-103',
+            isActive: true,
+            linkStatus: 'active',
+            metadata: { legacyInactivationReplayKeys: ['evicted-by-newer-run'] },
+          },
+        },
+        priorReplayTransitions: [
+          {
+            transition_id: 'tr-hist-1',
+            entra_tenant_id: 'entra-tenant-1',
+            entra_object_id: entraObjectId,
+            transition_kind: tc.expectedKind,
+            from_client_id: 'client-durable',
+            from_contact_name_id: 'contact-103',
+            legacyInactivationReplayKey: replayKey,
+          },
+        ],
+      });
+      createTenantKnexMock.mockResolvedValue(historyReplayMocks.createTenantKnexValue);
+      expect(
+        await tc.fn(
+          'tenant-1',
+          'client-durable',
+          [{ entraTenantId: 'entra-tenant-1', entraObjectId }],
+          { syncRunId: nonUuidSyncRunId }
+        )
+      ).toBe(0);
+      expect(historyReplayMocks.linkUpdateWhereFilters).toEqual([]);
+      expect(historyReplayMocks.contactUpdateWhereFilters).toEqual([]);
+      expect(historyReplayMocks.insertedTransitions).toEqual([]);
+      expect(historyReplayMocks.insertedPendingEffects).toEqual([]);
+      expect(historyReplayMocks.replayReadRowLockAttempts).toEqual([]);
+
+      // 3. Durable replay hit via entra_transition_pending_effects dedupe_key (metadata & history empty)
+      const expectedDedupeKey = buildEntraCoManagedSeatEffectDedupeKey({
+        transitionId: null,
+        transitionKind: tc.expectedKind,
+        entraTenantId: 'entra-tenant-1',
+        entraObjectId,
+        sourceClientId: 'client-durable',
+        sourceContactNameId: 'contact-103',
+        syncRunId: nonUuidSyncRunId,
+        metadata: { legacySyncRunReplay: true },
+      });
+      const effectDedupeReplayMocks = buildDbMocks('client-durable', {
+        linksByObjectId: {
+          [entraObjectId]: {
+            linkId: 'link-103',
+            clientId: 'client-durable',
+            contactNameId: 'contact-103',
+            isActive: true,
+            linkStatus: 'active',
+            metadata: {},
+          },
+        },
+        priorReplayEffects: [
+          {
+            effect_id: 'eff-hist-dedupe-1',
+            dedupe_key: expectedDedupeKey,
+          },
+        ],
+      });
+      createTenantKnexMock.mockResolvedValue(effectDedupeReplayMocks.createTenantKnexValue);
+      expect(
+        await tc.fn(
+          'tenant-1',
+          'client-durable',
+          [{ entraTenantId: 'entra-tenant-1', entraObjectId }],
+          { syncRunId: nonUuidSyncRunId }
+        )
+      ).toBe(0);
+      expect(effectDedupeReplayMocks.linkUpdateWhereFilters).toEqual([]);
+      expect(effectDedupeReplayMocks.contactUpdateWhereFilters).toEqual([]);
+      expect(effectDedupeReplayMocks.insertedTransitions).toEqual([]);
+      expect(effectDedupeReplayMocks.insertedPendingEffects).toEqual([]);
+      expect(effectDedupeReplayMocks.replayReadRowLockAttempts).toEqual([]);
+
+      // 4. Durable replay hit via entra_transition_pending_effects UUID sync_run_id fallback
+      const effectSyncRunReplayMocks = buildDbMocks('client-durable', {
+        linksByObjectId: {
+          [entraObjectId]: {
+            linkId: 'link-103',
+            clientId: 'client-durable',
+            contactNameId: 'contact-103',
+            isActive: true,
+            linkStatus: 'active',
+            metadata: {},
+          },
+        },
+        priorReplayEffects: [
+          {
+            effect_id: 'eff-hist-syncrun-1',
+            dedupe_key: 'other-dedupe-key',
+            entra_tenant_id: 'entra-tenant-1',
+            entra_object_id: entraObjectId,
+            transition_kind: tc.expectedKind,
+            source_client_id: 'client-durable',
+            source_contact_name_id: 'contact-103',
+            sync_run_id: uuidSyncRunId,
+          },
+        ],
+      });
+      createTenantKnexMock.mockResolvedValue(effectSyncRunReplayMocks.createTenantKnexValue);
+      expect(
+        await tc.fn(
+          'tenant-1',
+          'client-durable',
+          [{ entraTenantId: 'entra-tenant-1', entraObjectId }],
+          { syncRunId: uuidSyncRunId }
+        )
+      ).toBe(0);
+      expect(effectSyncRunReplayMocks.linkUpdateWhereFilters).toEqual([]);
+      expect(effectSyncRunReplayMocks.contactUpdateWhereFilters).toEqual([]);
+      expect(effectSyncRunReplayMocks.insertedTransitions).toEqual([]);
+      expect(effectSyncRunReplayMocks.insertedPendingEffects).toEqual([]);
+      expect(effectSyncRunReplayMocks.replayReadRowLockAttempts).toEqual([]);
     }
   });
 });

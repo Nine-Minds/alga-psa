@@ -120,6 +120,65 @@ export interface RecordEntraContactLinkTransitionInput {
   metadata?: Record<string, unknown>;
 }
 
+async function computeMonotonicTransitionAppliedAt(
+  trx: Knex.Transaction,
+  input: RecordEntraContactLinkTransitionInput
+): Promise<unknown> {
+  if (typeof trx.raw !== 'function') {
+    return trx.fn.now();
+  }
+
+  const predicates: string[] = ['(entra_tenant_id = ? AND entra_object_id = ?)'];
+  const bindings: unknown[] = [input.tenantId, input.entraTenantId, input.entraObjectId];
+
+  const seenPairs = new Set<string>();
+  const addContactPair = (
+    clientId: string | null | undefined,
+    contactNameId: string | null | undefined
+  ) => {
+    const trimmedClient = typeof clientId === 'string' ? clientId.trim() : '';
+    const trimmedContact = typeof contactNameId === 'string' ? contactNameId.trim() : '';
+    if (!trimmedClient || !trimmedContact) {
+      return;
+    }
+    const pairKey = `${trimmedClient}:${trimmedContact}`;
+    if (seenPairs.has(pairKey)) {
+      return;
+    }
+    seenPairs.add(pairKey);
+    predicates.push(
+      '(from_client_id = ? AND from_contact_name_id = ?)',
+      '(to_client_id = ? AND to_contact_name_id = ?)'
+    );
+    bindings.push(trimmedClient, trimmedContact, trimmedClient, trimmedContact);
+  };
+
+  addContactPair(input.fromClientId, input.fromContactNameId);
+  addContactPair(input.toClientId, input.toContactNameId);
+
+  // Compute a strictly monotonic write-time application timestamp in PostgreSQL,
+  // cast to ::text so pg preserves full 6-digit microsecond precision instead of
+  // truncating to millisecond JS Date precision. Standalone SELECT + bound param
+  // in INSERT is Citus-safe (no VOLATILE expression in UPDATE / DO UPDATE).
+  const result = (await trx.raw(
+    `SELECT GREATEST(
+       clock_timestamp(),
+       COALESCE(MAX(applied_at) + interval '1 microsecond', clock_timestamp())
+     )::text AS applied_at
+     FROM entra_contact_link_transitions
+     WHERE tenant = ?
+       AND (${predicates.join(' OR ')})`,
+    bindings
+  )) as { rows?: Array<{ applied_at?: unknown }> } | undefined;
+
+  const computed = result?.rows?.[0]?.applied_at;
+  if (computed instanceof Date || (typeof computed === 'string' && computed.trim().length > 0)) {
+    return computed;
+  }
+
+  return trx.raw('clock_timestamp()');
+}
+
 export async function recordEntraContactLinkTransition(
   trx: Knex.Transaction,
   input: RecordEntraContactLinkTransitionInput
@@ -128,7 +187,7 @@ export async function recordEntraContactLinkTransition(
     typeof input.transitionId === 'string' && input.transitionId.trim().length > 0
       ? input.transitionId.trim()
       : randomUUID();
-  const now = trx.fn.now();
+  const appliedAt = await computeMonotonicTransitionAppliedAt(trx, input);
   const db = tenantDb(trx, input.tenantId);
 
   await db.table('entra_contact_link_transitions').insert({
@@ -152,8 +211,8 @@ export async function recordEntraContactLinkTransition(
     snapshot_revision: input.snapshotRevision ?? null,
     sync_run_id: input.syncRunId ?? null,
     metadata: trx.raw('?::jsonb', [JSON.stringify(input.metadata ?? {})]),
-    applied_at: now,
-    created_at: now,
+    applied_at: appliedAt,
+    created_at: appliedAt,
   });
 
   return { transitionId };

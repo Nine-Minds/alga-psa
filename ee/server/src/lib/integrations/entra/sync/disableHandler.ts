@@ -5,6 +5,8 @@ import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { normalizeEntraId } from '../ownership/criteria';
+import { buildEntraCoManagedSeatEffectDedupeKey } from './coManagedSeatTransitionEffect';
+import { recordEntraContactLinkTransition } from './contactTransitionHistory';
 import {
   EntraContactLinkGuardError,
   type EntraExpectedSiblingMapping,
@@ -53,6 +55,11 @@ export interface EntraLegacyInactivationOptions {
 
 const LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD = 'legacyInactivationReplayKeys';
 const MAX_LEGACY_INACTIVATION_REPLAY_KEYS = 25;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value: string | null | undefined): value is string {
+  return typeof value === 'string' && UUID_RE.test(value);
+}
 
 function normalizeLegacySyncRunId(syncRunId: string | null | undefined): string | null {
   if (typeof syncRunId !== 'string') {
@@ -107,6 +114,100 @@ function appendLegacyInactivationReplayMarker(
     ...normalized,
     [LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD]: next,
   };
+}
+
+/**
+ * Durable replay check for legacy `disableHandler` requests carrying a non-empty
+ * `syncRunId`. Executes strictly plain read-only `SELECT`s (`ACCESS SHARE` only
+ * — never `FOR UPDATE` / `FOR SHARE`) under the caller's Step 3 advisory lock and
+ * Step 4 `entra_contact_links FOR UPDATE` lock.
+ *
+ * Checks:
+ *   1. Fast in-memory marker in `entra_contact_links.metadata.legacyInactivationReplayKeys`.
+ *   2. Durable transition history (`entra_contact_link_transitions`) by replay key
+ *      or UUID `sync_run_id` (protects even contacts that held zero seats on run R1
+ *      and survives eviction beyond 25 JSON metadata markers).
+ *   3. Durable transition effects ledger (`entra_transition_pending_effects`) by
+ *      O(1) `dedupe_key` unique index or UUID `sync_run_id`.
+ */
+async function hasCompletedLegacyInactivationReplayInTrx(
+  trx: Knex.Transaction,
+  params: {
+    tenantId: string;
+    transitionKind: 'departure' | 'exclusion';
+    entraTenantId: string;
+    entraObjectId: string;
+    clientId: string;
+    contactNameId: string;
+    syncRunId: string;
+    replayKey: string;
+    existingLinkMetadata: unknown;
+  }
+): Promise<boolean> {
+  if (hasLegacyInactivationReplayMarker(params.existingLinkMetadata, params.replayKey)) {
+    return true;
+  }
+
+  const db = tenantDb(trx, params.tenantId);
+  const validUuidSyncRunId = isUuid(params.syncRunId) ? params.syncRunId : null;
+
+  const priorTransition = await db
+    .table('entra_contact_link_transitions')
+    .where({
+      entra_tenant_id: params.entraTenantId,
+      entra_object_id: params.entraObjectId,
+      transition_kind: params.transitionKind,
+      from_client_id: params.clientId,
+      from_contact_name_id: params.contactNameId,
+    })
+    .andWhere((qb) => {
+      qb.whereRaw(`metadata->>'legacyInactivationReplayKey' = ?`, [params.replayKey]);
+      if (validUuidSyncRunId) {
+        qb.orWhere('sync_run_id', validUuidSyncRunId);
+      }
+    })
+    .first(['transition_id']);
+  if (priorTransition?.transition_id) {
+    return true;
+  }
+
+  const legacyDedupeKey = buildEntraCoManagedSeatEffectDedupeKey({
+    transitionId: null,
+    transitionKind: params.transitionKind,
+    entraTenantId: params.entraTenantId,
+    entraObjectId: params.entraObjectId,
+    sourceClientId: params.clientId,
+    sourceContactNameId: params.contactNameId,
+    syncRunId: params.syncRunId,
+    metadata: { legacySyncRunReplay: true },
+  });
+
+  const priorEffectByDedupe = await db
+    .table('entra_transition_pending_effects')
+    .where({ dedupe_key: legacyDedupeKey })
+    .first(['effect_id']);
+  if (priorEffectByDedupe?.effect_id) {
+    return true;
+  }
+
+  if (validUuidSyncRunId) {
+    const priorEffectBySyncRun = await db
+      .table('entra_transition_pending_effects')
+      .where({
+        entra_tenant_id: params.entraTenantId,
+        entra_object_id: params.entraObjectId,
+        transition_kind: params.transitionKind,
+        source_client_id: params.clientId,
+        source_contact_name_id: params.contactNameId,
+        sync_run_id: validUuidSyncRunId,
+      })
+      .first(['effect_id']);
+    if (priorEffectBySyncRun?.effect_id) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function requireClientId(clientId: string): string {
@@ -300,7 +401,21 @@ async function markIdentityInactive(
             contactNameId,
           })
         : null;
-      if (replayKey && hasLegacyInactivationReplayMarker(existingLink.metadata, replayKey)) {
+      if (
+        normalizedSyncRunId &&
+        replayKey &&
+        (await hasCompletedLegacyInactivationReplayInTrx(trx, {
+          tenantId,
+          transitionKind: 'departure',
+          entraTenantId: identity.entraTenantId,
+          entraObjectId: identity.entraObjectId,
+          clientId: scopedClientId,
+          contactNameId,
+          syncRunId: normalizedSyncRunId,
+          replayKey,
+          existingLinkMetadata: existingLink.metadata,
+        }))
+      ) {
         return 0;
       }
 
@@ -362,6 +477,35 @@ async function markIdentityInactive(
       );
 
       const transitionId = randomUUID();
+      await recordEntraContactLinkTransition(trx, {
+        transitionId,
+        tenantId,
+        linkId: String(existingLink.link_id),
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+        transitionKind: 'departure',
+        reason,
+        fromClientId: scopedClientId,
+        fromContactNameId: contactNameId,
+        fromMappingId: resolvedMappingId,
+        toClientId: null,
+        toContactNameId: null,
+        toMappingId: null,
+        sourceDeactivated: true,
+        discrepancySurfaced: false,
+        syncRunId: isUuid(normalizedSyncRunId) ? normalizedSyncRunId : null,
+        metadata: {
+          legacyDisableHandler: true,
+          ...(replayKey
+            ? {
+                legacyInactivationReplayKey: replayKey,
+                legacySyncRunId: normalizedSyncRunId,
+              }
+            : {}),
+        },
+      });
+
       const effectRegistry = options?.effectRegistry ?? defaultEntraTransitionEffectRegistry;
       const effectPlanContext = {
         tenantId,
@@ -645,7 +789,21 @@ export async function markExcludedEntraUsersInactive(
                   contactNameId,
                 })
               : null;
-            if (replayKey && hasLegacyInactivationReplayMarker(existingLink.metadata, replayKey)) {
+            if (
+              normalizedSyncRunId &&
+              replayKey &&
+              (await hasCompletedLegacyInactivationReplayInTrx(trx, {
+                tenantId,
+                transitionKind: 'exclusion',
+                entraTenantId: identity.entraTenantId,
+                entraObjectId: identity.entraObjectId,
+                clientId: scopedClientId,
+                contactNameId,
+                syncRunId: normalizedSyncRunId,
+                replayKey,
+                existingLinkMetadata: existingLink.metadata,
+              }))
+            ) {
               return 0;
             }
 
@@ -711,6 +869,35 @@ export async function markExcludedEntraUsersInactive(
             );
 
             const transitionId = randomUUID();
+            await recordEntraContactLinkTransition(trx, {
+              transitionId,
+              tenantId,
+              linkId: String(existingLink.link_id),
+              managedTenantId: resolvedManagedTenantId,
+              entraTenantId: identity.entraTenantId,
+              entraObjectId: identity.entraObjectId,
+              transitionKind: 'exclusion',
+              reason: 'excluded_by_filter',
+              fromClientId: scopedClientId,
+              fromContactNameId: contactNameId,
+              fromMappingId: resolvedMappingId,
+              toClientId: null,
+              toContactNameId: null,
+              toMappingId: null,
+              sourceDeactivated: true,
+              discrepancySurfaced: false,
+              syncRunId: isUuid(normalizedSyncRunId) ? normalizedSyncRunId : null,
+              metadata: {
+                legacyDisableHandler: true,
+                ...(replayKey
+                  ? {
+                      legacyInactivationReplayKey: replayKey,
+                      legacySyncRunId: normalizedSyncRunId,
+                    }
+                  : {}),
+              },
+            });
+
             const effectRegistry = options?.effectRegistry ?? defaultEntraTransitionEffectRegistry;
             const effectPlanContext = {
               tenantId,

@@ -9,6 +9,7 @@ import { CO_MANAGED_SEAT_RESOLVER_ID } from './seatAuthority';
 import { admitCoManagedSeatRole, runAsCoManagedSeatLifecycle } from './seatRole';
 import {
   evaluateCoManagedSeatContactAuthorityGuards,
+  getCoManagedSeatContactAuthorityGuard,
   listCoManagedSeatContactAuthorityGuards,
   registerCoManagedSeatContactAuthorityGuard,
   unregisterCoManagedSeatContactAuthorityGuard,
@@ -17,6 +18,7 @@ import {
 } from './seatInvitationContactAuthority';
 
 export {
+  getCoManagedSeatContactAuthorityGuard,
   listCoManagedSeatContactAuthorityGuards,
   registerCoManagedSeatContactAuthorityGuard,
   unregisterCoManagedSeatContactAuthorityGuard,

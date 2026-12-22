@@ -74,6 +74,16 @@ export function unregisterCoManagedSeatContactAuthorityGuard(name: string): bool
   return getContactAuthorityGuardMap().delete(trimmed);
 }
 
+export function getCoManagedSeatContactAuthorityGuard(
+  name: string,
+): CoManagedSeatContactAuthorityGuard | undefined {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed) {
+    return undefined;
+  }
+  return getContactAuthorityGuardMap().get(trimmed);
+}
+
 export function listCoManagedSeatContactAuthorityGuards(): string[] {
   return Array.from(getContactAuthorityGuardMap().keys()).sort((a, b) => a.localeCompare(b));
 }

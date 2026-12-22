@@ -33,12 +33,12 @@ export async function register() {
 
     // Entra co-managed contact-authority admission guard (S11): registers read-only authority
     // checks into @alga-psa/co-managed before server actions can admit seat invitations.
-    // Best-effort; the CE alias resolves to a no-op stub.
-    try {
-      await import('@enterprise/lib/integrations/entra/sync/coManagedSeatAuthorityRegistration');
-    } catch (error) {
-      console.error('Failed to register the Entra co-managed contact authority guard:', error);
-    }
+    // The CE alias resolves to a no-op stub; on registration failure in EE, installs a
+    // fail-closed recovery guard (or rethrows if that fails) so admission is never unguarded.
+    const { registerEntraCoManagedContactAuthorityAtBoot } = await import(
+      './lib/co-managed/entraContactAuthorityBoot'
+    );
+    await registerEntraCoManagedContactAuthorityAtBoot();
 
     // Register the scheduling policy before initializeApp starts accepting
     // reminder jobs from pg-boss and Temporal.
