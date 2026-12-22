@@ -14,7 +14,6 @@ const hoisted = vi.hoisted(() => ({
   checkCurrentUserPermission: vi.fn(),
   usePageCreateShortcut: vi.fn(),
   avatarProps: [] as Array<Record<string, any>>,
-  backNavProps: [] as Array<Record<string, any>>,
   buttonCalls: [] as Array<Record<string, any>>,
 }));
 
@@ -43,19 +42,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   };
 });
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
-  default: ({ children, ...props }: any) => {
-    hoisted.backNavProps.push(props);
-    return (
-      <a
-        data-testid="back-nav"
-        data-variant={props.variant}
-        data-size={props.size}
-        href={props.href}
-      >
-        {children}
-      </a>
-    );
-  },
+  default: ({ href, backTo }: any) => <a data-testid="back-nav" data-back-to={backTo} href={href} />,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, variant, size, asChild, id, onClick, className, ...rest }: any) => {
@@ -170,7 +157,6 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.avatarProps.length = 0;
-    hoisted.backNavProps.length = 0;
     hoisted.buttonCalls.length = 0;
     hoisted.checkCurrentUserPermission.mockResolvedValue(false);
   });
@@ -189,12 +175,10 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
       />,
     );
 
-    // Tier 1: BackNav ghost sm
+    // Tier 1: shared BackNav
     const backNav = screen.getByTestId('back-nav');
     expect(backNav).toHaveAttribute('href', '/msp/contacts');
-    expect(backNav).toHaveAttribute('data-variant', 'ghost');
-    expect(backNav).toHaveAttribute('data-size', 'sm');
-    expect(backNav).toHaveTextContent('Back to Contacts');
+    expect(backNav).toHaveAttribute('data-back-to', 'contacts');
 
     // Tier 2 left cluster: ContactAvatarUpload -> vertical divider -> h1 + Edit contact
     const avatar = screen.getByTestId('contact-avatar-upload');

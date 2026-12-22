@@ -16,14 +16,14 @@ const hoisted = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
 }));
-vi.mock('@radix-ui/themes', () => ({
-  Flex: ({ children }: any) => <div>{children}</div>,
-  Text: ({ children }: any) => <span>{children}</span>,
-  Heading: ({ children }: any) => <h2>{children}</h2>,
-}));
 vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: hoisted.openDrawer, goBack: hoisted.goBack }),
   useClientDrawer: () => null,
+}));
+vi.mock('@alga-psa/ui/components/BackNav', () => ({
+  default: ({ id, backTo, onBack }: any) => (
+    <button id={id} type="button" data-back-to={backTo} onClick={onBack} />
+  ),
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, variant, size, id, onClick, className }: any) => (
@@ -136,13 +136,12 @@ describe('ContactDetailsView permissions and header button hierarchy', () => {
     expect(editBtn).toHaveAttribute('data-size', 'sm');
 
     const backBtn = document.querySelector('#contact-details-back-button') as HTMLElement;
-    expect(backBtn).toHaveAttribute('data-variant', 'ghost');
-    expect(backBtn).toHaveAttribute('data-size', 'sm');
+    expect(backBtn).toHaveAttribute('data-back-to', 'previous');
 
     expect(document.querySelector('#edit-client-btn')).toBeInTheDocument();
   });
 
-  it('keeps Back (ghost) and Go to contact (soft) in drawer mode while gating #edit-client-btn', async () => {
+  it('keeps the shared back control and Go to contact (soft) in drawer mode while gating #edit-client-btn', async () => {
     hoisted.checkCurrentUserPermission.mockResolvedValue(true);
 
     render(
@@ -160,8 +159,7 @@ describe('ContactDetailsView permissions and header button hierarchy', () => {
     expect(document.querySelector('#contact-details-edit-button')).toBeNull();
 
     const backBtn = document.querySelector('#contact-details-back-button') as HTMLElement;
-    expect(backBtn).toHaveAttribute('data-variant', 'ghost');
-    expect(backBtn).toHaveAttribute('data-size', 'sm');
+    expect(backBtn).toHaveAttribute('data-back-to', 'previous');
 
     const goToContactBtn = document.querySelector('#contact-details-go-to-contact-button') as HTMLElement;
     expect(goToContactBtn).toHaveAttribute('data-variant', 'soft');
