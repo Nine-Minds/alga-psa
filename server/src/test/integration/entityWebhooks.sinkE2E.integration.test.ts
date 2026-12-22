@@ -746,6 +746,63 @@ describe('entity webhooks → signed delivery at the webhook-sink (no app server
       await expectDelivered('ticket.status_changed', open);
     });
 
+    describe('a close', () => {
+      const CLOSED_AT = '2026-05-07T10:00:00.000Z';
+      let closedStatus: { status_id: string; name: string };
+      let close: Record<string, unknown>;
+
+      const writeClose = (conn: Knex) => conn('tickets').where({ tenant, ticket_id: ticketId })
+        .update({ status_id: closedStatus.status_id, is_closed: true, closed_at: CLOSED_AT });
+
+      beforeEach(async () => {
+        closedStatus = await knex('statuses').where({ tenant, status_type: 'ticket', is_closed: true })
+          .whereNot({ status_id: status.status_id }).first('status_id', 'name');
+        await knex('tickets').where({ tenant, ticket_id: ticketId }).update({ is_closed: false, closed_at: null });
+        close = {
+          closedByUserId: userId, closedAt: CLOSED_AT,
+          changes: { status_id: { old: status.status_id, new: closedStatus.status_id } },
+        };
+      });
+
+      it('right after an update is delivered, and filtered, as closed', async () => {
+        const base = { ...model.subs[0], eventTypes: ['ticket.updated', 'ticket.closed'] };
+        const when = (value: boolean) => ({ conditions: [{ field: 'is_closed', operator: 'equals', value }] });
+        model.subs = [
+          { ...base, webhookId: 'wh-every' },
+          { ...base, webhookId: 'wh-closed', eventFilter: when(true) },
+          { ...base, webhookId: 'wh-open', eventFilter: when(false) },
+        ];
+
+        await publish('TICKET_UPDATED', { updatedByUserId: userId, changes: { title: { old: 'Printer', new: 'Printer offline' } } });
+        await writeClose(knex);
+        await publish('TICKET_CLOSED', close);
+
+        const reqs = await drain();
+        // The update reaches wh-every and wh-open, the close wh-every and wh-closed.
+        expect(names(reqs)).toEqual(['ticket.closed', 'ticket.closed', 'ticket.updated', 'ticket.updated']);
+        expect(model.deliveries.map((d) => `${d.webhookId} ${d.eventType}`).sort()).toEqual([
+          'wh-closed ticket.closed', 'wh-every ticket.closed', 'wh-every ticket.updated', 'wh-open ticket.updated',
+        ]);
+        for (const { body } of reqs) {
+          expect(body.data).toMatchObject(body.event_type === 'ticket.closed'
+            ? { status_id: closedStatus.status_id, status_name: closedStatus.name, is_closed: true, closed_at: CLOSED_AT }
+            : { status_id: status.status_id, status_name: status.name, is_closed: false, closed_at: null });
+        }
+        reqs.forEach(expectSigned);
+      });
+
+      it('published before its commit is delivered as closed', async () => {
+        model.subs[0].eventTypes = ['ticket.closed'];
+        await knex.transaction(async (trx) => {
+          await writeClose(trx);
+          await publish('TICKET_CLOSED', close);
+        });
+        await expectDelivered('ticket.closed', {
+          status_id: closedStatus.status_id, status_name: closedStatus.name, is_closed: true, closed_at: CLOSED_AT,
+        });
+      });
+    });
+
     it('sla_stage_breached carries the policy and the overrun', async () => {
       const slaPolicyId = uuidv4();
       await knex('sla_policies').insert({ tenant, sla_policy_id: slaPolicyId, policy_name: 'Webhook e2e SLA' });
