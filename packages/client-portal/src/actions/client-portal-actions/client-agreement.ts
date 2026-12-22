@@ -3,6 +3,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { isFeatureFlagEnabled } from '@alga-psa/core';
+import { isLicenseDistributionTenant } from '@alga-psa/licensing';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
   CURRENT_MASTER_TERMS,
@@ -109,12 +110,16 @@ async function requestClientContext(): Promise<{ ipAddress: string | null; userA
  */
 export const getAgreementAcceptanceState = withAuth(
   async (user: IUserWithRoles): Promise<AgreementAcceptanceState> => {
-    const enabled = await isFeatureFlagEnabled(CLICKWRAP_RELEASE_FLAG, {
-      tenantId: user.tenant,
-      userId: user.user_id,
-    });
+    // Non-distribution tenants never see the surface; same disabled shape as
+    // flag-off, checked before the flag and with no DB access.
+    const enabled =
+      isLicenseDistributionTenant(user.tenant) &&
+      (await isFeatureFlagEnabled(CLICKWRAP_RELEASE_FLAG, {
+        tenantId: user.tenant,
+        userId: user.user_id,
+      }));
 
-    // Flag off: report disabled without touching the DB (true no-op).
+    // Flag off / not the distribution tenant: report disabled without touching the DB (true no-op).
     if (!enabled) {
       return {
         enabled: false,
@@ -176,10 +181,12 @@ export interface AcceptMasterTermsInput {
  */
 export const acceptMasterTerms = withAuth(
   async (user: IUserWithRoles, { tenant }: { tenant: string }, input: AcceptMasterTermsInput) => {
-    const enabled = await isFeatureFlagEnabled(CLICKWRAP_RELEASE_FLAG, {
-      tenantId: tenant,
-      userId: user.user_id,
-    });
+    const enabled =
+      isLicenseDistributionTenant(tenant) &&
+      (await isFeatureFlagEnabled(CLICKWRAP_RELEASE_FLAG, {
+        tenantId: tenant,
+        userId: user.user_id,
+      }));
     if (!enabled) {
       return { success: false as const, code: 'not-enabled' as const, message: 'Not enabled.' };
     }

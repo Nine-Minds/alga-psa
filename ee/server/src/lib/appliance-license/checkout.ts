@@ -33,6 +33,8 @@ export interface CreateApplianceLicenseCheckoutInput {
   tenant: string;
   submissionId: string;
   clientId: string;
+  /** The portal user the order is placed for. Release-flag targeting is user-plus-tenant (matches the portal UI). */
+  requesterUserId: string;
   tier: ApplianceLicenseTier;
   seats: number;
   transport: ApplianceLicenseTransport;
@@ -97,13 +99,19 @@ export async function createApplianceLicenseCheckout(
   // button) so it holds however the checkout is reached. When the release flag
   // is off this whole branch is skipped — no query, no new error path — so the
   // pre-existing behavior is byte-for-byte unchanged.
-  if (await isFeatureFlagEnabled(CLICKWRAP_RELEASE_FLAG, { tenantId: input.tenant })) {
+  // Flag context MUST match the portal surface (user + tenant); otherwise a
+  // user-targeted flag could block checkout for a user who sees no agreement UI.
+  // LEVERAGE: pattern clickwrap-flag-context — same {tenantId,userId} context built in client-agreement.ts and the agreement page
+  if (await isFeatureFlagEnabled(CLICKWRAP_RELEASE_FLAG, { tenantId: input.tenant, userId: input.requesterUserId })) {
     const db = tenantDb(knex, input.tenant);
     const submission = await db.table('service_request_submissions')
       .where({ submission_id: submissionId })
-      .first('client_id');
+      .first('client_id', 'requester_user_id');
     if (!submission?.client_id || submission.client_id !== input.clientId) {
       throw new Error('Purchase client does not match the submitted order');
+    }
+    if (submission.requester_user_id !== input.requesterUserId) {
+      throw new Error('Purchase requester does not match the submitted order');
     }
     clientId = submission.client_id;
     const acceptance = await getCurrentAgreementAcceptanceForClient(

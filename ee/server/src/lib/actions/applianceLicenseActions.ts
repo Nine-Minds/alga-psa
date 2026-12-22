@@ -58,6 +58,7 @@ export async function purchaseApplianceLicense(
     tenant,
     submissionId: input.submissionId,
     clientId: contact.client_id,
+    requesterUserId: session.user.id,
     tier: input.tier,
     seats: input.seats,
     transport: input.transport,

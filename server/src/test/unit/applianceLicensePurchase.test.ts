@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   session: { user: { id: 'user-a', tenant: 'tenant-a' } } as any,
   rows: {} as Record<string, Record<string, unknown>[]>,
   flag: true,
+  flagPredicate: null as null | ((context?: Record<string, unknown>) => boolean),
+  flagContexts: [] as Array<Record<string, unknown> | undefined>,
   distribution: true,
   checkout: vi.fn(),
   acceptance: vi.fn(),
@@ -13,10 +15,15 @@ const mocks = vi.hoisted(() => ({
   tables: vi.fn(),
   knex: { fn: { now: () => 'now' } },
 }));
-vi.mock('@alga-psa/auth', () => ({ getSession: async () => mocks.session }));
-vi.mock('@alga-psa/core', () => ({ isFeatureFlagEnabled: async (flag: string) => {
+vi.mock('@alga-psa/auth', () => ({
+  getSession: async () => mocks.session,
+  withAuth: (action: any) => async (...args: any[]) =>
+    action({ user_id: 'user-a', tenant: 'tenant-a', user_type: 'client', contact_id: 'contact-a' }, { tenant: 'tenant-a' }, ...args),
+}));
+vi.mock('@alga-psa/core', () => ({ isFeatureFlagEnabled: async (flag: string, context?: Record<string, unknown>) => {
   expect(flag).toBe('release-v1.5-feature');
-  return mocks.flag;
+  mocks.flagContexts.push(context);
+  return mocks.flagPredicate ? mocks.flagPredicate(context) : mocks.flag;
 } }));
 vi.mock('@alga-psa/licensing', () => ({ isLicenseDistributionTenant: () => mocks.distribution }));
 vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn() } }));
@@ -54,6 +61,11 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
+async function portalState() {
+  const { getAgreementAcceptanceState } = await import('../../../../packages/client-portal/src/actions/client-portal-actions/client-agreement');
+  return getAgreementAcceptanceState();
+}
+
 const input = {
   submissionId: 'order-a', tier: 'pro' as const,
   seats: 2, transport: 'connected-monthly' as const,
@@ -62,6 +74,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.session = { user: { id: 'user-a', tenant: 'tenant-a' } };
   mocks.flag = true;
+  mocks.flagPredicate = null;
+  mocks.flagContexts = [];
   mocks.distribution = true;
   mocks.rows = {
     users: [{ tenant: 'tenant-a', user_id: 'user-a', contact_id: 'contact-a', user_type: 'client', is_inactive: false }],
@@ -75,6 +89,36 @@ beforeEach(() => {
   mocks.acceptance.mockImplementation(async (_db, { clientId }) => clientId === 'client-b' ? { acceptanceId: 'accepted-b' } : null);
   mocks.checkout.mockResolvedValue({ url: 'https://checkout.example/test', id: 'cs_test' });
   process.env.STRIPE_APPLIANCE_PRO_CONNECTED_MONTHLY_PRICE_ID = 'price-test';
+});
+
+describe('release-flag targeting agrees between the checkout gate and the portal state', () => {
+  const gate = () => createApplianceLicenseCheckout({
+    ...input, clientId: 'client-a', requesterUserId: 'user-a', knex: mocks.knex as any, tenant: 'tenant-a',
+  });
+
+  it('user-targeted flag: both sides enabled; gate blocks and passes {tenantId,userId}', async () => {
+    mocks.flagPredicate = ctx => !!ctx?.userId;
+    await expect(gate()).rejects.toThrow('must accept the current Master Terms');
+    const state = await portalState();
+    expect(state.enabled).toBe(true);
+    expect(mocks.flagContexts).toEqual([
+      { tenantId: 'tenant-a', userId: 'user-a' },
+      { tenantId: 'tenant-a', userId: 'user-a' },
+    ]);
+  });
+  it('tenant-only flag: both sides disabled; gate does not fire', async () => {
+    mocks.flagPredicate = ctx => !!ctx && !ctx.userId;
+    await gate();
+    expect(mocks.acceptance).not.toHaveBeenCalled();
+    expect((await portalState()).enabled).toBe(false);
+    expect(mocks.flagContexts.every(c => c?.userId === 'user-a')).toBe(true);
+  });
+  it('rejects a requester that does not own the submission (flag on)', async () => {
+    await expect(createApplianceLicenseCheckout({
+      ...input, clientId: 'client-a', requesterUserId: 'user-z', knex: mocks.knex as any, tenant: 'tenant-a',
+    })).rejects.toThrow('requester does not match');
+    expect(mocks.checkout).not.toHaveBeenCalled();
+  });
 });
 
 describe('purchase client authorization and clickwrap gate', () => {
@@ -144,14 +188,14 @@ describe('purchase client authorization and clickwrap gate', () => {
     expect(mocks.checkout).toHaveBeenCalledTimes(1);
   });
   it('checks persisted submission scope in the trusted provider entry', async () => {
-    await expect(createApplianceLicenseCheckout({ ...input, clientId: 'client-b',
+    await expect(createApplianceLicenseCheckout({ ...input, clientId: 'client-b', requesterUserId: 'user-a',
       knex: mocks.knex as any, tenant: 'tenant-a' })).rejects.toThrow('does not match');
     expect(mocks.acceptance).not.toHaveBeenCalled();
     expect(mocks.checkout).not.toHaveBeenCalled();
   });
   it('preserves the trusted provider’s flag-off path without agreement queries', async () => {
     mocks.flag = false;
-    await createApplianceLicenseCheckout({ ...input, clientId: 'client-a', knex: mocks.knex as any, tenant: 'tenant-a' });
+    await createApplianceLicenseCheckout({ ...input, clientId: 'client-a', requesterUserId: 'user-a', knex: mocks.knex as any, tenant: 'tenant-a' });
     expect(mocks.tables).not.toHaveBeenCalled();
     expect(mocks.acceptance).not.toHaveBeenCalled();
     expect(mocks.checkout).toHaveBeenCalledTimes(1);

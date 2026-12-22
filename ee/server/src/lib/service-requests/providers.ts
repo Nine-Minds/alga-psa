@@ -573,6 +573,7 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
         tenant: context.tenant,
         submissionId: context.submissionId,
         clientId: context.clientId,
+        requesterUserId: context.requesterUserId,
         tier,
         seats,
         transport,

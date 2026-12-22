@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { isFeatureFlagEnabled } from '@alga-psa/core';
+import { isLicenseDistributionTenant } from '@alga-psa/licensing';
 import AgreementAcceptancePage from '@alga-psa/client-portal/components/agreements/AgreementAcceptancePage';
 
 const CLICKWRAP_RELEASE_FLAG = 'release-v1.5-feature';
@@ -22,8 +23,10 @@ export async function generateMetadata(): Promise<Metadata> {
 // to the dashboard), matching the neighbouring client-portal gated routes.
 export default async function AgreementPage() {
   const user = await getCurrentUser();
+  // Distribution tenant only, checked before the flag (sync, no I/O).
   const enabled =
     !!user &&
+    isLicenseDistributionTenant(user.tenant) &&
     (await isFeatureFlagEnabled(CLICKWRAP_RELEASE_FLAG, {
       tenantId: user.tenant,
       userId: user.user_id,

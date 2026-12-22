@@ -46,7 +46,7 @@ vi.mock('@alga-psa/licensing/lib/agreement-acceptance', async (importOriginal) =
   recordAgreementAcceptance: (...args: unknown[]) => mocks.recordAcceptance(...args),
 }));
 
-import { acceptMasterTerms } from './client-agreement';
+import { acceptMasterTerms, getAgreementAcceptanceState } from './client-agreement';
 
 function recordedAcceptance(overrides: Record<string, unknown> = {}) {
   return {
@@ -82,10 +82,31 @@ function validInput() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.MASTER_BILLING_TENANT_ID = 'tenant-1';
+  process.env.ALGA_LICENSE_DISTRIBUTION_ENABLED = 'true';
   mocks.flagEnabled = true;
   mocks.contacts = [{ contact_name_id: 'contact-1', client_id: 'client-1' }];
   mocks.createTenantKnex.mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
   mocks.recordAcceptance.mockResolvedValue(recordedAcceptance());
+});
+
+describe('distribution-tenant restriction (flag on)', () => {
+  it('acceptMasterTerms returns not-enabled and writes nothing for a non-distribution tenant', async () => {
+    process.env.MASTER_BILLING_TENANT_ID = 'other-tenant';
+    mocks.currentUser = { user_id: 'user-1', user_type: 'client', contact_id: 'contact-1', tenant: 'tenant-1' };
+    await expect(acceptMasterTerms(validInput())).resolves.toEqual({
+      success: false, code: 'not-enabled', message: 'Not enabled.',
+    });
+    expect(mocks.createTenantKnex).not.toHaveBeenCalled();
+    expect(mocks.recordAcceptance).not.toHaveBeenCalled();
+  });
+  it('getAgreementAcceptanceState is disabled with no DB access for a non-distribution tenant', async () => {
+    process.env.MASTER_BILLING_TENANT_ID = 'other-tenant';
+    mocks.currentUser = { user_id: 'user-1', user_type: 'client', contact_id: 'contact-1', tenant: 'tenant-1' };
+    const state = await getAgreementAcceptanceState();
+    expect(state.enabled).toBe(false);
+    expect(mocks.createTenantKnex).not.toHaveBeenCalled();
+  });
 });
 
 describe('acceptMasterTerms caller scope', () => {
