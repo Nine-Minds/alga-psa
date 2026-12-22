@@ -761,23 +761,13 @@ export async function excludeForeignOwnedEntraIdentitiesWithDb<T extends EntraId
         const rowObject = String(row.entra_object_id ?? '');
         if (!rowObject) continue;
         foreignOwnedKeys.add(`${rowTenant}\0${rowObject}`);
-        const normalizedTenant = normalizeEntraId(rowTenant) ?? rowTenant.trim().toLowerCase();
-        const normalizedObject = normalizeEntraId(rowObject) ?? rowObject.trim().toLowerCase();
-        foreignOwnedKeys.add(`${normalizedTenant}\0${normalizedObject}`);
       }
     }
   }
 
-  return identities.filter((identity) => {
-    if (foreignOwnedKeys.has(`${identity.entraTenantId}\0${identity.entraObjectId}`)) {
-      return false;
-    }
-    const normalizedTenant =
-      normalizeEntraId(identity.entraTenantId) ?? identity.entraTenantId.trim().toLowerCase();
-    const normalizedObject =
-      normalizeEntraId(identity.entraObjectId) ?? identity.entraObjectId.trim().toLowerCase();
-    return !foreignOwnedKeys.has(`${normalizedTenant}\0${normalizedObject}`);
-  });
+  return identities.filter(
+    (identity) => !foreignOwnedKeys.has(`${identity.entraTenantId}\0${identity.entraObjectId}`)
+  );
 }
 
 /**
