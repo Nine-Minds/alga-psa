@@ -656,8 +656,9 @@ export class PaymentService {
         .update({ processing_status: 'processing' });
     }
 
+    let result: WebhookProcessingResult | undefined;
     try {
-      const result = await this.handleWebhookEvent(event);
+      result = await this.handleWebhookEvent(event);
 
       // A rejected-but-handled event must not be filed as 'completed': the row
       // has to agree with the processed:false answer the route gives Stripe.
@@ -722,6 +723,7 @@ export class PaymentService {
       return {
         success: false,
         error: errorMessage,
+        ...(result?.retryDelivery ? { retryDelivery: true } : {}),
       };
     }
   }
@@ -935,28 +937,32 @@ export class PaymentService {
       ?? event.paymentIntentId;
     const noPayment = session?.status === 'expired' && session.id === event.externalLinkId
       && session.payment_status === 'unpaid' && !intent;
-    let link: CreditRecoveryLink | undefined;
-    let creditProtected: boolean;
+    let creditProtected: boolean | undefined;
     try {
+      let link: CreditRecoveryLink | undefined;
       if (event.externalLinkId && event.provider === 'stripe') {
+        const sessionId = event.externalLinkId;
         const claim = this.checkoutClaimForEvent(event);
         if (claim && session?.status === 'expired') {
           await claim.update({
-            external_link_id: event.externalLinkId,
+            external_link_id: sessionId,
             status: noPayment ? 'expired' : 'expire_pending',
             metadata: { payment_intent: intent ?? null, expire_state: 'awaiting_checkout_outcome' },
           });
         }
 
         link = await this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
-          .where({ provider_type: event.provider, external_link_id: event.externalLinkId })
+          .where({ provider_type: event.provider })
           .modify((query) => { if (event.invoiceId) query.where({ invoice_id: event.invoiceId }); })
-          .where((query) => query.whereIn('status', ['active', 'expire_pending'])
-            .orWhere((legacy) => legacy.where({ status: 'cancelled' })
-              .whereRaw("credit_recovery_checkout->>'session_id' = external_link_id")))
+          .where((query) => query
+            .whereRaw("credit_recovery_checkout->>'session_id' = ?", [sessionId])
+            .orWhere((current) => current.where({ external_link_id: sessionId })
+              .whereIn('status', ['active', 'expire_pending'])))
+          .orderByRaw("(credit_recovery_checkout->>'session_id' = ?) DESC NULLS LAST", [sessionId])
           .first();
         if (!link) return { success: true, paymentRecorded: false };
-        if (link.status === 'cancelled' && link.credit_recovery_checkout) {
+        if (link.credit_recovery_checkout?.session_id === sessionId) {
+          creditProtected = true;
           return await this.handleLegacyCheckoutExpiration(link, link.credit_recovery_checkout, intent);
         }
       } else if (!event.invoiceId || event.externalLinkId) {
@@ -967,46 +973,47 @@ export class PaymentService {
       if (!invoiceId) return { success: true, paymentRecorded: false };
       const ownership = await this.readCollectionOwner(invoiceId);
       creditProtected = ownership.initialCreditResolved || ownership.reason === 'credit-held';
-    } catch (error) {
-      // Persist the failed event while preserving the route's redelivery signal.
-      return { success: false, error: error instanceof Error ? error.message : String(error), retryDelivery: true };
-    }
 
-    if (!link) {
-      if (!creditProtected && event.invoiceId) await this.updatePaymentLinkStatus(event.invoiceId, 'expired');
-      return { success: true, paymentRecorded: false };
-    }
-
-    const awaitingOutcome = link.metadata?.expire_state === 'awaiting_checkout_outcome';
-    if (!creditProtected && !awaitingOutcome) {
-      await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
-        .whereRaw("metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
-        .update({ status: 'expired' });
-    } else {
-      const storedIntent = link.metadata?.payment_intent;
-      if (intent && storedIntent && intent !== storedIntent) {
-        throw new Error('Checkout expiration refers to a different payment intent');
+      if (!link) {
+        if (!creditProtected && event.invoiceId) await this.updatePaymentLinkStatus(event.invoiceId, 'expired');
+        return { success: true, paymentRecorded: false };
       }
-      if (noPayment && !storedIntent && !awaitingOutcome) {
+
+      const awaitingOutcome = link.metadata?.expire_state === 'awaiting_checkout_outcome';
+      if (!creditProtected && !awaitingOutcome) {
         await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
-          .whereRaw("metadata->>'payment_intent' IS NULL AND metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
+          .whereRaw("metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
           .update({ status: 'expired' });
-      } else if (!await this.holdAndReconcileCheckoutExpiration(link, intent)) {
-        // A worker or settlement webhook may have resolved this session
-        // while reconciliation was checking the provider.
-        const unresolved = await this.checkoutLinkRow(link)
-          .whereIn('status', ['active', 'expire_pending']).first('link_id');
-        if (unresolved) {
-          return {
-            success: false,
-            error: 'Checkout payment outcome is still uncertain',
-            // Ordinary Stripe cleanup can also set awaiting_checkout_outcome.
-            retryDelivery: creditProtected || undefined,
-          };
+      } else {
+        const storedIntent = link.metadata?.payment_intent;
+        if (intent && storedIntent && intent !== storedIntent) {
+          return { success: false, error: 'Checkout expiration refers to a different payment intent' };
+        }
+        if (noPayment && !storedIntent && !awaitingOutcome) {
+          await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
+            .whereRaw("metadata->>'payment_intent' IS NULL AND metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
+            .update({ status: 'expired' });
+        } else if (!await this.holdAndReconcileCheckoutExpiration(link, intent)) {
+          // A worker or settlement webhook may have resolved this session
+          // while reconciliation was checking the provider.
+          const unresolved = await this.checkoutLinkRow(link)
+            .whereIn('status', ['active', 'expire_pending']).first('link_id');
+          if (unresolved) {
+            return {
+              success: false,
+              error: 'Checkout payment outcome is still uncertain',
+              // Ordinary Stripe cleanup can also set awaiting_checkout_outcome.
+              retryDelivery: creditProtected || undefined,
+            };
+          }
         }
       }
+      return { success: true, paymentRecorded: false };
+    } catch (error) {
+      if (creditProtected === false) throw error;
+      // Both known protection and a failed protection lookup require redelivery.
+      return { success: false, error: error instanceof Error ? error.message : String(error), retryDelivery: true };
     }
-    return { success: true, paymentRecorded: false };
   }
 
   private async handleLegacyCheckoutExpiration(
@@ -1014,15 +1021,16 @@ export class PaymentService {
     obligation: CreditRecoveryCheckout,
     intent?: string,
   ): Promise<WebhookProcessingResult> {
-    const storedIntent = link.metadata?.payment_intent;
+    const storedIntent = link.external_link_id === obligation.session_id ? link.metadata?.payment_intent : undefined;
     const expectedIntent = obligation.payment_intent ?? storedIntent ?? intent;
     if ([storedIntent, intent].some((candidate) => candidate && candidate !== expectedIntent)) {
       return { success: true, paymentRecorded: false };
     }
 
     await this.reconcileLegacyCheckoutForCredit(link, obligation, intent);
-    const unresolved = await this.checkoutLinkRow(link)
-      .whereRaw("credit_recovery_checkout->>'session_id' = external_link_id")
+    const unresolved = await this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
+      .where({ invoice_id: link.invoice_id, link_id: link.link_id, provider_type: link.provider_type })
+      .whereRaw("credit_recovery_checkout->>'session_id' = ?", [obligation.session_id])
       .first('link_id');
     if (unresolved) {
       return { success: false, error: 'Checkout payment outcome is still uncertain', retryDelivery: true };
