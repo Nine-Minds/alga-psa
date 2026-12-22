@@ -24,6 +24,7 @@ const actor = { user_id: 'resolver-117', user_type: 'internal', tenant: 'tenant-
 interface QueueHarnessConfig {
   queueRow: Record<string, unknown> | null;
   mappingRow?: Record<string, unknown> | null;
+  managedTenantRow?: Record<string, unknown> | null;
   identityLinkRow?: Record<string, unknown> | null;
   contactRow?: Record<string, unknown> | null;
   contactActiveLinkRow?: Record<string, unknown> | null;
@@ -40,6 +41,13 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
           revision: 1,
         }
       : config.mappingRow;
+  const managedTenantRow =
+    config.managedTenantRow === undefined && config.queueRow?.managed_tenant_id
+      ? {
+          managed_tenant_id: config.queueRow.managed_tenant_id,
+          entra_tenant_id: config.queueRow.entra_tenant_id,
+        }
+      : config.managedTenantRow;
 
   const trxMock = Object.assign(
     vi.fn((table: string) => {
@@ -60,6 +68,16 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
           join: vi.fn(() => query),
           andWhere: vi.fn(() => query),
           first: vi.fn(async () => mappingRow ?? undefined),
+        };
+        return withTenantScope({
+          where: vi.fn(() => query),
+        });
+      }
+
+      if (table === 'entra_managed_tenants') {
+        const query: any = {
+          forUpdate: vi.fn(() => query),
+          first: vi.fn(async () => managedTenantRow ?? undefined),
         };
         return withTenantScope({
           where: vi.fn(() => query),
@@ -563,5 +581,177 @@ describe('reconciliationQueueService resolve flows', () => {
         resolved_by: 'user-1',
       })
     );
+  });
+
+  it('rejects link/create manual resolution on excluded_contact_retained and ownership_conflict items with 409 while allowing operator dismissal', async () => {
+    const {
+      ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+      ENTRA_OWNERSHIP_CONFLICT_REASON,
+      dismissEntraQueueItem,
+      resolveEntraQueueToExistingContact,
+      resolveEntraQueueToNewContact,
+    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+
+    const retainedExclusionRow = {
+      queue_item_id: 'queue-retained-1',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-1',
+      entra_object_id: 'obj-excluded-1',
+      user_principal_name: 'excl@example.com',
+      display_name: 'Excluded Retained',
+      email: 'excl@example.com',
+      status: 'open',
+      payload: {
+        reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+        mappingId: 'mapping-default',
+        mappingRevision: 1,
+      },
+    };
+
+    const existingHarness = buildQueueTrxHarness({
+      queueRow: retainedExclusionRow,
+      contactRow: { contact_name_id: 'contact-a', client_id: 'client-a' },
+    });
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-retained-1',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+      httpStatus: 409,
+    });
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+    expect(existingHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    const newHarness = buildQueueTrxHarness({ queueRow: retainedExclusionRow });
+    await expect(
+      resolveEntraQueueToNewContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-retained-1',
+        actor,
+      })
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+      httpStatus: 409,
+    });
+    expect(createContactMock).not.toHaveBeenCalled();
+    expect(newHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    const conflictRow = {
+      ...retainedExclusionRow,
+      queue_item_id: 'queue-conflict-1',
+      client_id: null,
+      payload: { reason: ENTRA_OWNERSHIP_CONFLICT_REASON },
+    };
+    buildQueueTrxHarness({ queueRow: conflictRow });
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-conflict-1',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+      httpStatus: 409,
+    });
+    buildQueueTrxHarness({ queueRow: conflictRow });
+    await expect(
+      resolveEntraQueueToNewContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-conflict-1',
+        actor,
+      })
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+      httpStatus: 409,
+    });
+
+    // Operator dismissal remains permitted for excluded_contact_retained discrepancies.
+    const dismissHarness = buildQueueTrxHarness({ queueRow: retainedExclusionRow });
+    const dismissed = await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-retained-1',
+      userId: 'operator-1',
+      reason: 'intentional exception',
+    });
+    expect(dismissed).toEqual({ queueItemId: 'queue-retained-1', status: 'dismissed' });
+    expect(dismissHarness.queueUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'dismissed',
+        resolution_action: 'dismissed',
+      })
+    );
+
+    // Directory-scoped ownership_conflict (client_id: null) CAN be dismissed without a clientId.
+    const conflictDismissHarness = buildQueueTrxHarness({ queueRow: conflictRow });
+    const conflictDismissed = await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-conflict-1',
+      userId: 'operator-1',
+      reason: 'reviewed conflict',
+    });
+    expect(conflictDismissed).toEqual({ queueItemId: 'queue-conflict-1', status: 'dismissed' });
+    expect(conflictDismissHarness.queueUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'dismissed',
+        resolution_action: 'dismissed',
+        resolved_by: 'operator-1',
+      })
+    );
+
+    // Passing a mismatched clientId when dismissing a directory-scoped ownership_conflict rejects with 409 CLIENT_MISMATCH.
+    const conflictMismatchHarness = buildQueueTrxHarness({ queueRow: conflictRow });
+    await expect(
+      dismissEntraQueueItem({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-conflict-1',
+        clientId: 'client-a',
+        userId: 'operator-1',
+      })
+    ).rejects.toMatchObject({
+      code: 'CLIENT_MISMATCH',
+      httpStatus: 409,
+    });
+    expect(conflictMismatchHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    // Missing/obsolete managed directory on ownership_conflict dismissal rejects with 409 OBSOLETE_MAPPING.
+    const conflictObsoleteHarness = buildQueueTrxHarness({
+      queueRow: conflictRow,
+      managedTenantRow: null,
+    });
+    await expect(
+      dismissEntraQueueItem({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-conflict-1',
+        userId: 'operator-1',
+      })
+    ).rejects.toMatchObject({
+      code: 'OBSOLETE_MAPPING',
+      httpStatus: 409,
+    });
+    expect(conflictObsoleteHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    // Non-ownership_conflict rows with client_id: null STILL fail with 400 MISSING_CLIENT_ID.
+    const nonConflictNullClientRow = {
+      ...retainedExclusionRow,
+      queue_item_id: 'queue-null-client-1',
+      client_id: null,
+      payload: { reason: 'multiple_email_matches' },
+    };
+    const missingClientHarness = buildQueueTrxHarness({ queueRow: nonConflictNullClientRow });
+    await expect(
+      dismissEntraQueueItem({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-null-client-1',
+        userId: 'operator-1',
+      })
+    ).rejects.toMatchObject({
+      code: 'MISSING_CLIENT_ID',
+      httpStatus: 400,
+    });
+    expect(missingClientHarness.queueUpdateMock).not.toHaveBeenCalled();
   });
 });

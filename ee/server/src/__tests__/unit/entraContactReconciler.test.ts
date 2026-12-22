@@ -55,15 +55,19 @@ type KnexHarness = {
 function setupReconcilerKnexHarness(params?: {
   existingLinkedContactId?: string | null;
   existingClientContactId?: string | null;
+  existingContactIsInactive?: boolean;
   existingPhoneRows?: Array<Record<string, unknown>>;
 }): KnexHarness {
   const existingLinkedContactId = params?.existingLinkedContactId || null;
   const existingClientContactId = params?.existingClientContactId || null;
 
   const contactsUpdateMock = vi.fn(async () => 1);
-  const contactsFirstMock = vi.fn(async () =>
-    existingClientContactId ? { contact_name_id: existingClientContactId } : null
-  );
+  const contactsFirstMock = vi.fn(async (columns?: string | string[]) => {
+    if (Array.isArray(columns) && columns.includes('is_inactive')) {
+      return { is_inactive: Boolean(params?.existingContactIsInactive) };
+    }
+    return existingClientContactId ? { contact_name_id: existingClientContactId } : null;
+  });
   const linkedFirstMock = vi.fn(async () =>
     existingLinkedContactId ? { contact_name_id: existingLinkedContactId } : null
   );
@@ -645,5 +649,61 @@ describe('reconcileEntraUserToContact', () => {
 
     expect(createTenantKnexMock).not.toHaveBeenCalled();
     expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+  });
+
+  it('does not promote contact_kind to shared_mailbox on inactive unrecovered contacts during same-owner link updates', async () => {
+    const inactiveHarness = setupReconcilerKnexHarness({ existingContactIsInactive: true });
+    const { linkExistingMatchedContact } = await import(
+      '@ee/lib/integrations/entra/sync/contactReconciler'
+    );
+
+    await linkExistingMatchedContact(
+      'tenant-1',
+      'client-a',
+      {
+        contactNameId: 'contact-inactive-person',
+        clientId: 'client-a',
+        email: 'shared@example.com',
+        fullName: 'Inactive Person',
+        isInactive: true,
+      },
+      buildUser({
+        entraObjectId: 'entra-shared-1',
+        email: 'shared@example.com',
+        accountEnabled: false,
+        mailboxKind: 'shared',
+      })
+    );
+
+    const inactivePatch = inactiveHarness.contactsUpdateMock.mock.calls[0][0] as Record<
+      string,
+      unknown
+    >;
+    expect(inactivePatch).not.toHaveProperty('contact_kind');
+
+    const activeHarness = setupReconcilerKnexHarness({ existingContactIsInactive: false });
+    await linkExistingMatchedContact(
+      'tenant-1',
+      'client-a',
+      {
+        contactNameId: 'contact-active-person',
+        clientId: 'client-a',
+        email: 'active-shared@example.com',
+        fullName: 'Active Person',
+        isInactive: false,
+      },
+      buildUser({
+        entraObjectId: 'entra-shared-2',
+        email: 'active-shared@example.com',
+        accountEnabled: false,
+        mailboxKind: 'shared',
+      })
+    );
+
+    const activePatch = activeHarness.contactsUpdateMock.mock.calls[0][0] as Record<
+      string,
+      unknown
+    >;
+    expect(activePatch.contact_kind).toBe('shared_mailbox');
   });
 });
