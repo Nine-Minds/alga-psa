@@ -28,7 +28,7 @@ import {
   isMspUser,
 } from '../../lib/authHelpers';
 import { assertContactCreateAllowed, createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
-import { assertContactIsNotSharedMailbox, deleteContactCascade, ContactModel, CreateContactInput, UpdateContactInput } from '@alga-psa/shared/models/contactModel';
+import { assertContactIsNotSharedMailbox, clearContactGroupForClientChange, deleteContactCascade, ContactModel, CreateContactInput, UpdateContactInput } from '@alga-psa/shared/models/contactModel';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
@@ -1079,6 +1079,19 @@ export const updateContactsForClient = withAuth(async (
       const beforeRows = await tenantScopedTable(trx, 'contacts', tenant)
         .where({ client_id: clientId })
         .select('*');
+
+      if (sanitizedData.client_id !== undefined) {
+        for (const row of beforeRows as any[]) {
+          if (!row.portal_visibility_group_id) continue;
+          await clearContactGroupForClientChange(trx, tenant, {
+            contactId: row.contact_name_id,
+            previousClientId: clientId,
+            nextClientId: sanitizedData.client_id,
+            actorUserId: user?.user_id,
+            source: 'bulk_update',
+          });
+        }
+      }
 
       const updated = await tenantScopedTable(trx, 'contacts', tenant)
         .where({ client_id: clientId })

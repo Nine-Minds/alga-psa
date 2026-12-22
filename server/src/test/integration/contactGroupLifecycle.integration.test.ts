@@ -36,7 +36,8 @@ import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { ContactModel, clearContactGroupForClientChange } from '@alga-psa/shared/models/contactModel';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
 import * as groups from '../../../../packages/clients/src/actions/contactGroupActions';
-import { getContactClientChangeImpact } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
+import * as portalGroups from '../../../../packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions';
+import { getContactClientChangeImpact, updateContactsForClient } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
 import { deleteClient } from '../../../../packages/clients/src/actions/clientActions';
 import { ClientService } from '../../lib/api/services/ClientService';
 import { ContactService } from '../../lib/api/services/ContactService';
@@ -250,6 +251,34 @@ describe('contact group lifecycle (migrated database)', () => {
         .toMatchObject({ user_id: state.user.user_id, changed_data: { removed_contact_ids: [member] } });
     });
 
+    // Contacts moved before a move cleared the group still point at the old client's group.
+    it('never names a contact that now belongs to another client, and still clears it', async () => {
+      const client = await insertClient();
+      const group = await insertGroup(client);
+      const member = await insertContact(client, group);
+      const stray = await insertContact(await insertClient('Other'), group);
+      const admin = await insertContact(client);
+      await table('contacts').where({ contact_name_id: admin }).update({ is_client_admin: true });
+      const staff = state.user;
+
+      expect(await groups.getContactGroupDeleteImpact(group)).toMatchObject({
+        members: [{ contact_name_id: member }], hiddenMemberCount: 0,
+      });
+      state.user = { ...staff, user_type: 'client', contact_id: admin };
+      try {
+        const named = { members: [{ contact_name_id: member }], hiddenMemberCount: 0 };
+        expect(await portalGroups.getClientPortalVisibilityGroupDeleteImpact(group)).toMatchObject(named);
+        expect(await portalGroups.deleteClientPortalVisibilityGroup(group)).toMatchObject({ code: 'CONFIRMATION_REQUIRED', impact: named });
+        expect(await portalGroups.getClientPortalVisibilityGroups()).toMatchObject([{ group_id: group, assigned_contact_count: 1 }]);
+        expect(await portalGroups.getClientPortalVisibilityGroup(group)).toMatchObject({ assigned_contact_count: 1 });
+        expect(await portalGroups.deleteClientPortalVisibilityGroup(group, { confirmed: true })).toEqual({ ok: true });
+      } finally {
+        state.user = staff;
+      }
+      await expectNothingPointsAt(group);
+      expect(await groupOf(stray)).toBeNull();
+    });
+
     it('deletes an unused group without asking', async () => {
       const group = await insertGroup(await insertClient());
       expect(await groups.deleteClientContactGroup(group)).toEqual({ ok: true });
@@ -344,6 +373,26 @@ describe('contact group lifecycle (migrated database)', () => {
       await service.update(contact, { client_id: to } as any, serviceContext());
       expect(await groupOf(contact)).toBeNull();
       expect((await auditOf(contact).first()).details).toMatchObject({ source: 'rest_api' });
+    });
+
+    it('a bulk move clears the group of every member and records it; other bulk edits keep it', async () => {
+      const { from, to, group, contact } = await member();
+      const second = await insertContact(from, group);
+      const ungrouped = await insertContact(from);
+
+      await updateContactsForClient(from, { role: 'CFO' });
+      expect(await groupOf(contact)).toBe(group);
+
+      await updateContactsForClient(from, { client_id: to });
+      for (const id of [contact, second]) {
+        expect(await table('contacts').where({ contact_name_id: id }).first('client_id', 'portal_visibility_group_id'))
+          .toEqual({ client_id: to, portal_visibility_group_id: null });
+        expect(await auditOf(id)).toEqual([expect.objectContaining({
+          user_id: state.user.user_id,
+          details: expect.objectContaining({ previous_client_id: from, new_client_id: to, source: 'bulk_update' }),
+        })]);
+      }
+      expect(await auditOf(ungrouped)).toEqual([]);
     });
 
     it('a rolled-back move leaves the group and no record', async () => {
