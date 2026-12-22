@@ -456,13 +456,15 @@ describe('completePortalSetup', () => {
   });
 
   it('S9: refuses forward Microsoft OAuth conflict on existing user, locks user-slot before provider-account, and leaves DB and token untouched', async () => {
+    const existingOid = '11111111-2222-4333-8444-555555555555';
+    const otherOid = '66666666-7777-4888-8999-aaaaaaaaaaaa';
     const harness = buildKnexHarness({
       existingContactUser: { user_id: '  Existing-User-1  ', username: 'client@example.com' },
       oauthLinks: [
         {
           user_id: '  Existing-User-1  ',
           provider: 'microsoft',
-          provider_account_id: 'oid-existing',
+          provider_account_id: existingOid,
         },
       ],
     });
@@ -479,7 +481,7 @@ describe('completePortalSetup', () => {
         metadata: {
           entraPrelink: {
             provider: 'microsoft',
-            providerAccountId: '  OID-OTHER  ',
+            providerAccountId: `  ${otherOid.toUpperCase()}  `,
           },
         },
       },
@@ -506,7 +508,7 @@ describe('completePortalSetup', () => {
       ],
       [
         'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
-        ['oauth_account_link', 'tenant-1:microsoft:oid-other'],
+        ['oauth_account_link', `tenant-1:microsoft:${otherOid}`],
       ],
     ]);
     expect(harness.oauthInsertMock).not.toHaveBeenCalled();

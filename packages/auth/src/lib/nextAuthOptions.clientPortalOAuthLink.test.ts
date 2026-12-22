@@ -320,16 +320,20 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
       })
     );
 
-    // Microsoft: user already linked to a different Microsoft OID -> blocked.
+    // Microsoft: user already linked to a different genuine Microsoft GUID OID -> blocked even with auto-link enabled.
     upsertOAuthAccountLinkMock.mockClear();
     listOAuthAccountLinksForUserMock.mockReset();
-    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-different', tid: 'entra-tid-1' });
+    decodeOAuthJwtPayloadMock.mockReturnValue({
+      oid: '22222222-2222-4222-8222-222222222222',
+      tid: 'entra-tid-1',
+    });
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(true);
     listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
       {
         tenant: 'tenant-1',
         user_id: 'user-1',
         provider: 'microsoft',
-        provider_account_id: 'oid-original',
+        provider_account_id: '11111111-1111-4111-8111-111111111111',
       },
     ]);
 
@@ -665,7 +669,7 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
         tenant: 'tenant-1',
         user_id: 'portal-linked-no-oid',
         provider: 'microsoft',
-        provider_account_id: 'oid-existing',
+        provider_account_id: '33333333-3333-4333-8333-333333333333',
       },
     ]);
     canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
@@ -695,14 +699,14 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
       tenant: 'tenant-1',
       user_id: 'portal-linked-no-id-token',
       provider: 'microsoft',
-      provider_account_id: 'oid-existing-real',
+      provider_account_id: '44444444-4444-4444-8444-444444444444',
     });
     listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
       {
         tenant: 'tenant-1',
         user_id: 'portal-linked-no-id-token',
         provider: 'microsoft',
-        provider_account_id: 'oid-existing-real',
+        provider_account_id: '44444444-4444-4444-8444-444444444444',
       },
     ]);
     canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
@@ -996,6 +1000,250 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
       }
     );
     expect(reverseConflict).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9/bulk-sso-placeholder: allows internal user with bulk-SSO email placeholder to sign in when auto-link is off without mutating the row', async () => {
+    decodeOAuthJwtPayloadMock.mockReturnValue({
+      oid: '11111111-2222-4333-8444-555555555555',
+      tid: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'internal-bulk-alice',
+        provider: 'microsoft',
+        provider_account_id: 'alice@contoso.com',
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(false);
+
+    const result = await invokeSignIn(
+      {
+        id: 'internal-bulk-alice',
+        email: 'alice@contoso.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-bulk-alice',
+        id_token: 'mock-id-token',
+      }
+    );
+
+    expect(result).toBe(true);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9/bulk-sso-placeholder: upgrades email placeholder in place when auto-link is on or explicit signed re-link runs, preserves Option B fail-closed for mapped clients, and still blocks genuine GUID and reverse conflicts', async () => {
+    const presentingOid = '11111111-2222-4333-8444-555555555555';
+    const otherGenuineOid = '66666666-7777-4888-8999-aaaaaaaaaaaa';
+    const takenOid = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
+    const entraTid = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+
+    // 1. Internal user with email placeholder + auto-link ON -> succeeds and upgrades provider_account_id in place to presenting GUID oid.
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: presentingOid, tid: entraTid });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'internal-bulk-autolink',
+        provider: 'microsoft',
+        provider_account_id: 'alice@contoso.com',
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(true);
+
+    const internalAutoLinkOn = await invokeSignIn(
+      {
+        id: 'internal-bulk-autolink',
+        email: 'alice@contoso.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-bulk-autolink',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(internalAutoLinkOn).toBe(true);
+    expect(upsertOAuthAccountLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant: 'tenant-1',
+        userId: 'internal-bulk-autolink',
+        provider: 'microsoft',
+        providerAccountId: presentingOid,
+      })
+    );
+
+    // 2. Explicit signed re-link on an account with an email placeholder (auto-link OFF) -> upgrades in place to presenting GUID oid.
+    upsertOAuthAccountLinkMock.mockClear();
+    const issuedAt = Date.now();
+    const nonce = 'bulk-email-relink-nonce';
+    const signature = createHmac('sha256', 'unit-test-secret')
+      .update(`internal-bulk-relink:${nonce}:${issuedAt}`)
+      .digest('hex');
+    const encodedCookie = Buffer.from(
+      JSON.stringify({
+        userId: 'internal-bulk-relink',
+        nonce,
+        issuedAt,
+        signature,
+      }),
+      'utf8'
+    ).toString('base64url');
+    cookieGetMock.mockImplementation((name: string) =>
+      name === 'sso-link-state' ? { value: encodedCookie } : undefined
+    );
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'internal-bulk-relink',
+        provider: 'microsoft',
+        provider_account_id: 'alice@contoso.com',
+      },
+    ]);
+
+    const explicitRelink = await invokeSignIn(
+      {
+        id: 'internal-bulk-relink',
+        email: 'alice@contoso.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-bulk-relink',
+        id_token: 'mock-id-token',
+      }
+    );
+    cookieGetMock.mockReset();
+    cookieGetMock.mockReturnValue(undefined);
+    expect(explicitRelink).toBe(true);
+    expect(upsertOAuthAccountLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant: 'tenant-1',
+        userId: 'internal-bulk-relink',
+        provider: 'microsoft',
+        providerAccountId: presentingOid,
+        metadata: expect.objectContaining({
+          linkMode: 'link',
+          linkNonce: nonce,
+        }),
+      })
+    );
+
+    // 3. Stored email placeholder belonging to a different email than the presenting account:
+    //    - internal + auto-link OFF -> succeeds without mutating row (matches origin/main);
+    //    - presenting oid already owned by another user -> still refused.
+    upsertOAuthAccountLinkMock.mockClear();
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'internal-mismatched-email',
+        provider: 'microsoft',
+        provider_account_id: 'old-alias@contoso.com',
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(false);
+
+    const mismatchedEmailInternal = await invokeSignIn(
+      {
+        id: 'internal-mismatched-email',
+        email: 'alice@contoso.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-mismatched-email',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(mismatchedEmailInternal).toBe(true);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: takenOid, tid: entraTid });
+    findOAuthAccountLinkMock.mockResolvedValueOnce({
+      tenant: 'tenant-1',
+      user_id: 'another-owner-user',
+      provider: 'microsoft',
+      provider_account_id: takenOid,
+    });
+
+    const mismatchedEmailReverseConflict = await invokeSignIn(
+      {
+        id: 'internal-mismatched-email',
+        email: 'alice@contoso.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-mismatched-email',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(mismatchedEmailReverseConflict).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 4. Mapped-client portal user with email placeholder (auto-link OFF, no canonical link, no explicit link) -> refused (Option B preserved).
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: presentingOid, tid: entraTid });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'portal-mapped-email-placeholder',
+        provider: 'microsoft',
+        provider_account_id: 'client@alpha.test',
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(false);
+    hasVerifiedCanonicalEntraContactLinkMock.mockResolvedValueOnce(false);
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(false);
+
+    const mappedClientRefused = await invokeSignIn(
+      {
+        id: 'portal-mapped-email-placeholder',
+        email: 'client@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-mapped-email-placeholder',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(mappedClientRefused).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 5. Internal user with a genuine different GUID oid -> still refused even when auto-link is ON.
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: presentingOid, tid: entraTid });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'internal-genuine-guid',
+        provider: 'microsoft',
+        provider_account_id: otherGenuineOid,
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(true);
+
+    const internalGenuineConflict = await invokeSignIn(
+      {
+        id: 'internal-genuine-guid',
+        email: 'alice@contoso.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-genuine-guid',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(internalGenuineConflict).toBe(false);
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
   });
 });

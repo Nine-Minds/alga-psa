@@ -788,7 +788,7 @@ describe('clientPortalProvisioning built-in mutations', () => {
     const harness = setupKnexHarness({
       existingContactUsers: [{ user_id: 'portal-user-existing', email: 'user@example.com' }],
       emailMatches: [],
-      existingUserMicrosoftAccountId: 'different-entra-oid',
+      existingUserMicrosoftAccountId: '11111111-2222-4333-8444-555555555555',
     });
 
     const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
@@ -801,7 +801,7 @@ describe('clientPortalProvisioning built-in mutations', () => {
         contactNameId: 'contact-alpha',
         defaultRoleName: 'User',
       },
-      buildUser({ entraObjectId: 'incoming-entra-oid', email: 'user@example.com' })
+      buildUser({ entraObjectId: '66666666-7777-4888-8999-aaaaaaaaaaaa', email: 'user@example.com' })
     );
 
     expect(result).toEqual({ outcome: 'skipped_conflict', reason: 'oauth_link_conflict' });

@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
 import logger from '@alga-psa/core/logger';
 import { resolveEffectiveMicrosoftProviderAccountId } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
+import { isClientUserType } from '@alga-psa/types';
 import type { IUser } from 'server/src/interfaces/auth.interfaces';
 import { buildTenantPortalSlug, isValidTenantSlug, getSlugParts } from '@shared/utils/tenantSlug';
 
@@ -328,7 +329,7 @@ async function evaluateUnmappedMicrosoftClientPortalContinuityWithDb(params: {
   const { knex, tenantId, user, skipDuplicateEmailCheck } = params;
 
   try {
-    if (!tenantId || !user?.user_id || user.is_inactive || user.user_type !== 'client') {
+    if (!tenantId || !user?.user_id || user.is_inactive || !isClientUserType(user.user_type)) {
       return false;
     }
 

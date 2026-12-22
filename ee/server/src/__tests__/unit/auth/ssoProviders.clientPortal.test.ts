@@ -426,12 +426,12 @@ describe('OAuth profile mapping user boundaries', () => {
       })
     );
 
-    // Forward conflict: portal user is already linked to a different oid
+    // Forward conflict: portal user is already linked to a different genuine GUID oid
     queueEntraPortalConflictWithDbMock.mockClear();
     dbState.authAccountByProviderRow = undefined;
     dbState.authAccountByUserRow = {
       user_id: 'portal-user-a',
-      provider_account_id: 'oid-original',
+      provider_account_id: '11111111-2222-4333-8444-555555555555',
     };
     findUserByEmailTenantAndTypeMock.mockResolvedValueOnce({
       user_id: 'portal-user-a',
@@ -446,7 +446,7 @@ describe('OAuth profile mapping user boundaries', () => {
     const forwardConflict = await mapOAuthProfileToExtendedUser({
       provider: 'microsoft',
       email: 'shared@example.com',
-      profile: { oid: 'oid-spoofed', tid: 'entra-tid-shared' },
+      profile: { oid: '66666666-7777-4888-8999-aaaaaaaaaaaa', tid: 'entra-tid-shared' },
       tenantHint: tenantId,
       userTypeHint: 'client',
     });
@@ -997,11 +997,11 @@ describe('OAuth profile mapping user boundaries', () => {
       canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
     ).resolves.toBe(false);
 
-    // 11. Existing Microsoft user_auth_accounts row -> false
+    // 11. Existing Microsoft user_auth_accounts row with genuine GUID oid -> false
     resetBase();
     dbState.authAccountByUserRow = {
       user_id: 'portal-optb-1',
-      provider_account_id: 'oid-existing',
+      provider_account_id: '11111111-2222-4333-8444-555555555555',
     };
     await expect(
       canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
@@ -1083,11 +1083,11 @@ describe('OAuth profile mapping user boundaries', () => {
     expect(isOAuthMappingFailure(metadataBoundMissingOid)).toBe(true);
     expect(metadataBoundMissingOid.authFailure?.code).toBe('no_matching_user');
 
-    // 3. Already-linked user (existing Microsoft user_auth_accounts row) + missing oid -> rejected fail-closed.
+    // 3. Already-linked user (existing Microsoft user_auth_accounts row with genuine GUID oid) + missing oid -> rejected fail-closed.
     resetMissingOidState();
     dbState.authAccountByUserRow = {
       user_id: 'portal-missing-oid-1',
-      provider_account_id: 'oid-linked',
+      provider_account_id: '22222222-3333-4444-8555-666666666666',
     };
     findUserByEmailTenantAndTypeMock.mockResolvedValueOnce(baseUser);
     const alreadyLinkedMissingOid = await mapOAuthProfileToExtendedUser({
@@ -1252,11 +1252,11 @@ describe('OAuth profile mapping user boundaries', () => {
     expect(isOAuthMappingFailure(mappedMissingOid)).toBe(true);
     expect(mappedMissingOid.authFailure?.code).toBe('no_matching_user');
 
-    // 4. Genuine different oid stored on internal user -> still refused and queues oauth_link_conflict.
+    // 4. Genuine different GUID oid stored on internal user -> still refused and queues oauth_link_conflict.
     dbState.entraClientMappingsRows = [];
     dbState.authAccountByUserRow = {
       user_id: 'internal-legacy-1',
-      provider_account_id: 'oid-genuine-existing',
+      provider_account_id: '33333333-4444-4555-8666-777777777777',
     };
     findUsersByEmailAndTypeMock.mockResolvedValueOnce([
       {
@@ -1271,7 +1271,7 @@ describe('OAuth profile mapping user boundaries', () => {
     const genuineConflict = await mapOAuthProfileToExtendedUser({
       provider: 'microsoft',
       email: 'legacy-tech@example.com',
-      profile: { oid: 'oid-different-presenting', tid: 'entra-tid-1' },
+      profile: { oid: '44444444-5555-4666-8777-888888888888', tid: 'entra-tid-1' },
     });
     expect(isOAuthMappingFailure(genuineConflict)).toBe(true);
     expect(genuineConflict.authFailure?.code).toBe('no_matching_user');
@@ -1279,7 +1279,7 @@ describe('OAuth profile mapping user boundaries', () => {
       expect.anything(),
       expect.objectContaining({
         conflictType: 'oauth_link_conflict',
-        entraObjectId: 'oid-different-presenting',
+        entraObjectId: '44444444-5555-4666-8777-888888888888',
       })
     );
 
@@ -1317,5 +1317,133 @@ describe('OAuth profile mapping user boundaries', () => {
         entraObjectId: 'oid-owned-by-other',
       })
     );
+  });
+
+  it('S9/bulk-sso-placeholder: allows internal user with bulk-SSO email placeholder in user_auth_accounts to sign in without conflict', async () => {
+    const { isOAuthMappingFailure, mapOAuthProfileToExtendedUser } = await import(
+      '../../../lib/auth/ssoProviders'
+    );
+
+    findUsersByEmailAndTypeMock.mockResolvedValueOnce([
+      {
+        user_id: 'internal-bulk-alice',
+        email: 'alice@contoso.com',
+        username: 'alice@contoso.com',
+        first_name: 'Alice',
+        last_name: 'Bulk',
+        user_type: 'internal',
+        tenant: tenantId,
+        is_inactive: false,
+      },
+    ]);
+    dbState.authAccountByUserRow = {
+      user_id: 'internal-bulk-alice',
+      provider_account_id: 'alice@contoso.com',
+    };
+    dbState.authAccountByProviderRow = undefined;
+
+    const mapped = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'alice@contoso.com',
+      profile: {
+        oid: '11111111-2222-4333-8444-555555555555',
+        tid: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      },
+    });
+
+    expect(isOAuthMappingFailure(mapped)).toBe(false);
+    expect(mapped).toMatchObject({
+      id: 'internal-bulk-alice',
+      email: 'alice@contoso.com',
+      user_type: 'internal',
+      tenant: tenantId,
+    });
+    expect(queueEntraPortalConflictWithDbMock).not.toHaveBeenCalled();
+
+    // Stored email placeholder belonging to a different email than the presenting account:
+    // - Presenting the stale placeholder email fails normal user resolution (no_matching_user).
+    findUsersByEmailAndTypeMock.mockResolvedValueOnce([]);
+    const staleEmailAttempt = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'old-alice@contoso.com',
+      profile: {
+        oid: '11111111-2222-4333-8444-555555555555',
+        tid: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      },
+    });
+    expect(isOAuthMappingFailure(staleEmailAttempt)).toBe(true);
+    expect(staleEmailAttempt.authFailure?.code).toBe('no_matching_user');
+
+    // - Presenting the Alga user's real email with a different stored placeholder email still blocks reverse OID conflicts.
+    findUsersByEmailAndTypeMock.mockResolvedValueOnce([
+      {
+        user_id: 'internal-bulk-alice',
+        email: 'alice@contoso.com',
+        username: 'alice@contoso.com',
+        first_name: 'Alice',
+        last_name: 'Bulk',
+        user_type: 'internal',
+        tenant: tenantId,
+        is_inactive: false,
+      },
+    ]);
+    dbState.authAccountByUserRow = {
+      user_id: 'internal-bulk-alice',
+      provider_account_id: 'old-alice@contoso.com',
+    };
+    dbState.authAccountByProviderRow = {
+      user_id: 'other-owner-user',
+      provider_account_id: '99999999-8888-4777-8666-555555555555',
+    };
+    const reverseBlocked = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'alice@contoso.com',
+      profile: {
+        oid: '99999999-8888-4777-8666-555555555555',
+        tid: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      },
+    });
+    expect(isOAuthMappingFailure(reverseBlocked)).toBe(true);
+    expect(reverseBlocked.authFailure?.code).toBe('no_matching_user');
+
+    // Mapped client-portal user holding an email placeholder still fails Option B continuity closed.
+    const { canUseUnmappedMicrosoftClientPortalContinuity } = await import(
+      '../../../lib/auth/ssoProviders'
+    );
+    dbState.userByIdRow = {
+      user_id: 'portal-mapped-email-ph',
+      email: 'client@alpha.test',
+      user_type: 'client',
+      tenant: tenantId,
+      is_inactive: false,
+      contact_id: 'contact-mapped-email-ph',
+      client_portal_entra_metadata: null,
+    };
+    dbState.contactsRow = {
+      contact_name_id: 'contact-mapped-email-ph',
+      client_id: 'client-mapped-email-ph',
+      is_inactive: false,
+    };
+    dbState.clientUsersByEmailRows = [{ user_id: 'portal-mapped-email-ph' }];
+    dbState.entraClientMappingsRows = [
+      {
+        mapping_id: 'map-email-ph',
+        client_id: 'client-mapped-email-ph',
+        mapping_state: 'mapped',
+        is_active: true,
+      },
+    ];
+    dbState.entraLinkByContactRow = undefined;
+    dbState.authAccountByProviderRow = undefined;
+    dbState.authAccountByUserRow = {
+      user_id: 'portal-mapped-email-ph',
+      provider_account_id: 'client@alpha.test',
+    };
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({
+        tenant: tenantId,
+        userId: 'portal-mapped-email-ph',
+      })
+    ).resolves.toBe(false);
   });
 });

@@ -227,6 +227,7 @@ import {
   mapOAuthProfileToExtendedUser,
 } from '@ee/lib/auth/ssoProviders';
 import { isAutoLinkEnabledForTenant } from '@ee/lib/auth/ssoAutoLink';
+import { executeBulkSsoAssignment } from '@ee/lib/actions/ssoActions';
 import { confirmEntraMappingsWithDb } from '@ee/lib/integrations/entra/mapping/confirmMappingsService';
 import { prepareSsoLinkResolutionAction } from '@ee/lib/actions/auth/connectSso';
 import { registerSSOProvider, resetSSORegistry } from '@alga-psa/auth/lib/sso/registry';
@@ -3102,5 +3103,332 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       inviteWon ? crossInviteOid : crossUpsertOid
     );
     expect(crossRaceLinkAfter?.metadata).toMatchObject({ legacyNote: 'cross-race-preserved' });
+  }, 60_000);
+
+  it('T014/bulk-sso-placeholder-and-race: bulk SSO email placeholders do not lock out sign-in, upgrade on auto-link/re-link, preserve Option B, and bulk SSO cannot overwrite a genuine Entra OID on conflict', async () => {
+    const fixture = await seedTenantFixture();
+    const { tenantId } = fixture;
+    const externalEntraTid = randomUUID();
+
+    async function runMicrosoftInternalSignInEndToEnd(params: {
+      email: string;
+      userId: string;
+      oid: string;
+      tid: string;
+      setLinkCookieForUserId?: string;
+    }) {
+      state.cookies.clear();
+      const mspCookie = createSignedMspSsoResolutionCookie({
+        provider: 'azure-ad',
+        source: 'tenant',
+        tenantId,
+        userId: params.userId,
+        secret: T014_NEXTAUTH_SECRET,
+      });
+      state.cookies.set(MSP_SSO_RESOLUTION_COOKIE, mspCookie.value);
+      if (params.setLinkCookieForUserId) {
+        setSignedLinkCookie(params.setLinkCookieForUserId);
+      }
+
+      const authOptions = await buildAuthOptions();
+      const azureProvider = (authOptions.providers as any[]).find(
+        (provider) => provider?.id === 'azure-ad'
+      );
+      if (!azureProvider || typeof azureProvider.profile !== 'function') {
+        throw new Error('Expected azure-ad provider with profile() callback to be registered');
+      }
+      const mapped = await azureProvider.profile({
+        email: params.email,
+        oid: params.oid,
+        tid: params.tid,
+      });
+      const signInCallback = authOptions.callbacks?.signIn;
+      if (!signInCallback) {
+        throw new Error('Expected signIn callback to be defined');
+      }
+      const signInResult = await signInCallback({
+        user: { ...mapped } as any,
+        account: {
+          provider: 'azure-ad',
+          providerAccountId: mapped.id || undefined,
+          id_token: buildUnsignedJwt({
+            email: params.email,
+            oid: params.oid,
+            tid: params.tid,
+          }),
+        } as any,
+        credentials: undefined,
+        profile: undefined,
+      } as any);
+      return { mapped, signInResult };
+    }
+
+    // Ensure autoLink is OFF initially.
+    await db('tenant_settings')
+      .where({ tenant: tenantId })
+      .update({
+        settings: JSON.stringify({
+          supportEmail: 'support@s9-msp.test',
+          supportPhone: '+15550100',
+          sso: {
+            autoLink: false,
+            autoLinkInternal: false,
+            autoLinkClient: false,
+          },
+        }),
+      });
+
+    // 1. Seed two internal users: one unlinked (for bulk SSO) and one already linked with a genuine GUID OID.
+    const bulkUserId = randomUUID();
+    const bulkEmail = 'alice-bulk@s9-msp.test';
+    const existingOidUserId = randomUUID();
+    const existingOidEmail = 'bob-linked@s9-msp.test';
+    const existingGenuineOid = randomUUID();
+
+    await db('users').insert([
+      {
+        tenant: tenantId,
+        user_id: bulkUserId,
+        username: bulkEmail,
+        email: bulkEmail,
+        hashed_password: 'hashed-password',
+        first_name: 'Alice',
+        last_name: 'Bulk',
+        user_type: 'internal',
+        is_inactive: false,
+      },
+      {
+        tenant: tenantId,
+        user_id: existingOidUserId,
+        username: existingOidEmail,
+        email: existingOidEmail,
+        hashed_password: 'hashed-password',
+        first_name: 'Bob',
+        last_name: 'Linked',
+        user_type: 'internal',
+        is_inactive: false,
+      },
+    ]);
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: existingOidUserId,
+      provider: 'microsoft',
+      provider_account_id: existingGenuineOid,
+      provider_email: existingOidEmail,
+      metadata: JSON.stringify({ source: 'genuine-signin' }),
+    });
+
+    // Run real bulk SSO assignment across both users: Alice gets email placeholder, Bob keeps genuine OID.
+    const bulkRes = await executeBulkSsoAssignment(
+      {
+        providers: ['microsoft'],
+        userIds: [bulkUserId, existingOidUserId],
+        userType: 'internal',
+        mode: 'link',
+      },
+      { tenant: tenantId, actorUserId: fixture.adminUserId, adminDb: db }
+    );
+    expect(bulkRes.summary.providers[0]).toMatchObject({
+      provider: 'microsoft',
+      candidates: 2,
+      linked: 1,
+      alreadyLinked: 1,
+    });
+
+    const aliceRowAfterBulk = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: bulkUserId, provider: 'microsoft' })
+      .first();
+    expect(aliceRowAfterBulk?.provider_account_id).toBe(bulkEmail);
+    const bobRowAfterBulk = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: existingOidUserId, provider: 'microsoft' })
+      .first();
+    expect(bobRowAfterBulk?.provider_account_id).toBe(existingGenuineOid);
+
+    // 2. Simulate a race where Bob's genuine OID row is inserted between bulk SSO's existingLinks read and insert:
+    //    wrap `adminDb` so the initial `user_auth_accounts` read returns [] while the real Postgres insert hits
+    //    `ON CONFLICT (tenant, user_id, provider) DO NOTHING` and preserves Bob's genuine GUID OID.
+    let interceptedRead = false;
+    const racingAdminDb: any = new Proxy(db, {
+      apply(target, thisArg, argArray) {
+        const [tableName] = argArray;
+        if (tableName === 'user_auth_accounts' && !interceptedRead) {
+          const orig = Reflect.apply(target, thisArg, argArray);
+          const origSelect = orig.select.bind(orig);
+          orig.select = (...selectArgs: unknown[]) => {
+            interceptedRead = true;
+            const query = origSelect(...selectArgs);
+            // Force the read to return empty so bulk SSO attempts to insert Bob's email placeholder into real Postgres.
+            return query.whereRaw('1 = 0');
+          };
+          return orig;
+        }
+        return Reflect.apply(target, thisArg, argArray);
+      },
+    });
+    await executeBulkSsoAssignment(
+      {
+        providers: ['microsoft'],
+        userIds: [existingOidUserId],
+        userType: 'internal',
+        mode: 'link',
+      },
+      { tenant: tenantId, actorUserId: fixture.adminUserId, adminDb: racingAdminDb }
+    );
+    expect(interceptedRead).toBe(true);
+    const bobRowAfterRace = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: existingOidUserId, provider: 'microsoft' })
+      .first();
+    expect(bobRowAfterRace?.provider_account_id).toBe(existingGenuineOid);
+    expect(bobRowAfterRace?.metadata).toMatchObject({ source: 'genuine-signin' });
+
+    // 3. Alice (internal, bulk-SSO email placeholder, auto-link OFF) signs in with Microsoft GUID oid -> succeeds, row untouched.
+    const aliceRealOid = randomUUID();
+    const aliceAutoOff = await runMicrosoftInternalSignInEndToEnd({
+      email: bulkEmail,
+      userId: bulkUserId,
+      oid: aliceRealOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(aliceAutoOff.mapped)).toBe(false);
+    expect(aliceAutoOff.signInResult).toBe(true);
+    const aliceRowAfterAutoOff = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: bulkUserId, provider: 'microsoft' })
+      .first();
+    expect(aliceRowAfterAutoOff?.provider_account_id).toBe(bulkEmail);
+
+    // 4. Mismatched stored email placeholder: Alice's row holds an older email alias;
+    //    - presenting the stale alias email fails normal user lookup;
+    //    - presenting Alice's real email with Bob's genuine OID fails reverse conflict;
+    //    - presenting Alice's real email with auto-link ON upgrades in place to Alice's GUID oid.
+    await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: bulkUserId, provider: 'microsoft' })
+      .update({ provider_account_id: 'alice-old-alias@s9-msp.test' });
+
+    const staleAliasSignIn = await runMicrosoftInternalSignInEndToEnd({
+      email: 'alice-old-alias@s9-msp.test',
+      userId: bulkUserId,
+      oid: aliceRealOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(staleAliasSignIn.mapped)).toBe(true);
+    expect(staleAliasSignIn.mapped.authFailure?.code).toBe('no_matching_user');
+
+    const reverseConflictOnPlaceholder = await runMicrosoftInternalSignInEndToEnd({
+      email: bulkEmail,
+      userId: bulkUserId,
+      oid: existingGenuineOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(reverseConflictOnPlaceholder.mapped)).toBe(true);
+    expect(reverseConflictOnPlaceholder.mapped.authFailure?.code).toBe('no_matching_user');
+
+    await db('tenant_settings')
+      .where({ tenant: tenantId })
+      .update({
+        settings: JSON.stringify({
+          supportEmail: 'support@s9-msp.test',
+          supportPhone: '+15550100',
+          sso: {
+            autoLink: true,
+            autoLinkInternal: true,
+            autoLinkClient: false,
+          },
+        }),
+      });
+    const aliceAutoOn = await runMicrosoftInternalSignInEndToEnd({
+      email: bulkEmail,
+      userId: bulkUserId,
+      oid: aliceRealOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(aliceAutoOn.mapped)).toBe(false);
+    expect(aliceAutoOn.signInResult).toBe(true);
+    const aliceRowAfterAutoOn = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: bulkUserId, provider: 'microsoft' })
+      .first();
+    expect(aliceRowAfterAutoOn?.provider_account_id).toBe(aliceRealOid);
+
+    // 5. Mapped-client portal user with email placeholder (autoLinkClient OFF, no canonical link, no explicit link):
+    //    refused fail-closed (Option B preserved), and upgraded cleanly via explicit signed re-link.
+    const mappedClientId = await seedClient(tenantId, 'Bulk Email Mapped Client');
+    const mappedEntraTid = randomUUID();
+    const mappedManagedTenantId = await seedManagedDirectory(
+      tenantId,
+      mappedEntraTid,
+      'Bulk Email Mapped Dir'
+    );
+    await db('entra_client_tenant_mappings').insert({
+      tenant: tenantId,
+      mapping_id: randomUUID(),
+      managed_tenant_id: mappedManagedTenantId,
+      client_id: mappedClientId,
+      mapping_state: 'mapped',
+      is_active: true,
+      client_portal_entra_provisioning_mode: 'built_in',
+    });
+    const clientContactId = randomUUID();
+    const clientUserId = randomUUID();
+    const clientEmail = 'portal-email-ph@mapped-bulk.test';
+    const clientRealOid = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: clientContactId,
+      client_id: mappedClientId,
+      full_name: 'Portal Email Placeholder',
+      email: clientEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: clientUserId,
+      username: clientEmail,
+      email: clientEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Portal',
+      last_name: 'Placeholder',
+      user_type: 'client',
+      contact_id: clientContactId,
+      is_inactive: false,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: clientUserId,
+      provider: 'microsoft',
+      provider_account_id: clientEmail,
+      provider_email: clientEmail,
+      metadata: JSON.stringify({ source: 'bulk-assignment' }),
+    });
+
+    const mappedClientRefused = await runMicrosoftClientSignInEndToEnd({
+      email: clientEmail,
+      tenantId,
+      oid: clientRealOid,
+      tid: mappedEntraTid,
+    });
+    expect(isOAuthMappingFailure(mappedClientRefused.mapped)).toBe(false);
+    expect(mappedClientRefused.signInResult).toBe(false);
+    const clientRowAfterRefusal = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: clientUserId, provider: 'microsoft' })
+      .first();
+    expect(clientRowAfterRefusal?.provider_account_id).toBe(clientEmail);
+
+    const mappedClientExplicitRelink = await runMicrosoftClientSignInEndToEnd({
+      email: clientEmail,
+      tenantId,
+      oid: clientRealOid,
+      tid: mappedEntraTid,
+      connectSsoClientUserId: clientUserId,
+      setLinkCookieForUserId: clientUserId,
+    });
+    expect(isOAuthMappingFailure(mappedClientExplicitRelink.mapped)).toBe(false);
+    expect(mappedClientExplicitRelink.signInResult).toBe(true);
+    const clientRowAfterRelink = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: clientUserId, provider: 'microsoft' })
+      .first();
+    expect(clientRowAfterRelink?.provider_account_id).toBe(clientRealOid);
+    expect(clientRowAfterRelink?.metadata).toMatchObject({
+      source: 'bulk-assignment',
+      linkMode: 'link',
+    });
   }, 60_000);
 });
