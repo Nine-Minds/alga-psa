@@ -2,6 +2,9 @@ export type EntraSyncScope = 'discovery' | 'initial' | 'all-tenants' | 'single-t
 
 export type EntraSyncRunStatus = 'queued' | 'running' | 'completed' | 'partial' | 'failed';
 
+/** Additive workflow input version for directory-planned Entra sync runs (S6). */
+export const ENTRA_SYNC_WORKFLOW_INPUT_VERSION = 2;
+
 export interface EntraWorkflowActor {
   userId?: string;
 }
@@ -23,6 +26,8 @@ export interface EntraManagedTenantRef {
   expectedMappingRevision?: number;
   clientId?: string | null;
   mappingState?: 'mapped' | 'create_new';
+  partitionCriteria?: Record<string, unknown> | null;
+  deactivateExcludedContacts?: boolean | null;
   displayName?: string | null;
   primaryDomain?: string | null;
   clientPortalEntraProvisioningModeOverride?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
@@ -35,10 +40,18 @@ export interface EntraManagedTenantRef {
   clientPortalWorkflowConfig?: Record<string, unknown> | null;
 }
 
+export interface EntraManagedDirectoryGroup {
+  managedTenantId: string;
+  entraTenantId: string;
+  mappings: EntraManagedTenantRef[];
+}
+
 export interface EntraSyncWorkflowInput {
   tenantId: string;
   actor?: EntraWorkflowActor;
   requestedAt?: string;
+  /** Optional additive input version; unversioned callers/schedules remain fully compatible. */
+  inputVersion?: number;
 }
 
 export interface EntraInitialSyncWorkflowInput extends EntraSyncWorkflowInput {
@@ -149,6 +162,8 @@ export interface LoadMappedTenantsActivityInput {
 
 export interface LoadMappedTenantsActivityOutput {
   mappings: EntraManagedTenantRef[];
+  /** Active mappings grouped by `managedTenantId` for directory-scoped planning. */
+  directories?: EntraManagedDirectoryGroup[];
 }
 
 export interface ProvisionEntraClientActivityInput {
@@ -163,6 +178,31 @@ export interface SyncTenantUsersActivityInput {
   mapping: EntraManagedTenantRef;
   /** A preflight: classify every identity, write nothing. Defaults to false. */
   dryRun?: boolean;
+  /** Optional override for snapshot freshness age window (defaults to DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS). */
+  maxSnapshotAgeMs?: number | null;
+}
+
+export interface SyncManagedDirectoryActivityInput {
+  tenantId: string;
+  runId: string;
+  managedTenantId: string;
+  entraTenantId: string;
+  /** All active mapped sibling mappings for this managed directory. */
+  mappings: EntraManagedTenantRef[];
+  /**
+   * Optional single-client execution target. Ownership is still resolved across all
+   * active siblings of `managedTenantId`, then only this client's slice executes.
+   */
+  targetClientId?: string;
+  /** A preflight: classify every identity, write nothing. Defaults to false. */
+  dryRun?: boolean;
+  /** Optional override for snapshot freshness age window (defaults to DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS). */
+  maxSnapshotAgeMs?: number | null;
+}
+
+export interface SyncManagedDirectoryActivityOutput {
+  managedTenantId: string;
+  tenantResults: EntraTenantSyncResult[];
 }
 
 export interface RecordSyncTenantResultActivityInput {

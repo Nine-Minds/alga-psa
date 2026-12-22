@@ -653,7 +653,8 @@
       "viewPayments": "Płatności"
     },
     "status": {
-      "finalized": "Sfinalizowana"
+      "finalized": "Sfinalizowana",
+      "voided": "Anulowana"
     },
     "empty": {
       "title": "Brak sfinalizowanych faktur",

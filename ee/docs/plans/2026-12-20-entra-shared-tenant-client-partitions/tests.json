@@ -41,7 +41,7 @@
       "F030"
     ],
     "description": "Remap and unmap one sibling with live links. Verify explicit reconciliation, unchanged other rows and jobs, no implicit departures or expansion, and rejection of an obsolete queue action.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T005",
@@ -110,7 +110,7 @@
       "F042"
     ],
     "description": "Preview overlap with a prior owner. Compare database state before and after preview. Run twice to produce one queue item and no link changes. Correct the rules and verify the case clears.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T010",
@@ -132,7 +132,7 @@
       "F031"
     ],
     "description": "Race A and B sync workers with an outdated mapping revision. Replay after a simulated mid-transfer failure. Verify one current link, no concurrent access, preserved ticket history and idempotent recovery.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T012",
@@ -144,7 +144,7 @@
       "F028"
     ],
     "description": "Run A-to-B moves, unmatched exclusions, returns and confirmed leavers with inherited true and explicit false. Inspect both contacts and unrelated links after each run.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T013",
@@ -182,7 +182,7 @@
       "F041"
     ],
     "description": "Preview then apply departures and transfers for an invited technician and an active seat. Attempt acceptance and the next authorized read after revocation. Replay without releasing capacity twice or creating a destination seat.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T016",

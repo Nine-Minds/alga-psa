@@ -37,6 +37,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
 });
 const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), preflightRecords: vi.fn(), resolveConflict: vi.fn(), setImporterWins: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn(), limit: vi.fn(async () => ({ maxFileSize: 500 * 1024 * 1024 })), upload: vi.fn(async ({ file }: any) => ({ file_id: 'file-1', file_name: file.name, mime_type: file.type, file_size: file.size })) }));
+vi.mock('@/lib/migrations/tenantImportActions', () => ({}));
 vi.mock('@/lib/migrations/migrationActions', () => ({
   cancelMigrationJob: actions.cancel, getMigrationOutcomeSummary: actions.summary,
   getMigrationOutcomeRecords: actions.records, getMigrationSkipProvenance: actions.provenance,

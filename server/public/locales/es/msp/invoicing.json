@@ -660,7 +660,8 @@
       "viewPayments": "Pagos"
     },
     "status": {
-      "finalized": "Finalizada"
+      "finalized": "Finalizada",
+      "voided": "Anulada"
     },
     "empty": {
       "title": "No hay facturas finalizadas",

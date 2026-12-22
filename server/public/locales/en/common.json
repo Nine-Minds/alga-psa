@@ -2371,6 +2371,59 @@
       "exit": "Exit focus mode"
     }
   },
+  "recordsImport": {
+    "rowFailed": "This row could not be imported because of an unexpected error.",
+    "rowNotPermitted": "You do not have permission to import this row.",
+    "rowNotProcessed": "Not imported: the import ended before this row.",
+    "tagsNotPermitted": "You do not have permission to change these tags. The row was not imported.",
+    "tagsNotSaved": "The tags could not be saved.",
+    "startFailed": "The import could not be started. Please try again.",
+    "stopFailed": "The import could not be stopped. Please try again.",
+    "statusUnavailable": "The progress could not be loaded. The import itself is not affected.",
+    "resultsUnavailable": "The results could not be loaded. Please try again.",
+    "uploading": "Uploading the file...",
+    "uploadingHint": "Keep this page open until the file is uploaded.",
+    "preparing": "Reading the file...",
+    "queued": "Waiting to start: {{total}} rows",
+    "running": "Importing: {{done}} of {{total}} rows",
+    "stopping": "Stopping...",
+    "backgroundHint": "You can close this window or leave the page. The import continues, and opening this window again shows its progress.",
+    "stop": "Stop import",
+    "completed": "Import complete",
+    "completedWithErrors": "Import completed with errors",
+    "cancelled": "Import stopped",
+    "failed": "The import could not finish",
+    "summary": "{{created}} created, {{updated}} updated, {{skipped}} already existed, {{failed}} failed",
+    "notProcessed": "Rows not processed: {{rows}}",
+    "skippedHint": "Records that already exist were left unchanged. To change them, import the file again with \"update existing\" turned on.",
+    "resultsExpired": "The row details of this import are no longer stored.",
+    "another": "Import another file",
+    "showPrevious": "Show the results of the last import",
+    "onlyProblems": "Show only rows that need attention",
+    "noRows": "No rows to show.",
+    "failure": {
+      "requester_unavailable": "The user who started it is no longer active.",
+      "permission_denied": "The user who started it no longer has permission to import these records.",
+      "interrupted": "It was interrupted too many times. Import the remaining rows again.",
+      "unsupported": "This kind of import is not supported.",
+      "file_unreadable": "The file could not be read.",
+      "too_many_rows": "A file can hold at most 100,000 rows.",
+      "row_too_large": "A row in this file is too large to import."
+    },
+    "errors": {
+      "permission": "You do not have permission to import these records.",
+      "not_found": "This import no longer exists.",
+      "already_running": "Another import of this kind is still running. Please wait until it has finished.",
+      "file_too_large": "This file is too large to import. Split it into smaller files."
+    },
+    "table": {
+      "row": "Row",
+      "status": "Status",
+      "imported": "Imported",
+      "notImported": "Not imported",
+      "message": "Message"
+    }
+  },
   "backTo": {
     "previous": "Back",
     "tickets": "Back to Tickets",

@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
-import { carriedSourceNumber, carriedTicketDates, carriedTimestamp, recordSourceTicketNumber } from './carriedHistory';
+import { carriedSourceNumber, carriedTicketDates, carriedTimestamp, recordSourceTicketNumber, restoredTicketNumber } from './carriedHistory';
 import { setAssetAssignee } from '@alga-psa/shared/models/assetAssignmentModel';
+import { settleCoreClash } from './seededRowMatching';
 import type { ApplierContext } from './context';
 import type { AppliedTarget } from './entityAppliers';
 
@@ -21,23 +22,31 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
     return resolved;
   };
   const base = { tenant: context.tenant };
+  const transfer = Boolean(context.targetPolicies?.transfer);
+  // A transferred record is the same record, as old as it was; an import from elsewhere starts today.
+  const createdAt = transfer ? carriedTimestamp(row.created_at) : null;
+  const aged = createdAt ? { created_at: createdAt } : {};
   const warnings: string[] = [];
   let assigneeContactId: string | null = null;
   let table: string, key: string, values: Record<string, unknown>;
   if (entity === 'organizations') {
-    table = 'clients'; key = 'client_id'; values = { ...base, client_name: row.name, url: row.website,
-      ...(context.targetPolicies?.transfer ? { ...clientBillingDefaults(row.extension_json), auto_invoice: false } : {}), properties: { phone: row.phone ?? null } };
+    table = 'clients'; key = 'client_id'; values = { ...base, ...aged, client_name: row.name, url: row.website,
+      ...(transfer ? { ...clientBillingDefaults(row.extension_json), auto_invoice: false } : {}), properties: { phone: row.phone ?? null } };
   } else if (entity === 'locations') {
-    table = 'client_locations'; key = 'location_id'; values = { ...base, client_id: await ref('organization_package_record_id', 'organizations'), location_name: row.name,
+    table = 'client_locations'; key = 'location_id'; values = { ...base, ...aged, client_id: await ref('organization_package_record_id', 'organizations'), location_name: row.name,
       address_line1: row.address_line1, address_line2: row.address_line2, city: row.city, state_province: row.region, postal_code: row.postal_code,
-      ...(context.targetPolicies?.transfer
+      ...(transfer
         ? { region_code: locationTaxRegion(row.extension_json), ...locationBillingDetails(row.extension_json) }
         : {}),
       country_code: row.country_code, country_name: row.country_code, phone: row.phone };
+    if (context.admittedBy) {
+      // What the product itself writes for an address nobody has entered yet.
+      values.address_line1 ??= 'N/A'; values.city ??= 'N/A'; values.country_code ??= 'XX'; values.country_name ??= 'Unknown';
+    }
   } else if (entity === 'contacts') {
-    table = 'contacts'; key = 'contact_name_id'; values = { ...base, client_id: await ref('organization_package_record_id', 'organizations'),
+    table = 'contacts'; key = 'contact_name_id'; values = { ...base, ...aged, client_id: await ref('organization_package_record_id', 'organizations'),
       full_name: [row.first_name, row.last_name].filter(Boolean).join(' '), email: row.email, role: row.title,
-      is_inactive: context.targetPolicies?.transfer ? contactInactive(row.extension_json) : true };
+      is_inactive: transfer ? contactInactive(row.extension_json) : true };
   } else if (entity === 'tickets') {
     const config = context.configuration.tickets;
     if (!config) throw new Error('Ticket reference configuration required');
@@ -47,7 +56,9 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
     // applier raises for the same case.
     const dates = carriedTicketDates(row);
     if (!dates && carriedTimestamp(row.created_at)) warnings.push('TICKET_SOURCE_DATES_UNUSABLE');
-    table = 'tickets'; key = 'ticket_id'; values = { ...base, ticket_number: `AMP-${id}`, title: row.title,
+    const numbered = transfer ? await restoredTicketNumber(trx, context, carriedSourceNumber(row.source_ticket_number)) : { number: `AMP-${id}`, warnings: [] };
+    warnings.push(...numbered.warnings);
+    table = 'tickets'; key = 'ticket_id'; values = { ...base, ticket_number: numbered.number, title: row.title,
       ...(dates ? { entered_at: dates.entered_at } : {}),
       client_id: await ref('organization_package_record_id', 'organizations') ?? config.defaultRequesterClientId,
       contact_name_id: await ref('requester_package_record_id', 'contacts'), location_id: await ref('location_package_record_id', 'locations'),
@@ -89,7 +100,7 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
         assigneeContactId = null;
       }
     }
-    table = 'assets'; key = 'asset_id'; values = { ...base, name: row.name, asset_tag: suppliedTag ?? `AMP-${id}`, status: row.status ?? 'active', asset_type: row.asset_type_name ?? 'workstation',
+    table = 'assets'; key = 'asset_id'; values = { ...base, ...aged, name: row.name, asset_tag: suppliedTag ?? `AMP-${id}`, status: row.status ?? 'active', asset_type: row.asset_type_name ?? 'workstation',
       client_id: clientId,
       location_id: await ref('location_package_record_id', 'locations'), contact_name_id: null, notes_document_id: await ref('notes_document_package_record_id', 'documents'), warranty_end_date: row.warranty_ends_on, attributes: customFieldValues, serial_number: row.serial_number, manufacturer: row.manufacturer, model: row.model, purchase_date: row.purchase_date };
   } else throw new Error(`No quiet core projection for ${entity}`);
@@ -100,11 +111,12 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
     Object.assign(values, { user_id: null, contact_id: null, author_type: 'internal', actor_reference_id: actorId,
       actor_display_name: row.author_name ?? actor.display_name, actor_organization_name: row.author_organization ?? actor.organization_name });
   }
+  if (context.admittedBy) warnings.push(...await settleCoreClash(trx, context, entity, values));
   values[key] = id;
   await own.table(table).insert(values);
   if (entity === 'tickets') {
-    // Alga's own numbering is reallocated on the destination, so the number the
-    // source showed a human travels beside it as the ticket's origin identity.
+    // Whatever number the ticket has here, the one the source showed a human
+    // travels beside it as the ticket's origin identity.
     const sourceNumber = carriedSourceNumber(row.source_ticket_number);
     if (sourceNumber) {
       warnings.push(...(await recordSourceTicketNumber(trx, context, id, sourceNumber, String(row.external_identifier_namespace ?? ''))));
