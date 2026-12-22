@@ -815,18 +815,28 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   });
 
   it.each([
-    ['refund_id', 'refund.failed', 47000],
-    ['dispute_id', 'dispute.resolved', 50000],
-    ['transaction_id', 'payment.returned', 36000],
-  ] as const)('scopes inbox events identified only by %s to the originating connection', async (field, eventType, remaining) => {
-    const f = await fixture(field === 'transaction_id' ? 40000 : 50000);
+    ['posted refund', 'refund_id', 'refund.failed', 47000],
+    ['won dispute', 'dispute_id', 'dispute.resolved', 50000],
+    ['ACH return', 'transaction_id', 'payment.returned', 36000],
+    ['refund acknowledgment', 'refund_id', 'refund.failed', 47000],
+    ['refund acknowledgment', 'transaction_id', 'refund.failed', 47000],
+  ] as const)('scopes inbox events for a %s identified only by %s', async (history, field, eventType, remaining) => {
+    const f = await fixture(history === 'ACH return' ? 40000 : 50000);
     const otherConnection = await addUnappliedConnection(f);
     let identity: string;
-    if (field === 'refund_id') {
+    if (history === 'refund acknowledgment') {
+      const refundId = randomUUID();
+      const transactionId = randomUUID();
+      await f.command(3000, 'succeeded', {
+        remote_refund_id: ` ${refundId} `,
+        remote_transaction_id: ` ${transactionId} `,
+      });
+      identity = field === 'refund_id' ? refundId : transactionId;
+    } else if (history === 'posted refund') {
       const refund = await f.settle(3000, 'refund', f.ids);
       await linkRepayment(f, refund, 3000);
       identity = refund.refundId;
-    } else if (field === 'dispute_id') {
+    } else if (history === 'won dispute') {
       ({ disputeId: identity } = await recordResolution(f, 'won'));
     } else {
       ({ transactionId: identity } = await f.settle(4000, 'payment_return', f.ids));
@@ -835,6 +845,9 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const req = request('credit', 1000, 0, f.itemId);
     const before = success(await f.quote(req));
     expect(before.capacity.payment.remaining).toBe(remaining);
+    if (history === 'refund acknowledgment') {
+      expect(before.capacity.payment).toMatchObject({ reversed: 0, pending: 3000 });
+    }
     async function quarantine(connectionId: string, value: string, sequence: number) {
       const eventId = randomUUID();
       await f.db.table('algapay_event_inbox').insert({

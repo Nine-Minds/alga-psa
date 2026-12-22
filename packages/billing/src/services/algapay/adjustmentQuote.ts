@@ -71,6 +71,7 @@ function readPendingRefunds(
   };
   const groups = new Set<RefundGroup>();
   const byAlias = new Map<string, RefundGroup>();
+  const commandReferences: { connectionId: string; refundId?: string; transactionId?: string }[] = [];
   for (const command of commands) {
     const entitlement = entitlements.get(command.command_id);
     const payload = command.payload as Record<string, unknown> | null;
@@ -94,6 +95,9 @@ function readPendingRefunds(
     'Resolve malformed remote references on an outstanding refund command.');
     const remoteTxn = transactionReference?.trim();
     const remoteRefund = refundReference?.trim();
+    if (remoteRefund || remoteTxn) {
+      commandReferences.push({ connectionId: source.connectionId, refundId: remoteRefund, transactionId: remoteTxn });
+    }
 
     const outcomes = transactions.filter(txn => txn.connection_id === source.connectionId
       && (remoteTxn && txn.transaction_id === remoteTxn || remoteRefund && referencesFor(txn).includes(remoteRefund)));
@@ -168,7 +172,7 @@ function readPendingRefunds(
       if (!entitlements.length) commitments.push(commitment);
     }
   }
-  return { commitments, reconciledTransactions };
+  return { commitments, reconciledTransactions, commandReferences };
 }
 
 async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: AdjustmentQuoteSourceIds) {
@@ -441,6 +445,8 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     }).first('transaction_id');
   requireEvidence(!conflictingFailure, 'Reconcile a posted refund with a conflicting failure.');
 
+  // A refund acknowledgment can supply remote IDs before a reversal posts.
+  const legacy = readPendingRefunds(commands, transactions, postedRefundIds, sources, ledger.commands, invoiceId, currency);
   const opaqueInvoiceRef = currentInvoiceReference(tenant, invoiceId);
   const publishedReferences = pay.commandOutbox()
     .where({ operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH, status: 'succeeded' })
@@ -458,17 +464,22 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
           const settlements = sources.filter(row => row.connectionId === connection_id);
           const requestIds = delegations.filter(row => row.connection_id === connection_id)
             .flatMap(row => row.remote_request_id ?? []);
-          const refundIds = refundIdsByConnection.get(connection_id) ?? [];
+          const commandReferences = legacy.commandReferences.filter(row => row.connectionId === connection_id);
+          const refundIds = [
+            ...(refundIdsByConnection.get(connection_id) ?? []),
+            ...commandReferences.flatMap(row => row.refundId ?? []),
+          ];
           const disputeIds = disputes.filter(row => row.connection_id === connection_id).map(row => row.dispute_id);
           const reversalIds = [...reversals.values()].filter(row => row.source.connectionId === connection_id)
             .map(row => row.transactionId);
+          const commandTransactionIds = commandReferences.flatMap(row => row.transactionId ?? []);
           query.orWhere(onConnection => onConnection.where({ connection_id }).andWhere(match => match
             .whereIn('request_id', requestIds)
             .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [settlements.map(row => row.transactionId)])
             .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [settlements.map(row => row.remotePaymentId)])
             .orWhereRaw("btrim(payload->>'refund_id', ?) = ANY(?::text[])", [REFUND_REFERENCE_WHITESPACE, refundIds])
             .orWhereRaw("payload->>'dispute_id' = ANY(?::text[])", [disputeIds])
-            .orWhereRaw("payload->>'transaction_id' = ANY(?::text[])", [reversalIds])));
+            .orWhereRaw("payload->>'transaction_id' = ANY(?::text[])", [[...reversalIds, ...commandTransactionIds]])));
         }
         for (const { connection_id, delegation_id } of delegations) {
           query.orWhere(match => match.where({ connection_id }).whereRaw(`${inboxUuid} = ?`, [delegation_id]));
@@ -488,7 +499,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   requireEvidence(unresolvedEvents.every(event => discrepancies.some(row => row.status === 'resolved'
     && row.connection_id === event.connection_id && row.event_id === event.event_id)),
   'Reconcile an unprocessed or quarantined AlgaPay financial event on this settlement.');
-  const legacy = readPendingRefunds(commands, transactions, postedRefundIds, sources, ledger.commands, invoiceId, currency);
   for (const reversal of reversals.values()) {
     const { source, transactionId } = reversal;
     requireEvidence(reversal.kind !== 'refund'
