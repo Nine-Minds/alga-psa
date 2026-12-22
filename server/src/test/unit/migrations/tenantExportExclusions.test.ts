@@ -211,6 +211,10 @@ describe('the reason a failed export gives', () => {
     expect(copy?.message).toContain('500 MB');
   });
 
+  it('names the full import that kept an export from starting', () => {
+    expect(failure('TENANT_IMPORT_ACTIVE')?.message).toMatch(/full import into this workspace/);
+  });
+
   it('states both recovery verdicts', () => {
     expect(failure('RUNNER_LOST')?.message).toMatch(/worker/i);
     expect(failure('NO_PROGRESS', { minutes: 20 })?.message).toContain('20');

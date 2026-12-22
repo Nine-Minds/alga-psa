@@ -2864,6 +2864,7 @@
         "tooLarge": "Den här exporten behöver ungefär {{required}} minne, mer än de {{available}} som den här installationen ger exporter. {{entity}} är den största delen. Be administratören höja minnesgränsen för exporter.",
         "runnerLost": "Workern som körde exporten rapporterade ett fel. Inget sparades; kör exporten igen.",
         "noProgress": "Den här exporten rapporterade ingen förloppsinformation på mer än {{minutes}} minuter och markerades som misslyckad. Kör den igen.",
+        "tenantImportActive": "En fullständig import till den här arbetsytan är inte klar, så ingen export kan köras. Återuppta eller bekräfta importen under Inställningar > Import/export > Importer och starta sedan exporten igen.",
         "unknown": "Exporten misslyckades innan den kunde skrivas. Försök igen; om den fortsätter att misslyckas, kontakta supporten."
       },
       "errors": {

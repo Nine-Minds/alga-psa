@@ -1897,6 +1897,7 @@ export const EXPORT_FAILURE_COPY = {
   tooLarge: 'This export needs about {{required}} of memory, more than the {{available}} this installation gives to exports. {{entity}} is the largest part. Ask your administrator to raise the export memory limit.',
   runnerLost: 'The worker running this export reported a failure. Nothing was stored; run the export again.',
   noProgress: 'This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.',
+  tenantImportActive: 'A full import into this workspace is not finished, so no export can run. Resume or confirm that import under Settings > Import/Export > Imports, then start the export again.',
   unknown: 'The export failed before it could be written. Try again; if it keeps failing, contact support.',
 };
 
@@ -1963,6 +1964,7 @@ export function exportFailureMessage(
   if (record.errorCode === 'NO_PROGRESS' && values.minutes != null) {
     return { message: copy('noProgress', { minutes: formatMigrationCount(Number(values.minutes), locale) }) };
   }
+  if (record.errorCode === 'TENANT_IMPORT_ACTIVE') return { message: copy('tenantImportActive', {}) };
   // Older jobs may contain arbitrary provider/SQL messages. Never render those
   // diagnostics, even when their stored code is absent or unrecognized.
   return { message: copy('unknown', {}) };

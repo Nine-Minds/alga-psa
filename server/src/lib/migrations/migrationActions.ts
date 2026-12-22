@@ -12,7 +12,8 @@ import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBook
 import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { catalogImportPolicy, configurationForPriceBookJob } from './priceBookJobIdentity';
 import { isOrphanedQueuedJob, ORPHANED_QUEUED_DISPATCH_STALE_MS } from './queuedDispatchGuard';
-import { databaseTimestampToken, dispatchMigrationApply, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/applyDispatch';
+import { databaseTimestampToken, dispatchMigrationApply } from '@alga-psa/jobs/lib/migrations/applyDispatch';
+import { isHeldForTenantImport, isTenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
@@ -696,7 +697,7 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
   }
   refuseTenantImport(job);
   // Checked again when the job is queued; here so a refused retry keeps its saved state.
-  if (await db.table('tenants').where({ suspended_reason: 'amp_tenant_import' }).first('tenant')) return TENANT_IMPORT_ACTIVE;
+  if (await isHeldForTenantImport(knex, tenant)) return TENANT_IMPORT_ACTIVE;
   const unpublishedBook = job.price_book_id ? await getPriceBook(knex, tenant, String(job.price_book_id)) : null;
   if (job.price_book_id && (
     !reviewedFingerprint || reviewedFingerprint !== job.reviewed_preview_fingerprint ||
@@ -769,7 +770,7 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
       },
     });
   } catch (error) {
-    if (error instanceof TenantImportActiveError) return TENANT_IMPORT_ACTIVE;
+    if (isTenantImportActiveError(error)) return TENANT_IMPORT_ACTIVE;
     throw error;
   }
 }

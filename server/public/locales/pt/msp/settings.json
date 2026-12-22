@@ -2864,6 +2864,7 @@
         "tooLarge": "Esta exportação precisa de cerca de {{required}} de memória, mais do que os {{available}} que esta instalação reserva para exportações. {{entity}} é a maior parte. Peça ao seu administrador para aumentar o limite de memória das exportações.",
         "runnerLost": "O worker que executava esta exportação informou um erro. Nada foi guardado; execute a exportação novamente.",
         "noProgress": "Esta exportação parou de informar progresso por mais de {{minutes}} minutos e foi marcada como falha. Execute-a novamente.",
+        "tenantImportActive": "Uma importação completa neste espaço de trabalho não foi concluída, portanto nenhuma exportação pode ser executada. Retome ou confirme essa importação em Configurações > Importar/Exportar > Importações e, depois, inicie a exportação novamente.",
         "unknown": "A exportação falhou antes de poder ser gravada. Tente novamente; se continuar falhando, entre em contato com o suporte."
       },
       "errors": {

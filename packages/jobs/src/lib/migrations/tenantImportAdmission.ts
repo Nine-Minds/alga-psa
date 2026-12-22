@@ -112,9 +112,18 @@ export async function reopenTenantImportReview(knex: Knex, tenant: string, migra
 /** Work still waiting is skipped while the tenant is held, so each job says so instead of appearing to run. */
 async function withdrawWaiting(trx: Knex.Transaction, tenant: string, heldFor: string): Promise<void> {
   const own = tenantDb(trx, tenant);
-  const waiting = await own.table('migration_jobs').where({ state: 'uploaded' }).whereNull('records_import')
-    .whereNot({ migration_job_id: heldFor }).forUpdate().select('migration_job_id', 'source_type', 'entity_type', 'created_target');
+  // Read together: a pull that is handing its files over is found on one side or the other.
+  const waiting = await own.table('migration_jobs').whereIn('state', ['uploaded', 'connecting', 'pulling']).whereNull('records_import')
+    .whereNot({ migration_job_id: heldFor }).forUpdate().select('migration_job_id', 'state', 'source_type', 'entity_type', 'created_target');
   for (const job of waiting) {
+    if (job.state !== 'uploaded') {
+      // As the sweep does for a pull that lost its worker: what was copied stays, and Try again goes on from there.
+      await own.table('migration_jobs').where({ migration_job_id: job.migration_job_id }).update({
+        state: 'failed', failure_code: 'source_pull_failed', error: 'A full import put the tenant on hold before the pull finished',
+        completed_at: trx.fn.now(), updated_at: trx.fn.now(),
+      });
+      continue;
+    }
     const review = isTenantImportJob(job) ? await loadReview(trx, tenant, job.migration_job_id) : null;
     if (review) await saveReport(trx, tenant, job.migration_job_id, REVIEW_REPORT, { ...review, state: 'blocked', blockers: [{ code: 'TENANT_SUSPENDED' }], found: [] });
     await own.table('migration_jobs').where({ migration_job_id: job.migration_job_id }).update({
@@ -127,6 +136,10 @@ async function withdrawWaiting(trx: Knex.Transaction, tenant: string, heldFor: s
   const queued = () => own.table('migration_jobs').where({ state: 'queued' }).whereNull('records_import').whereNot({ migration_job_id: heldFor });
   await queued().whereNotNull('cancel_requested_at').update({ state: 'cancelled', completed_at: trx.fn.now(), updated_at: trx.fn.now() });
   await queued().update({ state: 'ready', job_id: null, queued_at: null, updated_at: trx.fn.now() });
+  await own.table('tenant_export_jobs').where({ state: 'queued' }).update({
+    state: 'failed', error: 'A full import put the tenant on hold before the export started', error_code: 'TENANT_IMPORT_ACTIVE',
+    completed_at: trx.fn.now(), updated_at: trx.fn.now(),
+  });
 }
 
 /**

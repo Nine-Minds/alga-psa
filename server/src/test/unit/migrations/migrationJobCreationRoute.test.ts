@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   heldFor: null as string | null,
+  /** A hold that begins after the first check. */
+  heldWhenSaved: null as string | null,
   /** Rows the upload-session lookup will find, keyed by file id. */
   sessions: new Map<string, { file_id: string; file_name: string; declared_size: number; purpose?: string; status?: string }>(),
   inserted: [] as Record<string, unknown>[],
@@ -26,7 +28,10 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' } } })),
+  createTenantKnex: vi.fn(async () => {
+    const knex = { fn: { now: () => 'now()' }, transaction: async (work: (trx: unknown) => unknown) => work(knex) };
+    return { knex };
+  }),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: (...args: unknown[]) => {
     hoisted.tenantDb(...args);
@@ -54,7 +59,10 @@ vi.mock('@alga-psa/db', () => ({
           return builder;
         }
         if (name === 'tenants') {
-          return { where: (criteria: Record<string, unknown>) => ({ first: async () => (hoisted.heldFor === criteria.suspended_reason ? { tenant: 'tenant-1' } : undefined) }) };
+          return {
+            where: (criteria: Record<string, unknown>) => ({ first: async () => (hoisted.heldFor === criteria.suspended_reason ? { tenant: 'tenant-1' } : undefined) }),
+            forShare: () => ({ first: async () => ({ suspended_reason: hoisted.heldWhenSaved ?? hoisted.heldFor }) }),
+          };
         }
         let where: Record<string, unknown> = {};
         return {
@@ -215,6 +223,18 @@ describe('migration job creation endpoint', () => {
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
     } finally { hoisted.heldFor = null; }
+  });
+
+  it('starts nothing when that import takes the tenant while the request is checked', async () => {
+    const fileIds = await connectWiseSet();
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    hoisted.heldWhenSaved = 'amp_tenant_import';
+    try {
+      const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
+      expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+      expect(hoisted.inserted).toHaveLength(0);
+      expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+    } finally { hoisted.heldWhenSaved = null; }
   });
 
   it('rejects a file id that is not a completed migration-source upload in this tenant', async () => {

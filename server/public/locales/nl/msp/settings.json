@@ -2864,6 +2864,7 @@
         "tooLarge": "Deze export heeft ongeveer {{required}} geheugen nodig, meer dan de {{available}} die deze installatie aan exports toewijst. {{entity}} is het grootste deel. Vraag uw beheerder de geheugengrens voor exports te verhogen.",
         "runnerLost": "De worker die deze export uitvoerde meldde een fout. Er is niets opgeslagen; voer de export opnieuw uit.",
         "noProgress": "Deze export meldde langer dan {{minutes}} minuten geen voortgang en is als mislukt gemarkeerd. Voer hem opnieuw uit.",
+        "tenantImportActive": "Een volledige import in deze werkruimte is nog niet klaar, dus er kan geen export worden uitgevoerd. Hervat of bevestig die import onder Instellingen > Importeren/Exporteren > Imports en start daarna de export opnieuw.",
         "unknown": "De export is mislukt voordat hij kon worden geschreven. Probeer het opnieuw; als het blijft mislukken, neem dan contact op met support."
       },
       "errors": {

@@ -486,6 +486,10 @@ including price books and CSV imports of clients or contacts. Imports that were 
 the hold began are withdrawn: a reviewed package reads as on hold, and any other upload has to be made again.
 A partial import that was queued goes back to ready and can be run after the hold; running a ready import or
 price book during the hold is refused (`TENANT_IMPORT_ACTIVE`) and leaves it as it was.
+The same goes for connecting to Snipe-IT, for counting, starting or retrying a pull, and for a new export.
+A pull that was under way when the hold began ends as failed and can be tried again afterwards; an export that
+had not started ends as failed and names the import. A new action that schedules a background job for the tenant
+writes its row through `unlessHeld` (`tenantHold.ts`).
 
 **Confirming** compares every record the package carried once more (counts, amounts, links, file hashes).
 A difference refuses the confirmation and names the first record that differs. Then the suspension is lifted, contract assignments that were active

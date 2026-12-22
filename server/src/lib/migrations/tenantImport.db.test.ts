@@ -59,7 +59,11 @@ import { createRecordsImport } from '@alga-psa/jobs/lib/migrations/recordsImport
 import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import { completeUploadSession, createUploadSession, receiveChunk } from '@alga-psa/documents/lib/documentUploadSessions';
+import { requirePuller } from '@alga-psa/migration-sources';
 import { createMigrationJob } from './migrationJobCreation';
+import { recountPull, retryPull, startPull } from './pullJobControl';
+import { createSnipeItApiMigrationJob } from './snipeItJobCreation';
+import { startTenantExport } from './tenantExportActions';
 import { cancelMigrationJob, executeMigrationJob, saveMigrationConfiguration } from './migrationActions';
 import { applyPriceBookImport, previewPriceBookImport, updatePriceBookJobConfiguration } from './priceBookImportActions';
 import { confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport } from './tenantImportActions';
@@ -829,6 +833,56 @@ describe('what a tenant admin cannot import, and who cannot', () => {
       expect((await jobOf(target, book)).state).toBe('completed');
       expect((await jobOf(target, partial.migration_job_id)).state).not.toBe('queued');
     } finally { flags.mockRestore(); }
+  });
+
+  it('starts no pull, Snipe-IT import or export during the hold, ends the ones that waited, and starts them afterwards', async () => {
+    const target = await freshTarget();
+    const migrationJobId = await uploadPackage(target, bytes);
+    const feeds = requirePuller('mspmanager-odata').feeds.map(({ feed, fileName }) => ({ feed, fileName, state: 'waiting', selected: 1 }));
+    const pull = async (state: string) => {
+      const id = randomUUID();
+      await insert('migration_jobs', target.tenant, { migration_job_id: id, owner_user_id: target.admin, source_file_name: 'MSP Manager', source_type: 'mspmanager-odata', source_origin: 'pull',
+        source_connection_id: randomUUID(), state, pull_options: JSON.stringify({ since: null, excludeBoards: [], excludeRecordTypes: [] }), pull_progress: JSON.stringify({ phase: state, feeds }) });
+      return id;
+    };
+    const connecting = await pull('connecting'), pulling = await pull('pulling'), handingOver = await pull('pulling'), reviewed = await pull('pull_review');
+    const waitingExport = await startTenantExport({ formats: ['csv'], includeFiles: false });
+    if (!('exportJobId' in waitingExport)) throw new Error(waitingExport.error);
+    scheduled.length = 0;
+
+    // One pull hands its files over to preparation at the moment the hold is saved.
+    const handOver = await db.transaction();
+    try {
+      await handOver('migration_jobs').where({ tenant: target.tenant, migration_job_id: handingOver }).update({ state: 'uploaded' });
+      expect(await start(migrationJobId)).toEqual({ ok: true });
+      const imported = work();
+      expect(await Promise.race([imported, new Promise(done => { setTimeout(() => done('waiting'), 5000); })])).toBe('waiting');
+      await handOver.commit();
+      await imported;
+    } finally { if (!handOver.isCompleted()) await handOver.rollback(); }
+    expect((await jobOf(target, migrationJobId)).state).toBe('completed');
+    for (const id of [connecting, pulling]) expect(await jobOf(target, id)).toMatchObject({ state: 'failed', failure_code: 'source_pull_failed' });
+    expect(await jobOf(target, handingOver)).toMatchObject({ state: 'failed', failure_code: 'preparation_abandoned' });
+    expect(await only('tenant_export_jobs', target.tenant)).toMatchObject({ state: 'failed', error_code: 'TENANT_IMPORT_ACTIVE' });
+
+    const before = await rows('migration_jobs', target.tenant).orderBy('migration_job_id');
+    const active = { code: 'TENANT_IMPORT_ACTIVE' };
+    await expect(retryPull(db, target.tenant, target.admin, pulling)).rejects.toMatchObject(active);
+    await expect(startPull(db, target.tenant, target.admin, reviewed, undefined)).rejects.toMatchObject(active);
+    await expect(recountPull(db, target.tenant, target.admin, reviewed, { since: '2026-01-01' })).rejects.toMatchObject(active);
+    const read = vi.fn();
+    await expect(createSnipeItApiMigrationJob(db, target.tenant, target.admin, { baseUrl: 'https://assets.example.test', apiToken: 'token', fetchImpl: read as any })).rejects.toMatchObject(active);
+    expect(read).not.toHaveBeenCalled();
+    expect(await startTenantExport({ formats: ['csv'], includeFiles: false })).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+    expect(await rows('migration_jobs', target.tenant).orderBy('migration_job_id')).toEqual(before);
+    expect(await rows('tenant_export_jobs', target.tenant)).toHaveLength(1);
+    expect(scheduled).toEqual([]);
+
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+    expect((await retryPull(db, target.tenant, target.admin, pulling)).state).toBe('connecting');
+    expect((await startPull(db, target.tenant, target.admin, reviewed, undefined)).state).toBe('pulling');
+    expect(await startTenantExport({ formats: ['csv'], includeFiles: false })).toEqual({ exportJobId: expect.any(String) });
+    expect(scheduled.map(job => job.name)).toEqual(['migration_pull', 'migration_pull', 'tenant_export']);
   });
 
   it('gives a restored ticket a free number when its own is taken, and keeps the folders of a record opened meanwhile', async () => {

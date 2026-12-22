@@ -463,6 +463,16 @@ describe('estimate admission and unknown action failures (T099, T100)', () => {
     expect(screen.getByRole('button', { name: 'Start export' }).hasAttribute('disabled')).toBe(true);
   });
 
+  it('says that a full import is in the way instead of opening an export that cannot run', async () => {
+    actions.startTenantExport.mockResolvedValue({ error: 'TENANT_IMPORT_ACTIVE' });
+    const onStarted = vi.fn();
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={onStarted} />);
+    await screen.findByText(/4,630 records/);
+    await userEvent.click(screen.getByRole('button', { name: 'Start export' }));
+    expect(await screen.findByText(/A full import into this workspace is not finished, so no export can run/)).toBeTruthy();
+    expect(onStarted).not.toHaveBeenCalled();
+  });
+
   it('localizes an unknown Start failure', async () => {
     actions.startTenantExport.mockRejectedValue(new Error('Failed to fetch'));
     render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={vi.fn()} />);

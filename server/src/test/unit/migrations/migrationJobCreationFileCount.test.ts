@@ -17,6 +17,7 @@ vi.mock('@alga-psa/db', () => ({
         whereIn: () => builder,
         andWhere: () => builder,
         where: () => ({ first: async () => undefined }),
+        forShare: () => ({ first: async () => ({ suspended_reason: null }) }),
         select: async () => (name === 'migration_jobs' ? [] : uploadRows),
         insert: (row: Record<string, unknown>) => {
           inserted.push(row);
@@ -51,7 +52,8 @@ describe('createMigrationJob file count', () => {
     expect(SNIPEIT_EXPORT_FILES.length).toBeGreaterThan(16);
     const fileIds = uploadsFor(SNIPEIT_EXPORT_FILES);
 
-    const created = await createMigrationJob({ fn: { now: () => 'now' } } as never, TENANT, 'user-1', {
+    const knex = { fn: { now: () => 'now' }, transaction: async (work: (trx: unknown) => unknown) => work(knex) };
+    const created = await createMigrationJob(knex as never, TENANT, 'user-1', {
       fileIds,
       sourceType: 'snipeit',
       sourceAccountKey: 's21-demo',

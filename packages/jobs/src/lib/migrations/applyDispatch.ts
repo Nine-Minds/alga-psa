@@ -3,6 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { IJobRunner } from '../jobs/interfaces';
 import { getJobRunner } from '../jobRunnerAccessor';
 import { MIGRATION_APPLY_JOB } from './migrationJobNames';
+import { refuseWhileHeld } from './tenantHold';
 import { isTenantImportJob } from './types';
 
 export interface MigrationApplyDispatch {
@@ -13,14 +14,6 @@ export interface MigrationApplyDispatch {
   reviewedFingerprint?: string;
   /** Throws when no runner is available. */
   getRunner?: () => Promise<Pick<IJobRunner, 'scheduleJob'>>;
-}
-
-/** The tenant is held for a full import, and every other job the runner is given is skipped. */
-export class TenantImportActiveError extends Error {
-  constructor() {
-    super('TENANT_IMPORT_ACTIVE');
-    this.name = 'TenantImportActiveError';
-  }
 }
 
 /** The database clock as text, microseconds intact, to write and later compare as a token.
@@ -51,11 +44,7 @@ export async function dispatchMigrationApply(
   const reserved = await knex.transaction(async (trx): Promise<unknown[]> => {
     const own = tenantDb(trx, tenant);
     const job = await own.table('migration_jobs').where({ migration_job_id: migrationJobId }).first('source_type', 'entity_type', 'created_target');
-    if (job && !isTenantImportJob(job)) {
-      // The shared lock orders this against a hold that is starting: either it is seen here, or it finds this job queued and frees it.
-      const target = await own.table('tenants').forShare().first('suspended_reason');
-      if (target?.suspended_reason === 'amp_tenant_import') throw new TenantImportActiveError();
-    }
+    if (job && !isTenantImportJob(job)) await refuseWhileHeld(trx, tenant);
     const reservation = own.table('migration_jobs')
       .where({ migration_job_id: migrationJobId, state: 'ready' })
       .whereNull('job_id')

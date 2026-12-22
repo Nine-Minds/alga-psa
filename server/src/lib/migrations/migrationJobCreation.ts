@@ -22,6 +22,7 @@ import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { validateConnectWiseFiles } from '@alga-psa/jobs/lib/migrations/connectWiseUpload';
 import { validateHaloPsaFiles } from '@alga-psa/jobs/lib/migrations/haloPsaUpload';
 import { SNIPEIT_EXPORT_FILES, validateSnipeItFiles } from '@alga-psa/jobs/lib/migrations/snipeItUpload';
+import { isHeldForTenantImport, TenantImportActiveError, unlessHeld } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { loadPullConnectionRow } from '@alga-psa/jobs/lib/migrations/pullConnections';
 import { getPuller } from '@alga-psa/migration-sources';
@@ -163,9 +164,7 @@ export async function createMigrationJob(
   if (!isMigrationSourceType(input.sourceType)) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
   const sourceType = input.sourceType;
   // Every other background job of the tenant waits until that import is confirmed.
-  if (await tenantDb(knex, tenant).table('tenants').where({ suspended_reason: 'amp_tenant_import' }).first('tenant')) {
-    throw new MspManagerUploadError('TENANT_IMPORT_ACTIVE');
-  }
+  if (await isHeldForTenantImport(knex, tenant)) throw new TenantImportActiveError();
   // A job starts from files or from a connection, never both (FR20): the two
   // answer the same question — where the records come from — and a request
   // carrying both has no defensible interpretation.
@@ -206,7 +205,7 @@ export async function createMigrationJob(
   await initializeJobRunner();
   const runner = await getJobRunner();
 
-  const [inserted] = await tenantDb(knex, tenant).table('migration_jobs').insert({
+  const [inserted] = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs').insert({
     tenant,
     owner_user_id: userId,
     source_file_ids: JSON.stringify(files.map((file) => file.fileId)),
@@ -219,7 +218,7 @@ export async function createMigrationJob(
     ...(excludeRecordTypes.length ? { pull_options: JSON.stringify({ excludeRecordTypes }) } : {}),
     entity_type: sourceType === 'generic' ? (input.entityType as string) : null,
     state: 'uploaded',
-  }).returning('migration_job_id');
+  }).returning('migration_job_id'));
   const migrationJobId = inserted.migration_job_id ?? inserted;
 
   // Preparation is the background job's work (FR8). A scheduling failure is
@@ -300,7 +299,7 @@ async function createPullJob(
   await initializeJobRunner();
   const runner = await getJobRunner();
 
-  const [inserted] = await tenantDb(knex, tenant).table('migration_jobs').insert({
+  const [inserted] = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs').insert({
     tenant,
     owner_user_id: userId,
     source_file_ids: JSON.stringify([]),
@@ -313,7 +312,7 @@ async function createPullJob(
     source_connection_id: connectionId,
     pull_options: JSON.stringify(pullOptions),
     state: 'connecting',
-  }).returning('migration_job_id');
+  }).returning('migration_job_id'));
   const migrationJobId = inserted.migration_job_id ?? inserted;
 
   try {

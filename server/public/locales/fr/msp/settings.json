@@ -2864,6 +2864,7 @@
         "tooLarge": "Cet export nécessite environ {{required}} de mémoire, plus que les {{available}} que cette installation réserve aux exports. {{entity}} en représente la plus grande part. Demandez à votre administrateur d’augmenter la limite de mémoire des exports.",
         "runnerLost": "Le worker qui exécutait cet export a signalé une erreur. Rien n’a été conservé ; relancez l’export.",
         "noProgress": "Cet export n’a plus signalé de progression pendant plus de {{minutes}} minutes et a été marqué comme échoué. Relancez-le.",
+        "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée ; aucune exportation ne peut donc être exécutée. Reprenez ou confirmez cette importation sous Paramètres > Importation/Exportation > Importations, puis relancez l’exportation.",
         "unknown": "L’export a échoué avant d’avoir pu être écrit. Réessayez ; si l’échec persiste, contactez le support."
       },
       "errors": {

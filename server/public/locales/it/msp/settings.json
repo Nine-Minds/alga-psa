@@ -2864,6 +2864,7 @@
         "tooLarge": "Questa esportazione richiede circa {{required}} di memoria, più dei {{available}} che questa installazione assegna alle esportazioni. {{entity}} è la parte più grande. Chiedi all’amministratore di aumentare il limite di memoria per le esportazioni.",
         "runnerLost": "Il worker che eseguiva questa esportazione ha segnalato un errore. Non è stato salvato nulla; esegui di nuovo l’esportazione.",
         "noProgress": "Questa esportazione non ha segnalato progressi per più di {{minutes}} minuti ed è stata contrassegnata come non riuscita. Eseguila di nuovo.",
+        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata, quindi non è possibile eseguire esportazioni. Riprenda o confermi l’importazione in Impostazioni > Importa/Esporta > Importazioni, poi avvii di nuovo l’esportazione.",
         "unknown": "L’esportazione non è riuscita prima di poter essere scritta. Riprova; se continua a non riuscire, contatta l’assistenza."
       },
       "errors": {

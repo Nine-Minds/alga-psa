@@ -1109,7 +1109,7 @@ export interface TenantExportExclusion {
  * `LIMIT` carries an AMP limit overage, so the failure reads with the same
  * localized copy the dialog uses before the export starts.
  */
-export type TenantExportFailureCode = 'LIMIT' | 'TOO_LARGE' | 'ARTIFACT_TOO_LARGE' | 'RUNNER_LOST' | 'NO_PROGRESS' | 'UNKNOWN';
+export type TenantExportFailureCode = 'LIMIT' | 'TOO_LARGE' | 'ARTIFACT_TOO_LARGE' | 'RUNNER_LOST' | 'NO_PROGRESS' | 'TENANT_IMPORT_ACTIVE' | 'UNKNOWN';
 
 export interface TenantExportFailure {
   /** The English sentence kept on the row for logs and support. */

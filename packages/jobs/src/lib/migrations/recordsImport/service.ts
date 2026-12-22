@@ -17,6 +17,7 @@ import {
   type RecordsImportStatus,
 } from '@alga-psa/shared/lib/recordsImport/types';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { isHeldForTenantImport } from '../tenantHold';
 import { recoverRecordsImports } from './maintenance';
 import { scheduleRecordsImportPreparation } from './prepare';
 import { parseRecordsImportProfile, recordsImportDefinition } from './registry';
@@ -60,7 +61,7 @@ export async function createRecordsImport(
   const migrationJobId = await withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
     await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`records-import:${tenant}:${user.user_id}:${profile.recordType}`]);
-    if (await db.table('tenants').where({ suspended_reason: 'amp_tenant_import' }).first('tenant')) {
+    if (await isHeldForTenantImport(trx, tenant)) {
       throw new RecordsImportRequestError('tenant_import_active', 'A full import into this workspace is not finished.');
     }
     const file = await db.table('external_files')

@@ -2874,6 +2874,7 @@
         "tooLarge": "Ten eksport wymaga około {{required}} pamięci, więcej niż {{available}}, które ta instalacja przeznacza na eksporty. Największą część stanowi: {{entity}}. Poproś administratora o zwiększenie limitu pamięci dla eksportów.",
         "runnerLost": "Worker wykonujący ten eksport zgłosił błąd. Nic nie zostało zapisane; uruchom eksport ponownie.",
         "noProgress": "Ten eksport nie zgłaszał postępu przez ponad {{minutes}} minut i został oznaczony jako nieudany. Uruchom go ponownie.",
+        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony, dlatego nie można uruchomić eksportu. Wznów lub potwierdź ten import w sekcji Ustawienia > Import/Eksport > Importy, a potem ponownie rozpocznij eksport.",
         "unknown": "Eksport nie udał się, zanim mógł zostać zapisany. Spróbuj ponownie; jeśli błąd się powtarza, skontaktuj się ze wsparciem."
       },
       "errors": {

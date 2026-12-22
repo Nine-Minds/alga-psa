@@ -2864,6 +2864,7 @@
         "tooLarge": "Hierdie uitvoer het ongeveer {{required}} geheue nodig, meer as die {{available}} wat hierdie installasie aan uitvoere toeken. {{entity}} is die grootste deel. Vra u administrateur om die geheuegrens vir uitvoere te verhoog.",
         "runnerLost": "Die werker wat hierdie uitvoer laat loop het, het ’n mislukking gerapporteer. Niks is geberg nie; laat die uitvoer weer loop.",
         "noProgress": "Hierdie uitvoer het langer as {{minutes}} minute geen vordering gerapporteer nie en is as misluk gemerk. Laat dit weer loop.",
+        "tenantImportActive": "’n Volledige invoer in hierdie werkruimte is nie klaar nie, so geen uitvoer kan loop nie. Hervat of bevestig daardie invoer onder Instellings > Invoer/uitvoer > Invoere, en begin dan weer die uitvoer.",
         "unknown": "Die uitvoer het misluk voordat dit geskryf kon word. Probeer weer; as dit bly misluk, kontak ondersteuning."
       },
       "errors": {
