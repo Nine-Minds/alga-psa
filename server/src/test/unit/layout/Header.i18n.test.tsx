@@ -427,6 +427,25 @@ describe('Header i18n wiring', () => {
     expect(renderTrail('/msp/knowledge-base').links).toEqual([['Accueil fil', '/'], ['Documents', '/msp/knowledge-base']]);
   });
 
+  it.each([
+    { selfHostLicensing: false, href: null },
+    { selfHostLicensing: true, href: '/msp/licenses' },
+  ])('links License on the purchase page only on self-host ($selfHostLicensing)', ({ selfHostLicensing, href }) => {
+    pathname = '/msp/licenses/purchase';
+    render(
+      <Header
+        selfHostLicensing={selfHostLicensing}
+        sidebarOpen={true}
+        setSidebarOpen={vi.fn()}
+        rightSidebarOpen={false}
+        setRightSidebarOpen={vi.fn()}
+      />
+    );
+
+    const trail = screen.getByRole('navigation', { name: 'breadcrumbs.ariaLabel' });
+    expect(within(trail).getByText('License').closest('a')?.getAttribute('href') ?? null).toBe(href);
+  });
+
   it('puts a page-supplied leaf last and links the route it belongs to', () => {
     pathname = '/msp/co-managed/archive';
     const Leaf = () => { useSetPageBreadcrumbLeaf(pathname, 'Emerald City'); return null; };

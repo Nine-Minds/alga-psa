@@ -90,6 +90,13 @@ describe('getBreadcrumbTrailByPath', () => {
     ]);
   });
 
+  it.each(['/msp/licenses/purchase', '/msp/licenses/purchase/success'])('links License on %s only where its page exists', (path) => {
+    expect(getBreadcrumbTrailByPath(path, translate))
+      .toEqual([{ name: 'License', href: '/msp/licenses', current: false }]);
+    expect(getBreadcrumbTrailByPath(path, translate, (item) => !item.requiresSelfHost))
+      .toEqual([{ name: 'License', href: undefined, current: true }]);
+  });
+
   it('falls back to the matched page when no page of the group is reachable', () => {
     expect(getBreadcrumbTrailByPath('/msp/assets/custody', translate, () => false)[0].href).toBe('/msp/assets/custody');
   });

@@ -196,7 +196,8 @@ takes the labels from `common:actions.*`.
 
 **Breadcrumbs.** Every crumb except the current page is a link. A nav group with
 no page of its own links to the group's first page that the user's product and
-edition include. Render the trail with `Breadcrumbs`
+edition include. A crumb whose page the install does not have (License on hosted
+AlgaPSA) stays plain text. Render the trail with `Breadcrumbs`
 (`@alga-psa/ui/components/Breadcrumbs`).
 
 - `items` lists the crumbs in order. Give each one an `href`, and leave it out on the

@@ -200,8 +200,8 @@ export interface BreadcrumbTrailItem {
  * parent sections, so a collapsed-nav user still reads where they are
  * ("Assets > Equipment in custody" rather than a bare leaf label).
  *
- * `isReachable` says whether the user's product and edition include a page, so a
- * group never links to one they do not have.
+ * `isReachable` says whether the user's product, edition and install include a page,
+ * so no crumb links to one they do not have. The open page itself always counts.
  */
 export const getBreadcrumbTrailByPath = (
   path: string | null | undefined,
@@ -248,7 +248,7 @@ export const getBreadcrumbTrailByPath = (
   }
 
   const linkFor = (item: MenuItem): string | undefined =>
-    item.href ?? item.subItems?.find((subItem) => subItem.href && isReachable(subItem))?.href;
+    [item, ...(item.subItems ?? [])].find((page) => page.href && (page.href === path || isReachable(page)))?.href;
   const matchHref = linkFor(match.item);
 
   return [
@@ -667,7 +667,7 @@ export default function Header({
     }];
     if (!pathname || pathname === '/') return items;
 
-    const isReachable = (item: MenuItem) => filterMenuSectionsByProduct(
+    const isReachable = (item: MenuItem) => (!item.requiresSelfHost || isOnPrem) && filterMenuSectionsByProduct(
       { productCode, surfaceKind },
       [{ items: filterMenuItemsByEdition([item], edition) }],
     ).length > 0;
@@ -678,7 +678,7 @@ export default function Header({
     }
     if (pageLeaf) items.push({ label: pageLeaf });
     return items;
-  }, [pathname, t, pageLeaf, productCode, surfaceKind, edition]);
+  }, [pathname, t, pageLeaf, productCode, surfaceKind, edition, isOnPrem]);
   const tenantBadgeAriaLabel = userData?.tenant
     ? t('header.tenantBadge.ariaLabel', {
         defaultValue: 'Active tenant {{tenant}}',
