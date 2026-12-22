@@ -535,6 +535,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'client_name_aliases',
   'tenant_companies',
   'entra_contact_reconciliation_queue',
+  'entra_transition_pending_effects',
   'entra_contact_link_transitions',
   'entra_contact_links',
   'entra_managed_tenant_user_filters',

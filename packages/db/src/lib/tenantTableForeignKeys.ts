@@ -505,6 +505,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'entra_sync_run_tenants', parent: 'entra_sync_runs', column: 'run_id', deleteRule: 'CASCADE', name: 'entra_sync_run_tenants_tenant_run_id_foreign' },
   { child: 'entra_sync_runs', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'entra_sync_runs_tenant_foreign' },
   { child: 'entra_sync_settings', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'entra_sync_settings_tenant_foreign' },
+  { child: 'entra_transition_pending_effects', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'entra_transition_pending_effects_tenant_foreign' },
   { child: 'escalation_managers', parent: 'boards', column: 'board_id', deleteRule: 'CASCADE', name: 'escalation_managers_board_fkey' },
   { child: 'escalation_managers', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'escalation_managers_tenant_fkey' },
   { child: 'escalation_managers', parent: 'users', column: 'manager_user_id', deleteRule: 'SET NULL', name: 'escalation_managers_manager_fkey' },

@@ -18,6 +18,42 @@ export {
   ENTRA_SHARED_DIRECTORY_WRITES_ENABLED,
   isEntraSharedDirectoryWritesEnabled,
 } from './mapping/sharedDirectoryCapability';
+export {
+  EntraMappingValidationError,
+  EntraMappingConflictError,
+  EntraMappingRevisionConflictError,
+  EntraMappingReconciliationRequiredError,
+  EntraMappingTransferAmbiguousError,
+  isEntraMappingValidationError,
+  isEntraMappingConflictError,
+  isEntraMappingReconciliationRequiredError,
+  isEntraMappingTransferAmbiguousError,
+  hasPositivePartitionSelector,
+} from './mapping/validation';
+export type {
+  EntraMappingAffectedLink,
+  EntraMappingAmbiguousTransferCandidate,
+  EntraMappingAmbiguousTransferItem,
+  EntraMappingConflict,
+} from './mapping/validation';
+export {
+  inspectEntraMappingAffectedLinks,
+  inspectEntraMappingAffectedLinksWithDb,
+  unmapEntraMapping,
+  unmapEntraMappingWithDb,
+  remapEntraMapping,
+  remapEntraMappingWithDb,
+} from './mapping/mappingLifecycleCommands';
+export type {
+  EntraUnmapLinkReconciliation,
+  EntraRemapLinkReconciliation,
+  InspectEntraMappingAffectedLinksParams,
+  InspectEntraMappingAffectedLinksResult,
+  UnmapEntraMappingParams,
+  UnmapEntraMappingResult,
+  RemapEntraMappingParams,
+  RemapEntraMappingResult,
+} from './mapping/mappingLifecycleCommands';
 export type {
   EntraClientTenantMappingRow,
   EntraMappingPartitionCriteria,
@@ -67,12 +103,25 @@ export {
   ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
   queueExcludedContactRetainedDiscrepancyWithDb,
   clearExcludedContactRetainedDiscrepanciesWithDb,
+  clearExcludedContactRetainedDiscrepanciesBatchWithDb,
 } from './reconciliationQueueService';
 
 export type {
   QueueExcludedContactRetainedDiscrepancyInput,
   ClearExcludedContactRetainedDiscrepanciesInput,
+  ClearExcludedContactRetainedDiscrepanciesBatchTarget,
+  ClearExcludedContactRetainedDiscrepanciesBatchInput,
 } from './reconciliationQueueService';
+
+export {
+  ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_PREFIX,
+  ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL,
+  buildEntraIdentityAdvisoryLockKey,
+  lockEntraIdentityAdvisoryInTrx,
+  lockEntraIdentitiesAdvisoryInTrx,
+} from './sync/identityLock';
+
+export type { EntraIdentityAdvisoryLockTarget } from './sync/identityLock';
 
 export {
   ENTRA_SYNC_MANAGED_INACTIVE_REASONS,
@@ -107,6 +156,7 @@ export type {
 export {
   applyEntraContactExclusion,
   applyEntraContactExclusionWithDb,
+  applyEntraMappingRetirementLinkExclusionInTrx,
   applyEntraContactDeparture,
   applyEntraContactDepartureWithDb,
   applyEntraContactReturn,
@@ -121,6 +171,8 @@ export {
 export type {
   ApplyEntraContactExclusionInput,
   ApplyEntraContactExclusionResult,
+  ApplyEntraMappingRetirementLinkExclusionInput,
+  ApplyEntraMappingRetirementLinkExclusionResult,
   ApplyEntraContactDepartureInput,
   ApplyEntraContactDepartureResult,
   ApplyEntraContactReturnInput,
@@ -137,3 +189,77 @@ export type {
   EntraDirectorySyncPlan,
   EntraClientSyncPlanSlice,
 } from './sync/syncPlanner';
+
+export {
+  DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS,
+  ENTRA_IDENTITY_TRANSITION_LOCK_PREFIX,
+  ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+  ENTRA_STALE_TRANSITION_ERROR_CODES,
+  EntraContactLinkGuardError,
+  isEntraContactLinkGuardError,
+  isEntraStaleTransitionError,
+  doesStaleErrorRequireFreshSnapshot,
+  buildExpectedSiblingMappings,
+  areExpectedSiblingMappingsEqual,
+  acquireEntraIdentityTransitionLock,
+  selectCanonicalEntraLinkForUpdate,
+  extractSnapshotWatermarkFromLinkMetadata,
+  mergeSnapshotWatermarkIntoLinkMetadata,
+  assertSnapshotFreshness,
+  assertNotPendingReconciliation,
+  lockAndValidateManagedDirectoryMappings,
+} from './sync/transitionCommitGuards';
+
+export type {
+  EntraContactLinkGuardErrorCode,
+  EntraExpectedSiblingMapping,
+  EntraSnapshotFreshnessGuard,
+  EntraLinkSnapshotWatermark,
+  ExistingCanonicalEntraContactLinkRow,
+  LockedActiveEntraMappingRow,
+} from './sync/transitionCommitGuards';
+
+export {
+  DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS,
+  DEFAULT_ENTRA_TRANSITION_EFFECT_BACKOFF_BASE_MS,
+  DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS,
+  EntraTransitionEffectRegistry,
+  defaultEntraTransitionEffectRegistry,
+  persistPlannedEntraTransitionEffectsInTrx,
+  drainPendingEntraTransitionEffectsWithDb,
+  drainPendingEntraTransitionEffects,
+  listIncompleteEntraTransitionReconciliationsWithDb,
+  listIncompleteEntraTransitionReconciliations,
+} from './sync/transitionEffectsLedger';
+
+export type {
+  EntraTransitionEffectKind,
+  EntraTransitionEffectPhase,
+  EntraTransitionEffectStatus,
+  EntraTransitionEffectPlanContext,
+  EntraPlannedTransitionEffect,
+  EntraPersistedTransitionEffect,
+  EntraTransitionEffectExecuteContext,
+  EntraTransitionEffectHandler,
+  PersistPlannedEntraTransitionEffectsResult,
+  DrainPendingEntraTransitionEffectsInput,
+  DrainedEntraTransitionEffectOutcome,
+  DrainPendingEntraTransitionEffectsResult,
+  ListIncompleteEntraTransitionReconciliationsInput,
+  IncompleteEntraTransitionReconciliationSummary,
+} from './sync/transitionEffectsLedger';
+
+export {
+  DEFAULT_MAX_ENTRA_STALE_REEVALUATIONS,
+  EntraStaleDirectorySyncExhaustedError,
+  isEntraStaleDirectorySyncExhaustedError,
+  executeManagedDirectorySyncWithReevaluation,
+  runManagedDirectorySyncWithDb,
+} from './sync/directorySyncOrchestrator';
+
+export type {
+  ExecuteManagedDirectorySyncWithReevaluationInput,
+  ExecuteManagedDirectorySyncWithReevaluationOutput,
+  RunManagedDirectorySyncWithDbInput,
+  RunManagedDirectorySyncWithDbResult,
+} from './sync/directorySyncOrchestrator';

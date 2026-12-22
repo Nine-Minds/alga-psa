@@ -61,7 +61,7 @@
     "prdRefs": [
       "4. Mapping model and configuration"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F009",
@@ -245,7 +245,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F032",

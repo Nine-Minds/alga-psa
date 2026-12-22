@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EntraDirectorySnapshot } from '@ee/lib/integrations/entra/snapshot/types';
+import { DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 
 const hoisted = vi.hoisted(() => ({
   mappingRows: [] as Array<Record<string, unknown>>,
   priorLinks: [] as Array<Record<string, unknown>>,
   executeInputs: [] as Array<Record<string, unknown>>,
+  transferOptions: [] as Array<Record<string, unknown>>,
   reconcileConflictsMock: vi.fn(async () => ({ inserted: 0, updated: 0, resolved: 0, queueItemIds: [] })),
   collectDirectorySnapshotMock: vi.fn(),
   executeResult: {
@@ -94,6 +96,24 @@ vi.mock('@ee/lib/integrations/entra/reconciliationQueueService', async (importOr
     reconcileEntraOwnershipConflictQueueWithDb: hoisted.reconcileConflictsMock,
   };
 });
+vi.mock('@ee/lib/integrations/entra/sync/contactLifecycleTransitions', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    reconcilePlannedDirectoryTransfersWithDb: vi.fn(
+      async (_knex: unknown, _plan: unknown, options?: Record<string, unknown>) => {
+        hoisted.transferOptions.push(options ?? {});
+        return {
+          applied: 0,
+          ambiguous: 0,
+          failed: 0,
+          outcomes: [],
+          contributionsByClientId: {},
+        };
+      }
+    ),
+  };
+});
 vi.mock('@ee/lib/integrations/entra/sync/clientPortalProvisioning', () => ({
   handleIneligibleClientPortalLifecycle: vi.fn(async () => ({ outcome: 'none' })),
 }));
@@ -150,6 +170,7 @@ describe('Entra sync activity mapping guard propagation and directory planning',
     hoisted.mappingRows = [];
     hoisted.priorLinks = [];
     hoisted.executeInputs = [];
+    hoisted.transferOptions = [];
     hoisted.reconcileConflictsMock.mockReset();
     hoisted.reconcileConflictsMock.mockResolvedValue({
       inserted: 0,
@@ -214,7 +235,10 @@ describe('Entra sync activity mapping guard propagation and directory planning',
       managedTenantId: 'managed-1',
       mappingId: 'mapping-1',
       expectedMappingRevision: 4,
+      maxSnapshotAgeMs: DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS,
     });
+    expect(hoisted.transferOptions).toHaveLength(1);
+    expect(hoisted.transferOptions[0].maxSnapshotAgeMs).toBe(DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS);
   });
 
   it('collects ONE directory snapshot across multiple siblings, reconciles conflict queue once, and fans out only each client slice', async () => {
@@ -393,5 +417,46 @@ describe('Entra sync activity mapping guard propagation and directory planning',
     expect(hoisted.executeInputs).toHaveLength(1);
     expect(hoisted.executeInputs[0].clientId).toBe('client-b');
     expect(hoisted.executeInputs[0].dryRun).toBe(true);
+  });
+
+  it('honors an explicit maxSnapshotAgeMs override on syncManagedDirectoryActivity for both transfers and client slices', async () => {
+    hoisted.mappingRows = [
+      {
+        managed_tenant_id: 'managed-1',
+        mapping_id: 'map-a',
+        revision: 1,
+        entra_tenant_id: 'entra-tenant-1',
+        client_id: 'client-a',
+        mapping_state: 'mapped',
+        partition_criteria: null,
+        deactivate_excluded_contacts: null,
+        display_name: 'Contoso',
+        primary_domain: 'contoso.test',
+        client_portal_entra_provisioning_mode: null,
+        client_portal_entitlement_group_id: null,
+        client_portal_entitlement_membership_mode: null,
+        client_portal_default_role_name: null,
+        client_portal_workflow_target: null,
+        client_portal_workflow_config: null,
+      },
+    ];
+
+    const { loadMappedTenantsActivity, syncManagedDirectoryActivity } = await import(
+      '../entra-sync-activities'
+    );
+    const loaded = await loadMappedTenantsActivity({ tenantId: 'tenant-1' });
+    await syncManagedDirectoryActivity({
+      tenantId: 'tenant-1',
+      runId: 'run-override',
+      managedTenantId: 'managed-1',
+      entraTenantId: 'entra-tenant-1',
+      mappings: loaded.mappings,
+      maxSnapshotAgeMs: 90_000,
+    });
+
+    expect(hoisted.transferOptions).toHaveLength(1);
+    expect(hoisted.transferOptions[0].maxSnapshotAgeMs).toBe(90_000);
+    expect(hoisted.executeInputs).toHaveLength(1);
+    expect(hoisted.executeInputs[0].maxSnapshotAgeMs).toBe(90_000);
   });
 });

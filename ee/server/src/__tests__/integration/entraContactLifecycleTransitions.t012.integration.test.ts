@@ -181,6 +181,12 @@ function buildSnapshotUser(
   };
 }
 
+let t012SnapshotClockMs = Date.now();
+function nextMonotonicSnapshotIso(): string {
+  t012SnapshotClockMs = Math.max(Date.now(), t012SnapshotClockMs + 1);
+  return new Date(t012SnapshotClockMs).toISOString();
+}
+
 function buildSnapshot(
   managedTenantId: string,
   entraTenantId: string,
@@ -190,7 +196,7 @@ function buildSnapshot(
   return {
     snapshotId: `snap-${randomUUID().slice(0, 8)}`,
     revision: `snap_v1_${randomUUID().slice(0, 8)}`,
-    collectedAt: new Date().toISOString(),
+    collectedAt: overrides.collectedAt ?? nextMonotonicSnapshotIso(),
     entraTenantId,
     managedTenantId,
     connectionType: 'direct',
@@ -393,6 +399,8 @@ describe('Entra contact lifecycle transitions: transfers, exclusions, departures
         transfersOut: dryRun ? slice.transfersOut : [],
         snapshotId: planned.plan.snapshotId,
         snapshotRevision: planned.plan.snapshotRevision,
+        snapshotCollectedAt: planned.plan.snapshotCollectedAt,
+        snapshotComplete: planned.plan.snapshotComplete,
         fieldSyncConfig: planned.context.fieldSyncConfig,
         dryRun,
         disabledIdentities: slice.disabledIdentities,
