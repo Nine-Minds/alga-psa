@@ -4044,7 +4044,9 @@
         "emails": "E-posadresse wat ’n ander kontak hier reeds gebruik, is by die ingevoerde kontak weggelaat: {{names}}.",
         "access": "Toestemmings en roltoewysings wat nie hier geld nie, of wat ’n bestaande rekening sou verander het, is nie oorgeneem nie: {{number}}.",
         "tickets": "Ondersteuningskaartjies wie se nommer hier reeds gebruik word, het ’n vrye nommer gekry: {{names}}.",
-        "folders": "Dokumentvouers waarvan die rekord nie in die pakket is nie, is weggelaat ({{number}}): {{names}}."
+        "folders": "Dokumentvouers waarvan die rekord nie in die pakket is nie, is weggelaat ({{number}}): {{names}}.",
+        "workflowVersions": "Weergawes van werkvloeie wat reeds hier is, is weggelaat, omdat die werkvloeie hier hul eie behou: {{number}}.",
+        "costRates": "Arbeidskostetariewe van mense wat reeds hul eie hier het, is weggelaat: {{number}}."
       },
       "next": {
         "title": "Wat om volgende te doen",

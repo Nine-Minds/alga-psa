@@ -4044,7 +4044,9 @@
         "emails": "E-Mail-Adressen, die hier bereits ein anderer Kontakt verwendet, wurden beim importierten Kontakt weggelassen: {{names}}.",
         "access": "Berechtigungen und Rollenzuweisungen, die hier nicht gelten oder ein bestehendes Konto geändert hätten, wurden nicht übernommen: {{number}}.",
         "tickets": "Tickets, deren Nummer hier vergeben ist, haben eine freie Nummer erhalten: {{names}}.",
-        "folders": "Dokumentordner, deren Datensatz nicht im Paket enthalten ist, wurden ausgelassen ({{number}}): {{names}}."
+        "folders": "Dokumentordner, deren Datensatz nicht im Paket enthalten ist, wurden ausgelassen ({{number}}): {{names}}.",
+        "workflowVersions": "Versionen von Workflows, die hier bereits vorhanden sind, wurden ausgelassen, weil die Workflows hier ihre eigenen behalten: {{number}}.",
+        "costRates": "Arbeitskostensätze von Personen, die hier bereits eigene haben, wurden ausgelassen: {{number}}."
       },
       "next": {
         "title": "Nächste Schritte",

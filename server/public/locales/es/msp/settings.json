@@ -4044,7 +4044,9 @@
         "emails": "Los correos electrónicos que ya usa otro contacto aquí se omitieron en el contacto importado: {{names}}.",
         "access": "Los permisos y asignaciones de roles que no se aplican aquí, o que habrían cambiado una cuenta existente, no se incorporaron: {{number}}.",
         "tickets": "Los tickets cuyo número ya existe aquí recibieron uno libre: {{names}}.",
-        "folders": "Se omitieron las carpetas de documentos cuyo registro no está en el paquete ({{number}}): {{names}}."
+        "folders": "Se omitieron las carpetas de documentos cuyo registro no está en el paquete ({{number}}): {{names}}.",
+        "workflowVersions": "Se omitieron las versiones de flujos de trabajo que ya existen aquí, porque los flujos de trabajo de aquí conservan las suyas: {{number}}.",
+        "costRates": "Se omitieron las tarifas de costo laboral de personas que ya tienen las suyas aquí: {{number}}."
       },
       "next": {
         "title": "Qué hacer a continuación",

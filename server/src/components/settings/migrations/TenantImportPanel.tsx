@@ -428,6 +428,8 @@ const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Elem
   const { t } = useTranslation('msp/settings');
   const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], TICKET_RENUMBERED = [], FOLDER_LEFT_OUT = [], SET_ASIDE = [] } = report.adjustments;
   if (![CLIENT_RENAMED, CONTACT_EMAIL_TAKEN, TICKET_RENUMBERED, FOLDER_LEFT_OUT, SET_ASIDE].some(list => list.length)) return null;
+  const versions = SET_ASIDE.filter(subject => subject === 'workflow_versions').length, rates = SET_ASIDE.filter(subject => subject === 'labor_cost_rates').length;
+  const access = SET_ASIDE.length - versions - rates;
   return (
     <Section title={t('importExport.tenantImport.adjustments.title', { defaultValue: 'Changed to fit this workspace' })}>
       <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -443,8 +445,14 @@ const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Elem
         {FOLDER_LEFT_OUT.length > 0 && (
           <li>{t('importExport.tenantImport.adjustments.folders', { defaultValue: 'Document folders whose record is not in the package were left out ({{number}}): {{names}}.', number: FOLDER_LEFT_OUT.length, names: [...new Set(FOLDER_LEFT_OUT)].join(', ') })}</li>
         )}
-        {SET_ASIDE.length > 0 && (
-          <li>{t('importExport.tenantImport.adjustments.access', { defaultValue: 'Permissions and role assignments that do not apply here, or would have changed an existing account, were not taken over: {{number}}.', number: SET_ASIDE.length })}</li>
+        {access > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.access', { defaultValue: 'Permissions and role assignments that do not apply here, or would have changed an existing account, were not taken over: {{number}}.', number: access })}</li>
+        )}
+        {versions > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.workflowVersions', { defaultValue: 'Versions of workflows that are already here were left out, because the workflows here keep their own: {{number}}.', number: versions })}</li>
+        )}
+        {rates > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.costRates', { defaultValue: 'Labor cost rates of people who already have their own here were left out: {{number}}.', number: rates })}</li>
         )}
       </ul>
     </Section>

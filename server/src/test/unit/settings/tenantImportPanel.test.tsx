@@ -37,7 +37,8 @@ const review = (over: Partial<TenantImportReview> = {}): TenantImportReview => (
 });
 const report: TenantImportReport = {
   sha256: 'a', packageId: 'p', counts: { tickets: 12 }, currencies: { USD: { total: '10500', tax: '500', paid: '3500', appliedCredit: '1000', outstanding: '6000' } },
-  partial: true, gaps, acceptedBy: 'u', acceptedAt: '2026-12-21T10:00:00.000Z', adjustments: { CLIENT_RENAMED: ['Acme'], TICKET_RENUMBERED: ['TIC0078 → TIC0080'], FOLDER_LEFT_OUT: ['/Attachments', '/Attachments'] }, kept: [],
+  partial: true, gaps, acceptedBy: 'u', acceptedAt: '2026-12-21T10:00:00.000Z', adjustments: { CLIENT_RENAMED: ['Acme'], TICKET_RENUMBERED: ['TIC0078 → TIC0080'], FOLDER_LEFT_OUT: ['/Attachments', '/Attachments'],
+    SET_ASIDE: ['person_roles', 'permissions:ticket:read', 'role_grants', 'workflow_versions', 'workflow_versions', 'labor_cost_rates'] }, kept: [],
   made: [{ area: 'tickets', count: 1, names: ['Called in meanwhile'] }],
 };
 const changed = vi.fn();
@@ -103,7 +104,8 @@ describe('the screens of a full tenant import', () => {
   it('shows the reconciled totals and what was made meanwhile, and calls a partial import partial', async () => {
     actions.confirmTenantImport.mockResolvedValue({ ok: true });
     await show('confirm', { review: review(), report, held: true, started: { by: 'Dana', at: '2026-12-21T10:00:00.000Z' } }, { state: 'completed' });
-    for (const text of ['$105.00', '$60.00', 'Called in meanwhile', 'Accepted by Dana', '(imported)', 'TIC0078 → TIC0080', 'left out (2): /Attachments.']) expect(said()).toContain(text);
+    for (const text of ['$105.00', '$60.00', 'Called in meanwhile', 'Accepted by Dana', '(imported)', 'TIC0078 → TIC0080', 'left out (2): /Attachments.',
+      'were not taken over: 3.', 'the workflows here keep their own: 2.', 'their own here were left out: 1.']) expect(said()).toContain(text);
     fireEvent.click(button('tenant-import-confirm-button')!);
     await waitFor(() => expect(actions.confirmTenantImport).toHaveBeenCalledWith('job'));
     cleanup();

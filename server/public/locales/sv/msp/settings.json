@@ -4044,7 +4044,9 @@
         "emails": "E-postadresser som en annan kontakt redan använder här utelämnades från den importerade kontakten: {{names}}.",
         "access": "Behörigheter och rolltilldelningar som inte gäller här, eller som skulle ha ändrat ett befintligt konto, togs inte över: {{number}}.",
         "tickets": "Ärenden vars nummer är upptaget här fick ett ledigt nummer: {{names}}.",
-        "folders": "Dokumentmappar vars post inte finns i paketet utelämnades ({{number}}): {{names}}."
+        "folders": "Dokumentmappar vars post inte finns i paketet utelämnades ({{number}}): {{names}}.",
+        "workflowVersions": "Versioner av arbetsflöden som redan finns här utelämnades, eftersom arbetsflödena här behåller sina egna: {{number}}.",
+        "costRates": "Arbetskostnadssatser för personer som redan har egna här utelämnades: {{number}}."
       },
       "next": {
         "title": "Vad du gör härnäst",
