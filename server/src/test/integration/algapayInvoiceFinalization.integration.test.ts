@@ -1675,10 +1675,16 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       return { externalLinkId, link: () => db('invoice_payment_links').where({ tenant, external_link_id: externalLinkId }).first() };
     }
 
-    function reportPaidCheckout(paymentIntentId: string, amount = 45_000) {
+    function reportPaidCheckout(
+      tenant: string, invoiceId: string, externalLinkId: string, paymentIntentId: string, amount = 45_000,
+    ) {
       directPayment.expireLink.mockRejectedValue(new Error('Stripe Checkout is complete'));
       directPayment.linkStatus.mockResolvedValue({
         paymentId: paymentIntentId, status: 'succeeded', amount, currency: 'USD', createdAt: new Date(),
+        checkout: {
+          sessionId: externalLinkId, status: 'complete', paymentStatus: 'paid', intentStatus: 'succeeded',
+          metadata: { tenant_id: tenant, invoice_id: invoiceId },
+        },
       });
     }
 
@@ -1783,7 +1789,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     it.each([true, false])('T022 refuses Checkout while confirmed payment awaits posting (flag %s)', async (enabled) => {
       const { tenant, invoiceId, service } = await recoveredCheckoutFixture();
       const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'expire_pending');
-      reportPaidCheckout('pi_t022_posting_gap');
+      reportPaidCheckout(tenant, invoiceId, externalLinkId, 'pi_t022_posting_gap');
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, enabled);
 
       expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
@@ -1810,7 +1816,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'completed');
       await db('invoice_payment_links').where({ tenant, external_link_id: externalLinkId })
         .update({ amount: 15_000, metadata: { expire_state: 'confirmed' } });
-      reportPaidCheckout('pi_t022_backfill', 15_000);
+      reportPaidCheckout(tenant, invoiceId, externalLinkId, 'pi_t022_backfill', 15_000);
       const siblingTenant = await createTenant(db, 'T022 unrelated posting');
       const sibling = await seedDraftInvoice(siblingTenant);
       await db('invoice_payments').insert({
@@ -2042,7 +2048,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       if (posted) {
         directPayment.linkStatus.mockResolvedValue({
           ...providerEvidence, status: 'succeeded',
-          checkout: { ...providerEvidence.checkout, intentStatus: 'succeeded' },
+          checkout: { ...providerEvidence.checkout, status: 'complete', paymentStatus: 'paid', intentStatus: 'succeeded' },
         });
         if (held) {
           directPayment.linkStatus.mockClear();
@@ -2216,7 +2222,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       if (!('attemptId' in attempt)) throw new Error(attempt.reason);
       const { externalLinkId, link } = await seedCheckout(tenant, invoiceId);
       const paymentIntentId = 'pi_t022_checkout_delayed';
-      reportPaidCheckout(paymentIntentId);
+      reportPaidCheckout(tenant, invoiceId, externalLinkId, paymentIntentId);
 
       await expect(autopay.executeAttempt(attempt.attemptId)).rejects.toThrow(/Checkout/);
       expect(await link()).toMatchObject({ status: 'completed', metadata: { payment_intent: paymentIntentId } });
@@ -2251,7 +2257,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       let completedSessionId: string;
       directPayment.prepareCharge.mockImplementationOnce(async () => {
         ({ externalLinkId: completedSessionId } = await seedCheckout(tenant, invoiceId));
-        reportPaidCheckout(paymentIntentId, 15_000);
+        reportPaidCheckout(tenant, invoiceId, completedSessionId, paymentIntentId, 15_000);
         const service = await PaymentService.create(tenant);
         await service.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
         if (postDuringPreflight) {
@@ -2690,6 +2696,170 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         .toEqual([50_000, 50_000]);
     });
 
+    it.each(['active', 'expire_pending', 'completed'])(
+      'T022 recovers a held invoice through scheduled sync alone from %s Checkout',
+      async (status) => {
+        vi.stubEnv('EDITION', 'enterprise');
+        const tenant = await createTenant(db, `T022 scheduled ${status}`);
+        const { connectionId, remoteConnectionId } = await connectTenant(tenant);
+        const { invoiceId, creditId } = await seedCreditInvoice(tenant, {});
+        await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+        await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, status);
+        const { link_id: linkId, url } = await link();
+        const linkRow = () => db('invoice_payment_links').where({ tenant, link_id: linkId });
+        const completed = status === 'completed';
+        const amount = completed ? 15_000 : 50_000;
+        const intentId = 'pi_t022_scheduled_backfill';
+        await linkRow().update({
+          amount, expires_at: new Date(0),
+          metadata: completed ? { expire_state: 'confirmed' } : {},
+        });
+        const initialLink = await link();
+        const evidence: PaymentDetails = {
+          paymentId: completed ? intentId : externalLinkId,
+          status: completed ? 'succeeded' : 'cancelled',
+          amount, currency: 'USD', createdAt: host.clock.now(),
+          checkout: {
+            sessionId: externalLinkId, url: null,
+            status: completed ? 'complete' : 'expired',
+            paymentStatus: completed ? 'paid' : 'unpaid',
+            metadata: { tenant_id: tenant, invoice_id: invoiceId, psa_checkout_reservation: linkId },
+            ...(completed ? { intentStatus: 'succeeded' } : {}),
+          },
+        };
+        const engine = makeEngine();
+        const syncDue = async () => {
+          host.clock.advance(60_001);
+          await engine.runTenantSync(tenant);
+        };
+        const allocations = () => db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+        const tracking = () => db('credit_tracking').where({ tenant, credit_id: creditId }).first();
+        const expectHeld = async () => {
+          const command = await db('algapay_command_outbox').where({
+            tenant, connection_id: connectionId, operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
+          }).first();
+          expect(command).toMatchObject({ status: 'held_for_credit', attempt_count: 0 });
+          expect(command.payload).not.toHaveProperty('amount');
+          expect(await allocations()).toHaveLength(0);
+          expect(Number((await tracking()).remaining_amount)).toBe(5_000);
+          expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+        };
+
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        directPayment.linkStatus.mockRejectedValueOnce(new Error('Stripe unavailable'));
+        await syncDue();
+        expect(directPayment.linkStatus).toHaveBeenCalledExactlyOnceWith(externalLinkId);
+        await expectHeld();
+        expect(await link()).toEqual(initialLink);
+        directPayment.linkStatus.mockReset();
+
+        const checkout = evidence.checkout!;
+        const metadata = checkout.metadata!;
+        const sibling = await seedDraftInvoice(tenant);
+        for (const mismatch of [
+          { ...checkout, sessionId: 'cs_other' },
+          { ...checkout, metadata: { ...metadata, tenant_id: randomUUID() } },
+          { ...checkout, metadata: { ...metadata, invoice_id: sibling.invoiceId } },
+          { ...checkout, metadata: { ...metadata, psa_checkout_reservation: randomUUID() } },
+          { ...checkout, metadata: { ...metadata, payment_link_id: randomUUID() } },
+          { ...checkout, paymentStatus: completed ? 'unpaid' : 'paid' } as const,
+        ]) {
+          directPayment.linkStatus.mockResolvedValue({ ...evidence, checkout: mismatch });
+          await syncDue();
+          await expectHeld();
+          expect(await link()).toEqual(initialLink);
+        }
+        directPayment.linkStatus.mockResolvedValue(openCheckout(tenant, invoiceId, externalLinkId, amount, url));
+        await syncDue();
+        await expectHeld();
+        expect(await link()).toEqual(initialLink);
+
+        let acquiredInvoiceLock = false;
+        directPayment.linkStatus.mockImplementation(async () => {
+          await db.transaction(async (trx) => {
+            await trx('invoices').where({ tenant, invoice_id: invoiceId }).forUpdate().noWait().first();
+          });
+          acquiredInvoiceLock = true;
+          return evidence;
+        });
+        await syncDue();
+        if (completed) {
+          expect(await link()).toMatchObject({ status, metadata: { expire_state: 'confirmed', payment_intent: intentId } });
+          await expectHeld();
+          await db('invoice_payments').insert({
+            tenant, invoice_id: sibling.invoiceId, payment_id: randomUUID(), amount,
+            payment_method: 'stripe', reference_number: intentId, status: 'completed',
+          });
+          await syncDue();
+          await expectHeld();
+          await postCheckout(tenant, invoiceId, externalLinkId, intentId, amount);
+          const postings = await db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+          expect(postings.map((posting) => Number(posting.amount))).toEqual([15_000]);
+        } else {
+          expect(await link()).toMatchObject({ status: 'expired', external_link_id: externalLinkId });
+        }
+
+        await syncDue();
+        await syncDue();
+        expect(acquiredInvoiceLock).toBe(true);
+        expect(directPayment.linkStatus).toHaveBeenCalledWith(externalLinkId);
+        expect(directPayment.expireLink).not.toHaveBeenCalled();
+        expect(directPayment.reserveLink).not.toHaveBeenCalled();
+        expect(directPayment.charge).not.toHaveBeenCalled();
+        expect((await allocations()).map((row) => Number(row.amount))).toEqual([5_000]);
+        expect(Number((await tracking()).remaining_amount)).toBe(0);
+        const balance = completed ? 30_000 : 45_000;
+        expect(await readRequests(remoteConnectionId)).toEqual([
+          expect.objectContaining({ amount: balance, amount_remaining: balance }),
+        ]);
+      },
+    );
+
+    it.each(['replacement session', 'intervening intent'])(
+      'T022 ignores stale scheduled Stripe evidence after a concurrent change (%s)',
+      async (race) => {
+        vi.stubEnv('EDITION', 'enterprise');
+        const tenant = await createTenant(db, `T022 ${race}`);
+        const { connectionId, remoteConnectionId } = await connectTenant(tenant);
+        const { invoiceId } = await seedCreditInvoice(tenant, {});
+        await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+        await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+        const replaced = race === 'replacement session';
+        const status = replaced ? 'expire_pending' : 'completed';
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, status);
+        const { link_id: linkId } = await link();
+        const row = () => db('invoice_payment_links').where({ tenant, link_id: linkId });
+        if (!replaced) await row().update({ metadata: { expire_state: 'confirmed' } });
+        const newerState = replaced
+          ? { external_link_id: 'cs_replacement' }
+          : { metadata: { expire_state: 'confirmed', payment_intent: 'pi_intervening' } };
+        directPayment.linkStatus.mockImplementationOnce(async () => {
+          await row().update(newerState);
+          return {
+            paymentId: replaced ? externalLinkId : 'pi_old_response',
+            status: replaced ? 'cancelled' : 'succeeded',
+            amount: 45_000, currency: 'USD', createdAt: host.clock.now(),
+            checkout: {
+              sessionId: externalLinkId,
+              status: replaced ? 'expired' : 'complete',
+              paymentStatus: replaced ? 'unpaid' : 'paid',
+              metadata: { tenant_id: tenant, invoice_id: invoiceId, payment_link_id: linkId },
+              ...(replaced ? {} : { intentStatus: 'succeeded' }),
+            },
+          };
+        });
+        await makeEngine().runTenantSync(tenant);
+        expect(directPayment.linkStatus).toHaveBeenCalledExactlyOnceWith(externalLinkId);
+        expect(await row().first()).toMatchObject({ status, ...newerState });
+        const command = await db('algapay_command_outbox').where({ tenant, connection_id: connectionId }).first();
+        expect(command).toMatchObject({ status: 'held_for_credit', attempt_count: 0 });
+        expect(command.payload).not.toHaveProperty('amount');
+        expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+      },
+    );
+
     it.each(['definitive closure', 'confirmed posting'])('T022 holds credit behind gross Checkout until %s', async (outcome) => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       const tenant = await createTenant(db, 'T022 gross Checkout');
@@ -2716,7 +2886,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
       await assertCreditHeld();
       if (outcome === 'confirmed posting') {
-        reportPaidCheckout('pi_t022_gross', 50_000);
+        reportPaidCheckout(tenant, invoiceId, externalLinkId, 'pi_t022_gross', 50_000);
         await service.expireActiveLinksForInvoice(invoiceId);
         expect(await link()).toMatchObject({ status: 'completed' });
         host.clock.advance(60_001);

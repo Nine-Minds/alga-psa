@@ -505,7 +505,7 @@ export class PaymentService {
     const status = settled ? 'completed'
       : !session || expiredWithoutPayment ? 'expired'
       : session.status === 'open' ? 'active' : 'expire_pending';
-    const updated = await this.checkoutLinkRow(creation)
+    const [updated] = await this.checkoutLinkRow(creation)
       .whereIn('status', STRIPE_CHECKOUT_CREATION_STATES)
       .update({
         external_link_id: session?.id ?? creation.external_link_id,
@@ -517,22 +517,21 @@ export class PaymentService {
           ...(settled ? { expire_state: 'confirmed' } : {}),
           ...(status === 'expire_pending' ? { expire_state: 'awaiting_checkout_outcome' } : {}),
         },
-      });
+      }).returning<IInvoicePaymentLink[]>('*');
     if (updated && session && status === 'expire_pending') {
       // Persist the exact provider session before a lookup can fail or the worker stops.
-      await this.reconcileCheckoutExpiration({
-        ...creation, status, external_link_id: session.id, metadata: { payment_intent: intent },
-      });
+      await this.reconcileCheckoutExpiration(updated);
     }
   }
 
   /** Reconcile existing Stripe evidence before scheduled credit recovery takes the invoice lock. */
   async reconcileCheckoutBeforeCreditRecovery(invoiceId: string): Promise<void> {
-    const pending = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-      .where({ invoice_id: invoiceId, provider_type: 'stripe', status: 'expire_pending' })
-      .whereRaw("metadata->>'expire_state' = 'awaiting_checkout_outcome'");
+    const links = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe' })
+      .whereIn('status', ['active', 'expire_pending']);
 
-    for (const link of pending) await this.reconcileCheckoutExpiration(link);
+    for (const link of links) await this.reconcileCheckoutExpiration(link);
+    await this.recoverCompletedCheckoutReferences(invoiceId);
 
     // Recover lost creation responses by their original reservation after its
     // provider expiry. A newly discovered session is verified by the recovery call.
@@ -1403,15 +1402,14 @@ export class PaymentService {
 
   /** Backfill the intent on paid expirations recorded before the provider identity was stored. */
   async recoverCompletedCheckoutReferences(invoiceId: string): Promise<void> {
-    const links = await listOutstandingInvoicePaymentLinks(this.knex, this.tenantId, invoiceId)
-      .where('link.status', 'completed')
-      .whereRaw("NULLIF(link.metadata->>'payment_intent', '') IS NULL")
-      .select('link.link_id', 'link.external_link_id');
+    const links = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe', status: 'completed' })
+      .whereRaw("metadata->>'expire_state' = 'confirmed'")
+      .whereRaw("NULLIF(metadata->>'payment_intent', '') IS NULL");
     for (const link of links) {
-      const payment = await this.providerSessionStatus(link.external_link_id);
-      if (payment?.status !== 'succeeded' || !payment.paymentId) continue;
-      await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-        .where({ link_id: link.link_id, status: 'completed' })
+      const payment = await this.verifiedStripeCheckout(link);
+      if (!payment || !this.isPaidCheckout(payment)) continue;
+      await this.checkoutLinkSnapshot(link)
         .update({
           metadata: this.knex.raw("metadata || jsonb_build_object('payment_intent', ?::text)", [payment.paymentId]),
         });
@@ -1557,6 +1555,12 @@ export class PaymentService {
     });
   }
 
+  private checkoutLinkSnapshot(link: IInvoicePaymentLink) {
+    return this.checkoutLinkRow(link).where({ status: link.status })
+      .whereRaw("metadata->>'expire_state' IS NOT DISTINCT FROM ?", [link.metadata?.expire_state ?? null])
+      .whereRaw("metadata->>'payment_intent' IS NOT DISTINCT FROM ?", [link.metadata?.payment_intent ?? null]);
+  }
+
   private async holdAndReconcileCheckoutExpiration(
     link: IInvoicePaymentLink,
     observedIntent?: string,
@@ -1574,11 +1578,11 @@ export class PaymentService {
     return pending ? this.reconcileCheckoutExpiration(pending, evidence) : false;
   }
 
-  private async reconcileCheckoutExpiration(
+  private async verifiedStripeCheckout(
     link: IInvoicePaymentLink,
     evidence?: PaymentDetails,
-  ): Promise<boolean> {
-    if (link.provider_type !== 'stripe' || this.provider?.providerType !== 'stripe') return false;
+  ) {
+    if (link.provider_type !== 'stripe' || this.provider?.providerType !== 'stripe') return null;
     const payment = evidence ?? await this.providerSessionStatus(link.external_link_id);
     const session = payment?.checkout;
     const intent = link.metadata?.payment_intent;
@@ -1586,20 +1590,36 @@ export class PaymentService {
         session.metadata?.tenant_id !== this.tenantId || session.metadata.invoice_id !== link.invoice_id ||
         (session.metadata.payment_link_id !== undefined && session.metadata.payment_link_id !== link.link_id) ||
         (session.metadata.psa_checkout_reservation !== undefined && session.metadata.psa_checkout_reservation !== link.link_id) ||
-        (intent && payment.paymentId !== intent)) return false;
+        (intent && payment.paymentId !== intent)) return null;
+    return { ...payment, checkout: session };
+  }
 
-    if (payment.status === 'succeeded' && session.intentStatus === 'succeeded' && payment.paymentId) {
-      await this.finalizeCompleted(link, payment.paymentId);
-      return true;
+  private isPaidCheckout(payment: PaymentDetails): boolean {
+    const { checkout } = payment;
+    return checkout?.status === 'complete' && checkout.paymentStatus === 'paid' &&
+      checkout.intentStatus === 'succeeded' && payment.status === 'succeeded' &&
+      Boolean(payment.paymentId) && payment.paymentId !== checkout.sessionId;
+  }
+
+  private async reconcileCheckoutExpiration(
+    link: IInvoicePaymentLink,
+    evidence?: PaymentDetails,
+  ): Promise<boolean> {
+    const payment = await this.verifiedStripeCheckout(link, evidence);
+    if (!payment) return false;
+    const session = payment.checkout;
+    const row = this.checkoutLinkSnapshot(link);
+    if (this.isPaidCheckout(payment)) {
+      return Number(await this.completeCheckoutLink(row, payment.paymentId)) > 0;
     }
 
-    const noIntent = !intent && !session.intentStatus && payment.paymentId === link.external_link_id;
+    const noIntent = !link.metadata?.payment_intent && session.intentStatus === undefined &&
+      payment.paymentId === link.external_link_id;
+    const cancelledIntent = session.intentStatus === 'canceled' &&
+      Boolean(payment.paymentId) && payment.paymentId !== link.external_link_id;
     if (session.status !== 'expired' || session.paymentStatus !== 'unpaid' || payment.status !== 'cancelled' ||
-        !(noIntent || session.intentStatus === 'canceled')) return false;
-    await this.checkoutLinkRow(link).where({ status: 'expire_pending' })
-      .whereRaw("metadata->>'payment_intent' IS NOT DISTINCT FROM ?", [intent ?? null])
-      .update({ status: 'expired' });
-    return true;
+        !(noIntent || cancelledIntent)) return false;
+    return Number(await row.update({ status: 'expired' })) > 0;
   }
 
   /**
@@ -1609,20 +1629,24 @@ export class PaymentService {
    * by the blocking transition is stripped so a settled link is never mislabeled.
    */
   private async finalizeCompleted(link: IInvoicePaymentLink, paymentIntentId: string, includeActive = false): Promise<void> {
-    await this.checkoutLinkRow(link)
+    const row = this.checkoutLinkRow(link)
       .whereIn('status', includeActive ? ['active', 'expire_pending'] : ['expire_pending'])
-      .whereRaw("(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)", [paymentIntentId])
-      .update({
-        status: 'completed',
-        completed_at: this.knex.fn.now(),
-        metadata: this.knex.raw(
-          `COALESCE(metadata, '{}'::jsonb)
-             - 'invoice_not_payable' - 'invoice_status' - 'stale_balance'
-             - 'stored_amount' - 'current_balance'
-           || jsonb_build_object('expire_state', 'confirmed', 'payment_intent', ?::text)`,
-          [paymentIntentId],
-        ),
-      });
+      .whereRaw("(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)", [paymentIntentId]);
+    await this.completeCheckoutLink(row, paymentIntentId);
+  }
+
+  private completeCheckoutLink(row: ReturnType<PaymentService['checkoutLinkRow']>, paymentIntentId: string) {
+    return row.update({
+      status: 'completed',
+      completed_at: this.knex.fn.now(),
+      metadata: this.knex.raw(
+        `COALESCE(metadata, '{}'::jsonb)
+           - 'invoice_not_payable' - 'invoice_status' - 'stale_balance'
+           - 'stored_amount' - 'current_balance'
+         || jsonb_build_object('expire_state', 'confirmed', 'payment_intent', ?::text)`,
+        [paymentIntentId],
+      ),
+    });
   }
 
   /**
