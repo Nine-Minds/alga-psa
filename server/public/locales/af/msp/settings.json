@@ -4336,6 +4336,7 @@
     "loading": {
       "payments": "Laai betalingsinstellings…",
       "hudu": "Laai instellings vir Hudu-integrasie…",
+      "salesbuildr": "Laai tans Salesbuildr-instellings...",
       "marketplace": "Laai tans markplek-sinkronisasiegesondheid..."
     },
     "categories": {
@@ -4373,6 +4374,10 @@
       "payments": {
         "label": "Betalings",
         "description": "Aanvaar aanlynbetalings vir fakture"
+      },
+      "salesQuoting": {
+        "label": "Verkope en kwotasies",
+        "description": "Koppel kwotasie- en aanlynwinkelgereedskap aan u kliënte, produkte en voorraad."
       },
       "marketplace": {
         "label": "Markplek",
@@ -4431,6 +4436,10 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Teken oproepe as interaksies aan, herken bellers en skep ’n ondersteuningskaartjie uit ’n oproep"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Hou maatskappye, kontakpersone, produkte en voorraad in Salesbuildr op datum vanuit AlgaPSA."
       },
       "marketplace": {
         "name": "Markplek-integrasies",

@@ -34,7 +34,6 @@ import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { RecordsImportFileError } from '@alga-psa/shared/lib/recordsImport/file';
-import type { RecordsImportFailureCode } from '@alga-psa/shared/lib/recordsImport/types';
 import { validateSystemArtifact } from '@alga-psa/storage/config/storage';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
@@ -187,8 +186,9 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
       .whereIn('state', CLAIMABLE_STATES as unknown as string[])
       .whereRaw("(state NOT IN ('converting', 'inspecting') OR updated_at <= ?)", [new Date(Date.now() - PREPARE_CLAIM_STALE_MS)]);
     // A records import goes on to apply by itself. Once it was queued, a late
-    // delivery must not stage its rows again: they may have been imported.
-    if (profile) claim.whereNull('queued_at');
+    // delivery must not stage its rows again: they may have been imported. And
+    // one that has ended stays ended, because its user was told so.
+    if (profile) claim.whereNull('queued_at').whereNot('state', 'failed');
     const claimed = await claim.update({
       state: 'converting',
       failure_code: null,
@@ -268,9 +268,20 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
         tenant: tenantId, migrationJobId, rejected: staged.rejected, counts: staged.stagedCounts,
       });
     } catch (error) {
-      if (error instanceof RecordsImportRefusedError || error instanceof RecordsImportFileError) {
-        await fail(knex, tenantId, migrationJobId, error.code, error, []);
-        return;
+      if (profile) {
+        // A slow attempt must not overwrite the end another one wrote meanwhile.
+        const own = () => db().table('migration_jobs')
+          .where({ migration_job_id: migrationJobId }).whereIn('state', ['converting', 'inspecting']);
+        if (error instanceof RecordsImportRefusedError || error instanceof RecordsImportFileError) {
+          await own().update({
+            state: 'failed', failure_code: error.code, error: error.message.slice(0, 2000),
+            completed_at: knex.fn.now(), updated_at: knex.fn.now(),
+          });
+          return;
+        }
+        // The host's or the storage's trouble: the import goes back to waiting, for the runner's retry or the sweep.
+        await own().update({ state: 'uploaded', updated_at: knex.fn.now() });
+        throw error;
       }
       const code = staging ? 'staging_failed' : failureCodeOf(error);
       if (code === 'package_rejected') {
@@ -563,7 +574,7 @@ async function fail(
   knex: Knex,
   tenant: string,
   migrationJobId: string,
-  code: MigrationFailureCode | RecordsImportFailureCode,
+  code: MigrationFailureCode,
   error: unknown,
   diagnostics: ConversionValidation['diagnostics'],
 ): Promise<void> {

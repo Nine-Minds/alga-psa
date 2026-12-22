@@ -1182,6 +1182,21 @@ export async function registerAllJobHandlers(
   // ============================================================================
 
   if (includeEnterprise) {
+    // Salesbuildr sync runs natively in the Temporal worker. This entry only
+    // gives its workflow room for the activity's two attempts; the web app must
+    // never do the work, so a runner that calls the handler here is told so.
+    JobHandlerRegistry.register<BaseJobData>(
+      {
+        name: 'salesbuildr-sync',
+        handler: async () => {
+          throw new Error('salesbuildr-sync runs in the Temporal worker; this server uses a job runner that cannot execute it');
+        },
+        retry: { maxAttempts: 1 },
+        workflowExecutionTimeoutMs: 65 * 60 * 1000,
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<WorkflowQuotaResumeScanJobData & BaseJobData>(
       {
         name: 'workflow-quota-resume-scan',

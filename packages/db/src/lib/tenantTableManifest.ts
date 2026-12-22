@@ -899,6 +899,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'entra_partner_connections', deletion: 'ordered' },
   { table: 'entra_sync_settings', deletion: 'ordered' },
   { table: 'hudu_integrations', deletion: 'ordered' },
+  { table: 'salesbuildr_integrations', deletion: 'ordered' },
   { table: 'provider_disconnect_records', deletion: 'ordered' },
   { table: 'project_billing_schedule_entries', deletion: 'ordered' },
   { table: 'project_billing_cap_usage', deletion: 'ordered' },
