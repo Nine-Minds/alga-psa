@@ -49,9 +49,23 @@ let available = false;
 
 const indexState = async () =>
   (await db.raw(
-    `SELECT i.indisvalid AS valid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+    `SELECT i.indisvalid AS valid, i.indisready AS ready FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
      WHERE c.relname = 'roles_system_role_key_unique'`
-  )).rows as Array<{ valid: boolean }>;
+  )).rows as Array<{ valid: boolean; ready: boolean }>;
+
+// Runs the migration against a thin wrapper that records every SQL string passed to raw()
+// (knex's own `raw` is read-only, so it cannot be replaced on the instance).
+async function recordRaw(): Promise<string[]> {
+  const sqls: string[] = [];
+  const spy = {
+    raw: (sql: any, ...rest: any[]) => {
+      sqls.push(String(sql));
+      return (db.raw as any)(sql, ...rest);
+    },
+  };
+  await migration.up(spy as unknown as Knex);
+  return sqls;
+}
 
 describe('roles.system_role_key migration (real Postgres)', () => {
   const tenantA = uuidv4();
@@ -114,7 +128,7 @@ describe('roles.system_role_key migration (real Postgres)', () => {
 
     // 1. first up: valid unique index, one msp_admin per tenant (most grants wins in tenant A)
     await migration.up(db);
-    expect(await indexState()).toEqual([{ valid: true }]);
+    expect(await indexState()).toEqual([{ valid: true, ready: true }]);
     const rows = await keyed();
     expect(rows).toHaveLength(2);
     expect(rows.find((r) => r.tenant === tenantA)?.role_id).toBe(realA);
@@ -122,15 +136,18 @@ describe('roles.system_role_key migration (real Postgres)', () => {
 
     // 2. second up is a no-op: same index object, same keys
     const before = await indexOid();
-    await migration.up(db);
+    const recorded = await recordRaw();
+    expect(recorded.filter((q) => /CREATE\s+(UNIQUE\s+)?INDEX/i.test(q))).toEqual([]);
     expect(await indexOid()).toEqual(before);
     expect(await keyed()).toEqual(rows);
+    expect(await indexState()).toEqual([{ valid: true, ready: true }]);
 
     // 3. an invalid leftover (failed CONCURRENTLY build) is replaced by a valid index
     await db.raw(`UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'roles_system_role_key_unique'::regclass`);
-    expect(await indexState()).toEqual([{ valid: false }]);
-    await migration.up(db);
-    expect(await indexState()).toEqual([{ valid: true }]);
+    expect(await indexState()).toEqual([{ valid: false, ready: true }]);
+    const rebuild = await recordRaw();
+    expect(rebuild.some((q) => /CREATE\s+(UNIQUE\s+)?INDEX/i.test(q))).toBe(true);
+    expect(await indexState()).toEqual([{ valid: true, ready: true }]);
     expect(await keyed()).toHaveLength(2);
   });
 });

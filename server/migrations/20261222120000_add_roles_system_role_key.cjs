@@ -31,7 +31,11 @@
  * `transaction: false` because CREATE INDEX CONCURRENTLY cannot run in a transaction; every step
  * is idempotent so a partial run can simply be re-run. A failed CREATE INDEX CONCURRENTLY leaves
  * an INVALID index behind and `IF NOT EXISTS` would skip it on retry, so an invalid
- * roles_system_role_key_unique is dropped (DROP INDEX CONCURRENTLY) before the create.
+ * roles_system_role_key_unique is dropped (DROP INDEX CONCURRENTLY) before the create. A valid,
+ * ready index with the expected definition is skipped without any CREATE INDEX: on Citus 12.1.4
+ * `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS` against an existing index can leave it INVALID
+ * after PostgreSQL skips the creation (src/backend/distributed/commands/index.c:197-204,
+ * utility_hook.c:752-845).
  */
 
 const KEY = 'msp_admin';
@@ -78,17 +82,27 @@ exports.up = async function up(knex) {
   }
   console.log(`[system-role-key] marked ${picks.rows.length} tenants' MSP Admin role`);
 
-  const invalid = await knex.raw(`
-    SELECT 1
+  const state = await knex.raw(`
+    SELECT i.indisvalid, i.indisready, i.indisunique, pg_get_indexdef(i.indexrelid) AS def
     FROM pg_index i
     JOIN pg_class c ON c.oid = i.indexrelid
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE c.relname = 'roles_system_role_key_unique'
       AND n.nspname = current_schema()
-      AND i.indisvalid = false
   `);
-  if (invalid.rows.length > 0) {
-    console.warn('[system-role-key] dropping invalid roles_system_role_key_unique left by a failed run');
+  if (state.rows.length > 0) {
+    const idx = state.rows[0];
+    const def = String(idx.def).replace(/\s+/g, ' ').replace(/"/g, '').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+    const matches =
+      idx.indisunique &&
+      /\bON (\S+\.)?roles\b/.test(def) &&
+      /\(tenant, system_role_key\)/.test(def) &&
+      /WHERE \(*system_role_key IS NOT NULL\)*$/.test(def);
+    if (idx.indisvalid && idx.indisready && matches) {
+      console.log('[system-role-key] roles_system_role_key_unique already valid; skipping CREATE INDEX');
+      return;
+    }
+    console.warn('[system-role-key] dropping invalid or mismatched roles_system_role_key_unique');
     await knex.raw('DROP INDEX CONCURRENTLY IF EXISTS roles_system_role_key_unique');
   }
 
