@@ -424,7 +424,7 @@ describe('billing details of a full transfer', () => {
     const { target, activate } = await transfer(path);
     const report = await db('migration_reports').where({ tenant: target, report_type: 'transfer' }).first();
     expect(report.summary.notCarried.sort()).toEqual([...preflight.notCarried].sort());
-    expect((await activate()).summary.notCarried.sort()).toEqual([...preflight.notCarried].sort());
+    expect((await activate()).summary.notCarried!.sort()).toEqual([...preflight.notCarried].sort());
     expect(await db('quotes').where({ tenant: target })).toEqual([expect.objectContaining({ quote_number: 'Q-1', status: 'accepted', opportunity_id: null })]);
   }, 180_000);
 

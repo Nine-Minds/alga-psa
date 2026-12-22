@@ -1,4 +1,4 @@
-import { admittedTransferDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
+import { admittedApplyDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
 import { Context } from '@temporalio/activity';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
@@ -657,7 +657,7 @@ export async function executeJobHandler(input: {
       });
     }
     if (suspended && jobName === MIGRATION_APPLY_JOB) {
-      suspended = !await admittedTransferDelivery(await getAdminConnection(), tenantId, data);
+      suspended = !await admittedApplyDelivery(await getAdminConnection(), tenantId, data);
     }
     if (suspended) {
       logger.info('Skipping job handler for suspended tenant', {

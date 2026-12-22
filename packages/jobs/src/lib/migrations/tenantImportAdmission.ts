@@ -1,0 +1,206 @@
+import type { Knex } from 'knex';
+import { getUserWithRoles, tenantDb } from '@alga-psa/db';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { ApplierContext } from './apply/context';
+import { MigrationLedger } from './apply/MigrationLedger';
+import { reconcileTransfer } from './apply/reconcileTransfer';
+import { findOwnWork, readBaselineRows } from './tenantImportFreshness';
+import { loadReview, saveReport } from './tenantImportReview';
+import { seatSubjects } from './technicianUserMapping';
+import { supportsFullTransfer } from './workspaceBillingSupport';
+import {
+  BASELINE_REPORT, CONFIRMATION_REPORT, REVIEW_REPORT, isTenantImportJob, migrationTargetPolicies, tenantImportScope,
+  type TenantImportReport, type TenantImportReview, type TenantImportTargetPolicies,
+} from './types';
+
+/**
+ * A tenant admin restoring a full export into the tenant they are signed in to.
+ *
+ * The admission kind beside the installation operator's. It never creates a tenant, it holds
+ * the tenant under its own suspension reason, and neither kind accepts what the other wrote.
+ * Tenant and user are the caller's session; nothing here reads them from a package, a
+ * configuration or a request.
+ */
+
+/** A refusal the screen states in the reader's language, by its code. */
+export class TenantImportRefusedError extends Error {
+  constructor(readonly code: 'PERMISSION_DENIED' | 'NOT_FOUND' | 'CHANGED' | 'NOT_ACCEPTED' | 'NOT_FRESH' | 'NOT_READY' | 'NOT_RECONCILED') {
+    super(`TENANT_IMPORT_${code}`);
+    this.name = 'TenantImportRefusedError';
+  }
+}
+
+/** The package creates people, roles and permissions, so the importer must be allowed to do that by hand. */
+const REQUIRED_PERMISSIONS = [
+  ['import_export', 'manage'], ['user', 'create'], ['user', 'update'], ['security_settings', 'create'], ['security_settings', 'update'],
+] as const;
+
+export async function requireTenantImporter(knex: Knex, tenant: string, userId: string): Promise<void> {
+  const user = await getUserWithRoles(userId, tenant);
+  if (!user || user.is_inactive || user.tenant !== tenant || user.user_type !== 'internal'
+    || await seatSubjects(tenantDb(knex, tenant)).where({ user_id: userId }).first()) throw new TenantImportRefusedError('PERMISSION_DENIED');
+  for (const [resource, action] of REQUIRED_PERMISSIONS) {
+    if (!await hasPermission(user, resource, action, knex)) throw new TenantImportRefusedError('PERMISSION_DENIED');
+  }
+}
+
+/** The operator's lock for the same tenant, so the two paths exclude each other. */
+async function lockTenant(trx: Knex.Transaction, tenant: string): Promise<void> {
+  await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`amp-workspace:${tenant.toLowerCase()}`]);
+}
+
+async function lockedJob(trx: Knex.Transaction, tenant: string, jobId: string): Promise<Record<string, any>> {
+  const job = await tenantDb(trx, tenant).table('migration_jobs').where({ migration_job_id: jobId }).forUpdate().first();
+  if (!job || !isTenantImportJob(job)) throw new TenantImportRefusedError('NOT_FOUND');
+  return job;
+}
+
+async function refuseUsedTenant(knex: Knex, tenant: string, jobId: string, review: TenantImportReview): Promise<boolean> {
+  const own = tenantDb(knex, tenant);
+  const target = await own.table('tenants').first('suspended_at');
+  const found = await findOwnWork(knex, tenant);
+  if (!target?.suspended_at && !found.length) return false;
+  await saveReport(knex, tenant, jobId, REVIEW_REPORT, target?.suspended_at
+    ? { ...review, state: 'blocked', blockers: [{ code: 'TENANT_SUSPENDED' }] } : { ...review, state: 'not_fresh', found });
+  await own.table('migration_jobs').where({ migration_job_id: jobId })
+    .update({ state: 'transfer_review', target_policies: '{}', error: null, updated_at: knex.fn.now() });
+  return true;
+}
+
+/**
+ * The admin starts the import they reviewed. Stores what they accepted doing without, and
+ * leaves the job for `migration_prepare` to stage; the caller schedules it.
+ */
+export async function admitTenantImport(knex: Knex, input: {
+  tenant: string; userId: string; migrationJobId: string;
+  /** The review that was on the screen. */
+  fingerprint: string;
+  acceptGaps: boolean;
+}): Promise<void> {
+  const { tenant, userId, migrationJobId } = input;
+  await requireTenantImporter(knex, tenant, userId);
+  const refused = await knex.transaction(async trx => {
+    await lockTenant(trx, tenant);
+    const job = await lockedJob(trx, tenant, migrationJobId);
+    const review = await loadReview(trx, tenant, migrationJobId);
+    if (job.state !== 'transfer_review' || review?.state !== 'ready' || review.fingerprint !== input.fingerprint
+      || !job.package_sha256 || review.digest !== job.package_sha256) throw new TenantImportRefusedError('CHANGED');
+    if (review.gaps.length && !input.acceptGaps) throw new TenantImportRefusedError('NOT_ACCEPTED');
+    if (await refuseUsedTenant(trx, tenant, migrationJobId, review)) return true;
+    const policies: TenantImportTargetPolicies = {
+      existingTarget: true, deactivateImportedUsers: true, requireReauthForConnections: true, pauseDispatch: true,
+      transfer: {
+        admission: 'tenant_admin', target: tenant, digest: review.digest, packageId: review.packageId, counts: review.counts,
+        gaps: review.gaps, admittedBy: userId, admittedAt: new Date().toISOString(),
+      },
+    };
+    await tenantDb(trx, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+      state: 'uploaded', owner_user_id: userId, target_policies: JSON.stringify(policies), error: null, failure_code: null, updated_at: trx.fn.now(),
+    });
+    return false;
+  });
+  // The finding is stored, so the screen names what is in the way.
+  if (refused) throw new TenantImportRefusedError('NOT_FRESH');
+}
+
+/**
+ * The last check before the first write, under the tenant's lock. From here until the admin
+ * confirms, the tenant is held: no email, scheduled job, API key or webhook runs for it.
+ * Returns false when the tenant was put to use since the admin started the import.
+ */
+export async function beginTenantImport(knex: Knex, tenant: string, migrationJobId: string): Promise<boolean> {
+  return knex.transaction(async trx => {
+    await lockTenant(trx, tenant);
+    const job = await lockedJob(trx, tenant, migrationJobId);
+    const scope = tenantImportScope(migrationTargetPolicies(job));
+    const review = await loadReview(trx, tenant, migrationJobId);
+    if (!scope || !review || scope.target !== tenant || scope.digest !== job.package_sha256 || scope.packageId !== job.package_id) {
+      throw new Error('This import was not admitted for this tenant and package');
+    }
+    if (await refuseUsedTenant(trx, tenant, migrationJobId, review)) return false;
+    await saveReport(trx, tenant, migrationJobId, BASELINE_REPORT, { rows: await readBaselineRows(trx, tenant) });
+    await tenantDb(trx, tenant).table('tenants').update({ suspended_at: trx.fn.now(), suspended_reason: 'amp_tenant_import' });
+    return true;
+  });
+}
+
+/** A queued apply no runner ever acknowledged may be started again after this long. */
+const LOST_DISPATCH = "now() - interval '1 minute'";
+
+/**
+ * Continue an import that stopped, with the package it was started with. What was restored
+ * stays restored: the ledger skips it. Returns which job the caller has to schedule.
+ */
+export async function resumeTenantImport(knex: Knex, input: { tenant: string; userId: string; migrationJobId: string }): Promise<'prepare' | 'apply'> {
+  const { tenant, userId, migrationJobId } = input;
+  await requireTenantImporter(knex, tenant, userId);
+  return knex.transaction(async trx => {
+    await lockTenant(trx, tenant);
+    const own = tenantDb(trx, tenant);
+    const job = await lockedJob(trx, tenant, migrationJobId);
+    if (!tenantImportScope(migrationTargetPolicies(job))) throw new TenantImportRefusedError('NOT_READY');
+    const target = await own.table('tenants').first('suspended_at', 'suspended_reason');
+    const started = await own.table('migration_reports').where({ migration_job_id: migrationJobId, report_type: BASELINE_REPORT }).first('migration_report_id');
+    const held = Boolean(target?.suspended_at) && target.suspended_reason === 'amp_tenant_import' && Boolean(started);
+    const next = (state: string) => own.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+      state, owner_user_id: userId, job_id: null, queued_at: null, cancel_requested_at: null, completed_at: null,
+      error: null, failure_code: null, failure_diagnostics: null, updated_at: trx.fn.now(),
+    });
+    if (held) {
+      const lost = job.state === 'queued' && !job.job_id
+        && Boolean(await own.table('migration_jobs').where({ migration_job_id: migrationJobId }).whereRaw(`queued_at < ${LOST_DISPATCH}`).first('migration_job_id'));
+      if (!lost && !['ready', 'blocked', 'failed', 'cancelled'].includes(job.state)) throw new TenantImportRefusedError('NOT_READY');
+      await next('ready');
+      return 'apply';
+    }
+    // Stopped before anything was written, so the package is staged again.
+    if (target?.suspended_at || job.state !== 'failed') throw new TenantImportRefusedError('NOT_READY');
+    await next('uploaded');
+    return 'prepare';
+  });
+}
+
+/** Contracts are restored inactive, so nothing bills while an import is under review. */
+export async function restoreActiveAssignments(trx: Knex.Transaction, tenant: string, jobId: string): Promise<void> {
+  const own = tenantDb(trx, tenant);
+  const assignments = own.table('migration_identity_mappings as m')
+    .join('migration_staged_records as s', function () {
+      this.on('s.tenant', 'm.tenant').andOn('s.migration_job_id', 'm.migration_job_id')
+        .andOn('s.entity_type', 'm.entity_type').andOn('s.namespace', 'm.namespace').andOn('s.source_record_id', 'm.source_record_id');
+    }).where({ 'm.migration_job_id': jobId, 'm.entity_type': 'client_contracts' })
+    .whereRaw("s.payload->>'active' = '1'").select('m.target_entity_id');
+  await own.table('client_contracts').whereIn('client_contract_id', assignments).update({ is_active: true });
+}
+
+/**
+ * The admin confirms the result. Everything the package carried is compared once more; only
+ * then is the tenant released. Imported people stay inactive and imported workflows paused.
+ */
+export async function confirmTenantImport(knex: Knex, input: { tenant: string; userId: string; migrationJobId: string }): Promise<TenantImportReport> {
+  const { tenant, userId, migrationJobId } = input;
+  await requireTenantImporter(knex, tenant, userId);
+  return knex.transaction(async trx => {
+    await lockTenant(trx, tenant);
+    const own = tenantDb(trx, tenant);
+    const job = await lockedJob(trx, tenant, migrationJobId);
+    const policies = migrationTargetPolicies(job);
+    const scope = tenantImportScope(policies);
+    const target = await own.table('tenants').where({ suspended_reason: 'amp_tenant_import' }).whereNotNull('suspended_at').forUpdate().first('tenant');
+    if (!target || !scope || job.state !== 'completed' || scope.target !== tenant || scope.digest !== job.package_sha256 || scope.packageId !== job.package_id
+      || !supportsFullTransfer(job.manifest?.format_version)
+      || !await own.table('migration_reports').where({ migration_job_id: migrationJobId, report_type: 'transfer' }).first('migration_report_id')) {
+      throw new TenantImportRefusedError('NOT_READY');
+    }
+    let report: TenantImportReport;
+    try {
+      report = await reconcileTransfer(trx, new ApplierContext(tenant, migrationJobId, 0, job.owner_user_id, {}, new MigrationLedger(tenant), policies)) as TenantImportReport;
+    } catch (error) {
+      if (error instanceof Error && !('code' in error)) throw Object.assign(new TenantImportRefusedError('NOT_RECONCILED'), { cause: error });
+      throw error;
+    }
+    await restoreActiveAssignments(trx, tenant, migrationJobId);
+    await own.table('tenants').where({ suspended_reason: 'amp_tenant_import' }).update({ suspended_at: null, suspended_reason: null });
+    await saveReport(trx, tenant, migrationJobId, CONFIRMATION_REPORT, { digest: scope.digest, confirmedBy: userId, confirmedAt: new Date().toISOString() });
+    return report;
+  }, { isolationLevel: 'serializable' });
+}

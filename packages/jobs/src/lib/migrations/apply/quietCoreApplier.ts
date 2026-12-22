@@ -5,6 +5,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { carriedSourceNumber, carriedTicketDates, carriedTimestamp, recordSourceTicketNumber } from './carriedHistory';
 import { setAssetAssignee } from '@alga-psa/shared/models/assetAssignmentModel';
+import { settleCoreClash } from './seededRowMatching';
 import type { ApplierContext } from './context';
 import type { AppliedTarget } from './entityAppliers';
 
@@ -34,6 +35,10 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
         ? { region_code: locationTaxRegion(row.extension_json), ...locationBillingDetails(row.extension_json) }
         : {}),
       country_code: row.country_code, country_name: row.country_code, phone: row.phone };
+    if (context.admittedBy) {
+      // What the product itself writes for an address nobody has entered yet.
+      values.address_line1 ??= 'N/A'; values.city ??= 'N/A'; values.country_code ??= 'XX'; values.country_name ??= 'Unknown';
+    }
   } else if (entity === 'contacts') {
     table = 'contacts'; key = 'contact_name_id'; values = { ...base, client_id: await ref('organization_package_record_id', 'organizations'),
       full_name: [row.first_name, row.last_name].filter(Boolean).join(' '), email: row.email, role: row.title,
@@ -100,6 +105,7 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
     Object.assign(values, { user_id: null, contact_id: null, author_type: 'internal', actor_reference_id: actorId,
       actor_display_name: row.author_name ?? actor.display_name, actor_organization_name: row.author_organization ?? actor.organization_name });
   }
+  if (context.admittedBy) warnings.push(...await settleCoreClash(trx, context, entity, values));
   values[key] = id;
   await own.table(table).insert(values);
   if (entity === 'tickets') {

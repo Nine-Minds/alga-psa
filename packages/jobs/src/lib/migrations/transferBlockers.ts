@@ -1,0 +1,212 @@
+import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
+import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS } from './uncarriedRecords';
+import type { TenantExportExclusion, TransferGap } from './types';
+
+/**
+ * Reads what a package says it left out, as statements a screen can translate.
+ *
+ * Pure: the browser uses it for the export verdict, the worker for the import
+ * review. A package is descriptive, never authority: a statement is only given a
+ * meaning when its id or its sentence is one this build writes. Anything else is
+ * kept in the package's own words.
+ */
+
+/** Identifies a declaration the operator's preflight accepts when its operator does. */
+export const notCarriedId = (kind: 'records' | 'details', name: string): string => `not-carried:${kind}:${name}`;
+
+const FIXED_CODES: Readonly<Record<string, string>> = {
+  'credential-vault-excluded': 'CREDENTIALS',
+  'commercial-catalog-excluded': 'PRODUCT_CATALOG',
+  'provider-state-excluded': 'PROVIDER_STATE',
+  'msp-private-stores-excluded': 'MSP_PRIVATE_STORES',
+  'cross-tenant-stores-excluded': 'CROSS_TENANT_STORES',
+  'files-not-requested': 'FILES_NOT_REQUESTED',
+};
+const PREFIX_CODES: ReadonlyArray<readonly [string, string]> = [
+  ['unreadable-file:', 'FILE_UNREADABLE'],
+  ['private-conversation-file:', 'CONVERSATION_FILE_PRIVATE'],
+  ['unlinked-conversation-file:', 'CONVERSATION_FILE_UNLINKED'],
+  ['unreadable-conversation-file:', 'CONVERSATION_FILE_UNREADABLE'],
+];
+
+/** The code of an exclusion declared outside the record extractor, by the id its producer gives it. */
+export function exclusionCode(packageRecordId: string): string | undefined {
+  return (Object.hasOwn(FIXED_CODES, packageRecordId) ? FIXED_CODES[packageRecordId] : undefined)
+    ?? PREFIX_CODES.find(([prefix]) => packageRecordId.startsWith(prefix))?.[1];
+}
+
+/** Omissions every complete export has. Nothing of the tenant's own data is missing because of them. */
+const EXPECTED_CODES: ReadonlySet<string> = new Set(['CREDENTIALS', 'PROVIDER_STATE', 'CROSS_TENANT_STORES', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES']);
+const FILE_CODES: ReadonlySet<string> = new Set(['FILES_NOT_REQUESTED', 'FILE_UNREADABLE', 'CONVERSATION_FILE_PRIVATE',
+  'CONVERSATION_FILE_UNLINKED', 'CONVERSATION_FILE_UNREADABLE']);
+const MONEY_CODES: ReadonlySet<string> = new Set(['PRODUCT_CATALOG', 'FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTORY_UNSUPPORTED',
+  'CREDIT_HISTORY_MISSING', 'COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL']);
+/** The remaining codes: about money only when the record type they name is. */
+const RECORD_CODES: ReadonlySet<string> = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'ASSET_ATTRIBUTE_UNDECLARED',
+  'DOCUMENTS_RESTRICTED', 'FOLDER_RULE_UNCLASSIFIED', 'THREAD_WITHOUT_ROOT', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED',
+  'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'MSP_PRIVATE_STORES']);
+
+const isBilling = (entity: string | undefined): boolean =>
+  entity != null && ((AMP_BILLING_TABLES as readonly string[]).includes(entity) || entity === 'services' || entity === 'time_records'
+    || Object.hasOwn(BLOCKING_AREAS, entity));
+const isEntity = (name: string): boolean => (AMP_ENTITY_TABLES as readonly string[]).includes(name);
+const isSubject = (name: string): boolean => isEntity(name) || Object.hasOwn(BLOCKING_AREAS, name) || Object.hasOwn(ACCEPTABLE_AREAS, name);
+
+/** `undefined` when the omission is one every export has. */
+export function gapCategory(statement: Pick<TenantExportExclusion, 'code' | 'entity' | 'fields'>): TransferGap['category'] | undefined {
+  const { code, entity } = statement;
+  if (!code) return 'unknown';
+  if (EXPECTED_CODES.has(code)) return undefined;
+  if (FILE_CODES.has(code)) return 'files';
+  if (MONEY_CODES.has(code)) return 'money';
+  if (!RECORD_CODES.has(code)) return 'unknown';
+  if (code === 'REFERENCE_CLEARED') {
+    const target = clearedTarget(entity, statement.fields);
+    if (target === 'files') return 'files';
+    return isBilling(entity) || isBilling(target) ? 'money' : 'records';
+  }
+  return ['PARENT_UNAVAILABLE', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'TEXT_SHORTENED'].includes(code) && isBilling(entity)
+    ? 'money' : 'records';
+}
+
+function clearedTarget(entity: string | undefined, column: string | undefined): string | undefined {
+  return entity && isEntity(entity)
+    ? AMP_ENTITY_REFERENCES[entity as keyof typeof AMP_ENTITY_REFERENCES].find(edge => edge.column === column)?.targetTable : undefined;
+}
+
+const STATED = 'stated:';
+/** The longest opaque id the format allows, less room for the position. */
+const STATED_LIMIT = 220;
+
+/** A stable id for a coded statement, so the reader does not depend on the English sentence beside it. */
+export function statedId(note: { code: string; entity?: string; count?: number; fields?: string }, position: number | string): string {
+  const id = [note.code, note.entity ?? '', note.count ?? '', note.fields ?? ''].join(':');
+  return `${STATED}${(id.length > STATED_LIMIT ? [note.code, note.entity ?? '', note.count ?? '', ''].join(':') : id)}#${position}`;
+}
+
+/** The sentence an unreadable file is declared with; its name follows, for the admin who has to do without it. */
+export const UNREADABLE_FILE_DETAIL = 'A tenant file was unreadable, changed, deleted, unsafe, or exceeded an attachment/package limit.';
+const FILE_NAME = ' File: ';
+export const unreadableFileDetail = (name: string): string => `${UNREADABLE_FILE_DETAIL}${FILE_NAME}${name}`;
+function fileNameOf(detail: string): string | undefined {
+  return detail.startsWith(UNREADABLE_FILE_DETAIL + FILE_NAME) ? detail.slice((UNREADABLE_FILE_DETAIL + FILE_NAME).length).slice(0, 300) : undefined;
+}
+
+const AREA_BY_LABEL = new Map(Object.entries({ ...BLOCKING_AREAS, ...ACCEPTABLE_AREAS }).map(([key, area]) => [area.label as string, key]));
+const DETAIL_KEYS = (Object.entries(UNCARRIED_DETAIL_LABELS) as Array<[string, string]>).sort(([, left], [, right]) => right.length - left.length);
+
+/** The kinds of detail a "travels without" sentence lists. A label may itself contain a comma. */
+function detailKeys(list: string): string | undefined {
+  const keys: string[] = [];
+  let rest = list;
+  while (rest) {
+    const found = DETAIL_KEYS.find(([, label]) => rest === label || rest.startsWith(`${label}, `));
+    if (!found) return undefined;
+    keys.push(found[0]);
+    rest = rest.slice(found[1].length).replace(/^, /, '');
+  }
+  return keys.length ? keys.join(',') : undefined;
+}
+
+type Meaning = Pick<TenantExportExclusion, 'code' | 'entity' | 'count' | 'fields'>;
+
+/** What one exclusion row means to this build; empty when it does not know. */
+export function readStatement(row: { package_record_id: unknown; detail: unknown }): Meaning {
+  const id = String(row.package_record_id), detail = String(row.detail ?? '');
+  const fixed = exclusionCode(id);
+  if (fixed) return { code: fixed };
+  if (id.startsWith(STATED)) {
+    const [code, entity, count, fields] = id.slice(STATED.length).replace(/#[a-z0-9-]*$/, '').split(':');
+    if ((MONEY_CODES.has(code) || RECORD_CODES.has(code)) && (!entity || isSubject(entity)) && /^\d{0,9}$/.test(count ?? '')) {
+      return { code, ...(entity ? { entity } : {}), ...(count ? { count: Number(count) } : {}), ...(fields ? { fields } : {}) };
+    }
+    return {};
+  }
+  const counted = Number(/^\d+/.exec(detail)?.[0]);
+  if (id === 'product-artifacts-excluded') return { code: 'PRODUCT_ARTIFACTS', count: counted || 1 };
+  if (id === 'managed-roles-excluded') return { code: 'MANAGED_ROLES', count: counted || 1 };
+  const [, kind, name] = /^not-carried:(records|details):([a-z_]+)$/.exec(id) ?? [];
+  if (kind === 'records' && Object.hasOwn(ACCEPTABLE_AREAS, name)) return { code: 'RECORDS_NOT_CARRIED', entity: name };
+  if (kind === 'details' && isEntity(name)) {
+    const fields = detailKeys(/ travel without (.+)\.$/.exec(detail)?.[1] ?? '');
+    if (fields) return { code: 'DETAILS_NOT_CARRIED', entity: name, fields };
+    return {};
+  }
+  // Exports made before statements had stable ids: the sentence starts with the area's label or the record type.
+  const area = AREA_BY_LABEL.get(detail.split(': this format does not carry')[0]);
+  if (area) return { code: area === 'usage_totals' ? 'USAGE_HISTORY_UNSUPPORTED' : 'FINANCIAL_HISTORY_UNSUPPORTED', entity: area };
+  for (const [pattern, code] of [
+    [/^([a-z_]+) holds billing details this format does not carry\.$/, 'FINANCIAL_HISTORY_UNSUPPORTED'],
+    [/^([a-z_]+): a required parent was excluded or unavailable\.$/, 'PARENT_UNAVAILABLE'],
+    [/^([a-z_]+)\.([a-z_]+): a (?:financial|workspace) reference was cleared; the record itself travels\.$/, 'REFERENCE_CLEARED'],
+  ] as const) {
+    const match = pattern.exec(detail);
+    if (match && isEntity(match[1]) && (code !== 'REFERENCE_CLEARED' || clearedTarget(match[1], match[2]))) {
+      return { code, entity: match[1], ...(match[2] ? { fields: match[2] } : {}) };
+    }
+  }
+  return {};
+}
+
+/** More different statements than any export writes: such a package was not made by one. */
+export const MAX_UNKNOWN_STATEMENTS = 500;
+
+/** Collects every omission a package declares: one entry per distinct statement, each with how often it was made. */
+export class TransferGaps {
+  private readonly gaps = new Map<string, TransferGap>();
+  private unknown = 0;
+
+  add(row: { package_record_id: unknown; reason: unknown; detail: unknown }): void {
+    const meaning = readStatement(row);
+    const category = gapCategory(meaning);
+    if (!category) return;
+    const detail = String(row.detail ?? '');
+    const file = fileNameOf(detail);
+    this.push({ category, reason: String(row.reason), detail: file == null ? detail : UNREADABLE_FILE_DETAIL, ...meaning }, file);
+  }
+
+  /** A warning the exporter wrote about its own package, such as a value it had to shorten. */
+  addDiagnostic(row: { code?: unknown; message?: unknown }): void {
+    // Each shortened value is also counted by the exclusion that names its record type.
+    if (row.code === 'TEXT_TRUNCATED') return;
+    this.push({ category: 'unknown', reason: 'deferred', detail: String(row.message ?? row.code ?? '') });
+  }
+
+  private push(gap: TransferGap, name?: string): void {
+    const key = [gap.category, gap.code ?? '', gap.entity ?? '', gap.count ?? '', gap.fields ?? '', gap.code ? '' : gap.detail].join('|');
+    const known = this.gaps.get(key);
+    if (known) {
+      known.occurrences = (known.occurrences ?? 1) + 1;
+      if (name) (known.names ??= []).push(name);
+      return;
+    }
+    if (gap.category === 'unknown') this.unknown += 1;
+    this.gaps.set(key, { ...gap, ...(name ? { names: [name] } : {}) });
+  }
+
+  get tooMany(): boolean { return this.unknown > MAX_UNKNOWN_STATEMENTS; }
+
+  /** Money first: it is what an admin must not overlook. */
+  list(): TransferGap[] {
+    const order = ['money', 'files', 'unknown', 'records'];
+    return [...this.gaps.values()].sort((left, right) => order.indexOf(left.category) - order.indexOf(right.category));
+  }
+}
+
+export interface ExportRestoreVerdict {
+  verdict: 'full' | 'partial' | 'none';
+  /** Why not everything comes back, money first. */
+  reasons: TransferGap[];
+}
+
+/** Whether a finished export can be imported into a new tenant, from what the export recorded about itself. */
+export function exportRestoreVerdict(record: { formats: readonly string[]; exclusions: readonly TenantExportExclusion[] }): ExportRestoreVerdict {
+  // Only the AMP package can be imported; a CSV bundle is for reading.
+  if (!record.formats.includes('amp')) return { verdict: 'none', reasons: [] };
+  const order = ['money', 'files', 'unknown', 'records'];
+  const reasons = record.exclusions.flatMap(exclusion => {
+    const category = gapCategory(exclusion);
+    return category ? [{ ...exclusion, category }] : [];
+  }).sort((left, right) => order.indexOf(left.category) - order.indexOf(right.category));
+  return { verdict: reasons.length ? 'partial' : 'full', reasons };
+}

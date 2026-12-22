@@ -283,7 +283,7 @@ describe('AMP workspace replacement', () => {
         state: 'uploaded', source_file_name: 'transfer.amp', source_file_id: file!.file_id, source_file_ids: JSON.stringify([file!.file_id]) });
       await handleMigrationPrepareJob(randomUUID(), { tenantId: receivingTenant, userId, migrationJobId });
       const handoff = await db('migration_jobs').where({ tenant: receivingTenant, migration_job_id: migrationJobId }).first();
-      expect(handoff, handoff.error).toMatchObject({ created_target: false, failure_code: 'transfer_handoff', package_sha256: artifact?.sha256 });
+      expect(handoff, handoff.error).toMatchObject({ created_target: false, state: 'transfer_review', entity_type: 'workspaces', failure_code: null, package_sha256: artifact?.sha256 });
       expect(await db('migration_staged_records').where({ tenant: receivingTenant, migration_job_id: migrationJobId })).toHaveLength(0);
       expect(publishWorkflowEvent).not.toHaveBeenCalled();
       const { productArtifactFileIds } = await import('@alga-psa/storage/productArtifacts');

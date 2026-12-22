@@ -1,6 +1,7 @@
 import logger from '@alga-psa/core/logger';
 import { recurringSchedule, supportedPeriod, tenantBillingDefaultFields, tenantBillingDefaultReferences } from './workspaceBillingSupport';
-import { declareUncarriedData, notCarriedId } from './workspaceTableCoverage';
+import { declareUncarriedData } from './workspaceTableCoverage';
+import { notCarriedId, statedId } from './transferBlockers';
 import { jsonReferenceDocuments, mapJsonReferences } from './workspaceJsonReferences';
 import { creditProvenance } from './workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
@@ -333,7 +334,9 @@ export async function exportWorkspaceRecords(
     const packageRecordId = note.code === 'PRODUCT_ARTIFACTS' ? 'product-artifacts-excluded'
       : note.code === 'MANAGED_ROLES' ? 'managed-roles-excluded'
       : note.code === 'RECORDS_NOT_CARRIED' ? notCarriedId('records', note.entity!)
-      : note.code === 'DETAILS_NOT_CARRIED' ? notCarriedId('details', note.entity!) : `workspace-exclusion-${position}`;
+      : note.code === 'DETAILS_NOT_CARRIED' ? notCarriedId('details', note.entity!)
+      // The co-managed package keeps the ids it has always had.
+      : profile.includeBilling ? statedId(note, position) : `workspace-exclusion-${position}`;
     appendRow(rows, 'exclusions', { package_record_id: packageRecordId, reason, detail });
     signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
   };

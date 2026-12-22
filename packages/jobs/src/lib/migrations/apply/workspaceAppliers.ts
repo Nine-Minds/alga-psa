@@ -8,10 +8,11 @@ import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/proje
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { jsonReferenceDocuments } from '../workspaceJsonReferences';
-import { recurringSchedule, workspaceBillingPolicy } from '../workspaceBillingSupport';
+import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { folderRuleEntityType, linkedEntityType } from './documentTargetTypes';
+import { matchSeededRow } from './seededRowMatching';
 import type { ApplierContext } from './context';
 import type { AppliedTarget, EntityApplier } from './entityAppliers';
 
@@ -54,7 +55,13 @@ class WorkspaceApplier implements EntityApplier {
     const own = tenantDb(trx, context.tenant);
     if (this.entityType === 'workspaces') {
       const policy = transfer ? workspaceBillingPolicy(payload.extension_json) : null;
-      if (policy?.currency) await own.table('default_billing_settings').insert({ tenant: context.tenant, default_currency_code: policy.currency, ...policy.defaults });
+      if (policy?.currency) {
+        const settings = { default_currency_code: policy.currency, ...policy.defaults };
+        const insert = own.table('default_billing_settings').insert({ tenant: context.tenant, ...settings });
+        // Setup may have saved these already. What names another record is restored once those records are.
+        await (context.admittedBy ? insert.onConflict('tenant').merge({ ...settings, credit_eligible_service_type_ids: null,
+          ...Object.fromEntries(Object.keys(tenantBillingDefaultReferences).map(column => [column, null])) }) : insert);
+      }
       if (policy?.taxSource) {
         // Inherited tax policy, not a provider binding: a source that priced
         // externally by default must not quietly become internal-tax billing.
@@ -71,7 +78,10 @@ class WorkspaceApplier implements EntityApplier {
           initial_value: sequence.initial_value, last_number: sequence.last_number })
           .onConflict(['tenant', 'entity_type']).merge();
       }
-      await own.table('tenants').update({ phone_number: payload.phone ?? null, industry: payload.industry ?? null });
+      const profile = { phone_number: payload.phone ?? null, industry: payload.industry ?? null };
+      await own.table('tenants').update(context.admittedBy
+        ? { phone_number: trx.raw('coalesce(?, phone_number)', [profile.phone_number]), industry: trx.raw('coalesce(?, industry)', [profile.industry]) }
+        : profile);
       return { targetEntityType: 'tenants', targetEntityId: context.tenant, matchedExisting: true };
     }
     if (this.entityType === 'checklist_rules') native.is_enabled = false;
@@ -181,6 +191,10 @@ class WorkspaceApplier implements EntityApplier {
       await provider.upload(Readable.from([content.content]), storagePath, { size: Number(content.size), mime_type: String(payload.media_type ?? 'application/octet-stream') });
       native.file_name = id; native.storage_path = storagePath; native.file_size = Number(content.size);
       native.mime_type ??= 'application/octet-stream'; native.uploaded_by_id ??= context.actorUserId; native.is_deleted = false;
+    }
+    if (context.admittedBy) {
+      const settled = await matchSeededRow(trx, context, this.entityType, id, native);
+      if (settled) return settled;
     }
     // A few native catalogs deliberately have no updated_at/created_at. Only transport-declared
     // business columns are inserted; schema metadata is used solely for optional timestamp support.

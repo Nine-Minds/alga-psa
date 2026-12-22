@@ -1,0 +1,261 @@
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+import type { AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { WORKSPACE_MAPPING } from './workspaceMapping';
+import type { ApplierContext } from './context';
+import type { AppliedTarget } from './entityAppliers';
+
+/**
+ * How a packaged record meets a row the destination already has, on a tenant admin's import.
+ *
+ * Creation and onboarding write the same settings in every tenant, so restoring the source's
+ * beside them would give two of each, or break a unique index halfway. A packaged record that
+ * names a setting of the destination is mapped to that row; the ledger then remembers the
+ * match, so a resumed import repeats nothing. Only rows from before the import count: two
+ * records of one package never merge into each other.
+ *
+ * Clients, contacts and teams are never matched. People are matched by email, and the
+ * account they are matched to is left exactly as it is.
+ */
+
+/** The ledger's target type for a packaged record that must not be written here; its reason is in the outcome. */
+export const SET_ASIDE = 'set_aside';
+/** Outcome warnings of a tenant admin's import; the final screen lists them. */
+export const IMPORT_NOTE = 'TENANT_IMPORT';
+export type ImportNoteCode = 'CLIENT_RENAMED' | 'CONTACT_EMAIL_TAKEN' | 'SET_ASIDE';
+export const importNote = (code: ImportNoteCode, subject: string): string => `${IMPORT_NOTE}:${code}:${subject}`;
+
+type Row = Record<string, any>;
+interface MatchRule {
+  same: (existing: Row, packaged: Row) => boolean;
+  /** Several packaged records may be this one row. */
+  shared?: boolean;
+  /** Billing data must read exactly as the source had it, so the row takes the packaged values. */
+  aligned?: boolean;
+}
+
+const text = (value: unknown): string => String(value ?? '').trim().toLowerCase();
+const flag = (value: unknown): boolean => value === true;
+const byName = (column: string): MatchRule => ({ same: (existing, packaged) => text(existing[column]) === text(packaged[column]) });
+const day = (value: unknown): string => value instanceof Date
+  ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}` : String(value ?? '').slice(0, 10);
+
+const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
+  roles: { same: (existing, packaged) => existing.managed_by == null && text(existing.role_name) === text(packaged.role_name)
+    && flag(existing.msp) === flag(packaged.msp) && flag(existing.client) === flag(packaged.client) },
+  permissions: { shared: true, same: (existing, packaged) => existing.resource === packaged.resource && existing.action === packaged.action
+    && flag(existing.msp) === flag(packaged.msp) && flag(existing.client) === flag(packaged.client) },
+  work_boards: byName('board_name'),
+  work_statuses: { same: (existing, packaged) => text(existing.name) === text(packaged.name) && existing.status_type === packaged.status_type
+    && (existing.board_id ?? null) === (packaged.board_id ?? null) },
+  work_priorities: { same: (existing, packaged) => text(existing.priority_name) === text(packaged.priority_name)
+    && (existing.item_type ?? 'ticket') === (packaged.item_type ?? 'ticket') },
+  work_categories: { same: (existing, packaged) => text(existing.category_name) === text(packaged.category_name)
+    && (existing.board_id ?? null) === (packaged.board_id ?? null) && (existing.parent_category ?? null) === (packaged.parent_category ?? null) },
+  work_severities: byName('severity_name'),
+  work_urgencies: byName('urgency_name'),
+  work_impacts: byName('impact_name'),
+  tax_regions: { aligned: true, same: (existing, packaged) => existing.region_code === packaged.region_code },
+  tax_rates: { aligned: true, same: (existing, packaged) => (existing.region_code ?? null) === (packaged.region_code ?? null)
+    && Number(existing.tax_percentage) === Number(packaged.tax_percentage) && text(existing.description) === text(packaged.description) },
+  service_types: byName('name'),
+  service_categories: byName('category_name'),
+  // Only the service the product itself adds. One the admin made during setup stays beside the restored ones.
+  services: { aligned: true, same: (existing, packaged) => text(existing.service_name) === text(packaged.service_name)
+    && text(existing.service_name) === text(MISCELLANEOUS_SERVICE) },
+  service_prices: { aligned: true, same: (existing, packaged) => existing.service_id === packaged.service_id
+    && existing.currency_code === packaged.currency_code && day(existing.effective_date) === day(packaged.effective_date) },
+  service_mode_prices: { aligned: true, same: (existing, packaged) => existing.service_id === packaged.service_id
+    && existing.billing_mode === packaged.billing_mode && existing.currency_code === packaged.currency_code },
+  units_of_measure: { aligned: true, same: (existing, packaged) => existing.label === packaged.label },
+  asset_kinds: { same: (existing, packaged) => existing.slug === packaged.slug },
+  document_types: byName('type_name'),
+  document_folders: { same: (existing, packaged) => existing.folder_path === packaged.folder_path && !existing.entity_id },
+  document_folder_rules: { same: (existing, packaged) => existing.entity_type === packaged.entity_type && existing.folder_path === packaged.folder_path },
+  interaction_kinds: byName('type_name'),
+  contact_phone_labels: byName('label'),
+  contact_email_labels: byName('label'),
+  time_period_kinds: byName('type_name'),
+  time_periods: { same: (existing, packaged) => day(existing.start_date) === day(packaged.start_date) && day(existing.end_date) === day(packaged.end_date) },
+  time_sheets: { same: (existing, packaged) => existing.user_id === packaged.user_id && existing.period_id === packaged.period_id },
+  knowledge_templates: byName('name'),
+  workflow_definitions: byName('name'),
+  workflow_task_types: byName('name'),
+  software: { same: (existing, packaged) => existing.normalized_name === packaged.normalized_name && (existing.publisher ?? null) === (packaged.publisher ?? null) },
+  availability: { same: (existing, packaged) => existing.setting_type === packaged.setting_type && (existing.user_id ?? null) === (packaged.user_id ?? null)
+    && !existing.service_id && (existing.day_of_week ?? null) === (packaged.day_of_week ?? null)
+    && String(existing.start_time ?? '').slice(0, 5) === String(packaged.start_time ?? '').slice(0, 5) },
+};
+const MISCELLANEOUS_SERVICE = 'Miscellaneous / One-time charge';
+
+/** Records that decide what somebody may do; an import may leave them out, never guess. */
+export const MAY_BE_SET_ASIDE: ReadonlySet<string> = new Set<AmpWorkspaceEntity>(
+  ['permissions', 'role_grants', 'person_roles', 'contact_emails', 'workflow_versions', 'labor_cost_rates']);
+
+/** Whether a matched row takes the packaged values instead of keeping its own. */
+export const isAligned = (entity: string): boolean => Boolean(RULES[entity as AmpWorkspaceEntity]?.aligned) || entity === 'service_policy_settings';
+
+const setAside = (id: string, subject: string): AppliedTarget =>
+  ({ targetEntityType: SET_ASIDE, targetEntityId: id, matchedExisting: true, warnings: [importNote('SET_ASIDE', subject)] });
+
+/**
+ * The row a packaged record is mapped to, or null to create it. `native` is the row about to
+ * be written, with its references resolved; a clash that needs another position or no default
+ * flag is settled on it.
+ */
+export async function matchSeededRow(
+  trx: Knex.Transaction, context: ApplierContext, entity: AmpWorkspaceEntity, id: string, native: Row,
+): Promise<AppliedTarget | null> {
+  const own = tenantDb(trx, context.tenant);
+  const { table, key } = WORKSPACE_MAPPING[entity];
+  const matched = (target: string): AppliedTarget => ({ targetEntityType: table, targetEntityId: target, matchedExisting: true });
+
+  switch (entity) {
+    case 'people': {
+      if (!native.email) return null;
+      const existing: Row[] = await own.table('users').whereRaw('lower(email) = ?', [text(native.email)]).where({ user_type: native.user_type }).select('user_id');
+      for (const user of existing) {
+        if (await context.wasThereBefore(trx, 'users', user.user_id) && !await claimed(trx, context, entity, user.user_id)) return matched(user.user_id);
+      }
+      return null;
+    }
+    case 'person_roles': {
+      // An account that was here keeps the roles it had.
+      if (await context.wasThereBefore(trx, 'users', native.user_id)) return setAside(id, 'person_roles');
+      const user = await own.table('users').where({ user_id: native.user_id }).first('user_type');
+      const role = await own.table('roles').where({ role_id: native.role_id }).first('msp', 'client', 'managed_by');
+      if (!user || !role || role.managed_by || !(user.user_type === 'internal' ? role.msp : role.client)) return setAside(id, 'person_roles');
+      return await own.table(table).where({ user_id: native.user_id, role_id: native.role_id }).first('user_id') ? matched(native.user_id) : null;
+    }
+    case 'role_grants': {
+      // The permission is this installation's own row, so its side is not the package's to say.
+      const permission = await own.table('permissions').where({ permission_id: native.permission_id }).first('msp', 'client');
+      const role = await own.table('roles').where({ role_id: native.role_id }).first('msp', 'client', 'managed_by');
+      if (!permission || !role || role.managed_by || !((role.msp && permission.msp) || (role.client && permission.client))) return setAside(id, 'role_grants');
+      return await own.table(table).where({ role_id: native.role_id, permission_id: native.permission_id }).first('role_id') ? matched(native.role_id) : null;
+    }
+    case 'workflow_versions': {
+      // A new version of a workflow that is already here could be the one its next run picks.
+      if (!await context.wasThereBefore(trx, 'workflow_definitions', native.workflow_id)) return null;
+      const version = await own.table(table).where({ workflow_id: native.workflow_id, version: native.version }).first(key);
+      return version ? matched(version[key]) : setAside(id, 'workflow_versions');
+    }
+    case 'working_hours':
+      return await own.table(table).where({ user_id: native.user_id, day_of_week: native.day_of_week }).first('user_id') ? matched(native.user_id) : null;
+    case 'labor_cost_rates':
+      return await context.wasThereBefore(trx, 'users', native.user_id) && await own.table(table).where({ user_id: native.user_id })
+        .whereNotIn(key, mappedTargets(trx, context, entity)).first(key) ? setAside(id, 'labor_cost_rates') : null;
+    case 'contact_emails': {
+      const address = text(native.email_address);
+      const taken = await own.table('contacts').whereRaw('lower(btrim(email)) = ?', [address]).first('contact_name_id')
+        ?? await own.table(table).where({ normalized_email_address: address }).first(key);
+      return taken ? { ...setAside(id, 'contact_emails'), warnings: [importNote('CONTACT_EMAIL_TAKEN', address)] } : null;
+    }
+    case 'service_policy_settings': {
+      const { tenant: _tenant, ...values } = native;
+      return await own.table(table).update(values) ? matched(context.tenant) : null;
+    }
+    case 'service_policies':
+    case 'business_calendars':
+      // Kept apart from the destination's own; only one of them can be the default.
+      if (native.is_default && await own.table(table).where({ is_default: true }).first(key)) native.is_default = false;
+      return null;
+  }
+
+  const rule = RULES[entity];
+  if (rule) {
+    const candidates = (await context.rowsFromBefore(trx, table, key)).filter(existing => rule.same(existing, native));
+    // The one spelled the same first: "Open" and "open" may both be here.
+    const exact = (existing: Row) => Object.keys(native).filter(column => column !== key && typeof native[column] === 'string' && existing[column] === native[column]).length;
+    candidates.sort((left, right) => exact(right) - exact(left));
+    for (const existing of candidates) {
+      const target = String(existing[key]);
+      // A region is named by its code; the ledger keeps a surrogate for it.
+      if (entity === 'tax_regions') { await align(own, table, key, target, native); return matched(id); }
+      if (!rule.shared && await claimed(trx, context, entity, target)) continue;
+      if (rule.aligned) await align(own, table, key, target, native);
+      if (entity === 'work_statuses' && flag(existing.is_closed) !== flag(native.is_closed) && !(existing.is_default && native.is_closed)) {
+        // No ticket uses this status yet, and the restored ones rely on what it means.
+        await own.table(table).where({ [key]: target }).update({ is_closed: flag(native.is_closed) });
+      }
+      return matched(target);
+    }
+  }
+  if (entity === 'permissions') return setAside(id, `permissions:${native.resource}:${native.action}`);
+  if (entity === 'work_statuses') await placeStatus(own, native);
+  return null;
+}
+
+/** What `matchSeededRow` writes over an aligned row: everything the package carries but its identity. */
+async function align(own: ReturnType<typeof tenantDb>, table: string, key: string, target: string, native: Row): Promise<void> {
+  const { tenant: _tenant, [key]: _key, created_at: _created, ...values } = native;
+  if (Object.keys(values).length) await own.table(table).where({ [key]: target }).update(values);
+}
+
+const mappedTargets = (trx: Knex.Transaction, context: ApplierContext, entity: string) =>
+  tenantDb(trx, context.tenant).table('migration_identity_mappings')
+    .where({ migration_job_id: context.migrationJobId, entity_type: entity }).select('target_entity_id');
+
+/** Whether another record of this package is already mapped to the row. */
+async function claimed(trx: Knex.Transaction, context: ApplierContext, entity: string, target: string): Promise<boolean> {
+  return Boolean(await tenantDb(trx, context.tenant).table('migration_identity_mappings')
+    .where({ migration_job_id: context.migrationJobId, entity_type: entity, target_entity_id: target }).first('target_entity_id'));
+}
+
+/** A status takes the position it had, or the next free one on its board or kind. */
+async function placeStatus(own: ReturnType<typeof tenantDb>, native: Row): Promise<void> {
+  const siblings = () => own.table('statuses').where({ status_type: native.status_type })
+    .where(query => native.board_id ? query.where({ board_id: native.board_id }) : query.whereNull('board_id'));
+  if (!await siblings().where({ order_number: native.order_number }).first('status_id')) return;
+  native.order_number = Number((await siblings().max('order_number as last').first())?.last ?? 0) + 1;
+}
+
+/** Clients and contacts are never merged by name, but two cannot share a client name or an email here. */
+export async function settleCoreClash(trx: Knex.Transaction, context: ApplierContext, entity: string, values: Row): Promise<string[]> {
+  const own = tenantDb(trx, context.tenant);
+  if (entity === 'organizations' && values.client_name) {
+    const original = String(values.client_name);
+    const taken = (name: string) => own.table('clients').where({ client_name: name }).first('client_id');
+    if (!await taken(original)) return [];
+    for (let position = 1; ; position++) {
+      const name = position === 1 ? `${original} (imported)` : `${original} (imported ${position})`;
+      if (await taken(name)) continue;
+      values.client_name = name;
+      return [importNote('CLIENT_RENAMED', original)];
+    }
+  }
+  if (entity === 'contacts' && values.email) {
+    const address = text(values.email);
+    const taken = await own.table('contacts').whereRaw('lower(btrim(email)) = ?', [address]).first('contact_name_id')
+      ?? await own.table('contact_additional_email_addresses').where({ normalized_email_address: address }).first('contact_name_id');
+    if (!taken) return [];
+    values.email = null;
+    return [importNote('CONTACT_EMAIL_TAKEN', address)];
+  }
+  return [];
+}
+
+/**
+ * The permission set of a role that was here before becomes the source's: grants the package
+ * does not give it are removed. The main Admin role and the roles of the importing admin only
+ * ever gain, so nobody is locked out by a package.
+ */
+export async function restoreMatchedRoleGrants(trx: Knex.Transaction, context: ApplierContext): Promise<void> {
+  const own = tenantDb(trx, context.tenant);
+  const staged = (entity: string) => own.table('migration_staged_records').where({ migration_job_id: context.migrationJobId, entity_type: entity });
+  const keeps = new Set<string>(await own.table('user_roles').whereIn('user_id', [...new Set([context.actorUserId, context.admittedBy ?? context.actorUserId])]).pluck('role_id'));
+  const grants = (await staged('role_grants').select('payload')).map(row => typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload);
+  for (const record of await staged('roles').select('package_record_id')) {
+    const role = await context.resolveReference(trx, 'roles', record.package_record_id);
+    if (!role || keeps.has(role) || !await context.wasThereBefore(trx, 'roles', role)) continue;
+    const native = await own.table('roles').where({ role_id: role }).first('role_name', 'msp');
+    if (native.msp && text(native.role_name) === 'admin') continue;
+    const granted: string[] = [];
+    for (const grant of grants) {
+      if (grant.role_package_record_id !== record.package_record_id) continue;
+      const permission = await context.resolveReference(trx, 'permissions', grant.permission_package_record_id);
+      if (permission) granted.push(permission);
+    }
+    await own.table('role_permissions').where({ role_id: role }).whereNotIn('permission_id', granted).delete();
+  }
+}

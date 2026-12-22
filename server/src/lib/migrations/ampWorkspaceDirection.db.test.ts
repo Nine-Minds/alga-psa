@@ -16,7 +16,7 @@ import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, type AmpEntityType, type Amp
  * Direction is a deployment fact, not a code branch: the same reader, schema,
  * storage and worker run on either side. What differs is who operates the
  * destination and how the package reaches it — a hosted receiving account that
- * stops at the operator handoff, or a secure file the receiving installation's
+ * stops at its admin's review, or a secure file the receiving installation's
  * own administrator imports. Both are driven here end to end from the real
  * Settings export through the audited download, preflight, fresh provisioning,
  * the apply worker, reconciliation and activation, and the restored tenant is
@@ -231,7 +231,7 @@ describe('Alga to Alga tenant transfer, both directions', () => {
         installations.current = 'destination';
         if (direction.handoff === 'receiving-account') {
           // A hosted destination has an account: the admin uploads the package there and the
-          // import stops at the operator handoff without staging a single record.
+          // import stops at its admin's review without staging a single record.
           const { createUploadSession, receiveChunk, completeUploadSession } = await import('@alga-psa/documents/lib/documentUploadSessions');
           const { handleMigrationPrepareJob } = await import('@alga-psa/jobs/handlers/migrationPrepareHandler');
           const receivingTenant = randomUUID(), receivingUser = randomUUID(), uploadJob = randomUUID();
@@ -253,7 +253,7 @@ describe('Alga to Alga tenant transfer, both directions', () => {
             source_type: 'amp', state: 'uploaded', source_file_name: 'transfer.amp', source_file_id: file!.file_id, source_file_ids: JSON.stringify([file!.file_id]) });
           await handleMigrationPrepareJob(randomUUID(), { tenantId: receivingTenant, userId: receivingUser, migrationJobId: uploadJob });
           const handoff = await destinationDb('migration_jobs').where({ tenant: receivingTenant, migration_job_id: uploadJob }).first();
-          expect(handoff, handoff.error).toMatchObject({ created_target: false, failure_code: 'transfer_handoff', package_sha256: artifact.sha256 });
+          expect(handoff, handoff.error).toMatchObject({ created_target: false, state: 'transfer_review', entity_type: 'workspaces', failure_code: null, package_sha256: artifact.sha256 });
           expect(await destinationDb('migration_staged_records').where({ tenant: receivingTenant, migration_job_id: uploadJob })).toHaveLength(0);
         }
 

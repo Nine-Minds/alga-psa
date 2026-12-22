@@ -4,6 +4,7 @@ import { registerTenantTables, tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS, type UncarriedDetail } from './uncarriedRecords';
+import { notCarriedId } from './transferBlockers';
 import type { WorkspaceExclude } from './workspaceExport';
 
 /** Tax rules without a tenant column of their own: the tenant is the rate's. They are absent from the tenant table manifest. */
@@ -114,8 +115,7 @@ const REMAINDERS: Readonly<Record<string, string>> = {
   'tickets.attributes': "jsonb_strip_nulls(attributes::jsonb - 'description' - 'source_category') not in ('{}'::jsonb, 'null'::jsonb)",
 };
 
-/** Identifies a declaration the reader accepts when its operator does; preflight refuses any other omission. */
-export const notCarriedId = (kind: 'records' | 'details', name: string): string => `not-carried:${kind}:${name}`;
+/** Declarations the operator's preflight accepts when its operator does; it refuses any other omission. */
 export const ACCEPTABLE_EXCLUSIONS: ReadonlySet<string> = new Set([
   ...Object.keys(ACCEPTABLE_AREAS).map(area => notCarriedId('records', area)),
   ...Object.keys(UNCARRIED_DETAILS).map(entity => notCarriedId('details', entity)),

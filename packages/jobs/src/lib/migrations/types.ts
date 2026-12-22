@@ -18,6 +18,8 @@ export type MigrationJobState =
   | 'uploaded'
   | 'converting'
   | 'inspecting'
+  /** A whole-tenant package was checked; its admin reads the review and starts the import. */
+  | 'transfer_review'
   | 'needs_configuration'
   | 'rejected'
   | 'preflighting'
@@ -353,16 +355,121 @@ export interface PriceBookMigrationConfiguration {
   currency?: string | null;
 }
 
-export interface MigrationTargetPolicies {
-  // Only an installation-owned migration_jobs row can grant this scope.
-  transfer?: { target: string; digest: string; packageId: string; counts: Record<string, number>;
-    /** What the operator accepted leaving at the source; repeated in the transfer report. */
-    notCarried?: string[] };
-  createTargetTenant: true;
+/** What an admitted whole-tenant package is bound to. */
+export interface TransferScope {
+  target: string;
+  digest: string;
+  packageId: string;
+  counts: Record<string, number>;
+}
+/** One thing a package does not bring, as the exports screen already states it. `names` lists the files it is about. */
+export interface TransferGap extends TenantExportExclusion {
+  category: 'money' | 'files' | 'records' | 'unknown';
+  names?: string[];
+}
+/** A tenant admin's own admission: the target is the session's tenant, and never comes from the package. */
+export interface TenantImportScope extends TransferScope {
+  admission: 'tenant_admin';
+  /** Everything the admin accepted doing without, who accepted it and when. */
+  gaps: TransferGap[];
+  admittedBy: string;
+  admittedAt: string;
+}
+interface TargetSafetyPolicies {
   deactivateImportedUsers: true;
   requireReauthForConnections: true;
   pauseDispatch: true;
 }
+/** The installation operator's admission: it created the target tenant. */
+export interface OperatorTargetPolicies extends TargetSafetyPolicies {
+  // Only an installation-owned migration_jobs row can grant this scope.
+  transfer?: TransferScope & {
+    admission?: undefined;
+    /** What the operator accepted leaving at the source; repeated in the transfer report. */
+    notCarried?: string[] };
+  createTargetTenant: true;
+}
+export interface TenantImportTargetPolicies extends TargetSafetyPolicies {
+  existingTarget: true;
+  transfer: TenantImportScope;
+}
+export type MigrationTargetPolicies = OperatorTargetPolicies | TenantImportTargetPolicies;
+
+/** Marks a job whose package is a whole tenant, in the column that says what a spreadsheet's rows are. */
+export const WHOLE_TENANT_ENTITY = 'workspaces';
+export function isTenantImportJob(job: { source_type?: unknown; entity_type?: unknown; created_target?: unknown }): boolean {
+  return job.source_type === 'amp' && job.entity_type === WHOLE_TENANT_ENTITY && job.created_target !== true;
+}
+
+/** Where a whole-tenant import stands, for the person who has to do something about it or wait. */
+export type TenantImportStage =
+  | 'checking' | 'review' | 'not_fresh' | 'blocked' | 'failed'
+  | 'running' | 'stopped'
+  /** Everything is restored; the tenant is held until its admin confirms. */
+  | 'confirm'
+  | 'partial' | 'complete';
+
+/** Records named to an admin: how many, and the first few by name. */
+export interface NamedRecords {
+  area: string;
+  count: number;
+  names: string[];
+}
+
+/** Why a package cannot be imported, for a screen to state. */
+export interface TenantImportBlocker {
+  code: string;
+  entity?: string;
+}
+
+/** Report types of a whole-tenant import: its review, what the tenant held when it started, and who confirmed it. */
+export const REVIEW_REPORT = 'transfer_review';
+export const BASELINE_REPORT = 'transfer_baseline';
+export const CONFIRMATION_REPORT = 'activation';
+
+/** `transfer_review`: what an admin reads before a whole-tenant import starts. */
+export interface TenantImportReview {
+  state: 'ready' | 'not_fresh' | 'blocked';
+  digest: string;
+  packageId: string;
+  exportedAt: string | null;
+  /** Identifies what was shown; the start of the import names it, so nothing is accepted unseen. */
+  fingerprint: string;
+  counts: Record<string, number>;
+  gaps: TransferGap[];
+  blockers: TenantImportBlocker[];
+  /** The tenant's own work that stands in the way. */
+  found: NamedRecords[];
+  people: {
+    /** Arrive inactive. */
+    arriving: number;
+    /** Packaged people who already have an account here; it stays as it is. */
+    matched: string[];
+    /** Internal users who are active under the same email in another tenant and cannot be activated until they are not. */
+    activeElsewhere: string[];
+  };
+  /** Records that will exist twice under one name. */
+  duplicates: NamedRecords[];
+  /** Roles of this tenant whose permissions become the source's. */
+  rolesChanging: string[];
+}
+
+/** `transfer` on a tenant admin's import: what was restored, and everything that was not. */
+export interface TenantImportReport {
+  sha256: string;
+  packageId: string;
+  counts: Record<string, number>;
+  currencies: Record<string, { total: string; tax: string; paid: string; appliedCredit: string; outstanding: string }>;
+  /** Something was left out. The import is never called complete. */
+  partial: boolean;
+  gaps: TransferGap[];
+  acceptedBy: string;
+  acceptedAt: string;
+  adjustments: Partial<Record<string, string[]>>;
+  kept: NamedRecords[];
+  made: NamedRecords[];
+}
+
 /** Optional marketplace wholesale/MSRP spreadsheet payload stored when `marketplace-subscriptions` is enabled. */
 export interface MarketplaceSpreadsheetMigrationConfiguration {
   sourceDigest: string;
@@ -439,6 +546,8 @@ export interface MigrationJobSummary {
   entityCounts: Partial<Record<AmpEntityType, MigrationEntityProgress>>;
   /** `pull` for a job that downloaded its own sources; `upload` otherwise. */
   sourceOrigin: MigrationSourceOrigin;
+  /** Set when the package is a whole tenant, uploaded by its admin: the job has its own screen. */
+  tenantImport?: TenantImportStage;
 }
 
 export interface MigrationEntityProgress {
@@ -869,12 +978,20 @@ export function parseConfiguration(raw: unknown): MigrationJobConfiguration {
 /** Only engine-owned job columns can authorize a full workspace target. Editable configuration
  * never grants this policy, even if a caller sends a similarly named configuration property. */
 export function migrationTargetPolicies(job: { created_target?: unknown; target_policies?: unknown }): MigrationTargetPolicies | undefined {
-  if (job.created_target !== true) return undefined;
   const raw = typeof job.target_policies === 'string' ? JSON.parse(job.target_policies) : job.target_policies;
   if (!raw || typeof raw !== 'object') return undefined;
   const value = raw as Record<string, unknown>;
-  if (!['createTargetTenant', 'deactivateImportedUsers', 'requireReauthForConnections', 'pauseDispatch'].every(key => value[key] === true)) return undefined;
-  return value as unknown as MigrationTargetPolicies;
+  if (!['deactivateImportedUsers', 'requireReauthForConnections', 'pauseDispatch'].every(key => value[key] === true)) return undefined;
+  // The operator's admission created the tenant; a tenant admin's never does. Neither passes for the other.
+  if (job.created_target === true) return value.createTargetTenant === true ? value as unknown as OperatorTargetPolicies : undefined;
+  const transfer = value.transfer as Partial<TenantImportScope> | undefined;
+  return value.existingTarget === true && transfer?.admission === 'tenant_admin' && transfer.target && transfer.digest && transfer.packageId
+    ? value as unknown as TenantImportTargetPolicies : undefined;
+}
+
+/** The tenant admin's admission of this job, when that is what let it in. */
+export function tenantImportScope(policies: MigrationTargetPolicies | undefined): TenantImportScope | undefined {
+  return policies?.transfer?.admission === 'tenant_admin' ? policies.transfer : undefined;
 }
 
 /**
