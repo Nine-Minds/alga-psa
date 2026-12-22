@@ -249,9 +249,8 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && reversalPayment.metadata?.algapay_connection_id === txn.connection_id
       && reversalPayment.metadata?.algapay_transaction_id === txn.transaction_id
       && reversalPayment.metadata?.algapay_allocation_id === allocation.allocation_id
-      && (txn.transaction_kind === 'refund'
-        || txn.metadata?.payment_id === original.remotePaymentId
-          && reversalPayment.metadata?.algapay_payment_id === original.remotePaymentId)
+      && txn.metadata?.payment_id === original.remotePaymentId
+      && reversalPayment.metadata?.algapay_payment_id === original.remotePaymentId
       && !reversals.has(reversalPayment.payment_id),
     'Reconcile a reversal that lacks a matching original settlement and applied negative payment.');
     reversals.set(reversalPayment.payment_id, {
@@ -288,7 +287,10 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   ]);
   // Openings and wins have no negative payment. Losses have already been
   // validated as financial reversals and must also have a recorded outcome.
-  const verifiedResolutions = new Set<typeof disputes[number]>();
+  const verifiedResolutions = new Map<typeof disputes[number], {
+    original: SettlementSource;
+    transaction: AlgapayTransactionIdentityRow;
+  }>();
   for (const txn of transactions.filter(row => DISPUTE_LIFECYCLE.has(row.transaction_kind)
     || row.transaction_kind === 'dispute_lost')) {
     const opened = txn.transaction_kind === 'dispute_opened';
@@ -314,7 +316,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     requireEvidence(dispute.status === outcome && dispute.resolution_transaction_id === txn.transaction_id
       && (!lost || reversal && dispute.resolution_allocation_id === reversal.allocationId),
     'Reconcile the recorded dispute resolution transaction and allocation.');
-    verifiedResolutions.add(dispute);
+    verifiedResolutions.set(dispute, { original, transaction: txn });
   }
   if (disputes.some(row => row.status === 'opened') || delegations.some(row => row.coordination_state?.active_dispute)) {
     throw new AdjustmentQuoteError('open_dispute', 'Resolve the open AlgaPay dispute before making an adjustment.');
@@ -326,13 +328,26 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     if (row.conflict_kind !== 'dispute_opened') return false;
     const dispute = disputes.find(dispute => dispute.connection_id === row.connection_id
       && row.dedupe_key === `dispute:${dispute.dispute_id}`);
-    if (dispute?.status === 'lost') return true;
+    const opening = row.transaction_id && matchingTxn(row.connection_id, row.transaction_id);
+    const matchesOpening = opening && opening.transaction_kind === 'dispute_opened'
+      && opening.metadata?.dispute_id === dispute?.dispute_id;
+    if (dispute?.status === 'lost') {
+      const loss = verifiedResolutions.get(dispute);
+      // A late opening can reuse the loss transaction ID. Older discrepancy
+      // rows can also omit fields supplied by the verified dispute and loss.
+      return loss
+        && (row.transaction_id == null || row.transaction_id === loss.transaction.transaction_id || matchesOpening)
+        && (row.invoice_id == null || row.invoice_id === ids.invoiceId)
+        && (row.delegation_id == null || row.delegation_id === loss.original.delegationId)
+        && (row.original_transaction_id == null || row.original_transaction_id === loss.original.transactionId)
+        && (row.actual_currency == null || row.actual_currency === loss.transaction.currency_code)
+        && (row.actual_amount_minor == null
+          || minor(row.actual_amount_minor, 'dispute discrepancy', 1) === minor(loss.transaction.amount_minor, 'posted dispute loss', 1));
+    }
 
     // A resolution-first win can acquire a discrepancy when its opening
     // arrives later. Require it to match the opening validated above.
-    const opening = row.transaction_id && matchingTxn(row.connection_id, row.transaction_id);
-    return dispute?.status === 'won' && !dispute.opened_at && opening
-      && opening.transaction_kind === 'dispute_opened' && opening.metadata?.dispute_id === dispute.dispute_id
+    return dispute?.status === 'won' && !dispute.opened_at && opening && matchesOpening
       && opening.original_transaction_id === row.original_transaction_id
       && row.actual_currency === opening.currency_code
       && Number(row.actual_amount_minor) === Number(opening.amount_minor);

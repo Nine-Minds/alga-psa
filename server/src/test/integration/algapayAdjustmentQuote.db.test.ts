@@ -117,6 +117,44 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     return { tenant, db, ids, quote, command, settle, payment, itemId, secondItemId, clientId, profile, delegation };
   }
 
+  async function linkRepayment(
+    f: Awaited<ReturnType<typeof fixture>>, repayment: FixtureSettlement, amount: number, command?: string,
+  ) {
+    const ledger = algapayAdjustmentTables(trx, f.tenant);
+    const actor = randomUUID();
+    await f.db.table('users').insert({ tenant: f.tenant,
+      user_id: actor, username: actor, email: `${actor}@example.test`, hashed_password: 'disabled', user_type: 'internal',
+    });
+    const adjustment = randomUUID();
+    const leg = randomUUID();
+    const attempt = randomUUID();
+    const transaction = randomUUID();
+    await f.db.table('transactions').insert({ tenant: f.tenant, transaction_id: transaction,
+      invoice_id: f.ids.invoiceId, client_id: f.clientId, billing_profile_id: f.profile,
+      currency_code: currency, type: 'payment_reversal', amount: -amount, status: 'completed',
+    });
+    await ledger.adjustments().insert({
+      adjustment_id: adjustment, connection_id: f.ids.connectionId, source_invoice_id: f.ids.invoiceId,
+      source_payment_id: f.ids.paymentId, source_transaction_id: f.ids.transactionId, source_allocation_id: f.ids.allocationId,
+      client_id: f.clientId, billing_profile_id: f.profile, currency_code: currency, mode: 'repayment',
+      reason: 'fixture', actor_user_id: actor, gross_minor: amount, cash_minor: amount, credit_minor: 0,
+      discounted_base_minor: 0, discount_minor: 0, tax_minor: 0,
+      quote_version: 'v1', submission_key: adjustment, payload_fingerprint: 'fixture',
+    });
+    await ledger.legs().insert({
+      adjustment_id: adjustment, leg_id: leg, connection_id: f.ids.connectionId,
+      billing_profile_id: f.profile, kind: 'cash', state: 'succeeded', reserved_minor: amount,
+    });
+    await ledger.attempts().insert({
+      adjustment_id: adjustment, leg_id: leg, attempt_id: attempt, connection_id: f.ids.connectionId,
+      attempt_number: 1, state: 'succeeded', command_id: command ?? null,
+    });
+    await ledger.effects().insert({
+      adjustment_id: adjustment, leg_id: leg, attempt_id: attempt, effect_kind: 'cash_reversal',
+      source_effect_key: transaction, transaction_id: transaction, reversal_payment_id: repayment.paymentId, amount_minor: amount,
+    });
+  }
+
   async function recordDisputeIdentity(
     f: Awaited<ReturnType<typeof fixture>>, disputeId: string,
     status: 'opened' | 'won', transactionId: string, amount: number,
@@ -312,6 +350,35 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     }
     const result = success(await f.quote(request('credit', 47000, 0, f.itemId)));
     expect(result.capacity.payment).toMatchObject({ original: 50000, reversed: 3000, pending: 0, legacyPending: 0, remaining: 47000 });
+  });
+
+  it('rejects a command-correlated refund whose negative payment names another settlement', async () => {
+    const f = await fixture();
+    const other = await f.payment(5000);
+    const refund = await f.settle(3000, 'refund', f.ids);
+    await f.command(3000, 'succeeded', { remote_transaction_id: refund.transactionId, remote_refund_id: refund.refundId });
+    const payment = f.db.table('invoice_payments').where({ payment_id: refund.paymentId });
+    const { metadata } = await payment.clone().first();
+    const req = request('credit', 1000, 0, f.itemId);
+
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 3000, pending: 0, remaining: 47000 });
+    await payment.update({ metadata: { ...metadata, algapay_payment_id: other.remotePaymentId } });
+    expect(await f.quote(req)).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+  });
+
+  it('rejects a ledger-linked refund whose transaction names another settlement without a command', async () => {
+    const f = await fixture();
+    const other = await f.payment(5000);
+    const refund = await f.settle(3000, 'refund', f.ids);
+    await linkRepayment(f, refund, 3000);
+    const transaction = f.db.table('algapay_transaction_identities')
+      .where({ connection_id: f.ids.connectionId, transaction_id: refund.transactionId });
+    const { metadata } = await transaction.clone().first();
+    const req = request('credit', 1000, 0, f.itemId);
+
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 3000, pending: 0, remaining: 47000 });
+    await transaction.update({ metadata: { ...metadata, payment_id: other.remotePaymentId } });
+    expect(await f.quote(req)).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
   });
 
   it('holds an unidentified refund acknowledgment until a matching failure is ingested', async () => {
@@ -527,6 +594,46 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     }
   });
 
+  const discrepancyFields = ['actual_amount_minor', 'actual_currency', 'original_transaction_id'] as const;
+  it.each((['separate opening', 'reused loss ID'] as const).flatMap(history =>
+    ([...discrepancyFields, 'optional fields absent', 'transaction_id'] as const).map(field => ({ history, field })),
+  ))('checks late-opening discrepancy evidence after a loss ($history, $field)', async ({ history, field }) => {
+    const f = await fixture();
+    const other = await f.payment(5000);
+    const { disputeId, transactionId, amount } = await recordResolution(f, 'lost');
+    const identities = f.db.table('algapay_transaction_identities').where({ connection_id: f.ids.connectionId });
+    const openingTxn = history === 'separate opening' ? 'late-opening' : transactionId;
+    if (history === 'separate opening') {
+      await recordDisputeIdentity(f, disputeId, 'opened', openingTxn, amount);
+    } else {
+      expect(await identities.clone().where({ transaction_kind: 'dispute_opened' })).toEqual([]);
+    }
+    const dedupeKey = `dispute:${disputeId}`;
+    const discrepancies = f.db.table('algapay_reconciliation_discrepancies');
+    await discrepancies.clone().insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
+      dedupe_key: dedupeKey, conflict_kind: 'dispute_opened', detail: 'Late opening', status: 'open',
+      transaction_id: openingTxn, allocation_id: 'late-opening-allocation', original_transaction_id: f.ids.transactionId,
+      actual_amount_minor: amount, actual_currency: currency,
+    });
+    const req = request('credit', 1000, 0, f.itemId);
+    const expectedCapacity = { reversed: 5000, pending: 0, remaining: 45000 };
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject(expectedCapacity);
+
+    const discrepancy = discrepancies.where({ connection_id: f.ids.connectionId, dedupe_key: dedupeKey });
+    if (field === 'optional fields absent') {
+      await discrepancy.update({ actual_amount_minor: null, actual_currency: null, original_transaction_id: null });
+      expect(success(await f.quote(req)).capacity.payment).toMatchObject(expectedCapacity);
+    } else {
+      const contradictions = {
+        actual_amount_minor: amount + 100, actual_currency: 'CAD',
+        original_transaction_id: other.transactionId, transaction_id: other.transactionId,
+      };
+      await discrepancy.update({ [field]: contradictions[field] });
+      expect(await f.quote(req)).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    }
+  });
+
   it.each(['opening allocation', 'unrelated applied allocation', 'missing allocation'] as const)(
     'rejects a posted loss with %s as its resolution allocation', async evidence => {
       const f = await fixture();
@@ -674,39 +781,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const f = await fixture();
     const repayment = await f.settle(7500, 'refund', f.ids);
     const command = await f.command(7500, 'in_flight');
-    const ledger = algapayAdjustmentTables(trx, f.tenant);
-    const actor = randomUUID();
-    await f.db.table('users').insert({ tenant: f.tenant,
-      user_id: actor, username: actor, email: `${actor}@example.test`, hashed_password: 'disabled', user_type: 'internal',
-    });
-    const adjustment = randomUUID();
-    const leg = randomUUID();
-    const attempt = randomUUID();
-    const transaction = randomUUID();
-    await f.db.table('transactions').insert({ tenant: f.tenant, transaction_id: transaction,
-      invoice_id: f.ids.invoiceId, client_id: f.clientId, billing_profile_id: f.profile,
-      currency_code: currency, type: 'payment_reversal', amount: -7500, status: 'completed',
-    });
-    await ledger.adjustments().insert({
-      adjustment_id: adjustment, connection_id: f.ids.connectionId, source_invoice_id: f.ids.invoiceId,
-      source_payment_id: f.ids.paymentId, source_transaction_id: f.ids.transactionId, source_allocation_id: f.ids.allocationId,
-      client_id: f.clientId, billing_profile_id: f.profile, currency_code: currency, mode: 'repayment',
-      reason: 'fixture', actor_user_id: actor, gross_minor: 7500, cash_minor: 7500, credit_minor: 0,
-      discounted_base_minor: 0, discount_minor: 0, tax_minor: 0,
-      quote_version: 'v1', submission_key: adjustment, payload_fingerprint: 'fixture',
-    });
-    await ledger.legs().insert({
-      adjustment_id: adjustment, leg_id: leg, connection_id: f.ids.connectionId,
-      billing_profile_id: f.profile, kind: 'cash', state: 'succeeded', reserved_minor: 7500,
-    });
-    await ledger.attempts().insert({
-      adjustment_id: adjustment, leg_id: leg, attempt_id: attempt, connection_id: f.ids.connectionId,
-      attempt_number: 1, state: 'succeeded', command_id: command,
-    });
-    await ledger.effects().insert({
-      adjustment_id: adjustment, leg_id: leg, attempt_id: attempt, effect_kind: 'cash_reversal',
-      source_effect_key: transaction, transaction_id: transaction, reversal_payment_id: repayment.paymentId, amount_minor: 7500,
-    });
+    await linkRepayment(f, repayment, 7500, command);
 
     const req = request('credit', 7500, 0, f.itemId);
     const afterRepayment = success(await f.quote(req));
