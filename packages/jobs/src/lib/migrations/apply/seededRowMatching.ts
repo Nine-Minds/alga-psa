@@ -22,7 +22,7 @@ import type { AppliedTarget } from './entityAppliers';
 export const SET_ASIDE = 'set_aside';
 /** Outcome warnings of a tenant admin's import; the final screen lists them. */
 export const IMPORT_NOTE = 'TENANT_IMPORT';
-export type ImportNoteCode = 'CLIENT_RENAMED' | 'CONTACT_EMAIL_TAKEN' | 'SET_ASIDE';
+export type ImportNoteCode = 'CLIENT_RENAMED' | 'CONTACT_EMAIL_TAKEN' | 'TICKET_RENUMBERED' | 'FOLDER_LEFT_OUT' | 'SET_ASIDE';
 export const importNote = (code: ImportNoteCode, subject: string): string => `${IMPORT_NOTE}:${code}:${subject}`;
 
 type Row = Record<string, any>;
@@ -70,7 +70,6 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
   units_of_measure: { aligned: true, same: (existing, packaged) => existing.label === packaged.label },
   asset_kinds: { same: (existing, packaged) => existing.slug === packaged.slug },
   document_types: byName('type_name'),
-  document_folders: { same: (existing, packaged) => existing.folder_path === packaged.folder_path && !existing.entity_id },
   document_folder_rules: { same: (existing, packaged) => existing.entity_type === packaged.entity_type && existing.folder_path === packaged.folder_path },
   interaction_kinds: byName('type_name'),
   contact_phone_labels: byName('label'),
@@ -88,9 +87,9 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
 };
 const MISCELLANEOUS_SERVICE = 'Miscellaneous / One-time charge';
 
-/** Records that decide what somebody may do; an import may leave them out, never guess. */
+/** Records that decide what somebody may do, and folders without their record: an import may leave them out, never guess. */
 export const MAY_BE_SET_ASIDE: ReadonlySet<string> = new Set<AmpWorkspaceEntity>(
-  ['permissions', 'role_grants', 'person_roles', 'contact_emails', 'workflow_versions', 'labor_cost_rates']);
+  ['permissions', 'role_grants', 'person_roles', 'contact_emails', 'workflow_versions', 'labor_cost_rates', 'document_folders']);
 
 /** Whether a matched row takes the packaged values instead of keeping its own. */
 export const isAligned = (entity: string): boolean => Boolean(RULES[entity as AmpWorkspaceEntity]?.aligned) || entity === 'service_policy_settings';

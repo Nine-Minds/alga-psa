@@ -216,6 +216,8 @@ export type WorkspaceExclusionCode =
   | 'CONTENT_TOO_LARGE'
   /** The record travels; one text value was cut at the format's limit. */
   | 'TEXT_SHORTENED'
+  /** Folders of a record that is gone or that is not in the export. */
+  | 'FOLDER_OWNER_UNAVAILABLE'
   /** A business area AMP has no entity for; `entity` names the area. */
   | 'RECORDS_NOT_CARRIED'
   /** The records travel; `fields` lists the kinds of detail they travel without. */
@@ -251,6 +253,7 @@ const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   project_phases: ['service_package_record_id'],
   work_items: ['service_package_record_id'],
   project_ticket_links: ['bill_under_project'],
+  document_folders: ['target_type', 'target_id'],
 };
 
 export class WorkspaceExportCancelledError extends Error {
@@ -333,6 +336,7 @@ export async function exportWorkspaceRecords(
     const position = nextExclusion++;
     const packageRecordId = note.code === 'PRODUCT_ARTIFACTS' ? 'product-artifacts-excluded'
       : note.code === 'MANAGED_ROLES' ? 'managed-roles-excluded'
+      : note.code === 'FOLDER_OWNER_UNAVAILABLE' ? notCarriedId('records', 'document_folders')
       : note.code === 'RECORDS_NOT_CARRIED' ? notCarriedId('records', note.entity!)
       : note.code === 'DETAILS_NOT_CARRIED' ? notCarriedId('details', note.entity!)
       // The co-managed package keeps the ids it has always had.
@@ -486,7 +490,7 @@ export async function exportWorkspaceRecords(
     }
     if (unplacedReferences > 0) {
       exclude('deferred', `${unplacedReferences} identities inside ${entity} documents are of a kind this format does not know; they were cleared.`,
-        { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity, count: unplacedReferences });
+        { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity, count: unplacedReferences, fields: 'record_links' });
     }
     if (entity === 'workflow_history') {
       // People precede workflow history in the catalog. The name stays readable
@@ -647,6 +651,22 @@ export async function exportWorkspaceRecords(
   for (const linkEntity of ['document_links', 'asset_links']) {
     output[linkEntity] = (output[linkEntity] ?? []).filter(row => remaining.get(String(row.target_type))?.has(String(row.target_id)));
   }
+  if (profile.includeBilling) nameFolderOwners(output, remaining, exclude);
+}
+
+/** A folder belongs to one record, and names it as a document link does. One whose record stays behind has nowhere to go. */
+function nameFolderOwners(output: Record<string, Record<string, unknown>[]>, included: ReadonlyMap<string, ReadonlySet<string>>, exclude: WorkspaceExclude): void {
+  const folders = output.document_folders ?? [];
+  const kept = folders.flatMap((row): Record<string, unknown>[] => {
+    if (row.target_id == null) return [{ ...row, target_type: null }];
+    const target = TENANT_OWNER_DOCUMENT_TARGET_TYPES[String(row.target_type)];
+    const id = target && workspaceId(target, row.target_id);
+    return id && included.get(target)?.has(id) ? [{ ...row, target_type: target, target_id: id }] : [];
+  });
+  const left = folders.length - kept.length;
+  if (left) exclude('deferred', `${left} document folder(s) of records that are not in this export were left out.`, { code: 'FOLDER_OWNER_UNAVAILABLE', count: left });
+  const ids = new Set(kept.map(row => row.package_record_id));
+  output.document_folders = kept.map(row => ids.has(row.parent_package_record_id) ? row : { ...row, parent_package_record_id: null });
 }
 
 export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: WorkspaceExclude): void {

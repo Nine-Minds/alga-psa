@@ -12,6 +12,7 @@ import { finalizeAmpContent } from './contentReferences';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { randomUUID } from 'node:crypto';
 import { linkedEntityType } from './documentTargetTypes';
+import { restoreFolderOwner } from './documentFolders';
 import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { applyQuietCore } from './quietCoreApplier';
 import type { Knex } from 'knex';
@@ -203,6 +204,7 @@ export class MigrationDomainApplier {
     }
     if (!totals.failed && !totals.cancelled) {
       await this.finalizeDeferredReferences(context);
+      await this.finalizeFolderOwners(context);
       if (targetPolicies?.transfer) {
         await this.finalizeCoreBillingReferences(context);
         await this.finalizeTenantBillingDefaults(context);
@@ -537,6 +539,18 @@ export class MigrationDomainApplier {
           }
           if (Object.keys(update).length) await tenantDb(trx, this.tenant).table(mapping.table).where({ [mapping.key]: id }).update(update);
         });
+      }
+    }
+  }
+
+  private async finalizeFolderOwners(context: ApplierContext): Promise<void> {
+    const records = tenantDb(this.knex, this.tenant).table('migration_staged_records')
+      .where({ migration_job_id: context.migrationJobId, entity_type: 'document_folders' });
+    for await (const batch of stagedRecordBatches(records, APPLY_BATCH_SIZE)) {
+      assertMigrationActivityActive(this.signal);
+      for (const staged of batch) {
+        const payload = typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload;
+        await withTransaction(this.knex, trx => restoreFolderOwner(trx, context, staged.package_record_id, payload));
       }
     }
   }

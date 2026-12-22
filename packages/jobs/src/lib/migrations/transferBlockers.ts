@@ -44,7 +44,7 @@ const MONEY_CODES: ReadonlySet<string> = new Set(['PRODUCT_CATALOG', 'FINANCIAL_
 /** The remaining codes: about money only when the record type they name is. */
 const RECORD_CODES: ReadonlySet<string> = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'ASSET_ATTRIBUTE_UNDECLARED',
   'DOCUMENTS_RESTRICTED', 'FOLDER_RULE_UNCLASSIFIED', 'THREAD_WITHOUT_ROOT', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED',
-  'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'MSP_PRIVATE_STORES']);
+  'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'FOLDER_OWNER_UNAVAILABLE', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'MSP_PRIVATE_STORES']);
 
 const isBilling = (entity: string | undefined): boolean =>
   entity != null && ((AMP_BILLING_TABLES as readonly string[]).includes(entity) || entity === 'services' || entity === 'time_records'
@@ -108,6 +108,10 @@ function detailKeys(list: string): string | undefined {
   return keys.length ? keys.join(',') : undefined;
 }
 
+/** Only the names this build has a word for; a package can write anything in an id. */
+export const knownDetails = (fields: string | undefined): string =>
+  (fields ?? '').split(',').filter(field => Object.hasOwn(UNCARRIED_DETAIL_LABELS, field)).join(',');
+
 type Meaning = Pick<TenantExportExclusion, 'code' | 'entity' | 'count' | 'fields'>;
 
 /** What one exclusion row means to this build; empty when it does not know. */
@@ -118,13 +122,15 @@ export function readStatement(row: { package_record_id: unknown; detail: unknown
   if (id.startsWith(STATED)) {
     const [code, entity, count, fields] = id.slice(STATED.length).replace(/#[a-z0-9-]*$/, '').split(':');
     if ((MONEY_CODES.has(code) || RECORD_CODES.has(code)) && (!entity || isSubject(entity)) && /^\d{0,9}$/.test(count ?? '')) {
-      return { code, ...(entity ? { entity } : {}), ...(count ? { count: Number(count) } : {}), ...(fields ? { fields } : {}) };
+      const named = code === 'FINANCIAL_HISTORY_UNSUPPORTED' ? knownDetails(fields) : fields;
+      return { code, ...(entity ? { entity } : {}), ...(count ? { count: Number(count) } : {}), ...(named ? { fields: named } : {}) };
     }
     return {};
   }
   const counted = Number(/^\d+/.exec(detail)?.[0]);
   if (id === 'product-artifacts-excluded') return { code: 'PRODUCT_ARTIFACTS', count: counted || 1 };
   if (id === 'managed-roles-excluded') return { code: 'MANAGED_ROLES', count: counted || 1 };
+  if (id === notCarriedId('records', 'document_folders')) return { code: 'FOLDER_OWNER_UNAVAILABLE', count: counted || 1 };
   const [, kind, name] = /^not-carried:(records|details):([a-z_]+)$/.exec(id) ?? [];
   if (kind === 'records' && Object.hasOwn(ACCEPTABLE_AREAS, name)) return { code: 'RECORDS_NOT_CARRIED', entity: name };
   if (kind === 'details' && isEntity(name)) {

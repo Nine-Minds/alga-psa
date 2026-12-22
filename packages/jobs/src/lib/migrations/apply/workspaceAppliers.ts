@@ -12,9 +12,18 @@ import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPoli
 import { pricingRows } from '../workspacePricing';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { folderRuleEntityType, linkedEntityType } from './documentTargetTypes';
+import { settleFolder } from './documentFolders';
 import { matchSeededRow } from './seededRowMatching';
 import type { ApplierContext } from './context';
 import type { AppliedTarget, EntityApplier } from './entityAppliers';
+
+/** A JSON value as its native column takes it: the driver binds an array itself, and an array column refuses a JSON string. */
+export function nativeJson(value: unknown, columnType: string | undefined): unknown {
+  const document = JSON.parse(String(value));
+  if (columnType !== 'ARRAY') return JSON.stringify(document);
+  if (!Array.isArray(document)) throw new Error('Expected a list of values');
+  return document;
+}
 
 /** Create-only native projections of the neutral dictionary. No source IDs, credentials, execution
  * claims or provider bindings become native keys. The caller owns the transaction and identity ledger. */
@@ -26,6 +35,7 @@ class WorkspaceApplier implements EntityApplier {
     const id = randomUUID();
     const transfer = context.targetPolicies?.transfer;
     if (!transfer && AMP_BILLING_TABLES.includes(this.entityType)) throw new Error('Billing requires a fresh transfer destination');
+    const info = await trx(mapping.table).columnInfo();
     const native: Record<string, unknown> = { [mapping.key]: id, tenant: context.tenant };
     for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
       const field = workspaceFields(this.entityType)[column];
@@ -43,10 +53,7 @@ class WorkspaceApplier implements EntityApplier {
         if (!resolved) throw new Error(`Unapplied dependency: ${this.entityType}.${column}`);
         native[nativeColumn] = resolved;
       } else if (field.kind === 'flag') native[nativeColumn] = value === 1;
-      // A native integer array, not a JSON document: the driver binds the array
-      // itself, and a JSON string would be refused by the column.
-      else if (field.kind === 'json' && nativeColumn === 'credit_expiration_notification_days') native[nativeColumn] = JSON.parse(String(value));
-      else if (field.kind === 'json') native[nativeColumn] = JSON.stringify(JSON.parse(String(value)));
+      else if (field.kind === 'json') native[nativeColumn] = nativeJson(value, info[nativeColumn]?.type);
       else native[nativeColumn] = value;
     }
     // Created/updated metadata is retained; operational clocks and provider identities are never inferred.
@@ -192,13 +199,16 @@ class WorkspaceApplier implements EntityApplier {
       native.file_name = id; native.storage_path = storagePath; native.file_size = Number(content.size);
       native.mime_type ??= 'application/octet-stream'; native.uploaded_by_id ??= context.actorUserId; native.is_deleted = false;
     }
+    if (this.entityType === 'document_folders') {
+      const settled = await settleFolder(trx, context, id, payload, native);
+      if (settled) return settled;
+    }
     if (context.admittedBy) {
       const settled = await matchSeededRow(trx, context, this.entityType, id, native);
       if (settled) return settled;
     }
     // A few native catalogs deliberately have no updated_at/created_at. Only transport-declared
     // business columns are inserted; schema metadata is used solely for optional timestamp support.
-    const info = await trx(mapping.table).columnInfo();
     if (!info.created_at) delete native.created_at;
     if (!info.updated_at) delete native.updated_at;
     // Native catalogs (categories, severities, urgencies, impacts...) require an author; the import actor owns them.
